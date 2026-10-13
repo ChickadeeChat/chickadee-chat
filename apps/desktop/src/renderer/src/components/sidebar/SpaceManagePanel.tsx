@@ -7,9 +7,7 @@ import {
   Settings,
 } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
-import { useSetting } from '../../hooks/useSetting';
-import { SpaceContextMenu } from './SpaceContextMenu';
-import { contextMenuAnchor } from '../ContextMenu';
+import { SpaceTiles } from './SpaceTiles';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { copyInviteCode } from '../../lib/spaceKey';
 
@@ -48,12 +46,7 @@ export function SpaceManagePanel({
   onHoverCopyCode,
   onCopyCode,
 }: SpaceManagePanelProps): React.JSX.Element {
-  const [hideSpaceBanner] = useSetting('hideSpaceBanner');
   const { copied, flash } = useCopiedFlash();
-  // Keyed by id, never by the SpaceInfo itself: an ownership transfer landing
-  // while the menu is open would otherwise leave it on a captured record, and
-  // its Delete-vs-Leave label with it.
-  const [ctxMenu, setCtxMenu] = useState<{ spaceId: string; x: number; y: number } | null>(null);
   // The panel is always in the DOM (the reveal is a 0fr grid track, not an
   // unmount) and `loading="lazy"` does NOT save us there — measured on Chromium
   // 148: 8/8 lazy images inside a collapsed 0fr track load anyway, because a
@@ -63,19 +56,11 @@ export function SpaceManagePanel({
   // the flag, they vanish on the first frame and the card collapses prematurely.
   const [gridMounted, setGridMounted] = useState(open);
   if (open && !gridMounted) setGridMounted(true);
-  const ownsSpace = (s: SpaceInfo): boolean => !!myUserId && s.ownerId === myUserId;
 
   const pick = (fn: () => void) => () => {
     fn();
     onClose();
   };
-
-  const openCtxMenu = (space: SpaceInfo) => (e: React.MouseEvent) => {
-    e.preventDefault();
-    setCtxMenu({ spaceId: space.id, ...contextMenuAnchor(e) });
-  };
-
-  const ctxSpace = ctxMenu ? otherSpaces.find((s) => s.id === ctxMenu.spaceId) : null;
 
   function handleCopy(e: React.MouseEvent): void {
     e.stopPropagation();
@@ -84,12 +69,8 @@ export function SpaceManagePanel({
   }
 
   return (
-    <>
     <div
-      // --solo: open with no Space active and tiles to show, filling the sidebar.
-      className={`space-manage-panel${open ? ' space-manage-panel--open' : ''}${
-        open && !activeSpace && otherSpaces.length > 0 ? ' space-manage-panel--solo' : ''
-      }`}
+      className={`space-manage-panel${open ? ' space-manage-panel--open' : ''}`}
       inert={!open}
       onTransitionEnd={(e) => {
         if (e.propertyName === 'grid-template-rows' && !open) setGridMounted(false);
@@ -151,77 +132,24 @@ export function SpaceManagePanel({
             </div>
 
             {gridMounted && otherSpaces.length > 0 && (
-              <div className="space-manage-panel__grid">
-                {otherSpaces.map((s) => (
-                  <SpaceGridCard
-                    key={s.id}
-                    space={s}
-                    hideBanner={hideSpaceBanner}
-                    onClick={pick(() => onSelectSpace(s.id))}
-                    onContextMenu={openCtxMenu(s)}
-                  />
-                ))}
-              </div>
+              <SpaceTiles
+                className="space-manage-panel__grid"
+                spaces={otherSpaces}
+                myUserId={myUserId}
+                onSelectSpace={(id) => {
+                  onSelectSpace(id);
+                  onClose();
+                }}
+                onSpaceSettings={(id) => {
+                  onSpaceSettings(id);
+                  onClose();
+                }}
+                onDeleteSpace={onDeleteSpace}
+              />
             )}
           </div>
         </div>
       </div>
     </div>
-
-    {/* Sibling of the panel, not a child of it: the full-screen backdrop is then
-        a descendant of SpaceSwitcher's container, so its outside-click handler
-        reads clicks here as inside and its mouse-leave auto-close can't fire
-        while the pointer is over the menu. */}
-    {ctxMenu && ctxSpace && (
-      <SpaceContextMenu
-        menu={{ space: ctxSpace, x: ctxMenu.x, y: ctxMenu.y }}
-        isOwned={ownsSpace(ctxSpace)}
-        onSpaceSettings={(id) => {
-          onSpaceSettings(id);
-          onClose();
-        }}
-        onCopyCode={() => copyInviteCode(ctxSpace, myUserId)}
-        onDeleteSpace={onDeleteSpace}
-        onClose={() => setCtxMenu(null)}
-      />
-    )}
-    </>
   );
 }
-
-interface SpaceGridCardProps {
-  space: SpaceInfo;
-  /** "Hide space banner image" — a flat name-only chip in place of the thumbnail. */
-  hideBanner: boolean;
-  onClick: () => void;
-  onContextMenu: (e: React.MouseEvent) => void;
-}
-
-function SpaceGridCard({ space, hideBanner, onClick, onContextMenu }: SpaceGridCardProps): React.JSX.Element {
-  const [failedBanner, setFailedBanner] = useState<string | null>(null);
-  const banner = !hideBanner && space.bannerDataUrl && space.bannerDataUrl !== failedBanner ? space.bannerDataUrl : null;
-
-  return (
-    <button
-      type="button"
-      className={`space-manage-grid-card${banner ? ' space-manage-grid-card--banner' : ''}${hideBanner ? ' space-manage-grid-card--compact' : ''}`}
-      onClick={onClick}
-      onContextMenu={onContextMenu}
-      title={`Switch to ${space.name}`}
-    >
-      {banner && (
-        <img
-          src={banner}
-          alt=""
-          className="space-manage-grid-card__img"
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailedBanner(space.bannerDataUrl ?? null)}
-        />
-      )}
-      <span className="space-manage-grid-card__name">{space.name}</span>
-    </button>
-  );
-}
-
-

@@ -1025,7 +1025,7 @@ export function App(): React.JSX.Element {
                   ) : spaces.length > 0 ? (
                     <>
                       <h2>Pick a space to continue</h2>
-                      <p>Choose one from the space menu in the sidebar.</p>
+                      <p>Choose one from the sidebar.</p>
                     </>
                   ) : (
                     <>

@@ -95,15 +95,6 @@ export function SpaceSwitcher({
     }
   }, [menuOpen]);
 
-  // Out of a Space the menu IS the sidebar: leaving one, a first launch and a
-  // restored backup all land here, and picking the next Space is the only step
-  // left. Keyed on the id so it tracks TRANSITIONS — closing it by hand still
-  // works, and entering a Space puts it away even when no tile click did it
-  // (the welcome wizard's first join).
-  useEffect(() => {
-    setMenuOpen(!activeSpaceId);
-  }, [activeSpaceId]);
-
   // The rail has no room for the menu.
   useEffect(() => {
     if (mini) setMenuOpen(false);
@@ -142,7 +133,7 @@ export function SpaceSwitcher({
     <div
       ref={containerRef}
       className="sidebar__space-header-container"
-      onMouseLeave={() => { if (menuOpen && activeSpaceId) armMenuClose(1500); }}
+      onMouseLeave={() => { if (menuOpen) armMenuClose(1500); }}
       onMouseEnter={cancelMenuClose}
     >
       <div
@@ -176,7 +167,7 @@ export function SpaceSwitcher({
         >
           {/* Empty in the rail, but kept: it holds the chevron at the right, over the "+". */}
           <span
-            className={`space-header__name${!activeSpace ? ' space-header__name--empty' : ''}`}
+            className="space-header__name"
             title={activeSpace?.name}
           >
             {mini ? null : copied ? (
@@ -184,7 +175,7 @@ export function SpaceSwitcher({
             ) : hovered && typedCode ? (
               <span className="space-header__name--code">{typedCode}</span>
             ) : (
-              activeSpace?.name ?? (spaces.length ? 'Select a Space' : 'Create / Join Space')
+              activeSpace?.name
             )}
           </span>
           <span className="space-header__chevron-wrap">

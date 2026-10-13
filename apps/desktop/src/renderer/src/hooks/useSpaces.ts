@@ -114,7 +114,7 @@ export function useSpaces(
     if (liveEndpoint && currentSpaceId) store.setLastGoodSignalingUrl(currentSpaceId, liveEndpoint);
   }, [liveEndpoint, currentSpaceId]);
 
-  // `null` is the no-Space state: connected nowhere, with the space menu open.
+  // `null` is the no-Space state: connected nowhere, the sidebar showing SpaceHome.
   // Not exposed on the result type — the only way in is leaving the active Space.
   function switchSpace(spaceId: string | null): void {
     leaveRoom();

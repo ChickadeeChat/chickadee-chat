@@ -7610,26 +7610,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* Many Spaces would otherwise squeeze the room list to nothing. */
+  max-height: 60%;
   margin: var(--s-2) var(--s-2) 0;
   border-radius: var(--r-1);
   overflow: hidden;
   background: var(--card);
 }
 
-/* Out of a Space the menu IS the sidebar — SpaceSwitcher force-opens it and
-   ROOMS/USERS render nothing — so here it claims the column's free height and the
-   empty scroll region yields all of it (left to grow, the two would split it).
-   This is the ONLY state that fills: with a Space the panel is content-sized and
-   the room list keeps the rest. It is also what the panel's own `flex-grow`, the
-   card's `min-height: 100%` and the grid's slack absorber are for — a
-   content-sized flex container has no free space, so all three are inert until
-   this rule fires. Keyed off :has() because the state lives on the panel. */
-.sidebar__space-header-container:has(.space-manage-panel--solo) {
-  flex-grow: 1;
-}
-
-.sidebar:has(.space-manage-panel--solo) .sidebar__scroll {
-  flex-grow: 0;
+/* Basis 0, not --fill's auto: an auto basis is the whole room list, and flex
+   shrinks by basis, so the open menu would be squeezed to a single tile row. */
+.sidebar__card > .edge-fade--fill {
+  flex-basis: 0;
 }
 
 /* Header at the top of the card: 144px hero when a banner image is set,
@@ -7801,18 +7793,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   text-shadow: 0 1px 3px var(--scrim-legibility);
 }
 
+/* Truncates itself: the parent's ellipsis would be drawn in the name's larger font. */
 .space-header__name--code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--fs-4);
   color: var(--accent-ink);
   font-weight: var(--fw-2);
   letter-spacing: 0.02em;
-}
-
-.space-header__name--empty {
-  font-weight: var(--fw-1);
-  font-style: italic;
-  color: var(--dim);
-  font-size: var(--fs-4);
 }
 
 /* Manage Spaces panel — revealed below the banner inside the same card, in
@@ -7827,7 +7816,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    It is CONTENT-sized — it grows with the tile grid and pushes ROOMS/USERS down,
    rather than claiming the whole column — and the cap is the shrink chain: this
    `min-height: 0` plus the container's, which are the only things bounding it.
-   `flex-grow` is inert except in the no-Space fill state above. */
+   `flex-grow` is inert: a content-sized flex container has no free space. */
 .space-manage-panel {
   display: grid;
   grid-template-rows: 0fr;
@@ -7853,9 +7842,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--float);
 }
 
-/* For the no-Space fill state only: there the scroller is taller than the content,
-   so this fills it and the grid below absorbs the slack. Content-sized or capped,
-   __inner is never taller than the content and this binds nothing. */
 .space-manage-panel__card {
   border: none;
   border-radius: 0;
@@ -7863,7 +7849,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  min-height: 100%;
 }
 
 /* Action toolbar (Create, Join, Copy Code, Space Settings): a full-bleed row
@@ -7943,10 +7928,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   grid-template-columns: repeat(auto-fill, minmax(min(128px, calc(50% - var(--s-2) / 2)), 1fr));
   gap: var(--s-2);
   padding: 0;
-  /* Takes the card's leftover height in the no-Space fill state; `start` keeps
-     the rows their own height instead of stretching them across it. */
-  flex: 1 1 auto;
-  align-content: start;
 }
 
 
@@ -8035,6 +8016,63 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   bottom: auto;
   top: 50%;
   transform: translateY(-50%);
+}
+
+/* The no-Space sidebar: a static Spaces list over pinned Create/Join, with no dropdown. */
+.space-home {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  --edge-bg: var(--card);
+}
+
+.space-home .sidebar__section-header {
+  flex-shrink: 0;
+  cursor: default;
+}
+
+.space-home .sidebar__section-header:hover {
+  color: var(--dim);
+}
+
+.space-home__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: 0 var(--s-2);
+  overflow: hidden auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* Full-width 72px tiles; the compact rule is repeated after it so hidden banners keep their 40px chip. */
+.space-home__list .space-manage-grid-card {
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.space-home__list .space-manage-grid-card--compact {
+  height: 40px;
+}
+
+.space-home__empty {
+  flex: 1 1 auto;
+  padding: var(--s-2);
+  color: var(--dim);
+  font-size: var(--fs-2);
+}
+
+.space-home__actions {
+  display: flex;
+  gap: var(--s-2);
+  padding: var(--s-2);
+  flex-shrink: 0;
+}
+
+.space-home__action {
+  flex: 1;
+  height: 40px;
 }
 
 /* ── Mini sidebar ─────────────────────────────────────────── */

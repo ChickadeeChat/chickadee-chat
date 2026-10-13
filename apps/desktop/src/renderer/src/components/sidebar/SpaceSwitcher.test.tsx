@@ -42,66 +42,16 @@ const isOpen = (c: HTMLElement): boolean =>
 
 const titleRow = (c: HTMLElement): HTMLElement => c.querySelector<HTMLElement>('.space-header__title-row')!;
 
-/**
- * Out of a Space the menu IS the sidebar — ROOMS/USERS are hidden and picking
- * the next Space is the only step left, so it opens itself rather than leaving
- * a 40px strip the user has to discover.
- */
-describe('SpaceSwitcher — the menu out of a Space', () => {
-  it('opens itself on mount with no active Space', () => {
-    const { container } = render(<SpaceSwitcher {...baseProps} activeSpaceId={null} />);
-
-    expect(isOpen(container)).toBe(true);
-    expect(titleRow(container).getAttribute('aria-expanded')).toBe('true');
-  });
-
-  it('opens on leaving the active Space, not just on mount', () => {
-    const { container, rerender } = render(<SpaceSwitcher {...baseProps} />);
-    expect(isOpen(container)).toBe(false);
-
-    rerender(<SpaceSwitcher {...baseProps} spaces={[]} activeSpaceId={null} />);
-    expect(isOpen(container)).toBe(true);
-  });
-
-  it('still closes on demand — the reopen is per transition, not a lock', () => {
-    const { container } = render(<SpaceSwitcher {...baseProps} activeSpaceId={null} />);
-
-    fireEvent.click(titleRow(container));
-    expect(isOpen(container)).toBe(false);
-  });
-
-  it('puts itself away on entering a Space, since no tile click did', () => {
-    // The welcome wizard's first join: the menu opened on mount with nothing
-    // stored, and the Space arrives from behind the modal.
-    const { container, rerender } = render(<SpaceSwitcher {...baseProps} spaces={[]} activeSpaceId={null} />);
-    expect(isOpen(container)).toBe(true);
-
-    rerender(<SpaceSwitcher {...baseProps} />);
-    expect(isOpen(container)).toBe(false);
-  });
-
-  it('leaves the menu shut while a Space is active', () => {
+describe('SpaceSwitcher — the menu inside a Space', () => {
+  it('leaves the menu shut until the title row is clicked, and names the Space', () => {
     const { container } = render(<SpaceSwitcher {...baseProps} />);
 
     expect(isOpen(container)).toBe(false);
+    expect(container.querySelector('.space-header__name')!.textContent).toBe('Lounge');
     fireEvent.click(titleRow(container));
     expect(isOpen(container)).toBe(true);
   });
-
-  it('names the state in the header: a Space to pick, or none to pick from', () => {
-    const { container, rerender } = render(
-      <SpaceSwitcher {...baseProps} spaces={[lounge]} activeSpaceId={null} />,
-    );
-    expect(container.querySelector('.space-header__name')!.textContent).toBe('Select a Space');
-
-    rerender(<SpaceSwitcher {...baseProps} spaces={[]} activeSpaceId={null} />);
-    expect(container.querySelector('.space-header__name')!.textContent).toBe('Create / Join Space');
-
-    rerender(<SpaceSwitcher {...baseProps} />);
-    expect(container.querySelector('.space-header__name')!.textContent).toBe('Lounge');
-  });
 });
-
 describe('SpaceSwitcher in the mini rail', () => {
   it('shows only the chevron, names the Space for assistive tech, and opening it leaves the rail with the menu open', () => {
     const onExpand = vi.fn();
