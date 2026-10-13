@@ -9,6 +9,9 @@ import { composerState } from '../lib/composerState';
 import { store } from '../lib/settings';
 import { threadMembers, whisperLogKey } from '../lib/whisper';
 import { ChatPanel } from './ChatPanel';
+import type { ComposerSoundboard } from './chat/ChatComposer';
+import type { Soundboard } from '../hooks/useSoundboard';
+import { readChatClips, type ChatClip } from '../lib/soundboardChatClips';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './chat/WhispersHome';
 
 const NO_MESSAGES: ChatMessage[] = [];
@@ -20,6 +23,7 @@ interface ChatPanelHostProps {
   /** Who is online, for @-mention names. */
   rawUsers: SpaceUser[];
   ownerUserId: string | null;
+  soundboard: Soundboard;
   embedded: boolean;
   onStartDrag: (e: React.PointerEvent) => void;
 }
@@ -31,6 +35,7 @@ export function ChatPanelHost({
   whisperCandidates,
   rawUsers,
   ownerUserId,
+  soundboard,
   embedded,
   onStartDrag,
 }: ChatPanelHostProps): React.JSX.Element | null {
@@ -38,6 +43,7 @@ export function ChatPanelHost({
   const [spaces] = useSetting('spaces');
   const [spaceId] = useSetting('activeSpaceId');
   const currentRoomId = useCurrentRoom();
+  const [soundboardEnabled] = useSetting('soundboardEnabled');
   const userId = store.getUserId();
   const space = spaces.find((s) => s.id === spaceId);
   const room = space?.rooms.find((r) => r.id === currentRoomId) ?? null;
@@ -69,6 +75,20 @@ export function ChatPanelHost({
       if (msg.thread) openChatThread(msg.thread, msg.id);
     },
     [openChatThread],
+  );
+
+  const { availability, triggerClip, subscribeRests, block } = soundboard;
+  const canPlay = chat.channel === 'room' && !!currentRoomId && soundboardEnabled && block === null;
+  const composerSoundboard = useMemo<ComposerSoundboard | undefined>(
+    () =>
+      canPlay
+        ? {
+            clips: () => readChatClips(availability.of),
+            play: (c: ChatClip) => triggerClip(c.source, c.clipId),
+            subscribeRests,
+          }
+        : undefined,
+    [canPlay, availability, triggerClip, subscribeRests],
   );
 
   if (!space) return null;
@@ -129,6 +149,7 @@ export function ChatPanelHost({
       onToChange={chat.whispers.setTo}
       candidates={whisperCandidates}
       lastWhisperMembers={lastWhisperMembers}
+      soundboard={composerSoundboard}
       onDeleteLocal={chat.deleteLocal}
       imageStateFor={chat.imageStateFor}
       onLoadImage={chat.loadImage}

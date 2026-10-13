@@ -827,6 +827,7 @@ export function App(): React.JSX.Element {
             whisperCandidates={whisperCandidates}
             rawUsers={rawUsers}
             ownerUserId={ownerUserId}
+            soundboard={soundboard}
             embedded={embedded}
             onStartDrag={(e) => startBentoDrag('chat', e)}
           />

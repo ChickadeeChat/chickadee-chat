@@ -7,7 +7,7 @@ import { EmojiPickerPopover } from '../EmojiPickerPopover';
 import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { showToast } from '../../lib/toasts';
-import { applyMention, findMentionQuery, insertIntoDraft, rankMentionCandidates } from '../../lib/chatMentions';
+import { applyMention, findMentionQuery, insertIntoDraft, rankByName, rankMentionCandidates } from '../../lib/chatMentions';
 import { CHAT_COMMANDS, matchCommands } from '../../lib/chatCommands';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { useSetting } from '../../hooks/useSetting';
@@ -16,6 +16,9 @@ import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { WhisperToRow } from './WhisperToRow';
 import { ComposerPlusMenu } from './ComposerPlusMenu';
 import { ChatStrip } from './ChatStrip';
+import { useSoundboardRests } from '../../hooks/useSoundboardRests';
+import { BOARD_REST, type RestListener } from '../../lib/soundboardTriggers';
+import type { ChatClip } from '../../lib/soundboardChatClips';
 import { keyAcceptedLeft } from '../../lib/spaceKey';
 import { clearDraft, readDraft, writeDraft } from '../../lib/chatDrafts';
 
@@ -31,6 +34,16 @@ export interface ComposerWhisper {
   lastMembers: string[];
   onSend: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
 }
+
+/** Present only on the Room tab while the soundboard can play there, for `/sb`. */
+export interface ComposerSoundboard {
+  /** Read when the picker opens, so it needs no subscription. */
+  clips: () => ChatClip[];
+  play: (clip: ChatClip) => void;
+  subscribeRests: (listener: RestListener) => () => void;
+}
+
+const SB_COMMAND = /^\/sb(\s|$)/i;
 
 const NO_RECIPIENTS: string[] = [];
 
@@ -55,6 +68,7 @@ interface ChatComposerProps {
   /** Replaces the default input text, enabled or disabled. */
   placeholder?: string;
   whisper?: ComposerWhisper;
+  soundboard?: ComposerSoundboard;
   /** Where the unsent text and staged images are kept across remounts. */
   draftKey: string;
   /** `/clear`: erase the shown channel's log on this device. */
@@ -80,6 +94,7 @@ export function ChatComposer({
   onCancelReply,
   placeholder,
   whisper,
+  soundboard,
   draftKey,
   onClear,
 }: ChatComposerProps): React.JSX.Element {
@@ -115,7 +130,18 @@ export function ChatComposer({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
   const [plusAnchor, setPlusAnchor] = useState<DOMRect | null>(null);
-  const [mention, setMention] = useState<{ start: number; candidates: string[]; kind: 'mention' | 'whisper' | 'command' } | null>(null);
+  const [mention, setMention] = useState<{
+    start: number;
+    candidates: string[];
+    kind: 'mention' | 'whisper' | 'command' | 'clip';
+    /** For `clip`: the ranked clips, whose refs are the candidates. */
+    clips?: ChatClip[];
+  } | null>(null);
+  const restUntil = useSoundboardRests(soundboard?.subscribeRests);
+  const resting = (ref: string): boolean => {
+    const at = Date.now();
+    return (restUntil[BOARD_REST] ?? 0) > at || (restUntil[ref] ?? 0) > at;
+  };
   const [mentionIndex, setMentionIndex] = useState(0);
   const [mentionShown, setMentionShown] = useState(0);
   const onMentionFit = useCallback((count: number): void => {
@@ -161,6 +187,8 @@ export function ChatComposer({
       return;
     }
     if (attachments.length === 0 && /^\/me$/i.test(text)) return;
+    // An unmatched /sb never goes out as chat.
+    if (soundboard && attachments.length === 0 && SB_COMMAND.test(text)) return;
     let members: string[] | null = to.length > 0 ? to : null;
     const cmd = w && attachments.length === 0 ? parseWhisperCommand(text) : null;
     if (w && cmd) {
@@ -242,7 +270,13 @@ export function ChatComposer({
       setMentionIndex(0);
       return;
     }
-    const cmds = matchCommands(text, !!w);
+    if (soundboard && SB_COMMAND.test(text)) {
+      const ranked = rankByName(soundboard.clips(), text.slice(3).trimStart(), (c) => c.name);
+      setMention(ranked.length > 0 ? { start: 0, kind: 'clip', clips: ranked, candidates: ranked.map((c) => c.ref) } : null);
+      setMentionIndex(0);
+      return;
+    }
+    const cmds = matchCommands(text, { whisper: !!w, soundboard: !!soundboard });
     if (cmds) {
       setMention({ start: 0, candidates: cmds, kind: 'command' });
       setMentionIndex(0);
@@ -287,6 +321,14 @@ export function ChatComposer({
         el.focus();
         el.setSelectionRange(next.length, next.length);
       }, 0);
+      return;
+    }
+    if (mention.kind === 'clip') {
+      const clip = mention.clips?.find((c) => c.ref === name);
+      if (!clip || resting(clip.ref)) return;
+      soundboard!.play(clip);
+      setText('');
+      setMention(null);
       return;
     }
     if (mention.kind === 'whisper') {
@@ -413,6 +455,8 @@ export function ChatComposer({
               onHover={setMentionIndex}
               onFit={onMentionFit}
               kind={mention.kind}
+              clipOf={(ref) => mention.clips?.find((c) => c.ref === ref)}
+              restingOf={resting}
               colorOf={mentionColor}
             />
           )}

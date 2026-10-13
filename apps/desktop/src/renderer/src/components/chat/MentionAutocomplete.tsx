@@ -2,14 +2,20 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { CHAT_COMMANDS } from '../../lib/chatCommands';
 import { fitChips } from '../../lib/chipFit';
+import type { ChatClip } from '../../lib/soundboardChatClips';
+import { resolveSoundboardIcon } from '../../lib/soundboardIcons';
 
 interface MentionAutocompleteProps {
   candidates: string[];
   activeIndex: number;
   onPick: (name: string) => void;
   onHover: (index: number) => void;
-  /** `/w` and `/` pickers differ from an `@` only in the label and the chip content. */
-  kind: 'mention' | 'whisper' | 'command';
+  /** `/w`, `/sb` and `/` pickers differ from an `@` only in the label and the chip content. */
+  kind: 'mention' | 'whisper' | 'command' | 'clip';
+  /** For `clip`: a candidate ref's clip. */
+  clipOf?: (ref: string) => ChatClip | undefined;
+  /** For `clip`: the gates would refuse it now. */
+  restingOf?: (ref: string) => boolean;
   /** A name's person accent, if anyone present has it. */
   colorOf?: (name: string) => string | undefined;
   /** How many leading candidates are on screen, reported whenever the cut settles. */
@@ -27,10 +33,13 @@ export function MentionAutocomplete({
   onPick,
   onHover,
   kind,
+  clipOf,
+  restingOf,
   colorOf,
   onFit,
 }: MentionAutocompleteProps): React.JSX.Element {
   const command = kind === 'command';
+  const clip = kind === 'clip';
   const rowRef = useRef<HTMLDivElement>(null);
   const contentKey = candidates.join('\n');
   // null (or another key's cut) renders every chip plus the probe, to be measured before paint.
@@ -66,29 +75,35 @@ export function MentionAutocomplete({
     return () => observer.disconnect();
   }, []);
 
+  const activeClip = clip ? clipOf?.(candidates[activeIndex]!) : undefined;
   const info = command ? CHAT_COMMANDS.find((c) => c.name === candidates[activeIndex]) : undefined;
   return (
-    <div className="mention-menu" role="listbox" aria-label={command ? 'Commands' : kind === 'whisper' ? 'Whisper to' : 'Mention'}>
+    <div className="mention-menu" role="listbox" aria-label={command ? 'Commands' : clip ? 'Soundboard' : kind === 'whisper' ? 'Whisper to' : 'Mention'}>
       <div ref={rowRef} className="mention-menu__chips">
-        {candidates.slice(0, shown).map((name, i) => (
-          <button
-            key={name}
-            type="button"
-            role="option"
-            aria-selected={i === activeIndex}
-            className={`mention-menu__name${command ? ' mention-menu__name--command' : ''}${i === activeIndex ? ' mention-menu__name--active' : ''}`}
-            style={command ? undefined : ({ '--who': colorOf?.(name) } as React.CSSProperties)}
-            // The composer keeps focus: a blur here would close the picker before
-            // the click could land.
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onPick(name);
-            }}
-            onMouseEnter={() => onHover(i)}
-          >
-            {command ? `/${name}` : name}
-          </button>
-        ))}
+        {candidates.slice(0, shown).map((name, i) => {
+          const sound = clip ? clipOf?.(name) : undefined;
+          const Icon = sound?.icon ? resolveSoundboardIcon(sound.icon) : null;
+          return (
+            <button
+              key={name}
+              type="button"
+              role="option"
+              aria-selected={i === activeIndex}
+              className={`mention-menu__name${command || clip ? ' mention-menu__name--command' : ''}${clip && restingOf?.(name) ? ' mention-menu__name--resting' : ''}${i === activeIndex ? ' mention-menu__name--active' : ''}`}
+              style={command || clip ? undefined : ({ '--who': colorOf?.(name) } as React.CSSProperties)}
+              // The composer keeps focus: a blur here would close the picker before
+              // the click could land.
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onPick(name);
+              }}
+              onMouseEnter={() => onHover(i)}
+            >
+              {Icon && <Icon size={12} aria-hidden="true" />}
+              {clip ? sound?.name : command ? `/${name}` : name}
+            </button>
+          );
+        })}
         {!settled ? (
           <span className="mention-menu__more mention-menu__probe">+{candidates.length}</span>
         ) : (
@@ -99,6 +114,17 @@ export function MentionAutocomplete({
           )
         )}
       </div>
+      {activeClip && (
+        <div className="mention-menu__foot">
+          <b>{activeClip.name}</b>{' '}
+          <span
+            className={activeClip.ownerColor ? 'mention-menu__owner mention-menu__owner--person' : 'mention-menu__owner'}
+            style={{ '--who': activeClip.ownerColor } as React.CSSProperties}
+          >
+            {activeClip.owner}
+          </span>
+        </div>
+      )}
       {info && (
         <div className="mention-menu__foot">
           <b>

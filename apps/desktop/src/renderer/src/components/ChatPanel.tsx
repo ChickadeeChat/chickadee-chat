@@ -13,7 +13,7 @@ import { userColor } from '../lib/userColors';
 import { RoomIcon } from './RoomIcon';
 import { SidePanel } from './SidePanel';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
-import { ChatComposer } from './chat/ChatComposer';
+import { ChatComposer, type ComposerSoundboard } from './chat/ChatComposer';
 import { ChatKeyEntry } from './chat/ChatKeyEntry';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
 import { ChatSearchBar } from './chat/ChatSearchBar';
@@ -72,6 +72,8 @@ interface ChatPanelProps {
   candidates?: WhisperCandidate[];
   /** Members of the thread `/r` answers. */
   lastWhisperMembers?: string[];
+  /** Given where `/sb` can play a clip. */
+  soundboard?: ComposerSoundboard;
   embedded?: boolean;
   onStartDrag?: (e: React.PointerEvent) => void;
 }
@@ -102,6 +104,7 @@ export function ChatPanel({
   onToChange,
   candidates,
   lastWhisperMembers,
+  soundboard,
   embedded = false,
   onStartDrag,
 }: ChatPanelProps): React.JSX.Element {
@@ -518,6 +521,7 @@ export function ChatPanel({
               onCancelReply={cancelReply}
               draftKey={draftKey}
               onClear={onClear}
+              soundboard={soundboard}
               placeholder={composer.placeholder}
               whisper={
                 onWhisper && onToChange && candidates && channel !== 'whispers'

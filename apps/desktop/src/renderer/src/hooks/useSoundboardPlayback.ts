@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
 import { createTriggerGate, type RestListener, type TriggerConditions } from '../lib/soundboardTriggers';
 import { activeVoices, clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { clipRef } from '../lib/soundboardRefs';
+import { noteRecentClip } from '../lib/soundboardRecents';
 import { pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
 import { readPresence } from '../lib/presence';
@@ -143,6 +145,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     (source: SoundboardClipSource, clipId: string): void => {
       if (!gate.local(source, clipId, conditionsOf(argsRef.current), Date.now())) return;
       void playClip(clipId, source, readSetting('soundboardVolume'));
+      noteRecentClip(clipRef(source, clipId));
       // The server never echoes a trigger back to its sender, so this is the
       // only self path — and the only confirmation a hotkey or MIDI pad gets,
       // neither of which has a panel tile to grey out.

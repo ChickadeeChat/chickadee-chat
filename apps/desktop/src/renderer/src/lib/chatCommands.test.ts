@@ -1,21 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { matchCommands, meAction } from './chatCommands';
 
+const both = { whisper: true, soundboard: true };
+const neither = { whisper: false, soundboard: false };
+
 describe('matchCommands', () => {
   it('lists every command for a bare slash, minus the whisper ones without whispers', () => {
-    expect(matchCommands('/', true)).toEqual(['w', 'r', 'me', 'clear']);
-    expect(matchCommands('/', false)).toEqual(['me', 'clear']);
+    expect(matchCommands('/', both)).toEqual(['w', 'r', 'me', 'clear', 'sb']);
+    expect(matchCommands('/', neither)).toEqual(['me', 'clear']);
+  });
+
+  it('lists sb only with a soundboard', () => {
+    expect(matchCommands('/', { whisper: true, soundboard: false })).toEqual(['w', 'r', 'me', 'clear']);
+    expect(matchCommands('/s', { whisper: false, soundboard: true })).toEqual(['sb']);
+    expect(matchCommands('/s', neither)).toBeNull();
   });
 
   it('prefix-matches the partial name', () => {
-    expect(matchCommands('/m', true)).toEqual(['me']);
-    expect(matchCommands('/cl', true)).toEqual(['clear']);
+    expect(matchCommands('/m', both)).toEqual(['me']);
+    expect(matchCommands('/cl', both)).toEqual(['clear']);
   });
 
   it('is null for anything else', () => {
-    expect(matchCommands('/x', true)).toBeNull();
-    expect(matchCommands('hi /', true)).toBeNull();
-    expect(matchCommands('/me waves', true)).toBeNull();
+    expect(matchCommands('/x', both)).toBeNull();
+    expect(matchCommands('hi /', both)).toBeNull();
+    expect(matchCommands('/me waves', both)).toBeNull();
   });
 });
 

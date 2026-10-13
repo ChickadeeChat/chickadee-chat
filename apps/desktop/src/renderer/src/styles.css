@@ -4473,6 +4473,21 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text);
 }
 
+.mention-menu__name--resting {
+  opacity: 0.45;
+}
+
+/* A clip pill's optional icon sits before its name. */
+.mention-menu__name svg {
+  flex: none;
+}
+
+.mention-menu__name:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .mention-menu__name--active {
   background-image: linear-gradient(var(--veil-2), var(--veil-2));
 }
@@ -4498,6 +4513,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .mention-menu__foot b {
   color: var(--text);
+}
+
+.mention-menu__owner--person {
+  --person-ink: oklch(from var(--who) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
+  color: var(--person-ink);
 }
 
 /* ── Whispers ─────────────────────────────────────────────── */

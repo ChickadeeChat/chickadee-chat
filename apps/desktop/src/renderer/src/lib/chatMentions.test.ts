@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAT_MAX_LEN } from '@chickadee/shared';
-import { applyMention, findMentionQuery, insertIntoDraft, rankMentionCandidates } from './chatMentions';
+import { applyMention, findMentionQuery, insertIntoDraft, rankByName, rankMentionCandidates } from './chatMentions';
 
 describe('findMentionQuery', () => {
   it('finds a mention at the start of the draft', () => {
@@ -129,5 +129,19 @@ describe('insertIntoDraft', () => {
 
   it('keeps a mention within the limit too', () => {
     expect(applyMention(full(CHAT_MAX_LEN - 4) + '@al', CHAT_MAX_LEN - 4, CHAT_MAX_LEN - 1, 'Alice').text).toHaveLength(CHAT_MAX_LEN);
+  });
+});
+
+describe('rankByName', () => {
+  const items = [{ n: 'Slovenly' }, { n: 'Ada Lovelace' }, { n: 'Love' }];
+
+  it('ranks objects by their name like names', () => {
+    expect(rankByName(items, 'love', (i) => i.n).map((i) => i.n)).toEqual(['Love', 'Ada Lovelace', 'Slovenly']);
+  });
+
+  it('returns a copy of everything for an empty query', () => {
+    const all = rankByName(items, '', (i) => i.n);
+    expect(all).toEqual(items);
+    expect(all).not.toBe(items);
   });
 });

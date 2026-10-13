@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { writeSettings } from '../../lib/settings';
 import { clearDraft } from '../../lib/chatDrafts';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
-import { ChatComposer } from './ChatComposer';
+import type { ChatClip } from '../../lib/soundboardChatClips';
+import type { RestListener } from '../../lib/soundboardTriggers';
+import { ChatComposer, type ComposerSoundboard } from './ChatComposer';
 
 const person = (userId: string, name: string, over: Partial<WhisperCandidate> = {}): WhisperCandidate => ({
   userId,
@@ -26,7 +28,26 @@ const onWhisper = vi.fn();
 const onClear = vi.fn();
 let lastTo: string[] = [];
 
-function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1' }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string }) {
+const clip = (id: string, name: string, over: Partial<ChatClip> = {}): ChatClip => ({
+  ref: `custom:${id}`,
+  source: 'custom',
+  clipId: id,
+  name,
+  owner: 'Yours',
+  ...over,
+});
+const play = vi.fn();
+let pushRest: RestListener = () => {};
+const board: ComposerSoundboard = {
+  clips: () => [clip('1', 'Tada'), clip('2', 'Airhorn', { icon: 'bell' }), clip('3', 'Sad trombone', { owner: "Ada's", ownerColor: '#33aaff' })],
+  play,
+  subscribeRests: (l) => {
+    pushRest = l;
+    return () => {};
+  },
+};
+
+function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true }: { soundboard?: ComposerSoundboard; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   return (
@@ -42,7 +63,8 @@ function Harness({ initial = [], lastMembers = [], pool = candidates, disabled =
       onCancelReply={vi.fn()}
       draftKey={draftKey}
       onClear={onClear}
-      whisper={{ to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper }}
+      whisper={withWhisper ? { to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper } : undefined}
+      soundboard={soundboard}
     />
   );
 }
@@ -59,6 +81,7 @@ beforeEach(() => {
   onSend.mockClear();
   onWhisper.mockClear();
   onClear.mockClear();
+  play.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -333,5 +356,92 @@ describe('ChatComposer slash commands', () => {
     enter();
     expect(onSend).not.toHaveBeenCalled();
     expect(onWhisper).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatComposer /sb', () => {
+  const names = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
+
+  it('lists the clips for /sb and narrows by name', () => {
+    render(<Harness soundboard={board} />);
+    type('/sb ');
+    expect(names()).toEqual(['Tada', 'Airhorn', 'Sad trombone']);
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Soundboard');
+    type('/sb tad');
+    expect(names()).toEqual(['Tada']);
+  });
+
+  it('shows an icon only when the clip has one, and names the shaded clip owner', () => {
+    render(<Harness soundboard={board} />);
+    type('/sb ');
+    const [tada, airhorn] = screen.getAllByRole('option');
+    expect(tada!.querySelector('svg')).toBeNull();
+    expect(airhorn!.querySelector('svg')).not.toBeNull();
+    expect(document.querySelector('.mention-menu__foot')!.textContent).toBe('Tada Yours');
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(document.querySelector('.mention-menu__owner--person')!.textContent).toBe("Ada's");
+  });
+
+  it('Enter plays the shaded clip and clears the draft', () => {
+    render(<Harness soundboard={board} />);
+    type('/sb ');
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    enter();
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(play.mock.calls[0]![0].name).toBe('Airhorn');
+    expect(input().value).toBe('');
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('Tab on a sole match plays it', () => {
+    render(<Harness soundboard={board} />);
+    type('/sb tad');
+    fireEvent.keyDown(input(), { key: 'Tab' });
+    expect(play.mock.calls[0]![0].name).toBe('Tada');
+    expect(input().value).toBe('');
+  });
+
+  it('a resting clip does not play and keeps the draft and picker', () => {
+    render(<Harness soundboard={board} />);
+    type('/sb tad');
+    act(() => pushRest('custom:1', Date.now() + 60_000));
+    expect(screen.getAllByRole('option')[0]!.className).toContain('mention-menu__name--resting');
+    enter();
+    expect(play).not.toHaveBeenCalled();
+    expect(input().value).toBe('/sb tad');
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+  });
+
+  it('a board-wide rest blocks every clip', () => {
+    render(<Harness soundboard={board} />);
+    type('/sb ');
+    act(() => pushRest('board', Date.now() + 60_000));
+    enter();
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('an unmatched /sb sends nothing and keeps the draft', () => {
+    render(<Harness soundboard={board} />);
+    type('/sb zzz');
+    enter();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
+    expect(input().value).toBe('/sb zzz');
+  });
+
+  it('without the soundboard, /sb stays plain text and is not listed', () => {
+    render(<Harness />);
+    type('/s');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    type('/sb hi');
+    enter();
+    expect(onSend).toHaveBeenCalledWith('/sb hi', undefined, undefined);
+  });
+
+  it('/ lists sb only with the soundboard', () => {
+    render(<Harness soundboard={board} withWhisper={false} />);
+    type('/');
+    expect(names().map((n) => n.split(' ')[0])).toEqual(['/me', '/clear', '/sb']);
   });
 });

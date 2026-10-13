@@ -43,23 +43,26 @@ export function findMentionQuery(text: string, caret: number): MentionQuery | nu
 }
 
 /**
- * Candidate names for a query: exact, then prefix, then a later word's prefix
+ * Items for a query by name: exact, then prefix, then a later word's prefix
  * ("love" finds "Ada Lovelace"), then substring; stable within each bucket. An
- * empty query lists everyone (typing a bare `@` should show who's here).
+ * empty query lists everything (typing a bare `@` should show who's here).
  */
-export function rankMentionCandidates(names: readonly string[], query: string): string[] {
+export function rankByName<T>(items: readonly T[], query: string, nameOf: (item: T) => string): T[] {
   const q = query.toLowerCase();
-  if (!q) return [...names];
-  const buckets: string[][] = [[], [], [], []];
-  for (const name of names) {
-    const lower = name.toLowerCase();
-    if (lower === q) buckets[0]!.push(name);
-    else if (lower.startsWith(q)) buckets[1]!.push(name);
-    else if (lower.split(/\s+/).slice(1).some((word) => word.startsWith(q))) buckets[2]!.push(name);
-    else if (lower.includes(q)) buckets[3]!.push(name);
+  if (!q) return [...items];
+  const buckets: T[][] = [[], [], [], []];
+  for (const item of items) {
+    const lower = nameOf(item).toLowerCase();
+    if (lower === q) buckets[0]!.push(item);
+    else if (lower.startsWith(q)) buckets[1]!.push(item);
+    else if (lower.split(/\s+/).slice(1).some((word) => word.startsWith(q))) buckets[2]!.push(item);
+    else if (lower.includes(q)) buckets[3]!.push(item);
   }
   return buckets.flat();
 }
+
+export const rankMentionCandidates = (names: readonly string[], query: string): string[] =>
+  rankByName(names, query, (n) => n);
 
 /**
  * Replace the in-progress mention with the chosen name, returning the new draft
