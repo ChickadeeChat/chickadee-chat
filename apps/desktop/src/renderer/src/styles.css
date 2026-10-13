@@ -361,7 +361,6 @@
   border-radius: var(--r-1);
   background: var(--card);
   color: var(--text);
-  font-family: var(--font-mono);
   font-size: var(--fs-0);
   font-weight: var(--fw-2);
   white-space: nowrap;
@@ -970,7 +969,6 @@
   min-width: var(--h-1);
   padding: 0 var(--s-1);
   flex-shrink: 0;
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
@@ -1513,7 +1511,6 @@
    this even if we wanted them to. */
 .control-bar__status-expiry {
   flex-shrink: 0;
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-0);
   color: var(--fade);
@@ -4113,7 +4110,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-msg__time {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: calc(11px * var(--chat-font-scale));
   flex-shrink: 0;
@@ -4206,7 +4202,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-code {
-  font-family: var(--font-mono);
   background: var(--veil-1);
   border-radius: var(--r-1);
   padding: 0 var(--s-1);
@@ -4262,7 +4257,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-day-sep__label {
-  font-family: var(--font-mono);
   font-size: calc(var(--fs-1) * var(--chat-font-scale));
   font-weight: var(--fw-2);
   color: var(--dim);
@@ -7396,7 +7390,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .ctx-menu .menu-item__shortcut {
   margin-left: auto;
   color: var(--fade);
-  font-family: var(--font-mono);
   font-size: var(--fs-0);
   font-weight: var(--fw-1);
   letter-spacing: 0;
@@ -8216,7 +8209,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .settings-slider-labels {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
