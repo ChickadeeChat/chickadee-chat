@@ -4497,6 +4497,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .chat-msg__whisper-to {
+  align-self: baseline; /* the tag's baseline comes from its text, not the icon's bottom edge */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
