@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { Galaxy, Mouth } from 'lucide-react';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { useSetting } from '../hooks/useSetting';
 import type { Chat } from '../hooks/useChat';
@@ -9,6 +10,7 @@ import { composerState } from '../lib/composerState';
 import { store } from '../lib/settings';
 import { threadMembers, whisperLogKey } from '../lib/whisper';
 import { ChatPanel } from './ChatPanel';
+import { RoomIcon } from './RoomIcon';
 import type { ComposerSoundboard } from './chat/ChatComposer';
 import type { Soundboard } from '../hooks/useSoundboard';
 import { readChatClips, type ChatClip } from '../lib/soundboardChatClips';
@@ -174,10 +176,12 @@ export function ChatPanelHost({
       ownerUserId={ownerUserId}
       tabs={[
         ...(!room || !space.spaceChatOff
-          ? [{ value: 'space' as const, label: space.name, unread: chat.space.unread > 0 }]
+          ? [{ value: 'space' as const, label: space.name, icon: <Galaxy size={12} />, unread: chat.space.unread > 0 }]
           : []),
-        ...(room ? [{ value: 'room' as const, label: room.label, icon: room.icon, unread: chat.room.unread > 0 }] : []),
-        { value: 'whispers' as const, label: 'Whispers', unread: false, count: chat.whispers.unread },
+        ...(room
+          ? [{ value: 'room' as const, label: room.label, icon: <RoomIcon name={room.icon} size={12} />, unread: chat.room.unread > 0 }]
+          : []),
+        { value: 'whispers' as const, label: 'Whispers', icon: <Mouth size={12} />, unread: false, count: chat.whispers.unread },
       ]}
       channel={chat.channel}
       onChannel={chat.setChannel}

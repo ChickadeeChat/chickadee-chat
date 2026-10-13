@@ -10,7 +10,6 @@ import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { useSetting } from '../hooks/useSetting';
 import { userColor } from '../lib/userColors';
-import { RoomIcon } from './RoomIcon';
 import { SidePanel } from './SidePanel';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
 import { ChatComposer, type ComposerSoundboard } from './chat/ChatComposer';
@@ -52,9 +51,9 @@ interface ChatPanelProps {
   /** Stable userId of the Space Owner (gold crown), or null. */
   ownerUserId?: string | null;
   /** Given only in a room, where the Space channel sits beside the room's. */
-  /** `icon` is a room icon name, drawn before the label. */
+  /** `icon` is a 12px glyph drawn before the label, and alone on a narrow tab. */
   /** `count` is a numeric badge, for what the dot cannot say (Whispers). */
-  tabs?: { value: ChatChannel; label: string; icon?: string; unread: boolean; count?: number }[];
+  tabs?: { value: ChatChannel; label: string; icon?: React.ReactNode; unread: boolean; count?: number }[];
   channel?: ChatChannel;
   onChannel?: (channel: ChatChannel) => void;
   /** Under the tabs. */
@@ -441,9 +440,10 @@ export function ChatPanel({
                 role="tab"
                 aria-selected={channel === t.value}
                 className={`chat-tab${channel === t.value ? ' chat-tab--active' : ''}`}
+                title={t.label}
                 onClick={() => onChannel(t.value)}
               >
-                {t.icon && <RoomIcon name={t.icon} size={12} className="chat-tab__icon" />}
+                {t.icon && <span className="chat-tab__icon">{t.icon}</span>}
                 <span className="chat-tab__label">{t.label}</span>
                 {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
                 {!!t.count && <span className="chat-tab__count">{t.count}</span>}

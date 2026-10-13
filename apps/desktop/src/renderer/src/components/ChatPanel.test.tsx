@@ -7,7 +7,7 @@ import { writeSettings } from '../lib/settings';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatRowActions } from './chat/ChatMessageRow';
 import { ChatPanel } from './ChatPanel';
-import { ROOM_ICONS } from './RoomIcon';
+import { ROOM_ICONS, RoomIcon } from './RoomIcon';
 
 // The row behind the real one's default shallow memo, so a render here is a row
 // the panel handed a changed prop.
@@ -130,7 +130,7 @@ describe('ChatPanel rows', () => {
 describe('ChatPanel channel tabs', () => {
   const tabs = [
     { value: 'space' as const, label: 'Space', unread: false },
-    { value: 'room' as const, label: 'general', icon: ROOM_ICONS[0], unread: true },
+    { value: 'room' as const, label: 'general', icon: <RoomIcon name={ROOM_ICONS[0]!} size={12} />, unread: true },
   ];
   const withTabs = (onChannel = vi.fn()) => (
     <ChatPanel

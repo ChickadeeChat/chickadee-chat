@@ -3896,7 +3896,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-1);
 }
 
+/* The soundboard bank chip's look; each tab is its own container, so it turns icon-only at any tab count. */
 .chat-tab {
+  container: chat-tab / inline-size;
   flex: 1;
   min-width: 0;
   /* Flex, not inline: vertical-align centres the icon on the x-height, a pixel low. */
@@ -3906,19 +3908,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: var(--h-2);
   padding: 0 var(--s-2);
   border-radius: var(--r-1);
-  color: var(--dim);
+  background: var(--panel);
+  color: var(--text);
   font-size: var(--fs-1);
   /* One weight in both states, so switching never shifts the label. */
   font-weight: var(--fw-1);
 }
 
-.chat-tab:hover,
-.chat-tab--active {
-  color: var(--text);
-}
-
 .chat-tab:hover:not(.chat-tab--active) {
-  background: var(--veil-1);
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
 
 .chat-tab--active {
@@ -3934,7 +3932,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .chat-tab__icon {
   flex: none;
+  display: flex;
   margin-right: var(--s-1);
+}
+
+/* Content box: under 48px the label would show three letters at most. */
+@container chat-tab (max-width: 47px) {
+  .chat-tab__label {
+    display: none;
+  }
+
+  .chat-tab__icon {
+    margin-right: 0;
+  }
 }
 
 /* Static: unread is state, not an event. */
@@ -5481,7 +5491,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Off deliberately gets no red: it is the resting state of most chips at once, and a row of red
    reads as broken rather than as off.
-   A .chat-tab's hover veil, flattened onto the pill's own --panel. */
+   .chat-tab shares this hover. */
 .soundboard-panel__bank:hover {
   background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
