@@ -1891,8 +1891,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 15px;
-  height: 15px;
+  /* Even, so centring it in an even box (the 32px tab) lands on a whole pixel instead of snapping the digit 1px high. */
+  min-width: 16px;
+  height: 16px;
   padding: 0 3px;
   border-radius: var(--r-1);
   background: var(--orange);
