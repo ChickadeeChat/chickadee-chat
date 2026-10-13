@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { writeSettings } from '../../lib/settings';
+import { clearDraft } from '../../lib/chatDrafts';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { ChatComposer } from './ChatComposer';
 
@@ -24,7 +25,7 @@ const onSend = vi.fn();
 const onWhisper = vi.fn();
 let lastTo: string[] = [];
 
-function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false, roomOnly = false }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean }) {
+function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1' }: { initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   return (
@@ -38,6 +39,7 @@ function Harness({ initial = [], lastMembers = [], pool = candidates, disabled =
       replyToName=""
       replyToText=""
       onCancelReply={vi.fn()}
+      draftKey={draftKey}
       whisper={{ to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper }}
     />
   );
@@ -55,7 +57,31 @@ beforeEach(() => {
   onSend.mockClear();
   onWhisper.mockClear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  clearDraft('k1');
+  clearDraft('k2');
+});
+
+describe('ChatComposer drafts', () => {
+  it('restores the text after a remount, per key, and a send clears it', () => {
+    const { unmount } = render(<Harness />);
+    type('half typed');
+    unmount();
+    const second = render(<Harness />);
+    expect(input().value).toBe('half typed');
+    second.unmount();
+    render(<Harness draftKey="k2" />);
+    expect(input().value).toBe('');
+    cleanup();
+    render(<Harness />);
+    enter();
+    expect(onSend).toHaveBeenCalledWith('half typed', undefined, undefined);
+    cleanup();
+    render(<Harness />);
+    expect(input().value).toBe('');
+  });
+});
 
 describe('ChatComposer whispers', () => {
   it('sends openly while nobody is picked, with no To row taking space', () => {

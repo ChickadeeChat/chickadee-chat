@@ -16,6 +16,7 @@ import { WhisperToRow } from './WhisperToRow';
 import { ComposerPlusMenu } from './ComposerPlusMenu';
 import { ChatStrip } from './ChatStrip';
 import { keyAcceptedLeft } from '../../lib/spaceKey';
+import { clearDraft, readDraft, writeDraft } from '../../lib/chatDrafts';
 
 /** Present only on a Room or Space channel, where a message can be whispered instead. */
 export interface ComposerWhisper {
@@ -53,6 +54,8 @@ interface ChatComposerProps {
   /** Replaces the default input text, enabled or disabled. */
   placeholder?: string;
   whisper?: ComposerWhisper;
+  /** Where the unsent text and staged images are kept across remounts. */
+  draftKey: string;
 }
 
 /**
@@ -74,12 +77,17 @@ export function ChatComposer({
   onCancelReply,
   placeholder,
   whisper,
+  draftKey,
 }: ChatComposerProps): React.JSX.Element {
   // With chat off the To row is hidden and nothing whispers.
   const w = disabled ? undefined : whisper;
   const to = w?.to ?? NO_RECIPIENTS;
   const toNames = to.map((id) => w?.candidates.find((c) => c.userId === id)?.name ?? 'Someone').join(', ');
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => readDraft(draftKey).text);
+  const setText = (text: string): void => {
+    setInput(text);
+    writeDraft(draftKey, { text });
+  };
   // A pure read, not a consumed flag, so StrictMode's double initializer agrees with itself.
   const [keyAccepted, setKeyAccepted] = useState(() => keyAcceptedLeft() > 0);
   useEffect(() => {
@@ -87,7 +95,16 @@ export function ChatComposer({
     const timer = setTimeout(() => setKeyAccepted(false), keyAcceptedLeft());
     return () => clearTimeout(timer);
   }, [keyAccepted]);
-  const [attachments, setAttachments] = useState<ChatImageMeta[]>([]);
+  const [attachments, setAttachments] = useState(() => readDraft(draftKey).attachments);
+  const updateAttachments = useCallback(
+    (fn: (prev: ChatImageMeta[]) => ChatImageMeta[]): void =>
+      setAttachments((prev) => {
+        const next = fn(prev);
+        if (next !== prev) writeDraft(draftKey, { attachments: next });
+        return next;
+      }),
+    [draftKey],
+  );
   const [triggerEmoji, setTriggerEmoji] = useState('😊');
   const [chatSpellCheck] = useSetting('chatSpellCheck');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -144,7 +161,7 @@ export function ChatComposer({
       }
       w.onToChange(members);
       if (!text) {
-        setInput('');
+        setText('');
         setMention(null);
         return;
       }
@@ -162,6 +179,7 @@ export function ChatComposer({
     }
     setInput('');
     setAttachments([]);
+    clearDraft(draftKey);
     setMention(null);
     onCancelReply();
   }
@@ -177,14 +195,14 @@ export function ChatComposer({
           showToast(result.error);
           continue;
         }
-        setAttachments((prev) =>
+        updateAttachments((prev) =>
           prev.length >= MAX_CHAT_IMAGE_ATTACHMENTS || prev.some((a) => a.hash === result.image.hash)
             ? prev
             : [...prev, result.image],
         );
       }
     },
-    [],
+    [updateAttachments],
   );
 
   attachRef.current = imagesEnabled ? (files) => void attachFiles(files) : null;
@@ -229,13 +247,13 @@ export function ChatComposer({
     if (mention.whisper) {
       const hit = slashPool().find((c) => c.name === name);
       if (hit) w!.onToChange(addRecipient(hit.userId));
-      setInput('');
+      setText('');
       setMention(null);
       return;
     }
     const caret = el.selectionStart ?? el.value.length;
     const next = applyMention(el.value, mention.start, caret, name);
-    setInput(next.text);
+    setText(next.text);
     setMention(null);
     setTimeout(() => {
       el.focus();
@@ -246,11 +264,11 @@ export function ChatComposer({
   function insertEmoji(emoji: string): void {
     const el = textareaRef.current;
     if (!el) {
-      setInput((prev) => insertIntoDraft(prev, prev.length, prev.length, emoji).text);
+      setText(insertIntoDraft(input, input.length, input.length, emoji).text);
       return;
     }
     const next = insertIntoDraft(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, emoji);
-    setInput(next.text);
+    setText(next.text);
 
     // Put focus back and place the cursor after the inserted emoji.
     setTimeout(() => {
@@ -321,7 +339,7 @@ export function ChatComposer({
               <button
                 type="button"
                 className="icon-btn icon-btn--sm"
-                onClick={() => setAttachments((prev) => prev.filter((a) => a.hash !== image.hash))}
+                onClick={() => updateAttachments((prev) => prev.filter((a) => a.hash !== image.hash))}
                 aria-label="Remove image"
               >
                 <X size={11} />
@@ -384,11 +402,11 @@ export function ChatComposer({
             const reply = w && /^\/r$/i.test(e.target.value) ? replyMembers() : [];
             if (reply.length > 0) {
               w!.onToChange(reply);
-              setInput('');
+              setText('');
               setMention(null);
               return;
             }
-            setInput(e.target.value);
+            setText(e.target.value);
             syncMention(e.target.value, e.target.selectionStart ?? e.target.value.length);
           }}
           onKeyDown={onKeyDown}

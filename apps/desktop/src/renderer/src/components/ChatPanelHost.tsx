@@ -7,7 +7,7 @@ import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { composerState } from '../lib/composerState';
 import { store } from '../lib/settings';
-import { threadMembers } from '../lib/whisper';
+import { threadMembers, whisperLogKey } from '../lib/whisper';
 import { ChatPanel } from './ChatPanel';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './chat/WhispersHome';
 
@@ -134,6 +134,7 @@ export function ChatPanelHost({
       selfName={displayName}
       memberNames={chatMemberNames}
       roomId={chat.channel === 'space' ? SPACE_CHAT_KEY : currentRoomId}
+      draftKey={`${space.id}:${chat.channel === 'space' ? SPACE_CHAT_KEY : chat.channel === 'room' ? currentRoomId : whisperLogKey(openThread ?? '')}`}
       ownerUserId={ownerUserId}
       tabs={[
         ...(!room || !space.spaceChatOff
