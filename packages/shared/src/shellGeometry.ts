@@ -72,8 +72,10 @@ export function sidebarCapFor(windowWidth: number): number {
   return Math.max(SIDEBAR_BASE_WIDTH, windowWidth - (NORMAL_MIN_WIDTH - SIDEBAR_BASE_WIDTH));
 }
 
-/** The in-room control bar at its fullest: 8 squares and 7 gaps inside the bar's two insets (styles.css .control-bar). */
-export const BAR_MIN_WIDTH = 8 * BAR_BUTTON_SIZE + 7 * BAR_BUTTON_GAP + 2 * PANEL_GUTTER_PX;
+/** The in-room control bar with `squares` icon squares (the profile is one): squares and gaps inside the bar's two insets (styles.css .control-bar). */
+export function barWidthFor(squares: number): number {
+  return squares * BAR_BUTTON_SIZE + (squares - 1) * BAR_BUTTON_GAP + 2 * PANEL_GUTTER_PX;
+}
 
 export type PanelId = 'chat' | 'soundboard';
 

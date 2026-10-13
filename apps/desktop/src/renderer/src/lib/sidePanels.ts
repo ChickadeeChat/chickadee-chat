@@ -28,7 +28,6 @@
  */
 
 import {
-  BAR_MIN_WIDTH,
   MIN_ROOM_WIDTH,
   PANEL_DEFAULT_WIDTH,
   PANEL_GUTTER_PX,
@@ -38,6 +37,7 @@ import {
   SIDEBAR_MAX_SCALE,
   SIDEBAR_MINI_WIDTH,
   SOUNDBOARD_MIN_WIDTH,
+  barWidthFor,
   plainDockWidth,
   sidebarCapFor,
   sidebarWidthFor,
@@ -47,12 +47,13 @@ import {
 import { visibleColumns, type VisibleColumn } from './bentoLayout';
 
 /** The bar spans the sidebar and the room, so a narrow sidebar leaves the room the rest of it. */
-export function roomFloorFor(sidebarWidth: number): number {
-  return Math.max(MIN_ROOM_WIDTH, barNeedFor(sidebarWidth));
+export function roomFloorFor(sidebarWidth: number, reactButton: boolean): number {
+  return Math.max(MIN_ROOM_WIDTH, barNeedFor(sidebarWidth, reactButton));
 }
 
-/** What the control bar needs of the room beside this sidebar. */
-const barNeedFor = (sidebarWidth: number): number => BAR_MIN_WIDTH - sidebarWidth - PANEL_GUTTER_PX;
+/** What the control bar needs of the room beside this sidebar: 7 squares (profile, mic, deafen, settings, input mode, video, Leave) plus React when shown; ControlBar.tsx is the list. */
+const barNeedFor = (sidebarWidth: number, reactButton: boolean): number =>
+  barWidthFor(reactButton ? 8 : 7) - sidebarWidth - PANEL_GUTTER_PX;
 
 /** Chat's floor scales with its text; `chatFontSize` comes from a setting, so it may be anything. */
 export function panelFloor(id: PanelId, chatFontSize: number): number {
@@ -157,6 +158,8 @@ export interface LayoutInput {
   soundboardWidth: number;
   sidebarScale: number;
   sidebarMini: boolean;
+  /** The control bar shows its React button, one more square the room beside the rail must leave room for. */
+  reactButton: boolean;
   /** CSS px; caps the full-view sidebar. */
   windowWidth: number;
   chatFontSize: number;
@@ -205,7 +208,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   const stored = sidebarWidthFor(input.sidebarScale, rail);
   // The dock window follows the sidebar, so only full view caps it; the stored scale is never written by the cap.
   const sidebarWidth = rail || input.compact ? stored : Math.min(stored, sidebarCapFor(input.windowWidth));
-  const roomFloor = roomFloorFor(sidebarWidth);
+  const roomFloor = roomFloorFor(sidebarWidth, input.reactButton);
   const fits = (cols: VisibleColumn[]): number =>
     roomWidthFor(input.windowWidth, sidebarWidth, cols.reduce((sum, c) => sum + columnFloor(c, input.chatFontSize) + PANEL_GUTTER_PX, 0));
   const beside = !input.compact && !stageChat;
@@ -226,7 +229,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
     // Equal halves with the stage, but the stage never below what the control bar spanning sidebar and stage needs.
     const short = roomFloor - fits(columns);
     if (short > 0) {
-      roomGive = Math.max(0, Math.min(short / 2, roomFloor - barNeedFor(sidebarWidth)));
+      roomGive = Math.max(0, Math.min(short / 2, roomFloor - barNeedFor(sidebarWidth, input.reactButton)));
       min[columns[0].owner] -= short - roomGive;
     }
   }

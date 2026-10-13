@@ -51,6 +51,7 @@ const BASE: LayoutInput = {
   soundboardWidth: PANEL_DEFAULT_WIDTH,
   sidebarScale: 1,
   sidebarMini: false,
+  reactButton: true,
   windowWidth: 1400,
   chatFontSize: 14,
   front: null,
@@ -300,6 +301,13 @@ describe('narrow windows', () => {
     expect(l.frames.chat.min).toBeCloseTo(308, 0);
   });
 
+  // 760 - 64 - 24 - (240 + 8) - (112 + 8) = 304: the room exactly at the 7-square floor, under the 8-square one.
+  it('keeps two columns beside the rail only while the React button is hidden', () => {
+    const rail = { ...both, sidebarMini: true, windowWidth: 760 };
+    expect(computeLayout({ ...rail, reactButton: false }).columns).toHaveLength(2);
+    expect(computeLayout({ ...rail, reactButton: true }).columns).toMatchObject([{ type: 'tabs', auto: true }]);
+  });
+
   it('leaves min at the floor when everything fits', () => {
     const l = computeLayout({ ...BASE, chatOpen: true });
     expect(l.frames.chat.min).toBe(l.frames.chat.floor);
@@ -351,9 +359,12 @@ describe('roomWidthFor', () => {
 
 describe('roomFloorFor', () => {
   it('is the plain floor beside the full sidebar and grows to fit the bar beside the rail', () => {
-    expect(roomFloorFor(SIDEBAR_BASE_WIDTH)).toBe(MIN_ROOM_WIDTH);
-    expect(roomFloorFor(SIDEBAR_MINI_WIDTH)).toBe(356);
+    expect(roomFloorFor(SIDEBAR_BASE_WIDTH, true)).toBe(MIN_ROOM_WIDTH);
+    expect(roomFloorFor(SIDEBAR_BASE_WIDTH, false)).toBe(MIN_ROOM_WIDTH);
+    expect(roomFloorFor(SIDEBAR_MINI_WIDTH, true)).toBe(356);
+    expect(roomFloorFor(SIDEBAR_MINI_WIDTH, false)).toBe(304);
     expect(computeLayout({ ...BASE, sidebarMini: true }).roomFloor).toBe(356);
+    expect(computeLayout({ ...BASE, sidebarMini: true, reactButton: false }).roomFloor).toBe(304);
     expect(computeLayout(BASE).roomFloor).toBe(MIN_ROOM_WIDTH);
   });
 });

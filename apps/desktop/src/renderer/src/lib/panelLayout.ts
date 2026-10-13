@@ -54,6 +54,8 @@ const INPUTS = [
   'sidebarWidthScale',
   'sidebarMini',
   'chatFontSize',
+  'reactionsEnabled',
+  'reactionsButtonEnabled',
 ] as const;
 
 /** Settings a drag has changed but not yet saved. */
@@ -92,6 +94,7 @@ function readInput(): LayoutInput {
     soundboardWidth: draft.soundboardPanelWidth ?? readSetting('soundboardPanelWidth'),
     sidebarScale: draft.sidebarWidthScale ?? readSetting('sidebarWidthScale'),
     sidebarMini: draft.sidebarMini ?? readSetting('sidebarMini'),
+    reactButton: readSetting('reactionsEnabled') && readSetting('reactionsButtonEnabled'),
     windowWidth: window.innerWidth,
     chatFontSize: readSetting('chatFontSize'),
     front,
