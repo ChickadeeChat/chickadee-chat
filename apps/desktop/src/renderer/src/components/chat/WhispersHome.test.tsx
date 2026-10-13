@@ -33,13 +33,14 @@ const thread = (members: string[], messages: ChatMessage[], unread = 0): Whisper
 const setOpenThread = vi.fn();
 const deleteThread = vi.fn();
 const closeThread = vi.fn();
-const home = (threads: WhisperThread[], candidates: WhisperCandidate[] = []) => (
+const home = (threads: WhisperThread[], candidates: WhisperCandidate[] = [], query = '') => (
   <WhispersHome
     whispers={{ threads, setOpenThread, deleteThread, closeThread }}
     spaceId={SPACE}
     selfUserId={SELF}
     identities={identities}
     candidates={candidates}
+    query={query}
   />
 );
 
@@ -130,6 +131,43 @@ describe('WhispersHome list', () => {
     expect(container.querySelector('.whisper-row')).toBeNull();
     rerender(home([{ ...t, messages: [...t.messages, msg({ id: 'n', at: 6 })] }]));
     expect(container.querySelector('.whisper-row')).toBeTruthy();
+  });
+});
+
+describe('WhispersHome search', () => {
+  const closedAda = () => {
+    const t = thread(['u-ada'], [msg({ id: 'a1', text: 'see you at the Lighthouse', at: 5 })]);
+    writeSettings({ whisperThreadPrefs: { [threadPrefKey(SPACE, t.key)]: { closedAt: 5 } } });
+    return t;
+  };
+
+  it('lists a closed thread whose line matches, with the line highlighted, and opens at it', () => {
+    const t = closedAda();
+    const { container } = render(home([t], [], 'lighthouse'));
+    const row = container.querySelector('.whisper-row')!;
+    expect(row.querySelector('mark.chat-msg__hl')?.textContent).toBe('Lighthouse');
+    expect(row.querySelector('.whisper-row__last')?.textContent).toBe('Ada: see you at the Lighthouse');
+    fireEvent.click(row);
+    expect(setOpenThread).toHaveBeenCalledWith(t.key, 'a1');
+  });
+
+  it('opens a name-only match without a reveal', () => {
+    const t = thread(['u-bo'], [msg({ userId: 'u-bo', senderName: 'Bo', text: 'hello' })]);
+    const { container } = render(home([t], [], 'bo'));
+    expect(container.querySelector('mark')).toBeNull();
+    fireEvent.click(container.querySelector('.whisper-row')!);
+    expect(setOpenThread).toHaveBeenCalledWith(t.key);
+  });
+
+  it('says so when nothing matches', () => {
+    render(home([thread(['u-ada'], [msg({})])], [], 'zzzz'));
+    expect(screen.getByText('No whispers match that search.')).toBeTruthy();
+  });
+
+  it('shows the normal list for a blank query, closed threads hidden', () => {
+    const { container } = render(home([closedAda()], [], '   '));
+    expect(container.querySelector('.whisper-row')).toBeNull();
+    expect(screen.getByText('No whispers yet')).toBeTruthy();
   });
 });
 

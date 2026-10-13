@@ -169,6 +169,83 @@ describe('ChatPanel channel tabs', () => {
   });
 });
 
+describe('ChatPanel header', () => {
+  const tabs = [
+    { value: 'space' as const, label: 'Space', unread: false },
+    { value: 'room' as const, label: 'general', unread: false },
+  ];
+  const withHeader = (extra: Partial<React.ComponentProps<typeof ChatPanel>> = {}) => (
+    <ChatPanel
+      {...handlers}
+      messages={log}
+      composer={OPEN}
+      imageStateFor={() => 'ready'}
+      identities={identities}
+      selfName="Me"
+      memberNames={memberNames}
+      roomId="lobby"
+      draftKey="test"
+      onClear={() => {}}
+      tabs={tabs}
+      channel="space"
+      onChannel={() => {}}
+      {...extra}
+    />
+  );
+
+  it('unfolds the search over the tabs and folds it back on close', () => {
+    const { container } = render(withHeader());
+    fireEvent.click(screen.getByLabelText('Search and settings'));
+    expect(container.querySelector('.chat-panel__tabs')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('.panel-search .search-field__input'));
+    fireEvent.click(screen.getByLabelText('Close search'));
+    expect(container.querySelector('.chat-panel__tabs')).not.toBeNull();
+  });
+
+  it('folds back on one Escape, clearing the query', () => {
+    const { container } = render(withHeader());
+    fireEvent.click(screen.getByLabelText('Search and settings'));
+    const input = container.querySelector<HTMLInputElement>('.panel-search .search-field__input')!;
+    fireEvent.change(input, { target: { value: 'ada' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(container.querySelector('.panel-search')).toBeNull();
+    expect(container.querySelector('.chat-panel__tabs')).not.toBeNull();
+    fireEvent.click(screen.getByLabelText('Search and settings'));
+    expect(container.querySelector<HTMLInputElement>('.panel-search .search-field__input')!.value).toBe('');
+  });
+
+  it('counts matches as n/m, and 0/0 for none', () => {
+    const { container } = render(withHeader());
+    fireEvent.click(screen.getByLabelText('Search and settings'));
+    const input = container.querySelector<HTMLInputElement>('.panel-search .search-field__input')!;
+    fireEvent.change(input, { target: { value: 'ada' } });
+    expect(container.querySelector('.panel-search__count')!.textContent).toBe('1/2');
+    fireEvent.change(input, { target: { value: 'zzzz-no-such-text' } });
+    expect(container.querySelector('.panel-search__count')!.textContent).toBe('0/0');
+  });
+
+  it('opens chat settings from the cog inside the search bar', () => {
+    const onOpenSettings = vi.fn();
+    render(withHeader({ onOpenSettings }));
+    fireEvent.click(screen.getByLabelText('Search and settings'));
+    fireEvent.click(screen.getByLabelText('Chat settings'));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('searches a body by query: opens a whispers field, passes the query, folds back', () => {
+    const body = vi.fn((q: string) => <div data-testid="body">{q}</div>);
+    const { container } = render(withHeader({ body }));
+    fireEvent.click(screen.getByLabelText('Search and settings'));
+    const input = container.querySelector<HTMLInputElement>('.panel-search .search-field__input')!;
+    expect(input.placeholder).toBe('Search whispers…');
+    fireEvent.change(input, { target: { value: 'ada' } });
+    expect(screen.getByTestId('body').textContent).toBe('ada');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(container.querySelector('.panel-search')).toBeNull();
+    expect(screen.getByTestId('body').textContent).toBe('');
+  });
+});
+
 describe('ChatPanel settings', () => {
   it('takes its type scale, avatars and image switch from the settings', () => {
     writeSettings({ chatFontSize: 17, chatShowAvatars: false, chatImageDownload: 'off' });
@@ -240,7 +317,7 @@ describe('ChatPanel whispers', () => {
         channel="whispers"
         onChannel={vi.fn()}
         header={<div data-testid="head" />}
-        body={<div data-testid="body" />}
+        body={() => <div data-testid="body" />}
       />,
     );
     expect(container.querySelector('.chat-tab__count')?.textContent).toBe('3');

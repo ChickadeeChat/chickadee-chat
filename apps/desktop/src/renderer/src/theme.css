@@ -346,6 +346,8 @@ input:is([type='checkbox'], [type='range'], [type='color'], [type='file']):focus
   --motion-pop-y: 7px;
   --motion-pop-s: 0.97;
   --motion-flash-s: 1.35;
+  --motion-unfold-s: 0.6;
+  --motion-morph-dur: var(--dur-1);
 }
 
 /* Reduced does NOT mean motionless: the reaction still climbs (that IS the
@@ -361,6 +363,8 @@ input:is([type='checkbox'], [type='range'], [type='color'], [type='file']):focus
   --motion-pop-y: 0px;
   --motion-pop-s: 1;
   --motion-flash-s: 1;
+  --motion-unfold-s: 1;
+  --motion-morph-dur: 0s;
 }
 
 /* ── Animations ───────────────────────────────────────────── */
@@ -479,6 +483,18 @@ input:is([type='checkbox'], [type='range'], [type='color'], [type='file']):focus
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes unfoldX {
+  from {
+    opacity: 0;
+    transform: scaleX(var(--motion-unfold-s));
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleX(1);
   }
 }
 

@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, GripVertical, Music, Search, Settings, X } from 'lucide-react';
+import { ChevronDown, Music } from 'lucide-react';
 import { groupShareState } from '@chickadee/shared';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
 import { useSoundboardBindings } from '../hooks/useSoundboardBindings';
@@ -19,6 +19,8 @@ import { positionKeysByHash } from '../lib/soundboardPositions';
 import { BOARD_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { SidePanel } from './SidePanel';
+import { PanelHead } from './PanelHead';
+import { PanelSearch } from './PanelSearch';
 import { MusicOff } from './MusicOff';
 import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
@@ -94,8 +96,14 @@ export function SoundboardPanel({
   const [hiddenSections, setHiddenSections] = useSetting('soundboardHiddenSections');
   const restUntil = useSoundboardRests(subscribeRests);
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   // Read here rather than passed down, exactly like hiddenSections above.
   const [mutedUsers] = useSetting('soundboardMutedUsers');
+
+  function closeSearch(): void {
+    setSearchOpen(false);
+    setQuery('');
+  }
 
   function toggleSection(hideKey: string): void {
     setHiddenSections(
@@ -126,16 +134,11 @@ export function SoundboardPanel({
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
-  // Only worth a search box once there's enough to hunt through. Deliberately
-  // NOT autofocused: the popover grabbed focus because it was a transient menu,
-  // but a persistent panel stealing the caret on every mount is just wrong.
-  const showSearch = allSections.reduce((n, s) => n + s.tiles.length, 0) > 12;
-
   // Only groups holding something: an empty one has nothing to switch on.
   // Below two there is nothing to arrange, so the row is hidden entirely rather
-  // than shown with one inert chip — the "earn your space" rule the search field
-  // follows. State comes from the same groupShareState the sounds manager
-  // reads, so the two controls can never disagree about what a group is.
+  // than shown with one inert chip. State comes from the same groupShareState
+  // the sounds manager reads, so the two controls can never disagree about what
+  // a group is.
   const banks = useMemo(
     () =>
       ownGroups
@@ -157,94 +160,52 @@ export function SoundboardPanel({
       embedded={embedded}
       className={`soundboard-panel${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}`}
     >
-      {showBanks && (
-        <div className="soundboard-panel__banks-wrap edge-fade edge-fade--x">
-          <div ref={banksRef} className="soundboard-panel__banks edge-fade__scroll" role="group" aria-label="Sound banks">
-            {banks.map((bank) => {
-              const turnsOn = groupToggleTurnsOn(bank.state);
-              const groupKey = groupHotkeys[bank.id];
-              return (
-                <button
-                  key={bank.id}
-                  type="button"
-                  className={`seg-btn soundboard-panel__bank${bank.state === 'none' ? '' : ` seg-btn--soundboard-${bank.state === 'all' ? 'active' : 'partial'}`}`}
-                  aria-pressed={!turnsOn}
-                  title={`${turnsOn ? 'Activate' : 'Deactivate'} "${bank.name}"${groupKey ? ` (${groupKey})` : ''}`}
-                  onClick={() => toggleGroup(bank.id)}
-                >
-                  {bank.name}
-                </button>
-              );
-            })}
+      <PanelHead
+        panel="soundboard"
+        onStartDrag={onStartDrag}
+        onOpenSettings={onOpenSettings}
+        onOpenSearch={() => setSearchOpen(true)}
+        onCloseSearch={closeSearch}
+        search={
+          searchOpen ? (
+            <PanelSearch
+              placeholder="Search sounds…"
+              query={query}
+              onChangeQuery={setQuery}
+              onClose={closeSearch}
+            />
+          ) : null
+        }
+      >
+        {showBanks && (
+          <div className="soundboard-panel__banks-wrap edge-fade edge-fade--x">
+            <div ref={banksRef} className="soundboard-panel__banks edge-fade__scroll" role="group" aria-label="Sound banks">
+              {banks.map((bank) => {
+                const turnsOn = groupToggleTurnsOn(bank.state);
+                const groupKey = groupHotkeys[bank.id];
+                return (
+                  <button
+                    key={bank.id}
+                    type="button"
+                    className={`seg-btn soundboard-panel__bank${bank.state === 'none' ? '' : ` seg-btn--soundboard-${bank.state === 'all' ? 'active' : 'partial'}`}`}
+                    aria-pressed={!turnsOn}
+                    title={`${turnsOn ? 'Activate' : 'Deactivate'} "${bank.name}"${groupKey ? ` (${groupKey})` : ''}`}
+                    onClick={() => toggleGroup(bank.id)}
+                  >
+                    {bank.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </PanelHead>
 
       {block !== null && (
         <div className="soundboard-panel__notice" role="status">
           {block === 'room-off'
             ? 'The soundboard is switched off for this room.'
             : 'A moderator has muted your soundboard in this room.'}
-        </div>
-      )}
-
-      {(showSearch || onOpenSettings || onStartDrag) && (
-        <div className="soundboard-panel__search-row" onPointerDown={onStartDrag}>
-          {showSearch ? (
-            <div className="search-field__wrap soundboard-panel__search-field">
-              <Search size={12} className="search-field__icon" />
-              <input
-                type="text"
-                className="search-field__input"
-                placeholder="Search sounds…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  // stopPropagation is load-bearing: without it Escape reaches the
-                  // window-level listeners and drops out of fill-screen instead of
-                  // just clearing the box.
-                  if (e.key === 'Escape' && query) {
-                    e.stopPropagation();
-                    setQuery('');
-                  }
-                }}
-              />
-              {query && (
-                <button
-                  className="search-field__clear"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setQuery('')}
-                  aria-label="Clear search"
-                >
-                  <X size={10} />
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="soundboard-panel__search-field" />
-          )}
-          {onOpenSettings && (
-            <button
-              type="button"
-              className="soundboard-panel__settings-btn"
-              onClick={onOpenSettings}
-              title="Soundboard settings"
-              aria-label="Soundboard settings"
-            >
-              <Settings size={14} />
-            </button>
-          )}
-          {onStartDrag && (
-            <button
-              type="button"
-              className="bento-drag-handle"
-              title="Drag to snap or tile panel"
-              aria-label="Drag to snap or tile panel"
-              onPointerDown={onStartDrag}
-            >
-              <GripVertical size={13} />
-            </button>
-          )}
         </div>
       )}
 

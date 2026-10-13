@@ -33,6 +33,29 @@ export function matchChatMessages<T extends SearchableMessage>(
   return hits;
 }
 
+/** Threads with a line's text (hitId = the newest such line) or a name containing the query, in input order; names alone give a null hitId. */
+export function matchThreads<T extends { messages: readonly { id: string; text: string }[] }>(
+  threads: readonly T[],
+  query: string,
+  namesOf: (thread: T) => string,
+): { thread: T; hitId: string | null }[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const out: { thread: T; hitId: string | null }[] = [];
+  for (const thread of threads) {
+    const hit = thread.messages.findLast((m) => m.text.toLowerCase().includes(q));
+    if (hit) out.push({ thread, hitId: hit.id });
+    else if (namesOf(thread).toLowerCase().includes(q)) out.push({ thread, hitId: null });
+  }
+  return out;
+}
+
+/** Trims a long line to start just before the first match, so the match is not lost to the row's end ellipsis. */
+export function snippetAround(text: string, query: string, lead = 16): string {
+  const index = text.toLowerCase().indexOf(query.trim().toLowerCase());
+  return index > lead ? '…' + text.slice(index - lead) : text;
+}
+
 /**
  * Step through hits, wrapping at both ends. Returns the new index, or -1 when
  * there's nothing to step through.

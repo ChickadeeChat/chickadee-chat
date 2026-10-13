@@ -830,6 +830,7 @@ export function App(): React.JSX.Element {
             soundboard={soundboard}
             embedded={embedded}
             onStartDrag={(e) => startBentoDrag('chat', e)}
+            onOpenSettings={() => openSettings('chat')}
           />
         );
       case 'soundboard':

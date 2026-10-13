@@ -26,6 +26,7 @@ interface ChatPanelHostProps {
   soundboard: Soundboard;
   embedded: boolean;
   onStartDrag: (e: React.PointerEvent) => void;
+  onOpenSettings: () => void;
 }
 
 /** The chat side panel, composed from the chat hook and the active Space and room. */
@@ -38,6 +39,7 @@ export function ChatPanelHost({
   soundboard,
   embedded,
   onStartDrag,
+  onOpenSettings,
 }: ChatPanelHostProps): React.JSX.Element | null {
   const [displayName] = useSetting('displayName');
   const [spaces] = useSetting('spaces');
@@ -116,6 +118,7 @@ export function ChatPanelHost({
       key={chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel}
       embedded={embedded}
       onStartDrag={onStartDrag}
+      onOpenSettings={onOpenSettings}
       messages={chat.channel === 'whispers' ? threadMessages : chat[chat.channel].messages}
       onSend={
         openThread
@@ -135,15 +138,18 @@ export function ChatPanelHost({
         ) : undefined
       }
       body={
-        chat.channel === 'whispers' && !openThread ? (
-          <WhispersHome
-            whispers={chat.whispers}
-            spaceId={space.id}
-            selfUserId={userId}
-            identities={chatIdentities}
-            candidates={whisperCandidates}
-          />
-        ) : undefined
+        chat.channel === 'whispers' && !openThread
+          ? (query) => (
+              <WhispersHome
+                whispers={chat.whispers}
+                spaceId={space.id}
+                selfUserId={userId}
+                identities={chatIdentities}
+                candidates={whisperCandidates}
+                query={query}
+              />
+            )
+          : undefined
       }
       revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
       onOpenWhisper={openWhisper}

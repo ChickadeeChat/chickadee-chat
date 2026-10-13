@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, BellOff, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { MAX_WHISPER_RECIPIENTS, type PersistedSettings } from '@chickadee/shared';
@@ -12,7 +12,9 @@ import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 import { contrastInk, userColor } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
 import { threadKey, threadMembers, threadPrefKey } from '../../lib/whisper';
+import { matchThreads, snippetAround } from '../../lib/chatSearch';
 import { ContextMenu, MenuSwitchItem, contextMenuAnchor } from '../ContextMenu';
+import { withHighlight } from './ChatMessageText';
 
 type Prefs = PersistedSettings['whisperThreadPrefs'];
 type Face = Pick<ChatIdentity, 'name' | 'color' | 'avatarUrl'>;
@@ -142,13 +144,16 @@ interface ThreadRowProps {
   prefs: Prefs;
   spaceId: string;
   renaming: boolean;
+  /** The search's matching line, shown in place of the last message. */
+  hit?: ChatMessage;
+  query: string;
   onOpen: () => void;
   onMenu: (x: number, y: number) => void;
   onRenameDone: () => void;
   onClose: () => void;
 }
 
-function ThreadRow({ thread, identities, prefs, spaceId, renaming, onOpen, onMenu, onRenameDone, onClose }: ThreadRowProps): React.JSX.Element {
+function ThreadRow({ thread, identities, prefs, spaceId, renaming, hit, query, onOpen, onMenu, onRenameDone, onClose }: ThreadRowProps): React.JSX.Element {
   const pref = prefs[threadPrefKey(spaceId, thread.key)];
   const rename = useDraft(pref?.name ?? '', (next) => patchThreadPref(spaceId, thread.key, { name: next }), {
     allowEmpty: true,
@@ -156,7 +161,7 @@ function ThreadRow({ thread, identities, prefs, spaceId, renaming, onOpen, onMen
   });
   const faces = thread.members.map((id) => memberFace(id, thread.messages, identities));
   const names = faces.map((f) => f.name).join(', ');
-  const last = thread.messages[thread.messages.length - 1]!;
+  const last = hit ?? thread.messages[thread.messages.length - 1]!;
   const sender = last.self ? null : memberFace(last.userId, thread.messages, identities);
   return (
     <div
@@ -189,7 +194,7 @@ function ThreadRow({ thread, identities, prefs, spaceId, renaming, onOpen, onMen
           </span>
         )}
         <span className="whisper-row__last">
-          {sender ? <FaceNames faces={[sender]} /> : 'You'}: {last.text || 'Photo'}
+          {sender ? <FaceNames faces={[sender]} /> : 'You'}: {hit ? withHighlight(snippetAround(hit.text, query), query.trim(), hit.id) : last.text || 'Photo'}
         </span>
       </span>
       {pref?.muted && <BellOff size={12} className="whisper-row__muted" aria-label="Muted" />}
@@ -215,17 +220,32 @@ function WhisperList({
   spaceId,
   identities,
   prefs,
+  query,
   onNew,
 }: {
   whispers: Pick<Whispers, 'threads' | 'setOpenThread' | 'deleteThread' | 'closeThread'>;
   spaceId: string;
   identities: Map<string, ChatIdentity>;
   prefs: Prefs;
+  query: string;
   onNew: () => void;
 }): React.JSX.Element {
   const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const shown = whispers.threads.filter((t) => t.messages.at(-1)!.at > (prefs[threadPrefKey(spaceId, t.key)]?.closedAt ?? 0));
+  const searching = query.trim() !== '';
+  // Closing only hides a conversation, so a search finds closed ones too.
+  const found = useMemo(
+    () =>
+      matchThreads(whispers.threads, query, (t) =>
+        [...t.members.map((id) => memberFace(id, t.messages, identities).name), prefs[threadPrefKey(spaceId, t.key)]?.name ?? ''].join('\n'),
+      ),
+    [whispers.threads, query, identities, prefs, spaceId],
+  );
+  const shown = searching
+    ? found
+    : whispers.threads
+        .filter((t) => t.messages.at(-1)!.at > (prefs[threadPrefKey(spaceId, t.key)]?.closedAt ?? 0))
+        .map((thread) => ({ thread, hitId: null }));
   return (
     <div className="edge-fade edge-fade--fill">
       <div className="whispers edge-fade__scroll">
@@ -233,21 +253,26 @@ function WhisperList({
           <Plus size={16} />
           New whisper
         </button>
-        {shown.length === 0 && <p className="chat-panel__empty">No whispers yet</p>}
-        {shown.map((t) => (
-          <ThreadRow
-            key={t.key}
-            thread={t}
-            identities={identities}
-            prefs={prefs}
-            spaceId={spaceId}
-            renaming={renaming === t.key}
-            onOpen={() => whispers.setOpenThread(t.key)}
-            onMenu={(x, y) => setMenu({ key: t.key, x, y })}
-            onRenameDone={() => setRenaming(null)}
-            onClose={() => whispers.closeThread(t.key)}
-          />
-        ))}
+        {shown.length === 0 && <p className="chat-panel__empty">{searching ? 'No whispers match that search.' : 'No whispers yet'}</p>}
+        {shown.map(({ thread: t, hitId }) => {
+          const hit = hitId ? t.messages.find((m) => m.id === hitId) : undefined;
+          return (
+            <ThreadRow
+              key={t.key}
+              thread={t}
+              identities={identities}
+              prefs={prefs}
+              spaceId={spaceId}
+              renaming={renaming === t.key}
+              hit={hit}
+              query={query}
+              onOpen={() => (hit ? whispers.setOpenThread(t.key, hit.id) : whispers.setOpenThread(t.key))}
+              onMenu={(x, y) => setMenu({ key: t.key, x, y })}
+              onRenameDone={() => setRenaming(null)}
+              onClose={() => whispers.closeThread(t.key)}
+            />
+          );
+        })}
         {/* Portaled: the panel is a size container, so a fixed menu inside it hangs from the panel's corner. */}
         {menu &&
           createPortal(
@@ -378,10 +403,12 @@ interface WhispersHomeProps {
   selfUserId: string;
   identities: Map<string, ChatIdentity>;
   candidates: WhisperCandidate[];
+  /** The header search's query; filters the list. */
+  query: string;
 }
 
 /** The Whispers tab with no thread open: the thread list, or the picker for a new one. */
-export function WhispersHome({ whispers, spaceId, selfUserId, identities, candidates }: WhispersHomeProps): React.JSX.Element {
+export function WhispersHome({ whispers, spaceId, selfUserId, identities, candidates, query }: WhispersHomeProps): React.JSX.Element {
   const [picking, setPicking] = useState(false);
   const [prefs] = useSetting('whisperThreadPrefs');
   return picking ? (
@@ -397,6 +424,6 @@ export function WhispersHome({ whispers, spaceId, selfUserId, identities, candid
       }}
     />
   ) : (
-    <WhisperList whispers={whispers} spaceId={spaceId} identities={identities} prefs={prefs} onNew={() => setPicking(true)} />
+    <WhisperList whispers={whispers} spaceId={spaceId} identities={identities} prefs={prefs} query={query} onNew={() => setPicking(true)} />
   );
 }

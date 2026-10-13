@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Profiler } from 'react';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
-import { render, cleanup, fireEvent, act } from '@testing-library/react';
+import { render, cleanup, fireEvent, act, screen } from '@testing-library/react';
 import type { ClientMessage, Peer, ServerMessage, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
 import { subscribeSoundboardLibrary } from '../lib/soundboardLibrary';
 import { resetPresence, writePresence } from '../lib/presence';
@@ -105,43 +105,49 @@ const bobTile = (container: HTMLElement): HTMLButtonElement =>
 describe('SoundboardPanel', () => {
   afterEach(() => act(() => pushLibrary({ clips: [], groups: [] })));
 
-  it('renders settings cog button and calls onOpenSettings on click', () => {
+  it('opens settings from the cog inside the search bar', () => {
     const onOpenSettings = vi.fn();
-    const { container } = render(
-      <SoundboardPanel {...baseProps} onOpenSettings={onOpenSettings} />,
-    );
+    render(<SoundboardPanel {...baseProps} onOpenSettings={onOpenSettings} />);
+    fireEvent.click(screen.getByLabelText('Search and settings'));
 
-    const btn = container.querySelector<HTMLButtonElement>('.soundboard-panel__settings-btn');
-    expect(btn).not.toBeNull();
-    expect(btn?.getAttribute('title')).toBe('Soundboard settings');
-    expect(btn?.getAttribute('aria-label')).toBe('Soundboard settings');
+    const btn = screen.getByLabelText<HTMLButtonElement>('Soundboard settings');
+    expect(btn.getAttribute('title')).toBe('Soundboard settings');
 
-    fireEvent.click(btn!);
+    fireEvent.click(btn);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  it('renders cog button alongside search input when search is shown', () => {
-    // Generate clips so total > 12 to trigger showSearch (10 presets + 5 custom clips)
-    const ownClips: SoundboardLibraryClip[] = Array.from({ length: 5 }, (_, i) => ({
-      hash: `hash-${i}`,
-      name: `Clip ${i}`,
-      durationMs: 1000,
-      sizeBytes: 1024,
-      groupId: 'ungrouped',
-      shared: true,
-    }));
-    act(() => pushLibrary({ clips: ownClips, groups: [{ id: 'ungrouped', name: 'Ungrouped' }] }));
+  it('unfolds the search over the whole header row, and one Escape closes it and clears the query', () => {
+    const ownClips: SoundboardLibraryClip[] = ['a', 'b'].flatMap((g) =>
+      [0, 1].map((i) => ({
+        hash: `hash-${g}${i}`,
+        name: `Clip ${g}${i}`,
+        durationMs: 1000,
+        sizeBytes: 1024,
+        groupId: g,
+        shared: true,
+      })),
+    );
+    act(() => pushLibrary({ clips: ownClips, groups: [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }] }));
 
-    const { container } = render(<SoundboardPanel {...baseProps} onOpenSettings={vi.fn()} />);
+    const { container } = render(<SoundboardPanel {...baseProps} onOpenSettings={vi.fn()} onStartDrag={vi.fn()} />);
+    expect(container.querySelector('.soundboard-panel__bank')).not.toBeNull();
 
-    const searchRow = container.querySelector('.soundboard-panel__search-row');
-    expect(searchRow).not.toBeNull();
+    fireEvent.click(screen.getByLabelText('Search and settings'));
+    const input = container.querySelector<HTMLInputElement>('.panel-search .search-field__input')!;
+    expect(document.activeElement).toBe(input);
+    expect(container.querySelector('.soundboard-panel__bank')).toBeNull();
+    expect(screen.queryByLabelText('Search and settings')).toBeNull();
+    expect(screen.getByLabelText('Soundboard settings')).toBeTruthy();
 
-    const searchInput = searchRow?.querySelector('.search-field__input');
-    expect(searchInput).not.toBeNull();
+    fireEvent.change(input, { target: { value: 'zzzz-no-such-sound' } });
+    expect(screen.getByText('No sounds match that search.')).toBeTruthy();
 
-    const btn = searchRow?.querySelector('.soundboard-panel__settings-btn');
-    expect(btn).not.toBeNull();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(container.querySelector('.panel-search')).toBeNull();
+    expect(container.querySelector('.soundboard-panel__bank')).not.toBeNull();
+    expect(screen.getByLabelText('Search and settings')).toBeTruthy();
+    expect(screen.queryByText('No sounds match that search.')).toBeNull();
   });
 
   it('renders section mute button for peer and toggles muted class on click', () => {

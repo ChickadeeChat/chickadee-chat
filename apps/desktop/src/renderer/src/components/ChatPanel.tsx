@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, GripVertical, ImagePlus, MessagesSquare } from 'lucide-react';
+import { ArrowDown, ImagePlus, MessagesSquare } from 'lucide-react';
 import { MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from '@chickadee/shared';
 import { REPLY_EXCERPT_LEN, type ChatChannel, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
@@ -16,7 +16,8 @@ import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
 import { ChatComposer, type ComposerSoundboard } from './chat/ChatComposer';
 import { ChatKeyEntry } from './chat/ChatKeyEntry';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
-import { ChatSearchBar } from './chat/ChatSearchBar';
+import { PanelHead } from './PanelHead';
+import { PanelSearch } from './PanelSearch';
 import { ImageLightbox } from './chat/ImageLightbox';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import { copyText } from '../lib/clipboard';
@@ -58,8 +59,8 @@ interface ChatPanelProps {
   onChannel?: (channel: ChatChannel) => void;
   /** Under the tabs. */
   header?: React.ReactNode;
-  /** Replaces the search bar, log and composer. */
-  body?: React.ReactNode;
+  /** Replaces the log and composer; given the header search's query. */
+  body?: (query: string) => React.ReactNode;
   /** A message to scroll to and flash on mount. */
   revealId?: string;
   /** A whisper's preview was clicked. */
@@ -78,6 +79,8 @@ interface ChatPanelProps {
   react?: (emoji: string) => void;
   embedded?: boolean;
   onStartDrag?: (e: React.PointerEvent) => void;
+  /** The header cog: opens Settings → Chat. */
+  onOpenSettings?: () => void;
 }
 
 export function ChatPanel({
@@ -110,6 +113,7 @@ export function ChatPanel({
   react,
   embedded = false,
   onStartDrag,
+  onOpenSettings,
 }: ChatPanelProps): React.JSX.Element {
   // The panel derives its whole type scale from the font size.
   const [chatFontSize] = useSetting('chatFontSize');
@@ -405,55 +409,19 @@ export function ChatPanel({
         </div>
       )}
 
-      {tabs && channel && onChannel ? (
-        <div className="chat-panel__tabs" role="tablist" onPointerDown={onStartDrag}>
-          {tabs.map((t) => (
-            <button
-              key={t.value}
-              type="button"
-              role="tab"
-              aria-selected={channel === t.value}
-              className={`chat-tab${channel === t.value ? ' chat-tab--active' : ''}`}
-              onClick={() => onChannel(t.value)}
-            >
-              {t.icon && <RoomIcon name={t.icon} size={12} className="chat-tab__icon" />}
-              <span className="chat-tab__label">{t.label}</span>
-              {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
-              {!!t.count && <span className="chat-tab__count">{t.count}</span>}
-            </button>
-          ))}
-          {onStartDrag && (
-            <button
-              type="button"
-              className="bento-drag-handle"
-              title="Drag to snap or tile panel"
-              aria-label="Drag to snap or tile panel"
-              onPointerDown={onStartDrag}
-            >
-              <GripVertical size={13} />
-            </button>
-          )}
-        </div>
-      ) : onStartDrag ? (
-        <div className="chat-panel__tabs" style={{ justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            className="bento-drag-handle"
-            title="Drag to snap or tile panel"
-            aria-label="Drag to snap or tile panel"
-            onPointerDown={onStartDrag}
-          >
-            <GripVertical size={13} />
-          </button>
-        </div>
-      ) : null}
-
-      {header}
-
-      {body ?? (
-        <>
-          {searchOpen && (
-            <ChatSearchBar
+      <PanelHead
+        panel="chat"
+        className="chat-panel__head"
+        onStartDrag={onStartDrag}
+        onOpenSettings={onOpenSettings}
+        onOpenSearch={() => setSearchOpen(true)}
+        onCloseSearch={closeSearch}
+        search={
+          !searchOpen ? null : body ? (
+            <PanelSearch placeholder="Search whispers…" query={query} onChangeQuery={setQuery} onClose={closeSearch} />
+          ) : (
+            <PanelSearch
+              placeholder="Search messages…"
               query={query}
               onChangeQuery={setQuery}
               matchCount={matches.length}
@@ -461,8 +429,36 @@ export function ChatPanel({
               onStep={stepSearch}
               onClose={closeSearch}
             />
-          )}
+          )
+        }
+      >
+        {tabs && channel && onChannel && (
+          <div className="chat-panel__tabs" role="tablist">
+            {tabs.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                role="tab"
+                aria-selected={channel === t.value}
+                className={`chat-tab${channel === t.value ? ' chat-tab--active' : ''}`}
+                onClick={() => onChannel(t.value)}
+              >
+                {t.icon && <RoomIcon name={t.icon} size={12} className="chat-tab__icon" />}
+                <span className="chat-tab__label">{t.label}</span>
+                {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
+                {!!t.count && <span className="chat-tab__count">{t.count}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </PanelHead>
 
+      {header}
+
+      {body ? (
+        body(query)
+      ) : (
+        <>
           <div className="chat-panel__log edge-fade">
             <div className="chat-panel__scroll edge-fade__scroll" ref={scrollRef} onScroll={onScroll}>
               {messages.length === 0 && (

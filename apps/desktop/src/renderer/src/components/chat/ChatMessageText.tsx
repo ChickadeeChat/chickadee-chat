@@ -17,7 +17,7 @@ interface ChatMessageTextProps {
  * Splice a search query's matches out of a run of text as <mark> elements.
  * Literal substring matching — the query is user input, never a regex.
  */
-function withHighlight(text: string, query: string, keyBase: string): React.ReactNode {
+export function withHighlight(text: string, query: string, keyBase: string): React.ReactNode {
   if (!query) return text;
   const haystack = text.toLowerCase();
   const needle = query.toLowerCase();

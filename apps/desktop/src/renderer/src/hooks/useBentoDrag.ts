@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { hitTestDrop, type BentoDropAction, type DropPane, type Rect } from '../lib/bentoLayout';
 import { dropPanel } from '../lib/panelLayout';
 import { readSetting } from '../lib/settings';
+import { isTextEntryTarget } from '../lib/soundboardPositions';
 import type { PanelId } from '../lib/sidePanels';
 
 export interface BentoDragState {
@@ -22,9 +23,7 @@ export function useBentoDrag() {
     if (e.button !== 0) return;
 
     const targetEl = e.target as HTMLElement;
-    const isDragHandle = !!targetEl.closest('.bento-drag-handle');
-    const isInteractive = !!targetEl.closest('input, textarea, select, .soundboard-panel__bank, .soundboard-panel__settings-btn, .search-field__clear');
-    if (!isDragHandle && isInteractive) return;
+    if (isTextEntryTarget(targetEl)) return;
 
     const startX = e.clientX;
     const startY = e.clientY;
@@ -48,9 +47,9 @@ export function useBentoDrag() {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
 
-      // 4px drag threshold so normal clicks on tabs or buttons fire unimpeded
+      // 5px drag threshold so normal clicks on tabs or buttons fire unimpeded
       if (!draggingStarted) {
-        if (Math.hypot(dx, dy) < 4) return;
+        if (Math.hypot(dx, dy) < 5) return;
         draggingStarted = true;
       }
 
@@ -98,6 +97,17 @@ export function useBentoDrag() {
     const onPointerCancel = (): void => end(false);
 
     const end = (drop: boolean): void => {
+      if (draggingStarted) {
+        const swallow = (ev: MouseEvent): void => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          stopSwallow();
+        };
+        const stopSwallow = (): void => window.removeEventListener('click', swallow, true);
+        window.addEventListener('click', swallow, true);
+        // The click fires right after pointerup; a gesture cancelled with Escape or a chord produces none.
+        setTimeout(stopSwallow, 0);
+      }
       try {
         captureTarget.releasePointerCapture(pointerId);
       } catch {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from './chatSearch';
+import { matchChatMessages, matchThreads, shouldToggleSearchShortcut, snippetAround, stepMatch } from './chatSearch';
 
 const msgs = [
   { id: 'a', text: 'the build passes CI', senderName: 'Alice' },
@@ -105,5 +105,43 @@ describe('shouldToggleSearchShortcut', () => {
     expect(shouldToggleSearchShortcut({ ...base, ctrlOrMeta: false })).toBe(false);
     expect(shouldToggleSearchShortcut({ ...base, key: 'g' })).toBe(false);
     expect(shouldToggleSearchShortcut({ ...base, key: 'Enter' })).toBe(false);
+  });
+});
+
+describe('matchThreads', () => {
+  const t = (key: string, ...lines: string[]) => ({ key, messages: lines.map((text, i) => ({ id: `${key}${i}`, text })) });
+  const names: Record<string, string> = { a: 'Alice', b: 'Bob' + String.fromCharCode(10) + 'Buddy', c: 'Cy' };
+  const namesOf = (x: { key: string }) => names[x.key]!;
+  const threads = [t('a', 'ship it', 'shipped'), t('b', 'hello'), t('c', 'ship')];
+
+  it('hits the newest matching line and keeps input order', () => {
+    expect(matchThreads(threads, 'SHIP', namesOf).map((m) => [m.thread.key, m.hitId])).toEqual([
+      ['a', 'a1'],
+      ['c', 'c0'],
+    ]);
+  });
+
+  it('matches names and nicknames with a null hit', () => {
+    expect(matchThreads(threads, 'bob', namesOf).map((m) => [m.thread.key, m.hitId])).toEqual([['b', null]]);
+    expect(matchThreads(threads, 'buddy', namesOf)).toHaveLength(1);
+  });
+
+  it('does not turn a name query into line hits', () => {
+    expect(matchThreads([t('a', 'x', 'y')], 'alice', namesOf)[0]!.hitId).toBeNull();
+  });
+
+  it('returns nothing for a blank query', () => {
+    expect(matchThreads(threads, '  ', namesOf)).toEqual([]);
+  });
+});
+
+describe('snippetAround', () => {
+  it('leaves a match near the start alone', () => {
+    expect(snippetAround('hello world', 'world')).toBe('hello world');
+  });
+
+  it('leads with an ellipsis when the match is deep', () => {
+    const text = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa needle tail';
+    expect(snippetAround(text, 'NEEDLE')).toBe('…' + text.slice(37 - 16));
   });
 });

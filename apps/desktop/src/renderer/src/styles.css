@@ -3817,33 +3817,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 2px;
 }
 
-.bento-drag-handle {
-  cursor: grab;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* A header control like the tabs, so a tab-less header row keeps the tabbed height. */
-  min-width: var(--h-2);
-  height: var(--h-2);
-  padding: 0 var(--s-1);
-  color: var(--fade);
-  background: transparent;
-  border: none;
-  border-radius: var(--r-1);
-  touch-action: none;
-  user-select: none;
-  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
-}
-
-.bento-drag-handle:hover {
-  color: var(--text);
-  background: var(--veil-1);
-}
-
-.bento-drag-handle:active {
-  cursor: grabbing;
-}
-
 /* Same drop idiom as chat's image drop: dashed --accent-ink frame plus a --float hint. */
 .bento-snap-ghost {
   position: fixed;
@@ -3912,11 +3885,15 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow-anchor: none;
 }
 
+.chat-panel__head {
+  padding: var(--inset);
+}
+
 .chat-panel__tabs {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: var(--s-1);
-  padding: var(--inset);
-  background: transparent;
 }
 
 .chat-tab {
@@ -4351,28 +4328,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .chat-jump-pill:hover {
   background-image: linear-gradient(var(--veil-1), var(--veil-1));
-}
-
-/* ── In-panel search ──────────────────────────────────────── */
-.chat-search {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  padding: var(--s-2);
-  flex-shrink: 0;
-  animation: popIn var(--dur-1) var(--ease);
-}
-
-.chat-search .search-field__wrap {
-  flex: 1;
-  min-width: 0;
-}
-
-.chat-search__count {
-  font-size: calc(11px * var(--chat-font-scale));
-  color: var(--dim);
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 /* ── Mention autocomplete ─────────────────────────────────── */
@@ -5479,12 +5434,22 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    Scrolls rather than wraps: groups are capped at 16 and a wrapping row
    would push the grid down by an amount that changes as groups are added.
 
-   The edge fades and the chip cut off under them are what say the row scrolls;
-   drop them and chips past the edge read as absent.
-   It is the panel's top band, so it renders before the notice. */
+   The leading fade, and a chip cut off under it or under the ⋮ button, are what
+   say the row scrolls; drop them and chips past the edge read as absent.
+   It shares the panel's header row (PanelHead), so it renders before the notice. */
 .soundboard-panel__banks-wrap {
-  flex: 0 0 auto;
-  margin: 0 calc(-1 * var(--s-2));
+  /* Runs under the ⋮ button and clips where its right corners start rounding,
+     so a chip never shows through them or past the button. */
+  --sb-under: calc(var(--h-2) - var(--r-1) + var(--s-1));
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: calc(-1 * var(--s-2));
+  margin-right: calc(-1 * var(--sb-under));
+}
+
+/* Ends at the button's leading edge; at the wrap's own end it would sit hidden under the button. */
+.soundboard-panel__banks-wrap::after {
+  right: calc(var(--h-2) - var(--r-1));
 }
 
 .soundboard-panel__banks {
@@ -5494,7 +5459,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: var(--h-2);
   gap: var(--s-1);
   overflow-x: auto;
-  padding: 0 var(--s-2);
+  /* Lets the last chip scroll clear of the button. */
+  padding: 0 var(--sb-under) 0 var(--s-2);
 }
 
 /* Two classes: .seg-btn sits later in the file and would win these back. */
@@ -5520,43 +5486,89 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
 
-.soundboard-panel__search-row {
+.panel-head {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1);
+  flex: none;
 }
 
-.soundboard-panel__search-field {
-  flex: 1;
-  min-width: 0;
+/* Into the 4px edge gap the bento strip's pop-out button keeps, so the two line up. */
+.panel-head__actions {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  margin-right: calc(var(--s-1) - var(--inset));
+  /* Square and opaque above the soundboard chips, which scroll under it: a chip
+     must not show through the buttons' rounded corners. */
+  position: relative;
+  z-index: 1;
+  background: var(--card);
 }
 
-/* The settings button's height: an input's line-height is the font's `normal`,
-   not --lh-1, which made the row a pixel taller once search appeared. */
-.soundboard-panel__search-field .search-field__input {
-  height: 24px;
-}
-
-.soundboard-panel__settings-btn {
+.panel-head__btn {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  /* Centers the 14px cog icon directly over the 14px section chevrons below. */
-  margin-right: -5px;
-  margin-left: auto;
+  width: var(--h-2);
+  height: var(--h-2);
+  padding: 0;
   border: none;
   background: transparent;
   border-radius: var(--r-1);
   color: var(--dim);
   cursor: pointer;
-  flex-shrink: 0;
-  transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+  transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
 }
 
-.soundboard-panel__settings-btn:hover {
+.panel-head__btn:hover:not(:disabled) {
   color: var(--text);
   background: var(--veil-1);
+}
+
+.panel-head__btn:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.panel-head__dots {
+  transition: transform var(--motion-morph-dur) var(--ease);
+}
+
+.panel-head__menu:hover .panel-head__dots {
+  transform: translateX(-3px);
+}
+
+.panel-head__menu:hover .panel-head__dots--b {
+  transform: translateX(3px);
+}
+
+.panel-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  transform-origin: right center;
+  animation: unfoldX var(--dur-1) var(--ease);
+}
+
+.panel-search .search-field__wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 32px, so unfolding never changes the row's height. */
+.panel-search .search-field__input {
+  height: var(--h-2);
+  padding-right: var(--s-2);
+}
+
+.panel-search__count {
+  flex: none;
+  font-size: var(--fs-1);
+  color: var(--dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* How many of an owner's clips have actually landed, shown only while some are
