@@ -44,6 +44,7 @@ export function ChatPanelHost({
   const [spaceId] = useSetting('activeSpaceId');
   const currentRoomId = useCurrentRoom();
   const [soundboardEnabled] = useSetting('soundboardEnabled');
+  const [reactionsEnabled] = useSetting('reactionsEnabled');
   const userId = store.getUserId();
   const space = spaces.find((s) => s.id === spaceId);
   const room = space?.rooms.find((r) => r.id === currentRoomId) ?? null;
@@ -90,6 +91,8 @@ export function ChatPanelHost({
         : undefined,
     [canPlay, availability, triggerClip, subscribeRests],
   );
+
+  const canReact = chat.channel === 'room' && !!room && reactionsEnabled && !room.featuresOff?.includes('reactions');
 
   if (!space) return null;
 
@@ -150,6 +153,7 @@ export function ChatPanelHost({
       candidates={whisperCandidates}
       lastWhisperMembers={lastWhisperMembers}
       soundboard={composerSoundboard}
+      react={canReact ? chat.react : undefined}
       onDeleteLocal={chat.deleteLocal}
       imageStateFor={chat.imageStateFor}
       onLoadImage={chat.loadImage}

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CornerUpLeft, Plus, SendHorizontal, X } from 'lucide-react';
-import { CHAT_MAX_LEN, MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from '@chickadee/shared';
+import { CHAT_MAX_LEN, DEFAULT_QUICK_REACTIONS, MAX_WHISPER_RECIPIENTS, type ChatImageMeta, type CustomStatus, type PresenceStatus } from '@chickadee/shared';
 import { MAX_CHAT_IMAGE_ATTACHMENTS, ingestChatImage } from '../../lib/chatImageIngest';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { EmojiPickerPopover } from '../EmojiPickerPopover';
-import { getRandomEmoji } from '../../lib/emojiData';
+import { getRandomEmoji, searchEmojis } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { showToast } from '../../lib/toasts';
 import { applyMention, findMentionQuery, insertIntoDraft, rankByName, rankMentionCandidates } from '../../lib/chatMentions';
 import { CHAT_COMMANDS, matchCommands } from '../../lib/chatCommands';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { useSetting } from '../../hooks/useSetting';
+import { applyCustomStatus } from '../../hooks/useCustomStatus';
+import { readSetting, writeSetting } from '../../lib/settings';
+import { formatStatusLine, leadingEmoji, parseStatusCommand, resolveRecentStatuses } from '../../lib/customStatus';
 import { parseWhisperCommand, resolveWhisperName } from '../../lib/whisper';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { WhisperToRow } from './WhisperToRow';
@@ -44,6 +47,18 @@ export interface ComposerSoundboard {
 }
 
 const SB_COMMAND = /^\/sb(\s|$)/i;
+const REACT_COMMAND = /^\/react(\s|$)/i;
+const STATUS_COMMAND = /^\/status(\s|$)/i;
+
+/** The emoji `/react` offers for a query: the quick list while empty, else a typed emoji first, then the search hits. */
+function reactionCandidates(query: string): string[] {
+  if (!query) {
+    const list = readSetting('reactionsUseFavorites') ? readSetting('customEmojis') : readSetting('quickReactions');
+    return [...new Set(list.length > 0 ? list : DEFAULT_QUICK_REACTIONS)];
+  }
+  const typed = leadingEmoji(query)?.emoji;
+  return [...new Set([...(typed ? [typed] : []), ...searchEmojis(query)])];
+}
 
 const NO_RECIPIENTS: string[] = [];
 
@@ -69,6 +84,8 @@ interface ChatComposerProps {
   placeholder?: string;
   whisper?: ComposerWhisper;
   soundboard?: ComposerSoundboard;
+  /** Given on the Room tab while reactions can be sent, for `/react`. */
+  react?: (emoji: string) => void;
   /** Where the unsent text and staged images are kept across remounts. */
   draftKey: string;
   /** `/clear`: erase the shown channel's log on this device. */
@@ -95,6 +112,7 @@ export function ChatComposer({
   placeholder,
   whisper,
   soundboard,
+  react,
   draftKey,
   onClear,
 }: ChatComposerProps): React.JSX.Element {
@@ -133,9 +151,11 @@ export function ChatComposer({
   const [mention, setMention] = useState<{
     start: number;
     candidates: string[];
-    kind: 'mention' | 'whisper' | 'command' | 'clip';
+    kind: 'mention' | 'whisper' | 'command' | 'clip' | 'emoji' | 'status';
     /** For `clip`: the ranked clips, whose refs are the candidates. */
     clips?: ChatClip[];
+    /** For `status`: the entries behind the candidate keys; a null status clears. */
+    statuses?: { key: string; status: CustomStatus | null }[];
   } | null>(null);
   const restUntil = useSoundboardRests(soundboard?.subscribeRests);
   const resting = (ref: string): boolean => {
@@ -180,6 +200,19 @@ export function ChatComposer({
   function submit(): void {
     let text = input.trim();
     if (!text && attachments.length === 0) return;
+    const runCmd = attachments.length === 0 ? CHAT_COMMANDS.find((c) => c.runOnPick && text.toLowerCase() === `/${c.name}`) : undefined;
+    if (runCmd) {
+      writeSetting('status', runCmd.name as PresenceStatus);
+      setText('');
+      setMention(null);
+      return;
+    }
+    if (attachments.length === 0 && STATUS_COMMAND.test(text)) {
+      applyCustomStatus(parseStatusCommand(text.slice(7)), null);
+      setText('');
+      setMention(null);
+      return;
+    }
     if (attachments.length === 0 && /^\/clear$/i.test(text)) {
       onClear();
       setText('');
@@ -189,6 +222,7 @@ export function ChatComposer({
     if (attachments.length === 0 && /^\/me$/i.test(text)) return;
     // An unmatched /sb never goes out as chat.
     if (soundboard && attachments.length === 0 && SB_COMMAND.test(text)) return;
+    if (react && attachments.length === 0 && REACT_COMMAND.test(text)) return;
     let members: string[] | null = to.length > 0 ? to : null;
     const cmd = w && attachments.length === 0 ? parseWhisperCommand(text) : null;
     if (w && cmd) {
@@ -276,7 +310,23 @@ export function ChatComposer({
       setMentionIndex(0);
       return;
     }
-    const cmds = matchCommands(text, { whisper: !!w, soundboard: !!soundboard });
+    if (react && REACT_COMMAND.test(text)) {
+      const emoji = reactionCandidates(text.slice(6).trim());
+      setMention(emoji.length > 0 ? { start: 0, kind: 'emoji', candidates: emoji } : null);
+      setMentionIndex(0);
+      return;
+    }
+    if (/^\/status\s+$/i.test(text)) {
+      const statuses: { key: string; status: CustomStatus | null }[] = [];
+      if (readSetting('customStatusEmoji') || readSetting('customStatusText')) statuses.push({ key: 'clear', status: null });
+      if (readSetting('rememberRecentStatuses')) {
+        resolveRecentStatuses(readSetting('recentCustomStatuses')).forEach((status, i) => statuses.push({ key: `recent:${i}`, status }));
+      }
+      setMention(statuses.length > 0 ? { start: 0, kind: 'status', statuses, candidates: statuses.map((x) => x.key) } : null);
+      setMentionIndex(0);
+      return;
+    }
+    const cmds = matchCommands(text, { whisper: !!w, soundboard: !!soundboard, react: !!react });
     if (cmds) {
       setMention({ start: 0, candidates: cmds, kind: 'command' });
       setMentionIndex(0);
@@ -296,7 +346,7 @@ export function ChatComposer({
     setMentionIndex(0);
   }
 
-  function pickMention(name: string, viaEnter = false): void {
+  function pickMention(name: string, via: 'click' | 'enter' | 'tab' = 'click'): void {
     const el = textareaRef.current;
     if (!el || !mention) return;
     if (mention.kind === 'command') {
@@ -309,8 +359,14 @@ export function ChatComposer({
           return;
         }
       }
+      if (via !== 'tab' && CHAT_COMMANDS.find((c) => c.name === name)?.runOnPick) {
+        writeSetting('status', name as PresenceStatus);
+        setText('');
+        setMention(null);
+        return;
+      }
       // Enter on a fully typed command that takes no arguments runs it; Tab and clicks only fill.
-      if (viaEnter && !CHAT_COMMANDS.find((c) => c.name === name)?.args && input.toLowerCase() === `/${name}`) {
+      if (via === 'enter' && !CHAT_COMMANDS.find((c) => c.name === name)?.args && input.toLowerCase() === `/${name}`) {
         submit();
         return;
       }
@@ -327,6 +383,20 @@ export function ChatComposer({
       const clip = mention.clips?.find((c) => c.ref === name);
       if (!clip || resting(clip.ref)) return;
       soundboard!.play(clip);
+      setText('');
+      setMention(null);
+      return;
+    }
+    if (mention.kind === 'emoji') {
+      react!(name);
+      setText('');
+      setMention(null);
+      return;
+    }
+    if (mention.kind === 'status') {
+      const entry = mention.statuses?.find((x) => x.key === name);
+      if (!entry) return;
+      applyCustomStatus(entry.status, null);
       setText('');
       setMention(null);
       return;
@@ -378,13 +448,13 @@ export function ChatComposer({
       if (e.key === 'Tab') {
         // Focus stays in the field whatever Tab does.
         e.preventDefault();
-        if (mention.candidates.length === 1) pickMention(mention.candidates[0]!);
+        if (mention.candidates.length === 1) pickMention(mention.candidates[0]!, 'tab');
         else step(e.shiftKey ? -1 : 1);
         return;
       }
       if (e.key === 'Enter') {
         e.preventDefault();
-        pickMention(mention.candidates[mentionIndex]!, true);
+        pickMention(mention.candidates[mentionIndex]!, 'enter');
         return;
       }
       if (e.key === 'Escape') {
@@ -456,6 +526,10 @@ export function ChatComposer({
               onFit={onMentionFit}
               kind={mention.kind}
               clipOf={(ref) => mention.clips?.find((c) => c.ref === ref)}
+              labelOf={(key) => {
+                const status = mention.statuses?.find((x) => x.key === key)?.status;
+                return status ? formatStatusLine(status.emoji, status.text) : 'Clear status';
+              }}
               restingOf={resting}
               colorOf={mentionColor}
             />

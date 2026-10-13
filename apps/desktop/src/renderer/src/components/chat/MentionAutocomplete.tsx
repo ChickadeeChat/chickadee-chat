@@ -11,9 +11,11 @@ interface MentionAutocompleteProps {
   onPick: (name: string) => void;
   onHover: (index: number) => void;
   /** `/w`, `/sb` and `/` pickers differ from an `@` only in the label and the chip content. */
-  kind: 'mention' | 'whisper' | 'command' | 'clip';
+  kind: 'mention' | 'whisper' | 'command' | 'clip' | 'emoji' | 'status';
   /** For `clip`: a candidate ref's clip. */
   clipOf?: (ref: string) => ChatClip | undefined;
+  /** For `status`: a candidate key's chip text. */
+  labelOf?: (key: string) => string;
   /** For `clip`: the gates would refuse it now. */
   restingOf?: (ref: string) => boolean;
   /** A name's person accent, if anyone present has it. */
@@ -34,12 +36,14 @@ export function MentionAutocomplete({
   onHover,
   kind,
   clipOf,
+  labelOf,
   restingOf,
   colorOf,
   onFit,
 }: MentionAutocompleteProps): React.JSX.Element {
   const command = kind === 'command';
   const clip = kind === 'clip';
+  const plain = command || clip || kind === 'emoji' || kind === 'status';
   const rowRef = useRef<HTMLDivElement>(null);
   const contentKey = candidates.join('\n');
   // null (or another key's cut) renders every chip plus the probe, to be measured before paint.
@@ -78,7 +82,7 @@ export function MentionAutocomplete({
   const activeClip = clip ? clipOf?.(candidates[activeIndex]!) : undefined;
   const info = command ? CHAT_COMMANDS.find((c) => c.name === candidates[activeIndex]) : undefined;
   return (
-    <div className="mention-menu" role="listbox" aria-label={command ? 'Commands' : clip ? 'Soundboard' : kind === 'whisper' ? 'Whisper to' : 'Mention'}>
+    <div className="mention-menu" role="listbox" aria-label={command ? 'Commands' : clip ? 'Soundboard' : kind === 'emoji' ? 'Reactions' : kind === 'status' ? 'Status' : kind === 'whisper' ? 'Whisper to' : 'Mention'}>
       <div ref={rowRef} className="mention-menu__chips">
         {candidates.slice(0, shown).map((name, i) => {
           const sound = clip ? clipOf?.(name) : undefined;
@@ -89,8 +93,8 @@ export function MentionAutocomplete({
               type="button"
               role="option"
               aria-selected={i === activeIndex}
-              className={`mention-menu__name${command || clip ? ' mention-menu__name--command' : ''}${clip && restingOf?.(name) ? ' mention-menu__name--resting' : ''}${i === activeIndex ? ' mention-menu__name--active' : ''}`}
-              style={command || clip ? undefined : ({ '--who': colorOf?.(name) } as React.CSSProperties)}
+              className={`mention-menu__name${plain ? ' mention-menu__name--command' : ''}${clip && restingOf?.(name) ? ' mention-menu__name--resting' : ''}${i === activeIndex ? ' mention-menu__name--active' : ''}`}
+              style={plain ? undefined : ({ '--who': colorOf?.(name) } as React.CSSProperties)}
               // The composer keeps focus: a blur here would close the picker before
               // the click could land.
               onMouseDown={(e) => {
@@ -100,7 +104,7 @@ export function MentionAutocomplete({
               onMouseEnter={() => onHover(i)}
             >
               {Icon && <Icon size={12} aria-hidden="true" />}
-              {clip ? sound?.name : command ? `/${name}` : name}
+              {clip ? sound?.name : command ? `/${name}` : kind === 'status' ? labelOf?.(name) : name}
             </button>
           );
         })}

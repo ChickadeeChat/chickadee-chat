@@ -74,6 +74,8 @@ interface ChatPanelProps {
   lastWhisperMembers?: string[];
   /** Given where `/sb` can play a clip. */
   soundboard?: ComposerSoundboard;
+  /** Given where `/react` can float a reaction. */
+  react?: (emoji: string) => void;
   embedded?: boolean;
   onStartDrag?: (e: React.PointerEvent) => void;
 }
@@ -105,6 +107,7 @@ export function ChatPanel({
   candidates,
   lastWhisperMembers,
   soundboard,
+  react,
   embedded = false,
   onStartDrag,
 }: ChatPanelProps): React.JSX.Element {
@@ -522,6 +525,7 @@ export function ChatPanel({
               draftKey={draftKey}
               onClear={onClear}
               soundboard={soundboard}
+              react={react}
               placeholder={composer.placeholder}
               whisper={
                 onWhisper && onToChange && candidates && channel !== 'whispers'

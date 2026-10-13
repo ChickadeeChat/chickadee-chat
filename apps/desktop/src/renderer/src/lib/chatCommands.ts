@@ -2,8 +2,10 @@ export interface ChatCommand {
   name: string;
   args?: string;
   hint: string;
-  /** Listed only where this is available: a whisper composer (Room or Space channel), or a soundboard that can play. */
-  needs?: 'whisper' | 'soundboard';
+  /** Listed only where this is available: a whisper composer (Room or Space channel), a soundboard that can play, or a Room tab that can react. */
+  needs?: 'whisper' | 'soundboard' | 'react';
+  /** Enter or a click on its pill runs it; Tab still only fills. */
+  runOnPick?: boolean;
 }
 
 export const CHAT_COMMANDS: readonly ChatCommand[] = [
@@ -12,10 +14,15 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   { name: 'me', args: 'action', hint: 'Post as an action' },
   { name: 'clear', hint: 'Clear this chat on this device' },
   { name: 'sb', args: 'clip', hint: 'Play a soundboard clip', needs: 'soundboard' },
+  { name: 'react', args: 'emoji', hint: 'Float a reaction', needs: 'react' },
+  { name: 'away', hint: 'Set yourself Away', runOnPick: true },
+  { name: 'dnd', hint: 'Do Not Disturb', runOnPick: true },
+  { name: 'online', hint: 'Set yourself Online', runOnPick: true },
+  { name: 'status', args: 'text', hint: 'Set your custom status' },
 ];
 
 /** Command names matching a draft that is only `/` plus a partial name, or null when the draft is not one. */
-export function matchCommands(text: string, avail: { whisper: boolean; soundboard: boolean }): string[] | null {
+export function matchCommands(text: string, avail: { whisper: boolean; soundboard: boolean; react: boolean }): string[] | null {
   const m = /^\/(\S*)$/.exec(text);
   if (!m) return null;
   const token = m[1]!.toLowerCase();

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { writeSettings } from '../../lib/settings';
+import { readSetting, writeSettings } from '../../lib/settings';
 import { clearDraft } from '../../lib/chatDrafts';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import type { ChatClip } from '../../lib/soundboardChatClips';
@@ -47,7 +47,9 @@ const board: ComposerSoundboard = {
   },
 };
 
-function Harness({ initial = [], lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true }: { soundboard?: ComposerSoundboard; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string }) {
+const react = vi.fn();
+
+function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true }: { soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   return (
@@ -65,6 +67,7 @@ function Harness({ initial = [], lastMembers = [], pool = candidates, disabled =
       onClear={onClear}
       whisper={withWhisper ? { to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper } : undefined}
       soundboard={soundboard}
+      react={withReact ? react : undefined}
     />
   );
 }
@@ -77,7 +80,8 @@ const enter = (): boolean => fireEvent.keyDown(input(), { key: 'Enter' });
 const chips = (): string[] => Array.from(document.querySelectorAll('.whisper-to__name')).map((c) => c.textContent ?? '');
 
 beforeEach(() => {
-  writeSettings({ chatSpellCheck: false });
+  writeSettings({ chatSpellCheck: false, status: 'online', customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null, rememberRecentStatuses: true, recentCustomStatuses: [], reactionsUseFavorites: false, quickReactions: ['👍', '❤️', '😂'] });
+  react.mockClear();
   onSend.mockClear();
   onWhisper.mockClear();
   onClear.mockClear();
@@ -315,8 +319,8 @@ describe('ChatComposer slash commands', () => {
     render(<Harness />);
     type('/');
     const shown = options();
-    expect(shown).toHaveLength(4);
-    ['/w', '/r', '/me', '/clear'].forEach((c, i) => expect(shown[i]!.startsWith(c)).toBe(true));
+    expect(shown).toHaveLength(8);
+    ['/w', '/r', '/me', '/clear', '/away', '/dnd', '/online', '/status'].forEach((c, i) => expect(shown[i]!.startsWith(c)).toBe(true));
   });
 
   it('picking /me by click or Enter leaves the draft /me ', () => {
@@ -432,7 +436,7 @@ describe('ChatComposer /sb', () => {
 
   it('without the soundboard, /sb stays plain text and is not listed', () => {
     render(<Harness />);
-    type('/s');
+    type('/sb');
     expect(screen.queryAllByRole('option')).toHaveLength(0);
     type('/sb hi');
     enter();
@@ -442,6 +446,142 @@ describe('ChatComposer /sb', () => {
   it('/ lists sb only with the soundboard', () => {
     render(<Harness soundboard={board} withWhisper={false} />);
     type('/');
-    expect(names().map((n) => n.split(' ')[0])).toEqual(['/me', '/clear', '/sb']);
+    expect(names().map((n) => n.split(' ')[0])).toEqual(['/me', '/clear', '/sb', '/away', '/dnd', '/online', '/status']);
+  });
+});
+
+describe('ChatComposer /react', () => {
+  const names = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
+
+  it('/react shows the quick reactions and Enter reacts with the first, clearing the draft', () => {
+    render(<Harness withReact />);
+    type('/react ');
+    expect(names()).toEqual(['👍', '❤️', '😂']);
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Reactions');
+    enter();
+    expect(react).toHaveBeenCalledWith('👍');
+    expect(input().value).toBe('');
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('a typed emoji is offered first', () => {
+    render(<Harness withReact />);
+    type('/react 🎉');
+    expect(names()[0]).toBe('🎉');
+    enter();
+    expect(react).toHaveBeenCalledWith('🎉');
+  });
+
+  it('an unmatched query sends nothing and keeps the draft', () => {
+    render(<Harness withReact />);
+    type('/react qqqqzzzz');
+    enter();
+    expect(react).not.toHaveBeenCalled();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input().value).toBe('/react qqqqzzzz');
+  });
+
+  it('without the react prop, /react stays plain text', () => {
+    render(<Harness />);
+    type('/react hi');
+    enter();
+    expect(onSend).toHaveBeenCalledWith('/react hi', undefined, undefined);
+  });
+});
+
+describe('ChatComposer /away /dnd /online', () => {
+  it('Enter on a partial runs the shaded command and sends nothing', () => {
+    render(<Harness />);
+    type('/dn');
+    enter();
+    expect(readSetting('status')).toBe('dnd');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input().value).toBe('');
+  });
+
+  it('a click runs it too', () => {
+    render(<Harness />);
+    type('/onl');
+    fireEvent.mouseDown(screen.getAllByRole('option')[0]!);
+    expect(readSetting('status')).toBe('online');
+    expect(input().value).toBe('');
+  });
+
+  it('Tab only fills the command', () => {
+    render(<Harness />);
+    type('/dn');
+    fireEvent.keyDown(input(), { key: 'Tab' });
+    expect(readSetting('status')).toBe('online');
+    expect(input().value).toBe('/dnd ');
+  });
+
+  it('an exact /away + Enter sets away', () => {
+    render(<Harness />);
+    type('/away');
+    enter();
+    expect(readSetting('status')).toBe('away');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input().value).toBe('');
+  });
+
+  it('/clear stays two-step from a partial', () => {
+    render(<Harness />);
+    type('/cle');
+    enter();
+    expect(onClear).not.toHaveBeenCalled();
+    expect(input().value).toBe('/clear ');
+  });
+});
+
+describe('ChatComposer /status', () => {
+  const names = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
+
+  it('Enter sets the typed emoji and text and sends nothing', () => {
+    render(<Harness />);
+    type('/status 🎮 In a match');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    enter();
+    expect(readSetting('customStatusEmoji')).toBe('🎮');
+    expect(readSetting('customStatusText')).toBe('In a match');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input().value).toBe('');
+  });
+
+  it('picking /status from the list fills /status ', () => {
+    render(<Harness />);
+    type('/stat');
+    enter();
+    expect(input().value).toBe('/status ');
+  });
+
+  it('shades Clear status first while a status is set, and Enter clears it', () => {
+    writeSettings({ customStatusEmoji: '🎮', customStatusText: 'Busy' });
+    render(<Harness />);
+    type('/status ');
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Status');
+    expect(names()[0]).toBe('Clear status');
+    enter();
+    expect(readSetting('customStatusEmoji')).toBe('');
+    expect(readSetting('customStatusText')).toBe('');
+    expect(input().value).toBe('');
+  });
+
+  it('lists the recents and picking one applies it', () => {
+    writeSettings({ recentCustomStatuses: [{ emoji: '🎮', text: 'Ranked' }, { emoji: '', text: 'brb' }] });
+    render(<Harness />);
+    type('/status ');
+    expect(names()).toEqual(['🎮 Ranked', 'brb']);
+    fireEvent.mouseDown(screen.getAllByRole('option')[1]!);
+    expect(readSetting('customStatusText')).toBe('brb');
+    expect(input().value).toBe('');
+  });
+
+  it('shows no picker with nothing to list or once text follows', () => {
+    render(<Harness />);
+    type('/status ');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    writeSettings({ recentCustomStatuses: [{ emoji: '🎮', text: 'Ranked' }] });
+    type('/status x');
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
   });
 });

@@ -5,6 +5,7 @@ import {
   formatStatusLine,
   isStatusExpired,
   nearestExpiryChoice,
+  parseStatusCommand,
   pushRecentStatus,
   removeRecentStatus,
   resolveExpiryTimestamp,
@@ -171,5 +172,26 @@ describe('formatStatusLine', () => {
     expect(formatStatusLine(GAMEPAD, '')).toBe(GAMEPAD);
     expect(formatStatusLine('', 'brb')).toBe('brb');
     expect(formatStatusLine('', '')).toBe('');
+  });
+});
+
+describe('parseStatusCommand', () => {
+  it('splits a leading emoji from the text', () => {
+    expect(parseStatusCommand('🎮 Playing Valorant')).toEqual({ emoji: '🎮', text: 'Playing Valorant' });
+    expect(parseStatusCommand('  🎮Playing  ')).toEqual({ emoji: '🎮', text: 'Playing' });
+  });
+
+  it('takes an emoji alone, or text alone', () => {
+    expect(parseStatusCommand('🎮')).toEqual({ emoji: '🎮', text: '' });
+    expect(parseStatusCommand('brb 🎮')).toEqual({ emoji: '', text: 'brb 🎮' });
+  });
+
+  it('is null when nothing is left', () => {
+    expect(parseStatusCommand('')).toBeNull();
+    expect(parseStatusCommand('   ')).toBeNull();
+  });
+
+  it('clamps long text', () => {
+    expect(parseStatusCommand('x'.repeat(500))!.text.length).toBeLessThan(500);
   });
 });

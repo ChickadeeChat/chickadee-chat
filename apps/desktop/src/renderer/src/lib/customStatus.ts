@@ -130,3 +130,19 @@ export function formatStatusLine(emoji: string, text: string): string {
   if (emoji && text) return `${emoji} ${text}`;
   return emoji || text;
 }
+
+const EMOJI_START = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
+const segmenter = new Intl.Segmenter();
+
+/** The emoji grapheme the text opens with, and the rest, or null when it opens with anything else. */
+export function leadingEmoji(text: string): { emoji: string; rest: string } | null {
+  const first = segmenter.segment(text)[Symbol.iterator]().next().value?.segment;
+  return first && EMOJI_START.test(first) ? { emoji: first, rest: text.slice(first.length) } : null;
+}
+
+/** The status a `/status <rest>` line sets, or null (clear) when nothing is left after sanitizing. */
+export function parseStatusCommand(rest: string): CustomStatus | null {
+  const trimmed = rest.trim();
+  const lead = leadingEmoji(trimmed);
+  return sanitizeCustomStatus(lead ? { emoji: lead.emoji, text: lead.rest.trim() } : { emoji: '', text: trimmed });
+}
