@@ -4197,6 +4197,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .whisper-tile__name,
 .chat-msg__whisper-to b,
 .mention-menu__name,
+.mention-menu__owner--person,
 .profile-card__name {
   --person-ink: oklch(from var(--who, var(--accent-ink)) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
 }
@@ -4516,7 +4517,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .mention-menu__owner--person {
-  --person-ink: oklch(from var(--who) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
   color: var(--person-ink);
 }
 
