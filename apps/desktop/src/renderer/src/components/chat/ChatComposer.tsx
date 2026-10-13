@@ -9,6 +9,7 @@ import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { showToast } from '../../lib/toasts';
 import { applyMention, findMentionQuery, insertIntoDraft, rankByName, rankMentionCandidates } from '../../lib/chatMentions';
 import { CHAT_COMMANDS, matchCommands } from '../../lib/chatCommands';
+import { formatRoll, parseDice, rollDice } from '../../lib/dice';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { useSetting } from '../../hooks/useSetting';
 import { applyCustomStatus } from '../../hooks/useCustomStatus';
@@ -46,7 +47,8 @@ export interface ComposerSoundboard {
   subscribeRests: (listener: RestListener) => () => void;
 }
 
-const SB_COMMAND = /^\/sb(\s|$)/i;
+const ROLL_COMMAND = /^\/roll(\s|$)/i;
+const SB_COMMAND =/^\/sb(\s|$)/i;
 const REACT_COMMAND = /^\/react(\s|$)/i;
 const STATUS_COMMAND = /^\/status(\s|$)/i;
 
@@ -223,6 +225,14 @@ export function ChatComposer({
     // An unmatched /sb never goes out as chat.
     if (soundboard && attachments.length === 0 && SB_COMMAND.test(text)) return;
     if (react && attachments.length === 0 && REACT_COMMAND.test(text)) return;
+    if (attachments.length === 0 && ROLL_COMMAND.test(text)) {
+      const spec = parseDice(text.slice(5));
+      if (!spec) {
+        showToast('Roll like 2d6, d20, 100 or 1d20+5');
+        return;
+      }
+      text = formatRoll(spec, rollDice(spec));
+    }
     let members: string[] | null = to.length > 0 ? to : null;
     const cmd = w && attachments.length === 0 ? parseWhisperCommand(text) : null;
     if (w && cmd) {

@@ -319,8 +319,8 @@ describe('ChatComposer slash commands', () => {
     render(<Harness />);
     type('/');
     const shown = options();
-    expect(shown).toHaveLength(8);
-    ['/w', '/r', '/me', '/clear', '/away', '/dnd', '/online', '/status'].forEach((c, i) => expect(shown[i]!.startsWith(c)).toBe(true));
+    expect(shown).toHaveLength(9);
+    ['/w', '/r', '/me', '/roll', '/clear', '/away', '/dnd', '/online', '/status'].forEach((c, i) => expect(shown[i]!.startsWith(c)).toBe(true));
   });
 
   it('picking /me by click or Enter leaves the draft /me ', () => {
@@ -360,6 +360,43 @@ describe('ChatComposer slash commands', () => {
     enter();
     expect(onSend).not.toHaveBeenCalled();
     expect(onWhisper).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatComposer /roll', () => {
+  it('/roll 2d6 sends an ordinary line', () => {
+    render(<Harness />);
+    type('/roll 2d6');
+    enter();
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onSend.mock.calls[0]![0]).toMatch(/^🎲 rolled 2d6: \d+ \+ \d+ = \d+$/);
+    expect(input().value).toBe('');
+  });
+
+  it('a bare /roll rolls 1d20', () => {
+    render(<Harness />);
+    type('/roll ');
+    enter();
+    expect(onSend.mock.calls[0]![0]).toMatch(/^🎲 rolled 1d20: \d+$/);
+  });
+
+  it('bad dice send nothing and keep the draft', () => {
+    render(<Harness />);
+    type('/roll abc');
+    enter();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onWhisper).not.toHaveBeenCalled();
+    expect(input().value).toBe('/roll abc');
+  });
+
+  it('goes out as a whisper while recipients are set', () => {
+    render(<Harness initial={['u-ada']} />);
+    type('/roll ');
+    enter();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onWhisper).toHaveBeenCalledTimes(1);
+    expect(onWhisper.mock.calls[0]![0]).toEqual(['u-ada']);
+    expect(onWhisper.mock.calls[0]![1]).toMatch(/^🎲 rolled 1d20: \d+$/);
   });
 });
 
@@ -446,7 +483,7 @@ describe('ChatComposer /sb', () => {
   it('/ lists sb only with the soundboard', () => {
     render(<Harness soundboard={board} withWhisper={false} />);
     type('/');
-    expect(names().map((n) => n.split(' ')[0])).toEqual(['/me', '/clear', '/sb', '/away', '/dnd', '/online', '/status']);
+    expect(names().map((n) => n.split(' ')[0])).toEqual(['/me', '/roll', '/clear', '/sb', '/away', '/dnd', '/online', '/status']);
   });
 });
 

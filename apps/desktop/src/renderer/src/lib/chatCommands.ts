@@ -12,6 +12,7 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   { name: 'w', args: 'name', hint: 'Whisper someone', needs: 'whisper' },
   { name: 'r', hint: 'Answer the last whisper', needs: 'whisper' },
   { name: 'me', args: 'action', hint: 'Post as an action' },
+  { name: 'roll', args: 'dice', hint: 'Roll dice' },
   { name: 'clear', hint: 'Clear this chat on this device' },
   { name: 'sb', args: 'clip', hint: 'Play a soundboard clip', needs: 'soundboard' },
   { name: 'react', args: 'emoji', hint: 'Float a reaction', needs: 'react' },
