@@ -64,8 +64,18 @@ describe('rankMentionCandidates', () => {
     expect(rankMentionCandidates(names, 'zzz')).toEqual([]);
   });
 
-  it('honors the limit', () => {
-    expect(rankMentionCandidates(names, '', 2)).toEqual(['Alice', 'Albert']);
+  it('puts an exact name first even when listed later', () => {
+    expect(rankMentionCandidates(['Bramwell', 'Bram'], 'bram')).toEqual(['Bram', 'Bramwell']);
+  });
+
+  it('ranks a later word start between prefix and contains', () => {
+    expect(rankMentionCandidates(['Slovenly', 'Ada Lovelace', 'Love'], 'love')).toEqual(['Love', 'Ada Lovelace', 'Slovenly']);
+  });
+
+  it('has no cap', () => {
+    const many = Array.from({ length: 20 }, (_, i) => `n${i}`);
+    expect(rankMentionCandidates(many, '')).toEqual(many);
+    expect(rankMentionCandidates(many, 'n')).toHaveLength(20);
   });
 });
 

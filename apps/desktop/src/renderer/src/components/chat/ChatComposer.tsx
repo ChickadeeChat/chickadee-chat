@@ -8,7 +8,7 @@ import { getRandomEmoji } from '../../lib/emojiData';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { showToast } from '../../lib/toasts';
 import { applyMention, findMentionQuery, insertIntoDraft, rankMentionCandidates } from '../../lib/chatMentions';
-import { matchCommands } from '../../lib/chatCommands';
+import { CHAT_COMMANDS, matchCommands } from '../../lib/chatCommands';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { useSetting } from '../../hooks/useSetting';
 import { parseWhisperCommand, resolveWhisperName } from '../../lib/whisper';
@@ -117,6 +117,11 @@ export function ChatComposer({
   const [plusAnchor, setPlusAnchor] = useState<DOMRect | null>(null);
   const [mention, setMention] = useState<{ start: number; candidates: string[]; kind: 'mention' | 'whisper' | 'command' } | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [mentionShown, setMentionShown] = useState(0);
+  const onMentionFit = useCallback((count: number): void => {
+    setMentionShown(count);
+    setMentionIndex((i) => (i < count ? i : 0));
+  }, []);
   const hasEnteredPopoverRef = useRef(false);
   const { arm, cancel: cancelCloseTimeout } = useDismissTimeout(() => setPickerOpen(false));
 
@@ -232,8 +237,7 @@ export function ChatComposer({
   /** Recompute the mention picker from the draft + caret after any edit. */
   function syncMention(text: string, caret: number): void {
     if (w && /^\/w(\s|$)/i.test(text)) {
-      const query = text.slice(2).trimStart().toLowerCase();
-      const names = slashPool().filter((c) => c.name.toLowerCase().startsWith(query)).map((c) => c.name);
+      const names = rankMentionCandidates(slashPool().map((c) => c.name), text.slice(2).trimStart());
       setMention(names.length > 0 ? { start: 0, candidates: names, kind: 'whisper' } : null);
       setMentionIndex(0);
       return;
@@ -258,7 +262,7 @@ export function ChatComposer({
     setMentionIndex(0);
   }
 
-  function pickMention(name: string): void {
+  function pickMention(name: string, viaEnter = false): void {
     const el = textareaRef.current;
     if (!el || !mention) return;
     if (mention.kind === 'command') {
@@ -271,8 +275,8 @@ export function ChatComposer({
           return;
         }
       }
-      // A fully typed /clear takes its Enter as the command, not as one more pick.
-      if (name === 'clear' && /^\/clear$/i.test(input)) {
+      // Enter on a fully typed command that takes no arguments runs it; Tab and clicks only fill.
+      if (viaEnter && !CHAT_COMMANDS.find((c) => c.name === name)?.args && input.toLowerCase() === `/${name}`) {
         submit();
         return;
       }
@@ -322,15 +326,23 @@ export function ChatComposer({
     // The mention picker gets first refusal on the navigation keys, so Enter
     // completes a name instead of sending a half-typed one.
     if (mention) {
+      const shown = Math.max(1, Math.min(mentionShown, mention.candidates.length));
+      const step = (dir: number): void => setMentionIndex((i) => (i + dir + shown) % shown);
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const dir = e.key === 'ArrowDown' ? 1 : -1;
-        setMentionIndex((i) => (i + dir + mention.candidates.length) % mention.candidates.length);
+        step(e.key === 'ArrowDown' ? 1 : -1);
         return;
       }
-      if (e.key === 'Enter' || e.key === 'Tab') {
+      if (e.key === 'Tab') {
+        // Focus stays in the field whatever Tab does.
         e.preventDefault();
-        pickMention(mention.candidates[mentionIndex]!);
+        if (mention.candidates.length === 1) pickMention(mention.candidates[0]!);
+        else step(e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        pickMention(mention.candidates[mentionIndex]!, true);
         return;
       }
       if (e.key === 'Escape') {
@@ -397,8 +409,9 @@ export function ChatComposer({
             <MentionAutocomplete
               candidates={mention.candidates}
               activeIndex={mentionIndex}
-              onPick={pickMention}
+              onPick={(name) => pickMention(name)}
               onHover={setMentionIndex}
+              onFit={onMentionFit}
               kind={mention.kind}
               colorOf={mentionColor}
             />

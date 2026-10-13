@@ -4375,10 +4375,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Mention autocomplete ─────────────────────────────────── */
-/* The @-mention / `/w` picker, the reply and the To row dock onto the top of the
-   input bar as one shape with it: in flow, so the log makes room rather than being
-   covered. One line each, scrolling sideways when names outrun the panel; a 1px
-   rule between rows and above the bar keeps them apart. */
+/* The @-mention / `/w` / command picker, the reply and the To row dock onto the top
+   of the input bar as one shape with it: in flow, so the log makes room rather than
+   being covered. The reply and To rows are one-line strips; the picker wraps its
+   pills onto at most three lines. A 1px rule between rows and above the bar keeps
+   them apart. */
 .chat-composer__dock {
   display: flex;
   flex-direction: column;
@@ -4405,7 +4406,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: calc(11px * var(--chat-font-scale));
 }
 
-.chat-strip + .chat-strip {
+.chat-strip + .chat-strip,
+.mention-menu + .chat-strip {
   border-top: 1px solid var(--border);
 }
 
@@ -4438,16 +4440,28 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow-x: auto;
 }
 
-/* A name as the reply and To strips show it; the one Enter would pick gets a soft shade. */
+.mention-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-2);
+  font-size: calc(11px * var(--chat-font-scale));
+}
+
+.mention-menu__chips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+/* A pill; the one Enter would pick gets a soft shade over its fill. */
 .mention-menu__name {
   flex: none;
   padding: 2px var(--s-2);
-  /* The shade's 2px reaches into the strip's padding, so this strip stays as tall
-     as the reply and To strips and nothing jumps when one replaces it. */
-  margin-block: -2px;
   border: none;
-  border-radius: 999px;
-  background: none;
+  border-radius: var(--r-pill);
+  background-color: var(--card);
   font: inherit;
   font-weight: var(--fw-2);
   color: var(--person-ink);
@@ -4455,19 +4469,35 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: background var(--dur-1) var(--ease);
 }
 
-.mention-menu__name--active {
-  background: var(--veil-2);
+.mention-menu__name--command {
+  color: var(--text);
 }
 
-.mention-menu__args,
-.mention-menu__hint {
+.mention-menu__name--active {
+  background-image: linear-gradient(var(--veil-2), var(--veil-2));
+}
+
+.mention-menu__more {
+  flex: none;
+  align-self: center;
+  padding: 2px var(--s-1);
   color: var(--dim);
 }
 
-.mention-menu__hint {
-  margin-left: var(--s-2);
-  font-size: 0.85em;
-  font-weight: normal;
+.mention-menu__probe {
+  position: absolute;
+  visibility: hidden;
+}
+
+.mention-menu__foot {
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mention-menu__foot b {
+  color: var(--text);
 }
 
 /* ── Whispers ─────────────────────────────────────────────── */

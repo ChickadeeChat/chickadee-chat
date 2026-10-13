@@ -246,6 +246,45 @@ describe('ChatComposer whispers', () => {
   });
 });
 
+describe('ChatComposer picker keys', () => {
+  // React's onSelect fires on the first key after a programmatic change and re-ranks; real typing has already recorded the selection.
+  const open = (text: string): void => {
+    type(text);
+    fireEvent.select(input());
+  };
+  const tab = (shiftKey = false): boolean => fireEvent.keyDown(input(), { key: 'Tab', shiftKey });
+  const active = (): string => screen.getAllByRole('option').find((o) => o.getAttribute('aria-selected') === 'true')!.textContent ?? '';
+
+  it('Tab picks when exactly one name matches', () => {
+    render(<Harness />);
+    type('/w A');
+    expect(tab()).toBe(false);
+    expect(lastTo).toEqual(['u-ada']);
+    expect(input().value).toBe('');
+  });
+
+  it('Tab steps through several matches and Enter picks the shaded one', () => {
+    render(<Harness />);
+    open('/w ');
+    expect(active()).toBe('Ada');
+    tab();
+    expect(active()).toBe('Bo');
+    enter();
+    expect(lastTo).toEqual(['u-bo']);
+  });
+
+  it('Shift+Tab from the first wraps to the last, and the arrows step too', () => {
+    render(<Harness />);
+    open('/w ');
+    tab(true);
+    expect(active()).toBe('Bo');
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(active()).toBe('Ada');
+    fireEvent.keyDown(input(), { key: 'ArrowUp' });
+    expect(active()).toBe('Bo');
+  });
+});
+
 describe('ChatComposer slash commands', () => {
   const options = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
 
@@ -278,6 +317,14 @@ describe('ChatComposer slash commands', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
     expect(onSend).not.toHaveBeenCalled();
     expect(input().value).toBe('');
+  });
+
+  it('/clear + Tab fills /clear and does not clear', () => {
+    render(<Harness />);
+    type('/clear');
+    fireEvent.keyDown(input(), { key: 'Tab' });
+    expect(onClear).not.toHaveBeenCalled();
+    expect(input().value).toBe('/clear ');
   });
 
   it('/me alone sends nothing', () => {
