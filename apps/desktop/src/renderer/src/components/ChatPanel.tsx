@@ -22,7 +22,7 @@ import type { ChatImageState } from '../hooks/useChatImageFetch';
 import { copyText } from '../lib/clipboard';
 import type { ComposerState } from '../lib/composerState';
 import { threadMembers } from '../lib/whisper';
-import { readDraft, writeDraft } from '../lib/chatDrafts';
+import { readDraft, useChatDraft, writeDraft } from '../lib/chatDrafts';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 
 /** How long a jumped-to message stays highlighted. */
@@ -120,16 +120,7 @@ export function ChatPanel({
   const [imageDownload] = useSetting('chatImageDownload');
   // Off drops Attach image from the + menu and refuses paste/drop.
   const imagesEnabled = imageDownload !== 'off' && composer.kind === 'open';
-  const [replyToId, setReplyToIdState] = useState(() => readDraft(draftKey).replyToId);
-  const setReplyToId = useCallback(
-    (update: string | null | ((cur: string | null) => string | null)): void =>
-      setReplyToIdState((cur) => {
-        const next = typeof update === 'function' ? update(cur) : update;
-        if (next !== cur) writeDraft(draftKey, { replyToId: next });
-        return next;
-      }),
-    [draftKey],
-  );
+  const replyToId = useChatDraft(draftKey, (d) => d.replyToId);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -235,9 +226,8 @@ export function ChatPanel({
   const [lightbox, setLightbox] = useState<ChatImageMeta | null>(null);
   const [dropActive, setDropActive] = useState(false);
 
+  // A stored id whose message is not in the log is ignored, not deleted: the log loads asynchronously on room entry.
   const replyTarget = replyToId ? messages.find((m) => m.id === replyToId) : undefined;
-
-  const cancelReply = useCallback(() => setReplyToId(null), [setReplyToId]);
 
   // One object for every row: a dependency here that changes per arrival re-renders all of them.
   const actions = useMemo<ChatRowActions>(
@@ -245,10 +235,10 @@ export function ChatPanel({
       copy: (msg) => copyText(msg.text),
       reply: (msg) => {
         if (msg.thread && channel !== 'whispers' && onToChange) onToChange(threadMembers(msg.thread).slice(0, MAX_WHISPER_RECIPIENTS));
-        else setReplyToId(msg.id);
+        else writeDraft(draftKey, { replyToId: msg.id });
       },
       delete: (msg) => {
-        setReplyToId((cur) => (cur === msg.id ? null : cur));
+        if (readDraft(draftKey).replyToId === msg.id) writeDraft(draftKey, { replyToId: null });
         onDeleteLocal(msg.id);
       },
       jumpToReply: (msg) => {
@@ -264,7 +254,7 @@ export function ChatPanel({
       openWhisper: (msg) => onOpenWhisper?.(msg),
       keepPinned,
     }),
-    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, channel, onOpenWhisper, onToChange, setReplyToId],
+    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, channel, onOpenWhisper, onToChange, draftKey],
   );
 
   const matches = useMemo(
@@ -512,12 +502,15 @@ export function ChatPanel({
               imagesEnabled={imagesEnabled}
               attachRef={attachRef}
               memberNames={memberNames}
-              replyToId={replyToId}
-              replyToName={replyTarget ? identityFor(replyTarget).name : ''}
-              replyToColor={replyTarget ? identityFor(replyTarget).color : undefined}
+              reply={
+                replyTarget && {
+                  id: replyTarget.id,
+                  name: identityFor(replyTarget).name,
+                  color: identityFor(replyTarget).color,
+                  text: replyTarget.text.slice(0, REPLY_EXCERPT_LEN),
+                }
+              }
               mentionColor={mentionColor}
-              replyToText={replyTarget ? replyTarget.text.slice(0, REPLY_EXCERPT_LEN) : ''}
-              onCancelReply={cancelReply}
               draftKey={draftKey}
               onClear={onClear}
               soundboard={soundboard}

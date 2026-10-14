@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
 import { writeSettings } from '../lib/settings';
+import { clearDraft, writeDraft } from '../lib/chatDrafts';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatRowActions } from './chat/ChatMessageRow';
 import { ChatPanel } from './ChatPanel';
@@ -30,15 +31,15 @@ vi.mock('./SidePanel', () => ({
 const composer = vi.hoisted(() => ({
   rendered: false,
   imagesEnabled: undefined as boolean | undefined,
-  replyToId: undefined as string | null | undefined,
+  reply: undefined as { id: string; name: string; text: string } | undefined,
   disabled: undefined as boolean | undefined,
   placeholder: undefined as string | undefined,
 }));
 vi.mock('./chat/ChatComposer', () => ({
-  ChatComposer: ({ imagesEnabled, replyToId, disabled, placeholder }: { imagesEnabled: boolean; replyToId: string | null; disabled: boolean; placeholder?: string }) => {
+  ChatComposer: ({ imagesEnabled, reply, disabled, placeholder }: { imagesEnabled: boolean; reply?: { id: string; name: string; text: string }; disabled: boolean; placeholder?: string }) => {
     composer.rendered = true;
     composer.imagesEnabled = imagesEnabled;
-    composer.replyToId = replyToId;
+    composer.reply = reply;
     composer.disabled = disabled;
     composer.placeholder = placeholder;
     return null;
@@ -63,7 +64,7 @@ const identities = new Map<string, ChatIdentity>([
 const memberNames = ['Ada'];
 const handlers = { onSend: vi.fn(), onDeleteLocal: vi.fn(), onLoadImage: vi.fn() };
 
-const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatImageState) => (
+const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatImageState, draftKey = 'test') => (
   <ChatPanel
     {...handlers}
     messages={messages}
@@ -73,7 +74,7 @@ const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatIma
     selfName="Me"
     memberNames={memberNames}
     roomId="lobby"
-    draftKey="test"
+    draftKey={draftKey}
     onClear={() => {}}
   />
 );
@@ -83,10 +84,13 @@ beforeEach(() => {
   rows.rendered = [];
   rows.actions = null;
   composer.rendered = false;
+  composer.reply = undefined;
 });
 
 afterEach(() => {
   cleanup();
+  clearDraft('test');
+  clearDraft('other');
   vi.unstubAllGlobals();
 });
 
@@ -124,6 +128,28 @@ describe('ChatPanel rows', () => {
     act(() => rows.actions!.openMenu(odd, 10, 10, null));
     fireEvent.click(screen.getByText('Copy image'));
     expect(screen.queryByText('Copy image')).toBeNull();
+  });
+});
+
+describe('ChatPanel reply draft', () => {
+  it('follows the draftKey of the mounted panel', () => {
+    writeDraft('test', { replyToId: 'm1' });
+    writeDraft('other', { replyToId: 'm4' });
+    const { rerender } = render(panel(log, () => 'ready'));
+    expect(composer.reply).toMatchObject({ id: 'm1', name: 'Ada', text: 'hi' });
+    rerender(panel(log, () => 'ready', 'other'));
+    expect(composer.reply).toMatchObject({ id: 'm4', text: 'bye' });
+    rerender(panel(log, () => 'ready', 'none'));
+    expect(composer.reply).toBeUndefined();
+  });
+
+  it('ignores a stored id whose message is absent, and shows it once it arrives', () => {
+    writeDraft('test', { replyToId: 'late' });
+    const { rerender } = render(panel(log, () => 'ready'));
+    expect(composer.reply).toBeUndefined();
+    const late: ChatMessage = { id: 'late', userId: 'u-ada', senderName: 'Ada', text: 'arrived', at: AT + 9, self: false };
+    rerender(panel([...log, late], () => 'ready'));
+    expect(composer.reply).toMatchObject({ id: 'late', text: 'arrived' });
   });
 });
 
@@ -350,6 +376,6 @@ describe('ChatPanel whispers', () => {
     );
     act(() => rows.actions!.reply(preview));
     expect(onToChange).toHaveBeenCalledWith(['u-ada']);
-    expect(composer.replyToId).toBeNull();
+    expect(composer.reply).toBeUndefined();
   });
 });

@@ -19,7 +19,7 @@ import { useSoundboardRests } from '../../hooks/useSoundboardRests';
 import { BOARD_REST, type RestListener } from '../../lib/soundboardTriggers';
 import type { ChatClip } from '../../lib/soundboardChatClips';
 import { keyAcceptedLeft } from '../../lib/spaceKey';
-import { clearDraft, readDraft, writeDraft } from '../../lib/chatDrafts';
+import { clearDraft, readDraft, useChatDraft, writeDraft } from '../../lib/chatDrafts';
 
 /** Present only on a Room or Space channel, where a message can be whispered instead. */
 export interface ComposerWhisper {
@@ -54,30 +54,26 @@ interface ChatComposerProps {
   attachRef: React.MutableRefObject<((files: File[]) => void) | null>;
   /** Display names of everyone in the room, for @-mention autocomplete. */
   memberNames: string[];
-  replyToId: string | null;
-  replyToName: string;
-  /** The replied-to sender's accent, for their name. */
-  replyToColor?: string;
+  /** Given only while the replied-to message is in the shown log; the stored id alone shows nothing and sends nothing. */
+  reply?: { id: string; name: string; color?: string; text: string };
   /** A name's person accent, for the mention and `/w` pickers. */
   mentionColor?: (name: string) => string | undefined;
-  replyToText: string;
-  onCancelReply: () => void;
   /** Replaces the default input text, enabled or disabled. */
   placeholder?: string;
   whisper?: ComposerWhisper;
   soundboard?: ComposerSoundboard;
   /** Given on the Room tab while reactions can be sent, for `/react`. */
   react?: (emoji: string) => void;
-  /** Where the unsent text and staged images are kept across remounts. */
+  /** Whose unsent text, staged images and reply target this composer shows and writes. */
   draftKey: string;
   /** `/clear`: erase the shown channel's log on this device. */
   onClear: () => void;
 }
 
 /**
- * The message input. Owns its own `input` state deliberately: it used to live in
- * `ChatPanel`, so every keystroke re-rendered the entire message list. Isolating
- * it here means typing touches only this subtree.
+ * The message input. Its text lives in the draft store, read here by key, deliberately: it
+ * used to live in `ChatPanel`, so every keystroke re-rendered the entire message list.
+ * Isolating it here means typing touches only this subtree.
  */
 export function ChatComposer({
   onSend,
@@ -85,12 +81,8 @@ export function ChatComposer({
   imagesEnabled,
   attachRef,
   memberNames,
-  replyToId,
-  replyToName,
-  replyToColor,
+  reply,
   mentionColor,
-  replyToText,
-  onCancelReply,
   placeholder,
   whisper,
   soundboard,
@@ -102,11 +94,9 @@ export function ChatComposer({
   const w = disabled ? undefined : whisper;
   const to = w?.to ?? NO_RECIPIENTS;
   const toNames = to.map((id) => w?.candidates.find((c) => c.userId === id)?.name ?? 'Someone').join(', ');
-  const [input, setInput] = useState(() => readDraft(draftKey).text);
-  const setText = (text: string): void => {
-    setInput(text);
-    writeDraft(draftKey, { text });
-  };
+  const input = useChatDraft(draftKey, (d) => d.text);
+  const setText = (text: string): void => writeDraft(draftKey, { text });
+  const cancelReply = (): void => writeDraft(draftKey, { replyToId: null });
   // A pure read, not a consumed flag, so StrictMode's double initializer agrees with itself.
   const [keyAccepted, setKeyAccepted] = useState(() => keyAcceptedLeft() > 0);
   useEffect(() => {
@@ -114,14 +104,13 @@ export function ChatComposer({
     const timer = setTimeout(() => setKeyAccepted(false), keyAcceptedLeft());
     return () => clearTimeout(timer);
   }, [keyAccepted]);
-  const [attachments, setAttachments] = useState(() => readDraft(draftKey).attachments);
+  const attachments = useChatDraft(draftKey, (d) => d.attachments);
   const updateAttachments = useCallback(
-    (fn: (prev: ChatImageMeta[]) => ChatImageMeta[]): void =>
-      setAttachments((prev) => {
-        const next = fn(prev);
-        if (next !== prev) writeDraft(draftKey, { attachments: next });
-        return next;
-      }),
+    (fn: (prev: ChatImageMeta[]) => ChatImageMeta[]): void => {
+      const prev = readDraft(draftKey).attachments;
+      const next = fn(prev);
+      if (next !== prev) writeDraft(draftKey, { attachments: next });
+    },
     [draftKey],
   );
   const [triggerEmoji, setTriggerEmoji] = useState('😊');
@@ -175,8 +164,8 @@ export function ChatComposer({
   // Focus the input when a reply or a whisper's recipients are set, so you can just type.
   const toKey = to.join();
   useEffect(() => {
-    if (replyToId || toKey) textareaRef.current?.focus();
-  }, [replyToId, toKey]);
+    if (reply?.id || toKey) textareaRef.current?.focus();
+  }, [reply?.id, toKey]);
 
   function apply(result: ComposerResult): void {
     if (result === 'keep') return;
@@ -201,18 +190,15 @@ export function ChatComposer({
     const sendOut = (t: string, replyTo?: string, image?: ChatImageMeta): void =>
       members && w ? w.onSend(members, t, replyTo, image) : onSend(t, replyTo, image);
     if (attachments.length === 0) {
-      sendOut(result.send, replyToId ?? undefined);
+      sendOut(result.send, reply?.id);
     } else {
       // One image per message: sender grouping collapses the run into one
       // header, so a multi-image post still reads as a single post.
       attachments.forEach((image, i) =>
-        sendOut(i === 0 ? result.send : '', i === 0 ? (replyToId ?? undefined) : undefined, image),
+        sendOut(i === 0 ? result.send : '', i === 0 ? reply?.id : undefined, image),
       );
     }
-    setInput('');
-    setAttachments([]);
     clearDraft(draftKey);
-    onCancelReply();
   }
 
   function submit(): void {
@@ -306,10 +292,10 @@ export function ChatComposer({
 
     // Escape unwinds one thing at a time, and consumes the event so the shell's
     // own Escape handling (fill-screen exit) doesn't also fire.
-    if (e.key === 'Escape' && replyToId) {
+    if (e.key === 'Escape' && reply) {
       e.preventDefault();
       e.stopPropagation();
-      onCancelReply();
+      cancelReply();
       return;
     }
     if (w && to.length > 0 && input === '') {
@@ -331,7 +317,7 @@ export function ChatComposer({
     }
   }
 
-  const docked = !!picker || !!replyToId || to.length > 0;
+  const docked = !!picker || !!reply || to.length > 0;
 
   return (
     <div className="chat-composer">
@@ -365,18 +351,18 @@ export function ChatComposer({
               onFit={onPickerFit}
             />
           )}
-          {replyToId && (
+          {reply && (
             <ChatStrip
               className="chat-composer__reply"
               icon={<CornerUpLeft aria-hidden="true" />}
               label="Replying to"
-              contentKey={`${replyToId}\n${replyToName}`}
+              contentKey={`${reply.id}\n${reply.name}`}
             >
-              <span className="chat-composer__reply-name" style={{ '--who': replyToColor } as React.CSSProperties} data-fit>
-                {replyToName}
+              <span className="chat-composer__reply-name" style={{ '--who': reply.color } as React.CSSProperties} data-fit>
+                {reply.name}
               </span>
-              <span className="chat-composer__reply-text">{replyToText}</span>
-              <button type="button" className="whisper-pill__x" onClick={onCancelReply} aria-label="Cancel reply">
+              <span className="chat-composer__reply-text">{reply.text}</span>
+              <button type="button" className="whisper-pill__x" onClick={cancelReply} aria-label="Cancel reply">
                 <X size={10} />
               </button>
             </ChatStrip>

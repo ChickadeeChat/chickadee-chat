@@ -1,10 +1,14 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { act, cleanup, render } from '@testing-library/react';
 import type { ChatImageMeta } from '@chickadee/shared';
-import { clearDraft, readDraft, writeDraft } from './chatDrafts';
+import { clearDraft, readDraft, useChatDraft, writeDraft } from './chatDrafts';
 
 const image: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
 
 afterEach(() => {
+  cleanup();
   clearDraft('a');
   clearDraft('b');
 });
@@ -27,11 +31,34 @@ describe('chatDrafts', () => {
     expect(readDraft('a')).toEqual({ text: '', replyToId: null, attachments: [] });
   });
 
-  it('clears a draft', () => {
-    writeDraft('a', { text: 'hi', replyToId: 'm1' });
+  it('clears all three fields', () => {
+    writeDraft('a', { text: 'hi', replyToId: 'm1', attachments: [image] });
     clearDraft('a');
-    expect(readDraft('a').text).toBe('');
-    expect(readDraft('a').replyToId).toBeNull();
+    expect(readDraft('a')).toEqual({ text: '', replyToId: null, attachments: [] });
+  });
+
+  it('re-renders a subscriber on a write to its key, and only for the field it selects', () => {
+    let textRenders = 0;
+    let seen = '';
+    function Probe() {
+      seen = useChatDraft('a', (d) => d.text);
+      textRenders++;
+      return null;
+    }
+    render(createElement(Probe));
+    expect(textRenders).toBe(1);
+    act(() => writeDraft('a', { text: 'hi' }));
+    expect(seen).toBe('hi');
+    expect(textRenders).toBe(2);
+    act(() => writeDraft('a', { replyToId: 'm1' }));
+    act(() => writeDraft('a', { attachments: [image] }));
+    act(() => writeDraft('b', { text: 'elsewhere' }));
+    expect(textRenders).toBe(2);
+    act(() => writeDraft('a', { text: 'hi' }));
+    expect(textRenders).toBe(2);
+    act(() => clearDraft('a'));
+    expect(seen).toBe('');
+    expect(textRenders).toBe(3);
   });
 
   it('keeps keys independent', () => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ChatImageMeta } from '@chickadee/shared';
 import { readSetting, writeSettings } from '../../lib/settings';
-import { clearDraft } from '../../lib/chatDrafts';
+import { clearDraft, readDraft, writeDraft } from '../../lib/chatDrafts';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import type { ChatClip } from '../../lib/soundboardChatClips';
 import type { RestListener } from '../../lib/soundboardTriggers';
@@ -33,7 +33,6 @@ const candidates = [
 const onSend = vi.fn();
 const onWhisper = vi.fn();
 const onClear = vi.fn();
-const onCancelReply = vi.fn();
 const attachRef: { current: ((files: File[]) => void) | null } = { current: null };
 let lastTo: string[] = [];
 
@@ -58,7 +57,7 @@ const board: ComposerSoundboard = {
 
 const react = vi.fn();
 
-function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true, replyToId = null }: { soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string; replyToId?: string | null }) {
+function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true, reply }: { soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string; reply?: { id: string; name: string; color?: string; text: string } }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   return (
@@ -68,10 +67,7 @@ function Harness({ initial = [], withReact = false, lastMembers = [], pool = can
       imagesEnabled
       attachRef={attachRef}
       memberNames={['Alice', 'Albert']}
-      replyToId={replyToId}
-      replyToName=""
-      replyToText=""
-      onCancelReply={onCancelReply}
+      reply={reply}
       draftKey={draftKey}
       onClear={onClear}
       whisper={withWhisper ? { to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper } : undefined}
@@ -81,6 +77,7 @@ function Harness({ initial = [], withReact = false, lastMembers = [], pool = can
   );
 }
 
+const replyM1 = { id: 'm1', name: 'Ada', text: 'hi' };
 const input = (): HTMLTextAreaElement => screen.getByRole('textbox') as HTMLTextAreaElement;
 const type = (text: string): void => {
   fireEvent.change(input(), { target: { value: text } });
@@ -99,7 +96,6 @@ beforeEach(() => {
   onSend.mockClear();
   onWhisper.mockClear();
   onClear.mockClear();
-  onCancelReply.mockClear();
   play.mockClear();
 });
 afterEach(() => {
@@ -128,6 +124,31 @@ describe('ChatComposer drafts', () => {
     expect(input().value).toBe('');
   });
 
+  it('a mounted composer follows its draftKey, and typing writes only the new key', async () => {
+    writeDraft('k2', { text: 'other', attachments: [staged] });
+    const { rerender } = render(<Harness />);
+    type('mine');
+    expect(document.querySelector('.chat-attachments')).toBeNull();
+    rerender(<Harness draftKey="k2" />);
+    expect(input().value).toBe('other');
+    expect(document.querySelectorAll('.chat-attachments__chip')).toHaveLength(1);
+    type('other!');
+    expect(readDraft('k1').text).toBe('mine');
+    expect(readDraft('k2').text).toBe('other!');
+    rerender(<Harness />);
+    expect(input().value).toBe('mine');
+    expect(document.querySelector('.chat-attachments')).toBeNull();
+  });
+
+  it('typing in the middle of the text keeps the caret there', () => {
+    render(<Harness />);
+    type('hello world');
+    input().setSelectionRange(5, 5);
+    fireEvent.change(input(), { target: { value: 'hello, world', selectionStart: 6, selectionEnd: 6 } });
+    expect(input().value).toBe('hello, world');
+    expect(input().selectionStart).toBe(6);
+  });
+
   it('does not open a picker for a restored draft', () => {
     const { unmount } = render(<Harness />);
     type('/w');
@@ -137,14 +158,40 @@ describe('ChatComposer drafts', () => {
   });
 });
 
+describe('ChatComposer reply', () => {
+  it('shows the strip only for a given reply, and Enter sends its id', () => {
+    const { rerender } = render(<Harness />);
+    expect(document.querySelector('.chat-composer__reply')).toBeNull();
+    type('plain');
+    enter();
+    expect(onSend).toHaveBeenLastCalledWith('plain', undefined, undefined);
+    rerender(<Harness reply={replyM1} />);
+    expect(document.querySelector('.chat-composer__reply')).not.toBeNull();
+    type('answer');
+    enter();
+    expect(onSend).toHaveBeenLastCalledWith('answer', 'm1', undefined);
+  });
+
+  it('Escape and the cancel button clear the stored reply', () => {
+    writeDraft('k1', { replyToId: 'm1' });
+    render(<Harness reply={replyM1} />);
+    escape();
+    expect(readDraft('k1').replyToId).toBeNull();
+    writeDraft('k1', { replyToId: 'm1' });
+    fireEvent.click(screen.getByLabelText('Cancel reply'));
+    expect(readDraft('k1').replyToId).toBeNull();
+  });
+});
+
 describe('ChatComposer images', () => {
   it('a send goes out with the staged image and the reply, then clears both', async () => {
-    render(<Harness replyToId="m1" />);
+    writeDraft('k1', { replyToId: 'm1' });
+    render(<Harness reply={replyM1} />);
     await stageImage();
     type('look');
     enter();
     expect(onSend).toHaveBeenCalledWith('look', 'm1', staged);
-    expect(onCancelReply).toHaveBeenCalledTimes(1);
+    expect(readDraft('k1')).toEqual({ text: '', replyToId: null, attachments: [] });
     expect(document.querySelector('.chat-attachments')).toBeNull();
     expect(input().value).toBe('');
   });
@@ -404,11 +451,12 @@ describe('ChatComposer picker', () => {
   });
 
   it('Escape with a picker open leaves the To row and the reply alone', () => {
-    render(<Harness initial={['u-ada']} replyToId="m1" />);
+    writeDraft('k1', { replyToId: 'm1' });
+    render(<Harness initial={['u-ada']} reply={replyM1} />);
     type('/w ');
     escape();
     expect(lastTo).toEqual(['u-ada']);
-    expect(onCancelReply).not.toHaveBeenCalled();
+    expect(readDraft('k1').replyToId).toBe('m1');
   });
 
   it('Enter with the picker dismissed sends the text', () => {
