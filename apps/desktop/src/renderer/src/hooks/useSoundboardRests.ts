@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
-import type { RestListener } from '../lib/soundboardTriggers';
+import { useCallback, useEffect, useState } from 'react';
+import { BOARD_REST, STOP_REST, type RestListener } from '../lib/soundboardTriggers';
 
 /**
- * key -> when it may be pressed again; BOARD_REST covers every clip. Written
- * ONLY from the gates' own pushes, never inferred from a click, so it cannot
- * drift from what the gates will actually accept. Undefined subscribes to nothing.
+ * Whether a clip ref (or STOP_REST) would be refused at `at`. A clip also rests
+ * under BOARD_REST; Stop never does. Built ONLY from the gates' own pushes, never
+ * inferred from a click, so it cannot drift from what the gates will actually
+ * accept. Undefined subscribes to nothing.
  */
-export function useSoundboardRests(subscribeRests: ((listener: RestListener) => () => void) | undefined): Record<string, number> {
+export function useSoundboardRests(subscribeRests: ((listener: RestListener) => () => void) | undefined): (key: string, at?: number) => boolean {
   const [restUntil, setRestUntil] = useState<Record<string, number>>({});
 
   // Three greyouts, one look. The bucket genuinely blocks every tile, so it greys
@@ -52,5 +53,9 @@ export function useSoundboardRests(subscribeRests: ((listener: RestListener) => 
     return () => clearTimeout(id);
   }, [restUntil]);
 
-  return restUntil;
+  return useCallback(
+    (key: string, at = Date.now()): boolean =>
+      (restUntil[key] ?? 0) > at || (key !== STOP_REST && (restUntil[BOARD_REST] ?? 0) > at),
+    [restUntil],
+  );
 }

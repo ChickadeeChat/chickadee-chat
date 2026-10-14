@@ -16,7 +16,7 @@ import {
 } from '../lib/soundboardSections';
 import { usePresence } from '../hooks/usePresence';
 import { positionKeysByHash } from '../lib/soundboardPositions';
-import { BOARD_REST, STOP_REST } from '../lib/soundboardTriggers';
+import { STOP_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { SoundboardBar } from './soundboard/SoundboardBar';
 import { SidePanel } from './SidePanel';
@@ -27,10 +27,6 @@ import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
 import { useSoundboardRests } from '../hooks/useSoundboardRests';
 import { toggleLocalSoundboardMute } from '../lib/personLists';
-
-
-/** What the server is silencing this client for, if anything: a moderator's mute, or the room's saved switch. */
-export type SoundboardBlock = 'muted' | 'room-off' | null;
 
 interface SoundboardPanelProps {
   soundboard: Pick<Soundboard, 'availability' | 'triggerClip' | 'subscribeRests' | 'block' | 'stopAll'>;
@@ -95,7 +91,7 @@ export function SoundboardPanel({
   // Read here rather than passed down: collapsing a section persists and does
   // nothing else, so App has no part in it.
   const [hiddenSections, setHiddenSections] = useSetting('soundboardHiddenSections');
-  const restUntil = useSoundboardRests(subscribeRests);
+  const resting = useSoundboardRests(subscribeRests);
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   // Read here rather than passed down, exactly like hiddenSections above.
@@ -153,7 +149,6 @@ export function SoundboardPanel({
 
   // One clock read for the whole render, so every tile agrees about `now`.
   const renderedAt = Date.now();
-  const boardResting = (restUntil[BOARD_REST] ?? 0) > renderedAt;
 
   return (
     <SidePanel
@@ -295,7 +290,7 @@ export function SoundboardPanel({
                         iconsEnabled={!dropIcons && iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
                         labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
                         keybindDisplay={keybindDisplay}
-                        cooldown={boardResting || (restUntil[tile.ref] ?? 0) > renderedAt}
+                        cooldown={resting(tile.ref, renderedAt)}
                         onTrigger={triggerClip}
                       />
                     ))}
@@ -312,7 +307,7 @@ export function SoundboardPanel({
         stopRefusal={
           block === 'room-off'
             ? 'The soundboard is switched off for this room.'
-            : (restUntil[STOP_REST] ?? 0) > renderedAt
+            : resting(STOP_REST, renderedAt)
               ? 'Stop is resting for a moment.'
               : null
         }

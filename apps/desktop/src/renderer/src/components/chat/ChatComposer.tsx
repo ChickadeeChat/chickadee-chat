@@ -16,7 +16,6 @@ import { WhisperToRow } from './WhisperToRow';
 import { ComposerPlusMenu } from './ComposerPlusMenu';
 import { ChatStrip } from './ChatStrip';
 import { useSoundboardRests } from '../../hooks/useSoundboardRests';
-import { BOARD_REST } from '../../lib/soundboardTriggers';
 import { keyAcceptedLeft } from '../../lib/spaceKey';
 import { clearDraft, readDraft, useChatDraft, writeDraft } from '../../lib/chatDrafts';
 
@@ -82,11 +81,7 @@ export function ChatComposer({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
   const [plusAnchor, setPlusAnchor] = useState<DOMRect | null>(null);
-  const restUntil = useSoundboardRests(soundboard?.subscribeRests);
-  const resting = (ref: string): boolean => {
-    const at = Date.now();
-    return (restUntil[BOARD_REST] ?? 0) > at || (restUntil[ref] ?? 0) > at;
-  };
+  const resting = useSoundboardRests(soundboard?.subscribeRests);
   const ctx: CommandContext = {
     images: attachments.length > 0,
     clearLog: target.clearLog,

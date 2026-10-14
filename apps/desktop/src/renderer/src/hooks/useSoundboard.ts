@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from 'react';
-import type { SoundboardBlock } from '../components/SoundboardPanel';
 import { readSoundboardLibrary, toggleGroup as toggleSoundboardGroup } from '../lib/soundboardLibrary';
 import { store } from '../lib/settings';
 import { usePresence } from './usePresence';
@@ -19,6 +18,9 @@ export interface SoundboardArgs {
   roomSoundboardOff: boolean;
   spawnFloat: SoundboardPlaybackArgs['spawnFloat'];
 }
+
+/** What the server is silencing this client for, if anything: a moderator's mute, or the room's saved switch. */
+export type SoundboardBlock = 'muted' | 'room-off' | null;
 
 export interface Soundboard {
   availability: ReturnType<typeof useSoundboardSync>['availability'];
