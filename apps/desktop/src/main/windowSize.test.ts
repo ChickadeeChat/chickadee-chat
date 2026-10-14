@@ -4,7 +4,6 @@ import {
   COMPACT_MAX_WIDTH,
   COMPACT_MIN_WIDTH,
   COMPACT_MIN_HEIGHT,
-  COMPACT_WIDTH,
   MAX_WINDOW_LAYOUTS,
   NORMAL_MIN_HEIGHT,
   anchoredX,
@@ -19,7 +18,6 @@ import {
   selectLayout,
   toWindowPx,
 } from './windowSize';
-import { MIN_ROOM_WIDTH, PANEL_GUTTER_PX, SOUNDBOARD_MIN_WIDTH } from '@chickadee/shared';
 
 describe('anchoredX', () => {
   it('keeps x for a left sidebar and the right edge for a right one', () => {
@@ -52,16 +50,6 @@ describe('compactWidthFor', () => {
     expect(compactWidthFor(1)).toBe(288);
     expect(compactWidthFor(1.25)).toBe(356);
     expect(compactWidthFor(1000)).toBe(COMPACT_MAX_WIDTH);
-  });
-});
-
-describe('SOUNDBOARD_MIN_WIDTH', () => {
-  // The smallest full view: a 760 window, the 272 sidebar floor, the room at its
-  // floor. A soundboard column at its minimum must still fit beside it.
-  it('fits one soundboard column beside the room floor in the smallest full view', () => {
-    const panel = SOUNDBOARD_MIN_WIDTH + PANEL_GUTTER_PX;
-    const room = NORMAL_MIN_WIDTH - (COMPACT_WIDTH - 2 * PANEL_GUTTER_PX) - panel - 3 * PANEL_GUTTER_PX;
-    expect(room).toBeGreaterThanOrEqual(MIN_ROOM_WIDTH);
   });
 });
 

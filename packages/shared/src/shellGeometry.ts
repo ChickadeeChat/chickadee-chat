@@ -17,11 +17,8 @@ export const PANEL_GUTTER_PX = 8;
 /** The room's floor, for both the divider drag and the flex layout. */
 export const MIN_ROOM_WIDTH = 240;
 
-/** A single-column soundboard, the one panel still useful this narrow; 112 keeps the 4px/8px grid. */
-export const SOUNDBOARD_MIN_WIDTH = 112;
-
-/** 240px at the default 14px chat text, the narrowest the chat's one layout holds; scaled with the text because larger text runs out of room sooner. */
-export const CHAT_MIN_WIDTH_PER_TEXT_PX = 240 / 14;
+/** Every side panel's floor: 240px at the default 14px chat text, the narrowest the chat's one layout holds, scaled with the text because larger text runs out of room sooner; the soundboard shares it so the panels match. */
+export const PANEL_MIN_WIDTH_PER_TEXT_PX = 240 / 14;
 
 // A sanity bound, not a layout need: in full view the room's floor stops a drag first.
 export const PANEL_MAX_WIDTH = 960;

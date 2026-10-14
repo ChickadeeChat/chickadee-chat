@@ -3600,8 +3600,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    When the window is too narrow for what is open, the room gives way first and
    the panels second, with no JS: the room's flex-basis is 0, so its min-width
    (above) freezes it at its floor, and flex-shrink takes the rest from the
-   panels in proportion to their widths, toward each column's floor (its
-   --panel-min). Two columns that cannot fit at their floors are made ONE tab
+   panels in proportion to their widths, toward the panel floor
+   (--panel-min). Two columns that cannot fit at their floors are made ONE tab
    group by the layout module, and a lone column that still cannot fit shares the
    shortfall with the room: the module publishes both numbers (--panel-min on the
    frame, --room-min-width). Stored widths return once there is room. */
@@ -3613,7 +3613,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   max-height: 100%;
   min-height: 0 !important;
   width: calc(var(--panel-width, 280) * 1px);
-  min-width: calc(var(--panel-min, 112) * 1px);
+  min-width: calc(var(--panel-min, 240) * 1px);
   max-width: calc(var(--panel-max-width, 960) * 1px);
   margin: 0 !important;
   border-radius: var(--r-2);

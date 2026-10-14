@@ -4,8 +4,7 @@
  *   [ sidebar ][ room ][ column? ][ column? ]
  *
  * Columns come from the stored `panelLayout`, stage outward; a column is sized by
- * its first open panel (its owner), never below the column's floor (its panels'
- * widest `panelFloor`).
+ * its first open panel (its owner), never below `panelFloor`, which every panel shares.
  *
  * One rule covers both modes: **a side panel is a fixed-width column, and the
  * elastic column pays for everything else.** A divider shifts width between the
@@ -32,11 +31,10 @@ import {
   PANEL_DEFAULT_WIDTH,
   PANEL_GUTTER_PX,
   PANEL_MAX_WIDTH,
-  CHAT_MIN_WIDTH_PER_TEXT_PX,
+  PANEL_MIN_WIDTH_PER_TEXT_PX,
   SIDEBAR_BASE_WIDTH,
   SIDEBAR_MAX_SCALE,
   SIDEBAR_MINI_WIDTH,
-  SOUNDBOARD_MIN_WIDTH,
   barWidthFor,
   plainDockWidth,
   sidebarCapFor,
@@ -55,18 +53,9 @@ export function roomFloorFor(sidebarWidth: number, reactButton: boolean): number
 const barNeedFor = (sidebarWidth: number, reactButton: boolean): number =>
   barWidthFor(reactButton ? 8 : 7) - sidebarWidth - PANEL_GUTTER_PX;
 
-/** Chat's floor scales with its text; `chatFontSize` comes from a setting, so it may be anything. */
-export function panelFloor(id: PanelId, chatFontSize: number): number {
-  if (id === 'soundboard') return SOUNDBOARD_MIN_WIDTH;
-  return CHAT_MIN_WIDTH_PER_TEXT_PX * (Number.isFinite(chatFontSize) && chatFontSize > 0 ? chatFontSize : 14);
-}
-
-const columnPanels = (col: VisibleColumn): PanelId[] =>
-  col.type === 'single' ? [col.panel] : col.type === 'split' ? [col.top, col.bottom] : col.tabs;
-
-/** Any tab can come to the front, so a column holds the widest floor of all its panels. */
-export function columnFloor(col: VisibleColumn, chatFontSize: number): number {
-  return Math.max(...columnPanels(col).map((p) => panelFloor(p, chatFontSize)));
+/** Every panel's floor, scaled with the chat text; `chatFontSize` comes from a setting, so it may be anything. */
+export function panelFloor(chatFontSize: number): number {
+  return PANEL_MIN_WIDTH_PER_TEXT_PX * (Number.isFinite(chatFontSize) && chatFontSize > 0 ? chatFontSize : 14);
 }
 
 export type SidebarDrag = { mini: true } | { mini: false; scale: number };
@@ -170,7 +159,7 @@ export interface LayoutInput {
 /** What a side panel's frame draws. */
 export interface PanelFrame {
   width: number;
-  /** Its column's floor: the least a drag or the dock range may reach, and what stored widths clamp to. */
+  /** The panel floor: the least a drag or the dock range may reach, and what stored widths clamp to. */
   floor: number;
   /** The CSS min-width: the floor, less this column's share of the squeeze split. */
   min: number;
@@ -209,21 +198,19 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   // The dock window follows the sidebar, so only full view caps it; the stored scale is never written by the cap.
   const sidebarWidth = rail || input.compact ? stored : Math.min(stored, sidebarCapFor(input.windowWidth));
   const roomFloor = roomFloorFor(sidebarWidth, input.reactButton);
+  const floor = panelFloor(input.chatFontSize);
   const fits = (cols: VisibleColumn[]): number =>
-    roomWidthFor(input.windowWidth, sidebarWidth, cols.reduce((sum, c) => sum + columnFloor(c, input.chatFontSize) + PANEL_GUTTER_PX, 0));
+    roomWidthFor(input.windowWidth, sidebarWidth, cols.length * (floor + PANEL_GUTTER_PX));
   const beside = !input.compact && !stageChat;
   if (beside && columns.length === 2 && fits(columns) < roomFloor) {
     const tabs = [columns[0].owner, columns[1].owner];
     columns = [{ type: 'tabs', auto: true, tabs, active: input.front && tabs.includes(input.front) ? input.front : tabs[0], index: -1, owner: tabs[0] }];
   }
-  // A panel that owns no column draws nothing, so its width only has to stay sane.
-  const floor: Record<PanelId, number> = { chat: panelFloor('chat', input.chatFontSize), soundboard: SOUNDBOARD_MIN_WIDTH };
-  for (const c of columns) floor[c.owner] = columnFloor(c, input.chatFontSize);
   const width: Record<PanelId, number> = {
-    chat: clampPanelWidth(input.chatWidth, floor.chat),
-    soundboard: clampPanelWidth(input.soundboardWidth, floor.soundboard),
+    chat: clampPanelWidth(input.chatWidth, floor),
+    soundboard: clampPanelWidth(input.soundboardWidth, floor),
   };
-  const min = { ...floor };
+  const min: Record<PanelId, number> = { chat: floor, soundboard: floor };
   let roomGive = 0;
   if (beside && columns.length === 1) {
     // Equal halves with the stage, but the stage never below what the control bar spanning sidebar and stage needs.
@@ -244,7 +231,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   };
   const frame = (id: PanelId): PanelFrame => ({
     width: width[id],
-    floor: floor[id],
+    floor,
     min: min[id],
     fill: input.compact ? id === outer : stageChat && id === 'chat',
     divider: divider(id),
@@ -257,7 +244,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
             sidebarWidth,
             innerPanelsWidth: columns.slice(0, -1).reduce((sum, c) => sum + panelOuterWidth(width[c.owner]), 0),
             outermostWidth: width[outer],
-            outermostFloor: floor[outer],
+            outermostFloor: floor,
           }),
           panelCount: columns.length,
         }

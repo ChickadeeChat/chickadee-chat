@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_PANEL_LAYOUT, SIDEBAR_BASE_WIDTH, SIDEBAR_MINI_WIDTH, SOUNDBOARD_MIN_WIDTH, type PanelColumn, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
-import { computeDockBounds, panelOuterWidth } from './sidePanels';
+import { DEFAULT_PANEL_LAYOUT, SIDEBAR_BASE_WIDTH, SIDEBAR_MINI_WIDTH, type PanelColumn, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
+import { computeDockBounds, panelFloor, panelOuterWidth } from './sidePanels';
 
 /**
  * The layout module end to end: settings and the current room in, the window
@@ -72,7 +72,7 @@ const lastDock = (): { width: number; min: number; max: number; panelCount: numb
 describe('the dock', () => {
   it('docks the open panels in window px at the UI Scale, and leaves', async () => {
     await setup({ compactMode: true, chatVisible: true, soundboardPanelVisible: true, chatPanelWidth: 400, uiScale: 1.2, panelLayout: SIDE_BY_SIDE });
-    const css = computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: panelOuterWidth(400), outermostWidth: 280, outermostFloor: SOUNDBOARD_MIN_WIDTH });
+    const css = computeDockBounds({ sidebarWidth: SIDEBAR_BASE_WIDTH, innerPanelsWidth: panelOuterWidth(400), outermostWidth: 280, outermostFloor: panelFloor(14) });
     expect(bridge.setCompact).toHaveBeenLastCalledWith(true, {
       width: Math.round(css.width * 1.2),
       min: Math.round(css.min * 1.2),
