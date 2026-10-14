@@ -9847,12 +9847,11 @@ body.room-dragging * {
   font-style: italic;
 }
 
-.soundboard-profile__midi-btn,
-.soundboard-profile__midi-clear {
+/* The key button's box (.rebind), so a binding's key and MIDI buttons stand the same height. */
+.midi-btn {
   flex-shrink: 0;
-  font-size: var(--fs-1);
-  padding: 2px var(--s-1);
-  height: 24px;
+  min-height: 0;
+  padding: var(--s-1) var(--s-3);
 }
 
 /* Per-clip appearance picker (icon + color). A nested overlay rather than an anchored popover: the

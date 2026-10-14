@@ -12,8 +12,6 @@ interface MidiLearnControlProps {
   note?: number | null;
   onChangeNote?: (note: number | null) => void;
   disabled?: boolean;
-  /** Tighter sizing for the sounds manager's narrow hotkey column. */
-  compact?: boolean;
   conflict?: string;
 }
 
@@ -34,7 +32,6 @@ export function MidiLearnControl({
   note,
   onChangeNote,
   disabled = false,
-  compact = false,
   conflict,
 }: MidiLearnControlProps): React.JSX.Element | null {
   const [midiEnabled] = useSetting('midiEnabled');
@@ -60,7 +57,7 @@ export function MidiLearnControl({
     <>
       <button
         type="button"
-        className={`seg-btn${learning ? ' seg-btn--armed' : ''}${compact ? ' soundboard-profile__midi-btn' : ''}`}
+        className={`seg-btn midi-btn${learning ? ' seg-btn--armed' : ''}`}
         disabled={disabled || !available}
         title={learning ? 'Press a pad on your controller' : `Assign a MIDI note to ${label}`}
         onClick={() => armMidiLearn(learning ? null : bindingId)}
@@ -70,7 +67,7 @@ export function MidiLearnControl({
       {bound && (
         <button
           type="button"
-          className={`seg-btn${compact ? ' soundboard-profile__midi-clear' : ''}`}
+          className="seg-btn midi-btn"
           disabled={disabled}
           title={`Clear the MIDI note for ${label}`}
           onClick={() => setValue(null)}

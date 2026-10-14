@@ -66,7 +66,6 @@ export function TriggerBinding({
         note={binding.note}
         onChangeNote={binding.setNote}
         disabled={disabled}
-        compact={compact}
         conflict={midiConflictFor(binding.id)}
       />
     </>
