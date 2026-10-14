@@ -10,7 +10,7 @@ import {
 } from '@chickadee/shared';
 import { applyDropAction, panelShown, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
-import { readSetting, subscribeSetting, writeSetting, writeSettings } from './settings';
+import { onSettingChange, readSetting, subscribeSetting, writeSetting, writeSettings } from './settings';
 import {
   computeLayout,
   panelOuterWidth,
@@ -44,6 +44,7 @@ const INPUTS = [
   'chatVisible',
   'chatEnabled',
   'soundboardPanelVisible',
+  'soundboardEnabled',
   'compactMode',
   'activeSpaceId',
   'spaces',
@@ -86,7 +87,7 @@ function readInput(): LayoutInput {
     inRoom: readCurrentRoom() !== null,
     // Chat off wins over a remembered-open panel.
     chatOpen: readSetting('chatVisible') && readSetting('chatEnabled'),
-    soundboardOpen: readSetting('soundboardPanelVisible'),
+    soundboardOpen: readSetting('soundboardPanelVisible') && readSetting('soundboardEnabled'),
     compact: readSetting('compactMode'),
     hasSpace: readSpace(readSetting('activeSpaceId')) !== undefined,
     panelLayout: storedLayout(),
@@ -367,6 +368,18 @@ export function dragSidebar(next: SidebarDrag, commit: boolean): void {
 export function toggleSidebarRail(): void {
   writeSetting('sidebarMini', !readSetting('sidebarMini'));
 }
+
+// Turning a panel off closes it rather than only hiding its toggle, which would strand it
+// open with nothing to dismiss it. Fires on the change only: a bound panel key still opens
+// the soundboard while just its button is hidden.
+onSettingChange('chatEnabled', (on) => {
+  if (!on && readSetting('chatVisible')) writeSetting('chatVisible', false);
+});
+const closeSoundboard = (on: boolean): void => {
+  if (!on && readSetting('soundboardPanelVisible')) writeSetting('soundboardPanelVisible', false);
+};
+onSettingChange('soundboardEnabled', closeSoundboard);
+onSettingChange('soundboardButtonEnabled', closeSoundboard);
 
 /** CSS px the open overlay needs; while docked, the window widens to fit it. */
 export function setOverlayWidth(cssPx: number): void {

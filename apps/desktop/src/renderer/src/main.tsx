@@ -11,6 +11,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { TextInputMenuHost } from './components/TextInputMenuHost';
 import './theme.css';
 import './styles.css';
+import './lib/appearance';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element #root not found');

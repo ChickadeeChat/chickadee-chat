@@ -2,7 +2,6 @@ import { onSettingChange, readSetting } from './settings';
 
 let _ctx: AudioContext | null = null;
 let _masterBus: GainNode | null = null;
-let _desiredSinkId = '';
 
 export function getSharedAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -21,20 +20,11 @@ export function getSharedAudioContext(): AudioContext | null {
   }
 }
 
-/**
- * Set the output device (speaker) for ALL locally-played audio. Because everything
- * funnels through the one shared context's destination, the sink is a single global
- * property — set it here once, not per-tile. Stored and re-applied on context
- * creation so a device chosen before any audio exists is still honored.
- */
-export function setOutputSink(deviceId: string): void {
-  _desiredSinkId = deviceId;
-  applySink();
-}
-
+// The output device is a single global property of the one context, followed
+// from the setting here and applied again when the context is created.
 function applySink(): void {
   const ctx = _ctx as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
-  if (ctx?.setSinkId) void ctx.setSinkId(_desiredSinkId).catch(() => {});
+  if (ctx?.setSinkId) void ctx.setSinkId(readSetting('outputDeviceId')).catch(() => {});
 }
 
 /**
@@ -63,6 +53,7 @@ export function getMasterBus(): AudioNode | null {
   return _masterBus;
 }
 
+onSettingChange('outputDeviceId', applySink);
 onSettingChange('outputVolume', (volume) => {
   if (_masterBus) _masterBus.gain.value = volume;
 });

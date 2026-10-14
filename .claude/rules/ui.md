@@ -5,6 +5,7 @@ paths:
   - "apps/desktop/src/renderer/src/components/ChevronMenu.tsx"
   - "apps/desktop/src/renderer/src/components/ContextMenu.tsx"
   - "apps/desktop/src/renderer/src/components/TitleBar.tsx"
+  - "apps/desktop/src/renderer/src/lib/appearance.ts"
   - "apps/desktop/src/renderer/src/lib/floatParticles.ts"
   - "apps/desktop/src/renderer/src/components/FloatLayer.tsx"
   - "apps/desktop/src/renderer/src/lib/floatReactions.ts"

@@ -182,7 +182,7 @@ The clip cache is a content cache (`createContentCache` in `soundboardLibrary.ts
 
 ## Off means off
 
-- **Either `soundboardEnabled` or `soundboardButtonEnabled` going off CLOSES an open panel** (an App effect), since a panel whose toggle is gone is stranded.
+- **Either `soundboardEnabled` or `soundboardButtonEnabled` going off CLOSES an open panel** (a setting effect in `lib/panelLayout.ts`, on the change only: a bound panel key still opens it while just the button is hidden), since a panel whose toggle is gone is stranded.
 - **`useSoundboardSync` short-circuits before touching `peers` and closes in-flight links**, rather than only blocking new ones; its teardown keys on both `enabled` and `customEnabled`.
 - **Every Add Sound is disabled when `!soundboardEnabled || !soundboardCustomEnabled`**, and all together while any pick is in flight (the mirror's `adding` status), since the native dialog is effectively a singleton.
 - **Disabling either flag re-broadcasts an EMPTY manifest** (`deriveSharedClipMeta` yields `[]`), a real retraction to connected peers.

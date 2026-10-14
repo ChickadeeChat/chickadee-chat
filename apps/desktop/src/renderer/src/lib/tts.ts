@@ -6,7 +6,7 @@ import type { ChatMessage } from './chatTypes';
 import { meAction } from './chatCommands';
 import { onSettingChange, readSetting } from './settings';
 import { shouldSpeakChatMessage } from './ttsTriggers';
-import { resolveVoice, pitchForGroup } from './voices';
+import { initVoices, resolveVoice, pitchForGroup } from './voices';
 
 const MAX_LEN = 300; // don't read walls of text aloud
 
@@ -91,6 +91,14 @@ export function cancelSpeech(): void {
   pending.clear();
 }
 
+// Warm the voice list only when something reads aloud, so the first spoken message
+// resolves its voice. Both switches count: presence announcements speak without chat TTS.
+if (readSetting('chatTtsEnabled') || readSetting('presenceTtsEnabled')) initVoices();
+const warmVoices = (on: boolean): void => {
+  if (on) initVoices();
+};
+onSettingChange('chatTtsEnabled', warmVoices);
+onSettingChange('presenceTtsEnabled', warmVoices);
 // Turning read-aloud off stops what is already speaking, whoever turned it off.
 onSettingChange('chatTtsEnabled', (on) => {
   if (!on) cancelSpeech();

@@ -4,6 +4,9 @@ import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@c
 import type { ChatMessage } from './chatTypes';
 import { writeSetting, writeSettings } from './settings';
 import { speakChat, speakPresence } from './tts';
+import { initVoices } from './voices';
+
+vi.mock('./voices', async (original) => ({ ...(await original<typeof import('./voices')>()), initVoices: vi.fn() }));
 
 const cancel = vi.fn();
 const speak = vi.fn();
@@ -128,5 +131,19 @@ describe('read-aloud setting effect', () => {
     });
     writeSettings(restored!);
     expect(cancel).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('voice warm-up', () => {
+  it('runs when either read-aloud switch turns on', () => {
+    writeSettings({ chatTtsEnabled: false, presenceTtsEnabled: false });
+    vi.mocked(initVoices).mockClear();
+
+    writeSetting('chatTtsEnabled', true);
+    expect(initVoices).toHaveBeenCalledTimes(1);
+    writeSetting('presenceTtsEnabled', true);
+    expect(initVoices).toHaveBeenCalledTimes(2);
+    writeSetting('presenceTtsEnabled', false);
+    expect(initVoices).toHaveBeenCalledTimes(2);
   });
 });

@@ -48,8 +48,6 @@ import { useWindowFocus } from './hooks/useWindowFocus';
 import { useFillScreen } from './hooks/useFillScreen';
 import { useVideoOptIn } from './hooks/useVideoSubscriptions';
 import { isTextEntryTarget } from './lib/soundboardPositions';
-import { DEFAULT_UI_ACCENT, resolveOnAccent } from './lib/userColors';
-import { setOutputSink } from './lib/audioContext';
 import { isPanelShown, setOverlayWidth, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
@@ -107,7 +105,6 @@ import { AboutModal } from './components/AboutModal';
 import type { TabId } from './components/settings/types';
 import { cancelSpeech } from './lib/tts';
 import { setTransferInRoom } from './lib/transferLimits';
-import { initVoices } from './lib/voices';
 
 /** Stable empty list, so a Space with no backups configured doesn't remint an
  *  array identity every render and churn the endpoint memo. */
@@ -130,7 +127,6 @@ export function App(): React.JSX.Element {
   const members = usePresence(selectMembers, sameMembers);
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
-  const [outputDeviceId] = useSetting('outputDeviceId');
 
   useProfileSync({ setMirror: signaling.setMirror });
   const userId = useMemo(() => store.getUserId(), []);
@@ -177,87 +173,18 @@ export function App(): React.JSX.Element {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  // Output device is a single global property of the shared audio context (all
-  // playback funnels through it), so set the sink once here — not per-peer tile.
-  useEffect(() => {
-    setOutputSink(outputDeviceId ?? '');
-  }, [outputDeviceId]);
-
-  const [presenceTtsEnabled] = useSetting('presenceTtsEnabled');
-
   // Focus/visibility (gates animations + video decode). On focus gain, stop any
   // queued read-aloud backlog.
   const { windowFocused, windowVisible } = useWindowFocus(cancelSpeech);
-  const [uiScale] = useSetting('uiScale');
   const [sidebarSide] = useSetting('sidebarSide');
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
-  const [theme] = useSetting('theme');
-  const [uiAccentColor] = useSetting('uiAccentColor');
-  const [useSpaceUiAccentColor] = useSetting('useSpaceUiAccentColor');
-  const [motionPreference] = useSetting('motionPreference');
 
-  // Connection params for the active space — defined early so effectiveUiAccentColor can read it.
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
   const hasSpace = activeSpace !== undefined;
-
-  // The SHELL's accent only. Settings scopes `uiAccentColor` to itself (see
-  // SettingsModal), so following the Space and owning a personal color are
-  // independent choices rather than one overwriting the other.
-  const effectiveUiAccentColor = useMemo(() => {
-    if (useSpaceUiAccentColor && activeSpace?.uiAccentColor) {
-      return activeSpace.uiAccentColor;
-    }
-    return uiAccentColor || DEFAULT_UI_ACCENT;
-  }, [useSpaceUiAccentColor, activeSpace?.uiAccentColor, uiAccentColor]);
-
-  // Apply effective UI accent color to root CSS variables
-  useEffect(() => {
-    const root = document.documentElement;
-    if (effectiveUiAccentColor.toLowerCase() === DEFAULT_UI_ACCENT) {
-      root.style.removeProperty('--orange');
-      root.style.removeProperty('--on-accent');
-      root.style.removeProperty('--accent-ink');
-    } else {
-      root.style.setProperty('--orange', effectiveUiAccentColor);
-      root.style.setProperty('--on-accent', resolveOnAccent(effectiveUiAccentColor));
-      if (theme === 'dark') {
-        root.style.setProperty('--accent-ink', effectiveUiAccentColor);
-      } else {
-        root.style.removeProperty('--accent-ink');
-      }
-    }
-  }, [effectiveUiAccentColor, theme]);
-
-  // Apply initial UI scale and whenever it changes
-  useEffect(() => {
-    window.chickadee?.setZoomFactor?.(uiScale);
-  }, [uiScale]);
-
-  // Apply theme by toggling the data-theme attribute on <html>.
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  // Resolve the motion preference to a settled 'full' | 'reduced' on <html>, so
-  // theme.css needs ONE reduced-motion rule block rather than one for the media
-  // query and a duplicate for the manual override. 'system' keeps tracking the
-  // OS preference live (Windows drives it from Accessibility → Visual effects →
-  // Animation effects), so it flips without an app restart.
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const apply = (): void => {
-      const reduced = motionPreference === 'system' ? mq.matches : motionPreference === 'reduced';
-      document.documentElement.setAttribute('data-motion', reduced ? 'reduced' : 'full');
-    };
-    apply();
-    if (motionPreference !== 'system') return;
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [motionPreference]);
 
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
   const roomFeaturesOff = currentRoom?.featuresOff ?? [];
@@ -448,36 +375,11 @@ export function App(): React.JSX.Element {
   const overlayWidth = overlayDockWidth(openOverlays);
   useEffect(() => setOverlayWidth(overlayWidth), [overlayWidth]);
 
-  // Same rule as the soundboard below: turning chat off closes an open panel
-  // rather than only hiding its toggle.
-  useEffect(() => {
-    if (chatEnabled) return;
-    if (readSetting('chatVisible')) writeSetting('chatVisible', false);
-  }, [chatEnabled]);
-
   // A popover opened before reactions were switched off would still send them,
   // and each would float locally while reaching nobody.
   useEffect(() => {
     if (roomReactionsOff) menus.closeMenu('reaction');
   }, [roomReactionsOff, menus.closeMenu]);
-
-  // Turning the soundboard (or just its toggle) off must CLOSE an open panel,
-  // not merely hide the button — otherwise the panel is stranded with nothing
-  // left to dismiss it. Read rather than a dependency: a bound panel key still
-  // opens the panel while only the button is hidden, and would be shut at once.
-  useEffect(() => {
-    if (soundboardEnabled && soundboardButtonEnabled) return;
-    if (readSetting('soundboardPanelVisible')) writeSetting('soundboardPanelVisible', false);
-  }, [soundboardEnabled, soundboardButtonEnabled]);
-
-  // Warm the TTS voice list only when something reads aloud, so the first spoken
-  // message resolves the right voice. When off, skip the getVoices() call +
-  // voiceschanged listener; re-runs (and warms) if either is toggled on later.
-  // initVoices is idempotent. Both consumers must be listed — gating on chat
-  // alone silently leaves presence announcements without a resolved voice.
-  useEffect(() => {
-    if (chatTtsEnabled || presenceTtsEnabled) initVoices();
-  }, [chatTtsEnabled, presenceTtsEnabled]);
 
   const { arrivedUserIds } = usePresenceEvents({
     currentRoomId,

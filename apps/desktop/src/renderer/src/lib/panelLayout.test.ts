@@ -331,3 +331,28 @@ describe('Reset layout', () => {
     expect(saves).toEqual([{ sidebarWidthScale: 1, sidebarMini: false, chatPanelWidth: 280, soundboardPanelWidth: 280, panelLayout: DEFAULT_PANEL_LAYOUT, sidebarSide: 'left', controlBarSide: 'bottom' }]);
   });
 });
+
+describe('setting effects', () => {
+  it('closes the chat panel when chat turns off', async () => {
+    await setup({ chatVisible: true });
+    settings.writeSetting('chatEnabled', false);
+    expect(settings.readSetting('chatVisible')).toBe(false);
+  });
+
+  it('closes the soundboard when it or its button turns off, but a bound key still opens it with only the button hidden', async () => {
+    await setup({ soundboardPanelVisible: true });
+    settings.writeSetting('soundboardButtonEnabled', false);
+    expect(settings.readSetting('soundboardPanelVisible')).toBe(false);
+
+    layout.showPanel('soundboard');
+    expect(settings.readSetting('soundboardPanelVisible')).toBe(true);
+
+    settings.writeSetting('soundboardEnabled', false);
+    expect(settings.readSetting('soundboardPanelVisible')).toBe(false);
+  });
+
+  it('shows no soundboard while it is off, whatever was remembered', async () => {
+    await setup({ soundboardPanelVisible: true, soundboardEnabled: false });
+    expect(layout.isPanelShown('soundboard')).toBe(false);
+  });
+});
