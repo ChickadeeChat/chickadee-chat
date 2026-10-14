@@ -28,7 +28,7 @@
   /* The accent as INK. Deep Amber resolves to raw --orange. */
   --accent-ink: #d9480f;
   /* Text-field focus edge; resolves per theme because both inputs are themed on :root. */
-  --field-focus: color-mix(in srgb, var(--text) 35%, var(--border));
+  --field-focus: var(--border);
   /* A person's color as text keeps its hue and chroma, its OKLCH lightness
      clamped to this band: a custom accent can be any color, and a near-white
      one vanished on paper. 0.55 is where grey reaches 4.5:1 on --card. */
