@@ -6,7 +6,7 @@ import { useSelfColor } from './useProfileSync';
 import { useSetting } from './useSetting';
 import { useSoundboardLibrary } from './useSoundboardLibrary';
 import { useSoundboardManifest, type SoundboardManifestArgs } from './useSoundboardManifest';
-import { useSoundboardPlayback, type SoundboardPlaybackArgs } from './useSoundboardPlayback';
+import { useSoundboardPlayback } from './useSoundboardPlayback';
 import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
 
 export interface SoundboardArgs {
@@ -16,7 +16,6 @@ export interface SoundboardArgs {
   iceServers: SoundboardSyncArgs['iceServers'];
   /** The room's soundboard is off for everyone. */
   roomSoundboardOff: boolean;
-  spawnFloat: SoundboardPlaybackArgs['spawnFloat'];
 }
 
 /** What the server is silencing this client for, if anything: a moderator's mute, or the room's saved switch. */
@@ -34,7 +33,7 @@ export interface Soundboard {
 }
 
 /** The soundboard's manifest, playback and clip sync, with the flags and moderation state they read. */
-export function useSoundboard({ send, subscribe, setMirror, iceServers, roomSoundboardOff, spawnFloat }: SoundboardArgs): Soundboard {
+export function useSoundboard({ send, subscribe, setMirror, iceServers, roomSoundboardOff }: SoundboardArgs): Soundboard {
   const [enabled] = useSetting('soundboardEnabled');
   const [customEnabled] = useSetting('soundboardCustomEnabled');
   const muted = usePresence((s) => s.mutedSoundboards).includes(store.getUserId());
@@ -58,7 +57,6 @@ export function useSoundboard({ send, subscribe, setMirror, iceServers, roomSoun
     customEnabled,
     activeOwnHashes,
     selfColor,
-    spawnFloat,
   });
   const sync = useSoundboardSync({ send, subscribe, iceServers, enabled, customEnabled, activeOwnHashes });
 

@@ -8,7 +8,7 @@ import { STOP_GLYPH, pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
 import { readPresence } from '../lib/presence';
 import { readSetting } from '../lib/settings';
-import type { FloatParticles } from './useFloatParticles';
+import { spawn } from '../lib/floatParticles';
 
 export interface SoundboardPlaybackArgs {
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
@@ -28,12 +28,6 @@ export interface SoundboardPlaybackArgs {
   activeOwnHashes: ReadonlySet<string>;
   /** Local user's effective accent color, for the note our own triggers raise. */
   selfColor: string;
-  /**
-   * Spawns a floating particle off a peer's avatar — how a clip gets visibly
-   * attributed to the person who fired it. Shared with chat reactions
-   * (useFloatParticles), which also handles the minimized-window skip.
-   */
-  spawnFloat: FloatParticles['spawn'];
 }
 
 export interface SoundboardPlayback {
@@ -79,7 +73,7 @@ function conditionsOf(args: SoundboardPlaybackArgs): TriggerConditions {
  * the gate: a visual for a sound nobody hears is worse than no visual.
  */
 export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardPlayback {
-  const { subscribe, send, enabled, selfColor, spawnFloat } = args;
+  const { subscribe, send, enabled, selfColor } = args;
   const [gate] = useState(createTriggerGate);
   // Read at press time, so the subscriptions below never re-subscribe on a setting change.
   const argsRef = useRef(args);
@@ -89,14 +83,14 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   const spawnNoteFor = useCallback(
     (fromPeerId: string, glyph = pickNoteGlyph(Math.random())) => {
       const peer = readPresence().peers.find((p) => p.id === fromPeerId);
-      spawnFloat(
+      spawn(
         glyph,
         fromPeerId,
         'note',
         peer ? resolveAccentColor(peer.accentColor, peer.userId) : undefined,
       );
     },
-    [spawnFloat],
+    [],
   );
 
   // Decoded clips are the soundboard's largest runtime cost, and the cache is
@@ -162,10 +156,10 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
       // The server never echoes a trigger back to its sender, so this is the
       // only self path — and the only confirmation a hotkey or MIDI pad gets,
       // neither of which has a panel tile to grey out.
-      spawnFloat(pickNoteGlyph(Math.random()), 'self', 'note', selfColor);
+      spawn(pickNoteGlyph(Math.random()), 'self', 'note', selfColor);
       send({ type: 'soundboard-trigger', source, clipId });
     },
-    [gate, send, selfColor, spawnFloat],
+    [gate, send, selfColor],
   );
 
   const stopAll = useCallback((): void => {
@@ -173,9 +167,9 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     if (!enabled || roomOff || !gate.stop(Date.now())) return;
     stopAllClips();
     // As with a trigger, the server never echoes a stop, so this is our only ■.
-    spawnFloat(STOP_GLYPH, 'self', 'note', selfColor);
+    spawn(STOP_GLYPH, 'self', 'note', selfColor);
     send({ type: 'soundboard-stop' });
-  }, [gate, send, selfColor, spawnFloat]);
+  }, [gate, send, selfColor]);
 
   return { triggerClip, stopAll, subscribeRests: gate.subscribeRests };
 }

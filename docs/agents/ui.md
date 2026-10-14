@@ -86,7 +86,7 @@ Renderer components and menus, the Blaze design system, accents and color picker
 
 ## Floating particles
 
-Chat reactions (an emoji) and soundboard notes (♪) share one system: `hooks/useFloatParticles.ts`, one list, one render site in App, one `MAX_FLOATS` budget (30, drop-oldest), since what is bounded is animated compositor layers. The kinds differ only in glyph, size and color.
+Chat reactions (an emoji) and soundboard notes (♪) share one system: `lib/floatParticles.ts`, one list, one render site (`components/FloatLayer.tsx`), one `MAX_FLOATS` budget (30, drop-oldest), since what is bounded is animated compositor layers. The kinds differ only in glyph, size and color. Particles are a module store (the toasts pattern) and callers import `spawn`, so a spawn or expiry re-renders only the layer, never App and its unmemoized shell.
 
 - **Two layers per particle**: `.float-reaction` animates the `translateX` sway, `.float-reaction__inner` the rise/scale/spin/fade; one element holds only one `transform` animation.
 - **Geometry is measured ONCE per particle** (the pure `planFloat` in `lib/floatReactions.ts`, from one `getBoundingClientRect`) and passed as `--fr-*` custom properties; no JS runs in the animation loop.

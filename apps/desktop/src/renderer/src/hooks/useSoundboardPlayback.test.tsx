@@ -10,6 +10,9 @@ import { resolveAccentColor } from '../lib/userColors';
 import { BOARD_REST, STOP_REST } from '../lib/soundboardTriggers';
 import { useSoundboardPlayback, type SoundboardPlaybackArgs } from './useSoundboardPlayback';
 
+const spawnFloat = vi.hoisted(() => vi.fn());
+vi.mock('../lib/floatParticles', () => ({ spawn: spawnFloat }));
+
 /**
  * The player, faked: a started clip stays a live voice until `endAll`, and a
  * clip in `missing` never starts (the cache miss). The only part of this file
@@ -109,7 +112,6 @@ function mount({ peers = [ada], ...initial }: Props & { peers?: Peer[] } = {}) {
   writePresence((s) => ({ ...s, peers }));
   let listener: ((message: ServerMessage) => void) | null = null;
   const sent: NonMirrorMessage[] = [];
-  const spawnFloat = vi.fn();
   const hook = renderHook(
     (props: Props) =>
       useSoundboardPlayback({
@@ -128,7 +130,6 @@ function mount({ peers = [ada], ...initial }: Props & { peers?: Peer[] } = {}) {
         customEnabled: true,
         activeOwnHashes: new Set<string>(),
         selfColor: SELF_COLOR,
-        spawnFloat,
         ...props,
       }),
     { initialProps: initial },

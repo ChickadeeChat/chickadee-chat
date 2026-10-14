@@ -3,7 +3,7 @@ import type { ChatBody, ChatImageMeta, Peer } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
 import { arrivalOf, ownMessage, replayOf, type Arrival, type Scene } from '../lib/chatArrival';
 import { receiveLine, receiveReplay, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
-import type { FloatParticles } from './useFloatParticles';
+import { spawn } from '../lib/floatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
 import { EMPTY_LOG, useChatLogs } from './useChatLogs';
@@ -41,12 +41,6 @@ interface UseChatArgs {
   roomChatOff: boolean;
   /** Focus gain clears the taskbar badge, which counts what arrived while the window was elsewhere. */
   windowFocused: boolean;
-  /**
-   * Spawns a floating particle off a sender's avatar. Owned by
-   * `useFloatParticles` (shared with the soundboard), which also handles the
-   * minimized-window skip and the room-change clear.
-   */
-  spawnFloat: FloatParticles['spawn'];
 }
 
 export interface ChannelLog {
@@ -105,7 +99,6 @@ export function useChat({
   spaceChatOff,
   roomChatOff,
   windowFocused,
-  spawnFloat,
 }: UseChatArgs): Chat {
   const { subscribe, send, setMirror } = signaling;
 
@@ -284,7 +277,7 @@ export function useChat({
 
       if ('reaction' in msg) {
         // Honor the local "disable reactions" setting — drop incoming floats.
-        if (readSetting('reactionsEnabled')) spawnFloat(msg.text, msg.from, 'reaction');
+        if (readSetting('reactionsEnabled')) spawn(msg.text, msg.from, 'reaction');
         return;
       }
       // Read through a ref rather than resubscribing: the listener is stable and
@@ -311,7 +304,7 @@ export function useChat({
       });
     };
     return subscribe(handle);
-  }, [subscribe, spawnFloat, queueFromMessage, land, merge]);
+  }, [subscribe, queueFromMessage, land, merge]);
 
   const sendChat = useCallback(
     (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => {
@@ -341,10 +334,10 @@ export function useChat({
       const now = Date.now();
       if (now - lastReactAt.current < REACT_COOLDOWN_MS) return;
       lastReactAt.current = now;
-      spawnFloat(emoji, 'self', 'reaction');
+      spawn(emoji, 'self', 'reaction');
       send({ type: 'chat', text: emoji, reaction: true });
     },
-    [send, spawnFloat],
+    [send],
   );
 
   // A preview's id is its whisper's, so deleting one from a room log deletes the whisper.

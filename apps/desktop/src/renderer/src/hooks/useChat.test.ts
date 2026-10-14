@@ -7,6 +7,8 @@ import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, sealL
 import { resetToasts, readToasts } from '../lib/toasts';
 import type { ChatImagesArgs } from './useChatImages';
 
+const spawnFloat = vi.hoisted(() => vi.fn());
+vi.mock('../lib/floatParticles', () => ({ spawn: spawnFloat }));
 const playCue = vi.fn((..._a: unknown[]) => true);
 const notify = vi.fn();
 const speakChat = vi.fn();
@@ -76,8 +78,6 @@ const signaling = {
   send: vi.fn<(msg: NonMirrorMessage) => void>(),
   setMirror: vi.fn(),
 };
-const spawnFloat = vi.fn();
-
 type Args = Parameters<typeof useChat>[0];
 
 function mount(props: Partial<Args> = {}) {
@@ -98,7 +98,6 @@ function mount(props: Partial<Args> = {}) {
         spaceChatOff: false,
         roomChatOff: false,
         windowFocused: true,
-        spawnFloat,
         ...p,
       }),
     { initialProps: props },

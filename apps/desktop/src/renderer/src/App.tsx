@@ -19,7 +19,7 @@ import { useStageHolder, useStageView } from './hooks/useStage';
 import { useChat } from './hooks/useChat';
 import { showToast } from './lib/toasts';
 import { Toasts } from './components/Toasts';
-import { useFloatParticles } from './hooks/useFloatParticles';
+import { FloatLayer } from './components/FloatLayer';
 import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSetting } from './hooks/useSetting';
@@ -48,7 +48,7 @@ import { useWindowFocus } from './hooks/useWindowFocus';
 import { useFillScreen } from './hooks/useFillScreen';
 import { useVideoOptIn } from './hooks/useVideoSubscriptions';
 import { isTextEntryTarget } from './lib/soundboardPositions';
-import { DEFAULT_UI_ACCENT, resolveOnAccent, withAlpha } from './lib/userColors';
+import { DEFAULT_UI_ACCENT, resolveOnAccent } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
 import { isPanelShown, setOverlayWidth, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
@@ -259,14 +259,6 @@ export function App(): React.JSX.Element {
     return () => mq.removeEventListener('change', apply);
   }, [motionPreference]);
 
-  // The shell's floating-particle layer, shared by chat reactions and the
-  // soundboard's "who played that" notes — one list, one MAX_FLOATS budget.
-  const floatParticles = useFloatParticles({
-    roomId: currentRoomId,
-    // Purely decorative, so don't spawn particles nobody can see.
-    isVisible: windowVisible,
-  });
-
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
   const roomFeaturesOff = currentRoom?.featuresOff ?? [];
   const roomChatOff = roomFeaturesOff.includes('chat');
@@ -281,7 +273,6 @@ export function App(): React.JSX.Element {
     spaceChatOff: activeSpace?.spaceChatOff ?? false,
     roomChatOff,
     windowFocused,
-    spawnFloat: floatParticles.spawn,
   });
 
   const onboardingNeeded = !displayName;
@@ -430,7 +421,6 @@ export function App(): React.JSX.Element {
     setMirror: signaling.setMirror,
     iceServers,
     roomSoundboardOff,
-    spawnFloat: floatParticles.spawn,
   });
 
   const folderBrowserTarget = useFolderBrowserTarget();
@@ -718,27 +708,7 @@ export function App(): React.JSX.Element {
       />
 
       <div className={`app-body${columns.length > 0 ? ' app-body--panels' : ''}${stageChat ? ' app-body--stage-chat' : ''}`}>
-        {floatParticles.floats.map((f) => (
-          <div
-            key={f.id}
-            className={`float-reaction float-reaction--${f.kind}`}
-            style={
-              {
-                left: `${f.x}%`,
-                bottom: `${f.bottom}px`,
-                '--fr-rise': `${f.rise}px`,
-                '--fr-sway': `${f.sway}px`,
-                '--fr-spin': `${f.spin}deg`,
-                '--fr-life': `${f.duration}ms`,
-                // Notes only — emoji carry their own color, so reactions leave
-                // both vars unset and fall through to the CSS defaults.
-                ...(f.color ? { '--fr-color': f.color, '--fr-glow': withAlpha(f.color, 44) } : {}),
-              } as React.CSSProperties
-            }
-          >
-            <span className="float-reaction__inner">{f.glyph}</span>
-          </div>
-        ))}
+        <FloatLayer />
 
         <Sidebar
           rooms={rooms}
