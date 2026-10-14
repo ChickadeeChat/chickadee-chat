@@ -104,7 +104,6 @@ const RoomSettingsModal = lazy(() =>
 import { AboutModal } from './components/AboutModal';
 import type { TabId } from './components/settings/types';
 import { cancelSpeech } from './lib/tts';
-import { setTransferInRoom } from './lib/transferLimits';
 
 /** Stable empty list, so a Space with no backups configured doesn't remint an
  *  array identity every render and churn the endpoint memo. */
@@ -204,7 +203,6 @@ export function App(): React.JSX.Element {
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
-  useEffect(() => setTransferInRoom(inRoom), [inRoom]);
   useEffect(() => {
     if (!inRoom) setPickerOpen(false);
   }, [inRoom]);

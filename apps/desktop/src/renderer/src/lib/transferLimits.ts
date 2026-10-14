@@ -1,14 +1,15 @@
 import type { RateLimitSource } from '../webrtc/fileTransferLink';
+import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { limitBytesPerSec, type LimitDirection } from './filePolicy';
 import { readSetting, subscribeSetting } from './settings';
 import { createPacer } from './tokenBucket';
 
-let inRoom = false;
+let inRoom = readCurrentRoom() !== null;
 const downloadListeners = new Set<() => void>();
 
 function current(direction: LimitDirection): number | null {
   const mbps = readSetting(direction === 'upload' ? 'uploadLimitMbps' : 'downloadLimitMbps');
-  return limitBytesPerSec(direction, mbps, readSetting('transferLimitScope'), inRoom);
+  return limitBytesPerSec(direction, mbps, readSetting('transferLimitScope'), readCurrentRoom() !== null);
 }
 
 function downloadLimitChanged(): void {
@@ -18,12 +19,13 @@ function downloadLimitChanged(): void {
 subscribeSetting('downloadLimitMbps', downloadLimitChanged);
 subscribeSetting('transferLimitScope', downloadLimitChanged);
 
-/** App keeps this current: by default both limits bind only while transfers compete with a call. */
-export function setTransferInRoom(value: boolean): void {
-  if (inRoom === value) return;
-  inRoom = value;
+// By default both limits bind only while transfers compete with a call, so a download's limit changes when the room is entered or left.
+subscribeCurrentRoom(() => {
+  const now = readCurrentRoom() !== null;
+  if (now === inRoom) return;
+  inRoom = now;
   downloadLimitChanged();
-}
+});
 
 /** Every upload link awaits this per chunk, so the cap is one budget however many uploads run. */
 export const throttleUpload = createPacer(() => current('upload'));

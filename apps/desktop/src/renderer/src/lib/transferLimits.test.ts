@@ -5,15 +5,17 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 // before the dynamic imports.
 let limits: typeof import('./transferLimits');
 let writeSetting: typeof import('./settings').writeSetting;
+let room: typeof import('./currentRoom');
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   ({ writeSetting } = await import('./settings'));
+  room = await import('./currentRoom');
   limits = await import('./transferLimits');
 });
 
 beforeEach(() => {
-  limits.setTransferInRoom(false);
+  room.resetCurrentRoom();
   writeSetting('transferLimitScope', 'room');
   writeSetting('downloadLimitMbps', 25);
   writeSetting('uploadLimitMbps', 5);
@@ -22,18 +24,18 @@ beforeEach(() => {
 describe('downloadLimit', () => {
   it('binds only while in a room by default', () => {
     expect(limits.downloadLimit.current()).toBeNull();
-    limits.setTransferInRoom(true);
+    room.joinRoom('general');
     expect(limits.downloadLimit.current()).toBe(3_125_000);
     writeSetting('transferLimitScope', 'always');
-    limits.setTransferInRoom(false);
+    room.leaveRoom();
     expect(limits.downloadLimit.current()).toBe(3_125_000);
   });
 
   it('tells its listeners when anything it depends on changes, and nothing else', () => {
     const listener = vi.fn();
     const unsubscribe = limits.downloadLimit.subscribe(listener);
-    limits.setTransferInRoom(true);
-    limits.setTransferInRoom(true);
+    room.joinRoom('general');
+    room.joinRoom('lounge');
     writeSetting('downloadLimitMbps', 10);
     writeSetting('transferLimitScope', 'always');
     expect(listener).toHaveBeenCalledTimes(3);
@@ -43,7 +45,7 @@ describe('downloadLimit', () => {
     expect(listener).toHaveBeenCalledTimes(3);
 
     unsubscribe();
-    limits.setTransferInRoom(false);
+    room.leaveRoom();
     expect(listener).toHaveBeenCalledTimes(3);
   });
 });
@@ -68,7 +70,7 @@ describe('throttleUpload', () => {
   it('holds uploads to the cap only while in a room by default', async () => {
     // 5 Mbps is 625 KB/s: a full second's worth goes straight out outside a room.
     expect(await settledAfter(625_000)).toBe(true);
-    limits.setTransferInRoom(true);
+    room.joinRoom('general');
     expect(await settledAfter(625_000)).toBe(false);
   });
 
