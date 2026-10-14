@@ -63,6 +63,26 @@ describe('useSetting', () => {
     act(() => root.unmount());
   });
 
+  it('a selector re-renders only when its slice changes', () => {
+    writeSetting('peerVolumes', { a: 0.5, b: 1 });
+    let renders = 0;
+    const { current, root } = renderHook(() => {
+      renders += 1;
+      return useSetting('peerVolumes', (m) => m.a ?? 1);
+    });
+    expect(current()[0]).toBe(0.5);
+    const before = renders;
+
+    act(() => writeSetting('peerVolumes', { a: 0.5, b: 0.2 }));
+    expect(renders).toBe(before);
+
+    act(() => writeSetting('peerVolumes', { a: 0.8, b: 0.2 }));
+    expect(current()[0]).toBe(0.8);
+    expect(renders).toBe(before + 1);
+    act(() => root.unmount());
+    writeSetting('peerVolumes', {});
+  });
+
   it('stops listening after unmount', () => {
     const { root } = renderHook(() => useSetting('chatFontSize'));
     act(() => root.unmount());

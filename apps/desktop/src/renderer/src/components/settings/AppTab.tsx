@@ -5,6 +5,7 @@ import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
 import { resetLayout } from '../../lib/panelLayout';
+import { resetVolumes } from '../../lib/peerVolumes';
 import { importSpaces } from '../../lib/spaceRecord';
 import { buildSettingsBackup, readSettingsBackup, resetSettingsPatch, type PersistedSettings } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
@@ -14,18 +15,13 @@ import { ToggleRow } from './ToggleRow';
 import { SegmentedRow } from './SegmentedRow';
 import { ROWS } from './settingsRows';
 
-interface AppTabProps {
-  /** Clears every saved per-person voice AND screen-audio level, live maps included. */
-  onResetPeerVolumes: () => void;
-}
-
 function resetAppSettings(): void {
   // Derived from SETTING_RESET_POLICY rather than listed by hand: the list
   // this replaced had silently stopped resetting five preferences.
   writeSettings(resetSettingsPatch());
 }
 
-export function AppTab({ onResetPeerVolumes }: AppTabProps): React.JSX.Element {
+export function AppTab(): React.JSX.Element {
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const clearBackupNotice = useDismissTimeout(() => setBackupNotice(null));
   const showNotice = (text: string): void => {
@@ -144,7 +140,7 @@ export function AppTab({ onResetPeerVolumes }: AppTabProps): React.JSX.Element {
             {/* Stays enabled while it says Done, or the reset reads as a click that did nothing. */}
             <button
               className="seg-btn"
-              onClick={() => flashDone('volumes', onResetPeerVolumes)}
+              onClick={() => flashDone('volumes', resetVolumes)}
               disabled={savedVolumeCount === 0 && done !== 'volumes'}
             >
               <DoneSwap done={done === 'volumes'}>Reset volume</DoneSwap>

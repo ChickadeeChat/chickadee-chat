@@ -45,7 +45,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 ## Architecture
 
 - **Main process** owns windows, IPC, disk IO (settings, file saves, the soundboard library and cache, the shared folder), hotkey capture, screen-capture sources and auto-update.
-- **Renderer layers**: `hooks/useSignaling.ts` (WebSocket transport, presence, the Local Peer) → `webrtc/peerLink.ts` (one `RTCPeerConnection`, perfect negotiation) → `hooks/usePeerMesh.ts` (local streams plus one link per peer) → `App.tsx`, which orchestrates the shell and delegates to focused hooks (`useSpaces`, `useSpaceSync`, `useStageSpotlight`, `usePeerVolumes`, `useCustomStatus`, `useVoiceGate`, `useKeybinds`, `useChat`, `useSoundboardSync`, …).
+- **Renderer layers**: `hooks/useSignaling.ts` (WebSocket transport, presence, the Local Peer) → `webrtc/peerLink.ts` (one `RTCPeerConnection`, perfect negotiation) → `hooks/usePeerMesh.ts` (local streams plus one link per peer) → `App.tsx`, which orchestrates the shell and delegates to focused hooks (`useSpaces`, `useSpaceSync`, `useStageSpotlight`, `useCustomStatus`, `useVoiceGate`, `useKeybinds`, `useChat`, `useSoundboardSync`, …).
 - **Decisions are pure, unit-tested functions** (`lib/*.ts`, `webrtc/*Policy.ts`, `apps/signaling/src/logic.ts`, `main/*Logic.ts`); hooks and handlers own only state, refs, timers and IO.
 - **Settings**: one per-key store (`lib/settings.ts`), read with `useSetting('key')` in components and `readSetting` elsewhere; persisted by main to `userData`.
 

@@ -8,7 +8,7 @@ paths:
   - "apps/desktop/src/renderer/src/lib/audioContext.ts"
   - "apps/desktop/src/renderer/src/hooks/useAudioGraph.ts"
   - "apps/desktop/src/renderer/src/hooks/usePeerAudioGraph.ts"
-  - "apps/desktop/src/renderer/src/hooks/usePeerVolumes.ts"
+  - "apps/desktop/src/renderer/src/lib/peerVolumes.ts"
   - "apps/desktop/src/renderer/src/hooks/useStageSpotlight.ts"
   - "apps/desktop/src/renderer/src/lib/stage.ts"
   - "apps/desktop/src/renderer/src/hooks/useStage.ts"

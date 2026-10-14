@@ -39,7 +39,6 @@ import { usePresence } from './hooks/usePresence';
 import { sameMembers, samePresenceList, selectMembers } from './lib/presence';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
-import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
 import { RoomLayout } from './components/RoomLayout';
 import { useFileTransfers } from './hooks/useFileTransfers';
@@ -115,10 +114,6 @@ import { initVoices } from './lib/voices';
 /** Stable empty list, so a Space with no backups configured doesn't remint an
  *  array identity every render and churn the endpoint memo. */
 
-// Module scope keeps it identity-stable: it is threaded into per-tile callbacks
-// that must not churn. usePeerScreenVolumes deliberately takes no cue.
-const playMuteOtherCue = (): void => void playCue('mute-other');
-
 const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
   'split-top': <><PanelTop size={14} />Stack above</>,
   'split-bottom': <><PanelBottom size={14} />Stack below</>,
@@ -190,19 +185,6 @@ export function App(): React.JSX.Element {
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-
-  // Per-peer volume + click-to-silence (silence = volume 0, persisted by userId).
-  const { volumes, handleVolumeChange, togglePeerMute, togglePeerMuteByUserId, mutedUserIds, resetAll: resetPeerVolumes } =
-    usePeerVolumes(playMuteOtherCue);
-
-  // Per-peer screen-share audio volume + click-to-silence — fully independent
-  // of voice volume above (own persisted store, own live state).
-  const {
-    volumes: screenVolumes,
-    handleVolumeChange: handleScreenVolumeChange,
-    togglePeerMute: toggleScreenMute,
-    resetAll: resetPeerScreenVolumes,
-  } = usePeerScreenVolumes();
 
   // Output device is a single global property of the shared audio context (all
   // playback funnels through it), so set the sink once here — not per-peer tile.
@@ -642,8 +624,6 @@ export function App(): React.JSX.Element {
             cameraAudioId={media?.cameraAudioId ?? null}
             connectionState={media?.connectionState ?? 'new'}
             health={media?.health ?? 'ok'}
-            peerVolume={volumes[id] ?? 1}
-            onToggleMute={togglePeerMute}
             selfDeafened={deafened}
             windowVisible={mediaVisible}
             subscribed={videoSubscriptions.includes(peerUserId)}
@@ -745,7 +725,7 @@ export function App(): React.JSX.Element {
     },
     [openChatThread, userId],
   );
-  const menuPeer = userMenu && inRoom ? members.find((p) => p.userId === userMenu.userId) : undefined;
+  const menuInRoom = !!userMenu && inRoom && members.some((p) => p.userId === userMenu.userId);
   const whisperableUserIds = useMemo(
     () => new Set(chatEnabled ? whisperCandidates.filter((c) => c.reachable).map((c) => c.userId) : []),
     [chatEnabled, whisperCandidates],
@@ -848,8 +828,6 @@ export function App(): React.JSX.Element {
           onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
           onToggleSpaceLock={(on) => setSpaceSwitch('locked', on)}
           arrivedUserIds={arrivedUserIds}
-          mutedUserIds={mutedUserIds}
-          onTogglePeerMute={togglePeerMuteByUserId}
           onSendFile={fileTransfers.sendFileTo}
           onDropFiles={sendFilesTo}
           browsableUserIds={browsableUserIds}
@@ -885,9 +863,6 @@ export function App(): React.JSX.Element {
                     holder={stageHolder.holder}
                     fillScreen={fillScreenState.fillScreen}
                     onToggleFillScreen={fillScreenState.toggleFillScreen}
-                    screenAudioLevel={screenVolumes[stageHolder.holder.peerId] ?? 1}
-                    onScreenAudioVolumeChange={handleScreenVolumeChange}
-                    onToggleScreenAudioMute={toggleScreenMute}
                     selfMuted={!micButtonOn}
                     selfDeafened={deafened}
                     windowVisible={mediaVisible}
@@ -1040,15 +1015,12 @@ export function App(): React.JSX.Element {
         <UserContextMenu
           menu={userMenu}
           browsable={browsableUserIds.has(userMenu.userId)}
-          voiceMuted={mutedUserIds.has(userMenu.userId)}
-          volume={menuPeer ? (volumes[menuPeer.id] ?? 1) : undefined}
-          onVolumeChange={menuPeer ? (v) => handleVolumeChange(menuPeer.id, v) : undefined}
+          inRoom={menuInRoom}
           onWhisper={whisperTo}
           onSendFile={fileTransfers.sendFileTo}
           onKickFromRoom={kickFromRoom}
           onKickFromSpace={kickFromSpace}
           onBan={banUser}
-          onToggleVoiceMute={togglePeerMuteByUserId}
           onToggleModMute={toggleSoundboardMute}
           onClose={() => setUserMenu(null)}
         />
@@ -1143,10 +1115,6 @@ export function App(): React.JSX.Element {
           inputDevices={devices.inputs}
           videoInputDevices={devices.videoInputs}
           outputDevices={devices.outputs}
-          onResetPeerVolumes={() => {
-            resetPeerVolumes();
-            resetPeerScreenVolumes();
-          }}
           onClearChatHistory={chat.clearView}
           onClose={() => setSettingsTarget(null)}
         />

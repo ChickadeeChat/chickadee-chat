@@ -36,10 +36,6 @@ interface SidebarProps {
 
   /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
   arrivedUserIds: Set<string>;
-  /** Stable userIds of peers we've silenced (drives the compact avatar mute overlay). */
-  mutedUserIds: Set<string>;
-  /** Toggle silence for a peer by stable userId (compact avatar click). */
-  onTogglePeerMute: (userId: string) => void;
   /** Start a P2P file transfer to a space member (USERS-row hover button). */
   onSendFile?: (userId: string) => void;
   /** OS files dropped onto a USERS row (multiple files = one batch). */
@@ -79,8 +75,6 @@ export function Sidebar({
   onToggleSpaceLock,
 
   arrivedUserIds,
-  mutedUserIds,
-  onTogglePeerMute,
   onSendFile,
   onDropFiles,
   browsableUserIds,
@@ -121,8 +115,6 @@ export function Sidebar({
       room={r}
       users={users}
       self={self}
-      mutedUserIds={mutedUserIds}
-      onTogglePeerMute={onTogglePeerMute}
       onUserContextMenu={onUserContextMenu}
       // Always opens: Room Settings is there for everyone.
       onContextMenu={(room, x, y) => setMenu({ room, x, y })}

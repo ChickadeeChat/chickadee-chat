@@ -9,6 +9,7 @@ import { usePresence } from '../../hooks/usePresence';
 import { useTransmitting } from '../../hooks/useTransmitting';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
+import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import type { SelfUser } from '../../hooks/useProfileSync';
 
@@ -16,8 +17,6 @@ interface RoomRowProps {
   room: Room;
   users: SpaceUser[];
   self: SelfUser;
-  mutedUserIds: Set<string>;
-  onTogglePeerMute: (userId: string) => void;
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   onContextMenu: (room: Room, x: number, y: number) => void;
@@ -33,8 +32,6 @@ export function RoomRow({
   room: r,
   users,
   self,
-  mutedUserIds,
-  onTogglePeerMute,
   onUserContextMenu,
   onContextMenu,
   onRoomSettings,
@@ -129,8 +126,6 @@ export function RoomRow({
               key={u.id}
               user={u}
               active={active}
-              muted={mutedUserIds.has(u.id)}
-              onTogglePeerMute={onTogglePeerMute}
               onUserContextMenu={onUserContextMenu}
             />
           ))}
@@ -143,19 +138,16 @@ export function RoomRow({
 interface RoomAvatarProps {
   user: SpaceUser;
   active: boolean;
-  muted: boolean;
-  onTogglePeerMute: (userId: string) => void;
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
 }
 
-/** One member's avatar. It selects its own speaking flag, so a speaking edge re-renders this avatar alone. */
+/** One member's avatar. It selects its own speaking flag and volume, so a speaking edge or a mute re-renders this avatar alone. */
 export function RoomAvatar({
   user: u,
   active,
-  muted,
-  onTogglePeerMute,
   onUserContextMenu,
 }: RoomAvatarProps): React.JSX.Element {
+  const muted = usePeerVolume('voice', u.id) <= 0;
   const peerSpeaking = usePresence((s) => s.peers.some((p) => p.userId === u.id && p.speaking));
   const selfSpeaking = useTransmitting(u.id === 'self');
   const isSpeaking = u.id === 'self' ? selfSpeaking : peerSpeaking;
@@ -176,7 +168,7 @@ export function RoomAvatar({
           'aria-label': muted ? `Unmute ${u.name}` : `Mute ${u.name}`,
           onClick: (e: React.MouseEvent) => {
             e.stopPropagation();
-            onTogglePeerMute(u.id);
+            toggleMute('voice', u.id);
           },
           onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
             if (!onUserContextMenu) return;

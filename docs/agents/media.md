@@ -80,10 +80,10 @@ The WebRTC media mesh, the stage, video encoding, screen capture, the audio engi
 
 ## Per-peer volume
 
-- **Per-peer volume is 0-200%**, live by `peer.id` and persisted by `userId` (`usePeerVolumes`, which also exposes `mutedUserIds` and the userId → session-id bridge for the sidebar). Muting someone outside your room writes their persisted level to 0 by userId, so `mutedUserIds` is derived from the persisted map rather than the live one; the hydrate effect drops live entries for peers who left, because session ids survive room moves and a stale live level would stop a returning peer from picking up the saved one. "Normalize voices" is a listener-side auto-level.
-- **Silence IS volume 0**: there is no per-peer mute flag (`pvMuted` is `volume <= 0`). The tile's hover mute button (and the right-click menu's "Mute voice") sets 0 and restores the previous level from a session `lastNonZeroVolumeRef`, through `handleVolumeChange`, so silence persists by `userId`.
-- **Screen-share audio has its own per-peer volume** (`usePeerScreenVolumes`, persisted as `peerScreenVolumes`), on the same generic `usePeerVolumeControl`, so a peer's game audio can be muted or boosted without touching their mic.
-- **Reset volume** (Settings → System, acts at once) clears both maps, live and persisted. It is one button, not a list, because `peerVolumes` stores no display names.
+- **A peer's volume has ONE copy: the persisted per-`userId` maps** (`peerVolumes` for the voice, `peerScreenVolumes` for their screen-share audio, 0-200%), written only through `lib/peerVolumes.ts`. Every reader selects its own entry with `useSetting(key, select)` (`usePeerVolume(kind, userId)`: the tile, the stage, the user menu, a sidebar avatar), so a write re-renders only the reader of that entry, and nothing copies the maps, so an Import or Reset reaches a peer already in the room. A session-keyed live copy once existed and missed both, and restored 100% when someone was unmuted after leaving. "Normalize voices" is a listener-side auto-level.
+- **Silence IS volume 0**: there is no per-peer mute flag (`pvMuted` is `volume <= 0`). `toggleMute(kind, userId)` (the tile's hover button, the right-click menu, a sidebar avatar click) writes 0 and remembers the previous level in a session-only map keyed by kind + `userId`, so unmuting restores it whether or not they are still in the room. Only the voice kind plays the `mute-other` cue.
+- **Screen-share audio has its own per-peer volume** (kind `'screen'`), independent of the voice level, so a peer's game audio can be muted or boosted without touching their mic.
+- **Reset volume** (Settings → System, acts at once) clears both maps and the remembered pre-mute levels (`resetVolumes()`, a plain write). It is one button, not a list, because `peerVolumes` stores no display names.
 
 ## Voice controls
 

@@ -47,7 +47,7 @@ export interface ParticipantTileProps {
   /** Remote only: the peer's stable userId, passed back to the video join/leave callbacks. */
   userId?: string;
   /** Remote only: toggle silence for this peer (the tile's hover mute button). */
-  onToggleMute?: (peerId: string) => void;
+  onToggleMute?: () => void;
   /** Whether this peer's SOUNDBOARD is muted for the local listener. Independent of their voice. */
   soundboardMuted?: boolean;
   deafened?: boolean;
@@ -288,7 +288,7 @@ function ParticipantTileImpl({
         <button
           type="button"
           className={`tile__mute${pvMuted ? ' tile__mute--on' : ''}${pvBoosted ? ' tile__mute--boost' : ''}`}
-          onClick={() => onToggleMute(peerId)}
+          onClick={onToggleMute}
           title={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
           aria-label={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
           aria-pressed={pvMuted}

@@ -2,15 +2,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import type { StageHolder } from '../hooks/useStage';
+import { readSetting, writeSetting } from '../lib/settings';
 import type { StageView } from '../lib/stage';
 import { Stage } from './Stage';
 
 const joinVideo = vi.hoisted(() => vi.fn());
 vi.mock('../lib/videoSubscriptions', () => ({ joinVideo, leaveVideo: vi.fn() }));
+const screenViewProps = vi.hoisted(() => ({}) as { screenAudioLevel?: number; onScreenAudioVolumeChange: (v: number) => void });
 vi.mock('./ScreenView', () => ({
-  ScreenView: (props: { displayName: string; kind: string }) => (
-    <span data-testid="screen-view">{props.displayName}:{props.kind}</span>
-  ),
+  ScreenView: (props: { displayName: string; kind: string } & typeof screenViewProps) => {
+    Object.assign(screenViewProps, props);
+    return <span data-testid="screen-view">{props.displayName}:{props.kind}</span>;
+  },
 }));
 
 const holder: StageHolder = { self: false, peerId: 'p1', userId: 'u1', name: 'Ada', avatarUrl: null, color: '#ff6700' };
@@ -30,9 +33,6 @@ const renderStage = (v: StageView) =>
       holder={holder}
       fillScreen={false}
       onToggleFillScreen={vi.fn()}
-      screenAudioLevel={1}
-      onScreenAudioVolumeChange={vi.fn()}
-      onToggleScreenAudioMute={vi.fn()}
       selfMuted={false}
       selfDeafened={false}
       windowVisible
@@ -59,9 +59,6 @@ describe('Stage', () => {
         holder={holder}
         fillScreen={false}
         onToggleFillScreen={vi.fn()}
-        screenAudioLevel={1}
-        onScreenAudioVolumeChange={vi.fn()}
-        onToggleScreenAudioMute={vi.fn()}
         selfMuted={false}
         selfDeafened={false}
         windowVisible
@@ -83,5 +80,14 @@ describe('Stage', () => {
     const { getByTestId, container } = renderStage(view('stream', 'camera'));
     expect(getByTestId('screen-view').textContent).toBe('Ada:camera');
     expect(container.querySelector('.stage__placeholder')).toBeNull();
+  });
+
+  it("a remote screen plays at the holder's saved screen level", () => {
+    writeSetting('peerScreenVolumes', { u1: 0.4 });
+    renderStage(view('stream'));
+    expect(screenViewProps.screenAudioLevel).toBe(0.4);
+    screenViewProps.onScreenAudioVolumeChange(1.5);
+    expect(readSetting('peerScreenVolumes').u1).toBe(1.5);
+    writeSetting('peerScreenVolumes', {});
   });
 });

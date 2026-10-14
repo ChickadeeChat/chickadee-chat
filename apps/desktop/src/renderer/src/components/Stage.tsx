@@ -1,6 +1,7 @@
 import { Eye } from 'lucide-react';
 import type { StageHolder } from '../hooks/useStage';
 import { initialOf } from '../lib/initialOf';
+import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { StageView } from '../lib/stage';
 import { contrastInk } from '../lib/userColors';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
@@ -12,10 +13,6 @@ interface StageProps {
   holder: StageHolder;
   fillScreen: boolean;
   onToggleFillScreen: () => void;
-  /** The holder's screen-audio gain; used for a remote screen only. */
-  screenAudioLevel: number;
-  onScreenAudioVolumeChange: (peerId: string, v: number) => void;
-  onToggleScreenAudioMute: (peerId: string) => void;
   selfMuted: boolean;
   selfDeafened: boolean;
   windowVisible: boolean;
@@ -31,15 +28,13 @@ export function Stage({
   holder,
   fillScreen,
   onToggleFillScreen,
-  screenAudioLevel,
-  onScreenAudioVolumeChange,
-  onToggleScreenAudioMute,
   selfMuted,
   selfDeafened,
   windowVisible,
   onTakeOffStage,
   watcherNames,
 }: StageProps): React.JSX.Element {
+  const screenAudioLevel = usePeerVolume('screen', holder.userId);
   if (view.show === 'stream') {
     // Screen-share audio is independent of voice volume; a camera has no separate audio track.
     const remoteScreen = !view.self && view.kind === 'screen';
@@ -54,8 +49,8 @@ export function Stage({
         windowVisible={windowVisible}
         watcherNames={view.self ? watcherNames : undefined}
         screenAudioLevel={remoteScreen ? screenAudioLevel : undefined}
-        onScreenAudioVolumeChange={remoteScreen ? (v) => onScreenAudioVolumeChange(holder.peerId, v) : undefined}
-        onToggleScreenAudioMute={remoteScreen ? () => onToggleScreenAudioMute(holder.peerId) : undefined}
+        onScreenAudioVolumeChange={remoteScreen ? (v) => setVolume('screen', holder.userId, v) : undefined}
+        onToggleScreenAudioMute={remoteScreen ? () => toggleMute('screen', holder.userId) : undefined}
         onLeave={!view.self ? () => leaveVideo(holder.userId) : undefined}
         onTakeOffStage={view.self && view.kind === 'camera' ? onTakeOffStage : undefined}
         fillScreen={fillScreen}

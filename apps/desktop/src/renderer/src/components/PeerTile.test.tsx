@@ -4,6 +4,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Peer, ServerMessage } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
+import { setVolume } from '../lib/peerVolumes';
 import { writeSettings } from '../lib/settings';
 import { applyPresenceUpdate } from '../hooks/presenceReducer';
 import type { ParticipantTileProps } from './ParticipantTile';
@@ -24,6 +25,7 @@ const peer = (id: string): Peer =>
 beforeEach(() => {
   // jsdom has no AudioContext: the shared one logs and the tile plays nothing.
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  writeSettings({ peerVolumes: {} });
   resetPresence();
   writePresence((s) => ({ ...s, peers: [peer('a'), peer('b')] }));
 });
@@ -62,14 +64,33 @@ describe('PeerTile', () => {
   });
 
   it('plays the peer at its own level, silent while we are deafened', () => {
-    writeSettings({ normalizeVoices: true, soundboardMutedUsers: ['user-a'] });
-    const { rerender } = render(<PeerTile cameraStream={null} peerId="a" peerVolume={0.5} selfDeafened={false} />);
-    expect(tiles.a).toMatchObject({ volume: 0.5, normalize: true, soundboardMuted: true });
+    writeSettings({ normalizeVoices: true, soundboardMutedUsers: ['user-a'], peerVolumes: { 'user-a': 0.5 } });
+    const { rerender } = render(<PeerTile cameraStream={null} peerId="a" selfDeafened={false} />);
+    expect(tiles.a).toMatchObject({ volume: 0.5, peerVolume: 0.5, normalize: true, soundboardMuted: true });
 
     act(() => writeSettings({ normalizeVoices: false, soundboardMutedUsers: [] }));
     expect(tiles.a).toMatchObject({ volume: 0.5, normalize: false, soundboardMuted: false });
 
-    rerender(<PeerTile cameraStream={null} peerId="a" peerVolume={0.5} selfDeafened />);
-    expect(tiles.a.volume).toBe(0);
+    rerender(<PeerTile cameraStream={null} peerId="a" selfDeafened />);
+    expect(tiles.a).toMatchObject({ volume: 0, peerVolume: 0.5 });
+  });
+
+  it('follows a write to its own entry only', () => {
+    const commits: Record<string, number> = { a: 0, b: 0 };
+    const onRender = (id: string): void => void (commits[id] += 1);
+    const props = { cameraStream: null, windowVisible: true, selfDeafened: false };
+    render(
+      <>
+        <Profiler id="a" onRender={onRender}><PeerTile {...props} peerId="a" /></Profiler>
+        <Profiler id="b" onRender={onRender}><PeerTile {...props} peerId="b" /></Profiler>
+      </>,
+    );
+    commits.a = 0;
+    commits.b = 0;
+
+    act(() => setVolume('voice', 'user-a', 0.25));
+
+    expect(commits).toEqual({ a: 1, b: 0 });
+    expect(tiles.a.volume).toBe(0.25);
   });
 });

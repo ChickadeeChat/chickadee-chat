@@ -31,6 +31,7 @@ beforeEach(() => {
     trustedFolderViewers: [],
     soundboardMutedUsers: [],
     chatEnabled: true,
+    peerVolumes: {},
     spaces: [],
     activeSpaceId: '',
   });
@@ -39,13 +40,12 @@ beforeEach(() => {
 const base = {
   menu: { userId: 'u1', name: 'Ada', x: 10, y: 10 },
   browsable: false,
-  voiceMuted: false,
+  inRoom: false,
   onWhisper: vi.fn(),
   onSendFile: vi.fn(),
   onKickFromRoom: vi.fn(),
   onKickFromSpace: vi.fn(),
   onBan: vi.fn(),
-  onToggleVoiceMute: vi.fn(),
   onToggleModMute: vi.fn(),
 };
 
@@ -143,7 +143,8 @@ describe('UserContextMenu mute rows', () => {
     }
     writeSettings({ soundboardMutedUsers: ['u1'] });
     act(() => writePresence((s) => ({ ...s, mutedSoundboards: ['u1'] })));
-    rerender(<UserContextMenu {...base} voiceMuted onClose={vi.fn()} />);
+    act(() => writeSettings({ peerVolumes: { u1: 0 } }));
+    rerender(<UserContextMenu {...base} onClose={vi.fn()} />);
     for (const name of ['Unmute voice', 'Unmute soundboard', 'Unmute soundboard for room']) {
       expect(screen.getByRole('button', { name }).classList.contains('menu-item--muted')).toBe(true);
     }
@@ -151,11 +152,18 @@ describe('UserContextMenu mute rows', () => {
 
   it('toggles voice mute and stays open', () => {
     const onClose = vi.fn();
-    const onToggleVoiceMute = vi.fn();
-    render(<UserContextMenu {...base} onToggleVoiceMute={onToggleVoiceMute} onClose={onClose} />);
+    render(<UserContextMenu {...base} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Mute voice' }));
-    expect(onToggleVoiceMute).toHaveBeenCalledWith('u1');
+    expect(readSetting('peerVolumes').u1).toBe(0);
+    expect(screen.getByRole('button', { name: 'Unmute voice' })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shows the volume slider only for someone in the room', () => {
+    const { container, rerender } = render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(container.ownerDocument.querySelector('.ctx-menu__volume')).toBeNull();
+    rerender(<UserContextMenu {...base} inRoom onClose={vi.fn()} />);
+    expect(container.ownerDocument.querySelector('.ctx-menu__volume')).not.toBeNull();
   });
 
   it('styles Kick from room as danger', () => {

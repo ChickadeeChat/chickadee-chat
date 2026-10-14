@@ -7,7 +7,7 @@ import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { applyPresenceUpdate } from '../../hooks/presenceReducer';
 import { resetPresence, writePresence } from '../../lib/presence';
 import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
-import { writeSettings } from '../../lib/settings';
+import { readSetting, writeSettings } from '../../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../../lib/transmit';
 import { RoomAvatar, RoomRow } from './RoomRow';
 
@@ -34,7 +34,7 @@ beforeEach(() => {
   resetTransmitting();
   resetCurrentRoom();
   writePresence((s) => ({ ...s, peers: [member('a'), member('b')] }));
-  writeSettings({ spaces: [{ id: 's', name: 'S', rooms: [room] }], activeSpaceId: 's', compactMode: false });
+  writeSettings({ spaces: [{ id: 's', name: 'S', rooms: [room] }], activeSpaceId: 's', compactMode: false, peerVolumes: {} });
 });
 
 /** Who the server says is in `duo`, which is where the row's count and the join rules read from. */
@@ -58,8 +58,6 @@ const baseProps = {
   room,
   users: [] as SpaceUser[],
   self: { name: 'Me', initial: 'M', color: '#ff6700', status: 'online' as const, avatarUrl: null },
-  mutedUserIds: new Set<string>(),
-  onTogglePeerMute: vi.fn(),
   onContextMenu: vi.fn(),
   onRoomSettings: vi.fn(),
 };
@@ -109,7 +107,7 @@ describe('RoomRow speaking outline', () => {
   it('re-renders only our own avatar on our own edge', () => {
     const commits: Record<string, number> = { self: 0, a: 0 };
     const onRender = (id: string): void => void (commits[id] += 1);
-    const props = { active: true, muted: false, onTogglePeerMute: vi.fn() };
+    const props = { active: true };
     render(
       <>
         <Profiler id="self" onRender={onRender}><RoomAvatar {...props} user={inside('self')} /></Profiler>
@@ -127,7 +125,7 @@ describe('RoomRow speaking outline', () => {
   it("re-renders only the avatar of the member whose speaking changed", () => {
     const commits: Record<string, number> = { a: 0, b: 0 };
     const onRender = (id: string): void => void (commits[id] += 1);
-    const props = { active: true, muted: false, onTogglePeerMute: vi.fn() };
+    const props = { active: true };
     render(
       <>
         <Profiler id="a" onRender={onRender}><RoomAvatar {...props} user={inside('a')} /></Profiler>
@@ -140,6 +138,20 @@ describe('RoomRow speaking outline', () => {
     speak('a');
 
     expect(commits).toEqual({ a: 1, b: 0 });
+  });
+
+  it('shows a silenced member muted, and a click toggles it', () => {
+    const { container } = render(<RoomAvatar active user={inside('a')} />);
+    const avatar = (): Element => container.querySelector('.room-row__avatar')!;
+    expect(container.querySelector('.room-row__avatar-mute')).toBeNull();
+
+    fireEvent.click(avatar());
+    expect(readSetting('peerVolumes').a).toBe(0);
+    expect(container.querySelector('.room-row__avatar-mute')).not.toBeNull();
+
+    fireEvent.click(avatar());
+    expect(readSetting('peerVolumes').a).toBe(1);
+    expect(container.querySelector('.room-row__avatar-mute')).toBeNull();
   });
 });
 

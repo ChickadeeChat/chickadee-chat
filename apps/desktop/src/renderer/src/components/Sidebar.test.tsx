@@ -34,8 +34,6 @@ const props = {
   onDeleteSpace: vi.fn(),
   onSpaceSettings: vi.fn(),
   arrivedUserIds: new Set<string>(),
-  mutedUserIds: new Set<string>(),
-  onTogglePeerMute: vi.fn(),
 };
 
 describe('Sidebar', () => {

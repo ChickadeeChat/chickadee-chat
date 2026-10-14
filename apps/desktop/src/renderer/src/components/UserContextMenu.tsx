@@ -4,6 +4,7 @@ import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
 import { openFolderBrowser } from '../lib/folderBrowser';
+import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import { toggleLocalSoundboardMute, toggleTrustedSender, toggleTrustedViewer } from '../lib/personLists';
 import { trustedViewerIds } from '../lib/sharedFolderPolicy';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
@@ -21,17 +22,13 @@ interface UserContextMenuProps {
   menu: UserMenuTarget;
   /** Their shared folder is open to this client. */
   browsable: boolean;
-  /** Their VOICE, the same volume-0 silence the tile's volume icon toggles. */
-  voiceMuted: boolean;
-  /** Set only for someone in your room, where a level applies right now. */
-  volume?: number;
-  onVolumeChange?: (volume: number) => void;
+  /** In your room, where a volume level applies right now. */
+  inRoom: boolean;
   onWhisper: (userId: string) => void;
   onSendFile: (userId: string) => void;
   onKickFromRoom: (userId: string) => void;
   onKickFromSpace: (userId: string) => void;
   onBan: (userId: string) => void;
-  onToggleVoiceMute: (userId: string) => void;
   onToggleModMute: (userId: string, muted: boolean) => void;
   onClose: () => void;
 }
@@ -48,19 +45,19 @@ interface UserContextMenuProps {
 export function UserContextMenu({
   menu,
   browsable,
-  voiceMuted,
-  volume,
-  onVolumeChange,
+  inRoom,
   onWhisper,
   onSendFile,
   onKickFromRoom,
   onKickFromSpace,
   onBan,
-  onToggleVoiceMute,
   onToggleModMute,
   onClose,
 }: UserContextMenuProps): React.JSX.Element {
   const can = usePersonActions(menu.userId, browsable);
+  // Their VOICE, the same volume-0 silence the tile's volume icon toggles.
+  const volume = usePeerVolume('voice', menu.userId);
+  const voiceMuted = volume <= 0;
   const modMuted = usePresence((s) => s.mutedSoundboards.includes(menu.userId));
   const [mutedUsers] = useSetting('soundboardMutedUsers');
   const [autoAcceptUsers] = useSetting('autoAcceptUsers');
@@ -72,17 +69,17 @@ export function UserContextMenu({
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
       <>
-        {volume !== undefined && onVolumeChange && (
+        {inRoom && (
           <div className="ctx-menu__volume">
             <TileVolumeControl
               displayName={menu.name}
               peerVolume={volume}
-              onVolumeChange={onVolumeChange}
-              onToggleMute={() => onToggleVoiceMute(menu.userId)}
+              onVolumeChange={(v) => setVolume('voice', menu.userId, v)}
+              onToggleMute={() => toggleMute('voice', menu.userId)}
             />
           </div>
         )}
-        {volume !== undefined && onVolumeChange && (hasGeneral || hasFileItems || can.kickSpace || can.ban) && (
+        {inRoom && (hasGeneral || hasFileItems || can.kickSpace || can.ban) && (
           <hr className="ctx-menu__divider" />
         )}
         {can.whisper && (
@@ -102,7 +99,7 @@ export function UserContextMenu({
             className={`menu-item${voiceMuted ? ' menu-item--muted' : ''}`}
             aria-pressed={voiceMuted}
             title={`Their voice only. ${menu.name}'s soundboard is unaffected.`}
-            onClick={() => onToggleVoiceMute(menu.userId)}
+            onClick={() => toggleMute('voice', menu.userId)}
           >
             {voiceMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
             {voiceMuted ? 'Unmute voice' : 'Mute voice'}
@@ -185,7 +182,7 @@ export function UserContextMenu({
             onToggle={() => toggleTrustedViewer(menu.userId, menu.name)}
           />
         )}
-        {(can.kickSpace || can.ban) && (hasGeneral || hasFileItems || volume !== undefined) && (
+        {(can.kickSpace || can.ban) && (hasGeneral || hasFileItems || inRoom) && (
           <hr className="ctx-menu__divider" />
         )}
         {can.kickSpace && (

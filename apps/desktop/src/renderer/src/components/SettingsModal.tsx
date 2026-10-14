@@ -85,7 +85,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       {activeTab === 'ui' && <UiTab />}
       {activeTab === 'keybindings' && <KeybindingsTab />}
       {activeTab === 'connection' && <ConnectionTab />}
-      {activeTab === 'app' && <AppTab onResetPeerVolumes={props.onResetPeerVolumes} />}
+      {activeTab === 'app' && <AppTab />}
     </SettingsShell>
   );
 }

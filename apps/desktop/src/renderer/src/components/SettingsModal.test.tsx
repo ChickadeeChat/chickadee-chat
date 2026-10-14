@@ -28,7 +28,6 @@ function renderModal(): void {
       inputDevices={[]}
       outputDevices={[]}
       videoInputDevices={[]}
-      onResetPeerVolumes={vi.fn()}
       onClearChatHistory={vi.fn()}
       onClose={vi.fn()}
       initialTab="ui"
