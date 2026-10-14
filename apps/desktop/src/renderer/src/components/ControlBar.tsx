@@ -118,8 +118,8 @@ function BarProfile({ online, isOwner }: { online: boolean; isOwner: boolean }):
           status={online ? status : 'offline'}
         />
       </button>
-      <div className="control-bar__meta">
-        <div className="control-bar__name" style={{ '--user-accent': color } as React.CSSProperties} title={name || 'You'}>
+      <div className="control-bar__meta" style={{ '--user-accent': color } as React.CSSProperties}>
+        <div className="control-bar__name" title={name || 'You'}>
           <span className="control-bar__name-text">{name || 'You'}</span>
           {isOwner && <RoleStar role="owner" />}
           {sharingLabel && (

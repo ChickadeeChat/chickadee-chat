@@ -1251,12 +1251,12 @@
 /* Second line, rendered only when the user actually has a custom status — the
    row stays single-line otherwise, so nothing shifts for the common case.
    .friend-row has no fixed height and .friend-row__meta already has
-   `min-width: 0; flex: 1`, so this needed no layout change. Same secondary
-   treatment as __where below, so the two read as one class of metadata. */
+   `min-width: 0; flex: 1`, so this needed no layout change. Tinted with the
+   user's accent: the status is their own words, the room only metadata. */
 .friend-row__sub {
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
-  color: var(--dim);
+  color: color-mix(in srgb, var(--user-accent, var(--text)) 15%, var(--text-sub));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1493,7 +1493,7 @@
   gap: var(--s-1);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
-  color: var(--dim);
+  color: color-mix(in srgb, var(--user-accent, var(--text)) 15%, var(--text-sub));
   white-space: nowrap;
 }
 
@@ -2201,7 +2201,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-weight: var(--fw-1);
-  color: var(--dim);
+  /* --accent is the tile owner's color, set per tile. */
+  color: color-mix(in srgb, var(--accent) 15%, var(--text-sub));
   text-align: center;
   text-wrap: balance;
   display: -webkit-box;

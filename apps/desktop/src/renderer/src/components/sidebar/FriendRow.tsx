@@ -108,12 +108,8 @@ function FriendRowImpl({
     >
       <button type="button" className="friend-row__main" onClick={onWhisper ? () => onWhisper(u.id) : undefined}>
         <AvatarBadge avatarUrl={u.avatarUrl} name={u.name} initial={u.initial} color={u.color} status={u.status} size="md" />
-        <div className="friend-row__meta">
-          <div
-            className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`}
-            style={{ '--user-accent': u.color } as React.CSSProperties}
-            title={u.name}
-          >
+        <div className="friend-row__meta" style={{ '--user-accent': u.color } as React.CSSProperties}>
+          <div className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`} title={u.name}>
             <span className="friend-row__name-text">{u.name}</span>
             {role && <RoleStar role={role} />}
             {u.where ? <span className="friend-row__where">{u.where}</span> : null}
