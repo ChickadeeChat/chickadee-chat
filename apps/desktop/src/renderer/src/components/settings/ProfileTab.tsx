@@ -30,7 +30,7 @@ export function ProfileTab(): React.JSX.Element {
       <SettingsCard id="section-profile" wide className="profile-card">
         <CustomStatusEditor>
           {({ field, recents, expiry }) => (
-            <div className="profile-card__grid">
+            <div className="profile-card__grid" style={{ '--who': selfColor } as React.CSSProperties}>
               <div className="profile-card__avatar">
                 <Avatar
                   name={name.inputProps.value}
@@ -68,7 +68,6 @@ export function ProfileTab(): React.JSX.Element {
                 <div className="profile-card__name-row">
                   <input
                     className="input profile-card__name"
-                    style={{ '--who': selfColor } as React.CSSProperties}
                     aria-label={ROWS.displayName.label}
                     placeholder="Your name"
                     {...name.inputProps}

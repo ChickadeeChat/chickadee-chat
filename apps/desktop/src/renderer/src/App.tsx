@@ -59,7 +59,7 @@ import { Sidebar } from './components/Sidebar';
 import { SidebarLive } from './components/sidebar/SidebarLive';
 import { TitleBar } from './components/TitleBar';
 import { ControlBar } from './components/ControlBar';
-import { ParticipantTile } from './components/ParticipantTile';
+import { SelfTile } from './components/SelfTile';
 import { PeerTile } from './components/PeerTile';
 import { Stage } from './components/Stage';
 import { ChatPanelHost } from './components/ChatPanelHost';
@@ -367,7 +367,7 @@ export function App(): React.JSX.Element {
   // Both halves of this client's presence (the enum + the custom status line)
   // live in one hook because they ride one `status-state` message and must
   // never be sent apart. Also owns the local-only expiry auto-clear.
-  const { selfStatus, applyStatus, customStatus } = useCustomStatus(signaling.setMirror, windowFocused);
+  const { selfStatus, applyStatus } = useCustomStatus(signaling.setMirror, windowFocused);
   useAutoAway(selfStatus, applyStatus);
 
   async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
@@ -594,24 +594,13 @@ export function App(): React.JSX.Element {
   // Camera tiles (self + peers), reused in grid and filmstrip layouts.
   const tiles = inRoom && (
     <>
-      <ParticipantTile
-        displayName={displayName}
-        isSelf
-        muted={!micButtonOn}
-        cameraOn={mesh.cameraEnabled}
+      <SelfTile
         cameraStream={mesh.localCameraStream}
-        cameraVideoId={mesh.localCameraStream?.getVideoTracks()[0]?.id ?? null}
-        color={selfColor}
+        cameraOn={mesh.cameraEnabled}
+        muted={!micButtonOn}
         deafened={deafened}
-        avatarUrl={localAvatarUrl}
-        screenSharing={mesh.sharingScreen}
-        onStage={stageHolder.myStageKind}
         windowVisible={mediaVisible}
-        showSpotlightButton={mesh.cameraEnabled && stageHolder.myStageKind == null}
         onSpotlight={spotlightCamera}
-        role={selfRole}
-        statusEmoji={customStatus?.emoji ?? ''}
-        statusText={customStatus?.text ?? ''}
       />
       {members.map(({ id, userId: peerUserId }) => {
         const media = mesh.remote[id];
