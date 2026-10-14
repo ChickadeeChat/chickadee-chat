@@ -8,10 +8,7 @@ import {
   useState,
 } from 'react';
 import { Eye, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
-import {
-  DEFAULT_ICE_SERVERS,
-  MAX_PEERS_HYBRID,
-} from '@chickadee/shared';
+import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
@@ -44,7 +41,7 @@ import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
-import { useWheelScrollX } from './hooks/useWheelScrollX';
+import { RoomLayout } from './components/RoomLayout';
 import { useFileTransfers } from './hooks/useFileTransfers';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboard } from './hooks/useSoundboard';
@@ -349,8 +346,6 @@ export function App(): React.JSX.Element {
   // What the mic button reflects: the persistent mute intent, independent of mode
   // and of the transient transmit gate (so it doesn't flicker with VAD/PTT).
   const micButtonOn = !voice.muted;
-  const currentRoomCap = MAX_PEERS_HYBRID;
-  const totalInRoom = inRoom ? members.length + 1 : 0;
   const rawUsers = useSpacePresence(rooms);
 
   // The USERS list shows only OTHER users — self has its own section at the
@@ -437,8 +432,6 @@ export function App(): React.JSX.Element {
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
   const { dragState: bentoDrag, startBentoDrag } = useBentoDrag();
-
-  const filmstripWheelRef = useWheelScrollX();
 
   // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
   // take-over prompt and being taken over, and the reconnect re-claim.
@@ -948,10 +941,10 @@ export function App(): React.JSX.Element {
 
         <div className="main">
           {inRoom ? (
-            <div className="room-column">
-              {theater ? (
-                <div className="presentation">
-                  <div className="stage" data-count={1}>
+            <RoomLayout
+              stage={
+                theater ? (
+                  <>
                     {stageStream ? (
                       <ScreenView
                         key={`stage-${spotlightHolderId}`}
@@ -993,25 +986,13 @@ export function App(): React.JSX.Element {
                         </div>
                       </div>
                     )}
-                  </div>
-                  <div className="filmstrip-frame">
-                    <div className="filmstrip-fade edge-fade edge-fade--x">
-                      <ul className="filmstrip edge-fade__scroll" ref={filmstripWheelRef} data-count={Math.min(totalInRoom, currentRoomCap)}>
-                        {tiles}
-                      </ul>
-                    </div>
-                  </div>
-                  {!compactMode && toasts}
-                </div>
-              ) : (
-                <div className="room">
-                  <ul className="grid" data-count={Math.min(totalInRoom, currentRoomCap)}>
-                    {tiles}
-                  </ul>
-                  {!compactMode && toasts}
-                </div>
-              )}
-            </div>
+                  </>
+                ) : null
+              }
+              count={members.length + 1}
+              tiles={tiles}
+              toasts={!compactMode && toasts}
+            />
           ) : (
             columns.length === 0 && (
               <div className="empty-lounge">

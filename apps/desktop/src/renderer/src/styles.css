@@ -1959,6 +1959,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   container: room / inline-size;
 }
 
+/* Keeps the tile list's parent chain identical to the filmstrip's (see RoomLayout). */
+.room__pass {
+  display: contents;
+}
+
 .grid {
   flex: 1;
   min-height: 0;
@@ -2214,9 +2219,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   word-break: break-word;
 }
 
-/* Grid vs filmstrip is decided HERE, in CSS, not by a prop: App builds ONE
-   shared `tiles` fragment for both layouts so React reconciles across the
-   Theater transition, and a layout prop would fight that. Filmstrip and camera
+/* Grid vs filmstrip is decided HERE, in CSS, not by a prop: RoomLayout renders
+   the same `tiles` under one parent chain in both layouts so React reconciles
+   across the Theater transition, and a layout prop would fight that. Filmstrip and camera
    tiles show no status at all: their badge is a name pill, kept to identity;
    the full text stays in the sidebar USERS list. */
 .tile__status-emoji {

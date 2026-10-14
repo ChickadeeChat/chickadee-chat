@@ -251,7 +251,7 @@ function ParticipantTileImpl({
         {/* Rendered in BOTH places and CSS-toggled by the layout: a large voice
             tile shows the full line below, a small one this inline emoji, and
             camera and filmstrip tiles neither. Doing it in CSS rather than with a prop is what keeps
-            App's single shared `tiles` fragment reconciling across the Theater
+            the tiles RoomLayout shares reconciling across the Theater
             transition (see docs/agents/spaces.md) — and costs zero re-renders. */}
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
