@@ -13,6 +13,4 @@ export interface SettingsModalProps {
   hasCamera?: boolean;
   /** The mesh camera is live; the Video tab's preview yields to it rather than opening a second handle. */
   cameraOn?: boolean;
-  /** Owner of the active Space: the profile preview shows the crown the bar does. */
-  isOwner?: boolean;
 }

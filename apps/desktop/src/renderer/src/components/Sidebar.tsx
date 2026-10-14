@@ -46,12 +46,6 @@ interface SidebarProps {
   whisperableUserIds?: ReadonlySet<string>;
   onWhisper?: (userId: string) => void;
 
-  // Moderation (Space Owner / Room Moderator)
-  /** Stable userId of the Space Owner (gold star), or null when unowned. */
-  ownerUserId?: string | null;
-  /** Stable userId of the current room's moderator (silver star), or null. Room-scoped —
-   *  the client only knows the moderator of its own room. */
-  moderatorUserId?: string | null;
   /** Open the moderation context menu for a USERS-list entry (right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   /** Compact-dock slot at the foot of the card: toasts, the transfer tray and the live
@@ -80,8 +74,6 @@ export function Sidebar({
   browsableUserIds,
   whisperableUserIds,
   onWhisper,
-  ownerUserId,
-  moderatorUserId,
   onUserContextMenu,
   footer,
 }: SidebarProps): React.JSX.Element {
@@ -205,7 +197,6 @@ export function Sidebar({
                 <FriendRow
                   key={u.id}
                   user={u}
-                  role={u.id === ownerUserId ? 'owner' : u.id === moderatorUserId ? 'moderator' : null}
                   arrived={arrivedUserIds.has(u.id)}
                   onSendFile={onSendFile}
                   onDropFiles={onDropFiles}

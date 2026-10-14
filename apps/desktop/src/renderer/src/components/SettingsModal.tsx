@@ -70,7 +70,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       accent={accent}
     >
       {activeTab === 'profile' && (
-        <ProfileTab isOwner={props.isOwner} />
+        <ProfileTab />
       )}
       {activeTab === 'audio' && <AudioTab inputDevices={props.inputDevices} outputDevices={props.outputDevices} />}
       {activeTab === 'video' && (

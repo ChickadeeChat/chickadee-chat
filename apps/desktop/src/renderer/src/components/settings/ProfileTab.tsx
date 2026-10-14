@@ -13,13 +13,12 @@ import { CustomStatusEditor } from '../CustomStatusEditor';
 import { useSelfColor } from '../../hooks/useProfileSync';
 import { ROWS } from './settingsRows';
 import { RoleStar } from '../RoleStar';
+import { useRole } from '../../lib/roles';
+import { store } from '../../lib/settings';
 
-interface ProfileTabProps {
-  isOwner?: boolean;
-}
-
-export function ProfileTab({ isOwner }: ProfileTabProps): React.JSX.Element {
+export function ProfileTab(): React.JSX.Element {
   const selfColor = useSelfColor();
+  const role = useRole(store.getUserId());
   const [displayName, saveName] = useSetting('displayName');
   const name = useDraft(displayName, saveName);
   const [cropOpen, setCropOpen] = useState(false);
@@ -76,7 +75,7 @@ export function ProfileTab({ isOwner }: ProfileTabProps): React.JSX.Element {
                     {...name.inputProps}
                     maxLength={32}
                   />
-                  {isOwner && <RoleStar role="owner" />}
+                  {role && <RoleStar role={role} />}
                 </div>
                 {field}
               </div>

@@ -3,6 +3,7 @@ import { FileUp, FolderOpen } from 'lucide-react';
 import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
 import { formatStatusLine } from '../../lib/customStatus';
+import { useRole } from '../../lib/roles';
 import { useSetting } from '../../hooks/useSetting';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { contextMenuAnchor } from '../ContextMenu';
@@ -10,9 +11,6 @@ import { openFolderBrowser } from '../../lib/folderBrowser';
 
 interface FriendRowProps {
   user: SpaceUser;
-  /** 'owner' (gold star) / 'moderator' (silver star, current room only) / null. Precomputed
-   *  by the parent so the memo comparator stays a primitive compare. */
-  role?: 'owner' | 'moderator' | null;
   /** Just arrived in your room — briefly highlights the row. */
   arrived?: boolean;
   /** Start a P2P file transfer to this user (hover-revealed; hidden for offline users). */
@@ -30,7 +28,6 @@ interface FriendRowProps {
 /** A single entry in the sidebar USERS list: avatar + presence dot, name, and "in <room>". */
 function FriendRowImpl({
   user: u,
-  role,
   arrived,
   onSendFile,
   onDropFiles,
@@ -38,6 +35,7 @@ function FriendRowImpl({
   onWhisper,
   onContextMenu,
 }: FriendRowProps): React.JSX.Element {
+  const role = useRole(u.id);
   const [dragOver, setDragOver] = useState(false);
   // Subscribed here: a store update re-renders the row whatever the memo comparator says.
   const [pinFolderButton] = useSetting('alwaysShowSharedFolderButton');
@@ -173,7 +171,6 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     // by-value compare — see the note on SpaceUser.statusEmoji.
     a.statusEmoji === b.statusEmoji &&
     a.statusText === b.statusText &&
-    prev.role === next.role &&
     prev.arrived === next.arrived &&
     prev.onSendFile === next.onSendFile &&
     prev.onDropFiles === next.onDropFiles &&

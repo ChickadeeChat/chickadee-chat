@@ -7,10 +7,11 @@ import type { SpaceUser } from '../../hooks/useSpacePresence';
 // stubbed before the dynamic imports.
 let FriendRow: typeof import('./FriendRow').FriendRow;
 let writeSetting: typeof import('../../lib/settings').writeSetting;
+let writeSettings: typeof import('../../lib/settings').writeSettings;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
-  ({ writeSetting } = await import('../../lib/settings'));
+  ({ writeSetting, writeSettings } = await import('../../lib/settings'));
   ({ FriendRow } = await import('./FriendRow'));
 });
 
@@ -84,11 +85,13 @@ describe('FriendRow actions', () => {
   // The mini rail shows only the avatar, so the row's tooltip carries the rest.
   it('names the user, their role, room and status in the row tooltip', () => {
     const where = { ...user(), where: 'in Lounge', statusEmoji: '🎮', statusText: 'grinding' };
-    const { container } = render(<FriendRow user={where} role="owner" />);
+    writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: 'u1', rooms: [] }], activeSpaceId: 's' });
+    const { container } = render(<FriendRow user={where} />);
     expect(container.querySelector('.friend-row')?.getAttribute('title')).toBe(
       'Ada (Space Owner), in Lounge\n🎮 grinding',
     );
     cleanup();
+    writeSettings({ spaces: [], activeSpaceId: null });
     const plain = render(<FriendRow user={user()} />);
     expect(plain.container.querySelector('.friend-row')?.getAttribute('title')).toBe('Ada');
   });

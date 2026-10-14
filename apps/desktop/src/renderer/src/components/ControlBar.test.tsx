@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
-import { readSetting, writeSettings } from '../lib/settings';
+import { readSetting, store, writeSettings } from '../lib/settings';
+import { resetPresence, writePresence } from '../lib/presence';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { ControlBar } from './ControlBar';
@@ -26,6 +27,7 @@ describe('ControlBar', () => {
 
   afterEach(() => {
     cleanup();
+    resetPresence();
     resetCurrentRoom();
     vi.useRealTimers();
   });
@@ -53,7 +55,6 @@ describe('ControlBar', () => {
   });
   const baseProps: Props = {
     online: true,
-    isOwner: false,
     voice: voice(),
     mesh: mesh(),
     menus: menus(),
@@ -152,14 +153,20 @@ describe('ControlBar', () => {
     expect(pulsing()).toBe(false);
   });
 
-  it('shows the Space Owner crown only for the owner', () => {
-    const { container, rerender } = render(<ControlBar {...baseProps} isOwner={true} />);
+  it('shows the Space Owner crown only for the owner, and silver while we moderate', () => {
+    const { container } = render(<ControlBar {...baseProps} />);
+    expect(container.querySelector('.role-star')).toBeNull();
+
+    act(() => writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: store.getUserId(), rooms: [] }], activeSpaceId: 's' }));
     const star = container.querySelector('.role-star');
     expect(star?.classList.contains('role-star--owner')).toBe(true);
     expect(star?.getAttribute('title')).toBe('Space Owner');
 
-    rerender(<ControlBar {...baseProps} isOwner={false} />);
-    expect(container.querySelector('.role-star')).toBeNull();
+    act(() => writeSettings({ spaces: [], activeSpaceId: null }));
+    act(() => writePresence((s) => ({ ...s, selfId: 'me-sess', moderatorId: 'me-sess' })));
+    const silver = container.querySelector('.role-star');
+    expect(silver?.classList.contains('role-star--mod')).toBe(true);
+    expect(silver?.getAttribute('title')).toBe('Room Moderator');
   });
 
   it('shows the stored name and custom status in the profile', () => {

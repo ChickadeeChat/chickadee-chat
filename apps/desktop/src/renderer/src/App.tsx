@@ -50,6 +50,7 @@ import { useVideoOptIn, useVideoSubscriptions } from './hooks/useVideoSubscripti
 import { joinVideo, leaveVideo } from './lib/videoSubscriptions';
 import { isTextEntryTarget } from './lib/soundboardPositions';
 import { DEFAULT_UI_ACCENT, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
+import { roleOf } from './lib/roles';
 import { setOutputSink } from './lib/audioContext';
 import { isPanelShown, setOverlayWidth, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
@@ -129,7 +130,6 @@ export function App(): React.JSX.Element {
   const status = usePresence((s) => s.status);
   const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const spotlightKind = usePresence((s) => s.spotlightKind);
-  const moderatorId = usePresence((s) => s.moderatorId);
   const members = usePresence(selectMembers, sameMembers);
   const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
@@ -336,8 +336,6 @@ export function App(): React.JSX.Element {
 
   const {
     ownerUserId,
-    amOwner,
-    amModerator,
     moderatorUserId,
     userMenu,
     setUserMenu,
@@ -591,6 +589,8 @@ export function App(): React.JSX.Element {
   // to the sidebar. Drives the incoming-video detach so a docked user stops decoding.
   const mediaVisible = windowVisible && !compactMode;
 
+  const selfRole = roleOf(userId, ownerUserId, moderatorUserId);
+
   // Camera tiles (self + peers), reused in grid and filmstrip layouts.
   const tiles = inRoom && (
     <>
@@ -609,7 +609,7 @@ export function App(): React.JSX.Element {
         windowVisible={mediaVisible}
         showSpotlightButton={mesh.cameraEnabled && stageHolder.myStageKind == null}
         onSpotlight={spotlightCamera}
-        role={amOwner ? 'owner' : amModerator ? 'moderator' : null}
+        role={selfRole}
         statusEmoji={customStatus?.emoji ?? ''}
         statusText={customStatus?.text ?? ''}
       />
@@ -629,7 +629,6 @@ export function App(): React.JSX.Element {
             subscribed={videoSubscriptions.includes(peerUserId)}
             onJoinVideo={joinVideo}
             onLeaveVideo={leaveVideo}
-            role={peerUserId === ownerUserId ? 'owner' : id === moderatorId ? 'moderator' : null}
             onUserContextMenu={openUserMenu}
             arrived={arrivedUserIds.has(peerUserId)}
             onStage={spotlightHolderId === id ? spotlightKind : null}
@@ -689,13 +688,9 @@ export function App(): React.JSX.Element {
   const chatIdentities = useMemo(() => {
     const map = new Map<string, ChatIdentity>();
     for (const u of rawUsers) {
-      const role: 'owner' | 'moderator' | null =
-        u.id === ownerUserId ? 'owner' : u.id === moderatorUserId ? 'moderator' : null;
-      map.set(u.id, { name: u.name, color: u.color, avatarUrl: u.avatarUrl ?? null, role });
+      map.set(u.id, { name: u.name, color: u.color, avatarUrl: u.avatarUrl ?? null, role: roleOf(u.id, ownerUserId, moderatorUserId) });
     }
     // Self is never in `peers`, but owns messages in the log.
-    const selfRole: 'owner' | 'moderator' | null =
-      amOwner ? 'owner' : amModerator ? 'moderator' : null;
     map.set(userId, {
       name: displayName,
       color: selfColor,
@@ -712,8 +707,7 @@ export function App(): React.JSX.Element {
     localAvatarUrl,
     ownerUserId,
     moderatorUserId,
-    amOwner,
-    amModerator,
+    selfRole,
   ]);
 
   const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
@@ -833,8 +827,6 @@ export function App(): React.JSX.Element {
           browsableUserIds={browsableUserIds}
           whisperableUserIds={whisperableUserIds}
           onWhisper={whisperTo}
-          ownerUserId={ownerUserId}
-          moderatorUserId={moderatorUserId}
           onUserContextMenu={openUserMenu}
           footer={
             compactMode ? (
@@ -918,7 +910,6 @@ export function App(): React.JSX.Element {
 
         <ControlBar
           online={status === 'connected'}
-          isOwner={amOwner}
           voice={voice}
           mesh={mesh}
           menus={menus}
@@ -1111,7 +1102,6 @@ export function App(): React.JSX.Element {
           initialTab={settingsTarget}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
-          isOwner={amOwner}
           inputDevices={devices.inputs}
           videoInputDevices={devices.videoInputs}
           outputDevices={devices.outputs}

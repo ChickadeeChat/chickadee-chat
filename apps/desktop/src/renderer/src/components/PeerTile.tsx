@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
+import { useRole } from '../lib/roles';
 import { toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import { resolveAccentColor } from '../lib/userColors';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
@@ -25,6 +26,7 @@ type PeerTileProps = Omit<
   | 'onToggleMute'
   | 'normalize'
   | 'soundboardMuted'
+  | 'role'
 > & {
   peerId: string;
   /** Our own deafen, which silences every peer whatever their level. */
@@ -40,6 +42,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
   const [normalize] = useSetting('normalizeVoices');
   const [soundboardMutedUsers] = useSetting('soundboardMutedUsers');
   const level = usePeerVolume('voice', peer?.userId ?? '');
+  const role = useRole(peer?.userId ?? '');
   if (!peer) return null;
   return (
     <ParticipantTile
@@ -50,6 +53,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       normalize={normalize}
       soundboardMuted={soundboardMutedUsers.includes(peer.userId)}
       isSelf={false}
+      role={role}
       displayName={peer.displayName}
       muted={peer.muted}
       speaking={peer.speaking}

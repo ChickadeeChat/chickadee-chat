@@ -1,6 +1,7 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
 import { canModerate, type ModAction, type NonMirrorMessage } from '@chickadee/shared';
 import { playCue } from '../lib/sfx';
+import { selectModeratorUserId } from '../lib/roles';
 import { usePresence } from './usePresence';
 import type { UserMenuTarget } from '../components/UserContextMenu';
 
@@ -39,8 +40,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   const ownerUserId = spaceOwnerId;
   const amOwner = !!userId && ownerUserId === userId;
   const amModerator = usePresence((s) => s.selfId != null && s.moderatorId === s.selfId);
-  const moderatorPeerUserId = usePresence((s) => s.peers.find((p) => p.id === s.moderatorId)?.userId ?? null);
-  const moderatorUserId = amModerator ? userId : moderatorPeerUserId;
+  const moderatorUserId = usePresence((s) => selectModeratorUserId(s, userId));
 
   // The user menu's target (a USERS row or a participant tile); the menu decides its own items.
   const [userMenu, setUserMenu] = useState<UserMenuTarget | null>(null);

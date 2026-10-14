@@ -27,6 +27,8 @@ import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { useShareHost } from '../hooks/useSharedFolderHost';
 import { cycleInputMode, type VoiceGate } from '../hooks/useVoiceGate';
+import { useRole } from '../lib/roles';
+import { store } from '../lib/settings';
 import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
@@ -84,11 +86,12 @@ function InputModeButton(props: Omit<Parameters<typeof ControlButton>[0], 'speak
 }
 
 /** Avatar (opens the status menu) plus name, role, shared-folder mark and status line. */
-function BarProfile({ online, isOwner }: { online: boolean; isOwner: boolean }): React.JSX.Element {
+function BarProfile({ online }: { online: boolean }): React.JSX.Element {
   // Who can browse this client's shared folder here; absent while nobody can.
   const sharingLabel = useShareHost(shareLabel);
   const { name, initial, color, avatarUrl, status } = useSelfUser();
   const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
+  const role = useRole(store.getUserId());
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
 
   const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
@@ -121,7 +124,7 @@ function BarProfile({ online, isOwner }: { online: boolean; isOwner: boolean }):
       <div className="control-bar__meta" style={{ '--user-accent': color } as React.CSSProperties}>
         <div className="control-bar__name" title={name || 'You'}>
           <span className="control-bar__name-text">{name || 'You'}</span>
-          {isOwner && <RoleStar role="owner" />}
+          {role && <RoleStar role={role} />}
           {sharingLabel && (
             <span className="control-bar__sharing" title={sharingLabel} role="img" aria-label={sharingLabel}>
               <FolderOpen size={12} />
@@ -142,8 +145,6 @@ function BarProfile({ online, isOwner }: { online: boolean; isOwner: boolean }):
 
 interface ControlBarProps {
   online: boolean;
-  /** Whether the local user is the Space Owner (renders the gold crown beside their name). */
-  isOwner: boolean;
   voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
   mesh: Pick<PeerMesh, 'micFailed' | 'cameraEnabled' | 'toggleCamera' | 'sharingScreen'>;
   menus: Pick<ControlBarMenus, 'open' | 'openMenu' | 'startReactionCloseTimeout' | 'cancelReactionCloseTimeout'>;
@@ -159,7 +160,6 @@ interface ControlBarProps {
 /** The one control bar: profile at the sidebar end, controls at the far end. */
 export function ControlBar({
   online,
-  isOwner,
   voice,
   mesh,
   menus,
@@ -218,7 +218,7 @@ export function ControlBar({
     : 'control-bar';
   return (
     <footer className={className} ref={barRef}>
-      <BarProfile online={online} isOwner={isOwner} />
+      <BarProfile online={online} />
       <div className="control-bar__controls">
         <div className="control-bar__audio">
           <div className="ctrl-group">

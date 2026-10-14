@@ -6,6 +6,7 @@ import { REPLY_EXCERPT_LEN, type ChatChannel, type ChatIdentity, type ChatMessag
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
 import { nameKey } from '../lib/chatText';
+import { roleOf } from '../lib/roles';
 import { isTextEntryTarget } from '../lib/soundboardPositions';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { useSetting } from '../hooks/useSetting';
@@ -149,7 +150,7 @@ export function ChatPanel({
         name: msg.senderName,
         color: userColor(msg.userId),
         avatarUrl: null,
-        role: ownerUserId && msg.userId === ownerUserId ? 'owner' : null,
+        role: roleOf(msg.userId, ownerUserId ?? null, null),
       },
     [identities, ownerUserId],
   );
