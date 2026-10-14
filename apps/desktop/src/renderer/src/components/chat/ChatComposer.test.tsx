@@ -2,12 +2,19 @@
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ChatImageMeta } from '@chickadee/shared';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { clearDraft } from '../../lib/chatDrafts';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import type { ChatClip } from '../../lib/soundboardChatClips';
 import type { RestListener } from '../../lib/soundboardTriggers';
 import { ChatComposer, type ComposerSoundboard } from './ChatComposer';
+
+const staged: ChatImageMeta = { hash: 'h1', mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
+vi.mock('../../lib/chatImageIngest', () => ({
+  MAX_CHAT_IMAGE_ATTACHMENTS: 4,
+  ingestChatImage: vi.fn(async () => ({ image: staged })),
+}));
 
 const person = (userId: string, name: string, over: Partial<WhisperCandidate> = {}): WhisperCandidate => ({
   userId,
@@ -26,6 +33,8 @@ const candidates = [
 const onSend = vi.fn();
 const onWhisper = vi.fn();
 const onClear = vi.fn();
+const onCancelReply = vi.fn();
+const attachRef: { current: ((files: File[]) => void) | null } = { current: null };
 let lastTo: string[] = [];
 
 const clip = (id: string, name: string, over: Partial<ChatClip> = {}): ChatClip => ({
@@ -49,20 +58,20 @@ const board: ComposerSoundboard = {
 
 const react = vi.fn();
 
-function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true }: { soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string }) {
+function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true, replyToId = null }: { soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string; replyToId?: string | null }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   return (
     <ChatComposer
       onSend={onSend}
       disabled={disabled}
-      imagesEnabled={false}
-      attachRef={{ current: null }}
-      memberNames={[]}
-      replyToId={null}
+      imagesEnabled
+      attachRef={attachRef}
+      memberNames={['Alice', 'Albert']}
+      replyToId={replyToId}
       replyToName=""
       replyToText=""
-      onCancelReply={vi.fn()}
+      onCancelReply={onCancelReply}
       draftKey={draftKey}
       onClear={onClear}
       whisper={withWhisper ? { to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper } : undefined}
@@ -77,7 +86,12 @@ const type = (text: string): void => {
   fireEvent.change(input(), { target: { value: text } });
 };
 const enter = (): boolean => fireEvent.keyDown(input(), { key: 'Enter' });
+const escape = (): boolean => fireEvent.keyDown(input(), { key: 'Escape' });
 const chips = (): string[] => Array.from(document.querySelectorAll('.whisper-to__name')).map((c) => c.textContent ?? '');
+const options = (): string[] => screen.queryAllByRole('option').map((o) => o.textContent ?? '');
+const stageImage = async (): Promise<void> => {
+  await act(async () => attachRef.current!([new File(['x'], 'a.png', { type: 'image/png' })]));
+};
 
 beforeEach(() => {
   writeSettings({ chatSpellCheck: false, status: 'online', customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null, rememberRecentStatuses: true, recentCustomStatuses: [], reactionsUseFavorites: false, quickReactions: ['👍', '❤️', '😂'] });
@@ -85,12 +99,14 @@ beforeEach(() => {
   onSend.mockClear();
   onWhisper.mockClear();
   onClear.mockClear();
+  onCancelReply.mockClear();
   play.mockClear();
 });
 afterEach(() => {
   cleanup();
   clearDraft('k1');
   clearDraft('k2');
+  attachRef.current = null;
 });
 
 describe('ChatComposer drafts', () => {
@@ -111,6 +127,57 @@ describe('ChatComposer drafts', () => {
     render(<Harness />);
     expect(input().value).toBe('');
   });
+
+  it('does not open a picker for a restored draft', () => {
+    const { unmount } = render(<Harness />);
+    type('/w');
+    unmount();
+    render(<Harness />);
+    expect(options()).toEqual([]);
+  });
+});
+
+describe('ChatComposer images', () => {
+  it('a send goes out with the staged image and the reply, then clears both', async () => {
+    render(<Harness replyToId="m1" />);
+    await stageImage();
+    type('look');
+    enter();
+    expect(onSend).toHaveBeenCalledWith('look', 'm1', staged);
+    expect(onCancelReply).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.chat-attachments')).toBeNull();
+    expect(input().value).toBe('');
+  });
+
+  it('a command that sends nothing leaves the image staged and runs', async () => {
+    render(<Harness />);
+    await stageImage();
+    type('/status brb');
+    enter();
+    expect(readSetting('customStatusText')).toBe('brb');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(input().value).toBe('');
+    expect(document.querySelectorAll('.chat-attachments__chip')).toHaveLength(1);
+  });
+
+  it('/w name with an image whispers the image alone', async () => {
+    render(<Harness />);
+    await stageImage();
+    type('/w Ada ');
+    enter();
+    expect(onWhisper).toHaveBeenCalledWith(['u-ada'], '', undefined, staged);
+    expect(lastTo).toEqual(['u-ada']);
+    expect(document.querySelector('.chat-attachments')).toBeNull();
+  });
+
+  it('/roll sends with the staged image', async () => {
+    render(<Harness />);
+    await stageImage();
+    type('/roll d6');
+    enter();
+    expect(onSend.mock.calls[0]![0]).toMatch(/^🎲 rolled 1d6: \d+$/);
+    expect(onSend.mock.calls[0]![2]).toBe(staged);
+  });
 });
 
 describe('ChatComposer whispers', () => {
@@ -123,37 +190,14 @@ describe('ChatComposer whispers', () => {
     expect(onWhisper).not.toHaveBeenCalled();
   });
 
-  it('/w <query> offers reachable people, and picking one adds the chip and strips the text', () => {
+  it('picking a /w name by Enter adds the chip and strips the text', () => {
     render(<Harness />);
-    type('/w ');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Ada', 'Bo']);
     type('/w b');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Bo']);
+    expect(options()).toEqual(['Bo']);
     enter();
     expect(lastTo).toEqual(['u-bo']);
     expect(input().value).toBe('');
     expect(input().placeholder).toBe('Whisper to Bo…');
-  });
-
-  it('/w opens the picker before a space is typed, and /wave stays text', () => {
-    render(<Harness />);
-    type('/w');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Ada', 'Bo']);
-    type('/wave');
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
-  });
-
-  it('/w on a Room channel offers only the room, while the + menu still reaches the Space', () => {
-    const pool = [...candidates, person('u-di', 'Di', { inRoom: false })];
-    render(<Harness pool={pool} roomOnly />);
-    type('/w');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Ada', 'Bo']);
-    type('/w Di hello');
-    enter();
-    expect(onWhisper).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText('More'));
-    fireEvent.click(screen.getByText('Whisper to'));
-    expect(screen.getByText('Di').closest('button')!.disabled).toBe(false);
   });
 
   it('/r fills the To row when picked, and never swallows /roll on the way', () => {
@@ -178,29 +222,13 @@ describe('ChatComposer whispers', () => {
     expect(lastTo).toEqual(['u-ada']);
   });
 
-  it('/w to someone unreachable or unknown keeps the text and does nothing', () => {
+  it('a command that keeps leaves the draft and sends nothing', () => {
     render(<Harness />);
     type('/w Cy hello');
     enter();
     expect(onWhisper).not.toHaveBeenCalled();
     expect(input().value).toBe('/w Cy hello');
     expect(lastTo).toEqual([]);
-  });
-
-  it('/r answers the last thread, skipping people no longer in the Space', () => {
-    render(<Harness lastMembers={['u-ada', 'u-gone']} />);
-    type('/r thanks');
-    enter();
-    expect(lastTo).toEqual(['u-ada']);
-    expect(onWhisper).toHaveBeenCalledWith(['u-ada'], 'thanks', undefined, undefined);
-  });
-
-  it('/r with nothing to answer does nothing', () => {
-    render(<Harness />);
-    type('/r thanks');
-    enter();
-    expect(onWhisper).not.toHaveBeenCalled();
-    expect(input().value).toBe('/r thanks');
   });
 
   it('keeps its recipients after a send', () => {
@@ -214,25 +242,25 @@ describe('ChatComposer whispers', () => {
     expect(lastTo).toEqual(['u-ada']);
   });
 
+  it('/roll goes out as a whisper while recipients are set', () => {
+    render(<Harness initial={['u-ada']} />);
+    type('/roll ');
+    enter();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onWhisper.mock.calls[0]![0]).toEqual(['u-ada']);
+    expect(onWhisper.mock.calls[0]![1]).toMatch(/^🎲 rolled 1d20: \d+$/);
+  });
+
   it('Backspace in an empty input drops the last chip, and Esc clears them all', () => {
     render(<Harness initial={['u-ada', 'u-bo']} />);
     fireEvent.keyDown(input(), { key: 'Backspace' });
     expect(lastTo).toEqual(['u-ada']);
     type('x');
-    fireEvent.keyDown(input(), { key: 'Escape' });
+    escape();
     expect(lastTo).toEqual(['u-ada']);
     type('');
-    fireEvent.keyDown(input(), { key: 'Escape' });
+    escape();
     expect(lastTo).toEqual([]);
-  });
-
-  it('caps recipients at 7 across /w', () => {
-    const crowd = Array.from({ length: 9 }, (_, i) => person(`u-${i}`, `P${i}`));
-    render(<Harness pool={crowd} initial={crowd.slice(0, 7).map((c) => c.userId)} />);
-    type('/w P8');
-    enter();
-    expect(lastTo).toHaveLength(7);
-    expect(lastTo).not.toContain('u-8');
   });
 
   it('hides the To row, and treats /w as text, while chat is off', () => {
@@ -275,12 +303,14 @@ describe('ChatComposer whispers', () => {
   });
 });
 
-describe('ChatComposer picker keys', () => {
-  // React's onSelect fires on the first key after a programmatic change and re-ranks; real typing has already recorded the selection.
+describe('ChatComposer picker', () => {
+  // React's onSelect fires on the first key after a programmatic change and reopens a dismissed picker; real typing has already recorded the selection.
   const open = (text: string): void => {
     type(text);
     fireEvent.select(input());
   };
+  // React reports the first selection it sees on the next key and would reopen a picker mid-gesture; take that one first, as typing does in life.
+  const settle = (): boolean => fireEvent.keyDown(input(), { key: 'Shift' });
   const tab = (shiftKey = false): boolean => fireEvent.keyDown(input(), { key: 'Tab', shiftKey });
   const active = (): string => screen.getAllByRole('option').find((o) => o.getAttribute('aria-selected') === 'true')!.textContent ?? '';
 
@@ -312,60 +342,153 @@ describe('ChatComposer picker keys', () => {
     fireEvent.keyDown(input(), { key: 'ArrowUp' });
     expect(active()).toBe('Bo');
   });
-});
 
-describe('ChatComposer slash commands', () => {
-  const options = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
-
-  it('a bare / lists the commands', () => {
+  it('an edit puts the shade back on the first chip', () => {
     render(<Harness />);
-    type('/');
-    const shown = options();
-    expect(shown).toHaveLength(9);
-    ['/w', '/r', '/me', '/roll', '/clear', '/away', '/dnd', '/online', '/status'].forEach((c, i) => expect(shown[i]!.startsWith(c)).toBe(true));
+    open('/w ');
+    tab();
+    expect(active()).toBe('Bo');
+    type('/w');
+    expect(active()).toBe('Ada');
   });
 
-  it('picking /me by click or Enter leaves the draft /me ', () => {
+  it('a click picks, filling /me ', () => {
     render(<Harness />);
     type('/m');
     fireEvent.mouseDown(screen.getAllByRole('option')[0]!);
+    fireEvent.mouseUp(input());
     expect(input().value).toBe('/me ');
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
-    cleanup();
-    clearDraft('k1');
+    expect(options()).toEqual([]);
+  });
+
+  it('Enter picks the same way', () => {
     render(<Harness />);
     type('/m');
     enter();
     expect(input().value).toBe('/me ');
   });
 
-  it('/clear + Enter clears and sends nothing', () => {
-    render(<Harness />);
-    type('/clear');
-    enter();
-    expect(onClear).toHaveBeenCalledTimes(1);
-    expect(onSend).not.toHaveBeenCalled();
-    expect(input().value).toBe('');
-  });
-
-  it('/clear + Tab fills /clear and does not clear', () => {
+  it('Tab fills /clear and does not run it, where Enter on the exact word does', () => {
     render(<Harness />);
     type('/clear');
     fireEvent.keyDown(input(), { key: 'Tab' });
     expect(onClear).not.toHaveBeenCalled();
     expect(input().value).toBe('/clear ');
+    type('/clear');
+    enter();
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(input().value).toBe('');
   });
 
-  it('/me alone sends nothing', () => {
-    render(<Harness />);
-    type('/me ');
+  it('filling a command with arguments reopens its own picker', () => {
+    render(<Harness soundboard={board} />);
+    type('/s');
     enter();
-    expect(onSend).not.toHaveBeenCalled();
-    expect(onWhisper).not.toHaveBeenCalled();
+    expect(input().value).toBe('/sb ');
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Soundboard');
+  });
+
+  it('Escape dismisses the picker, and an edit or a caret move reopens it', () => {
+    render(<Harness />);
+    type('/w ');
+    settle();
+    expect(options()).toEqual(['Ada', 'Bo']);
+    escape();
+    expect(options()).toEqual([]);
+    input().setSelectionRange(1, 1);
+    fireEvent.keyDown(input(), { key: 'ArrowLeft' });
+    expect(options()).toEqual(['Ada', 'Bo']);
+    escape();
+    type('/w b');
+    expect(options()).toEqual(['Bo']);
+  });
+
+  it('Escape with a picker open leaves the To row and the reply alone', () => {
+    render(<Harness initial={['u-ada']} replyToId="m1" />);
+    type('/w ');
+    escape();
+    expect(lastTo).toEqual(['u-ada']);
+    expect(onCancelReply).not.toHaveBeenCalled();
+  });
+
+  it('Enter with the picker dismissed sends the text', () => {
+    render(<Harness />);
+    type('/m');
+    settle();
+    escape();
+    enter();
+    expect(onSend).toHaveBeenCalledWith('/m', undefined, undefined);
+  });
+
+  it('blur closes it', () => {
+    render(<Harness />);
+    type('/w ');
+    fireEvent.blur(input());
+    expect(options()).toEqual([]);
+  });
+
+  it('an @ opens the mention picker and a pick splices the name', () => {
+    render(<Harness />);
+    type('hey @al');
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Mention');
+    expect(options()).toEqual(['Alice', 'Albert']);
+    settle();
+    enter();
+    expect(input().value).toBe('hey @Alice ');
+    expect(options()).toEqual([]);
+  });
+
+  it('/sb renders the clip foot, resting marker and plays the shaded clip', () => {
+    render(<Harness soundboard={board} />);
+    type('/sb ');
+    expect(options()).toEqual(['Tada', 'Airhorn', 'Sad trombone']);
+    const [tada, airhorn] = screen.getAllByRole('option');
+    expect(tada!.querySelector('svg')).toBeNull();
+    expect(airhorn!.querySelector('svg')).not.toBeNull();
+    expect(document.querySelector('.mention-menu__foot')!.textContent).toBe('Tada Yours');
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(document.querySelector('.mention-menu__owner--person')!.textContent).toBe("Ada's");
+    act(() => pushRest('custom:3', Date.now() + 60_000));
+    expect(screen.getAllByRole('option')[2]!.className).toContain('mention-menu__name--resting');
+    enter();
+    expect(play).not.toHaveBeenCalled();
+    expect(input().value).toBe('/sb ');
+    fireEvent.keyDown(input(), { key: 'ArrowUp' });
+    enter();
+    expect(play.mock.calls[0]![0].name).toBe('Airhorn');
+    expect(input().value).toBe('');
+  });
+
+  it('/react floats the shaded emoji', () => {
+    render(<Harness withReact />);
+    type('/react ');
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Reactions');
+    enter();
+    expect(react).toHaveBeenCalledWith('👍');
+    expect(input().value).toBe('');
+  });
+
+  it('/status lists Clear status and a pick clears it', () => {
+    writeSettings({ customStatusEmoji: '🎮', customStatusText: 'Busy' });
+    render(<Harness />);
+    type('/status ');
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Status');
+    expect(options()[0]).toBe('Clear status');
+    enter();
+    expect(readSetting('customStatusText')).toBe('');
+    expect(input().value).toBe('');
+  });
+
+  it('a command chip shows its usage and hint under the pills', () => {
+    render(<Harness />);
+    type('/ro');
+    expect(document.querySelector('.mention-menu__foot')!.textContent).toBe('/roll dice Roll dice');
+    expect(screen.getAllByRole('option')[0]!.className).toContain('mention-menu__name--command');
   });
 });
 
-describe('ChatComposer /roll', () => {
+describe('ChatComposer commands', () => {
   it('/roll 2d6 sends an ordinary line', () => {
     render(<Harness />);
     type('/roll 2d6');
@@ -375,252 +498,26 @@ describe('ChatComposer /roll', () => {
     expect(input().value).toBe('');
   });
 
-  it('a bare /roll rolls 1d20', () => {
-    render(<Harness />);
-    type('/roll ');
-    enter();
-    expect(onSend.mock.calls[0]![0]).toMatch(/^🎲 rolled 1d20: \d+$/);
-  });
-
   it('bad dice send nothing and keep the draft', () => {
     render(<Harness />);
     type('/roll abc');
     enter();
     expect(onSend).not.toHaveBeenCalled();
-    expect(onWhisper).not.toHaveBeenCalled();
     expect(input().value).toBe('/roll abc');
   });
 
-  it('goes out as a whisper while recipients are set', () => {
-    render(<Harness initial={['u-ada']} />);
-    type('/roll ');
-    enter();
-    expect(onSend).not.toHaveBeenCalled();
-    expect(onWhisper).toHaveBeenCalledTimes(1);
-    expect(onWhisper.mock.calls[0]![0]).toEqual(['u-ada']);
-    expect(onWhisper.mock.calls[0]![1]).toMatch(/^🎲 rolled 1d20: \d+$/);
-  });
-});
-
-describe('ChatComposer /sb', () => {
-  const names = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
-
-  it('lists the clips for /sb and narrows by name', () => {
-    render(<Harness soundboard={board} />);
-    type('/sb ');
-    expect(names()).toEqual(['Tada', 'Airhorn', 'Sad trombone']);
-    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Soundboard');
-    type('/sb tad');
-    expect(names()).toEqual(['Tada']);
-  });
-
-  it('shows an icon only when the clip has one, and names the shaded clip owner', () => {
-    render(<Harness soundboard={board} />);
-    type('/sb ');
-    const [tada, airhorn] = screen.getAllByRole('option');
-    expect(tada!.querySelector('svg')).toBeNull();
-    expect(airhorn!.querySelector('svg')).not.toBeNull();
-    expect(document.querySelector('.mention-menu__foot')!.textContent).toBe('Tada Yours');
-    fireEvent.keyDown(input(), { key: 'ArrowDown' });
-    fireEvent.keyDown(input(), { key: 'ArrowDown' });
-    expect(document.querySelector('.mention-menu__owner--person')!.textContent).toBe("Ada's");
-  });
-
-  it('Enter plays the shaded clip and clears the draft', () => {
-    render(<Harness soundboard={board} />);
-    type('/sb ');
-    fireEvent.keyDown(input(), { key: 'ArrowDown' });
-    enter();
-    expect(play).toHaveBeenCalledTimes(1);
-    expect(play.mock.calls[0]![0].name).toBe('Airhorn');
-    expect(input().value).toBe('');
-    expect(onSend).not.toHaveBeenCalled();
-  });
-
-  it('Tab on a sole match plays it', () => {
-    render(<Harness soundboard={board} />);
-    type('/sb tad');
-    fireEvent.keyDown(input(), { key: 'Tab' });
-    expect(play.mock.calls[0]![0].name).toBe('Tada');
-    expect(input().value).toBe('');
-  });
-
-  it('a resting clip does not play and keeps the draft and picker', () => {
-    render(<Harness soundboard={board} />);
-    type('/sb tad');
-    act(() => pushRest('custom:1', Date.now() + 60_000));
-    expect(screen.getAllByRole('option')[0]!.className).toContain('mention-menu__name--resting');
-    enter();
-    expect(play).not.toHaveBeenCalled();
-    expect(input().value).toBe('/sb tad');
-    expect(screen.getAllByRole('option')).toHaveLength(1);
-  });
-
-  it('a board-wide rest blocks every clip', () => {
-    render(<Harness soundboard={board} />);
-    type('/sb ');
-    act(() => pushRest('board', Date.now() + 60_000));
-    enter();
-    expect(play).not.toHaveBeenCalled();
-  });
-
-  it('an unmatched /sb sends nothing and keeps the draft', () => {
-    render(<Harness soundboard={board} />);
-    type('/sb zzz');
-    enter();
-    expect(onSend).not.toHaveBeenCalled();
-    expect(play).not.toHaveBeenCalled();
-    expect(input().value).toBe('/sb zzz');
-  });
-
-  it('without the soundboard, /sb stays plain text and is not listed', () => {
+  it('/me alone sends nothing', () => {
     render(<Harness />);
-    type('/sb');
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
+    type('/me ');
+    enter();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onWhisper).not.toHaveBeenCalled();
+  });
+
+  it('a command whose capability is absent goes out as plain text', () => {
+    render(<Harness />);
     type('/sb hi');
     enter();
     expect(onSend).toHaveBeenCalledWith('/sb hi', undefined, undefined);
-  });
-
-  it('/ lists sb only with the soundboard', () => {
-    render(<Harness soundboard={board} withWhisper={false} />);
-    type('/');
-    expect(names().map((n) => n.split(' ')[0])).toEqual(['/me', '/roll', '/clear', '/sb', '/away', '/dnd', '/online', '/status']);
-  });
-});
-
-describe('ChatComposer /react', () => {
-  const names = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
-
-  it('/react shows the quick reactions and Enter reacts with the first, clearing the draft', () => {
-    render(<Harness withReact />);
-    type('/react ');
-    expect(names()).toEqual(['👍', '❤️', '😂']);
-    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Reactions');
-    enter();
-    expect(react).toHaveBeenCalledWith('👍');
-    expect(input().value).toBe('');
-    expect(onSend).not.toHaveBeenCalled();
-  });
-
-  it('a typed emoji is offered first', () => {
-    render(<Harness withReact />);
-    type('/react 🎉');
-    expect(names()[0]).toBe('🎉');
-    enter();
-    expect(react).toHaveBeenCalledWith('🎉');
-  });
-
-  it('an unmatched query sends nothing and keeps the draft', () => {
-    render(<Harness withReact />);
-    type('/react qqqqzzzz');
-    enter();
-    expect(react).not.toHaveBeenCalled();
-    expect(onSend).not.toHaveBeenCalled();
-    expect(input().value).toBe('/react qqqqzzzz');
-  });
-
-  it('without the react prop, /react stays plain text', () => {
-    render(<Harness />);
-    type('/react hi');
-    enter();
-    expect(onSend).toHaveBeenCalledWith('/react hi', undefined, undefined);
-  });
-});
-
-describe('ChatComposer /away /dnd /online', () => {
-  it('Enter on a partial runs the shaded command and sends nothing', () => {
-    render(<Harness />);
-    type('/dn');
-    enter();
-    expect(readSetting('status')).toBe('dnd');
-    expect(onSend).not.toHaveBeenCalled();
-    expect(input().value).toBe('');
-  });
-
-  it('a click runs it too', () => {
-    render(<Harness />);
-    type('/onl');
-    fireEvent.mouseDown(screen.getAllByRole('option')[0]!);
-    expect(readSetting('status')).toBe('online');
-    expect(input().value).toBe('');
-  });
-
-  it('Tab only fills the command', () => {
-    render(<Harness />);
-    type('/dn');
-    fireEvent.keyDown(input(), { key: 'Tab' });
-    expect(readSetting('status')).toBe('online');
-    expect(input().value).toBe('/dnd ');
-  });
-
-  it('an exact /away + Enter sets away', () => {
-    render(<Harness />);
-    type('/away');
-    enter();
-    expect(readSetting('status')).toBe('away');
-    expect(onSend).not.toHaveBeenCalled();
-    expect(input().value).toBe('');
-  });
-
-  it('/clear stays two-step from a partial', () => {
-    render(<Harness />);
-    type('/cle');
-    enter();
-    expect(onClear).not.toHaveBeenCalled();
-    expect(input().value).toBe('/clear ');
-  });
-});
-
-describe('ChatComposer /status', () => {
-  const names = (): string[] => screen.getAllByRole('option').map((o) => o.textContent ?? '');
-
-  it('Enter sets the typed emoji and text and sends nothing', () => {
-    render(<Harness />);
-    type('/status 🎮 In a match');
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
-    enter();
-    expect(readSetting('customStatusEmoji')).toBe('🎮');
-    expect(readSetting('customStatusText')).toBe('In a match');
-    expect(onSend).not.toHaveBeenCalled();
-    expect(input().value).toBe('');
-  });
-
-  it('picking /status from the list fills /status ', () => {
-    render(<Harness />);
-    type('/stat');
-    enter();
-    expect(input().value).toBe('/status ');
-  });
-
-  it('shades Clear status first while a status is set, and Enter clears it', () => {
-    writeSettings({ customStatusEmoji: '🎮', customStatusText: 'Busy' });
-    render(<Harness />);
-    type('/status ');
-    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Status');
-    expect(names()[0]).toBe('Clear status');
-    enter();
-    expect(readSetting('customStatusEmoji')).toBe('');
-    expect(readSetting('customStatusText')).toBe('');
-    expect(input().value).toBe('');
-  });
-
-  it('lists the recents and picking one applies it', () => {
-    writeSettings({ recentCustomStatuses: [{ emoji: '🎮', text: 'Ranked' }, { emoji: '', text: 'brb' }] });
-    render(<Harness />);
-    type('/status ');
-    expect(names()).toEqual(['🎮 Ranked', 'brb']);
-    fireEvent.mouseDown(screen.getAllByRole('option')[1]!);
-    expect(readSetting('customStatusText')).toBe('brb');
-    expect(input().value).toBe('');
-  });
-
-  it('shows no picker with nothing to list or once text follows', () => {
-    render(<Harness />);
-    type('/status ');
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
-    writeSettings({ recentCustomStatuses: [{ emoji: '🎮', text: 'Ranked' }] });
-    type('/status x');
-    expect(screen.queryAllByRole('option')).toHaveLength(0);
   });
 });

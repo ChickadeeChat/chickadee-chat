@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAT_MAX_LEN } from '@chickadee/shared';
-import { applyMention, findMentionQuery, insertIntoDraft, rankByName, rankMentionCandidates } from './chatMentions';
+import { findMentionQuery, insertIntoDraft, mentionPicker, rankByName } from './chatMentions';
 
 describe('findMentionQuery', () => {
   it('finds a mention at the start of the draft', () => {
@@ -43,64 +43,66 @@ describe('findMentionQuery', () => {
   });
 });
 
-describe('rankMentionCandidates', () => {
+describe('mentionPicker', () => {
   const names = ['Alice', 'Albert', 'Bob', 'Calvin', 'malice'];
+  const keys = (text: string, pool: readonly string[] = names): string[] | undefined =>
+    mentionPicker(text, text.length, pool)?.chips.map((c) => c.key);
 
-  it('puts prefix matches before substring matches', () => {
-    // Calvin and malice both merely CONTAIN "al", so they sort after the two
-    // that start with it, keeping their original relative order.
-    expect(rankMentionCandidates(names, 'al')).toEqual(['Alice', 'Albert', 'Calvin', 'malice']);
+  it('is null without a query under the caret, or with no match', () => {
+    expect(mentionPicker('hello', 5, names)).toBeNull();
+    expect(keys('@zzz')).toBeUndefined();
   });
 
-  it('is case-insensitive and order-stable within a bucket', () => {
-    expect(rankMentionCandidates(names, 'AL')).toEqual(['Alice', 'Albert', 'Calvin', 'malice']);
+  it('is a people picker labelled Mention', () => {
+    const picker = mentionPicker('@al', 3, names)!;
+    expect(picker.label).toBe('Mention');
+    expect(picker.people).toBe(true);
   });
 
-  it('lists everyone for an empty query', () => {
-    expect(rankMentionCandidates(names, '')).toEqual(names);
+  it('puts prefix matches before substring matches, stable within a bucket, case-insensitively', () => {
+    expect(keys('@al')).toEqual(['Alice', 'Albert', 'Calvin', 'malice']);
+    expect(keys('@AL')).toEqual(['Alice', 'Albert', 'Calvin', 'malice']);
   });
 
-  it('returns nothing when nothing matches', () => {
-    expect(rankMentionCandidates(names, 'zzz')).toEqual([]);
+  it('lists everyone for a bare @', () => {
+    expect(keys('@')).toEqual(names);
   });
 
   it('puts an exact name first even when listed later', () => {
-    expect(rankMentionCandidates(['Bramwell', 'Bram'], 'bram')).toEqual(['Bram', 'Bramwell']);
+    expect(keys('@bram', ['Bramwell', 'Bram'])).toEqual(['Bram', 'Bramwell']);
   });
 
   it('ranks a later word start between prefix and contains', () => {
-    expect(rankMentionCandidates(['Slovenly', 'Ada Lovelace', 'Love'], 'love')).toEqual(['Love', 'Ada Lovelace', 'Slovenly']);
+    expect(keys('@love', ['Slovenly', 'Ada Lovelace', 'Love'])).toEqual(['Love', 'Ada Lovelace', 'Slovenly']);
   });
 
   it('has no cap', () => {
     const many = Array.from({ length: 20 }, (_, i) => `n${i}`);
-    expect(rankMentionCandidates(many, '')).toEqual(many);
-    expect(rankMentionCandidates(many, 'n')).toHaveLength(20);
+    expect(keys('@', many)).toEqual(many);
+    expect(keys('@n', many)).toHaveLength(20);
   });
-});
 
-describe('applyMention', () => {
-  it('replaces the query and leaves the caret after a trailing space', () => {
-    expect(applyMention('hey @al', 4, 7, 'Alice')).toEqual({ text: 'hey @Alice ', caret: 11 });
+  it('colours each chip by its name', () => {
+    const picker = mentionPicker('@al', 3, names, (n) => (n === 'Alice' ? '#ff6700' : undefined))!;
+    expect(picker.chips.map((c) => c.color)).toEqual(['#ff6700', undefined, undefined, undefined]);
+  });
+
+  it('picking replaces the query and lands the caret after a trailing space', () => {
+    expect(mentionPicker('hey @al', 7, names)!.chips[0]!.pick('click')).toEqual({ draft: 'hey @Alice ', caret: 11 });
   });
 
   it('keeps text after the caret intact', () => {
-    expect(applyMention('hey @al there', 4, 7, 'Alice')).toEqual({
-      text: 'hey @Alice  there',
-      caret: 11,
-    });
+    expect(mentionPicker('hey @al there', 7, names)!.chips[0]!.pick('enter')).toEqual({ draft: 'hey @Alice  there', caret: 11 });
   });
 
   it('handles a name containing a space', () => {
-    const out = applyMention('@ma', 0, 3, 'Mary Jane');
-    expect(out.text).toBe('@Mary Jane ');
-    expect(out.caret).toBe(11);
+    expect(mentionPicker('@ma', 3, ['Mary Jane'])!.chips[0]!.pick('tab')).toEqual({ draft: '@Mary Jane ', caret: 11 });
   });
 
-  it('round-trips with findMentionQuery', () => {
-    const draft = 'ping @al';
-    const q = findMentionQuery(draft, draft.length)!;
-    expect(applyMention(draft, q.start, draft.length, 'Alice').text).toBe('ping @Alice ');
+  it('keeps a mention within the length limit', () => {
+    const text = 'a'.repeat(CHAT_MAX_LEN - 5) + ' @al';
+    const result = mentionPicker(text, text.length, names)!.chips[0]!.pick('click');
+    expect((result as { draft: string }).draft).toHaveLength(CHAT_MAX_LEN);
   });
 });
 
@@ -125,10 +127,6 @@ describe('insertIntoDraft', () => {
   it('counts the replaced selection as room', () => {
     const next = insertIntoDraft(full(CHAT_MAX_LEN), 0, 2, '😀');
     expect(next.text).toBe('😀' + full(CHAT_MAX_LEN - 2));
-  });
-
-  it('keeps a mention within the limit too', () => {
-    expect(applyMention(full(CHAT_MAX_LEN - 4) + '@al', CHAT_MAX_LEN - 4, CHAT_MAX_LEN - 1, 'Alice').text).toHaveLength(CHAT_MAX_LEN);
   });
 });
 

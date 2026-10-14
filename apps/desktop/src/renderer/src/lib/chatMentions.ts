@@ -1,12 +1,13 @@
 /**
- * Composer-side @-mention support: finding the query under the caret, ranking
- * candidates, and splicing the chosen name back into the draft.
+ * Composer-side @-mention support: finding the query under the caret and the
+ * picker that ranks candidates and splices the chosen name back into the draft.
  *
  * Mention *rendering* and the "was I mentioned?" check live in `chatText.ts` —
  * this module is only about typing one.
  */
 
 import { CHAT_MAX_LEN } from '@chickadee/shared';
+import type { Picker, PickerChip } from './chatCommands';
 
 /** Longest name a mention query can be, matching MAX_DISPLAY_NAME_LEN. */
 const MAX_QUERY_LEN = 32;
@@ -61,21 +62,31 @@ export function rankByName<T>(items: readonly T[], query: string, nameOf: (item:
   return buckets.flat();
 }
 
-export const rankMentionCandidates = (names: readonly string[], query: string): string[] =>
-  rankByName(names, query, (n) => n);
-
 /**
- * Replace the in-progress mention with the chosen name, returning the new draft
- * and where the caret should land (after a trailing space, so you can keep
- * typing without reopening the picker).
+ * The picker for the mention being typed at `caret`, or null. Picking splices
+ * `@Name ` over the query, the caret landing after the trailing space so you
+ * can keep typing without reopening it.
  */
-export function applyMention(
+export function mentionPicker(
   text: string,
-  start: number,
   caret: number,
-  name: string,
-): { text: string; caret: number } {
-  return insertIntoDraft(text, start, caret, `@${name} `);
+  names: readonly string[],
+  colorOf?: (name: string) => string | undefined,
+): Picker | null {
+  const q = findMentionQuery(text, caret);
+  if (!q) return null;
+  const chips = rankByName(names, q.query, (n) => n).map(
+    (name): PickerChip => ({
+      key: name,
+      label: name,
+      color: colorOf?.(name),
+      pick: () => {
+        const next = insertIntoDraft(text, q.start, caret, `@${name} `);
+        return { draft: next.text, caret: next.caret };
+      },
+    }),
+  );
+  return chips.length > 0 ? { label: 'Mention', people: true, chips } : null;
 }
 
 /**
