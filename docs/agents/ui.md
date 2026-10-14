@@ -70,7 +70,7 @@ Renderer components and menus, the Blaze design system, accents and color picker
 - **A wrapping flex row breaks BEFORE it shrinks**, so a truncating name beside a badge needs a grid.
 - **Chat has ONE layout; its width floor (electron-shell.md, Side panels) is what guarantees it**, so nothing in chat responds to its own width but a channel tab, which drops its label for its icon under 48px of content. The panel is no container and sets no `font-size` of its own.
 - **The composer sizes itself with `field-sizing: content`**, which sizes an EMPTY field from its placeholder, so `:placeholder-shown` unwraps and clips it (or a narrow input grows a second line for "Message…").
-- **Grid tracks use `minmax(min(72px, 100%), 1fr)`** (the soundboard), since a fixed minimum wider than the panel makes it scroll sideways.
+- **Grid tracks use `minmax(min(<floor>, 100%), 1fr)`** (the soundboard, the whisper grid), since a fixed minimum wider than the panel makes it scroll sideways.
 
 ## Motion
 

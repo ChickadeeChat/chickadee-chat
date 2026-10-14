@@ -5752,9 +5752,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    means `minmax(auto, 1fr)`, so one long unbroken name blows its own track out
    and the columns stop being uniform, which is the entire point of the grid.
 
-   The column COUNT is no longer fixed at 5: the panel is user-resizable, so it
-   fills instead. 72px is the tile floor — 3 columns at 280px, 6 at the
-   2.0 scale. (The old 5 was pinned to the popover's fixed 400px shell.) */
+   68px is the tile floor because it puts the 3-column breakpoint (236px) just
+   under the 240px panel floor: a floor a few px short of a breakpoint opened on
+   two wide tiles that snapped to three narrow ones within one short drag. */
 .soundboard-panel__grid {
   display: grid;
   /* min(…, 100%): a panel narrower than one track would otherwise overflow the
@@ -5767,7 +5767,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .soundboard-panel--labels .soundboard-panel__grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(72px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(68px, 100%), 1fr));
 }
 
 /* Base rule: compact 38px-tall pad when labels are OFF (icons-only, or both off).
