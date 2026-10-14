@@ -5481,6 +5481,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Two classes: .seg-btn sits later in the file and would win these back. */
 .seg-btn.soundboard-panel__bank {
   flex: 0 0 auto;
+  /* Not .seg-btn's inline-flex: text-overflow can't ellipsize a flex container's text. */
+  display: block;
+  line-height: var(--h-2);
   /* Fills the row (.seg-btn's min-height is --h-2). */
   padding: 0 var(--s-2);
   border: none;
