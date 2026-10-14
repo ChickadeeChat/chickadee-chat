@@ -9752,7 +9752,7 @@ body.room-dragging * {
   }
 }
 
-/* The Positions view: groups, then the 25 positions in two columns that fill top to bottom. */
+/* The Positions view: groups, then the 25 positions in as many columns as fit, filled top to bottom. */
 .soundboard-positions__hint {
   margin: 0 0 var(--s-2);
   font-size: var(--fs-1);
@@ -9796,11 +9796,17 @@ body.room-dragging * {
   font-variant-numeric: tabular-nums;
 }
 
+/* A container for the grid's cqi; spaced as the pane would its direct children. */
+.soundboard-positions {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+/* As many 220px columns as fit, never fewer than two (40cqi caps a column below half). */
 .soundboard-positions__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(13, auto);
-  grid-auto-flow: column;
+  column-width: min(220px, 40cqi);
   column-gap: var(--s-6);
 }
 
@@ -9811,6 +9817,7 @@ body.room-dragging * {
   gap: var(--s-1) var(--s-2);
   min-width: 0;
   min-height: 32px;
+  break-inside: avoid;
 }
 
 /* Tabular so 1 and 25 occupy the same box and the keys beside them stay in a column. */

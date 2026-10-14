@@ -41,7 +41,7 @@ export function SoundboardPositionsView({
   }
 
   return (
-    <>
+    <div className="soundboard-positions">
       <p className="soundboard-positions__hint">
         {positionColors
           ? 'Keys, MIDI notes and colors belong to positions. Switching a group refills them in list order.'
@@ -123,6 +123,6 @@ export function SoundboardPositionsView({
           );
         })}
       </div>
-    </>
+    </div>
   );
 }
