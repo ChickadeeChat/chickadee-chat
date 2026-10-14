@@ -28,7 +28,7 @@ describe('useArmThenConfirm', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('a press within 500 ms of arming is ignored', () => {
+  it('a press within 300 ms of arming is ignored', () => {
     const confirm = vi.fn();
     const { result } = renderHook(() => useArmThenConfirm());
     act(() => result.current.press(confirm));
@@ -39,7 +39,7 @@ describe('useArmThenConfirm', () => {
     expect(result.current.armed).toBe(true);
     expect(confirm).not.toHaveBeenCalled();
     act(() => {
-      vi.advanceTimersByTime(400);
+      vi.advanceTimersByTime(200);
     });
     act(() => result.current.press(confirm));
     expect(confirm).toHaveBeenCalledTimes(1);

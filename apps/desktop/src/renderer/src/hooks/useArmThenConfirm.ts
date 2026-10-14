@@ -21,8 +21,8 @@ export function useArmThenConfirm(): {
   const press = useCallback(
     (confirm: () => void): void => {
       if (armed) {
-        // The second click of a double-click; 500 ms = Windows' default double-click time.
-        if (Date.now() - armedAt.current < 500) return;
+        // The second click of a double-click: those land ~100-250 ms apart, a deliberate one later.
+        if (Date.now() - armedAt.current < 300) return;
         disarm();
         confirm();
         return;

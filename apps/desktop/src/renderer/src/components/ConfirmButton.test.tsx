@@ -45,17 +45,17 @@ describe('ConfirmButton', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('a second click after 500 ms confirms once and disarms', () => {
+  it('a second click after 300 ms confirms once and disarms', () => {
     const { btn, onConfirm } = setup();
     fireEvent.click(btn);
-    advance(500);
+    advance(300);
     fireEvent.click(btn);
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(btn.hasAttribute('data-armed')).toBe(false);
     expect(btn.textContent).toBe('Delete');
   });
 
-  it('a second click within 500 ms is ignored', () => {
+  it('a second click within 300 ms is ignored', () => {
     const { btn, onConfirm } = setup();
     fireEvent.click(btn);
     advance(100);
