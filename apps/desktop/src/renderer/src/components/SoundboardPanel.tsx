@@ -66,7 +66,7 @@ export function SoundboardPanel({
   const [customEnabled] = useSetting('soundboardCustomEnabled');
   const [peerSoundsEnabled] = useSetting('soundboardShowPeerSounds');
   const [peerColorsEnabled] = useSetting('soundboardShowPeerColors');
-  // Peers' tiles only: the panel-wide icon and label slots still decide the grid's geometry.
+  // Peers' tiles only: a peer section without icons compacts, but the panel-wide slots still set the rest of the geometry.
   const [peerIconsEnabled] = useSetting('soundboardShowPeerIcons');
   const [peerLabelsEnabled] = useSetting('soundboardShowPeerLabels');
   const { icons: iconsEnabled, labels: labelsEnabled } = useSoundboardTileSlots();
@@ -221,6 +221,7 @@ export function SoundboardPanel({
             const peerScoped = section.tiles.every((tile) => tile.peerOwned);
             const dropIcons = sectionDropsIcons(
               section,
+              peerIconsEnabled || !peerScoped,
               labelsEnabled && (peerLabelsEnabled || !peerScoped),
               keybindDisplay,
             );

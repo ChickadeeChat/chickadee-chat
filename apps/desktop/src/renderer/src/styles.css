@@ -5844,7 +5844,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   justify-content: center;
 }
 
-/* A whole section whose owner set no icon on any clip (see sectionDropsIcons):
+/* A whole section with no icon to show (see sectionDropsIcons):
    unlike the per-tile case above, there is no glyph anywhere in this GRID to
    stay uniform with, so it takes the compact label-only height instead of
    holding 56px open for a slot nothing fills. Uniformity is per grid, and a

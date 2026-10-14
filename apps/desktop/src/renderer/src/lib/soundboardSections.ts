@@ -276,12 +276,17 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
  * instead: with the label suppressed there is nothing left to identify a clip
  * by (an empty pad is worse than a repeated glyph), and with the trigger key
  * rendered into that slot the fallback glyph isn't what's in it.
+ *
+ * With the slot suppressed for this section (the peer icon toggle) every tile's
+ * slot is already empty, key included, so it always drops.
  */
 export function sectionDropsIcons(
   section: SoundboardSection,
+  iconsShown: boolean,
   labelsShown: boolean,
   keybindDisplay: SoundboardKeybindDisplay,
 ): boolean {
+  if (!iconsShown) return true;
   if (!labelsShown || keybindDisplay === 'icon') return false;
   return !section.tiles.some((tile) => tile.icon !== undefined);
 }
