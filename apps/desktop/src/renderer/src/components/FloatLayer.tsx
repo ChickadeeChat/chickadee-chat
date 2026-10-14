@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { readFloats, subscribeFloats } from '../lib/floatParticles';
 import { withAlpha } from '../lib/userColors';
 
-export function FloatLayer() {
+export function FloatLayer(): React.JSX.Element {
   const floats = useSyncExternalStore(subscribeFloats, readFloats);
   return (
     <>

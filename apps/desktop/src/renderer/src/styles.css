@@ -6358,7 +6358,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    transforms (one element can only hold one `transform` animation): the outer
    drifts horizontally, the inner rises/fades/spins. Both are one-shot and
    short-lived, and every per-particle value (--fr-*) is injected by
-   useFloatParticles at spawn — geometry is measured ONCE there, never per frame.
+   lib/floatParticles at spawn — geometry is measured ONCE there, never per frame.
 
    The two kinds share this motion exactly — no second set of keyframes, no
    second timing budget. They're told apart by glyph, size and color below.
