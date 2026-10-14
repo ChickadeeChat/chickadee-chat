@@ -47,7 +47,7 @@ import { ConnectionTab } from './settings/ConnectionTab';
 export type { SettingsModalProps } from './settings/types';
 
 export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
-  const { initialTab, initialSectionId, onClose } = props;
+  const { initialTab, onClose } = props;
 
   const [activeTab, setActiveTab] = useState<TabId>(initialTab ?? 'profile');
 
@@ -66,7 +66,6 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       active={activeTab}
       onSelect={setActiveTab}
       head={<SettingsSearch />}
-      initialJump={initialSectionId ? { tab: activeTab, section: initialSectionId } : undefined}
       onClose={onClose}
       accent={accent}
     >

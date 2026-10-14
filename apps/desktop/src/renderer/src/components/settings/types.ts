@@ -9,7 +9,6 @@ export interface SettingsModalProps {
   /** Clears every saved per-person voice AND screen-audio level, live maps included. */
   onResetPeerVolumes: () => void;
   initialTab?: TabId;
-  initialSectionId?: string;
   /** Empty the live chat buffer alongside the stored logs. */
   onClearChatHistory: () => void;
   onClose: () => void;

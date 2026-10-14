@@ -172,10 +172,10 @@ export function App(): React.JSX.Element {
     else if (health === 'failed') playCue('connection-lost');
     else playCue('connection-restored');
   }, []);
-  // The tab (and section) Settings opens on; null while closed.
-  const [settingsTarget, setSettingsTarget] = useState<{ tab: TabId; sectionId?: string } | null>(null);
+  // The tab Settings opens on; null while closed.
+  const [settingsTarget, setSettingsTarget] = useState<TabId | null>(null);
   const settingsOpen = settingsTarget != null;
-  const openSettings = (tab: TabId, sectionId?: string): void => setSettingsTarget({ tab, sectionId });
+  const openSettings = (tab: TabId): void => setSettingsTarget(tab);
   const mesh = usePeerMesh(signaling, {
     iceServers,
     stageKind: myStageKind,
@@ -735,7 +735,7 @@ export function App(): React.JSX.Element {
     function onKeyDown(e: KeyboardEvent): void {
       if ((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<') && !onboardingNeeded) {
         e.preventDefault();
-        setSettingsTarget((open) => (open ? null : { tab: 'profile' }));
+        setSettingsTarget((open) => (open ? null : 'profile'));
         return;
       }
       if (
@@ -840,7 +840,7 @@ export function App(): React.JSX.Element {
             onStartDrag={(e) => startBentoDrag('soundboard', e)}
             soundboard={soundboard}
             selfAccent={selfColor}
-            onOpenSettings={() => openSettings('soundboard', 'section-soundboard-catalog')}
+            onOpenSettings={() => openSettings('soundboard')}
           />
         );
     }
@@ -1246,8 +1246,7 @@ export function App(): React.JSX.Element {
       {settingsTarget && (
         <Suspense fallback={null}>
         <SettingsModal
-          initialTab={settingsTarget.tab}
-          initialSectionId={settingsTarget.sectionId}
+          initialTab={settingsTarget}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
           isOwner={amOwner}

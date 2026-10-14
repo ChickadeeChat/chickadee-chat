@@ -19,8 +19,6 @@ interface SettingsShellProps<T extends string> {
   head?: React.ReactNode;
   /** Pinned under the nav. */
   footer?: React.ReactNode;
-  /** Scrolled to once the content has rendered; a control that hides it reveals itself first (`useReveal`). */
-  initialJump?: Jump;
   /**
    * Scopes the panel to an accent other than the shell's, as `.accent-scope`
    * plus the two raw vars every derived token is re-declared from (theme.css).
@@ -39,14 +37,13 @@ export function SettingsShell<T extends string>({
   onSelect,
   head,
   footer,
-  initialJump,
   accent,
   onClose,
   children,
 }: SettingsShellProps<T>): React.JSX.Element {
   const wheelRef = useWheelScrollX();
   const contentRef = useRef<HTMLDivElement>(null);
-  const [target, setTarget] = useState<JumpTarget | null>(initialJump ? { ...initialJump, seq: 0 } : null);
+  const [target, setTarget] = useState<JumpTarget | null>(null);
   const seq = useRef(0);
   const [inView, setInView] = useState<string | null>(null);
   const jumpTo = useCallback(
