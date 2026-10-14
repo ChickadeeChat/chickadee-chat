@@ -26,7 +26,7 @@ Five places; leaving out any of the first four fails the build or the suite:
 
 - module scope when no hook is involved (`lib/settings.ts` erases stored chat logs, saved geometry or recent statuses when their switch turns off; `lib/tts.ts` stops speech when read-aloud turns off or DND turns on and warms the voice list when one turns on; `lib/appearance.ts` applies theme, motion, zoom and the shell accent to the document; `lib/audioContext.ts` follows the output device; `lib/panelLayout.ts` closes a panel whose feature turns off). A value App only forwards to such a module is not read in App, so a write does not render the shell;
 - App or a hook when it needs a hook's object (`useLocalMedia` applies the four mic settings to the live mic; `useChat` empties the live buffers when history turns off, and clears the panel's badge when the panel opens);
-- main's save handler when main applies it (`uiScale`, `launchOnStartup`, `alwaysOnTop`), with no invoke channel of its own.
+- main's save handler when main applies it (`uiScale`, `launchOnStartup`, `alwaysOnTop`, `autoAwayMinutes` for the idle poll), with no invoke channel of its own.
 
 ## Settings rows
 

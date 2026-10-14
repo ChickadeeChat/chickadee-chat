@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import type { PresenceStatus } from '@chickadee/shared';
 
 import { decideAwayStatus } from '../lib/autoAway';
 import { useSetting } from './useSetting';
@@ -9,8 +8,8 @@ import { useSetting } from './useSetting';
  * never writes `status` itself: its copy of the settings never reaches the
  * renderer's store, which is what the UI shows and useCustomStatus announces.
  */
-export function useAutoAway(status: PresenceStatus, applyStatus: (s: PresenceStatus) => void): void {
-  const [autoAwayMinutes] = useSetting('autoAwayMinutes');
+export function useAutoAway(): void {
+  const [status, applyStatus] = useSetting('status');
   const autoSetRef = useRef(false);
   const statusRef = useRef(status);
   statusRef.current = status;
@@ -22,10 +21,6 @@ export function useAutoAway(status: PresenceStatus, applyStatus: (s: PresenceSta
   useEffect(() => {
     if (status !== 'away') autoSetRef.current = false;
   }, [status]);
-
-  useEffect(() => {
-    void window.chickadee?.idle?.setThreshold?.(autoAwayMinutes * 60);
-  }, [autoAwayMinutes]);
 
   useEffect(
     () =>

@@ -29,7 +29,7 @@ import { configureChatImageCache } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx } from './customSfx';
 import { configureAutoUpdate } from './autoUpdate';
-import { configureIdle } from './idle';
+import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { getMainWindow, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
@@ -280,6 +280,7 @@ app.whenReady().then(() => {
     if (partial.uiScale !== undefined && win) applyUiScale(win);
     if (partial.launchOnStartup !== undefined) app.setLoginItemSettings({ openAtLogin: partial.launchOnStartup });
     if (partial.alwaysOnTop !== undefined && win) win.setAlwaysOnTop(partial.alwaysOnTop);
+    if (partial.autoAwayMinutes !== undefined) setIdleThreshold(partial.autoAwayMinutes);
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
   });
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {

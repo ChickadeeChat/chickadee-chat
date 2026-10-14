@@ -1,6 +1,6 @@
 import { powerMonitor } from 'electron';
-import { handleInvoke } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
+import { getSettings } from './settings';
 
 /** A minutes-resolution feature: 30s is a 10% error at the 5-minute floor and costs nothing. */
 const POLL_MS = 30_000;
@@ -30,11 +30,14 @@ function reschedule(): void {
   poll();
 }
 
+/** 0 disables. */
+export function setIdleThreshold(minutes: number): void {
+  thresholdS = Math.max(0, Math.floor(minutes * 60));
+  reschedule();
+}
+
 export function configureIdle(): void {
-  handleInvoke('chickadee:set-idle-threshold', (_e, seconds: number) => {
-    thresholdS = Math.max(0, Math.floor(seconds));
-    reschedule();
-  });
+  setIdleThreshold(getSettings().autoAwayMinutes);
   // Locking the screen is idle NOW — the common case a 30s poll would otherwise
   // report late — and unlocking re-evaluates rather than assuming activity.
   powerMonitor.on('lock-screen', () => {

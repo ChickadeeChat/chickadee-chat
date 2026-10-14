@@ -272,8 +272,8 @@ export function App(): React.JSX.Element {
   // Both halves of this client's presence (the enum + the custom status line)
   // live in one hook because they ride one `status-state` message and must
   // never be sent apart. Also owns the local-only expiry auto-clear.
-  const { selfStatus, applyStatus } = useCustomStatus(signaling.setMirror, windowFocused);
-  useAutoAway(selfStatus, applyStatus);
+  useCustomStatus(signaling.setMirror, windowFocused);
+  useAutoAway();
 
   async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     const result = await addSpace(val, action, customSignalingUrl, joinSecret, bannerDataUrl);

@@ -244,8 +244,7 @@ const api = {
     importJson: invoker('chickadee:import-settings'),
   },
   idle: {
-    /** 0 disables. Main polls powerMonitor and pushes transitions only; the renderer decides what they mean. */
-    setThreshold: invoker('chickadee:set-idle-threshold'),
+    /** Main polls powerMonitor against `autoAwayMinutes` (0 disables) and pushes transitions only; the renderer decides what they mean. */
     onSystemIdle: subscription('chickadee:system-idle'),
   },
   /**
