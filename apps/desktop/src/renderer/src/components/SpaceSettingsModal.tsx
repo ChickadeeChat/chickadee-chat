@@ -8,6 +8,7 @@ import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
 import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
 import { SpaceConnectionTab } from './spaceSettings/SpaceConnectionTab';
+import { DeleteSpaceDialog } from './spaceSettings/DeleteSpaceDialog';
 import type { SpaceTabId } from './spaceSettings/types';
 
 const TAB_LABELS: Record<SpaceTabId, string> = {
@@ -23,6 +24,7 @@ interface SpaceSettingsModalProps {
 
 export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps): React.JSX.Element | null {
   const [activeTab, setActiveTab] = useState<SpaceTabId>('general');
+  const [deleting, setDeleting] = useState(false);
   const [spaces] = useSetting('spaces');
   const [myUserId] = useSetting('userId');
   const [activeSpaceId] = useSetting('activeSpaceId');
@@ -38,6 +40,10 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
         .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
     : [];
   const isOwner = space.ownerId === myUserId;
+  const removeSpace = (): void => {
+    deleteSpace(spaceId);
+    onClose();
+  };
 
   const tabs: NavTab<SpaceTabId>[] = [
     { id: 'general', label: TAB_LABELS.general, icon: Sliders },
@@ -54,20 +60,25 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
       onSelect={setActiveTab}
       onClose={onClose}
       footer={
-        <ConfirmButton
-          type="button"
-          className="btn btn--danger-soft btn--block"
-          icon={isOwner ? Trash2 : LogOut}
-          confirmLabel={isOwner ? 'Confirm delete?' : 'Confirm leave?'}
-          onConfirm={() => {
-            deleteSpace(spaceId);
-            onClose();
-          }}
-        >
-          {isOwner ? 'Delete Space' : 'Leave Space'}
-        </ConfirmButton>
+        isOwner ? (
+          <button type="button" className="btn btn--danger-soft btn--block" onClick={() => setDeleting(true)}>
+            <Trash2 size={14} />
+            <span>Delete Space</span>
+          </button>
+        ) : (
+          <ConfirmButton
+            type="button"
+            className="btn btn--danger-soft btn--block"
+            icon={LogOut}
+            confirmLabel="Confirm leave?"
+            onConfirm={removeSpace}
+          >
+            Leave Space
+          </ConfirmButton>
+        )
       }
     >
+      {deleting && <DeleteSpaceDialog spaceName={space.name} onDelete={removeSpace} onClose={() => setDeleting(false)} />}
       {activeTab === 'general' && (
         <SpaceGeneralTab
           space={space}

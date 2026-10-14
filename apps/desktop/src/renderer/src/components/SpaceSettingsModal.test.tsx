@@ -36,26 +36,33 @@ beforeEach(() => {
 afterEach(() => stop());
 
 describe('SpaceSettingsModal — Sidebar Delete/Leave action', () => {
-  it('renders Delete Space in sidebar for owner and arms before deleting', () => {
+  it('deletes for the owner only once DELETE is typed in the dialog', () => {
     const { onClose } = mount();
 
-    const deleteBtn = screen.getByRole('button', { name: 'Delete Space' });
-    expect(deleteBtn).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Space' }));
+    const field = screen.getByLabelText('Type DELETE to confirm');
+    const [, confirmBtn] = screen.getAllByRole('button', { name: 'Delete Space' });
+    expect((confirmBtn as HTMLButtonElement).disabled).toBe(true);
 
-    // First click arms the button
-    fireEvent.click(deleteBtn);
+    fireEvent.change(field, { target: { value: 'delete' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect((confirmBtn as HTMLButtonElement).disabled).toBe(true);
     expect(readSetting('spaces')).toHaveLength(1);
-    expect(onClose).not.toHaveBeenCalled();
 
-    const confirmBtn = screen.getByRole('button', { name: 'Confirm delete?' });
-    expect(confirmBtn).toBeDefined();
-
-    // Second click confirms delete and closes modal
-    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
+    fireEvent.change(field, { target: { value: 'DELETE' } });
     fireEvent.click(confirmBtn);
-    later.mockRestore();
     expect(readSetting('spaces')).toEqual([]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('Escape closes the delete dialog but not Space Settings', () => {
+    const { onClose } = mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Space' }));
+    fireEvent.keyDown(screen.getByLabelText('Type DELETE to confirm'), { key: 'Escape' });
+    expect(screen.queryByLabelText('Type DELETE to confirm')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(readSetting('spaces')).toHaveLength(1);
   });
 
   it('renders Leave Space in sidebar for non-owner and arms before leaving', () => {

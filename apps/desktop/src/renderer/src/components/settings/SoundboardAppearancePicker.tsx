@@ -27,10 +27,6 @@ interface SoundboardAppearancePickerProps {
  * `elementFromPoint` hit-test would resolve as a drop target). It is mounted as
  * a sibling of the group list, so no ancestor carries a `data-soundboard-*` attribute.
  *
- * Also NOT built on `components/Modal.tsx`: that registers its own window-level
- * Escape listener, which would fire alongside SettingsModal's and close both.
- * Hand-rolling the shell lets the `keydown` below stop propagation.
- *
  * Every color pick (swatch or wheel) is a draft: a commit persists the manifest (a
  * synchronous write in main) and re-broadcasts it space-wide, so committing per
  * `input` event would fan one wheel drag out to every space member. Holding the
