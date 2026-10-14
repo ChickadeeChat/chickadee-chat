@@ -1,11 +1,10 @@
 import { Fragment, memo } from 'react';
 import { Copy, CornerUpLeft, ImageOff, ImageIcon, Mouth, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
-import { initialOf } from '../../lib/initialOf';
+import { Avatar } from '../Avatar';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import type { ChatImageState } from '../../hooks/useChatImageFetch';
 import { REPLY_EXCERPT_LEN, type ChatIdentity, type ChatMessage } from '../../lib/chatTypes';
-import { contrastInk } from '../../lib/userColors';
 import { formatClock, formatFullTimestamp } from '../../lib/chatGrouping';
 import { RoleStar } from '../RoleStar';
 import { ChatMessageText } from './ChatMessageText';
@@ -138,12 +137,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       {startsGroup && (
         <div className="chat-msg__head">
           {showAvatar && (
-            <div
-              className="avatar avatar--sm chat-msg__avatar"
-              style={avatarUrl ? undefined : { background: color, color: contrastInk(color) }}
-            >
-              {avatarUrl ? <img src={avatarUrl} alt="" /> : initialOf(name)}
-            </div>
+            <Avatar name={name} color={color} avatarUrl={avatarUrl} size="sm" className="chat-msg__avatar" />
           )}
           <span className="chat-msg__name" style={{ '--who': color } as React.CSSProperties}>
             {name}

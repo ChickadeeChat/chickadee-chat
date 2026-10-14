@@ -9,8 +9,8 @@ import { ConfirmButton } from '../ConfirmButton';
 import { useDraft } from '../../hooks/useDraft';
 import { useSetting } from '../../hooks/useSetting';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
-import { contrastInk, userColor } from '../../lib/userColors';
-import { initialOf } from '../../lib/initialOf';
+import { userColor } from '../../lib/userColors';
+import { Avatar } from '../Avatar';
 import { addRecipient, cannotAdd, threadKey, threadMembers, threadPrefKey } from '../../lib/whisper';
 import { matchThreads, snippetAround } from '../../lib/chatSearch';
 import { ContextMenu, MenuSwitchItem, contextMenuAnchor } from '../ContextMenu';
@@ -27,16 +27,11 @@ export function memberFace(userId: string, messages: readonly ChatMessage[], ide
   return { name: last?.senderName ?? 'Someone', color: userColor(userId), avatarUrl: null };
 }
 
-const faceStyle = (f: Face): React.CSSProperties | undefined =>
-  f.avatarUrl ? undefined : { background: f.color, color: contrastInk(f.color) };
-
 function AvatarStack({ faces }: { faces: Face[] }): React.JSX.Element {
   return (
     <span className="whisper-stack">
       {faces.slice(0, 3).map((f, i) => (
-        <span key={i} className="avatar avatar--sm" style={faceStyle(f)}>
-          {f.avatarUrl ? <img src={f.avatarUrl} alt="" /> : initialOf(f.name)}
-        </span>
+        <Avatar key={i} name={f.name} color={f.color} avatarUrl={f.avatarUrl} size="sm" />
       ))}
     </span>
   );
@@ -335,9 +330,7 @@ function WhisperPicker({
               title={why}
               onClick={() => toggle(c.userId)}
             >
-              <span className="avatar" style={faceStyle(face)}>
-                {face.avatarUrl ? <img src={face.avatarUrl} alt="" /> : initialOf(c.name)}
-              </span>
+              <Avatar name={c.name} color={face.color} avatarUrl={face.avatarUrl} />
               <span className="whisper-tile__name" style={{ '--who': face.color } as React.CSSProperties}>
                 {c.name}
               </span>

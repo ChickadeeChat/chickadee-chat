@@ -1,9 +1,8 @@
 import { Eye } from 'lucide-react';
 import type { StageHolder } from '../hooks/useStage';
-import { initialOf } from '../lib/initialOf';
+import { Avatar } from './Avatar';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { StageView } from '../lib/stage';
-import { contrastInk } from '../lib/userColors';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { ScreenView } from './ScreenView';
 
@@ -64,9 +63,7 @@ export function Stage({
   return (
     <div className="screen stage__placeholder">
       <div className="stage__placeholder-body">
-        <div className="avatar avatar--lg" style={holder.avatarUrl ? undefined : { background: holder.color, color: contrastInk(holder.color) }}>
-          {holder.avatarUrl ? <img src={holder.avatarUrl} alt={holder.name} /> : initialOf(holder.name)}
-        </div>
+        <Avatar name={holder.name} color={holder.color} avatarUrl={holder.avatarUrl} size="lg" alt={holder.name} />
         {view.show === 'watch' ? (
           <>
             <p>{holder.name} is streaming</p>

@@ -7,6 +7,7 @@ import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { applyPresenceUpdate } from '../../hooks/presenceReducer';
 import { resetPresence, writePresence } from '../../lib/presence';
 import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
+import { contrastInk } from '../../lib/userColors';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../../lib/transmit';
 import { RoomAvatar, RoomRow } from './RoomRow';
@@ -214,3 +215,12 @@ describe('RoomRow in the mini rail', () => {
   });
 });
 
+describe('RoomAvatar face', () => {
+  it('draws the initial in the ink that reads on the person colour', () => {
+    const user = { ...inside('a'), color: '#ffd60a' };
+    const { container } = render(<RoomAvatar user={user} active={false} />);
+    const face = container.querySelector<HTMLElement>('.room-row__avatar')!;
+    expect(face.textContent).toBe('A');
+    expect(face.style.color).toBe(contrastInk('#ffd60a'));
+  });
+});

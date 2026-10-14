@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 import type { Peer } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../../lib/presence';
+import { contrastInk } from '../../lib/userColors';
 import { readSetting, writeSetting } from '../../lib/settings';
 import { leaveVideo, readVideoSubscriptions } from '../../lib/videoSubscriptions';
 import { SidebarLive } from './SidebarLive';
@@ -98,5 +99,26 @@ describe('SidebarLive', () => {
     const { container } = render(<SidebarLive {...baseProps} selfScreen={true} />);
     expect(container.querySelector('.live-row--stop')).not.toBeNull();
     expect(container.querySelector('.live-row--watch')).not.toBeNull();
+  });
+});
+
+describe('SidebarLive streamer face', () => {
+  it('draws the streamer initial in the ink that reads on their colour', () => {
+    resetPresence();
+    act(() =>
+      writePresence((s) => ({
+        ...s,
+        selfId: 'me',
+        peers: [{ ...alice, accentColor: '#ffd60a' }],
+        spotlightHolderId: 'a',
+        spotlightKind: 'screen',
+      })),
+    );
+    const props = { selfScreen: false, selfCamera: false, onStopScreen: vi.fn(), onStopCamera: vi.fn() };
+    const { container } = render(<SidebarLive {...props} />);
+    const face = container.querySelector<HTMLElement>('.avatar')!;
+    expect(face.textContent).toBe('A');
+    expect(face.style.color).toBe(contrastInk('#ffd60a'));
+    cleanup();
   });
 });

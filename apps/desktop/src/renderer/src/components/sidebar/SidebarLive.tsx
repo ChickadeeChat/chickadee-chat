@@ -1,6 +1,6 @@
 import { ScreenShareOff, VideoOff, Play } from 'lucide-react';
 import { useStageHolder } from '../../hooks/useStage';
-import { initialOf } from '../../lib/initialOf';
+import { Avatar } from '../Avatar';
 import { writeSetting } from '../../lib/settings';
 import { joinVideo } from '../../lib/videoSubscriptions';
 
@@ -53,12 +53,7 @@ export function SidebarLive({
           onClick={watch}
           title={`Watch ${peer.name}`}
         >
-          <span
-            className="avatar avatar--md"
-            style={peer.avatarUrl ? undefined : { background: peer.color }}
-          >
-            {peer.avatarUrl ? <img src={peer.avatarUrl} alt="" /> : initialOf(peer.name)}
-          </span>
+          <Avatar name={peer.name} color={peer.color} avatarUrl={peer.avatarUrl} size="md" />
           <span className="live-row__label">{peer.name} is streaming</span>
           <Play className="live-row__icon" size={13} strokeWidth={2.5} fill="currentColor" />
         </button>

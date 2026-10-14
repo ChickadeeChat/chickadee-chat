@@ -2,9 +2,9 @@ import { memo } from 'react';
 import { MicOff, HeadphoneOff, Eye, EyeOff, Maximize2, WifiOff, Monitor, Video, Volume2, VolumeX } from 'lucide-react';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
-import { contrastInk, withAlpha } from '../lib/userColors';
+import { withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
-import { initialOf } from '../lib/initialOf';
+import { Avatar } from './Avatar';
 import { RoleStar } from './RoleStar';
 import { MusicOff } from './MusicOff';
 import { contextMenuAnchor } from './ContextMenu';
@@ -175,31 +175,27 @@ function ParticipantTileImpl({
         : connectionState
           ? CONN_LABEL[connectionState]
           : undefined;
-  const initial = initialOf(displayName);
 
   const pvMuted = (peerVolume ?? 1) <= 0;
   const pvBoosted = (peerVolume ?? 1) > 1;
 
   const renderAvatar = (size: 'md' | 'lg', showRing: boolean, extraOverlay?: React.ReactNode) => (
-    <div
-      className={`avatar avatar--${size} tile__avatar${size === 'md' ? ' tile__corner-avatar' : ''}${showRing ? ' tile__avatar--speaking' : ''}`}
+    <Avatar
+      name={displayName}
+      color={color}
+      avatarUrl={avatarUrl}
+      size={size}
+      alt={displayName}
+      className={`tile__avatar${size === 'md' ? ' tile__corner-avatar' : ''}${showRing ? ' tile__avatar--speaking' : ''}`}
       /* Spawn anchor for floating reactions: they rise off the person's avatar,
          not the tile box — a tile can reach the top of the shell, leaving a
          tile-anchored particle no room to travel. Exactly one of the two
          renderAvatar call sites is live at a time (centred when the camera is
          off, in the bottom-left corner when it's on), so there's always one anchor per tile. */
       data-reaction-anchor=""
-      style={
-        avatarUrl ? undefined : { background: color, color: contrastInk(color) }
-      }
     >
-      {avatarUrl ? (
-        <img src={avatarUrl} alt={displayName} />
-      ) : (
-        initial
-      )}
       {extraOverlay}
-    </div>
+    </Avatar>
   );
 
   return (

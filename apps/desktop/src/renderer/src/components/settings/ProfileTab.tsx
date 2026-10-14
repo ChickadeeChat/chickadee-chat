@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 import { AvatarCropModal } from '../AvatarCropModal';
-import { contrastInk, SELF_COLOR, withAlpha } from '../../lib/userColors';
-import { initialOf } from '../../lib/initialOf';
+import { SELF_COLOR, withAlpha } from '../../lib/userColors';
+import { Avatar } from '../Avatar';
 import { ColorPicker } from '../ColorPicker';
 import { useDraft } from '../../hooks/useDraft';
 import { useSetting } from '../../hooks/useSetting';
@@ -32,16 +32,15 @@ export function ProfileTab(): React.JSX.Element {
           {({ field, recents, expiry }) => (
             <div className="profile-card__grid">
               <div className="profile-card__avatar">
-                <span
-                  className="avatar avatar--lg tile__avatar tile__avatar--speaking"
-                  style={{
-                    '--accent': selfColor,
-                    '--accent-glow': withAlpha(selfColor, 44),
-                    ...(avatarDataUrl ? {} : { background: selfColor, color: contrastInk(selfColor) }),
-                  } as React.CSSProperties}
-                >
-                  {avatarDataUrl ? <img src={avatarDataUrl} alt="Your avatar" /> : initialOf(name.inputProps.value)}
-                </span>
+                <Avatar
+                  name={name.inputProps.value}
+                  color={selfColor}
+                  avatarUrl={avatarDataUrl}
+                  size="lg"
+                  alt="Your avatar"
+                  className="tile__avatar tile__avatar--speaking"
+                  style={{ '--accent': selfColor, '--accent-glow': withAlpha(selfColor, 44) } as React.CSSProperties}
+                />
                 <div className="profile-card__avatar-overlay" role="group" aria-label={ROWS.avatarDataUrl.label}>
                   <button
                     type="button"

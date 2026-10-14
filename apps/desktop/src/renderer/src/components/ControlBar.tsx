@@ -89,7 +89,7 @@ function InputModeButton(props: Omit<Parameters<typeof ControlButton>[0], 'speak
 function BarProfile({ online }: { online: boolean }): React.JSX.Element {
   // Who can browse this client's shared folder here; absent while nobody can.
   const sharingLabel = useShareHost(shareLabel);
-  const { name, initial, color, avatarUrl, status } = useSelfUser();
+  const { name, color, avatarUrl, status } = useSelfUser();
   const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
   const role = useRole(store.getUserId());
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
@@ -116,7 +116,6 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
         <AvatarBadge
           avatarUrl={avatarUrl}
           name={name}
-          initial={initial}
           color={color}
           status={online ? status : 'offline'}
         />

@@ -1,4 +1,4 @@
-import { contrastInk } from '../lib/userColors';
+import { Avatar } from './Avatar';
 
 /**
  * Avatar (image or initial fallback) with a presence dot in the corner — the
@@ -7,23 +7,19 @@ import { contrastInk } from '../lib/userColors';
 export function AvatarBadge({
   avatarUrl,
   name,
-  initial,
   color,
   status,
   size,
 }: {
   avatarUrl: string | null | undefined;
   name: string;
-  initial: string;
   color: string;
   status: 'online' | 'away' | 'dnd' | 'offline';
   size?: 'sm' | 'md' | 'lg';
 }): React.JSX.Element {
   return (
     <div className="friend-row__avatar-wrap">
-      <div className={`avatar${size ? ` avatar--${size}` : ''}`} style={avatarUrl ? undefined : { background: color, color: contrastInk(color) }}>
-        {avatarUrl ? <img src={avatarUrl} alt={name} /> : initial}
-      </div>
+      <Avatar name={name} color={color} avatarUrl={avatarUrl} size={size} alt={name} />
       <span className={`presence-dot presence-dot--${status}`} />
     </div>
   );

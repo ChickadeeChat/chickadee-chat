@@ -7,6 +7,7 @@ import { useRoomAuthority } from '../../hooks/useRoomAuthority';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { usePresence } from '../../hooks/usePresence';
 import { useTransmitting } from '../../hooks/useTransmitting';
+import { Avatar } from '../Avatar';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
 import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
@@ -155,12 +156,15 @@ export function RoomAvatar({
   const muteClickable = active && u.id !== 'self';
   const showMute = muteClickable && muted;
   return (
-    <div
-      className={`avatar avatar--sm room-row__avatar${isSpeaking ? ' room-row__avatar--speaking' : ''}${muteClickable ? ' room-row__avatar--mutable' : ''}`}
-      style={{
-        ...(u.avatarUrl || showMute ? {} : { background: u.color }),
-        '--avatar-accent': u.color,
-      } as React.CSSProperties}
+    <Avatar
+      name={u.name}
+      color={u.color}
+      avatarUrl={u.avatarUrl}
+      size="sm"
+      alt={u.name}
+      covered={showMute}
+      className={`room-row__avatar${isSpeaking ? ' room-row__avatar--speaking' : ''}${muteClickable ? ' room-row__avatar--mutable' : ''}`}
+      style={{ '--avatar-accent': u.color } as React.CSSProperties}
       {...(muteClickable
         ? {
           role: 'button',
@@ -179,16 +183,11 @@ export function RoomAvatar({
         }
         : {})}
     >
-      {/* The overlay REPLACES the avatar: under it, the shared rounded clip's antialiased fringe leaks the image's pixels. */}
-      {showMute ? (
+      {showMute && (
         <span className="room-row__avatar-mute">
           <VolumeX size={11} strokeWidth={2.5} />
         </span>
-      ) : u.avatarUrl ? (
-        <img src={u.avatarUrl} alt={u.name} />
-      ) : (
-        u.initial
       )}
-    </div>
+    </Avatar>
   );
 }
