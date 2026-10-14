@@ -356,8 +356,9 @@ describe('ChatPanel whispers', () => {
     expect(rows.rendered).toEqual([]);
   });
 
-  it("sets the To row from a preview's Reply instead of a reply chip", () => {
-    const preview: ChatMessage = { ...log[0]!, thread: '["u-ada"]' };
+  it("sets the To row from a preview's Reply instead of a reply chip, leaving out who left the Space", () => {
+    const preview: ChatMessage = { ...log[0]!, thread: '["u-ada","u-gone"]' };
+    const ada = { userId: 'u-ada', name: 'Ada', color: '#ff6700', inRoom: true, reachable: true };
     const onToChange = vi.fn();
     render(
       <ChatPanel
@@ -368,7 +369,7 @@ describe('ChatPanel whispers', () => {
         identities={identities}
         selfName="Me"
         roomId="general"
-        target={targetFor('test', { whisper: { to: [], setTo: onToChange, candidates: [], roomOnly: true, lastMembers: [] } })}
+        target={targetFor('test', { whisper: { to: [], setTo: onToChange, candidates: [ada], roomOnly: true, lastMembers: [] } })}
         channel="room"
       />,
     );

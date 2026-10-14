@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, BellOff, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { MAX_WHISPER_RECIPIENTS, type PersistedSettings } from '@chickadee/shared';
+import type { PersistedSettings } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { patchThreadPref, type WhisperThread, type Whispers } from '../../hooks/useWhispers';
@@ -11,7 +11,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 import { contrastInk, userColor } from '../../lib/userColors';
 import { initialOf } from '../../lib/initialOf';
-import { threadKey, threadMembers, threadPrefKey } from '../../lib/whisper';
+import { addRecipient, cannotAdd, threadKey, threadMembers, threadPrefKey } from '../../lib/whisper';
 import { matchThreads, snippetAround } from '../../lib/chatSearch';
 import { ContextMenu, MenuSwitchItem, contextMenuAnchor } from '../ContextMenu';
 import { withHighlight } from './ChatMessageText';
@@ -311,20 +311,19 @@ function WhisperPicker({
   const [selected, setSelected] = useState<string[]>([]);
   const namesRef = useWheelScrollX();
   const byId = new Map(candidates.map((c) => [c.userId, c]));
-  const full = selected.length >= MAX_WHISPER_RECIPIENTS;
   const exists = selected.length > 0 && threads.some((t) => t.key === threadKey(selected, selfUserId));
   const nameOf = (id: string): string => byId.get(id)?.name ?? 'Someone';
   const goLabel = selected.length === 0 ? 'Pick someone' : exists ? 'Open whisper with' : 'Whisper to';
 
   const toggle = (id: string): void =>
-    setSelected((cur) => (cur.includes(id) ? cur.filter((s) => s !== id) : [...cur, id]));
+    setSelected((cur) => (cur.includes(id) ? cur.filter((s) => s !== id) : addRecipient(cur, id)));
 
   const tiles = (list: WhisperCandidate[]): React.ReactNode =>
     list.length > 0 && (
       <div className="whisper-grid">
         {list.map((c) => {
           const on = selected.includes(c.userId);
-          const capped = !on && full;
+          const why = cannotAdd(c, selected);
           const face = identities.get(c.userId) ?? { name: c.name, color: c.color, avatarUrl: null };
           return (
             <button
@@ -332,8 +331,8 @@ function WhisperPicker({
               type="button"
               className={`whisper-tile${on ? ' whisper-tile--selected' : ''}`}
               aria-pressed={on}
-              disabled={!c.reachable || capped}
-              title={!c.reachable ? c.unreachableReason : capped ? `Up to ${MAX_WHISPER_RECIPIENTS} people` : undefined}
+              disabled={!!why}
+              title={why}
               onClick={() => toggle(c.userId)}
             >
               <span className="avatar" style={faceStyle(face)}>

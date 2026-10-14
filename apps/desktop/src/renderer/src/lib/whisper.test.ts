@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatMessage } from './chatTypes';
 import {
+  addRecipient,
+  cannotAdd,
   parseWhisperCommand,
   previewLog,
+  replyRecipients,
   resolveWhisperName,
   threadKey,
   threadMembers,
@@ -92,5 +96,43 @@ describe('unreadPreviewedIn', () => {
 
   it('skips our own lines when finding the unread ones', () => {
     expect(unreadPreviewedIn([line('a', 'other'), line('b', 'room'), line('mine', 'other', true)], 1, 'room')).toBe(true);
+  });
+});
+
+const person = (userId: string, over: Partial<WhisperCandidate> = {}): WhisperCandidate => ({
+  userId,
+  name: userId,
+  color: '#ff6700',
+  inRoom: true,
+  reachable: true,
+  ...over,
+});
+const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+
+describe('addRecipient', () => {
+  it('adds a new person, and returns the same list for a repeat or a full one', () => {
+    expect(addRecipient(['a'], 'b')).toEqual(['a', 'b']);
+    const to = ['a'];
+    expect(addRecipient(to, 'a')).toBe(to);
+    expect(addRecipient(seven, 'h')).toBe(seven);
+  });
+});
+
+describe('replyRecipients', () => {
+  it('keeps members still in the Space, reachable or not, up to the cap', () => {
+    const candidates = [person('a'), person('b', { reachable: false, unreachableReason: 'Offline' })];
+    expect(replyRecipients(['a', 'gone', 'b'], candidates)).toEqual(['a', 'b']);
+    expect(replyRecipients([...seven, 'h'], [...seven, 'h'].map((id) => person(id)))).toEqual(seven);
+  });
+});
+
+describe('cannotAdd', () => {
+  it('says why someone cannot be added, and never refuses someone already picked', () => {
+    const off = person('x', { reachable: false, unreachableReason: 'Offline' });
+    expect(cannotAdd(person('a'), [])).toBeUndefined();
+    expect(cannotAdd(off, [])).toBe('Offline');
+    expect(cannotAdd(off, ['x'])).toBeUndefined();
+    expect(cannotAdd(person('h'), seven)).toBe('Up to 7 people');
+    expect(cannotAdd(person('a'), seven)).toBeUndefined();
   });
 });

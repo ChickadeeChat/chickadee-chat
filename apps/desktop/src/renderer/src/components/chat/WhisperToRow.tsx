@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Mouth, X } from 'lucide-react';
-import { MAX_WHISPER_RECIPIENTS } from '@chickadee/shared';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
+import { addRecipient, cannotAdd } from '../../lib/whisper';
 import { ChatStrip } from './ChatStrip';
 import { ContextMenu, contextMenuAnchor } from '../ContextMenu';
 
@@ -77,7 +77,6 @@ export function WhisperToRow({ to, candidates, onChange }: WhisperToProps): Reac
 
 /** The people a whisper can go to, as checkable menu rows; picking keeps the menu open. */
 export function WhisperPeople({ to, candidates, onChange }: WhisperToProps): React.JSX.Element {
-  const full = to.length >= MAX_WHISPER_RECIPIENTS;
   const here = candidates.filter((c) => c.inRoom);
   const section = (label: string, list: WhisperCandidate[]): React.ReactNode =>
     list.length > 0 && (
@@ -85,7 +84,7 @@ export function WhisperPeople({ to, candidates, onChange }: WhisperToProps): Rea
         <div className="plus-menu__label">{label}</div>
         {list.map((c) => {
           const selected = to.includes(c.userId);
-          const capped = !selected && full;
+          const why = cannotAdd(c, to);
           return (
             <button
               key={c.userId}
@@ -93,9 +92,9 @@ export function WhisperPeople({ to, candidates, onChange }: WhisperToProps): Rea
               role="menuitemcheckbox"
               aria-checked={selected}
               className="menu-item"
-              disabled={!c.reachable || capped}
-              title={!c.reachable ? c.unreachableReason : capped ? `Up to ${MAX_WHISPER_RECIPIENTS} people` : undefined}
-              onClick={() => onChange(selected ? to.filter((id) => id !== c.userId) : [...to, c.userId])}
+              disabled={!!why}
+              title={why}
+              onClick={() => onChange(selected ? to.filter((id) => id !== c.userId) : addRecipient(to, c.userId))}
             >
               <span className="whisper-check">{selected && <Check size={11} />}</span>
               {c.name}

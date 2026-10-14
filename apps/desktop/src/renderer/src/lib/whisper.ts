@@ -1,4 +1,5 @@
-import { WHISPER_LOG_PREFIX } from '@chickadee/shared';
+import { MAX_WHISPER_RECIPIENTS, WHISPER_LOG_PREFIX } from '@chickadee/shared';
+import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatMessage } from './chatTypes';
 
 /**
@@ -19,6 +20,27 @@ export function threadMembers(key: string): string[] {
   } catch {
     return [];
   }
+}
+
+/** `to` with one more person, or `to` itself when they are in it already or it is full. */
+export function addRecipient(to: string[], userId: string): string[] {
+  return to.includes(userId) || to.length >= MAX_WHISPER_RECIPIENTS ? to : [...to, userId];
+}
+
+/** Who answering a thread reaches: its members still in the Space, as many as one whisper holds. */
+export function replyRecipients(members: readonly string[], candidates: readonly WhisperCandidate[]): string[] {
+  return members.filter((id) => candidates.some((c) => c.userId === id)).slice(0, MAX_WHISPER_RECIPIENTS);
+}
+
+/**
+ * Why a person cannot be added to `picked`, or undefined when they can. Only
+ * adding is refused: someone already picked who has since gone offline stays,
+ * marked undelivered, and can still be taken out.
+ */
+export function cannotAdd(c: WhisperCandidate, picked: readonly string[]): string | undefined {
+  if (picked.includes(c.userId)) return undefined;
+  if (!c.reachable) return c.unreachableReason;
+  return picked.length >= MAX_WHISPER_RECIPIENTS ? `Up to ${MAX_WHISPER_RECIPIENTS} people` : undefined;
 }
 
 export const whisperLogKey = (key: string): string => WHISPER_LOG_PREFIX + key;

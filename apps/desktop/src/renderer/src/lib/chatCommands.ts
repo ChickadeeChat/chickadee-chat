@@ -1,4 +1,4 @@
-import { MAX_WHISPER_RECIPIENTS, type CustomStatus, type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
+import { type CustomStatus, type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
 import { applyCustomStatus } from '../hooks/useCustomStatus';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { rankByName } from './chatMentions';
@@ -7,7 +7,7 @@ import { formatRoll, parseDice, rollDice } from './dice';
 import { reactionChoices } from './reactions';
 import { readSetting, writeSetting } from './settings';
 import type { ChatClip } from './soundboardChatClips';
-import { parseWhisperCommand, resolveWhisperName } from './whisper';
+import { addRecipient, parseWhisperCommand, replyRecipients, resolveWhisperName } from './whisper';
 
 export type PickVia = 'click' | 'enter' | 'tab';
 
@@ -95,14 +95,8 @@ export function meAction(text: string): string | null {
   return /^\/me\s+(\S[\s\S]*)$/i.exec(text)?.[1] ?? null;
 }
 
-const addRecipient = (w: NonNullable<CommandContext['whisper']>, userId: string): string[] =>
-  w.to.includes(userId) || w.to.length >= MAX_WHISPER_RECIPIENTS ? w.to : [...w.to, userId];
-
 const slashPool = (w: NonNullable<CommandContext['whisper']>): WhisperCandidate[] =>
   w.candidates.filter((c) => c.reachable && (!w.roomOnly || c.inRoom));
-
-const replyMembers = (w: NonNullable<CommandContext['whisper']>): string[] =>
-  w.lastMembers.filter((id) => w.candidates.some((c) => c.userId === id)).slice(0, MAX_WHISPER_RECIPIENTS);
 
 function commandChip(c: ChatCommand, text: string, ctx: CommandContext): PickerChip {
   return {
@@ -111,7 +105,7 @@ function commandChip(c: ChatCommand, text: string, ctx: CommandContext): PickerC
     foot: { title: `/${c.name}${c.args ? ` ${c.args}` : ''}`, note: c.hint },
     pick: (via) => {
       if (c.name === 'r') {
-        const members = replyMembers(ctx.whisper!);
+        const members = replyRecipients(ctx.whisper!.lastMembers, ctx.whisper!.candidates);
         if (members.length > 0) {
           ctx.whisper!.setTo(members);
           return DONE;
@@ -140,7 +134,7 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
         label: c.name,
         color: c.color,
         pick: () => {
-          whisper.setTo(addRecipient(whisper, c.userId));
+          whisper.setTo(addRecipient(whisper.to, c.userId));
           return DONE;
         },
       }),
@@ -244,10 +238,10 @@ export function submitCommand(text: string, ctx: CommandContext): ComposerResult
     if (wc.kind === 'w') {
       const hit = resolveWhisperName(wc.rest, slashPool(w));
       if (!hit) return 'keep';
-      members = addRecipient(w, hit.userId);
+      members = addRecipient(w.to, hit.userId);
       rest = hit.rest;
     } else {
-      members = replyMembers(w);
+      members = replyRecipients(w.lastMembers, w.candidates);
       if (members.length === 0) return 'keep';
       rest = wc.rest;
     }

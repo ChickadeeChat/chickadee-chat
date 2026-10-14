@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ImagePlus, MessagesSquare } from 'lucide-react';
-import { MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from '@chickadee/shared';
+import type { ChatImageMeta } from '@chickadee/shared';
 import { REPLY_EXCERPT_LEN, type ChatChannel, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
@@ -21,7 +21,7 @@ import { ImageLightbox } from './chat/ImageLightbox';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import { copyText } from '../lib/clipboard';
 import type { ComposerState } from '../lib/composerState';
-import { threadMembers } from '../lib/whisper';
+import { replyRecipients, threadMembers } from '../lib/whisper';
 import { readDraft, useChatDraft, writeDraft } from '../lib/chatDrafts';
 import type { ChatTarget } from '../lib/chatTarget';
 
@@ -155,7 +155,9 @@ export function ChatPanel({
   );
 
   const memberNames = target?.memberNames ?? NO_NAMES;
-  const setTo = target?.whisper?.setTo;
+  // Read at click time, so the row actions keep one identity while the candidates change.
+  const whisperRef = useRef(target?.whisper);
+  whisperRef.current = target?.whisper;
   const knownNames = useMemo(() => {
     const names = new Set<string>();
     if (selfName) names.add(selfName);
@@ -211,7 +213,8 @@ export function ChatPanel({
     () => ({
       copy: (msg) => copyText(msg.text),
       reply: (msg) => {
-        if (msg.thread && setTo) setTo(threadMembers(msg.thread).slice(0, MAX_WHISPER_RECIPIENTS));
+        const whisper = whisperRef.current;
+        if (msg.thread && whisper) whisper.setTo(replyRecipients(threadMembers(msg.thread), whisper.candidates));
         else writeDraft(draftKey, { replyToId: msg.id });
       },
       delete: (msg) => {
@@ -231,7 +234,7 @@ export function ChatPanel({
       openWhisper: (msg) => onOpenWhisper?.(msg),
       keepPinned,
     }),
-    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, onOpenWhisper, setTo, draftKey],
+    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, onOpenWhisper, draftKey],
   );
 
   const matches = useMemo(
