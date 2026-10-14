@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deriveWants, classifyPeerStreams } from './meshLogic';
+import { deriveWants, classifyPeerStreams, stageWatcherNames } from './meshLogic';
 
 describe('deriveWants', () => {
   it('wants nothing when not subscribed to us', () => {
@@ -11,6 +11,24 @@ describe('deriveWants', () => {
   it('wants screen audio when subscribed, video only when also rendering', () => {
     expect(deriveWants(['me'], true, 'me')).toEqual({ video: true, screenAudio: true });
     expect(deriveWants(['me'], false, 'me')).toEqual({ video: false, screenAudio: true });
+  });
+});
+
+describe('stageWatcherNames', () => {
+  const peer = (displayName: string, videoSubscriptions: string[] | undefined, wantsVideo: boolean) => ({
+    displayName,
+    videoSubscriptions,
+    wantsVideo,
+  });
+
+  it('counts only viewers who receive video', () => {
+    const peers = [
+      peer('viewer', ['me'], true),
+      peer('docked', ['me'], false),
+      peer('other', ['someone-else'], true),
+      peer('none', undefined, true),
+    ];
+    expect(stageWatcherNames(peers, 'me')).toEqual(['viewer']);
   });
 });
 

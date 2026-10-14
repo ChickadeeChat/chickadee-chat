@@ -18,6 +18,16 @@ export function deriveWants(
   return { screenAudio: subscribed, video: subscribed && wantsVideo };
 }
 
+/** Names of the peers `deriveWants` sends video to; a docked subscriber gets none. */
+export function stageWatcherNames(
+  peers: readonly { displayName: string; videoSubscriptions?: string[]; wantsVideo: boolean }[],
+  localUserId: string,
+): string[] {
+  return peers
+    .filter((p) => deriveWants(p.videoSubscriptions, p.wantsVideo, localUserId).video)
+    .map((p) => p.displayName);
+}
+
 /**
  * Sort a peer's received stream ids into camera vs screen slots, matching the
  * screen by the id the peer announced (via screen-state / welcome). Non-screen

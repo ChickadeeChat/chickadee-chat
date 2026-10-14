@@ -15,6 +15,7 @@ import { leaveRoom } from './lib/currentRoom';
 import { deleteSpace, setSpaceSwitch } from './lib/spaces';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
+import { stageWatcherNames } from './webrtc/meshLogic';
 import { useChat } from './hooks/useChat';
 import { showToast } from './lib/toasts';
 import { initialOf } from './lib/initialOf';
@@ -154,7 +155,7 @@ export function App(): React.JSX.Element {
   // the count drives the adaptive upload budget for the high-quality stage
   // encoding; the names feed the "who's watching" display on the stage itself.
   const selfWatcherNames = usePresence(
-    (s) => s.peers.filter((p) => p.videoSubscriptions?.includes(userId)).map((p) => p.displayName),
+    (s) => stageWatcherNames(s.peers, userId),
     samePresenceList,
   );
   const selfWatcherCount = selfWatcherNames.length;
