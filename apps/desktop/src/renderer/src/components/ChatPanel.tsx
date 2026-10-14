@@ -12,7 +12,7 @@ import { useSetting } from '../hooks/useSetting';
 import { userColor } from '../lib/userColors';
 import { SidePanel } from './SidePanel';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
-import { ChatComposer, type ComposerSoundboard } from './chat/ChatComposer';
+import { ChatComposer } from './chat/ChatComposer';
 import { ChatKeyEntry } from './chat/ChatKeyEntry';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
 import { PanelHead } from './PanelHead';
@@ -23,14 +23,16 @@ import { copyText } from '../lib/clipboard';
 import type { ComposerState } from '../lib/composerState';
 import { threadMembers } from '../lib/whisper';
 import { readDraft, useChatDraft, writeDraft } from '../lib/chatDrafts';
-import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
+import type { ChatTarget } from '../lib/chatTarget';
 
 /** How long a jumped-to message stays highlighted. */
 const FLASH_MS = 1600;
+const NO_NAMES: string[] = [];
 
 interface ChatPanelProps {
   messages: ChatMessage[];
-  onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  /** Where the composer's lines go; none where there is no composer (the Whispers home). */
+  target: ChatTarget | null;
   /** What the composer is: open, off (the log stays readable) or the invite-code field. */
   composer: ComposerState;
   onDeleteLocal: (id: string) => void;
@@ -41,13 +43,7 @@ interface ChatPanelProps {
   /** Live name/color/avatar per userId, including the local user. Memoized upstream. */
   identities: Map<string, ChatIdentity>;
   selfName: string;
-  /** Display names in the room, for @-mention autocomplete. Memoized upstream. */
-  memberNames: string[];
   roomId: string | null;
-  /** Keys the unsent draft in `lib/chatDrafts.ts`. */
-  draftKey: string;
-  /** `/clear` in the composer. */
-  onClear: () => void;
   /** Stable userId of the Space Owner (gold crown), or null. */
   ownerUserId?: string | null;
   /** Given only in a room, where the Space channel sits beside the room's. */
@@ -64,18 +60,6 @@ interface ChatPanelProps {
   revealId?: string;
   /** A whisper's preview was clicked. */
   onOpenWhisper?: (msg: ChatMessage) => void;
-  /** Given with `candidates`, the Room and Space composers gain the To row. */
-  onWhisper?: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
-  /** The To row's recipients, held above the panel because a remount must not open a whisper's follow-up to everyone. */
-  to?: string[];
-  onToChange?: (to: string[]) => void;
-  candidates?: WhisperCandidate[];
-  /** Members of the thread `/r` answers. */
-  lastWhisperMembers?: string[];
-  /** Given where `/sb` can play a clip. */
-  soundboard?: ComposerSoundboard;
-  /** Given where `/react` can float a reaction. */
-  react?: (emoji: string) => void;
   embedded?: boolean;
   onStartDrag?: (e: React.PointerEvent) => void;
   /** The header cog: opens Settings → Chat. */
@@ -84,17 +68,14 @@ interface ChatPanelProps {
 
 export function ChatPanel({
   messages,
-  onSend,
+  target,
   composer,
   onDeleteLocal,
   imageStateFor,
   onLoadImage,
   identities,
   selfName,
-  memberNames,
   roomId,
-  draftKey,
-  onClear,
   ownerUserId,
   tabs,
   channel,
@@ -103,13 +84,6 @@ export function ChatPanel({
   body,
   revealId,
   onOpenWhisper,
-  onWhisper,
-  to = [],
-  onToChange,
-  candidates,
-  lastWhisperMembers,
-  soundboard,
-  react,
   embedded = false,
   onStartDrag,
   onOpenSettings,
@@ -120,6 +94,7 @@ export function ChatPanel({
   const [imageDownload] = useSetting('chatImageDownload');
   // Off drops Attach image from the + menu and refuses paste/drop.
   const imagesEnabled = imageDownload !== 'off' && composer.kind === 'open';
+  const draftKey = target?.draftKey ?? '';
   const replyToId = useChatDraft(draftKey, (d) => d.replyToId);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -179,6 +154,8 @@ export function ChatPanel({
     [identities, ownerUserId],
   );
 
+  const memberNames = target?.memberNames ?? NO_NAMES;
+  const setTo = target?.whisper?.setTo;
   const knownNames = useMemo(() => {
     const names = new Set<string>();
     if (selfName) names.add(selfName);
@@ -234,7 +211,7 @@ export function ChatPanel({
     () => ({
       copy: (msg) => copyText(msg.text),
       reply: (msg) => {
-        if (msg.thread && channel !== 'whispers' && onToChange) onToChange(threadMembers(msg.thread).slice(0, MAX_WHISPER_RECIPIENTS));
+        if (msg.thread && setTo) setTo(threadMembers(msg.thread).slice(0, MAX_WHISPER_RECIPIENTS));
         else writeDraft(draftKey, { replyToId: msg.id });
       },
       delete: (msg) => {
@@ -254,7 +231,7 @@ export function ChatPanel({
       openWhisper: (msg) => onOpenWhisper?.(msg),
       keepPinned,
     }),
-    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, channel, onOpenWhisper, onToChange, draftKey],
+    [onDeleteLocal, revealMessage, onLoadImage, keepPinned, onOpenWhisper, setTo, draftKey],
   );
 
   const matches = useMemo(
@@ -496,32 +473,24 @@ export function ChatPanel({
           {composer.kind === 'needs-key' ? (
             <ChatKeyEntry />
           ) : (
-            <ChatComposer
-              onSend={onSend}
-              disabled={composer.kind === 'off'}
-              imagesEnabled={imagesEnabled}
-              attachRef={attachRef}
-              memberNames={memberNames}
-              reply={
-                replyTarget && {
-                  id: replyTarget.id,
-                  name: identityFor(replyTarget).name,
-                  color: identityFor(replyTarget).color,
-                  text: replyTarget.text.slice(0, REPLY_EXCERPT_LEN),
+            target && (
+              <ChatComposer
+                target={target}
+                disabled={composer.kind === 'off'}
+                imagesEnabled={imagesEnabled}
+                attachRef={attachRef}
+                reply={
+                  replyTarget && {
+                    id: replyTarget.id,
+                    name: identityFor(replyTarget).name,
+                    color: identityFor(replyTarget).color,
+                    text: replyTarget.text.slice(0, REPLY_EXCERPT_LEN),
+                  }
                 }
-              }
-              mentionColor={mentionColor}
-              draftKey={draftKey}
-              onClear={onClear}
-              soundboard={soundboard}
-              react={react}
-              placeholder={composer.placeholder}
-              whisper={
-                onWhisper && onToChange && candidates && channel !== 'whispers'
-                  ? { to, onToChange, candidates, roomOnly: channel === 'room', lastMembers: lastWhisperMembers ?? [], onSend: onWhisper }
-                  : undefined
-              }
-            />
+                mentionColor={mentionColor}
+                placeholder={composer.placeholder}
+              />
+            )
           )}
         </>
       )}

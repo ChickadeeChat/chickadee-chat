@@ -11,63 +11,31 @@ import { insertIntoDraft, mentionPicker } from '../../lib/chatMentions';
 import { commandPicker, submitCommand, type CommandContext, type ComposerResult } from '../../lib/chatCommands';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { useSetting } from '../../hooks/useSetting';
-import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
+import type { ChatTarget } from '../../lib/chatTarget';
 import { WhisperToRow } from './WhisperToRow';
 import { ComposerPlusMenu } from './ComposerPlusMenu';
 import { ChatStrip } from './ChatStrip';
 import { useSoundboardRests } from '../../hooks/useSoundboardRests';
-import { BOARD_REST, type RestListener } from '../../lib/soundboardTriggers';
-import type { ChatClip } from '../../lib/soundboardChatClips';
+import { BOARD_REST } from '../../lib/soundboardTriggers';
 import { keyAcceptedLeft } from '../../lib/spaceKey';
 import { clearDraft, readDraft, useChatDraft, writeDraft } from '../../lib/chatDrafts';
-
-/** Present only on a Room or Space channel, where a message can be whispered instead. */
-export interface ComposerWhisper {
-  /** The sticky recipients; empty sends openly. */
-  to: string[];
-  onToChange: (to: string[]) => void;
-  candidates: WhisperCandidate[];
-  /** On a Room channel `/w` offers only the room; the + menu still reaches the Space. */
-  roomOnly: boolean;
-  /** Members of the last thread whispered to us, for `/r`. */
-  lastMembers: string[];
-  onSend: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
-}
-
-/** Present only on the Room tab while the soundboard can play there, for `/sb`. */
-export interface ComposerSoundboard {
-  /** Read when the picker opens, so it needs no subscription. */
-  clips: () => ChatClip[];
-  play: (clip: ChatClip) => void;
-  subscribeRests: (listener: RestListener) => () => void;
-}
 
 const NO_RECIPIENTS: string[] = [];
 
 interface ChatComposerProps {
-  onSend: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  target: ChatTarget;
   /** Chat is off here: the draft stays, but nothing sends. */
   disabled: boolean;
   /** Off drops Attach image from the + menu and refuses paste/drop, matching the master chat switch. */
   imagesEnabled: boolean;
   /** Filled with this composer's file-attach entry point, so the panel's drop zone can reach it without a re-render. */
   attachRef: React.MutableRefObject<((files: File[]) => void) | null>;
-  /** Display names of everyone in the room, for @-mention autocomplete. */
-  memberNames: string[];
   /** Given only while the replied-to message is in the shown log; the stored id alone shows nothing and sends nothing. */
   reply?: { id: string; name: string; color?: string; text: string };
   /** A name's person accent, for the mention and `/w` pickers. */
   mentionColor?: (name: string) => string | undefined;
   /** Replaces the default input text, enabled or disabled. */
   placeholder?: string;
-  whisper?: ComposerWhisper;
-  soundboard?: ComposerSoundboard;
-  /** Given on the Room tab while reactions can be sent, for `/react`. */
-  react?: (emoji: string) => void;
-  /** Whose unsent text, staged images and reply target this composer shows and writes. */
-  draftKey: string;
-  /** `/clear`: erase the shown channel's log on this device. */
-  onClear: () => void;
 }
 
 /**
@@ -76,22 +44,17 @@ interface ChatComposerProps {
  * Isolating it here means typing touches only this subtree.
  */
 export function ChatComposer({
-  onSend,
+  target,
   disabled,
   imagesEnabled,
   attachRef,
-  memberNames,
   reply,
   mentionColor,
   placeholder,
-  whisper,
-  soundboard,
-  react,
-  draftKey,
-  onClear,
 }: ChatComposerProps): React.JSX.Element {
   // With chat off the To row is hidden and nothing whispers.
-  const w = disabled ? undefined : whisper;
+  const { draftKey, memberNames, soundboard } = target;
+  const w = disabled ? undefined : target.whisper;
   const to = w?.to ?? NO_RECIPIENTS;
   const toNames = to.map((id) => w?.candidates.find((c) => c.userId === id)?.name ?? 'Someone').join(', ');
   const input = useChatDraft(draftKey, (d) => d.text);
@@ -126,10 +89,10 @@ export function ChatComposer({
   };
   const ctx: CommandContext = {
     images: attachments.length > 0,
-    clearLog: onClear,
-    whisper: w && { to, candidates: w.candidates, roomOnly: w.roomOnly, lastMembers: w.lastMembers, setTo: w.onToChange },
+    clearLog: target.clearLog,
+    whisper: w && { to, candidates: w.candidates, roomOnly: w.roomOnly, lastMembers: w.lastMembers, setTo: w.setTo },
     soundboard: soundboard && { clips: soundboard.clips, play: soundboard.play, isResting: resting },
-    react,
+    react: target.react,
   };
   // Closed on mount like a fresh field; any edit or caret move reopens it.
   const [caret, setCaret] = useState(0);
@@ -186,9 +149,8 @@ export function ChatComposer({
       return;
     }
     if (!result.send && attachments.length === 0) return;
-    const members = result.to ?? (to.length > 0 ? to : null);
-    const sendOut = (t: string, replyTo?: string, image?: ChatImageMeta): void =>
-      members && w ? w.onSend(members, t, replyTo, image) : onSend(t, replyTo, image);
+    const members = w ? (result.to ?? (to.length > 0 ? to : undefined)) : undefined;
+    const sendOut = (t: string, replyTo?: string, image?: ChatImageMeta): void => target.send(t, { to: members, replyTo, image });
     if (attachments.length === 0) {
       sendOut(result.send, reply?.id);
     } else {
@@ -302,12 +264,12 @@ export function ChatComposer({
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        w.onToChange([]);
+        w.setTo([]);
         return;
       }
       if (e.key === 'Backspace') {
         e.preventDefault();
-        w.onToChange(to.slice(0, -1));
+        w.setTo(to.slice(0, -1));
         return;
       }
     }
@@ -367,7 +329,7 @@ export function ChatComposer({
               </button>
             </ChatStrip>
           )}
-          {w && <WhisperToRow to={to} candidates={w.candidates} onChange={w.onToChange} />}
+          {w && <WhisperToRow to={to} candidates={w.candidates} onChange={w.setTo} />}
         </div>
       )}
 
@@ -448,7 +410,7 @@ export function ChatComposer({
           anchorRect={plusAnchor}
           onClose={() => setPlusAnchor(null)}
           onAttach={imagesEnabled ? pickImages : undefined}
-          whisper={w ? { to, candidates: w.candidates, onChange: w.onToChange } : undefined}
+          whisper={w ? { to, candidates: w.candidates, onChange: w.setTo } : undefined}
         />
       )}
 

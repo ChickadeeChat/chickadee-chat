@@ -6,12 +6,12 @@ import type { Chat } from '../hooks/useChat';
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
+import { chatTarget, type ComposerSoundboard } from '../lib/chatTarget';
 import { composerState } from '../lib/composerState';
 import { store } from '../lib/settings';
-import { threadMembers, whisperLogKey } from '../lib/whisper';
+import { threadMembers } from '../lib/whisper';
 import { ChatPanel } from './ChatPanel';
 import { RoomIcon } from './RoomIcon';
-import type { ComposerSoundboard } from './chat/ChatComposer';
 import type { Soundboard } from '../hooks/useSoundboard';
 import { readChatClips, type ChatClip } from '../lib/soundboardChatClips';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './chat/WhispersHome';
@@ -113,7 +113,19 @@ export function ChatPanelHost({
     }),
   });
 
-  const logKey = chat.channel === 'space' ? SPACE_CHAT_KEY : chat.channel === 'room' ? currentRoomId : whisperLogKey(openThread ?? '');
+  const target = chatTarget({
+    spaceId: space.id,
+    channel: chat.channel,
+    openThread,
+    roomId: currentRoomId,
+    sendChat: chat.sendChat,
+    sendWhisper: chat.whispers.send,
+    whisper: { to: chat.whispers.to, setTo: chat.whispers.setTo, candidates: whisperCandidates, lastMembers: lastWhisperMembers },
+    soundboard: composerSoundboard,
+    react: canReact ? chat.react : undefined,
+    clearLog: chat.clearLog,
+    memberNames: chatMemberNames,
+  });
 
   return (
     <ChatPanel
@@ -122,11 +134,7 @@ export function ChatPanelHost({
       onStartDrag={onStartDrag}
       onOpenSettings={onOpenSettings}
       messages={chat.channel === 'whispers' ? threadMessages : chat[chat.channel].messages}
-      onSend={
-        openThread
-          ? (text, replyTo, image) => chat.whispers.send(threadMemberIds, text, replyTo, image)
-          : chat.sendChat
-      }
+      target={target}
       composer={composer}
       header={
         openThread ? (
@@ -155,24 +163,12 @@ export function ChatPanelHost({
       }
       revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
       onOpenWhisper={openWhisper}
-      onWhisper={chat.whispers.send}
-      to={chat.whispers.to}
-      onToChange={chat.whispers.setTo}
-      candidates={whisperCandidates}
-      lastWhisperMembers={lastWhisperMembers}
-      soundboard={composerSoundboard}
-      react={canReact ? chat.react : undefined}
       onDeleteLocal={chat.deleteLocal}
       imageStateFor={chat.imageStateFor}
       onLoadImage={chat.loadImage}
       identities={chatIdentities}
       selfName={displayName}
-      memberNames={chatMemberNames}
       roomId={chat.channel === 'space' ? SPACE_CHAT_KEY : currentRoomId}
-      draftKey={`${space.id}:${logKey}`}
-      onClear={() => {
-        if (logKey) chat.clearLog(logKey);
-      }}
       ownerUserId={ownerUserId}
       tabs={[
         ...(!room || !space.spaceChatOff

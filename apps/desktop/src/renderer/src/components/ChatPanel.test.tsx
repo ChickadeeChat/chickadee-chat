@@ -7,6 +7,7 @@ import { writeSettings } from '../lib/settings';
 import { clearDraft, writeDraft } from '../lib/chatDrafts';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatRowActions } from './chat/ChatMessageRow';
+import type { ChatTarget } from '../lib/chatTarget';
 import { ChatPanel } from './ChatPanel';
 import { ROOM_ICONS, RoomIcon } from './RoomIcon';
 
@@ -62,7 +63,14 @@ const identities = new Map<string, ChatIdentity>([
   ['u-me', { name: 'Me', color: '#3366ff', avatarUrl: null, role: 'owner' }],
 ]);
 const memberNames = ['Ada'];
-const handlers = { onSend: vi.fn(), onDeleteLocal: vi.fn(), onLoadImage: vi.fn() };
+const handlers = { onDeleteLocal: vi.fn(), onLoadImage: vi.fn() };
+const targetFor = (draftKey = 'test', over: Partial<ChatTarget> = {}): ChatTarget => ({
+  draftKey,
+  send: vi.fn(),
+  clearLog: () => {},
+  memberNames,
+  ...over,
+});
 
 const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatImageState, draftKey = 'test') => (
   <ChatPanel
@@ -72,10 +80,8 @@ const panel = (messages: ChatMessage[], imageStateFor: (hash: string) => ChatIma
     imageStateFor={imageStateFor}
     identities={identities}
     selfName="Me"
-    memberNames={memberNames}
     roomId="lobby"
-    draftKey={draftKey}
-    onClear={() => {}}
+    target={targetFor(draftKey)}
   />
 );
 
@@ -166,10 +172,8 @@ describe('ChatPanel channel tabs', () => {
       imageStateFor={() => 'ready'}
       identities={identities}
       selfName="Me"
-      memberNames={memberNames}
       roomId="general"
-      draftKey="test"
-      onClear={() => {}}
+      target={targetFor()}
       tabs={tabs}
       channel="space"
       onChannel={onChannel}
@@ -208,10 +212,8 @@ describe('ChatPanel header', () => {
       imageStateFor={() => 'ready'}
       identities={identities}
       selfName="Me"
-      memberNames={memberNames}
       roomId="lobby"
-      draftKey="test"
-      onClear={() => {}}
+      target={targetFor()}
       tabs={tabs}
       channel="space"
       onChannel={() => {}}
@@ -294,15 +296,20 @@ describe('ChatPanel settings', () => {
         imageStateFor={() => 'ready'}
         identities={identities}
         selfName="Me"
-        memberNames={memberNames}
         roomId="lobby"
-        draftKey="test"
-        onClear={() => {}}
+        target={targetFor()}
       />,
     );
     expect(composer.imagesEnabled).toBe(false);
     expect(composer.disabled).toBe(true);
     expect(composer.placeholder).toBe('Chat is off for this room');
+  });
+
+  it('renders no composer without a chat target', () => {
+    render(
+      <ChatPanel {...handlers} messages={log} target={null} composer={OPEN} imageStateFor={() => 'ready'} identities={identities} selfName="Me" roomId="lobby" />,
+    );
+    expect(composer.rendered).toBe(false);
   });
 
   it('shows the invite-code field and no composer while the Space key is missing', () => {
@@ -314,10 +321,8 @@ describe('ChatPanel settings', () => {
         imageStateFor={() => 'ready'}
         identities={identities}
         selfName="Me"
-        memberNames={memberNames}
         roomId="lobby"
-        draftKey="test"
-        onClear={() => {}}
+        target={targetFor()}
       />,
     );
     expect(screen.getByTestId('key-entry')).toBeTruthy();
@@ -335,10 +340,8 @@ describe('ChatPanel whispers', () => {
         imageStateFor={() => 'ready'}
         identities={identities}
         selfName="Me"
-        memberNames={memberNames}
         roomId="general"
-        draftKey="test"
-        onClear={() => {}}
+        target={targetFor()}
         tabs={[{ value: 'whispers', label: 'Whispers', unread: false, count: 3 }]}
         channel="whispers"
         onChannel={vi.fn()}
@@ -364,14 +367,9 @@ describe('ChatPanel whispers', () => {
         imageStateFor={() => 'ready'}
         identities={identities}
         selfName="Me"
-        memberNames={memberNames}
         roomId="general"
-        draftKey="test"
-        onClear={() => {}}
+        target={targetFor('test', { whisper: { to: [], setTo: onToChange, candidates: [], roomOnly: true, lastMembers: [] } })}
         channel="room"
-        onWhisper={vi.fn()}
-        onToChange={onToChange}
-        candidates={[]}
       />,
     );
     act(() => rows.actions!.reply(preview));

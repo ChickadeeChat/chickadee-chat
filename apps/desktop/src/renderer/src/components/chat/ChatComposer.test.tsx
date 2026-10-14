@@ -8,7 +8,8 @@ import { clearDraft, readDraft, writeDraft } from '../../lib/chatDrafts';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import type { ChatClip } from '../../lib/soundboardChatClips';
 import type { RestListener } from '../../lib/soundboardTriggers';
-import { ChatComposer, type ComposerSoundboard } from './ChatComposer';
+import type { ChatTarget, ComposerSoundboard } from '../../lib/chatTarget';
+import { ChatComposer } from './ChatComposer';
 
 const staged: ChatImageMeta = { hash: 'h1', mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
 vi.mock('../../lib/chatImageIngest', () => ({
@@ -30,8 +31,7 @@ const candidates = [
   person('u-cy', 'Cy', { inRoom: false, reachable: false, unreachableReason: 'Offline' }),
 ];
 
-const onSend = vi.fn();
-const onWhisper = vi.fn();
+const send = vi.fn();
 const onClear = vi.fn();
 const attachRef: { current: ((files: File[]) => void) | null } = { current: null };
 let lastTo: string[] = [];
@@ -60,19 +60,22 @@ const react = vi.fn();
 function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true, reply }: { soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string; reply?: { id: string; name: string; color?: string; text: string } }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
+  const target: ChatTarget = {
+    draftKey,
+    send,
+    clearLog: onClear,
+    memberNames: ['Alice', 'Albert'],
+    whisper: withWhisper ? { to, setTo, candidates: pool, roomOnly, lastMembers } : undefined,
+    soundboard,
+    react: withReact ? react : undefined,
+  };
   return (
     <ChatComposer
-      onSend={onSend}
+      target={target}
       disabled={disabled}
       imagesEnabled
       attachRef={attachRef}
-      memberNames={['Alice', 'Albert']}
       reply={reply}
-      draftKey={draftKey}
-      onClear={onClear}
-      whisper={withWhisper ? { to, onToChange: setTo, candidates: pool, roomOnly, lastMembers, onSend: onWhisper } : undefined}
-      soundboard={soundboard}
-      react={withReact ? react : undefined}
     />
   );
 }
@@ -93,8 +96,7 @@ const stageImage = async (): Promise<void> => {
 beforeEach(() => {
   writeSettings({ chatSpellCheck: false, status: 'online', customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null, rememberRecentStatuses: true, recentCustomStatuses: [], reactionsUseFavorites: false, quickReactions: ['👍', '❤️', '😂'] });
   react.mockClear();
-  onSend.mockClear();
-  onWhisper.mockClear();
+  send.mockClear();
   onClear.mockClear();
   play.mockClear();
 });
@@ -118,7 +120,7 @@ describe('ChatComposer drafts', () => {
     cleanup();
     render(<Harness />);
     enter();
-    expect(onSend).toHaveBeenCalledWith('half typed', undefined, undefined);
+    expect(send).toHaveBeenCalledWith('half typed', { to: undefined, replyTo: undefined, image: undefined });
     cleanup();
     render(<Harness />);
     expect(input().value).toBe('');
@@ -164,12 +166,12 @@ describe('ChatComposer reply', () => {
     expect(document.querySelector('.chat-composer__reply')).toBeNull();
     type('plain');
     enter();
-    expect(onSend).toHaveBeenLastCalledWith('plain', undefined, undefined);
+    expect(send).toHaveBeenLastCalledWith('plain', { to: undefined, replyTo: undefined, image: undefined });
     rerender(<Harness reply={replyM1} />);
     expect(document.querySelector('.chat-composer__reply')).not.toBeNull();
     type('answer');
     enter();
-    expect(onSend).toHaveBeenLastCalledWith('answer', 'm1', undefined);
+    expect(send).toHaveBeenLastCalledWith('answer', { to: undefined, replyTo: 'm1', image: undefined });
   });
 
   it('Escape and the cancel button clear the stored reply', () => {
@@ -190,7 +192,7 @@ describe('ChatComposer images', () => {
     await stageImage();
     type('look');
     enter();
-    expect(onSend).toHaveBeenCalledWith('look', 'm1', staged);
+    expect(send).toHaveBeenCalledWith('look', { to: undefined, replyTo: 'm1', image: staged });
     expect(readDraft('k1')).toEqual({ text: '', replyToId: null, attachments: [] });
     expect(document.querySelector('.chat-attachments')).toBeNull();
     expect(input().value).toBe('');
@@ -202,7 +204,7 @@ describe('ChatComposer images', () => {
     type('/status brb');
     enter();
     expect(readSetting('customStatusText')).toBe('brb');
-    expect(onSend).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
     expect(input().value).toBe('');
     expect(document.querySelectorAll('.chat-attachments__chip')).toHaveLength(1);
   });
@@ -212,7 +214,7 @@ describe('ChatComposer images', () => {
     await stageImage();
     type('/w Ada ');
     enter();
-    expect(onWhisper).toHaveBeenCalledWith(['u-ada'], '', undefined, staged);
+    expect(send).toHaveBeenCalledWith('', { to: ['u-ada'], replyTo: undefined, image: staged });
     expect(lastTo).toEqual(['u-ada']);
     expect(document.querySelector('.chat-attachments')).toBeNull();
   });
@@ -222,8 +224,8 @@ describe('ChatComposer images', () => {
     await stageImage();
     type('/roll d6');
     enter();
-    expect(onSend.mock.calls[0]![0]).toMatch(/^🎲 rolled 1d6: \d+$/);
-    expect(onSend.mock.calls[0]![2]).toBe(staged);
+    expect(send.mock.calls[0]![0]).toMatch(/^🎲 rolled 1d6: \d+$/);
+    expect(send.mock.calls[0]![1]).toMatchObject({ image: staged });
   });
 });
 
@@ -233,8 +235,7 @@ describe('ChatComposer whispers', () => {
     expect(document.querySelector('.whisper-to')).toBeNull();
     type('hi');
     enter();
-    expect(onSend).toHaveBeenCalledWith('hi', undefined, undefined);
-    expect(onWhisper).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith('hi', { to: undefined, replyTo: undefined, image: undefined });
   });
 
   it('picking a /w name by Enter adds the chip and strips the text', () => {
@@ -264,16 +265,28 @@ describe('ChatComposer whispers', () => {
     render(<Harness />);
     type('/w Ada hello there');
     enter();
-    expect(onWhisper).toHaveBeenCalledWith(['u-ada'], 'hello there', undefined, undefined);
-    expect(onSend).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith('hello there', { to: ['u-ada'], replyTo: undefined, image: undefined });
+    expect(send).toHaveBeenCalledTimes(1);
     expect(lastTo).toEqual(['u-ada']);
+  });
+
+  it('sends with `to` while recipients are set, and without it once cleared', () => {
+    render(<Harness initial={['u-ada', 'u-bo']} />);
+    type('secret');
+    enter();
+    expect(send).toHaveBeenLastCalledWith('secret', { to: ['u-ada', 'u-bo'], replyTo: undefined, image: undefined });
+    type('');
+    escape();
+    type('open');
+    enter();
+    expect(send).toHaveBeenLastCalledWith('open', { to: undefined, replyTo: undefined, image: undefined });
   });
 
   it('a command that keeps leaves the draft and sends nothing', () => {
     render(<Harness />);
     type('/w Cy hello');
     enter();
-    expect(onWhisper).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
     expect(input().value).toBe('/w Cy hello');
     expect(lastTo).toEqual([]);
   });
@@ -284,8 +297,8 @@ describe('ChatComposer whispers', () => {
     enter();
     type('two');
     enter();
-    expect(onWhisper).toHaveBeenNthCalledWith(1, ['u-ada'], 'one', undefined, undefined);
-    expect(onWhisper).toHaveBeenNthCalledWith(2, ['u-ada'], 'two', undefined, undefined);
+    expect(send).toHaveBeenNthCalledWith(1, 'one', { to: ['u-ada'], replyTo: undefined, image: undefined });
+    expect(send).toHaveBeenNthCalledWith(2, 'two', { to: ['u-ada'], replyTo: undefined, image: undefined });
     expect(lastTo).toEqual(['u-ada']);
   });
 
@@ -293,9 +306,8 @@ describe('ChatComposer whispers', () => {
     render(<Harness initial={['u-ada']} />);
     type('/roll ');
     enter();
-    expect(onSend).not.toHaveBeenCalled();
-    expect(onWhisper.mock.calls[0]![0]).toEqual(['u-ada']);
-    expect(onWhisper.mock.calls[0]![1]).toMatch(/^🎲 rolled 1d20: \d+$/);
+    expect(send.mock.calls[0]![1]).toMatchObject({ to: ['u-ada'] });
+    expect(send.mock.calls[0]![0]).toMatch(/^🎲 rolled 1d20: \d+$/);
   });
 
   it('Backspace in an empty input drops the last chip, and Esc clears them all', () => {
@@ -465,7 +477,7 @@ describe('ChatComposer picker', () => {
     settle();
     escape();
     enter();
-    expect(onSend).toHaveBeenCalledWith('/m', undefined, undefined);
+    expect(send).toHaveBeenCalledWith('/m', { to: undefined, replyTo: undefined, image: undefined });
   });
 
   it('blur closes it', () => {
@@ -541,8 +553,8 @@ describe('ChatComposer commands', () => {
     render(<Harness />);
     type('/roll 2d6');
     enter();
-    expect(onSend).toHaveBeenCalledTimes(1);
-    expect(onSend.mock.calls[0]![0]).toMatch(/^🎲 rolled 2d6: \d+ \+ \d+ = \d+$/);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toMatch(/^🎲 rolled 2d6: \d+ \+ \d+ = \d+$/);
     expect(input().value).toBe('');
   });
 
@@ -550,7 +562,7 @@ describe('ChatComposer commands', () => {
     render(<Harness />);
     type('/roll abc');
     enter();
-    expect(onSend).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
     expect(input().value).toBe('/roll abc');
   });
 
@@ -558,14 +570,13 @@ describe('ChatComposer commands', () => {
     render(<Harness />);
     type('/me ');
     enter();
-    expect(onSend).not.toHaveBeenCalled();
-    expect(onWhisper).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('a command whose capability is absent goes out as plain text', () => {
     render(<Harness />);
     type('/sb hi');
     enter();
-    expect(onSend).toHaveBeenCalledWith('/sb hi', undefined, undefined);
+    expect(send).toHaveBeenCalledWith('/sb hi', { to: undefined, replyTo: undefined, image: undefined });
   });
 });

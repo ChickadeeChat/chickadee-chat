@@ -363,7 +363,7 @@ describe('chat: images', () => {
   it('serves only images it posted, and only while they are in the log', async () => {
     const { result } = mount();
     await arrive({ image: { ...IMAGE, hash: 'b'.repeat(64) } });
-    act(() => result.current.sendChat('', undefined, IMAGE));
+    act(() => result.current.sendChat('room', '', undefined, IMAGE));
     await flush();
     expect([...images.args!.ownImages.keys()]).toEqual([IMAGE.hash]);
     act(() => result.current.deleteLocal(result.current.room.messages[1].id));
@@ -374,7 +374,7 @@ describe('chat: images', () => {
 describe('chat: our own messages', () => {
   it('echoes a message at once and sends it under the same id', async () => {
     const { result } = mount();
-    act(() => result.current.sendChat('  hello  ', 'm0'));
+    act(() => result.current.sendChat('room', '  hello  ', 'm0'));
     const [echo] = result.current.room.messages;
     expect(echo).toEqual(expect.objectContaining({ userId: ME, senderName: 'Me', text: 'hello', self: true, replyTo: 'm0' }));
     expect(speakChat).toHaveBeenCalledWith(echo);
@@ -389,8 +389,8 @@ describe('chat: our own messages', () => {
 
   it('sends an image-only post, and nothing for an empty one', async () => {
     const { result } = mount();
-    act(() => result.current.sendChat('   '));
-    act(() => result.current.sendChat('', undefined, IMAGE));
+    act(() => result.current.sendChat('room', '   '));
+    act(() => result.current.sendChat('room', '', undefined, IMAGE));
     await flush();
     expect(result.current.room.messages).toEqual([expect.objectContaining({ text: '', image: IMAGE })]);
     expect(signaling.send).toHaveBeenCalledTimes(1);
@@ -467,7 +467,7 @@ describe('chat: the Space channel', () => {
     await arrive({ mid: 's1', scope: 'space' });
     rerender({ spaceChatOff: true });
     expect(result.current).toMatchObject({ channel: 'room', unread: 0 });
-    act(() => result.current.sendChat('hello'));
+    act(() => result.current.sendChat('room', 'hello'));
     await flush();
     expect(signaling.send).toHaveBeenCalledWith(expect.not.objectContaining({ scope: 'space' }));
     rerender({ spaceChatOff: false });
@@ -485,7 +485,7 @@ describe('chat: the Space channel', () => {
   it('sends and echoes on the channel on screen', async () => {
     const { result } = mount();
     act(() => result.current.setChannel('space'));
-    act(() => result.current.sendChat('hello'));
+    act(() => result.current.sendChat('space', 'hello'));
     expect(result.current.space.messages).toHaveLength(1);
     expect(result.current.room.messages).toEqual([]);
     await flush();
@@ -760,12 +760,16 @@ describe('chat: whispers', () => {
     expect(result.current.whispers.reveal).toBeNull();
   });
 
-  it('never sends a room line from the Whispers tab', async () => {
+  it('sends on the channel it is given, whatever tab is shown', async () => {
     const { result } = mount();
     act(() => result.current.setChannel('whispers'));
-    act(() => result.current.sendChat('oops'));
+    act(() => result.current.sendChat('space', 'to all'));
+    act(() => result.current.sendChat('room', 'to room'));
     await flush();
-    expect(signaling.send).not.toHaveBeenCalled();
+    expect(result.current.space.messages.map((m) => m.text)).toEqual(['to all']);
+    expect(result.current.room.messages.map((m) => m.text)).toEqual(['to room']);
+    expect(signaling.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'chat', scope: 'space' }));
+    expect(signaling.send).toHaveBeenCalledWith(expect.not.objectContaining({ scope: 'space' }));
   });
 
   it('shows no preview where the room has chat off', async () => {
@@ -890,7 +894,7 @@ describe('chat: encryption', () => {
 
     it('sends nothing and echoes nothing', async () => {
       const { result } = mount();
-      act(() => result.current.sendChat('hello'));
+      act(() => result.current.sendChat('room', 'hello'));
       await flush();
       expect(result.current.room.messages).toEqual([]);
       expect(signaling.send).not.toHaveBeenCalled();

@@ -66,7 +66,7 @@ export interface Chat {
   /** Every channel's unread, whispers included, for the title-bar badge. */
   unread: number;
   /** Sends on the channel on screen. */
-  sendChat: (text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  sendChat: (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => void;
   react: (emoji: string) => void;
   /** Drop one message from this device's view only (no protocol message exists). */
   deleteLocal: (id: string) => void;
@@ -313,12 +313,11 @@ export function useChat({
   }, [subscribe, spawnFloat, queueFromMessage, land, merge]);
 
   const sendChat = useCallback(
-    (text: string, replyTo?: string, image?: ChatImageMeta) => {
+    (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => {
       const trimmed = text.trim();
       // An image-only post has no text, so emptiness alone is no longer a drop.
-      // Never from the Whispers tab, whose composer sends with `whispers.send`: this would post it openly.
-      if ((!trimmed && !image) || channelRef.current === 'whispers') return;
-      const space = channelRef.current === 'space';
+      if (!trimmed && !image) return;
+      const space = channel === 'space';
       const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
       const message = ownMessage(crypto.randomUUID(), userIdRef.current, nameRef.current, body, Date.now());
       // The composer is disabled without a key; nothing else can send a line the Space could read.
