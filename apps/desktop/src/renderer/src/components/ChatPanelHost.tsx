@@ -172,12 +172,12 @@ export function ChatPanelHost({
       ownerUserId={ownerUserId}
       tabs={[
         ...(!room || !space.spaceChatOff
-          ? [{ value: 'space' as const, label: space.name, icon: <Galaxy size={12} />, unread: chat.space.unread > 0 }]
+          ? [{ value: 'space' as const, label: space.name, icon: <Galaxy size={16} />, unread: chat.space.unread > 0 }]
           : []),
         ...(room
-          ? [{ value: 'room' as const, label: room.label, icon: <RoomIcon name={room.icon} size={12} />, unread: chat.room.unread > 0 }]
+          ? [{ value: 'room' as const, label: room.label, icon: <RoomIcon name={room.icon} size={16} />, unread: chat.room.unread > 0 }]
           : []),
-        { value: 'whispers' as const, label: 'Whispers', icon: <Mouth size={12} />, unread: false, count: chat.whispers.unread },
+        { value: 'whispers' as const, label: 'Whispers', icon: <Mouth size={16} />, unread: false, count: chat.whispers.unread },
       ]}
       channel={chat.channel}
       onChannel={chat.setChannel}

@@ -47,7 +47,7 @@ interface ChatPanelProps {
   /** Stable userId of the Space Owner (gold crown), or null. */
   ownerUserId?: string | null;
   /** Given only in a room, where the Space channel sits beside the room's. */
-  /** `icon` is a 12px glyph drawn before the label, and alone on a narrow tab. */
+  /** `icon` is a 16px glyph drawn before the label, and alone on a narrow tab. */
   /** `count` is a numeric badge, for what the dot cannot say (Whispers). */
   tabs?: { value: ChatChannel; label: string; icon?: React.ReactNode; unread: boolean; count?: number }[];
   channel?: ChatChannel;
