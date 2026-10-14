@@ -145,7 +145,8 @@ export function ChatComposer({
   // Closed on mount like a fresh field; any edit or caret move reopens it.
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState(true);
-  const picker = dismissed ? null : (commandPicker(input, ctx) ?? mentionPicker(input, caret, memberNames, mentionColor));
+  const found = dismissed ? null : (commandPicker(input, ctx) ?? mentionPicker(input, caret, memberNames, mentionColor));
+  const picker = found && found.chips.length > 0 ? found : null;
   // The shade belongs to one text: any edit starts it over on the first chip.
   const [shade, setShade] = useState({ text: '', index: 0 });
   const shadeIndex = shade.text === input ? shade.index : 0;

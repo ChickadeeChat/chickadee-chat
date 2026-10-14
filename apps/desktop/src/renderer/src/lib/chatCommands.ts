@@ -138,11 +138,9 @@ function commandChip(c: ChatCommand, text: string, ctx: CommandContext): PickerC
   };
 }
 
-/** The picker a draft opens (`/w`, `/sb`, `/react`, a bare `/status `, or `/` + a partial command), or null. */
+/** The picker a draft opens (`/w`, `/sb`, `/react`, a bare `/status `, or `/` + a partial command), or null when it is none of these. A command draft with nothing to list keeps its empty picker, so no `@` picker opens under it. */
 export function commandPicker(text: string, ctx: CommandContext): Picker | null {
   const { whisper, soundboard, react } = ctx;
-  const done = (list: PickerChip[], label: string, people?: boolean): Picker | null =>
-    list.length > 0 ? { label, people, chips: list } : null;
 
   const wc = whisper && parseWhisperCommand(text);
   if (whisper && wc?.kind === 'w') {
@@ -157,7 +155,7 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
         },
       }),
     );
-    return done(chips, 'Whisper to', true);
+    return { label: 'Whisper to', people: true, chips };
   }
 
   const sb = soundboard && SB.exec(text);
@@ -179,7 +177,7 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
         };
       },
     );
-    return done(chips, 'Soundboard');
+    return { label: 'Soundboard', chips };
   }
 
   const rc = react && REACT.exec(text);
@@ -194,7 +192,7 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
         },
       }),
     );
-    return done(chips, 'Reactions');
+    return { label: 'Reactions', chips };
   }
 
   if (STATUS.exec(text)?.[1] === '') {
@@ -213,14 +211,14 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
         },
       }),
     );
-    return done(chips, 'Status');
+    return { label: 'Status', chips };
   }
 
   const partial = PARTIAL.exec(text);
   if (!partial) return null;
   const token = partial[1]!.toLowerCase();
   const chips = COMMANDS.filter((c) => (!c.available || c.available(ctx)) && c.name.startsWith(token)).map((c) => commandChip(c, text, ctx));
-  return done(chips, 'Commands');
+  return chips.length > 0 ? { label: 'Commands', chips } : null;
 }
 
 /** What Enter does with a trimmed draft that is a command; null when it is not one and goes out as typed. */

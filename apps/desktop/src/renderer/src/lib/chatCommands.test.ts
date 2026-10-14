@@ -161,7 +161,8 @@ describe('/w', () => {
     expect(picker.chips.map((c) => c.color)).toEqual(candidates.filter((c) => c.reachable).map((c) => c.color));
     expect(labels('/w')).toEqual(['Ada', 'Bo', 'Di']);
     expect(labels('/w b')).toEqual(['Bo']);
-    expect(keys('/w zzz')).toBeNull();
+    expect(keys('/w zzz')).toEqual([]);
+    expect(keys('/w @x')).toEqual([]);
   });
 
   it('offers only the room when roomOnly', () => {
@@ -295,7 +296,7 @@ describe('/sb', () => {
   it('an unmatched /sb keeps, and without the soundboard it is plain text', () => {
     expect(submitCommand('/sb zzz', ctxOf())).toBe('keep');
     expect(submitCommand('/sb', ctxOf())).toBe('keep');
-    expect(keys('/sb zzz')).toBeNull();
+    expect(keys('/sb zzz')).toEqual([]);
     expect(submitCommand('/sb hi', ctxOf({ soundboard: false }))).toBeNull();
     expect(keys('/sb', ctxOf({ soundboard: false }))).toBeNull();
   });
@@ -327,7 +328,7 @@ describe('/react', () => {
   });
 
   it('an unmatched query keeps on submit, and without the capability it is plain text', () => {
-    expect(keys('/react qqqqzzzz')).toBeNull();
+    expect(keys('/react qqqqzzzz')).toEqual([]);
     expect(submitCommand('/react qqqqzzzz', ctxOf())).toBe('keep');
     expect(submitCommand('/react hi', ctxOf({ react: false }))).toBeNull();
     expect(keys('/react ', ctxOf({ react: false }))).toBeNull();
@@ -336,7 +337,7 @@ describe('/react', () => {
 
 describe('/status', () => {
   it('lists nothing until there is something to list', () => {
-    expect(keys('/status ')).toBeNull();
+    expect(keys('/status ')).toEqual([]);
     expect(keys('/status x')).toBeNull();
   });
 
@@ -350,7 +351,7 @@ describe('/status', () => {
 
   it('lists no recents while remembering is off', () => {
     writeSettings({ rememberRecentStatuses: false, recentCustomStatuses: [{ emoji: '', text: 'brb' }] });
-    expect(keys('/status ')).toBeNull();
+    expect(keys('/status ')).toEqual([]);
   });
 
   it('picking applies the status, or clears, and clears the draft', () => {
