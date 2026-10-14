@@ -1,7 +1,7 @@
 /**
  * Custom-status helpers: the pure expiry/recents math. No DOM, no refs —
  * everything here takes plain values so it stays unit-testable (same split as
- * `stageSelection`/`presenceEvents`).
+ * `stage`/`presenceEvents`).
  */
 import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
 

@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import type { StageHolder } from '../hooks/useStage';
+import type { StageView } from '../lib/stage';
+import { Stage } from './Stage';
+
+const joinVideo = vi.hoisted(() => vi.fn());
+vi.mock('../lib/videoSubscriptions', () => ({ joinVideo, leaveVideo: vi.fn() }));
+vi.mock('./ScreenView', () => ({
+  ScreenView: (props: { displayName: string; kind: string }) => (
+    <span data-testid="screen-view">{props.displayName}:{props.kind}</span>
+  ),
+}));
+
+const holder: StageHolder = { self: false, peerId: 'p1', userId: 'u1', name: 'Ada', avatarUrl: null, color: '#ff6700' };
+const view = (show: StageView['show'], kind: StageView['kind'] = 'screen'): StageView => ({
+  self: false,
+  peerId: 'p1',
+  userId: 'u1',
+  kind,
+  show,
+});
+
+const renderStage = (v: StageView) =>
+  render(
+    <Stage
+      view={v}
+      stream={null}
+      holder={holder}
+      fillScreen={false}
+      onToggleFillScreen={vi.fn()}
+      screenAudioLevel={1}
+      onScreenAudioVolumeChange={vi.fn()}
+      onToggleScreenAudioMute={vi.fn()}
+      selfMuted={false}
+      selfDeafened={false}
+      windowVisible
+      onTakeOffStage={vi.fn()}
+      watcherNames={[]}
+    />,
+  );
+
+afterEach(() => {
+  cleanup();
+  joinVideo.mockClear();
+});
+
+describe('Stage', () => {
+  it('waiting names what it waits for and offers no button', () => {
+    const { container, rerender } = renderStage(view('waiting'));
+    expect(container.textContent).toContain("Connecting to Ada's screen…");
+    expect(container.querySelector('button')).toBeNull();
+
+    rerender(
+      <Stage
+        view={view('waiting', 'camera')}
+        stream={null}
+        holder={holder}
+        fillScreen={false}
+        onToggleFillScreen={vi.fn()}
+        screenAudioLevel={1}
+        onScreenAudioVolumeChange={vi.fn()}
+        onToggleScreenAudioMute={vi.fn()}
+        selfMuted={false}
+        selfDeafened={false}
+        windowVisible
+        onTakeOffStage={vi.fn()}
+        watcherNames={[]}
+      />,
+    );
+    expect(container.textContent).toContain("Connecting to Ada's camera…");
+  });
+
+  it('watch offers a Watch button that joins the holder', () => {
+    const { container } = renderStage(view('watch'));
+    expect(container.textContent).toContain('Ada is streaming');
+    container.querySelector('button')?.click();
+    expect(joinVideo).toHaveBeenCalledWith('u1');
+  });
+
+  it('stream renders the ScreenView', () => {
+    const { getByTestId, container } = renderStage(view('stream', 'camera'));
+    expect(getByTestId('screen-view').textContent).toBe('Ada:camera');
+    expect(container.querySelector('.stage__placeholder')).toBeNull();
+  });
+});

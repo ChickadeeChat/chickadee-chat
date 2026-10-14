@@ -1,11 +1,42 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, cleanup, act } from '@testing-library/react';
+import type { Peer } from '@chickadee/shared';
+import { resetPresence, writePresence } from '../../lib/presence';
+import { readSetting, writeSetting } from '../../lib/settings';
+import { leaveVideo, readVideoSubscriptions } from '../../lib/videoSubscriptions';
 import { SidebarLive } from './SidebarLive';
 
+const alice = {
+  id: 'a',
+  userId: 'user-a',
+  displayName: 'Alice',
+  muted: false,
+  speaking: false,
+  cameraOn: false,
+  screenStreamId: null,
+  deafened: false,
+} as Peer;
+
+function holdStage(holderId: string | null): void {
+  act(() =>
+    writePresence((s) => ({
+      ...s,
+      selfId: 'me',
+      peers: [alice],
+      spotlightHolderId: holderId,
+      spotlightKind: holderId ? 'screen' : null,
+    })),
+  );
+}
+
 describe('SidebarLive', () => {
+  beforeEach(() => {
+    resetPresence();
+  });
   afterEach(() => {
     cleanup();
+    leaveVideo('user-a');
   });
 
   const baseProps = {
@@ -13,10 +44,6 @@ describe('SidebarLive', () => {
     selfCamera: false,
     onStopScreen: vi.fn(),
     onStopCamera: vi.fn(),
-    stageName: '',
-    stageAvatarUrl: null,
-    stageColor: '#ff6700',
-    onWatch: vi.fn(),
   };
 
   it('renders nothing when nothing is live', () => {
@@ -47,23 +74,28 @@ describe('SidebarLive', () => {
     expect(onStopCamera).toHaveBeenCalledTimes(1);
   });
 
-  it('offers a peer holding the stage as one watch row', () => {
-    const onWatch = vi.fn();
-    const { container } = render(
-      <SidebarLive {...baseProps} stageName="Alice" onWatch={onWatch} />,
-    );
+  it('offers a peer holding the stage as one watch row that subscribes and leaves the dock', () => {
+    holdStage('a');
+    writeSetting('compactMode', true);
+    const { container } = render(<SidebarLive {...baseProps} />);
     const row = container.querySelector<HTMLButtonElement>('.live-row--watch');
     expect(row?.textContent).toContain('Alice is streaming');
     expect(container.querySelector('.live-row--stop')).toBeNull();
 
-    row?.click();
-    expect(onWatch).toHaveBeenCalledTimes(1);
+    act(() => row?.click());
+    expect(readVideoSubscriptions()).toContain('user-a');
+    expect(readSetting('compactMode')).toBe(false);
+  });
+
+  it('offers no watch row when we hold the stage ourselves', () => {
+    holdStage('me');
+    const { container } = render(<SidebarLive {...baseProps} />);
+    expect(container.firstChild).toBeNull();
   });
 
   it('shows both rows when we share while a peer holds the stage', () => {
-    const { container } = render(
-      <SidebarLive {...baseProps} selfScreen={true} stageName="Alice" />,
-    );
+    holdStage('a');
+    const { container } = render(<SidebarLive {...baseProps} selfScreen={true} />);
     expect(container.querySelector('.live-row--stop')).not.toBeNull();
     expect(container.querySelector('.live-row--watch')).not.toBeNull();
   });

@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Eye, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
+import { Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
 import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
@@ -15,10 +15,9 @@ import { leaveRoom } from './lib/currentRoom';
 import { deleteSpace, setSpaceSwitch } from './lib/spaces';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
-import { stageWatcherNames } from './webrtc/meshLogic';
+import { useStageHolder, useStageView } from './hooks/useStage';
 import { useChat } from './hooks/useChat';
 import { showToast } from './lib/toasts';
-import { initialOf } from './lib/initialOf';
 import { Toasts } from './components/Toasts';
 import { useFloatParticles } from './hooks/useFloatParticles';
 import { useSpacePresence } from './hooks/useSpacePresence';
@@ -37,7 +36,7 @@ import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { usePresence } from './hooks/usePresence';
-import { sameFields, sameMembers, samePresenceList, selectMembers } from './lib/presence';
+import { sameMembers, samePresenceList, selectMembers } from './lib/presence';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { usePeerVolumes, usePeerScreenVolumes } from './hooks/usePeerVolumes';
@@ -51,8 +50,7 @@ import { useFillScreen } from './hooks/useFillScreen';
 import { useVideoOptIn, useVideoSubscriptions } from './hooks/useVideoSubscriptions';
 import { joinVideo, leaveVideo } from './lib/videoSubscriptions';
 import { isTextEntryTarget } from './lib/soundboardPositions';
-import { selectStage } from './lib/stageSelection';
-import { DEFAULT_UI_ACCENT, contrastInk, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
+import { DEFAULT_UI_ACCENT, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
 import { isPanelShown, setOverlayWidth, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
@@ -63,7 +61,7 @@ import { TitleBar } from './components/TitleBar';
 import { ControlBar } from './components/ControlBar';
 import { ParticipantTile } from './components/ParticipantTile';
 import { PeerTile } from './components/PeerTile';
-import { ScreenView } from './components/ScreenView';
+import { Stage } from './components/Stage';
 import { ChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
@@ -134,7 +132,6 @@ export function App(): React.JSX.Element {
   const signaling = useSignaling();
   // Presence by slice: none of these moves on a speaking edge.
   const status = usePresence((s) => s.status);
-  const selfId = usePresence((s) => s.selfId);
   const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const spotlightKind = usePresence((s) => s.spotlightKind);
   const moderatorId = usePresence((s) => s.moderatorId);
@@ -151,18 +148,7 @@ export function App(): React.JSX.Element {
   // Our effective accent color: the chosen one, else a deterministic hash of our userId —
   // the same rule every peer applies to us, so self and remote views always agree.
   const selfColor = resolveAccentColor(localAccentColor, userId);
-  // Which peers are watching OUR stage stream (their subscriptions include us) —
-  // the count drives the adaptive upload budget for the high-quality stage
-  // encoding; the names feed the "who's watching" display on the stage itself.
-  const selfWatcherNames = usePresence(
-    (s) => stageWatcherNames(s.peers, userId),
-    samePresenceList,
-  );
-  const selfWatcherCount = selfWatcherNames.length;
-  // Which of our streams (if any) currently holds the room stage, per the
-  // server-authoritative spotlight — 'stage' encoding for that kind, thumbnails else.
-  const myStageKind: 'screen' | 'camera' | null =
-    spotlightHolderId != null && spotlightHolderId === selfId ? spotlightKind : null;
+  const stageHolder = useStageHolder();
   // Custom cue sounds play whether or not Settings ever opens.
   useEffect(loadCustomSfx, []);
   const onLinkHealthChange = useCallback((_peerId: string, health: 'ok' | 'recovering' | 'failed') => {
@@ -176,8 +162,8 @@ export function App(): React.JSX.Element {
   const openSettings = (tab: TabId): void => setSettingsTarget(tab);
   const mesh = usePeerMesh(signaling, {
     iceServers,
-    stageKind: myStageKind,
-    stageWatcherCount: selfWatcherCount,
+    stageKind: stageHolder.myStageKind,
+    stageWatcherCount: stageHolder.watcherNames.length,
     userId,
     onHealthChange: onLinkHealthChange,
     keepMic: settingsOpen,
@@ -196,7 +182,7 @@ export function App(): React.JSX.Element {
   // the same dialog off `onboardingNeeded` instead.
   const [spaceSetup, setSpaceSetup] = useState<'create' | 'join' | null>(null);
 
-  const [compactMode, setCompactMode] = useSetting('compactMode');
+  const [compactMode] = useSetting('compactMode');
   useVideoOptIn(signaling.setMirror);
   const videoSubscriptions = useVideoSubscriptions();
   const [createOpen, setCreateOpen] = useState(false);
@@ -637,9 +623,9 @@ export function App(): React.JSX.Element {
         deafened={deafened}
         avatarUrl={localAvatarUrl}
         screenSharing={mesh.sharingScreen}
-        onStage={myStageKind}
+        onStage={stageHolder.myStageKind}
         windowVisible={mediaVisible}
-        showSpotlightButton={mesh.cameraEnabled && myStageKind == null}
+        showSpotlightButton={mesh.cameraEnabled && stageHolder.myStageKind == null}
         onSpotlight={spotlightCamera}
         role={amOwner ? 'owner' : amModerator ? 'moderator' : null}
         statusEmoji={customStatus?.emoji ?? ''}
@@ -673,57 +659,9 @@ export function App(): React.JSX.Element {
     </>
   );
 
-  // At most ONE large tile per room. The decision (who's on stage, whether we've
-  // opted in, which stream kind) is the pure, unit-tested selectStage; here we
-  // only resolve ids back to the live Peer/MediaStream objects. Null source →
-  // large "Watch" placeholder.
-  const stageSel = selectStage({
-    myStageKind,
-    spotlightHolderId,
-    spotlightKind,
-    peers: members,
-    subscribedUserIds: videoSubscriptions,
-  });
-  const isSelfStage = stageSel.isSelfStage;
-  const theater = stageSel.theater;
-  // Only what the stage shows, field by field: the holder's whole Peer changes
-  // on each of their own speaking edges.
-  const stagePeer = usePresence((s) => {
-    const p = s.peers.find((q) => q.id === stageSel.stagePeerId);
-    return p
-      ? { id: p.id, userId: p.userId, displayName: p.displayName, avatarDataUrl: p.avatarDataUrl ?? null, accentColor: p.accentColor }
-      : null;
-  }, sameFields);
-  const stagePlaceholderColor = stagePeer ? resolveAccentColor(stagePeer.accentColor, stagePeer.userId) : selfColor;
-  const stageStream: MediaStream | null =
-    stageSel.stageSource === 'local-screen'
-      ? mesh.localScreenStream
-      : stageSel.stageSource === 'local-camera'
-        ? mesh.localCameraStream
-        : stageSel.stageSource === 'remote-screen'
-          ? (stagePeer ? mesh.remote[stagePeer.id]?.screenStream ?? null : null)
-          : stageSel.stageSource === 'remote-camera'
-            ? (stagePeer ? mesh.remote[stagePeer.id]?.cameraStream ?? null : null)
-            : null;
-  const stageName = isSelfStage ? displayName : stagePeer?.displayName ?? '';
-  const stageUserId = stagePeer?.userId;
-  const stageAvatarUrl = isSelfStage ? localAvatarUrl : stagePeer?.avatarDataUrl ?? null;
-  // Screen-share audio gain, independent of voice volume — only meaningful for a
-  // remote peer's screen (a spotlighted camera has no separate audio track).
-  const isRemoteScreenStage = !isSelfStage && stageSel.stageSource === 'remote-screen';
-  const stageScreenAudioLevel = stagePeer ? screenVolumes[stagePeer.id] ?? 1 : 1;
-
-  // Watch from the compact dock. Leaving compact is not a convenience here: the
-  // dock broadcasts wantsVideo:false, so senders pause our video while docked
-  // and there is nothing to render until we're out.
-  const watchStage = useCallback(() => {
-    if (stageUserId) joinVideo(stageUserId);
-    setCompactMode(false);
-  }, [stageUserId, setCompactMode]);
-
-  const fillScreenAvailable = theater && stageStream != null;
+  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder, mesh);
   const fillScreenState = useFillScreen({
-    active: fillScreenAvailable && !compactMode,
+    active: stageView != null && stageView.show !== 'watch' && !compactMode,
     escapeReserved,
   });
 
@@ -930,10 +868,6 @@ export function App(): React.JSX.Element {
                   selfCamera={mesh.cameraEnabled}
                   onStopScreen={mesh.stopScreenShare}
                   onStopCamera={mesh.toggleCamera}
-                  stageName={stagePeer ? stageName : ''}
-                  stageAvatarUrl={stagePeer ? stageAvatarUrl : null}
-                  stageColor={stagePlaceholderColor}
-                  onWatch={watchStage}
                 />
               </>
             ) : null
@@ -944,50 +878,22 @@ export function App(): React.JSX.Element {
           {inRoom ? (
             <RoomLayout
               stage={
-                theater ? (
-                  <>
-                    {stageStream ? (
-                      <ScreenView
-                        key={`stage-${spotlightHolderId}`}
-                        displayName={stageName}
-                        color={stagePlaceholderColor}
-                        isSelf={isSelfStage}
-                        kind={spotlightKind ?? 'screen'}
-                        stream={stageStream}
-                        windowVisible={mediaVisible}
-                        watcherNames={isSelfStage ? selfWatcherNames : undefined}
-                        screenAudioLevel={isRemoteScreenStage ? stageScreenAudioLevel : undefined}
-                        onScreenAudioVolumeChange={
-                          isRemoteScreenStage && stagePeer
-                            ? (v) => handleScreenVolumeChange(stagePeer.id, v)
-                            : undefined
-                        }
-                        onToggleScreenAudioMute={
-                          isRemoteScreenStage && stagePeer ? () => toggleScreenMute(stagePeer.id) : undefined
-                        }
-                        onLeave={!isSelfStage && stageUserId ? () => leaveVideo(stageUserId) : undefined}
-                        onTakeOffStage={stageSel.stageSource === 'local-camera' ? unspotlight : undefined}
-                        fillScreen={fillScreenState.fillScreen}
-                        onToggleFillScreen={fillScreenState.toggleFillScreen}
-                        selfMuted={!micButtonOn}
-                        selfDeafened={deafened}
-                      />
-                    ) : (
-                      <div className="screen stage__placeholder">
-                        <div className="stage__placeholder-body">
-                          <div className="avatar avatar--lg" style={stageAvatarUrl ? undefined : { background: stagePlaceholderColor, color: contrastInk(stagePlaceholderColor) }}>
-                            {stageAvatarUrl ? <img src={stageAvatarUrl} alt={stageName} /> : initialOf(stageName)}
-                          </div>
-                          <p>{stageName} is streaming</p>
-                          {stageUserId && (
-                            <button className="btn btn--primary" onClick={() => joinVideo(stageUserId)}>
-                              <Eye size={15} strokeWidth={2.5} /> Watch
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </>
+                stageView && stageHolder.holder ? (
+                  <Stage
+                    view={stageView}
+                    stream={stageStream}
+                    holder={stageHolder.holder}
+                    fillScreen={fillScreenState.fillScreen}
+                    onToggleFillScreen={fillScreenState.toggleFillScreen}
+                    screenAudioLevel={screenVolumes[stageHolder.holder.peerId] ?? 1}
+                    onScreenAudioVolumeChange={handleScreenVolumeChange}
+                    onToggleScreenAudioMute={toggleScreenMute}
+                    selfMuted={!micButtonOn}
+                    selfDeafened={deafened}
+                    windowVisible={mediaVisible}
+                    onTakeOffStage={unspotlight}
+                    watcherNames={stageHolder.watcherNames}
+                  />
                 ) : null
               }
               count={members.length + 1}

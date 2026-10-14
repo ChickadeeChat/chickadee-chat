@@ -177,6 +177,9 @@ Everyone else's webcam is a compressed thumbnail. The stage is a
 server-arbitrated single slot (claim / release / take-over), not a peer mirror:
 a losing claim is refused to the claimant alone.
 
+What the room shows of the stage is one value: its holder, its kind, and
+whether we show the stream, offer Watch, or are waiting for it.
+
 The layout follows the stage: **Voice Lounge** (no video) → **Gallery** (video,
 none spotlighted) → **Theater** (one stage tile plus a filmstrip).
 

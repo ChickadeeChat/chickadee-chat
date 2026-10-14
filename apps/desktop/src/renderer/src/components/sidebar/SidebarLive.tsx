@@ -1,5 +1,8 @@
 import { ScreenShareOff, VideoOff, Play } from 'lucide-react';
+import { useStageHolder } from '../../hooks/useStage';
 import { initialOf } from '../../lib/initialOf';
+import { writeSetting } from '../../lib/settings';
+import { joinVideo } from '../../lib/videoSubscriptions';
 
 interface SidebarLiveProps {
   /** We're screen-sharing right now. */
@@ -7,12 +10,6 @@ interface SidebarLiveProps {
   selfCamera: boolean;
   onStopScreen: () => void;
   onStopCamera: () => void;
-  /** Display name of the PEER holding the stage — '' when it's ours or free. */
-  stageName: string;
-  stageAvatarUrl?: string | null;
-  stageColor: string;
-  /** Subscribe to the stage and leave compact, in one click. */
-  onWatch: () => void;
 }
 
 function StopRow({ label, Icon, onClick }: { label: string; Icon: typeof VideoOff; onClick: () => void }): React.JSX.Element {
@@ -33,30 +30,36 @@ export function SidebarLive({
   selfCamera,
   onStopScreen,
   onStopCamera,
-  stageName,
-  stageAvatarUrl,
-  stageColor,
-  onWatch,
 }: SidebarLiveProps): React.JSX.Element | null {
-  if (!selfScreen && !selfCamera && !stageName) return null;
+  const { holder } = useStageHolder();
+  const peer = holder && !holder.self ? holder : null;
+  if (!selfScreen && !selfCamera && !peer) return null;
+
+  // Leaving the dock is not a convenience: it broadcasts wantsVideo:false, so
+  // senders pause our video and there is nothing to render until we're out.
+  const watch = (): void => {
+    if (!peer) return;
+    joinVideo(peer.userId);
+    writeSetting('compactMode', false);
+  };
 
   return (
     <div className="sidebar__live">
       {selfScreen && <StopRow label="Stop sharing screen" Icon={ScreenShareOff} onClick={onStopScreen} />}
       {selfCamera && <StopRow label="Stop sharing camera" Icon={VideoOff} onClick={onStopCamera} />}
-      {stageName && (
+      {peer && (
         <button
           className="live-row live-row--watch"
-          onClick={onWatch}
-          title={`Watch ${stageName}`}
+          onClick={watch}
+          title={`Watch ${peer.name}`}
         >
           <span
             className="avatar avatar--md"
-            style={stageAvatarUrl ? undefined : { background: stageColor }}
+            style={peer.avatarUrl ? undefined : { background: peer.color }}
           >
-            {stageAvatarUrl ? <img src={stageAvatarUrl} alt="" /> : initialOf(stageName)}
+            {peer.avatarUrl ? <img src={peer.avatarUrl} alt="" /> : initialOf(peer.name)}
           </span>
-          <span className="live-row__label">{stageName} is streaming</span>
+          <span className="live-row__label">{peer.name} is streaming</span>
           <Play className="live-row__icon" size={13} strokeWidth={2.5} fill="currentColor" />
         </button>
       )}
