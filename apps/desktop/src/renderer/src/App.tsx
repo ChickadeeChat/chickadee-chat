@@ -29,7 +29,7 @@ import { useSpaceSync } from './hooks/useSpaceSync';
 import { useControlBarMenus } from './hooks/useControlBarMenus';
 import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
-import { useProfileSync } from './hooks/useProfileSync';
+import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceGate } from './hooks/useVoiceGate';
 import { useMediaDevices } from './hooks/useMediaDevices';
@@ -49,8 +49,7 @@ import { useFillScreen } from './hooks/useFillScreen';
 import { useVideoOptIn, useVideoSubscriptions } from './hooks/useVideoSubscriptions';
 import { joinVideo, leaveVideo } from './lib/videoSubscriptions';
 import { isTextEntryTarget } from './lib/soundboardPositions';
-import { DEFAULT_UI_ACCENT, resolveAccentColor, resolveOnAccent, withAlpha } from './lib/userColors';
-import { roleOf } from './lib/roles';
+import { DEFAULT_UI_ACCENT, resolveOnAccent, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
 import { isPanelShown, setOverlayWidth, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
@@ -68,7 +67,6 @@ import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
 import { panelShown, type BentoDropAction } from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
-import type { ChatIdentity } from './lib/chatTypes';
 import { useWhisperCandidates } from './hooks/useWhisperCandidates';
 import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
@@ -135,14 +133,9 @@ export function App(): React.JSX.Element {
   const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
   const [outputDeviceId] = useSetting('outputDeviceId');
 
-  const {
-    localAvatarUrl,
-    localAccentColor,
-  } = useProfileSync({ setMirror: signaling.setMirror });
+  useProfileSync({ setMirror: signaling.setMirror });
   const userId = useMemo(() => store.getUserId(), []);
-  // Our effective accent color: the chosen one, else a deterministic hash of our userId —
-  // the same rule every peer applies to us, so self and remote views always agree.
-  const selfColor = resolveAccentColor(localAccentColor, userId);
+  const selfColor = useSelfColor();
   const stageHolder = useStageHolder();
   // Custom cue sounds play whether or not Settings ever opens.
   useEffect(loadCustomSfx, []);
@@ -335,8 +328,6 @@ export function App(): React.JSX.Element {
   }, [roomSettingsTarget, roomSettingsRoom]);
 
   const {
-    ownerUserId,
-    moderatorUserId,
     userMenu,
     setUserMenu,
     openUserMenu,
@@ -589,8 +580,6 @@ export function App(): React.JSX.Element {
   // to the sidebar. Drives the incoming-video detach so a docked user stops decoding.
   const mediaVisible = windowVisible && !compactMode;
 
-  const selfRole = roleOf(userId, ownerUserId, moderatorUserId);
-
   // Camera tiles (self + peers), reused in grid and filmstrip layouts.
   const tiles = inRoom && (
     <>
@@ -662,43 +651,6 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [escapeReserved, hasSpace, onboardingNeeded, chatEnabled]);
 
-  // Live name/color/avatar per userId, so a rename applies to old messages
-  // rather than them keeping a receive-time snapshot forever.
-  //
-  // Over every Space member (a Space message can come from the lobby or another
-  // room), keyed on a SIGNATURE of what the rows show, so a speaking edge or a
-  // status flip leaves every memoized message row alone. The avatar contributes
-  // only its LENGTH — joining a 256 KB data URL on every presence write would
-  // cost more than the re-renders it saves, and a collision is cosmetic.
-  const chatIdentityKey = useMemo(
-    () => rawUsers.map((u) => `${u.id}|${u.name}|${u.color}|${u.avatarUrl?.length ?? 0}`).join('\0'),
-    [rawUsers],
-  );
-  const chatIdentities = useMemo(() => {
-    const map = new Map<string, ChatIdentity>();
-    for (const u of rawUsers) {
-      map.set(u.id, { name: u.name, color: u.color, avatarUrl: u.avatarUrl ?? null, role: roleOf(u.id, ownerUserId, moderatorUserId) });
-    }
-    // Self is never in `peers`, but owns messages in the log.
-    map.set(userId, {
-      name: displayName,
-      color: selfColor,
-      avatarUrl: localAvatarUrl,
-      role: selfRole,
-    });
-    return map;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    chatIdentityKey,
-    userId,
-    displayName,
-    selfColor,
-    localAvatarUrl,
-    ownerUserId,
-    moderatorUserId,
-    selfRole,
-  ]);
-
   const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
   const { openThread: openChatThread } = chat;
   const whisperTo = useCallback(
@@ -720,10 +672,7 @@ export function App(): React.JSX.Element {
         return (
           <ChatPanelHost
             chat={chat}
-            chatIdentities={chatIdentities}
             whisperCandidates={whisperCandidates}
-            rawUsers={rawUsers}
-            ownerUserId={ownerUserId}
             soundboard={soundboard}
             embedded={embedded}
             onStartDrag={(e) => startBentoDrag('chat', e)}

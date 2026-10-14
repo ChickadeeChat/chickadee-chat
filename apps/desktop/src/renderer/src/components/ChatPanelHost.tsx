@@ -1,9 +1,13 @@
 import { useCallback, useMemo } from 'react';
 import { Galaxy, Mouth } from 'lucide-react';
+import type { Room } from '@chickadee/shared';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { useSetting } from '../hooks/useSetting';
 import type { Chat } from '../hooks/useChat';
-import type { SpaceUser } from '../hooks/useSpacePresence';
+import { useSpacePresence } from '../hooks/useSpacePresence';
+import { usePresence } from '../hooks/usePresence';
+import { useSelfUser } from '../hooks/useProfileSync';
+import { roleOf, selectModeratorUserId, useRole } from '../lib/roles';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { chatTarget, type ComposerSoundboard } from '../lib/chatTarget';
@@ -17,14 +21,11 @@ import { readChatClips, type ChatClip } from '../lib/soundboardChatClips';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './chat/WhispersHome';
 
 const NO_MESSAGES: ChatMessage[] = [];
+const NO_ROOMS: Room[] = [];
 
 interface ChatPanelHostProps {
   chat: Chat;
-  chatIdentities: Map<string, ChatIdentity>;
   whisperCandidates: WhisperCandidate[];
-  /** Who is online, for @-mention names. */
-  rawUsers: SpaceUser[];
-  ownerUserId: string | null;
   soundboard: Soundboard;
   embedded: boolean;
   onStartDrag: (e: React.PointerEvent) => void;
@@ -34,10 +35,7 @@ interface ChatPanelHostProps {
 /** The chat side panel, composed from the chat hook and the active Space and room. */
 export function ChatPanelHost({
   chat,
-  chatIdentities,
   whisperCandidates,
-  rawUsers,
-  ownerUserId,
   soundboard,
   embedded,
   onStartDrag,
@@ -53,6 +51,35 @@ export function ChatPanelHost({
   const space = spaces.find((s) => s.id === spaceId);
   const room = space?.rooms.find((r) => r.id === currentRoomId) ?? null;
   const roomChatOff = room?.featuresOff?.includes('chat') ?? false;
+  const ownerUserId = space?.ownerId ?? null;
+  const moderatorUserId = usePresence((s) => selectModeratorUserId(s, userId));
+  const selfRole = useRole(userId);
+  const self = useSelfUser();
+  // Every Space member, who is online for @-mentions and whose identity messages show.
+  const rawUsers = useSpacePresence(space?.rooms ?? NO_ROOMS);
+
+  // Live name/color/avatar per userId, so a rename applies to old messages
+  // rather than them keeping a receive-time snapshot forever.
+  //
+  // Over every Space member (a Space message can come from the lobby or another
+  // room), keyed on a SIGNATURE of what the rows show, so a speaking edge or a
+  // status flip leaves every memoized message row alone. The avatar contributes
+  // only its LENGTH: joining a 256 KB data URL on every presence write would
+  // cost more than the re-renders it saves, and a collision is cosmetic.
+  const chatIdentityKey = useMemo(
+    () => rawUsers.map((u) => `${u.id}|${u.name}|${u.color}|${u.avatarUrl?.length ?? 0}`).join('\0'),
+    [rawUsers],
+  );
+  const chatIdentities = useMemo(() => {
+    const map = new Map<string, ChatIdentity>();
+    for (const u of rawUsers) {
+      map.set(u.id, { name: u.name, color: u.color, avatarUrl: u.avatarUrl ?? null, role: roleOf(u.id, ownerUserId, moderatorUserId) });
+    }
+    // Self is never in `peers`, but owns messages in the log.
+    map.set(userId, { name: self.name, color: self.color, avatarUrl: self.avatarUrl, role: selfRole });
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatIdentityKey, userId, self.name, self.color, self.avatarUrl, ownerUserId, moderatorUserId, selfRole]);
 
   // Names for @-mention autocomplete: who is online on the channel shown. Self is
   // excluded — you can't ping yourself. A string key, so the array keeps its
