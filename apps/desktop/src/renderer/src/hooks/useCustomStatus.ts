@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { sanitizeCustomStatus, type CustomStatus, type PresenceStatus } from '@chickadee/shared';
+import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
 import { readSetting, writeSetting, writeSettings } from '../lib/settings';
 import type { SetMirror } from '../lib/localPeer';
 import {
@@ -9,12 +9,6 @@ import {
   resolveRecentStatuses,
 } from '../lib/customStatus';
 import { useSetting } from './useSetting';
-
-export interface CustomStatusState {
-  selfStatus: PresenceStatus;
-  applyStatus: (status: PresenceStatus) => void;
-  customStatus: CustomStatus | null;
-}
 
 /** The recents as stored, or none while remembering is off. */
 function storedRecents(): CustomStatus[] {
@@ -67,8 +61,8 @@ export function useOwnCustomStatus(): {
  * `windowFocused` is an input purely so the expiry check can re-run on focus
  * gain; see below.
  */
-export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): CustomStatusState {
-  const [selfStatus, applyStatus] = useSetting('status');
+export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): void {
+  const [selfStatus] = useSetting('status');
   const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
 
   /**
@@ -97,6 +91,4 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): C
     const timer = setTimeout(() => applyCustomStatus(null, null), customStatusExpiresAt - Date.now());
     return () => clearTimeout(timer);
   }, [customStatusExpiresAt, customStatus, windowFocused]);
-
-  return { selfStatus, applyStatus, customStatus };
 }

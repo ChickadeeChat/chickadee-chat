@@ -10,6 +10,7 @@ import type { SetMirror } from '../lib/localPeer';
 let mod: typeof import('./useCustomStatus');
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
+let useSetting: typeof import('./useSetting').useSetting;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
@@ -19,6 +20,7 @@ beforeAll(async () => {
   } as unknown as typeof window.chickadee;
   mod = await import('./useCustomStatus');
   ({ writeSetting, writeSettings } = await import('../lib/settings'));
+  ({ useSetting } = await import('./useSetting'));
 });
 
 const GAMEPAD = String.fromCodePoint(0x1f3ae);
@@ -44,19 +46,25 @@ afterEach(() => {
 });
 
 /**
- * Render App's hook beside the leaves' reader, with a spy that records each mirror
- * set as the message it goes out as, and the module writers alongside.
+ * Render App's hook beside the leaves' readers (the status setting and our custom
+ * status), with a spy that records each mirror set as the message it goes out as,
+ * and the module writers alongside.
  */
 function setup(focused = true) {
   const send = vi.fn();
   const setMirror = ((type: string, payload: object) => send({ type, ...payload })) as SetMirror;
   const { result, rerender } = renderHook(
-    ({ f }: { f: boolean }) => ({
-      ...mod.useCustomStatus(setMirror, f),
-      ...mod.useOwnCustomStatus(),
-      applyCustomStatus: mod.applyCustomStatus,
-      removeRecentStatus: mod.removeRecentStatus,
-    }),
+    ({ f }: { f: boolean }) => {
+      mod.useCustomStatus(setMirror, f);
+      const [selfStatus, applyStatus] = useSetting('status');
+      return {
+        selfStatus,
+        applyStatus,
+        ...mod.useOwnCustomStatus(),
+        applyCustomStatus: mod.applyCustomStatus,
+        removeRecentStatus: mod.removeRecentStatus,
+      };
+    },
     { initialProps: { f: focused } },
   );
   return { send, result, rerender };
