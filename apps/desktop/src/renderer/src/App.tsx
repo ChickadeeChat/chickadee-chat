@@ -46,8 +46,7 @@ import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboard } from './hooks/useSoundboard';
 import { useWindowFocus } from './hooks/useWindowFocus';
 import { useFillScreen } from './hooks/useFillScreen';
-import { useVideoOptIn, useVideoSubscriptions } from './hooks/useVideoSubscriptions';
-import { joinVideo, leaveVideo } from './lib/videoSubscriptions';
+import { useVideoOptIn } from './hooks/useVideoSubscriptions';
 import { isTextEntryTarget } from './lib/soundboardPositions';
 import { DEFAULT_UI_ACCENT, resolveOnAccent, withAlpha } from './lib/userColors';
 import { setOutputSink } from './lib/audioContext';
@@ -172,7 +171,6 @@ export function App(): React.JSX.Element {
 
   const [compactMode] = useSetting('compactMode');
   useVideoOptIn(signaling.setMirror);
-  const videoSubscriptions = useVideoSubscriptions();
   const [createOpen, setCreateOpen] = useState(false);
   const [roomSettingsTarget, setRoomSettingsTarget] = useState<string | null>(null);
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
@@ -604,12 +602,8 @@ export function App(): React.JSX.Element {
             health={media?.health ?? 'ok'}
             selfDeafened={deafened}
             windowVisible={mediaVisible}
-            subscribed={videoSubscriptions.includes(peerUserId)}
-            onJoinVideo={joinVideo}
-            onLeaveVideo={leaveVideo}
             onUserContextMenu={openUserMenu}
             arrived={arrivedUserIds.has(peerUserId)}
-            onStage={spotlightHolderId === id ? spotlightKind : null}
           />
         );
       })}

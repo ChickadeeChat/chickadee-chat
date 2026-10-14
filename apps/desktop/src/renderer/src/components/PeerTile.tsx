@@ -1,12 +1,14 @@
 import { memo } from 'react';
 import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
+import { useWatching } from '../hooks/useVideoSubscriptions';
+import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { useRole } from '../lib/roles';
 import { toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import { resolveAccentColor } from '../lib/userColors';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
-/** What App decides for a remote tile; the peer's own fields come from presence, the listener's preferences from settings. */
+/** What App decides for a remote tile; the peer's own fields and the stage come from presence, our Watch from the subscription list, the listener's preferences from settings. */
 type PeerTileProps = Omit<
   ParticipantTileProps,
   | 'displayName'
@@ -27,6 +29,10 @@ type PeerTileProps = Omit<
   | 'normalize'
   | 'soundboardMuted'
   | 'role'
+  | 'subscribed'
+  | 'onJoinVideo'
+  | 'onLeaveVideo'
+  | 'onStage'
 > & {
   peerId: string;
   /** Our own deafen, which silences every peer whatever their level. */
@@ -43,10 +49,16 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
   const [soundboardMutedUsers] = useSetting('soundboardMutedUsers');
   const level = usePeerVolume('voice', peer?.userId ?? '');
   const role = useRole(peer?.userId ?? '');
+  const subscribed = useWatching(peer?.userId ?? '');
+  const onStage = usePresence((s) => (s.spotlightHolderId === props.peerId ? s.spotlightKind : null));
   if (!peer) return null;
   return (
     <ParticipantTile
       {...props}
+      subscribed={subscribed}
+      onJoinVideo={joinVideo}
+      onLeaveVideo={leaveVideo}
+      onStage={onStage}
       volume={selfDeafened ? 0 : level}
       peerVolume={level}
       onToggleMute={() => toggleMute('voice', peer.userId)}

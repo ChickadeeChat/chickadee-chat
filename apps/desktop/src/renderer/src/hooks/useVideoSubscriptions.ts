@@ -14,6 +14,11 @@ export function useVideoSubscriptions(): readonly string[] {
   return useSyncExternalStore(subscribeVideoSubscriptions, readVideoSubscriptions);
 }
 
+/** Whether we've joined this one user's video; re-renders only when that flips. */
+export function useWatching(userId: string): boolean {
+  return useSyncExternalStore(subscribeVideoSubscriptions, () => readVideoSubscriptions().includes(userId));
+}
+
 /** Tells the room our video opt-in state and drops subscriptions to peers with nothing left to watch. */
 export function useVideoOptIn(setMirror: SetMirror): void {
   // wantsVideo is false while docked, so senders pause our subscribed video but keep its audio.

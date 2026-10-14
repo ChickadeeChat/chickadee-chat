@@ -6,6 +6,7 @@ import type { Peer, ServerMessage } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
 import { setVolume } from '../lib/peerVolumes';
 import { writeSettings } from '../lib/settings';
+import { joinVideo, keepWatchable, leaveVideo } from '../lib/videoSubscriptions';
 import { applyPresenceUpdate } from '../hooks/presenceReducer';
 import type { ParticipantTileProps } from './ParticipantTile';
 import { PeerTile } from './PeerTile';
@@ -30,6 +31,7 @@ beforeEach(() => {
   writePresence((s) => ({ ...s, peers: [peer('a'), peer('b')] }));
 });
 afterEach(() => {
+  keepWatchable([]);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -92,5 +94,28 @@ describe('PeerTile', () => {
 
     expect(commits).toEqual({ a: 1, b: 0 });
     expect(tiles.a.volume).toBe(0.25);
+  });
+
+  it('reads its own Watch and stage chip', () => {
+    const commits: Record<string, number> = { a: 0, b: 0 };
+    const onRender = (id: string): void => void (commits[id] += 1);
+    const props = { cameraStream: null, windowVisible: true, selfDeafened: false };
+    render(
+      <>
+        <Profiler id="a" onRender={onRender}><PeerTile {...props} peerId="a" /></Profiler>
+        <Profiler id="b" onRender={onRender}><PeerTile {...props} peerId="b" /></Profiler>
+      </>,
+    );
+    commits.a = 0;
+    commits.b = 0;
+
+    act(() => joinVideo('user-a'));
+    expect(commits).toEqual({ a: 1, b: 0 });
+    expect(tiles.a).toMatchObject({ subscribed: true, onJoinVideo: joinVideo, onLeaveVideo: leaveVideo });
+    expect(tiles.b.subscribed).toBe(false);
+
+    act(() => writePresence((s) => ({ ...s, spotlightHolderId: 'b', spotlightKind: 'screen' })));
+    expect(tiles.b.onStage).toBe('screen');
+    expect(tiles.a.onStage).toBeNull();
   });
 });
