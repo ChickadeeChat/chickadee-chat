@@ -309,17 +309,8 @@ describe('/react', () => {
     expect(picker.chips.map((c) => c.label)).toEqual(['👍', '❤️', '😂']);
   });
 
-  it('uses favorites when asked, and the defaults when the list is empty', () => {
-    writeSettings({ reactionsUseFavorites: true, customEmojis: ['🔥'] });
-    expect(labels('/react')).toEqual(['🔥']);
-    writeSettings({ reactionsUseFavorites: false, quickReactions: [] });
-    expect(labels('/react')!.length).toBeGreaterThan(0);
-  });
-
-  it('puts a typed emoji first, without duplicating it', () => {
+  it('lists what reactionChoices offers for the text after the name', () => {
     expect(labels('/react 🎉')![0]).toBe('🎉');
-    const out = labels('/react 🎉')!;
-    expect(new Set(out).size).toBe(out.length);
   });
 
   it('picking reacts and clears the draft', () => {

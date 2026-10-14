@@ -18,6 +18,7 @@ import { generateBadgeOverlay } from '../lib/trayIcon';
 import { onSettingChange, readSetting } from '../lib/settings';
 import { isPanelShown, subscribePanelLayout } from '../lib/panelLayout';
 import { readPresence } from '../lib/presence';
+import { REACT_COOLDOWN_MS } from '../lib/reactions';
 
 interface UseChatArgs {
   signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>;
@@ -333,8 +334,13 @@ export function useChat({
     [send, append],
   );
 
+  // Here rather than in a picker, so every way of reacting shares the limit.
+  const lastReactAt = useRef(-Infinity);
   const react = useCallback(
     (emoji: string) => {
+      const now = Date.now();
+      if (now - lastReactAt.current < REACT_COOLDOWN_MS) return;
+      lastReactAt.current = now;
       spawnFloat(emoji, 'self', 'reaction');
       send({ type: 'chat', text: emoji, reaction: true });
     },

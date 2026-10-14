@@ -1,8 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, X } from 'lucide-react';
-import { DEFAULT_QUICK_REACTIONS } from '@chickadee/shared';
 import { ChevronMenu } from './ChevronMenu';
-import { searchEmojis } from '../lib/emojiData';
+import { reactionChoices } from '../lib/reactions';
 import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
 
@@ -21,7 +20,6 @@ export function ReactionPopover({
   onMouseEnter,
   onMouseLeave,
 }: ReactionPopoverProps): React.JSX.Element {
-  const [cooldown, setCooldown] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [quickReactions] = useSetting('quickReactions');
@@ -36,26 +34,9 @@ export function ReactionPopover({
     }
   }, [isSearchOpen]);
 
-  const activeEmojis = useMemo(() => {
-    const list = reactionsUseFavorites ? customEmojis : quickReactions;
-    return list.length > 0 ? list : DEFAULT_QUICK_REACTIONS;
-  }, [reactionsUseFavorites, customEmojis, quickReactions]);
-
-  const searchResults = useMemo(
-    () => (searchQuery.trim() ? searchEmojis(searchQuery) : []),
-    [searchQuery],
-  );
-
-  const displayedEmojis = searchQuery.trim() ? searchResults : activeEmojis;
-
-  function handleReact(emoji: string): void {
-    if (cooldown) return;
-    onReact(emoji);
-    setCooldown(true);
-    setTimeout(() => {
-      setCooldown(false);
-    }, 600);
-  }
+  const query = searchQuery.trim();
+  // reactionChoices reads the settings itself; they are deps so the row follows an edit.
+  const displayedEmojis = useMemo(() => reactionChoices(query), [query, reactionsUseFavorites, customEmojis, quickReactions]);
 
   function handleToggleSearch(): void {
     if (isSearchOpen) {
@@ -125,14 +106,13 @@ export function ReactionPopover({
         <div className="edge-fade edge-fade--x edge-fade--fill">
           <div ref={wheelRef} className="reaction-pop__scroll edge-fade__scroll">
             {displayedEmojis.length > 0 ? (
-              displayedEmojis.map((emoji, idx) => (
+              displayedEmojis.map((emoji) => (
                 <button
-                  key={`${emoji}-${idx}`}
+                  key={emoji}
                   type="button"
-                  className={`reaction-pop__btn${cooldown ? ' reaction-pop__btn--cooldown' : ''}`}
-                  onClick={() => handleReact(emoji)}
-                  disabled={cooldown}
-                  title={cooldown ? 'Cooldown active...' : `Send ${emoji}`}
+                  className="reaction-pop__btn"
+                  onClick={() => onReact(emoji)}
+                  title={`Send ${emoji}`}
                 >
                   <span className="reaction-pop__glyph">{emoji}</span>
                 </button>

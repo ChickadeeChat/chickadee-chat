@@ -5304,22 +5304,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: transform var(--dur-1) var(--ease);
 }
 
-.reaction-pop__btn:hover:not(:disabled) {
+.reaction-pop__btn:hover {
   background: var(--veil-2);
 }
 
-.reaction-pop__btn:hover:not(:disabled) .reaction-pop__glyph {
+.reaction-pop__btn:hover .reaction-pop__glyph {
   transform: scale(1.25);
 }
 
-.reaction-pop__btn:active:not(:disabled) .reaction-pop__glyph {
+.reaction-pop__btn:active .reaction-pop__glyph {
   transform: scale(0.92);
-}
-
-.reaction-pop__btn--cooldown {
-  opacity: 0.5;
-  pointer-events: none;
-  filter: grayscale(0.5);
 }
 
 .reaction-pop__empty {

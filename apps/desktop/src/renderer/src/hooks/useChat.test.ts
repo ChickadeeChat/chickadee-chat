@@ -404,6 +404,20 @@ describe('chat: our own messages', () => {
     expect(result.current.room.messages).toEqual([]);
   });
 
+  it('drops a reaction sent within 600 ms of the last one', () => {
+    const { result } = mount();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    act(() => result.current.react('🎉'));
+    now.mockReturnValue(10_599);
+    act(() => result.current.react('🔥'));
+    now.mockReturnValue(10_600);
+    act(() => result.current.react('👍'));
+    now.mockRestore();
+    expect(signaling.send).toHaveBeenCalledTimes(2);
+    expect(signaling.send).toHaveBeenLastCalledWith({ type: 'chat', text: '👍', reaction: true });
+    expect(spawnFloat).toHaveBeenCalledTimes(2);
+  });
+
   it('deletes a message from this view only', async () => {
     const { result } = mount();
     await arrive({ mid: 'm1' });

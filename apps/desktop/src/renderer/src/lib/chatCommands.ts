@@ -1,10 +1,10 @@
-import { DEFAULT_QUICK_REACTIONS, MAX_WHISPER_RECIPIENTS, type CustomStatus, type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
+import { MAX_WHISPER_RECIPIENTS, type CustomStatus, type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
 import { applyCustomStatus } from '../hooks/useCustomStatus';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { rankByName } from './chatMentions';
-import { formatStatusLine, leadingEmoji, parseStatusCommand, resolveRecentStatuses } from './customStatus';
+import { formatStatusLine, parseStatusCommand, resolveRecentStatuses } from './customStatus';
 import { formatRoll, parseDice, rollDice } from './dice';
-import { searchEmojis } from './emojiData';
+import { reactionChoices } from './reactions';
 import { readSetting, writeSetting } from './settings';
 import type { ChatClip } from './soundboardChatClips';
 import { parseWhisperCommand, resolveWhisperName } from './whisper';
@@ -104,16 +104,6 @@ const slashPool = (w: NonNullable<CommandContext['whisper']>): WhisperCandidate[
 const replyMembers = (w: NonNullable<CommandContext['whisper']>): string[] =>
   w.lastMembers.filter((id) => w.candidates.some((c) => c.userId === id)).slice(0, MAX_WHISPER_RECIPIENTS);
 
-/** The emoji `/react` offers for a query: the quick list while empty, else a typed emoji first, then the search hits. */
-function reactionCandidates(query: string): string[] {
-  if (!query) {
-    const list = readSetting('reactionsUseFavorites') ? readSetting('customEmojis') : readSetting('quickReactions');
-    return [...new Set(list.length > 0 ? list : DEFAULT_QUICK_REACTIONS)];
-  }
-  const typed = leadingEmoji(query)?.emoji;
-  return [...new Set([...(typed ? [typed] : []), ...searchEmojis(query)])];
-}
-
 function commandChip(c: ChatCommand, text: string, ctx: CommandContext): PickerChip {
   return {
     key: c.name,
@@ -182,7 +172,7 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
 
   const rc = react && REACT.exec(text);
   if (react && rc) {
-    const chips = reactionCandidates((rc[1] ?? '').trim()).map(
+    const chips = reactionChoices((rc[1] ?? '').trim()).map(
       (emoji): PickerChip => ({
         key: emoji,
         label: emoji,
