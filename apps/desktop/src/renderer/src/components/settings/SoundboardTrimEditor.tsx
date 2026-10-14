@@ -13,7 +13,6 @@ import { decodeClip, playClip, previewingClipId, stopClipPreview, subscribeClipP
 
 interface SoundboardTrimEditorProps {
   clip: SoundboardLibraryClip;
-  soundboardVolume: number;
   onClose: () => void;
 }
 
@@ -86,7 +85,7 @@ function TrimField({
  * manifest push that follows updates the library like any other edit, and a
  * successful save changes the clip's hash, which also unmounts this.
  */
-export function SoundboardTrimEditor({ clip, soundboardVolume, onClose }: SoundboardTrimEditorProps): React.JSX.Element {
+export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProps): React.JSX.Element {
   const base = clip.trim?.original ?? clip;
   const fullMs = base.durationMs;
   const [sel, setSel] = useState<SoundboardTrimRange>(() =>
@@ -156,7 +155,7 @@ export function SoundboardTrimEditor({ clip, soundboardVolume, onClose }: Soundb
     }
     if (!selection) return;
     const range = selection === 'full' ? { startMs: 0, endMs: fullMs } : selection;
-    void playClip(base.hash, 'custom', soundboardVolume, true, { ...range, ...trimEdgeFades(range, fullMs) });
+    void playClip(base.hash, 'custom', true, { ...range, ...trimEdgeFades(range, fullMs) });
   }
 
   async function save(): Promise<void> {

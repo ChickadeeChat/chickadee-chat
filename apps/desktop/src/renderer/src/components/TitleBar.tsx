@@ -7,7 +7,15 @@ import { useSetting } from '../hooks/useSetting';
 
 /** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
  *  subpixel aliasing at small sizes (14px) on the title bar. */
-function BeamedSixteenthNote({ size = 14, className }: { size?: number; className?: string }): React.JSX.Element {
+function BeamedSixteenthNote({
+  size = 14,
+  className,
+  children,
+}: {
+  size?: number;
+  className?: string;
+  children?: React.ReactNode;
+}): React.JSX.Element {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -25,7 +33,16 @@ function BeamedSixteenthNote({ size = 14, className }: { size?: number; classNam
       <path d="M9 8h12" />
       <circle cx="6" cy="18" r="3" />
       <circle cx="18" cy="18" r="3" />
+      {children}
     </svg>
+  );
+}
+
+function BeamedSixteenthNoteOff(props: { size?: number; className?: string }): React.JSX.Element {
+  return (
+    <BeamedSixteenthNote {...props}>
+      <path d="m2 2 20 20" />
+    </BeamedSixteenthNote>
   );
 }
 
@@ -62,6 +79,7 @@ export function TitleBar({
   onOpenAbout,
 }: TitleBarProps): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
+  const [soundboardMuted] = useSetting('soundboardMuted');
   const chatBadge = <UnreadBadge count={chatUnreadCount} />;
 
   /** A side-panel toggle. Icon-only in both modes: the title bar is a drag
@@ -111,7 +129,13 @@ export function TitleBar({
   const soundboardToggle =
     inRoom &&
     soundboardToggleVisible &&
-    panelToggle('soundboard', BeamedSixteenthNote, PANEL_LABEL.soundboard, soundboardOpen, onToggleSoundboard);
+    panelToggle(
+      'soundboard',
+      soundboardMuted ? BeamedSixteenthNoteOff : BeamedSixteenthNote,
+      PANEL_LABEL.soundboard,
+      soundboardOpen,
+      onToggleSoundboard,
+    );
 
   return (
     <header className="title-bar">

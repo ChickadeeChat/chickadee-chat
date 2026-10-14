@@ -15,6 +15,8 @@ export interface Connection {
    * limit also has to cover pre-join messages.
    */
   soundboardRate?: RateWindow;
+  /** Its own window, so a user who just spent the trigger budget can still stop what it played. */
+  soundboardStopRate?: RateWindow;
   /** Shared-folder requests and notices, on the same terms as `soundboardRate`. */
   sharedFolderRate?: RateWindow;
 }

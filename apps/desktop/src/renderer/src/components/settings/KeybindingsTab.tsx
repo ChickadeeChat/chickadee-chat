@@ -33,8 +33,10 @@ export function KeybindingsTab(): React.JSX.Element {
 
       <SettingsCard id="section-kb-soundboard">
         <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
+        <BindingRow row={ROWS.soundboardStopKey} disabled={!soundboardEnabled} />
+        <BindingRow row={ROWS.soundboardMuteKey} disabled={!soundboardEnabled} />
 
-        <SoundboardGlobalToggle disabled={!soundboardEnabled || !soundboardCustomEnabled} />
+        <SoundboardGlobalToggle disabled={!soundboardEnabled} />
 
         <SettingsRow
           label="Trigger positions and groups"

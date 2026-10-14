@@ -29,7 +29,7 @@ afterEach(cleanup);
 
 const setup = (clip: SoundboardLibraryClip) => {
   const onClose = vi.fn();
-  const view = render(<SoundboardTrimEditor clip={clip} soundboardVolume={1} onClose={onClose} />);
+  const view = render(<SoundboardTrimEditor clip={clip} onClose={onClose} />);
   const field = (label: string) => view.getByLabelText(`${label} (seconds)`) as HTMLInputElement;
   const button = (text: string) =>
     [...view.container.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement;

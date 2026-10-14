@@ -4,7 +4,7 @@ import { handleJoinRoom, relay } from './room';
 import { handleChat, handleWhisper } from './chat';
 import { applyPeerMirror } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
-import { handleSoundboardTrigger } from './soundboard';
+import { handleSoundboardStop, handleSoundboardTrigger } from './soundboard';
 import { isSpaceRelay, relaySpaceMessage } from './spaceRelay';
 import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
 import {
@@ -42,6 +42,8 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleReleaseSpotlight(conn);
   } else if (msg.type === 'soundboard-trigger') {
     handleSoundboardTrigger(conn, msg.source, msg.clipId);
+  } else if (msg.type === 'soundboard-stop') {
+    handleSoundboardStop(conn);
   } else if (msg.type === 'update-rooms') {
     handleUpdateRooms(conn, msg.rooms);
   } else if (msg.type === 'rename-space') {

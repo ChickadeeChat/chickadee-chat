@@ -32,6 +32,9 @@ export const MSG_RATE_WINDOW_MS = 1000;
 export const SOUNDBOARD_RATE_LIMIT = 40;
 export const SOUNDBOARD_RATE_WINDOW_MS = 60_000;
 
+/** Stops per connection per SOUNDBOARD_RATE_WINDOW_MS, on the same terms; a compliant client sends at most 15. */
+export const SOUNDBOARD_STOP_RATE_LIMIT = 20;
+
 /**
  * Shared-folder requests and notices per connection, dropped past it like the
  * soundboard window. An open browser's conditional refresh costs two a minute,

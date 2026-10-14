@@ -49,6 +49,8 @@ const NO_KEYS = {
   screenShareKey: '',
   chatPanelKey: '',
   soundboardPanelKey: '',
+  soundboardStopKey: '',
+  soundboardMuteKey: '',
   ttsToggleKey: '',
   ttsStopKey: '',
   leaveRoomKey: '',

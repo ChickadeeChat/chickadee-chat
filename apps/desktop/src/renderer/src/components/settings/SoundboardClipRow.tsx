@@ -24,7 +24,6 @@ const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 interface ClipRowProps {
   clip: SoundboardLibraryClip;
   disabled: boolean;
-  soundboardVolume: number;
   /** Why activating is currently blocked (the active-clip cap), or null. Never blocks DEactivating. */
   blockedReason: string | null;
   isDragging: boolean;
@@ -43,7 +42,6 @@ interface ClipRowProps {
 export function ClipRow({
   clip,
   disabled,
-  soundboardVolume,
   blockedReason,
   isDragging,
   isDragOver,
@@ -140,7 +138,7 @@ export function ClipRow({
         aria-label={previewing ? `Stop preview of ${clip.name}` : `Preview ${clip.name}`}
         disabled={disabled && !previewing}
         onClick={() =>
-          previewing ? stopClipPreview() : void playClip(clip.hash, 'custom', soundboardVolume, true)
+          previewing ? stopClipPreview() : void playClip(clip.hash, 'custom', true)
         }
       >
         {previewing ? <Square size={14} /> : <Play size={14} />}

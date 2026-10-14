@@ -16,8 +16,9 @@ import {
 } from '../lib/soundboardSections';
 import { usePresence } from '../hooks/usePresence';
 import { positionKeysByHash } from '../lib/soundboardPositions';
-import { BOARD_REST } from '../lib/soundboardTriggers';
+import { BOARD_REST, STOP_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
+import { SoundboardBar } from './soundboard/SoundboardBar';
 import { SidePanel } from './SidePanel';
 import { PanelHead } from './PanelHead';
 import { PanelSearch } from './PanelSearch';
@@ -32,7 +33,7 @@ import { toggleLocalSoundboardMute } from '../lib/personLists';
 export type SoundboardBlock = 'muted' | 'room-off' | null;
 
 interface SoundboardPanelProps {
-  soundboard: Pick<Soundboard, 'availability' | 'triggerClip' | 'subscribeRests' | 'block'>;
+  soundboard: Pick<Soundboard, 'availability' | 'triggerClip' | 'subscribeRests' | 'block' | 'stopAll'>;
   /** The local user's identity colour — tints their section heading and outlines their tiles. Peers' come off their presence entry. */
   selfAccent: string;
   /** Open the soundboard settings tab in SettingsModal. */
@@ -63,7 +64,7 @@ export function SoundboardPanel({
   embedded = false,
   onStartDrag,
 }: SoundboardPanelProps): React.JSX.Element {
-  const { availability, triggerClip, subscribeRests, block } = soundboard;
+  const { availability, triggerClip, subscribeRests, block, stopAll } = soundboard;
   const [presetsEnabled] = useSetting('soundboardPresetsEnabled');
   // Custom clips specifically: off hides both "My Sounds" and peers' clips; presets are unaffected.
   const [customEnabled] = useSetting('soundboardCustomEnabled');
@@ -305,6 +306,17 @@ export function SoundboardPanel({
           })}
         </div>
       </div>
+
+      <SoundboardBar
+        onStop={stopAll}
+        stopRefusal={
+          block === 'room-off'
+            ? 'The soundboard is switched off for this room.'
+            : (restUntil[STOP_REST] ?? 0) > renderedAt
+              ? 'Stop is resting for a moment.'
+              : null
+        }
+      />
     </SidePanel>
   );
 }

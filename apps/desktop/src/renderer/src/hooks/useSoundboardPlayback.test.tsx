@@ -4,9 +4,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
 import { writeSettings } from '../lib/settings';
-import { clearDecodedCache, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { clearDecodedCache, stopAllClips, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { STOP_GLYPH } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
-import { BOARD_REST } from '../lib/soundboardTriggers';
+import { BOARD_REST, STOP_REST } from '../lib/soundboardTriggers';
 import { useSoundboardPlayback, type SoundboardPlaybackArgs } from './useSoundboardPlayback';
 
 /**
@@ -19,6 +20,7 @@ const player = vi.hoisted(() => {
   return {
     played: [] as string[],
     missing: new Set<string>(),
+    stops: 0,
     live,
     endAll: (): void => {
       for (const end of [...live]) end();
@@ -38,6 +40,11 @@ vi.mock('../lib/soundboardPlayer', () => ({
     player.live.add(end);
     return true;
   }),
+  stopAllClips: vi.fn(() => {
+    player.stops += 1;
+    player.endAll();
+  }),
+  stopCount: () => player.stops,
 }));
 
 let cacheAdded: ((hash: string) => void) | null = null;
@@ -77,6 +84,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   player.played.length = 0;
   player.missing.clear();
+  player.stops = 0;
   player.live.clear();
 });
 afterEach(() => {
@@ -116,6 +124,7 @@ function mount({ peers = [ada], ...initial }: Props & { peers?: Peer[] } = {}) {
         },
         enabled: true,
         blocked: false,
+        roomOff: false,
         customEnabled: true,
         activeOwnHashes: new Set<string>(),
         selfColor: SELF_COLOR,
@@ -130,7 +139,9 @@ function mount({ peers = [ada], ...initial }: Props & { peers?: Peer[] } = {}) {
     act(() => hook.result.current.triggerClip(source, clipId));
   const deliver = (from: string, source: SoundboardClipSource, clipId: string): void =>
     act(() => listener?.({ type: 'soundboard-trigger', from, source, clipId }));
-  return { hook, sent, spawnFloat, rests, press, deliver };
+  const stop = (): void => act(() => hook.result.current.stopAll());
+  const deliverStop = (from: string): void => act(() => listener?.({ type: 'soundboard-stop', from }));
+  return { hook, sent, spawnFloat, rests, press, deliver, stop, deliverStop };
 }
 
 /** Lets a play's promise settle, so a press that found no bytes is held. */
@@ -413,6 +424,69 @@ describe('a press that found no bytes', () => {
   it('is dropped once its bytes take ten seconds or more', async () => {
     await held();
     later(10_000);
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).toEqual([]);
+  });
+});
+
+describe('our own stop', () => {
+  it('silences everything, raises our own square, sends the stop and rests the button', () => {
+    const { stop, sent, spawnFloat, rests } = mount();
+    stop();
+    expect(stopAllClips).toHaveBeenCalledTimes(1);
+    expect(spawnFloat).toHaveBeenCalledWith(STOP_GLYPH, 'self', 'note', SELF_COLOR);
+    expect(sent).toEqual([{ type: 'soundboard-stop' }]);
+    expect(rests.some(([key]) => key === STOP_REST)).toBe(true);
+  });
+
+  it('still works while a moderator has muted us', () => {
+    const { stop, sent } = mount({ blocked: true });
+    stop();
+    expect(sent).toEqual([{ type: 'soundboard-stop' }]);
+  });
+
+  it("does nothing while the room's soundboard is off, or the soundboard is", () => {
+    const { stop, sent, hook } = mount({ blocked: true, roomOff: true });
+    stop();
+    hook.rerender({ enabled: false });
+    stop();
+    expect(sent).toEqual([]);
+    expect(stopAllClips).not.toHaveBeenCalled();
+  });
+});
+
+describe("a peer's stop", () => {
+  it('silences everything and raises a square off the sender in their accent', () => {
+    const { deliverStop, spawnFloat } = mount();
+    deliverStop('peer-ada');
+    expect(stopAllClips).toHaveBeenCalledTimes(1);
+    expect(spawnFloat).toHaveBeenCalledWith(STOP_GLYPH, 'peer-ada', 'note', resolveAccentColor('#3366ff', 'user-ada'));
+  });
+
+  it('is ignored while the soundboard is off', () => {
+    const { deliverStop } = mount({ enabled: false });
+    deliverStop('peer-ada');
+    expect(stopAllClips).not.toHaveBeenCalled();
+  });
+
+  it('drops a press still waiting for its bytes', async () => {
+    const { deliver, deliverStop } = mount();
+    player.missing.add('h1');
+    deliver('peer-ada', 'custom', 'h1');
+    await settle();
+    player.missing.delete('h1');
+    deliverStop('peer-ada');
+    act(() => cacheAdded?.('h1'));
+    expect(player.played).toEqual([]);
+  });
+
+  it('never holds a press whose play failed after the stop', async () => {
+    const { deliver, deliverStop } = mount();
+    player.missing.add('h1');
+    deliver('peer-ada', 'custom', 'h1');
+    deliverStop('peer-ada');
+    await settle();
+    player.missing.delete('h1');
     act(() => cacheAdded?.('h1'));
     expect(player.played).toEqual([]);
   });

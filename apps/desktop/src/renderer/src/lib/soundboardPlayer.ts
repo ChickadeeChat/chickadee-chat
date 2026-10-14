@@ -1,5 +1,6 @@
 import type { SoundboardTrimRange } from '@chickadee/shared';
 import { getMasterBus, getSharedAudioContext } from './audioContext';
+import { onSettingChange, readSetting } from './settings';
 import { getPresetUrl } from './soundboardAssets';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 
@@ -33,6 +34,33 @@ const previewListeners = new Set<() => void>();
 // Bumped on every stop, so a preview whose decode resolves after a newer click
 // (or after the manager unmounts) is discarded instead of starting late.
 let previewSeq = 0;
+// previewSeq's twin for triggered clips: bumped by stopAllClips, so one still decoding never starts.
+let stops = 0;
+// Shared rather than per clip, so the volume and mute reach clips already sounding.
+let volumeBus: GainNode | null = null;
+let muteBus: GainNode | null = null;
+
+/** Clips → mute → volume → master bus. A preview joins at the volume, so muting the board never silences Settings. */
+function soundboardBus(ctx: AudioContext, preview: boolean): AudioNode {
+  if (!volumeBus || !muteBus) {
+    volumeBus = ctx.createGain();
+    volumeBus.gain.value = Math.max(0, readSetting('soundboardVolume'));
+    volumeBus.connect(getMasterBus() ?? ctx.destination);
+    muteBus = ctx.createGain();
+    muteBus.gain.value = readSetting('soundboardMuted') ? 0 : 1;
+    muteBus.connect(volumeBus);
+  }
+  return preview ? volumeBus : muteBus;
+}
+
+onSettingChange('soundboardVolume', (volume) => {
+  // Import checks only the type, and a negative gain would play phase-inverted rather than silent.
+  if (volumeBus) volumeBus.gain.value = Math.max(0, volume);
+});
+
+onSettingChange('soundboardMuted', (muted) => {
+  if (muteBus) muteBus.gain.value = muted ? 0 : 1;
+});
 
 function setActivePreview(next: typeof activePreview): void {
   activePreview = next;
@@ -50,6 +78,17 @@ export function subscribeClipPreview(listener: () => void): () => void {
 
 export function previewingClipId(): string | null {
   return activePreview?.clipId ?? null;
+}
+
+/** How many times `stopAllClips` has run: a press whose clip failed after a stop is not worth holding. */
+export function stopCount(): number {
+  return stops;
+}
+
+/** Silences every triggered clip, sounding or still decoding. A preview plays on. */
+export function stopAllClips(): void {
+  stops += 1;
+  for (const src of playing.values()) if (src !== activePreview?.src) src.stop();
 }
 
 export function stopClipPreview(): void {
@@ -148,7 +187,8 @@ export interface ClipSlice extends SoundboardTrimRange {
 
 /**
  * Play a soundboard clip locally: decode (cached after the first play) and
- * route through a per-trigger gain node into the shared master bus — the
+ * route through a per-trigger gain node and the soundboard's shared volume and
+ * mute (`soundboardBus`) into the shared master bus — the
  * same limiter every peer voice and SFX already connects to, so this mixes
  * cleanly with live voice without any new mixing logic. Never touches the
  * mic-capture graph, so it can't be sent as outbound voice.
@@ -171,12 +211,11 @@ export interface ClipSlice extends SoundboardTrimRange {
 export async function playClip(
   clipId: string,
   source: SoundboardClipSource,
-  cueVolume: number,
   preview = false,
   slice?: ClipSlice,
 ): Promise<boolean> {
   if (preview) stopClipPreview();
-  const seq = preview ? previewSeq : 0;
+  const seq = preview ? previewSeq : stops;
   // From the call, not the start: a clip still decoding already holds its voice.
   if (!preview) voices += 1;
   const release = (): void => {
@@ -189,7 +228,7 @@ export async function playClip(
       return false;
     }
     const buffer = await getDecodedClip(ctx, clipId, source);
-    if (!buffer || (preview && seq !== previewSeq)) {
+    if (!buffer || seq !== (preview ? previewSeq : stops)) {
       release();
       return false;
     }
@@ -197,18 +236,17 @@ export async function playClip(
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const gain = ctx.createGain();
-    const volume = Math.max(0, cueVolume);
     const now = ctx.currentTime;
-    gain.gain.setValueAtTime(slice?.fadeInMs ? 0 : volume, now);
+    gain.gain.setValueAtTime(slice?.fadeInMs ? 0 : 1, now);
     // The same edge fades the ffmpeg cut applies, so a preview clicks exactly where the saved clip would.
-    if (slice?.fadeInMs) gain.gain.linearRampToValueAtTime(volume, now + slice.fadeInMs / 1000);
+    if (slice?.fadeInMs) gain.gain.linearRampToValueAtTime(1, now + slice.fadeInMs / 1000);
     if (slice?.fadeOutMs) {
       const end = now + (slice.endMs - slice.startMs) / 1000;
-      gain.gain.setValueAtTime(volume, end - slice.fadeOutMs / 1000);
+      gain.gain.setValueAtTime(1, end - slice.fadeOutMs / 1000);
       gain.gain.linearRampToValueAtTime(0, end);
     }
     src.connect(gain);
-    gain.connect(getMasterBus() ?? ctx.destination);
+    gain.connect(soundboardBus(ctx, preview));
     const cacheKey = clipRef(source, clipId);
     src.onended = () => {
       if (activePreview?.src === src) setActivePreview(null);

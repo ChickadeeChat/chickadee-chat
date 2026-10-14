@@ -29,6 +29,8 @@ export type KeybindSettingKey =
   | 'screenShareKey'
   | 'chatPanelKey'
   | 'soundboardPanelKey'
+  | 'soundboardStopKey'
+  | 'soundboardMuteKey'
   | 'ttsToggleKey'
   | 'ttsStopKey'
   | 'leaveRoomKey'
@@ -43,6 +45,8 @@ export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {
   screenShareKey: 'Screen share',
   chatPanelKey: 'Chat panel',
   soundboardPanelKey: 'Soundboard panel',
+  soundboardStopKey: 'Stop all sounds',
+  soundboardMuteKey: 'Mute soundboard',
   ttsToggleKey: 'TTS toggle',
   ttsStopKey: 'TTS stop',
   leaveRoomKey: 'Leave room',

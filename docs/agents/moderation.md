@@ -53,9 +53,9 @@ Space Owner and Room Moderator authority, identity binding, sticky Space state a
 The room-lock pattern with one deliberate break.
 
 - **`soundboardMutes` (keyed `${roomId}:${userId}`) sits beside `roomLocks` in `state.ts`**: ephemeral, outside `STICKY_SPACE_MAPS`, cleared by `endRoomSession`. `mute-soundboard` is moderator-grade and needs its target inside a room, since state on an empty room is state nothing clears.
-- **`handleSoundboardTrigger` checks, in order: the room's saved soundboard switch, the per-user mute, the rate window**, so a muted user never spends budget a later unmute needs.
+- **`handleSoundboardTrigger` checks, in order: the room's saved soundboard switch, the per-user mute, the rate window**, so a muted user never spends budget a later unmute needs. `handleSoundboardStop` skips the mute (a stop only makes the room quieter) and charges its own window, `soundboardStopRate`.
 - **The break: a mute is BROADCAST, not silently enforced.** A muted client plays its own clips optimistically; dropped at the relay alone, the target would hear themselves and reach nobody, indistinguishable from a network fault. `soundboard-mute-state` is room-scoped and rides `welcome.mutedSoundboards` for mid-joiners; as a room-scoped field, a lobby welcome CLEARS it rather than omit-means-keep.
-- **The trigger rate window lives on `Connection`**, not in `guards` (every trigger is post-join; the socket-wide `isRateLimited` also covers pre-join messages). It DROPS rather than closing the socket, unlike `MSG_RATE_LIMIT`, and `SOUNDBOARD_RATE_LIMIT` (40/min) sits well above the client's own 6/min so a compliant client is never charged.
+- **The trigger rate window lives on `Connection`**, not in `guards` (every trigger is post-join; the socket-wide `isRateLimited` also covers pre-join messages). It DROPS rather than closing the socket, unlike `MSG_RATE_LIMIT`, and `SOUNDBOARD_RATE_LIMIT` (40/min) sits well above the client's own 6/min so a compliant client is never charged. The stop window beside it, `SOUNDBOARD_STOP_RATE_LIMIT` (20/min), sits above the 15 a compliant client's `STOP_POLICY` allows in any minute.
 
 ## Room governance
 

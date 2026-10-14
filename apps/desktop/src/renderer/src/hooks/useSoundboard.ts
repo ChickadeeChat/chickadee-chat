@@ -23,6 +23,7 @@ export interface SoundboardArgs {
 export interface Soundboard {
   availability: ReturnType<typeof useSoundboardSync>['availability'];
   triggerClip: ReturnType<typeof useSoundboardPlayback>['triggerClip'];
+  stopAll: ReturnType<typeof useSoundboardPlayback>['stopAll'];
   subscribeRests: ReturnType<typeof useSoundboardPlayback>['subscribeRests'];
   block: SoundboardBlock;
   /** Keybind and MIDI entry points; no-ops while custom clips are off. */
@@ -51,6 +52,7 @@ export function useSoundboard({ send, subscribe, setMirror, iceServers, roomSoun
     send,
     enabled,
     blocked: block !== null,
+    roomOff: roomSoundboardOff,
     customEnabled,
     activeOwnHashes,
     selfColor,
@@ -75,5 +77,5 @@ export function useSoundboard({ send, subscribe, setMirror, iceServers, roomSoun
     [active],
   );
 
-  return { availability: sync.availability, triggerClip, subscribeRests: playback.subscribeRests, block, triggerPosition, toggleGroup };
+  return { availability: sync.availability, triggerClip, stopAll: playback.stopAll, subscribeRests: playback.subscribeRests, block, triggerPosition, toggleGroup };
 }

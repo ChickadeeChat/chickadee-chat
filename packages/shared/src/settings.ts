@@ -348,6 +348,8 @@ export interface PersistedSettings {
   screenShareKey: string;
   chatPanelKey: string;
   soundboardPanelKey: string;
+  soundboardStopKey: string;
+  soundboardMuteKey: string;
   ttsToggleKey: string;
   ttsStopKey: string;
   leaveRoomKey: string;
@@ -408,6 +410,8 @@ export interface PersistedSettings {
   soundboardEnabled: boolean;
   /** 0–2. Separate from `sfxVolume` — these are full-fidelity user clips, not UI chimes. */
   soundboardVolume: number;
+  /** Silences clips on THIS device only; previews ignore it, and our own presses still reach the room. */
+  soundboardMuted: boolean;
   /**
    * ANDed with `soundboardEnabled`, so it can never open a panel for a disabled
    * feature. Turning it off also CLOSES an open panel, which would otherwise be
@@ -465,7 +469,7 @@ export interface PersistedSettings {
   soundboardGroupMidiNotes: Record<string, number | null>;
   /** Index-aligned #rrggbb colours for the trigger POSITIONS; '' is uncoloured. Readers must guard with Array.isArray. */
   soundboardPositionColors: string[];
-  /** Off restricts position hotkeys to the before-input path (Chickadee focused only). */
+  /** Off restricts the soundboard's keys (positions, groups, Stop, Mute) to the before-input path (Chickadee focused only). */
   soundboardHotkeysGlobal: boolean;
   /** Group IDs currently collapsed in the sound catalog. Defaults to empty (all expanded). */
   soundboardCollapsedGroups: string[];
@@ -600,6 +604,8 @@ export function defaultSettings(): PersistedSettings {
     screenShareKey: '',
     chatPanelKey: '',
     soundboardPanelKey: '',
+    soundboardStopKey: '',
+    soundboardMuteKey: '',
     ttsToggleKey: '',
     ttsStopKey: '',
     leaveRoomKey: '',
@@ -631,6 +637,7 @@ export function defaultSettings(): PersistedSettings {
     notifySharedFolder: true,
     soundboardEnabled: true,
     soundboardVolume: 0.5,
+    soundboardMuted: false,
     soundboardButtonEnabled: true,
     soundboardPanelVisible: false,
     soundboardPanelWidth: PANEL_DEFAULT_WIDTH,
@@ -788,6 +795,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   screenShareKey: 'reset',
   chatPanelKey: 'reset',
   soundboardPanelKey: 'reset',
+  soundboardStopKey: 'reset',
+  soundboardMuteKey: 'reset',
   ttsToggleKey: 'reset',
   ttsStopKey: 'reset',
   leaveRoomKey: 'reset',
@@ -817,6 +826,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   notifySharedFolder: 'reset',
   soundboardEnabled: 'reset',
   soundboardVolume: 'reset',
+  soundboardMuted: 'reset',
   soundboardButtonEnabled: 'reset',
   soundboardPanelVisible: 'reset',
   soundboardPanelWidth: 'reset',
@@ -982,6 +992,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   screenShareKey: 'export',
   chatPanelKey: 'export',
   soundboardPanelKey: 'export',
+  soundboardStopKey: 'export',
+  soundboardMuteKey: 'export',
   ttsToggleKey: 'export',
   ttsStopKey: 'export',
   leaveRoomKey: 'export',
@@ -1012,6 +1024,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   notifySharedFolder: 'export',
   soundboardEnabled: 'export',
   soundboardVolume: 'export',
+  soundboardMuted: 'export',
   soundboardButtonEnabled: 'export',
   soundboardPanelWidth: 'export',
   panelLayout: 'export',

@@ -6,7 +6,9 @@ import {
   evictOldest,
   playClip,
   previewingClipId,
+  stopAllClips,
   stopClipPreview,
+  stopCount,
   subscribeClipPreview,
 } from './soundboardPlayer';
 import { getSharedAudioContext } from './audioContext';
@@ -74,6 +76,8 @@ describe('evictOldest', () => {
 describe('playClip', () => {
   let createdSources: FakeSourceNode[];
   let createdGains: { gain: { setValueAtTime: ReturnType<typeof vi.fn>; linearRampToValueAtTime: ReturnType<typeof vi.fn> } }[];
+  // The shared volume and mute nodes are made on the first play only, so a clip's own gain is the last one made.
+  const clipGain = () => createdGains[createdGains.length - 1];
 
   beforeEach(() => {
     createdSources = [];
@@ -112,12 +116,12 @@ describe('playClip', () => {
   });
 
   it('stops an ongoing preview when a different clip preview starts', async () => {
-    await playClip('clip-1', 'custom', 1, true);
+    await playClip('clip-1', 'custom', true);
     expect(createdSources).toHaveLength(1);
     expect(createdSources[0].start).toHaveBeenCalledTimes(1);
     expect(createdSources[0].stop).not.toHaveBeenCalled();
 
-    await playClip('clip-2', 'custom', 1, true);
+    await playClip('clip-2', 'custom', true);
     expect(createdSources).toHaveLength(2);
     expect(createdSources[0].stop).toHaveBeenCalledTimes(1);
     expect(createdSources[1].start).toHaveBeenCalledTimes(1);
@@ -125,8 +129,8 @@ describe('playClip', () => {
   });
 
   it('never stops a triggered clip when a preview starts', async () => {
-    await playClip('clip-1', 'custom', 1);
-    await playClip('clip-2', 'custom', 1, true);
+    await playClip('clip-1', 'custom');
+    await playClip('clip-2', 'custom', true);
     expect(createdSources).toHaveLength(2);
     expect(createdSources[0].stop).not.toHaveBeenCalled();
 
@@ -136,7 +140,7 @@ describe('playClip', () => {
   });
 
   it('stops active preview via stopClipPreview', async () => {
-    await playClip('clip-1', 'custom', 1, true);
+    await playClip('clip-1', 'custom', true);
     expect(createdSources[0].stop).not.toHaveBeenCalled();
 
     stopClipPreview();
@@ -153,8 +157,8 @@ describe('playClip', () => {
       .mockReturnValueOnce(firstReadPromise)
       .mockResolvedValueOnce(new Uint8Array([4, 5, 6]));
 
-    const firstPlay = playClip('clip-slow', 'custom', 1, true);
-    const secondPlay = playClip('clip-fast', 'custom', 1, true);
+    const firstPlay = playClip('clip-slow', 'custom', true);
+    const secondPlay = playClip('clip-fast', 'custom', true);
 
     await secondPlay;
     expect(createdSources).toHaveLength(1);
@@ -170,17 +174,17 @@ describe('playClip', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeClipPreview(listener);
 
-    await playClip('clip-1', 'custom', 1);
+    await playClip('clip-1', 'custom');
     expect(previewingClipId()).toBeNull();
     expect(listener).not.toHaveBeenCalled();
 
-    await playClip('clip-2', 'custom', 1, true);
+    await playClip('clip-2', 'custom', true);
     expect(previewingClipId()).toBe('clip-2');
 
     stopClipPreview();
     expect(previewingClipId()).toBeNull();
 
-    await playClip('clip-3', 'custom', 1, true);
+    await playClip('clip-3', 'custom', true);
     createdSources[2].onended?.();
     expect(previewingClipId()).toBeNull();
     expect(listener).toHaveBeenCalledTimes(4);
@@ -189,41 +193,41 @@ describe('playClip', () => {
   });
 
   it('ignores a replaced preview ending after its successor started', async () => {
-    await playClip('clip-1', 'custom', 1, true);
-    await playClip('clip-2', 'custom', 1, true);
+    await playClip('clip-1', 'custom', true);
+    await playClip('clip-2', 'custom', true);
 
     createdSources[0].onended?.();
     expect(previewingClipId()).toBe('clip-2');
   });
 
   it('plays only a slice, fading the edges it was given', async () => {
-    await playClip('clip-1', 'custom', 0.8, true, { startMs: 1500, endMs: 4000, fadeInMs: 10, fadeOutMs: 10 });
+    await playClip('clip-1', 'custom', true, { startMs: 1500, endMs: 4000, fadeInMs: 10, fadeOutMs: 10 });
     expect(createdSources[0].start).toHaveBeenCalledWith(0, 1.5, 2.5);
-    const { gain } = createdGains[0];
+    const { gain } = clipGain();
     expect(gain.setValueAtTime).toHaveBeenCalledWith(0, 0);
-    expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(0.8, expect.closeTo(0.01));
-    expect(gain.setValueAtTime).toHaveBeenCalledWith(0.8, expect.closeTo(2.49));
+    expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(1, expect.closeTo(0.01));
+    expect(gain.setValueAtTime).toHaveBeenCalledWith(1, expect.closeTo(2.49));
     expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 2.5);
   });
 
   it('leaves an unfaded edge at full volume', async () => {
-    await playClip('clip-1', 'custom', 0.8, true, { startMs: 0, endMs: 4000, fadeInMs: 0, fadeOutMs: 10 });
-    const { gain } = createdGains[0];
-    expect(gain.setValueAtTime).toHaveBeenCalledWith(0.8, 0);
+    await playClip('clip-1', 'custom', true, { startMs: 0, endMs: 4000, fadeInMs: 0, fadeOutMs: 10 });
+    const { gain } = clipGain();
+    expect(gain.setValueAtTime).toHaveBeenCalledWith(1, 0);
     expect(gain.linearRampToValueAtTime).toHaveBeenCalledTimes(1);
   });
 
   it('plays the whole clip untouched without a slice', async () => {
-    await playClip('clip-1', 'custom', 0.8);
+    await playClip('clip-1', 'custom');
     expect(createdSources[0].start).toHaveBeenCalledWith();
-    expect(createdGains[0].gain.setValueAtTime).toHaveBeenCalledWith(0.8, 0);
-    expect(createdGains[0].gain.linearRampToValueAtTime).not.toHaveBeenCalled();
+    expect(clipGain().gain.setValueAtTime).toHaveBeenCalledWith(1, 0);
+    expect(clipGain().gain.linearRampToValueAtTime).not.toHaveBeenCalled();
   });
 
   // The count is module state other tests leave raised, so these read it relative to where they start.
   it('holds a voice from the call until the clip ends', async () => {
     const base = activeVoices();
-    const started = playClip('clip-1', 'custom', 1);
+    const started = playClip('clip-1', 'custom');
     expect(activeVoices()).toBe(base + 1);
     expect(await started).toBe(true);
     expect(activeVoices()).toBe(base + 1);
@@ -236,26 +240,109 @@ describe('playClip', () => {
     vi.mocked(window.chickadee!.soundboard.cache.read)
       .mockResolvedValueOnce(null)
       .mockRejectedValueOnce(new Error('cache read failed'));
-    expect(await playClip('not-synced', 'custom', 1)).toBe(false);
-    expect(await playClip('unreadable', 'custom', 1)).toBe(false);
+    expect(await playClip('not-synced', 'custom')).toBe(false);
+    expect(await playClip('unreadable', 'custom')).toBe(false);
     expect(activeVoices()).toBe(base);
   });
 
   it('holds no voice for a preview', async () => {
     const base = activeVoices();
-    await playClip('clip-1', 'custom', 1, true);
+    await playClip('clip-1', 'custom', true);
     expect(activeVoices()).toBe(base);
   });
 
   it('restarts a retriggered clip rather than layering it, releasing the voice it stopped', async () => {
     const base = activeVoices();
-    await playClip('clip-1', 'custom', 1);
-    await playClip('clip-1', 'custom', 1);
+    await playClip('clip-1', 'custom');
+    await playClip('clip-1', 'custom');
     expect(createdSources[0].stop).toHaveBeenCalledTimes(1);
     createdSources[0].onended?.();
     expect(activeVoices()).toBe(base + 1);
     // The stopped node's end must not unregister its replacement.
-    await playClip('clip-1', 'custom', 1);
+    await playClip('clip-1', 'custom');
     expect(createdSources[1].stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops every triggered clip and leaves a preview playing', async () => {
+    await playClip('clip-1', 'custom');
+    await playClip('clip-2', 'custom', true);
+    stopAllClips();
+    expect(createdSources[0].stop).toHaveBeenCalledTimes(1);
+    expect(createdSources[1].stop).not.toHaveBeenCalled();
+  });
+
+  it('never starts a triggered clip still decoding when stopAllClips ran, and releases its voice', async () => {
+    const base = activeVoices();
+    const before = stopCount();
+    const started = playClip('clip-1', 'custom');
+    stopAllClips();
+    expect(await started).toBe(false);
+    expect(stopCount()).toBe(before + 1);
+    expect(createdSources).toHaveLength(0);
+    expect(activeVoices()).toBe(base);
+  });
+});
+
+describe('the shared volume and mute', () => {
+  interface FakeGain {
+    gain: { value: number; setValueAtTime: ReturnType<typeof vi.fn>; linearRampToValueAtTime: ReturnType<typeof vi.fn> };
+    connect: ReturnType<typeof vi.fn>;
+  }
+
+  /** A fresh module graph, since the shared nodes are made once per module and kept. */
+  async function fresh() {
+    vi.resetModules();
+    const player = await import('./soundboardPlayer');
+    const settings = await import('./settings');
+    const audio = await import('./audioContext');
+    const gains: FakeGain[] = [];
+    const ctx = {
+      currentTime: 0,
+      destination: {},
+      decodeAudioData: vi.fn().mockResolvedValue(fakeBuffer()),
+      createBufferSource: vi.fn(() => ({ buffer: null, connect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null })),
+      createGain: vi.fn(() => {
+        const node: FakeGain = { gain: { value: 1, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() }, connect: vi.fn() };
+        gains.push(node);
+        return node;
+      }),
+    };
+    vi.mocked(audio.getSharedAudioContext).mockReturnValue(ctx as unknown as AudioContext);
+    window.chickadee = {
+      soundboard: { cache: { read: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])) } },
+    } as unknown as typeof window.chickadee;
+    // The first play makes the clip's gain, then the volume bus, then the mute bus.
+    await player.playClip('clip-1', 'custom');
+    const [clipGain, volumeBus, muteBus] = gains;
+    return { player, settings, gains, clipGain, volumeBus, muteBus };
+  }
+
+  it('routes a triggered clip through the mute, then the volume, then the master bus', async () => {
+    const { clipGain, volumeBus, muteBus } = await fresh();
+    expect(clipGain.connect).toHaveBeenCalledWith(muteBus);
+    expect(muteBus.connect).toHaveBeenCalledWith(volumeBus);
+    expect(volumeBus.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes a preview past the mute, straight to the volume', async () => {
+    const { player, gains, volumeBus } = await fresh();
+    await player.playClip('clip-2', 'custom', true);
+    expect(gains.at(-1)!.connect).toHaveBeenCalledWith(volumeBus);
+  });
+
+  it('applies volume and mute live, to clips already sounding', async () => {
+    const { settings, volumeBus, muteBus } = await fresh();
+    settings.writeSetting('soundboardVolume', 0.3);
+    expect(volumeBus.gain.value).toBe(0.3);
+    settings.writeSetting('soundboardMuted', true);
+    expect(muteBus.gain.value).toBe(0);
+    settings.writeSetting('soundboardMuted', false);
+    expect(muteBus.gain.value).toBe(1);
+  });
+
+  it('never applies a negative volume', async () => {
+    const { settings, volumeBus } = await fresh();
+    settings.writeSetting('soundboardVolume', -0.5);
+    expect(volumeBus.gain.value).toBe(0);
   });
 });

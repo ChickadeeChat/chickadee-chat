@@ -7,6 +7,8 @@ import {
   MAX_CONCURRENT_SOUNDBOARD_VOICES,
   PEER_TRIGGER_POLICY,
   PENDING_TRIGGER_TTL_MS,
+  STOP_POLICY,
+  STOP_REST,
   canPlayTrigger,
   checkClipSlot,
   createTriggerGate,
@@ -620,6 +622,40 @@ describe('createTriggerGate', () => {
       expect(gate.replay('h1', open, T + 200)).toBeNull();
       gate.hold('h1', 'peer-ada', 'user-ada', T);
       expect(gate.replay('h1', open, T + PENDING_TRIGGER_TTL_MS)).toBeNull();
+    });
+  });
+
+  describe('stop', () => {
+    it('admits a burst, then rests the button until a token refills, without touching the board', () => {
+      const { gate, rests } = mount();
+      for (let i = 0; i < STOP_POLICY.burst; i += 1) {
+        expect(gate.stop(T + i * STOP_POLICY.floorMs)).toBe(true);
+      }
+      const last = T + STOP_POLICY.burst * STOP_POLICY.floorMs;
+      expect(gate.stop(last)).toBe(false);
+      expect(rests.every(([key]) => key === STOP_REST)).toBe(true);
+      expect(rests.at(-1)![1]).toBeGreaterThan(last);
+      expect(gate.local('preset', 'a', open, last)).toBe(true);
+    });
+
+    it('drops a held press, so its bytes landing later play nothing', () => {
+      const { gate } = heldGate();
+      expect(gate.stop(T)).toBe(true);
+      expect(gate.replay('h1', open, T)).toBeNull();
+    });
+
+    it("drops held presses for a peer's stop too", () => {
+      const { gate } = heldGate();
+      gate.dropHeld();
+      expect(gate.replay('h1', open, T)).toBeNull();
+    });
+
+    it('reports a stop rest still running to a late subscriber', () => {
+      const gate = createTriggerGate();
+      for (let i = 0; i < STOP_POLICY.burst; i += 1) gate.stop(T + i * STOP_POLICY.floorMs);
+      const rests: string[] = [];
+      gate.subscribeRests((key) => rests.push(key), T + STOP_POLICY.burst * STOP_POLICY.floorMs);
+      expect(rests).toContain(STOP_REST);
     });
   });
 });

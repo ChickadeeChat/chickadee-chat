@@ -206,6 +206,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'soundboard-trigger', from: ADA, source: 'preset', clipId: 'air-horn' },
     { type: 'soundboard-trigger', from: ADA, source: 'custom', clipId: 'a'.repeat(64) },
   ],
+  'soundboard-stop': [{ type: 'soundboard-stop', from: ADA }],
   'soundboard-fetch-request': [{ type: 'soundboard-fetch-request', from: ADA, requestId: 'req-1', hashes: ['a'.repeat(64), 'b'.repeat(64)] }],
   'soundboard-fetch-signal': [
     { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
@@ -399,6 +400,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' },
     { type: 'soundboard-trigger', source: 'custom', clipId: 'a'.repeat(64) },
   ],
+  'soundboard-stop': [{ type: 'soundboard-stop' }],
   'soundboard-fetch-request': [{ type: 'soundboard-fetch-request', to: BOB, requestId: 'req-1', hashes: ['a'.repeat(64), 'b'.repeat(64)] }],
   'soundboard-fetch-signal': [
     { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },

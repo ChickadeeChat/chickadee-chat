@@ -20,8 +20,11 @@ import { resolveGroupKeyBindings, resolveKeyBindings } from './soundboardPositio
  */
 const FEATURE_KEYBINDS: Record<'chat' | 'soundboard', readonly KeybindSettingKey[]> = {
   chat: ['chatPanelKey', 'ttsToggleKey'],
-  soundboard: ['soundboardPanelKey'],
+  soundboard: ['soundboardPanelKey', 'soundboardStopKey', 'soundboardMuteKey'],
 };
+
+/** Actions that sit with the soundboard's own keys, so `soundboardGlobal` decides whether they fire while another app is focused. */
+const SOUNDBOARD_SCOPED: readonly KeybindSettingKey[] = ['soundboardStopKey', 'soundboardMuteKey'];
 
 export interface FeatureGates {
   chatEnabled: boolean;
@@ -37,7 +40,7 @@ export function gatedBindingIds({ chatEnabled, soundboardEnabled }: FeatureGates
 }
 
 export interface KeyBindingSources extends FeatureGates {
-  /** The 11 action accelerators; '' is unbound. */
+  /** The action accelerators; '' is unbound. */
   keys: Record<KeybindSettingKey, string>;
   /** Index-aligned position accelerators; '' unbound. */
   positionKeys: readonly string[];
@@ -45,7 +48,7 @@ export interface KeyBindingSources extends FeatureGates {
   groupKeys: Record<string, string>;
   /** Group display order, which decides the winner of a duplicate key. */
   groups?: readonly { id: string }[];
-  /** Whether the soundboard's own bindings fire while another app is focused. */
+  /** Whether the soundboard's own bindings (SOUNDBOARD_SCOPED included) fire while another app is focused. */
   soundboardGlobal: boolean;
   /** The soundboard's master and custom switches: off drops every position and group. */
   soundboardActive: boolean;
@@ -70,7 +73,7 @@ export function collectKeyBindings({
   const out: KeyBinding[] = [];
   for (const id of KEYBIND_SETTING_KEYS) {
     const key = keys[id];
-    if (key && !silenced.has(id)) out.push({ id, key, global: true });
+    if (key && !silenced.has(id)) out.push({ id, key, global: SOUNDBOARD_SCOPED.includes(id) ? soundboardGlobal : true });
   }
   if (!soundboardActive) return out;
   for (const binding of resolveGroupKeyBindings(groupKeys, groups)) {

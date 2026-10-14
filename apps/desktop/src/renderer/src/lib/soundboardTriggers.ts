@@ -277,8 +277,17 @@ export function isTriggerAdvertised(
 
 /** The board-wide rest (our own token bucket), keyed apart from any clip's own ref. */
 export const BOARD_REST = 'board';
+/** The Stop button's rest, beside BOARD_REST. */
+export const STOP_REST = 'stop';
 
-/** `(key, untilMs)`: `BOARD_REST` for our bucket, a `clipRef` for the repeat gate. */
+/**
+ * Our own Stop: three back to back, then one every 5 s, so a held key or pad
+ * cannot keep the room silent. A peer's stop is bounded by the server's window
+ * alone, since all a stop can do is make the room quieter.
+ */
+export const STOP_POLICY: RatePolicy = { floorMs: 500, burst: 3, refillMs: 5_000 };
+
+/** `(key, untilMs)`: `BOARD_REST` for our bucket, `STOP_REST` for our Stop, a `clipRef` for the repeat gate. */
 export type RestListener = (key: string, untilMs: number) => void;
 
 /** What the gate reads from outside, fresh for every press. */
@@ -317,6 +326,10 @@ export interface TriggerGate {
   hold(clipId: string, fromPeerId: string, fromUserId: string, now: number): void;
   /** The press held for `hash`, if it is still due and the gate still admits it. Spent either way. */
   replay(hash: string, conditions: TriggerConditions, now: number): PendingTrigger | null;
+  /** Our own Stop, spending STOP_POLICY's bucket; an admitted one drops every held press, as `dropHeld`. */
+  stop(now: number): boolean;
+  /** A stop silences the presses still waiting for their bytes too. */
+  dropHeld(): void;
   /**
    * Every rest the gates start, after every rest still running as of `now`, so
    * a panel opened mid-rest greys the right tiles. See useSoundboardPlayback's
@@ -346,6 +359,7 @@ export interface TriggerGate {
 export function createTriggerGate(): TriggerGate {
   const lastPlayed = new Map<string, number>();
   let localRate: RateState | undefined;
+  let stopRate: RateState | undefined;
   // Keyed on the stable userId, never a session id: the server remints one on
   // every socket, so a session-keyed bucket is refilled at will by reconnecting.
   const peerRates: Record<string, RateState> = {};
@@ -410,6 +424,17 @@ export function createTriggerGate(): TriggerGate {
       const press = takePendingTrigger(pending, hash, now);
       return press && admit('replay', 'custom', hash, press.fromUserId, conditions, now) ? press : null;
     },
+    stop(now) {
+      const rate = takeToken(stopRate, now, STOP_POLICY);
+      emit(STOP_REST, now + rate.waitMs);
+      if (!rate.ok) return false;
+      stopRate = rate.state;
+      pending.clear();
+      return true;
+    },
+    dropHeld() {
+      pending.clear();
+    },
     subscribeRests(listener, now = Date.now()) {
       listeners.add(listener);
       for (const [ref, at] of lastPlayed) {
@@ -417,6 +442,8 @@ export function createTriggerGate(): TriggerGate {
       }
       const board = takeToken(localRate, now, LOCAL_TRIGGER_POLICY);
       if (!board.ok) listener(BOARD_REST, now + board.waitMs);
+      const stop = takeToken(stopRate, now, STOP_POLICY);
+      if (!stop.ok) listener(STOP_REST, now + stop.waitMs);
       return () => {
         listeners.delete(listener);
       };

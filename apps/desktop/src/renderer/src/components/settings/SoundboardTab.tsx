@@ -22,7 +22,6 @@ export function SoundboardTab(): React.JSX.Element {
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardColorSource] = useSetting('soundboardColorSource');
   const [rawSoundboardPositionColors, onChangeSoundboardPositionColors] = useSetting('soundboardPositionColors');
-  const [soundboardVolume] = useSetting('soundboardVolume');
   const [rawCollapsedGroups, onChangeCollapsedGroups] = useSetting('soundboardCollapsedGroups');
   const collapsedGroups = useMemo(
     () => new Set(Array.isArray(rawCollapsedGroups) ? rawCollapsedGroups : []),
@@ -164,7 +163,6 @@ export function SoundboardTab(): React.JSX.Element {
       <SettingsCard wide className="settings-card--tabs">
         <SoundboardManager
           disabled={customDisabled}
-          soundboardVolume={soundboardVolume}
           collapsedGroups={collapsedGroups}
           onToggleCollapseGroup={handleToggleCollapseGroup}
           selfColor={selfColor}
@@ -179,8 +177,10 @@ export function SoundboardTab(): React.JSX.Element {
 
       <SettingsCard id="section-soundboard-keybindings">
         <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
+        <BindingRow row={ROWS.soundboardStopKey} disabled={!soundboardEnabled} />
+        <BindingRow row={ROWS.soundboardMuteKey} disabled={!soundboardEnabled} />
 
-        <SoundboardGlobalToggle disabled={customDisabled} />
+        <SoundboardGlobalToggle disabled={!soundboardEnabled} />
 
         <MidiToggle />
       </SettingsCard>

@@ -596,6 +596,14 @@ check(
   a.events.filter((ev) => ev.type === 'soundboard-trigger').length === preInvalidTriggerCount,
 );
 
+// Soundboard stop relay: room-only like the trigger, C not echoed.
+c.ws.send(JSON.stringify({ type: 'soundboard-stop' }));
+await wait(200);
+const cStop = (ev) => ev.type === 'soundboard-stop' && ev.from === wc.selfId;
+check('A receives C soundboard-stop', a.events.some(cStop));
+check('D receives C soundboard-stop', d.events.some(cStop));
+check('C does not receive its own soundboard-stop', !c.events.some((ev) => ev.type === 'soundboard-stop'));
+
 // The join message itself seeds soundboardClips (like avatarDataUrl) — a peer
 // who already had a library before connecting shows it correctly to the next joiner.
 const foxtrot = client('Foxtrot', {

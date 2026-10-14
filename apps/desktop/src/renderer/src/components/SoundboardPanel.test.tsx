@@ -2,10 +2,10 @@
 import { Profiler } from 'react';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, act, screen } from '@testing-library/react';
-import type { ClientMessage, Peer, ServerMessage, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
+import { defaultSettings, type ClientMessage, type Peer, type ServerMessage, type SoundboardLibrary, type SoundboardLibraryClip } from '@chickadee/shared';
 import { subscribeSoundboardLibrary } from '../lib/soundboardLibrary';
 import { resetPresence, writePresence } from '../lib/presence';
-import { writeSettings } from '../lib/settings';
+import { readSetting, writeSettings } from '../lib/settings';
 import { applyPresenceUpdate } from '../hooks/presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from '../hooks/useSoundboardSync';
 import { FakeDataChannel, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
@@ -69,6 +69,8 @@ beforeEach(() => {
     soundboardKeybindDisplay: 'off',
     soundboardHotkeys: [],
     soundboardMutedUsers: [],
+    soundboardMuted: false,
+    soundboardVolume: 0.5,
   });
 });
 
@@ -81,6 +83,7 @@ const baseProps = {
   selfAccent: '#ff6700',
   soundboard: {
     triggerClip: vi.fn(),
+    stopAll: vi.fn(),
     subscribeRests: () => () => {},
     block: null,
     availability: { of: () => 'unavailable' as const, subscribe: () => () => {}, version: () => 0 },
@@ -166,6 +169,73 @@ describe('SoundboardPanel', () => {
     fireEvent.click(muteBtn!);
     expect(muteBtn?.classList.contains('soundboard-panel__section-mute--on')).toBe(false);
     expect(muteBtn?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('bottom bar', () => {
+    const withBlock = (block: 'muted' | 'room-off' | null) => ({
+      ...baseProps,
+      soundboard: { ...baseProps.soundboard, block },
+    });
+
+    it('stops everything for everyone from the Stop button', () => {
+      const stopAll = vi.fn();
+      render(<SoundboardPanel {...baseProps} soundboard={{ ...baseProps.soundboard, stopAll }} />);
+      fireEvent.click(screen.getByLabelText('Stop all sounds for everyone'));
+      expect(stopAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('disables Stop only when the room has the soundboard off', () => {
+      const { unmount } = render(<SoundboardPanel {...withBlock('room-off')} />);
+      expect(screen.getByLabelText<HTMLButtonElement>('Stop all sounds for everyone').disabled).toBe(true);
+      unmount();
+      render(<SoundboardPanel {...withBlock('muted')} />);
+      expect(screen.getByLabelText<HTMLButtonElement>('Stop all sounds for everyone').disabled).toBe(false);
+    });
+
+    it('toggles the muted setting and shows the muted state', () => {
+      render(<SoundboardPanel {...baseProps} />);
+      const btn = screen.getByLabelText('Mute soundboard');
+      expect(btn.classList.contains('ctrl-btn--muted')).toBe(false);
+
+      fireEvent.click(btn);
+      expect(readSetting('soundboardMuted')).toBe(true);
+      const unmute = screen.getByLabelText('Unmute soundboard');
+      expect(unmute.classList.contains('ctrl-btn--muted')).toBe(true);
+      expect(unmute.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('unmutes when the slider moves while muted', () => {
+      writeSettings({ soundboardMuted: true });
+      const { container } = render(<SoundboardPanel {...baseProps} />);
+      fireEvent.change(container.querySelector<HTMLInputElement>('.soundboard-bar input[type="range"]')!, {
+        target: { value: '0.8' },
+      });
+      expect(readSetting('soundboardVolume')).toBe(0.8);
+      expect(readSetting('soundboardMuted')).toBe(false);
+    });
+
+    it('shows muted at volume 0, and unmuting there restores the default volume', () => {
+      writeSettings({ soundboardVolume: 0, soundboardMuted: false });
+      render(<SoundboardPanel {...baseProps} />);
+      const btn = screen.getByLabelText('Unmute soundboard');
+      expect(btn.getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(btn);
+      expect(readSetting('soundboardVolume')).toBe(defaultSettings().soundboardVolume);
+      expect(readSetting('soundboardMuted')).toBe(false);
+    });
+
+    it('says why a resting Stop is refused', () => {
+      let rest: ((key: string, untilMs: number) => void) | undefined;
+      const subscribeRests = (listener: (key: string, untilMs: number) => void) => {
+        rest = listener;
+        return () => {};
+      };
+      render(<SoundboardPanel {...baseProps} soundboard={{ ...baseProps.soundboard, subscribeRests }} />);
+      act(() => rest?.('stop', Date.now() + 5_000));
+      const stop = screen.getByLabelText<HTMLButtonElement>('Stop all sounds for everyone');
+      expect(stop.disabled).toBe(true);
+      expect(stop.title).toBe('Stop is resting for a moment.');
+    });
   });
 
   it('renders bank pills with active and partial state classes', () => {

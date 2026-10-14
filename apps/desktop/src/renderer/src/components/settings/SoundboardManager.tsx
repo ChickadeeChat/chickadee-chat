@@ -27,7 +27,6 @@ import { stopClipPreview } from '../../lib/soundboardPlayer';
 
 interface SoundboardManagerProps {
   disabled: boolean;
-  soundboardVolume: number;
   selfColor: string;
   /** Index-aligned tile colours for the trigger positions, or null when colouring by clip. */
   positionColors: string[] | null;
@@ -82,7 +81,6 @@ function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
  */
 export function SoundboardManager({
   disabled,
-  soundboardVolume,
   selfColor,
   positionColors,
   onSetPositionColor,
@@ -286,7 +284,6 @@ export function SoundboardManager({
                 group={group}
                 clips={clipsInGroup(clips, group.id)}
                 disabled={disabled}
-                soundboardVolume={soundboardVolume}
                 clipBlockedReason={clipBlocked}
                 groupHotkey={groupHotkeys[group.id] ?? ''}
                 onGroupMenu={(id, x, y) => setMenu({ kind: 'group', id, x, y })}
@@ -380,7 +377,6 @@ export function SoundboardManager({
       {trimEditClip && (
         <SoundboardTrimEditor
           clip={trimEditClip}
-          soundboardVolume={soundboardVolume}
           onClose={() => setTrimEditHash(null)}
         />
       )}

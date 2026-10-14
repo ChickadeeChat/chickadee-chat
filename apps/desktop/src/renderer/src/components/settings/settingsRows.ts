@@ -274,6 +274,8 @@ export const ROWS = declareRows({
   ttsStopKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Stop Key', hint: 'Immediately stop reading the current message.', keywords: ['tts', 'stop', 'keybind', 'hotkey', 'bind'] },
   compactModeKey: { tab: 'keybindings', section: 'section-kb-window', label: 'Compact Mode Key', hint: 'System-wide hotkey to toggle compact dock mode.', keywords: ['compact', 'dock', 'mini', 'window', 'keybind', 'hotkey', 'bind'] },
   soundboardPanelKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Soundboard Panel Key', hint: 'Toggle the soundboard panel visibility.', keywords: ['soundboard', 'panel', 'keybind', 'hotkey', 'bind'] },
+  soundboardStopKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Stop All Sounds Key', hint: 'Stop every soundboard sound playing in the room, for everyone.', keywords: ['soundboard', 'stop', 'silence', 'panic', 'keybind', 'hotkey', 'bind'] },
+  soundboardMuteKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Mute Soundboard Key', hint: 'Mute or unmute soundboard sounds on this device only.', keywords: ['soundboard', 'mute', 'unmute', 'silence', 'keybind', 'hotkey', 'bind'] },
   soundboardHotkeysGlobal: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Trigger while other apps are focused', hint: 'Allow soundboard hotkeys to trigger while other apps are focused.', keywords: ['global', 'background', 'trigger keys', 'soundboard'] },
   shortcutChatSearch: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Chat search', hint: 'Toggle search in the chat panel.', keywords: ['ctrl+f', 'find'] },
   shortcutClose: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Close or cancel', hint: 'Close an open modal, menu, or lightbox, or exit fill-screen.', keywords: ['escape', 'esc'] },
@@ -351,6 +353,8 @@ export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
   'soundboardHiddenSections',
   // Per-peer data, muted and unmuted from the panel header and the user menu.
   'soundboardMutedUsers',
+  // Muted from the panel's bottom bar.
+  'soundboardMuted',
   'soundboardCollapsedGroups',
   // Muted and named from the Whispers tab's thread list.
   'whisperThreadPrefs',

@@ -28,7 +28,6 @@ interface GroupGroupProps extends RowContext {
   group: SoundboardGroup;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
-  soundboardVolume: number;
   /** Why activating ONE more clip is blocked, or null. Library-wide, so it's the same string for every row. */
   clipBlockedReason: string | null;
   groupHotkey: string;
@@ -47,7 +46,6 @@ export function GroupGroup({
   onGroupGripPointerDown,
   isGroupDragging,
   disabled,
-  soundboardVolume,
   clipBlockedReason,
   groupHotkey,
   onGroupMenu,
@@ -173,7 +171,6 @@ export function GroupGroup({
           dropKey={group.id}
           clips={clips}
           disabled={disabled}
-          soundboardVolume={soundboardVolume}
           blockedReason={clipBlockedReason}
           {...rowContext}
         />

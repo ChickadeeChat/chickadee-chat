@@ -20,6 +20,7 @@ export function SettingsSlider({
   snapValues,
   boostFrom,
   defaultValue,
+  ariaLabel,
 }: {
   min?: number;
   max?: number;
@@ -38,6 +39,8 @@ export function SettingsSlider({
   boostFrom?: number;
   /** Value the app ships with: its `labels` entry, if there is one, renders green. */
   defaultValue?: number;
+  /** For a slider with no visible label beside it. */
+  ariaLabel?: string;
 }): React.JSX.Element {
   const [localValue, setLocalValue] = useState(value);
 
@@ -129,6 +132,7 @@ export function SettingsSlider({
           onKeyUp={commitOnRelease ? handleKeyUp : undefined}
           onBlur={commitOnRelease ? handleCommit : undefined}
           className="settings-slider"
+          aria-label={ariaLabel}
           style={customStyle}
         />
         {(discrete ? snapValues : markers).map((m) => {

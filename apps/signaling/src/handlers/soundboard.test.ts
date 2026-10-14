@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { SOUNDBOARD_RATE_LIMIT } from '../config';
+import { SOUNDBOARD_RATE_LIMIT, SOUNDBOARD_STOP_RATE_LIMIT } from '../config';
 import {
   resetState,
   soundboardMutes,
@@ -8,7 +8,7 @@ import {
   type Connection,
 } from '../state';
 import { handleSetSoundboardMute } from './moderation';
-import { handleSoundboardTrigger } from './soundboard';
+import { handleSoundboardStop, handleSoundboardTrigger } from './soundboard';
 import { TEST_SPACE, member } from './deliver';
 
 const SPACE = TEST_SPACE;
@@ -114,6 +114,52 @@ describe('handleSoundboardTrigger', () => {
     fire(noisy);
 
     expect(listener.fake.of('soundboard-trigger')).toHaveLength(1);
+  });
+});
+
+describe('handleSoundboardStop', () => {
+  it('relays to the room but never echoes the sender', () => {
+    const a = member('a');
+    const listener = member('b');
+
+    handleSoundboardStop(a);
+
+    expect(listener.fake.of('soundboard-stop')).toEqual([{ type: 'soundboard-stop', from: a.peer.id }]);
+    expect(a.fake.of('soundboard-stop')).toHaveLength(0);
+  });
+
+  it('lets a muted user stop, and has a budget of its own', () => {
+    const mod = member('mod');
+    const noisy = member('a');
+    const listener = member('b');
+    for (let i = 0; i < SOUNDBOARD_RATE_LIMIT + 10; i += 1) fire(noisy);
+    handleSetSoundboardMute(mod, 'user-a', true);
+
+    handleSoundboardStop(noisy);
+
+    expect(listener.fake.of('soundboard-stop')).toHaveLength(1);
+  });
+
+  it("drops a stop in a room whose soundboard is off, or from the lobby", () => {
+    const a = member('a');
+    const lobby = member('c', null);
+    const listener = member('b');
+    spaces.set(SPACE, [{ id: 'general', label: 'General', icon: 'i', featuresOff: ['soundboard'] }]);
+
+    handleSoundboardStop(a);
+    handleSoundboardStop(lobby);
+
+    expect(listener.fake.of('soundboard-stop')).toHaveLength(0);
+  });
+
+  it('rate-limits a flood without closing the socket', () => {
+    const a = member('a');
+    const listener = member('b');
+
+    for (let i = 0; i < SOUNDBOARD_STOP_RATE_LIMIT + 10; i += 1) handleSoundboardStop(a);
+
+    expect(listener.fake.of('soundboard-stop')).toHaveLength(SOUNDBOARD_STOP_RATE_LIMIT);
+    expect(a.socket.readyState).toBe(1);
   });
 });
 

@@ -109,6 +109,9 @@ export function planFloat(
  */
 export const NOTE_GLYPHS = ['♪', '♫', '♬'] as const;
 
+/** Rises off whoever pressed Stop: a plain text square, so it takes the sender's tint like the notes. */
+export const STOP_GLYPH = '■';
+
 /** Pick one note glyph. `r` is expected in [0, 1) — injected, like planFloat's, so a test can pin the result. */
 export function pickNoteGlyph(r: number): string {
   const i = Math.floor(clamp(r, 0, 0.999999) * NOTE_GLYPHS.length);

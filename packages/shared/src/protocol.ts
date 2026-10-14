@@ -207,6 +207,8 @@ export type ClientMessage =
   | { type: 'soundboard-manifest-state'; clips: SoundboardClipMeta[] }
   // ROOM-only, unlike the manifest — playback should only reach the current room.
   | { type: 'soundboard-trigger'; source: 'preset' | 'custom'; clipId: string }
+  // Room-only: silences every clip playing in the room, whoever fired it.
+  | { type: 'soundboard-stop' }
   // Deliberately NOT the file-* types: useFileTransfers pattern-matches on those
   // and must never mistake this silent background pull for a user-facing
   // transfer. A whole request is ONE connection carrying its clips in the order
@@ -337,6 +339,7 @@ export type ServerMessage =
   | { type: 'soundboard-manifest-state'; from: PeerId; clips: SoundboardClipMeta[] }
   // Room-only.
   | { type: 'soundboard-trigger'; from: PeerId; source: 'preset' | 'custom'; clipId: string }
+  | { type: 'soundboard-stop'; from: PeerId }
   | { type: 'soundboard-fetch-request'; from: PeerId; requestId: string; hashes: string[] }
   | { type: 'soundboard-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
   | { type: 'soundboard-fetch-cancel'; from: PeerId; requestId: string; reason?: string }

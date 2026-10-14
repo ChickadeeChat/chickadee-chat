@@ -19,6 +19,8 @@ const NO_KEYS: Record<KeybindSettingKey, string> = {
   screenShareKey: '',
   chatPanelKey: '',
   soundboardPanelKey: '',
+  soundboardStopKey: '',
+  soundboardMuteKey: '',
   ttsToggleKey: '',
   ttsStopKey: '',
   leaveRoomKey: '',

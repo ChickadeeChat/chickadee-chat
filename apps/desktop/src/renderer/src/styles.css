@@ -5642,7 +5642,61 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   line-height: var(--lh-1);
 }
 
+/* Pinned below the scroller like the chat input bar: it rises over the scroller's
+   foot by --r-1 so tiles scroll behind its rounded corners. The panel's own
+   padding is the side and bottom inset, and its gap is added to the rise. */
+.soundboard-bar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: var(--h-3);
+  margin-top: calc(-1 * (var(--r-1) + var(--s-2)));
+  padding: 0 var(--inset);
+  background: var(--panel);
+  border-radius: var(--r-1);
+}
+
+.soundboard-panel > .edge-fade--fill::after {
+  bottom: var(--r-1);
+}
+
+.soundboard-bar .emoji-trigger-btn {
+  margin-bottom: 0;
+}
+
+.soundboard-bar__mute.ctrl-btn--muted {
+  background: var(--mute-bg);
+  color: var(--red);
+  border-radius: var(--r-1);
+}
+
+.soundboard-bar__mute.ctrl-btn--muted:hover {
+  background: var(--mute-bg-hover);
+  color: var(--red);
+}
+
+.soundboard-bar__volume {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.soundboard-bar__divider {
+  flex: none;
+  width: 1px;
+  height: var(--h-1);
+  background: var(--border);
+}
+
+.soundboard-bar__stop:hover:not(:disabled) {
+  color: var(--red);
+}
+
 .soundboard-panel__scrollable {
+  /* Clears the bar, which overlaps the scroller's foot by its corner radius, plus the panel's gap. */
+  padding-bottom: calc(var(--r-1) + var(--s-2));
   display: flex;
   flex-direction: column;
   /* Tight enough that a run of FOLDED headers reads as a list; the extra

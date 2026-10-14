@@ -19,7 +19,6 @@ interface ClipDropZoneProps extends RowContext {
   dropKey: string;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
-  soundboardVolume: number;
   /** Why activating anything here is blocked (the active-clip cap), or null. */
   blockedReason: string | null;
 }
@@ -29,7 +28,6 @@ export function ClipDropZone({
   dropKey,
   clips,
   disabled,
-  soundboardVolume,
   blockedReason,
   draggingHash,
   dragOverKey,
@@ -99,7 +97,6 @@ export function ClipDropZone({
             key={clip.hash}
             clip={clip}
             disabled={disabled}
-            soundboardVolume={soundboardVolume}
             blockedReason={blockedReason}
             isDragging={draggingHash === clip.hash}
             isDragOver={dragOverKey === clip.hash}

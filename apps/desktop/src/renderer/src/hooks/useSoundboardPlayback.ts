@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
 import { createTriggerGate, type RestListener, type TriggerConditions } from '../lib/soundboardTriggers';
-import { activeVoices, clearDecodedCache, playClip, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { activeVoices, clearDecodedCache, playClip, stopAllClips, stopCount, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { clipRef } from '../lib/soundboardRefs';
 import { noteRecentClip } from '../lib/soundboardRecents';
-import { pickNoteGlyph } from '../lib/floatReactions';
+import { STOP_GLYPH, pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
 import { readPresence } from '../lib/presence';
 import { readSetting } from '../lib/settings';
@@ -16,6 +16,8 @@ export interface SoundboardPlaybackArgs {
   enabled: boolean;
   /** Server-side moderation: this client is muted in its room, or the room's soundboard is off. Blocks the LOCAL path too. */
   blocked: boolean;
+  /** The room's soundboard is off: the one block Stop obeys, matching the server, which drops a stop there. */
+  roomOff: boolean;
   /** Custom clips specifically — when false, inbound `source: 'custom'` triggers are dropped; presets are unaffected. */
   customEnabled: boolean;
   /**
@@ -37,9 +39,11 @@ export interface SoundboardPlaybackArgs {
 export interface SoundboardPlayback {
   /** Plays a clip locally immediately (optimistic, no network wait) and broadcasts the trigger. */
   triggerClip: (source: SoundboardClipSource, clipId: string) => void;
+  /** Silences every clip playing in the room, for everyone, then tells the room. */
+  stopAll: () => void;
   /**
    * Every rest the gates START, as `(key, untilMs)` — `BOARD_REST` for the
-   * bucket, a `clipRef` for the repeat gate.
+   * bucket, `STOP_REST` for our Stop, a `clipRef` for the repeat gate.
    *
    * PUSHED rather than returned from `triggerClip`, because the caller is not
    * the only thing that consumes a gate: a hotkey, a MIDI pad and an INBOUND
@@ -83,10 +87,10 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
 
   /** The note is the sender's identity colour, matching their tile and sidebar row. */
   const spawnNoteFor = useCallback(
-    (fromPeerId: string) => {
+    (fromPeerId: string, glyph = pickNoteGlyph(Math.random())) => {
       const peer = readPresence().peers.find((p) => p.id === fromPeerId);
       spawnFloat(
-        pickNoteGlyph(Math.random()),
+        glyph,
         fromPeerId,
         'note',
         peer ? resolveAccentColor(peer.accentColor, peer.userId) : undefined,
@@ -113,17 +117,26 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
 
   useEffect(() => {
     return subscribe((msg) => {
+      if (msg.type === 'soundboard-stop') {
+        if (!argsRef.current.enabled) return;
+        stopAllClips();
+        gate.dropHeld();
+        spawnNoteFor(msg.from, STOP_GLYPH);
+        return;
+      }
       if (msg.type !== 'soundboard-trigger') return;
       const { source, clipId, from } = msg;
       // Falls back to the session id for a sender not on the roster yet, which
       // is no worse than keying the sender's bucket on it throughout.
       const fromUserId = readPresence().peers.find((p) => p.id === from)?.userId ?? from;
       if (!gate.inbound(source, clipId, fromUserId, conditionsOf(argsRef.current), Date.now())) return;
-      void playClip(clipId, source, readSetting('soundboardVolume')).then((played) => {
+      const stops = stopCount();
+      void playClip(clipId, source).then((played) => {
         // Sync is a background pull, so a peer can fire a clip before this
         // device holds it. Hold the press for its bytes rather than dropping
         // it — the note has already spawned, so silence here reads as broken.
-        if (!played && source === 'custom') gate.hold(clipId, from, fromUserId, Date.now());
+        // Unless a stop landed meanwhile: it silenced this press too.
+        if (!played && source === 'custom' && stopCount() === stops) gate.hold(clipId, from, fromUserId, Date.now());
       });
       spawnNoteFor(from);
     });
@@ -136,7 +149,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     return window.chickadee?.soundboard.cache.onAdded((hash) => {
       const press = gate.replay(hash, conditionsOf(argsRef.current), Date.now());
       if (!press) return;
-      void playClip(hash, 'custom', readSetting('soundboardVolume'));
+      void playClip(hash, 'custom');
       spawnNoteFor(press.fromPeerId);
     });
   }, [gate, spawnNoteFor]);
@@ -144,7 +157,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   const triggerClip = useCallback(
     (source: SoundboardClipSource, clipId: string): void => {
       if (!gate.local(source, clipId, conditionsOf(argsRef.current), Date.now())) return;
-      void playClip(clipId, source, readSetting('soundboardVolume'));
+      void playClip(clipId, source);
       noteRecentClip(clipRef(source, clipId));
       // The server never echoes a trigger back to its sender, so this is the
       // only self path — and the only confirmation a hotkey or MIDI pad gets,
@@ -155,5 +168,14 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     [gate, send, selfColor, spawnFloat],
   );
 
-  return { triggerClip, subscribeRests: gate.subscribeRests };
+  const stopAll = useCallback((): void => {
+    const { enabled, roomOff } = argsRef.current;
+    if (!enabled || roomOff || !gate.stop(Date.now())) return;
+    stopAllClips();
+    // As with a trigger, the server never echoes a stop, so this is our only ■.
+    spawnFloat(STOP_GLYPH, 'self', 'note', selfColor);
+    send({ type: 'soundboard-stop' });
+  }, [gate, send, selfColor, spawnFloat]);
+
+  return { triggerClip, stopAll, subscribeRests: gate.subscribeRests };
 }

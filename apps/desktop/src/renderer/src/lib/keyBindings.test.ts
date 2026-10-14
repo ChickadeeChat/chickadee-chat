@@ -10,6 +10,8 @@ const NO_KEYS = {
   screenShareKey: '',
   chatPanelKey: '',
   soundboardPanelKey: '',
+  soundboardStopKey: '',
+  soundboardMuteKey: '',
   ttsToggleKey: '',
   ttsStopKey: '',
   leaveRoomKey: '',
@@ -91,10 +93,19 @@ describe('collectKeyBindings', () => {
     expect(ids).toEqual(['muteKey', 'ttsStopKey']);
   });
 
-  it('silences the soundboard panel key with the soundboard off', () => {
-    const keys = { ...NO_KEYS, chatPanelKey: 'F6', soundboardPanelKey: 'F5' };
+  it('silences the soundboard panel, stop and mute keys with the soundboard off', () => {
+    const keys = { ...NO_KEYS, chatPanelKey: 'F6', soundboardPanelKey: 'F5', soundboardStopKey: 'F7', soundboardMuteKey: 'F8' };
     const ids = collectKeyBindings({ ...base, keys, soundboardEnabled: false }).map((b) => b.id);
     expect(ids).toEqual(['chatPanelKey']);
+  });
+
+  it('registers the stop and mute keys globally only when soundboard keys are', () => {
+    const keys = { ...NO_KEYS, soundboardStopKey: 'F7', soundboardMuteKey: 'F8' };
+    expect(collectKeyBindings({ ...base, keys, soundboardGlobal: false })).toEqual([
+      { id: 'soundboardStopKey', key: 'F7', global: false },
+      { id: 'soundboardMuteKey', key: 'F8', global: false },
+    ]);
+    expect(collectKeyBindings({ ...base, keys }).every((b) => b.global)).toBe(true);
   });
 });
 
