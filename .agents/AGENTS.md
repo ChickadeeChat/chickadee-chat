@@ -2,7 +2,7 @@
 
 Guidance for coding agents in this repository. This file is the always-loaded core. Each area's detail lives in ONE topic doc under `docs/agents/`; the table below says which to read before touching what.
 
-**Chickadee Chat** is a lightweight P2P desktop voice / video / screen-share app ("Discord Lite") for small groups: up to 8 people per room, built to call friends and share a game screen. Windows-first. Rooms are grouped into Spaces shared by invite code. Media is a full WebRTC mesh; a small Bun signaling server only relays handshakes and presence. One high-quality "stage" stream per room plus compressed thumbnails keeps an 8-way video mesh safe. Around the call: Space and room chat, P2P file transfer, a shared folder, a P2P soundboard, and Space Owner / Room Moderator moderation. The UI is the high-contrast "Blaze" design (Almost Black `#070D0D` + Blaze Orange `#FF6700`).
+**Chickadee Chat** is a lightweight P2P desktop voice / video / screen-share app ("Discord Lite") for small groups: up to 8 people per room, built to call friends and share a game screen. Windows-first. Rooms are grouped into Spaces shared by invite code. Media is a full WebRTC mesh; a small Bun signaling server only relays handshakes and presence. One high-quality "stage" stream per room plus compressed thumbnails keeps an 8-way video mesh safe. Around the call: Space and room chat, P2P file transfer, a shared folder, a P2P soundboard, and Space Owner / Room Moderator moderation. The UI is the high-contrast "Blaze" design (Almost Black `#070D0D` + Deep Amber `#D9480F`).
 
 ## How to work here
 
