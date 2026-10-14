@@ -581,13 +581,6 @@ export function ChatComposer({
           spellCheck={chatSpellCheck}
           value={input}
           onChange={(e) => {
-            const reply = w && /^\/r$/i.test(e.target.value) ? replyMembers() : [];
-            if (reply.length > 0) {
-              w!.onToChange(reply);
-              setText('');
-              setMention(null);
-              return;
-            }
             setText(e.target.value);
             syncMention(e.target.value, e.target.selectionStart ?? e.target.value.length);
           }}

@@ -156,15 +156,17 @@ describe('ChatComposer whispers', () => {
     expect(screen.getByText('Di').closest('button')!.disabled).toBe(false);
   });
 
-  it('/r fills the To row as soon as it is typed, and stays text with nothing to answer', () => {
-    const { unmount } = render(<Harness lastMembers={['u-ada']} />);
+  it('/r fills the To row when picked, and never swallows /roll on the way', () => {
+    render(<Harness lastMembers={['u-ada']} />);
     type('/r');
+    expect(lastTo).toEqual([]);
+    expect(input().value).toBe('/r');
+    type('/roll');
+    expect(input().value).toBe('/roll');
+    type('/r');
+    enter();
     expect(lastTo).toEqual(['u-ada']);
     expect(input().value).toBe('');
-    unmount();
-    render(<Harness />);
-    type('/r');
-    expect(input().value).toBe('/r');
   });
 
   it('/w name text whispers the rest and keeps the recipient', () => {
