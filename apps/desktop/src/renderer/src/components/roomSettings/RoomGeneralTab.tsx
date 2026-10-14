@@ -118,7 +118,7 @@ export function RoomGeneralTab({
           hint="Deletes this room's saved messages on this device. Other members keep their copies."
         >
           <ConfirmButton
-            className="seg-btn"
+            className="seg-btn btn--danger-soft"
             icon={Trash2}
             iconSize={13}
             confirmLabel="Confirm clear?"

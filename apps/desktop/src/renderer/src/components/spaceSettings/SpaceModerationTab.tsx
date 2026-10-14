@@ -112,7 +112,7 @@ export function SpaceModerationTab({
             />
             <ConfirmButton
               key={transferTarget}
-              className="seg-btn"
+              className="seg-btn btn--danger-soft"
               disabled={!target}
               iconSize={13}
               confirmLabel="Confirm transfer?"

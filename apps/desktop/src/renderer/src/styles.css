@@ -3335,7 +3335,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .ctrl-btn--muted:hover:not(:disabled) {
-  background: var(--mute-bg-hover);
+  background: var(--danger-bg-hover);
   color: var(--red);
 }
 
@@ -5667,7 +5667,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .soundboard-bar__mute.ctrl-btn--muted:hover {
-  background: var(--mute-bg-hover);
+  background: var(--danger-bg-hover);
   color: var(--red);
 }
 
@@ -7354,7 +7354,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* The soundboard bank chip's look: borderless, a shade below the --float surface, a veil
    on hover. :where keeps the hover at .seg-btn's specificity so every modifier still wins.
-   Danger buttons look the same at rest; armed is their red. */
+   Danger buttons look the same at rest, tint red on hover, and armed is their solid red. */
 .btn--danger-soft {
   border-color: transparent;
   background: var(--card);
@@ -7363,9 +7363,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* veil-2, not veil-1: --card under veil-1 lands on --float in dark, so a button on a
    settings card vanished on hover. */
-.seg-btn:where(:hover:not(:disabled)),
-.btn--danger-soft:hover:not(:disabled) {
+.seg-btn:where(:hover:not(:disabled)) {
   background: linear-gradient(var(--veil-2), var(--veil-2)) var(--card);
+}
+
+.btn--danger-soft:hover:not(:disabled) {
+  background: var(--danger-bg-hover);
+  color: var(--danger-fg);
 }
 
 .seg-group>.seg-btn:not(:first-child) {

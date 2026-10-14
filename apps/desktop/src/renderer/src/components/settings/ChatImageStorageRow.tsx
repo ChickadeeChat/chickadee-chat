@@ -54,7 +54,7 @@ export function ChatImageStorageRow({ disabled }: ChatImageStorageRowProps): Rea
   return (
     <SettingsRow row={ROWS.imageStorage} hint={hint} disabled={disabled}>
       <ConfirmButton
-        className="seg-btn"
+        className="seg-btn btn--danger-soft"
         iconSize={13}
         confirmLabel="Confirm clear?"
         onConfirm={handleClear}

@@ -153,7 +153,7 @@ export function AppTab({ onResetPeerVolumes }: AppTabProps): React.JSX.Element {
 
           <SettingsRow row={ROWS.resetSettings}>
             <ConfirmButton
-              className="seg-btn"
+              className="seg-btn btn--danger-soft"
               iconSize={13}
               confirmLabel="Confirm reset?"
               onConfirm={resetAppSettings}
