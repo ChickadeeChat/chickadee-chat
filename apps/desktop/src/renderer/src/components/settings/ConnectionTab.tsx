@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { endpointLabel, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
@@ -77,19 +77,21 @@ export function ConnectionTab(): React.JSX.Element {
     };
   }, []);
 
-  const toggleHost = useCallback(
-    async (on: boolean): Promise<void> => {
-      const bridge = window.chickadee?.localSignaling;
-      if (!bridge) return;
-      setHostBusy(true);
-      try {
-        setHost(on ? await bridge.start() : await bridge.stop());
-      } finally {
-        setHostBusy(false);
-      }
-    },
-    [],
-  );
+  const pinnedHere = activeSpaceSignalingUrl !== '' && host.urls.includes(activeSpaceSignalingUrl);
+
+  const toggleHost = async (on: boolean): Promise<void> => {
+    const bridge = window.chickadee?.localSignaling;
+    if (!bridge) return;
+    setHostBusy(true);
+    try {
+      const next = on ? await bridge.start() : await bridge.stop();
+      setHost(next);
+      // A pin to a server this PC no longer runs can only fail.
+      if (!on && !next.running && pinnedHere) onChangeActiveSpaceSignalingUrl('');
+    } finally {
+      setHostBusy(false);
+    }
+  };
 
   const copyUrl = (url: string): void => {
     void copyText(url).then(() => {
@@ -143,7 +145,7 @@ export function ConnectionTab(): React.JSX.Element {
                   // quit, or a temporary one was taken down) leaves the Space stuck
                   // pointing at nothing, with no obvious way back. Say the way back.
                   activeSpaceSignalingUrl && signalingStatus === 'error'
-                  ? `"${activeSpaceName}" cannot reach this server. Clear it to restore the default.`
+                  ? `"${activeSpaceName}" cannot reach this server.`
                   : activeSpaceSignalingUrl
                     ? `"${activeSpaceName}" uses a custom server. Clear it to restore the default.`
                     : `Set an alternate signaling server for "${activeSpaceName}". All members must use the same server to connect.`
@@ -156,6 +158,11 @@ export function ConnectionTab(): React.JSX.Element {
               placeholder="Default signaling server"
               disabled={!activeSpaceName}
             />
+            {activeSpaceSignalingUrl && signalingStatus === 'error' && (
+              <button className="seg-btn" onClick={() => onChangeActiveSpaceSignalingUrl('')}>
+                Use default server
+              </button>
+            )}
           </SettingsRow>
         </SettingsCardTab>
 
@@ -204,10 +211,10 @@ export function ConnectionTab(): React.JSX.Element {
             </SettingsRow>
           )}
 
-          {host.running && activeSpaceName && activeSpaceSignalingUrl !== '' && host.urls.includes(activeSpaceSignalingUrl) && (
+          {host.running && activeSpaceName && pinnedHere && (
             <SettingsRow
               label="While you're hosting"
-              hint={`"${activeSpaceName}" is pointed here. Stopping hosting will disconnect connected peers.`}
+              hint={`"${activeSpaceName}" is pointed here. Stopping hosting switches it back to the default server and disconnects peers using yours.`}
             />
           )}
 
