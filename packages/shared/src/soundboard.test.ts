@@ -5,6 +5,7 @@ import {
   MIN_SOUNDBOARD_TRIM_MS,
   SOUNDBOARD_TRIM_FADE_MS,
   activeClips,
+  clipTileColor,
   groupShareState,
   defaultSharedForGroup,
   deriveSharedClipMeta,
@@ -73,6 +74,24 @@ describe('activeClips', () => {
   it('takes only the active clips out of a partially-active group', () => {
     const clips = [clip('a1', 'a', true), clip('a2', 'a', false), clip('a3', 'a', true)];
     expect(activeClips(clips, [group('a')]).map((c) => c.hash)).toEqual(['a1', 'a3']);
+  });
+});
+
+describe('clipTileColor', () => {
+  it('uses the clip colour in clip mode, none when unset or blank', () => {
+    expect(clipTileColor({ color: '#8b5cf6' }, 0, null)).toBe('#8b5cf6');
+    expect(clipTileColor({ color: '#8b5cf6' }, undefined, undefined)).toBe('#8b5cf6');
+    expect(clipTileColor({}, 0, null)).toBeUndefined();
+    expect(clipTileColor({ color: '' }, 0, null)).toBeUndefined();
+  });
+
+  it('uses the position colour in position mode, none for a blank entry', () => {
+    expect(clipTileColor({ color: '#8b5cf6' }, 1, ['#111111', '#ff6700'])).toBe('#ff6700');
+    expect(clipTileColor({ color: '#8b5cf6' }, 0, [''])).toBeUndefined();
+  });
+
+  it('gives a clip with no position none in position mode, whatever its own colour', () => {
+    expect(clipTileColor({ color: '#8b5cf6' }, undefined, ['#ff6700'])).toBeUndefined();
   });
 });
 

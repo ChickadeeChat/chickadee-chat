@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { hitTestDrop, type BentoDropAction, type DropPane, type Rect } from '../lib/bentoLayout';
 import { dropPanel } from '../lib/panelLayout';
 import { readSetting } from '../lib/settings';
-import { isTextEntryTarget } from '../lib/soundboardPositions';
+import { isTextEntryTarget } from '../lib/textEntry';
 import type { PanelId } from '../lib/sidePanels';
 
 export interface BentoDragState {

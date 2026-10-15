@@ -97,6 +97,15 @@ export interface SoundboardStorageStats {
   syncedCount: number;
 }
 
+/** The fill a clip's tile wears: its own colour, or in position mode its position's; undefined = none. An inactive clip (no position) has none in position mode. */
+export function clipTileColor(
+  clip: { color?: string },
+  position: number | undefined,
+  positionColors: readonly string[] | null | undefined,
+): string | undefined {
+  return (positionColors ? (position === undefined ? undefined : positionColors[position]) : clip.color) || undefined;
+}
+
 /**
  * Built on `activeClips` so peers receive the same group-grouped ordering the owner sees.
  *
@@ -126,7 +135,7 @@ export function deriveSharedClipMeta(
       sizeBytes: clip.sizeBytes,
       group: name,
     };
-    const color = positionColors ? positionColors[position] : clip.color;
+    const color = clipTileColor(clip, position, positionColors);
     // Conditional rather than `icon: clip.icon`, so a clip with no icon or
     // colour advertises no key at all, the shape the server's sanitizer relays.
     out.push({ ...meta, ...(clip.icon ? { icon: clip.icon } : {}), ...(color ? { color } : {}) });

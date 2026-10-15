@@ -1,23 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { GripVertical, MoreHorizontal, Play, Scissors, Shapes, Square } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
-import { MAX_SOUNDBOARD_CLIP_NAME_LEN } from '@chickadee/shared';
+import { MAX_SOUNDBOARD_CLIP_NAME_LEN, clipTileColor } from '@chickadee/shared';
 import { useDraft } from '../../hooks/useDraft';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
 import { renameClip, setClipShared } from '../../lib/soundboardLibrary';
 import { playClip, previewingClipId, stopClipPreview, subscribeClipPreview } from '../../lib/soundboardPlayer';
 import { contextMenuAnchor } from '../ContextMenu';
 import { Toggle } from './Toggle';
-
-/** The tile colour a clip shows: its own, or in per-position mode its position's. */
-export function tileColorOf(
-  clip: SoundboardLibraryClip,
-  position: number | undefined,
-  positionColors: string[] | null,
-): string | null {
-  if (!positionColors) return clip.color ?? null;
-  return (position !== undefined && positionColors[position]) || null;
-}
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
@@ -36,7 +26,7 @@ interface ClipRowProps {
   onRenaming: (renaming: boolean) => void;
   /** 0-based trigger position, or undefined while the clip is inactive. */
   position: number | undefined;
-  positionColors: string[] | null;
+  positionColors: readonly string[] | null;
 }
 
 export function ClipRow({
@@ -61,7 +51,7 @@ export function ClipRow({
   const ClipIcon = clip.icon ? SOUNDBOARD_ICONS[clip.icon] : null;
   // A boolean snapshot, so a preview starting or ending re-renders only the rows it touches.
   const previewing = useSyncExternalStore(subscribeClipPreview, () => previewingClipId() === clip.hash);
-  const tileColor = tileColorOf(clip, position, positionColors);
+  const tileColor = clipTileColor(clip, position, positionColors);
 
   return (
     <div

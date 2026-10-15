@@ -7,7 +7,7 @@ import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
 import { matchChatMessages, shouldToggleSearchShortcut, stepMatch } from '../lib/chatSearch';
 import { nameKey } from '../lib/chatText';
 import { roleOf } from '../lib/roles';
-import { isTextEntryTarget } from '../lib/soundboardPositions';
+import { isTextEntryTarget } from '../lib/textEntry';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { useSetting } from '../hooks/useSetting';
 import { userColor } from '../lib/userColors';

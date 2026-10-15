@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { KEYBIND_SETTING_KEYS, parseBindingId, type KeybindSettingKey } from '../lib/keybindConflicts';
 import { collectKeyBindings, keyBindingsSignature } from '../lib/keyBindings';
 import { readSetting } from '../lib/settings';
-import { isTextEntryTarget } from '../lib/soundboardPositions';
+import { isTextEntryTarget } from '../lib/textEntry';
 import { useSetting } from './useSetting';
 import { useSoundboardBindings } from './useSoundboardBindings';
 import { useSoundboardLibrary } from './useSoundboardLibrary';

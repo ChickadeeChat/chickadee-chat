@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { normalizePositionColors } from '../lib/soundboardPositions';
+import { readSetting, writeSetting } from '../lib/settings';
 import { useSetting } from './useSetting';
 
 /**
@@ -38,4 +39,12 @@ export function usePositionColors(): readonly string[] | null {
   const [source] = useSetting('soundboardColorSource');
   const [raw] = useSetting('soundboardPositionColors');
   return useMemo(() => (source === 'position' ? normalizePositionColors(raw) : null), [source, raw]);
+}
+
+// Normalized first, as the binding writers are: mapping over a short stored list would drop a write past its end.
+export function setPositionColor(position: number, color: string | null): void {
+  writeSetting(
+    'soundboardPositionColors',
+    normalizePositionColors(readSetting('soundboardPositionColors')).map((c, i) => (i === position ? (color ?? '') : c)),
+  );
 }

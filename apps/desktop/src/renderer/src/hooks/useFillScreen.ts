@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { isTextEntryTarget } from '../lib/soundboardPositions';
+import { isTextEntryTarget } from '../lib/textEntry';
 
 export function useFillScreen(args: {
   /** theater && stageStream != null && !compactMode — false forces fill screen off. */

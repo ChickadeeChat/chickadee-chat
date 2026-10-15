@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useSetting } from '../../hooks/useSetting';
-import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
-import { normalizePositionColors } from '../../lib/soundboardPositions';
+import { setPositionColor, usePositionColors, useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
 import { SettingsCard } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
 import { Toggle } from './Toggle';
@@ -20,8 +19,6 @@ export function SoundboardTab(): React.JSX.Element {
   const selfColor = useSelfColor();
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
-  const [soundboardColorSource] = useSetting('soundboardColorSource');
-  const [rawSoundboardPositionColors, onChangeSoundboardPositionColors] = useSetting('soundboardPositionColors');
   const [rawCollapsedGroups, onChangeCollapsedGroups] = useSetting('soundboardCollapsedGroups');
   const collapsedGroups = useMemo(
     () => new Set(Array.isArray(rawCollapsedGroups) ? rawCollapsedGroups : []),
@@ -39,16 +36,8 @@ export function SoundboardTab(): React.JSX.Element {
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
 
   // null when colouring by clip, which is what hides the manager's position swatches
-  // and locks its per-clip ones — one value carrying the mode, as in App.
-  const positionColors = soundboardColorSource === 'position' ? normalizePositionColors(rawSoundboardPositionColors) : null;
-
-  // Normalized first, as the binding writers are: mapping over a short stored
-  // list would drop a write past its end.
-  function setPositionColor(position: number, color: string | null): void {
-    onChangeSoundboardPositionColors(
-      normalizePositionColors(rawSoundboardPositionColors).map((c, i) => (i === position ? (color ?? '') : c)),
-    );
-  }
+  // and locks its per-clip ones.
+  const positionColors = usePositionColors();
 
   // A forced row is locked, and its hint has to say why: a dimmed row also loses
   // its tooltip to `pointer-events: none`.

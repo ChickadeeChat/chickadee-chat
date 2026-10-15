@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   SOUNDBOARD_POSITION_COUNT,
-  isTextEntryTarget,
   normalizeGroupHotkeys,
   normalizeGroupMidiNotes,
   normalizeHotkeys,
   normalizeMidiNote,
   normalizeMidiNotes,
   normalizePositionColors,
-  positionBindingsByHash,
   positionKeysByHash,
+  positionsByHash,
   resolveGroupKeyBindings,
   resolveKeyBindings,
 } from './soundboardPositions';
@@ -106,26 +105,6 @@ describe('resolveKeyBindings', () => {
   });
 });
 
-describe('isTextEntryTarget', () => {
-  it('is true for text entry elements', () => {
-    expect(isTextEntryTarget({ tagName: 'INPUT' })).toBe(true);
-    expect(isTextEntryTarget({ tagName: 'TEXTAREA' })).toBe(true);
-    expect(isTextEntryTarget({ tagName: 'SELECT' })).toBe(true);
-    expect(isTextEntryTarget({ tagName: 'DIV', isContentEditable: true })).toBe(true);
-  });
-
-  it('is false elsewhere, including the body a global keypress lands on', () => {
-    expect(isTextEntryTarget({ tagName: 'DIV' })).toBe(false);
-    expect(isTextEntryTarget({ tagName: 'BUTTON' })).toBe(false);
-    expect(isTextEntryTarget({ tagName: 'BODY' })).toBe(false);
-    expect(isTextEntryTarget(null)).toBe(false);
-  });
-
-  it('is case-insensitive about the tag name', () => {
-    expect(isTextEntryTarget({ tagName: 'input' })).toBe(true);
-  });
-});
-
 describe('positionKeysByHash', () => {
   const clips = [{ hash: 'aa' }, { hash: 'bb' }, { hash: 'cc' }];
 
@@ -149,28 +128,19 @@ describe('positionKeysByHash', () => {
   });
 });
 
-describe('positionBindingsByHash', () => {
+describe('positionsByHash', () => {
   const clips = [{ hash: 'aa' }, { hash: 'bb' }, { hash: 'cc' }];
 
-  it('reports the position AND the key for every clip that holds one', () => {
-    expect(positionBindingsByHash(clips, ['F1', '', 'F3'])).toEqual({
-      aa: { position: 0, key: 'F1' },
-      // Present but unbound — the sounds manager reads presence as "this clip
-      // CAN take a key", which is a different question from having one.
-      bb: { position: 1, key: '' },
-      cc: { position: 2, key: 'F3' },
-    });
+  it('maps each clip onto the position it holds', () => {
+    expect([...positionsByHash(clips)]).toEqual([['aa', 0], ['bb', 1], ['cc', 2]]);
   });
 
-  it('gives a clip past the last position no entry at all, so it offers no binding', () => {
-    expect(positionBindingsByHash(clips, [], 2)).toEqual({
-      aa: { position: 0, key: '' },
-      bb: { position: 1, key: '' },
-    });
+  it('gives a clip past the last position no entry at all', () => {
+    expect([...positionsByHash(clips, 2)]).toEqual([['aa', 0], ['bb', 1]]);
   });
 
-  it('treats a short key array as unbound rather than undefined', () => {
-    expect(positionBindingsByHash(clips, ['F1']).cc).toEqual({ position: 2, key: '' });
+  it('follows reordering, since the mapping is derived and never stored', () => {
+    expect(positionsByHash([clips[2], clips[0]]).get('cc')).toBe(0);
   });
 });
 

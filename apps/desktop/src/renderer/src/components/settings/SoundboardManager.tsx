@@ -24,12 +24,13 @@ import { sectionTitle } from './settingsRows';
 import { useJump, useReveal } from './settingsJump';
 import { SettingsTabStrip } from './SettingsCard';
 import { stopClipPreview } from '../../lib/soundboardPlayer';
+import { positionsByHash } from '../../lib/soundboardPositions';
 
 interface SoundboardManagerProps {
   disabled: boolean;
   selfColor: string;
   /** Index-aligned tile colours for the trigger positions, or null when colouring by clip. */
-  positionColors: string[] | null;
+  positionColors: readonly string[] | null;
   /** Set (or clear, with null) one position's colour. */
   onSetPositionColor: (position: number, color: string | null) => void;
   collapsedGroups: Set<string>;
@@ -115,7 +116,7 @@ export function SoundboardManager({
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const draggingHash = dragStart?.kind === 'clip' ? dragStart.id : null;
   const draggingGroupId = dragStart?.kind === 'group' ? dragStart.id : null;
-  const positionOf = useMemo(() => new Map(active.map((c, i) => [c.hash, i])), [active]);
+  const positionOf = useMemo(() => positionsByHash(active), [active]);
 
   useEffect(() => stopClipPreview, []);
 

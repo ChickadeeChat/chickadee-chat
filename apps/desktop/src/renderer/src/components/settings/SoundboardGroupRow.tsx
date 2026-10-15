@@ -21,7 +21,7 @@ export interface RowContext {
   /** Hash -> 0-based trigger position, for the clips that are active. */
   positionOf: Map<string, number>;
   /** Index-aligned tile colours for the positions, or null when colouring by clip. */
-  positionColors: string[] | null;
+  positionColors: readonly string[] | null;
 }
 
 interface GroupGroupProps extends RowContext {

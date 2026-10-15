@@ -1,4 +1,4 @@
-import type { Peer, SoundboardGroup, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
+import { clipTileColor, type Peer, type SoundboardGroup, type SoundboardIconName, type SoundboardLibraryClip } from '@chickadee/shared';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 import { resolveAccentColor } from './userColors';
 
@@ -222,7 +222,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           name: clip.name,
           icon: clip.icon,
           accent: selfAccent,
-          color: (ownPositionColors ? ownPositionColors[position] : clip.color) || undefined,
+          color: clipTileColor(clip, position, ownPositionColors),
           group: groupNameById.get(clip.groupId),
           keybind: ownKeybinds?.[clip.hash],
         })),

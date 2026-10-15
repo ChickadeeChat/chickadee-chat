@@ -47,7 +47,7 @@ import { useSoundboard } from './hooks/useSoundboard';
 import { useWindowFocus } from './hooks/useWindowFocus';
 import { useFillScreen } from './hooks/useFillScreen';
 import { useVideoOptIn } from './hooks/useVideoSubscriptions';
-import { isTextEntryTarget } from './lib/soundboardPositions';
+import { isTextEntryTarget } from './lib/textEntry';
 import { isPanelShown, setOverlayWidth, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';

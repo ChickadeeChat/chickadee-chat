@@ -1,7 +1,6 @@
-import { groupShareState } from '@chickadee/shared';
+import { clipTileColor, groupShareState } from '@chickadee/shared';
 import { TriggerBinding } from './TriggerBinding';
 import { Toggle } from './Toggle';
-import { tileColorOf } from './SoundboardClipRow';
 import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
@@ -12,7 +11,7 @@ import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardPositionsViewProps {
   /** Index-aligned tile colours, or null when colouring by clip — which is what hides the swatches. */
-  positionColors: string[] | null;
+  positionColors: readonly string[] | null;
   onEditPositionColor: (position: number) => void;
   disabled: boolean;
 }
@@ -83,7 +82,7 @@ export function SoundboardPositionsView({
         {Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, position) => {
           const clip = active[position];
           const Icon = clip?.icon ? SOUNDBOARD_ICONS[clip.icon] : null;
-          const color = clip ? tileColorOf(clip, position, positionColors) : null;
+          const color = clip ? clipTileColor(clip, position, positionColors) : undefined;
           return (
             <div key={position} className="soundboard-positions__row" data-position={position + 1}>
               <span className="soundboard-positions__num" aria-hidden>

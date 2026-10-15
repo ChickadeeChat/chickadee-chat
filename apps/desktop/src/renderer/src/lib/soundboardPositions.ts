@@ -47,53 +47,26 @@ export function normalizeMidiNotes(raw: unknown, count: number = SOUNDBOARD_POSI
   return Array.from({ length: count }, (_, i) => normalizeMidiNote(list[i]));
 }
 
-export interface ClipPositionBinding {
-  /** Index into the active-clip list — the position this clip currently occupies. */
-  position: number;
-  /** The accelerator bound to that position; `''` when the position is unbound. */
-  key: string;
-}
-
 /**
- * The position each clip currently occupies, and the key bound to it.
- *
- * Position N is the Nth active clip, so this is the only place the two models
- * meet: anything keyed by CLIP (the sounds manager's per-row keybind control,
- * the panel's tiles) resolves through here, while everything that REGISTERS a
- * key stays purely positional. Derived on every read rather than stored, so it
- * follows reordering and group activation for free — there is still no such
- * thing as a stale binding.
- *
- * An entry exists for every clip holding a position, bound or not: presence is
- * what tells a caller the clip CAN take a key (an inactive clip has no position
- * to bind), which is a different question from whether one is set. Clips past
- * the last position have neither.
+ * Position N is the Nth active clip: the one definition of which position a clip holds.
+ * Derived on every read, so it follows reordering and group activation and no binding
+ * goes stale. Clips past the last position hold none.
  */
-export function positionBindingsByHash(
+export function positionsByHash(
   clips: readonly { hash: string }[],
-  keys: readonly string[],
   count: number = SOUNDBOARD_POSITION_COUNT,
-): Record<string, ClipPositionBinding> {
-  const out: Record<string, ClipPositionBinding> = {};
-  clips.forEach((clip, position) => {
-    if (position >= count) return;
-    out[clip.hash] = { position, key: keys[position] ?? '' };
-  });
-  return out;
+): Map<string, number> {
+  return new Map(clips.slice(0, count).map((clip, position) => [clip.hash, position]));
 }
 
-/**
- * The bound keys alone, keyed by clip hash — the view the panel's tiles want,
- * where "no position" and "position with no key" are the same nothing.
- * Built on positionBindingsByHash so the position mapping has one definition.
- */
+/** The bound keys alone, keyed by clip hash: "no position" and "position with no key" are the same nothing. */
 export function positionKeysByHash(
   clips: readonly { hash: string }[],
   keys: readonly string[],
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [hash, binding] of Object.entries(positionBindingsByHash(clips, keys))) {
-    if (binding.key) out[hash] = binding.key;
+  for (const [hash, position] of positionsByHash(clips)) {
+    if (keys[position]) out[hash] = keys[position];
   }
   return out;
 }
@@ -121,22 +94,6 @@ export function resolveKeyBindings(keys: readonly string[]): PositionKeyBinding[
     out.push({ position, key });
   });
   return out;
-}
-
-/**
- * Whether an element is somewhere the user is typing, so a bare-letter binding
- * shouldn't fire. Takes a plain shape rather than an Element so it stays
- * testable in the node-env vitest setup.
- *
- * Only meaningful on the focused (`before-input-event`) path — when the app is
- * unfocused, `document.activeElement` is the body and this correctly no-ops,
- * which is what makes global triggering still work while gaming.
- */
-export function isTextEntryTarget(el: { tagName?: string; isContentEditable?: boolean } | null): boolean {
-  if (!el) return false;
-  if (el.isContentEditable) return true;
-  const tag = el.tagName?.toUpperCase();
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
 /** Coerce a persisted object into valid groupId -> accelerator strings. */
