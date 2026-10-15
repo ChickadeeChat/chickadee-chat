@@ -5306,6 +5306,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 0;
   animation: edgeFade auto linear both;
   animation-timeline: --edge;
+  --edge-0: 0px;
+  --edge-c: var(--edge-bg, var(--card));
+  /* Eased "scrim" stops: a linear ramp shows a hard line where it meets the content. */
+  --edge-ramp: var(--edge-c) var(--edge-0),
+    color-mix(in srgb, var(--edge-c) 73.8%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.19),
+    color-mix(in srgb, var(--edge-c) 54.1%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.34),
+    color-mix(in srgb, var(--edge-c) 38.2%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.47),
+    color-mix(in srgb, var(--edge-c) 27.8%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.565),
+    color-mix(in srgb, var(--edge-c) 19.4%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.65),
+    color-mix(in srgb, var(--edge-c) 12.6%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.73),
+    color-mix(in srgb, var(--edge-c) 7.5%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.802),
+    color-mix(in srgb, var(--edge-c) 4.2%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.861),
+    color-mix(in srgb, var(--edge-c) 2.1%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.91),
+    transparent calc(var(--edge-0) + var(--edge-w));
 }
 
 .edge-fade::before {
@@ -5313,7 +5327,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   left: 0;
   right: 0;
   height: var(--edge-w);
-  background: linear-gradient(to bottom, var(--edge-bg, var(--card)), transparent);
+  background: linear-gradient(to bottom, var(--edge-ramp));
   animation-range: 0 var(--edge-w);
 }
 
@@ -5322,14 +5336,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   left: 0;
   right: 0;
   /* --edge-foot: a solid band under a bar that overlaps the scroller, so its rounded corners show no content. */
+  --edge-0: var(--edge-foot, 0px);
   height: calc(var(--edge-w) + var(--edge-foot, 0px));
-  background: linear-gradient(to top, var(--edge-bg, var(--card)) var(--edge-foot, 0px), transparent);
+  background: linear-gradient(to top, var(--edge-ramp));
   animation-direction: reverse;
   animation-range: calc(100% - var(--edge-w)) 100%;
 }
 
+.edge-fade--x {
+  --edge-w: var(--s-4);
+}
+
 .edge-fade--x::before,
 .edge-fade--x::after {
+  --edge-0: 0px;
   top: 0;
   bottom: 0;
   width: var(--edge-w);
@@ -5339,13 +5359,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .edge-fade--x::before {
   left: 0;
   right: auto;
-  background: linear-gradient(to right, var(--edge-bg, var(--card)), transparent);
+  background: linear-gradient(to right, var(--edge-ramp));
 }
 
 .edge-fade--x::after {
   right: 0;
   left: auto;
-  background: linear-gradient(to left, var(--edge-bg, var(--card)), transparent);
+  background: linear-gradient(to left, var(--edge-ramp));
 }
 
 .edge-fade__scroll {
@@ -8571,8 +8591,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text);
 }
 
+/* The cards' color, not the gutter's: a --bg fade darkens every card scrolling under it. */
 .settings-content__fade {
-  --edge-bg: var(--bg);
+  --edge-bg: var(--float);
 }
 
 /* The grid gap is the gutter; the body ends at a card edge. */
@@ -8965,8 +8986,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     scroll-timeline: --edge x;
   }
 
+  .settings-sidebar__fade {
+    --edge-w: var(--s-4);
+  }
+
   .settings-sidebar__fade::before,
   .settings-sidebar__fade::after {
+    --edge-0: 0px;
     top: 0;
     bottom: 0;
     width: var(--edge-w);
@@ -8976,13 +9002,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   .settings-sidebar__fade::before {
     left: 0;
     right: auto;
-    background: linear-gradient(to right, var(--edge-bg), transparent);
+    background: linear-gradient(to right, var(--edge-ramp));
   }
 
   .settings-sidebar__fade::after {
     right: 0;
     left: auto;
-    background: linear-gradient(to left, var(--edge-bg), transparent);
+    background: linear-gradient(to left, var(--edge-ramp));
   }
 
   .settings-sidebar__title {
