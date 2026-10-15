@@ -10,9 +10,17 @@ import {
   TITLE_BAR_HEIGHT,
   plainDockWidth,
   sidebarWidthFor,
+  type PersistedSettings,
   type WindowLayout,
   type WindowRect,
 } from '@chickadee/shared';
+
+// What the frame paints before the renderer's first frame: theme.css's `--bg` per
+// theme (windowSize.test.ts holds them equal), or the dark default flashes on launch.
+export const WINDOW_BACKGROUND: Record<PersistedSettings['theme'], string> = {
+  light: '#eae4d8',
+  dark: '#070c0d',
+};
 
 export const NORMAL_MIN_HEIGHT = 520;
 export const COMPACT_WIDTH = plainDockWidth(SIDEBAR_BASE_WIDTH);

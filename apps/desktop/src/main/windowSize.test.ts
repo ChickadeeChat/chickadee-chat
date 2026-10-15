@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NORMAL_MIN_WIDTH, type WindowLayout } from '@chickadee/shared';
 import {
@@ -6,6 +8,7 @@ import {
   COMPACT_MIN_HEIGHT,
   MAX_WINDOW_LAYOUTS,
   NORMAL_MIN_HEIGHT,
+  WINDOW_BACKGROUND,
   anchoredX,
   clampBoundsToWorkArea,
   clampCompactWidth,
@@ -361,5 +364,15 @@ describe('rememberLayout', () => {
   it('tolerates a missing/garbage persisted map', () => {
     expect(rememberLayout(null, 'home', layoutA)).toEqual({ home: layoutA });
     expect(rememberLayout(undefined, 'home', layoutA)).toEqual({ home: layoutA });
+  });
+});
+
+describe('WINDOW_BACKGROUND', () => {
+  const theme = readFileSync(join(__dirname, '../renderer/src/theme.css'), 'utf8');
+  const bg = (rule: RegExp): string | undefined => rule.exec(theme)?.[1]?.trim();
+
+  it("paints each theme's --bg before the renderer's first frame", () => {
+    expect(WINDOW_BACKGROUND.light).toBe(bg(/\n:root \{[^}]*?--bg:\s*([^;]+);/));
+    expect(WINDOW_BACKGROUND.dark).toBe(bg(/\n:root\[data-theme="dark"\] \{[^}]*?--bg:\s*([^;]+);/));
   });
 });

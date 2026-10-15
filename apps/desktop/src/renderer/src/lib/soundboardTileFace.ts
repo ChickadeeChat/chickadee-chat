@@ -12,7 +12,7 @@ export interface TileDisplay {
   peerLabels: boolean;
 }
 
-/** Column floor / tile height in px: pads 38/38, labels 68/38, full 68/56. */
+/** Column floor / tile height in px: pads 38/38, labels 63/38, full 63/56. */
 export type TileGrid = 'pads' | 'labels' | 'full';
 
 export interface TileFace {

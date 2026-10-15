@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BAR_BUTTON_GAP,
   BAR_BUTTON_SIZE,
+  CHAT_FONT_SIZES,
   CONTROL_BAR_HEIGHT,
   FILMSTRIP_HEIGHT,
   MIN_ROOM_WIDTH,
@@ -36,6 +37,8 @@ const px = (value: string): number => Number(/^(\d+)px$/.exec(value)?.[1]);
 const fallback = (value: string): number => Number(/,\s*(\d+)(?:px)?\)/.exec(value)?.[1]);
 const only = (id: OverlayId): OpenOverlays => new Proxy({}, { get: (_, key) => key === id }) as OpenOverlays;
 const scrimGutters = 2 * px(decl(theme, ':root', '--s-6'));
+/** A `var(--token)` value resolved against :root. */
+const token = (value: string): number => px(decl(theme, ':root', /var\((--[\w-]+)\)/.exec(value)?.[1] ?? ''));
 
 describe('CSS literals the shell geometry mirrors', () => {
   it('the panel gutter is --s-2', () => expect(px(decl(theme, ':root', '--s-2'))).toBe(PANEL_GUTTER_PX));
@@ -59,6 +62,20 @@ describe('CSS literals the shell geometry mirrors', () => {
   });
   it('the room modal overlay docks at its own width plus both scrim gutters', () => {
     expect(overlayDockWidth(only('createRoom'))).toBe(px(decl(styles, '.modal-panel--room', 'max-width')) + scrimGutters);
+  });
+  it('the pre-measure bar height', () => {
+    expect(fallback(decl(styles, '.app--compact .sidebar__resize-handle', 'bottom'))).toBe(CONTROL_BAR_HEIGHT);
+    expect(fallback(decl(styles, '.app--compact.app--bar-top .sidebar__resize-handle', 'top'))).toBe(CONTROL_BAR_HEIGHT);
+  });
+  // 72px tiles left the 14px floor 8px under a breakpoint, and it snapped to another column on the first short drag.
+  it.each(CHAT_FONT_SIZES)('the soundboard panel floor at %ipx chat text sits clear of a grid breakpoint', (size) => {
+    const tile = Number(/minmax\(min\((\d+)px/.exec(decl(styles, '.soundboard-panel__grid--full', 'grid-template-columns'))?.[1]);
+    const gap = token(decl(styles, '.soundboard-panel__grid', 'gap'));
+    const insets = 2 * token(decl(styles, '.soundboard-panel', 'padding'));
+    const floor = panelFloor(size);
+    const columns = Math.floor((floor - insets + gap) / (tile + gap));
+    const nextBreakpoint = (columns + 1) * (tile + gap) - gap + insets;
+    expect(nextBreakpoint - floor).toBeGreaterThan(8);
   });
   it('the scrim padding is the gutter overlays reserve', () => expect(decl(styles, '.backdrop--scrim', 'padding')).toBe('var(--s-6)'));
 });

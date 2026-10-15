@@ -5761,9 +5761,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    means `minmax(auto, 1fr)`, so one long unbroken name blows its own track out
    and the columns stop being uniform, which is the entire point of the grid.
 
-   68px is the tile floor because it puts the 3-column breakpoint (236px) just
-   under the 240px panel floor: a floor a few px short of a breakpoint opened on
-   two wide tiles that snapped to three narrow ones within one short drag. */
+   63px is the labelled tile floor because it keeps the panel floor at every chat
+   text size more than 8px under a column breakpoint (shellGeometry.css.test.ts):
+   a floor a few px short of one snaps to another column within one short drag. */
 .soundboard-panel__grid {
   display: grid;
   /* min(…, 100%): a panel narrower than one track would otherwise overflow the
@@ -5778,7 +5778,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* A section with no icon to show takes --labels too (see sectionGrid). */
 .soundboard-panel__grid--labels,
 .soundboard-panel__grid--full {
-  grid-template-columns: repeat(auto-fill, minmax(min(68px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(63px, 100%), 1fr));
 }
 
 /* Base rule (--pads grid): compact 38px-tall pad when labels are OFF (icons-only, or both off).

@@ -33,6 +33,7 @@ import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { getMainWindow, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
+import { WINDOW_BACKGROUND } from './windowSize';
 
 // A fixed dir per "instance slot", so settings persist across restarts while a
 // second instance (CHICKADEE_INSTANCE=1) stays isolated. A per-pid dir would
@@ -82,14 +83,6 @@ if (!app.requestSingleInstanceLock()) {
 // the transfer toasts. Web MIDI asks for 'midiSysex' even at { sysex: false },
 // so the soundboard pads need BOTH: 'midi' alone rejects requestMIDIAccess.
 const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'notifications', 'midi', 'midiSysex']);
-
-// What the frame paints before the renderer's first frame. Mirrors `--bg` in
-// theme.css per theme — a fixed light grey here flashed white on every launch of
-// the dark default.
-const WINDOW_BACKGROUND: Record<PersistedSettings['theme'], string> = {
-  light: '#eae4d8',
-  dark: '#040606',
-};
 
 function configureMediaPermissions(): void {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
