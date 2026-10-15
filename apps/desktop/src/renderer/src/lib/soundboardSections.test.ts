@@ -4,9 +4,7 @@ import {
   buildSoundboardSections,
   collectPeerGroups,
   filterSoundboardSections,
-  sectionDropsIcons,
   type BuildSectionsInput,
-  type SoundboardSection,
 } from './soundboardSections';
 import { userColor } from './userColors';
 
@@ -52,7 +50,6 @@ const base = (over: Partial<BuildSectionsInput> = {}): BuildSectionsInput => ({
   ownClips: [],
   ownGroups: [],
   peerGroups: [],
-  availability: () => 'unavailable',
   ...over,
 });
 
@@ -176,31 +173,6 @@ describe('buildSoundboardSections', () => {
   it('leaves the presets section without an accent — it belongs to nobody', () => {
     expect(buildSoundboardSections(base())[0].accent).toBeUndefined();
   });
-
-  it('marks a peer tile unavailable until its bytes are cached, but never own or preset tiles', () => {
-    const sections = buildSoundboardSections(
-      base({
-        ownClips: [clip('a', 'c1')],
-        ownGroups: [group('c1', 'One')],
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
-      }),
-    );
-    const byKey = Object.fromEntries(sections.map((s) => [s.key, s]));
-    expect(byKey['presets'].tiles[0].availability).toBe('ready');
-    expect(byKey['own'].tiles[0].availability).toBe('ready');
-    expect(byKey['p1'].tiles[0].availability).toBe('unavailable');
-  });
-
-  it("takes a peer tile's availability from the sync", () => {
-    const sections = buildSoundboardSections(
-      base({
-        presetsEnabled: false,
-        peerGroups: collectPeerGroups([peer('p1', 'Alice', [{ hash: 'b', name: 'Horn', group: 'Party' }])]),
-        availability: (h) => (h === hash('b') ? 'syncing' : 'unavailable'),
-      }),
-    );
-    expect(sections[0].tiles[0].availability).toBe('syncing');
-  });
 });
 
 describe('filterSoundboardSections', () => {
@@ -213,7 +185,6 @@ describe('filterSoundboardSections', () => {
         peer('p1', 'Alice', [{ hash: 'b', name: 'Boo', group: 'Spooky' }]),
         peer('p2', 'Bob', [{ hash: 'b', name: 'Boo', group: 'Spooky' }]),
       ]),
-      availability: () => 'ready',
     }),
   );
 
@@ -445,46 +416,8 @@ describe('tile accent (whose sound is this)', () => {
           },
         ],
         ownKeybinds: { [hash('a')]: 'F1', 'air-horn': 'F2' },
-        availability: () => 'ready',
-      }),
+        }),
     );
     expect(sections.flatMap((s) => s.tiles).every((t) => t.keybind === undefined)).toBe(true);
-  });
-});
-
-describe('sectionDropsIcons', () => {
-  const section = (icons: (SoundboardIconName | undefined)[]): SoundboardSection => ({
-    key: 'own',
-    label: 'You',
-    tiles: icons.map((icon, i) => ({
-      ref: `custom:${i}`,
-      source: 'custom' as const,
-      clipId: String(i),
-      name: `Clip ${i}`,
-      availability: 'ready' as const,
-      icon,
-    })),
-  });
-
-  it('drops the slot when the owner set no icon on any clip', () => {
-    expect(sectionDropsIcons(section([undefined, undefined]), true, true, 'off')).toBe(true);
-  });
-
-  it('keeps it as soon as ONE clip carries an icon', () => {
-    expect(sectionDropsIcons(section([undefined, 'bell']), true, true, 'off')).toBe(false);
-  });
-
-  it('keeps it when the label is suppressed, since nothing else identifies the clip', () => {
-    expect(sectionDropsIcons(section([undefined]), true, false, 'off')).toBe(false);
-  });
-
-  it("keeps it when the trigger key rides that slot — it isn't the fallback glyph in there", () => {
-    expect(sectionDropsIcons(section([undefined]), true, true, 'icon')).toBe(false);
-    expect(sectionDropsIcons(section([undefined]), true, true, 'label')).toBe(true);
-  });
-
-  it('always drops it when the slot is suppressed for the section, icons, labels and key regardless', () => {
-    expect(sectionDropsIcons(section(['bell']), false, true, 'off')).toBe(true);
-    expect(sectionDropsIcons(section(['bell']), false, false, 'icon')).toBe(true);
   });
 });

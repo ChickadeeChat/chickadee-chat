@@ -12,10 +12,10 @@ import {
   collectPeerGroups,
   filterSoundboardSections,
   samePeerGroupInputs,
-  sectionDropsIcons,
 } from '../lib/soundboardSections';
 import { usePresence } from '../hooks/usePresence';
 import { positionKeysByHash } from '../lib/soundboardPositions';
+import { sectionGrid, tileFace, type TileDisplay } from '../lib/soundboardTileFace';
 import { STOP_REST } from '../lib/soundboardTriggers';
 import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { SoundboardBar } from './soundboard/SoundboardBar';
@@ -66,11 +66,17 @@ export function SoundboardPanel({
   const [customEnabled] = useSetting('soundboardCustomEnabled');
   const [peerSoundsEnabled] = useSetting('soundboardShowPeerSounds');
   const [peerColorsEnabled] = useSetting('soundboardShowPeerColors');
-  // Peers' tiles only: a peer section without icons compacts, but the panel-wide slots still set the rest of the geometry.
   const [peerIconsEnabled] = useSetting('soundboardShowPeerIcons');
   const [peerLabelsEnabled] = useSetting('soundboardShowPeerLabels');
   const { icons: iconsEnabled, labels: labelsEnabled } = useSoundboardTileSlots();
   const [keybindDisplay] = useSetting('soundboardKeybindDisplay');
+  const display: TileDisplay = {
+    icons: iconsEnabled,
+    labels: labelsEnabled,
+    keybindDisplay,
+    peerIcons: peerIconsEnabled,
+    peerLabels: peerLabelsEnabled,
+  };
   const { hotkeys, groupHotkeys } = useSoundboardBindings();
   const ownPositionColors = usePositionColors();
   // Heads your own section, exactly as a peer's name heads theirs.
@@ -81,13 +87,10 @@ export function SoundboardPanel({
   const peers = usePresence((s) => s.peers, samePeerGroupInputs);
   const peerGroups = useMemo(() => collectPeerGroups(peers), [peers]);
   // ownClips IS the positional list (the same array the bindings index into),
-  // so this is the whole translation from positions to tiles. Empty while the
-  // feature is off, so no tile carries a key it wouldn't render.
-  const ownKeybinds = useMemo(
-    () => (keybindDisplay === 'off' ? {} : positionKeysByHash(ownClips, hotkeys)),
-    [keybindDisplay, ownClips, hotkeys],
-  );
-  const availabilityVersion = useSyncExternalStore(availability.subscribe, availability.version);
+  // so this is the whole translation from positions to tiles.
+  const ownKeybinds = useMemo(() => positionKeysByHash(ownClips, hotkeys), [ownClips, hotkeys]);
+  // Re-renders the panel on every sync step; the tiles themselves don't depend on it.
+  useSyncExternalStore(availability.subscribe, availability.version);
   // Read here rather than passed down: collapsing a section persists and does
   // nothing else, so App has no part in it.
   const [hiddenSections, setHiddenSections] = useSetting('soundboardHiddenSections');
@@ -123,11 +126,8 @@ export function SoundboardPanel({
         ownKeybinds,
         ownPositionColors,
         peerGroups,
-        availability: availability.of,
       }),
-    // `availabilityVersion` is how a change inside the sync shows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups, availability, availabilityVersion],
+    [presetsEnabled, customEnabled, peerSoundsEnabled, peerColorsEnabled, selfName, selfAccent, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups],
   );
   const sections = useMemo(() => filterSoundboardSections(allSections, query), [allSections, query]);
 
@@ -154,7 +154,7 @@ export function SoundboardPanel({
     <SidePanel
       panel="soundboard"
       embedded={embedded}
-      className={`soundboard-panel${iconsEnabled ? ' soundboard-panel--icons' : ''}${labelsEnabled ? ' soundboard-panel--labels' : ''}`}
+      className="soundboard-panel"
     >
       <PanelHead
         panel="soundboard"
@@ -216,15 +216,7 @@ export function SoundboardPanel({
           {sections.map((section) => {
             const { hideKey } = section;
             const collapsed = hideKey !== undefined && hiddenSections.includes(hideKey);
-            // Search Results mixes owners, so it falls through to the panel-wide
-            // flags — the per-tile expressions below still scope themselves.
-            const peerScoped = section.tiles.every((tile) => tile.peerOwned);
-            const dropIcons = sectionDropsIcons(
-              section,
-              peerIconsEnabled || !peerScoped,
-              labelsEnabled && (peerLabelsEnabled || !peerScoped),
-              keybindDisplay,
-            );
+            const grid = sectionGrid(section, display);
             // Search Results is the one section nobody owns, so it is the one
             // header that doesn't fold — the whole row is the control otherwise,
             // as in the sidebar's ROOMS/USERS headers.
@@ -232,7 +224,7 @@ export function SoundboardPanel({
             // animated layers over live video, and the section header is already the
             // per-owner surface. Counts only what is actually in flight, so a peer
             // whose clips this device has declined reads as done, not as stuck.
-            const syncing = section.tiles.reduce((n, tile) => (tile.availability === 'syncing' ? n + 1 : n), 0);
+            const syncing = section.tiles.reduce((n, tile) => (tile.peerOwned && availability.of(tile.clipId) === 'syncing' ? n + 1 : n), 0);
             // Peer sections only: hideKey is a stable userId there, and 'presets'
             // and 'own' are not people to mute.
             const muteKey = hideKey !== undefined && hideKey !== 'presets' && hideKey !== 'own' ? hideKey : undefined;
@@ -283,18 +275,21 @@ export function SoundboardPanel({
                   )}
                 </div>
                 {section.tiles.length > 0 && !collapsed && (
-                  <div className={`soundboard-panel__grid${dropIcons ? ' soundboard-panel__grid--no-icons' : ''}`}>
-                    {section.tiles.map((tile) => (
-                      <SoundboardTileButton
-                        key={`${section.key}:${tile.ref}`}
-                        tile={tile}
-                        iconsEnabled={!dropIcons && iconsEnabled && (peerIconsEnabled || !tile.peerOwned)}
-                        labelsEnabled={labelsEnabled && (peerLabelsEnabled || !tile.peerOwned)}
-                        keybindDisplay={keybindDisplay}
-                        cooldown={resting(tile.ref, renderedAt)}
-                        onTrigger={triggerClip}
-                      />
-                    ))}
+                  <div className={`soundboard-panel__grid soundboard-panel__grid--${grid}`}>
+                    {section.tiles.map((tile) => {
+                      const face = tileFace(tile, grid, display);
+                      return (
+                        <SoundboardTileButton
+                          key={`${section.key}:${tile.ref}`}
+                          tile={tile}
+                          iconSlot={face.icon}
+                          labelSlot={face.label}
+                          availability={tile.peerOwned ? availability.of(tile.clipId) : 'ready'}
+                          cooldown={resting(tile.ref, renderedAt)}
+                          onTrigger={triggerClip}
+                        />
+                      );
+                    })}
                   </div>
                 )}
               </div>

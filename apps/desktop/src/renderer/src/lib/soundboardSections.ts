@@ -1,4 +1,4 @@
-import type { Peer, SoundboardGroup, SoundboardIconName, SoundboardKeybindDisplay, SoundboardLibraryClip } from '@chickadee/shared';
+import type { Peer, SoundboardGroup, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 import { resolveAccentColor } from './userColors';
 
@@ -29,8 +29,6 @@ export interface SoundboardTile {
   source: SoundboardClipSource;
   clipId: string;
   name: string;
-  /** Anything but `ready` only for a peer clip whose bytes this device hasn't synced yet. */
-  availability: ClipAvailability;
   /**
    * Tile icon name — fixed for a preset, chosen by the owner for a custom clip
    * (and carried over the wire, so a peer's clips show the icon THEY picked).
@@ -174,7 +172,7 @@ export interface BuildSectionsInput {
   ownClips: readonly SoundboardLibraryClip[];
   /** Only for resolving each own clip's group NAME onto its hidden search field. */
   ownGroups: readonly SoundboardGroup[];
-  /** Trigger key per own-clip hash (see positionKeysByHash); empty when the tiles shouldn't show one. */
+  /** Trigger key per own-clip hash (see positionKeysByHash); the tile face decides whether it shows. */
   ownKeybinds?: Readonly<Record<string, string>>;
   /**
    * Per-POSITION tile colours when the user colours by position, else null/absent.
@@ -184,16 +182,14 @@ export interface BuildSectionsInput {
    */
   ownPositionColors?: readonly string[] | null;
   peerGroups: readonly PeerGroup[];
-  availability: (hash: string) => ClipAvailability;
 }
 
 /**
- * Build the ordered section list the panel renders. Own and preset tiles are
- * always available (you have the bytes by definition); only peer tiles can be
- * mid-sync.
+ * Build the ordered section list the panel renders. Availability stays out of
+ * the tiles so a landed clip never rebuilds them.
  */
 export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSection[] {
-  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups, availability } = input;
+  const { presets, selfName, selfAccent, presetsEnabled, customEnabled, peerSoundsEnabled = true, peerColorsEnabled = true, ownClips, ownGroups, ownKeybinds, ownPositionColors, peerGroups } = input;
   const sections: SoundboardSection[] = [];
 
   if (presetsEnabled && presets.length > 0) {
@@ -206,7 +202,6 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
         source: 'preset' as const,
         clipId: p.id,
         name: p.name,
-        availability: 'ready',
         icon: p.icon,
       })),
     });
@@ -225,7 +220,6 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
           source: 'custom' as const,
           clipId: clip.hash,
           name: clip.name,
-          availability: 'ready',
           icon: clip.icon,
           accent: selfAccent,
           color: (ownPositionColors ? ownPositionColors[position] : clip.color) || undefined,
@@ -247,8 +241,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
             source: 'custom' as const,
             clipId: clip.hash,
             name: clip.name,
-            availability: availability(clip.hash),
-            icon: clip.icon,
+          icon: clip.icon,
             accent: group.accent,
             color: peerColorsEnabled ? clip.color : undefined,
             peerOwned: true,
@@ -260,35 +253,6 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
   }
 
   return sections;
-}
-
-/**
- * Whether this section drops the icon slot because its OWNER set no icon on any
- * of their clips.
- *
- * Such a section renders a wall of identical fallback glyphs standing over the
- * names that actually identify the clips — a taller tile carrying no
- * information. Dropping the slot gives that owner the compact label-only tile
- * instead, per section rather than per panel, since one peer's blank library
- * says nothing about the next one's.
- *
- * Two things outrank an information-free glyph, because both LOSE information
- * instead: with the label suppressed there is nothing left to identify a clip
- * by (an empty pad is worse than a repeated glyph), and with the trigger key
- * rendered into that slot the fallback glyph isn't what's in it.
- *
- * With the slot suppressed for this section (the peer icon toggle) every tile's
- * slot is already empty, key included, so it always drops.
- */
-export function sectionDropsIcons(
-  section: SoundboardSection,
-  iconsShown: boolean,
-  labelsShown: boolean,
-  keybindDisplay: SoundboardKeybindDisplay,
-): boolean {
-  if (!iconsShown) return true;
-  if (!labelsShown || keybindDisplay === 'icon') return false;
-  return !section.tiles.some((tile) => tile.icon !== undefined);
 }
 
 /**

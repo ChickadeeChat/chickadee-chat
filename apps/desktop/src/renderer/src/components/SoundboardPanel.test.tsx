@@ -10,7 +10,14 @@ import { applyPresenceUpdate } from '../hooks/presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from '../hooks/useSoundboardSync';
 import { FakeDataChannel, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
+import { resolveSoundboardIcon } from '../lib/soundboardIcons';
 import { SoundboardPanel } from './SoundboardPanel';
+
+// A tile resolves its glyph on every render, so these calls are the render probe.
+vi.mock('../lib/soundboardIcons', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../lib/soundboardIcons')>();
+  return { ...real, resolveSoundboardIcon: vi.fn(real.resolveSoundboardIcon) };
+});
 
 // The panel reads the library mirror, which connects once per file: this
 // captures its push so each test can hand it the library it needs.
@@ -66,6 +73,7 @@ beforeEach(() => {
     soundboardCustomEnabled: true,
     soundboardIconsEnabled: true,
     soundboardLabelsEnabled: true,
+    soundboardShowPeerIcons: false,
     soundboardKeybindDisplay: 'off',
     soundboardHotkeys: [],
     soundboardMutedUsers: [],
@@ -438,5 +446,21 @@ describe('SoundboardPanel over its sync', () => {
     expect(m.tile().disabled).toBe(false);
 
     expect(m.hostRenders()).toBe(renders);
+  });
+
+  it('re-renders only the tile that changed when a clip lands', async () => {
+    // Pads with peer icons shown: Bob's tile holds its fallback glyph, so its own re-render shows too.
+    writeSettings({ soundboardShowPeerIcons: true, soundboardLabelsEnabled: false });
+    const m = mount();
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [req] = m.requests();
+    const resolved = vi.mocked(resolveSoundboardIcon);
+    resolved.mockClear();
+
+    await m.land(req.requestId);
+
+    // Bob's clip has no icon; every preset has one.
+    expect(resolved.mock.calls.length).toBeGreaterThan(0);
+    expect(resolved.mock.calls.every(([icon]) => icon === undefined)).toBe(true);
   });
 });

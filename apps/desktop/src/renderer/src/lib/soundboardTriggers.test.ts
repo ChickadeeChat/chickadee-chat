@@ -352,10 +352,9 @@ describe('popover tiles agree with the inbound gate', () => {
     ownClips: [{ hash: ownHash, name: 'mine', durationMs: 1000, sizeBytes: 1000, groupId: 'cat-1', shared: true }],
     ownGroups: [{ id: 'cat-1', name: 'Mine' }],
     peerGroups: collectPeerGroups([cara]),
-    availability: () => 'ready',
   })
     .flatMap((s) => s.tiles)
-    .filter((t) => t.source === 'custom' && t.availability === 'ready');
+    .filter((t) => t.source === 'custom');
 
   it('offers self both its own tile and Cara’s tile', () => {
     expect(pressable.map((t) => t.clipId).sort()).toEqual([ownHash, peerHash].sort());

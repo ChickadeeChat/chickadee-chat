@@ -11,6 +11,7 @@ import {
   type ClipAvailability,
   type SoundboardSection,
 } from './soundboardSections';
+import { peerSlotShown } from './soundboardTileFace';
 import { resolveAccentColor } from './userColors';
 
 /** A clip the chat's `/sb` picker can play. */
@@ -29,18 +30,19 @@ export function chatClips(
   sections: readonly SoundboardSection[],
   recents: readonly string[],
   peerIconsShown: boolean,
+  availabilityOf: (hash: string) => ClipAvailability,
 ): ChatClip[] {
   const byRef = new Map<string, ChatClip>();
   for (const section of sections) {
     const owner = section.key === 'presets' ? 'Preset' : section.key === 'own' ? 'Yours' : `${section.label}'s`;
     for (const tile of section.tiles) {
-      if (tile.availability !== 'ready' || byRef.has(tile.ref)) continue;
+      if (byRef.has(tile.ref) || (tile.peerOwned && availabilityOf(tile.clipId) !== 'ready')) continue;
       byRef.set(tile.ref, {
         ref: tile.ref,
         source: tile.source,
         clipId: tile.clipId,
         name: tile.name,
-        icon: tile.peerOwned && !peerIconsShown ? undefined : tile.icon,
+        icon: peerSlotShown(tile, peerIconsShown) ? tile.icon : undefined,
         owner,
         ownerColor: section.accent,
       });
@@ -65,7 +67,6 @@ export function readChatClips(availabilityOf: (hash: string) => ClipAvailability
     ownClips: library.active,
     ownGroups: library.groups,
     peerGroups: collectPeerGroups(readPresence().peers),
-    availability: availabilityOf,
   });
-  return chatClips(sections, recentClipRefs(), readSetting('soundboardShowPeerIcons'));
+  return chatClips(sections, recentClipRefs(), readSetting('soundboardShowPeerIcons'), availabilityOf);
 }

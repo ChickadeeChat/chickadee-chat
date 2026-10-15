@@ -1,16 +1,15 @@
 import { memo } from 'react';
-import type { SoundboardKeybindDisplay } from '@chickadee/shared';
 import { resolveSoundboardIcon } from '../../lib/soundboardIcons';
-import type { SoundboardTile } from '../../lib/soundboardSections';
+import type { ClipAvailability, SoundboardTile } from '../../lib/soundboardSections';
 import type { SoundboardClipSource } from '../../lib/soundboardPlayer';
+import type { TileFace } from '../../lib/soundboardTileFace';
 import { contrastInk } from '../../lib/userColors';
 
 interface SoundboardTileButtonProps {
   tile: SoundboardTile;
-  iconsEnabled: boolean;
-  labelsEnabled: boolean;
-  /** Which element the clip's trigger key takes over, if it has one. */
-  keybindDisplay: SoundboardKeybindDisplay;
+  iconSlot: TileFace['icon'];
+  labelSlot: TileFace['label'];
+  availability: ClipAvailability;
   /** A gate is currently refusing this clip, so the tile greys until it stops. */
   cooldown: boolean;
   onTrigger: (source: SoundboardClipSource, clipId: string) => void;
@@ -19,55 +18,42 @@ interface SoundboardTileButtonProps {
 /** One launchpad pad. Extracted from the panel body so the section/grid render
  *  stays readable — the accent, icon-fallback and disabled rules all live here.
  *
- *  Memoized because the cooldown countdown re-renders the PANEL several times a
- *  second while any window is open, and a grid can hold ~100 tiles. Every prop
- *  is a primitive except `tile` (identity-stable, built by the `sections` memo)
- *  and `onTrigger` (the panel passes the hook's own useCallback straight
- *  through). Keep both of those true or this memo silently stops paying. */
+ *  Memoized because the panel re-renders on every sync step and every rest, and
+ *  a grid can hold ~100 tiles. Every prop is a primitive except `tile`
+ *  (identity-stable: availability lives outside it, so sync progress never
+ *  rebuilds it) and `onTrigger` (the hook's own useCallback). Keep both true or
+ *  this memo silently stops paying. */
 function SoundboardTileButtonImpl({
   tile,
-  iconsEnabled,
-  labelsEnabled,
-  keybindDisplay,
+  iconSlot,
+  labelSlot,
+  availability,
   cooldown,
   onTrigger,
 }: SoundboardTileButtonProps): React.JSX.Element {
-  const available = tile.availability === 'ready';
+  const available = availability === 'ready';
   const disabled = !available || cooldown;
-  // The key is a SUBSTITUTION for one element, never an addition: it takes the
-  // slot the icon or the label would have occupied, so the tile keeps the
-  // geometry the panel's --icons/--labels classes size it for.
-  //
-  // Still gated on that element being shown, even though useSoundboardTileSlots
-  // forces the chosen one on: the alternative is a
-  // key rendered into a slot the grid isn't sized for, off a settings file that
-  // predates the forcing or was hand-edited. The tile degrades to its normal
-  // look instead.
-  const keyInIcon = keybindDisplay === 'icon' && iconsEnabled && !!tile.keybind;
-  const keyInLabel = keybindDisplay === 'label' && labelsEnabled && !!tile.keybind;
+  const keyed = iconSlot === 'key' || labelSlot === 'key';
   // "Syncing" only when it actually is. A clip that was declined, skipped, or
   // has simply never been asked for is not on its way, and saying so for minutes
   // is what makes the feature read as broken rather than as busy.
   const title = !available
-    ? tile.availability === 'syncing'
+    ? availability === 'syncing'
       ? `${tile.name} — syncing…`
       : `${tile.name} — not available from this peer yet`
     : cooldown
       ? 'Cooling down'
-      : keyInIcon || keyInLabel
+      : keyed
         ? `${tile.name} — ${tile.keybind}`
         : tile.name;
   // resolveSoundboardIcon never returns undefined, so a peer on a newer build
   // naming an icon we don't have degrades to the fallback glyph instead of
   // crashing the whole panel.
-  const Icon = iconsEnabled && !keyInIcon ? resolveSoundboardIcon(tile.icon) : null;
+  const Icon = iconSlot === 'glyph' ? resolveSoundboardIcon(tile.icon) : null;
 
-  // A tile showing only one of the two slots must centre it: the both-on grid
-  // pins children to the top and bottom of a 56px box, so a peer tile with its
-  // icon or its label suppressed would otherwise sit against one edge with the
-  // rest void. Height is untouched — no new size case, just the centring the
-  // compact modes already use.
-  const solo = !iconsEnabled || !labelsEnabled;
+  // The full grid pins children to the top and bottom of a 56px box, so a tile
+  // left with one slot would sit against one edge; centre it, height unchanged.
+  const solo = iconSlot === null || labelSlot === null;
 
   const style: React.CSSProperties = {};
   if (tile.accent) {
@@ -92,10 +78,10 @@ function SoundboardTileButtonImpl({
       {/* 16 matches ControlBar's ControlButton exactly — a tile and a
           Mute/Deafen button read as the same control family. */}
       {Icon && <Icon size={16} aria-hidden="true" />}
-      {keyInIcon && <span className="soundboard-panel__tile-keybind">{tile.keybind}</span>}
-      {labelsEnabled && (
-        <span className={`soundboard-panel__tile-label${keyInLabel ? ' soundboard-panel__tile-label--keybind' : ''}`}>
-          {keyInLabel ? tile.keybind : tile.name}
+      {iconSlot === 'key' && <span className="soundboard-panel__tile-keybind">{tile.keybind}</span>}
+      {labelSlot !== null && (
+        <span className={`soundboard-panel__tile-label${labelSlot === 'key' ? ' soundboard-panel__tile-label--keybind' : ''}`}>
+          {labelSlot === 'key' ? tile.keybind : tile.name}
         </span>
       )}
     </button>
