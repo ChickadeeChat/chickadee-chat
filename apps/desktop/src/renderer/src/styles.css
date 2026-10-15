@@ -3837,12 +3837,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-1);
 }
 
-/* The soundboard bank chip's look; each tab is its own container, so it turns icon-only at any tab count. */
+/* The soundboard bank chip's look. */
 .chat-tab {
-  container: chat-tab / inline-size;
   flex: 1;
   min-width: 0;
-  /* Flex, not inline: vertical-align centres the icon on the x-height, a pixel low. */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3869,23 +3867,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chat-tab__icon {
-  flex: none;
-  display: flex;
-  margin-right: var(--s-1);
-}
-
-/* Content box: under 48px the label would show three letters at most. */
-@container chat-tab (max-width: 47px) {
-  .chat-tab__label {
-    display: none;
-  }
-
-  .chat-tab__icon {
-    margin-right: 0;
-  }
 }
 
 /* Static: unread is state, not an event. */

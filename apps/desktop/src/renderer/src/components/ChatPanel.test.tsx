@@ -9,7 +9,6 @@ import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatRowActions } from './chat/ChatMessageRow';
 import type { ChatTarget } from '../lib/chatTarget';
 import { ChatPanel } from './ChatPanel';
-import { ROOM_ICONS, RoomIcon } from './RoomIcon';
 
 // The row behind the real one's default shallow memo, so a render here is a row
 // the panel handed a changed prop.
@@ -162,7 +161,7 @@ describe('ChatPanel reply draft', () => {
 describe('ChatPanel channel tabs', () => {
   const tabs = [
     { value: 'space' as const, label: 'Space', unread: false },
-    { value: 'room' as const, label: 'general', icon: <RoomIcon name={ROOM_ICONS[0]!} size={12} />, unread: true },
+    { value: 'room' as const, label: 'general', unread: true },
   ];
   const withTabs = (onChannel = vi.fn()) => (
     <ChatPanel
@@ -191,7 +190,6 @@ describe('ChatPanel channel tabs', () => {
     expect(container.querySelectorAll('.chat-tab__dot')).toHaveLength(1);
     const roomTab = screen.getByText('general').closest('button')!;
     expect(roomTab.querySelector('.chat-tab__dot')).not.toBeNull();
-    expect(roomTab.querySelector('.chat-tab__icon svg')).not.toBeNull();
     expect(screen.getByText('Space').closest('button')!.textContent).toBe('Space');
     expect(screen.getByText('Space').closest('button')!.getAttribute('aria-selected')).toBe('true');
     fireEvent.click(roomTab);

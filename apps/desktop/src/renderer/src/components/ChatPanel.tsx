@@ -48,9 +48,8 @@ interface ChatPanelProps {
   /** Stable userId of the Space Owner (gold crown), or null. */
   ownerUserId?: string | null;
   /** Given only in a room, where the Space channel sits beside the room's. */
-  /** `icon` is a 16px glyph drawn before the label, and alone on a narrow tab. */
   /** `count` is a numeric badge, for what the dot cannot say (Whispers). */
-  tabs?: { value: ChatChannel; label: string; icon?: React.ReactNode; unread: boolean; count?: number }[];
+  tabs?: { value: ChatChannel; label: string; unread: boolean; count?: number }[];
   channel?: ChatChannel;
   onChannel?: (channel: ChatChannel) => void;
   /** Under the tabs. */
@@ -414,7 +413,6 @@ export function ChatPanel({
                 title={t.label}
                 onClick={() => onChannel(t.value)}
               >
-                {t.icon && <span className="chat-tab__icon">{t.icon}</span>}
                 <span className="chat-tab__label">{t.label}</span>
                 {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
                 {!!t.count && <span className="chat-tab__count">{t.count}</span>}
