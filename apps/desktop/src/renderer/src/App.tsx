@@ -672,18 +672,10 @@ export function App(): React.JSX.Element {
           ) : (
             columns.length === 0 && (
               <div className="empty-lounge">
-                <div className="empty-lounge__card">
+                {!currentSpaceId && <div className="empty-lounge__card">
                   <Logo size={72} className="empty-lounge__bird" />
-                  {currentSpaceId ? (
-                    <>
-                      <h2>Pick a room to start</h2>
-                      <p>Choose a room from the sidebar, or create your own.</p>
-                    </>
-                  ) : spaces.length > 0 ? (
-                    <>
-                      <h2>Pick a space to continue</h2>
-                      <p>Choose one from the sidebar.</p>
-                    </>
+                  {spaces.length > 0 ? (
+                    <h2>Pick a space to continue</h2>
                   ) : (
                     <>
                       <h2>Chirp...? Aren't you forgetting something?</h2>
@@ -698,7 +690,7 @@ export function App(): React.JSX.Element {
                       </div>
                     </>
                   )}
-                </div>
+                </div>}
               </div>
             )
           )}

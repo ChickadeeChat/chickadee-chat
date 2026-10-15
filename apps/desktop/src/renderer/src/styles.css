@@ -3477,7 +3477,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   display: grid;
   place-items: center;
   padding: var(--s-6);
-  background: radial-gradient(480px circle at 50% 42%, var(--accent-wash), transparent 70%);
 }
 
 .empty-lounge__card {
