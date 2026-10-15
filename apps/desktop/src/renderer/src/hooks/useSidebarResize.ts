@@ -33,8 +33,14 @@ export function useSidebarResize<T extends HTMLElement = HTMLElement>(
     handle.setPointerCapture(e.pointerId);
     const resolve = (ev: PointerEvent): SidebarDrag =>
       resolveSidebarDrag(startWidth + sign * (ev.screenX - startX), cap, allowMini);
-    const onMove = (ev: PointerEvent): void => onResize(resolve(ev), false);
+    // Set on the node, not through React: the drag re-renders nothing for it.
+    const onMove = (ev: PointerEvent): void => {
+      const next = resolve(ev);
+      handle.classList.toggle('sidebar__resize-handle--snap', next.mini);
+      onResize(next, false);
+    };
     const onUp = (ev: PointerEvent): void => {
+      handle.classList.remove('sidebar__resize-handle--snap');
       onResize(resolve(ev), true);
       handle.releasePointerCapture?.(e.pointerId);
       handle.removeEventListener('pointermove', onMove);

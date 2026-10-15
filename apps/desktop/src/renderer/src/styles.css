@@ -401,9 +401,10 @@
 }
 
 /* ── Resize handle primitive (.resize-handle) ──────────────── */
-/* Shared drag-to-resize edge: a wide invisible hit area with a thin `::after`
-   line that lights up on hover/active. Residuals set the edge (left/right) +
-   any `no-drag` override. */
+/* Shared drag-to-resize edge: a wide invisible hit area with a 4px pill `::after`
+   that grows in on hover (grey) and turns orange while dragging. Residuals set
+   the edge (left/right), centre the pill in their gutter, and any `no-drag`
+   override. */
 .resize-handle {
   position: absolute;
   top: 0;
@@ -419,14 +420,24 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 2px;
-  background: transparent;
-  transition: background var(--dur-1) var(--ease);
+  width: 4px;
+  border-radius: 2px;
+  background: var(--fade);
+  opacity: 0;
+  transform: scaleY(0.85);
+  transition: opacity var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 
+/* The delay applies only on the way in, so a cursor crossing gutters does not flicker them. */
 .resize-handle:hover::after,
 .resize-handle:active::after {
-  background: var(--fade);
+  opacity: 1;
+  transform: none;
+  transition-delay: 80ms;
+}
+
+.resize-handle:active::after {
+  background: var(--accent-ink);
 }
 
 
@@ -648,12 +659,12 @@
 
 /* Drag handle beside the sidebar: resizes it or snaps it to the mini rail, and the
    docked window follows. no-drag so it overrides the header drag region. Centred
-   in the var(--s-2) gutter. */
+   in the var(--s-2) gutter, stopping short of the rounded corners like
+   .side-panel__divider. */
 .sidebar__resize-handle {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  height: 100%;
+  top: var(--r-2);
+  bottom: var(--r-2);
   right: calc(-1 * var(--s-2));
   width: var(--s-2);
   -webkit-app-region: no-drag;
@@ -663,7 +674,12 @@
 }
 
 .sidebar__resize-handle::after {
-  left: calc((var(--s-2) - 2px) / 2);
+  left: calc((var(--s-2) - 4px) / 2);
+}
+
+/* Releasing now snaps to the mini rail rather than resizing, so the drag's orange dims. */
+.sidebar__resize-handle--snap:active::after {
+  background: var(--fade);
 }
 
 .app--sidebar-right .sidebar__resize-handle {
@@ -674,13 +690,12 @@
 /* In the dock the bar shares the sidebar's column alone, so the gutter beside the
    sidebar runs on past it; the handle follows to the window's edge. */
 .app--compact .sidebar__resize-handle {
-  height: auto;
-  bottom: calc(-1 * (var(--s-2) + var(--bar-height, 64px)));
+  bottom: calc(var(--r-2) - var(--s-2) - var(--bar-height, 64px));
 }
 
 .app--compact.app--bar-top .sidebar__resize-handle {
-  top: calc(-1 * (var(--s-2) + var(--bar-height, 64px)));
-  bottom: 0;
+  top: calc(var(--r-2) - var(--s-2) - var(--bar-height, 64px));
+  bottom: var(--r-2);
 }
 
 .sidebar__wordmark {
@@ -3663,13 +3678,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   right: calc(-1 * var(--s-2));
 }
 
-/* Centre the 2px line in that gutter. Symmetric, so it needs no per-edge
+/* Centre the 4px pill in that gutter. Symmetric, so it needs no per-edge
    mirror. No top/bottom override either: .side-panel__divider is this
    pseudo-element's containing block and is already shrunk by var(--r-2) on both
    ends, so the inherited top:0/bottom:0 already matches that extent — repeating
    var(--r-2) here would inset a second time. */
 .side-panel__divider::after {
-  left: calc((var(--s-2) - 2px) / 2);
+  left: calc((var(--s-2) - 4px) / 2);
 }
 
 /* ── Bento UI: splits, tabs, drag handles & drop snap ghost ── */
@@ -3798,12 +3813,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .bento-split__divider::after {
-  top: calc((var(--s-2) - 2px) / 2);
+  top: calc((var(--s-2) - 4px) / 2);
   bottom: auto;
   left: var(--r-2);
   right: var(--r-2);
   width: auto;
-  height: 2px;
+  height: 4px;
+  transform: scaleX(0.85);
 }
 
 /* Same drop idiom as chat's image drop: dashed --accent-ink frame plus a --float hint. */
