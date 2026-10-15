@@ -32,7 +32,7 @@ import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import type { PeerMesh } from '../hooks/usePeerMesh';
-import type { ControlBarMenus } from '../hooks/useControlBarMenus';
+import type { BarMenu, ControlBarMenus } from '../hooks/useControlBarMenus';
 
 export type ButtonState = 'default' | 'muted' | 'leave' | 'fade' | 'live';
 
@@ -196,7 +196,7 @@ export function ControlBar({
     else onLeave();
   };
 
-  const audioMenuOnRightClick = (menu: 'input' | 'output') => (e: React.MouseEvent<HTMLButtonElement>) => {
+  const menuOnRightClick = (menu: BarMenu) => (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     menus.openMenu(menu, e.currentTarget.getBoundingClientRect());
   };
@@ -234,7 +234,7 @@ export function ControlBar({
               disabled={inRoom && mesh.micFailed}
               title={inRoom && mesh.micFailed ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
               onClick={voice.toggleMute}
-              onContextMenu={audioMenuOnRightClick('input')}
+              onContextMenu={menuOnRightClick('input')}
             />
             <button
               className="ctrl-btn--chevron"
@@ -254,7 +254,7 @@ export function ControlBar({
               state={voice.deafened ? 'muted' : 'default'}
               title={voice.deafened ? 'Undeafen' : 'Deafen'}
               onClick={voice.toggleDeafen}
-              onContextMenu={audioMenuOnRightClick('output')}
+              onContextMenu={menuOnRightClick('output')}
             />
             <button
               className="ctrl-btn--chevron"
@@ -279,6 +279,7 @@ export function ControlBar({
                 state="default"
                 title="Click to cycle: Voice Activation → Push-to-Talk"
                 onClick={cycleInputMode}
+                onContextMenu={menuOnRightClick('inputMode')}
               />
               <button
                 className="ctrl-btn--chevron"
@@ -308,6 +309,7 @@ export function ControlBar({
                     }
                   }
                 }}
+                onContextMenu={menuOnRightClick('video')}
               />
               <button
                 className="ctrl-btn--chevron"
