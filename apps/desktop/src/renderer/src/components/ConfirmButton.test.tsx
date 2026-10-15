@@ -36,10 +36,10 @@ const advance = (ms: number): void => {
 describe('ConfirmButton', () => {
   it('first click arms: confirm label and data-armed, no confirm yet', () => {
     const { btn, onConfirm } = setup();
-    expect(btn.textContent).toBe('Delete');
+    expect(btn.querySelector('span')!.textContent).toBe('Delete');
     expect(btn.hasAttribute('data-armed')).toBe(false);
     fireEvent.click(btn);
-    expect(btn.textContent).toBe('Sure?');
+    expect(btn.querySelector('span')!.textContent).toBe('Sure?');
     expect(btn.hasAttribute('data-armed')).toBe(true);
     expect(btn.style.getPropertyValue('--arm-ms')).toBe('4000ms');
     expect(onConfirm).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ describe('ConfirmButton', () => {
     fireEvent.click(btn);
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(btn.hasAttribute('data-armed')).toBe(false);
-    expect(btn.textContent).toBe('Delete');
+    expect(btn.querySelector('span')!.textContent).toBe('Delete');
   });
 
   it('a second click within 300 ms is ignored', () => {

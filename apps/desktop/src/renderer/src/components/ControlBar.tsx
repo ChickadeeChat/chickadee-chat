@@ -6,7 +6,6 @@ import {
   ScreenShare,
   ScreenShareOff,
   DoorOpen,
-  AlertTriangle,
   ChevronDown,
   Smile,
   Mic,
@@ -75,6 +74,13 @@ export function ControlButton({
       aria-label={label}
     >
       <Icon size={20} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
+      {armed && (
+        <span className="arm-fill" aria-hidden="true">
+          <span>
+            <Icon size={20} />
+          </span>
+        </span>
+      )}
     </button>
   );
 }
@@ -333,7 +339,7 @@ export function ControlBar({
 
         {inRoom && (
           <ControlButton
-            icon={leave.armed ? AlertTriangle : DoorOpen}
+            icon={DoorOpen}
             label={leave.armed ? 'Confirm' : 'Leave'}
             title={leave.armed ? 'Confirm leave' : 'Leave room'}
             state="leave"

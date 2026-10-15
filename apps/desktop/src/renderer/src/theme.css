@@ -23,7 +23,7 @@
   /* Semantic accent colors — Deep Amber is THE accent, both themes */
   --green: #5fb81f;
   --orange: #d9480f;
-  --red: #c20114;
+  --red: #b91f12;
 
   /* The accent as INK. Deep Amber resolves to raw --orange. */
   --accent-ink: #d9480f;
@@ -227,10 +227,10 @@
   --text-sub: #b8c0bd;
   --fade: #6b7777;
 
-  /* Danger lifts vs light — #c20114 melts into near-black chrome (2.7:1);
-     this clears 3.3:1 as a fill and stays hue+luminance distinct from
-     engaged-orange. */
-  --red: #d6132b;
+  /* Danger lifts vs light: #b91f12 sits at 3.1:1 on near-black chrome,
+     this at 4.0:1. Ember (hue ~4°, no blue) so it reads as kin to the
+     orange (hue ~17°) instead of a pink crimson beside it. */
+  --red: #d92a1c;
 
   --accent-ink: var(--orange);
   /* The darkest of the 8 palette colors sits at 0.59, so only custom picks below it lift. */
@@ -519,19 +519,16 @@ input:is([type='checkbox'], [type='range'], [type='color'], [type='file']):focus
   }
 }
 
-/* An eighth of the flash pop: a whole button at 1.35 jumps; still 1 under reduced motion. */
-@keyframes armPop {
-  50% {
-    transform: scale(calc(1 + (var(--motion-flash-s) - 1) / 8));
+/* The window slides out left while its content slides back right, so the label holds still as the red recedes. */
+@keyframes armRecede {
+  to {
+    transform: translateX(-100%);
   }
 }
 
-@keyframes armDrain {
-  from {
-    transform: scaleX(1);
-  }
+@keyframes armHold {
   to {
-    transform: scaleX(0);
+    transform: translateX(100%);
   }
 }
 

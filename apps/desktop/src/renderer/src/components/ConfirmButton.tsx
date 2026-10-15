@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { AlertTriangle, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { ARM_MS, useArmThenConfirm } from '../hooks/useArmThenConfirm';
 
 type ConfirmButtonProps = Omit<
@@ -16,7 +16,7 @@ type ConfirmButtonProps = Omit<
   armedTitle?: string;
 };
 
-/** A button whose first click arms it (warning icon, `confirmLabel`) and whose second click confirms. */
+/** A button whose first click arms it (`confirmLabel`) and whose second click confirms. */
 export function ConfirmButton({
   icon: Icon,
   iconSize = 14,
@@ -37,8 +37,13 @@ export function ConfirmButton({
       data-armed={armed || undefined}
       style={armed ? ({ '--arm-ms': `${ARM_MS}ms` } as CSSProperties) : undefined}
     >
-      {armed ? <AlertTriangle size={iconSize} /> : Icon && <Icon size={iconSize} />}
+      {!armed && Icon && <Icon size={iconSize} />}
       <span>{armed ? confirmLabel : children}</span>
+      {armed && (
+        <span className="arm-fill" aria-hidden="true">
+          <span>{confirmLabel}</span>
+        </span>
+      )}
     </button>
   );
 }
