@@ -6,7 +6,7 @@ import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
-import { toggleGroup } from '../../lib/soundboardLibrary';
+import { groupToggleTurnsOn, toggleGroup } from '../../lib/soundboardLibrary';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardPositionsViewProps {
@@ -62,6 +62,7 @@ export function SoundboardPositionsView({
                     mixed={state === 'partial'}
                     disabled={disabled}
                     label={`Share ${group.name}`}
+                    title={`${groupToggleTurnsOn(state) ? 'Share' : 'Retract'} "${group.name}"`}
                     onClick={() => toggleGroup(group.id)}
                   />
                 )}

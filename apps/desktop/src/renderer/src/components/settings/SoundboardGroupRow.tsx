@@ -2,8 +2,9 @@ import { ChevronDown, GripVertical, MoreHorizontal, Plus } from 'lucide-react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { groupShareState } from '@chickadee/shared';
 import { useDraft } from '../../hooks/useDraft';
+import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
-import { addFiles, renameGroup, toggleGroup } from '../../lib/soundboardLibrary';
+import { addFiles, groupToggleTurnsOn, renameGroup, toggleGroup } from '../../lib/soundboardLibrary';
 import { contextMenuAnchor } from '../ContextMenu';
 import { ClipDropZone } from './SoundboardClipDropZone';
 import { Toggle } from './Toggle';
@@ -18,19 +19,12 @@ export interface RowContext {
   onClipMenu: (hash: string, x: number, y: number) => void;
   renamingHash: string | null;
   onRenameClip: (hash: string | null) => void;
-  /** Hash -> 0-based trigger position, for the clips that are active. */
-  positionOf: Map<string, number>;
-  /** Index-aligned tile colours for the positions, or null when colouring by clip. */
-  positionColors: readonly string[] | null;
 }
 
 interface GroupGroupProps extends RowContext {
   group: SoundboardGroup;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
-  /** Why activating ONE more clip is blocked, or null. Library-wide, so it's the same string for every row. */
-  clipBlockedReason: string | null;
-  groupHotkey: string;
   onGroupMenu: (id: string, x: number, y: number) => void;
   renaming: boolean;
   onRenameGroup: (renaming: boolean) => void;
@@ -46,8 +40,6 @@ export function GroupGroup({
   onGroupGripPointerDown,
   isGroupDragging,
   disabled,
-  clipBlockedReason,
-  groupHotkey,
   onGroupMenu,
   renaming,
   onRenameGroup,
@@ -56,6 +48,7 @@ export function GroupGroup({
   ...rowContext
 }: GroupGroupProps): React.JSX.Element {
   const { adding } = useSoundboardLibraryStatus();
+  const groupHotkey = useSoundboardBindings().groupHotkeys[group.id] ?? '';
   const name = useDraft(group.name, (next) => renameGroup(group.id, next), { onSettle: () => onRenameGroup(false) });
 
   // Derived from the clips, never stored, so the switch cannot disagree with them.
@@ -146,7 +139,7 @@ export function GroupGroup({
               mixed={shareState === 'partial'}
               disabled={disabled}
               label={`Share ${group.name}`}
-              title={shareState === 'all' ? `Retract "${group.name}"` : `Share "${group.name}"`}
+              title={`${groupToggleTurnsOn(shareState) ? 'Share' : 'Retract'} "${group.name}"`}
               onClick={() => toggleGroup(group.id)}
             />
           )}
@@ -171,7 +164,6 @@ export function GroupGroup({
           dropKey={group.id}
           clips={clips}
           disabled={disabled}
-          blockedReason={clipBlockedReason}
           {...rowContext}
         />
       )}

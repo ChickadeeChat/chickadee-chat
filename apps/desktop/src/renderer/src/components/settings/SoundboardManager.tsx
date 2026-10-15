@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS, remainingActiveSlots } from '@chickadee/shared';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
-import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
+import { setPositionColor, usePositionColors } from '../../hooks/useSoundboardTileSlots';
 import { useSoundboardLibrary, useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import {
   createGroup,
@@ -24,15 +24,10 @@ import { sectionTitle } from './settingsRows';
 import { useJump, useReveal } from './settingsJump';
 import { SettingsTabStrip } from './SettingsCard';
 import { stopClipPreview } from '../../lib/soundboardPlayer';
-import { positionsByHash } from '../../lib/soundboardPositions';
 
 interface SoundboardManagerProps {
   disabled: boolean;
   selfColor: string;
-  /** Index-aligned tile colours for the trigger positions, or null when colouring by clip. */
-  positionColors: readonly string[] | null;
-  /** Set (or clear, with null) one position's colour. */
-  onSetPositionColor: (position: number, color: string | null) => void;
   collapsedGroups: Set<string>;
   onToggleCollapseGroup: (groupId: string, collapsed?: boolean) => void;
 }
@@ -54,15 +49,33 @@ function statClass(current: number, max: number): string {
   return `soundboard-manager__stat${current >= max ? ' soundboard-manager__stat--max' : ''}`;
 }
 
-/**
- * Why a single clip can't be activated, or null. Library-wide — one more clip is
- * the same question on every inactive row — and the ONLY disabled-with-a-reason
- * state left: the GROUP button fills to the cap instead of refusing, so it is
- * never blocked and reports what didn't fit afterwards.
- */
-function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
-  if (remainingActiveSlots(clips) > 0) return null;
-  return `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active slots are in use. Deactivate another sound first.`;
+// A per-frame state write for the ghost re-rendered every row, so it follows the pointer itself.
+function DragGhost({ x, y }: { x: number; y: number }): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let rafId: number | null = null;
+    let at = { x, y };
+    function onMove(e: PointerEvent): void {
+      at = { x: e.clientX, y: e.clientY };
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        if (!ref.current) return;
+        ref.current.style.left = `${at.x}px`;
+        ref.current.style.top = `${at.y}px`;
+      });
+    }
+    window.addEventListener('pointermove', onMove);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [x, y]);
+  return (
+    <div ref={ref} className="soundboard-manager__drag-ghost" style={{ left: x, top: y }}>
+      <GripVertical size={14} />
+    </div>
+  );
 }
 
 /**
@@ -83,13 +96,12 @@ function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
 export function SoundboardManager({
   disabled,
   selfColor,
-  positionColors,
-  onSetPositionColor,
   collapsedGroups,
   onToggleCollapseGroup,
 }: SoundboardManagerProps): React.JSX.Element {
   const { clips, groups, active } = useSoundboardLibrary();
-  const { groupHotkeys } = useSoundboardBindings();
+  // null when colouring by clip, which hides the position swatches and locks the per-clip ones.
+  const positionColors = usePositionColors();
   // Transient feedback for the last action, shown in place of the header's
   // counts; the header is always one line, so it can never shift the list.
   const { notice, addError } = useSoundboardLibraryStatus();
@@ -112,11 +124,9 @@ export function SoundboardManager({
     { kind: 'clip'; hash: string } | { kind: 'position'; position: number } | null
   >(null);
   const [dragStart, setDragStart] = useState<DragStart | null>(null);
-  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const draggingHash = dragStart?.kind === 'clip' ? dragStart.id : null;
   const draggingGroupId = dragStart?.kind === 'group' ? dragStart.id : null;
-  const positionOf = useMemo(() => positionsByHash(active), [active]);
 
   useEffect(() => stopClipPreview, []);
 
@@ -154,7 +164,6 @@ export function SoundboardManager({
       const resolved = resolveDropTarget(x, y, dragStart!);
       target = resolved;
       setDragOverKey(resolved?.highlightKey ?? null);
-      setDragPos({ x, y });
     }
 
     function onMove(e: PointerEvent): void {
@@ -178,7 +187,6 @@ export function SoundboardManager({
         reorderGroup(dragStart!.id, target.beforeId);
       }
       setDragStart(null);
-      setDragPos(null);
       setDragOverKey(null);
     }
 
@@ -207,10 +215,7 @@ export function SoundboardManager({
     onClipMenu: (hash: string, x: number, y: number) => setMenu({ kind: 'clip', hash, x, y }),
     renamingHash,
     onRenameClip: setRenamingHash,
-    positionOf,
-    positionColors,
   };
-  const clipBlocked = clipBlockedReason(clips);
   // Resolved from the live list rather than snapshotted, so the picker reflects
   // what it just set and closes on its own if the clip is removed underneath it.
   const trimEditClip = trimEditHash === null ? null : (clips.find((c) => c.hash === trimEditHash) ?? null);
@@ -285,8 +290,6 @@ export function SoundboardManager({
                 group={group}
                 clips={clipsInGroup(clips, group.id)}
                 disabled={disabled}
-                clipBlockedReason={clipBlocked}
-                groupHotkey={groupHotkeys[group.id] ?? ''}
                 onGroupMenu={(id, x, y) => setMenu({ kind: 'group', id, x, y })}
                 renaming={renamingGroupId === group.id}
                 onRenameGroup={(on) => setRenamingGroupId(on ? group.id : null)}
@@ -307,11 +310,7 @@ export function SoundboardManager({
         )}
       </div>
 
-      {dragStart && dragPos && (
-        <div className="soundboard-manager__drag-ghost" style={{ left: dragPos.x, top: dragPos.y }}>
-          <GripVertical size={14} />
-        </div>
-      )}
+      {dragStart && <DragGhost x={dragStart.x} y={dragStart.y} />}
 
       {/* Menus and overlays render HERE — siblings of the whole group list —
           and not inside a row, so no ancestor carries a `data-soundboard-*`
@@ -413,7 +412,7 @@ export function SoundboardManager({
             current: positionColors?.[appearanceEdit.position] || null,
             selfColor,
             onPick: (color) => {
-              onSetPositionColor(appearanceEdit.position, color);
+              setPositionColor(appearanceEdit.position, color);
               setAppearanceEdit(null);
             },
           }}

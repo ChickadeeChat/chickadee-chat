@@ -19,8 +19,6 @@ interface ClipDropZoneProps extends RowContext {
   dropKey: string;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
-  /** Why activating anything here is blocked (the active-clip cap), or null. */
-  blockedReason: string | null;
 }
 
 /** One group's clip list — always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
@@ -28,7 +26,6 @@ export function ClipDropZone({
   dropKey,
   clips,
   disabled,
-  blockedReason,
   draggingHash,
   dragOverKey,
   onGripPointerDown,
@@ -37,9 +34,7 @@ export function ClipDropZone({
   onClipMenu,
   renamingHash,
   onRenameClip,
-  positionOf,
-  positionColors,
-}: ClipDropZoneProps): React.JSX.Element {
+}:ClipDropZoneProps): React.JSX.Element {
   const [osDragOver, setOsDragOver] = useState(false);
   // dragenter/dragleave fire per child element; a depth counter turns them
   // into one enter/leave pair for the whole zone (mirrors FriendRow's file-drop handling).
@@ -97,7 +92,6 @@ export function ClipDropZone({
             key={clip.hash}
             clip={clip}
             disabled={disabled}
-            blockedReason={blockedReason}
             isDragging={draggingHash === clip.hash}
             isDragOver={dragOverKey === clip.hash}
             onGripPointerDown={onGripPointerDown}
@@ -106,8 +100,6 @@ export function ClipDropZone({
             onMenu={onClipMenu}
             renaming={renamingHash === clip.hash}
             onRenaming={(on) => onRenameClip(on ? clip.hash : null)}
-            position={positionOf.get(clip.hash)}
-            positionColors={positionColors}
           />
         ))
       )}

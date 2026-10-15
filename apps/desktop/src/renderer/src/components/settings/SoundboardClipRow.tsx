@@ -1,8 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { GripVertical, MoreHorizontal, Play, Scissors, Shapes, Square } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
-import { MAX_SOUNDBOARD_CLIP_NAME_LEN, clipTileColor } from '@chickadee/shared';
+import {
+  MAX_ACTIVE_SOUNDBOARD_CLIPS,
+  MAX_SOUNDBOARD_CLIP_NAME_LEN,
+  clipTileColor,
+  remainingActiveSlots,
+} from '@chickadee/shared';
 import { useDraft } from '../../hooks/useDraft';
+import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
+import { usePositionColors } from '../../hooks/useSoundboardTileSlots';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
 import { renameClip, setClipShared } from '../../lib/soundboardLibrary';
 import { playClip, previewingClipId, stopClipPreview, subscribeClipPreview } from '../../lib/soundboardPlayer';
@@ -11,11 +18,20 @@ import { Toggle } from './Toggle';
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
+/**
+ * Why a single clip can't be activated, or null. Library-wide — one more clip is
+ * the same question on every inactive row — and the ONLY disabled-with-a-reason
+ * state left: the GROUP button fills to the cap instead of refusing, so it is
+ * never blocked and reports what didn't fit afterwards.
+ */
+function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
+  if (remainingActiveSlots(clips) > 0) return null;
+  return `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active slots are in use. Deactivate another sound first.`;
+}
+
 interface ClipRowProps {
   clip: SoundboardLibraryClip;
   disabled: boolean;
-  /** Why activating is currently blocked (the active-clip cap), or null. Never blocks DEactivating. */
-  blockedReason: string | null;
   isDragging: boolean;
   isDragOver: boolean;
   onGripPointerDown: (hash: string, e: React.PointerEvent) => void;
@@ -24,15 +40,11 @@ interface ClipRowProps {
   onMenu: (hash: string, x: number, y: number) => void;
   renaming: boolean;
   onRenaming: (renaming: boolean) => void;
-  /** 0-based trigger position, or undefined while the clip is inactive. */
-  position: number | undefined;
-  positionColors: readonly string[] | null;
 }
 
 export function ClipRow({
   clip,
   disabled,
-  blockedReason,
   isDragging,
   isDragOver,
   onGripPointerDown,
@@ -41,9 +53,11 @@ export function ClipRow({
   onMenu,
   renaming,
   onRenaming,
-  position,
-  positionColors,
 }: ClipRowProps): React.JSX.Element {
+  const { clips, positions } = useSoundboardLibrary();
+  const position = positions.get(clip.hash);
+  const positionColors = usePositionColors();
+  const blockedReason = clipBlockedReason(clips);
   const name = useDraft(clip.name, (next) => renameClip(clip.hash, next), { onSettle: () => onRenaming(false) });
   // Exact lookup, NOT resolveSoundboardIcon: here "no icon" must stay visually
   // distinct from "has an icon", so an unset clip gets the Shapes placeholder

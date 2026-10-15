@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useSetting } from '../../hooks/useSetting';
-import { setPositionColor, usePositionColors, useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
+import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
 import { SettingsCard } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
 import { Toggle } from './Toggle';
@@ -34,10 +34,6 @@ export function SoundboardTab(): React.JSX.Element {
   }
 
   const customDisabled = !soundboardEnabled || !soundboardCustomEnabled;
-
-  // null when colouring by clip, which is what hides the manager's position swatches
-  // and locks its per-clip ones.
-  const positionColors = usePositionColors();
 
   // A forced row is locked, and its hint has to say why: a dimmed row also loses
   // its tooltip to `pointer-events: none`.
@@ -155,8 +151,6 @@ export function SoundboardTab(): React.JSX.Element {
           collapsedGroups={collapsedGroups}
           onToggleCollapseGroup={handleToggleCollapseGroup}
           selfColor={selfColor}
-          positionColors={positionColors}
-          onSetPositionColor={setPositionColor}
         />
       </SettingsCard>
 

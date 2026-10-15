@@ -8,7 +8,7 @@ import type {
 } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, activeClips, groupShareState } from '@chickadee/shared';
 import { readSetting, writeSettings } from './settings';
-import { normalizeGroupHotkeys, normalizeGroupMidiNotes } from './soundboardPositions';
+import { normalizeGroupHotkeys, normalizeGroupMidiNotes, positionsByHash } from './soundboardPositions';
 
 /**
  * The user's own library as the renderer holds it: one module-level mirror of
@@ -20,6 +20,8 @@ import { normalizeGroupHotkeys, normalizeGroupMidiNotes } from './soundboardPosi
 export interface SoundboardLibraryView extends SoundboardLibrary {
   /** Clips marked shared, in display order: trigger position N plays `active[N]`. Its identity moves only with the library. */
   active: SoundboardLibraryClip[];
+  /** Trigger position per active clip hash (`positionsByHash`); its identity moves only with the library. */
+  positions: Map<string, number>;
 }
 
 export type SoundboardLibraryNotice = string | { text: string; title?: string };
@@ -32,7 +34,7 @@ export interface SoundboardLibraryStatus {
   notice: SoundboardLibraryNotice | null;
 }
 
-let library: SoundboardLibraryView = { clips: [], groups: [], active: [] };
+let library: SoundboardLibraryView = { clips: [], groups: [], active: [], positions: new Map() };
 let status: SoundboardLibraryStatus = { adding: false, addError: null, notice: null };
 const listeners = new Set<() => void>();
 let connected = false;
@@ -67,7 +69,8 @@ function receive(next: SoundboardLibrary): void {
   const gone = new Set(library.groups.map((g) => g.id));
   for (const g of next.groups) gone.delete(g.id);
   if (gone.size > 0) forgetGroups(gone);
-  library = { ...next, active: activeClips(next.clips, next.groups) };
+  const active = activeClips(next.clips, next.groups);
+  library = { ...next, active, positions: positionsByHash(active) };
   notify();
 }
 
