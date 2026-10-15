@@ -1,29 +1,25 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { SoundboardAppearancePicker } from './SoundboardAppearancePicker';
-import { writeSetting } from '../../lib/settings';
 
-/**
- * The invariant worth a test here is a NEGATIVE one: dragging the OS colour
- * wheel must not commit per event. A commit persists the manifest and
- * re-broadcasts it space-wide, so a regression here is invisible locally and
- * expensive for everyone else in the Space.
- */
+/** A commit persists the manifest and re-broadcasts it space-wide, so a pick is a draft until close. */
 const setup = (current: string | null = null) => {
   const onPick = vi.fn();
   const onClose = vi.fn();
   const view = render(
     <SoundboardAppearancePicker
       heading="Color for Rimshot"
-      color={{ current, selfColor: '#ff6700', onPick }}
+      color={{ current, onPick }}
       onClose={onClose}
     />,
   );
-  const colorInput = view.container.querySelector('input[type="color"]')!;
   const backdrop = view.container.querySelector('.backdrop')!;
   const panel = view.container.querySelector('.soundboard-appearance-picker')!;
-  return { onPick, onClose, colorInput, backdrop, panel };
+  const pick = (hex: string): void => {
+    fireEvent.click(view.container.querySelector(`[aria-label="Use color ${hex}"]`)!);
+  };
+  return { onPick, onClose, pick, backdrop, panel };
 };
 
 /** By label, not position — the panel holds several buttons. */
@@ -32,10 +28,6 @@ const buttonByText = (panel: Element, text: string): Element =>
 const doneButton = (panel: Element): Element => buttonByText(panel, 'Done');
 
 describe('SoundboardAppearancePicker color', () => {
-  // ColorPicker's remembered palette is a module-level store, so a draft left
-  // by one case would otherwise show up as a swatch in the next.
-  beforeEach(() => writeSetting('customColors', []));
-
   it('a swatch click is a draft: the picker stays open, and Done commits it once', () => {
     const { onPick, onClose, panel } = setup();
     fireEvent.click(document.querySelector('[aria-label="Use color #14a38f"]')!);
@@ -46,31 +38,27 @@ describe('SoundboardAppearancePicker color', () => {
     expect(onPick).toHaveBeenCalledWith('#14a38f');
   });
 
-  it('does NOT commit while the native picker is being dragged', () => {
-    const { onPick, onClose, colorInput } = setup();
-    for (const value of ['#111111', '#222222', '#333333']) {
-      fireEvent.change(colorInput, { target: { value } });
-    }
+  it('does NOT commit while swatches are being picked', () => {
+    const { onPick, onClose, pick } = setup();
+    for (const hex of ['#14a38f', '#1f9ec9', '#3e76e8']) pick(hex);
     expect(onPick).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it('commits the drafted colour exactly ONCE, on close', () => {
-    const { onPick, backdrop, colorInput } = setup();
-    for (const value of ['#111111', '#222222', '#333333']) {
-      fireEvent.change(colorInput, { target: { value } });
-    }
+    const { onPick, backdrop, pick } = setup();
+    for (const hex of ['#14a38f', '#1f9ec9', '#3e76e8']) pick(hex);
     fireEvent.click(backdrop);
     expect(onPick).toHaveBeenCalledTimes(1);
-    expect(onPick).toHaveBeenCalledWith('#333333');
+    expect(onPick).toHaveBeenCalledWith('#3e76e8');
   });
 
   it('commits the draft via Done, the explicit way out', () => {
-    const { onPick, panel, colorInput } = setup();
-    fireEvent.change(colorInput, { target: { value: '#abcdef' } });
+    const { onPick, panel, pick } = setup();
+    pick('#d9488c');
     fireEvent.click(doneButton(panel));
     expect(onPick).toHaveBeenCalledTimes(1);
-    expect(onPick).toHaveBeenCalledWith('#abcdef');
+    expect(onPick).toHaveBeenCalledWith('#d9488c');
   });
 
   it('Done with nothing drafted just closes, writing nothing', () => {
@@ -81,11 +69,11 @@ describe('SoundboardAppearancePicker color', () => {
   });
 
   it('commits the draft on Escape too, without letting it reach SettingsModal', () => {
-    const { onPick, panel, colorInput } = setup();
-    fireEvent.change(colorInput, { target: { value: '#abcdef' } });
+    const { onPick, panel, pick } = setup();
+    pick('#d9488c');
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     panel.dispatchEvent(escape);
-    expect(onPick).toHaveBeenCalledWith('#abcdef');
+    expect(onPick).toHaveBeenCalledWith('#d9488c');
   });
 
   it('commits nothing when closed without touching the native picker', () => {
@@ -95,27 +83,18 @@ describe('SoundboardAppearancePicker color', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('commits nothing when the OS dialog is cancelled back to the current colour', () => {
-    // Chromium reverts the input and fires with the original value, so the
-    // draft lands back on `current` and closing must be a no-op write.
-    const { onPick, onClose, backdrop, colorInput } = setup('#8b5cf6');
-    fireEvent.change(colorInput, { target: { value: '#111111' } });
-    fireEvent.change(colorInput, { target: { value: '#8b5cf6' } });
+  it('commits nothing when the draft lands back on the current colour', () => {
+    const { onPick, onClose, backdrop, pick } = setup('#3e76e8');
+    pick('#14a38f');
+    pick('#3e76e8');
     fireEvent.click(backdrop);
     expect(onPick).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('previews the draft in the add slot before it is committed', () => {
-    const { colorInput, panel } = setup();
-    expect(panel.querySelector('[aria-label="Pick a custom color"]')).not.toBeNull();
-    fireEvent.change(colorInput, { target: { value: '#abcdef' } });
-    expect(panel.querySelector('[aria-label="Custom color #abcdef"]')).not.toBeNull();
-  });
-
   it('resets to default immediately, discarding any draft', () => {
-    const { onPick, colorInput, panel } = setup('#8b5cf6');
-    fireEvent.change(colorInput, { target: { value: '#abcdef' } });
+    const { onPick, pick, panel } = setup('#8b5cf6');
+    pick('#14a38f');
     fireEvent.click(buttonByText(panel, 'Reset to default'));
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick).toHaveBeenCalledWith(null);
@@ -145,7 +124,7 @@ describe('SoundboardAppearancePicker icon', () => {
     const { container } = render(
       <SoundboardAppearancePicker heading="Appearance" icon={{ current: null, onPick: vi.fn() }} onClose={vi.fn()} />,
     );
-    expect(container.querySelector('input[type="color"]')).toBeNull();
+    expect(container.querySelector('.color-picker')).toBeNull();
     expect(container.textContent).toContain('Tile colors are set per position.');
   });
 });

@@ -339,7 +339,6 @@ export interface PersistedSettings {
   /** Custom UI accent color ('#rrggbb') or '' for default (Blaze Orange). */
   uiAccentColor: string;
   /** Remembered custom '#rrggbb' picks, shared by every color picker in the app. */
-  customColors: string[];
   /** When true, follows the active Space's UI accent color if set. Default true. */
   useSpaceUiAccentColor: boolean;
   defaultVideoAction: 'camera' | 'screen';
@@ -596,7 +595,6 @@ export function defaultSettings(): PersistedSettings {
     avatarDataUrl: null,
     accentColor: '',
     uiAccentColor: '',
-    customColors: [],
     useSpaceUiAccentColor: true,
     defaultVideoAction: 'screen',
     deafenKey: '',
@@ -695,7 +693,6 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   customStatusEmoji: 'preserve',
   customStatusText: 'preserve',
   customStatusExpiresAt: 'preserve',
-  customColors: 'preserve',
   recentCustomStatuses: 'preserve',
   customEmojis: 'preserve',
   peerVolumes: 'preserve',
@@ -984,7 +981,6 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   avatarDataUrl: 'export',
   accentColor: 'export',
   uiAccentColor: 'export',
-  customColors: 'export',
   useSpaceUiAccentColor: 'export',
   defaultVideoAction: 'export',
   deafenKey: 'export',

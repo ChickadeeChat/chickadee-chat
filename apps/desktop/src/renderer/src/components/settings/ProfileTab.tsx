@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 import { AvatarCropModal } from '../AvatarCropModal';
-import { SELF_COLOR, withAlpha } from '../../lib/userColors';
+import { withAlpha } from '../../lib/userColors';
 import { Avatar } from '../Avatar';
 import { ColorPicker } from '../ColorPicker';
 import { useDraft } from '../../hooks/useDraft';
@@ -84,7 +84,7 @@ export function ProfileTab(): React.JSX.Element {
                   <span className="profile-card__label" title={ROWS.accentColor.hint}>
                     Accent
                   </span>
-                  <ColorPicker value={accentColor} onPick={onChangeAccent} fallback={SELF_COLOR} label="accent color" random />
+                  <ColorPicker value={accentColor} onPick={onChangeAccent} label="accent color" />
                 </div>
               </div>
             </div>

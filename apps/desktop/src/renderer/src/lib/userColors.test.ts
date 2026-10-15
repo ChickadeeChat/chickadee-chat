@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MAX_CUSTOM_COLORS, USER_COLORS, contrastInk, hslToHex, randomAccentColor, rememberColor, rememberRandomColor, replaceCustomColor, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
+import { USER_COLORS, contrastInk, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
 
 describe('withAlpha', () => {
   it('wraps a hex color in a color-mix with the given opacity percent', () => {
@@ -11,35 +11,15 @@ describe('withAlpha', () => {
   });
 });
 
-describe('hslToHex', () => {
-  it('converts known primary hues at full saturation', () => {
-    expect(hslToHex(0, 100, 50)).toBe('#ff0000');
-    expect(hslToHex(120, 100, 50)).toBe('#00ff00');
-    expect(hslToHex(240, 100, 50)).toBe('#0000ff');
-  });
-
-  it('converts achromatic lightness extremes regardless of hue/saturation', () => {
-    expect(hslToHex(0, 0, 0)).toBe('#000000');
-    expect(hslToHex(0, 0, 100)).toBe('#ffffff');
-  });
-
-  it('wraps out-of-range hues the same as their in-range equivalent', () => {
-    expect(hslToHex(360, 100, 50)).toBe(hslToHex(0, 100, 50));
-    expect(hslToHex(-10, 100, 50)).toBe(hslToHex(350, 100, 50));
-  });
-});
-
 describe('userColor', () => {
   it('is deterministic for a given seed', () => {
     expect(userColor('user-abc')).toBe(userColor('user-abc'));
   });
 
-  it('returns a valid hex color', () => {
-    expect(userColor('user-abc')).toMatch(/^#[0-9a-f]{6}$/);
-  });
-
-  it('differs for different seeds (not a constant)', () => {
-    expect(userColor('user-abc')).not.toBe(userColor('user-xyz'));
+  it('always returns a palette entry', () => {
+    for (const seed of ['user-abc', 'user-xyz', '', 'a', 'f3a9c2e1-7b44-4d0e-9a51-0c8e2b6d1f37']) {
+      expect(USER_COLORS).toContain(userColor(seed));
+    }
   });
 });
 
@@ -60,12 +40,6 @@ describe('resolveAccentColor', () => {
     const seenBySelf = resolveAccentColor('', 'user-abc');
     const seenByAPeer = resolveAccentColor('', 'user-abc');
     expect(seenBySelf).toBe(seenByAPeer);
-  });
-});
-
-describe('randomAccentColor', () => {
-  it('returns a valid hex color', () => {
-    expect(randomAccentColor()).toMatch(/^#[0-9a-f]{6}$/);
   });
 });
 
@@ -94,50 +68,5 @@ describe('resolveOnAccent', () => {
   it('returns #ffffff for dark fills', () => {
     expect(resolveOnAccent('#000000')).toBe('#ffffff');
     expect(resolveOnAccent('#121826')).toBe('#ffffff');
-  });
-});
-
-describe('rememberColor', () => {
-  it('appends a finished pick, newest last', () => {
-    expect(rememberColor(['#111111'], '#222222')).toEqual(['#111111', '#222222']);
-  });
-
-  it('leaves an already-remembered color where it is — the row is read by position', () => {
-    expect(rememberColor(['#111111', '#222222'], '#111111')).toEqual(['#111111', '#222222']);
-  });
-
-  it('does not remember a color the preset row already offers', () => {
-    expect(rememberColor([], USER_COLORS[3])).toEqual([]);
-    expect(rememberColor([], USER_COLORS[3].toUpperCase())).toEqual([]);
-  });
-
-  it('evicts nothing at the cap — the add slot is hidden instead', () => {
-    const full = Array.from({ length: MAX_CUSTOM_COLORS }, (_, i) => `#0000${i}${i}`);
-    expect(rememberColor(full, '#abcdef')).toEqual(full);
-  });
-});
-
-describe('rememberRandomColor', () => {
-  it('appends a rolled color when below cap', () => {
-    expect(rememberRandomColor(['#111111'], '#222222')).toEqual(['#111111', '#222222']);
-  });
-
-  it('cycles the 8th slot in place when at cap', () => {
-    const full = Array.from({ length: MAX_CUSTOM_COLORS }, (_, i) => `#0000${i}${i}`);
-    const cycled = rememberRandomColor(full, '#abcdef');
-    expect(cycled.length).toBe(MAX_CUSTOM_COLORS);
-    expect(cycled[MAX_CUSTOM_COLORS - 1]).toBe('#abcdef');
-    expect(cycled.slice(0, MAX_CUSTOM_COLORS - 1)).toEqual(full.slice(0, MAX_CUSTOM_COLORS - 1));
-  });
-});
-
-describe('replaceCustomColor', () => {
-  it('replaces a color at the specified index in-place', () => {
-    expect(replaceCustomColor(['#111111', '#222222', '#333333'], 1, '#444444')).toEqual(['#111111', '#444444', '#333333']);
-  });
-
-  it('leaves the list untouched when index is out of bounds', () => {
-    expect(replaceCustomColor(['#111111'], -1, '#222222')).toEqual(['#111111']);
-    expect(replaceCustomColor(['#111111'], 1, '#222222')).toEqual(['#111111']);
   });
 });

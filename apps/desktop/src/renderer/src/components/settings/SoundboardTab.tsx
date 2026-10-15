@@ -11,12 +11,10 @@ import { SoundboardManager } from './SoundboardManager';
 import { SoundboardStorageRow } from './SoundboardStorageRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { MidiToggle } from './MidiToggle';
-import { useSelfColor } from '../../hooks/useProfileSync';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
 export function SoundboardTab(): React.JSX.Element {
-  const selfColor = useSelfColor();
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [rawCollapsedGroups, onChangeCollapsedGroups] = useSetting('soundboardCollapsedGroups');
@@ -150,7 +148,6 @@ export function SoundboardTab(): React.JSX.Element {
           disabled={customDisabled}
           collapsedGroups={collapsedGroups}
           onToggleCollapseGroup={handleToggleCollapseGroup}
-          selfColor={selfColor}
         />
       </SettingsCard>
 

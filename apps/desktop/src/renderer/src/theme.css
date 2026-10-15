@@ -25,8 +25,8 @@
   --orange: #d9480f;
   --red: #b91f12;
 
-  /* The accent as INK. Deep Amber resolves to raw --orange. */
-  --accent-ink: #d9480f;
+  /* The accent as INK; in light it is clamped to the person-ink band, because raw Deep Amber is only 4.0:1 on --card. */
+  --accent-ink: oklch(from var(--orange) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
   /* Text-field focus edge; resolves per theme because both inputs are themed on :root. */
   --field-focus: var(--border);
   /* A person's color as text keeps its hue and chroma, its OKLCH lightness
@@ -201,6 +201,7 @@
   --active-text: var(--on-accent);
   --accent-wash: color-mix(in srgb, var(--orange) 10%, transparent);
   --accent-tint: color-mix(in srgb, var(--orange) 20%, transparent);
+  --accent-ink: oklch(from var(--orange) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
 }
 
 :root[data-theme="dark"] .accent-scope {
@@ -233,7 +234,7 @@
   --red: #d92a1c;
 
   --accent-ink: var(--orange);
-  /* The darkest of the 8 palette colors sits at 0.59, so only custom picks below it lift. */
+  /* The darkest palette color (Blue) sits at 0.59, so only off-palette colors below it lift. */
   --ink-l-min: 0.58;
   --ink-l-max: 1;
 
@@ -316,7 +317,7 @@ input:focus-visible {
 }
 
 button:focus-visible,
-input:is([type='checkbox'], [type='range'], [type='color'], [type='file']):focus-visible,
+input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
 [role='button']:focus-visible,
 .room-row:focus-visible,
 .ctrl-btn:focus-visible {

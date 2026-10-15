@@ -10,8 +10,8 @@ interface SoundboardAppearancePickerProps {
   heading: string;
   /** Absent: no icon section (a position's swatch). Picking commits immediately and does not close. */
   icon?: { current: SoundboardIconName | null; onPick: (icon: SoundboardIconName | null) => void };
-  /** Absent: no color section. `selfColor` is the native picker's initial value. The caller closes after `onPick`. */
-  color?: { current: string | null; selfColor: string; onPick: (color: string | null) => void };
+  /** Absent: no color section. The caller closes after `onPick`. */
+  color?: { current: string | null; onPick: (color: string | null) => void };
   /** Offered beside the per-position hint when `icon` is set but `color` is not. */
   onShowPositions?: () => void;
   /** Dismiss with nothing to commit. */
@@ -27,14 +27,11 @@ interface SoundboardAppearancePickerProps {
  * `elementFromPoint` hit-test would resolve as a drop target). It is mounted as
  * a sibling of the group list, so no ancestor carries a `data-soundboard-*` attribute.
  *
- * Every color pick (swatch or wheel) is a draft: a commit persists the manifest (a
- * synchronous write in main) and re-broadcasts it space-wide, so committing per
- * `input` event would fan one wheel drag out to every space member. Holding the
- * draft until close is also independent of which DOM event the OS chooser fires,
- * and lets a swatch click keep the picker open for the icon grid below it.
+ * Every color pick is a draft: a commit persists the manifest (a synchronous write
+ * in main) and re-broadcasts it space-wide, and holding the draft until close lets
+ * a swatch click keep the picker open for the icon grid below it.
  * Done, backdrop and Escape all commit the draft rather than cancel; there is
- * deliberately no Cancel, and the swatch row previews the draft. Cancelling the
- * OS dialog drafts back to `current` and commits nothing.
+ * deliberately no Cancel, and the swatch row previews the draft.
  */
 export function SoundboardAppearancePicker({
   heading,
@@ -70,12 +67,7 @@ export function SoundboardAppearancePicker({
         {color && (
           <>
             <span className="hint">Custom tile color. Peers see it too.</span>
-            <ColorPicker
-              value={shown}
-              onPick={setDraft}
-              fallback={color.selfColor}
-              label="color"
-            />
+            <ColorPicker value={shown} onPick={setDraft} label="color" />
             <div>
               <button type="button" className="seg-btn" disabled={!shown} onClick={() => color.onPick(null)}>
                 Reset to default

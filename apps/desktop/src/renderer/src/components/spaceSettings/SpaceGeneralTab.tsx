@@ -9,7 +9,7 @@ import { ColorPicker } from '../ColorPicker';
 import { useDraft } from '../../hooks/useDraft';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
-import { DEFAULT_UI_ACCENT, resolveAccentColor } from '../../lib/userColors';
+import { DEFAULT_UI_ACCENT, UI_ACCENT_COLORS, resolveAccentColor } from '../../lib/userColors';
 import type { SpaceEdit } from '../../lib/spaceSync';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../../lib/spaceHeader';
 
@@ -137,7 +137,7 @@ export function SpaceGeneralTab({
               value={uiAccentColor || DEFAULT_UI_ACCENT}
               onPick={(c) => onEdit({ uiAccentColor: c })}
               onReset={() => onEdit({ uiAccentColor: null })}
-              fallback={DEFAULT_UI_ACCENT}
+              presets={UI_ACCENT_COLORS}
               label="Space UI accent color"
             />
           </div>

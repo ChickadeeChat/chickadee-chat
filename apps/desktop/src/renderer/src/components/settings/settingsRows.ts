@@ -150,7 +150,7 @@ function declareRows<T extends Record<string, Omit<SettingsRowDef, 'id'>>>(rows:
 export const ROWS = declareRows({
   displayName: { tab: 'profile', section: 'section-profile', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
   avatarDataUrl: { tab: 'profile', section: 'section-profile', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
-  accentColor: { tab: 'profile', section: 'section-profile', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'custom color', 'palette', 'swatch'], keys: ['customColors'] },
+  accentColor: { tab: 'profile', section: 'section-profile', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'palette', 'swatch'] },
   rememberRecentStatuses: { tab: 'profile', section: 'section-presence', label: 'Remember recent statuses', hint: 'Offer previously used statuses as quick one-tap choices.', keywords: ['recent', 'history', 'remember', 'forget', 'status', 'chips'], keys: ['recentCustomStatuses'] },
   autoAwayMinutes: { tab: 'profile', section: 'section-presence', label: 'Set me Away automatically', hint: "Sets you to Away when you're not at your computer. A status you set yourself, and Do Not Disturb, stay.", keywords: ['auto away', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
 

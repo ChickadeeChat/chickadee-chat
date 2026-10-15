@@ -36,8 +36,6 @@ function applyMotion(): void {
 function applyAccent(): void {
   const space = readSpace(readSetting('activeSpaceId'));
   const accent = (readSetting('useSpaceUiAccentColor') && space?.uiAccentColor) || readSetting('uiAccentColor') || DEFAULT_UI_ACCENT;
-  // Dark's --accent-ink already follows --orange in theme.css; light keeps its own.
-  root.style.removeProperty('--accent-ink');
   if (accent.toLowerCase() === DEFAULT_UI_ACCENT) {
     root.style.removeProperty('--orange');
     root.style.removeProperty('--on-accent');

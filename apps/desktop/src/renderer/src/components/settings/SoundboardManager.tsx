@@ -27,7 +27,6 @@ import { stopClipPreview } from '../../lib/soundboardPlayer';
 
 interface SoundboardManagerProps {
   disabled: boolean;
-  selfColor: string;
   collapsedGroups: Set<string>;
   onToggleCollapseGroup: (groupId: string, collapsed?: boolean) => void;
 }
@@ -95,7 +94,6 @@ function DragGhost({ x, y }: { x: number; y: number }): React.JSX.Element {
  */
 export function SoundboardManager({
   disabled,
-  selfColor,
   collapsedGroups,
   onToggleCollapseGroup,
 }: SoundboardManagerProps): React.JSX.Element {
@@ -390,7 +388,6 @@ export function SoundboardManager({
               ? undefined
               : {
                   current: appearanceClip.color ?? null,
-                  selfColor,
                   onPick: (color) => {
                     setClipColor(appearanceClip.hash, color);
                     setAppearanceEdit(null);
@@ -410,7 +407,6 @@ export function SoundboardManager({
           heading={`Color for position ${appearanceEdit.position + 1}`}
           color={{
             current: positionColors?.[appearanceEdit.position] || null,
-            selfColor,
             onPick: (color) => {
               setPositionColor(appearanceEdit.position, color);
               setAppearanceEdit(null);

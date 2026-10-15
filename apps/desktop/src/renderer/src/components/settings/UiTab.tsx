@@ -3,7 +3,7 @@ import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import { SettingsCard } from './SettingsCard';
-import { DEFAULT_UI_ACCENT } from '../../lib/userColors';
+import { DEFAULT_UI_ACCENT, UI_ACCENT_COLORS } from '../../lib/userColors';
 import { ColorPicker } from '../ColorPicker';
 import { ROWS } from './settingsRows';
 
@@ -33,7 +33,7 @@ export function UiTab(): React.JSX.Element {
             value={uiAccentColor || DEFAULT_UI_ACCENT}
             onPick={onChangeUiAccentColor}
             onReset={() => onChangeUiAccentColor('')}
-            fallback={DEFAULT_UI_ACCENT}
+            presets={UI_ACCENT_COLORS}
             label="UI accent color"
           />
         </div>
