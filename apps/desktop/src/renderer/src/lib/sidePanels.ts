@@ -172,6 +172,8 @@ export interface PanelFrame {
 export interface PanelLayout {
   /** Open columns from the stage outward. */
   columns: VisibleColumn[];
+  /** Two columns fit beside the stage at their floors; when not, a popped-out tab would only merge back. */
+  twoColumnsFit: boolean;
   /** Outside a room in full view, the panel region takes the stage's place instead of docking beside it. */
   stageChat: boolean;
   /** The dock with a side panel beside the sidebar. */
@@ -199,10 +201,10 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   const sidebarWidth = rail || input.compact ? stored : Math.min(stored, sidebarCapFor(input.windowWidth));
   const roomFloor = roomFloorFor(sidebarWidth, input.reactButton);
   const floor = panelFloor(input.chatFontSize);
-  const fits = (cols: VisibleColumn[]): number =>
-    roomWidthFor(input.windowWidth, sidebarWidth, cols.length * (floor + PANEL_GUTTER_PX));
+  const fits = (count: number): number => roomWidthFor(input.windowWidth, sidebarWidth, count * (floor + PANEL_GUTTER_PX));
   const beside = !input.compact && !stageChat;
-  if (beside && columns.length === 2 && fits(columns) < roomFloor) {
+  const twoColumnsFit = !beside || fits(2) >= roomFloor;
+  if (columns.length === 2 && !twoColumnsFit) {
     const tabs = [columns[0].owner, columns[1].owner];
     columns = [{ type: 'tabs', auto: true, tabs, active: input.front && tabs.includes(input.front) ? input.front : tabs[0], index: -1, owner: tabs[0] }];
   }
@@ -214,7 +216,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   let roomGive = 0;
   if (beside && columns.length === 1) {
     // Equal halves with the stage, but the stage never below what the control bar spanning sidebar and stage needs.
-    const short = roomFloor - fits(columns);
+    const short = roomFloor - fits(1);
     if (short > 0) {
       roomGive = Math.max(0, Math.min(short / 2, roomFloor - barNeedFor(sidebarWidth, input.reactButton)));
       min[columns[0].owner] -= short - roomGive;
@@ -250,7 +252,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
         }
       : { width: plainDockWidth(sidebarWidth), min: plainDockWidth(sidebarWidth), max: plainDockWidth(sidebarWidth), panelCount: 0 };
   }
-  return { columns, stageChat, compactPanels, rail, sidebarWidth, roomFloor: roomFloor - roomGive, frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
+  return { columns, twoColumnsFit, stageChat, compactPanels, rail, sidebarWidth, roomFloor: roomFloor - roomGive, frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
 }
 
 /**

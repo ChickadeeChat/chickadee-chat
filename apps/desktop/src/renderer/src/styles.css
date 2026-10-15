@@ -3699,9 +3699,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 
-.bento-tab-popout:hover {
+.bento-tab-popout:hover:not(:disabled) {
   color: var(--text);
   background: var(--veil-1);
+}
+
+.bento-tab-popout:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .bento-split {

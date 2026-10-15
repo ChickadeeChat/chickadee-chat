@@ -255,6 +255,8 @@ describe('narrow windows', () => {
   // 1032 - 272 - (240 + 8) - (240 + 8) - 24 = 240: the room exactly at its floor.
   it('keeps two columns while they fit at their floors and merges them one pixel short', () => {
     expect(computeLayout({ ...both, windowWidth: 1032 }).columns).toHaveLength(2);
+    expect(computeLayout({ ...BASE, chatOpen: true, windowWidth: 1032 }).twoColumnsFit).toBe(true);
+    expect(computeLayout({ ...BASE, chatOpen: true, windowWidth: 1031 }).twoColumnsFit).toBe(false);
     const merged = computeLayout({ ...both, windowWidth: 1031 });
     expect(merged.columns).toEqual([{ type: 'tabs', auto: true, tabs: ['chat', 'soundboard'], active: 'chat', index: -1, owner: 'chat' }]);
   });

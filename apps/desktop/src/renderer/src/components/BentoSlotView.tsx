@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useRef } from 'react';
 import { Columns2 } from 'lucide-react';
 import { PANEL_LABEL, clampSplitRatio } from '@chickadee/shared';
+import { usePanelLayout } from '../hooks/usePanelLayout';
 import type { VisibleColumn } from '../lib/bentoLayout';
 import { dragSplit, frontPanel, popOutPanel, selectTab } from '../lib/panelLayout';
 import type { PanelId } from '../lib/sidePanels';
@@ -21,6 +22,7 @@ export function BentoSlotView({
   unread,
 }: BentoSlotViewProps): React.JSX.Element | null {
   const splitRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const twoColumnsFit = usePanelLayout((layout) => layout.twoColumnsFit);
 
   const handleSplitDividerPointerDown = useCallback(
     (colIndex: number, ratio: number, e: React.PointerEvent) => {
@@ -87,7 +89,8 @@ export function BentoSlotView({
                     <button
                       type="button"
                       className="bento-tab-popout"
-                      title={`Pop out ${col.active} into separate column`}
+                      disabled={!twoColumnsFit}
+                      title={twoColumnsFit ? `Pop out ${col.active} into separate column` : `Widen the window to pop out ${col.active}`}
                       aria-label={`Pop out ${col.active} into separate column`}
                       onClick={() => popOutPanel(col.active)}
                     >
