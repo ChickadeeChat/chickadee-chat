@@ -8,7 +8,6 @@ import { useDraft } from '../../hooks/useDraft';
 import { useSetting } from '../../hooks/useSetting';
 import { SelectRow } from './SelectRow';
 import { SettingsCard } from './SettingsCard';
-import { ToggleRow } from './ToggleRow';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 import { useSelfColor } from '../../hooks/useProfileSync';
 import { ROWS } from './settingsRows';
@@ -29,7 +28,7 @@ export function ProfileTab(): React.JSX.Element {
     <>
       <SettingsCard id="section-profile" wide className="profile-card">
         <CustomStatusEditor>
-          {({ field, recents, expiry }) => (
+          {({ field, expiry }) => (
             <div className="profile-card__grid" style={{ '--who': selfColor } as React.CSSProperties}>
               <div className="profile-card__avatar">
                 <Avatar
@@ -78,7 +77,6 @@ export function ProfileTab(): React.JSX.Element {
                 {field}
               </div>
               <div className="profile-card__rest">
-                {recents}
                 {expiry}
                 <div className="profile-card__accent" role="group" aria-label={ROWS.accentColor.label}>
                   <span className="profile-card__label" title={ROWS.accentColor.hint}>
@@ -113,10 +111,6 @@ export function ProfileTab(): React.JSX.Element {
             { value: 30, label: 'After 30 minutes' },
             { value: 60, label: 'After an hour' },
           ]}
-        />
-
-        <ToggleRow
-          row={ROWS.rememberRecentStatuses}
         />
       </SettingsCard>
     </>

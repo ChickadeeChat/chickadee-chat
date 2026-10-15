@@ -59,8 +59,6 @@ beforeEach(() => {
     customStatusEmoji: '',
     customStatusText: '',
     customStatusExpiresAt: null,
-    rememberRecentStatuses: true,
-    recentCustomStatuses: [],
     reactionsUseFavorites: false,
     quickReactions: ['👍', '❤️', '😂'],
   });
@@ -332,27 +330,20 @@ describe('/status', () => {
     expect(keys('/status x')).toBeNull();
   });
 
-  it('lists Clear status first while one is set, then the recents', () => {
-    writeSettings({ customStatusEmoji: '🎮', customStatusText: 'Busy', recentCustomStatuses: [{ emoji: '🎮', text: 'Ranked' }, { emoji: '', text: 'brb' }] });
+  it('lists Clear status while one is set', () => {
+    writeSettings({ customStatusEmoji: '🎮', customStatusText: 'Busy' });
     const picker = commandPicker('/status ', ctxOf())!;
     expect(picker.label).toBe('Status');
-    expect(picker.chips.map((c) => c.label)).toEqual(['Clear status', '🎮 Ranked', 'brb']);
-    expect(picker.chips.map((c) => c.key)).toEqual(['clear', 'recent:0', 'recent:1']);
+    expect(picker.chips.map((c) => c.label)).toEqual(['Clear status']);
+    expect(picker.chips.map((c) => c.key)).toEqual(['clear']);
   });
 
-  it('lists no recents while remembering is off', () => {
-    writeSettings({ rememberRecentStatuses: false, recentCustomStatuses: [{ emoji: '', text: 'brb' }] });
-    expect(keys('/status ')).toEqual([]);
-  });
-
-  it('picking applies the status, or clears, and clears the draft', () => {
-    writeSettings({ customStatusEmoji: '🎮', customStatusText: 'Busy', recentCustomStatuses: [{ emoji: '', text: 'brb' }] });
+  it('picking Clear status clears it and the draft', () => {
+    writeSettings({ customStatusEmoji: '🎮', customStatusText: 'Busy' });
     const picker = commandPicker('/status ', ctxOf());
-    expect(pickAt(picker, 1)).toEqual(DONE);
-    expect(readSetting('customStatusText')).toBe('brb');
-    expect(readSetting('customStatusEmoji')).toBe('');
     expect(pickAt(picker, 0)).toEqual(DONE);
     expect(readSetting('customStatusText')).toBe('');
+    expect(readSetting('customStatusEmoji')).toBe('');
   });
 
   it('submit sets the emoji and text, empty clears', () => {

@@ -34,7 +34,10 @@ export function loadSettings(): void {
 
   if (typeof rawStored !== 'object' || rawStored === null) rawStored = {};
 
-  currentSettings = { ...defaultSettings(), ...(rawStored as Partial<PersistedSettings>) };
+  // Keys no longer in defaultSettings() are dropped, or a retired setting would be re-saved forever.
+  const defaults = defaultSettings();
+  const known = Object.entries(rawStored as object).filter(([k]) => k in defaults);
+  currentSettings = { ...defaults, ...(Object.fromEntries(known) as Partial<PersistedSettings>) };
 
   if (!currentSettings.userId) saveSettings({ userId: randomUUID() });
 }

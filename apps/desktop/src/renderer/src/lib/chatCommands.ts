@@ -1,8 +1,8 @@
-import { type CustomStatus, type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
+import { type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
 import { applyCustomStatus } from '../hooks/useCustomStatus';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { rankByName } from './chatMentions';
-import { formatStatusLine, parseStatusCommand, resolveRecentStatuses } from './customStatus';
+import { parseStatusCommand } from './customStatus';
 import { formatRoll, parseDice, rollDice } from './dice';
 import { reactionChoices } from './reactions';
 import { readSetting, writeSetting } from './settings';
@@ -180,21 +180,19 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
   }
 
   if (STATUS.exec(text)?.[1] === '') {
-    const entries: { key: string; status: CustomStatus | null }[] = [];
-    if (readSetting('customStatusEmoji') || readSetting('customStatusText')) entries.push({ key: 'clear', status: null });
-    if (readSetting('rememberRecentStatuses')) {
-      resolveRecentStatuses(readSetting('recentCustomStatuses')).forEach((status, i) => entries.push({ key: `recent:${i}`, status }));
-    }
-    const chips = entries.map(
-      ({ key, status }): PickerChip => ({
-        key,
-        label: status ? formatStatusLine(status.emoji, status.text) : 'Clear status',
-        pick: () => {
-          applyCustomStatus(status, null);
-          return DONE;
-        },
-      }),
-    );
+    const chips: PickerChip[] =
+      readSetting('customStatusEmoji') || readSetting('customStatusText')
+        ? [
+            {
+              key: 'clear',
+              label: 'Clear status',
+              pick: () => {
+                applyCustomStatus(null, null);
+                return DONE;
+              },
+            },
+          ]
+        : [];
     return { label: 'Status', chips };
   }
 

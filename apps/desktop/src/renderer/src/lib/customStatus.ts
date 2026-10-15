@@ -1,11 +1,9 @@
 /**
- * Custom-status helpers: the pure expiry/recents math. No DOM, no refs —
+ * Custom-status helpers: the pure expiry math. No DOM, no refs —
  * everything here takes plain values so it stays unit-testable (same split as
  * `stage`/`presenceEvents`).
  */
 import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
-
-export const MAX_RECENT_STATUSES = 5;
 
 export const EXPIRY_CHOICES = ['30m', '4h', 'today', 'never'] as const;
 export type ExpiryChoice = (typeof EXPIRY_CHOICES)[number];
@@ -16,17 +14,6 @@ export const EXPIRY_LABELS: Record<ExpiryChoice, string> = {
   today: 'Today',
   never: 'Never',
 };
-
-/**
- * The stored recents list, re-validated entry by entry: nothing checks a
- * hand-edited settings file, and Import checks only that the list is an array,
- * so a malformed entry must not reach the recents chips.
- */
-export function resolveRecentStatuses(raw: unknown): CustomStatus[] {
-  return Array.isArray(raw)
-    ? raw.map((s) => sanitizeCustomStatus(s)).filter((s): s is CustomStatus => s !== null)
-    : [];
-}
 
 /**
  * Turn an expiry preset into an absolute epoch-ms deadline (null = never).
@@ -94,35 +81,6 @@ export function formatStatusExpiry(expiresAt: number | null, now: number): strin
 /** Whether a deadline has already passed (null = never expires). */
 export function isStatusExpired(expiresAt: number | null, now: number): boolean {
   return expiresAt !== null && expiresAt <= now;
-}
-
-/** Stable identity for a status, used to dedupe the recents list. */
-function statusKey(status: CustomStatus): string {
-  return `${status.emoji}\0${status.text}`;
-}
-
-/**
- * Add a status to the recents list: most recent first, de-duplicated, capped.
- * Re-using an existing status moves it to the front rather than adding a
- * second copy. Returns a new array; never mutates the input.
- */
-export function pushRecentStatus(
-  list: CustomStatus[],
-  status: CustomStatus,
-  max = MAX_RECENT_STATUSES,
-): CustomStatus[] {
-  const key = statusKey(status);
-  return [status, ...list.filter((s) => statusKey(s) !== key)].slice(0, max);
-}
-
-/**
- * Drop a status from the recents list. Returns a new array; never mutates the
- * input. Matching is by the same key `pushRecentStatus` dedupes on, so what the
- * chip shows is exactly what gets removed.
- */
-export function removeRecentStatus(list: CustomStatus[], status: CustomStatus): CustomStatus[] {
-  const key = statusKey(status);
-  return list.filter((s) => statusKey(s) !== key);
 }
 
 /** One-line rendering of a status for a sidebar row or tile ('🎮 ranked' / '🎮' / 'brb'). */

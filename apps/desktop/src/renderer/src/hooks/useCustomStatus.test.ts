@@ -8,7 +8,6 @@ import type { SetMirror } from '../lib/localPeer';
 // be stubbed BEFORE the dynamic import (jsdom's localStorage is unusable here).
 // Same pattern as lib/settings.test.ts.
 let mod: typeof import('./useCustomStatus');
-let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
 let useSetting: typeof import('./useSetting').useSetting;
 const saveSettings = vi.fn();
@@ -19,7 +18,7 @@ beforeAll(async () => {
     saveSettings,
   } as unknown as typeof window.chickadee;
   mod = await import('./useCustomStatus');
-  ({ writeSetting, writeSettings } = await import('../lib/settings'));
+  ({ writeSettings } = await import('../lib/settings'));
   ({ useSetting } = await import('./useSetting'));
 });
 
@@ -34,8 +33,6 @@ beforeEach(() => {
     customStatusEmoji: '',
     customStatusText: '',
     customStatusExpiresAt: null,
-    rememberRecentStatuses: true,
-    recentCustomStatuses: [],
   });
   saveSettings.mockClear();
 });
@@ -62,7 +59,6 @@ function setup(focused = true) {
         applyStatus,
         ...mod.useOwnCustomStatus(),
         applyCustomStatus: mod.applyCustomStatus,
-        removeRecentStatus: mod.removeRecentStatus,
       };
     },
     { initialProps: { f: focused } },
@@ -191,59 +187,5 @@ describe('useCustomStatus — expiry auto-clear', () => {
 
     act(() => rerender({ f: true }));
     expect(result.current.customStatus).toBeNull();
-  });
-});
-
-describe('useCustomStatus — recents', () => {
-  it('records applied statuses most-recent-first and skips clears', () => {
-    const { result } = setup();
-    const brb = { emoji: '', text: 'brb' };
-    act(() => result.current.applyCustomStatus(STATUS, null));
-    act(() => result.current.applyCustomStatus(brb, null));
-    expect(result.current.recentStatuses).toEqual([brb, STATUS]);
-
-    act(() => result.current.applyCustomStatus(null, null));
-    expect(result.current.recentStatuses).toEqual([brb, STATUS]);
-  });
-
-  it('moves a re-used status to the front rather than duplicating it', () => {
-    const { result } = setup();
-    const brb = { emoji: '', text: 'brb' };
-    act(() => result.current.applyCustomStatus(STATUS, null));
-    act(() => result.current.applyCustomStatus(brb, null));
-    act(() => result.current.applyCustomStatus(STATUS, null));
-    expect(result.current.recentStatuses).toEqual([STATUS, brb]);
-  });
-
-  it('removes one recent without touching the applied status', () => {
-    const { result } = setup();
-    const brb = { emoji: '', text: 'brb' };
-    act(() => result.current.applyCustomStatus(brb, null));
-    act(() => result.current.applyCustomStatus(STATUS, null));
-
-    act(() => result.current.removeRecentStatus(brb));
-    expect(result.current.recentStatuses).toEqual([STATUS]);
-    expect(result.current.customStatus).toEqual(STATUS);
-  });
-
-  it('stops recording — and forgets the stored list — when remembering is off', () => {
-    const { result } = setup();
-    const brb = { emoji: '', text: 'brb' };
-    act(() => result.current.applyCustomStatus(brb, null));
-
-    // Turning it off forgets whatever was already stored.
-    act(() => writeSetting('rememberRecentStatuses', false));
-    expect(result.current.recentStatuses).toEqual([]);
-
-    // A status still applies normally; it just isn't remembered.
-    act(() => result.current.applyCustomStatus(STATUS, null));
-    expect(result.current.customStatus).toEqual(STATUS);
-    expect(result.current.recentStatuses).toEqual([]);
-
-    // Turning it back on starts from empty rather than resurrecting the old list.
-    act(() => writeSetting('rememberRecentStatuses', true));
-    expect(result.current.recentStatuses).toEqual([]);
-    act(() => result.current.applyCustomStatus(brb, null));
-    expect(result.current.recentStatuses).toEqual([brb]);
   });
 });

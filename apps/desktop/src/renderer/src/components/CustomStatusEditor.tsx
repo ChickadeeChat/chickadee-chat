@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { Smile, X } from 'lucide-react';
 import { MAX_CUSTOM_STATUS_LEN, graphemes, sanitizeCustomStatus } from '@chickadee/shared';
-import { applyCustomStatus, removeRecentStatus, useOwnCustomStatus } from '../hooks/useCustomStatus';
+import { applyCustomStatus, useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { useDraft } from '../hooks/useDraft';
-import { useWheelScrollX } from '../hooks/useWheelScrollX';
 import { EmojiPickerPopover } from './EmojiPickerPopover';
 import { SegmentedGroup } from './SegmentedGroup';
 import {
   EXPIRY_CHOICES,
   EXPIRY_LABELS,
   formatStatusExpiry,
-  formatStatusLine,
   nearestExpiryChoice,
   resolveExpiryTimestamp,
   type ExpiryChoice,
@@ -29,8 +27,6 @@ function clampStatusText(val: string): string {
  */
 interface StatusEditorParts {
   field: React.ReactNode;
-  /** Null while there are no recent statuses. */
-  recents: React.ReactNode;
   expiry: React.ReactNode;
 }
 
@@ -38,12 +34,10 @@ interface StatusEditorParts {
 export function CustomStatusEditor({
   children,
 }: { children?: (parts: StatusEditorParts) => React.ReactNode } = {}): React.JSX.Element {
-  // The recents render as one-tap chips, most recent first.
-  const { customStatus: status, customStatusExpiresAt: expiresAt, recentStatuses: recents } = useOwnCustomStatus();
+  const { customStatus: status, customStatusExpiresAt: expiresAt } = useOwnCustomStatus();
   const emoji = status?.emoji ?? '';
   const [expiry, setExpiry] = useState<ExpiryChoice>(() => nearestExpiryChoice(expiresAt, Date.now()));
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
-  const recentsWheelRef = useWheelScrollX();
 
   const countdown = formatStatusExpiry(expiresAt, Date.now());
 
@@ -93,47 +87,10 @@ export function CustomStatusEditor({
     </div>
   );
 
-  const recentsGroup = recents.length > 0 && (
-    <div className="status-editor__group">
-      <div className="status-editor__label">Recent</div>
-      <div className="edge-fade edge-fade--x">
-        <div ref={recentsWheelRef} className="status-editor__recents edge-fade__scroll">
-          {recents.map((r) => {
-            const line = formatStatusLine(r.emoji, r.text);
-            return (
-              // The chip and its remove button are siblings inside a shared
-              // wrapper rather than nested: a <button> inside a <button> is
-              // invalid, and the inner one would never receive the click.
-              <span key={line} className="status-editor__chip-wrap">
-                <button
-                  type="button"
-                  className="status-editor__chip"
-                  title={line}
-                  onClick={() => commit({ emoji: r.emoji, text: r.text, expiry })}
-                >
-                  {line}
-                </button>
-                <button
-                  type="button"
-                  className="status-editor__chip-remove"
-                  title="Forget this status"
-                  aria-label={`Forget the recent status ${line}`}
-                  onClick={() => removeRecentStatus(r)}
-                >
-                  <X size={11} />
-                </button>
-              </span>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-
   const expiryGroup = (
     <div className="status-editor__group">
       <div className="status-editor__label">
-        Clear after
+        Clear custom status after
         {countdown && <span className="status-editor__countdown">{countdown} left</span>}
       </div>
       <SegmentedGroup<ExpiryChoice>
@@ -163,7 +120,7 @@ export function CustomStatusEditor({
   if (children) {
     return (
       <>
-        {children({ field, recents: recentsGroup || null, expiry: expiryGroup })}
+        {children({ field, expiry: expiryGroup })}
         {picker}
       </>
     );
@@ -171,7 +128,6 @@ export function CustomStatusEditor({
   return (
     <div className="status-editor">
       {field}
-      {recentsGroup}
       {expiryGroup}
       {picker}
     </div>

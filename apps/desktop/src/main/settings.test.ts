@@ -76,4 +76,15 @@ describe('the settings writer', () => {
     flushSettings();
     expect(onDisk().userId).toBe(getSettings().userId);
   });
+
+  it('drops a stored key that is no longer a setting, so it is not saved again', async () => {
+    const { flushSettings, getSettings, saveSettings } = await setup({ userId: 'me', chatPanelWidth: 333, retiredSetting: [] });
+    expect(getSettings()).not.toHaveProperty('retiredSetting');
+    expect(getSettings().chatPanelWidth).toBe(333);
+
+    saveSettings({ chatPanelWidth: 400 });
+    flushSettings();
+    expect(onDisk()).not.toHaveProperty('retiredSetting');
+    expect(onDisk().chatPanelWidth).toBe(400);
+  });
 });

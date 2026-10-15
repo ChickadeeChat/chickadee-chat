@@ -11,7 +11,6 @@ import {
   sanitizeRoomList,
   sanitizeSignalingEndpoints,
   sanitizeUiAccentColor,
-  type CustomStatus,
   type PresenceStatus,
 } from './sanitize';
 import { DEFAULT_PANEL_LAYOUT, PANEL_DEFAULT_WIDTH, sanitizePanelLayout, type PanelColumn } from './shellGeometry';
@@ -221,10 +220,6 @@ export interface PersistedSettings {
    * have to keep in sync and the server stays stateless about it.
    */
   customStatusExpiresAt: number | null;
-  /** Most recent first. */
-  recentCustomStatuses: CustomStatus[];
-  /** Off clears `recentCustomStatuses` in the same write — a stale list surviving is what turning this off asks to prevent. */
-  rememberRecentStatuses: boolean;
   /**
    * Minutes without keyboard or mouse input before this client shows Away; 0 =
    * never. Only ever moves 'online' → 'away' and only restores what it set —
@@ -548,8 +543,6 @@ export function defaultSettings(): PersistedSettings {
     customStatusEmoji: '',
     customStatusText: '',
     customStatusExpiresAt: null,
-    recentCustomStatuses: [],
-    rememberRecentStatuses: true,
     autoAwayMinutes: 10,
     micVolume: 1.0,
     outputVolume: 1.0,
@@ -693,7 +686,6 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   customStatusEmoji: 'preserve',
   customStatusText: 'preserve',
   customStatusExpiresAt: 'preserve',
-  recentCustomStatuses: 'preserve',
   customEmojis: 'preserve',
   peerVolumes: 'preserve',
   peerScreenVolumes: 'preserve',
@@ -744,7 +736,6 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   notifyWhispers: 'reset',
   notifyTransfers: 'reset',
   status: 'reset',
-  rememberRecentStatuses: 'reset',
   autoAwayMinutes: 'reset',
   micVolume: 'reset',
   outputVolume: 'reset',
@@ -937,8 +928,6 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   notifyTransfers: 'export',
   customStatusEmoji: 'export',
   customStatusText: 'export',
-  recentCustomStatuses: 'export',
-  rememberRecentStatuses: 'export',
   autoAwayMinutes: 'export',
   micVolume: 'export',
   outputVolume: 'export',

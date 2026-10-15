@@ -14,14 +14,13 @@ describe('SETTING_RESET_POLICY', () => {
     expect(Object.keys(SETTING_RESET_POLICY).sort()).toEqual([...ALL_KEYS].sort());
   });
 
-  it('resets the five preferences the old hand-written list forgot', () => {
+  it('resets the four preferences the old hand-written list forgot', () => {
     const patch = resetSettingsPatch();
     for (const key of [
       'outputVolume',
       'panelLayout',
       'autoAcceptEnabled',
       'rememberWindowBounds',
-      'rememberRecentStatuses',
     ] as const) {
       expect(key in patch, `"${key}" is still skipped by reset`).toBe(true);
     }
@@ -43,7 +42,6 @@ describe('SETTING_RESET_POLICY', () => {
       'peerScreenVolumes',
       'autoAcceptUsers',
       'trustedFolderViewers',
-      'recentCustomStatuses',
     ] as const) {
       expect(key in patch, `reset must not touch "${key}"`).toBe(false);
     }

@@ -1,19 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_RECENT_STATUSES,
   formatStatusExpiry,
   formatStatusLine,
   isStatusExpired,
   nearestExpiryChoice,
   parseStatusCommand,
-  pushRecentStatus,
-  removeRecentStatus,
   resolveExpiryTimestamp,
-  resolveRecentStatuses,
 } from './customStatus';
 
 const GAMEPAD = String.fromCodePoint(0x1f3ae);
-const SLEEP = String.fromCodePoint(0x1f634);
 
 describe('resolveExpiryTimestamp', () => {
   it('offsets from now for the duration presets', () => {
@@ -95,74 +90,6 @@ describe('nearestExpiryChoice', () => {
     expect(nearestExpiryChoice(now + 4 * 60 * 60_000, now)).toBe('4h');
     // 13:59 today is far closer to end-of-day than to +30m.
     expect(nearestExpiryChoice(resolveExpiryTimestamp('today', now), now)).toBe('today');
-  });
-});
-
-describe('pushRecentStatus', () => {
-  const a = { emoji: GAMEPAD, text: 'ranked' };
-  const b = { emoji: SLEEP, text: 'sleeping' };
-  const c = { emoji: '', text: 'brb' };
-
-  it('adds most-recent-first', () => {
-    expect(pushRecentStatus([a], b)).toEqual([b, a]);
-  });
-
-  it('moves an existing status to the front instead of duplicating it', () => {
-    expect(pushRecentStatus([a, b, c], b)).toEqual([b, a, c]);
-  });
-
-  it('treats emoji and text together as the identity', () => {
-    const sameTextDifferentEmoji = { emoji: SLEEP, text: 'ranked' };
-    expect(pushRecentStatus([a], sameTextDifferentEmoji)).toEqual([sameTextDifferentEmoji, a]);
-  });
-
-  it('caps the list at MAX_RECENT_STATUSES', () => {
-    const many = Array.from({ length: MAX_RECENT_STATUSES + 3 }, (_, i) => ({
-      emoji: '',
-      text: `s${i}`,
-    }));
-    const result = many.reduce((list, s) => pushRecentStatus(list, s), [] as typeof many);
-    expect(result).toHaveLength(MAX_RECENT_STATUSES);
-    expect(result[0]!.text).toBe(`s${many.length - 1}`);
-  });
-
-  it('never mutates the input', () => {
-    const list = [a];
-    pushRecentStatus(list, b);
-    expect(list).toEqual([a]);
-  });
-});
-
-describe('removeRecentStatus', () => {
-  const a = { emoji: GAMEPAD, text: 'ranked' };
-  const b = { emoji: SLEEP, text: 'sleeping' };
-  const c = { emoji: '', text: 'brb' };
-
-  it('drops only the matching entry', () => {
-    expect(removeRecentStatus([a, b, c], b)).toEqual([a, c]);
-  });
-
-  it('matches on emoji AND text together, like the dedupe key', () => {
-    expect(removeRecentStatus([a, b], { emoji: SLEEP, text: 'ranked' })).toEqual([a, b]);
-  });
-
-  it('is a no-op for a status that is not in the list', () => {
-    expect(removeRecentStatus([a], c)).toEqual([a]);
-    expect(removeRecentStatus([], a)).toEqual([]);
-  });
-
-  it('never mutates the input', () => {
-    const list = [a, b];
-    removeRecentStatus(list, a);
-    expect(list).toEqual([a, b]);
-  });
-});
-
-describe('resolveRecentStatuses', () => {
-  it('drops malformed entries one by one, and a list that is not a list', () => {
-    const brb = { emoji: '', text: 'brb' };
-    expect(resolveRecentStatuses([brb, { emoji: 'x', text: '' }, null, 'brb'])).toEqual([brb]);
-    expect(resolveRecentStatuses('brb')).toEqual([]);
   });
 });
 

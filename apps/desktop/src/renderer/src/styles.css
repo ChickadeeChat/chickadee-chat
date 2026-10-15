@@ -1648,79 +1648,6 @@
   color: var(--accent-ink);
 }
 
-/* Settings starts-aligns the group; content-sized, the unwrapped chips would run past the card instead of scrolling. */
-.status-editor__group > .edge-fade {
-  align-self: stretch;
-}
-
-.status-editor__recents {
-  display: flex;
-  gap: var(--s-1);
-  overflow-x: auto;
-}
-
-/* The wrapper carries the chip's surface so the label button and its remove
-   button read as one pill — they have to be siblings, not nested. */
-.status-editor__chip-wrap {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  height: 24px;
-  max-width: 100%;
-  border-radius: 9999px;
-  background: var(--veil-1);
-  overflow: hidden;
-  transition: background var(--dur-1) var(--ease);
-}
-
-.status-editor__chip-wrap:hover {
-  background: var(--veil-2);
-}
-
-.status-editor__chip {
-  min-width: 0;
-  height: 100%;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 4px 0 10px;
-  border: none;
-  border-radius: 9999px 0 0 9999px;
-  background: none;
-  color: var(--text-sub);
-  font-family: inherit;
-  font-size: var(--fs-1);
-  font-weight: var(--fw-1);
-  line-height: 1;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color var(--dur-1) var(--ease);
-}
-
-.status-editor__chip:hover {
-  color: var(--text);
-}
-
-.status-editor__chip-remove {
-  flex-shrink: 0;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  margin-left: 6px;
-  padding: 0 8px 0 2px;
-  border: none;
-  border-radius: 0 9999px 9999px 0;
-  background: none;
-  color: var(--dim);
-  cursor: pointer;
-  transition: color var(--dur-1) var(--ease);
-}
-
-.status-editor__chip-remove:hover {
-  color: var(--danger-fg);
-}
-
 .status-editor .seg-group {
   width: 100%;
 }
@@ -8914,7 +8841,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--veil-1);
 }
 
-/* One label style down the column: Recent, Clear after, Accent. */
+/* One label style down the column: Clear custom status after, Accent. */
 .profile-card .status-editor__label,
 .profile-card__label {
   font-size: var(--fs-1);

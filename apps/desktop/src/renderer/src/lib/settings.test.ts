@@ -149,15 +149,4 @@ describe('off also clears', () => {
     expect(readSetting('windowLayouts')).toEqual({});
     expect(saveSettings).toHaveBeenLastCalledWith(forgotten);
   });
-
-  it('turning recent statuses off forgets the stored list, even one the same Import carries', () => {
-    const brb = { emoji: '', text: 'brb' };
-    writeSettings({ rememberRecentStatuses: true, recentCustomStatuses: [brb] });
-    writeSetting('rememberRecentStatuses', false);
-    expect(readSetting('recentCustomStatuses')).toEqual([]);
-
-    writeSettings({ rememberRecentStatuses: true, recentCustomStatuses: [brb] });
-    writeSettings(readSettingsBackup(backup({ rememberRecentStatuses: false, recentCustomStatuses: [brb] }))!);
-    expect(readSetting('recentCustomStatuses')).toEqual([]);
-  });
 });

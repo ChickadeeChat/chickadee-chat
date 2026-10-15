@@ -181,6 +181,3 @@ onSettingChange('rememberWindowBounds', (on) => {
 onSettingChange('chatHistoryPersist', (on) => {
   if (!on) void window.chickadee?.chatHistory?.clear();
 });
-onSettingChange('rememberRecentStatuses', (on) => {
-  if (!on) writeSetting('recentCustomStatuses', []);
-});

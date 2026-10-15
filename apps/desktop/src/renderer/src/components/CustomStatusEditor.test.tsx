@@ -11,7 +11,7 @@ describe('CustomStatusEditor', () => {
   });
 
   beforeEach(() => {
-    writeSettings({ customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null, recentCustomStatuses: [] });
+    writeSettings({ customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null });
   });
 
   const applied = () => ({
