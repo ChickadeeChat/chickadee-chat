@@ -727,12 +727,8 @@
   display: flex;
   align-items: center;
   gap: var(--s-1);
-  margin-left: 0;
-  margin-right: 0;
-  margin-bottom: var(--s-1);
-  width: 100%;
+  margin: 0 var(--s-2) var(--s-1);
   height: 32px;
-  padding: 0 var(--s-2);
   font-family: var(--font-base);
   /* Heading label: mixed case reads smaller than caps at the same size, so it steps up to --fs-2. */
   font-size: var(--fs-2);
@@ -802,9 +798,7 @@
 }
 
 
-/* Inset rounded "rail" rows: rows sit within the scroll padding while the
-   section headers above them stay full-bleed — the headers deliberately read
-   wider than the rows. The hover nub (::before) is a standing rounded-rect
+/* Inset rounded "rail" rows, on the same 8px inset as the section headers. The hover nub (::before) is a standing rounded-rect
    capsule flush with the pill's left inner edge — it's hidden on the active
    row, which stays a plain solid-orange pill (see below). */
 .room-row {
