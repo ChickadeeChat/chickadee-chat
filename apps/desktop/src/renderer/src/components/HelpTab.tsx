@@ -8,7 +8,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
       ['Invite friends', 'Click the Space banner and use the copy button, or right-click the banner → Copy Space Code.'],
       ['Make a room', 'Use the + beside Rooms. Every member can make one room; the Space Owner manages them all.'],
-      ['Find a setting', 'Open Settings from the cog at the bottom of the sidebar (or Ctrl+,) and type in its search box.'],
+      ['Find a setting', 'Open Settings from the cog in the control bar (or Ctrl+,) and type in its search box.'],
     ],
   },
   {
@@ -18,7 +18,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ['Push-to-talk', 'Click Voice in the control bar to switch, then set a key in Settings → Keybindings. No key is set by default.'],
       ['Hotkeys anywhere', 'Push-to-talk, mute and deafen keys work in-game and while minimized. Pick keys your games don’t use.'],
       ['Someone too loud?', 'Right-click their name or hover their tile to set their volume (0–200%) or mute them just for you.'],
-      ['Status', 'Click your avatar at the bottom of the sidebar to go Away, Do Not Disturb or set a custom status.'],
+      ['Status', 'Click your avatar in the control bar to go Away, Do Not Disturb or set a custom status.'],
     ],
   },
   {

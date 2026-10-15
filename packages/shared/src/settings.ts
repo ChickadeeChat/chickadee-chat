@@ -1,5 +1,6 @@
 import type { BannedUser, Room } from './protocol';
 import {
+  MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   clampString,
   isSpaceKey,
@@ -1119,7 +1120,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
  * rejecting the file (the `normalizeManifestEntry` rule), and re-filtered by the
  * export policy so a hand-edited file can't smuggle in a `userId` or a device
  * id. Tokens are stripped again on the way in: a foreign token is never trusted.
- * The avatar and accents pass the rules the wire's copies pass, since they render
+ * The display name, avatar and accents pass the rules the wire's copies pass, since they render
  * unchecked.
  */
 export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | null {
@@ -1135,6 +1136,12 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
     const value = source[key];
     if (!sameShape(value, defaults[key])) continue;
     (out as Record<string, unknown>)[key] = value;
+  }
+  if (out.displayName !== undefined) {
+    // An empty name would reopen onboarding, so it keeps the current one instead.
+    const name = clampString(out.displayName, MAX_DISPLAY_NAME_LEN);
+    if (name) out.displayName = name;
+    else delete out.displayName;
   }
   if (out.avatarDataUrl !== undefined) out.avatarDataUrl = sanitizeAvatarDataUrl(out.avatarDataUrl);
   if (out.accentColor !== undefined) out.accentColor = sanitizeAccentColor(out.accentColor);

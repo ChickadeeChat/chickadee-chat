@@ -224,8 +224,7 @@ export function App(): React.JSX.Element {
   const micButtonOn = !voice.muted;
   const rawUsers = useSpacePresence(rooms);
 
-  // The USERS list shows only OTHER users — self has its own section at the
-  // bottom of the sidebar, so listing self here would be redundant.
+  // The USERS list shows only OTHER users: self is already the control bar's profile button.
   const users = useMemo(
     () => rawUsers
       .filter((u) => u.id !== userId)
@@ -510,7 +509,8 @@ export function App(): React.JSX.Element {
     function onKeyDown(e: KeyboardEvent): void {
       if ((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<') && !onboardingNeeded) {
         e.preventDefault();
-        setSettingsTarget((open) => (open ? null : 'profile'));
+        // Closes Settings, but never opens it beneath another overlay, whose window Escape would close both.
+        setSettingsTarget((open) => (open || escapeReserved ? null : 'profile'));
         return;
       }
       if (

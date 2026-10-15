@@ -9,6 +9,7 @@ import {
   readSettingsBackup,
   type SpaceInfo,
 } from './settings';
+import { MAX_DISPLAY_NAME_LEN } from './sanitize';
 
 const space = (id: string, token?: string): SpaceInfo => ({
   id,
@@ -132,6 +133,12 @@ describe('readSettingsBackup', () => {
       settings: { avatarDataUrl: 'https://tracker.example/a.png', accentColor: 'red', uiAccentColor: 'blue; background: url(x)' },
     });
     expect(back).toStrictEqual({ avatarDataUrl: null, accentColor: '', uiAccentColor: '' });
+  });
+
+  it('restores a display name trimmed and clamped like the wire, and an empty one not at all', () => {
+    const name = (displayName: string) => readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { displayName } });
+    expect(name(`  ${'x'.repeat(40)}  `)).toStrictEqual({ displayName: 'x'.repeat(MAX_DISPLAY_NAME_LEN) });
+    expect(name('   ')).toStrictEqual({});
   });
 
   it("restores a Space's server-held fields only as a server's copy would pass parse", () => {

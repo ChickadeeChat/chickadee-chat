@@ -1998,8 +1998,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .grid[data-count='7'],
-.grid[data-count='8'],
-.grid[data-count='9'] {
+.grid[data-count='8'] {
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
 }
@@ -2774,16 +2773,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex: 1;
 }
 
-.stage[data-count='2'] {
-  grid-template-columns: 1fr 1fr;
-}
-
-.stage[data-count='3'],
-.stage[data-count='4'] {
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-}
-
 .screen {
   position: relative;
   min-height: 0;
@@ -3153,7 +3142,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* From 256px tall, 3+ people take two rows of ceil(n/2) columns. After the base rules: a query adds no specificity. */
 @container filmstrip (min-height: 256px) {
-  .filmstrip:is([data-count='3'], [data-count='4'], [data-count='5'], [data-count='6'], [data-count='7'], [data-count='8'], [data-count='9']) {
+  .filmstrip:is([data-count='3'], [data-count='4'], [data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) {
     display: grid;
     grid-template-rows: repeat(2, 1fr);
     overflow: hidden;
@@ -3167,11 +3156,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
     grid-template-columns: repeat(3, 1fr);
   }
 
-  .filmstrip:is([data-count='7'], [data-count='8'], [data-count='9']) {
+  .filmstrip:is([data-count='7'], [data-count='8']) {
     grid-template-columns: repeat(4, 1fr);
   }
 
-  .filmstrip:is([data-count='3'], [data-count='4'], [data-count='5'], [data-count='6'], [data-count='7'], [data-count='8'], [data-count='9']) .tile {
+  .filmstrip:is([data-count='3'], [data-count='4'], [data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .tile {
     max-width: none;
     min-width: 0;
     height: auto;
