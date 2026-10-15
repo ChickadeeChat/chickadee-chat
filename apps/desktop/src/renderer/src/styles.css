@@ -3792,9 +3792,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow: hidden;
 }
 
-/* The input bar overlaps the log's foot by --r-1; the fade sits above it. */
-.chat-panel__log.edge-fade::after {
-  bottom: var(--r-1);
+/* The input bar overlaps the log's foot by --r-1. */
+.chat-panel__log.edge-fade {
+  --edge-foot: var(--r-1);
 }
 
 .chat-panel__scroll {
@@ -5039,11 +5039,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* The shape's top (the dock, else the bar) rises into the log by its corner radius,
-   so messages scroll on behind its rounded corners instead of ending in a straight
-   cut along its top edge. Not while an image attachment sits above it. */
+   which the log fade's --edge-foot fills, so its rounded corners never show a
+   message. Not while an image attachment sits above it. z-index clears the fade's 2. */
 .chat-composer > .chat-composer__dock:first-child,
 .chat-composer > .chat-panel__input-row:first-child {
   position: relative;
+  z-index: 3;
   margin-top: calc(-1 * var(--r-1));
 }
 
@@ -5323,8 +5324,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   bottom: 0;
   left: 0;
   right: 0;
-  height: var(--edge-w);
-  background: linear-gradient(to top, var(--edge-bg, var(--card)), transparent);
+  /* --edge-foot: a solid band under a bar that overlaps the scroller, so its rounded corners show no content. */
+  height: calc(var(--edge-w) + var(--edge-foot, 0px));
+  background: linear-gradient(to top, var(--edge-bg, var(--card)) var(--edge-foot, 0px), transparent);
   animation-direction: reverse;
   animation-range: calc(100% - var(--edge-w)) 100%;
 }
@@ -5565,10 +5567,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Pinned below the scroller like the chat input bar: it rises over the scroller's
-   foot by --r-1 so tiles scroll behind its rounded corners. The panel's own
-   padding is the side and bottom inset, and its gap is added to the rise. */
+   foot by --r-1, which the fade's --edge-foot fills. The panel's own
+   padding is the side and bottom inset, and its gap is added to the rise.
+   z-index clears the fade's 2. */
 .soundboard-bar {
   position: relative;
+  z-index: 3;
   flex: none;
   display: flex;
   align-items: center;
@@ -5580,8 +5584,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-radius: var(--r-1);
 }
 
-.soundboard-panel > .edge-fade--fill::after {
-  bottom: var(--r-1);
+.soundboard-panel > .edge-fade--fill {
+  --edge-foot: var(--r-1);
 }
 
 .soundboard-bar .emoji-trigger-btn {
