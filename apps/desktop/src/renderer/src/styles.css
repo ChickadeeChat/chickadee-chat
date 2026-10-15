@@ -3344,9 +3344,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transform: rotate(180deg);
 }
 
-.ctrl-btn--chevron:hover {
+.ctrl-btn--chevron:hover,
+.ctrl-btn--chevron[aria-expanded='true'] {
   background: var(--veil-2);
   color: var(--text-sub);
+}
+
+/* Its open menu drops the red, so the lone neutral chevron marks which menu is up. */
+.ctrl-btn--muted+.ctrl-btn--chevron:not([aria-expanded='true']) {
+  background: var(--mute-bg);
+  color: var(--red);
+}
+
+.ctrl-btn--muted+.ctrl-btn--chevron:not([aria-expanded='true']):hover {
+  background: var(--danger-bg-hover);
 }
 
 .ctrl-btn--chevron:active {
