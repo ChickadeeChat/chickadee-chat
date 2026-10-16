@@ -2092,13 +2092,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   bottom: calc(-1 * var(--s-2) - 2px);
   left: 50%;
   transform: translateX(-50%);
-  /* The 2px card cutout is a border, not an outline: an outline's inner edge and the
+  /* The 3px card cutout is a border, not an outline: an outline's inner edge and the
      fill's edge antialias separately along the curve and leak the avatar between them;
      a border sits over the fill. Sizes and radius include it, so the chip looks as before. */
   min-width: 28px;
   height: 28px;
-  border: 2px solid var(--card);
-  border-radius: calc(var(--r-1) + 2px);
+  border: 3px solid var(--card);
+  border-radius: calc(var(--r-1) + 3px);
 }
 
 /* Base badge = the VOICE-tile name: plain centered text beneath the grid-
