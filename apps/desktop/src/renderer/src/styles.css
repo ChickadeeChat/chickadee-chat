@@ -167,12 +167,12 @@
 }
 
 .menu-item--danger {
-  color: var(--danger-fg);
+  color: var(--red);
 }
 
 .menu-item--danger:hover {
-  background: var(--danger-bg);
-  color: var(--danger-fg);
+  background: var(--mute-bg);
+  color: var(--red);
 }
 
 .menu-item--muted svg {
@@ -256,7 +256,7 @@
 
 .icon-btn--danger:hover {
   background: var(--danger-bg) !important;
-  color: var(--danger-fg) !important;
+  color: var(--red) !important;
 }
 
 /* ── Input primitive (.input) ──────────────────────────────── */
@@ -984,7 +984,7 @@
 
 
 .room-row__count--full {
-  color: var(--danger-fg);
+  color: var(--red);
 }
 
 
@@ -3267,7 +3267,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .ctrl-btn--leave:hover:not(:disabled) {
   background: var(--danger-bg-hover);
-  color: var(--danger-fg);
+  color: var(--red);
 }
 
 .ctrl-btn--live {
@@ -5574,7 +5574,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: var(--s-2);
   border-radius: var(--r-1);
   background: color-mix(in srgb, var(--red) 12%, var(--card));
-  color: var(--danger-fg);
+  color: var(--red);
   font-size: var(--fs-1);
   line-height: var(--lh-1);
 }
@@ -6853,7 +6853,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .share-browser__name .share-browser__risk {
-  color: var(--danger-fg);
+  color: var(--red);
 }
 
 .share-browser__where {
@@ -7134,7 +7134,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .field-error {
   font-size: var(--fs-1);
-  color: var(--danger-fg);
+  color: var(--red);
   margin: var(--s-2) 0 0;
 }
 
@@ -7342,7 +7342,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .btn--danger-soft:hover:not(:disabled) {
   background: var(--danger-bg-hover);
-  color: var(--danger-fg);
+  color: var(--red);
 }
 
 .seg-group>.seg-btn:not(:first-child) {
@@ -7638,7 +7638,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--card);
   border: 1px solid var(--red);
   border-radius: var(--r-1);
-  color: var(--danger-fg);
+  color: var(--red);
   white-space: pre-wrap;
   word-break: break-word;
   font-size: var(--fs-2);
@@ -9128,7 +9128,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-basis: 100%;
   text-align: right;
   font-size: var(--fs-1);
-  color: var(--danger-fg);
+  color: var(--red);
 }
 
 
@@ -9267,9 +9267,8 @@ button.space-banner-preview:has(img) {
   color: var(--text);
 }
 
-/* At the cap: --danger-fg (not raw --red) since this is label ink, not a fill. */
 .soundboard-manager__stat--max {
-  color: var(--danger-fg);
+  color: var(--red);
 }
 
 /* Basis 0 so a long notice ellipsises in place instead of wrapping the tab strip to a second line. */
@@ -9292,7 +9291,7 @@ button.space-banner-preview:has(img) {
   justify-content: flex-end;
   gap: var(--s-1);
   font-size: var(--fs-1);
-  color: var(--danger-fg);
+  color: var(--red);
   animation: popIn var(--dur-2) var(--ease);
   white-space: nowrap;
   overflow: hidden;
@@ -9604,7 +9603,7 @@ button.space-banner-preview:has(img) {
   position: relative;
   overflow: hidden;
   background: var(--danger-bg-hover);
-  color: var(--danger-fg);
+  color: var(--red);
   font-weight: var(--fw-2);
 }
 
@@ -10281,7 +10280,7 @@ body.room-dragging * {
 /* ════════════ ⑥ UTILITIES / TRUMPS ════════════ */
 
 .error {
-  color: var(--danger-fg);
+  color: var(--red);
   font-size: var(--fs-2);
 }
 

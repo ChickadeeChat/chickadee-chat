@@ -90,7 +90,7 @@ export function VideoTab({
   // bandwidth disagree outright, rather than the room simply having filled up.
   const overQuality = (kind: 'camera' | 'screen'): React.ReactNode =>
     (stageAt(kind, 1).scaleResolutionDownBy ?? 1) > 1 ? (
-      <span style={{ color: 'var(--danger-fg)' }}>
+      <span style={{ color: 'var(--red)' }}>
         Too high for your upload bandwidth. Lower the resolution or framerate, or raise Upload bandwidth.
       </span>
     ) : undefined;
@@ -150,9 +150,9 @@ export function VideoTab({
 
           {uncapped && (
             <SettingsRow
-              label={<span style={{ color: 'var(--danger-fg)' }}>No ceiling at all</span>}
+              label={<span style={{ color: 'var(--red)' }}>No ceiling at all</span>}
               hint={
-                <span style={{ color: 'var(--danger-fg)' }}>
+                <span style={{ color: 'var(--red)' }}>
                   Upload is uncapped. Streaming to multiple viewers may saturate your connection.
                 </span>
               }

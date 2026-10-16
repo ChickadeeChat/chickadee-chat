@@ -173,7 +173,7 @@ export function ConnectionTab(): React.JSX.Element {
 
           {host.error && (
             <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">
-              <span className="hint" style={{ color: 'var(--danger-fg)' }}>{host.error}</span>
+              <span className="hint" style={{ color: 'var(--red)' }}>{host.error}</span>
             </SettingsRow>
           )}
 

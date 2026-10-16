@@ -163,11 +163,6 @@
   /* Hovered muted controls and hovered danger buttons. */
   --danger-bg-hover: color-mix(in srgb, var(--red) 24%, var(--card));
 
-  /* Danger foreground — carries labels/icons sitting ON danger tints. Raw
-     --red doesn't clear contrast on tinted surfaces in either theme: light
-     deepens it toward ink, dark roses it toward white. */
-  --danger-fg: color-mix(in srgb, var(--red) 85%, black);
-
   /* Motion */
   --dur-1: 0.12s;
   --dur-2: 0.24s;
@@ -254,8 +249,6 @@
   --block-fg: #f2ede8;
   --scrim: rgba(0, 0, 0, 0.78);
   --shadow-color: rgba(0, 0, 0, 0.7);
-
-  --danger-fg: color-mix(in srgb, var(--red) 45%, white);
 }
 
 /* ════════════ ② GENERIC — reset & normalize ════════════ */
@@ -542,7 +535,7 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   50% {
     opacity: 0.35;
     transform: scale(var(--motion-flash-s));
-    color: var(--danger-fg);
+    color: var(--red);
   }
 }
 
