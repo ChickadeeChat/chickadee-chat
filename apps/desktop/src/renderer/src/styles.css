@@ -677,11 +677,6 @@
   left: calc((var(--s-2) - 4px) / 2);
 }
 
-/* Releasing now snaps to the mini rail rather than resizing, so the drag's orange dims. */
-.sidebar__resize-handle--snap:active::after {
-  background: var(--fade);
-}
-
 .app--sidebar-right .sidebar__resize-handle {
   right: auto;
   left: calc(-1 * var(--s-2));
