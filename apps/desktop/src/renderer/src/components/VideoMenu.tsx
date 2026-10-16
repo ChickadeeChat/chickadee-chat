@@ -74,23 +74,28 @@ export function VideoMenu({
     );
 
   return (
-    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={240} className="audio-menu menu-surface" snapToControlBar={true}>
-        <div style={{ display: 'flex', gap: 'var(--s-1)', marginBottom: 'var(--s-2)' }}>
-          <button
-            type="button"
-            className={`seg-btn${activeVideoMode === 'screen' ? ' seg-btn--active' : ''}`}
-            style={{ flex: 1, borderRadius: 'var(--r-1)', textAlign: 'center' }}
-            onClick={() => onSelectVideoMode('screen')}
-          >
-            Screen
-          </button>
-          <button
-            type="button"
-            className={`seg-btn${activeVideoMode === 'camera' ? ' seg-btn--active' : ''}`}
-            style={{ flex: 1, borderRadius: 'var(--r-1)', textAlign: 'center' }}
-            onClick={() => onSelectVideoMode('camera')}
-          >
-            Camera
+    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={236} className="audio-menu menu-surface" snapToControlBar={true}>
+        <div className="audio-menu__head">
+          <div style={{ display: 'flex', flex: 1, gap: 'var(--s-1)' }}>
+            <button
+              type="button"
+              className={`seg-btn${activeVideoMode === 'screen' ? ' seg-btn--active' : ''}`}
+              style={{ flex: 1, borderRadius: 'var(--r-1)', textAlign: 'center' }}
+              onClick={() => onSelectVideoMode('screen')}
+            >
+              Screen
+            </button>
+            <button
+              type="button"
+              className={`seg-btn${activeVideoMode === 'camera' ? ' seg-btn--active' : ''}`}
+              style={{ flex: 1, borderRadius: 'var(--r-1)', textAlign: 'center' }}
+              onClick={() => onSelectVideoMode('camera')}
+            >
+              Camera
+            </button>
+          </div>
+          <button type="button" className="icon-btn" onClick={onOpenVideoSettings} title="Video settings" aria-label="Video settings">
+            <Settings size={14} />
           </button>
         </div>
 
@@ -135,13 +140,6 @@ export function VideoMenu({
           ]}
           className="settings-device-select"
         />
-
-        <hr className="audio-menu__divider" />
-
-        <button className="audio-menu__settings-link" onClick={onOpenVideoSettings}>
-          <Settings size={11} />
-          Video Settings
-        </button>
     </ChevronMenu>
   );
 }

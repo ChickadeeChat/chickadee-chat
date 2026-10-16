@@ -6,6 +6,8 @@ import { useDismissTimeout } from '../hooks/useDismissTimeout';
 
 /** How long a rejected combo stays on the button before it returns to prompting. */
 const BLOCKED_NOTICE_MS = 2500;
+/** Capture gives up after this long without a keydown; any keydown, even a lone modifier, restarts it. */
+export const CAPTURE_IDLE_MS = 5000;
 
 /**
  * Click-to-capture keybind control, identical in look + behavior to the
@@ -35,15 +37,18 @@ export function KeybindRow({
   const [capturing, setCapturing] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
   const clearBlocked = useDismissTimeout(() => setBlocked(null));
+  const idle = useDismissTimeout(() => stopCapturing());
 
   const stopCapturing = (): void => {
     setCapturing(false);
     setBlocked(null);
     clearBlocked.cancel();
+    idle.cancel();
   };
 
   const handleKeyDown = (e: KeyboardEvent): void => {
     e.preventDefault();
+    idle.arm(CAPTURE_IDLE_MS);
     const capture = toAccelerator(e);
     if (capture.status === 'ok') {
       onChange(capture.accelerator);
@@ -67,13 +72,14 @@ export function KeybindRow({
           setCapturing(true);
           setBlocked(null);
           clearBlocked.cancel();
+          idle.arm(CAPTURE_IDLE_MS);
         }}
         onBlur={stopCapturing}
         onKeyDown={capturing ? handleKeyDown : undefined}
       >
-        {blocked ?? (capturing ? 'Press a key or combo…' : value || 'Unbound')}
+        {blocked ?? (capturing ? 'Press keys…' : value || 'Unbound')}
       </button>
-      {value && (
+      {value && !capturing && (
         <button
           type="button"
           className="btn btn--danger-soft unbind-btn"

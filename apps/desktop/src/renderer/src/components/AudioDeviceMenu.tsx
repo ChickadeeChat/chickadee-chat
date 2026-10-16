@@ -42,9 +42,14 @@ export function AudioDeviceMenu({
 
 
   return (
-    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={280} className="audio-menu menu-surface" snapToControlBar={true}>
-        <div className="label">
-          {isInput ? 'Input device' : 'Output device'}
+    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={236} className="audio-menu menu-surface" snapToControlBar={true}>
+        <div className="audio-menu__head">
+          <div className="label">
+            {isInput ? 'Input device' : 'Output device'}
+          </div>
+          <button type="button" className="icon-btn" onClick={onOpenVoiceSettings} title="Voice settings" aria-label="Voice settings">
+            <Settings size={14} />
+          </button>
         </div>
         <CustomSelect
           value={selectedDeviceId}
@@ -52,8 +57,9 @@ export function AudioDeviceMenu({
           options={deviceOptions(devices)}
         />
 
-        <div className="label" style={{ marginTop: 'var(--s-2)' }}>
-          {isInput ? `Mic volume — ${volumePct}%` : `Output volume — ${volumePct}%`}
+        <div className="label audio-menu__value-label" style={{ marginTop: 'var(--s-2)' }}>
+          <span>{isInput ? 'Mic volume' : 'Output volume'}</span>
+          <span>{volumePct}%</span>
         </div>
         <SettingsSlider
           min={0}
@@ -80,13 +86,6 @@ export function AudioDeviceMenu({
           modeLabel={isInput ? 'Mute mode' : 'Deafen mode'}
           conflict={conflictFor(side.key)}
         />
-
-        <hr className="audio-menu__divider" />
-
-        <button className="audio-menu__settings-link" onClick={onOpenVoiceSettings}>
-          <Settings size={11} />
-          Voice Settings
-        </button>
     </ChevronMenu>
   );
 }

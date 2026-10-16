@@ -151,15 +151,19 @@ export function SettingsSlider({
       </div>
       {labels.length > 0 && (
         <div className="settings-slider-labels">
-          {labels.map((l) => (
-            <span
-              key={l.value}
-              className={`settings-slider-labels__center${l.value === defaultValue ? ' settings-slider-labels__center--default' : ''}`}
-              style={{ left: thumbCenter(posPercent(l.value)) }}
-            >
-              {l.text}
-            </span>
-          ))}
+          {labels.map((l) => {
+            const pos = posPercent(l.value);
+            const edge = pos <= 0 ? ' settings-slider-labels__center--start' : pos >= 100 ? ' settings-slider-labels__center--end' : '';
+            return (
+              <span
+                key={l.value}
+                className={`settings-slider-labels__center${edge}${l.value === defaultValue ? ' settings-slider-labels__center--default' : ''}`}
+                style={edge ? undefined : { left: thumbCenter(pos) }}
+              >
+                {l.text}
+              </span>
+            );
+          })}
         </div>
       )}
     </div>

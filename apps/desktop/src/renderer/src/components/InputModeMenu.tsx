@@ -34,18 +34,23 @@ export function InputModeMenu({
   const vadPct = thresholdToPct(vadThreshold);
 
   return (
-    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={280} className="audio-menu menu-surface" snapToControlBar={true}>
-        <div className="seg-group" style={{ marginBottom: 'var(--s-2)' }}>
-          {(['voice', 'ptt'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={`seg-btn${inputMode === m ? ' seg-btn--active' : ''}`}
-              onClick={() => onSwitchMode(m)}
-            >
-              {MODE_LABELS[m]}
-            </button>
-          ))}
+    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={236} className="audio-menu menu-surface" snapToControlBar={true}>
+        <div className="audio-menu__head">
+          <div className="seg-group">
+            {(['voice', 'ptt'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`seg-btn${inputMode === m ? ' seg-btn--active' : ''}`}
+                onClick={() => onSwitchMode(m)}
+              >
+                {MODE_LABELS[m]}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="icon-btn" onClick={onOpenVoiceSettings} title="Voice settings" aria-label="Voice settings">
+            <Settings size={14} />
+          </button>
         </div>
 
         {inputMode === 'ptt' && (
@@ -62,14 +67,18 @@ export function InputModeMenu({
 
         {inputMode === 'voice' && (
           <>
-            <div className="label">Threshold — {vadPct}%</div>
+            <div className="label audio-menu__value-label">
+              <span>Voice threshold</span>
+              <span>{vadPct}%</span>
+            </div>
             <UnifiedSensitivitySlider
               value={vadPct}
               onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
             />
 
-            <div className="label" style={{ marginTop: 'var(--s-2)' }}>
-              Voice hold time — {vadReleaseMs} ms
+            <div className="label audio-menu__value-label" style={{ marginTop: 'var(--s-2)' }}>
+              <span>Voice hold time</span>
+              <span>{vadReleaseMs} ms</span>
             </div>
             <SettingsSlider
               value={vadReleaseMs}
@@ -84,12 +93,6 @@ export function InputModeMenu({
             />
           </>
         )}
-
-        <hr className="audio-menu__divider" />
-        <button className="audio-menu__settings-link" onClick={onOpenVoiceSettings}>
-          <Settings size={11} />
-          Voice Settings
-        </button>
     </ChevronMenu>
   );
 }

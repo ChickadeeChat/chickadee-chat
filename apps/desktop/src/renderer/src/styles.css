@@ -3422,25 +3422,26 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 
 
-.audio-menu__divider {
-  border: none;
-  height: 1px;
-  background: transparent;
-  margin: var(--s-3) 0 var(--s-2);
-}
-
-.audio-menu__settings-link {
+.audio-menu__head {
   display: flex;
   align-items: center;
-  gap: var(--s-1);
-  font-size: var(--fs-1);
-  color: var(--dim);
-  transition: color var(--dur-1) var(--ease);
-  padding: var(--s-1) 0;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
 }
 
-.audio-menu__settings-link:hover {
+.audio-menu .label {
   color: var(--text-sub);
+}
+
+.audio-menu__value-label {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-menu__head > .label {
+  margin-bottom: 0;
 }
 
 
@@ -7448,6 +7449,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   text-align: right;
 }
 
+/* The capture prompt and blocked reasons outgrow a 236px menu's key column: wrap, don't overflow.
+   KeybindRow hides the X while capturing, else the wrapping row would drop it to its own line first. */
+.kb-control .rebind {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 
 /* ── Cursor-anchored context menu ─────────────────────────── */
 .ctx-menu {
@@ -8351,7 +8359,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .settings-slider-labels {
   font-variant-numeric: tabular-nums;
-  font-size: var(--fs-1);
+  font-size: var(--fs-0);
   font-weight: var(--fw-1);
   color: var(--dim);
   opacity: 0.8;
@@ -8364,6 +8372,16 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+
+.settings-slider-labels__center--start {
+  left: 0;
+  transform: none;
+}
+
+.settings-slider-labels__center--end {
+  right: 0;
+  transform: none;
 }
 
 .settings-slider-labels__center--default {

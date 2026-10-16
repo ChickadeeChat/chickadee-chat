@@ -34,18 +34,18 @@ describe('InputModeMenu', () => {
   it('renders voice mode with Threshold and Voice hold time compact displays', () => {
     const { getByText, queryByText } = render(<InputModeMenu {...props} />);
 
-    expect(getByText(/Threshold —/)).not.toBeNull();
-    expect(getByText('Voice hold time — 500 ms')).not.toBeNull();
+    expect(getByText('Voice threshold')).not.toBeNull();
+    expect(getByText('500 ms')).not.toBeNull();
     expect(queryByText('Push-to-talk keybind')).toBeNull();
   });
 
   it('follows the stored voice hold time', () => {
     writeSettings({ vadReleaseMs: 1500 });
     const { getByText } = render(<InputModeMenu {...props} />);
-    expect(getByText('Voice hold time — 1500 ms')).not.toBeNull();
+    expect(getByText('1500 ms')).not.toBeNull();
 
     act(() => writeSettings({ vadReleaseMs: 250 }));
-    expect(getByText('Voice hold time — 250 ms')).not.toBeNull();
+    expect(getByText('250 ms')).not.toBeNull();
   });
 
   it('saves the voice hold time from its slider', () => {
@@ -64,19 +64,19 @@ describe('InputModeMenu', () => {
     const { queryByText, getByText, baseElement } = render(<InputModeMenu {...props} />);
 
     expect(queryByText(/Voice hold time/)).toBeNull();
-    expect(queryByText(/Threshold —/)).toBeNull();
+    expect(queryByText('Voice threshold')).toBeNull();
     expect(getByText('PTT mode')).not.toBeNull();
     expect(baseElement.querySelector('.kb-control')).not.toBeNull();
   });
 
   it('switches the mode and opens Voice Settings', () => {
     const onOpenVoiceSettings = vi.fn();
-    const { getByText } = render(<InputModeMenu {...props} onOpenVoiceSettings={onOpenVoiceSettings} />);
+    const { getByText, getByLabelText } = render(<InputModeMenu {...props} onOpenVoiceSettings={onOpenVoiceSettings} />);
 
     fireEvent.click(getByText('Push-Talk'));
     expect(readSetting('inputMode')).toBe('ptt');
 
-    fireEvent.click(getByText('Voice Settings'));
+    fireEvent.click(getByLabelText('Voice settings'));
     expect(onOpenVoiceSettings).toHaveBeenCalledTimes(1);
   });
 });

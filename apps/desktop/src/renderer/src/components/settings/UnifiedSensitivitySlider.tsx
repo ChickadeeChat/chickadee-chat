@@ -43,7 +43,7 @@ export function UnifiedSensitivitySlider({
 
   return (
     <div
-      className={`unified-sensitivity-slider slider-wrap${dragging ? ' is-dragging' : ''}`}
+      className={`unified-sensitivity-slider${dragging ? ' is-dragging' : ''}`}
       onPointerDown={() => setDragging(true)}
     >
       <SettingsSlider

@@ -200,10 +200,12 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
         {inputMode === 'voice' && (
           <>
             <SettingsRow row={ROWS.vadThreshold}>
-              <UnifiedSensitivitySlider
-                value={thresholdToPct(vadThreshold)}
-                onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
-              />
+              <div className="slider-wrap">
+                <UnifiedSensitivitySlider
+                  value={thresholdToPct(vadThreshold)}
+                  onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
+                />
+              </div>
             </SettingsRow>
 
             <SliderRow
