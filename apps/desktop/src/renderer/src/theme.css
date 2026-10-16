@@ -3,6 +3,11 @@
    Upper tiers (Objects → Components → Utilities) live in styles.css, loaded after this. */
 
 /* ════════════ ① SETTINGS — design tokens ════════════ */
+@font-face {
+  font-family: 'Fluent Emoji Flat';
+  src: url('./assets/fonts/FluentEmojiFlat.woff2') format('woff2');
+}
+
 :root {
   /* Surfaces — "Blaze on Paper": a 4-step warm-paper ladder, canvas (stage) <
      panel (shell chrome) < card (in-shell floats) < float (overlays).
@@ -111,7 +116,8 @@
   --ls-caps: 0.08em;
 
   /* Type */
-  --font-base: 'Outfit', -apple-system, system-ui, sans-serif;
+  /* emoji after Outfit: the emoji font also carries 0-9, # and * (for keycaps) */
+  --font-base: 'Outfit', 'Fluent Emoji Flat', -apple-system, system-ui, sans-serif;
   --fs-0: 10px;
   --fs-1: 12px;
   --fs-2: 14px;

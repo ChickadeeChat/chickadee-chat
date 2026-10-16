@@ -30,6 +30,13 @@ export const LEGAL_NOTICES: LegalNotice[] = [
     licenseUrl: 'https://openfontlicense.org/',
   },
   {
+    name: 'Fluent Emoji Flat (font)',
+    license: 'MIT',
+    licenseUrl: 'https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE',
+    note: 'Emoji by Microsoft, bundled so every user sees the same emoji.',
+    sourceUrl: 'https://github.com/microsoft/fluentui-emoji',
+  },
+  {
     name: 'uiohook-napi',
     license: 'MIT',
     licenseUrl: 'https://github.com/SnosMe/uiohook-napi/blob/main/LICENSE',

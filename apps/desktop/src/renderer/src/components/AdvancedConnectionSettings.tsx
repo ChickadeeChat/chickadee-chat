@@ -36,7 +36,7 @@ export function AdvancedConnectionSettings({
         }}
         onClick={() => setAdvancedOpen(!advancedOpen)}
       >
-        {advancedOpen ? '▼ Hide' : '▶ Show'} Advanced Connection Settings
+        {advancedOpen ? '▼ Hide' : '► Show'} Advanced Connection Settings
       </button>
       {advancedOpen && (
         <div
