@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EMOJI_NAMES } from './emojiNames';
 import { GROUPS, EMOJI_DATABASE, getRandomEmoji, searchEmojis } from './emojiData';
 
 describe('emojiData', () => {
@@ -20,6 +21,26 @@ describe('emojiData', () => {
     expect(searchEmojis('game')).toContain('🎮');
     expect(searchEmojis('heart')).toContain('❤️');
     expect(searchEmojis('')).toEqual([]);
+  });
+
+  it('every emoji has a shortcode entry and no CLDR filler keyword', () => {
+    for (const cat of GROUPS) {
+      for (const char of cat.emojis) expect(EMOJI_NAMES[char]?.[0]).toBeTruthy();
+    }
+    const keywords = EMOJI_DATABASE.flatMap((e) => e.keywords);
+    for (const filler of ['loudly', 'face', '143', 'ily', 'emoji']) expect(keywords).not.toContain(filler);
+    const aliases = EMOJI_DATABASE.flatMap((e) => e.codes.slice(1));
+    expect(aliases.filter((c) => c.split('_').length >= 5)).toEqual([]);
+  });
+
+  it('searchEmojis ranks shortcodes first and ignores name fragments', () => {
+    expect(searchEmojis('sob')[0]).toBe('😭');
+    expect(searchEmojis(':sob:')[0]).toBe('😭');
+    expect(searchEmojis('loudly')).not.toContain('😭');
+    expect(searchEmojis('joy')[0]).toBe('😂');
+    expect(searchEmojis('thumbsup')[0]).toBe('👍');
+    expect(searchEmojis('+1')[0]).toBe('👍');
+    expect(searchEmojis('sus')).toContain('🤨');
   });
 
   it('getRandomEmoji returns an emoji from the database', () => {

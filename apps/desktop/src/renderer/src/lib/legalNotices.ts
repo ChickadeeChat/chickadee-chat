@@ -37,6 +37,13 @@ export const LEGAL_NOTICES: LegalNotice[] = [
     sourceUrl: 'https://github.com/microsoft/fluentui-emoji',
   },
   {
+    name: 'emojibase-data',
+    license: 'MIT',
+    licenseUrl: 'https://github.com/milesj/emojibase/blob/master/LICENSE',
+    note: 'Emoji shortcodes and search keywords.',
+    sourceUrl: 'https://github.com/milesj/emojibase',
+  },
+  {
     name: 'uiohook-napi',
     license: 'MIT',
     licenseUrl: 'https://github.com/SnosMe/uiohook-napi/blob/main/LICENSE',
