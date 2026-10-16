@@ -1,3 +1,4 @@
+import { Presentation } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
@@ -117,7 +118,7 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
       desiredStageKindRef.current = null;
       if (wasOurs) {
         if (lostKind === 'screen') stopScreenShare();
-        showToast(`${holderName(spotlightHolderId)} took over the stage`, { info: true, ms: 4000 });
+        showToast(`${holderName(spotlightHolderId)} took over the stage`, { info: true, ms: 4000, icon: Presentation });
       }
     }
     // Holder changes only: a re-run while someone else holds the stage would

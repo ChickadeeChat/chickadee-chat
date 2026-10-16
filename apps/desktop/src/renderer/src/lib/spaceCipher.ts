@@ -1,3 +1,4 @@
+import { KeyRound } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ChatBody, ServerMessage } from '@chickadee/shared';
 import { SPACE_CHAT_KEY } from './chatTypes';
@@ -51,7 +52,7 @@ function report(spaceId: string | null, why: Failure): void {
   }
   if (toastedFor === spaceId) return;
   toastedFor = spaceId;
-  showToast(why === 'no-key' ? NO_KEY : WRONG_KEY, { ms: 6000 });
+  showToast(why === 'no-key' ? NO_KEY : WRONG_KEY, { ms: 6000, icon: KeyRound });
 }
 
 /** Where a line arrived: delivery checks it is still where the log it would join lives. */

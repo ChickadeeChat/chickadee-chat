@@ -1,3 +1,4 @@
+import { DoorOpen } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { SPACE_SWITCH_NAMES, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { leaveRoom } from '../lib/currentRoom';
@@ -65,7 +66,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       }
       if (r.roomKickNotice) {
         leaveRoom();
-        showToast(r.roomKickNotice, { ms: 4000 });
+        showToast(r.roomKickNotice, { ms: 4000, icon: DoorOpen });
       }
       if (r.removal) {
         opts.removeSpace(r.removal.spaceId);

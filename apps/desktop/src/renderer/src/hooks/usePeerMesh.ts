@@ -1,3 +1,4 @@
+import { CameraOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PeerId } from '@chickadee/shared';
 import { createPeerLink, NO_OUTBOUND, type Outbound, type PeerLink } from '../webrtc/peerLink';
@@ -490,7 +491,7 @@ export function usePeerMesh(
         setLocalCameraStream(camStream);
       } catch (err) {
         console.error('camera getUserMedia failed', err);
-        showToast('Could not start the camera.');
+        showToast('Could not start the camera.', { icon: CameraOff });
       }
     })();
   }, [stopCamera, acquireCameraStream, setOutbound]);

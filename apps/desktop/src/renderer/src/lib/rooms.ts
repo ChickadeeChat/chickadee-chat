@@ -1,3 +1,4 @@
+import { DoorOpen } from 'lucide-react';
 import { canManageRoom, canModerate, withRoomFeature, type Room, type RoomFeature } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { emit } from './outbox';
@@ -97,7 +98,7 @@ export function atRoomQuota(): boolean {
 /** False at the quota, said before the dialog opens rather than on a submit the server would bounce. */
 export function mayCreateRoom(): boolean {
   if (!atRoomQuota()) return true;
-  showToast(ROOM_QUOTA_NOTICE, { ms: 4000 });
+  showToast(ROOM_QUOTA_NOTICE, { ms: 4000, icon: DoorOpen });
   return false;
 }
 
@@ -108,7 +109,7 @@ function slugify(label: string): string {
 /** Adds a room from `draft` and enters it. Its id is its slug, so a name slugging to a room's id is taken. */
 export function createRoom(draft: RoomDraft): RoomCreateRefusal | undefined {
   if (atRoomQuota()) {
-    showToast(ROOM_QUOTA_NOTICE, { ms: 4000 });
+    showToast(ROOM_QUOTA_NOTICE, { ms: 4000, icon: DoorOpen });
     return 'quota';
   }
   const { rooms, userId } = readActiveSpace();

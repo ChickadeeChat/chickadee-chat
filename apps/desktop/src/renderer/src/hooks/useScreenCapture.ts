@@ -1,3 +1,4 @@
+import { MonitorX } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { SetMirror } from '../lib/localPeer';
 import { showToast } from '../lib/toasts';
@@ -85,7 +86,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
     (sourceId: string, withAudio: boolean) => {
       if (sharingScreenRef.current || startingRef.current) return;
       if (!window.chickadee?.setShareSource) {
-        showToast('Screen sharing is unavailable (preload bridge not loaded).');
+        showToast('Screen sharing is unavailable (preload bridge not loaded).', { icon: MonitorX });
         return;
       }
 
@@ -185,7 +186,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
           setLocalScreenStream(screen);
         } catch (err) {
           console.error('screen share failed', err);
-          showToast('Could not start screen share.');
+          showToast('Could not start screen share.', { icon: MonitorX });
           void window.chickadee?.stopScreenAudioCapture?.();
         } finally {
           startingRef.current = false;
@@ -212,7 +213,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
     return window.chickadee?.onScreenAudioCaptureEnded?.(() => {
       if (!screenAudioGeneratorRef.current) return;
       stopScreenAudioGenerator();
-      showToast('Screen audio capture ended unexpectedly (the shared window may have closed).');
+      showToast('Screen audio capture ended unexpectedly (the shared window may have closed).', { icon: MonitorX });
     });
   }, [stopScreenAudioGenerator]);
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Presentation } from 'lucide-react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, renderHook, act } from '@testing-library/react';
 import type { Peer } from '@chickadee/shared';
@@ -72,7 +73,7 @@ describe('useStageSpotlight', () => {
     s.update({ spotlightHolderId: 'self' });
     s.update({ spotlightHolderId: 'peer-b' });
     expect(s.stopScreenShare).toHaveBeenCalledTimes(1);
-    expect(readToasts()).toEqual([{ text: 'Bob took over the stage', info: true }]);
+    expect(readToasts()).toEqual([{ text: 'Bob took over the stage', info: true, icon: Presentation }]);
   });
 
   it('keeps a taken-over camera running', () => {
@@ -80,7 +81,7 @@ describe('useStageSpotlight', () => {
     act(() => s.result.current.spotlightCamera());
     s.update({ spotlightHolderId: 'self' });
     s.update({ spotlightHolderId: 'peer-b' });
-    expect(readToasts()).toEqual([{ text: 'Bob took over the stage', info: true }]);
+    expect(readToasts()).toEqual([{ text: 'Bob took over the stage', info: true, icon: Presentation }]);
     expect(s.stopScreenShare).not.toHaveBeenCalled();
   });
 

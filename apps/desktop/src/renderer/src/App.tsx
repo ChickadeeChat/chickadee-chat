@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
+import { Layers, PanelTop, PanelBottom, Columns2, CameraOff } from 'lucide-react';
 import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
@@ -769,7 +769,7 @@ export function App(): React.JSX.Element {
           anchorRect={menus.open.anchor}
           hasCamera={hasCamera}
           onNoCamera={() => {
-            showToast('No camera detected.');
+            showToast('No camera detected.', { icon: CameraOff });
             menus.close();
           }}
         />

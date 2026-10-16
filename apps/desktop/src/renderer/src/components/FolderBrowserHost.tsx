@@ -1,3 +1,4 @@
+import { FolderX } from 'lucide-react';
 import { lazy, Suspense, useEffect } from 'react';
 import { useFolderBrowserTarget } from '../hooks/useFolderBrowserTarget';
 import type { FileTransfers } from '../hooks/useFileTransfers';
@@ -22,7 +23,7 @@ export function FolderBrowserHost({ browsable, loadCatalog, download, poll }: Fo
   useEffect(() => {
     if (!target || browsable.has(target.userId)) return;
     closeFolderBrowser();
-    showToast(`${target.name}'s shared folder is no longer available.`, { ms: 4000 });
+    showToast(`${target.name}'s shared folder is no longer available.`, { ms: 4000, icon: FolderX });
   }, [target, browsable]);
 
   if (!target) return null;

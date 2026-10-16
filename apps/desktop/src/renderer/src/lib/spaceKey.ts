@@ -1,3 +1,4 @@
+import { KeyRound } from 'lucide-react';
 import { isSpaceKey, type SpaceInfo } from '@chickadee/shared';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
@@ -46,11 +47,11 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
   if (!key && userId && space.ownerId === userId) {
     const { status, spacePresence } = readPresence();
     if (readSetting('activeSpaceId') !== space.id || status !== 'connected') {
-      showToast('Open this Space to make its full invite code');
+      showToast('Open this Space to make its full invite code', { icon: KeyRound });
       return null;
     }
     if (spacePresence.some(({ peer }) => peer.userId !== userId && peer.whisperKey)) {
-      showToast("Members already hold this Space's key. Ask one for the full invite code and paste it into chat");
+      showToast("Members already hold this Space's key. Ask one for the full invite code and paste it into chat", { icon: KeyRound });
       return null;
     }
     key = newSpaceKey();
@@ -107,7 +108,7 @@ export async function adoptSpaceKey(spaceId: string, spaceKey: string, userId: s
     adoptedAt = Date.now();
     playCue('chat-unlocked');
     patchSpace(spaceId, { spaceKey });
-  } else showToast(match === null ? 'Try again when an approved member is online' : "That key doesn't match this Space. Ask the Space owner for the current code");
+  } else showToast(match === null ? 'Try again when an approved member is online' : "That key doesn't match this Space. Ask the Space owner for the current code", { icon: KeyRound });
   return !!match;
 }
 
@@ -117,6 +118,6 @@ export function enterInviteCode(code: string): Promise<boolean> {
   if (!spaceId) return Promise.resolve(false);
   const result = spaceKeyFromCode(code, spaceId);
   if ('spaceKey' in result) return adoptSpaceKey(spaceId, result.spaceKey, store.getUserId());
-  showToast(result.error);
+  showToast(result.error, { icon: KeyRound });
   return Promise.resolve(false);
 }

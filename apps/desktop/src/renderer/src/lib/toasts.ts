@@ -1,6 +1,9 @@
+import type { LucideIcon } from 'lucide-react';
+
 export interface Toast {
   text: string;
   info: boolean;
+  icon?: LucideIcon;
 }
 
 const MAX_TOASTS = 3;
@@ -38,13 +41,13 @@ function arm(text: string, ms: number): void {
 }
 
 /** Identical text restarts its timer in place; a toast is never dismissed early, so a retry lets the old one expire. */
-export function showToast(text: string, opts: { info?: boolean; ms?: number } = {}): void {
+export function showToast(text: string, opts: { info?: boolean; ms?: number; icon?: LucideIcon } = {}): void {
   const ms = opts.ms ?? DEFAULT_MS;
   if (toasts.some((t) => t.text === text)) {
     arm(text, ms);
     return;
   }
-  const next = [...toasts, { text, info: !!opts.info }];
+  const next = [...toasts, { text, info: !!opts.info, icon: opts.icon }];
   while (next.length > MAX_TOASTS) {
     const dropped = next.shift()!;
     clearTimeout(timers.get(dropped.text));

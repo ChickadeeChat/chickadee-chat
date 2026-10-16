@@ -1,3 +1,4 @@
+import { MicOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { getSharedAudioContext } from '../lib/audioContext';
 import { onSettingChange, readSetting, writeSetting } from '../lib/settings';
@@ -75,7 +76,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     setMicFailed(true);
     setOutbound({ mic: null });
     writeTransmitting(false);
-    showToast('Microphone disconnected.');
+    showToast('Microphone disconnected.', { icon: MicOff });
   }, []);
 
   // Acquire a mic stream for `deviceId`, falling back once to the system
@@ -148,7 +149,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       })
       .catch((err) => {
         console.error('getUserMedia failed', err);
-        showToast('No microphone available. You are in listen-only mode.');
+        showToast('No microphone available. You are in listen-only mode.', { icon: MicOff });
         localStreamRef.current = null;
         setMicAnalyser(null);
         setMicFailed(true);
@@ -268,7 +269,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
       } catch (err) {
         if (seq !== switchSeqRef.current) return;
         console.error('input device switch failed', err);
-        showToast('Could not switch microphone. Check the device is still connected.');
+        showToast('Could not switch microphone. Check the device is still connected.', { icon: MicOff });
       }
     })();
   }, [acquireMicStream, handleMicTrackEnded]);

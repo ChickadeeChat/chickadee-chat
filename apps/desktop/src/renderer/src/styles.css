@@ -6344,16 +6344,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* ── Toasts ───────────────────────────────────────────────── */
+/* 8px in from the panel's left and bottom edges wherever they render. */
 .toasts {
   position: absolute;
-  left: var(--s-4);
-  bottom: var(--s-4);
+  left: var(--s-2);
+  bottom: var(--s-2);
   z-index: var(--z-tooltip);
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
   align-items: flex-start;
-  max-width: calc(100% - var(--s-4) * 2);
+  max-width: calc(100% - var(--s-2) * 2);
 }
 
 /* Lounge toasts are a grid item in the stage's cell, so they sit where in-room toasts do. */
@@ -6363,7 +6364,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   position: static;
   align-self: end;
   justify-self: left;
-  margin: 0 0 var(--s-4) var(--s-4);
+  margin: 0 0 var(--s-2) var(--s-2);
 }
 
 .app--bar-top .app-body > .toasts {
@@ -6374,38 +6375,46 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   position: static;
   align-items: stretch;
   gap: var(--s-1);
-  margin: 0 var(--s-2) var(--s-1);
+  margin: 0 var(--s-2) var(--s-2);
   max-width: none;
   flex-shrink: 0;
 }
 
 .toast {
-  background: var(--red);
-  color: var(--badge-fg);
-  font-size: var(--fs-1);
-  padding: var(--s-2) var(--s-4);
-  border-radius: var(--r-2);
+  --tone: var(--red);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  max-width: 400px;
+  padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
+  background: var(--float);
+  color: var(--text);
+  font-size: var(--fs-2);
+  line-height: var(--lh-1);
+  border-radius: var(--r-1);
+  animation: popIn var(--dur-1) var(--ease);
 }
 
 .toast--info {
-  background: var(--active-bg);
-  color: var(--active-text);
-  animation: popIn var(--dur-1) var(--ease);
+  --tone: var(--orange);
+}
+
+.toast__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--tone);
 }
 
 .toast--conn {
-  display: flex;
   align-items: center;
-  gap: var(--s-3);
-  animation: popIn var(--dur-1) var(--ease);
 }
 
 .toast__action {
   flex-shrink: 0;
   padding: var(--s-1) var(--s-3);
   font-size: var(--fs-1);
-  background: var(--badge-fg);
-  color: var(--red);
+  background: var(--tone);
+  color: var(--badge-fg);
   border: 0;
   border-radius: var(--r-1);
   font-weight: var(--fw-2);
@@ -6413,6 +6422,48 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 .toast__action:hover {
   background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.toast__action svg {
+  display: none;
+}
+
+/* Mini rail: a toast is a 48px icon square on the rail's centre line, like the room rows; its title holds the text. */
+.sidebar--mini .toasts {
+  margin: 0 var(--s-3) var(--s-2);
+  align-items: center;
+}
+
+.sidebar--mini .toast {
+  width: var(--h-3);
+  height: var(--h-3);
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar--mini .toast__icon {
+  margin: 0;
+}
+
+.sidebar--mini .toast__text,
+.sidebar--mini .toast__action span,
+.sidebar--mini .toast--conn:has(.toast__action) .toast__icon {
+  display: none;
+}
+
+/* The connection toast becomes its own icon-only Reconnect button. */
+.sidebar--mini .toast__action {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: inherit;
+}
+
+.sidebar--mini .toast__action svg {
+  display: block;
 }
 
 /* ── File-transfer tray ───────────────────────────────────── */
