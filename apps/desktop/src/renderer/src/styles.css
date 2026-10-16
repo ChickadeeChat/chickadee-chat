@@ -8094,19 +8094,18 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    comes after every sidebar rule because several it overrides tie on
    specificity. */
 
-/* The dock's stacked control bar already takes 272px of the rail's height, so
-   the header is a 48px square, banner or not, and the whole square is the button. */
-.app--compact.app--rail .sidebar__space-header {
+/* The header is a 48px square, banner or not, and the whole square is the
+   button; no scrim, which would cover most of it. */
+.sidebar__space-header--mini {
   height: 48px;
 }
 
-.app--compact.app--rail .space-header__title-row {
+.sidebar__space-header--mini .space-header__title-row {
   height: 100%;
 }
 
-.app--compact.app--rail .space-header__title-row::before,
-.app--compact.app--rail .space-header__title-row::after,
-.app--compact.app--rail .space-header__chevron-wrap {
+.sidebar__space-header--mini .space-header__title-row::before,
+.sidebar__space-header--mini .space-header__title-row::after {
   display: none;
 }
 

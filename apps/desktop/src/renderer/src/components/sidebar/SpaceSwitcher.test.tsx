@@ -53,11 +53,11 @@ describe('SpaceSwitcher — the menu inside a Space', () => {
   });
 });
 describe('SpaceSwitcher in the mini rail', () => {
-  it('shows only the chevron, names the Space for assistive tech, and opening it leaves the rail with the menu open', () => {
+  it('shows neither name nor chevron, names the Space for assistive tech, and opening it leaves the rail with the menu open', () => {
     const onExpand = vi.fn();
     const { container } = render(<SpaceSwitcher {...baseProps} mini onExpand={onExpand} />);
-    expect(container.querySelector('.space-header__name')!.textContent).toBe('');
-    expect(container.querySelector('.space-header__chevron')).not.toBeNull();
+    expect(container.querySelector('.space-header__name')).toBeNull();
+    expect(container.querySelector('.space-header__chevron')).toBeNull();
     expect(titleRow(container).getAttribute('aria-label')).toBe('Lounge');
 
     fireEvent.click(titleRow(container));
@@ -65,15 +65,14 @@ describe('SpaceSwitcher in the mini rail', () => {
     expect(isOpen(container)).toBe(true);
   });
 
-  // The rail keeps the header's full-view height and look: the banner's slice,
-  // or the plain bar.
+  // The rail's square keeps the header's look: the banner's slice, or the plain bar.
   it('keeps the banner header, and with banners hidden the plain bar', () => {
     const bannered = { ...lounge, bannerDataUrl: 'data:image/webp;base64,AAAA' };
     const { container, rerender } = render(<SpaceSwitcher {...baseProps} spaces={[bannered]} mini />);
     const header = container.querySelector('.sidebar__space-header')!;
+    expect(header.classList.contains('sidebar__space-header--mini')).toBe(true);
     expect(header.classList.contains('sidebar__space-header--banner')).toBe(true);
     expect(container.querySelector('.sidebar__space-header-banner-img')?.getAttribute('src')).toBe(bannered.bannerDataUrl);
-    expect(container.querySelector('.space-header__name')!.textContent).toBe('');
 
     act(() => writeSetting('hideSpaceBanner', true));
     rerender(<SpaceSwitcher {...baseProps} spaces={[bannered]} mini />);

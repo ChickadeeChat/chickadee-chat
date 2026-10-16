@@ -20,7 +20,7 @@ interface SpaceSwitcherProps {
   /** Local stable userId: active-space owner check for ownership actions. */
   myUserId: string;
   onToggleSpaceLock?: (locked: boolean) => void;
-  /** The mini rail: the header shows only its chevron, and opening the menu leaves the rail through `onExpand`. */
+  /** The mini rail: the header is a bare square, its name in the tooltip, and opening the menu leaves the rail through `onExpand`. */
   mini: boolean;
   onExpand: () => void;
 }
@@ -165,22 +165,25 @@ export function SpaceSwitcher({
           aria-label={mini ? activeSpace?.name : undefined}
           aria-expanded={menuOpen}
         >
-          {/* Empty in the rail, but kept: it holds the chevron at the right, over the "+". */}
-          <span
-            className="space-header__name"
-            title={activeSpace?.name}
-          >
-            {mini ? null : copied ? (
-              <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
-            ) : hovered && typedCode ? (
-              <span className="space-header__name--code">{typedCode}</span>
-            ) : (
-              activeSpace?.name
-            )}
-          </span>
-          <span className="space-header__chevron-wrap">
-            <ChevronDown className="space-header__chevron" size={16} />
-          </span>
+          {!mini && (
+            <>
+              <span
+                className="space-header__name"
+                title={activeSpace?.name}
+              >
+                {copied ? (
+                  <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
+                ) : hovered && typedCode ? (
+                  <span className="space-header__name--code">{typedCode}</span>
+                ) : (
+                  activeSpace?.name
+                )}
+              </span>
+              <span className="space-header__chevron-wrap">
+                <ChevronDown className="space-header__chevron" size={16} />
+              </span>
+            </>
+          )}
         </button>
       </div>
 
