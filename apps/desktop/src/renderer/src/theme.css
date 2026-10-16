@@ -52,11 +52,6 @@
 
   /* Supporting */
   --placeholder: #68736f;
-  /* Slider thumb — a deliberately theme-agnostic "physical knob" (stays white
-     in both themes, like a native OS slider); tokenized to avoid a raw hex,
-     not to vary per theme. */
-  --knob: #ffffff;
-
   /* Logo */
   --logo-fill: var(--text);
 

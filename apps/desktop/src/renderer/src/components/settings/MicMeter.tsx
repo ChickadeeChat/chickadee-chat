@@ -1,52 +1,50 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { thresholdToPct } from '../../lib/audioGate';
 import { subscribeMicLevel, useMicAnalyser } from '../../lib/micLevel';
 
-/** Drives `ref`'s width from the mic level, touching only its width and clipping class: the fill's own classes stay. */
+/** Slides a full-width `.mic-meter__fill` to `pct`; transform, not width, because it is rewritten every 20 ms. */
+export function setMeterLevel(el: HTMLElement, pct: number): void {
+  el.style.transform = `translateX(${pct - 100}%)`;
+}
+
+/** Drives `ref`'s level from the mic, touching only its transform and clipping class: the fill's own classes stay. */
 export function useMicLevelBar(ref: RefObject<HTMLDivElement | null>): void {
   const analyser = useMicAnalyser();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (!analyser) {
-      el.style.width = '0%';
+      setMeterLevel(el, 0);
       el.classList.remove('mic-meter__fill--clipping');
       return;
     }
     return subscribeMicLevel((rms) => {
-      el.style.width = `${thresholdToPct(rms)}%`;
+      setMeterLevel(el, thresholdToPct(rms));
       el.classList.toggle('mic-meter__fill--clipping', rms > 0.95);
     });
   }, [analyser, ref]);
 }
 
-export function MicLevelMeter({
-  online,
-  threshold,
+/** A level bar for the devices card, with an optional threshold marker at `markerPct`. */
+export function LevelGauge({
+  barRef,
+  markerPct,
 }: {
-  online: boolean;
-  threshold?: number;
+  barRef: RefObject<HTMLDivElement | null>;
+  markerPct?: number;
 }): React.JSX.Element {
-  const barRef = useRef<HTMLDivElement>(null);
-  useMicLevelBar(barRef);
-
-  const markerPosition = threshold !== undefined ? thresholdToPct(threshold) : null;
-
   return (
-    <div className="mic-meter">
+    <div className="mic-meter__gauge">
       <div className="mic-meter__track">
         <div ref={barRef} className="mic-meter__fill" />
-        {markerPosition !== null && (
-          <div
-            className="mic-meter__gate-marker"
-            style={{ left: `${markerPosition}%` }}
-            title={`Gate Threshold: ${markerPosition}%`}
-          />
-        )}
       </div>
-      <span className="mic-meter__label">
-        {online ? 'Live input' : 'Mic offline'}
-      </span>
+      {markerPct !== undefined && (
+        <div
+          className="mic-meter__gate-marker"
+          style={{ left: `${markerPct}%` }}
+          title={`Gate Threshold: ${markerPct}%`}
+        />
+      )}
     </div>
   );
 }

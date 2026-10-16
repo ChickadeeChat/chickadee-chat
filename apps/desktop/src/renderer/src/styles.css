@@ -2209,6 +2209,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .tile__volume {
+  --edge-bg: var(--float);
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -5584,6 +5585,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    padding is the side and bottom inset, and its gap is added to the rise.
    z-index clears the fade's 2. */
 .soundboard-bar {
+  --edge-bg: var(--panel);
   position: relative;
   z-index: 3;
   flex: none;
@@ -7407,6 +7409,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-width: 0;
 }
 
+.kb-control__col--key > .label {
+  text-align: right;
+}
+
 
 /* ── Cursor-anchored context menu ─────────────────────────── */
 .ctx-menu {
@@ -8230,6 +8236,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   appearance: none;
   height: 16px;
   background: transparent;
+  position: relative;
+  z-index: 1;
 }
 
 .settings-slider:disabled {
@@ -8237,16 +8245,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   cursor: default;
 }
 
+/* The visible track is the container's ::before, so the ticks can sit under it and the thumb. */
 .settings-slider::-webkit-slider-runnable-track {
   height: 6px;
-  border-radius: var(--r-1);
-  background: linear-gradient(to right,
-      var(--orange) 0,
-      var(--orange) min(var(--fill), var(--boost)),
-      var(--red) min(var(--fill), var(--boost)),
-      var(--red) var(--fill),
-      var(--border) var(--fill),
-      var(--border) 100%);
 }
 
 .settings-slider::-webkit-slider-thumb {
@@ -8256,9 +8257,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 14px;
   margin-top: -4px;
   border-radius: 50%;
-  background: var(--knob);
+  background: var(--edge-bg, var(--card));
   border: 2px solid var(--thumb, var(--orange));
-  box-shadow: 0 1px 3px var(--shadow-color);
   cursor: pointer;
 }
 
@@ -8279,6 +8279,26 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: 100%;
 }
 
+.settings-slider-container::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: var(--r-1);
+  background: linear-gradient(to right,
+      var(--orange) 0,
+      var(--orange) min(var(--fill), var(--boost)),
+      var(--red) min(var(--fill), var(--boost)),
+      var(--red) var(--fill),
+      var(--border) var(--fill),
+      var(--border) 100%);
+  pointer-events: none;
+}
+
 .settings-slider-container .settings-slider {
   width: 100%;
   flex: 1;
@@ -8292,7 +8312,6 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   height: 12px;
   background: var(--dim);
   pointer-events: none;
-  z-index: 3;
 }
 
 .settings-slider-labels {
@@ -8318,20 +8337,11 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   opacity: 1;
 }
 
-.mic-meter {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  width: 100%;
-  margin-top: var(--s-1);
-}
-
 .mic-meter__track {
-  flex: 1;
   height: 6px;
   background: var(--border);
   border-radius: var(--r-1);
-  position: relative;
+  overflow: hidden;
 }
 
 .mic-meter__gate-marker {
@@ -8340,22 +8350,20 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: 2px;
   height: 12px;
   background-color: var(--tint);
-  box-shadow: none;
   border-radius: 1px;
-  z-index: 5;
   pointer-events: none;
   transform: translateX(-50%);
 }
 
-/* No glow shadows here: the fill's width is rewritten every rAF frame while
-   the mic is live, so a box-shadow would re-rasterize well beyond the 6px
-   track on every frame. Level is carried by fill length + the red swap. */
+/* No glow shadows here: the fill moves every 20 ms while the mic is live, so a
+   box-shadow would re-rasterize beyond the 6px track each time. Level is carried
+   by fill length + the red swap. */
 .mic-meter__fill {
   height: 100%;
-  width: 0%;
   background: var(--online);
   border-radius: var(--r-1);
-  transition: width var(--dur-1) linear, background-color var(--dur-1) var(--ease);
+  transform: translateX(-100%);
+  transition: transform var(--dur-1) linear, background-color var(--dur-1) var(--ease);
 }
 
 .mic-meter__fill--clipping {
@@ -8366,63 +8374,28 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: var(--fs-1);
   font-weight: var(--fw-2);
   color: var(--dim);
-  min-width: 60px;
-  text-align: right;
 }
 
-.unified-sensitivity-slider {
-  display: flex;
-  flex-direction: column;
-  width: 220px;
-  flex-shrink: 0;
-}
-
-.unified-sensitivity-slider__container {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-}
-
-.unified-sensitivity-slider__track {
+.unified-sensitivity-slider__meter {
   position: absolute;
+  z-index: 1;
   top: 50%;
   left: 0;
-  width: 100%;
+  right: 0;
   height: 6px;
   transform: translateY(-50%);
-  background: var(--border);
   border-radius: var(--r-1);
   overflow: hidden;
   pointer-events: none;
 }
 
-.unified-sensitivity-slider__fill {
-  height: 100%;
-  width: 0%;
-  background: var(--online);
-  border-radius: var(--r-1);
-  transition: width var(--dur-1) linear, background-color var(--dur-1) var(--ease);
-  pointer-events: none;
-}
-
-.settings-slider--sensitivity {
-  width: 100%;
-  position: relative;
-  z-index: 1;
-}
-
-.settings-slider--sensitivity::-webkit-slider-runnable-track {
-  background: transparent;
-}
-
-.settings-slider--sensitivity::-webkit-slider-thumb {
+.unified-sensitivity-slider .settings-slider::-webkit-slider-thumb {
   transition: background-color var(--dur-1) var(--ease);
 }
 
-.settings-slider--sensitivity:active::-webkit-slider-thumb,
-.settings-slider--sensitivity::-webkit-slider-thumb:active,
-.settings-slider--sensitivity.is-dragging::-webkit-slider-thumb {
+.unified-sensitivity-slider .settings-slider:active::-webkit-slider-thumb,
+.unified-sensitivity-slider .settings-slider::-webkit-slider-thumb:active,
+.unified-sensitivity-slider.is-dragging .settings-slider::-webkit-slider-thumb {
   background: transparent;
 }
 
@@ -8944,19 +8917,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-2);
 }
 
-/* The track takes the volume slider's width and column under it, so a button whose
-   label changes (Hear myself / Stop) moves only the status text, never the bar. */
-.devices-card__meter .mic-meter {
-  display: contents;
-}
-
-.devices-card__meter .mic-meter__label {
-  order: 1;
-  text-align: left;
-}
-
-.devices-card__meter .mic-meter__track {
-  order: 2;
+/* The gauge takes the volume slider's width and column under it, so a button whose
+   label changes (Hear / Stop) moves only the status text, never the bar. */
+.mic-meter__gauge {
+  position: relative;
   grid-column: 1 / -1;
   width: min(100%, 220px);
 }
@@ -10180,7 +10144,6 @@ body.room-dragging * {
   border-radius: 50%;
   background: var(--card);
   border: 2px solid var(--orange);
-  box-shadow: 0 1px 3px var(--shadow-color);
   cursor: grab;
 }
 

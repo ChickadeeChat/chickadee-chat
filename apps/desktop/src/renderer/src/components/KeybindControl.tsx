@@ -36,7 +36,7 @@ export function KeybindControl({
         />
       </div>
       <div className="kb-control__col kb-control__col--key">
-        <div className="label">Key</div>
+        <div className="label">Keybinding</div>
         <KeybindRow value={value} onChange={onChange} clearLabel={clearLabel} conflict={conflict} />
       </div>
     </div>

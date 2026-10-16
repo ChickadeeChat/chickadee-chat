@@ -14,7 +14,7 @@ import { SliderRow } from './SliderRow';
 import { SegmentedRow } from './SegmentedRow';
 import { HOLD_TOGGLE, VoiceKeybindsCard } from './KeybindCards';
 import { ToggleRow } from './ToggleRow';
-import { MicLevelMeter } from './MicMeter';
+import { LevelGauge, setMeterLevel, useMicLevelBar } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
 import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 import { BindingRow } from './BindingRow';
@@ -55,6 +55,9 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
     };
   }, [micTestActive, analyserNode]);
 
+  const micFillRef = useRef<HTMLDivElement>(null);
+  useMicLevelBar(micFillRef);
+
   const outFillRef = useRef<HTMLDivElement>(null);
   const outTestRef = useRef<{ timer: ReturnType<typeof setInterval>; analyser: AnalyserNode; bus: AudioNode } | null>(null);
   const [outTesting, setOutTesting] = useState(false);
@@ -69,7 +72,7 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
       // Already disconnected
     }
     outTestRef.current = null;
-    if (outFillRef.current) outFillRef.current.style.width = '0%';
+    if (outFillRef.current) setMeterLevel(outFillRef.current, 0);
     setOutTesting(false);
   };
   useEffect(() => stopOutTest, []);
@@ -94,7 +97,7 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
         stopOutTest();
         return;
       }
-      if (outFillRef.current) outFillRef.current.style.width = `${thresholdToPct(rmsOf(analyser, buf))}%`;
+      if (outFillRef.current) setMeterLevel(outFillRef.current, thresholdToPct(rmsOf(analyser, buf)));
     }, 20);
     outTestRef.current = { timer, analyser, bus };
     setOutTesting(true);
@@ -118,14 +121,15 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
             </SettingsRow>
 
             <div className="devices-card__meter">
-              <MicLevelMeter online={!!analyserNode} threshold={inputMode === 'voice' ? vadThreshold : undefined} />
               <button
                 className={`seg-btn${micTestActive ? ' seg-btn--active' : ''}`}
                 onClick={() => setMicTestActive((v) => !v)}
                 disabled={!analyserNode && !micTestActive}
               >
-                {micTestActive ? 'Stop' : 'Hear myself'}
+                {micTestActive ? 'Stop' : 'Hear'}
               </button>
+              <span className="mic-meter__label">{analyserNode ? 'Live input' : 'Mic offline'}</span>
+              <LevelGauge barRef={micFillRef} markerPct={inputMode === 'voice' ? thresholdToPct(vadThreshold) : undefined} />
             </div>
 
             <SliderRow
@@ -157,15 +161,11 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
             </SettingsRow>
 
             <div className="devices-card__meter">
-              <div className="mic-meter">
-                <div className="mic-meter__track">
-                  <div ref={outFillRef} className="mic-meter__fill" />
-                </div>
-                <span className="mic-meter__label">{outTesting ? 'Output' : 'Press Test'}</span>
-              </div>
               <button className="seg-btn" onClick={testSpeakers}>
                 Test
               </button>
+              <span className="mic-meter__label">{outTesting ? 'Output' : 'Press Test'}</span>
+              <LevelGauge barRef={outFillRef} />
             </div>
 
             <SliderRow

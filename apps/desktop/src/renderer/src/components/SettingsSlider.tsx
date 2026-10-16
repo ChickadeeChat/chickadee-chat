@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react';
 
+// The 14px thumb's center: it travels the width minus its own diameter.
+const thumbCenter = (pct: number): string => `calc(${pct}% + ${7 - pct * 0.14}px)`;
+
 /**
  * Range slider with magnetic marker snapping, optional discrete detents, optional
  * commit-on-release, and an optional two-tone "boost" track (fill colour up to
  * `boostFrom`, a second colour beyond it via the `--fill`/`--boost`/`--thumb` CSS
- * vars on `.settings-slider--boost`). Used by the Settings modal and the control-bar
+ * vars on `.settings-slider-container`). Used by the Settings modal and the control-bar
  * chevron volume menus so both look and behave identically.
  */
 export function SettingsSlider({
@@ -21,6 +24,7 @@ export function SettingsSlider({
   boostFrom,
   defaultValue,
   ariaLabel,
+  children,
 }: {
   min?: number;
   max?: number;
@@ -41,6 +45,8 @@ export function SettingsSlider({
   defaultValue?: number;
   /** For a slider with no visible label beside it. */
   ariaLabel?: string;
+  /** Drawn over the track, under the thumb. */
+  children?: React.ReactNode;
 }): React.JSX.Element {
   const [localValue, setLocalValue] = useState(value);
 
@@ -120,7 +126,8 @@ export function SettingsSlider({
 
   return (
     <div style={{ flex: 1, minWidth: 0 }}>
-      <div className="settings-slider-container">
+      <div className="settings-slider-container" style={customStyle}>
+        {children}
         <input
           type="range"
           min={discrete ? 0 : min}
@@ -133,36 +140,26 @@ export function SettingsSlider({
           onBlur={commitOnRelease ? handleCommit : undefined}
           className="settings-slider"
           aria-label={ariaLabel}
-          style={customStyle}
         />
-        {(discrete ? snapValues : markers).map((m) => {
-          const percent = posPercent(m);
-          // Thumb is ~16px diameter (8px radius)
-          const leftCalc = `calc(${percent}% + ${8 - (percent / 100) * 16}px)`;
-          return (
-            <div
-              key={m}
-              className="settings-slider-tick"
-              style={{ left: leftCalc }}
-            />
-          );
-        })}
+        {(discrete ? snapValues : markers).map((m) => (
+          <div
+            key={m}
+            className="settings-slider-tick"
+            style={{ left: thumbCenter(posPercent(m)) }}
+          />
+        ))}
       </div>
       {labels.length > 0 && (
         <div className="settings-slider-labels">
-          {labels.map((l) => {
-            const percent = posPercent(l.value);
-            const leftCalc = `calc(${percent}% + ${8 - (percent / 100) * 16}px)`;
-            return (
-              <span
-                key={l.value}
-                className={`settings-slider-labels__center${l.value === defaultValue ? ' settings-slider-labels__center--default' : ''}`}
-                style={{ left: leftCalc }}
-              >
-                {l.text}
-              </span>
-            );
-          })}
+          {labels.map((l) => (
+            <span
+              key={l.value}
+              className={`settings-slider-labels__center${l.value === defaultValue ? ' settings-slider-labels__center--default' : ''}`}
+              style={{ left: thumbCenter(posPercent(l.value)) }}
+            >
+              {l.text}
+            </span>
+          ))}
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { DEFAULTS } from '../../lib/settings';
 import { thresholdToPct } from '../../lib/audioGate';
+import { SettingsSlider } from '../SettingsSlider';
 import { useMicLevelBar } from './MicMeter';
 
 const DEFAULT_PCT = thresholdToPct(DEFAULTS.vadThreshold);
@@ -11,12 +12,9 @@ const LABELS = [
   { value: 100, text: 'High' },
 ];
 
-const tickLeft = (pct: number): string => `calc(${pct}% + ${8 - (pct / 100) * 16}px)`;
-
 /**
- * A unified sensitivity slider for voice threshold: the live mic level meter
- * is rendered directly inside the slider track, and the threshold thumb sits
- * directly on top of it.
+ * The voice threshold slider: a SettingsSlider with the live mic level drawn
+ * inside its track, so the threshold thumb sits directly on the meter.
  */
 export function UnifiedSensitivitySlider({
   value,
@@ -43,66 +41,24 @@ export function UnifiedSensitivitySlider({
 
   useMicLevelBar(barRef);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let val = parseFloat(e.target.value);
-    // Magnetic snap to markers
-    for (const m of MARKERS) {
-      if (Math.abs(m - val) <= 1.5) {
-        val = m;
-        break;
-      }
-    }
-    onChange(val);
-  };
-
   return (
-    <div className="unified-sensitivity-slider">
-      <div className="unified-sensitivity-slider__container">
-        <div
-          className="unified-sensitivity-slider__track"
-          style={{
-            background: `linear-gradient(to right, var(--orange) 0%, var(--orange) ${value}%, var(--border) ${value}%, var(--border) 100%)`,
-          }}
-        >
-          <div
-            ref={barRef}
-            className="unified-sensitivity-slider__fill"
-          />
+    <div
+      className={`unified-sensitivity-slider slider-wrap${dragging ? ' is-dragging' : ''}`}
+      onPointerDown={() => setDragging(true)}
+    >
+      <SettingsSlider
+        value={value}
+        onChange={onChange}
+        markers={MARKERS}
+        labels={LABELS}
+        snapThreshold={1.5}
+        defaultValue={defaultValue}
+        ariaLabel="Voice threshold"
+      >
+        <div className="unified-sensitivity-slider__meter">
+          <div ref={barRef} className="mic-meter__fill" />
         </div>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          value={value}
-          onChange={handleChange}
-          onPointerDown={() => setDragging(true)}
-          className={`settings-slider settings-slider--sensitivity${dragging ? ' is-dragging' : ''}`}
-          aria-label="Voice threshold"
-        />
-        <div
-          className="settings-slider-tick"
-          style={{ left: tickLeft(value) }}
-        />
-        {MARKERS.map((m) => (
-          <div
-            key={m}
-            className="settings-slider-tick"
-            style={{ left: tickLeft(m) }}
-          />
-        ))}
-      </div>
-      <div className="settings-slider-labels">
-        {LABELS.map((l) => (
-          <span
-            key={l.value}
-            className={`settings-slider-labels__center${l.value === defaultValue ? ' settings-slider-labels__center--default' : ''}`}
-            style={{ left: tickLeft(l.value) }}
-          >
-            {l.text}
-          </span>
-        ))}
-      </div>
+      </SettingsSlider>
     </div>
   );
 }
