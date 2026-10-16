@@ -498,6 +498,12 @@ describe('ChatComposer picker', () => {
     expect(options()).toEqual([]);
   });
 
+  it('a closing colon turns an exact :shortcode: into the emoji in place', () => {
+    render(<Harness />);
+    fireEvent.change(input(), { target: { value: ':sob:', selectionStart: 5, selectionEnd: 5 } });
+    expect(input().value).toBe('😭');
+  });
+
   it('/sb renders the clip foot, resting marker and plays the shaded clip', () => {
     render(<Harness soundboard={board} />);
     type('/sb ');

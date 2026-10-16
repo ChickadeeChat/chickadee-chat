@@ -148,6 +148,13 @@ export const EMOJI_DATABASE: Emoji[] = (() => {
   return db;
 })();
 
+const BY_CODE = new Map<string, string>();
+for (const e of EMOJI_DATABASE) for (const c of e.codes) if (!BY_CODE.has(c)) BY_CODE.set(c, e.char);
+
+export function emojiForCode(code: string): string | undefined {
+  return BY_CODE.get(code);
+}
+
 export function searchEmojis(query: string): string[] {
   const q = query.toLowerCase().trim().replace(/^:|:$/g, '');
   if (!q) return [];

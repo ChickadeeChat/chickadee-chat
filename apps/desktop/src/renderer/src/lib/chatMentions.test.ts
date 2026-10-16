@@ -1,45 +1,50 @@
 import { describe, expect, it } from 'vitest';
 import { CHAT_MAX_LEN } from '@chickadee/shared';
-import { findMentionQuery, insertIntoDraft, mentionPicker, rankByName } from './chatMentions';
+import { findTriggerQuery, insertIntoDraft, mentionPicker, rankByName } from './chatMentions';
 
-describe('findMentionQuery', () => {
+describe('findTriggerQuery', () => {
   it('finds a mention at the start of the draft', () => {
-    expect(findMentionQuery('@al', 3)).toEqual({ start: 0, query: 'al' });
+    expect(findTriggerQuery('@al', 3)).toEqual({ start: 0, query: 'al' });
   });
 
   it('finds a mention after whitespace', () => {
-    expect(findMentionQuery('hey @bo', 7)).toEqual({ start: 4, query: 'bo' });
+    expect(findTriggerQuery('hey @bo', 7)).toEqual({ start: 4, query: 'bo' });
   });
 
   it('opens on a bare @ so typing one lists everyone', () => {
-    expect(findMentionQuery('hey @', 5)).toEqual({ start: 4, query: '' });
+    expect(findTriggerQuery('hey @', 5)).toEqual({ start: 4, query: '' });
   });
 
   it('ignores a mid-word @ (email addresses etc.)', () => {
-    expect(findMentionQuery('mail me at a@b', 14)).toBeNull();
+    expect(findTriggerQuery('mail me at a@b', 14)).toBeNull();
   });
 
   it('closes once the query would span whitespace', () => {
-    expect(findMentionQuery('@al ready', 9)).toBeNull();
+    expect(findTriggerQuery('@al ready', 9)).toBeNull();
   });
 
   it('closes on a second @', () => {
-    expect(findMentionQuery('@a@b', 4)).toBeNull();
+    expect(findTriggerQuery('@a@b', 4)).toBeNull();
   });
 
   it('respects the caret rather than the whole string', () => {
     // Caret sits right after "@al"; the rest of the line must not be consumed.
-    expect(findMentionQuery('@alice is here', 3)).toEqual({ start: 0, query: 'al' });
+    expect(findTriggerQuery('@alice is here', 3)).toEqual({ start: 0, query: 'al' });
   });
 
   it('returns null with no @ at all, and clamps an out-of-range caret', () => {
-    expect(findMentionQuery('nothing here', 12)).toBeNull();
-    expect(findMentionQuery('@al', 999)).toEqual({ start: 0, query: 'al' });
-    expect(findMentionQuery('@al', -5)).toBeNull();
+    expect(findTriggerQuery('nothing here', 12)).toBeNull();
+    expect(findTriggerQuery('@al', 999)).toEqual({ start: 0, query: 'al' });
+    expect(findTriggerQuery('@al', -5)).toBeNull();
+  });
+
+  it('takes another trigger, which then rejects itself in the query', () => {
+    expect(findTriggerQuery('hey :so', 7, ':')).toEqual({ start: 4, query: 'so' });
+    expect(findTriggerQuery(':a:b', 4, ':')).toBeNull();
   });
 
   it('gives up on an absurdly long query', () => {
-    expect(findMentionQuery(`@${'a'.repeat(40)}`, 41)).toBeNull();
+    expect(findTriggerQuery(`@${'a'.repeat(40)}`, 41)).toBeNull();
   });
 });
 

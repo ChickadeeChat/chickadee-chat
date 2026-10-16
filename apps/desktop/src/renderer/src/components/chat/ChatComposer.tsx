@@ -9,6 +9,7 @@ import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { showToast } from '../../lib/toasts';
 import { insertIntoDraft, mentionPicker } from '../../lib/chatMentions';
 import { commandPicker, submitCommand, type CommandContext, type ComposerResult } from '../../lib/chatCommands';
+import { completeShortcode, emojiPicker } from '../../lib/emojiPicker';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { useSetting } from '../../hooks/useSetting';
 import type { ChatTarget } from '../../lib/chatTarget';
@@ -92,7 +93,7 @@ export function ChatComposer({
   // Closed on mount like a fresh field; any edit or caret move reopens it.
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState(true);
-  const found = dismissed ? null : (commandPicker(input, ctx) ?? mentionPicker(input, caret, memberNames, mentionColor));
+  const found = dismissed ? null : (commandPicker(input, ctx) ?? mentionPicker(input, caret, memberNames, mentionColor) ?? emojiPicker(input, caret));
   const picker = found && found.chips.length > 0 ? found : null;
   // The shade belongs to one text: any edit starts it over on the first chip.
   const [shade, setShade] = useState({ text: '', index: 0 });
@@ -345,6 +346,11 @@ export function ChatComposer({
           spellCheck={chatSpellCheck}
           value={input}
           onChange={(e) => {
+            const done = completeShortcode(e.target.value, e.target.selectionStart ?? e.target.value.length);
+            if (done) {
+              apply(done);
+              return;
+            }
             setText(e.target.value);
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setDismissed(false);

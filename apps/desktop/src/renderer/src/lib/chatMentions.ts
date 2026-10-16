@@ -13,22 +13,22 @@ import type { Picker, PickerChip } from './chatCommands';
 const MAX_QUERY_LEN = 32;
 
 export interface MentionQuery {
-  /** Index of the `@`. */
+  /** Index of the trigger character. */
   start: number;
-  /** Text typed after the `@`, up to the caret. */
+  /** Text typed after the trigger, up to the caret. */
   query: string;
 }
 
 /**
- * The mention being typed at `caret`, or null.
+ * The mention (or, with another `trigger`, the `:shortcode`) being typed at `caret`, or null.
  *
- * The `@` must start a word (string start or preceded by whitespace) so an email
+ * The trigger must start a word (string start or preceded by whitespace) so an email
  * address or a mid-word `@` doesn't open the picker, and the run between it and
  * the caret must be a plain name fragment — a space or newline ends it.
  */
-export function findMentionQuery(text: string, caret: number): MentionQuery | null {
+export function findTriggerQuery(text: string, caret: number, trigger = '@'): MentionQuery | null {
   const upto = text.slice(0, Math.max(0, Math.min(caret, text.length)));
-  const at = upto.lastIndexOf('@');
+  const at = upto.lastIndexOf(trigger);
   if (at === -1) return null;
 
   const before = at === 0 ? '' : upto[at - 1]!;
@@ -37,8 +37,8 @@ export function findMentionQuery(text: string, caret: number): MentionQuery | nu
   const query = upto.slice(at + 1);
   if (query.length > MAX_QUERY_LEN) return null;
   // Names can contain spaces, but a query can't — otherwise the picker would
-  // stay open for the rest of the sentence after an unmatched `@`.
-  if (/[\s@]/.test(query)) return null;
+  // stay open for the rest of the sentence after an unmatched trigger.
+  if (/\s/.test(query) || query.includes(trigger)) return null;
 
   return { start: at, query };
 }
@@ -73,7 +73,7 @@ export function mentionPicker(
   names: readonly string[],
   colorOf?: (name: string) => string | undefined,
 ): Picker | null {
-  const q = findMentionQuery(text, caret);
+  const q = findTriggerQuery(text, caret);
   if (!q) return null;
   const chips = rankByName(names, q.query, (n) => n).map(
     (name): PickerChip => ({
