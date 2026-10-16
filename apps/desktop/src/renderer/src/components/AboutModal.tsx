@@ -86,13 +86,13 @@ export function AboutModal({
       footer={
         <button
           type="button"
-          className="settings-sidebar__item"
+          className="btn btn--secondary btn--block"
           onClick={() => {
             onClose();
             onOpenSettings();
           }}
         >
-          <Settings size={15} />
+          <Settings size={14} />
           <span>Settings</span>
         </button>
       }
