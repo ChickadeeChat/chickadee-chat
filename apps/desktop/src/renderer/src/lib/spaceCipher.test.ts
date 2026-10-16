@@ -4,6 +4,7 @@ import type { Peer, ServerMessage } from '@chickadee/shared';
 import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
+import { threadKey } from './whisper';
 
 const ME = 'user-me';
 const SPACE = 'space-1';
@@ -182,7 +183,7 @@ describe('sendLine', () => {
 describe('whispers', () => {
   const SELF_SESSION = 'peer-me';
   const NEEDS = 'Needs the current invite code';
-  type Seat = { peer: Peer; roomId: null };
+  type Seat = { peer: Peer; roomId: string | null };
 
   const member = async (userId: string, over: Partial<Peer> = {}, key?: string): Promise<Seat> => ({
     peer: { id: `peer-${userId}`, userId, displayName: userId, whispersOff: false, whisperKey: key ?? (await others.publishedWhisperKey(KEY, SPACE, userId)), ...over } as Peer,
@@ -202,6 +203,15 @@ describe('whispers', () => {
       seat([await member('user-ada', { whispersOff: true, whisperKey: '' })], 'user-ada');
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Offline'));
       expect(cipher.whisperReach('user-nobody')).toEqual(unreachable('Offline'));
+    });
+
+    it('says Offline for an invisible member outside our room, and reaches one inside it', async () => {
+      seat([await member('user-ada')]);
+      await verified('user-ada');
+      seat([await member('user-ada', { status: 'invisible' })]);
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Offline'));
+      seat([{ ...(await member('user-ada', { status: 'invisible' })), roomId: 'room-1' }]);
+      expect(cipher.whisperReach('user-ada')).toEqual({ reachable: true });
     });
 
     it('says Chat is off ahead of a missing key, ours or theirs', async () => {
@@ -325,6 +335,23 @@ describe('whispers', () => {
       presence.writePresence((p) => ({ ...p, selfId: null }));
       expect(await receive(msg)).toEqual([]);
       expect(toasts()).toEqual([]);
+    });
+
+    it('lets an invisible sender be answered in their thread, by the session that whispered only', async () => {
+      await verified('user-ada');
+      const thread = threadKey(['user-ada'], ME);
+      seat([await member('user-ada', { id: 'peer-ada-2', status: 'invisible' })]);
+      expect(cipher.whisperReach('user-ada', thread)).toEqual(unreachable('Offline'));
+      expect(await receive(await whisperFrom({ from: 'peer-ada-2' }))).toEqual([{ text: 'psst' }]);
+      expect(cipher.whisperReach('user-ada', thread)).toEqual({ reachable: true });
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Offline'));
+      expect(cipher.whisperReach('user-ada', threadKey(['user-ada', 'user-bob'], ME))).toEqual(unreachable('Offline'));
+      const send = vi.fn();
+      expect(cipher.sendWhisper(['user-ada'], 'w2', { text: 'back' }, send)).toEqual([]);
+      await flush();
+      expect(Object.keys((send.mock.calls[0]![0] as { keys: object }).keys)).toEqual(['peer-ada-2']);
+      seat([await member('user-ada', { id: 'peer-ada-3', status: 'invisible' })]);
+      expect(cipher.whisperReach('user-ada', thread)).toEqual(unreachable('Offline'));
     });
 
     it('drops silently when the Space moved on while it opened', async () => {

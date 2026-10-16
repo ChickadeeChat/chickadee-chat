@@ -1,4 +1,5 @@
 import type { SharedFolderAudience, SpacePresence } from '@chickadee/shared';
+import { appearsOnline } from './presence';
 
 /** File jobs uploading at once, across every requester. */
 export const SERVE_CONCURRENCY = 2;
@@ -127,11 +128,12 @@ export function browsableUserIds(
   selfUserId: string,
   granted: ReadonlySet<string>,
   spaceOff: boolean,
+  currentRoomId: string | null,
 ): Set<string> {
   const ids = new Set<string>();
   if (spaceOff) return ids;
   for (const p of presence) {
-    if (p.leftAt !== undefined || p.peer.userId === selfUserId) continue;
+    if (!appearsOnline(p, currentRoomId) || p.peer.userId === selfUserId) continue;
     if (p.peer.sharedFolder || granted.has(p.peer.id)) ids.add(p.peer.userId);
   }
   return ids;

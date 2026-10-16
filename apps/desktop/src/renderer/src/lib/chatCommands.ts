@@ -75,6 +75,7 @@ const COMMANDS: readonly ChatCommand[] = [
   { name: 'react', args: 'emoji', hint: 'Float a reaction', available: (c) => !!c.react },
   { name: 'away', hint: 'Set yourself Away', status: 'away' },
   { name: 'dnd', hint: 'Do Not Disturb', status: 'dnd' },
+  { name: 'invisible', hint: 'Appear offline', status: 'invisible' },
   { name: 'online', hint: 'Set yourself Online', status: 'online' },
   { name: 'status', args: 'text', hint: 'Set your custom status' },
 ];

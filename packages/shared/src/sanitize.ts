@@ -548,7 +548,7 @@ export function sanitizeIdentityToken(value: unknown): string | null {
   return token;
 }
 
-export const PRESENCE_STATUSES = ['online', 'away', 'dnd'] as const;
+export const PRESENCE_STATUSES = ['online', 'away', 'dnd', 'invisible'] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 
 export function sanitizeStatus(value: unknown): PresenceStatus {

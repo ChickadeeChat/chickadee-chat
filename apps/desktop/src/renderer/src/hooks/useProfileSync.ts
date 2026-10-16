@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { PresenceStatus } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 import { store } from '../lib/settings';
 import { initialOf } from '../lib/initialOf';
@@ -35,7 +36,7 @@ export interface SelfUser {
   initial: string;
   color: string;
   avatarUrl: string | null;
-  status: 'online' | 'away' | 'dnd';
+  status: PresenceStatus;
 }
 
 /** Our own entry as the sidebar draws it. */

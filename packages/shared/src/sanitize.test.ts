@@ -201,6 +201,7 @@ describe('sanitizeStatus', () => {
   it('passes valid statuses through and defaults everything else to online', () => {
     expect(sanitizeStatus('away')).toBe('away');
     expect(sanitizeStatus('dnd')).toBe('dnd');
+    expect(sanitizeStatus('invisible')).toBe('invisible');
     expect(sanitizeStatus('online')).toBe('online');
     expect(sanitizeStatus('busy')).toBe('online');
     expect(sanitizeStatus(undefined)).toBe('online');

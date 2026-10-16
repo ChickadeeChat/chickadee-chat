@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { claimOwnership, deleteSpace, editSpace, saveSpaceFallbacks, setSpaceSwitch, transferOwnership, unbanUser } from '../lib/spaces';
+import { appearsOnline } from '../lib/presence';
 import { useSetting } from '../hooks/useSetting';
 import { usePresence } from '../hooks/usePresence';
+import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
 import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
@@ -31,12 +33,13 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
   // Moderation actions ride the live socket, so they're only actionable for the space we're connected to.
   const isLive = usePresence((s) => s.status === 'connected') && activeSpaceId === spaceId;
   const spacePresence = usePresence((s) => s.spacePresence);
+  const currentRoomId = useCurrentRoom();
   const space = spaces.find((s) => s.id === spaceId);
   if (!space) return null;
 
   const onlineMembers = isLive
     ? spacePresence
-        .filter((p) => p.leftAt === undefined && p.peer.userId !== myUserId)
+        .filter((p) => appearsOnline(p, currentRoomId) && p.peer.userId !== myUserId)
         .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
     : [];
   const isOwner = space.ownerId === myUserId;

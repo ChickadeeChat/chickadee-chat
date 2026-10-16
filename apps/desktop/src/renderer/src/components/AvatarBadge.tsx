@@ -1,3 +1,4 @@
+import type { PresenceStatus } from '@chickadee/shared';
 import { Avatar } from './Avatar';
 
 /**
@@ -14,7 +15,7 @@ export function AvatarBadge({
   avatarUrl: string | null | undefined;
   name: string;
   color: string;
-  status: 'online' | 'away' | 'dnd' | 'offline';
+  status: PresenceStatus | 'offline';
   size?: 'sm' | 'md' | 'lg';
 }): React.JSX.Element {
   return (

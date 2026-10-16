@@ -12,6 +12,7 @@ import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from '../lib/chat
 import { chatTarget, type ComposerSoundboard } from '../lib/chatTarget';
 import { composerState } from '../lib/composerState';
 import { store } from '../lib/settings';
+import { whisperReach } from '../lib/spaceCipher';
 import { threadMembers } from '../lib/whisper';
 import { ChatPanel } from './ChatPanel';
 import type { Soundboard } from '../hooks/useSoundboard';
@@ -132,9 +133,10 @@ export function ChatPanelHost({
     hasKey: !!space.spaceKey,
     spaceChatOff: !!space.spaceChatOff,
     roomChatOff,
+    // whisperCandidates changes with the reach version, so this re-renders when a reveal lands.
     thread: threadMemberIds.map((id) => {
-      const candidate = whisperCandidates.find((c) => c.userId === id);
-      return { name: memberFace(id, threadMessages, chatIdentities).name, reason: candidate?.reachable ? undefined : (candidate?.unreachableReason ?? 'Offline') };
+      const reach = whisperReach(id, openThread);
+      return { name: memberFace(id, threadMessages, chatIdentities).name, reason: reach.reachable ? undefined : reach.reason };
     }),
   });
 

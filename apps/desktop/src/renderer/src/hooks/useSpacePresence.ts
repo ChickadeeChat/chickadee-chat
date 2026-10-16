@@ -3,6 +3,9 @@ import type { PresenceStatus, Room, SpacePresence } from '@chickadee/shared';
 import { usePresence } from './usePresence';
 import { resolveAccentColor } from '../lib/userColors';
 import { initialOf } from '../lib/initialOf';
+import { store } from '../lib/settings';
+import { appearsOnline } from '../lib/presence';
+import { useCurrentRoom } from './useCurrentRoom';
 
 export interface SpaceUser {
   id: string; // The peer's stable userId
@@ -28,14 +31,18 @@ export interface SpaceUser {
 
 export function useSpacePresence(rooms: Room[]): SpaceUser[] {
   const spacePresence = usePresence((s) => s.spacePresence);
-  return useMemo(() => spaceUsers(spacePresence, rooms), [spacePresence, rooms]);
+  const currentRoomId = useCurrentRoom();
+  return useMemo(() => spaceUsers(spacePresence, rooms, currentRoomId), [spacePresence, rooms, currentRoomId]);
 }
 
-function spaceUsers(spacePresence: readonly SpacePresence[], rooms: Room[]): SpaceUser[] {
+export function spaceUsers(spacePresence: readonly SpacePresence[], rooms: Room[], currentRoomId: string | null): SpaceUser[] {
+  const selfId = store.getUserId();
   const users = spacePresence.map((p): SpaceUser => {
     const isOffline = p.leftAt !== undefined;
+    // roomId stays: the room still counts and shows them, only the USERS row reads Offline
+    const hidden = !isOffline && p.peer.userId !== selfId && !appearsOnline(p, currentRoomId);
     let where = '';
-    if (p.roomId) {
+    if (p.roomId && !hidden) {
       const room = rooms.find((r) => r.id === p.roomId);
       where = room ? `in ${room.label}` : 'in a room';
     }
@@ -45,7 +52,7 @@ function spaceUsers(spacePresence: readonly SpacePresence[], rooms: Room[]): Spa
       name: p.peer.displayName,
       initial: initialOf(p.peer.displayName),
       color: resolveAccentColor(p.peer.accentColor, p.peer.userId),
-      status: isOffline ? 'offline' : p.peer.status,
+      status: isOffline || hidden ? 'offline' : p.peer.status,
       where,
       roomId: p.roomId ?? undefined,
       avatarUrl: p.peer.avatarDataUrl ?? undefined,

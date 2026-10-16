@@ -1433,6 +1433,11 @@
   border-radius: 25%;
 }
 
+.presence-dot--invisible {
+  box-sizing: border-box;
+  border: 2px dashed var(--offline);
+}
+
 
 /* Compact dock only: what's live right now, since .app--compact hides the stage.
    Inset 8px from the card's sides and foot, so its cards take the rows' concentric

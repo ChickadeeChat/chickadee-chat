@@ -12,6 +12,7 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
   const { isOwner, ownerId } = useActiveSpace();
   const isModerator = usePresence((s) => s.selfId != null && s.moderatorId === s.selfId);
   const online = usePresence((s) => s.spacePresence.some((p) => p.peer.userId === userId && p.leftAt === undefined));
+  const invisible = usePresence((s) => s.spacePresence.some((p) => p.peer.userId === userId && p.leftAt === undefined && p.peer.status === 'invisible'));
   const roomId = usePresence((s) => s.spacePresence.find((p) => p.peer.userId === userId && p.leftAt === undefined)?.roomId ?? null);
   const currentRoomId = useCurrentRoom();
   const [chatEnabled] = useSetting('chatEnabled');
@@ -24,6 +25,7 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
       personActions({
         self,
         online,
+        invisible,
         roomId,
         currentRoomId,
         isOwner,
@@ -35,6 +37,6 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
         sharing,
       }),
     // `reachVersion` is not read below: `whisperReach` reads the verdicts it versions.
-    [self, online, roomId, currentRoomId, isOwner, isModerator, ownerId, userId, chatEnabled, browsable, incomingFiles, sharing, reachVersion],
+    [self, online, invisible, roomId, currentRoomId, isOwner, isModerator, ownerId, userId, chatEnabled, browsable, incomingFiles, sharing, reachVersion],
   );
 }

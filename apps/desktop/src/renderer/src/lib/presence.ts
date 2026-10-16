@@ -1,3 +1,4 @@
+import type { SpacePresence } from '@chickadee/shared';
 import { INITIAL } from '../hooks/presenceReducer';
 import type { SignalingState } from '../hooks/useSignaling';
 
@@ -32,6 +33,13 @@ export function writePresence(next: SignalingState | ((prev: SignalingState) => 
 export function resetPresence(): void {
   writePresence(INITIAL);
 }
+
+/**
+ * Reach-in and display only; delivery, serving and in-room moderation test `leftAt` alone, since an invisible member still takes part.
+ * An invisible member still shows to their own room, which the mesh shows them to anyway.
+ */
+export const appearsOnline = (p: SpacePresence, currentRoomId: string | null): boolean =>
+  p.leftAt === undefined && (p.peer.status !== 'invisible' || (currentRoomId !== null && p.roomId === currentRoomId));
 
 export interface PresenceMember {
   id: string;

@@ -17,9 +17,10 @@ import {
   type WhisperPeer,
 } from './chatCrypto';
 import { readCurrentRoom } from './currentRoom';
-import { readPresence, subscribePresence } from './presence';
+import { appearsOnline, readPresence, subscribePresence } from './presence';
 import { onSettingChange, readSetting, store } from './settings';
 import { readSpace } from './spaceRecord';
+import { threadKey } from './whisper';
 import { showToast } from './toasts';
 
 /**
@@ -157,10 +158,19 @@ export function receiveWhisper(msg: Whisper, deliver: (body: ChatBody) => void):
   const spaceId = readSetting('activeSpaceId');
   openInOrder(openIncoming(msg, spaceId), (result) => {
     if (readSetting('activeSpaceId') !== spaceId) return;
-    if (typeof result === 'string') report(spaceId, result);
-    else deliver(result);
+    if (typeof result === 'string') return report(spaceId, result);
+    const revealedKey = `${threadKey([msg.userId, ...msg.to], store.getUserId())}\n${msg.from}`;
+    if (!revealed.has(revealedKey)) {
+      revealed.add(revealedKey);
+      bump();
+    }
+    deliver(result);
   });
 }
+
+// Thread key + session id of each whisper sender: an invisible sender stays answerable in that
+// thread until that session ends, and a new session id closes it without any expiry.
+const revealed = new Set<string>();
 
 export type WhisperUnreachable = 'Offline' | 'Chat is off' | 'You need the current invite code' | 'Needs the current invite code';
 
@@ -185,6 +195,7 @@ function scanKeys(): void {
   if (scanned.spacePresence === spacePresence && scanned.pair === pair) return;
   const pairChanged = scanned.pair !== pair;
   scanned = { spacePresence, pair };
+  if (pairChanged) revealed.clear();
   const wanted = new Set<string>();
   if (spaceId && spaceKey) {
     for (const { peer } of spacePresence) {
@@ -220,9 +231,14 @@ export function useWhisperReachVersion(): number {
   );
 }
 
-/** A whisper reaches a member who is online with Chat on and a whisper key that verifies under our Space key; one still being checked is not yet reachable. */
-export function whisperReach(userId: string): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
-  const online = readPresence().spacePresence.filter((p) => p.peer.userId === userId && p.leftAt === undefined);
+/**
+ * A whisper reaches a member who is online with Chat on and a whisper key that verifies under our Space key; one still being checked is not yet reachable.
+ * Inside `thread`, an invisible member counts as online once their current session has whispered there.
+ */
+export function whisperReach(userId: string, thread?: string | null): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
+  const online = readPresence().spacePresence.filter(
+    (p) => p.peer.userId === userId && (appearsOnline(p, readCurrentRoom()) || (p.leftAt === undefined && !!thread && revealed.has(`${thread}\n${p.peer.id}`))),
+  );
   if (online.length === 0) return { reachable: false, reason: 'Offline' };
   const chatOn = online.filter((p) => !p.peer.whispersOff);
   if (chatOn.length === 0) return { reachable: false, reason: 'Chat is off' };
@@ -248,9 +264,10 @@ export function sendWhisper(
   const spaceId = readSetting('activeSpaceId');
   const spaceKey = readSpace(spaceId)?.spaceKey;
   if (!spaceId || !spaceKey) return null;
-  const undelivered = to.filter((userId) => !whisperReach(userId).reachable);
-  if (undelivered.length === to.length) return null;
   const userId = store.getUserId();
+  const thread = threadKey(to, userId);
+  const undelivered = to.filter((member) => !whisperReach(member, thread).reachable);
+  if (undelivered.length === to.length) return null;
   const sessions = readPresence().spacePresence.filter((p) => p.leftAt === undefined && !p.peer.whispersOff && to.includes(p.peer.userId));
   openInOrder(
     (async () => {

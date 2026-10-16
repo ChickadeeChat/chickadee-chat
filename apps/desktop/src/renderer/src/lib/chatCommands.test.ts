@@ -68,19 +68,20 @@ beforeEach(() => {
 
 describe('the command list', () => {
   it('lists every command for a bare slash, minus the capabilities that are absent', () => {
-    expect(keys('/')).toEqual(['w', 'r', 'me', 'roll', 'clear', 'sb', 'react', 'away', 'dnd', 'online', 'status']);
-    expect(keys('/', ctxOf(none))).toEqual(['me', 'roll', 'clear', 'away', 'dnd', 'online', 'status']);
+    expect(keys('/')).toEqual(['w', 'r', 'me', 'roll', 'clear', 'sb', 'react', 'away', 'dnd', 'invisible', 'online', 'status']);
+    expect(keys('/', ctxOf(none))).toEqual(['me', 'roll', 'clear', 'away', 'dnd', 'invisible', 'online', 'status']);
     expect(labels('/m')).toEqual(['/me']);
   });
 
   it('lists sb only with a soundboard and react only with react', () => {
-    expect(keys('/', ctxOf({ ...none, whisper: {} }))).toEqual(['w', 'r', 'me', 'roll', 'clear', 'away', 'dnd', 'online', 'status']);
+    expect(keys('/', ctxOf({ ...none, whisper: {} }))).toEqual(['w', 'r', 'me', 'roll', 'clear', 'away', 'dnd', 'invisible', 'online', 'status']);
     expect(keys('/s', ctxOf({ ...none, soundboard: true }))).toEqual(['sb', 'status']);
     expect(keys('/sb', ctxOf(none))).toBeNull();
     expect(keys('/re', ctxOf({ ...none, react: true }))).toEqual(['react']);
     expect(keys('/re', ctxOf(none))).toBeNull();
     expect(keys('/d', ctxOf(none))).toEqual(['dnd']);
     expect(keys('/o', ctxOf(none))).toEqual(['online']);
+    expect(keys('/i', ctxOf(none))).toEqual(['invisible']);
   });
 
   it('prefix-matches the partial name, case-insensitively', () => {

@@ -5,6 +5,7 @@ import {
   audienceFor,
   authorizeGrant,
   authorizeRequester,
+  browsableUserIds,
   noticeTargets,
   shareHost,
   shareLabel,
@@ -112,6 +113,15 @@ describe('noticeTargets', () => {
     expect(noticeTargets([presence('s1', 'u1')], 'me', viewers).key).not.toBe(
       noticeTargets([presence('s9', 'u1')], 'me', viewers).key,
     );
+  });
+});
+
+describe('browsableUserIds', () => {
+  it('leaves out an invisible host outside our room, who appears offline', () => {
+    const invisible = { peer: { id: 's2', userId: 'u2', status: 'invisible', sharedFolder: true } as Peer, roomId: 'r1' } as SpacePresence;
+    const shown = { peer: { id: 's1', userId: 'u1', status: 'online', sharedFolder: true } as Peer, roomId: null } as SpacePresence;
+    expect([...browsableUserIds([shown, invisible], 'me', new Set(['s2']), false, null)]).toEqual(['u1']);
+    expect([...browsableUserIds([shown, invisible], 'me', new Set(['s2']), false, 'r1')]).toEqual(['u1', 'u2']);
   });
 });
 
