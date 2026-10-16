@@ -1198,27 +1198,54 @@
 }
 
 
+/* The gap around the dot is masked out of the avatar, not a ring in one colour,
+   because the avatar sits on cards, hover veils and the control bar. */
+.friend-row__avatar-wrap {
+  --dot: 12px;
+  --dot-gap: 3px;
+  --dot-inset: -1px;
+  --dot-cut: radial-gradient(closest-side, #000 94%, transparent);
+}
+
+.friend-row__avatar-wrap--away {
+  --dot-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='1.6' y='1.6' width='16.8' height='16.8' rx='5.7' transform='rotate(45 10 10)'/%3E%3C/svg%3E");
+}
+
+.friend-row__avatar-wrap--dnd {
+  --dot-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect width='18' height='18' rx='6'/%3E%3C/svg%3E");
+}
+
+.avatar--sm,
+.avatar--sm~.presence-dot {
+  --dot: 8px;
+  --dot-gap: 2.5px;
+  --dot-inset: -0.5px;
+}
+
+.avatar--md,
+.avatar--md~.presence-dot {
+  --dot: 10px;
+  --dot-inset: 0px;
+}
+
+.friend-row__avatar-wrap>.avatar {
+  --cut: calc(var(--dot) + 2 * var(--dot-gap));
+  mask: linear-gradient(#000 0 0),
+    var(--dot-cut) right calc(var(--dot-inset) + (var(--dot) - var(--cut)) / 2) bottom calc(var(--dot-inset) + (var(--dot) - var(--cut)) / 2) / var(--cut) var(--cut) no-repeat;
+  mask-composite: exclude;
+}
+
+/* The diamond's cut-out tips overrun the shared box, so its box (viewBox 20, not 18) is 10/9 larger. */
+.friend-row__avatar-wrap--away>.avatar {
+  --cut: calc((var(--dot) + 2 * var(--dot-gap)) * 10 / 9);
+}
+
 .friend-row__avatar-wrap .presence-dot {
   position: absolute;
-  bottom: -2px;
-  right: -2px;
-  border: 2px solid var(--panel);
-}
-
-.avatar--sm~.presence-dot {
-  width: 8px;
-  height: 8px;
-  bottom: -1px;
-  right: -1px;
-  border-width: 1.5px;
-}
-
-.avatar--md~.presence-dot {
-  width: 10px;
-  height: 10px;
-  bottom: -1px;
-  right: -1px;
-  border-width: 2px;
+  bottom: var(--dot-inset);
+  right: var(--dot-inset);
+  width: var(--dot);
+  height: var(--dot);
 }
 
 .friend-row__meta {
@@ -1383,7 +1410,6 @@
   height: 12px;
   border-radius: 50%;
   flex-shrink: 0;
-  box-sizing: content-box;
 }
 
 .presence-dot--online {
@@ -1391,8 +1417,11 @@
 }
 
 
+/* scale(0.9) gives the diamond the circle's area; any smaller and it reads smaller than its neighbours */
 .presence-dot--away {
   background: var(--away);
+  border-radius: 25%;
+  transform: rotate(45deg) scale(0.9);
 }
 
 .presence-dot--offline {
@@ -1401,6 +1430,7 @@
 
 .presence-dot--dnd {
   background: var(--red);
+  border-radius: 25%;
 }
 
 

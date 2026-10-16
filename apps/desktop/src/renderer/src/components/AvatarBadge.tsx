@@ -18,7 +18,7 @@ export function AvatarBadge({
   size?: 'sm' | 'md' | 'lg';
 }): React.JSX.Element {
   return (
-    <div className="friend-row__avatar-wrap">
+    <div className={`friend-row__avatar-wrap friend-row__avatar-wrap--${status}`}>
       <Avatar name={name} color={color} avatarUrl={avatarUrl} size={size} alt={name} />
       <span className={`presence-dot presence-dot--${status}`} />
     </div>
