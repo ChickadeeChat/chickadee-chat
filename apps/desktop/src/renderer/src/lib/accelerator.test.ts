@@ -11,7 +11,7 @@ interface Mods {
 }
 
 /**
- * toAccelerator reads `code` and the four modifier flags — never `key`. Tests
+ * toAccelerator reads `code` and the four modifier flags, never `key`. Tests
  * that care about the code-vs-key distinction pass a deliberately conflicting
  * `key` to prove which one is actually consulted.
  */
@@ -63,7 +63,7 @@ describe('toAccelerator base keys', () => {
     expect(acc('PageUp')).toBe('PageUp');
     expect(acc('PageDown')).toBe('PageDown');
     expect(acc('CapsLock')).toBe('CapsLock');
-    // Numpad codes are physical, so they bind with NumLock in either state —
+    // Numpad codes are physical, so they bind with NumLock in either state,
     // and pass straight through to UiohookKey.Numpad* / input.code unchanged.
     expect(acc('Numpad1')).toBe('Numpad1');
     expect(acc('Numpad0')).toBe('Numpad0');
@@ -100,14 +100,14 @@ describe('toAccelerator modifiers', () => {
     expect(acc('KeyG', { altKey: true })).toBe('Alt+G');
     expect(acc('KeyM', { ctrlKey: true })).toBe('Ctrl+M');
     // Order is fixed regardless of which flags are set, so one physical combo
-    // only ever produces one string — bindings are compared as plain strings.
+    // only ever produces one string: bindings are compared as plain strings.
     expect(acc('KeyG', { shiftKey: true, ctrlKey: true, altKey: true })).toBe('Ctrl+Alt+Shift+G');
     expect(acc('KeyG', { altKey: true, shiftKey: true })).toBe('Alt+Shift+G');
   });
 
   it('captures Shift+digit, which reading e.key would make impossible', () => {
     // On a US layout Shift+2 arrives as key '@', which matches no single-key
-    // pattern — the capture would sit at "Press a key" forever.
+    // pattern: the capture would sit at "Press a key" forever.
     expect(acc('Digit2', { shiftKey: true }, '@')).toBe('Shift+2');
     expect(acc('Digit7', { shiftKey: true }, '&')).toBe('Shift+7');
   });

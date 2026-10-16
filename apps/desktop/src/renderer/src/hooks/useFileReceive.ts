@@ -25,7 +25,7 @@ export interface FileReceive {
   declineIncoming: () => void;
   /** Route a fresh offer: declined if "Who can send me files" refuses it, else trusted senders skip the prompt. */
   receiveOffer: (offer: IncomingOffer) => void;
-  /** True when this id is already queued — the dispatch's duplicate guard. */
+  /** True when this id is already queued: the dispatch's duplicate guard. */
   isKnownOffer: (id: string) => boolean;
   /** Consume the sender's cancel for a still-queued offer. False = not ours. */
   handleSenderCancel: (id: string, from: PeerId) => boolean;
@@ -157,7 +157,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       }
       startReceive(offer, bridge);
       // A background action the user never clicked, so the toast is the only
-      // sign it began — but only while the progress card can't be seen.
+      // sign it began, but only while the progress card can't be seen.
       if (!windowFocusedRef.current) {
         notify(
           'transfer',
@@ -183,7 +183,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       const claim = bridge ? await claimFor(bridge, offer, true) : 'refused';
       if (cancelledWhileDecidingRef.current.delete(id)) {
         // Sender gave up while our dialog was open; the offer is already out
-        // of the queue — drop whatever authorization we just acquired.
+        // of the queue: drop whatever authorization we just acquired.
         if (bridge && claim === 'ok') releaseDestination(bridge, id, !offer.files);
       } else if (bridge && claim === 'ok') {
         startReceive(offer, bridge);

@@ -2,14 +2,14 @@ appId: com.chickadee.chat
 productName: Chickadee Chat
 # In this npm-workspaces monorepo, electron is hoisted to the repo-root
 # node_modules, so electron-builder can't auto-detect the installed version from
-# apps/desktop. Pin it explicitly — keep in sync with devDependencies.electron.
+# apps/desktop. Pin it explicitly: keep in sync with devDependencies.electron.
 electronVersion: 44.5.1
 directories:
   output: release
-# electron-updater (NSIS-installed builds only — see main/autoUpdate.ts) reads
+# electron-updater (NSIS-installed builds only, see main/autoUpdate.ts) reads
 # this to find updates. `generic` has no publisher in electron-builder
 # (PublishManager.createPublisher returns null for it, and scheduleUpload
-# short-circuits before that), so building never uploads anything — it only
+# short-circuits before that), so building never uploads anything: it only
 # writes latest.yml and bakes this block into the app's app-update.yml.
 # scripts/publish-r2.mjs is what puts the artifacts on R2.
 publish:
@@ -21,7 +21,7 @@ publish:
   # electron-updater assumes multi-range support for every generic URL except a
   # literal s3.amazonaws.com one (providerFactory.isUrlProbablySupportMultiRange
   # Requests), while hardcoding it OFF for every object-storage-backed provider
-  # it ships — s3, spaces, github, gitlab, bitbucket, keygen. R2 behind
+  # it ships: s3, spaces, github, gitlab, bitbucket, keygen. R2 behind
   # Cloudflare's CDN is that same class of host. Left on, a differential update
   # logs "Cannot download differentially" and silently re-pulls the whole
   # ~130 MB installer: a slow update rather than a broken one, which is exactly
@@ -29,11 +29,11 @@ publish:
   useMultipleRangeRequest: false
 releaseInfo:
   # The CHANGELOG.md section for this version, written by
-  # scripts/release-notes.mjs (root predist) — this is what the in-app
+  # scripts/release-notes.mjs (root predist): this is what the in-app
   # update prompt renders. Explicit, and top-level rather than under win:,
   # because latest.yml reads platformSpecificBuildOptions.releaseInfo ||
   # config.releaseInfo and, with no explicit file, searches only
-  # buildResourcesDir (apps/desktop/build/) — which the root .gitignore ignores,
+  # buildResourcesDir (apps/desktop/build/), which the root .gitignore ignores,
   # the same trap documented for installer.nsh.
   releaseNotesFile: release-notes.md
 files:
@@ -42,7 +42,7 @@ files:
 asar: true
 # uiohook-napi ships a native .node binary that can't be loaded from inside the
 # asar archive, so unpack it to the filesystem. ffmpeg-static ships a prebuilt
-# ffmpeg.exe for the same reason — you can't spawn an executable from inside asar.
+# ffmpeg.exe for the same reason: you can't spawn an executable from inside asar.
 # @chickadee/process-loopback (per-app screen-share audio capture) is the same
 # deal: its prebuilt .node binary (packages/process-loopback/prebuilds/) can't
 # load from inside asar either.
@@ -53,7 +53,7 @@ asarUnpack:
 # uiohook-napi is N-API (ABI-stable) and ships a prebuilt binary that works under
 # Electron, so skip the native rebuild (which would need a C++ toolchain).
 # @chickadee/process-loopback is also N-API with its own prebuildify prebuild
-# (see packages/process-loopback/package.json) — same reasoning applies.
+# (see packages/process-loopback/package.json): same reasoning applies.
 npmRebuild: false
 win:
   target:
@@ -74,7 +74,7 @@ nsis:
   # Adds the uninstaller's "Also delete my personal data" page (opt-in, default
   # off). Pointed at explicitly rather than relying on electron-builder's
   # <buildResources>/installer.nsh auto-discovery, because buildResources here
-  # would be apps/desktop/build/ and the root .gitignore ignores `build/` — the
+  # would be apps/desktop/build/ and the root .gitignore ignores `build/`: the
   # script would vanish in CI with no error. An explicit path throws
   # InvalidConfigurationError if it goes missing. deleteAppDataOnUninstall is
   # deliberately NOT set: the page makes it the user's call, not the build's.

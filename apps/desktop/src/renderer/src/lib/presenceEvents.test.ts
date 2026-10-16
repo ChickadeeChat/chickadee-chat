@@ -49,7 +49,7 @@ describe('diffMembers', () => {
   });
 
   it('reports an equal-size swap as both a join and a leave', () => {
-    // The old count-based cue was silent here — one in, one out looked like no
+    // The old count-based cue was silent here: one in, one out looked like no
     // change at all.
     const d = diffMembers(new Set(['a']), new Set(['b']));
     expect(d.joined).toEqual(['b']);

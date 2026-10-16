@@ -18,7 +18,7 @@ export interface SoundboardPlaybackArgs {
   blocked: boolean;
   /** The room's soundboard is off: the one block Stop obeys, matching the server, which drops a stop there. */
   roomOff: boolean;
-  /** Custom clips specifically — when false, inbound `source: 'custom'` triggers are dropped; presets are unaffected. */
+  /** Custom clips specifically: when false, inbound `source: 'custom'` triggers are dropped; presets are unaffected. */
   customEnabled: boolean;
   /**
    * This device's own active clips. The room roster excludes self, so without
@@ -36,14 +36,14 @@ export interface SoundboardPlayback {
   /** Silences every clip playing in the room, for everyone, then tells the room. */
   stopAll: () => void;
   /**
-   * Every rest the gates START, as `(key, untilMs)` — `BOARD_REST` for the
+   * Every rest the gates START, as `(key, untilMs)`: `BOARD_REST` for the
    * bucket, `STOP_REST` for our Stop, a `clipRef` for the repeat gate.
    *
    * PUSHED rather than returned from `triggerClip`, because the caller is not
    * the only thing that consumes a gate: a hotkey, a MIDI pad and an INBOUND
    * peer trigger all spend the same buckets, and the repeat map is deliberately
    * shared with peers. A panel inferring rests from its own clicks therefore
-   * showed tiles as ready that the gate would refuse — worst in exactly the busy
+   * showed tiles as ready that the gate would refuse: worst in exactly the busy
    * room the greyout is for. Subscribing is also what keeps this out of App
    * state, so a trigger still costs no render above the panel.
    */
@@ -94,7 +94,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   );
 
   // Decoded clips are the soundboard's largest runtime cost, and the cache is
-  // module-level — without this it holds megabytes for a feature the user has
+  // module-level: without this it holds megabytes for a feature the user has
   // switched off, until the app closes.
   useEffect(() => {
     if (!enabled) clearDecodedCache();
@@ -102,7 +102,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
 
   // "Clear synced sounds" deletes peer clips from disk; a retained buffer would
   // otherwise keep a cleared clip playable. Deliberately drops own and preset
-  // buffers too — strictly safer than being selective, and they re-decode on
+  // buffers too: strictly safer than being selective, and they re-decode on
   // demand. useSoundboardSync subscribes to this same channel independently for
   // its own hash sets; two listeners on one channel is fine.
   useEffect(() => {
@@ -128,7 +128,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
       void playClip(clipId, source).then((played) => {
         // Sync is a background pull, so a peer can fire a clip before this
         // device holds it. Hold the press for its bytes rather than dropping
-        // it — the note has already spawned, so silence here reads as broken.
+        // it: the note has already spawned, so silence here reads as broken.
         // Unless a stop landed meanwhile: it silenced this press too.
         if (!played && source === 'custom' && stopCount() === stops) gate.hold(clipId, from, fromUserId, Date.now());
       });
@@ -154,7 +154,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
       void playClip(clipId, source);
       noteRecentClip(clipRef(source, clipId));
       // The server never echoes a trigger back to its sender, so this is the
-      // only self path — and the only confirmation a hotkey or MIDI pad gets,
+      // only self path, and the only confirmation a hotkey or MIDI pad gets,
       // neither of which has a panel tile to grey out.
       spawn(pickNoteGlyph(Math.random()), 'self', 'note', selfColor);
       send({ type: 'soundboard-trigger', source, clipId });

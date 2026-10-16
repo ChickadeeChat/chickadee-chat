@@ -4,7 +4,7 @@ import { MAX_SOUNDBOARD_FETCH_HASHES } from '@chickadee/shared';
 
 /**
  * Max simultaneous send links a possessor keeps open, across EVERY requester at
- * once — not per fetch-request, which multiplied by the room: peers joining
+ * once, not per fetch-request, which multiplied by the room: peers joining
  * together each send their own request, so a possessor opened this many uploads
  * per newcomer on the one uplink already carrying its voice.
  *
@@ -17,7 +17,7 @@ export const SOUNDBOARD_FETCH_CONCURRENCY = 3;
 /**
  * Anti-nonsense bound on the possessor's backlog, in queued REQUESTS. Past it a
  * request is declined outright rather than queued, which the requester settles
- * immediately and retries after a backoff — far better than a place in a queue
+ * immediately and retries after a backoff: far better than a place in a queue
  * so long that its 90s watchdog fires first, which is silent and looks broken.
  * Comfortably above the 7 an 8-cap room can produce, so only a peer spamming
  * requests reaches it.
@@ -26,15 +26,15 @@ export const SOUNDBOARD_MAX_QUEUED_SERVES = 16;
 
 export interface MissingClipPeer {
   id: string;
-  /** Stable identity — what the fetch budget is keyed on (see SYNC_BYTE_BUDGET_PER_PEER). */
+  /** Stable identity, what the fetch budget is keyed on (see SYNC_BYTE_BUDGET_PER_PEER). */
   userId: string;
   soundboardClips: { hash: string; sizeBytes: number }[];
 }
 
 export interface PlannedFetch {
-  /** Session id — what the request is addressed to. */
+  /** Session id, what the request is addressed to. */
   toPeerId: string;
-  /** Stable identity of the same peer — what the caller charges the budget against. */
+  /** Stable identity of the same peer, what the caller charges the budget against. */
   toUserId: string;
   clips: { hash: string; sizeBytes: number }[];
 }
@@ -48,7 +48,7 @@ export interface PlannedFetch {
  * BYTES over a rolling window, not a count per session, because a count bounded
  * the wrong quantity. The old 128-clip ceiling was ~5 group swaps for a user
  * who organizes in banks of 25 and switches between them, after which every peer
- * silently stopped fetching from them until restart — while a peer sharing 128
+ * silently stopped fetching from them until restart, while a peer sharing 128
  * clips of legitimate audio was never the threat. What needs bounding is what a
  * peer can COST, which is bytes; a window then lets an honest heavy user keep
  * working instead of hitting a wall that never lifts.
@@ -80,7 +80,7 @@ export function canFetchMoreFrom(
   return spent.bytes < max;
 }
 
-/** Charged when a fetch is QUEUED — queuing has already committed to pulling those bytes. */
+/** Charged when a fetch is QUEUED: queuing has already committed to pulling those bytes. */
 export function chargeSyncBudget(
   budget: Map<string, PeerByteBudget>,
   userId: string,
@@ -98,7 +98,7 @@ export function chargeSyncBudget(
 /**
  * A hash this many failures deep is abandoned for the session. Load-bearing
  * rather than tidy: retrying a dead request at all (which the planner now does)
- * means a possessor that can never serve — an old build, a broken cache — would
+ * means a possessor that can never serve (an old build, a broken cache) would
  * otherwise be asked again for as long as it stays in the room.
  */
 export const MAX_FETCH_ATTEMPTS = 3;
@@ -110,20 +110,20 @@ export const FETCH_RETRY_DELAY_MS = 15_000;
 export interface FetchPlanContext {
   /** Byte ledger by userId. A peer over budget is skipped ENTIRELY, never capped. */
   budget?: ReadonlyMap<string, PeerByteBudget>;
-  /** Failures per hash so far — at MAX_FETCH_ATTEMPTS the hash is abandoned. */
+  /** Failures per hash so far: at MAX_FETCH_ATTEMPTS the hash is abandoned. */
   attempts?: ReadonlyMap<string, number>;
   now?: number;
   maxHashesPerRequest?: number;
 }
 
 /**
- * Exactly one possessor per hash — the FIRST peer advertising it — so a hash is
+ * Exactly one possessor per hash, the FIRST peer advertising it, so a hash is
  * never requested from two peers at once.
  *
  * A peer over budget is skipped ENTIRELY rather than capped, so its hashes fall
  * through to the next peer advertising them: an abusive peer can't deny a
  * legitimate one the chance to serve the same clip. The attempt cap is per HASH
- * rather than per (hash, peer) for the opposite reason — it bounds total work on
+ * rather than per (hash, peer) for the opposite reason: it bounds total work on
  * a clip nobody can serve, which is the case it exists for.
  */
 export function planMissingClipFetches(
@@ -187,7 +187,7 @@ export const SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS = 90_000;
  * The dependency the planning effect must key on INSTEAD of the `peers` array.
  * `applyPresenceUpdate` rebuilds that array on every presence message and
  * `speaking-state` fires on every VAD edge, so keyed on identity the effect
- * re-runs constantly — and since it arms a timer its own cleanup clears, it
+ * re-runs constantly, and since it arms a timer its own cleanup clears, it
  * would only fire after 1.5s of total silence from everybody. Sync therefore
  * starved in exactly the busy room the feature is for.
  *

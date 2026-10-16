@@ -54,7 +54,7 @@ export function KeybindRow({
       onChange(capture.accelerator);
       stopCapturing();
     } else if (capture.status === 'blocked') {
-      // Stay in capture mode — the user still needs to pick something.
+      // Stay in capture mode: the user still needs to pick something.
       setBlocked(capture.reason);
       clearBlocked.arm(BLOCKED_NOTICE_MS);
     }

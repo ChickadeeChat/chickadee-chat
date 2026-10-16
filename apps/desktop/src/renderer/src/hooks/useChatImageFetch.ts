@@ -19,7 +19,7 @@ export interface ChatImageFetchInputs {
 export interface ChatImageFetch {
   /** Note an image that just ARRIVED live; queues it when the mode is 'auto'. */
   queueFromMessage: (image: ChatImageMeta, fromUserId: string) => void;
-  /** Explicit user request — the click-to-load path and the retry. Queues regardless of mode. */
+  /** Explicit user request: the click-to-load path and the retry. Queues regardless of mode. */
   loadImage: (image: ChatImageMeta, fromUserId: string) => void;
   /** Probe the cache for images already on disk (restored history, or a mode change). */
   probe: (images: readonly ChatImageMeta[]) => void;
@@ -47,14 +47,14 @@ export function createChatImageFetch(
   changed: () => void,
 ): ChatImageFetch {
   const cached = new Set<string>();
-  /** Queued or in flight — the `loading` state, and what stops a hash being planned twice. */
+  /** Queued or in flight: the `loading` state, and what stops a hash being planned twice. */
   const requested = new Set<string>();
   /** Settled with no bytes. Retryable by hand; never re-planned automatically. */
   const failed = new Set<string>();
   const probed = new Set<string>();
   /** Images pulled from each sender this session, keyed on the STABLE userId. */
   const fetchedByPeer = new Map<string, number>();
-  /** Waiting for the next drain — coalesces a burst of messages into one request. */
+  /** Waiting for the next drain: coalesces a burst of messages into one request. */
   let pending: PendingImage[] = [];
   let drainTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -67,8 +67,8 @@ export function createChatImageFetch(
     changed();
   };
 
-  // Never retried automatically — the same fire-and-forget posture as chat
-  // itself — but `unavailable` offers a retry button.
+  // Never retried automatically: the same fire-and-forget posture as chat
+  // itself, but `unavailable` offers a retry button.
   const missed = (hash: string): void => {
     if (cached.has(hash)) return;
     requested.delete(hash);
@@ -124,7 +124,7 @@ export function createChatImageFetch(
     loadImage: enqueue,
     /**
      * One batched cache probe per set of hashes never seen before. This is what
-     * makes a RESTORED message whose bytes are still on disk render immediately —
+     * makes a RESTORED message whose bytes are still on disk render immediately:
      * restored images are deliberately never auto-queued (silently re-pulling 200
      * of them on every room entry is exactly what the TTL exists to avoid), so a
      * probe is the only thing that can resolve them.
@@ -149,7 +149,7 @@ export function createChatImageFetch(
       if (failed.has(hash)) return 'unavailable';
       // Never attempted: manual mode, restored history (deliberately not re-pulled),
       // or a cache the user just cleared. None of those are failures, so they offer
-      // to load rather than reporting an error the reader cannot act on — clearing
+      // to load rather than reporting an error the reader cannot act on: clearing
       // the cache is a deliberate act, and "unavailable, retry" reads as a fault.
       return 'manual';
     },

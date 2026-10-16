@@ -48,7 +48,7 @@ describe('normalizePositionColors', () => {
     expect(normalizePositionColors(['#111111', '#222222', '#333333'], 2)).toEqual(['#111111', '#222222']);
   });
 
-  // A malformed entry must cost its own position and nothing else — these end up in a
+  // A malformed entry must cost its own position and nothing else: these end up in a
   // `style` attribute and on the wire, so shifting would mis-colour every tile after it.
   it('collapses malformed entries to uncoloured without shifting the rest', () => {
     expect(normalizePositionColors(['#ff6700', 'red', '#fff', 42, null, '#14a38f'], 6)).toEqual([

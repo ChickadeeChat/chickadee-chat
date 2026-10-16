@@ -1,5 +1,5 @@
 // Generates the Windows app icon (resources/icon.ico) and a 512px PNG from the
-// Chickadee logo SVG. Run rarely — the outputs are committed so the normal
+// Chickadee logo SVG. Run rarely: the outputs are committed so the normal
 // build never depends on this script.
 //
 //   npm run icons   (from apps/desktop)   or   node scripts/generate-icons.mjs

@@ -7,7 +7,7 @@ import { type SoundboardIconName } from '@chickadee/shared';
  * an icon name, and the picker's plain substring match over ids finds nothing
  * for any of them.
  *
- * Deliberately partial — an id that already contains the obvious word needs no
+ * Deliberately partial: an id that already contains the obvious word needs no
  * entry, and a word already in the id is dead weight (`soundboardIconSearch`'s
  * test rejects both). One space-joined string per name rather than an array:
  * the whole value is one `includes` against the query, with no per-word loop.
@@ -317,7 +317,7 @@ const SOUNDBOARD_ICON_ALIASES: Partial<Record<SoundboardIconName, string>> = {
   'piggy-bank': 'savings money',
 };
 
-/** `query` must already be lowercased and trimmed — the picker does it once per keystroke. */
+/** `query` must already be lowercased and trimmed: the picker does it once per keystroke. */
 export function iconMatchesQuery(name: SoundboardIconName, query: string): boolean {
   return name.includes(query) || (SOUNDBOARD_ICON_ALIASES[name]?.includes(query) ?? false);
 }

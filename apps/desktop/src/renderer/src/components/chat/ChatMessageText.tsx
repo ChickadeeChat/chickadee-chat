@@ -15,7 +15,7 @@ interface ChatMessageTextProps {
 
 /**
  * Splice a search query's matches out of a run of text as <mark> elements.
- * Literal substring matching — the query is user input, never a regex.
+ * Literal substring matching: the query is user input, never a regex.
  */
 export function withHighlight(text: string, query: string, keyBase: string): React.ReactNode {
   if (!query) return text;
@@ -72,7 +72,7 @@ export const ChatMessageText = memo(function ChatMessageText({
           case 'link':
             return (
               // target=_blank routes through main's setWindowOpenHandler, which
-              // scheme-allowlists and hands off to the OS browser — the window
+              // scheme-allowlists and hands off to the OS browser: the window
               // itself never navigates.
               <a
                 key={key}

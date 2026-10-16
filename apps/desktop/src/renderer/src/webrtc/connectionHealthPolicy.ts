@@ -8,21 +8,21 @@
 // The one exception is a link that has never received (peer with no mic sender),
 // which `hasReceived` gates.
 
-/** Cadence of the health tick (getStats poll per link). Interval, never rAF —
+/** Cadence of the health tick (getStats poll per link). Interval, never rAF:
  * it must keep firing while minimized (backgroundThrottling:false covers it). */
 export const HEALTH_TICK_MS = 2_000;
 /** Zero packet advance for this long on a once-live link = silent stall. DTX
  * comfort noise is ~2.5 pkts/s, so 3 dead ticks is decisive. */
 export const STALL_AFTER_MS = 6_000;
 /** A link stuck in new/connecting this long never got its offer/answer through
- * (fire-and-forget relay) — relink instead of waiting forever. */
+ * (fire-and-forget relay): relink instead of waiting forever. */
 export const MESH_CONNECT_TIMEOUT_MS = 10_000;
 /** How long an ICE restart gets to prove itself (packets resuming) before we
  * escalate to a relink. Covers the offer/answer round + connectivity checks. */
 export const ICE_RESTART_VERIFY_MS = 8_000;
 /** How long a relink (fresh pc, negotiation from scratch) gets to recover. */
 export const RELINK_VERIFY_MS = 12_000;
-/** Grace on disconnected/failed before relinking — peerLink's own restartIce
+/** Grace on disconnected/failed before relinking: peerLink's own restartIce
  * already fired on entering those states; give it time to work first. */
 export const DEGRADED_RELINK_MS = 10_000;
 /** Relink attempts before giving up ('failed' pill; a room switch or the next
@@ -50,7 +50,7 @@ export interface LinkHealth {
    * relinks so stall recovery keeps demanding real packets, not just ICE). */
   hasReceived: boolean;
   /** First tick the pc was observed disconnected/failed/closed; null while
-   * healthy. Times the degraded grace (lastAdvanceAt can't — a never-received
+   * healthy. Times the degraded grace (lastAdvanceAt can't; a never-received
    * link would look "stalled since creation" and relink on the first blip). */
   degradedAt: number | null;
   createdAt: number;
@@ -104,7 +104,7 @@ export function sumInboundAudioPackets(entries: StatsEntry[]): number {
  * fresh pc both sides), or 'give-up'.
  *
  * A relink rebuilds the entry (`rebuiltHealth`), baseline and connect clock.
- * Recovery from ANY phase is packets advancing, whatever the state label — or,
+ * Recovery from ANY phase is packets advancing, whatever the state label, or,
  * for a link that has never received, reaching 'connected' at all.
  */
 export function evaluateHealth(
@@ -139,7 +139,7 @@ export function evaluateHealth(
   });
 
   // Recovery exits every phase, including 'failed' (spontaneous recovery).
-  // Packet advance alone is proof — connectionState can read 'connecting'
+  // Packet advance alone is proof: connectionState can read 'connecting'
   // mid-ICE-restart while media still flows on the old pair. A link that has
   // never received (no remote mic sender) proves itself by reaching
   // 'connected' at all.
@@ -153,7 +153,7 @@ export function evaluateHealth(
   switch (tracked.phase) {
     case 'ok': {
       // Never-established: the offer/answer was lost in the fire-and-forget
-      // relay and the pc will wait forever — rebuild the pair.
+      // relay and the pc will wait forever: rebuild the pair.
       if (
         (connectionState === 'new' || connectionState === 'connecting') &&
         !tracked.hasReceived &&

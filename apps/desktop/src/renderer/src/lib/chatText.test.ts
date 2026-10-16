@@ -4,7 +4,7 @@ import { isEmojiOnly, mentionsSelf, tokenizeMessage } from './chatText';
 const tok = (text: string, self = 'Alice'): ReturnType<typeof tokenizeMessage> =>
   tokenizeMessage(text, self);
 
-describe('tokenizeMessage — plain text', () => {
+describe('tokenizeMessage: plain text', () => {
   it('returns a single text token for plain text', () => {
     expect(tok('hello there')).toEqual([{ t: 'text', v: 'hello there' }]);
   });
@@ -21,7 +21,7 @@ describe('tokenizeMessage — plain text', () => {
   });
 });
 
-describe('tokenizeMessage — links', () => {
+describe('tokenizeMessage: links', () => {
   it('extracts an http(s) URL', () => {
     expect(tok('go to https://example.com/a now')).toEqual([
       { t: 'text', v: 'go to ' },
@@ -64,8 +64,8 @@ describe('tokenizeMessage — links', () => {
   });
 
   it('never emits a link token for a dangerous scheme', () => {
-    // These never reach main's setWindowOpenHandler allowlist — Chromium would
-    // handle them in-page — so rejecting them here is the only defense.
+    // These never reach main's setWindowOpenHandler allowlist: Chromium would
+    // handle them in-page, so rejecting them here is the only defense.
     for (const bad of [
       'javascript:alert(1)',
       'data:text/html,<script>x</script>',
@@ -81,7 +81,7 @@ describe('tokenizeMessage — links', () => {
   });
 });
 
-describe('tokenizeMessage — mentions', () => {
+describe('tokenizeMessage: mentions', () => {
   it('flags a mention of the local user', () => {
     expect(tok('hey @Alice look')).toEqual([
       { t: 'text', v: 'hey ' },
@@ -144,7 +144,7 @@ describe('tokenizeMessage — mentions', () => {
   });
 });
 
-describe('tokenizeMessage — code', () => {
+describe('tokenizeMessage: code', () => {
   it('extracts an inline code span', () => {
     expect(tok('run `npm test` now')).toEqual([
       { t: 'text', v: 'run ' },

@@ -66,7 +66,7 @@ function setup(focused = true) {
   return { send, result, rerender };
 }
 
-describe('useCustomStatus — sending both halves together', () => {
+describe('useCustomStatus: sending both halves together', () => {
   it('sends the enum AND the custom status on a presence change', () => {
     const { send, result } = setup();
     act(() => result.current.applyCustomStatus(STATUS, null));
@@ -111,7 +111,7 @@ const backup = (settings: object): unknown => ({
   settings,
 });
 
-describe('useCustomStatus — writes from outside the hook', () => {
+describe('useCustomStatus: writes from outside the hook', () => {
   it('Reset reaches the live status and the room, keeping the custom status it preserves', () => {
     const { send, result } = setup();
     act(() => result.current.applyCustomStatus(STATUS, null));
@@ -136,7 +136,7 @@ describe('useCustomStatus — writes from outside the hook', () => {
   });
 });
 
-describe('useCustomStatus — expiry auto-clear', () => {
+describe('useCustomStatus: expiry auto-clear', () => {
   it('clears immediately when the persisted deadline is already past', () => {
     const { send, result } = setup();
     act(() => result.current.applyCustomStatus(STATUS, Date.now() - 1));
@@ -181,7 +181,7 @@ describe('useCustomStatus — expiry auto-clear', () => {
     act(() => result.current.applyCustomStatus(STATUS, Date.now() + 60_000));
     expect(result.current.customStatus).toEqual(STATUS);
 
-    // Jump the clock WITHOUT running timers — what a suspended machine does.
+    // Jump the clock WITHOUT running timers, what a suspended machine does.
     vi.setSystemTime(Date.now() + 120_000);
     expect(result.current.customStatus).toEqual(STATUS);
 

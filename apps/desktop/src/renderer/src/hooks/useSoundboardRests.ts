@@ -14,7 +14,7 @@ export function useSoundboardRests(subscribeRests: ((listener: RestListener) => 
   // every tile; the repeat gate blocks one clip, so it greys one; STOP_REST greys
   // only the Stop button. All arrive
   // from the gates themselves (see subscribeRests), which is what makes a tile
-  // grey for exactly as long as pressing it would be refused — including rests
+  // grey for exactly as long as pressing it would be refused: including rests
   // this panel never saw start, from a hotkey, a MIDI pad or a peer.
   useEffect(
     () =>

@@ -1,6 +1,6 @@
 /**
  * Pure media-constraint helpers shared by the peer mesh: resolution presets and
- * the local mic-processing graph. No React, no module state — safe to import
+ * the local mic-processing graph. No React, no module state: safe to import
  * anywhere.
  */
 
@@ -30,7 +30,7 @@ export function buildMicAudioConstraints(
 /**
  * True when a getUserMedia rejection looks like it was caused by a specific
  * `deviceId` constraint pointing at a device that no longer exists (unplugged
- * headset, Windows default-device swap) rather than "no mic at all" —
+ * headset, Windows default-device swap) rather than "no mic at all":
  * `OverconstrainedError`/`NotFoundError` are worth one retry against the
  * system default device; anything else (e.g. `NotAllowedError` permission
  * denial, `NotReadableError` device genuinely busy) is not.

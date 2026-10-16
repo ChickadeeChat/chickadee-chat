@@ -49,7 +49,7 @@ describe('planImageIngest', () => {
       .toBe('passthrough');
   });
 
-  it('re-encodes a STATIC gif — there is no animation to preserve', () => {
+  it('re-encodes a STATIC gif: there is no animation to preserve', () => {
     expect(planImageIngest(input({ mime: 'image/gif', animated: false })).kind).toBe('reencode');
   });
 

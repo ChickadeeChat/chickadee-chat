@@ -28,7 +28,7 @@ afterEach(() => {
 const BASE = { active: true, deviceId: 'cam-1', resolution: '720p', framerate: '30' };
 
 describe('useCameraPreview', () => {
-  it('opens nothing while inactive — the LED must not light because a tab was opened', () => {
+  it('opens nothing while inactive: the LED must not light because a tab was opened', () => {
     renderHook(() => useCameraPreview({ ...BASE, active: false }));
     expect(getUserMedia).not.toHaveBeenCalled();
   });

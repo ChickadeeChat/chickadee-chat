@@ -5,7 +5,7 @@ import { nextFlowControl } from './fileTransferPolicy';
  * can't be blocked, so inbound chunks land here and a single-flight pump
  * drains them through awaited IPC writes; `nextFlowControl` decides when to
  * ask the sender to pause/resume so memory stays bounded when the disk is
- * slower than the network. No DOM/WebRTC/Electron types — the IO seam is
+ * slower than the network. No DOM/WebRTC/Electron types: the IO seam is
  * injected, which is what makes this unit-testable.
  */
 
@@ -23,7 +23,7 @@ export interface ReceiveQueueEvents {
   onFlowControl: (action: 'pause' | 'resume') => void;
   /** Cumulative bytes flushed to disk (fires per chunk; throttle upstream). */
   onProgress: (bytesWritten: number) => void;
-  /** All bytes written and the .part renamed — the transfer is truly complete. */
+  /** All bytes written and the .part renamed: the transfer is truly complete. */
   onComplete: () => void;
   /** Fatal failure (disk error, byte-count mismatch, protocol violation). */
   onError: (reason: string) => void;

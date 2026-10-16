@@ -8,7 +8,7 @@ import { buildVideoCaptureConstraints } from '../webrtc/mediaConstraints';
  * caller puts this behind an explicit button. Built with the SAME constraint
  * builder the mesh uses, so the preview shows the device and resolution that
  * will actually be sent. Every change of input and the unmount stop the tracks
- * — a leaked track keeps the LED on after the modal has closed.
+ * because a leaked track keeps the LED on after the modal has closed.
  */
 export function useCameraPreview(opts: {
   active: boolean;

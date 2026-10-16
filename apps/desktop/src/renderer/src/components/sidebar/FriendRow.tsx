@@ -11,7 +11,7 @@ import { openFolderBrowser } from '../../lib/folderBrowser';
 
 interface FriendRowProps {
   user: SpaceUser;
-  /** Just arrived in your room — briefly highlights the row. */
+  /** Just arrived in your room: briefly highlights the row. */
   arrived?: boolean;
   /** Start a P2P file transfer to this user (hover-revealed; hidden for offline users). */
   onSendFile?: (userId: string) => void;
@@ -46,7 +46,7 @@ function FriendRowImpl({
   const droppable = Boolean(onDropFiles) && u.status !== 'offline';
   const hasFiles = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');
   // An offline member keeps their last-known status (dimmed by --off): their
-  // client is gone, so its expiry can't fire — informative, not wrong.
+  // client is gone, so its expiry can't fire: informative, not wrong.
   const statusLine = formatStatusLine(u.statusEmoji, u.statusText);
   // Everything the mini rail hides, from inputs the memo comparator already covers.
   const roleLabel = role === 'owner' ? ' (Space Owner)' : role === 'moderator' ? ' (Room Moderator)' : '';
@@ -112,7 +112,7 @@ function FriendRowImpl({
             {role && <RoleStar role={role} />}
             {u.where ? <span className="friend-row__where">{u.where}</span> : null}
           </div>
-          {/* Second line, present only when this user actually has a status — the
+          {/* Second line, present only when this user actually has a status: the
               row is single-line otherwise, so nothing shifts for the common case. */}
           {statusLine && (
             <div className="friend-row__sub" title={statusLine}>
@@ -168,7 +168,7 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     a.avatarUrl === b.avatarUrl &&
     // Both halves of the custom status: omitting either means it silently never
     // repaints. They are flat strings on SpaceUser precisely so this stays a
-    // by-value compare — see the note on SpaceUser.statusEmoji.
+    // by-value compare: see the note on SpaceUser.statusEmoji.
     a.statusEmoji === b.statusEmoji &&
     a.statusText === b.statusText &&
     prev.arrived === next.arrived &&

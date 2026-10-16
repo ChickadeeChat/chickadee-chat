@@ -128,7 +128,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
     case 'peer-left': {
       // If the leaver held the stage, free it locally too (the server also
       // broadcasts spotlight-state null, but clearing here avoids a stuck theater
-      // if that message is missed). Same belt-and-suspenders for the moderator —
+      // if that message is missed). Same belt-and-suspenders for the moderator:
       // the server's moderator-state follow-up names the successor.
       const heldStage = state.spotlightHolderId === msg.peerId;
       return {

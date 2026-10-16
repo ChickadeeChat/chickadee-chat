@@ -9,7 +9,7 @@
 //
 // The moderation, governance, identity and space-name phases all exercise STICKY
 // server maps that are never cleared short of a process restart, so run this against a
-// freshly-started server — re-running it against an already-exercised one
+// freshly-started server: re-running it against an already-exercised one
 // produces unrelated false failures, not real regressions.
 import { WebSocket } from 'ws';
 
@@ -155,11 +155,11 @@ check('A receives C speaking-state(true)', a.events.some(fromCSpk));
 check('D receives C speaking-state(true)', d.events.some(fromCSpk));
 check('C does not receive its own speaking-state', !c.events.some((ev) => ev.type === 'speaking-state'));
 
-// Phase 2c: relink relay (mesh recovery) — directed, room-scoped like offer/answer.
+// Phase 2c: relink relay (mesh recovery), directed, room-scoped like offer/answer.
 a.ws.send(JSON.stringify({ type: 'relink', to: wc.selfId }));
 await wait(200);
 check('C receives A relink with from stamped', c.events.some((ev) => ev.type === 'relink' && ev.from === wa.selfId));
-check('relink is directed — D not sent it', !d.events.some((ev) => ev.type === 'relink'));
+check('relink is directed: D not sent it', !d.events.some((ev) => ev.type === 'relink'));
 
 // Unknown target = silent no-op (server neither crashes nor echoes anything back).
 a.ws.send(JSON.stringify({ type: 'relink', to: 'no-such-peer' }));
@@ -239,7 +239,7 @@ check('stage freed (spotlight-state null) when the holder disconnects', sg2.even
 sg2.ws.close();
 await wait(100);
 
-// Phase 6B: chat relay (ephemeral) — A sends, C/D receive, A is not echoed. A line
+// Phase 6B: chat relay (ephemeral): A sends, C/D receive, A is not echoed. A line
 // is an opaque box (sealed on the client): the server relays it byte-for-byte and
 // never reads what is inside, and a line without a mid or a box is dropped.
 const BOX = Buffer.alloc(60, 7).toString('base64');
@@ -282,7 +282,7 @@ a.ws.send(JSON.stringify({ type: 'chat', mid: 'm'.repeat(200), box: BOX }));
 await wait(200);
 check('over-long mid is clamped to MAX_CHAT_ID_LEN', c.events.some((ev) => ev.type === 'chat' && ev.mid === 'm'.repeat(64)));
 
-// A reaction is a floating particle, not a log entry — it carries no reply, image or box.
+// A reaction is a floating particle, not a log entry: it carries no reply, image or box.
 a.ws.send(JSON.stringify({ type: 'chat', text: '🎉', reaction: true, replyTo: 'ub:7', image: { hash: 'e'.repeat(64) }, box: BOX }));
 await wait(200);
 check(
@@ -291,7 +291,7 @@ check(
     ev.replyTo === undefined && ev.image === undefined && ev.box === undefined),
 );
 
-// TTS voice preference mirror — C sets a voice, A/D told, C not echoed.
+// TTS voice preference mirror: C sets a voice, A/D told, C not echoed.
 c.ws.send(JSON.stringify({ type: 'voice-state', voicePreference: 'uk-female' }));
 await wait(200);
 const cVoice = (ev) => ev.type === 'voice-state' && ev.from === wc.selfId && ev.voicePreference === 'uk-female';
@@ -299,7 +299,7 @@ check('A receives C voice-state', a.events.some(cVoice));
 check('D receives C voice-state', d.events.some(cVoice));
 check('C does not receive its own voice-state', !c.events.some((ev) => ev.type === 'voice-state'));
 
-// Presence status — the one space-wide mirror that broadcasts a DELTA
+// Presence status: the one space-wide mirror that broadcasts a DELTA
 // (space-peer-status) rather than the whole Peer via space-peer-update. Status
 // flips automatically when away, so carrying the full presence for it re-fanned
 // every member's avatar across the Space on a timer.
@@ -386,7 +386,7 @@ check(
 statusJoiner.ws.close();
 await wait(100);
 
-// Opt-in video sink mirror — C joins A (subscriptions:['uid-Alpha']) and stays
+// Opt-in video sink mirror: C joins A (subscriptions:['uid-Alpha']) and stays
 // undocked (wantsVideo:true); A/D told, C not echoed.
 c.ws.send(JSON.stringify({ type: 'sink-state', subscriptions: ['uid-Alpha'], wantsVideo: true }));
 await wait(200);
@@ -401,7 +401,7 @@ check('A receives C sink-state(subscriptions:[uid-Alpha], wantsVideo:true)', a.e
 check('D receives C sink-state(subscriptions:[uid-Alpha], wantsVideo:true)', d.events.some(cSink));
 check('C does not receive its own sink-state', !c.events.some((ev) => ev.type === 'sink-state'));
 
-// Accent color mirror — C sets a color, A/D told (space-wide), C not echoed.
+// Accent color mirror: C sets a color, A/D told (space-wide), C not echoed.
 c.ws.send(JSON.stringify({ type: 'accent-state', accentColor: '#8B5CF6' }));
 await wait(200);
 const cAccent = (ev) => ev.type === 'accent-state' && ev.from === wc.selfId && ev.accentColor === '#8b5cf6';
@@ -441,7 +441,7 @@ check(
 c.ws.send(JSON.stringify({ type: 'name-state', displayName: 'Charlie' }));
 await wait(200);
 
-// Soundboard manifest mirror — C advertises a custom-clip library, A/D told
+// Soundboard manifest mirror: C advertises a custom-clip library, A/D told
 // (room broadcast, like avatar/accent), C not echoed. One malformed entry
 // (bad hash) and one missing/empty `group` are dropped while the
 // well-formed one survives.
@@ -487,7 +487,7 @@ check(
 check('C does not receive its own space-peer-soundboard delta', !c.events.some(cSbDelta));
 
 // Clip ICONS ride the same manifest. An allowlisted name survives the relay
-// intact; an unrecognized one is STRIPPED while the clip itself survives —
+// intact; an unrecognized one is STRIPPED while the clip itself survives:
 // dropping a peer's sound over a cosmetic field would be absurd, and this is
 // exactly what a newer peer picking an icon we don't know looks like.
 const ICON_OK_HASH = '2'.repeat(64);
@@ -540,7 +540,7 @@ check(
 );
 
 // The active-clip cap is enforced live by the server, not just the unit-level
-// sanitizer — a compliant client never exceeds it, so this defends a
+// sanitizer: a compliant client never exceeds it, so this defends a
 // stale/malicious sender.
 //
 // Mirrors MAX_ACTIVE_SOUNDBOARD_CLIPS from @chickadee/shared. It can't be
@@ -562,7 +562,7 @@ check(
   a.events.some((ev) => cManifest(ev) && ev.clips.length === MAX_ACTIVE),
 );
 
-// Groups are local organization now — peers render one flat list per owner,
+// Groups are local organization now: peers render one flat list per owner,
 // so the server must NOT truncate by group. (It used to keep only 2.)
 const threeGroupClips = [
   { hash: 'a'.repeat(64), name: 'A1', durationMs: 100, sizeBytes: 100, group: 'A' },
@@ -572,11 +572,11 @@ const threeGroupClips = [
 c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: threeGroupClips }));
 await wait(200);
 check(
-  'server relays a manifest spanning 3 groups intact — no group axis',
+  'server relays a manifest spanning 3 groups intact, no group axis',
   a.events.some((ev) => cManifest(ev) && ev.clips.length === 3 && new Set(ev.clips.map((cl) => cl.group)).size === 3),
 );
 
-// Soundboard trigger relay — C triggers a preset, A/D told (room-only, like
+// Soundboard trigger relay: C triggers a preset, A/D told (room-only, like
 // chat), C not echoed. An invalid source is silently dropped (no broadcast).
 c.ws.send(JSON.stringify({ type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' }));
 await wait(200);
@@ -604,7 +604,7 @@ check('A receives C soundboard-stop', a.events.some(cStop));
 check('D receives C soundboard-stop', d.events.some(cStop));
 check('C does not receive its own soundboard-stop', !c.events.some((ev) => ev.type === 'soundboard-stop'));
 
-// The join message itself seeds soundboardClips (like avatarDataUrl) — a peer
+// The join message itself seeds soundboardClips (like avatarDataUrl): a peer
 // who already had a library before connecting shows it correctly to the next joiner.
 const foxtrot = client('Foxtrot', {
   userId: 'uid-foxtrot',
@@ -698,7 +698,7 @@ check('join without spaceId is rejected (no reply)', noSpaceReplied === false);
 noSpace.close();
 
 // Phase 7: Space Owner (first-claim-wins) + Space Banner (owner-gated, sanitized).
-// Uses a brand-new spaceId — spaceOwners/spaceBanners are never cleared (by design,
+// Uses a brand-new spaceId: spaceOwners/spaceBanners are never cleared (by design,
 // see apps/signaling/src/index.ts), so this assumes a freshly-started server, same
 // as the rest of this file.
 const OWNER_SPACE = 'owner-banner-space';
@@ -719,7 +719,7 @@ const aIsOwner = (ev) => ev.type === 'owner-state' && ev.spaceId === OWNER_SPACE
 check('OwnerA (self) receives owner-state confirming itself as owner', ownerA.events.some(aIsOwner));
 check('OwnerB receives owner-state naming OwnerA as owner', ownerB.events.some(aIsOwner));
 
-// A later claim by someone else is a no-op — first-claim-wins, no take-over.
+// A later claim by someone else is a no-op: first-claim-wins, no take-over.
 ownerB.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 check(
@@ -727,7 +727,7 @@ check(
   !ownerB.events.some((ev) => ev.type === 'owner-state' && ev.ownerId === 'uid-owner-b'),
 );
 
-// Non-owner set-banner is silently ignored — no banner-state broadcast at all.
+// Non-owner set-banner is silently ignored, no banner-state broadcast at all.
 const beforeBBanner = ownerA.events.length;
 ownerB.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: VALID_BANNER }));
 await wait(150);
@@ -736,7 +736,7 @@ check(
   !ownerA.events.slice(beforeBBanner).some((ev) => ev.type === 'banner-state'),
 );
 
-// Non-owner set-space-ui-accent is silently ignored — no space-ui-accent-state broadcast at all.
+// Non-owner set-space-ui-accent is silently ignored, no space-ui-accent-state broadcast at all.
 const beforeBAccent = ownerA.events.length;
 ownerB.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }));
 await wait(150);
@@ -788,7 +788,7 @@ check('mid-joiner welcome reflects the current banner', wOwnerC.bannerDataUrl ==
 check('mid-joiner welcome reflects the current uiAccentColor', wOwnerC.uiAccentColor === '#00ffff');
 
 // Regression guard: a same-space room-switch welcome must OMIT ownerId/bannerDataUrl/uiAccentColor
-// entirely (not send them as null) — absence means "no update," since these fields
+// entirely (not send them as null): absence means "no update," since these fields
 // are Space-scoped and must survive a room switch (unlike the room-scoped spotlight).
 ownerC.ws.send(JSON.stringify({ type: 'join-room', room: 'some-room' }));
 await wait(150);
@@ -806,7 +806,7 @@ await wait(100);
 
 // Regression guard: a joiner with no locally-cached banner (bannerDataUrl: null)
 // must not lock the Space's banner to "none" ahead of the real owner's own
-// rejoin — this is exactly what happens after a signaling-server restart when
+// rejoin: this is exactly what happens after a signaling-server restart when
 // a second client reconnects before the owner does.
 const RACE_SPACE = 'banner-seed-race-space';
 const bystander = client('Bystander', { room: null, spaceId: RACE_SPACE, userId: 'uid-bystander', bannerDataUrl: null });
@@ -821,7 +821,7 @@ bystander.ws.close();
 raceOwner.ws.close();
 await wait(100);
 
-// File-transfer relay: directed, SPACE-scoped (crosses rooms — the whole point,
+// File-transfer relay: directed, SPACE-scoped (crosses rooms, the whole point,
 // since the sidebar USERS list is space-wide), sanitized, never cross-space.
 const FT_SPACE = 'ft-space';
 const ftA = client('FtSender', { room: 'ft-room-a', spaceId: FT_SPACE, userId: 'uid-ft-a' });
@@ -954,7 +954,7 @@ ftX.ws.send(JSON.stringify({ type: 'file-fetch-request', to: wFtA.selfId, reques
 await wait(200);
 check('file-fetch-request NOT relayed across spaces', !ftA.events.some((ev) => ev.type === 'file-fetch-request' && ev.requestId === 'pull-x'));
 
-// Soundboard clip-fetch relay — same directed, SPACE-scoped shape as file
+// Soundboard clip-fetch relay: same directed, SPACE-scoped shape as file
 // transfer (reaches across rooms within a space, never across spaces).
 const SB_HASH_A = 'a'.repeat(64);
 const SB_HASH_B = 'b'.repeat(64);
@@ -1028,7 +1028,7 @@ check(
   ftA.events.filter((ev) => ev.type === 'soundboard-fetch-request').length === ftASelfSendBefore,
 );
 
-// Chat image fetch relay — its OWN message family, same directed space-scoped
+// Chat image fetch relay: its OWN message family, same directed space-scoped
 // shape as the soundboard pull. A chat image is neither a user-facing transfer
 // nor part of a soundboard manifest, so it must never ride the file-* types.
 const IMG_HASH_A = 'c'.repeat(64);
@@ -1118,9 +1118,9 @@ ftB.ws.close();
 ftX.ws.close();
 await wait(100);
 
-// Phase 8: Moderation — room-moderator derivation + handoff, room locks (mod +
+// Phase 8: Moderation, room-moderator derivation + handoff, room locks (mod +
 // authority checks), owner kick/ban/unban, space lock (newcomers only),
-// ownership transfer, and the post-restart seed. Uses fresh space ids — the
+// ownership transfer, and the post-restart seed. Uses fresh space ids: the
 // moderation maps are sticky by design (like spaceOwners), so this assumes a
 // freshly-started server, same as the rest of this file.
 const MOD_SPACE = 'mod-space';
@@ -1212,8 +1212,8 @@ lk1.ws.close();
 lk2back.ws.close();
 await wait(100);
 
-// (2b) Soundboard moderation: room-scoped, ephemeral, and — unlike every other
-// moderation command — announced to the room rather than enforced silently, so
+// (2b) Soundboard moderation: room-scoped, ephemeral, and, unlike every other
+// moderation command: announced to the room rather than enforced silently, so
 // the target's own client can stop playing to itself.
 const sbTrigger = () => JSON.stringify({ type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' });
 const sbCount = (c) => c.events.filter((ev) => ev.type === 'soundboard-trigger').length;
@@ -1398,7 +1398,7 @@ s2NonOwner.ws.close();
 s2Victim.ws.close();
 await wait(100);
 
-// Phase 9: Room/space governance — update-rooms is validated server-side
+// Phase 9: Room/space governance; update-rooms is validated server-side
 // (owner manages everything; a member holds ONE self-created room), the wire
 // spaceId is ignored, and rename-space is owner-gated. Fresh space ids again.
 const GOV_SPACE = 'gov-space';
@@ -1422,7 +1422,7 @@ govOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 
 // Non-owner rename-space is a silent no-op; the owner's goes through. The Space
-// id (invite code) never changes — only the name, which Phase 12 covers sticking.
+// id (invite code) never changes; only the name, which Phase 12 covers sticking.
 govUser.ws.send(JSON.stringify({ type: 'rename-space', spaceId: GOV_SPACE, newSpaceName: 'Hax' }));
 await wait(150);
 check('non-owner rename-space is silently ignored',
@@ -1481,7 +1481,7 @@ govUser.ws.send(JSON.stringify({
   rooms: [...GOV_ROOMS, { id: 'my-room-2', label: 'Mine Again', icon: 'sofa' }],
 }));
 await wait(150);
-check('quota frees after removal — member may create again',
+check('quota frees after removal: member may create again',
   govOwner.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'my-room-2' && r.createdBy === 'uid-gov-user')));
 
 // User limit: saved on the room, governed like its name, enforced for everyone.
@@ -1581,7 +1581,7 @@ check("the server keeps an emptied Space's room list over a joiner's stale copy"
 govBack.ws.close();
 await wait(100);
 
-// Phase 10: Identity binding — a userId, once claimed with a token, can only be
+// Phase 10: Identity binding; a userId, once claimed with a token, can only be
 // re-claimed by presenting that same token. Every member can read every other
 // member's userId off presence, and spaceOwners / the canModerate matrix / the
 // receiving client's file-transfer trust list all key on it, so without this an
@@ -1609,7 +1609,7 @@ const wImpostor2 = await impostor2.ready;
 check('a bound userId claimed with NO token is denied',
   wImpostor2.type === 'join-denied' && wImpostor2.reason === 'identity-conflict');
 
-// The rejected joins must not have disturbed the real user — this is what the
+// The rejected joins must not have disturbed the real user: this is what the
 // "gate before ghost cleanup" ordering in handleJoin buys. Before that ordering,
 // each attempt above would have force-disconnected the legitimate connection.
 check('a denied claim leaves the real user connected',
@@ -1648,7 +1648,7 @@ for (const cl of [idOwnerAgain, idElsewhere, untokened, shortTok, claimed]) cl.w
 await wait(100);
 
 
-// Phase 11: Space backup signaling servers — owner-managed, space-wide, and
+// Phase 11: Space backup signaling servers, owner-managed, space-wide, and
 // mirrored to every member (the list can't be fetched from the server it exists
 // to replace, so it must already be on each client's disk). Sticky like
 // spaceOwners/spaceBans, so this too assumes a freshly-started server.
@@ -1727,7 +1727,7 @@ check("the owner's seed restores a backup list the server had no record of",
 for (const cl of [fbOwner, fbMember, fbLate, fbOther, fbSeedOwner, fbSeedWatcher]) cl.ws.close();
 await wait(100);
 
-// Phase 12: Space name stickiness — the reported bug was that a rename reached
+// Phase 12: Space name stickiness; the reported bug was that a rename reached
 // only the sockets open at that instant, so anyone offline at the time kept the
 // old name forever. The record + welcome field is the re-sync path.
 console.log('\n--- space name ---');
@@ -1741,7 +1741,7 @@ check('a space with no name record omits spaceName entirely (omit means keep)',
 nameOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 
-// The member is present for the join, then goes offline BEFORE the rename —
+// The member is present for the join, then goes offline BEFORE the rename:
 // exactly the case that used to strand them on the old name.
 const nameMember = client('NameMember', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-member' });
 await nameMember.ready;

@@ -5,7 +5,7 @@
  * It imports the REAL `sdp.ts` and `encodingParams.ts` rather than a copy, so a
  * renamed export fails the bundle instead of silently probing stale logic.
  * (Their only cross-package import is `import type` from @chickadee/shared,
- * which esbuild erases — so no workspace resolution is needed here.)
+ * which esbuild erases, so no workspace resolution is needed here.)
  *
  * Every check states the answer it expects. A run that prints only PASS means
  * the encoding assumptions in docs/agents/media.md still hold on this Chromium.
@@ -337,7 +337,7 @@ async function videoChecks(checks: Check[]): Promise<void> {
     pt.encodings[0].scaleResolutionDownBy = thumb.scaleResolutionDownBy;
     await sender.setParameters(pt);
 
-    // Mirrors peerLink.applyVideoEncoding — keep these three lines in step with it.
+    // Mirrors peerLink.applyVideoEncoding: keep these three lines in step with it.
     const stage = computeVideoEncoding('camera', '720p', '30', 'max', 'stage');
     const ps = sender.getParameters();
     ps.encodings[0].maxBitrate = stage.maxBitrate;

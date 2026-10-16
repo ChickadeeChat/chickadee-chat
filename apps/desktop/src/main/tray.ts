@@ -7,7 +7,7 @@ let trayRoom: string | null = null;
 
 function rebuildTrayMenu(): void {
   if (!tray) return;
-  tray.setToolTip(trayRoom ? `Chickadee — ${trayRoom}` : 'Chickadee Chat');
+  tray.setToolTip(trayRoom ? `Chickadee · ${trayRoom}` : 'Chickadee Chat');
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {

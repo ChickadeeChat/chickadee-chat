@@ -1,6 +1,6 @@
 // Text-to-speech for chat messages and join/leave announcements via the browser's native Web Speech API.
 // `speechSynthesis.speak()` maintains its own FIFO queue, so back-to-back messages are
-// serialized automatically — we don't manage a queue ourselves.
+// serialized automatically: we don't manage a queue ourselves.
 
 import type { ChatMessage } from './chatTypes';
 import { meAction } from './chatCommands';
@@ -17,7 +17,7 @@ const pending = new Set<SpeechSynthesisUtterance>();
 
 function speakWith(text: string, voicePreference: string): void {
   const synth = window.speechSynthesis;
-  if (!synth) return; // unsupported environment — fail silent
+  if (!synth) return; // unsupported environment: fail silent
 
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = resolveVoice(voicePreference);
@@ -78,7 +78,7 @@ export function speakPresence(sentence: string, voicePreference: string): void {
   if (readSetting('presenceTtsEnabled')) speakChatMessage('', sentence, voicePreference, false, false);
 }
 
-/** Preview a voice category locally (for the Settings "Test" button) — fires immediately. */
+/** Preview a voice category locally (for the Settings "Test" button): fires immediately. */
 export function previewVoice(voicePreference: string): void {
   window.speechSynthesis?.cancel(); // interrupt any previous preview
   pending.clear();

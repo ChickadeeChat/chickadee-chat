@@ -9,7 +9,7 @@ import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/c
 import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
 import { useVideoOptIn } from './useVideoSubscriptions';
 
-/** Minimal controllable WebSocket stand-in — enough for connect()'s handler wiring. */
+/** Minimal controllable WebSocket stand-in: enough for connect()'s handler wiring. */
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
   // useSignaling compares readyState against the global's constant, which the stub replaces.
@@ -55,7 +55,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Drive a joined session through 11 failed connects — the point at which
+/** Drive a joined session through 11 failed connects: the point at which
  * MAX_RECONNECT_ATTEMPTS (10) is exhausted and the cooldown branch takes over. */
 function driveToExhaustion(): void {
   for (let i = 0; i < 10; i++) {
@@ -70,7 +70,7 @@ function driveToExhaustion(): void {
 }
 
 describe('useSignaling reconnect-exhaustion recovery', () => {
-  it('never gives up permanently — retries at COOLDOWN_RECONNECT_MS after the fast burst is exhausted', () => {
+  it('never gives up permanently: retries at COOLDOWN_RECONNECT_MS after the fast burst is exhausted', () => {
     const { result } = renderHook(() => useSignaling());
     act(() => result.current.join({ spaceId: 'space1', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
     expect(MockWebSocket.instances.length).toBe(1);
@@ -86,7 +86,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
     });
     expect(MockWebSocket.instances.length).toBe(countAtExhaustion);
 
-    // Cooldown elapses — the client retries on its own, indefinitely.
+    // Cooldown elapses: the client retries on its own, indefinitely.
     act(() => {
       vi.advanceTimersByTime(1);
     });

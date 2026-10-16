@@ -3,7 +3,7 @@
  * shouldn't fire. Takes a plain shape rather than an Element so it stays
  * testable in the node-env vitest setup.
  *
- * Only meaningful on the focused (`before-input-event`) path — when the app is
+ * Only meaningful on the focused (`before-input-event`) path, when the app is
  * unfocused, `document.activeElement` is the body and this correctly no-ops,
  * which is what makes global triggering still work while gaming.
  */

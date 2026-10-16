@@ -17,7 +17,7 @@ import { ROWS } from './settingsRows';
  * reclaimable. main/soundboardLibrary.ts also ages them out automatically at
  * startup (SYNCED_CLIP_TTL_MS); this is the impatient path.
  *
- * Self-contained on purpose — it reads and mutates main-process state with no
+ * Self-contained on purpose: it reads and mutates main-process state with no
  * bearing on anything else in Settings, so it talks to the bridge directly
  * rather than threading four more props through SettingsModal (same call
  * SoundboardManager's own preview button makes with playClip).

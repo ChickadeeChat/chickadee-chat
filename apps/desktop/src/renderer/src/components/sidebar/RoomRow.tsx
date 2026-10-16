@@ -57,7 +57,7 @@ export function RoomRow({
       where: '',
       roomId: r.id,
       avatarUrl: self.avatarUrl || undefined,
-      // This row renders avatars only, never a status line — but SpaceUser
+      // This row renders avatars only, never a status line, but SpaceUser
       // requires both halves, so keep the synthetic self entry complete.
       statusEmoji: '',
       statusText: '',
@@ -152,7 +152,7 @@ export function RoomAvatar({
   const peerSpeaking = usePresence((s) => s.peers.some((p) => p.userId === u.id && p.speaking));
   const selfSpeaking = useTransmitting(u.id === 'self');
   const isSpeaking = u.id === 'self' ? selfSpeaking : peerSpeaking;
-  // Click another user's avatar to mute/unmute them — active room only, never self.
+  // Click another user's avatar to mute/unmute them: active room only, never self.
   const muteClickable = active && u.id !== 'self';
   const showMute = muteClickable && muted;
   return (

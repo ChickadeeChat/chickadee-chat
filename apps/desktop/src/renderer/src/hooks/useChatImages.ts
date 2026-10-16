@@ -115,7 +115,7 @@ export function useChatImages(args: ChatImagesArgs): ChatImages {
   }, [enabled, mode, images]);
 
   // A Space change empties the live buffers, which retracts every authorization
-  // at once — so an outbound send for the Space just left must go with it.
+  // at once, so an outbound send for the Space just left must go with it.
   useEffect(() => images.reset, [spaceId, images]);
 
   useEffect(() => images.fetch.watchCache(), [images]);

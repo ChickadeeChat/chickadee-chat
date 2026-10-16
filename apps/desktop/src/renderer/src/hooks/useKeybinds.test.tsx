@@ -181,8 +181,8 @@ describe('the typing guard', () => {
     expect(ran).toEqual(['position:0', 'group:party']);
   });
 
-  // Actions have always fired while typing — main's focused path answers them
-  // whatever has focus — and a mute key that dies in the chat box is worse.
+  // Actions have always fired while typing: main's focused path answers them
+  // whatever has focus, and a mute key that dies in the chat box is worse.
   it('leaves an action alone while the user is typing', () => {
     const { ran, fromKey } = setup();
     focusAnInput();

@@ -3,7 +3,7 @@ name: Release
 # Tag-triggered: push a version tag (e.g. `v0.4.2`, matching the version you
 # just bumped apps/desktop/package.json to) and this builds the Windows
 # installer and uploads it to the Cloudflare R2 bucket that
-# apps/desktop/src/main/autoUpdate.ts (electron-updater) checks against — this
+# apps/desktop/src/main/autoUpdate.ts (electron-updater) checks against: this
 # workflow is what makes in-app auto-update work.
 #
 # Nothing is published to GitHub. The repo is private, so it serves no releases
@@ -27,7 +27,7 @@ jobs:
           node-version: 24
           cache: npm
 
-      # Full install (not --ignore-scripts) — packaging needs Electron's
+      # Full install (not --ignore-scripts): packaging needs Electron's
       # binary download, uiohook-napi's native build, and ffmpeg-static.
       - name: Install
         run: npm ci
@@ -39,7 +39,7 @@ jobs:
         run: npm test
 
       # `npm run release` builds, then runs scripts/publish-r2.mjs, which uploads
-      # the artifacts and re-reads the feed ANONYMOUSLY — the only check that
+      # the artifacts and re-reads the feed ANONYMOUSLY: the only check that
       # proves a packaged app (which ships no credentials) can see the update at
       # all. A red step here means the release is not live.
       - name: Build & publish to R2

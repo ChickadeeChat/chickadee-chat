@@ -34,7 +34,7 @@ describe('resolveSoundboardIcon', () => {
   it('falls back for an unknown name rather than returning undefined', () => {
     // Load-bearing: useSignaling writes a peer's advertised clips into `peers`
     // verbatim, so a newer peer naming an icon this build lacks would otherwise
-    // hand React `undefined` — "Element type is invalid", crashing the whole
+    // hand React `undefined`: "Element type is invalid", crashing the whole
     // popover instead of degrading one tile.
     expect(resolveSoundboardIcon('nope-not-real')).toBe(SOUNDBOARD_FALLBACK_ICON);
     expect(resolveSoundboardIcon('constructor')).toBe(SOUNDBOARD_FALLBACK_ICON);

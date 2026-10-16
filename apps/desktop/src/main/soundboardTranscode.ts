@@ -3,7 +3,7 @@ import ffmpegPathRaw from 'ffmpeg-static';
 import { trimEdgeFades, type SoundboardTrimRange } from '@chickadee/shared';
 
 // ffmpeg-static's path resolution has no idea it runs under Electron and returns
-// the in-archive `app.asar` path, which CreateProcess cannot open — so every
+// the in-archive `app.asar` path, which CreateProcess cannot open, so every
 // spawn fails with ENOENT in packaged builds while working fine in dev. A no-op
 // string when unpackaged.
 const ffmpegPath = ffmpegPathRaw?.replace('app.asar', 'app.asar.unpacked') ?? null;
@@ -11,7 +11,7 @@ const ffmpegPath = ffmpegPathRaw?.replace('app.asar', 'app.asar.unpacked') ?? nu
 /**
  * `MAX_SOUNDBOARD_DURATION_MS` in shared is the wire-side twin and must stay
  * ahead of this with its slack intact. Changing it changes the ffmpeg argv, so
- * any source LONGER than the old cap re-mints its content hash — cached clips
+ * any source LONGER than the old cap re-mints its content hash: cached clips
  * are untouched, but re-ingesting such a source creates a second entry.
  */
 export const MAX_CLIP_DURATION_S = 10;
@@ -51,7 +51,7 @@ function trimFilter({ startMs, endMs, fullMs }: TrimProfile): string[] {
  * see audio that will be discarded. Single-pass `dynaudnorm` rather than
  * two-pass `loudnorm`: for a clip this short, EBU R128 accuracy isn't worth a
  * second spawn, and it has a built-in peak ceiling so no limiter stage is
- * needed. `f=200:g=5` tightens its ~15s default window — deliberately NOT
+ * needed. `f=200:g=5` tightens its ~15s default window: deliberately NOT
  * retuned since, being baked into the hashed output, changing it would re-mint
  * every clip's identity for a cosmetic gain.
  *
@@ -75,7 +75,7 @@ function trimFilter({ startMs, endMs, fullMs }: TrimProfile): string[] {
  *
  * Codec is MP3 (libmp3lame), NOT Ogg Vorbis: empirically verified that ffmpeg's
  * Ogg muxer embeds a randomized per-file stream serial, making output
- * non-deterministic for byte-identical input — which silently breaks
+ * non-deterministic for byte-identical input, which silently breaks
  * content-addressed dedup. Re-verify actual bytes before changing codec.
  */
 export function buildTranscodeArgs(inputPath: string, outputPath: string, profile: TranscodeProfile): string[] {
@@ -89,13 +89,13 @@ export function buildTranscodeArgs(inputPath: string, outputPath: string, profil
     '-i', inputPath,
     '-vn',
     // ffmpeg copies input tags by default, putting the source's ID3 inside the
-    // content-hashed bytes — so the same audio hashes DIFFERENTLY depending on
+    // content-hashed bytes, so the same audio hashes DIFFERENTLY depending on
     // how it was tagged. Verified: three sources with byte-identical audio
     // differing only in title tag produced three distinct hashes.
     '-map_metadata', '-1',
     // Without this, ffmpeg stamps its own version into an ID3 `TSSE` frame and
     // the Xing/Info encoder field. Those are libav* version numbers, so they
-    // change on EVERY ffmpeg-static bump — and since the app auto-updates, that
+    // change on EVERY ffmpeg-static bump, and since the app auto-updates, that
     // fragments clip identity across the user base for the whole rollout window.
     // Touches headers only; the encoded audio is byte-identical either way.
     '-bitexact',
@@ -127,7 +127,7 @@ function parseOutTimeMs(line: string): number | null {
   const match = /^out_time_ms=(\d+)$/.exec(line.trim());
   if (!match) return null;
   // ffmpeg's `-progress` reports out_time_ms in MICROseconds despite the name
-  // (a long-standing, documented quirk) — convert to real milliseconds.
+  // (a long-standing, documented quirk): convert to real milliseconds.
   return Number(match[1]) / 1000;
 }
 

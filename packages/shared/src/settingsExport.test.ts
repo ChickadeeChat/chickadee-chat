@@ -69,7 +69,7 @@ describe('exportableSettings', () => {
     for (const sp of out.spaces ?? []) expect(sp).not.toHaveProperty('identityToken');
   });
 
-  it('strips unsent owner edits too — restoring a backup must not push stale ones', () => {
+  it('strips unsent owner edits too: restoring a backup must not push stale ones', () => {
     const s = sample();
     s.spaces = [{ ...space('a', 'tok-a'), pending: ['name', 'bannerDataUrl'] }];
     const out = exportableSettings(s);

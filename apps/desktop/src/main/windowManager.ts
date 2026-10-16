@@ -26,7 +26,7 @@ import {
  * Everything the OS window's geometry depends on: the compact/full mode flags,
  * the persisted-bounds bookkeeping, the renderer-driven width IPC, and the
  * listeners that keep them in step. It lives in one module because all of it
- * reads and writes the same mutable mode state — splitting bounds from controls
+ * reads and writes the same mutable mode state: splitting bounds from controls
  * would mean one half exporting setters for the other half's variables.
  */
 // Tracked here so the resize handler and createWindow()'s initial sizing branch
@@ -38,7 +38,7 @@ let isCompact = false;
 let savedFullWidth: number | null = null;
 let wasMaximized = false;
 // A modal needs more width than the dock strip provides, so the docked window
-// widens WITHOUT leaving compact mode — compactMode never flips, so the docked
+// widens WITHOUT leaving compact mode: compactMode never flips, so the docked
 // layout and detached video stay put and the exact dock width is restored.
 let overlayExpanded = false;
 let savedCompactWidth: number | null = null;
@@ -49,7 +49,7 @@ let lastPushedCompactWidth: number | null = null;
 // dock follows its contents), which a mode-flag comparison alone would miss.
 let lastDockWidth = 0;
 // Held so the will-resize clamp and the width IPC agree with the constraints
-// setCompact applied — with panels docked these come from the renderer, so a
+// setCompact applied: with panels docked these come from the renderer, so a
 // static recompute would disagree with the window's own min/max.
 let dockMinWidth = COMPACT_MIN_WIDTH;
 let dockMaxWidth = COMPACT_MAX_WIDTH;
@@ -98,7 +98,7 @@ function captureBounds(win: BrowserWindow): void {
     },
   };
   // Written twice on purpose: keyed by the CURRENT arrangement (re-read here, not
-  // cached from launch — a monitor can appear mid-session), and as the flat
+  // cached from launch: a monitor can appear mid-session), and as the flat
   // most-recent pair an unseen arrangement falls back to.
   saveSettings({
     windowBounds: layout.bounds,
@@ -151,7 +151,7 @@ export function registerWindowControls(): void {
         savedCompactWidth = clampDockWidth(dockWidth);
         return;
       }
-      // A real compact enter/exit supersedes any overlay expansion — drop its saved
+      // A real compact enter/exit supersedes any overlay expansion: drop its saved
       // state so it can't strand the width cap or restore a stale dock width.
       overlayExpanded = false;
       savedCompactWidth = null;
@@ -188,7 +188,7 @@ export function registerWindowControls(): void {
         } else {
           // Leave compact FIRST, before touching the window: setBounds/maximize
           // below emit 'resize' synchronously, and every listener reading these
-          // flags would otherwise take the new FULL-view width for a dock width —
+          // flags would otherwise take the new FULL-view width for a dock width,
           // which the renderer maps into sidebarWidthScale, snapping the sidebar to
           // its width cap and persisting it, on every single expand.
           isCompact = false;
@@ -196,7 +196,7 @@ export function registerWindowControls(): void {
           dockMinWidth = COMPACT_MIN_WIDTH;
           dockMaxWidth = COMPACT_MAX_WIDTH;
           lastPushedCompactWidth = null; // no dock width is in flight any more
-          // No setResizable here either — see above; it would reset min/max.
+          // No setResizable here either: see above; it would reset min/max.
           win.setMaximizable(true);
           win.setMaximumSize(0, 0);
           const min = fitToScreen(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT, win);
@@ -222,7 +222,7 @@ export function registerWindowControls(): void {
     lastPushedCompactWidth = width; // renderer-driven; don't echo it back
     setWidthAnchored(win, bounds, width, bounds.height);
   });
-  // compactMode never flips, so only the window size changes — no room-view
+  // compactMode never flips, so only the window size changes, no room-view
   // flash, no video re-decode, no persisted exit.
   // The px is the OPEN overlay's own requirement, not one flat number: the
   // renderer knows which is open, main only clamps and applies it.
@@ -241,7 +241,7 @@ export function registerWindowControls(): void {
       // Never SHRINKS: a dock already wider than this overlay asks for keeps its
       // width, and a second overlay opening over the first can only grow it.
       const width = Math.max(savedCompactWidth ?? b.width, wanted);
-      // Raise the floor too, not just the cap — the compact dock's minimum (as low
+      // Raise the floor too, not just the cap: the compact dock's minimum (as low
       // as COMPACT_MIN_WIDTH) otherwise stays registered, so an interactive drag
       // (or Aero snap) can shrink the window out from under the overlay's layout,
       // which has no responsive treatment below the width it asked for.
@@ -273,7 +273,7 @@ export function registerWindowControls(): void {
     savedFullWidth = null;
     wasMaximized = false;
     if (win.isMaximized()) win.unmaximize();
-    // No setResizable() here either — see the note in window-set-compact above.
+    // No setResizable() here either: see the note in window-set-compact above.
     const size = fitToScreen(DEFAULT_FULL_WIDTH, DEFAULT_HEIGHT, win);
     win.setSize(isCompact && !overlayExpanded ? clampDockWidth(px(COMPACT_WIDTH)) : size.width, size.height);
     win.center();

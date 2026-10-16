@@ -24,7 +24,7 @@ import { sha256Hex } from './soundboardHash';
  */
 
 // Bounded so a renderer bug can't open an unbounded number of file handles in
-// one tick — the same anti-nonsense habit as MAX_SOUNDBOARD_FETCH_HASHES.
+// one tick: the same anti-nonsense habit as MAX_SOUNDBOARD_FETCH_HASHES.
 const MAX_PROBE_BATCH = 256;
 
 export interface CacheStats {

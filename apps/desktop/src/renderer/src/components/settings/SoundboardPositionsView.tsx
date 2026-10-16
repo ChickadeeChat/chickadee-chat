@@ -10,7 +10,7 @@ import { groupToggleTurnsOn, toggleGroup } from '../../lib/soundboardLibrary';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 
 interface SoundboardPositionsViewProps {
-  /** Index-aligned tile colours, or null when colouring by clip — which is what hides the swatches. */
+  /** Index-aligned tile colours, or null when colouring by clip, which is what hides the swatches. */
   positionColors: readonly string[] | null;
   onEditPositionColor: (position: number) => void;
   disabled: boolean;

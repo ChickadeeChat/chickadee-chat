@@ -5,7 +5,7 @@ import type { KeyBinding } from '../ipc/channels';
 /**
  * The hotkey glue, end to end, with uiohook and the IPC registration faked.
  * hotkeyLogic.test.ts proves each matching rule in isolation; this proves what
- * main does with them — which id is reported, on which edge, and what the two
+ * main does with them, which id is reported, on which edge, and what the two
  * dispatch paths do to EACH OTHER, which is where a bug here would live.
  *
  * What main deliberately does NOT know is hold-vs-toggle: it reports a press and
@@ -254,7 +254,7 @@ describe('modifiers', () => {
   });
 
   // Releasing Shift before the base key is ordinary, and an up-edge that still
-  // demanded it would never match — leaving a hold binding latched with the mic
+  // demanded it would never match: leaving a hold binding latched with the mic
   // open. Safe because a release only fires for a binding actually held.
   it('takes a release on the base key alone, on both paths', async () => {
     const { set, hookDown, hookUp, input, taken } = await setup();

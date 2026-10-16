@@ -34,7 +34,7 @@ describe('resolveAccentColor', () => {
     expect(resolveAccentColor(undefined, 'user-abc')).toBe(userColor('user-abc'));
   });
 
-  it('agrees with itself regardless of who is asking — same userId, same color', () => {
+  it('agrees with itself regardless of who is asking: same userId, same color', () => {
     // This is the property that keeps "what color is user X" in sync across every
     // client without any network round-trip: it's a pure function of their userId.
     const seenBySelf = resolveAccentColor('', 'user-abc');

@@ -4,7 +4,7 @@
 // player, which counts the voices.
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 
-/** Hard cap on simultaneous soundboard voices — spam/abuse guard, not a UX choice. */
+/** Hard cap on simultaneous soundboard voices: spam/abuse guard, not a UX choice. */
 export const MAX_CONCURRENT_SOUNDBOARD_VOICES = 6;
 
 export interface RatePolicy {
@@ -25,8 +25,8 @@ export interface RateState {
 /**
  * A flat gap bounds burst rate and nothing else: the 1s one this replaced made
  * 60 clips/minute, forever, fully compliant behaviour. A bucket bounds volume
- * over time instead, and the escalating cooldown falls out of it — drain the
- * burst and the next trigger waits `refillMs` — with no penalty level, no decay
+ * over time instead, and the escalating cooldown falls out of it: drain the
+ * burst and the next trigger waits `refillMs`: with no penalty level, no decay
  * timer and nothing remembering the offence.
  *
  * The BURST is what makes rapid-fire fun and it is self-limiting; the REFILL is
@@ -35,7 +35,7 @@ export interface RateState {
  * room-wide in a four-person room, indefinitely. 10s is 6/min: four back to
  * back whenever you want, then one every ten seconds.
  *
- * The FLOOR shapes that burst and nothing else — it cannot change the sustained
+ * The FLOOR shapes that burst and nothing else: it cannot change the sustained
  * rate, which is the refill's alone. 800ms rather than the original 400 because
  * the case a short floor protected no longer exists: hammering ONE clip is
  * forbidden outright by the repeat gate below, so this only governs how fast
@@ -51,7 +51,7 @@ export const LOCAL_TRIGGER_POLICY: RatePolicy = { floorMs: 800, burst: 4, refill
  * its listeners accept would play clips audible to itself and to nobody else,
  * so 800 > 250 leaves jitter headroom. The rate: 7.5/min against the sender's
  * 6/min, so ordinary clock drift can never drop a compliant peer's trigger.
- * Any strictness beyond that buys nothing here — this gate exists for a
+ * Any strictness beyond that buys nothing here: this gate exists for a
  * modified client, which the burst bounds either way.
  */
 export const PEER_TRIGGER_POLICY: RatePolicy = { floorMs: 250, burst: 6, refillMs: 8_000 };
@@ -65,7 +65,7 @@ export function canPlayTrigger(activeVoices: number, max: number = MAX_CONCURREN
  * The one rate gate, shared by the local and inbound paths. `ok` is whether
  * this trigger fired; `waitMs` is how long until the NEXT one will be
  * permitted, which holds either way and is what the panel greys its tiles for
- * — so the UI can never claim a cooldown the gate does not enforce, and a
+ * so the UI can never claim a cooldown the gate does not enforce, and a
  * press that drains the burst greys for the refill rather than for the floor.
  *
  * A rejected call returns the state untouched: tokens accrue from `at`, which
@@ -115,7 +115,7 @@ export function pruneRateStates(
 /**
  * Repeat gate: the same CLIP, whoever fired it. The bucket above bounds how
  * much sound arrives; this bounds how much of it is the same sound, which is
- * the half people actually complain about. Sender-agnostic on purpose — a
+ * the half people actually complain about. Sender-agnostic on purpose: a
  * per-sender window is defeated outright by two people alternating one airhorn.
  *
  * Local sits above inbound for the reason the two floors are asymmetric: a
@@ -129,7 +129,7 @@ export const CLIP_REPEAT_LOCAL_MS = 6_000;
 /**
  * `ok` is whether this clip may sound now; `waitMs` is how long until it may,
  * which holds either way so the panel can grey exactly the tile that is resting
- * — the same contract `takeToken` has for the whole board. Reads only: a slot
+ * (the same contract `takeToken` has for the whole board). Reads only: a slot
  * is stamped once every other gate has passed too.
  */
 export function checkClipSlot(
@@ -163,19 +163,19 @@ export function stampClipSlot(lastPlayed: Map<string, number>, ref: string, now:
 /**
  * How long a trigger naming a clip this device has not synced yet stays
  * eligible to play once the bytes land. Sync is a background pull, so a peer
- * can press a sound before this device holds it — `playClip` then reads an
+ * can press a sound before this device holds it: `playClip` then reads an
  * empty cache and the trigger is silent, note and all.
  *
  * Long enough to cover the ordinary case (someone adds a clip and immediately
  * fires it; that syncs in a few seconds), short enough that the sound still
  * reads as belonging to the press rather than arriving out of nowhere. A cold
  * first join can queue far more than this window, and those stay silent by
- * design — a clip landing a minute late is worse than one that never played.
+ * design: a clip landing a minute late is worse than one that never played.
  */
 export const PENDING_TRIGGER_TTL_MS = 10_000;
 
 export interface PendingTrigger {
-  /** Session id of the presser — the float note's anchor. */
+  /** Session id of the presser: the float note's anchor. */
   fromPeerId: string;
   /**
    * Stable id of the presser, captured at press time rather than resolved at
@@ -202,8 +202,8 @@ export function prunePendingTriggers(
 }
 
 /**
- * Claim the trigger waiting on `clipId`. Always consumes the entry — an expired
- * one is spent, not retained — so one late press can never play twice.
+ * Claim the trigger waiting on `clipId`. Always consumes the entry: an expired
+ * one is spent, not retained, so one late press can never play twice.
  */
 export function takePendingTrigger(
   pending: Map<string, PendingTrigger>,
@@ -220,7 +220,7 @@ export function takePendingTrigger(
 /**
  * Local mute gate, keyed on the sender's STABLE userId and backed by its own
  * setting rather than by `peerVolumes`. It used to read the voice map, which
- * made silencing someone's sounds and silencing their voice the same act — the
+ * made silencing someone's sounds and silencing their voice the same act: the
  * one thing people asked to separate.
  *
  * Audio only: a muted peer's clips keep syncing and their tiles stay pressable,
@@ -230,7 +230,7 @@ export function isSenderMuted(fromUserId: string, mutedUserIds: readonly string[
   return mutedUserIds.includes(fromUserId);
 }
 
-/** The slice of a Peer this module needs — the hashes they currently advertise. */
+/** The slice of a Peer this module needs: the hashes they currently advertise. */
 export interface TriggerSourcePeer {
   id: string;
   soundboardClips: { hash: string }[];
@@ -238,10 +238,10 @@ export interface TriggerSourcePeer {
 
 /**
  * Authorization gate for a CUSTOM inbound trigger: the clip must be one
- * SOMEONE in the room currently advertises — any peer's live manifest, or this
+ * SOMEONE in the room currently advertises: any peer's live manifest, or this
  * device's own active clips. Without a gate, `clipId` is an unchecked key into
  * the local content-addressed cache, so any peer who once learned a hash could
- * make this device play it forever — including clips in a group the owner
+ * make this device play it forever: including clips in a group the owner
  * has since set Inactive (documented as unplayable even by their owner) and
  * clips synced from an unrelated third party. Since a retracted group stops
  * appearing in every manifest, checking against the live manifests is exactly
@@ -250,7 +250,7 @@ export interface TriggerSourcePeer {
  * **It is deliberately NOT bound to the SENDER's own manifest**, which is what
  * it checked originally and which silently broke the feature's main use case.
  * The trigger panel offers every peer's synced clips as tiles
- * (`collectPeerGroups` — that is the entire point of syncing the bytes),
+ * (`collectPeerGroups`; that is the entire point of syncing the bytes),
  * so pressing one broadcasts a hash the presser does not own; every other
  * client then dropped it, and because this gate sits ahead of the float-note
  * spawn, the trigger vanished with no sound AND no visual. Only a clip's owner
@@ -261,7 +261,7 @@ export interface TriggerSourcePeer {
  *
  * `ownHashes` is required because the room roster excludes self (the server
  * snapshots peers BEFORE adding the newcomer), so without it a peer firing
- * THIS user's own clip would be dropped on this machine alone — the same bug,
+ * THIS user's own clip would be dropped on this machine alone: the same bug,
  * one seat over. Pass the same active-own-clip set that gates serving.
  *
  * Presets never reach here: they're bundled assets with no manifest entry, so

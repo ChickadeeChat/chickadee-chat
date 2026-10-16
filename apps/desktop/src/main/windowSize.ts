@@ -124,7 +124,7 @@ export function anchoredX(x: number, oldWidth: number, newWidth: number, side: '
 
 /** Only genuinely broken input is rejected (non-finite or non-positive
  *  dimensions, no displays); mispositioned or oversized rects are clamped, never
- *  discarded. Negative x/y is VALID — a monitor left of or above the primary has
+ *  discarded. Negative x/y is VALID: a monitor left of or above the primary has
  *  negative coordinates, so validity is "overlaps a work area", never
  *  "coordinates are positive". */
 export function resolveStartupBounds(
@@ -192,7 +192,7 @@ export function selectLayout(
 }
 
 /** Re-inserting the key moves it to the end, so eviction drops the arrangement
- *  untouched for longest — the same insertion-order LRU trick as
+ *  untouched for longest: the same insertion-order LRU trick as
  *  `lib/soundboardPlayer.ts`'s decode cache. */
 export function rememberLayout(
   layouts: Record<string, WindowLayout> | null | undefined,

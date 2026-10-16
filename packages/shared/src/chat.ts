@@ -21,7 +21,7 @@ export interface StoredChatMessage {
   self: boolean;
   replyTo?: string;
   mentioned?: boolean;
-  /** Metadata only — bytes live in the content-addressed chat-image-cache, never here. */
+  /** Metadata only: bytes live in the content-addressed chat-image-cache, never here. */
   image?: ChatImageMeta;
   /** A whisper's thread key: its members besides this device's user. */
   thread?: string;

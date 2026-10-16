@@ -126,7 +126,7 @@ export function configureScreenShare(): void {
             return;
           }
           // 'process' audio arrives out-of-band (see chickadee:screen-audio-frame)
-          // — the renderer builds its own track from those frames, so this
+          // and the renderer builds its own track from those frames, so this
           // getDisplayMedia() stream carries no audio track for that case.
           callback({ video: source, audio: wanted?.audioMode === 'system' ? 'loopback' : undefined });
         })

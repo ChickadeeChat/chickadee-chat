@@ -24,7 +24,7 @@ interface UseChatArgs {
   signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>;
   iceServers: RTCIceServer[];
   displayName: string;
-  /** Local user's stable identity — the key every message is attributed by. */
+  /** Local user's stable identity: the key every message is attributed by. */
   userId: string;
   spaceId: string | null;
   roomId: string | null;
@@ -32,7 +32,7 @@ interface UseChatArgs {
    * Master chat switch. Off drops inbound messages here rather than at each
    * sink, so the log, the unread badges, the cue, the mention notification and
    * read-aloud all go quiet from one gate. Reactions are deliberately outside
-   * it — they share the wire message but are their own feature.
+   * it: they share the wire message but are their own feature.
    */
   enabled: boolean;
   /** The owner's Space chat switch: off, a room shows its own channel alone, and Space unread stops counting. */
@@ -133,7 +133,7 @@ export function useChat({
   /**
    * The only images this device will serve: ones IT posted that are still in a
    * live buffer. Possessing a hash in the cache is not authorization to hand it
-   * out — the cache also holds images pulled from other people, in other rooms
+   * out: the cache also holds images pulled from other people, in other rooms
    * and other Spaces. Retracts for free on "Delete for me", a Space switch, chat
    * being turned off, and the MAX_MESSAGES slice. A whisper's image goes only to
    * its thread, unless the same image was also posted openly.
@@ -276,7 +276,7 @@ export function useChat({
       if (msg.type !== 'chat') return;
 
       if ('reaction' in msg) {
-        // Honor the local "disable reactions" setting — drop incoming floats.
+        // Honor the local "disable reactions" setting: drop incoming floats.
         if (readSetting('reactionsEnabled')) spawn(msg.text, msg.from, 'reaction');
         return;
       }

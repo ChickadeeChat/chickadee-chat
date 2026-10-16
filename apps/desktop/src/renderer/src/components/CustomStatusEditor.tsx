@@ -22,7 +22,7 @@ function clampStatusText(val: string): string {
 
 /**
  * The one custom-status editor, shared by the sidebar avatar popover and
- * Settings → My profile. One value, two entry points — the same shape the app
+ * Settings → My profile. One value, two entry points: the same shape the app
  * already uses for `customSignalingUrl`, and what keeps the two from drifting.
  */
 interface StatusEditorParts {

@@ -3,7 +3,7 @@
  *
  * An unconditional `scrollIntoView` on every message change did three bad
  * things: yanked you out of history while reading, cancelled an in-progress
- * drag-selection, and — since it walks ancestors — could scroll the shell itself.
+ * drag-selection, and, since it walks ancestors, could scroll the shell itself.
  */
 
 /**
@@ -45,7 +45,7 @@ export interface ScrollDecision {
 
 /**
  * Three rules, in order:
- * 1. Your OWN message always scrolls — you just pressed Enter.
+ * 1. Your OWN message always scrolls: you just pressed Enter.
  * 2. Otherwise stick only if already at the bottom AND not mid-selection.
  *    Scrolling out from under a drag-selection destroys it, which is why
  *    selection never worked in this panel before.

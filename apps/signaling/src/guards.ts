@@ -3,7 +3,7 @@ import { bumpRateWindow, type RateWindow } from './logic';
 
 export interface IpSlot {
   admitted: boolean;
-  /** Idempotent — a socket can end via both 'close' and 'error'. */
+  /** Idempotent: a socket can end via both 'close' and 'error'. */
   release: () => void;
 }
 
@@ -18,8 +18,8 @@ export interface ConnectionGuards {
 /**
  * Per-server admission state: the message rate window per socket and the
  * concurrent-connection count per address. A factory rather than module state
- * because the server is embeddable — the desktop app starts and stops one
- * in-process — and two servers must not share a counter.
+ * because the server is embeddable: the desktop app starts and stops one
+ * in-process, and two servers must not share a counter.
  *
  * The rate-window arithmetic itself is the pure `bumpRateWindow` in logic.ts.
  */

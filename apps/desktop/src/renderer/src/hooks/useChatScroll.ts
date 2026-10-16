@@ -4,7 +4,7 @@ import { decideScroll, isAtBottom } from '../lib/chatScroll';
 export interface ChatScroll {
   scrollRef: React.RefObject<HTMLDivElement | null>;
   onScroll: () => void;
-  /** Messages that arrived while scrolled up — drives the jump-to-latest pill. */
+  /** Messages that arrived while scrolled up: drives the jump-to-latest pill. */
   unread: number;
   showJump: boolean;
   jumpToLatest: () => void;
@@ -25,7 +25,7 @@ export function useChatScroll(
    *  the cap an append slices off the front, so the length never changes. */
   messageIds: readonly string[],
   newestIsSelf: boolean,
-  /** Resets the counter and re-pins — pass the room id. */
+  /** Resets the counter and re-pins: pass the room id. */
   resetKey: string | null,
 ): ChatScroll {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -119,7 +119,7 @@ export function useChatScroll(
     const prevId = lastIdRef.current;
     lastIdRef.current = newestId;
     // An emptied log (room cleared from Settings) has nothing to jump to, so the
-    // pill has to go with it — no scroll event follows to retire it.
+    // pill has to go with it; no scroll event follows to retire it.
     if (newestId === null) {
       setUnread(0);
       setShowJump(false);
@@ -130,7 +130,7 @@ export function useChatScroll(
     // How many landed since we last looked. Scanning back from the end finds the
     // previous newest at the second-to-last slot in the common case; a miss
     // (first render, room switch, or the cap aged it out) counts the whole
-    // buffer, which is right — none of it has been seen.
+    // buffer, which is right: none of it has been seen.
     let appended = messageIds.length;
     if (prevId !== null) {
       for (let i = messageIds.length - 2; i >= 0; i -= 1) {

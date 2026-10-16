@@ -52,7 +52,7 @@ const mount = (status: ConnectionStatus = 'connected') => {
 const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => s.id === id)!;
 
 /**
- * Rooms are stored ON the active space, not as a flat key — so a test that never
+ * Rooms are stored ON the active space, not as a flat key, so a test that never
  * activates one is writing into nothing.
  */
 beforeEach(() => {
@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('useSpaces — room sends', () => {
+describe('useSpaces: room sends', () => {
   it('forwards what lib/rooms emits to signaling.send, and stops when unmounted', () => {
     const { unmount } = mount();
     act(() => void createRoom({ label: 'Raid', icon: 'hash' }));
@@ -86,7 +86,7 @@ describe('useSpaces — room sends', () => {
  * fell behind whatever wrote the other: room edits reached the store alone, so
  * the next whole-array write carried the launch-time rooms back to disk.
  */
-describe('useSpaces — the record has one copy', () => {
+describe('useSpaces: the record has one copy', () => {
   it('reads the rooms of the Space the record says is active', () => {
     writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [ROOMS[0]] }]);
     const { result } = mount();
@@ -139,7 +139,7 @@ describe('useSpaces — the record has one copy', () => {
  * The server keeps a userId's token binding after the Space leaves our list, so
  * a Space added back with a freshly minted token is refused as identity-conflict.
  */
-describe('useSpaces — identity token across removing a Space', () => {
+describe('useSpaces: identity token across removing a Space', () => {
   it('adding a removed Space back presents the token it had', async () => {
     const { result } = mount();
     const before = ensureSpaceIdentityToken('space-1');
@@ -158,7 +158,7 @@ describe('useSpaces — identity token across removing a Space', () => {
  * `signaling.join` opens a new socket and rebuilds the whole mesh, so the Space
  * rejoins only when its own connection params change.
  */
-describe('useSpaces — the active Space stays joined', () => {
+describe('useSpaces: the active Space stays joined', () => {
   beforeEach(() => writeSetting('displayName', 'Ada'));
 
   const joined = () => renderHook(() => useSpaces(signaling(), 'u-test'));

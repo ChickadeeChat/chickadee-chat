@@ -95,7 +95,7 @@ function register<T>(map: Map<SettingsKey, Set<T>>, key: SettingsKey, entry: T):
 /**
  * The keyed settings interface. `read` returns the same reference between
  * writes, which is what lets `useSyncExternalStore` use it as a snapshot
- * directly — `DEFAULTS` is module-level, so even the missing-key path is stable.
+ * directly: `DEFAULTS` is module-level, so even the missing-key path is stable.
  */
 export function readSetting<K extends SettingsKey>(key: K): PersistedSettings[K] {
   return (cache[key] ?? DEFAULTS[key]) as PersistedSettings[K];

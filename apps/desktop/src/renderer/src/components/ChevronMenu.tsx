@@ -47,7 +47,7 @@ interface ChevronMenuProps {
   width?: number;
   /**
    * The menu's own class, kept so each popover's existing CSS still applies.
-   * Must itself set `position: fixed` + `z-index: var(--z-dropdown)` (e.g. `.audio-menu`) —
+   * Must itself set `position: fixed` + `z-index: var(--z-dropdown)` (e.g. `.audio-menu`):
    * `.menu-surface` only supplies visual styling (background/shadow/radius), not positioning,
    * so without this the computed top/left/bottom offsets below are inert and the menu silently
    * renders in normal document flow instead of anchored near the trigger.
@@ -108,7 +108,7 @@ export function ChevronMenu({
   const bottom = snap ? ('bottom' in snap ? snap.bottom : undefined) : computedBottom;
 
   // Portaled to document.body so the fixed backdrop + menu escape `.main`'s
-  // stacking context (z-index:1) — otherwise they paint beneath the sidebar
+  // stacking context (z-index:1); otherwise they paint beneath the sidebar
   // (z-index:2) whenever the popover's clamped position overlaps it.
   return createPortal(
     <>

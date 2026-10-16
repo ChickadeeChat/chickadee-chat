@@ -19,7 +19,7 @@ export interface ScreenCapture {
   localScreenStream: MediaStream | null;
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
   stopScreenShare: () => void;
-  /** Full reset for mesh teardown — unlike stopScreenShare, drops the wire
+  /** Full reset for mesh teardown: unlike stopScreenShare, drops the wire
    *  stream too, since a fresh session rebuilds links and senders anyway. */
   resetScreenState: () => void;
 }
@@ -40,7 +40,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
   // Capture tracks are swapped into this ONE MediaStream so its id (the SDP
   // msid) stays stable across stop/restart. Receivers match the announced
   // screen-state id against the received stream id, and replaceTrack keeps the
-  // original msid — so a fresh stream would announce an id never on the wire.
+  // original msid, so a fresh stream would announce an id never on the wire.
   const screenWireStreamRef = useRef<MediaStream | null>(null);
   const sharingScreenRef = useRef(false);
   const startingRef = useRef(false);
@@ -95,12 +95,12 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
         try {
           // Tell main which source the picker chose; for a window share with audio
           // this also starts native per-process WASAPI capture (main resolves the
-          // window's owning process and captures only ITS audio — architecturally
+          // window's owning process and captures only ITS audio: architecturally
           // excluding our own locally-played peer voices, unlike whole-system
           // loopback, which bakes them back in and echoes everyone to everyone).
           // audioMode reports which path actually won: 'process' (audio arrives
           // separately as PCM frames, built into a track below), 'system' (the
-          // getDisplayMedia() stream below carries a normal loopback audio track —
+          // getDisplayMedia() stream below carries a normal loopback audio track:
           // the only option for a full-display share, or if process capture failed),
           // or 'none'.
           const audioMode = await window.chickadee.setShareSource(sourceId, withAudio);
@@ -130,7 +130,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
           }
 
           // Hint the encoder this is detailed/static content (text, UI, game) so
-          // it preserves sharpness over frame rate — pairs with the screen
+          // it preserves sharpness over frame rate: pairs with the screen
           // sender's 'maintain-resolution' degradation preference.
           const screenVideoTrack = screen.getVideoTracks()[0];
           if (screenVideoTrack) screenVideoTrack.contentHint = 'detail';
@@ -145,7 +145,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
 
           if (audioMode === 'process') {
             // Synthesize a real MediaStreamTrack from the raw PCM frames main pushes
-            // over IPC (WebCodecs Insertable Streams) — sample-accurate timestamps
+            // over IPC (WebCodecs Insertable Streams): sample-accurate timestamps
             // derived from cumulative frame count, not wall clock, so IPC delivery
             // jitter can't cause glitches.
             const generator = new MediaStreamTrackGenerator<AudioData>({ kind: 'audio' });
@@ -205,7 +205,7 @@ export function useScreenCapture(args: ScreenCaptureArgs): ScreenCapture {
   );
 
   // The native capture can self-stop mid-share (e.g. the shared window's
-  // process crashed) without ever calling stopScreenShare() — see
+  // process crashed) without ever calling stopScreenShare(): see
   // packages/process-loopback's onStopped callback. Video may still be fine,
   // so only drop the audio side and surface it, rather than the track just
   // going quiet with no explanation.

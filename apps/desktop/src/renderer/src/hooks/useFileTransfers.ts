@@ -30,7 +30,7 @@ export type { TransferCard } from './useTransferCards';
 export interface IncomingOffer {
   transferId: string;
   fromPeerId: PeerId;
-  /** Sender's stable userId ('' when presence couldn't resolve it — hides the trust checkbox). */
+  /** Sender's stable userId ('' when presence couldn't resolve it; hides the trust checkbox). */
   fromUserId: string;
   fromName: string;
   /** Single file's name / the batch's first file name. */

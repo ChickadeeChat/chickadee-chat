@@ -39,7 +39,7 @@ interface ChatPanelProps {
   onDeleteLocal: (id: string) => void;
   /** How a given image hash currently renders. A function, not a map, so what reaches a row is a string. */
   imageStateFor: (hash: string) => ChatImageState;
-  /** Explicit user request for one image — click-to-load, and the retry. */
+  /** Explicit user request for one image: click-to-load, and the retry. */
   onLoadImage: (image: ChatImageMeta, fromUserId: string) => void;
   /** Live name/color/avatar per userId, including the local user. Memoized upstream. */
   identities: Map<string, ChatIdentity>;
@@ -117,7 +117,7 @@ export function ChatPanel({
     roomId,
   );
 
-  /** Bring a message into view and flash it — shared by search and reply jumps. */
+  /** Bring a message into view and flash it: shared by search and reply jumps. */
   const revealMessage = useCallback(
     (id: string) => {
       const el = scrollRef.current?.querySelector(`[data-chat-msg="${CSS.escape(id)}"]`);
@@ -296,7 +296,7 @@ export function ChatPanel({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
     // Re-registered on each toggle so the handler reads the CURRENT open state;
-    // a stale closure would latch the bar open. Cheap — this flips rarely.
+    // a stale closure would latch the bar open. Cheap: this flips rarely.
   }, [navRef, searchOpen, closeSearch]);
 
   /**
@@ -305,7 +305,7 @@ export function ChatPanel({
    * through main is what avoids needing a clipboard-write permission the
    * deny-by-default handler does not grant. Depends on the <img>'s
    * crossOrigin="anonymous" plus the scheme's corsEnabled privilege and the
-   * handler's ACAO header — without all three, toDataURL throws SecurityError
+   * handler's ACAO header: without all three, toDataURL throws SecurityError
    * on a tainted canvas.
    *
    * Takes the ELEMENT so the row menu and the lightbox can each copy the copy
@@ -331,7 +331,7 @@ export function ChatPanel({
   }, []);
 
   // Depth-counted so a dragenter on a child doesn't read as a leave from the
-  // panel. Files only — an internal drag must not light this up.
+  // panel. Files only: an internal drag must not light this up.
   const dragDepth = useRef(0);
   const attachRef = useRef<((files: File[]) => void) | null>(null);
   const isFileDrag = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');

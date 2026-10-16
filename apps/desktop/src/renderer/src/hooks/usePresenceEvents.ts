@@ -20,7 +20,7 @@ import {
 export interface UsePresenceEventsOpts {
   currentRoomId: string | null;
   currentRoomName: string;
-  /** False while minimized — no point spawning a highlight nobody can see. */
+  /** False while minimized: no point spawning a highlight nobody can see. */
   windowVisible: boolean;
   windowFocused: boolean;
 }
@@ -37,16 +37,16 @@ const EMPTY_IDS: Set<string> = new Set();
  * spoken announcement and the desktop notification.
  *
  * Membership is diffed on the stable `userId`, never on `Peer.id`: the server
- * mints a new session id on every socket, so a reconnect — including the
+ * mints a new session id on every socket, so a reconnect: including the
  * server's same-tick ghost cleanup, which emits peer-left + peer-joined
- * together — would otherwise read as the whole room leaving and rejoining.
+ * together: would otherwise read as the whole room leaving and rejoining.
  * A slower reconnect (half-open socket, then backoff) is caught by holding
  * every departure for PRESENCE_LEAVE_GRACE_MS and cancelling it if the same
  * userId reappears.
  *
  * The three sinks deliberately run at different latencies: the cue fires on the
  * leading edge (sound has to be immediate), the pulse is per-user and immediate,
- * and speech + notification wait for the burst window to close — which both
+ * and speech + notification wait for the burst window to close, which both
  * coalesces a pile-in into one announcement and keeps the speech off the top of
  * the ~530 ms join cue.
  */
@@ -127,7 +127,7 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
     setArrivedUserIds((prev) => (prev.has(userId) ? prev : new Set(prev).add(userId)));
   }, []);
 
-  /** Drop everything in flight — nothing pending survives a room change or a drop. */
+  /** Drop everything in flight: nothing pending survives a room change or a drop. */
   const resetPending = useCallback((): void => {
     for (const timer of leaveTimersRef.current.values()) clearTimeout(timer);
     leaveTimersRef.current.clear();
@@ -157,7 +157,7 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
       return;
     }
 
-    // Our own room join/leave/switch — that has its own cue in useSfxEvents, and
+    // Our own room join/leave/switch: that has its own cue in useSfxEvents, and
     // the roster we're about to receive is not a crowd of arrivals.
     if (currentRoomId !== prevRoomIdRef.current) {
       prevRoomIdRef.current = currentRoomId;
@@ -167,7 +167,7 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
       return;
     }
 
-    // Presence is a room concept — there are no arrivals to announce while
+    // Presence is a room concept: there are no arrivals to announce while
     // sitting in the lobby, whatever roster the connection happens to carry.
     if (currentRoomId === null) {
       prevMembersRef.current = members;
@@ -202,7 +202,7 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
     }
 
     for (const userId of left) {
-      // Snapshot from the PREVIOUS roster — they're already gone from `members`,
+      // Snapshot from the PREVIOUS roster: they're already gone from `members`,
       // and the announcement still needs their name and voice.
       const member = prevMembersRef.current.get(userId);
       if (!member) continue;

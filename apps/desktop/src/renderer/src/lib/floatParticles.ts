@@ -1,32 +1,32 @@
 import { subscribeCurrentRoom } from './currentRoom';
 import { planFloat, type FloatPlan, type Rect } from './floatReactions';
 
-/** Both kinds share ONE set of keyframes — they are told apart by glyph, size and color at the render site. */
+/** Both kinds share ONE set of keyframes: they are told apart by glyph, size and color at the render site. */
 export type FloatKind = 'reaction' | 'note';
 
 export interface FloatParticle {
   id: number;
   kind: FloatKind;
   glyph: string;
-  /** Tint for the glyph — the sender's accent. Only notes use it; emoji carry their own color. */
+  /** Tint for the glyph: the sender's accent. Only notes use it; emoji carry their own color. */
   color?: string;
   /** Horizontal spawn point, as a % of the app shell's width. */
   x: number;
   /** Spawn height above the shell's bottom edge, in px. */
   bottom: number;
-  /** How far to rise, in px — sized to the space above the spawn point. */
+  /** How far to rise, in px: sized to the space above the spawn point. */
   rise: number;
   /** Sway amplitude in px; the sign picks the initial drift direction. */
   sway: number;
   /** Total rotation over the rise, in degrees. */
   spin: number;
-  /** Lifetime in ms — drives both the CSS animation and the removal timer. */
+  /** Lifetime in ms: drives both the CSS animation and the removal timer. */
   duration: number;
 }
 
 /**
  * Drop-oldest. Lifetimes are long enough that a full room reacting at once would
- * pile up unbounded animated layers — the one thing here that actually costs.
+ * pile up unbounded animated layers: the one thing here that actually costs.
  * Deliberately ONE budget across every kind: what is bounded is compositor
  * layers, and those don't care why a particle exists.
  */
@@ -81,13 +81,13 @@ function measureFloat(fromId: string): FloatPlan {
 
 /**
  * Reactions and soundboard notes both spawn through here: one list, one
- * MAX_FLOATS budget, one render site. Deliberately owns NO feature policy — a
+ * MAX_FLOATS budget, one render site. Deliberately owns NO feature policy: a
  * caller decides whether its own particles are enabled and passes an
- * already-resolved color. `fromId` is the sender's tile anchor — a peer session
+ * already-resolved color. `fromId` is the sender's tile anchor: a peer session
  * id, or 'self'.
  */
 export function spawn(glyph: string, fromId: string, kind: FloatKind, color?: string): void {
-  // Purely decorative — don't build the DOM for a minimized window.
+  // Purely decorative: don't build the DOM for a minimized window.
   if (!visible) return;
 
   const id = (nextId += 1);

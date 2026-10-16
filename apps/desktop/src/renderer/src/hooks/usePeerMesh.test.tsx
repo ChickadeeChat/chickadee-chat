@@ -22,7 +22,7 @@ import type { ConnectionStatus } from './useSignaling';
  * Hook-level tests for the mesh's link lifecycle.
  *
  * The escalation ladder itself is proved in connectionHealthPolicy.test.ts; what
- * is exercised here is the wiring around it — what feeds it `packetsNow`, and
+ * is exercised here is the wiring around it, what feeds it `packetsNow`, and
  * whether its verdict actually reaches restartIce and the relink teardown. That
  * half had no coverage, and it is where the pure ladder's guarantees are either
  * honoured or quietly dropped.

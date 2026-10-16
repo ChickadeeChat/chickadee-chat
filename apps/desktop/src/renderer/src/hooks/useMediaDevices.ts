@@ -55,7 +55,7 @@ export function useMediaDevices(enabled: boolean): MediaDevicesState {
         if (cancelled) return;
         setState({ ...splitDevices(devices), scanned: true });
       } catch {
-        /* ignore — keep last known list */
+        /* ignore: keep last known list */
       }
     };
 

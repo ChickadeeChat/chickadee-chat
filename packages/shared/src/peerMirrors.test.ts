@@ -112,7 +112,7 @@ describe('PEER_MIRRORS', () => {
   /**
    * The anti-drift guard for the hazard that made this table worth generalizing:
    * the server held ONE hardcoded delta message, so a second row switched to
-   * 'space-delta' would have fanned out the first one's fields — typechecking
+   * 'space-delta' would have fanned out the first one's fields: typechecking
    * cleanly and passing every test that existed.
    */
   it('a delta builder exists on exactly the space-delta rows', () => {

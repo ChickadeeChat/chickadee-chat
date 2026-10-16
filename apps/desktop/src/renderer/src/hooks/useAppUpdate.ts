@@ -30,7 +30,7 @@ export interface AppUpdateActions {
   check: () => void;
   download: () => void;
   install: () => void;
-  /** Hides the floating card for this update (available/downloaded only — not mid-download). */
+  /** Hides the floating card for this update (available/downloaded only, not mid-download). */
   dismiss: () => void;
 }
 

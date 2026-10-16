@@ -8,14 +8,14 @@ import { resolveAccentColor } from './userColors';
  * The panel previously built four near-identical tile-rendering blocks
  * (presets, own-flat, own-grouped, per-peer) inline. Collapsing them into one
  * ordered list of sections is what lets search be a filter over that model
- * rather than a fifth copy of the same JSX — and it makes the whole thing
+ * rather than a fifth copy of the same JSX, and it makes the whole thing
  * testable without rendering React.
  *
  * One section per OWNER, never per group: groups are a local
  * organization tool that stops at the Settings manager. Per-clip icons and
  * colours already carry the visual grouping a header used to, and splitting one
  * person's clips across several headers made the panel read as a list of
- * groups rather than of people — which is the attribution that matters in a
+ * groups rather than of people, which is the attribution that matters in a
  * room. It is also what makes an uncapped number of groups safe: the old
  * 2-group cap was partly a bound on headers per peer.
  */
@@ -24,26 +24,26 @@ import { resolveAccentColor } from './userColors';
 export type ClipAvailability = 'ready' | 'syncing' | 'unavailable';
 
 export interface SoundboardTile {
-  /** `${source}:${id}` — the stable identity used for React keys and search dedupe. */
+  /** `${source}:${id}`: the stable identity used for React keys and search dedupe. */
   ref: string;
   source: SoundboardClipSource;
   clipId: string;
   name: string;
   /**
-   * Tile icon name — fixed for a preset, chosen by the owner for a custom clip
+   * Tile icon name: fixed for a preset, chosen by the owner for a custom clip
    * (and carried over the wire, so a peer's clips show the icon THEY picked).
    * Absent means none; renderers must resolve it through `resolveSoundboardIcon`,
    * which falls back rather than returning undefined.
    */
   icon?: SoundboardIconName;
   /**
-   * Identity colour of whoever owns this clip — the local user for "My
+   * Identity colour of whoever owns this clip: the local user for "My
    * Sounds", the advertising peer for a peer section. Absent for presets,
    * which belong to nobody and keep the default blaze outline.
    */
   accent?: string;
   /**
-   * Custom button surface colour the clip's OWNER picked — advertised over the
+   * Custom button surface colour the clip's OWNER picked: advertised over the
    * wire like `icon`, so a clip looks the same on every screen.
    */
   color?: string;
@@ -55,7 +55,7 @@ export interface SoundboardTile {
    */
   peerOwned?: boolean;
   /**
-   * Owning group name. Never rendered — it is the only thing keeping search
+   * Owning group name. Never rendered: it is the only thing keeping search
    * by group alive now that a section is headed by an owner rather than by
    * "<peer>: <group>".
    */
@@ -63,7 +63,7 @@ export interface SoundboardTile {
   /**
    * Accelerator bound to this clip's current trigger position, if any. Own
    * active clips only: positions index into the local active-clip list, so a
-   * preset or a peer's clip has nothing to show. Presentation only — the
+   * preset or a peer's clip has nothing to show. Presentation only: the
    * binding itself stays positional.
    */
   keybind?: string;
@@ -75,7 +75,7 @@ export interface SoundboardSection {
   /** The owner's identity colour, tinting the label. Absent for presets and search results, which belong to nobody. */
   accent?: string;
   /**
-   * Identity this section is collapsed under in `soundboardHiddenSections` —
+   * Identity this section is collapsed under in `soundboardHiddenSections`:
    * a peer's stable userId, never `key` (a session id, reminted per socket, so
    * a collapse keyed on it would forget itself on the peer's next reconnect).
    * Absent for search results, which are somebody else's clips by definition.
@@ -94,7 +94,7 @@ interface PeerClip {
 
 export interface PeerGroup {
   key: string;
-  /** Stable across reconnects, unlike `key` — see SoundboardSection.hideKey. */
+  /** Stable across reconnects, unlike `key`: see SoundboardSection.hideKey. */
   userId: string;
   peerName: string;
   /** The owning peer's resolved identity colour, shared by every clip in the group. */
@@ -121,7 +121,7 @@ export const samePeerGroupInputs = (a: readonly Peer[], b: readonly Peer[]): boo
  * One group per peer, holding every clip they advertise in advertised order
  * (which is their own group-then-clip order). Deliberately NOT deduped
  * across peers by hash (unlike the sync layer's planMissingClipFetches, which
- * dedupes fetches to one possessor per hash for bandwidth — a display-layer
+ * dedupes fetches to one possessor per hash for bandwidth: a display-layer
  * concern, not this one): two peers sharing byte-identical audio each get their
  * own attributed group.
  */
@@ -158,17 +158,17 @@ export function collectPeerGroups(peers: readonly Peer[]): PeerGroup[] {
 
 export interface BuildSectionsInput {
   presets: readonly { id: string; name: string; icon?: SoundboardIconName }[];
-  /** The local user's display name — their own section's heading, symmetric with a peer's. */
+  /** The local user's display name: their own section's heading, symmetric with a peer's. */
   selfName: string;
   /** The local user's identity colour, applied to their heading and every own tile. */
   selfAccent: string;
   presetsEnabled: boolean;
   customEnabled: boolean;
-  /** Peer clips specifically — off hides other users' shared clips; presets and own sounds are unaffected. */
+  /** Peer clips specifically: off hides other users' shared clips; presets and own sounds are unaffected. */
   peerSoundsEnabled?: boolean;
   /** Off drops the colour a peer picked for their own clip, leaving it the default surface. Own clips keep theirs. */
   peerColorsEnabled?: boolean;
-  /** `activeClips`' ordered list — already group-then-clip, which IS the display order. */
+  /** `activeClips`' ordered list: already group-then-clip, which IS the display order. */
   ownClips: readonly SoundboardLibraryClip[];
   /** Only for resolving each own clip's group NAME onto its hidden search field. */
   ownGroups: readonly SoundboardGroup[];
@@ -260,7 +260,7 @@ export function buildSoundboardSections(input: BuildSectionsInput): SoundboardSe
  *
  * Matches a tile on its own name, its section label (the owner) or its hidden
  * `group` field. Group is a tile field rather than part of the label
- * because a section is headed by an owner now — without it, searching a
+ * because a section is headed by an owner now: without it, searching a
  * group name would silently stop working exactly as it starts mattering
  * more, since one peer can put up to 25 clips in a single block.
  *

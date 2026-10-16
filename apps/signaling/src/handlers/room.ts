@@ -119,7 +119,7 @@ function claimIdentity(socket: WebSocket, spaceId: string, userId: string, prese
   return true;
 }
 
-/** Closes any live connection already holding this userId — a reconnect on a
+/** Closes any live connection already holding this userId: a reconnect on a
  *  half-open socket the server hasn't reaped yet. Its listeners stay: the close
  *  they see later releases its address slot, and finds it already disconnected. */
 function evictGhosts(spaceId: string, userId: string): void {
@@ -180,13 +180,13 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
  * left empty after a restart, the record goes to whoever claims first, while
  * seeded, a stock client can only restore the owner everyone recorded. Only a
  * NON-NULL value seeds (the join row leaves a null one off, and turns a junk one
- * into null) — a joiner with no cached banner must not lock the map to
+ * into null): a joiner with no cached banner must not lock the map to
  * "no banner" ahead of the owner's rejoin, wiping a real one it never saw.
  *
  * Runs after the connection is registered in spaceConnections and before
  * `welcome` reads the banner back. That ordering is load-bearing: both LRUs
  * treat "no live connections" as evictable, so running it while the joiner is
- * still unregistered leaves the Space looking idle — and a full map whose older
+ * still unregistered leaves the Space looking idle, and a full map whose older
  * entries are all live would evict the sticky state of the Space being joined.
  */
 function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
@@ -197,7 +197,7 @@ function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { typ
   if (!spaceUiAccents.has(spaceId) && msg.uiAccentColor !== undefined) {
     rememberUiAccent(spaceId, msg.uiAccentColor);
   }
-  // Demonstrably in use — refresh recency and evict whatever idle Space is now
+  // Demonstrably in use: refresh recency and evict whatever idle Space is now
   // the oldest thing still held.
   touchStickySpace(spaceId);
 }
@@ -291,7 +291,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   spaceConns.set(peer.id, conn);
   spaceConnections.set(spaceId, spaceConns);
 
-  // Someone is here again — cancel any pending grace teardown for this space.
+  // Someone is here again: cancel any pending grace teardown for this space.
   const grace = spaceGraceTimers.get(spaceId);
   if (grace) {
     clearTimeout(grace);
@@ -410,7 +410,7 @@ export function handleDisconnect(conn: Connection): void {
 
   depart(conn);
 
-  // Deferred rather than immediate — a rejoin within the window cancels it.
+  // Deferred rather than immediate: a rejoin within the window cancels it.
   if (spaceConns && spaceConns.size === 0) {
     scheduleSpaceCleanup(conn.space);
   }

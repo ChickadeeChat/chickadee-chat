@@ -20,14 +20,14 @@ interface SpaceSetupModalProps {
     displayName?: string,
     bannerDataUrl?: string,
   ) => Promise<AddSpaceResult>;
-  /** Absent during onboarding — there is nothing behind the dialog to return to. */
+  /** Absent during onboarding: there is nothing behind the dialog to return to. */
   onClose?: () => void;
 }
 
 /**
  * The one create-a-Space / join-a-Space dialog: the first-run welcome and every
  * later "add a Space" are the same two-half form, so a change to either reaches
- * both. `needsName` is the only difference — onboarding prepends the display-name
+ * both. `needsName` is the only difference: onboarding prepends the display-name
  * step and cannot be dismissed.
  */
 export function SpaceSetupModal({
@@ -40,7 +40,7 @@ export function SpaceSetupModal({
   const [displayName, setDisplayName] = useState('');
   const [action, setAction] = useState<'create' | 'join'>(initialAction);
   const [spaceValue, setSpaceValue] = useState('');
-  // Create-only, and kept across a switch to Join and back — it is work the
+  // Create-only, and kept across a switch to Join and back: it is work the
   // user already did, and only the create branch ever reads it.
   const [bannerDataUrl, setBannerDataUrl] = useState<string | null>(null);
   const [bannerCropOpen, setBannerCropOpen] = useState(false);

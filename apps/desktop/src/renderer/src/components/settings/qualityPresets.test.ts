@@ -20,7 +20,7 @@ describe('presetIdFor', () => {
     expect(presetIdFor('saver', 30)).toBe(CUSTOM_PRESET_ID);
   });
 
-  it('needs BOTH halves to match — a right tier with a wrong budget is Custom', () => {
+  it('needs BOTH halves to match: a right tier with a wrong budget is Custom', () => {
     const high = presetById('high')!;
     expect(presetIdFor(high.videoQuality, high.uploadBudgetMbps + 1)).toBe(CUSTOM_PRESET_ID);
   });
@@ -50,7 +50,7 @@ describe('the preset table', () => {
     expect(presetIdFor(d.videoQuality, d.uploadBudgetMbps)).toBe('medium');
   });
 
-  it('no presets are marked with (recommended) — upload choice is connection-dependent', () => {
+  it('no presets are marked with (recommended): upload choice is connection-dependent', () => {
     const recommended = QUALITY_PRESETS.filter((p) => p.label.includes('(recommended)'));
     expect(recommended).toHaveLength(0);
   });

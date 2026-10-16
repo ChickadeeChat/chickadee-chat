@@ -95,7 +95,7 @@ interface RemotePeer {
    * so the receiver's `ontrack` never refires and the frozen stream sits in
    * `streams` forever. Without this, classifyPeerStreams falls back to "last
    * non-screen id wins" and can mistake that stale stream for the peer's mic
-   * stream — cutting off their VOICE until they reshare.
+   * stream: cutting off their VOICE until they reshare.
    */
   knownScreenIds: Set<string>;
   /**
@@ -266,7 +266,7 @@ export function usePeerMesh(
   const recomputeRemote = useCallback(
     (peerId: PeerId, { streams, screenId, knownScreenIds }: RemotePeer) => {
       // Exclude any id that was ever this peer's screen share but isn't the
-      // CURRENT one — a stopped share's now-silent stream must never be
+      // CURRENT one: a stopped share's now-silent stream must never be
       // eligible for the camera/voice slot (see RemotePeer.knownScreenIds).
       const candidateIds = [...streams.keys()].filter((id) => id === screenId || !knownScreenIds.has(id));
       // Classify by id (pure, unit-tested), then look the MediaStream objects back
@@ -376,7 +376,7 @@ export function usePeerMesh(
   /**
    * Initiator side of a relink: tear down our link, tell the peer to do the
    * same (a fresh pc mints a new DTLS certificate, so its offer can never be
-   * accepted by the peer's OLD pc — both sides must rebuild), then recreate.
+   * accepted by the peer's OLD pc: both sides must rebuild), then recreate.
    * The relink message goes out before ensureLink so it precedes our fresh
    * offer in the socket's FIFO order.
    */
@@ -391,7 +391,7 @@ export function usePeerMesh(
     [dropLinkForRebuild, send, ensureLink],
   );
 
-  /** Push a health transition into the remote snapshot (only on change — the
+  /** Push a health transition into the remote snapshot (only on change; the
    * monitor ticks every 2s and must not re-render tiles per tick). */
   const publishHealth = useCallback(
     (peerId: PeerId, peer: RemotePeer, phase: HealthPhase) => {
@@ -500,7 +500,7 @@ export function usePeerMesh(
   // ending the call resets it without going through stopCamera.
   useEffect(() => setMirror('cam-state', { on: cameraEnabled }), [cameraEnabled, setMirror]);
 
-  // A camera pick while the camera is live restarts it — stop + start, not a
+  // A camera pick while the camera is live restarts it: stop + start, not a
   // hot-swap: unlike the mic there is no audio graph to rebuild and no sender
   // that must not drop, so a brief black frame is the whole cost. Compared
   // against the id ACTUALLY opened rather than the previous setting, so the
@@ -557,7 +557,7 @@ export function usePeerMesh(
           void ensureLink(msg.from).handleSignal(msg);
           break;
         case 'relink': {
-          // The peer is rebuilding our pair: drop our side and wait — its fresh
+          // The peer is rebuilding our pair: drop our side and wait; its fresh
           // offer follows on this socket (FIFO) and the offer case above
           // recreates the link. The entry is rebuilt here because this end never
           // runs the reducer's relink transition. If the offer got lost too, the
@@ -592,7 +592,7 @@ export function usePeerMesh(
     return subscribe(handle);
   }, [subscribe, ensureLocalStream, ensureLink, closeLink, dropLinkForRebuild, forgetPeers, recomputeRemote, computeWants]);
 
-  // Health monitor: the one interval in this hook (setInterval, never rAF — it
+  // Health monitor: the one interval in this hook (setInterval, never rAF; it
   // must keep firing while minimized; backgroundThrottling:false protects it).
   // Each tick polls every link's getStats() for inbound-audio packet counts and
   // runs the pure escalation ladder (evaluateHealth): silent stalls the ICE

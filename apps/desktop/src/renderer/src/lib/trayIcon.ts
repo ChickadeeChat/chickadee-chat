@@ -50,7 +50,7 @@ export function generateBadgeOverlay(count: number, size = 16): string {
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  // Blaze circle badge — orange owns "attention/live"; a red badge reads "error"
+  // Blaze circle badge: orange owns "attention/live"; a red badge reads "error"
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
   ctx.fillStyle = '#ff6700';

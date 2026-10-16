@@ -70,7 +70,7 @@ export interface PeerLink {
   setOutbound: (outbound: Outbound) => void;
   /**
    * Gates media WITHOUT renegotiation (glare-free replaceTrack). Mic/voice audio
-   * is never gated. Both default to FALSE — video and screen audio are opt-in.
+   * is never gated. Both default to FALSE: video and screen audio are opt-in.
    * Enabling re-applies the current local tracks; disabling stops that sender
    * while keeping the m-line.
    */
@@ -97,7 +97,7 @@ export interface PeerLink {
  * (https://w3c.github.io/webrtc-pc/#perfect-negotiation-example). This makes
  * the connection resilient to "glare" (both sides offering at once) and lets
  * future phases renegotiate (adding video / screen share) just by calling
- * addTrack/removeTrack — the pattern handles the rest.
+ * addTrack/removeTrack: the pattern handles the rest.
  */
 export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   const { peerId, polite, send, onRemoteStream, onConnectionState } = opts;
@@ -128,7 +128,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
 
   /**
    * Mutates the existing `getParameters()` object IN PLACE (WebRTC forbids
-   * changing the encoding count), so it no-ops until the sender has an encoding —
+   * changing the encoding count), so it no-ops until the sender has an encoding:
    * hence the re-apply on `connected`. `setParameters` is fire-and-forget;
    * failures are swallowed and corrected by the next apply.
    */
@@ -152,7 +152,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
 
   /**
    * Our own send cap. The SDP's `maxaveragebitrate` is a receiver-side field, so
-   * ours only caps what peers send US — without this the voice tier bounded
+   * ours only caps what peers send US: without this the voice tier bounded
    * download and left upload at the codec default. Needs no renegotiation, so a
    * tier change lands live rather than waiting for the next unrelated offer.
    */
@@ -230,7 +230,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
 
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') maybeRestartIce();
-    // Once connected, the senders have real RTP params — (re)apply the bitrate
+    // Once connected, the senders have real RTP params: (re)apply the bitrate
     // caps now in case the post-addTrack attempt ran before they were tunable.
     if (pc.connectionState === 'connected') reapplyAllEncodings();
     onConnectionState(pc.connectionState);

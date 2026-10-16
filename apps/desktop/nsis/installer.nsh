@@ -31,7 +31,7 @@
 # lives in macros that are only inserted in the uninstaller pass. Declaring
 # them unconditionally leaves them unreferenced in the installer pass, which
 # makensis reports as `warning 6001: Variable ... not referenced or never set`
-# — and electron-builder runs makensis with warnings-as-errors, so that fails
+# and electron-builder runs makensis with warnings-as-errors, so that fails
 # the whole build, not just the NSIS step. Verified by hitting it.
 !ifdef BUILD_UNINSTALLER
   Var UnDataCheckbox

@@ -65,7 +65,7 @@ function trimUrlTail(url: string): { kept: string; rest: string } {
     }
     const opener = CLOSERS[ch];
     if (opener) {
-      // Keep a closer only if the URL actually opened one — so `(see https://x.com/a)`
+      // Keep a closer only if the URL actually opened one, so `(see https://x.com/a)`
       // drops the paren while `https://x.com/a_(b)` keeps it. The slice excludes
       // the closer under test, or it would always balance itself out.
       const slice = url.slice(0, end - 1);
@@ -101,7 +101,7 @@ function pushText(out: ChatToken[], v: string): void {
 
 /**
  * A mention matching `selfName` is flagged `isSelf` so the row can highlight
- * itself. Deliberately inline code, links and mentions ONLY — no
+ * itself. Deliberately inline code, links and mentions ONLY, no
  * bold/italic/markdown, the single biggest source of "why did my message render
  * like that".
  */
@@ -147,10 +147,10 @@ export function tokenizeMessage(
 
     if (url !== undefined) {
       const { kept, rest } = trimUrlTail(url);
-      // A bare `www.` host has no scheme for URL() to parse — assume https.
+      // A bare `www.` host has no scheme for URL() to parse: assume https.
       const href = sanitizeExternalUrl(/^www\./i.test(kept) ? `https://${kept}` : kept);
       // A rejected URL (bad scheme, unparseable, over-long) degrades to plain
-      // text rather than vanishing — the user still sees what was sent.
+      // text rather than vanishing: the user still sees what was sent.
       if (href) out.push({ t: 'link', href, label: kept });
       else pushText(out, kept);
       pushText(out, rest);

@@ -36,7 +36,7 @@ export function useSpaces(
   /**
    * Endpoints to probe for a not-yet-known Space. Mirrors the live connection's
    * ordering (see shared/resolveEndpoints): a pinned URL replaces the default
-   * rather than preceding it, and the env fallbacks follow — so a Space that
+   * rather than preceding it, and the env fallbacks follow, so a Space that
    * only exists on a backup during an outage is still found.
    *
    * A Space's OWN backup list can't contribute here by definition: this runs
@@ -115,7 +115,7 @@ export function useSpaces(
   }, [liveEndpoint, currentSpaceId]);
 
   // `null` is the no-Space state: connected nowhere, the sidebar showing SpaceHome.
-  // Not exposed on the result type — the only way in is leaving the active Space.
+  // Not exposed on the result type: the only way in is leaving the active Space.
   function switchSpace(spaceId: string | null): void {
     leaveRoom();
     writeSetting('activeSpaceId', spaceId);
@@ -135,7 +135,7 @@ export function useSpaces(
     } else {
       ({ spaceId, spaceKey } = parseInviteCode(val));
       if (!spaceId) return { ok: true };
-      // Already a known (locally-persisted) space — just switch to it; the server
+      // Already a known (locally-persisted) space: just switch to it; the server
       // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
       // A code with a key is how a member picks up the key the owner minted later.
       const known = readSpace(spaceId);

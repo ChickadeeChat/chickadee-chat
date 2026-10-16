@@ -1,4 +1,4 @@
-/** No Electron imports, so it stays unit-testable — the usual logic/wiring split. */
+/** No Electron imports, so it stays unit-testable: the usual logic/wiring split. */
 
 import { WHISPER_LOG_PREFIX, sanitizeChatImage, type StoredChatMessage } from '@chickadee/shared';
 
@@ -8,7 +8,7 @@ export interface ChatLogStore {
   /** Room key (`${spaceId}\0${roomId}`) → messages, oldest first.
    *  Insertion order is recency: the least recently written room is first. */
   rooms: Record<string, StoredChatMessage[]>;
-  /** Room keys in recency order, oldest first — JSON objects don't guarantee it. */
+  /** Room keys in recency order, oldest first: JSON objects don't guarantee it. */
   order: string[];
 }
 
@@ -41,7 +41,7 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
   if (!isFiniteNumber(v.at)) return null;
   // The SAME validator the wire uses, so a malformed image drops the image and
   // keeps the message on disk exactly as it would on arrival. Bytes never live
-  // here — only the hash that addresses them in the chat-image cache.
+  // here; only the hash that addresses them in the chat-image cache.
   const image = sanitizeChatImage(v.image);
   // An image-only post has no text, so emptiness alone is no longer a drop.
   if (!v.text && !image) return null;
@@ -87,7 +87,7 @@ export function normalizeStore(value: unknown): ChatLogStore {
   return { rooms, order };
 }
 
-/** Recency is re-insertion at the end of `order` — the usual insertion-order LRU idiom. Returns a new store; never mutates. */
+/** Recency is re-insertion at the end of `order`: the usual insertion-order LRU idiom. Returns a new store; never mutates. */
 export function putRoomLog(
   store: ChatLogStore,
   key: string,
@@ -138,7 +138,7 @@ export function pruneStore(store: ChatLogStore): ChatLogStore {
   }
 
   // Byte budget last, since evicting for the count cap may already have fixed it.
-  // The most-recent room is never evicted — the one the user is looking at has
+  // The most-recent room is never evicted: the one the user is looking at has
   // to survive even if it alone exceeds the budget.
   while (order.length > 1 && JSON.stringify({ rooms, order }).length > MAX_CHAT_HISTORY_BYTES) {
     const oldest = order.shift();

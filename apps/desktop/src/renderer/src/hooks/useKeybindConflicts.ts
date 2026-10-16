@@ -13,7 +13,7 @@ import { useSoundboardLibrary } from './useSoundboardLibrary';
  * One view of every binding in the app, so an editor can say what else already
  * claims the key it is about to take. Most of the settings have two editors
  * each and the soundboard positions have two more, but they all write the same
- * keys — so this reads the keys, and the soundboard groups from the library,
+ * keys, so this reads the keys, and the soundboard groups from the library,
  * rather than being threaded down, and every editor sees the same answer.
  * `useMidiConflicts` is its twin for notes.
  */

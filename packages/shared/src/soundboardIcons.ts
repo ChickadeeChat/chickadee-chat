@@ -4,11 +4,11 @@
  * `sanitize.ts` lives here and must validate what peers send. So the names live
  * here and the name -> component map lives in the renderer. That map is
  * annotated `Record<SoundboardIconName, LucideIcon>`, which fails typecheck on
- * both a missing and an unknown key — that annotation IS the anti-drift guard,
+ * both a missing and an unknown key: that annotation IS the anti-drift guard,
  * so do not relax it to `satisfies` or let it be inferred.
  *
  * Every name is a canonical lucide id. Trap: `waves` and `train` still resolve
- * as JS exports but are DEPRECATED ALIASES — the real ids are
+ * as JS exports but are DEPRECATED ALIASES: the real ids are
  * `waves-horizontal` / `train-front`. Verify any addition against the canonical
  * ids rather than trusting that the PascalCase export exists.
  *
@@ -21,7 +21,7 @@
 export const MAX_SOUNDBOARD_ICON_NAME_LEN = 32;
 
 /**
- * Grouped by theme and sorted within each group — the picker renders them in
+ * Grouped by theme and sorted within each group: the picker renders them in
  * exactly this order. Deliberately NOT sorted globally: alphabetical would
  * scatter `bell` between `beer` and `bird`, and the search box already covers
  * "I know the name I want".

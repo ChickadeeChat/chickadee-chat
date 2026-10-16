@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { isTextEntryTarget } from '../lib/textEntry';
 
 export function useFillScreen(args: {
-  /** theater && stageStream != null && !compactMode — false forces fill screen off. */
+  /** theater && stageStream != null && !compactMode: false forces fill screen off. */
   active: boolean;
-  /** Some other overlay (modal, takeover prompt, a popover) is open — Escape belongs to it, not us. */
+  /** Some other overlay (modal, takeover prompt, a popover) is open: Escape belongs to it, not us. */
   escapeReserved: boolean;
 }): {
   fillScreen: boolean;
@@ -17,7 +17,7 @@ export function useFillScreen(args: {
     setFillScreen((v) => !v);
   }, []);
 
-  // Precondition lost (spotlight released, stream gone, compact mode, room left) — bail out.
+  // Precondition lost (spotlight released, stream gone, compact mode, room left): bail out.
   useEffect(() => {
     if (!active && fillScreen) setFillScreen(false);
   }, [active, fillScreen]);

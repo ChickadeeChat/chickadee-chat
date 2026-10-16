@@ -43,7 +43,7 @@ describe('resolveClipDropTarget', () => {
 
   /**
    * The hit test fires once at the pointerdown position, which IS the dragged
-   * row — so without this a plain click on the grip would silently move the clip
+   * row, so without this a plain click on the grip would silently move the clip
    * to the end of its own group.
    */
   it('is a no-op over the dragged row itself', () => {
@@ -86,7 +86,7 @@ describe('resolveGroupDropTarget', () => {
     });
   });
 
-  /** Without the midpoint split, the last position would be unreachable — and
+  /** Without the midpoint split, the last position would be unreachable, and
    *  group order is what assigns hotkey position blocks. */
   it('lands after the hovered row in its bottom half, at the end when it is last', () => {
     const row = groupRow('cat-b', []);

@@ -7,7 +7,7 @@ import type { VideoQuality } from '@chickadee/shared';
  * the tier stops changing anything, and a fixed recommended budget was
  * recommended even under the tier that cannot use it.
  *
- * A preset is DERIVED from the two stored keys rather than stored itself — no
+ * A preset is DERIVED from the two stored keys rather than stored itself, no
  * new settings key, no migration, and no third value that can disagree with the
  * pair it summarises. An off-table pair (set through the Custom disclosure)
  * simply reads as Custom.

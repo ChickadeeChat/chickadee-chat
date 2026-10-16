@@ -1,15 +1,15 @@
-/* Chickadee Chat — design tokens & globals */
+/* Chickadee Chat: design tokens & globals */
 /* ITCSS lower tiers: ① Settings · ② Generic · ③ Elements · Animations.
    Upper tiers (Objects → Components → Utilities) live in styles.css, loaded after this. */
 
-/* ════════════ ① SETTINGS — design tokens ════════════ */
+/* ════════════ ① SETTINGS: design tokens ════════════ */
 @font-face {
   font-family: 'Fluent Emoji Flat';
   src: url('./assets/fonts/FluentEmojiFlat.woff2') format('woff2');
 }
 
 :root {
-  /* Surfaces — "Blaze on Paper": a 4-step warm-paper ladder, canvas (stage) <
+  /* Surfaces, "Blaze on Paper": a 4-step warm-paper ladder, canvas (stage) <
      panel (shell chrome) < card (in-shell floats) < float (overlays).
      Shell regions separate by shade ONLY (no hairline seams), so adjacent
      steps must stay clearly perceptible. */
@@ -19,13 +19,13 @@
   --float: #ffffff;
   --border: #d8d1c2;
 
-  /* Text — the poster black IS the ink (#070D0D family; AAA on every level) */
+  /* Text: the poster black IS the ink (#070D0D family; AAA on every level) */
   --dim: #4e5a57;
   --text: #070d0d;
   --text-sub: #333d3c;
   --fade: #7c837d;
 
-  /* Semantic accent colors — Deep Amber is THE accent, both themes */
+  /* Semantic accent colors: Deep Amber is THE accent, both themes */
   --green: #5fb81f;
   --orange: #d9480f;
   --red: #b91f12;
@@ -42,15 +42,15 @@
 
   /* Status */
   --online: #5fb81f;
-  /* Away is clearly YELLOW — #ffa400 read as a second accent next to blaze */
+  /* Away is clearly YELLOW: #ffa400 read as a second accent next to blaze */
   --away: #ffc400;
   --offline: #b5b0a8;
 
-  /* Authority badges — Space Owner gold / Room Moderator silver */
+  /* Authority badges: Space Owner gold / Room Moderator silver */
   --crown-gold: #c68a00;
   --crown-silver: #707e7b;
 
-  /* Actions / active — solid blaze labels with near-black ink (poster style),
+  /* Actions / active: solid blaze labels with near-black ink (poster style),
      shared by both themes. Orange owns "active". */
   --active-bg: var(--orange);
   --active-text: var(--on-accent);
@@ -68,14 +68,14 @@
      and must never be used). */
   --on-accent: #070d0d;
   --badge-fg: #f4efe9;
-  /* Tuned to carry modal focus on opacity alone — the backdrop deliberately
+  /* Tuned to carry modal focus on opacity alone: the backdrop deliberately
      has no blur (a full-window backdrop-filter re-rasterizes live video). */
   --scrim: rgba(7, 13, 13, 0.5);
-  /* Light elevation is a soft teal-ink shadow, not 50% black — paper surfaces
+  /* Light elevation is a soft teal-ink shadow, not 50% black: paper surfaces
      separate by tone; shadows only assist floating overlays. */
   --shadow-color: rgba(7, 13, 13, 0.18);
 
-  /* Media invariants — surfaces/scrims/ink over live video & photos; these
+  /* Media invariants: surfaces/scrims/ink over live video & photos; these
      never follow the theme (video is video in both). */
   --media: #000000;
   --on-media: #ffffff;
@@ -133,22 +133,22 @@
 
   /* Line height */
   --lh-1: 1.25;
-  /* tight — UI chrome: labels, names, single-line rows */
+  /* tight, UI chrome: labels, names, single-line rows */
   --lh-2: 1.5;
-  /* reading — chat messages, modal copy, notes */
+  /* reading: chat messages, modal copy, notes */
 
   /* Veils */
   --veil-1: color-mix(in srgb, var(--tint) 6%, transparent);
   --veil-2: color-mix(in srgb, var(--tint) 12%, transparent);
 
   /* Fixed dark overlay for text/icon legibility over an arbitrary photo
-     (Space banner) — deliberately not --veil-1/2 (those are theme-aware ink
+     (Space banner): deliberately not --veil-1/2 (those are theme-aware ink
      hover/active overlays, not permanent legibility scrims). Backs the
      banner's hamburger button + action-row hover state over a photo. */
   --scrim-legibility: color-mix(in srgb, black 50%, transparent);
 
   /* Softer, shorter twin of --scrim-legibility for the Space banner's bottom-
-     edge grounding fade — decorative depth, not a legibility aid. Same
+     edge grounding fade: decorative depth, not a legibility aid. Same
      literal-black, theme-invariant construction (photo overlays don't follow
      --tint). */
   --scrim-edge: color-mix(in srgb, black 40%, transparent);
@@ -167,12 +167,12 @@
   /* Motion */
   --dur-1: 0.12s;
   --dur-2: 0.24s;
-  /* One-shot attention highlights that outlive an interaction — keep in step
+  /* One-shot attention highlights that outlive an interaction: keep in step
      with PRESENCE_PULSE_MS in lib/presenceEvents.ts, which times the class. */
   --dur-3: 1.6s;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Z-index — strict overlay layering (low → high) */
+  /* Z-index: strict overlay layering (low → high) */
   --z-dropdown: 100;
   /* menus / popovers / context menus / dropdowns + their backdrops */
   --z-modal: 200;
@@ -180,9 +180,9 @@
   --z-nested: 300;
   /* a dialog opened over a modal (e.g. avatar crop) */
   --z-titlebar: 350;
-  /* the title bar over an open scrim — stays draggable, controls stay live */
+  /* the title bar over an open scrim: stays draggable, controls stay live */
   --z-tooltip: 400;
-  /* tooltips — always on top */
+  /* tooltips: always on top */
 }
 
 /* ── Accent scope ────────────────────────────────────────────
@@ -190,7 +190,7 @@
    Space's, so it re-declares --orange/--on-accent on its own root. A custom
    property's var() is substituted where the property is DECLARED, so anything
    :root derives from the accent computed against the SHELL's value and is
-   inherited already-resolved — it has to be re-derived here or an accented
+   inherited already-resolved: it has to be re-derived here or an accented
    Settings keeps the Space's active-row fill. */
 .accent-scope {
   --active-bg: var(--orange);
@@ -204,13 +204,13 @@
   --accent-ink: var(--orange);
 }
 
-/* ── Dark theme — "Blaze" ────────────────────────────────────
+/* ── Dark theme: "Blaze" ────────────────────────────────────
    Color tokens only; the Ultra-Lean primitives above (radius/spacing/type/
    weight/motion/z-index) are theme-agnostic and stay shared. The whole
    surface family is a teal-tinted near-black ladder derived from the Almost
    Black canvas (#070D0D); Blaze Orange stays the identity accent in both
-   themes (--accent-ink resolves to it raw here — it clears 4.5:1 on these
-   surfaces). Accent/active/on-accent are shared (:root) — poster
+   themes (--accent-ink resolves to it raw here; it clears 4.5:1 on these
+   surfaces). Accent/active/on-accent are shared (:root): poster
    black-on-orange works on both themes by design. */
 :root[data-theme="dark"] {
   --bg: #070c0d;
@@ -242,7 +242,7 @@
   --logo-fill: #f2ede8;
 
   --tint: #ffffff;
-  /* Veils step up from the light theme's 6/12% — white washes that thin are
+  /* Veils step up from the light theme's 6/12%: white washes that thin are
      barely perceptible on a near-black canvas. */
   --veil-1: color-mix(in srgb, var(--tint) 6%, transparent);
   --veil-2: color-mix(in srgb, var(--tint) 12%, transparent);
@@ -252,7 +252,7 @@
   --shadow-color: rgba(0, 0, 0, 0.7);
 }
 
-/* ════════════ ② GENERIC — reset & normalize ════════════ */
+/* ════════════ ② GENERIC: reset & normalize ════════════ */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -294,7 +294,7 @@ input:focus {
   outline: none;
 }
 
-/* ════════════ ③ ELEMENTS — bare elements & global state ════════════ */
+/* ════════════ ③ ELEMENTS: bare elements & global state ════════════ */
 
 button {
   font-family: inherit;
@@ -320,7 +320,7 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   border-radius: var(--r-1);
 }
 
-/* Branded text selection (inputs/chat) — blaze block, near-black ink */
+/* Branded text selection (inputs/chat): blaze block, near-black ink */
 ::selection {
   background: var(--orange);
   color: var(--on-accent);
@@ -333,7 +333,7 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
    call site. `data-motion` is set on <html> by App from the persisted
    `motionPreference` setting; App resolves 'system' against the OS media query
    itself (and keeps tracking it live), so this stylesheet only ever sees the
-   settled answer — no rule needs to be written twice, once for the media query
+   settled answer; no rule needs to be written twice, once for the media query
    and once for the manual override. */
 :root {
   --motion-rise: floatUp;
@@ -354,7 +354,7 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   --motion-rise: floatUpCalm;
   --motion-sway: none;
   /* Nothing moves on the sway layer here, so don't promote it to its own
-     compositor layer — that would be up to MAX_FLOATS idle layers for free. */
+     compositor layer: that would be up to MAX_FLOATS idle layers for free. */
   --motion-sway-hint: auto;
   --motion-pop-y: 0px;
   --motion-pop-s: 1;
@@ -365,20 +365,20 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
 
 /* ── Animations ───────────────────────────────────────────── */
 
-/* Floating reaction — the vertical rise, on the inner element.
+/* Floating reaction: the vertical rise, on the inner element.
 
    Held at FULL opacity for ~70% of its life: a linear fade across the whole
    travel (the previous shape) reads as "already gone" by the midpoint, which
    is what made the effect feel weak. The pop is carried entirely by the scale
    stops so the travel itself stays linear and keeps visibly moving all the way
-   up. Peak scale is ~1.18 rather than the old 2.3 — a 2.3x blowup grows the
+   up. Peak scale is ~1.18 rather than the old 2.3: a 2.3x blowup grows the
    composited layer's raster area ~5.3x, so this is both calmer AND cheaper.
    transform/opacity only: compositor-only, no layout and no paint. */
 @keyframes floatUp {
   0% {
     opacity: 0;
     transform: translateY(0) scale(0.3) rotate(0deg);
-    /* Overshoot on the way in — the emoji "pops" into being. */
+    /* Overshoot on the way in: the emoji "pops" into being. */
     animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
@@ -407,7 +407,7 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   }
 }
 
-/* Horizontal sway — the outer element, so it composes with the rise above
+/* Horizontal sway: the outer element, so it composes with the rise above
    without either needing to know about the other. One finite S-wave over the
    particle's whole life (deliberately not `infinite alternate`: a one-shot
    keeps it deterministic and immune to any future animation-freeze rule). */
@@ -430,13 +430,13 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   }
 }
 
-/* Reduced-motion variant: the rise SURVIVES — drifting upward is the feature
+/* Reduced-motion variant: the rise SURVIVES; drifting upward is the feature
    itself, and a ~30px emoji crossing the stage is not the large-area, parallax
    motion `prefers-reduced-motion` exists to suppress. What goes is the
    decorative flourish: no sway, no spin, no overshoot pop, just a plain linear
    climb. (An earlier revision dropped the travel too, which silently reduced
    the whole effect to a static fade for anyone with Windows' "Animation
-   effects" off — it read as broken, not as considerate.) */
+   effects" off: it read as broken, not as considerate.) */
 @keyframes floatUpCalm {
   0% {
     opacity: 0;
@@ -501,7 +501,7 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
  *
  * Deliberately NOT gated under .app--unfocused (that freeze is for INFINITE
  * animations; this is one-shot), and deliberately not reduced under
- * [data-motion='reduced'] — a fade with no travel is already the calm version,
+ * [data-motion='reduced']: a fade with no travel is already the calm version,
  * and removing it would leave a reduced-motion user with no visual at all.
  */
 @keyframes arrivePulse {

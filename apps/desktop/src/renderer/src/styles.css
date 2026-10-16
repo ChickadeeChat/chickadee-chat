@@ -1,7 +1,7 @@
-/* Chickadee Chat — component styles (ITCSS upper tiers: Objects → Components → Utilities).
-   Lower tiers — Settings/Generic/Elements + @keyframes — live in theme.css, loaded first. */
+/* Chickadee Chat: component styles (ITCSS upper tiers: Objects → Components → Utilities).
+   Lower tiers, Settings/Generic/Elements + @keyframes, live in theme.css, loaded first. */
 
-/* ════════════ ④ OBJECTS — Ultra-Lean primitives ════════════ */
+/* ════════════ ④ OBJECTS: Ultra-Lean primitives ════════════ */
 
 /* ── Button primitive (.btn) ─────────────────────────────────
  */
@@ -125,7 +125,7 @@
   animation: popIn var(--dur-1) var(--ease);
 }
 
-/* Near-opaque elevated surface. Formerly a backdrop-filter blur — removed:
+/* Near-opaque elevated surface. Formerly a backdrop-filter blur: removed:
    these popovers (emoji/reactions/status) can open over the live video grid,
    where a backdrop blur re-rasterizes every video frame. The modifier name is
    kept so the three call sites need no churn; --sh-1 carries the depth. */
@@ -198,7 +198,7 @@
   place-items: center;
   font-size: var(--fs-3);
   font-weight: var(--fw-2);
-  /* Near-black initials on the vivid identity fills — poster "label sticker"
+  /* Near-black initials on the vivid identity fills: poster "label sticker"
      look; --badge-fg stays reserved for ink on red fills. */
   color: var(--on-accent);
 }
@@ -373,7 +373,7 @@
   -webkit-app-region: no-drag;
 }
 
-/* Opacity-only dim — no backdrop-filter: a full-window blur re-rasterizes
+/* Opacity-only dim, no backdrop-filter: a full-window blur re-rasterizes
    the entire app (including live video) for as long as a modal is open.
    --scrim is tuned slightly stronger to carry the focus on its own. */
 .backdrop--scrim {
@@ -387,7 +387,7 @@
   padding: var(--s-6);
 }
 
-/* Z-index modifiers — replace inline `style={{ zIndex: 'var(--z-*)' }}` on backdrops. */
+/* Z-index modifiers: replace inline `style={{ zIndex: 'var(--z-*)' }}` on backdrops. */
 .backdrop--dropdown {
   z-index: var(--z-dropdown);
 }
@@ -550,7 +550,7 @@
   width: var(--sidebar-width, 272px);
 }
 
-/* The dock has no room to pin, so the panels simply fill it — which the shared
+/* The dock has no room to pin, so the panels simply fill it, which the shared
    flex-grow already does. Only the margins change (the container owns the seams
    here), so this deliberately no longer re-specifies width/flex: every panel but
    the dock's elastic outermost is sized by the same rule in both modes, which is
@@ -562,7 +562,7 @@
 }
 
 /* Fill screen: the spotlighted stage stream takes over the whole window below
-   the title bar (which always stays visible/functional — this app is
+   the title bar (which always stays visible/functional; this app is
    frameless, so it's the only drag region + window controls). Sidebar and
    filmstrip hide; the stage goes edge-to-edge; chat stays independently
    toggleable via the title bar exactly as it already is elsewhere. */
@@ -699,7 +699,7 @@
   letter-spacing: -0.01em;
 }
 
-/* Flat poster mark — solid accent ink (blaze on the dark canvas, burnt
+/* Flat poster mark: solid accent ink (blaze on the dark canvas, burnt
    orange on paper), no gradient. */
 .sidebar__wordmark-accent {
   color: var(--accent-ink);
@@ -707,7 +707,7 @@
 
 /* The 20px of breathing room is two spacer BOXES, not padding: with a zeroed flex
    basis this region has to be able to reach EXACTLY 0 so an open space menu meets
-   the card's foot, and border-box padding survives that — measured at 20px of
+   the card's foot, and border-box padding survives that: measured at 20px of
    --card stranded between the menu and the footer. A box scrolls away instead.
    Not :first/:last-child margins: those are (0,2,0) and would REPLACE the rows'
    own, and today's bottom gap is the last row's var(--s-1) PLUS this one. */
@@ -809,7 +809,7 @@
 
 
 /* Inset rounded "rail" rows, on the same 8px inset as the section headers. The hover nub (::before) is a standing rounded-rect
-   capsule flush with the pill's left inner edge — it's hidden on the active
+   capsule flush with the pill's left inner edge: it's hidden on the active
    row, which stays a plain solid-orange pill (see below). */
 .room-row {
   position: relative;
@@ -834,7 +834,7 @@
   padding: 0 var(--s-3) 0 var(--s-2);
   font-size: var(--fs-3);
   text-align: left;
-  /* Radius role: list rows are CONTROLS — small radius, like every button. */
+  /* Radius role: list rows are CONTROLS, small radius, like every button. */
   border-radius: var(--r-1);
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
@@ -884,9 +884,9 @@
 
 
 /* The animated part is transform/opacity only (compositor-safe); `height`
-   is never transitioned — the nub scales in at a fixed size. A standing
+   is never transitioned: the nub scales in at a fixed size. A standing
    rounded-rect capsule flush against the pill's own left inner edge (left: 0)
-   — it never spills past the pill's edge. Hover-only: it's a "you could go
+   so it never spills past the pill's edge. Hover-only: it's a "you could go
    here" cue, not a state marker, so an ACTIVE row hides it entirely (opacity
    0, no color flip) and just reads as a plain solid-orange pill. */
 .room-row__main::before {
@@ -988,7 +988,7 @@
 }
 
 
-/* On the solid-blaze active row the count joins the row's near-black ink —
+/* On the solid-blaze active row the count joins the row's near-black ink:
    accent-on-accent would vanish. */
 .room-row--active .room-row__count,
 .room-row--active .room-row__count--full {
@@ -1279,7 +1279,7 @@
   color: var(--dim);
 }
 
-/* Second line, rendered only when the user actually has a custom status — the
+/* Second line, rendered only when the user actually has a custom status: the
    row stays single-line otherwise, so nothing shifts for the common case.
    .friend-row has no fixed height and .friend-row__meta already has
    `min-width: 0; flex: 1`, so this needed no layout change. Tinted with the
@@ -1583,7 +1583,7 @@
   transform: scale(0.95);
 }
 
-/* Hosted by ChevronMenu, which portals to <body> and computes left/bottom —
+/* Hosted by ChevronMenu, which portals to <body> and computes left/bottom,
    so this class MUST supply position + z-index itself (.menu-surface is
    visuals only). Replaced .status-dropdown, which hardcoded
    `bottom: 50px; left: 12px` against the sidebar and had no viewport clamp. */
@@ -1647,7 +1647,7 @@
   background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
 
-/* Denser than the base .input primitive — this sits in a 272px popover. */
+/* Denser than the base .input primitive: this sits in a 272px popover. */
 .status-editor__input {
   flex: 1;
   min-width: 0;
@@ -1759,7 +1759,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* The wordmark collapses to max-width:0 in compact mode but stays in the flex
    flow (for its own opacity/max-width transition), so the gap before it must
-   collapse too — otherwise it leaves dead space to the right of the logo,
+   collapse too; otherwise it leaves dead space to the right of the logo,
    throwing off centering. */
 .app--compact .title-bar__brand {
   gap: 0;
@@ -1812,7 +1812,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* A docked side-panel toggle (chat, soundboard). One class for the family so
-   the pair can't drift apart — `position: relative` is what the unread badge
+   the pair can't drift apart: `position: relative` is what the unread badge
    below anchors against, and only chat carries one. */
 .title-bar__toggle-btn {
   width: 28px;
@@ -1851,7 +1851,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Unread-chat counter chip on the title-bar Chat button. Circular for a single
    digit; min-width + r-1 lets it grow into a rounded pill for 2-3 digits
    instead of squashing a circle (r-1/r-2 + 50% stay reserved for controls/
-   floats/dots per the design system — this is the one numeric exception).
+   floats/dots per the design system: this is the one numeric exception).
    --fs-0 (numerals only), since a larger size would overflow a chip this compact. */
 .chat-badge {
   display: inline-flex;
@@ -2124,7 +2124,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
   /* --accent is the peer's identity color, already injected on the .tile root
-     for the speaking ring/glow — the name reuses it rather than a second var. */
+     for the speaking ring/glow: the name reuses it rather than a second var. */
   color: var(--accent, var(--text-sub));
   min-width: 0;
   overflow: hidden;
@@ -2133,7 +2133,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Video tiles: the name moves to a compact top-left pill (matching the
-   stage's .screen__info treatment) instead of a bottom scrim — that frees the
+   stage's .screen__info treatment) instead of a bottom scrim: that frees the
    bottom corners entirely, so the mute / leave / spotlight controls
    below no longer need video-tile-specific position overrides; they just use
    their normal (non-video-tile) corners. */
@@ -2420,7 +2420,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Focus surfaces these exactly as hover does. Without it they are `opacity: 0`
-   yet still in the tab order — not display:none — so a keyboard user lands on an
+   yet still in the tab order, not display:none, so a keyboard user lands on an
    invisible button. */
 .tile:hover .tile__spotlight,
 .tile__spotlight:focus-visible {
@@ -2800,9 +2800,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Name + "who's watching" now live in a top-left stack instead of the name's
-   old full-width bottom scrim — that freed the bottom-left corner for the
+   old full-width bottom scrim: that freed the bottom-left corner for the
    screen-audio volume pill (they used to occupy the same strip). Both fade
-   in together on stage hover (opacity only, no layout-affecting properties —
+   in together on stage hover (opacity only, no layout-affecting properties:
    see the video-jitter fix above for why that matters right next to this
    <video>). */
 .screen__info {
@@ -3028,7 +3028,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    promotes the icon to its own GPU compositing layer for as long as the
    cursor sits over it. That layer churn, right next to the stage's large
    (hardware-overlay-composited) <video>, forces Chromium to demote the video
-   out of direct scanout and recomposite it — a visible pixel-shift each time
+   out of direct scanout and recomposite it: a visible pixel-shift each time
    the cursor crosses the icon's small hit area. Camera thumbnails never
    showed this (too small to hit that code path); on the stage, skip the
    transform entirely and rely on the pill's opacity reveal + the existing
@@ -3069,14 +3069,14 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Filmstrip compacts (124px-tall tiles): tighter padding for the smaller
    top-left name pill (matches the non-video filmstrip badge's compactness
    below). No clearance rule needed for the centered .tile__watch button or
-   the mute button — neither shares the badge's corner anymore. */
+   the mute button: neither shares the badge's corner anymore. */
 .filmstrip .tile--video .tile__badge {
   padding: 2px var(--s-2);
 }
 
 /* Voice tiles in the filmstrip: the 96px avatar leaves no room below the
    center, so the name becomes a compact pill instead of free-floating
-   text — moved to the top-left corner (matching .tile--video's treatment)
+   text: moved to the top-left corner (matching .tile--video's treatment)
    rather than the bottom, which used to sit right on top of the bottom-left
    mute button in these short (124px) tiles. */
 .filmstrip .tile:not(.tile--video) .tile__badge {
@@ -3359,7 +3359,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   border-start-end-radius: var(--r-1);
   border-end-end-radius: var(--r-1);
   border: none;
-  /* Explicitly draw the dividing line on the chevron's left edge — the deck's
+  /* Explicitly draw the dividing line on the chevron's left edge: the deck's
      own chrome color, so it reads as a gap. */
   border-inline-start: 1px solid var(--card);
   background: var(--veil-1);
@@ -3544,7 +3544,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   line-height: var(--lh-2);
 }
 
-/* Only rendered in the no-space state — the copy above it asks for an action,
+/* Only rendered in the no-space state: the copy above it asks for an action,
    so it offers one here rather than sending the user off to find a control. */
 .empty-lounge__actions {
   display: flex;
@@ -3554,10 +3554,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin-top: var(--s-4);
 }
 
-/* ── Side panels (chat, soundboard) — shared sizing ───────────
+/* ── Side panels (chat, soundboard): shared sizing ───────────
    A side panel is a FIXED-WIDTH column. The room is the elastic one, so
    widening the window feeds the room and a panel keeps exactly the width the
-   user gave it — including when the window is maximized. Opening a panel in
+   user gave it: including when the window is maximized. Opening a panel in
    full view takes its width from the room; the window never moves.
 
    flex-grow: 0 is the load-bearing half. An earlier revision made panels the
@@ -3619,7 +3619,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* A panel divider sits CENTRED IN THE GUTTER between two surfaces, not on the
-   owning panel's border edge — it moves both sides, so it should not look like
+   owning panel's border edge: it moves both sides, so it should not look like
    it belongs to one of them. The hit area is the whole var(--s-2) gutter, which
    is also why it must NOT be clipped by the panel: `overflow: hidden` on
    .soundboard-panel used to cut this line to half its width, which is exactly
@@ -3645,7 +3645,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* Centre the 4px pill in that gutter. Symmetric, so it needs no per-edge
    mirror. No top/bottom override either: .side-panel__divider is this
    pseudo-element's containing block and is already shrunk by var(--r-2) on both
-   ends, so the inherited top:0/bottom:0 already matches that extent — repeating
+   ends, so the inherited top:0/bottom:0 already matches that extent: repeating
    var(--r-2) here would inset a second time. */
 .side-panel__divider::after {
   left: calc((var(--s-2) - 4px) / 2);
@@ -3948,7 +3948,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    The two numbers below are NOT the same 13-vs-14 typo they look like: 13 is
    the RATIO BASE every N was calibrated against, and never moves; 14 is the
    app default, used only when the panel renders without the prop.
-   --chat-text is shared by the messages AND the composer — those two carried
+   --chat-text is shared by the messages AND the composer: those two carried
    separate literals (13px vs 14px) and so rendered at different sizes, which
    is exactly what one shared token stops recurring.
    --chat-indent drives the avatar column and the follow-up indent together;
@@ -3987,7 +3987,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* A follow-up in a sender's run: no header, tucked under the avatar column.
-   Collapsing the repeated name/time chrome — not dropping avatars — is what
+   Collapsing the repeated name/time chrome, not dropping avatars, is what
    makes this read lighter than a per-message-header layout. */
 .chat-msg--follow {
   margin-top: 1px;
@@ -4002,7 +4002,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* One-shot attention flash after jumping to a replied-to message. Opacity only,
    and deliberately not gated under .app--unfocused (that freeze is for infinite
-   animations) — same reasoning as the presence arrive pulse. */
+   animations): same reasoning as the presence arrive pulse. */
 .chat-msg--flash::after {
   content: '';
   position: absolute;
@@ -4169,7 +4169,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   padding: 0 1px;
 }
 
-/* Hover toolbar. CSS-only visibility — a `hoveredId` in React state would
+/* Hover toolbar. CSS-only visibility: a `hoveredId` in React state would
    re-render the whole list on every pointer move across rows. */
 .chat-msg__actions {
   position: absolute;
@@ -5022,7 +5022,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   pointer-events: none;
 }
 
-/* Full-size image view. Not a Modal — see ImageLightbox for why. */
+/* Full-size image view. Not a Modal: see ImageLightbox for why. */
 .lightbox {
   z-index: var(--z-modal);
 }
@@ -5302,7 +5302,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-direction: column;
   gap: var(--s-2);
   /* Deliberately NOT `overflow: hidden`: that clipped the divider hanging in the
-     gutter to half its width. Nothing here needs the clip — the panel's own
+     gutter to half its width. Nothing here needs the clip: the panel's own
      padding already keeps the scrollable clear of the rounded corners, which is
      the job it does on .chat-panel__log. */
   background: var(--card);
@@ -5421,7 +5421,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Group chips: one per group, each toggling that whole group on or off
    exactly as the sounds manager's switch does. Sits OUTSIDE
-   .soundboard-panel__scrollable deliberately — the panel root is a column flex
+   .soundboard-panel__scrollable deliberately: the panel root is a column flex
    with its own gap, so a direct child is pinned above the scroll region for free.
    Scrolls rather than wraps: groups are capped at 16 and a wrapping row
    would push the grid down by an amount that changes as groups are added.
@@ -5701,7 +5701,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   margin-bottom: 0;
 }
 
-/* Only a section somebody owns folds — Search Results has no role and stays inert. */
+/* Only a section somebody owns folds: Search Results has no role and stays inert. */
 .soundboard-panel__section-head[role='button'] {
   cursor: pointer;
 }
@@ -5731,7 +5731,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* A launchpad, not a word-cloud: every tile is the same size whatever its clip
-   is called. `minmax(0, …)` rather than a bare `1fr` is load-bearing — `1fr`
+   is called. `minmax(0, …)` rather than a bare `1fr` is load-bearing: `1fr`
    means `minmax(auto, 1fr)`, so one long unbroken name blows its own track out
    and the columns stop being uniform, which is the entire point of the grid.
 
@@ -5764,7 +5764,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   background: var(--veil-1);
   border: 1px solid transparent;
   border-radius: var(--r-1);
-  /* Icon tint, matching .ctrl-btn. The tile runs two tints — --text-sub for
+  /* Icon tint, matching .ctrl-btn. The tile runs two tints: --text-sub for
      the glyph, --dim for the label below it. --text for both (the
      obvious choice) is brighter than either and made these labels look
      heavier despite identical font metrics: under grayscale
@@ -5775,7 +5775,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text-sub);
   cursor: pointer;
   /* border-color + box-shadow carry the hover ring now that it replaced the
-     scale. One 1px inset ring on one small tile at a time — cheaper than the
+     scale. One 1px inset ring on one small tile at a time: cheaper than the
      composited scale-up it replaced, and it can't overflow anything. */
   transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease),
     background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
@@ -5799,7 +5799,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* --full grid (icons and labels): taller box, and space-between pins the glyph to
    the top with the label along the bottom. Sized so that split yields an
-   EVEN rhythm rather than a void — border-box, so all of it counts: 56 - 2
+   EVEN rhythm rather than a void; border-box, so all of it counts: 56 - 2
    (borders) - 16 (padding) - 16 (icon) - 14.4 (label) leaves a 7.6px gap
    against 9px of space above and below, balanced and slightly tighter in the
    middle. This was 64 back when
@@ -5815,7 +5815,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* One slot suppressed on this tile alone (the peer icon/label toggles), inside
    a --full grid: space-between would pin the survivor to an edge and leave
    the other 40px void. Centring is what the compact modes already do, and the
-   height is deliberately unchanged — a shorter tile here would break the one
+   height is deliberately unchanged: a shorter tile here would break the one
    thing the uniform grid exists for. */
 .soundboard-panel__grid--full .soundboard-panel__tile--solo {
   justify-content: center;
@@ -5841,7 +5841,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* The trigger key standing in for the tile's glyph. Sized and coloured like
    the icon it replaces (--text-sub, matching .ctrl-btn's glyph tint) so the
-   substitution keeps the tile's rhythm — it occupies the same slot, so the
+   substitution keeps the tile's rhythm: it occupies the same slot, so the
    grid's height rules above still hold with no extra cases. --fs-1
    because an accelerator is text, not a 16px glyph; the width clamp is what
    stops a long combo ("Ctrl+Shift+F1") blowing out the uniform grid the tiles
@@ -5849,7 +5849,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .soundboard-panel__tile-keybind {
   max-width: 100%;
   /* The tile itself has no horizontal padding in the labels-off layout (it was
-     sized for a centred glyph), so the key carries its own — otherwise a long
+     sized for a centred glyph), so the key carries its own; otherwise a long
      combo truncates flush against the border. */
   padding: 0 var(--s-1);
   font-size: var(--fs-1);
@@ -5862,7 +5862,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: color var(--dur-1) var(--ease);
 }
 
-/* Same slot, same truncation as a name — only the weight lifts, so a key reads
+/* Same slot, same truncation as a name; only the weight lifts, so a key reads
    as a key rather than as a very short clip name. */
 .soundboard-panel__tile-label--keybind {
   font-weight: var(--fw-2);
@@ -5873,19 +5873,19 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 
-/* Highlight is drawn ENTIRELY inside the tile's own border box — the border
+/* Highlight is drawn ENTIRELY inside the tile's own border box: the border
    plus an inset shadow, never a scale-up or an outset ring.
    A grow-on-hover (this was `transform: scale(1.04)`) is wrong here for two
    reasons that only show up inside a scroll container: the scaled tile is
-   clipped by the panel's `overflow: hidden` at the edges, and — because a
+   clipped by the panel's `overflow: hidden` at the edges, and, because a
    transform contributes to the SCROLLABLE OVERFLOW REGION even though it
-   doesn't affect layout — merely hovering a tile could push the content over
+   doesn't affect layout: merely hovering a tile could push the content over
    the threshold and make it scroll. Colour-only feedback costs nothing to
    composite and can't do either. */
 /* The ring is the OWNER'S identity colour: --sb-accent is injected per tile by
    SoundboardTileButton from the same resolveAccentColor the tiles and sidebar use,
    so a sound is visibly attributable to whoever shared it before you play it.
-   Presets set no var and fall through to blaze — they belong to nobody. */
+   Presets set no var and fall through to blaze: they belong to nobody. */
 .soundboard-panel__tile:hover:not(:disabled) {
   background: var(--veil-2);
   border-color: var(--sb-accent, var(--orange));
@@ -5928,7 +5928,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Needs the full --colored:hover chain to outrank the generic
-   .tile:hover .tile-keybind rule above — same reason the label has its own. */
+   .tile:hover .tile-keybind rule above: same reason the label has its own. */
 .soundboard-panel__tile--colored:hover:not(:disabled) .soundboard-panel__tile-keybind {
   color: var(--sb-btn-ink, var(--on-accent));
 }
@@ -5946,7 +5946,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Opacity ONLY, deliberately: the tile's base rule already transitions opacity,
    so the dim eases in and out, while the `filter: grayscale` this used to also
-   carry was not in that transition and snapped — which is what read as a flash
+   carry was not in that transition and snapped, which is what read as a flash
    on a short rest. Adding filter to the transition is not the fix: that is
    paint-per-frame on up to 210 tiles, where opacity is compositor-only. The dim
    carries "unavailable" on its own. */
@@ -6321,9 +6321,9 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    transforms (one element can only hold one `transform` animation): the outer
    drifts horizontally, the inner rises/fades/spins. Both are one-shot and
    short-lived, and every per-particle value (--fr-*) is injected by
-   lib/floatParticles at spawn — geometry is measured ONCE there, never per frame.
+   lib/floatParticles at spawn: geometry is measured ONCE there, never per frame.
 
-   The two kinds share this motion exactly — no second set of keyframes, no
+   The two kinds share this motion exactly, no second set of keyframes, no
    second timing budget. They're told apart by glyph, size and color below.
 
    `left`/`bottom` are static placement, set once; nothing animates them. */
@@ -6331,17 +6331,17 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   position: absolute;
   pointer-events: none;
   z-index: 99;
-  /* One-shot decorative float — intentionally off the --dur/--ease tokens.
+  /* One-shot decorative float: intentionally off the --dur/--ease tokens.
      The keyframe NAME comes from the motion-preference token, so this rule
      never repeats itself per preference. animation-name is set as a LONGHAND
      after the shorthand on purpose: `none` is valid for both animation-name
      and animation-fill-mode, so `animation: none <time> ease-in-out forwards`
-     is ambiguous and Chromium reads it as fill-mode:none + name:forwards —
+     is ambiguous and Chromium reads it as fill-mode:none + name:forwards:
      i.e. it "works" only by naming a keyframe that doesn't exist. */
   animation: var(--fr-life) ease-in-out forwards;
   animation-name: var(--motion-sway);
   /* Short-lived by construction, so this is a genuine promotion hint at
-     creation time, not a permanent layer left lying around — but don't pay for
+     creation time, not a permanent layer left lying around, but don't pay for
      a layer per particle when reduced motion means this element never moves. */
   will-change: var(--motion-sway-hint);
 }
@@ -6349,13 +6349,13 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .float-reaction__inner {
   display: block;
   /* Decorative media rather than UI type, so it steps past the --fs ladder's
-     20px top end — still derived from the token, never a raw px. */
+     20px top end: still derived from the token, never a raw px. */
   font-size: calc(var(--fs-4) * 1.5);
   line-height: 1;
-  /* A plain contact shadow, purely for legibility over live video — no accent
+  /* A plain contact shadow, purely for legibility over live video, no accent
      halo: attribution already comes from the particle rising off the sender's
      own avatar, which reads better than a colored glow and stays out of the
-     way of the flat Blaze surfaces. text-shadow, NOT filter: drop-shadow —
+     way of the flat Blaze surfaces. text-shadow, NOT filter: drop-shadow:
      the latter re-rasterizes per frame under a scale animation. */
   text-shadow: 0 2px 6px var(--scrim-media-2);
   /* Longhand name for the same reason as the sway above. */
@@ -6365,8 +6365,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* A soundboard trigger, attributing the clip to whoever fired it. Deliberately
-   lighter than a reaction — smaller, and monochrome in the sender's accent
-   rather than a full-color emoji — so the two are never mistaken for each other
+   lighter than a reaction: smaller, and monochrome in the sender's accent
+   rather than a full-color emoji, so the two are never mistaken for each other
    at a glance. Both --fr-* vars are injected only for notes, so reactions fall
    through to the defaults here and are byte-for-byte unchanged.
 
@@ -6633,7 +6633,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   color: var(--text);
 }
 
-/* Update notification — same .transfer-card shell, own fixed slot (top-right)
+/* Update notification: same .transfer-card shell, own fixed slot (top-right)
    so it can never collide with the file-transfer tray (bottom-right). */
 .update-card-tray {
   position: fixed;
@@ -7234,7 +7234,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   width: 220px;
 }
 
-/* Settings: the figures a section's controls actually produce — Video's stage
+/* Settings: the figures a section's controls actually produce, Video's stage
    output at both ends of the watcher split, Audio's two Opus lines. Two columns
    so they line up down the tab, and the same 220px as the selects above so the
    whole right column shares one left edge. */
@@ -7406,7 +7406,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   z-index: 1;
 }
 
-/* The affirmative action in a row of seg-btns — the solid-fill treatment a
+/* The affirmative action in a row of seg-btns: the solid-fill treatment a
    standalone .btn--primary gets, at .seg-btn's smaller row-button size.
    --on-accent (not raw text color) since it sits on a solid orange fill in both
    themes. Distinct from --active, which means "currently selected", not "this
@@ -7521,7 +7521,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* Scrolls itself rather than delegating to a .modal-panel__body: this panel has
    no head/body split, and expanding Advanced Connection Settings outgrows the
-   80vh cap — which silently put the submit button past the panel's bottom edge. */
+   80vh cap, which silently put the submit button past the panel's bottom edge. */
 .modal-panel--welcome {
   position: relative;
   max-width: 380px;
@@ -7597,7 +7597,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex: 2;
 }
 
-/* ── Screen-share picker — uses the shared .modal-panel shell ── */
+/* ── Screen-share picker: uses the shared .modal-panel shell ── */
 .srcpicker__audio {
   display: flex;
   align-items: center;
@@ -7697,7 +7697,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 /* A flex column whose `min-height: 0` IS the dropdown's cap, not a safety net:
    the panel is content-sized, so this is the only thing that stops it. As a plain
    block the container's automatic minimum size is its content, which cannot
-   shrink — so in the compact dock, where the panel's own chrome already exceeds
+   shrink, so in the compact dock, where the panel's own chrome already exceeds
    the height left over, it pushed the card's foot off the bottom of the window.
    It is also the floating card, inset at the sides and
    flush under the title bar, so banner and menu
@@ -7902,7 +7902,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   letter-spacing: 0.02em;
 }
 
-/* Manage Spaces panel — revealed below the banner inside the same card, in
+/* Manage Spaces panel: revealed below the banner inside the same card, in
    normal flow (pushes ROOMS/USERS down, never overlays them).
    A single-track CSS Grid row animates 0fr -> 1fr for a smooth height reveal
    with no JS measuring; `overflow: hidden` + `min-height: 0` on the inner
@@ -7911,8 +7911,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
    without that, 0.5fr would resolve to all the space and the reveal would be a
    step function.
 
-   It is CONTENT-sized — it grows with the tile grid and pushes ROOMS/USERS down,
-   rather than claiming the whole column — and the cap is the shrink chain: this
+   It is CONTENT-sized: it grows with the tile grid and pushes ROOMS/USERS down,
+   rather than claiming the whole column, and the cap is the shrink chain: this
    `min-height: 0` plus the container's, which are the only things bounding it.
    `flex-grow` is inert: a content-sized flex container has no free space. */
 .space-manage-panel {
@@ -7931,7 +7931,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* The ONE scroll container: the grid inside is unbounded, so the action row and
    footer scroll with it rather than staying pinned. That is the deliberate
-   trade — at COMPACT_MIN_HEIGHT the panel's chrome alone exceeds the height
+   trade: at COMPACT_MIN_HEIGHT the panel's chrome alone exceeds the height
    left over, and pinning it would clip Create/Join. */
 .space-manage-panel__inner {
   min-height: 0;
@@ -8016,7 +8016,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Tiles hold a FIXED height and gain WIDTH as the sidebar widens, revealing more
-   of the banner until another column fits — the soundboard grid's shape, and the
+   of the banner until another column fits: the soundboard grid's shape, and the
    reason the track is auto-fill rather than a fixed column count.
 
    The min() floor is what guarantees two columns at the narrowest sidebar,
@@ -8052,7 +8052,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* NOT scaled to the tile: painted at the size the sidebar header paints it and
    then clipped by the card, so a tile shows the same pixels the banner does at
-   the same scale — a crop of it, never a miniature of it. The header renders the
+   the same scale: a crop of it, never a miniature of it. The header renders the
    864x288 source into its fixed 144px strip, i.e. at exactly 0.5, which is what
    these two numbers are; a 1:1 `object-fit: none` crop is the same idea at the
    WRONG scale and reads as 2x zoomed, because the source is authored at 2x
@@ -8091,7 +8091,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* A scrim, because a text-shadow alone did not carry a 16px name over a bright
-   photo — but as a pseudo-element, so it costs no DOM node and cannot appear on
+   photo, but as a pseudo-element, so it costs no DOM node and cannot appear on
    a bannerless tile. */
 .space-manage-grid-card--banner::after {
   content: '';
@@ -8103,7 +8103,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 
 /* "Hide space banner image": a name-only chip, a miniature of the 40px
    .sidebar__space-header--minimal the same setting produces. Its height is a
-   literal for its OWN reason (nothing left to show but the name) — it is not
+   literal for its OWN reason (nothing left to show but the name): it is not
    pinned to SIDEBAR_HEADER_MINIMAL_HEIGHT_PX. `top`/`transform` rather than
    flex centering keeps the name a block box, so it can still ellipsis. */
 .space-manage-grid-card--compact {
@@ -8473,7 +8473,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   overflow: hidden;
   box-shadow: var(--sh-2);
   animation: modalIn var(--dur-2) var(--ease);
-  /* No transition: the panel has no interactive state changes — a blanket
+  /* No transition: the panel has no interactive state changes; a blanket
      one would only catch the responsive width/height snaps (layout). */
 }
 
@@ -8601,7 +8601,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   transition: background var(--dur-1) var(--ease);
 }
 
-/* Hover/keyboard highlight — veil language (this is a hover cursor, not a
+/* Hover/keyboard highlight: veil language (this is a hover cursor, not a
    selected state; solid --active-bg blaze would also bury the rows' own
    text/dim ink colors). */
 .settings-sidebar__search-result:hover,
@@ -9081,7 +9081,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 
-/* Collapsible settings subdivision — a heading-style button with
+/* Collapsible settings subdivision: a heading-style button with
    a chevron and a hit area. Folds away controls
    most users never need (see SettingsDisclosure). font-weight is set
    explicitly: the global button reset inherits font-family but NOT weight, so
@@ -9140,7 +9140,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Its own line, so a long collision message can't squeeze the buttons. Never
-   wraps when absent — the two buttons have always fitted one line. */
+   wraps when absent: the two buttons have always fitted one line. */
 .keybind-row__conflict {
   flex-basis: 100%;
   text-align: right;
@@ -9180,7 +9180,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
      preview stretched past 432px misrepresents the crop it is previewing. */
   max-width: 432px;
   /* Matches the banner at the sidebar's widest resizable state (432px) over its hero
-     header height (144px) — see .sidebar__space-header above and
+     header height (144px): see .sidebar__space-header above and
      lib/spaceHeader.ts (the source of truth these two derive from). */
   aspect-ratio: 432 / 144;
   border-radius: var(--r-2);
@@ -9197,7 +9197,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 /* Space setup dialog: the preview IS the picker, so the empty state has to read
-   as a control — there is no room in that panel for a preview plus its own
+   as a control: there is no room in that panel for a preview plus its own
    button row, and the clear button on top of it rules out nesting the two. */
 .welcome__banner {
   position: relative;
@@ -9436,7 +9436,7 @@ button.space-banner-preview:has(img) {
   user-select: none;
 }
 
-/* Nested clip rows indent under their group header — offset matches
+/* Nested clip rows indent under their group header: offset matches
    the collapse chevron (20px) + row gap, so clip grips align with the group grip. */
 .soundboard-manager__clips {
   margin-left: calc(20px + var(--s-2));
@@ -9444,7 +9444,7 @@ button.space-banner-preview:has(img) {
   transition: background var(--dur-1) var(--ease);
 }
 
-/* The zone currently under the pointer — a clean solid tint (no dashed
+/* The zone currently under the pointer: a clean solid tint (no dashed
    outline) marks the drop target without adding another boxy shape. */
 .soundboard-manager__clips--drop,
 .soundboard-manager__group--drop {
@@ -9486,7 +9486,7 @@ button.space-banner-preview:has(img) {
 }
 
 /* Same fade for a whole group being dragged. Group order is behaviour,
-   not decoration — it decides which block of hotkey positions each shared
+   not decoration: it decides which block of hotkey positions each shared
    group's clips occupy (see activeClips' ordering contract). */
 .soundboard-manager__group--dragging {
   opacity: 0.4;
@@ -9701,11 +9701,11 @@ button.space-banner-preview:has(img) {
   opacity: 1;
 }
 
-/* Custom drag ghost (pointer-events drag, not native HTML5 DnD — see
+/* Custom drag ghost (pointer-events drag, not native HTML5 DnD, see
    SoundboardManager's doc comment for why): a small fixed-position badge
    that follows the cursor, pointer-events:none so it's invisible to
    elementFromPoint's hit-testing. This is the ONLY drag-in-progress visual
-   riding with the cursor — no OS-composited ghost/cursor decorations. */
+   riding with the cursor, no OS-composited ghost/cursor decorations. */
 .soundboard-manager__drag-ghost {
   position: fixed;
   z-index: var(--z-tooltip);
@@ -9722,7 +9722,7 @@ button.space-banner-preview:has(img) {
 }
 
 /* Forces a consistent grabbing cursor everywhere for the duration of a
-   sounds-manager drag — fully our own CSS, so (unlike native HTML5 DnD) it
+   sounds-manager drag: fully our own CSS, so (unlike native HTML5 DnD) it
    can never flicker to the browser's default/not-allowed cursor. */
 body.soundboard-manager-dragging,
 body.soundboard-manager-dragging *,
@@ -9731,7 +9731,7 @@ body.room-dragging * {
   cursor: grabbing !important;
 }
 
-/* Color swatch on a Positions row — 24x24px rounded square (matching .accent-swatch). */
+/* Color swatch on a Positions row: 24x24px rounded square (matching .accent-swatch). */
 .soundboard-manager__color-swatch {
   position: relative;
   width: 24px;
@@ -9893,8 +9893,8 @@ body.room-dragging * {
   white-space: nowrap;
 }
 
-/* An empty position is still a real row — it is where a key can be parked ahead
-   of the clip that will fill it — so it dims rather than disappearing. */
+/* An empty position is still a real row: it is where a key can be parked ahead
+   of the clip that will fill it, so it dims rather than disappearing. */
 .soundboard-positions__clip--empty {
   color: var(--dim);
   font-style: italic;
@@ -9935,7 +9935,7 @@ body.room-dragging * {
   gap: var(--s-3);
 }
 
-/* Only the grid scrolls — the title, color and search field stay pinned. */
+/* Only the grid scrolls: the title, color and search field stay pinned. */
 .soundboard-appearance-picker .icon-picker__fade {
   max-height: none;
 }
@@ -10317,7 +10317,7 @@ body.room-dragging * {
 
    Only the width is residual: a row carries a number, this, and the clip name in
    half a settings panel, so the 84px `.rebind` sized for a full-width row would
-   squeeze the name. The key itself is short — accelerators are `F1`-shaped — and
+   squeeze the name. The key itself is short: accelerators are `F1`-shaped, and
    the button grows past this whenever a long combo needs it. */
 .soundboard-manager__keybind {
   flex-shrink: 0;
@@ -10330,7 +10330,7 @@ body.room-dragging * {
 /* A BOUND key keeps the accent ink the old read-only badge had, so a bound row
    is still findable at a glance down a list of 25; an unbound one stays plain,
    so a column of "Unbound" doesn't shout. KeybindRow renders its clear button
-   only when a key is set, which is what `:has()` reads here — structural, but
+   only when a key is set, which is what `:has()` reads here: structural, but
    the alternative is a bound/unbound modifier prop on a primitive whose every
    other caller is a full-width row that doesn't need one. */
 .soundboard-manager__keybind:has(.unbind-btn) .rebind {

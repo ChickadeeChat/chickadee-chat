@@ -30,7 +30,7 @@ export const PRESENCE_PULSE_MS = 1600;
 export const PRESENCE_MAX_NAMES = 2;
 
 export interface PresenceMember {
-  /** Stable per-user id — the key everything here is diffed on. */
+  /** Stable per-user id: the key everything here is diffed on. */
   userId: string;
   displayName: string;
   /** The member's synced TTS voice category, captured for the announcement. */
@@ -58,7 +58,7 @@ export function diffMembers(prev: Set<string>, next: Set<string>): MemberDiff {
 }
 
 /**
- * "Alice", "Alice and Bob", "Alice, Bob and 2 others" — the shared phrasing for
+ * "Alice", "Alice and Bob", "Alice, Bob and 2 others": the shared phrasing for
  * both the spoken announcement and the notification body.
  */
 export function formatNameList(names: string[]): string {
@@ -75,7 +75,7 @@ export function formatNameList(names: string[]): string {
 export interface PresenceBurstSummary {
   /** The full sentence(s) to read aloud; '' when there's nothing to say. */
   speech: string;
-  /** Notification body for the arrivals only — null when nobody joined. */
+  /** Notification body for the arrivals only: null when nobody joined. */
   notice: string | null;
   /**
    * Voice group of the first member in the burst, so an announcement is read
@@ -87,7 +87,7 @@ export interface PresenceBurstSummary {
 /**
  * Collapse a burst into one announcement. Joins and leaves can share a burst
  * (someone swaps rooms as another arrives), in which case both clauses are
- * spoken, joins first — arrivals are the part worth hearing.
+ * spoken, joins first: arrivals are the part worth hearing.
  */
 export function summarizePresenceBurst(events: PresenceEvent[]): PresenceBurstSummary {
   const joined = events.filter((e) => e.kind === 'join').map((e) => e.member);
@@ -103,7 +103,7 @@ export function summarizePresenceBurst(events: PresenceEvent[]): PresenceBurstSu
 
   return {
     speech: clauses.join(' '),
-    // Departures deliberately never raise an OS notification — an arrival is
+    // Departures deliberately never raise an OS notification: an arrival is
     // something to act on, a departure is just noise on the desktop.
     notice: joined.length > 0 ? `${formatNameList(joined.map((m) => m.displayName))} joined` : null,
     voicePreference: (joined[0] ?? left[0])?.voicePreference ?? '',

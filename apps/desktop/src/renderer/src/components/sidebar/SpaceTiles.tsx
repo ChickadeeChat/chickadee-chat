@@ -7,7 +7,7 @@ import { copyInviteCode } from '../../lib/spaceKey';
 
 interface SpaceTilesProps {
   spaces: SpaceInfo[];
-  /** Local stable userId — ownership is derived per space, since the context menu reaches Spaces we aren't in. */
+  /** Local stable userId: ownership is derived per space, since the context menu reaches Spaces we aren't in. */
   myUserId: string;
   onSelectSpace: (spaceId: string) => void;
   onSpaceSettings: (spaceId: string) => void;
@@ -73,7 +73,7 @@ export function SpaceTiles({
 
 interface SpaceGridCardProps {
   space: SpaceInfo;
-  /** "Hide space banner image" — a flat name-only chip in place of the thumbnail. */
+  /** "Hide space banner image": a flat name-only chip in place of the thumbnail. */
   hideBanner: boolean;
   onClick: () => void;
   onContextMenu: (e: React.MouseEvent) => void;

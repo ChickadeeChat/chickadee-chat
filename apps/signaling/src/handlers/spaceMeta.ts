@@ -4,7 +4,7 @@ import { evaluateRoomsUpdate } from '../logic';
 import { handleJoinRoom } from './room';
 
 /**
- * Always keyed on the CONNECTION's space — the wire `spaceId` is ignored, so a
+ * Always keyed on the CONNECTION's space: the wire `spaceId` is ignored, so a
  * client can never rewrite another space's rooms. On deny, the sender ALONE is
  * resynced with the authoritative list so their optimistic local update reverts;
  * everyone else never sees the attempt.
@@ -43,7 +43,7 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[]): void {
  *
  * Stored before broadcasting: the broadcast reaches only the sockets open right
  * now, so the record is what lets `welcome` re-sync everyone else on their next
- * connect. Sticky like the owner and banner — a Space emptying overnight must
+ * connect. Sticky like the owner and banner: a Space emptying overnight must
  * not revert its name.
  */
 export function handleRenameSpace(conn: Connection, newSpaceName: string): void {
@@ -55,7 +55,7 @@ export function handleRenameSpace(conn: Connection, newSpaceName: string): void 
 }
 
 /**
- * First-claim-wins, with no force/take-over — unlike the stage spotlight,
+ * First-claim-wins, with no force/take-over: unlike the stage spotlight,
  * ownership isn't disputed once set (transfer is a separate owner-only command).
  * Always broadcasts the resulting authoritative ownerId to the whole Space
  * including the claimant, so a losing claim in a benign two-client race still
@@ -69,7 +69,7 @@ export function handleClaimOwnership(conn: Connection): void {
   broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: spaceOwners.get(spaceId)! });
 }
 
-/** Owner-gated, silent no-op on deny — a deterrent, not a security boundary. */
+/** Owner-gated, silent no-op on deny: a deterrent, not a security boundary. */
 export function handleSetBanner(conn: Connection, bannerDataUrl: string | null): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;

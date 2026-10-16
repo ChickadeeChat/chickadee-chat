@@ -112,7 +112,7 @@ describe('createReceiveQueue', () => {
 
     writes[0].gate.resolve(); // queued 16 MiB
     await flush();
-    writes[1].gate.resolve(); // queued 8 MiB — above low water, still quiet
+    writes[1].gate.resolve(); // queued 8 MiB: above low water, still quiet
     await flush();
     expect(ev.flow).toEqual(['pause']);
 

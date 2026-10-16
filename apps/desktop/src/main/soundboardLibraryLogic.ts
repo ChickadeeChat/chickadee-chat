@@ -26,7 +26,7 @@ import {
  * Kept free of any electron/filesystem import (like windowSize.ts and
  * hotkeyLogic.ts) so it is unit-testable; soundboardLibrary.ts owns the
  * ffmpeg/IPC wiring. The cap MATH lives in @chickadee/shared so this file and
- * the renderer's proactive-disable UI can never disagree — here it is only
+ * the renderer's proactive-disable UI can never disagree: here it is only
  * persistence-shape validation plus mutations that delegate to those checks.
  */
 
@@ -34,14 +34,14 @@ export const SUPPORTED_AUDIO_EXTENSIONS = new Set([
   '.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aac', '.opus', '.webm',
 ]);
 
-/** Extension every cached clip is stored under — see soundboardTranscode.ts for why it's MP3, not Ogg. */
+/** Extension every cached clip is stored under: see soundboardTranscode.ts for why it's MP3, not Ogg. */
 export const CACHE_EXT = '.mp3';
 
 /**
  * Peer clips are the only unbounded population in the cache: an own library is
  * capped at MAX_LOCAL_SOUNDBOARD_CLIPS, but every distinct clip anyone ever
  * shares would otherwise land here permanently and invisibly, since synced clips
- * are deliberately NOT in the manifest. Eviction is safe by construction — a
+ * are deliberately NOT in the manifest. Eviction is safe by construction: a
  * dropped clip re-syncs the next time a peer advertises it, so too short a TTL
  * costs one cheap refetch, never data.
  */
@@ -51,14 +51,14 @@ export const SYNCED_CLIP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  * The TTL above bounds the SLOW growth path (a tail of people the user no longer
  * talks to) but cannot bound the fast one: a peer's advertised manifest is the
  * only thing driving what this device pulls and re-advertising fresh hashes is
- * cheap, so a hostile peer could stream new clips in indefinitely — silently,
+ * cheap, so a hostile peer could stream new clips in indefinitely: silently,
  * since synced clips have no per-clip UI, and age collects nothing when they are
  * all brand new. Own clips are exempt from both passes.
  */
 export const MAX_SYNCED_CACHE_BYTES = 256 * 1024 * 1024;
 
 /**
- * 'air-horn_02.wav' -> 'Air Horn 02' — a cosmetic display-name guess, not a
+ * 'air-horn_02.wav' -> 'Air Horn 02': a cosmetic display-name guess, not a
  * slug/identity. Clamped like a rename: a filename is the one name source the
  * user never typed, so it is also the one that routinely overruns the cap.
  */
@@ -132,7 +132,7 @@ function normalizeTrimEntry(value: unknown, hash: string): SoundboardClipTrim | 
 
 /**
  * The FIRST-RUN library: one group so a new user has somewhere to drop a
- * sound. Deliberately not an invariant anyone re-applies on load — zero
+ * sound. Deliberately not an invariant anyone re-applies on load: zero
  * groups is a legal state, and re-seeding would resurrect a group the
  * user had just deleted.
  */
@@ -190,7 +190,7 @@ export function normalizeManifestFile(parsed: unknown): SoundboardLibrary | null
 
 /**
  * A hash already present is a silent no-op. `shared` is the caller's decision
- * (see `defaultSharedForGroup`), already cap-checked — landing a clip
+ * (see `defaultSharedForGroup`), already cap-checked: landing a clip
  * INACTIVE is always legal, so this never fails on the active cap.
  */
 export function addManifestClip(
@@ -333,12 +333,12 @@ export function renameGroup(groups: SoundboardGroup[], id: string, name: unknown
  *
  * With other groups present, the row goes and its clips cascade to the FIRST
  * surviving group, so deleting a group never destroys sounds. Any group can be
- * deleted this way, the reserved one included — once a second exists it is just
+ * deleted this way, the reserved one included: once a second exists it is just
  * another group. With `withClips` its clips are dropped instead, and `removed`
  * skips any cache file another surviving clip still references.
  *
  * Deleting the LAST one has nowhere to cascade to, so its clips go with it and
- * the library is left with no groups at all — a legal state the user leaves
+ * the library is left with no groups at all: a legal state the user leaves
  * by adding one. `removed` names the cache files (trim originals included) the
  * caller must unlink: this is the one path that deletes clips without going
  * through `removeClip`, and without it their bytes would sit in the cache looking
@@ -468,7 +468,7 @@ export function setClipColor(
 }
 
 /**
- * One clip, all or nothing — unlike the group arm below there is nothing to
+ * One clip, all or nothing: unlike the group arm below there is nothing to
  * partially fill, so a full library is a plain refusal. Deactivating always
  * succeeds: retracting can only lower the active total.
  */
@@ -524,7 +524,7 @@ function restoresClip(clips: readonly SoundboardLibraryClip[], groupId: string):
  *   with room to spare never disturbs anything;
  * - whole groups, from the END of the user's own group order, stopping the
  *   moment it fits. Group order already decides which trigger positions each
- *   group occupies, so it is the one signal the user controls — a base group
+ *   group occupies, so it is the one signal the user controls: a base group
  *   kept at the top is evicted LAST, and in the usual shape never at all.
  *
  * The clicked group is expressed intent and what was already on is not, so this
@@ -563,7 +563,7 @@ export function makeRoomForGroup(
  * per clip. Off parks the group; on restores what it parked (`restoresClip`).
  *
  * **It FILLS rather than refuses.** More clips than free slots activates as
- * many as fit, in list order, and leaves the group Partial — refusing
+ * many as fit, in list order, and leaves the group Partial: refusing
  * outright made a large group's button simply dead, when turning twelve of
  * its clips on by hand was already allowed one switch at a time. `skipped` is
  * all a caller needs to explain the outcome; there is no failure mode left.

@@ -1,7 +1,7 @@
 /**
  * Placement math for the floating reaction particles.
  *
- * Kept free of the DOM (plain rects in, plain numbers out — the same split as
+ * Kept free of the DOM (plain rects in, plain numbers out, the same split as
  * `main/windowSize.ts`) so the clamping and fallback rules are unit-testable;
  * `useChat` does the one `getBoundingClientRect` read per spawn and hands
  * the results here. Randomness is injected rather than drawn internally, so a
@@ -32,7 +32,7 @@ const RISE_TOP_MARGIN = 48;
 export const MIN_RISE = 160;
 /** Past this the particle outruns its own fade and just vanishes mid-air. */
 export const MAX_RISE = 460;
-/** Un-anchored spawn height — just above the control bar, the old behavior. */
+/** Un-anchored spawn height, just above the control bar, the old behavior. */
 const FALLBACK_BOTTOM = 80;
 /** Horizontal band of the stage an un-anchored particle can spawn in. */
 const SPREAD_MIN = 0.2;
@@ -50,10 +50,10 @@ export function clamp(v: number, lo: number, hi: number): number {
 /**
  * Plan one particle.
  *
- * Anchors to `anchor` (the sender's AVATAR, not their tile — a tile can run the
+ * Anchors to `anchor` (the sender's AVATAR, not their tile; a tile can run the
  * full height of the stage, which would leave nowhere to travel) when it's
  * mounted, so the reaction visibly comes off the person who sent it. Falls back
- * to a spread across `stage` — deliberately NOT across the whole shell, which
+ * to a spread across `stage`: deliberately NOT across the whole shell, which
  * would drift particles over the sidebar.
  *
  * `jitter` and `spread` are both expected in [0, 1).
@@ -94,7 +94,7 @@ export function planFloat(
   const rise = clamp(ceiling - bottom, MIN_RISE, MAX_RISE);
   // An anchor sitting high in the shell can't supply MIN_RISE of headroom. The
   // shell clips (overflow: hidden), so honouring the floor from that spawn point
-  // launches the particle straight out of view — it reads as "appeared, sat
+  // launches the particle straight out of view: it reads as "appeared, sat
   // still, vanished". Drop the spawn point instead so the travel always fits.
   if (bottom + rise > ceiling) bottom = Math.max(0, ceiling - rise);
 
@@ -102,7 +102,7 @@ export function planFloat(
 }
 
 /**
- * Glyphs for the soundboard-trigger particle — a note rising off the sender's
+ * Glyphs for the soundboard-trigger particle: a note rising off the sender's
  * avatar, which is what attributes a clip to a person. Three of them purely so
  * repeat triggers from one person don't read as a stuck frame; they are not
  * meaningfully different symbols and nothing depends on which one lands.
@@ -112,7 +112,7 @@ export const NOTE_GLYPHS = ['♪', '♫', '♬'] as const;
 /** Rises off whoever pressed Stop: a plain text square, so it takes the sender's tint like the notes. */
 export const STOP_GLYPH = '■';
 
-/** Pick one note glyph. `r` is expected in [0, 1) — injected, like planFloat's, so a test can pin the result. */
+/** Pick one note glyph. `r` is expected in [0, 1): injected, like planFloat's, so a test can pin the result. */
 export function pickNoteGlyph(r: number): string {
   const i = Math.floor(clamp(r, 0, 0.999999) * NOTE_GLYPHS.length);
   return NOTE_GLYPHS[i] ?? NOTE_GLYPHS[0];

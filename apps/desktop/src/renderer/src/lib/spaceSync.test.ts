@@ -220,7 +220,7 @@ describe('welcome', () => {
   });
 });
 
-describe('welcome — owner edits made while away', () => {
+describe('welcome: owner edits made while away', () => {
   const OLD = 'data:image/webp;base64,OLD';
   const BANNER = 'data:image/webp;base64,AAAA';
   const pending = (over: Partial<SpaceInfo> = {}): SpaceSyncContext =>

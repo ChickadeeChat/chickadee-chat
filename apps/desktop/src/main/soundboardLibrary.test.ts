@@ -10,7 +10,7 @@ import { MAX_SYNCED_CACHE_BYTES, SYNCED_CLIP_TTL_MS } from './soundboardLibraryL
 /**
  * The library's glue, end to end: real files in a temp userData, with Electron,
  * the IPC registration and ffmpeg faked. soundboardLibraryLogic.test.ts proves
- * each rule; this proves what the handlers do with them — what reaches disk,
+ * each rule; this proves what the handlers do with them, what reaches disk,
  * what reaches the renderer, which cache files go, and in what order.
  */
 
@@ -49,7 +49,7 @@ vi.mock('./ipcHandle', () => ({
 }));
 
 // Bytes derived from the source name and the cut, so one source always hashes
-// the same and every distinct cut hashes differently — the two properties the
+// the same and every distinct cut hashes differently: the two properties the
 // content-addressed library relies on.
 vi.mock('./soundboardTranscode', async () => {
   const { writeFile } = await import('node:fs/promises');

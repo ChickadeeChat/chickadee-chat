@@ -8,7 +8,7 @@ import { ROWS } from './settingsRows';
 /**
  * "X across N rooms" + a confirmed clear.
  *
- * Reads the stored size straight off the bridge — nothing else here shares it —
+ * Reads the stored size straight off the bridge; nothing else here shares it,
  * but the clear also has to empty the live buffer `useChat` owns, so that
  * half comes down as `onCleared` rather than being reached for from here.
  */

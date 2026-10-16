@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeChevronPosition, snapToBar } from './ChevronMenu';
 
-// Minimal DOMRect stub — computeChevronPosition only reads top/left/width.
+// Minimal DOMRect stub: computeChevronPosition only reads top/left/width.
 const rect = (top: number, left: number, width: number): DOMRect =>
   ({ top, left, width } as DOMRect);
 
@@ -31,7 +31,7 @@ describe('computeChevronPosition', () => {
   });
 
   it('opens below the anchor and derives top from the anchor bottom when placement is "below"', () => {
-    // anchor: top 40, height implied via rect() stub has no bottom — build one with bottom directly.
+    // anchor: top 40, height implied via rect() stub has no bottom; build one with bottom directly.
     const anchorRect = { top: 40, bottom: 72, left: 460, width: 80 } as DOMRect;
     const { top, bottom } = computeChevronPosition(anchorRect, 280, 1000, 1000, 'below');
     expect(top).toBe(72 + 8); // 80

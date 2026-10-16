@@ -42,7 +42,7 @@ export interface SpaceInfo {
   /**
    * Owner fields edited while this Space was not the live one, so they never
    * reached the server; the values are in their own fields. The next fresh-join
-   * `welcome` pushes them and clears this — or drops them and takes the
+   * `welcome` pushes them and clears this, or drops them and takes the
    * server's values, if the server no longer says we own the Space. Persisted
    * because editing a Space you are not in and then quitting is the ordinary
    * sequence; in memory the edit would revert on the next launch.
@@ -84,7 +84,7 @@ export type TransferLimitScope = 'room' | 'always';
 
 /**
  * Which soundboard tile element the clip's trigger key replaces. A
- * SUBSTITUTION, not an extra element — the tile keeps its geometry either way —
+ * SUBSTITUTION, not an extra element; the tile keeps its geometry either way,
  * so it applies only to a tile whose replaced element is actually shown and
  * which has a key bound to its current position.
  */
@@ -98,7 +98,7 @@ export type SoundboardKeybindDisplay = 'off' | 'icon' | 'label';
  */
 export type SoundboardColorSource = 'clip' | 'position';
 
-/** x/y may be negative — a monitor arranged left of or above the primary has negative coordinates. */
+/** x/y may be negative: a monitor arranged left of or above the primary has negative coordinates. */
 export interface WindowRect {
   x: number;
   y: number;
@@ -114,7 +114,7 @@ export interface WindowLayout {
 
 /** `'max'` drops the per-stream video cap; the upload budget still bounds the stage. Lower tiers trade quality for mesh bandwidth/CPU. */
 export type VideoQuality = 'max' | 'high' | 'balanced' | 'saver';
-/** Mic tiers. Screen-share audio is not a user tier — it has one fixed stereo profile. */
+/** Mic tiers. Screen-share audio is not a user tier: it has one fixed stereo profile. */
 export type AudioQuality = 'high' | 'balanced' | 'saver';
 
 export interface PersistedSettings {
@@ -130,7 +130,7 @@ export interface PersistedSettings {
    * `SpaceInfo.customSignalingUrl`: useSpaces' connection effect depends on that
    * field and `signaling.join` is not idempotent, so mutating it on failover
    * would rebuild the whole WebRTC mesh every time the endpoint changed. An
-   * ordering hint, never a configuration change — and time-bounded, so a group
+   * ordering hint, never a configuration change, and time-bounded, so a group
    * drifts back to the primary once it recovers.
    */
   lastGoodSignalingUrl: Record<string, EndpointPreference>;
@@ -193,7 +193,7 @@ export interface PersistedSettings {
   sfxSharedFolderEnabled: boolean;
   sfxConnectionEnabled: boolean;
   badgeNotificationsEnabled: boolean;
-  /** Reads a join/leave aloud in the arriving peer's own synced voice. Off by default — it's chatty. */
+  /** Reads a join/leave aloud in the arriving peer's own synced voice. Off by default: it's chatty. */
   presenceTtsEnabled: boolean;
   /** Briefly highlight an arriving user's sidebar row + participant tile. */
   presencePulseEnabled: boolean;
@@ -222,7 +222,7 @@ export interface PersistedSettings {
   customStatusExpiresAt: number | null;
   /**
    * Minutes without keyboard or mouse input before this client shows Away; 0 =
-   * never. Only ever moves 'online' → 'away' and only restores what it set —
+   * never. Only ever moves 'online' → 'away' and only restores what it set:
    * an explicit DND or a hand-picked Away is never touched.
    */
   autoAwayMinutes: number;
@@ -251,7 +251,7 @@ export interface PersistedSettings {
   videoQuality: VideoQuality;
   audioQuality: AudioQuality;
   /**
-   * Mbps across ALL viewers combined — per-viewer bitrate is budget/viewers, so
+   * Mbps across ALL viewers combined: per-viewer bitrate is budget/viewers, so
    * the mesh stays safe as a room fills. 0 = unlimited (tier cap only).
    */
   uploadBudgetMbps: number;
@@ -259,7 +259,7 @@ export interface PersistedSettings {
   /** Packaged builds only. */
   launchOnStartup: boolean;
   /**
-   * Every launch opens minimized to the taskbar — MINIMIZED, never hidden: the
+   * Every launch opens minimized to the taskbar, MINIMIZED, never hidden: the
    * Tray is created lazily on the renderer's first set-tray-icon, so a window
    * hidden that early would have nothing to come back from.
    */
@@ -275,7 +275,7 @@ export interface PersistedSettings {
    * clamped onto a live display before use: the window is frameless, so an
    * off-screen restore would leave no title bar to drag it back with.
    *
-   * This pair is the MOST RECENT placement from any arrangement — what a first
+   * This pair is the MOST RECENT placement from any arrangement, what a first
    * visit to an unseen display setup falls back to (see `windowLayouts`).
    */
   windowBounds: WindowRect | null;
@@ -292,7 +292,7 @@ export interface PersistedSettings {
   theme: ThemeName;
   motionPreference: MotionPreference;
   /**
-   * Off removes this client from Space and room text chat entirely — no toggle, no panel,
+   * Off removes this client from Space and room text chat entirely: no toggle, no panel,
    * and inbound messages are dropped before they reach the log, the badges,
    * notifications or read-aloud. Reactions ride the same wire message but are a
    * separate feature and keep working.
@@ -363,7 +363,7 @@ export interface PersistedSettings {
   quickReactions: string[];
   /** When true, quick reactions sync directly with customEmojis (Chat Favorites). */
   reactionsUseFavorites: boolean;
-  /** ANDed with `reactionsButtonEnabled` for the React button — off hides it, on alone isn't sufficient. */
+  /** ANDed with `reactionsButtonEnabled` for the React button: off hides it, on alone isn't sufficient. */
   reactionsEnabled: boolean;
   /** Lets a user hide their own reaction UI while still seeing floating reactions others trigger. */
   reactionsButtonEnabled: boolean;
@@ -403,7 +403,7 @@ export interface PersistedSettings {
   notifySharedFolder: boolean;
   /** Master switch: background manifest sync, playback and the ingest pipeline all gate on this. */
   soundboardEnabled: boolean;
-  /** 0–2. Separate from `sfxVolume` — these are full-fidelity user clips, not UI chimes. */
+  /** 0–2. Separate from `sfxVolume`: these are full-fidelity user clips, not UI chimes. */
   soundboardVolume: number;
   /** Silences clips on THIS device only; previews ignore it, and our own presses still reach the room. */
   soundboardMuted: boolean;
@@ -414,7 +414,7 @@ export interface PersistedSettings {
    */
   soundboardButtonEnabled: boolean;
   soundboardPanelVisible: boolean;
-  /** PIXELS — see `chatPanelWidth`. */
+  /** PIXELS: see `chatPanelWidth`. */
   soundboardPanelWidth: number;
   /** The panel region's columns, from the stage outward. Written only by drag and drop and Reset layout. */
   panelLayout: PanelColumn[];
@@ -424,16 +424,16 @@ export interface PersistedSettings {
   controlBarSide: 'bottom' | 'top';
   soundboardPresetsEnabled: boolean;
   /**
-   * Custom clips specifically. Off does NOT delete clips already added — it
+   * Custom clips specifically. Off does NOT delete clips already added: it
    * stops them syncing out and stops new ones being added. Presets unaffected.
    */
   soundboardCustomEnabled: boolean;
-  /** Presentational and local only — hides other users' shared clips in the soundboard panel without disabling playback or background sync. */
+  /** Presentational and local only: hides other users' shared clips in the soundboard panel without disabling playback or background sync. */
   soundboardShowPeerSounds: boolean;
   /**
    * Section ids collapsed in the soundboard panel: 'presets', 'own', or a
    * peer's stable userId (never their session id, which is minted per socket).
-   * Display only — a collapsed clip still plays and still syncs.
+   * Display only: a collapsed clip still plays and still syncs.
    */
   soundboardHiddenSections: string[];
   /**
@@ -442,13 +442,13 @@ export interface PersistedSettings {
    * trigger is gated on its sender and that sender is then you.
    */
   soundboardMutedUsers: string[];
-  /** Presentational and local only — drops the tile color a peer picked for their clip; your own clips keep theirs. */
+  /** Presentational and local only: drops the tile color a peer picked for their clip; your own clips keep theirs. */
   soundboardShowPeerColors: boolean;
-  /** Presentational and local only — hides the glyph on a peer's tiles; your own tiles keep theirs. */
+  /** Presentational and local only: hides the glyph on a peer's tiles; your own tiles keep theirs. */
   soundboardShowPeerIcons: boolean;
-  /** Presentational and local only — hides the clip name on a peer's tiles; your own tiles keep theirs. */
+  /** Presentational and local only: hides the clip name on a peer's tiles; your own tiles keep theirs. */
   soundboardShowPeerLabels: boolean;
-  /** Presentational and local only — never stops icons being stored, picked or advertised. */
+  /** Presentational and local only: never stops icons being stored, picked or advertised. */
   soundboardIconsEnabled: boolean;
   /** Presentational and local only. */
   soundboardLabelsEnabled: boolean;
@@ -660,7 +660,7 @@ export function defaultSettings(): PersistedSettings {
 
 /**
  * Whether "Reset to defaults" touches a key. `preserve` is for things a reset
- * must not destroy — identity, the user's Spaces, and content they authored —
+ * must not destroy (identity, the user's Spaces, and content they authored)
  * as opposed to preferences, which is what a reset is for.
  *
  * Typed as a TOTAL map: a new key with no entry here is a compile error. The
@@ -676,7 +676,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   displayName: 'preserve',
   avatarDataUrl: 'preserve',
   accentColor: 'preserve',
-  // The user's Spaces and how to reach them. Wiping these is unrecoverable —
+  // The user's Spaces and how to reach them. Wiping these is unrecoverable:
   // an invite code can't be re-derived from nothing.
   spaces: 'preserve',
   activeSpaceId: 'preserve',
@@ -861,7 +861,7 @@ export function resetSettingsPatch(): Partial<PersistedSettings> {
  * export, `userId` is preserve-on-reset and must never. `skip` is identity
  * (`userId`), anything bound to THIS machine (device ids, window geometry, the
  * download folder), transient view state, and per-connection ordering hints.
- * `spaces` exports with every `identityToken` stripped — the token only proves
+ * `spaces` exports with every `identityToken` stripped: the token only proves
  * you may claim a `userId` the backup does not carry, so it is worthless on
  * another machine and a credential on this one.
  */

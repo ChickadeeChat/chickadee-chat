@@ -268,7 +268,7 @@ describe('displaySignature', () => {
     expect(displaySignature([...docked].reverse())).toBe(displaySignature(docked));
   });
 
-  it('distinguishes arrangements — plugging a monitor in is a different key', () => {
+  it('distinguishes arrangements: plugging a monitor in is a different key', () => {
     expect(displaySignature(laptopOnly)).not.toBe(displaySignature(docked));
   });
 

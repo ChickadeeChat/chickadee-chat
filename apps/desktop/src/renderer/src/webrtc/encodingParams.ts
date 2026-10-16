@@ -1,6 +1,6 @@
 /**
  * In a full mesh each peer encodes a SEPARATE outbound stream to every other
- * peer, and Chromium's defaults leave video bitrate effectively uncapped — so a
+ * peer, and Chromium's defaults leave video bitrate effectively uncapped, so a
  * 4-way video room can pin the CPU and saturate the uplink. Capping per sender
  * is the single biggest client-side performance lever in this app.
  *
@@ -80,7 +80,7 @@ const QUALITY_MULTIPLIER: Record<Exclude<VideoQuality, 'max'>, number> = {
 };
 
 /**
- * Framerate priced against the 30 fps base as `sqrt(fps / 30)` — 60 fps costs
+ * Framerate priced against the 30 fps base as `sqrt(fps / 30)`: 60 fps costs
  * ~1.4x, not 2x, because inter-frame prediction absorbs most of the extra frames.
  * Pricing it at nothing (which it was) let 60 fps share the 30 fps ceiling, halving
  * the per-frame budget; screen's `maintain-resolution` then paid the shortfall back
@@ -107,12 +107,12 @@ const SCREEN_AUDIO_BPS = 128_000;
 
 /**
  * A video sender's role in the golden-ratio model. Exactly one stream per room is
- * `'stage'` (the spotlighted screen/camera — high quality); every other webcam is a
+ * `'stage'` (the spotlighted screen/camera, high quality); every other webcam is a
  * `'thumbnail'` (aggressively compressed, so N thumbnails stay cheap in the mesh).
  */
 export type VideoRole = 'stage' | 'thumbnail';
 
-/** Fixed thumbnail ceilings — uniform + tiny regardless of tier, so gallery webcams
+/** Fixed thumbnail ceilings: uniform + tiny regardless of tier, so gallery webcams
  *  never threaten the uplink. The bitrate cap is the hard guarantee; the downscale +
  *  fps cap also cut encode CPU. */
 const THUMBNAIL_BPS = 200_000;
@@ -120,7 +120,7 @@ const THUMBNAIL_FPS = 15;
 const THUMBNAIL_SCALE = 3;
 
 /**
- * A `'thumbnail'` returns fixed tiny ceilings independent of tier — every
+ * A `'thumbnail'` returns fixed tiny ceilings independent of tier: every
  * non-stage webcam is compressed. A `'stage'` returns the tier ceiling, where
  * `'max'` leaves `maxBitrate` undefined and `applyUploadBudget` still bounds it.
  * Unknown resolutions fall back to the 720p row.
@@ -157,7 +157,7 @@ export function computeVideoEncoding(
 /**
  * `min(tierCap, floor(budget / viewers))`, applied even to the `'max'` tier: in a
  * full mesh upload = perViewerBitrate × viewers, so total stage upload stays
- * bounded at ~`budget` (bits/sec) however many peers subscribe — the mesh-safety
+ * bounded at ~`budget` (bits/sec) however many peers subscribe: the mesh-safety
  * lever for 8-user rooms. `viewers` floors at 1; a non-finite or <= 0 budget
  * means unlimited and returns the encoding unchanged.
  */
@@ -176,7 +176,7 @@ export function applyUploadBudget(enc: VideoEncoding, viewers: number, budget: n
 const MIN_BPP: Record<'camera' | 'screen', number> = { camera: 0.04, screen: 0.05 };
 
 /**
- * Ceiling on the derate — 4K lands at 540p here. Past this the stage would be
+ * Ceiling on the derate: 4K lands at 540p here. Past this the stage would be
  * smaller than the gallery thumbnails it sits above, and the encoder's own
  * degradation handling is the better tool for whatever bitrate is left.
  */
@@ -185,7 +185,7 @@ const MAX_DERATE = 4;
 /**
  * Deadband. A few percent off the frame recovers no meaningful bpp but still
  * costs a re-scale, and the defaults sit just under the floor at 4 watchers
- * (0.048 vs 0.05) — without this they would read as a permanent "1061p – 1080p"
+ * (0.048 vs 0.05): without this they would read as a permanent "1061p – 1080p"
  * with nothing actually wrong.
  */
 const MIN_DERATE = 1.15;
@@ -200,7 +200,7 @@ function pixelsFor(resolution: string): number {
  * Downscale the stage when the budget share cannot carry the chosen resolution.
  * Without this, raising resolution while the budget binds made the picture
  * strictly WORSE: `budget / viewers` fixes the bitrate, so extra pixels only thin
- * it out (4K to 4 watchers on the default budget is 0.012 bpp) — and screen's
+ * it out (4K to 4 watchers on the default budget is 0.012 bpp), and screen's
  * `maintain-resolution` then spends the shortfall on framerate, turning a game
  * share into a slideshow. Deciding the trade here makes it explicit and
  * predictable, and pairs correctly with `maintain-resolution`, which now holds

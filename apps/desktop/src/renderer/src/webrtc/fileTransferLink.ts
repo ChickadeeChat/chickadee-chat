@@ -13,18 +13,18 @@ import {
 import { createReceiveQueue, type ReceiverIo } from './transferQueue';
 
 /**
- * One dedicated RTCPeerConnection + DataChannel per link — separate from the
+ * One dedicated RTCPeerConnection + DataChannel per link: separate from the
  * media mesh's peerLink so a long transfer survives room switches and mesh
  * rebuilds, and reaches peers in other rooms. Roles are fixed (sender =
  * offerer, receiver = answerer), so unlike peerLink there is no perfect
  * negotiation and no glare to handle. Wire protocol: binary frames are payload
- * chunks in order; string frames are JSON ControlMessages. No ICE restart —
+ * chunks in order; string frames are JSON ControlMessages. No ICE restart:
  * a dropped transfer fails fast and the user retries.
  *
  * A link carries a SEQUENCE of payloads, sent strictly in lock-step: the sender
  * starts payload k+1 only on payload k's `ack-done`. A file transfer passes a
  * sequence of one and is byte-identical on the wire to what this did before
- * sequences existed — which is what makes the multi-payload path safe for it.
+ * sequences existed, which is what makes the multi-payload path safe for it.
  *
  * Lock-step is not politeness. It keeps exactly one receive queue alive and one
  * `.part` stream open, so transferQueue.ts needs no notion of sequences at all,
@@ -42,7 +42,7 @@ export interface FileSignalPayload {
 export interface FileLinkCallbacks {
   /** Cumulative bytes across the whole sequence, sent (sender) / written to disk (receiver). Throttled to ~4/s. */
   onProgress: (bytes: number) => void;
-  /** EVERY payload settled — the link is finished. Single-payload callers can ignore onPayload and read only this. */
+  /** EVERY payload settled: the link is finished. Single-payload callers can ignore onPayload and read only this. */
   onDone: () => void;
   /** Any fatal path: connect/finish timeout, connection lost, disk/read error, peer error. Terminal for the whole link. */
   onError: (reason: string) => void;
@@ -50,7 +50,7 @@ export interface FileLinkCallbacks {
   onPeerCancel: () => void;
   /**
    * One payload settled. `ok: false` = the sender skipped it (its bytes were
-   * gone), which is not fatal — the rest of the sequence still runs. A caller
+   * gone), which is not fatal: the rest of the sequence still runs. A caller
    * that must settle every index accounts for the untried tail itself when
    * `onError`/`onPeerCancel` fires, since neither says how far the link got.
    */
@@ -81,7 +81,7 @@ interface LinkCore {
   armConnectTimeout: () => void;
   clearConnectTimeout: () => void;
   setTimer: (ms: number, fn: () => void) => ReturnType<typeof setTimeout>;
-  /** Required for any timer armed per payload — close() alone would leave N of them live at once. */
+  /** Required for any timer armed per payload: close() alone would leave N of them live at once. */
   clearTimer: (t: ReturnType<typeof setTimeout>) => void;
   close: () => void;
   onClosed: (fn: () => void) => void;
@@ -130,7 +130,7 @@ function createLinkCore(
     try {
       if (dc && dc.readyState === 'open') dc.send(JSON.stringify(msg));
     } catch {
-      // Best effort — the peer's own PC-state watch is the ground truth.
+      // Best effort: the peer's own PC-state watch is the ground truth.
     }
   }
 
@@ -244,7 +244,7 @@ export interface SendLinkOptions {
    * Sent in order down one channel. Lazy so only one payload is ever resident:
    * the soundboard's 32 clips resolved up front would be ~8 MB of renderer
    * memory per link. A thunk resolving null (or throwing) skips that payload
-   * instead of failing the link — the bytes went away, the rest still work.
+   * instead of failing the link: the bytes went away, the rest still work.
    */
   payloads: (() => Promise<Blob | PayloadSource | null>)[];
   iceServers: RTCIceServer[];
@@ -271,7 +271,7 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
     });
 
   // The pump PARKS awaiting ack-done, and every fatal path funnels through
-  // fail() -> onError without touching the channel — so without this wake, a
+  // fail() -> onError without touching the channel, so without this wake, a
   // connect timeout or a lost connection would leave the pump suspended forever.
   const core = createLinkCore(opts.iceServers, sendSignal, (reason) => {
     wakeUp();
@@ -279,7 +279,7 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
   });
   const { pc } = core;
 
-  // Label is a debugging aid only — the whole PC belongs to this one link.
+  // Label is a debugging aid only: the whole PC belongs to this one link.
   const dc = pc.createDataChannel(opts.transferId);
   dc.binaryType = 'arraybuffer';
   dc.bufferedAmountLowThreshold = SEND_LOW_WATER;
@@ -374,7 +374,7 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
       offset = end;
       const now = Date.now();
       const sent = sentBefore + offset;
-      // Totals are running rather than final — the sequence's full size is
+      // Totals are running rather than final: the sequence's full size is
       // unknown here (payloads are lazy), and shouldEmitProgress only reads the
       // total to force one emit on completion, which per payload is what we want.
       if (shouldEmitProgress(lastTs, now, lastBytes, sent, sentBefore + source.size)) {
@@ -413,7 +413,7 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
         return;
       }
       if (!source) {
-        // Never silent to the receiver — it settles one payload per index and
+        // Never silent to the receiver: it settles one payload per index and
         // would otherwise wait out its gap watchdog on bytes that aren't coming.
         core.sendControl({ t: 'skip' }, dc);
         cb.onPayload?.(index, false);
@@ -472,7 +472,7 @@ export interface ReceiveLinkOptions {
   transferId: string;
   /**
    * Expected in this order down one channel, index-aligned with the sender's.
-   * Never empty — every call site derives it from a non-empty request. `upTo`
+   * Never empty: every call site derives it from a non-empty request. `upTo`
    * makes `size` a bound rather than the exact count, for a payload whose
    * length only the sender knows.
    */

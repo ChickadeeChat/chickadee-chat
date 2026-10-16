@@ -18,7 +18,7 @@ export function FloatLayer(): React.JSX.Element {
               '--fr-sway': `${f.sway}px`,
               '--fr-spin': `${f.spin}deg`,
               '--fr-life': `${f.duration}ms`,
-              // Notes only — emoji carry their own color, so reactions leave
+              // Notes only: emoji carry their own color, so reactions leave
               // both vars unset and fall through to the CSS defaults.
               ...(f.color ? { '--fr-color': f.color, '--fr-glow': withAlpha(f.color, 44) } : {}),
             } as React.CSSProperties

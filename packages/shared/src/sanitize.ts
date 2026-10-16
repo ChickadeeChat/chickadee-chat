@@ -47,7 +47,7 @@ export function clampString(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-/** undefined, never '', so the field stays ABSENT — the receiver distinguishes "no usable id" from a real one. */
+/** undefined, never '', so the field stays ABSENT: the receiver distinguishes "no usable id" from a real one. */
 export function sanitizeChatId(value: unknown): string | undefined {
   const safe = clampString(value, MAX_CHAT_ID_LEN);
   return safe || undefined;
@@ -55,13 +55,13 @@ export function sanitizeChatId(value: unknown): string | undefined {
 
 /**
  * Ingest re-encodes to a 1600px long edge, which lands at 120–400 KB, so this
- * only ever binds on the animated-GIF passthrough — and a GIF above it is one
+ * only ever binds on the animated-GIF passthrough, and a GIF above it is one
  * nobody wants seven peers auto-downloading. It is also the per-peer session
  * fetch budget and the disk cap expressed once: 8 peers x
  * MAX_CHAT_IMAGE_FETCHES_PER_PEER x this = MAX_CHAT_IMAGE_CACHE_BYTES.
  */
 export const MAX_CHAT_IMAGE_BYTES = 1024 * 1024;
-/** Sanity bound on the advertised aspect box only — our encoder never approaches it. */
+/** Sanity bound on the advertised aspect box only: our encoder never approaches it. */
 export const MAX_CHAT_IMAGE_DIM = 4096;
 /** Smaller than MAX_SOUNDBOARD_FETCH_HASHES: an image is up to 8x a clip. */
 export const MAX_CHAT_IMAGE_FETCH_HASHES = 8;
@@ -83,7 +83,7 @@ export const CHAT_IMAGE_EXTS: Record<ChatImageMime, string> = {
   'image/gif': '.gif',
 };
 
-/** Metadata only — the bytes ride a DataChannel and are addressed by `hash`. */
+/** Metadata only: the bytes ride a DataChannel and are addressed by `hash`. */
 export interface ChatImageMeta {
   hash: string;
   mime: ChatImageMime;
@@ -97,7 +97,7 @@ function isBoundedInt(value: unknown, max: number): boolean {
 }
 
 /**
- * null drops the IMAGE, never the message — a chat line without its picture is
+ * null drops the IMAGE, never the message: a chat line without its picture is
  * still a message. Unlike `sanitizeSoundboardClipMeta` nothing here is stripped
  * on failure: every field is load-bearing (the hash addresses the bytes, w/h
  * reserve the layout box before they arrive, sizeBytes sizes the receive link),
@@ -296,7 +296,7 @@ export function sanitizeSaveFileName(value: unknown): string {
 /** An anti-nonsense bound for an 8-person hangout app. */
 export const MAX_BANNED_USERS = 200;
 
-/** De-duplicates by userId (first wins). Reject-only — never throws. */
+/** De-duplicates by userId (first wins). Reject-only: never throws. */
 export function sanitizeBannedUsers(value: unknown): { userId: string; displayName: string }[] {
   if (!Array.isArray(value)) return [];
   const out: { userId: string; displayName: string }[] = [];
@@ -329,7 +329,7 @@ export function withRoomFeature(off: readonly RoomFeature[] | undefined, feature
 /** An anti-nonsense bound for an 8-person hangout app. */
 export const MAX_ROOMS = 64;
 
-/** `createdBy` is clamped but otherwise passed through — `evaluateRoomsUpdate` decides whether to trust it. */
+/** `createdBy` is clamped but otherwise passed through: `evaluateRoomsUpdate` decides whether to trust it. */
 export function sanitizeRoomList(value: unknown): Room[] {
   if (!Array.isArray(value)) return [];
   const out: Room[] = [];
@@ -398,8 +398,8 @@ export function sanitizeContentHash(value: unknown): string | null {
 }
 
 /**
- * Short on purpose: a name is rendered twice in the sounds manager — once in the
- * catalog row and once against its hotkey slot — and both are fixed-width
+ * Short on purpose: a name is rendered twice in the sounds manager, once in the
+ * catalog row and once against its hotkey slot, and both are fixed-width
  * columns that ellipsise. 80 produced names that were never readable in either.
  * Enforced at every write (ingest, rename) and on the wire, so local and peer
  * views agree; an over-long name is clamped on arrival rather than rewritten on
@@ -412,11 +412,11 @@ export const MAX_SOUNDBOARD_GROUP_NAME_LEN = 40;
  * The true "active clips" limit, not slack above it: a compliant client only
  * advertises clips it has marked shared, which it caps at this same number
  * (`remainingActiveSlots`). Also SOUNDBOARD_POSITION_COUNT, since a trigger position IS
- * an index into this list. The SOLE cap on sharing — how clips are grouped into
+ * an index into this list. The SOLE cap on sharing: how clips are grouped into
  * groups is a local organization detail that never reaches the wire.
  */
 export const MAX_ACTIVE_SOUNDBOARD_CLIPS = 25;
-/** The 10s ingest trim (MAX_CLIP_DURATION_S) plus slack — must stay ahead of it. */
+/** The 10s ingest trim (MAX_CLIP_DURATION_S) plus slack: must stay ahead of it. */
 export const MAX_SOUNDBOARD_DURATION_MS = 10_500;
 /**
  * Deliberately NOT tightened to the current 96kbps-mono worst case (~126KB at
@@ -440,7 +440,7 @@ export function sanitizeSoundboardIcon(value: unknown): SoundboardIconName | und
  * null drops just this entry: a manifest is an additive, resilient list, not a
  * one-shot transactional offer like a file-offer batch.
  *
- * `icon` and `color` are the fields STRIPPED rather than rejected on — an
+ * `icon` and `color` are the fields STRIPPED rather than rejected on: an
  * unrecognized value means a newer peer picked something this build doesn't
  * know, and losing their whole clip over a cosmetic field would be absurd.
  */
@@ -476,7 +476,7 @@ export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta |
 /**
  * ONE cap: at most MAX_ACTIVE_SOUNDBOARD_CLIPS entries. A compliant client never
  * exceeds it, so this is defense-in-depth against a stale/malicious sender, not
- * a limit real clients hit. Distinct groups need no cap of their own — one
+ * a limit real clients hit. Distinct groups need no cap of their own: one
  * group per clip is the worst case, so the count cap already bounds them.
  */
 export function sanitizeSoundboardClips(value: unknown): SoundboardClipMeta[] {
@@ -539,7 +539,7 @@ const MIN_IDENTITY_TOKEN_LEN = 16;
  * Deliberately format-agnostic beyond a length band: the token is an opaque
  * bearer secret compared for equality, never parsed, so pinning it to UUID shape
  * would only make the client-side generator harder to rotate later. The floor
- * matters though — a 1-char "token" is better rejected outright than bound.
+ * matters though: a 1-char "token" is better rejected outright than bound.
  */
 export function sanitizeIdentityToken(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -556,7 +556,7 @@ export function sanitizeStatus(value: unknown): PresenceStatus {
 }
 
 /**
- * At least one half is always present. `null` is the whole "no status" state —
+ * At least one half is always present. `null` is the whole "no status" state:
  * both halves are always real strings, with '' meaning that half is unset.
  */
 export interface CustomStatus {

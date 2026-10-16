@@ -16,7 +16,7 @@ import {
 /**
  * How far a mirror fans out. `space-full` ships the whole `SpacePresence`;
  * `space-delta` ships only the changed fields, which is what keeps an idle-timer
- * status flip — or a soundboard clip rename — from re-sending every member's
+ * status flip, or a soundboard clip rename, from re-sending every member's
  * avatar across the Space.
  */
 export type MirrorScope = 'room' | 'space-full' | 'space-delta';
@@ -59,7 +59,7 @@ interface PeerMirror<P> {
   readonly patch: (payload: P) => Partial<Peer>;
   /**
    * The space-wide message a `space-delta` row fans out, built from the peer the
-   * server has already patched. Present on exactly the delta rows — the table's
+   * server has already patched. Present on exactly the delta rows: the table's
    * own test asserts that both ways, because the server used to hold one
    * hardcoded delta message: a second row switched to 'space-delta' would have
    * broadcast the FIRST one's fields, typechecked, and passed every test.
@@ -118,7 +118,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
   'status-state': {
     scope: 'space-delta',
     wire: (m) => ({ status: sanitizeStatus(m.status), customStatus: sanitizeCustomStatus(m.customStatus) }),
-    // An absent customStatus means "none", not "unchanged" — the two halves ride
+    // An absent customStatus means "none", not "unchanged": the two halves ride
     // one message precisely so they can never be applied out of order.
     patch: (p) => ({ status: p.status, customStatus: p.customStatus ?? null }),
     delta: (userId, peer) => ({ type: 'space-peer-status', userId, status: peer.status, customStatus: peer.customStatus }),
@@ -196,7 +196,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
   },
 };
 
-/** Narrows a message from either union — the two differ only by the `from` stamp. */
+/** Narrows a message from either union: the two differ only by the `from` stamp. */
 export function isPeerMirror<M extends { type: string }>(
   msg: M,
 ): msg is M & { type: PeerMirrorType } {

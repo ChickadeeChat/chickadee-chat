@@ -22,7 +22,7 @@ interface SettingsShellProps<T extends string> {
   /**
    * Scopes the panel to an accent other than the shell's, as `.accent-scope`
    * plus the two raw vars every derived token is re-declared from (theme.css).
-   * Omitted, the panel inherits :root — which is what a Space's OWN settings
+   * Omitted, the panel inherits :root, which is what a Space's OWN settings
    * want, since the color being edited there is the one on screen.
    */
   accent?: string;

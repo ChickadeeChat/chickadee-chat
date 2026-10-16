@@ -1,5 +1,5 @@
 // Pure crop/zoom math for AvatarCropModal (and any future image-crop surface).
-// Takes plain sizes/numbers — no DOM Image or canvas — so it's unit-testable.
+// Takes plain sizes/numbers, no DOM Image or canvas, so it's unit-testable.
 
 export interface Offset {
   x: number;
@@ -58,7 +58,7 @@ export function clampOffset(
 
 /**
  * The source rectangle (in natural image pixels) that the crop window covers at
- * the current scale/offset — what drawImage() copies into the output canvas.
+ * the current scale/offset, what drawImage() copies into the output canvas.
  */
 export function cropSourceRect(
   imgSize: ImageSize,

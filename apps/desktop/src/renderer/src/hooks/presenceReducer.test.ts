@@ -294,7 +294,7 @@ describe('applyPresenceUpdate', () => {
     } as ServerMessage);
     expect(fresh.lockedRooms).toEqual(['gaming']);
 
-    // A room-switch welcome omits the space fields — they must survive.
+    // A room-switch welcome omits the space fields: they must survive.
     const switched = applyPresenceUpdate(fresh, {
       type: 'welcome',
       selfId: 'me',
@@ -394,11 +394,11 @@ describe('applyPresenceUpdate', () => {
 
 /**
  * The space-wide presence entries, which nothing covered before. Two mirrors fan
- * out as deltas rather than as a whole SpacePresence — a status flip runs off an
+ * out as deltas rather than as a whole SpacePresence: a status flip runs off an
  * idle timer and a manifest changes on every library edit, so shipping the full
  * Peer would re-send that member's avatar across the Space for either.
  */
-describe('applyPresenceUpdate — space presence deltas', () => {
+describe('applyPresenceUpdate: space presence deltas', () => {
   const presenceFor = (peer: Peer) => ({ peer, roomId: null });
   const stateWith = (peer: Peer): SignalingState => ({
     ...BASE_STATE,

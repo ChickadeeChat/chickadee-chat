@@ -1,17 +1,17 @@
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, sanitizeAccentColor } from '@chickadee/shared';
 
 /**
- * Pure decisions for the soundboard's POSITIONAL model — what each of the 25
+ * Pure decisions for the soundboard's POSITIONAL model, what each of the 25
  * board positions triggers, and (in position-colour mode) what colour it wears.
  *
  * A binding names a position, not a clip. Position N triggers the Nth active
  * clip in display order (see `activeClips`' ordering contract), so activating
  * or deactivating clips re-points the same keys and pads at a whole new set of
- * sounds with no rebinding — exactly how a hardware launchpad behaves.
+ * sounds with no rebinding: exactly how a hardware launchpad behaves.
  *
  * That choice is why nothing here persists or resolves clip references: there
  * is no such thing as a binding going stale, no "this hotkey points at a clip
- * you deleted", and — importantly for the main process — registration depends
+ * you deleted", and, importantly for the main process, registration depends
  * only on the keys, never on the library. Adding a clip, renaming a group or
  * reordering anything changes nothing about what is registered.
  */

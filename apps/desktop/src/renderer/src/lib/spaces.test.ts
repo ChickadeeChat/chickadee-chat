@@ -61,7 +61,7 @@ describe('isSpaceLive', () => {
   });
 });
 
-describe('editSpace — the record decides what is sent', () => {
+describe('editSpace: the record decides what is sent', () => {
   it('sends a rename to the Space it is connected to, and holds one for any other', () => {
     spaces.editSpace('space-1', { name: 'Den' });
     expect(sent).toEqual([{ type: 'rename-space', spaceId: 'space-1', newSpaceName: 'Den' }]);
@@ -124,7 +124,7 @@ describe('the owner\'s Space commands', () => {
 
 /**
  * Joining opens a socket and rebuilds the mesh, so it has to stay something the
- * user does deliberately — leaving the active Space lands in the no-Space state
+ * user does deliberately: leaving the active Space lands in the no-Space state
  * even when others remain, rather than dropping them into the next one along.
  */
 describe('deleteSpace', () => {
@@ -135,7 +135,7 @@ describe('deleteSpace', () => {
 
     expect(readSetting('activeSpaceId')).toBeNull();
     expect(readCurrentRoom()).toBeNull();
-    // Still there to be picked from the space menu — a no-Space state, not an empty one.
+    // Still there to be picked from the space menu: a no-Space state, not an empty one.
     expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-2']);
   });
 

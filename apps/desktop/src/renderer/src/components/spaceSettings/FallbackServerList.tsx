@@ -8,7 +8,7 @@ interface FallbackServerListProps {
   onChange: (urls: string[]) => void;
   /** False for non-owners, who see the list read-only. */
   canEdit: boolean;
-  /** False when the Space isn't currently connected — edits can't be broadcast. */
+  /** False when the Space isn't currently connected: edits can't be broadcast. */
   isLive: boolean;
 }
 
@@ -16,7 +16,7 @@ interface FallbackServerListProps {
  * Editor for a Space's backup signaling servers.
  *
  * Order is meaningful: every member walks this list top-down, so the group only
- * converges on the same server if they all see the same order — hence the
+ * converges on the same server if they all see the same order: hence the
  * explicit up/down controls rather than leaving it to insertion order.
  */
 export function FallbackServerList({

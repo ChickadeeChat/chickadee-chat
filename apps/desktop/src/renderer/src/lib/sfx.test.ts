@@ -5,7 +5,7 @@ import { CUE_TO_SLOT, SFX_SLOTS, SLOT_TO_SETTING, playCue, type SfxType } from '
 import { writeSetting } from './settings';
 
 // Every cue the app can play, kept in sync with SfxType by hand (there's no
-// runtime array to derive it from) — this is the regression guard for a
+// runtime array to derive it from): this is the regression guard for a
 // future cue addition that forgets to add itself to SFX_SLOTS.
 const ALL_SFX_TYPES: SfxType[] = [
   'join', 'leave', 'mute', 'unmute', 'mute-other', 'chat', 'chat-mention', 'deafen', 'undeafen',

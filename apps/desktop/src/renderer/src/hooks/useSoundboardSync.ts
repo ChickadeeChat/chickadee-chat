@@ -19,10 +19,10 @@ export interface SoundboardSyncArgs {
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
   iceServers: RTCIceServer[];
   enabled: boolean;
-  /** Custom clips specifically — sync is meaningless for presets (bundled, no sync needed), so this scopes the whole hook. */
+  /** Custom clips specifically: sync is meaningless for presets (bundled, no sync needed), so this scopes the whole hook. */
   customEnabled: boolean;
   /**
-   * Hashes of this device's OWN clips currently marked shared — the only thing
+   * Hashes of this device's OWN clips currently marked shared: the only thing
    * it will serve to a requester. Possessing a hash in the cache is NOT
    * authorization to hand it out: the cache also holds clips deactivated since
    * and clips synced from third parties, neither of which are this device's to
@@ -34,7 +34,7 @@ export interface SoundboardSyncArgs {
 /**
  * Peers' custom clips, pulled silently over the `soundboard-fetch-*` family;
  * only the planning and the cache-backed IO are the soundboard's own. Gated on
- * `enabled` AND `customEnabled` — there is no separate auto-sync toggle, since
+ * `enabled` AND `customEnabled`: there is no separate auto-sync toggle, since
  * presets never need this hook at all.
  */
 export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
@@ -83,7 +83,7 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
   };
 
   // Off means off: close everything in flight, not just "stop starting new
-  // syncs". Covers BOTH flags — turning custom clips off has to tear down
+  // syncs". Covers BOTH flags: turning custom clips off has to tear down
   // in-flight outbound sends too, or a transfer that started a moment earlier
   // keeps uploading a clip the user just stopped sharing.
   useEffect(() => {

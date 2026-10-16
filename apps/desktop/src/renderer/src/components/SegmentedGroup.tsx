@@ -1,5 +1,5 @@
 /**
- * Shared segmented (pill) button group — the `.seg-group` / `.seg-btn` markup that
+ * Shared segmented (pill) button group: the `.seg-group` / `.seg-btn` markup that
  * was hand-rolled in the settings tabs, the room chevron menus, and the welcome
  * wizard. Generic over the value union so each call site keeps its own string type.
  */

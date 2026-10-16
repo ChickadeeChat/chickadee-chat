@@ -1,5 +1,5 @@
-// Pure SDP munging for Opus audio tuning. No WebRTC objects — string in,
-// string out — so it stays unit-testable apart from the peerLink negotiation.
+// Pure SDP munging for Opus audio tuning. No WebRTC objects: string in,
+// string out, so it stays unit-testable apart from the peerLink negotiation.
 
 /** Opus fmtp targets for ONE m-line. */
 export interface OpusTuning {
@@ -7,7 +7,7 @@ export interface OpusTuning {
   maxAverageBitrate?: number;
   /** Emit `stereo`/`sprop-stereo`: 1 when true, 0 when false, omitted when undefined. */
   stereo?: boolean;
-  /** Emit `usedtx=1`. Defaults to true — DTX suits voice and chops music. */
+  /** Emit `usedtx=1`. Defaults to true: DTX suits voice and chops music. */
   dtx?: boolean;
 }
 
@@ -32,19 +32,19 @@ function managedParams(opts: OpusTuning): [string, string][] {
 
 /**
  * Tune Opus on every Opus m-line of a local SDP by merging fmtp params:
- *  - `usedtx=1` unless disabled — DTX stops full frames during silence (comfort
+ *  - `usedtx=1` unless disabled: DTX stops full frames during silence (comfort
  *    noise covers the gap), cutting upstream bandwidth in a voice-first app.
- *  - `maxaveragebitrate=<n>` — a RECEIVER-side declaration per RFC 7587, so ours
+ *  - `maxaveragebitrate=<n>`: a RECEIVER-side declaration per RFC 7587, so ours
  *    caps what peers send US. Our own send cap goes through `setParameters`;
  *    measured, a cap present only in our local description is ignored outright.
- *  - `stereo`/`sprop-stereo` — omitting these is NOT "leave it alone": the spec
+ *  - `stereo`/`sprop-stereo`; omitting these is NOT "leave it alone": the spec
  *    default is 0, so saying nothing means mono.
  *
  * The mic and screen-share audio want opposite settings, so lines are split by
  * ORDINAL: peerLink adds the mic sender at construction and a screen-audio
  * sender only once a share starts, so the mic is always the FIRST Opus m-line.
  * Both peers run this same code, which is what makes the split agree across an
- * offer/answer pair — a stream id would not, because when we ANSWER, the screen
+ * offer/answer pair: a stream id would not, because when we ANSWER, the screen
  * audio m-line belongs to the peer and our own screen stream id cannot name it.
  * Original fmtp params (minptime, useinbandfec, …) keep their order; managed
  * keys are set in place if present, else appended, so the result is idempotent.

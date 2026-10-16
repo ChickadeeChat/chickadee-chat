@@ -10,7 +10,7 @@ interface Selection<V, T> {
 
 /**
  * One persisted setting, by key. Subscribing per key means a write only
- * re-renders the components reading THAT key — the store is module-level and
+ * re-renders the components reading THAT key: the store is module-level and
  * shared, so a settings change never re-renders the shell or the video grid the
  * way lifting all of them into App did. With `select`, the reader re-renders
  * only when the selected slice changes by `isEqual`.

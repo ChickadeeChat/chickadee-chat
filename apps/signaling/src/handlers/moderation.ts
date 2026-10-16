@@ -22,7 +22,7 @@ import { handleJoinRoom } from './room';
 
 /**
  * Every entry point opens with the pure `canModerate` matrix and is a silent
- * no-op on deny — a deterrent for a friends app, not a security boundary.
+ * no-op on deny: a deterrent for a friends app, not a security boundary.
  * Moderator authority is derived on demand from the room Map's insertion order,
  * never stored.
  */
@@ -152,7 +152,7 @@ export function handleSetSoundboardMute(conn: Connection, targetUserId: string, 
   // Scoped to the TARGET's room, never the actor's. They are the same room for a
   // moderator (the matrix confines them to it), but an owner may act across
   // rooms, and keying on theirs would file the mute against a room the target is
-  // not in — a no-op that still reported success. Also rules out a target who is
+  // not in: a no-op that still reported success. Also rules out a target who is
   // offline or in the lobby, where there is no soundboard to mute.
   const room = grant.target?.room;
   if (!room) return;

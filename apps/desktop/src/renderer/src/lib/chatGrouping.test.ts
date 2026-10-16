@@ -55,7 +55,7 @@ describe('decideGrouping', () => {
 
   it('ignores a backwards timestamp jump instead of faking a separator', () => {
     // Timestamps are per-receiver clocks, and a persisted log can be replayed
-    // beside live messages — a backwards jump must not render "Yesterday"
+    // beside live messages: a backwards jump must not render "Yesterday"
     // mid-conversation or split an otherwise continuous run.
     const earlier = new Date(2026, 7, 21, 12, 0, 0).getTime();
     expect(decideGrouping(msg('a', noon), msg('a', earlier))).toEqual({

@@ -2,7 +2,7 @@
  * Composer-side @-mention support: finding the query under the caret and the
  * picker that ranks candidates and splices the chosen name back into the draft.
  *
- * Mention *rendering* and the "was I mentioned?" check live in `chatText.ts` —
+ * Mention *rendering* and the "was I mentioned?" check live in `chatText.ts`:
  * this module is only about typing one.
  */
 
@@ -24,7 +24,7 @@ export interface MentionQuery {
  *
  * The trigger must start a word (string start or preceded by whitespace) so an email
  * address or a mid-word `@` doesn't open the picker, and the run between it and
- * the caret must be a plain name fragment — a space or newline ends it.
+ * the caret must be a plain name fragment: a space or newline ends it.
  */
 export function findTriggerQuery(text: string, caret: number, trigger = '@'): MentionQuery | null {
   const upto = text.slice(0, Math.max(0, Math.min(caret, text.length)));
@@ -36,7 +36,7 @@ export function findTriggerQuery(text: string, caret: number, trigger = '@'): Me
 
   const query = upto.slice(at + 1);
   if (query.length > MAX_QUERY_LEN) return null;
-  // Names can contain spaces, but a query can't — otherwise the picker would
+  // Names can contain spaces, but a query can't; otherwise the picker would
   // stay open for the rest of the sentence after an unmatched trigger.
   if (/\s/.test(query) || query.includes(trigger)) return null;
 

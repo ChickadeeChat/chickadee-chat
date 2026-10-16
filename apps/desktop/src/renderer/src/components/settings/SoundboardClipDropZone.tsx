@@ -15,13 +15,13 @@ function resolveDroppedPaths(files: FileList): string[] {
 }
 
 interface ClipDropZoneProps extends RowContext {
-  /** Identifies this zone — a group id — both for dragOverKey highlighting and as the data-soundboard-group hit-test attribute. */
+  /** Identifies this zone, a group id, both for dragOverKey highlighting and as the data-soundboard-group hit-test attribute. */
   dropKey: string;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
 }
 
-/** One group's clip list — always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
+/** One group's clip list: always rendered, even empty, so it's always a valid drop target (both for the internal pointer-based clip drag, and for OS files dragged in from Explorer). */
 export function ClipDropZone({
   dropKey,
   clips,

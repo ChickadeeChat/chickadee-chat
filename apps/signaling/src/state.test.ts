@@ -45,7 +45,7 @@ const conn = (id: string): Connection => ({
 
 const line = (mid: string, at = 0) => ({ userId: 'user-a', mid, name: 'A', text: 'hi', at });
 
-/** Put `ids` in a room in insertion order — the order moderator derivation reads. */
+/** Put `ids` in a room in insertion order: the order moderator derivation reads. */
 function seedRoom(roomId: string, ids: string[]): void {
   const members = new Map<PeerId, Connection>();
   for (const id of ids) members.set(id, conn(id));
@@ -104,7 +104,7 @@ describe('syncRoomModerator', () => {
     expect(broadcastsFrom('space-1:general')).toEqual([]);
   });
 
-  it('says nothing for an emptied room — its next joiner learns the role from welcome', () => {
+  it('says nothing for an emptied room: its next joiner learns the role from welcome', () => {
     rooms.set('space-1:general', new Map());
     expect(() => syncRoomModerator('space-1:general', 'a')).not.toThrow();
     expect(broadcastsFrom('space-1:general')).toEqual([]);
@@ -143,7 +143,7 @@ describe('scheduleSpaceCleanup', () => {
     expect(spaceGraceTimers.get('space-1')).toBe(first);
   });
 
-  it('sticky state survives the cleanup — that is what sticky means', () => {
+  it('sticky state survives the cleanup: that is what sticky means', () => {
     vi.useFakeTimers();
     spaceConnections.set('space-1', new Map());
     spaceOwners.set('space-1', 'user-a');

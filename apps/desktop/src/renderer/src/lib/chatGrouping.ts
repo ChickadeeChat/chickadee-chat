@@ -35,7 +35,7 @@ function sameLocalDay(a: number, b: number): boolean {
  * `CHAT_GROUP_GAP_MS`, a local-day boundary, or a reply.
  *
  * A BACKWARDS jump in `at` (clocks are per-receiver, and a persisted log replays
- * alongside live messages) deliberately emits no separator — it would render a
+ * alongside live messages) deliberately emits no separator: it would render a
  * spurious "Yesterday" mid-conversation.
  */
 export function decideGrouping(
@@ -65,7 +65,7 @@ export function formatDaySeparator(at: number, now: number): string {
   return new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/** `14:32` — the compact clock on a group header. */
+/** `14:32`: the compact clock on a group header. */
 export function formatClock(at: number): string {
   return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }

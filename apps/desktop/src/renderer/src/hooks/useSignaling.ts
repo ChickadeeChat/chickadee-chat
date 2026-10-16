@@ -69,7 +69,7 @@ export interface SignalingState {
 
 /**
  * Everything `join()` needs. An options object rather than the positional list
- * it grew from — at a dozen-plus parameters, every optional one had to be
+ * it grew from: at a dozen-plus parameters, every optional one had to be
  * passed as `undefined` to reach the ones after it, and a mis-ordered argument
  * of the same type would type-check cleanly.
  */
@@ -106,7 +106,7 @@ export interface Signaling {
   /**
    * Skip the current backoff/cooldown wait and retry immediately. No-op if
    * there's no session to reconnect (e.g. after `leave()` or `kicked`).
-   * Doesn't reset the attempt counter — a manual retry should
+   * Doesn't reset the attempt counter: a manual retry should
    * skip the wait, not re-arm the fast exponential burst.
    */
   reconnect: () => void;
@@ -114,7 +114,7 @@ export interface Signaling {
   send: (message: NonMirrorMessage) => void;
   /**
    * Non-mutating existence probe over a throwaway socket (independent of the
-   * persistent connection) — see lib/verifySpace.ts.
+   * persistent connection): see lib/verifySpace.ts.
    */
   verifySpace: (
     spaceId: string,
@@ -208,7 +208,7 @@ export function useSignaling(): Signaling {
     // cycling the list, so an endpoint that recovers mid-outage gets picked up.
     endpointIndexRef.current = nextEndpointIndex(endpointIndexRef.current, endpointsRef.current.length);
     if (reconnectExhausted(attemptsRef.current)) {
-      // Fast burst exhausted — keep retrying forever at a slow cadence rather
+      // Fast burst exhausted: keep retrying forever at a slow cadence rather
       // than giving up permanently (shouldReconnectRef stays true, so every
       // later onclose re-enters this same branch for an indefinite loop).
       // A retry can land hours later, so it lands in the Space with no room.
@@ -399,7 +399,7 @@ export function useSignaling(): Signaling {
   // Proactively recover on an OS-reported network transition instead of only
   // passively waiting out the heartbeat. If we're mid-backoff/cooldown, skip
   // the wait. If a socket looks open, probe it first rather than blindly
-  // tearing it down — some platforms fire spurious `online` events with no
+  // tearing it down: some platforms fire spurious `online` events with no
   // real outage, and closing a healthy socket would just add a new disconnect
   // vector. The probe reuses the existing ping/pong heartbeat, just faster.
   useEffect(() => {

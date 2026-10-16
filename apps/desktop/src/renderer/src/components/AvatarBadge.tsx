@@ -2,7 +2,7 @@ import type { PresenceStatus } from '@chickadee/shared';
 import { Avatar } from './Avatar';
 
 /**
- * Avatar (image or initial fallback) with a presence dot in the corner — the
+ * Avatar (image or initial fallback) with a presence dot in the corner: the
  * identical block previously inlined in the bar profile and `FriendRow`.
  */
 export function AvatarBadge({

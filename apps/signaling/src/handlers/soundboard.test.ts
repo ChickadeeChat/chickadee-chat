@@ -185,7 +185,7 @@ describe('soundboard moderation authority', () => {
   });
 
   // The actor's room and the target's are the same for a moderator, but an
-  // owner may act across rooms — keying on the actor's would file the mute
+  // owner may act across rooms: keying on the actor's would file the mute
   // against a room the target is not in and still report success.
   it('an owner muting across rooms files it against the TARGET room', () => {
     const owner = member('owner', 'gaming');

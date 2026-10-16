@@ -363,8 +363,8 @@ describe('SoundboardPanel over its sync', () => {
     };
   }
 
-  const NOT_AVAILABLE = 'Bob Clip — not available from this peer yet';
-  const SYNCING = 'Bob Clip — syncing…';
+  const NOT_AVAILABLE = 'Bob Clip · not available from this peer yet';
+  const SYNCING = 'Bob Clip · syncing…';
 
   it('lights a clip already on disk before any pull starts', async () => {
     disk.add(HASH);

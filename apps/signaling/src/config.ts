@@ -18,7 +18,7 @@ export interface SignalingConfig {
 /** The largest legitimate message is a banner or avatar data URL; everything else is tiny. */
 export const MAX_WS_PAYLOAD = Math.max(MAX_AVATAR_DATA_URL_LEN, MAX_BANNER_DATA_URL_LEN) + 8 * 1024;
 
-/** Generous — well above WebRTC ICE trickle bursts. */
+/** Generous: well above WebRTC ICE trickle bursts. */
 export const MSG_RATE_LIMIT = 200;
 export const MSG_RATE_WINDOW_MS = 1000;
 
@@ -27,7 +27,7 @@ export const MSG_RATE_WINDOW_MS = 1000;
  * runs its own token bucket, so what this bounds is relay fan-out. Well above
  * the client's own 6/min sustained policy, so a compliant client is never
  * charged. Unlike MSG_RATE_LIMIT, exceeding it drops the trigger rather than
- * closing the socket — a soundboard flood is no reason to end someone's call.
+ * closing the socket: a soundboard flood is no reason to end someone's call.
  */
 export const SOUNDBOARD_RATE_LIMIT = 40;
 export const SOUNDBOARD_RATE_WINDOW_MS = 60_000;
@@ -76,7 +76,7 @@ export const MAX_CONNECTIONS = envCount('CHICKADEE_MAX_CONNECTIONS', 2_000);
 /** Generous on purpose: a household (or anyone behind CGNAT) shares one address, so this is anti-flood, not a fairness quota. */
 export const MAX_CONNECTIONS_PER_IP = envCount('CHICKADEE_MAX_CONNECTIONS_PER_IP', 25);
 
-/** Bounds `broadcastSpace` fan-out — the only per-message cost not already capped by the 8-per-room limit. */
+/** Bounds `broadcastSpace` fan-out: the only per-message cost not already capped by the 8-per-room limit. */
 export const MAX_SPACE_MEMBERS = envCount('CHICKADEE_MAX_SPACE_MEMBERS', 100);
 
 /** Entries are tiny; the cap is high enough that eviction only reaches genuinely long-abandoned Spaces. */
@@ -84,7 +84,7 @@ export const MAX_STICKY_SPACES = envCount('CHICKADEE_MAX_STICKY_SPACES', 2_000);
 
 /**
  * Far tighter than MAX_STICKY_SPACES because a banner is up to 400 KB against
- * a few hundred bytes for the rest of a Space's sticky state — three orders of magnitude
+ * a few hundred bytes for the rest of a Space's sticky state: three orders of magnitude
  * apart, so one shared cap would either leak hundreds of MB or discard
  * governance data far too eagerly. Eviction here is self-healing: the next
  * joiner re-seeds the banner from its own local cache.

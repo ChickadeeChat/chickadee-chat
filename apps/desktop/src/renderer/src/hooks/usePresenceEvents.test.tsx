@@ -57,7 +57,7 @@ describe('leave grace window', () => {
    * The slow reconnect path: a half-open socket takes 10-20s for the server
    * heartbeat to notice, so a departure is held and cancelled outright if the
    * same STABLE userId comes back inside the window. Announcing nothing at all
-   * is the point — not announcing a leave and then a join.
+   * is the point, not announcing a leave and then a join.
    */
   it('announces nothing when the same userId returns inside the window', () => {
     const alice = peer('alice');
@@ -66,7 +66,7 @@ describe('leave grace window', () => {
 
     setRoster([alice]); // bob drops
     vi.advanceTimersByTime(PRESENCE_LEAVE_GRACE_MS - 50);
-    // Same userId, NEW session id — exactly what a reconnect looks like.
+    // Same userId, NEW session id: exactly what a reconnect looks like.
     setRoster([alice, peer('bob', 'sess-bob-2')]);
     vi.advanceTimersByTime(PRESENCE_LEAVE_GRACE_MS + PRESENCE_BURST_WINDOW_MS + 100);
 

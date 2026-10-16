@@ -1,4 +1,4 @@
-# Signaling server image (Bun runtime — runs the TypeScript entry directly, no build step).
+# Signaling server image (Bun runtime: runs the TypeScript entry directly, no build step).
 # Build context MUST be the repo root (on Render, leave Root Directory blank) so the
 # server can resolve the @chickadee/shared workspace from packages/shared:
 #   docker build -f apps/signaling/Dockerfile -t chickadee-signaling .
@@ -7,7 +7,7 @@ FROM oven/bun:latest
 WORKDIR /app
 
 # Install workspace deps. Copy manifests first so Docker caches the install layer
-# across source edits. The desktop workspace is omitted on purpose — the signaling
+# across source edits. The desktop workspace is omitted on purpose: the signaling
 # server only needs `ws` plus the shared TS source.
 COPY package.json ./
 COPY packages/shared/package.json packages/shared/

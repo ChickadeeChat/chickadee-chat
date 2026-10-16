@@ -8,7 +8,7 @@ export type PeerId = string;
 
 export interface Peer {
   id: PeerId;
-  /** Stable across reconnects, unlike `id` — client-minted and persisted. */
+  /** Stable across reconnects, unlike `id`: client-minted and persisted. */
   userId: string;
   displayName: string;
   muted: boolean;
@@ -30,7 +30,7 @@ export interface Peer {
   wantsVideo: boolean;
   /** Stable userIds this peer has opted into watching; empty = nobody (the opt-in default). */
   videoSubscriptions: string[];
-  /** Custom clips only — presets are bundled identically in every build and need no sync. */
+  /** Custom clips only: presets are bundled identically in every build and need no sync. */
   soundboardClips: SoundboardClipMeta[];
   /** Shares a folder with everyone in this Space. A share for Trusted Folder Viewers never shows here (see shared-folder-notice). */
   sharedFolder: boolean;
@@ -72,7 +72,7 @@ export interface SpacePresence {
 }
 
 /**
- * Keyed on the client-asserted userId — an honor-system deterrent, not a
+ * Keyed on the client-asserted userId: an honor-system deterrent, not a
  * security boundary. `displayName` is captured at ban time so the unban UI
  * stays readable after the banned user's presence record is gone.
  */
@@ -90,7 +90,7 @@ export interface ScreenSource {
 }
 
 /**
- * Organization and ORDER only — sharing is per-clip. Group position decides
+ * Organization and ORDER only: sharing is per-clip. Group position decides
  * which block of trigger positions its clips occupy (see `activeClips`), and the
  * sounds manager's group switch is a bulk write over those clips, not
  * a gate above them. UNGROUPED_GROUP_ID is reserved as the landing spot
@@ -124,7 +124,7 @@ export interface SoundboardClipTrim extends SoundboardTrimRange {
  * owned-library entry the user manages vs. what is advertised to peers.
  */
 export interface SoundboardLibraryClip {
-  /** SHA-256 hex of the transcoded clip — also its cache filename. */
+  /** SHA-256 hex of the transcoded clip, also its cache filename. */
   hash: string;
   name: string;
   durationMs: number;
@@ -134,12 +134,12 @@ export interface SoundboardLibraryClip {
   /**
    * The SOLE authority on whether this clip is advertised, synced and playable.
    * A group contributes order, not permission, so moving a clip can never
-   * change the active total — which is what leaves exactly one cap gate.
+   * change the active total, which is what leaves exactly one cap gate.
    */
   shared: boolean;
   /** Local only, never advertised: the group whose switch-off parked this clip and will restore it. Set only while inactive. */
   parkedIn?: string;
-  /** A bad icon must be STRIPPED, never a reason to reject the entry — that would delete the clip. */
+  /** A bad icon must be STRIPPED, never a reason to reject the entry: that would delete the clip. */
   icon?: SoundboardIconName;
   /** #rrggbb. Advertised to peers like `icon`, so a clip looks the same on every screen. */
   color?: string;
@@ -205,7 +205,7 @@ export type ClientMessage =
   | { type: 'name-state'; displayName: string }
   // Space-wide (like avatar/accent): a library is identity-level, not room-level.
   | { type: 'soundboard-manifest-state'; clips: SoundboardClipMeta[] }
-  // ROOM-only, unlike the manifest — playback should only reach the current room.
+  // ROOM-only, unlike the manifest: playback should only reach the current room.
   | { type: 'soundboard-trigger'; source: 'preset' | 'custom'; clipId: string }
   // Room-only: silences every clip playing in the room, whoever fired it.
   | { type: 'soundboard-stop' }
@@ -259,7 +259,7 @@ export type ClientMessage =
   // composes the spaceId itself).
   | { type: 'set-room-lock'; room: RoomId; locked: boolean }
   // Room-scoped and ephemeral, like set-room-lock: it dies with the room session.
-  // Unlike every other moderation command it is NOT silent on the target — see
+  // Unlike every other moderation command it is NOT silent on the target: see
   // soundboard-mute-state.
   | { type: 'set-soundboard-mute'; userId: string; muted: boolean }
   | { type: 'transfer-ownership'; toUserId: string }
@@ -296,7 +296,7 @@ export type ServerMessage =
   // Delta-only counterparts to space-peer-update, which carries the whole Peer.
   // Both exist for the same reason: their trigger is frequent and touches one
   // field, so the full presence would re-fan every member's avatar across the
-  // Space for it — status flips automatically on an idle timer, and a manifest
+  // Space for it: status flips automatically on an idle timer, and a manifest
   // is re-broadcast on every library edit. Built from PEER_MIRRORS' `delta`, so
   // a scope of 'space-delta' cannot exist without one.
   | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
@@ -357,25 +357,25 @@ export type ServerMessage =
   | { type: 'sink-state'; from: PeerId; subscriptions: string[]; wantsVideo: boolean }
   // holderId null = stage free.
   | { type: 'spotlight-state'; holderId: PeerId | null; kind: 'screen' | 'camera' | null }
-  // Lost to the current holder (no `force`) — drives the take-over prompt.
+  // Lost to the current holder (no `force`): drives the take-over prompt.
   | { type: 'spotlight-busy'; holderId: PeerId }
   | { type: 'rooms-updated'; spaceId: string; rooms: Room[] }
   | { type: 'space-renamed'; spaceId: string; newSpaceName: string }
   | { type: 'owner-state'; spaceId: string; ownerId: string | null }
   | { type: 'banner-state'; spaceId: string; bannerDataUrl: string | null; updatedBy: string }
   | { type: 'space-ui-accent-state'; spaceId: string; uiAccentColor: string | null; updatedBy: string }
-  // null only transiently — a room that empties is deleted.
+  // null only transiently: a room that empties is deleted.
   | { type: 'moderator-state'; holderId: PeerId | null }
   // Space-wide: sidebar lock icons must reach members outside the room.
   | { type: 'room-lock-state'; spaceId: string; room: RoomId; locked: boolean }
   | { type: 'space-switch-state'; spaceId: string; name: SpaceSwitch; on: boolean }
   // Room-scoped, unlike room-lock-state: nothing outside the room renders it,
   // and a soundboard only ever reaches the room. Broadcast rather than enforced
-  // silently because the target plays its own clips optimistically — dropped at
+  // silently because the target plays its own clips optimistically: dropped at
   // the relay alone, they would hear themselves and reach nobody, indistinguishable
   // from a network fault.
   | { type: 'soundboard-mute-state'; room: RoomId; userId: string; muted: boolean }
-  // Full list, space-wide — every member persists it so a future owner can
+  // Full list, space-wide: every member persists it so a future owner can
   // re-seed after a server restart.
   | { type: 'ban-state'; spaceId: string; bannedUsers: BannedUser[] }
   // Persisted by EVERY member for the same reason as ban-state, plus one of its

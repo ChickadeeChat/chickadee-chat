@@ -10,7 +10,7 @@ import type { SpacePatch } from './spaceRecord';
  * This is the Space half of what `applyPresenceUpdate` does for the Peer half:
  * both read the same wire, and both must stay pure so the cases that only
  * appear across a server restart or an offline window are reachable from a
- * test. Several message types are handled on BOTH sides — the presence reducer
+ * test. Several message types are handled on BOTH sides: the presence reducer
  * keeps them in memory for the current connection, this one persists them onto
  * the Space, which is what survives the process.
  */
@@ -38,7 +38,7 @@ export interface SpaceSyncResult {
   /** Edits made away from the Space, pushed because the server's copy would revert them. */
   send?: NonMirrorMessage[];
   cue?: SfxType;
-  /** Send the one-shot moderation seed — this connection has confirmed us owner. */
+  /** Send the one-shot moderation seed: this connection has confirmed us owner. */
   seed?: boolean;
   /** Return to the lobby with this notice; the space connection survives. */
   roomKickNotice?: string;
@@ -178,7 +178,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       if (msg.uiAccentColor !== undefined) patch.uiAccentColor = msg.uiAccentColor;
       // Unless ours is newer: an edit made while this Space was not the live one
       // never reached the server, so it PUSHES and that field's re-sync is
-      // dropped — emitting both would revert the edit we are about to send.
+      // dropped: emitting both would revert the edit we are about to send.
       const known = ctx.findSpace(spaceId);
       // `msg.ownerId === undefined` is the fresh-join gate above: a room-switch
       // welcome carries no Space fields, and must not spend the markers.
@@ -186,7 +186,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // Spent even when dropped: left standing they would suppress every future
       // change by whoever owns the Space now.
       if (pending.length > 0) patch.pending = undefined;
-      // The server's own answer this connection, not our possibly-stale copy —
+      // The server's own answer this connection, not our possibly-stale copy:
       // an edit it would refuse leaves us on a value nobody else has.
       if (known && msg.ownerId === ctx.userId) {
         for (const field of pending) {

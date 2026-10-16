@@ -16,7 +16,7 @@ interface SoundboardTileButtonProps {
 }
 
 /** One launchpad pad. Extracted from the panel body so the section/grid render
- *  stays readable — the accent, icon-fallback and disabled rules all live here.
+ *  stays readable: the accent, icon-fallback and disabled rules all live here.
  *
  *  Memoized because the panel re-renders on every sync step and every rest, and
  *  a grid can hold ~100 tiles. Every prop is a primitive except `tile`
@@ -39,12 +39,12 @@ function SoundboardTileButtonImpl({
   // is what makes the feature read as broken rather than as busy.
   const title = !available
     ? availability === 'syncing'
-      ? `${tile.name} — syncing…`
-      : `${tile.name} — not available from this peer yet`
+      ? `${tile.name} · syncing…`
+      : `${tile.name} · not available from this peer yet`
     : cooldown
       ? 'Cooling down'
       : keyed
-        ? `${tile.name} — ${tile.keybind}`
+        ? `${tile.name} · ${tile.keybind}`
         : tile.name;
   // resolveSoundboardIcon never returns undefined, so a peer on a newer build
   // naming an icon we don't have degrades to the fallback glyph instead of
@@ -68,14 +68,14 @@ function SoundboardTileButtonImpl({
     <button
       className={`soundboard-panel__tile${available ? '' : ' soundboard-panel__tile--unavailable'}${cooldown ? ' soundboard-panel__tile--cooldown' : ''}${tile.color ? ' soundboard-panel__tile--colored' : ''}${solo ? ' soundboard-panel__tile--solo' : ''}`}
       // Whose sound this is, as a colour (outline/highlight ring), plus the
-      // optional custom surface fill its OWNER picked — synced, so a clip looks
+      // optional custom surface fill its OWNER picked: synced, so a clip looks
       // the same on every screen.
       style={Object.keys(style).length > 0 ? style : undefined}
       title={title}
       disabled={disabled}
       onClick={() => onTrigger(tile.source, tile.clipId)}
     >
-      {/* 16 matches ControlBar's ControlButton exactly — a tile and a
+      {/* 16 matches ControlBar's ControlButton exactly: a tile and a
           Mute/Deafen button read as the same control family. */}
       {Icon && <Icon size={16} aria-hidden="true" />}
       {iconSlot === 'key' && <span className="soundboard-panel__tile-keybind">{tile.keybind}</span>}

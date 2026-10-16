@@ -5,7 +5,7 @@ import type { LucideIcon } from 'lucide-react';
  * Clamp a cursor-anchored menu so it stays fully on screen.
  *
  * Pure (viewport dims passed in) so it's unit-testable in node, mirroring
- * `computeChevronPosition`. Unlike that one this doesn't centre on an anchor —
+ * `computeChevronPosition`. Unlike that one this doesn't centre on an anchor:
  * a context menu hangs down-right from the cursor and only flips when there
  * isn't room, which is the platform convention everywhere.
  */
@@ -40,13 +40,13 @@ interface AnchorSource {
  * The point a `contextmenu` event should hang its menu from.
  *
  * Shift+F10 and the Menu key fire a real `contextmenu` event, but its
- * coordinates describe no pointer — so taking `clientX/clientY` verbatim drops
+ * coordinates describe no pointer, so taking `clientX/clientY` verbatim drops
  * the menu in the viewport's top-left, disconnected from the row that opened it.
  * Rather than sniff for a keyboard event (Chromium's choice of coordinates there
  * is not specified, and `button` differs across engines), this tests the ONE
  * thing that is always true of a right-click: its point lies within the element
  * it fired on. Anything else falls back to the element's bottom-left corner, the
- * platform convention for a keyboard-invoked menu — and `computeContextMenuPosition`
+ * platform convention for a keyboard-invoked menu, and `computeContextMenuPosition`
  * still clamps whatever comes out.
  */
 export function contextMenuAnchor(e: AnchorSource): { x: number; y: number } {
@@ -93,7 +93,7 @@ interface ContextMenuProps {
  */
 export function ContextMenu({ x, y, onClose, nested = false, compact = false, children }: ContextMenuProps): React.JSX.Element {
   const menuRef = useRef<HTMLDivElement>(null);
-  // Hidden for the first frame so the menu can be measured before it's placed —
+  // Hidden for the first frame so the menu can be measured before it's placed:
   // its height depends on how many items the caller rendered.
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 

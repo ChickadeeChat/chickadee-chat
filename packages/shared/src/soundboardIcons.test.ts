@@ -8,7 +8,7 @@ import {
 /**
  * List integrity. The renderer's `Record<SoundboardIconName, LucideIcon>` map
  * already fails typecheck on a missing or unknown key, so this covers only the
- * drift classes TYPES cannot see — chiefly a duplicate entry, which collapses
+ * drift classes TYPES cannot see: chiefly a duplicate entry, which collapses
  * in the union and would otherwise render twice in the picker silently.
  */
 describe('SOUNDBOARD_ICON_NAMES', () => {

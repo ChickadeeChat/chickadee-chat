@@ -10,8 +10,8 @@ import { handleInvoke } from './ipcHandle';
 import type { LocalSignalingStatus } from '../ipc/channels';
 
 /**
- * Signaling is only a rendezvous — it brokers the handshake and never touches
- * media — so a local one is enough to get a group talking again during an
+ * Signaling is only a rendezvous: it brokers the handshake and never touches
+ * media, so a local one is enough to get a group talking again during an
  * outage, PROVIDED every member can reach it. Free on a LAN; over the internet
  * it needs a port forward or tunnel, which is why the URL is surfaced for the
  * host to share rather than advertised automatically.

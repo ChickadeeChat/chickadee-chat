@@ -19,8 +19,8 @@ import { Toggle } from './Toggle';
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
 /**
- * Why a single clip can't be activated, or null. Library-wide — one more clip is
- * the same question on every inactive row — and the ONLY disabled-with-a-reason
+ * Why a single clip can't be activated, or null. Library-wide: one more clip is
+ * the same question on every inactive row, and the ONLY disabled-with-a-reason
  * state left: the GROUP button fills to the cap instead of refusing, so it is
  * never blocked and reports what didn't fit afterwards.
  */

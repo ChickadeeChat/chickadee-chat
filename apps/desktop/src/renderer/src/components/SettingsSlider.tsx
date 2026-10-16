@@ -39,7 +39,7 @@ export function SettingsSlider({
    *  uniformly spaced detents (index-based). Overrides min/max/step/markers. */
   snapValues?: number[];
   /** When set (non-discrete sliders only), the filled track turns orange for the
-   *  portion of the value above this point — a visual cue that it's beyond normal. */
+   *  portion of the value above this point: a visual cue that it's beyond normal. */
   boostFrom?: number;
   /** Value the app ships with: its `labels` entry, if there is one, renders green. */
   defaultValue?: number;

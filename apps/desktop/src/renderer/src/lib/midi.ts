@@ -18,13 +18,13 @@ export interface MidiNoteEvent {
 /**
  * A key/pad press or release, or null for anything that isn't a note message.
  *
- * The load-bearing case is note-on with velocity 0. Many controllers —
- * Launchpads included — never send note-off, and instead send note-on with zero
+ * The load-bearing case is note-on with velocity 0. Many controllers,
+ * Launchpads included, never send note-off, and instead send note-on with zero
  * velocity as the release, because it lets them use MIDI running status. Read it
  * as a press and every pad tap fires twice: once down, once up.
  *
  * Releases are reported rather than dropped because hold-mode bindings need the
- * up edge — a foot pedal held for push-to-talk is the whole point. Callers bound
+ * up edge: a foot pedal held for push-to-talk is the whole point. Callers bound
  * to toggle-only actions ignore them.
  */
 export function parseMidiMessage(data: ArrayLike<number> | undefined | null): MidiNoteEvent | null {

@@ -21,7 +21,7 @@ export interface ClipDropTarget {
   kind: 'clip';
   groupId: string;
   beforeHash: string | null;
-  /** What to compare against for highlighting — a clip hash (row-precise) or a group id. */
+  /** What to compare against for highlighting: a clip hash (row-precise) or a group id. */
   highlightKey: string;
 }
 
@@ -44,11 +44,11 @@ export function resolveClipDropTarget(el: Element, draggingHash: string): ClipDr
   const rowEl = el.closest<HTMLElement>('[data-soundboard-hash]');
   if (rowEl) {
     const hash = rowEl.dataset.soundboardHash!;
-    // Hovering (or releasing without ever moving — the initial apply() call
+    // Hovering (or releasing without ever moving; the initial apply() call
     // below fires at the pointerdown position, which IS the dragged row's own
     // grip) over the row being dragged is a no-op, not "append to end of my
-    // own group": without this, a plain click on the grip — no movement
-    // at all — silently bumped that clip to the bottom of its list.
+    // own group": without this, a plain click on the grip, no movement
+    // at all: silently bumped that clip to the bottom of its list.
     if (hash === draggingHash) return null;
     const zoneEl = rowEl.closest<HTMLElement>('[data-soundboard-group]');
     const groupId = zoneEl?.dataset.soundboardGroup ?? UNGROUPED_GROUP_ID;
@@ -67,11 +67,11 @@ export function resolveClipDropTarget(el: Element, draggingHash: string): ClipDr
 /**
  * Resolve a group drag against the enclosing `data-soundboard-group-row`.
  * A clip zone lives inside its group's row, so hovering anywhere in a
- * group — header or clips — targets that group.
+ * group, header or clips, targets that group.
  *
  * Which HALF of the row the pointer is in decides before-vs-after. Without
  * that, "insert before the hovered row" makes the last position unreachable,
- * and group order is what assigns hotkey position blocks — so being unable
+ * and group order is what assigns hotkey position blocks, so being unable
  * to move a group last would be a real functional gap, not a nicety.
  */
 export function resolveGroupDropTarget(el: Element, draggingId: string, y: number): GroupDropTarget | null {

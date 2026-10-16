@@ -10,7 +10,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let idle = false;
 let locked = false;
 
-/** Transitions only — the renderer decides what one means for `status`. Main never writes it. */
+/** Transitions only: the renderer decides what one means for `status`. Main never writes it. */
 function push(next: boolean): void {
   if (next === idle) return;
   idle = next;
@@ -38,8 +38,8 @@ export function setIdleThreshold(minutes: number): void {
 
 export function configureIdle(): void {
   setIdleThreshold(getSettings().autoAwayMinutes);
-  // Locking the screen is idle NOW — the common case a 30s poll would otherwise
-  // report late — and unlocking re-evaluates rather than assuming activity.
+  // Locking the screen is idle NOW: the common case a 30s poll would otherwise
+  // report late, and unlocking re-evaluates rather than assuming activity.
   powerMonitor.on('lock-screen', () => {
     locked = true;
     poll();

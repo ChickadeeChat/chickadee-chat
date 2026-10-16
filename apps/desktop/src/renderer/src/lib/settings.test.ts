@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 
 // The store reads window.chickadee at module load, so stub the bridge (the real
-// production path — jsdom's localStorage is unusable here anyway) BEFORE the
+// production path: jsdom's localStorage is unusable here anyway) BEFORE the
 // dynamic import. The bridge snapshot deliberately omits most keys to exercise
 // the schema-default fallbacks (there are no read-time migrations).
 let store: typeof import('./settings').store;

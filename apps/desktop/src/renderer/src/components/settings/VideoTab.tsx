@@ -110,7 +110,7 @@ export function VideoTab({
             value={presetId}
             onChange={(id) => {
               const preset = presetById(id);
-              if (!preset) return; // 'Custom' is a state, not a choice — the pair already says so
+              if (!preset) return; // 'Custom' is a state, not a choice: the pair already says so
               onChangeVideoQuality(preset.videoQuality);
               onChangeUploadBudgetMbps(preset.uploadBudgetMbps);
             }}

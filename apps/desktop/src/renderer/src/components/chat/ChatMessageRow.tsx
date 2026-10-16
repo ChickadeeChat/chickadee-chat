@@ -34,9 +34,9 @@ export interface ChatRowProps {
   identityFor: (msg: ChatMessage) => ChatIdentity;
   /** Render the avatar + name + clock header (first message of a group). */
   startsGroup: boolean;
-  /** Play the entrance animation — live arrivals only, never restored history. */
+  /** Play the entrance animation: live arrivals only, never restored history. */
   fresh: boolean;
-  /** True right after this row was jumped to — one-shot attention flash. */
+  /** True right after this row was jumped to: one-shot attention flash. */
   flashing: boolean;
   imageState?: ChatImageState;
   showAvatar: boolean;

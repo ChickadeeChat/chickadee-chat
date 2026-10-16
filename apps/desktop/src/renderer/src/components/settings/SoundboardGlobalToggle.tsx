@@ -6,7 +6,7 @@ interface SoundboardGlobalToggleProps {
 }
 
 /**
- * Whether the soundboard's KEYS (positions, groups, Stop, Mute) fire while another app is focused — hosted
+ * Whether the soundboard's KEYS (positions, groups, Stop, Mute) fire while another app is focused: hosted
  * by BOTH Settings → Keybindings (beside the soundboard panel key) and Settings
  * → Soundboard (where someone setting the feature up looks first). One value,
  * two entry points, one row declaration.

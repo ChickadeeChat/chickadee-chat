@@ -16,7 +16,7 @@ import type { ChatImageStorageStats } from '../ipc/channels';
  */
 
 export const CHAT_IMAGE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-/** 8 peers x MAX_CHAT_IMAGE_FETCHES_PER_PEER x MAX_CHAT_IMAGE_BYTES — the per-peer session budget and this are one bound, stated twice. */
+/** 8 peers x MAX_CHAT_IMAGE_FETCHES_PER_PEER x MAX_CHAT_IMAGE_BYTES: the per-peer session budget and this are one bound, stated twice. */
 export const MAX_CHAT_IMAGE_CACHE_BYTES = 512 * 1024 * 1024;
 
 const images = createContentCache('chat-image-cache', Object.values(CHAT_IMAGE_EXTS), {
@@ -72,7 +72,7 @@ export function configureChatImageCache(): Promise<unknown> {
   handleInvoke('chickadee:chat-image-write-chunk', (_e, hash: unknown, chunk: unknown) => images.writeChunk(hash, chunk));
   handleInvoke('chickadee:chat-image-end-write', async (_e, hash: unknown): Promise<void> => {
     // The panel probes the cache once per message, which a completed fetch
-    // doesn't change — without this its placeholder never becomes an image.
+    // doesn't change: without this its placeholder never becomes an image.
     pushToRenderer('chickadee:chat-image-added', await images.endWrite(hash));
   });
   handleInvoke('chickadee:chat-image-abort-write', (_e, hash: unknown) => images.abortWrite(hash));
@@ -96,7 +96,7 @@ export function configureChatImageCache(): Promise<unknown> {
     await markOfTheWeb(filePath);
   });
 
-  // Through main so the renderer needs no clipboard-write permission —
+  // Through main so the renderer needs no clipboard-write permission:
   // GRANTED_PERMISSIONS is deny-by-default and deliberately omits it. PNG
   // because nativeImage cannot decode WebP.
   handleInvoke('chickadee:copy-image', async (_e, dataUrl: unknown): Promise<void> => {

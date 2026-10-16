@@ -88,7 +88,7 @@ describe('handleJoin: the mirrors the join carries', () => {
   });
 });
 
-describe('handleJoin — shared folders', () => {
+describe('handleJoin: shared folders', () => {
   it("takes the joiner's shared-folder flag, and nothing but true turns it on", () => {
     expect(join(socket(), { userId: 'user-a', sharedFolder: true })?.peer.sharedFolder).toBe(true);
     expect(join(socket(), { userId: 'user-b', sharedFolder: 'yes' as never })?.peer.sharedFolder).toBe(false);
@@ -107,7 +107,7 @@ describe('handleJoin — shared folders', () => {
   });
 });
 
-describe('handleJoin — a restarted server', () => {
+describe('handleJoin: a restarted server', () => {
   it('leaves the bans and backups out of welcome until it holds a record, so the owner can reseed them', () => {
     const before = socket();
     join(before);
@@ -169,7 +169,7 @@ describe('chat catch-up', () => {
   });
 });
 
-describe('handleJoin — admission gates', () => {
+describe('handleJoin: admission gates', () => {
   it('admits a fresh joiner and welcomes them', () => {
     const s = socket();
     const conn = join(s);
@@ -262,7 +262,7 @@ describe('handleJoin — admission gates', () => {
   });
 });
 
-describe('handleJoin — every field the join carries is clamped', () => {
+describe('handleJoin: every field the join carries is clamped', () => {
   it('clamps an oversized spaceId and takes the room list through sanitizeRoomList', () => {
     const conn = join(socket(), { spaceId: 'x'.repeat(500), rooms: [{ id: 'general', label: 'General', icon: 'i' }, 'junk' as never] });
     expect(conn?.space).toBe('x'.repeat(MAX_ID_LEN));
@@ -387,13 +387,13 @@ describe('room lock: blocks newcomers, not blips', () => {
   });
 });
 
-// Tokens are opaque bearer secrets with a 16-char floor — anything shorter is
+// Tokens are opaque bearer secrets with a 16-char floor: anything shorter is
 // sanitized to null and refused, so realistic (UUID-length) values here are
 // load-bearing, not decoration.
 const ADA_TOKEN = '11111111-2222-3333-4444-555555555555';
 const OTHER_TOKEN = '99999999-8888-7777-6666-555555555555';
 
-describe('handleJoin — identity binding runs before ghost cleanup', () => {
+describe('handleJoin: identity binding runs before ghost cleanup', () => {
   it('binds a userId to the token it first presents', () => {
     expect(join(socket(), { identityToken: ADA_TOKEN })).not.toBeNull();
     const impostor = socket();

@@ -22,7 +22,7 @@ describe('createConnectionGuards / admitIp', () => {
     expect(guards.admitIp('ip').admitted).toBe(true);
   });
 
-  it('release is idempotent — a socket can end via both close and error', () => {
+  it('release is idempotent: a socket can end via both close and error', () => {
     const guards = createConnectionGuards();
     const slot = guards.admitIp('ip');
     slot.release();

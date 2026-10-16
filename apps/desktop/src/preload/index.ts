@@ -31,7 +31,7 @@ function readConfig(): AppConfig {
     fallbackSignalingUrls: [],
     iceServers: DEFAULT_ICE_SERVERS,
     // Empty, not a made-up version: a URL and ICE servers are useful defaults,
-    // a version number is not — inventing one here is truthy and would mask
+    // a version number is not: inventing one here is truthy and would mask
     // getAppVersion()'s 'unknown', displaying a wrong version as if it were real.
     appVersion: '',
     joinSecret: '',
@@ -79,7 +79,7 @@ const api = {
   writeClipboard: invoker('chickadee:write-clipboard'),
   edit: invoker('chickadee:edit'),
   platform: process.platform,
-  /** Sandbox-safe replacement for the deprecated File.path — resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */
+  /** Sandbox-safe replacement for the deprecated File.path: resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),
   getScreenSources: invoker('chickadee:get-screen-sources'),
   /**
@@ -92,7 +92,7 @@ const api = {
   stopScreenAudioCapture: invoker('chickadee:stop-screen-audio-capture'),
   /** Raw PCM frames (16-bit stereo 48kHz) from native per-process audio capture. */
   onScreenAudioFrame: subscription('chickadee:screen-audio-frame'),
-  /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed) — never for a deliberate stopScreenAudioCapture(). */
+  /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed), never for a deliberate stopScreenAudioCapture(). */
   onScreenAudioCaptureEnded: subscription('chickadee:screen-audio-capture-ended'),
   /** Main owns the file, the caps and the LRU; the renderer hands over the whole room buffer once per window. */
   chatHistory: {
@@ -138,12 +138,12 @@ const api = {
       onCleared: subscription('chickadee:chat-image-cleared'),
     },
   },
-  /** Via main so the renderer needs no clipboard-write permission. PNG only — nativeImage cannot decode WebP. */
+  /** Via main so the renderer needs no clipboard-write permission. PNG only: nativeImage cannot decode WebP. */
   copyImage: invoker('chickadee:copy-image'),
   /**
    * Write streams, the Save dialog and all filesystem paths live in main; the
    * renderer only moves opaque transfer ids and chunk bytes. Each writeChunk
-   * resolves once flushed — awaiting it IS the receive loop's backpressure.
+   * resolves once flushed: awaiting it IS the receive loop's backpressure.
    */
   fileTransfer: {
     /** Show "Save As" and open a .part write stream. Resolves the chosen path, or null = declined. */
@@ -188,7 +188,7 @@ const api = {
   soundboard: {
     /** Ingests each pick into `groupId` (the first group if it is omitted or gone by the time a clip lands); resolves with any per-file failures, including hitting the local clip cap. */
     addFiles: invoker('chickadee:soundboard-add-files'),
-    /** Same ingest pipeline as addFiles, skipping the picker — for files dropped directly onto a group (paths resolved via getPathForFile). */
+    /** Same ingest pipeline as addFiles, skipping the picker: for files dropped directly onto a group (paths resolved via getPathForFile). */
     addFilesFromPaths: invoker('chickadee:soundboard-add-files-from-paths'),
     listLibrary: invoker('chickadee:soundboard-list-library'),
     /** Any change to the library but an ingest or a trim, applied in main as one step and committed once. */
@@ -218,7 +218,7 @@ const api = {
       onCleared: subscription('chickadee:soundboard-cache-cleared'),
     },
   },
-  /** Purely local, so unlike `soundboard` there are no push events — every change here is renderer-initiated. */
+  /** Purely local, so unlike `soundboard` there are no push events: every change here is renderer-initiated. */
   customSfx: {
     /** Open a native single-file picker, ffmpeg-process the pick (trim/normalize, same pipeline as Soundboard), and store it for this slot. Null = dialog cancelled. */
     choose: invoker('chickadee:custom-sfx-choose'),
@@ -228,8 +228,8 @@ const api = {
     read: invoker('chickadee:custom-sfx-read'),
   },
   /**
-   * One full-replace push of every binding — actions, soundboard positions and
-   * groups alike — and one edge back. Main matches accelerators and nothing
+   * One full-replace push of every binding: actions, soundboard positions and
+   * groups alike, and one edge back. Main matches accelerators and nothing
    * else: what a binding MEANS, hold mode included, is resolved in the renderer,
    * which is what lets a MIDI pad enter the same dispatch.
    */
@@ -263,7 +263,7 @@ const api = {
     close: sender('chickadee:window-close'),
     reveal: sender('chickadee:window-reveal'),
     /** `dock` is omitted when leaving compact. Its width/min/max are computed by
-     *  the renderer because only it knows the individual panel widths — and in
+     *  the renderer because only it knows the individual panel widths, and in
      *  the dock only the OUTERMOST panel is elastic, so the range depends on the
      *  others' actual widths, not on a static per-count budget. */
     setCompact: sender('chickadee:window-set-compact'),
@@ -273,7 +273,7 @@ const api = {
      *  when not compact. */
     setOverlayExpand: sender('chickadee:window-set-overlay-expand'),
     resetPosition: sender('chickadee:window-reset-position'),
-    /** The docked window was resized by dragging its OS edge — payload is the new
+    /** The docked window was resized by dragging its OS edge: payload is the new
      *  dock width in px, which resizes the dock's outermost panel, or the sidebar
      *  with none. Never fires while overlay-expanded or mid-transition. */
     onCompactWidthChanged: subscription('chickadee:compact-width-changed'),
@@ -289,7 +289,7 @@ const api = {
   /** Adjust the UI zoom factor */
   setZoomFactor: (factor: number): void => webFrame.setZoomFactor(factor),
   /**
-   * electron-updater against GitHub releases (NSIS-installed builds only —
+   * electron-updater against GitHub releases (NSIS-installed builds only:
    * main is a silent no-op for portable/dev, so these calls/events just never
    * fire there). Prompt-before-download: checking never pulls bytes on its
    * own, only `download()` does.

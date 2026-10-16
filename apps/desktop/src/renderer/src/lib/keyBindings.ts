@@ -55,7 +55,7 @@ export interface KeyBindingSources extends FeatureGates {
 }
 
 /**
- * Actions first, then groups, then positions — the order `resolveNoteBindings`
+ * Actions first, then groups, then positions: the order `resolveNoteBindings`
  * claims notes in. It decides nothing here, since main fires every binding a key
  * matches, but one order across both adapters is one less thing to reconcile.
  */
@@ -85,7 +85,7 @@ export function collectKeyBindings({
   return out;
 }
 
-/** What the push keys on, never the array identity — `advertisedManifestKey`'s rule. */
+/** What the push keys on, never the array identity: `advertisedManifestKey`'s rule. */
 export function keyBindingsSignature(bindings: readonly KeyBinding[]): string {
   return bindings.map((b) => `${b.id}:${b.key}:${b.global ? 'g' : 'f'}`).join('|');
 }

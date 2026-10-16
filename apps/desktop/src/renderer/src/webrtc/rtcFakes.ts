@@ -12,7 +12,7 @@ export class FakeDataChannel {
   bufferedAmount = 0;
   bufferedAmountLowThreshold = 0;
   readyState: RTCDataChannelState = 'connecting';
-  /** Everything send() was given, in order — strings are control frames. */
+  /** Everything send() was given, in order: strings are control frames. */
   readonly sent: (string | ArrayBuffer)[] = [];
   /** Set when send() should throw, to exercise the best-effort paths. */
   throwOnSend: Error | null = null;

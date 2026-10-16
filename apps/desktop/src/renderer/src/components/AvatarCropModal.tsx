@@ -15,7 +15,7 @@ const CANVAS_SIZE = 288;
  * Starts above compressToBudget's default 0.85 because a crop lands far under
  * its cap: a 1120x280 banner off a 2560x1440 screenshot measures 117 KB of
  * base64 at 0.85 and 172 KB at 0.92, against a 400 KB budget. Chat images keep
- * the lower default — theirs is a per-peer P2P pull, not a one-shot fan-out.
+ * the lower default: theirs is a per-peer P2P pull, not a one-shot fan-out.
  * Above ~0.92 WebP size climbs far faster than anything visible, and 1.0 flips
  * Chromium to near-lossless (6x).
  */

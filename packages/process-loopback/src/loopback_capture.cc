@@ -34,19 +34,19 @@ std::atomic<HRESULT> g_startResult{S_OK};
 UINT32 g_blockAlign = kChannels * (kBitsPerSample / 8);
 Napi::ThreadSafeFunction g_frameTsfn;
 // Fired once if capture ends itself (see RunCaptureLoop) instead of via a
-// deliberate stop() — so JS can notice its capture died instead of the
+// deliberate stop(), so JS can notice its capture died instead of the
 // audio just silently going quiet.
 Napi::ThreadSafeFunction g_stoppedTsfn;
 
 // Completion handler for the async `ActivateAudioInterfaceAsync` call. Only
 // ever used synchronously (we block on `WaitForCompletion` before touching
-// its result), so a plain manually-refcounted COM object is enough — no need
+// its result), so a plain manually-refcounted COM object is enough; no need
 // to hand out multiple references.
 //
 // Must also implement IAgileObject: ActivateAudioInterfaceAsync's modern
 // WinRT-flavored implementation requires the completion handler declare
 // itself free-threaded (so it can be invoked from its MTA worker thread
-// without apartment marshaling) — without it, the call fails synchronously
+// without apartment marshaling): without it, the call fails synchronously
 // with E_ILLEGAL_METHOD_CALL before any activation is even attempted.
 class ActivateCompletionHandler : public IActivateAudioInterfaceCompletionHandler, public IAgileObject {
  public:
@@ -111,7 +111,7 @@ class ActivateCompletionHandler : public IActivateAudioInterfaceCompletionHandle
 
 // Activates the special process-loopback virtual audio device, scoped to
 // `pid` (and optionally its child processes) instead of the whole system
-// mix — this is what keeps Chickadee's own locally-played peer audio out of
+// mix: this is what keeps Chickadee's own locally-played peer audio out of
 // the captured stream by construction, since it lives in a different process.
 HRESULT ActivateProcessLoopback(DWORD pid, bool includeTree, ComPtr<IAudioClient>& outClient) {
   AUDIOCLIENT_ACTIVATION_PARAMS params = {};
@@ -191,10 +191,10 @@ void DeliverFrame(const BYTE* data, UINT32 numFrames, DWORD flags) {
 }
 
 // Drains all WASAPI packets currently available. Returns false if capture
-// should stop — either a checked HRESULT failure, or (caught here) a
+// should stop: either a checked HRESULT failure, or (caught here) a
 // structured exception. A process-loopback session is tied to its target
 // process, and when that process dies mid-capture (e.g. it crashes) WASAPI
-// isn't guaranteed to fail cleanly — GetBuffer can hand back a pointer into
+// isn't guaranteed to fail cleanly: GetBuffer can hand back a pointer into
 // memory that's no longer valid. This runs on a background thread with no
 // other safety net, and this native module runs in-process inside Electron's
 // main process, so an uncaught fault here would crash the whole app, not
@@ -227,7 +227,7 @@ void RunCaptureLoop(IAudioClient* audioClient, IAudioCaptureClient* captureClien
   while (g_running.load()) {
     const DWORD wait = WaitForMultipleObjects(2, waitHandles, FALSE, 200);
     if (wait == WAIT_OBJECT_0 + 1) break;  // stop() requested
-    if (wait != WAIT_OBJECT_0) continue;   // timeout — re-check g_running
+    if (wait != WAIT_OBJECT_0) continue;   // timeout: re-check g_running
 
     if (!DrainAvailablePackets(captureClient)) {
       g_running.store(false);
@@ -295,7 +295,7 @@ class WaitForReadyWorker : public Napi::AsyncWorker {
   void OnOK() override { deferred_.Resolve(Env().Undefined()); }
 
   void OnError(const Napi::Error& e) override {
-    // Startup failed (or timed out) — the capture thread has already exited
+    // Startup failed (or timed out): the capture thread has already exited
     // (or will momentarily); clean up so a retry isn't blocked by stale state.
     std::lock_guard<std::mutex> lock(g_stateMutex);
     g_running.store(false);
@@ -397,12 +397,12 @@ Napi::Value StopCapture(const Napi::CallbackInfo& info) {
   }
 
   // The capture thread can also self-stop (a WASAPI failure, or a caught
-  // fault in DrainAvailablePackets — e.g. its target process died mid-
+  // fault in DrainAvailablePackets: e.g. its target process died mid-
   // capture) without this function ever being called, in which case
   // wasRunning is already false here. There's no thread left to wake with
   // g_stopEvent in that case, but StopWorker must still run: skipping it
   // would leave the thread unjoined and its handles/ThreadSafeFunction
-  // unreleased, and g_captureThread permanently "joinable" — which would
+  // unreleased, and g_captureThread permanently "joinable", which would
   // fail every future start() with "already running or still stopping".
   if (wasRunning && g_stopEvent) SetEvent(g_stopEvent);
 

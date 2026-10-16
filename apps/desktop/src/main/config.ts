@@ -55,7 +55,7 @@ export function buildConfig(): AppConfig {
       credential: process.env.CHICKADEE_TURN_CREDENTIAL,
     });
   }
-  // NOTE: settings are intentionally NOT passed here — they ride the synchronous
+  // NOTE: settings are intentionally NOT passed here; they ride the synchronous
   // `chickadee:get-settings` IPC instead, because the full settings object includes
   // the base64 avatar and argv has a hard length limit (~32 KB on Windows).
   return {

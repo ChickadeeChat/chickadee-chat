@@ -11,7 +11,7 @@ import { transcodeClip } from './soundboardTranscode';
 
 /**
  * Purely local, never synced: no watcher, no content hash, no manifest, no push
- * events — one `<slot>.mp3` per CUSTOM_SFX_SLOTS entry, replaced entirely
+ * events: one `<slot>.mp3` per CUSTOM_SFX_SLOTS entry, replaced entirely
  * through renderer-initiated IPC.
  *
  * Reuses soundboardTranscode.ts's argv under its `'sfx'` profile, which keeps

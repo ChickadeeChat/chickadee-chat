@@ -45,7 +45,7 @@ describe('PRESET_CLIPS (bundled assets/soundboard-presets/*.mp3 via import.meta.
   it('gives every preset an icon', () => {
     // The runtime deliberately degrades an unmapped preset to the fallback
     // glyph rather than breaking, so nothing else would ever surface a missed
-    // PRESET_ICONS entry — it would just sit there as the odd generic tile in
+    // PRESET_ICONS entry: it would just sit there as the odd generic tile in
     // an otherwise iconed grid. This is the only thing that catches it.
     for (const clip of PRESET_CLIPS) {
       expect(clip.icon, `preset "${clip.id}" has no PRESET_ICONS entry`).toBeDefined();

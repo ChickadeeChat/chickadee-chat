@@ -14,7 +14,7 @@ interface UseVoiceActivationOpts {
 
 /**
  * Two timings smooth the transitions, both expressed as timestamp deltas inside
- * the mic level loop in lib/micLevel.ts (no setTimeout — nothing to leak):
+ * the mic level loop in lib/micLevel.ts (no setTimeout, nothing to leak):
  *   - Attack: open once the level has been above the threshold for ATTACK_MS;
  *     the short window rejects single-frame transients like clicks.
  *   - Release: stay open until the level has been below the CLOSE threshold for

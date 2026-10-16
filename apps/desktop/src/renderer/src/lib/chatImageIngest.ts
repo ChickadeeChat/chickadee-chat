@@ -2,14 +2,14 @@ import { MAX_CHAT_IMAGE_BYTES, type ChatImageMeta, type ChatImageMime } from '@c
 import { compressToBudget } from './compressToBudget';
 import { boundedDimensions, planImageIngest } from './chatImagePlan';
 
-/** At most this many attachments per gesture — a paste of 40 screenshots is a mistake, not a post. */
+/** At most this many attachments per gesture: a paste of 40 screenshots is a mistake, not a post. */
 export const MAX_CHAT_IMAGE_ATTACHMENTS = 4;
 
 export type IngestResult = { image: ChatImageMeta } | { error: string };
 
 /**
  * True when a GIF holds more than one frame. `createImageBitmap` cannot answer
- * this — it decodes a single frame and reports nothing about the rest — so this
+ * this: it decodes a single frame and reports nothing about the rest, so this
  * uses WebCodecs, which is six lines against the ~45 lines of security-sensitive
  * parsing a GIF block-structure reader would be.
  *

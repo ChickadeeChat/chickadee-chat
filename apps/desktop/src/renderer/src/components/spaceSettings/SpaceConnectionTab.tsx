@@ -16,7 +16,7 @@ interface SpaceConnectionTabProps {
 /**
  * Space Settings → Connection: where this Space meets. Space-scoped rather than
  * per-user because every member has to walk the same list, and deliberately not
- * folded away behind a disclosure — it is how you move everyone somewhere else
+ * folded away behind a disclosure: it is how you move everyone somewhere else
  * while the usual signaling server is down.
  */
 export function SpaceConnectionTab({

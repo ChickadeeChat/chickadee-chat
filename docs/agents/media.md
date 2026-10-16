@@ -54,7 +54,7 @@ The WebRTC media mesh, the stage, video encoding, screen capture, the audio engi
 - **`usePeerMesh` gets the stage inputs (`stageKind`, `stageWatcherCount`) from App and reads `uploadBudgetMbps` itself**, and re-applies caps to every sender through `applyEncoding()`, without renegotiation.
 - **No simulcast**: each sender has one role at a time, so `peerLink.applyVideoEncoding` sets a single `encodings[0]`.
 - **Tier and budget are ONE control**, because `min()` collapses them (at 3 watchers `max` and `high` send identical bytes). `components/settings/qualityPresets.ts` holds the preset table and DERIVES the current preset from the two stored keys, with no third key; an off-table pair reads as Custom.
-- **The pair is edited from two surfaces**, Settings → Video and the control-bar Video menu; both read `useSetting` directly. The menu labels each option with what will be sent at one watcher (`High (30 Mbps) — 1500p`, via `QualityPreset.short`), because `CustomSelect` shows the selected label on its trigger and the menu has no room for a warning line.
+- **The pair is edited from two surfaces**, Settings → Video and the control-bar Video menu; both read `useSetting` directly. The menu labels each option with what will be sent at one watcher (`High (30 Mbps) · 1500p`, via `QualityPreset.short`), because `CustomSelect` shows the selected label on its trigger and the menu has no room for a warning line.
 - **Settings → Video places each figure in the section whose controls produce it**: a `Sends` row per kind (1 watcher and full room on separate lines), plus one red line when resolution and quality disagree even at one watcher.
 
 ## Screen capture

@@ -22,7 +22,7 @@ export interface ModerationActions {
   kickFromRoom: (targetUserId: string) => void;
   kickFromSpace: (targetUserId: string) => void;
   banUser: (targetUserId: string) => void;
-  /** Server-side, room-scoped and ephemeral — unrelated to the local soundboardMutedUsers list. */
+  /** Server-side, room-scoped and ephemeral: unrelated to the local soundboardMutedUsers list. */
   toggleSoundboardMute: (targetUserId: string, muted: boolean) => void;
   /**
    * The matrix the server enforces, asked with what this client sees:
@@ -53,7 +53,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
     [userId],
   );
 
-  // Thin senders — authority is enforced server-side (canModerate); the UI only
+  // Thin senders: authority is enforced server-side (canModerate); the UI only
   // hides what the local user isn't allowed to do.
   const kickUser = useCallback(
     (targetUserId: string, scope: 'room' | 'space') => send({ type: 'kick-user', userId: targetUserId, scope }),

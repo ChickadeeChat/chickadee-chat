@@ -28,7 +28,7 @@ function makeLink(polite: boolean, getEncoding?: () => MeshEncoding) {
 const OFFER = { type: 'offer', sdp: 'v=0\r\n' } as RTCSessionDescriptionInit;
 const ANSWER = { type: 'answer', sdp: 'v=0\r\n' } as RTCSessionDescriptionInit;
 
-describe('perfect negotiation — glare', () => {
+describe('perfect negotiation: glare', () => {
   /**
    * Both sides offered at once. Exactly one must back down, or the connection
    * deadlocks; the impolite peer is the one that keeps its own offer.

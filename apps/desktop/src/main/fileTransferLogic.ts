@@ -4,7 +4,7 @@ import { sanitizeSaveFileName, sanitizeSharedFolderPath, suffixedFileName } from
  * Explorer-style free name for a save ("clip.mp4" -> "clip (2).mp4" -> ...).
  *
  * Takes the taken-check as a predicate rather than touching the filesystem, so
- * the loop is unit-testable without a real directory — the same wiring/logic
+ * the loop is unit-testable without a real directory: the same wiring/logic
  * split as windowSize.ts and hotkeyLogic.ts. The caller supplies whatever
  * "taken" means for it, which in main is: the file exists, its `.part` exists,
  * or another active save has already claimed that final path.

@@ -1,7 +1,7 @@
 import { canManageRoom, type PeerId, type Room } from '@chickadee/shared';
 
 // Pure decisions, kept free of sockets and the in-memory maps so they are unit
-// testable — the handlers own the side effects.
+// testable: the handlers own the side effects.
 
 export interface SpotlightSlot {
   holderId: PeerId;
@@ -40,7 +40,7 @@ export function bumpRateWindow(
 }
 
 export type IdentityDecision =
-  /** Bind `presented` to this userId — no prior record existed. */
+  /** Bind `presented` to this userId; no prior record existed. */
   | { verdict: 'adopt'; token: string }
   /** The presented token matches the binding. */
   | { verdict: 'ok' }
@@ -67,7 +67,7 @@ export type JoinGateDecision = 'ok' | 'banned' | 'space-locked';
 /**
  * Ban beats lock, so a banned user gets the honest reason even when the space is
  * also locked. A locked space still admits the owner and anyone the presence
- * roster knows (members and <10-min-offline reconnects) — Lock Space blocks
+ * roster knows (members and <10-min-offline reconnects): Lock Space blocks
  * newcomers, not blips.
  */
 export function evaluateJoinGate(p: {
@@ -90,7 +90,7 @@ export type RoomsUpdateDecision = { ok: true; rooms: Room[]; removed: string[] }
  *   re-stamp someone else's (or an unstamped) room; adds are stamped with the sender.
  * - Owner: anything. Non-owner: may edit (name, icon, user limit, features) or remove
  *   only rooms they created (unstamped rooms are owner-managed), and may hold at most ONE created
- *   room afterwards — which permits delete-then-recreate in one update but
+ *   room afterwards, which permits delete-then-recreate in one update but
  *   blocks a second room. Non-owners cannot reorder: the surviving rooms must keep
  *   their relative order (appends and removals do).
  *
@@ -148,7 +148,7 @@ export function evaluateRoomsUpdate(
  * occupied continuously for days receives no new joins, so it drifts to the
  * oldest end of the recency list while very much alive. Skipping those and
  * continuing down the list means an over-cap map with nothing evictable stays
- * over cap — the right failure, since dropping a live Space's owner is worse
+ * over cap: the right failure, since dropping a live Space's owner is worse
  * than holding a few extra entries.
  */
 export function planLruEvictions<K>(
@@ -173,7 +173,7 @@ export function planLruEvictions<K>(
  * Behind a reverse proxy every socket's raw remoteAddress is the proxy, so an
  * unadjusted per-IP cap would throttle the whole server as one client. The proxy
  * APPENDS what it observed to `x-forwarded-for`, so the LAST entry is the only
- * one it vouches for — a forged header only pollutes the earlier entries. Taking
+ * one it vouches for: a forged header only pollutes the earlier entries. Taking
  * the FIRST entry (the more common idiom) would make the cap trivially evadable.
  */
 export function resolveClientIp(forwardedFor: string | undefined, remoteAddress: string | undefined): string {

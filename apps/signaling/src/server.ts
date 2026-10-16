@@ -29,7 +29,7 @@ export interface RunningSignalingServer {
  * as well as deployed: the desktop app runs it in-process as a local backup,
  * which needs a chosen port and a real shutdown.
  *
- * Module-level state in ./state means ONE server per process — callers that stop
+ * Module-level state in ./state means ONE server per process: callers that stop
  * and restart must go through close(), which resets it.
  */
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
@@ -102,7 +102,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
         if (msg.type === 'join') {
           if (conn) return; // already joined; ignore duplicate joins
-          // Silent reject on mismatch — a legitimate client always carries the secret.
+          // Silent reject on mismatch: a legitimate client always carries the secret.
           if (joinSecret && msg.secret !== joinSecret) {
             console.warn('[join] rejected: missing/incorrect join secret');
             socket.close(1008, 'unauthorized');

@@ -25,7 +25,7 @@ export function acceleratorToInputCode(accel: string): string {
   return accel; // F1-F24, Space, Tab, Insert, Delete, Home, End match as-is
 }
 
-/** The three modifiers a binding can carry. Meta/Win is deliberately not bindable — see `toAccelerator`. */
+/** The three modifiers a binding can carry. Meta/Win is deliberately not bindable: see `toAccelerator`. */
 export interface HotkeyModifiers {
   ctrl: boolean;
   alt: boolean;

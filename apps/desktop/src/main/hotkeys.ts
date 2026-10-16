@@ -29,7 +29,7 @@ interface Binding extends HotkeyModifiers {
 let bindings: Binding[] = [];
 let uiohookRunning = false;
 
-/** `global: false` fills inputCode but leaves keyCode null — the whole implementation of the focused-only setting. */
+/** `global: false` fills inputCode but leaves keyCode null: the whole implementation of the focused-only setting. */
 function toBinding({ id, key, global }: KeyBinding): Binding {
   const parsed = parseAccelerator(key);
   const keyCode = global
@@ -58,7 +58,7 @@ function updateUiohookState(): void {
   }
 }
 
-/** Every matching binding fires — two of them may deliberately share a key. */
+/** Every matching binding fires: two of them may deliberately share a key. */
 function pressMatching(candidates: Binding[], pressed: HotkeyModifiers): void {
   for (const b of selectMatchingHotkeys(candidates, pressed)) {
     if (b.isHeld) continue;
@@ -70,7 +70,7 @@ function pressMatching(candidates: Binding[], pressed: HotkeyModifiers): void {
 /**
  * Deliberately modifier-BLIND, unlike the press. Releasing Shift before the base
  * key is completely normal, and an up-edge that required the modifier to still
- * be down would never match — leaving isHeld true forever, which latches a
+ * be down would never match: leaving isHeld true forever, which latches a
  * hold-mode PTT with the mic open. Firing on the base key alone is safe because
  * a binding that was never held emits nothing.
  */

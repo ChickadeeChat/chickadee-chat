@@ -11,13 +11,13 @@
  *
  * A collision means two different things and the warning has to say which,
  * because the consequences differ: two ACTIONS on one key both fire, while the
- * later of two soundboard POSITIONS never fires at all — `resolveKeyBindings`
+ * later of two soundboard POSITIONS never fires at all: `resolveKeyBindings`
  * dedupes first-wins before the bindings ever reach main, so the second one is
  * dead rather than merely noisy. Only position-vs-position is shadowed; a
  * position colliding with an action still registers, and both fire.
  *
  * MIDI notes run through the same bucketing under `singleWinner`, where every
- * duplicate past the first is shadowed — see that option.
+ * duplicate past the first is shadowed: see that option.
  */
 
 /** The single-binding settings. Soundboard positions and groups are keyed separately. */
@@ -161,7 +161,7 @@ const noteAccelerator = (note: number | null | undefined): string =>
   note === null || note === undefined ? '' : `note:${note}`;
 
 /**
- * The MIDI half, in the SAME order `resolveNoteBindings` claims notes — actions,
+ * The MIDI half, in the SAME order `resolveNoteBindings` claims notes: actions,
  * then groups, then positions. `singleWinner` reports the first entry in a
  * bucket as the one that fires, so this order is what makes the warning agree
  * with the dispatch.
@@ -196,7 +196,7 @@ export interface ConflictOptions {
    * One binding fires and every other in the bucket is dead, rather than the
    * key path's rule where only same-family duplicates shadow. MIDI dispatch is
    * a single `Map<number, id>` lookup, so a duplicate note can only ever reach
-   * one binding — reporting the rest as `both-fire` would promise two actions
+   * one binding: reporting the rest as `both-fire` would promise two actions
    * from a pad that drives one.
    */
   singleWinner?: boolean;

@@ -63,7 +63,7 @@ export function saveSettings(partial: Partial<PersistedSettings>): void {
 
 /**
  * The dialog + file halves of a settings backup. The RENDERER serialises and
- * parses — it holds the live cache and the export policy — so main is a dumb
+ * parses, it holds the live cache and the export policy, so main is a dumb
  * pair of pickers that never interprets the bytes.
  */
 export function configureSettingsIo(): void {

@@ -61,8 +61,8 @@ export function AppTab(): React.JSX.Element {
       showNotice(`Imported ${Object.keys(restored).length} settings.`);
     });
   };
-  // A LIST would render raw userIds — unlike the trusted senders, these maps
-  // snapshot no display name — so the honest control is a count plus one reset.
+  // A LIST would render raw userIds: unlike the trusted senders, these maps
+  // snapshot no display name, so the honest control is a count plus one reset.
   const [peerVolumes] = useSetting('peerVolumes');
   const [peerScreenVolumes] = useSetting('peerScreenVolumes');
   const savedVolumeCount = new Set([...Object.keys(peerVolumes), ...Object.keys(peerScreenVolumes)]).size;

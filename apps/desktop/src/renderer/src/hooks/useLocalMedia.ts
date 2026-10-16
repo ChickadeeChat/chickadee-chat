@@ -35,7 +35,7 @@ export interface LocalMedia {
  * only writer of lib/transmit.ts: wherever the mic goes live, flips or goes away.
  *
  * The processed track is a synthetic MediaStreamDestination output, so it
- * carries none of Chromium's mic DSP — those constraints are applied to the raw
+ * carries none of Chromium's mic DSP: those constraints are applied to the raw
  * device track instead, which is why both streams are held here.
  */
 export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
@@ -81,7 +81,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
 
   // Acquire a mic stream for `deviceId`, falling back once to the system
   // default device if `deviceId` turns out to be stale (OverconstrainedError/
-  // NotFoundError — the previously-selected device vanished) rather than
+  // NotFoundError: the previously-selected device vanished) rather than
   // failing outright and getting stuck retrying a dead exact-id constraint
   // forever. The stale id is cleared from settings so it isn't re-pinned.
   const acquireMicStream = useCallback(async (deviceId: string): Promise<MediaStream> => {
@@ -132,7 +132,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         localStreamRef.current = sending;
 
         // A processed track is a synthetic Web Audio (MediaStreamDestination) output,
-        // so it carries none of Chromium's mic DSP (AEC/NS/AGC) — those are applied (or
+        // so it carries none of Chromium's mic DSP (AEC/NS/AGC): those are applied (or
         // not) on the raw device track per the user's settings. Only the mute state
         // applies here; calling applyConstraints to "disable" that DSP throws
         // OverconstrainedError on a synthetic track and is a no-op regardless.
@@ -153,7 +153,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
         localStreamRef.current = null;
         setMicAnalyser(null);
         setMicFailed(true);
-        // Don't wedge every future attempt on this one failure — clearing the
+        // Don't wedge every future attempt on this one failure: clearing the
         // cached promise means the next prepareMedia()/devicechange retry
         // actually calls getUserMedia again instead of replaying this
         // rejection forever (was previously only reset by a full teardown()).
@@ -218,7 +218,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
   const setInputDevice = useCallback((deviceId: string) => {
     profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, inputDeviceId: deviceId });
     const oldRaw = rawStreamRef.current;
-    if (!oldRaw) return; // not yet acquired — applies on next ensureLocalStream
+    if (!oldRaw) return; // not yet acquired: applies on next ensureLocalStream
     const seq = ++switchSeqRef.current;
     void (async () => {
       try {
@@ -241,7 +241,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
           analyserNodeRef.current = newAnalyser;
           setMicAnalyser(newAnalyser);
           nextStream = processedStream;
-          // (Synthetic MediaStreamDestination track — no Chromium mic DSP to disable;
+          // (Synthetic MediaStreamDestination track, no Chromium mic DSP to disable;
           // mute state is applied to nextStream below.)
         } else {
           setMicAnalyser(null);
@@ -255,7 +255,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
 
         setOutbound({ mic: nextStream });
 
-        // Clear the old track's onended first — stop() shouldn't fire it per
+        // Clear the old track's onended first: stop() shouldn't fire it per
         // spec, but this swap is intentional either way, not a failure.
         for (const t of oldRaw.getTracks()) { t.onended = null; t.stop(); }
         if (oldProcessed && oldProcessed !== newRaw) {
@@ -290,7 +290,7 @@ export function useLocalMedia(args: LocalMediaArgs): LocalMedia {
     if (rawStream) for (const track of rawStream.getTracks()) track.stop();
     const stream = localStreamRef.current;
     if (stream) for (const track of stream.getTracks()) track.stop();
-    // Disconnect mic processing nodes but do not close the shared AudioContext —
+    // Disconnect mic processing nodes but do not close the shared AudioContext:
     // it is owned by lib/audioContext.ts and shared with sfx.ts across join/leave cycles.
     if (gainNodeRef.current) { gainNodeRef.current.disconnect(); gainNodeRef.current = null; }
     if (analyserNodeRef.current) { analyserNodeRef.current.disconnect(); analyserNodeRef.current = null; }

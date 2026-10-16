@@ -21,7 +21,7 @@ export interface SpaceUser {
    * The peer's custom status, FLATTENED into two primitives rather than kept as
    * a `CustomStatus` object. This hook rebuilds every SpaceUser whenever Space
    * presence changes, so `FriendRow`'s hand-written memo comparator can only
-   * skip on by-value compares — an object field would differ by identity every
+   * skip on by-value compares: an object field would differ by identity every
    * time and silently destroy the memoization that keeps the USERS list off the
    * hot path.
    */

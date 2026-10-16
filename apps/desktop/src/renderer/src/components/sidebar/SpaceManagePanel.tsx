@@ -14,9 +14,9 @@ import { copyInviteCode } from '../../lib/spaceKey';
 interface SpaceManagePanelProps {
   open: boolean;
   activeSpace?: SpaceInfo | null;
-  /** Every space except the active one — the switch list. */
+  /** Every space except the active one: the switch list. */
   otherSpaces: SpaceInfo[];
-  /** Local stable userId — ownership is derived per space, since the context menu reaches Spaces we aren't in. */
+  /** Local stable userId: ownership is derived per space, since the context menu reaches Spaces we aren't in. */
   myUserId: string;
   onSpaceSettings: (spaceId: string) => void;
   onDeleteSpace: (spaceId: string) => void;
@@ -48,11 +48,11 @@ export function SpaceManagePanel({
 }: SpaceManagePanelProps): React.JSX.Element {
   const { copied, flash } = useCopiedFlash();
   // The panel is always in the DOM (the reveal is a 0fr grid track, not an
-  // unmount) and `loading="lazy"` does NOT save us there — measured on Chromium
+  // unmount) and `loading="lazy"` does NOT save us there: measured on Chromium
   // 148: 8/8 lazy images inside a collapsed 0fr track load anyway, because a
   // zero-height element is not "below the viewport". So the grid exists only
   // while the menu does. Unmounting on the COLLAPSE's transitionend rather than
-  // on `open` is what keeps the tiles on screen for that animation — dropped on
+  // on `open` is what keeps the tiles on screen for that animation: dropped on
   // the flag, they vanish on the first frame and the card collapses prematurely.
   const [gridMounted, setGridMounted] = useState(open);
   if (open && !gridMounted) setGridMounted(true);

@@ -8,7 +8,7 @@ interface RoleStarProps {
 /**
  * The authority badge shown beside a user's name: a golden crown for the Space
  * Owner, a silver crown for the current room's temporary moderator. Purely
- * presentational — authority is enforced server-side.
+ * presentational: authority is enforced server-side.
  */
 export function RoleStar({ role }: RoleStarProps): React.JSX.Element {
   const owner = role === 'owner';

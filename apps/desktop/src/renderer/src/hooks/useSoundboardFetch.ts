@@ -43,7 +43,7 @@ const cacheIo = (hash: string): ReceiverIo => {
 };
 
 function createClipStore() {
-  /** Confirmed present in the local cache — own clips and completed fetches alike. */
+  /** Confirmed present in the local cache: own clips and completed fetches alike. */
   const cached = new Set<string>();
   /** Queued or in flight this session, which no re-plan asks for again. */
   const requested = new Set<string>();
@@ -76,9 +76,9 @@ function createClipStore() {
 export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardFetchArgs): SoundboardFetch {
   const [store] = useState(createClipStore);
   const { cached, requested, changed } = store;
-  /** Bytes pulled from each peer in the current window — the SYNC_BYTE_BUDGET_PER_PEER ledger. */
+  /** Bytes pulled from each peer in the current window: the SYNC_BYTE_BUDGET_PER_PEER ledger. */
   const budgetRef = useRef<Map<string, PeerByteBudget>>(new Map());
-  /** Failed fetches per hash — at MAX_FETCH_ATTEMPTS the planner abandons it for the session. */
+  /** Failed fetches per hash: at MAX_FETCH_ATTEMPTS the planner abandons it for the session. */
   const attemptsByHashRef = useRef<Map<string, number>>(new Map());
   /** Bumped to force the planning effect to re-run: the synced cache was cleared, or a dead request freed its hashes. */
   const [replanNonce, setReplanNonce] = useState(0);
@@ -141,7 +141,7 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
         // Mark hashes requested as soon as they're QUEUED (not once actually
         // sent) so a later re-plan never asks for the same hash while
         // it's still waiting for a free concurrency slot. The byte budget and
-        // the attempt count are charged here for the same reason — a queued
+        // the attempt count are charged here for the same reason: a queued
         // request has already committed to pulling those bytes.
         for (const { toPeerId, toUserId, clips } of plan) {
           let bytes = 0;
@@ -186,7 +186,7 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
 
   // The user cleared the synced cache from Settings. Both hash sets are pure
   // in-memory shortcuts around the cache probe, so they now claim clips that no
-  // longer exist on disk — drop them and re-plan, or every cleared clip reads
+  // longer exist on disk: drop them and re-plan, or every cleared clip reads
   // ready and is never pulled again until the app restarts.
   useEffect(() => {
     return window.chickadee.soundboard.storage.onCleared(() => {
@@ -195,7 +195,7 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
       // Reset the budget and the attempt counts too: the user explicitly asked
       // for the synced cache to be emptied, and everything charged against them
       // is now gone, so holding either would silently stop legitimate clips
-      // coming back — a clip abandoned earlier deserves a fresh three tries.
+      // coming back: a clip abandoned earlier deserves a fresh three tries.
       budgetRef.current.clear();
       attemptsByHashRef.current.clear();
       changed();

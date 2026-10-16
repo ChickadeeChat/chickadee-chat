@@ -115,7 +115,7 @@ describe('normalizeManifestEntry', () => {
     expect(normalizeManifestEntry(noFlag)).toEqual({ ...base, shared: false });
   });
 
-  it('rejects a pre-group (old-shape) entry missing groupId — the intended drop-on-load behavior, no migration', () => {
+  it('rejects a pre-group (old-shape) entry missing groupId: the intended drop-on-load behavior, no migration', () => {
     const { groupId: _groupId, ...oldShape } = base;
     expect(normalizeManifestEntry(oldShape)).toBeNull();
   });
@@ -188,7 +188,7 @@ describe('normalizeGroupEntry', () => {
 });
 
 describe('reconcileOrphanGroups', () => {
-  // The FIRST group, not the reserved id — which the user may have deleted.
+  // The FIRST group, not the reserved id, which the user may have deleted.
   it('resets a clip referencing a group that no longer exists to the first one', () => {
     const clips = [clip('h1', 'gone'), clip('h2', 'kept')];
     const cats = [group('kept'), group(UNGROUPED_GROUP_ID)];
@@ -337,7 +337,7 @@ describe('deleteGroup', () => {
     expect(result.groups).toEqual([group('b')]);
   });
 
-  // Nothing survives to cascade onto, so the clips go with it — and nothing is
+  // Nothing survives to cascade onto, so the clips go with it, and nothing is
   // reseeded: an empty library is a state the user can deliberately reach.
   it('deleting the LAST group takes its clips and leaves no groups', () => {
     const clips = [clip('h1', 'party'), clip('h2', 'party')];
@@ -408,7 +408,7 @@ describe('moveClipToGroup', () => {
     expect(moveClipToGroup(clips, 'missing', 'a')).toBe(clips);
   });
 
-  it('with no beforeHash, moves a clip to the END of the whole list (so also the end of its group once filtered) — true even when already in that group', () => {
+  it('with no beforeHash, moves a clip to the END of the whole list (so also the end of its group once filtered): true even when already in that group', () => {
     const clips = [clip('h1', 'a'), clip('h2', 'a'), clip('h3', 'b')];
     expect(moveClipToGroup(clips, 'h1', 'a')).toEqual([clip('h2', 'a'), clip('h3', 'b'), clip('h1', 'a')]);
   });
@@ -513,7 +513,7 @@ describe('setClipIcon', () => {
 
   it('clears the icon on null, DELETING the key rather than storing a falsy value', () => {
     // Absent has to look identical to a never-iconed clip, both on disk and on
-    // the wire — an `icon: undefined` key would serialize differently.
+    // the wire: an `icon: undefined` key would serialize differently.
     const result = setClipIcon([{ ...clip('h1'), icon: 'bell' }], 'h1', null);
     expect(result).not.toBeNull();
     expect(result![0]).not.toHaveProperty('icon');
@@ -610,7 +610,7 @@ describe('setGroupShared', () => {
     });
   });
 
-  it('activates an arbitrary number of groups — only the clip total is capped', () => {
+  it('activates an arbitrary number of groups: only the clip total is capped', () => {
     const clips = [clip('h1', 'a', 'Clip', true), clip('h2', 'b', 'Clip', true), clip('h3', 'c')];
     expect(setGroupShared(clips, 'c', true).clips).toEqual([
       clip('h1', 'a', 'Clip', true),
@@ -794,7 +794,7 @@ describe('reorderGroup', () => {
     expect(before.map((x) => x.id)).toEqual(snapshot);
   });
 
-  // The seeded Ungrouped row is deliberately NOT pinned to position 0 —
+  // The seeded Ungrouped row is deliberately NOT pinned to position 0;
   // otherwise a user could never put their main group on hotkey position 1.
   it('can move the seeded Ungrouped group', () => {
     const list = [group(UNGROUPED_GROUP_ID), group('a')];
@@ -835,7 +835,7 @@ describe('makeRoomForGroup', () => {
     expect(step.result).toEqual({ ok: true, skipped: 0 });
   });
 
-  /** Same rule with the sizes reversed — order decides, not size. */
+  /** Same rule with the sizes reversed: order decides, not size. */
   it('keeps a LARGE base at the top and drops the small group after it', () => {
     const clips = [...many(20, 'base', true), ...many(5, 'rotA', true), ...many(5, 'rotB', false)];
     const next = makeRoomForGroup(clips, [group('base'), group('rotA'), group('rotB')], 'rotB');
@@ -904,7 +904,7 @@ const trimmed = (hash: string, startMs = 1000, endMs = 6000): SoundboardLibraryC
 /** What a trimmed clip reads as once it is back on its original. */
 const restored = (): SoundboardLibraryClip => ({ ...clip(ORIGINAL, 'party', 'Air Horn', true), ...original });
 
-describe('normalizeManifestEntry — trims', () => {
+describe('normalizeManifestEntry: trims', () => {
   it('keeps a valid trim', () => {
     expect(normalizeManifestEntry(trimmed(CUT))).toEqual(trimmed(CUT));
   });

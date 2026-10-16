@@ -102,7 +102,7 @@ describe('collectKeybindEntries', () => {
   });
 
   // The two halves share one keyboard, so a position taking the mute key has to
-  // surface — this is the collision the old per-array dedupe could never see.
+  // surface: this is the collision the old per-array dedupe could never see.
   it('finds a collision between a named binding and a soundboard position', () => {
     const entries = collectKeybindEntries({ ...NO_KEYS, muteKey: 'F5' }, ['', 'F5']);
     const found = findKeybindConflicts(entries);
@@ -173,7 +173,7 @@ describe('collectMidiEntries', () => {
 });
 
 // MIDI dispatch is one Map lookup, so a duplicate note can only ever reach one
-// binding — unlike a shared key, where two actions genuinely both fire.
+// binding: unlike a shared key, where two actions genuinely both fire.
 describe('findKeybindConflicts with singleWinner', () => {
   it('gives the note to the first entry and shadows every other', () => {
     const entries = collectMidiEntries({ muteKey: 50 }, [50], { g1: 50 }, [{ id: 'g1', name: 'Memes' }]);

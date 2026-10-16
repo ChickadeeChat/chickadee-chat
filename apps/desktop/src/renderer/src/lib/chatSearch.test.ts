@@ -80,7 +80,7 @@ describe('shouldToggleSearchShortcut', () => {
 
   it('fires from a text field inside the panel', () => {
     // Two cases at once: reaching for search from the composer (the normal way
-    // in), and pressing it again with the caret in the search input itself —
+    // in), and pressing it again with the caret in the search input itself,
     // which is what lets the same shortcut close the bar.
     expect(
       shouldToggleSearchShortcut({ ...base, activeIsTextEntry: true, activeInPanel: true }),

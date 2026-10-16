@@ -170,7 +170,7 @@ describe('buildSoundboardSections', () => {
     expect(sections[0].accent).toBe('#3e76e8');
   });
 
-  it('leaves the presets section without an accent — it belongs to nobody', () => {
+  it('leaves the presets section without an accent: it belongs to nobody', () => {
     expect(buildSoundboardSections(base())[0].accent).toBeUndefined();
   });
 });
@@ -281,7 +281,7 @@ describe('tile icons', () => {
 
 describe('tile accent (whose sound is this)', () => {
   it('leaves presets without an accent so they fall back to blaze', () => {
-    // Presets belong to nobody — attributing them to the local user would be a lie.
+    // Presets belong to nobody: attributing them to the local user would be a lie.
     const sections = buildSoundboardSections(base());
     expect(sections[0].key).toBe('presets');
     expect(sections[0].tiles[0].accent).toBeUndefined();
@@ -390,7 +390,7 @@ describe('tile accent (whose sound is this)', () => {
     expect(sections[0].tiles.map((t) => t.color)).toEqual([undefined, '#ff6700']);
   });
 
-  it('leaves peer tiles alone — ownPositionColors is the own section only', () => {
+  it('leaves peer tiles alone: ownPositionColors is the own section only', () => {
     const sections = buildSoundboardSections(
       base({
         presetsEnabled: false,

@@ -74,7 +74,7 @@ const trimsInFlight = new Set<string>();
  * produces, so normalizeManifestFile's repairs (dropped entries, orphan clips
  * reparented) reach disk. The manifest is otherwise written on user EDIT alone,
  * so without this a load-time normalization never settles on a machine whose
- * soundboard nobody touches — which is what made the 0.6.4 group rename
+ * soundboard nobody touches, which is what made the 0.6.4 group rename
  * undeletable until a release carrying this had shipped. Comparing the
  * serialized round-trip rather than probing per field covers every
  * normalization at once.
@@ -147,7 +147,7 @@ async function transcodeIntoCache(
   }
 }
 
-/** Straight from the picked file's own path — no copy step, same as main/customSfx.ts. */
+/** Straight from the picked file's own path, no copy step, same as main/customSfx.ts. */
 async function ingestPickedFile(
   srcPath: string,
 ): Promise<{ hash: string; name: string; durationMs: number; sizeBytes: number } | { error: string }> {
@@ -201,7 +201,7 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: unknown): Prom
 export function configureSoundboard(): Promise<void> {
   loadManifest();
   // Fire-and-forget (returned only for tests): a directory scan must never delay
-  // window creation. Repairs manifest rows whose cache file is gone — they would
+  // window creation. Repairs manifest rows whose cache file is gone: they would
   // otherwise stay listed forever and silently no-op on play. Safe before the
   // window exists: the push no-ops until it does, and the renderer's
   // listLibrary() on mount reads the repaired library.

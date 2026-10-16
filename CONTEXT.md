@@ -6,13 +6,13 @@ the concept lives.
 
 Architecture vocabulary (module, interface, depth, seam, adapter, leverage,
 locality) is defined in the `codebase-design` skill and is deliberately not
-repeated here — this file is the *domain*, not the method.
+repeated here: this file is the *domain*, not the method.
 
 ## Space
 
 A group of people. Holds rooms, membership, an owner, and its own connection
 settings (signaling URL, backup endpoints, join secret). Shareable by invite
-code. A Space "exists" only while at least one member is connected — the
+code. A Space "exists" only while at least one member is connected: the
 signaling server is in-memory and resurrects a Space when someone joins, keeping
 the room list it already holds and taking the joiner's local copy only when it
 holds none.
@@ -24,7 +24,7 @@ sets for itself. A room can also switch off its soundboard, chat or reactions;
 like the user limit, that is saved on the room and binds everyone inside, the
 owner included. Every room is audio plus optional
 video; there is no voice/video distinction any more, and a room carries no type
-field at all — `RoomType` and its capacity lookups were deleted outright.
+field at all: `RoomType` and its capacity lookups were deleted outright.
 
 ## Space chat / room chat
 
@@ -73,7 +73,7 @@ never on the session id.
 ## Peer mirror
 
 A per-peer state change that the server records on the `Peer` and relays to
-everyone who needs it — muting your mic, turning on your camera, changing your
+everyone who needs it: muting your mic, turning on your camera, changing your
 avatar.
 
 Every mirror is described once, in `packages/shared/src/peerMirrors.ts`:
@@ -99,11 +99,11 @@ after a reconnect.
 
 How far a peer mirror travels:
 
-- **`room`** — the room only. Media and voice state, which is meaningless
+- **`room`**: the room only. Media and voice state, which is meaningless
   outside the current room.
-- **`space-full`** — the room, plus the whole `SpacePresence` record to every
+- **`space-full`**: the room, plus the whole `SpacePresence` record to every
   space member. Correct when the whole Peer genuinely changed: avatar, accent.
-- **`space-delta`** — the room, plus only the changed fields space-wide. Used by
+- **`space-delta`**: the room, plus only the changed fields space-wide. Used by
   status and the soundboard manifest, both of which change often and touch one
   field: status flips on an idle timer with no user action, and a manifest is
   re-sent on every library edit, so a full fan-out would re-send that member's
@@ -172,7 +172,7 @@ machine.
 
 ## Stage / spotlight
 
-At most one high-quality stream per room — a spotlighted screen or camera.
+At most one high-quality stream per room: a spotlighted screen or camera.
 Everyone else's webcam is a compressed thumbnail. The stage is a
 server-arbitrated single slot (claim / release / take-over), not a peer mirror:
 a losing claim is refused to the claimant alone.
@@ -190,7 +190,7 @@ state into one value (`webrtc/mediaProfile.ts`): mic constraints for a given
 device, camera and screen capture constraints, and the outbound `MeshEncoding`.
 
 `usePeerMesh` holds it in a single ref and memoises it on a **value signature**,
-never object identity — so a caller may build the settings object inline, and a
+never object identity, so a caller may build the settings object inline, and a
 re-render that changes nothing cannot re-acquire the mic. A second, narrower
 signature covers only the encoding inputs, because re-applying sender parameters
 is not free.
@@ -248,8 +248,8 @@ record fields. Not a room's feature switch, which is saved on the room itself.
 ## Cue
 
 One short sound the app plays at a moment: an arrival, a mute, a failed link.
-Every cue belongs to exactly one **slot** — the row in Settings that can replace
-it with a custom sound file — and a slot maps to exactly one on/off setting.
+Every cue belongs to exactly one **slot**: the row in Settings that can replace
+it with a custom sound file, and a slot maps to exactly one on/off setting.
 
 `playCue(cue)` is the whole interface: it resolves the master toggle, the cue's
 slot toggle and the volume itself, so a caller names a cue and nothing else. It

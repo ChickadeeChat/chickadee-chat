@@ -20,7 +20,7 @@
  *   panel's width, and the OUTERMOST panel is the elastic one that the dock's own
  *   edge resizes.
  *
- * Every function is pure and takes plain numbers — the layout module
+ * Every function is pure and takes plain numbers: the layout module
  * (`panelLayout.ts`) and the CSS own the DOM. All values are CSS pixels; the
  * layout module converts at the IPC boundary, since `uiScale` is a
  * `setZoomFactor` and main works in window pixels.
@@ -97,7 +97,7 @@ export function roomWidthFor(windowWidth: number, sidebarWidth: number, panelsTo
 
 /**
  * `panelsTotalPx` carries ONE gutter per panel, right in full view because a
- * panel's inner gap is paid for by whatever sits there — the grid gap beside the room, for
+ * panel's inner gap is paid for by whatever sits there: the grid gap beside the room, for
  * the first panel. The dock has no room, so it owes that extra gutter itself.
  * Forget it and the dock lands 8px short and squeezes the panels.
  */
@@ -114,7 +114,7 @@ export interface DockBounds {
 /**
  * The range is derived from the ACTUAL panels, not a static "n panels at their
  * minimum": only the OUTERMOST panel is elastic, so a floor assuming every panel
- * could shrink lets the edge drag past what the inner ones need — the very
+ * could shrink lets the edge drag past what the inner ones need: the very
  * coupling this layout exists to remove.
  */
 export function computeDockBounds(input: {
@@ -257,7 +257,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
 
 /**
  * A drag on the divider between the elastic ROOM and a panel. Only the panel's
- * width changes — the room is the flex column, so it absorbs the difference on
+ * width changes: the room is the flex column, so it absorbs the difference on
  * its own and the window never moves.
  *
  * `deltaPx` is already oriented so positive grows the panel. `roomWidth` is the
@@ -280,8 +280,8 @@ export function resolveRoomDivider(input: {
  * A drag on the divider BETWEEN two adjacent panels: it shifts width from one to
  * the other and CONSERVES their total, so neither the room nor the window moves.
  *
- * `deltaPx` positive grows the LEFT panel. Both sides are clamped together —
- * whichever limit is reached first stops the drag — because a one-sided clamp
+ * `deltaPx` positive grows the LEFT panel. Both sides are clamped together:
+ * whichever limit is reached first stops the drag, because a one-sided clamp
  * would change the pair's total and make the room jump.
  */
 export function resolveBalanceDivider(input: {
@@ -305,7 +305,7 @@ export function resolveBalanceDivider(input: {
  * column keeps its width.
  *
  * Returns the outermost panel's new width. The dock is `sidebar + panels`, so
- * inverting that is exact — no DOM measurement, and nothing to drift.
+ * inverting that is exact, no DOM measurement, and nothing to drift.
  */
 export function resolveDockEdge(input: {
   dockWidth: number;
@@ -314,7 +314,7 @@ export function resolveDockEdge(input: {
   innerPanelsWidth: number;
   floor: number;
 }): number {
-  // The exact inverse of dockWidthFor: two gutters come off — the outermost
+  // The exact inverse of dockWidthFor: two gutters come off; the outermost
   // panel's own, and the one the dock owes for its first panel's inner edge.
   return clampPanelWidth(
     input.dockWidth - input.sidebarWidth - input.innerPanelsWidth - 2 * PANEL_GUTTER_PX,

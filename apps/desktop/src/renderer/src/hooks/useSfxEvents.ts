@@ -77,7 +77,7 @@ export function useSfxEvents({
   }, [currentSpaceId]);
 
   // The local user's own room join/leave/switch sound. Peer arrivals and
-  // departures are usePresenceEvents' job — see decideLocalRoomCue's note.
+  // departures are usePresenceEvents' job: see decideLocalRoomCue's note.
   useEffect(() => {
     const suppressRoomLeave = Date.now() - lastSpaceChangeRef.current <= POST_SPACE_CHANGE_SUPPRESS_MS;
     const decision = decideLocalRoomCue({
@@ -90,7 +90,7 @@ export function useSfxEvents({
     prevRoomIdRef.current = currentRoomId;
   }, [currentRoomId]);
 
-  // Mute/unmute sound — watches micButtonOn (user intent), in a room or not:
+  // Mute/unmute sound: watches micButtonOn (user intent), in a room or not:
   // the sidebar footer's button is how you join pre-muted.
   useEffect(() => {
     const prev = prevMicButtonOnRef.current;
@@ -121,7 +121,7 @@ export function useSfxEvents({
     [readMuted],
   );
 
-  // Screen-share start/stop — self or any peer in the room.
+  // Screen-share start/stop: self or any peer in the room.
   useEffect(() => {
     const cue = decideScreenShareCue({
       inRoom,

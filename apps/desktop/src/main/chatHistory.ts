@@ -17,7 +17,7 @@ import {
 
 /**
  * The renderer sends the WHOLE room buffer once per window and main replaces that
- * room's entry — idempotent and self-healing, unlike per-message appends, which
+ * room's entry: idempotent and self-healing, unlike per-message appends, which
  * would need reconciliation after any drop.
  */
 
@@ -38,7 +38,7 @@ function load(): void {
   loaded = true;
   try {
     const path = historyPath();
-    // "Can't parse it? start over" — the same convention as settings.json and
+    // "Can't parse it? start over": the same convention as settings.json and
     // the soundboard manifest. Losing scrollback is survivable; a hard failure
     // on launch is not.
     if (existsSync(path)) store = normalizeStore(JSON.parse(readFileSync(path, 'utf8')));
@@ -57,7 +57,7 @@ function flush(): void {
   dirty = false;
   try {
     if (store.order.length === 0) {
-      // Nothing left to keep — remove the file rather than leaving an empty shell.
+      // Nothing left to keep: remove the file rather than leaving an empty shell.
       rmSync(historyPath(), { force: true });
       return;
     }

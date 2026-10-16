@@ -15,14 +15,14 @@ const NOTIFY_SETTING: Record<NotifyKind, keyof PersistedSettings> = {
 
 /**
  * Desktop notifications for events the in-app UI can't surface because the
- * window isn't focused — file-transfer offers/auto-accepted starts, someone
+ * window isn't focused: file-transfer offers/auto-accepted starts, someone
  * arriving in your room, and being mentioned in chat. Main grants the
  * 'notifications' permission (GRANTED_PERMISSIONS) and sets the Windows
  * AppUserModelID, so packaged builds render native toasts. Failure is always a
- * silent no-op — the in-app cue (transfer tray / modal, presence pulse) remains
+ * silent no-op: the in-app cue (transfer tray / modal, presence pulse) remains
  * the real feedback.
  *
- * Every switch is resolved HERE — Do Not Disturb, then the kind's own setting —
+ * Every switch is resolved HERE (Do Not Disturb, then the kind's own setting)
  * rather than at the four call sites, so a new toast can't be added that
  * quietly ignores either: the same reason playCue owns the cue toggles and
  * useChat owns the chatEnabled gate. Focus is deliberately NOT resolved

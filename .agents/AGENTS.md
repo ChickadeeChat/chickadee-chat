@@ -9,7 +9,7 @@ Guidance for coding agents in this repository. This file is the always-loaded co
 - **Performance comes first.** Users are critical of any cost the app imposes; weigh CPU, memory, re-renders and network in every change.
 - **Write less code.** The smallest change that fully does the job is right. Add no options, layers, wrappers or defensive branches nobody asked for; extend an existing helper with a parameter rather than minting a parallel one; delete what a change replaces. Match the surrounding file's naming, structure and idiom.
 - **Comments are rare and explain WHY.** Default to none. A comment earns its place only by carrying what the code cannot:
-  - a non-obvious constraint or ordering that looks safe to clean up (`// flags before setBounds — resize fires synchronously`)
+  - a non-obvious constraint or ordering that looks safe to clean up (`// flags before setBounds: resize fires synchronously`)
   - a workaround and its reason (platform bug, upstream quirk, spec limitation)
   - a unit, bound or invariant the type does not express (`// bps, not Mbps`)
   - a deliberate choice that reads as a mistake
@@ -68,6 +68,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 
 - **An escape sequence in a file write can corrupt silently.** A rewrite once turned a `\u0000-\u001f` regex range into literal control bytes and neither typecheck nor tests noticed. When rewriting a file with regex escapes, splice the line in verbatim from `git show HEAD:<file>` or build it with `String.fromCharCode`, then read the bytes back.
 - **Line endings are LF everywhere** (`.gitattributes`: `* text=auto eol=lf`).
+- **Prose joins clauses with a colon, semicolon, comma or parentheses** in code, comments, docs, UI copy and the CHANGELOG, so the repo holds no em-dash (U+2014); UI copy joins a label and its detail with ` · `.
 - **There is no linter**: `npm run typecheck` + `npm test` are the whole gate. `react-hooks/exhaustive-deps` was trialled and rejected: it cannot see through member expressions in dependency arrays, and its suggested fixes reintroduce known bugs (identity-keyed effects, stale refs in cleanups). The `eslint-disable-next-line react-hooks/exhaustive-deps` comments stay as markers of deliberately partial dependency arrays.
 
 ## Verification

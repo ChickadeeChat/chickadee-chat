@@ -36,7 +36,7 @@ const HOLD_MODE_SETTINGS: Partial<Record<KeybindSettingKey, 'pttMode' | 'muteMod
 
 /**
  * One registry: every binding resolved once and pushed to main as one list, and
- * every edge — a key from main, a pad from `useMidiTriggers` — dispatched here.
+ * every edge (a key from main, a pad from `useMidiTriggers`) dispatched here.
  *
  * Main reports a raw press and release and knows nothing about hold mode, which
  * is what lets both adapters share this: the hold/toggle rule is applied once,

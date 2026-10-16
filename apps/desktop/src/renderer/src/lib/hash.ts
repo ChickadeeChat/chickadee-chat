@@ -1,6 +1,6 @@
 /**
  * Cheap synchronous FNV-1a string hash (hex-encoded, 32-bit). Not
- * cryptographic — intended for change-detection (e.g. "did this Space banner
+ * cryptographic: intended for change-detection (e.g. "did this Space banner
  * actually change"), where collisions are inconsequential. Synchronous by
  * design: Web Crypto's SubtleCrypto digest is async, and callers here (crop
  * modal save flows) are synchronous.

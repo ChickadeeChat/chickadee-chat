@@ -32,7 +32,7 @@ export interface ParticipantTileProps {
   connectionState?: RTCPeerConnectionState;
   /**
    * Remote only: stats-derived link health from the mesh monitor. Overrides the
-   * raw connectionState note — the pc can claim 'connected' while its media is
+   * raw connectionState note: the pc can claim 'connected' while its media is
    * dead ('recovering' = an automatic restart/relink is in flight).
    */
   health?: 'ok' | 'recovering' | 'failed';
@@ -76,7 +76,7 @@ export interface ParticipantTileProps {
   /** Remote only: open the moderation context menu for this user (tile right-click). */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   /**
-   * Just arrived in the room — briefly highlights the tile. One-shot, so it's
+   * Just arrived in the room: briefly highlights the tile. One-shot, so it's
    * deliberately outside the .app--unfocused freeze (that's for infinite
    * animations); usePresenceEvents skips it entirely while minimized.
    */
@@ -188,7 +188,7 @@ function ParticipantTileImpl({
       alt={displayName}
       className={`tile__avatar${size === 'md' ? ' tile__corner-avatar' : ''}${showRing ? ' tile__avatar--speaking' : ''}`}
       /* Spawn anchor for floating reactions: they rise off the person's avatar,
-         not the tile box — a tile can reach the top of the shell, leaving a
+         not the tile box: a tile can reach the top of the shell, leaving a
          tile-anchored particle no room to travel. Exactly one of the two
          renderAvatar call sites is live at a time (centred when the camera is
          off, in the bottom-left corner when it's on), so there's always one anchor per tile. */
@@ -248,7 +248,7 @@ function ParticipantTileImpl({
             tile shows the full line below, a small one this inline emoji, and
             camera and filmstrip tiles neither. Doing it in CSS rather than with a prop is what keeps
             the tiles RoomLayout shares reconciling across the Theater
-            transition (see docs/agents/spaces.md) — and costs zero re-renders. */}
+            transition (see docs/agents/spaces.md), and costs zero re-renders. */}
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
         {role && <RoleStar role={role} />}

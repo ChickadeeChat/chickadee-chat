@@ -8,7 +8,7 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
-## 0.7.0 — 2026-09-28
+## 0.7.0 - 2026-09-28
 
 - Sending files and chat images now needs this version on both ends, so update together.
 - The camera and screen-share button turns red while you broadcast, and Leave asks you to confirm while you are on camera or sharing your screen.
@@ -34,7 +34,7 @@ then edit it before releasing.
 - Reset Layout in Settings now also resets sidebar and side panel widths.
 - Double-clicking any custom color swatch in the color picker allows editing it directly.
 
-## 0.6.8 — 2026-09-11
+## 0.6.8 - 2026-09-11
 
 - MIDI controllers now work with every keybind, not just the soundboard: push-to-talk, mute, deafen, camera, screen share, chat, TTS, leave room and compact mode can each learn a pad or a pedal, from any Settings tab that shows that keybind.
 - Push-to-talk, mute and deafen respond to a MIDI pad being held or toggled, so a foot pedal works the same way a held key does.
@@ -43,7 +43,7 @@ then edit it before releasing.
 - Creating and joining Spaces is now unified into a single streamlined dialog, and Spaces can be deleted from Space Settings.
 - Added audio cues and customizable sound effect slots for joining and leaving a Space.
 
-## 0.6.7 — 2026-09-08
+## 0.6.7 - 2026-09-08
 
 - Soundboard groups can now be collapsed in the sound manager, and their collapsed state is remembered across restarts.
 - Soundboard groups can now be assigned hotkeys and MIDI notes to quickly toggle or swap active groups on the fly.
@@ -52,39 +52,39 @@ then edit it before releasing.
 - Space Settings now uses a tabbed window layout with automatic saving, matching the main Settings window.
 - Fixed update notifications and file transfer cards clipping off-screen when the window is in compact mode.
 
-## 0.6.6 — 2026-09-07
+## 0.6.6 - 2026-09-07
 
 - MIDI controllers now work with the soundboard: pads were never detected before, because the app was denying itself the MIDI access it asked for.
-- The soundboard's trigger settings — firing clips while another app is focused, and MIDI input — now appear in the Soundboard tab too, instead of only under Keybindings.
+- The soundboard's trigger settings (firing clips while another app is focused, and MIDI input) now appear in the Soundboard tab too, instead of only under Keybindings.
 
-## 0.6.5 — 2026-09-07
+## 0.6.5 - 2026-09-07
 
 - Chat messages can carry images now: paste, drop or attach one, and click it to open a full-size view you can copy or save from. The picture travels straight to the people in the room rather than through the server, and Settings has a Chat tab choice of downloading images automatically, only when you click them, or never.
 - Typing @ in chat suggests people in the room, highlights messages that mention you, plays its own sound and can notify you while the window is in the background.
-- Soundboard categories are now called groups, and each one can be switched on or off straight from the panel — your trigger keys and MIDI pads re-point at whatever is active. Turning on a group that does not fit switches off whatever it needs to, last group first, so swapping a full board is still one click.
+- Soundboard categories are now called groups, and each one can be switched on or off straight from the panel: your trigger keys and MIDI pads re-point at whatever is active. Turning on a group that does not fit switches off whatever it needs to, last group first, so swapping a full board is still one click.
 - Sounds shared by other people arrive far faster and no longer stop syncing partway through a long session.
 - A sound that has not arrived yet now says whether it is still downloading or is not coming, with a per-person progress count.
 - A sound triggered a moment before it finished arriving now plays once it lands instead of staying silent.
 - Rapid-firing soundboard clips now costs a growing cooldown, so nobody can flood a room with noise.
 - The update prompt now lists what changed in the release, and the full changelog is in the About window.
 
-## 0.6.3 — 2026-09-05
+## 0.6.3 - 2026-09-05
 
 - Settings is now a searchable, tabbed window: search any setting by name and jump straight to it.
 - Added a My Profile tab gathering display name, avatar, accent color and custom status in one place.
 - Settings can be exported to a JSON backup and imported again from the App tab.
 - Microphone sensitivity now uses one consistent level meter everywhere it appears.
 
-## 0.6.2 — 2026-09-04
+## 0.6.2 - 2026-09-04
 
 - Soundboard icon picker gained search, so a glyph can be found by what it means rather than by scrolling.
 
-## 0.6.1 — 2026-09-04
+## 0.6.1 - 2026-09-04
 
 - Added the Soundboard side panel: trigger your own clips or the bundled presets, with per-clip sharing.
 - Chat panel gained search, replies and a right-click menu.
 - Video quality and upload limit became a single preset choice instead of two settings that could disagree.
-- Audio and video quality settings now actually change what is sent — previously some only affected what was received.
+- Audio and video quality settings now actually change what is sent: previously some only affected what was received.
 - Space owners can set a space-wide UI accent color.
 - The window remembers its size and position per monitor arrangement.
 - The compact dock gained a live strip showing what you are sending and who holds the stage.

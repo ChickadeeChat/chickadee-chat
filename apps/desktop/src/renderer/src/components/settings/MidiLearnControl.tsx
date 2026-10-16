@@ -17,7 +17,7 @@ interface MidiLearnControlProps {
 
 /**
  * Learn/Clear for one MIDI binding, and the ONLY place that pair is spelled out
- * — it was hand-copied across five rows in three files before this.
+ * because it was hand-copied across five rows in three files before this.
  *
  * An ACTION binding reads and writes `keybindMidiNotes` itself rather than
  * taking the value as a prop, which is what lets a tab render one of these

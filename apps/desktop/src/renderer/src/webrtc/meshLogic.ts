@@ -1,7 +1,7 @@
 /**
  * Pure decision logic for the peer mesh, lifted out of usePeerMesh so it can be
  * unit-tested without WebRTC/DOM. These functions take plain values (ids,
- * booleans) — the imperative hook keeps the MediaStream objects and refs.
+ * booleans): the imperative hook keeps the MediaStream objects and refs.
  */
 
 /**

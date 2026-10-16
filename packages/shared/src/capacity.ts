@@ -1,7 +1,7 @@
 import type { Room } from './protocol';
 
 /**
- * Rooms are uniformly 'hybrid' and 8-capped — the full mesh is protected by the
+ * Rooms are uniformly 'hybrid' and 8-capped: the full mesh is protected by the
  * asymmetric-quality "one stage stream + thumbnails" model (see the desktop's
  * encodingParams.ts), not by a low headcount. A room may still ask for fewer
  * people through its user limit; that is policy, never a mesh bound.

@@ -10,7 +10,7 @@ export interface Connection {
   room: RoomId | null;
   /**
    * Soundboard-trigger rate window. Lives on the connection rather than in
-   * `guards` because every trigger is post-join, so a Connection always exists —
+   * `guards` because every trigger is post-join, so a Connection always exists:
    * the guards WeakMap is keyed on the socket precisely because the socket-wide
    * limit also has to cover pre-join messages.
    */
@@ -49,7 +49,7 @@ export const spaceOwners = new Map<string, string>();
  * space id -> userId -> the token that claimed it (see evaluateIdentityClaim).
  * This is what stops one member claiming another's authority by echoing their
  * userId back in a `join`. Unlike bans, there is nothing a client could honestly
- * re-seed after a restart — any client can assert any binding, so a seed would
+ * re-seed after a restart: any client can assert any binding, so a seed would
  * just move the race.
  */
 export const spaceIdentities = new Map<string, Map<string, string>>();
@@ -192,7 +192,7 @@ export function endRoomSession(spaceId: string, roomId: RoomId): void {
 
 /**
  * The longest-present member, i.e. the first entry of the room's
- * insertion-ordered members Map. Derived on demand — a join can never change it
+ * insertion-ordered members Map. Derived on demand: a join can never change it
  * (inserts at the end), so only the leave paths re-check and broadcast.
  */
 export function roomModeratorId(roomId: RoomId | null): PeerId | null {
@@ -204,7 +204,7 @@ export function roomModeratorId(roomId: RoomId | null): PeerId | null {
 }
 
 /**
- * `prevModeratorId` is captured before a leave mutation. Skips emptied rooms —
+ * `prevModeratorId` is captured before a leave mutation. Skips emptied rooms:
  * they're deleted, and their next first joiner learns the role from `welcome`.
  */
 export function syncRoomModerator(roomId: RoomId | null, prevModeratorId: PeerId | null): void {
@@ -300,7 +300,7 @@ export function scheduleSpaceCleanup(spaceId: string): void {
 // spaceId ever seen would stay resident until the process restarts. The two LRUs
 // below put a ceiling on it.
 
-/** Insertion-ordered = oldest first. The value is unused — a set with an ordering guarantee. */
+/** Insertion-ordered = oldest first. The value is unused: a set with an ordering guarantee. */
 const stickyRecency = new Map<string, true>();
 
 /** Module-private, so resetState can drop it with the rest. */
@@ -313,7 +313,7 @@ function isSpaceIdle(spaceId: string): boolean {
 }
 
 /**
- * Call on every join — that is the signal a Space is still real.
+ * Call on every join: that is the signal a Space is still real.
  *
  * An evicted Space reverts to unclaimed/unbanned/unlocked, exactly as if the
  * server had restarted for that one Space: an already-accepted outcome that,
@@ -387,7 +387,7 @@ function sendRaw(socket: WebSocket, payload: string): void {
 // Serialization is lazy, so a broadcast reaching nobody costs nothing.
 
 /**
- * Only for an EMBEDDED server being stopped — the deployed process just exits.
+ * Only for an EMBEDDED server being stopped: the deployed process just exits.
  * Clearing the maps alone is not enough: the roster's expiries and `spaceGraceTimers`
  * hold live setTimeout handles, and a handle left armed across a stop/start
  * fires against the NEXT run's state, tearing down a Space that merely shares an
@@ -408,7 +408,7 @@ export function resetState(): void {
   spaceConnections.clear();
   spaceGraceTimers.clear();
 
-  // Sticky state survives a Space emptying, but not the server itself stopping —
+  // Sticky state survives a Space emptying, but not the server itself stopping:
   // exactly the restart boundary these maps are already documented as clearing at.
   for (const map of STICKY_SPACE_MAPS) map.clear();
   clearStickyRecency();

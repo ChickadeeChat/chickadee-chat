@@ -27,14 +27,14 @@ function pidsOnPort(p) {
       for (const pid of out.split('\n').map((s) => s.trim()).filter(Boolean)) pids.add(pid);
     }
   } catch {
-    // Nothing on the port, or the tool isn't available — treat as already free.
+    // Nothing on the port, or the tool isn't available: treat as already free.
   }
   return [...pids];
 }
 
 const pids = pidsOnPort(port);
 if (pids.length === 0) {
-  // Port already free — nothing to do.
+  // Port already free: nothing to do.
   process.exit(0);
 }
 
@@ -44,6 +44,6 @@ for (const pid of pids) {
     else execSync(`kill -9 ${pid}`, { stdio: 'ignore' });
     console.log(`Freed :${port} (killed PID ${pid})`);
   } catch {
-    // Process already gone or not killable — ignore.
+    // Process already gone or not killable: ignore.
   }
 }

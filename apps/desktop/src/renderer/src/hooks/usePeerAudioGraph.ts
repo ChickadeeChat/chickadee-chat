@@ -48,11 +48,11 @@ export function usePeerAudioGraph({
   // track stays sunk to a playing media element. That matters because the per-peer
   // Web Audio graph sources from the MediaStream via createMediaStreamSource,
   // and Chromium only produces samples for a remote WebRTC track while it's still
-  // consumed by a media element — detaching to null silenced all peers in compact/
+  // consumed by a media element: detaching to null silenced all peers in compact/
   // minimized mode. (Self preview is muted; this is harmless for it.) Mirrors ScreenView.
   //
   // cameraVideoId is a dep so we re-bind when a gated video track arrives on the
-  // existing (audio-only) stream object — its msid is shared with the mic, so the
+  // existing (audio-only) stream object: its msid is shared with the mic, so the
   // `cameraStream` reference doesn't change, and Chromium won't start painting a
   // track added to an already-bound srcObject on its own. We bind a fresh wrapper
   // of the current tracks (a new object) to force the repaint; the audio graph
@@ -68,7 +68,7 @@ export function usePeerAudioGraph({
 
   // Fallback when the Web Audio graph isn't wired (no AudioContext): apply volume +
   // Deafen (volume 0) directly on the <video> so they still work. Near-dead-code in
-  // practice — Electron always provides an AudioContext — but it keeps Deafen correct
+  // practice, Electron always provides an AudioContext, but it keeps Deafen correct
   // instead of silently playing at full volume. When audioRouted, the element is muted
   // and the gain node owns volume, so this is a no-op.
   useEffect(() => {

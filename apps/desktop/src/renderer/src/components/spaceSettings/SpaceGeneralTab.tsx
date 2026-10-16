@@ -33,7 +33,7 @@ export function SpaceGeneralTab({
   const [bannerCropOpen, setBannerCropOpen] = useState(false);
 
   // Both write the Space record, so `space` is the ground truth one render
-  // later — a local mirror would only be a second thing to keep in step with it.
+  // later: a local mirror would only be a second thing to keep in step with it.
   const { bannerDataUrl, uiAccentColor } = space;
 
   return (

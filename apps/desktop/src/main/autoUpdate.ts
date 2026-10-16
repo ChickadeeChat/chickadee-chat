@@ -12,7 +12,7 @@ const STARTUP_CHECK_DELAY_MS = 10_000;
 const RECHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 // Distinguishes a user-clicked "Check for Updates" (Settings/About) from the
-// silent background checks — only the manual path gets "you're up to date" /
+// silent background checks; only the manual path gets "you're up to date" /
 // error feedback; a silent check that finds nothing stays silent.
 let manualCheckPending = false;
 // Once a check has found something, further background polls are pointless
@@ -33,7 +33,7 @@ export function configureAutoUpdate(): void {
   // without them asking for it first (see chickadee:update-available below).
   autoUpdater.autoDownload = false;
   // Falls back to installing on quit if the user downloads but never clicks
-  // "Restart & Update" — the update still lands next time the app closes.
+  // "Restart & Update": the update still lands next time the app closes.
   autoUpdater.autoInstallOnAppQuit = true;
 
   autoUpdater.on('checking-for-update', () => {
@@ -44,7 +44,7 @@ export function configureAutoUpdate(): void {
     // releaseNotes is the CHANGELOG section electron-builder embedded in
     // latest.yml (releaseInfo.releaseNotesFile). It is typed
     // string | ReleaseNoteInfo[] | null: the array shape only appears under
-    // autoUpdater.fullChangelog, which stays OFF deliberately — turning it on
+    // autoUpdater.fullChangelog, which stays OFF deliberately: turning it on
     // makes electron-updater ignore our latest.yml notes and scrape the releases
     // Atom feed instead, whose <content> is rendered HTML and would need a
     // second, tag-stripping parser. Narrowed here so only the format

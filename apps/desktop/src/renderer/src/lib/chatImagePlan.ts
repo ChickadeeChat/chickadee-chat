@@ -8,7 +8,7 @@ import { MAX_CHAT_IMAGE_BYTES } from '@chickadee/shared';
 /**
  * Every re-encode targets this long edge. Two jobs: it keeps a typical photo
  * comfortably under MAX_CHAT_IMAGE_BYTES, and it bounds the DECODED bitmap,
- * which is the real cost — 1600x900 is ~5.8 MB of RGBA however few bytes it
+ * which is the real cost: 1600x900 is ~5.8 MB of RGBA however few bytes it
  * arrived as, and a chat log holds up to MAX_MESSAGES of them.
  */
 export const CHAT_IMAGE_TARGET_LONG_EDGE = 1600;
@@ -43,7 +43,7 @@ export function boundedDimensions(
 
 /**
  * An animated GIF under the cap is the ONE case forwarded verbatim, because a
- * canvas re-encode keeps only its first frame — silently destroying the thing
+ * canvas re-encode keeps only its first frame: silently destroying the thing
  * the user was sharing. Over the cap it is re-encoded anyway: a still image is a
  * better outcome than a refusal, and the cap is what bounds the only path that
  * relays peer-supplied bytes into a decoder.

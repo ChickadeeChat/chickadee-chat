@@ -21,7 +21,7 @@ export const MAX_LOCAL_SOUNDBOARD_CLIPS = 200;
 export const MAX_SOUNDBOARD_GROUPS_TOTAL = 16;
 
 /**
- * The id and name a library is seeded with on FIRST RUN — nothing more. There is
+ * The id and name a library is seeded with on FIRST RUN: nothing more. There is
  * no permanent group and no minimum: every row is renameable, reorderable and
  * deletable, and deleting the last one leaves the library with none until the
  * user adds one. The id is not a valid randomUUID shape, so it can never collide
@@ -32,13 +32,13 @@ export const DEFAULT_GROUP_NAME = 'Ungrouped';
 
 /**
  * **Order is part of the contract, not an implementation detail.** Ordered by
- * group position, then clip position within it — exactly what the Settings
+ * group position, then clip position within it: exactly what the Settings
  * sounds manager renders. Positional trigger bindings index into this, so
  * "position 5" must mean the 5th clip the user can SEE; a flat filter over the
  * global clip array can interleave groups depending on ingest order and
  * would make the whole feature unpredictable. It is also why group order is
- * user-controllable: it decides which block of positions each occupies, and —
- * since peers see one flat list per owner — the order they read it in.
+ * user-controllable: it decides which block of positions each occupies, and,
+ * since peers see one flat list per owner: the order they read it in.
  */
 export function activeClips(
   clips: readonly SoundboardLibraryClip[],
@@ -90,9 +90,9 @@ export interface SoundboardEditResult {
 
 /** An IPC payload shape, never a wire message; here so preload and the renderer share one definition. */
 export interface SoundboardStorageStats {
-  /** This user's own clips — bounded by MAX_LOCAL_SOUNDBOARD_CLIPS. */
+  /** This user's own clips: bounded by MAX_LOCAL_SOUNDBOARD_CLIPS. */
   ownBytes: number;
-  /** Clips pulled from peers — bounded only by the sweep's TTL, the size cap and the manual clear. */
+  /** Clips pulled from peers: bounded only by the sweep's TTL, the size cap and the manual clear. */
   syncedBytes: number;
   syncedCount: number;
 }
@@ -112,8 +112,8 @@ export function clipTileColor(
  * `positionColors` is the per-POSITION palette, and passing one is what makes tile
  * colour positional: this list is `activeClips`, so its index IS the trigger
  * position, and no new wire field is needed for peers to see the pad layout. A
- * non-null array is the COMPLETE answer — a blank entry means no colour, never a
- * fall-back to `clip.color` — which is what makes it a mode rather than an
+ * non-null array is the COMPLETE answer: a blank entry means no colour, never a
+ * fall-back to `clip.color`, which is what makes it a mode rather than an
  * override.
  */
 export function deriveSharedClipMeta(
@@ -124,8 +124,8 @@ export function deriveSharedClipMeta(
   const byId = new Map(groups.map((c) => [c.id, c] as const));
   const out: SoundboardClipMeta[] = [];
   for (const [position, clip] of activeClips(clips, groups).entries()) {
-    // Unreachable — activeClips only yields shared clips whose group exists
-    // — but typed defensively rather than asserted non-null.
+    // Unreachable: activeClips only yields shared clips whose group exists
+    // but typed defensively rather than asserted non-null.
     const name = byId.get(clip.groupId)?.name;
     if (!name) continue;
     const meta: SoundboardClipMeta = {
@@ -145,7 +145,7 @@ export function deriveSharedClipMeta(
 
 /**
  * Free slots under the cap. The gate is a COUNT, not a yes/no, because the
- * group bulk toggle fills as many as fit rather than refusing outright —
+ * group bulk toggle fills as many as fit rather than refusing outright:
  * "activate these twelve" with three slots left is a partial success, not an
  * error. Callers that can only activate one thing just test `> 0`.
  */

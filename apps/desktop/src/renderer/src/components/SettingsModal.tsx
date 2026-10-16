@@ -52,7 +52,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<TabId>(initialTab ?? 'profile');
 
   /**
-   * Settings always wears the user's OWN accent, never the Space's — the Space
+   * Settings always wears the user's OWN accent, never the Space's: the Space
    * styles the shell, not the window you configure yourself in. Applied as a
    * scoped override of the same two raw vars App.tsx sets on :root, with the
    * tokens derived from them re-declared by `.accent-scope` (theme.css).

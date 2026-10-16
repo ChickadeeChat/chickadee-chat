@@ -12,7 +12,7 @@ import type {
 } from '@chickadee/shared';
 
 /**
- * Type-only, and imported by BOTH main and preload — which is the point. It also
+ * Type-only, and imported by BOTH main and preload, which is the point. It also
  * gives the two sides a place to share a type across the process seam, instead
  * of preload keeping a hand-copied mirror of one of main's.
  */
@@ -45,8 +45,8 @@ export interface ChatImageStorageStats {
 }
 
 /**
- * One resolved key binding. `id` is the app-wide binding id — an action's
- * settings key, `position:N` or `group:<id>` — the same space MIDI notes
+ * One resolved key binding. `id` is the app-wide binding id: an action's
+ * settings key, `position:N` or `group:<id>`: the same space MIDI notes
  * resolve into, so both input paths name the same thing.
  */
 export interface KeyBinding {

@@ -22,7 +22,7 @@ const setup = (current: string | null = null) => {
   return { onPick, onClose, pick, backdrop, panel };
 };
 
-/** By label, not position — the panel holds several buttons. */
+/** By label, not position: the panel holds several buttons. */
 const buttonByText = (panel: Element, text: string): Element =>
   [...panel.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
 const doneButton = (panel: Element): Element => buttonByText(panel, 'Done');

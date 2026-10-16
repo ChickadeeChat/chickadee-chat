@@ -1,5 +1,5 @@
 /**
- * Deliberately a plain linear scan — no index, no worker, no debounce. The
+ * Deliberately a plain linear scan, no index, no worker, no debounce. The
  * buffer is capped at MAX_MESSAGES short strings, so a keystroke costs at most
  * 400 `indexOf` calls. Don't add machinery here.
  */
@@ -11,7 +11,7 @@ export interface SearchableMessage {
 }
 
 /**
- * Matches message text OR sender name — searching "alice" should find what Alice
+ * Matches message text OR sender name: searching "alice" should find what Alice
  * said. The query is a LITERAL substring, never a regex, so `.` and `(` from a
  * pasted URL neither throw nor silently match everything.
  */
@@ -67,11 +67,11 @@ export function stepMatch(count: number, current: number, delta: 1 | -1): number
 
 /**
  * The caller TOGGLES on this, so the guard must keep passing while focus sits in
- * the search input — otherwise the shortcut could open the bar but never close it.
+ * the search input; otherwise the shortcut could open the bar but never close it.
  *
  * The listener lives on `window`, NOT the panel root: a React `onKeyDown` there
  * only fires for events bubbling out of a focused descendant, and that root is a
- * plain div with no tabIndex — so drag-selecting a message moves focus to <body>
+ * plain div with no tabIndex, so drag-selecting a message moves focus to <body>
  * and the shortcut silently dies. Selecting text is the whole point of this
  * panel, so panel-scoped capture broke itself.
  *

@@ -19,7 +19,7 @@ interface ImageLightboxProps {
  *
  * Deliberately NOT built on `Modal`: its chrome is wrong for a full-bleed image,
  * and more importantly it installs a WINDOW-level Escape listener while the
- * shell already has one for leaving fill-screen — so one press would close this
+ * shell already has one for leaving fill-screen, so one press would close this
  * and drop out of fill-screen at once. Hence the local handler with
  * stopPropagation, the same shape the soundboard panel's search input uses.
  *

@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => stop());
 
-describe('SpaceSettingsModal — Sidebar Delete/Leave action', () => {
+describe('SpaceSettingsModal: Sidebar Delete/Leave action', () => {
   it('deletes for the owner only once DELETE is typed in the dialog', () => {
     const { onClose } = mount();
 
@@ -89,7 +89,7 @@ describe('SpaceSettingsModal — Sidebar Delete/Leave action', () => {
   });
 });
 
-describe('SpaceSettingsModal — text fields', () => {
+describe('SpaceSettingsModal: text fields', () => {
   it('shows a rename that lands while open, and saves a join secret alone', () => {
     mount();
     act(() => writeSettings({ spaces: [{ ...space, name: 'Renamed' }] }));
@@ -114,7 +114,7 @@ describe('SpaceSettingsModal — text fields', () => {
   });
 });
 
-describe('SpaceSettingsModal — Claim ownership', () => {
+describe('SpaceSettingsModal: Claim ownership', () => {
   beforeEach(() => seed({ ownerId: null }));
 
   it('claims an unowned Space while connected to it', () => {

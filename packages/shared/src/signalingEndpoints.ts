@@ -4,14 +4,14 @@
  * downtime takes the whole app with it (media is P2P and survives, but nobody
  * can JOIN).
  *
- * Pure, so the ordering and rotation rules are unit-testable without sockets —
+ * Pure, so the ordering and rotation rules are unit-testable without sockets:
  * useSignaling owns the WebSocket and the timers, as it does for reconnectPolicy.
  */
 
 /**
  * Worth enforcing rather than assuming: a Space carries its own
  * `customSignalingUrl`, so this list is user-supplied config, and an
- * unvalidated string becomes whatever the WebSocket constructor makes of it —
+ * unvalidated string becomes whatever the WebSocket constructor makes of it:
  * the same reasoning that scheme-allowlists shell.openExternal.
  */
 const ALLOWED_PROTOCOLS = new Set(['ws:', 'wss:']);
@@ -19,8 +19,8 @@ const ALLOWED_PROTOCOLS = new Set(['ws:', 'wss:']);
 /**
  * A bare `host:port` is the natural thing to type for a LAN server, so a missing
  * scheme is filled in as `ws://` rather than rejected. That check must be
- * TEXTUAL: `new URL('192.168.1.5:8080')` does NOT throw — it parses as scheme
- * `192.168.1.5:` with no host — so detecting a missing scheme by trying to parse
+ * TEXTUAL: `new URL('192.168.1.5:8080')` does NOT throw; it parses as scheme
+ * `192.168.1.5:` with no host, so detecting a missing scheme by trying to parse
  * would silently accept the typo case as a valid-looking URL.
  */
 export function normalizeEndpoint(raw: string): string | null {
@@ -75,12 +75,12 @@ export interface EndpointSources {
 
 /**
  * The primary is the Space's pinned URL when it has one, otherwise the app
- * default — deliberately alternatives rather than both being tried: a Space
+ * default; deliberately alternatives rather than both being tried: a Space
  * pinned to a private deployment must never quietly fail over to the public
  * server, which would send its join (and its join secret) somewhere that accepts
  * anything, and resurrect the Space there under the same id.
  *
- * An empty result means nothing usable is configured at all — the caller must
+ * An empty result means nothing usable is configured at all: the caller must
  * decide, rather than being handed a silently-broken default.
  */
 export function resolveEndpoints(sources: EndpointSources): string[] {
@@ -112,7 +112,7 @@ export function resolveEndpoints(sources: EndpointSources): string[] {
 /**
  * Rotation happens on EVERY failed attempt, not after the reconnect burst is
  * exhausted: that burst runs ~85s (see reconnectPolicy), and waiting it out
- * before trying the second host would defeat the point. Wrapping is deliberate —
+ * before trying the second host would defeat the point. Wrapping is deliberate:
  * an endpoint that recovers mid-outage is picked up on the next lap.
  */
 export function nextEndpointIndex(current: number, total: number): number {

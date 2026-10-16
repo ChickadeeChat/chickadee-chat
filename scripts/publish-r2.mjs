@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Upload a built release to the Cloudflare R2 bucket electron-updater reads,
-// then prove — anonymously, the way a packaged app does — that the update is
+// then prove (anonymously, the way a packaged app does) that the update is
 // actually reachable.
 //
 // The GitHub repo is private, so it serves nothing: R2 is the only distribution
@@ -15,7 +15,7 @@
 //
 // Usage: node scripts/publish-r2.mjs
 //   Needs $R2_ACCESS_KEY_ID and $R2_SECRET_ACCESS_KEY (an R2 API token with
-//   Object Read & Write on the bucket below). Run after a build — the root
+//   Object Read & Write on the bucket below). Run after a build: the root
 //   `npm run release` does both.
 
 import { createHash, createHmac } from 'node:crypto';
@@ -47,7 +47,7 @@ if (!accessKeyId || !secretAccessKey) {
 const { version } = JSON.parse(readFileSync(join(DESKTOP, 'package.json'), 'utf8'));
 
 // electron-builder.yml's publish.url is the single source of truth for the feed
-// host — it is what gets baked into every client. Reading it back rather than
+// host: it is what gets baked into every client. Reading it back rather than
 // repeating it here is what stops this script verifying a URL nobody reads.
 const builderConfig = readFileSync(join(DESKTOP, 'electron-builder.yml'), 'utf8');
 const publicUrl = builderConfig.match(/^ {2}url:\s*(\S+)\s*$/m)?.[1];
@@ -115,7 +115,7 @@ const uploads = [
   { key: `${installer}.blockmap` },
   // No-cache so a manual curl (and the verification below) can't be answered by
   // a stale CDN copy. electron-updater already busts this with its own
-  // ?noCache= query, but only for the manifest — never for a debugging read.
+  // ?noCache= query, but only for the manifest, never for a debugging read.
   { key: MANIFEST, headers: { 'content-type': 'text/yaml', 'cache-control': 'no-cache' } },
 ];
 
@@ -124,7 +124,7 @@ for (const upload of uploads) {
   try {
     upload.size = statSync(path).size;
   } catch {
-    fail(`missing build artifact ${upload.key} — run the build first (npm run dist)`);
+    fail(`missing build artifact ${upload.key}: run the build first (npm run dist)`);
   }
   upload.bytes = readFileSync(path);
 }
@@ -172,5 +172,5 @@ await settled(async () => {
   if (served !== expectedSize) throw new Error(`${installer} is ${served} bytes on R2, built ${expectedSize}`);
 });
 
-console.log(`publish-r2: OK — ${version} is live and reachable anonymously`);
+console.log(`publish-r2: OK. ${version} is live and reachable anonymously`);
 console.log(`  installer: ${publicUrl}/${installer}`);

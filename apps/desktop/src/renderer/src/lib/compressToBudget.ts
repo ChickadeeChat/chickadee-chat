@@ -1,7 +1,7 @@
 /**
  * Step `encode(quality)` down through `qualitySteps` until the result fits
  * `maxLen` chars, then fall back to `downscale()` once if still over. Pure with
- * respect to its callbacks — callers pass real canvas-encoding functions;
+ * respect to its callbacks: callers pass real canvas-encoding functions;
  * tests inject fakes that return strings of a controlled length.
  */
 export function compressToBudget(

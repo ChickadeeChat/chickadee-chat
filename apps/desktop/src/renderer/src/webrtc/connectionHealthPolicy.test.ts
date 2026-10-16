@@ -42,7 +42,7 @@ describe('sumInboundAudioPackets', () => {
   });
 });
 
-describe('evaluateHealth — packet tracking & recovery', () => {
+describe('evaluateHealth: packet tracking & recovery', () => {
   it('advancing packets while connected stays ok and refreshes lastAdvanceAt', () => {
     const t = T0 + 2000;
     const { next, action } = evaluateHealth(liveHealth(), 'connected', 600, t);
@@ -85,7 +85,7 @@ describe('evaluateHealth — packet tracking & recovery', () => {
   });
 });
 
-describe('evaluateHealth — connect timeout (lost offer/answer)', () => {
+describe('evaluateHealth: connect timeout (lost offer/answer)', () => {
   it('relinks a link stuck in connecting past the timeout', () => {
     const t = T0 + MESH_CONNECT_TIMEOUT_MS;
     const { next, action } = evaluateHealth(initialHealth(T0), 'connecting', 0, t);
@@ -139,7 +139,7 @@ describe('rebuiltHealth', () => {
   });
 });
 
-describe('evaluateHealth — silent stall escalation', () => {
+describe('evaluateHealth: silent stall escalation', () => {
   it('frozen packets while connected trigger restart-ice after the stall window', () => {
     const t = T0 + STALL_AFTER_MS;
     const { next, action } = evaluateHealth(liveHealth(), 'connected', 500, t);
@@ -199,12 +199,12 @@ describe('evaluateHealth — silent stall escalation', () => {
     }
     expect(lastAction).toBe('give-up');
     expect(h.phase).toBe('failed');
-    // Failed is quiescent — no further actions.
+    // Failed is quiescent: no further actions.
     expect(evaluateHealth(h, 'failed', 0, t + 60_000).action).toBe('none');
   });
 });
 
-describe('evaluateHealth — degraded states', () => {
+describe('evaluateHealth: degraded states', () => {
   it('relinks after the grace once the pc reports disconnected', () => {
     const h = liveHealth();
     const first = evaluateHealth(h, 'disconnected', 500, T0 + 1000).next;

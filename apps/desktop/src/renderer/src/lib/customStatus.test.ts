@@ -31,7 +31,7 @@ describe('resolveExpiryTimestamp', () => {
     expect(end - now).toBeLessThan(24 * 60 * 60_000);
   });
 
-  it('keeps "today" on the same day late at night — minutes away, not tomorrow', () => {
+  it('keeps "today" on the same day late at night: minutes away, not tomorrow', () => {
     const now = new Date(2026, 7, 24, 23, 50, 0).getTime();
     const end = resolveExpiryTimestamp('today', now)!;
     expect(new Date(end).getDate()).toBe(24);

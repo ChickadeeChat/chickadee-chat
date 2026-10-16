@@ -4,7 +4,7 @@
 //
 // These decide WHICH cue an edge implies, never whether the user wants to hear
 // it: the master and per-group toggles are resolved by playCue. Don't take
-// the enabled flags back as inputs — that gate would then live in two places.
+// the enabled flags back as inputs: that gate would then live in two places.
 
 // After a local room change the roster arrives async (welcome); suppress peer
 // join/leave events until it settles so the populate/swap doesn't fire a second
@@ -28,7 +28,7 @@ export interface LocalRoomCueInput {
 
 export interface LocalRoomCueDecision {
   cue: 'join' | 'leave' | null;
-  /** True on any local room change — caller stamps lastRoomChangeAt. */
+  /** True on any local room change: caller stamps lastRoomChangeAt. */
   roomChanged: boolean;
 }
 
@@ -38,7 +38,7 @@ export interface LocalRoomCueDecision {
  * Peer arrivals/departures deliberately do NOT live here: they need to know who
  * moved (for the name, the voice, the pulse and the reconnect debounce), which a
  * roster count can't tell you. lib/presenceEvents.ts + hooks/usePresenceEvents.ts
- * own that, keyed on the stable userId — don't reintroduce a count diff here or
+ * own that, keyed on the stable userId: don't reintroduce a count diff here or
  * every arrival will fire twice.
  */
 export function decideLocalRoomCue(i: LocalRoomCueInput): LocalRoomCueDecision {
@@ -144,7 +144,7 @@ export interface SpotlightCueInput {
 
 /**
  * Camera-stage spotlight claim/lose cue. Screen-kind stage changes are
- * intentionally silent here — decideScreenShareCue already covers that case
+ * intentionally silent here: decideScreenShareCue already covers that case
  * (a screen share auto-claims the stage), so this only reacts to the manual
  * camera-spotlight path and takeovers, avoiding a double cue on every share.
  */

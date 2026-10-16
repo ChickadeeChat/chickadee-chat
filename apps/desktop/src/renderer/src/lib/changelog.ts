@@ -16,7 +16,7 @@ export interface ReleaseNote {
   bullets: string[];
 }
 
-const HEADING_RE = /^##\s+v?(\S+)(?:\s*[-—–]\s*(.*))?$/;
+const HEADING_RE = /^##\s+v?(\S+)(?:\s*[-–]\s*(.*))?$/;
 const BULLET_RE = /^[-*]\s+(.+)$/;
 
 export function parseChangelog(md: string): ReleaseNote[] {

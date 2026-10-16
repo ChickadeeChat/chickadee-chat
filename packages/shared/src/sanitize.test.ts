@@ -147,7 +147,7 @@ describe('sanitizeExternalUrl', () => {
   });
 
   it('rejects every other scheme', () => {
-    // The main-process allowlist never sees these — Chromium handles an in-page
+    // The main-process allowlist never sees these: Chromium handles an in-page
     // javascript:/data: href in the renderer, so this is the only gate.
     expect(sanitizeExternalUrl('javascript:alert(1)')).toBeNull();
     expect(sanitizeExternalUrl('JavaScript:alert(1)')).toBeNull();
@@ -232,7 +232,7 @@ describe('sanitizeCustomStatus', () => {
     });
   });
 
-  it('returns null when nothing survives — the "cleared" state', () => {
+  it('returns null when nothing survives: the "cleared" state', () => {
     expect(sanitizeCustomStatus({ emoji: '', text: '' })).toBeNull();
     expect(sanitizeCustomStatus({ emoji: '', text: '   ' })).toBeNull();
     expect(sanitizeCustomStatus(null)).toBeNull();
@@ -513,7 +513,7 @@ describe('sanitizeSoundboardIcon', () => {
   });
 
   it('rejects inherited Object properties', () => {
-    // The Set has no prototype chain, unlike the renderer's icon map — this is
+    // The Set has no prototype chain, unlike the renderer's icon map: this is
     // the same class of hole resolveSoundboardIcon guards against.
     expect(sanitizeSoundboardIcon('constructor')).toBeUndefined();
     expect(sanitizeSoundboardIcon('toString')).toBeUndefined();
@@ -580,7 +580,7 @@ describe('sanitizeSoundboardClipMeta', () => {
 
   it('STRIPS an unrecognized icon rather than dropping the clip', () => {
     // A newer peer picking an icon this build doesn't know must still get its
-    // clip rendered — losing the whole entry over a cosmetic field would be absurd.
+    // clip rendered: losing the whole entry over a cosmetic field would be absurd.
     const entry = sanitizeSoundboardClipMeta({
       hash,
       name: 'x',
@@ -613,7 +613,7 @@ describe('sanitizeSoundboardClipMeta', () => {
   });
 
   it('carries a valid colour through, normalized to lowercase', () => {
-    // Unlike icon, colour has a canonical form — two clients writing #8B5CF6 and
+    // Unlike icon, colour has a canonical form: two clients writing #8B5CF6 and
     // #8b5cf6 must produce the same advertised bytes.
     expect(
       sanitizeSoundboardClipMeta({ hash, name: 'x', durationMs: 100, sizeBytes: 100, group: 'c', color: '#8B5CF6' }),
@@ -779,7 +779,7 @@ describe('sanitizeSoundboardClips', () => {
     expect(sanitizeSoundboardClips(clips)).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS);
   });
 
-  it('keeps every distinct group — the count cap is the only axis', () => {
+  it('keeps every distinct group: the count cap is the only axis', () => {
     const result = sanitizeSoundboardClips([
       { hash: hash1, name: 'A1', durationMs: 100, sizeBytes: 100, group: 'A' },
       { hash: hash2, name: 'B1', durationMs: 100, sizeBytes: 100, group: 'B' },
@@ -952,7 +952,7 @@ describe('sanitizeCustomSfxSlot', () => {
   });
 
   it('rejects anything else', () => {
-    // The retired slot that `join`/`leave` replaced — a stale renderer must not
+    // The retired slot that `join`/`leave` replaced: a stale renderer must not
     // be able to write to a path outside the current allowlist.
     expect(sanitizeCustomSfxSlot('joinLeave')).toBeNull();
     expect(sanitizeCustomSfxSlot('')).toBeNull();
@@ -984,7 +984,7 @@ describe('sanitizeIdentityToken', () => {
   });
 
   it('accepts any opaque string in the length band, not just UUIDs', () => {
-    // The token is compared for equality, never parsed — pinning it to UUID
+    // The token is compared for equality, never parsed: pinning it to UUID
     // shape would only block rotating the client-side generator later.
     const opaque = 'x'.repeat(40);
     expect(sanitizeIdentityToken(opaque)).toBe(opaque);
@@ -1023,7 +1023,7 @@ describe('sanitizeSignalingEndpoints', () => {
     ]);
   });
 
-  it("rejects non-WebSocket schemes — these URLs go straight to every member's WebSocket constructor", () => {
+  it("rejects non-WebSocket schemes: these URLs go straight to every member's WebSocket constructor", () => {
     expect(sanitizeSignalingEndpoints(['http://evil.example.com', 'javascript:alert(1)', 'file:///etc/passwd'])).toEqual([]);
   });
 

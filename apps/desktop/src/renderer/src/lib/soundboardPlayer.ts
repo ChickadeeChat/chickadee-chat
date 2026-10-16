@@ -11,7 +11,7 @@ export type { SoundboardClipSource };
 /** Decoded-clip cache, keyed by `clipRef()` (a preset id and a custom hash could theoretically collide otherwise). */
 const decodedCache = new Map<string, AudioBuffer>();
 /**
- * Cap on retained decoded clips — the single largest thing the soundboard
+ * Cap on retained decoded clips: the single largest thing the soundboard
  * costs at runtime. A decoded AudioBuffer is `channels * samples * 4` bytes of
  * Float32, so a clip at the 10s ceiling is ~1.8MB mono (stereo, as clips
  * ingested before the mono switch are, is double that). At 12 that's ~22MB
@@ -101,7 +101,7 @@ export function stopClipPreview(): void {
 /**
  * Pure LRU trim: `Map` iterates in insertion order, so the oldest (least-
  * recently-touched, since callers re-insert on access) entries are simply the
- * first ones — drop from the front until `cache.size` is back at `cap`.
+ * first ones: drop from the front until `cache.size` is back at `cap`.
  */
 export function evictOldest(cache: Map<string, AudioBuffer>, cap: number): void {
   while (cache.size > cap) {
@@ -136,7 +136,7 @@ async function loadClipBytes(clipId: string, source: SoundboardClipSource): Prom
   if (!window.chickadee) return null;
   const bytes = await window.chickadee.soundboard.cache.read(clipId);
   if (!bytes) return null;
-  // Slice to the view's exact window — decodeAudioData wants just the clip's
+  // Slice to the view's exact window: decodeAudioData wants just the clip's
   // own bytes, not whatever the underlying transport buffer happens to hold.
   // IPC-delivered bytes are always backed by a real ArrayBuffer (never SharedArrayBuffer).
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
@@ -188,7 +188,7 @@ export interface ClipSlice extends SoundboardTrimRange {
 /**
  * Play a soundboard clip locally: decode (cached after the first play) and
  * route through a per-trigger gain node and the soundboard's shared volume and
- * mute (`soundboardBus`) into the shared master bus — the
+ * mute (`soundboardBus`) into the shared master bus: the
  * same limiter every peer voice and SFX already connects to, so this mixes
  * cleanly with live voice without any new mixing logic. Never touches the
  * mic-capture graph, so it can't be sent as outbound voice.
@@ -262,7 +262,7 @@ export async function playClip(
     playing.get(cacheKey)?.stop();
     // `start()` before `set`, never after: a node registered and then failing to
     // start would leave an unstarted node in the map, and `stop()` on one of
-    // those throws — which the next press of this clip would swallow, breaking
+    // those throws, which the next press of this clip would swallow, breaking
     // it for the session.
     if (slice) src.start(0, slice.startMs / 1000, (slice.endMs - slice.startMs) / 1000);
     else src.start();

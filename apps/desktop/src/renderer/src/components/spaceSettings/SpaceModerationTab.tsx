@@ -8,7 +8,7 @@ import { Toggle } from '../settings/Toggle';
 import type { TransferCandidate } from './types';
 
 interface SpaceModerationTabProps {
-  /** Moderation needs a live connection — the server is the authority. */
+  /** Moderation needs a live connection: the server is the authority. */
   isLive: boolean;
   spaceLocked: boolean;
   sharedFoldersOff: boolean;

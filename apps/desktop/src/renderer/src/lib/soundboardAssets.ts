@@ -1,10 +1,10 @@
 import type { SoundboardIconName } from '@chickadee/shared';
 
-// Eagerly resolve all preset clips bundled in assets/soundboard-presets/ — same
+// Eagerly resolve all preset clips bundled in assets/soundboard-presets/: same
 // build, same bytes, same hash on every peer, so presets need no P2P sync at
 // all (only custom clips do). Binary audio needs `?url` (a resolved asset URL
 // Vite emits as a separate hashed file), unlike RoomIcon.tsx's `?raw` SVGs
-// (text, inlined) — proven to resolve correctly in the packaged file://
+// (text, inlined): proven to resolve correctly in the packaged file://
 // build the same way lib/trayIcon.ts's plain logo import already does.
 const clipModules = import.meta.glob('../assets/soundboard-presets/*.{ogg,mp3}', {
   query: '?url',
@@ -23,7 +23,7 @@ export interface PresetClip {
 /**
  * Preset id -> tile icon. Presets aren't user-configurable, so their icons are
  * fixed here rather than stored anywhere. Kept beside the glob deliberately:
- * adding a preset is then one file — drop the `.mp3` in and add its line here.
+ * adding a preset is then one file: drop the `.mp3` in and add its line here.
  * An id with no entry degrades to the fallback glyph at RUNTIME rather than
  * breaking anything, so a missing icon can never take the popover down; a test
  * asserts every preset is mapped, because that graceful degradation is exactly
@@ -43,7 +43,7 @@ const PRESET_ICONS: Record<string, SoundboardIconName> = {
   trombone: 'music-4',
 };
 
-/** 'air-horn' -> 'Air Horn' — a cosmetic display-name guess, not a slug/identity. */
+/** 'air-horn' -> 'Air Horn': a cosmetic display-name guess, not a slug/identity. */
 export function prettifyName(id: string): string {
   const words = id.replace(/[_-]+/g, ' ').trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return 'Sound';

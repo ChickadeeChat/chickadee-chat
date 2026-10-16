@@ -4,7 +4,7 @@ import { whisperRecipients } from '../logic';
 import { broadcast, broadcastSpace, isRoomFeatureOff, rememberRoomChat, rememberSpaceChat, send, spaceConnections, switchOn, type Connection } from '../state';
 
 /**
- * `userId` is stamped from the connection, never read off the wire — the same
+ * `userId` is stamped from the connection, never read off the wire: the same
  * rule as `from`, and the only trustworthy way for a receiver to attribute a
  * message, since session ids are reminted on every reconnect.
  *

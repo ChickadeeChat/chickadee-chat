@@ -2,14 +2,14 @@
 // Extracts the CHANGELOG.md section for the version being built into
 // apps/desktop/release-notes.md, which electron-builder's
 // `releaseInfo.releaseNotesFile` turns into the `releaseNotes` field of
-// latest.yml — what actually reaches an installed app's update prompt.
+// latest.yml: what actually reaches an installed app's update prompt.
 //
 // The section keeps its own `## …` heading so the renderer's parseChangelog()
 // reads it unchanged; don't strip it here.
 //
 // Runs as root package.json's `predist`. It fails rather than writing an empty
 // file: an update prompt with blank notes is exactly the state this exists to
-// end, and the notes are baked into latest.yml at build time — nothing
+// end, and the notes are baked into latest.yml at build time: nothing
 // downstream would ever repair it.
 
 import { readFileSync, writeFileSync } from 'node:fs';

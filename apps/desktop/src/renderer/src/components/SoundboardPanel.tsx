@@ -30,7 +30,7 @@ import { toggleLocalSoundboardMute } from '../lib/personLists';
 
 interface SoundboardPanelProps {
   soundboard: Pick<Soundboard, 'availability' | 'triggerClip' | 'subscribeRests' | 'block' | 'stopAll'>;
-  /** The local user's identity colour — tints their section heading and outlines their tiles. Peers' come off their presence entry. */
+  /** The local user's identity colour: tints their section heading and outlines their tiles. Peers' come off their presence entry. */
   selfAccent: string;
   /** Open the soundboard settings tab in SettingsModal. */
   onOpenSettings?: () => void;
@@ -40,15 +40,15 @@ interface SoundboardPanelProps {
 
 /**
  * The Soundboard side panel: presets (bundled, no sync needed) and then one
- * section per PERSON — you first, then each peer — headed by their name in
+ * section per PERSON (you first, then each peer) headed by their name in
  * their identity colour, holding every clip they currently share (dimmed until
  * this device has synced their bytes).
  *
- * Structurally a sibling of ChatPanel — same shell, same resize handle, same
- * `.panel-region` slot — which is what makes it work unchanged in the compact
+ * Structurally a sibling of ChatPanel: same shell, same resize handle, same
+ * `.panel-region` slot, which is what makes it work unchanged in the compact
  * dock, where a floating popover had nothing to anchor to.
  *
- * The content model is built by lib/soundboardSections.ts rather than inline —
+ * The content model is built by lib/soundboardSections.ts rather than inline:
  * search is then a filter over that model instead of a fourth copy of the tile
  * JSX. The own and peer sections are gated by `customEnabled`, independent of
  * `presetsEnabled`.
@@ -218,7 +218,7 @@ export function SoundboardPanel({
             const collapsed = hideKey !== undefined && hiddenSections.includes(hideKey);
             const grid = sectionGrid(section, display);
             // Search Results is the one section nobody owns, so it is the one
-            // header that doesn't fold — the whole row is the control otherwise,
+            // header that doesn't fold: the whole row is the control otherwise,
             // as in the sidebar's ROOMS/USERS headers.
             // Per SECTION rather than per tile: a spinner on each of 25 tiles is 25
             // animated layers over live video, and the section header is already the

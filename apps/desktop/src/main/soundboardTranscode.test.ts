@@ -6,11 +6,11 @@ const soundboardArgs = buildTranscodeArgs('C:/in/airhorn.wav', 'C:/out/abc123.mp
 const sfxArgs = buildTranscodeArgs('C:/in/beep.wav', 'C:/out/join.mp3', 'sfx');
 
 // Everything except the channel/bitrate pair is deliberately identical between
-// the two profiles — one pipeline, two output targets.
+// the two profiles: one pipeline, two output targets.
 describe.each([
   ['soundboard', soundboardArgs],
   ['sfx', sfxArgs],
-] as const)('buildTranscodeArgs — shared shape (%s)', (_profile, args) => {
+] as const)('buildTranscodeArgs: shared shape (%s)', (_profile, args) => {
   it('trims INPUT-side, before -i, so discarded audio never reaches the filtergraph', () => {
     const tIndex = args.indexOf('-t');
     const iIndex = args.indexOf('-i');
@@ -25,7 +25,7 @@ describe.each([
     expect(args[afIndex + 1]).toMatch(/^dynaudnorm=/);
   });
 
-  it('encodes MP3 (bit-deterministic, unlike Ogg Vorbis — see the module doc comment)', () => {
+  it('encodes MP3 (bit-deterministic, unlike Ogg Vorbis; see the module doc comment)', () => {
     expect(args).toContain('libmp3lame');
   });
 
@@ -36,7 +36,7 @@ describe.each([
 
   // Load-bearing for the soundboard profile specifically: ffmpeg copies input
   // tags by default, which would put the SOURCE file's ID3 inside the
-  // content-hashed output — same audio, different hash, per tagging.
+  // content-hashed output: same audio, different hash, per tagging.
   it('strips source metadata, keeping the hash a function of the audio alone', () => {
     expect(args[args.indexOf('-map_metadata') + 1]).toBe('-1');
   });
@@ -53,13 +53,13 @@ describe.each([
   });
 });
 
-describe('buildTranscodeArgs — soundboard profile', () => {
+describe('buildTranscodeArgs: soundboard profile', () => {
   it('passes the exact input and output paths', () => {
     expect(soundboardArgs[soundboardArgs.indexOf('-i') + 1]).toBe('C:/in/airhorn.wav');
     expect(soundboardArgs.at(-1)).toBe('C:/out/abc123.mp3');
   });
 
-  it('downmixes to mono at 96kbps — clips are cached decoded AND pulled by every peer', () => {
+  it('downmixes to mono at 96kbps: clips are cached decoded AND pulled by every peer', () => {
     expect(soundboardArgs[soundboardArgs.indexOf('-ac') + 1]).toBe('1');
     expect(soundboardArgs[soundboardArgs.indexOf('-b:a') + 1]).toBe('96k');
   });
@@ -69,7 +69,7 @@ describe('buildTranscodeArgs — soundboard profile', () => {
   });
 });
 
-describe('buildTranscodeArgs — sfx profile', () => {
+describe('buildTranscodeArgs: sfx profile', () => {
   it('passes the exact input and output paths', () => {
     expect(sfxArgs[sfxArgs.indexOf('-i') + 1]).toBe('C:/in/beep.wav');
     expect(sfxArgs.at(-1)).toBe('C:/out/join.mp3');
@@ -87,7 +87,7 @@ describe('buildTranscodeArgs — sfx profile', () => {
   });
 });
 
-describe('buildTranscodeArgs — trim profile', () => {
+describe('buildTranscodeArgs: trim profile', () => {
   const trim = (startMs: number, endMs: number, fullMs = 10_000): string[] =>
     buildTranscodeArgs('C:/cache/original.mp3', 'C:/cache/.tmp-cut.mp3', { startMs, endMs, fullMs });
   const filter = (args: string[]): string | null => (args.includes('-af') ? args[args.indexOf('-af') + 1] : null);

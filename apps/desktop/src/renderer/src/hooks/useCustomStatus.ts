@@ -29,8 +29,8 @@ export function useOwnCustomStatus(): {
 }
 
 /**
- * Owns BOTH halves of this client's presence — the enum and the custom status
- * line — because they ride one `status-state` message and must never be sent
+ * Owns BOTH halves of this client's presence: the enum and the custom status
+ * line, because they ride one `status-state` message and must never be sent
  * apart (see protocol.ts). Keeping them in one hook is what makes that
  * structural rather than a convention App.tsx has to remember.
  *
@@ -55,7 +55,7 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): v
   }, [setMirror, selfStatus, customStatus]);
 
   /**
-   * Auto-clear an expired custom status. Purely local — the deadline never goes
+   * Auto-clear an expired custom status. Purely local: the deadline never goes
    * on the wire, so this client is the only one that can act on it.
    *
    * Re-checked on window-focus gain as well as on a timer: `setTimeout` does not

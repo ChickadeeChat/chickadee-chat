@@ -42,7 +42,7 @@ const isOpen = (c: HTMLElement): boolean =>
 
 const titleRow = (c: HTMLElement): HTMLElement => c.querySelector<HTMLElement>('.space-header__title-row')!;
 
-describe('SpaceSwitcher — the menu inside a Space', () => {
+describe('SpaceSwitcher: the menu inside a Space', () => {
   it('leaves the menu shut until the title row is clicked, and names the Space', () => {
     const { container } = render(<SpaceSwitcher {...baseProps} />);
 

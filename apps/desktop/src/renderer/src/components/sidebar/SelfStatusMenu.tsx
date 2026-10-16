@@ -19,7 +19,7 @@ interface SelfStatusMenuProps {
  * The sidebar avatar popover: presence dot plus the custom-status editor.
  *
  * Built on the shared `ChevronMenu` rather than the hand-positioned dropdown it
- * replaced — that one hardcoded `bottom: 50px; left: 12px` against the sidebar
+ * replaced: that one hardcoded `bottom: 50px; left: 12px` against the sidebar
  * and had no Escape handling, neither of which survives a popover this tall.
  */
 export function SelfStatusMenu({

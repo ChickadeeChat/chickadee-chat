@@ -16,14 +16,14 @@ export interface VoiceGroup {
 
 /** '' (empty id) = "System Default": no preference, use the engine's default voice. */
 export const VOICE_GROUPS: VoiceGroup[] = [
-  { id: 'us-female', label: 'US English — Female', lang: 'en-US', gender: 'female' },
-  { id: 'us-male', label: 'US English — Male', lang: 'en-US', gender: 'male' },
-  { id: 'uk-female', label: 'UK English — Female', lang: 'en-GB', gender: 'female' },
-  { id: 'uk-male', label: 'UK English — Male', lang: 'en-GB', gender: 'male' },
-  { id: 'au-female', label: 'Australian English — Female', lang: 'en-AU', gender: 'female' },
-  { id: 'au-male', label: 'Australian English — Male', lang: 'en-AU', gender: 'male' },
-  { id: 'in-female', label: 'Indian English — Female', lang: 'en-IN', gender: 'female' },
-  { id: 'in-male', label: 'Indian English — Male', lang: 'en-IN', gender: 'male' },
+  { id: 'us-female', label: 'US English · Female', lang: 'en-US', gender: 'female' },
+  { id: 'us-male', label: 'US English · Male', lang: 'en-US', gender: 'male' },
+  { id: 'uk-female', label: 'UK English · Female', lang: 'en-GB', gender: 'female' },
+  { id: 'uk-male', label: 'UK English · Male', lang: 'en-GB', gender: 'male' },
+  { id: 'au-female', label: 'Australian English · Female', lang: 'en-AU', gender: 'female' },
+  { id: 'au-male', label: 'Australian English · Male', lang: 'en-AU', gender: 'male' },
+  { id: 'in-female', label: 'Indian English · Female', lang: 'en-IN', gender: 'female' },
+  { id: 'in-male', label: 'Indian English · Male', lang: 'en-IN', gender: 'male' },
 ];
 
 // The API gives us only `name`/`lang`, so infer gender from known voice names across
@@ -61,7 +61,7 @@ function refreshVoices(): void {
 /**
  * Cached voice list. Voices load asynchronously in Chromium (empty on first call), so we
  * attach a `voiceschanged` listener exactly once (it can fire repeatedly; `refreshVoices`
- * is idempotent — it just overwrites the cache) and warm the cache on demand.
+ * is idempotent: it just overwrites the cache) and warm the cache on demand.
  */
 function getVoices(): SpeechSynthesisVoice[] {
   const synth = window.speechSynthesis;

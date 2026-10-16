@@ -46,7 +46,7 @@ describe('computeVideoEncoding', () => {
     expect(computeVideoEncoding('camera', '720p', 'nonsense', 'high').maxFramerate).toBe(30);
   });
 
-  it('prices framerate into the bitrate — 60 fps costs more than 30, sub-linearly', () => {
+  it('prices framerate into the bitrate: 60 fps costs more than 30, sub-linearly', () => {
     // Pricing it at nothing let 60 fps share the 30 fps ceiling, halving the
     // per-frame budget; maintain-resolution then paid it back in dropped frames.
     const at15 = computeVideoEncoding('screen', '1080p', '15', 'high').maxBitrate!;
@@ -150,7 +150,7 @@ describe('applyResolutionDerate', () => {
   });
 
   it('holds camera to a looser floor than screen', () => {
-    const bps = 2_100_000; // 0.034 bpp at 1080p30 — past screen's deadband, inside camera's
+    const bps = 2_100_000; // 0.034 bpp at 1080p30: past screen's deadband, inside camera's
     expect(applyResolutionDerate(enc(bps, 30), 'camera', '1080p').scaleResolutionDownBy)
       .toBeUndefined();
     expect(applyResolutionDerate(enc(bps, 30), 'screen', '1080p').scaleResolutionDownBy)
@@ -234,7 +234,7 @@ describe('computeMeshEncoding', () => {
 });
 
 describe('computeAudioEncoding', () => {
-  it('pins every mic tier — mono, DTX on, explicitly capped', () => {
+  it('pins every mic tier: mono, DTX on, explicitly capped', () => {
     // Every tier states a number: the tier that left this undefined fell back to
     // libwebrtc's 32 kbps default, i.e. below the tier beneath it (measured).
     for (const [tier, bps] of [
@@ -249,7 +249,7 @@ describe('computeAudioEncoding', () => {
     }
   });
 
-  it('is always capped — no tier may fall through to the codec default', () => {
+  it('is always capped; no tier may fall through to the codec default', () => {
     for (const tier of ['high', 'balanced', 'saver'] as const) {
       expect(computeAudioEncoding(tier).maxAverageBitrate).toBeGreaterThan(0);
     }
@@ -264,7 +264,7 @@ describe('computeScreenAudioEncoding', () => {
     expect(enc.maxAverageBitrate).toBeGreaterThan(computeAudioEncoding('high').maxAverageBitrate);
   });
 
-  it('does not vary with the mic tier — it is not a user setting', () => {
+  it('does not vary with the mic tier: it is not a user setting', () => {
     expect(computeScreenAudioEncoding()).toEqual(computeScreenAudioEncoding());
   });
 });

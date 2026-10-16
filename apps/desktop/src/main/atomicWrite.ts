@@ -5,7 +5,7 @@ import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeFileSync } fro
  * Write a sibling temp file, flush it, then rename it over the target.
  *
  * A plain `writeFileSync` truncates the target first, so a crash mid-write
- * leaves a half-written file — and every JSON store here treats an unparseable
+ * leaves a half-written file, and every JSON store here treats an unparseable
  * file as "start over", so a torn write discards ALL of the user's state, not
  * just the change in flight. `rename()` is atomic on NTFS and POSIX alike.
  *
@@ -25,7 +25,7 @@ export function atomicWriteFileSync(path: string, data: string): void {
       try {
         fsyncSync(fd);
       } catch {
-        // Best-effort — see above.
+        // Best-effort: see above.
       }
     } finally {
       closeSync(fd);

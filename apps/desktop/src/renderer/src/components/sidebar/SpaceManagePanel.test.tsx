@@ -42,7 +42,7 @@ const baseProps = {
 const tiles = (c: HTMLElement): HTMLElement[] =>
   Array.from(c.querySelectorAll<HTMLElement>('.space-manage-grid-card'));
 
-describe('SpaceManagePanel — the switcher grid', () => {
+describe('SpaceManagePanel: the switcher grid', () => {
   it('mounts no tiles while the menu is shut, so no banner decodes behind it', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} open={false} />);
     expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
@@ -57,7 +57,7 @@ describe('SpaceManagePanel — the switcher grid', () => {
     expect(panel.hasAttribute('inert')).toBe(false);
   });
 
-  it('leaves the active Space out — the banner above already shows it', () => {
+  it('leaves the active Space out: the banner above already shows it', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} />);
 
     expect(tiles(container).map((t) => t.textContent)).toEqual(['Attic']);
@@ -92,7 +92,7 @@ describe('SpaceManagePanel — the switcher grid', () => {
   });
 
   it('keeps the tiles mounted through the closing animation, not one frame into it', () => {
-    // Dropped on the `open` flag they vanish before the box collapses — the
+    // Dropped on the `open` flag they vanish before the box collapses: the
     // pop this transitionend gate exists to stop.
     const { container, rerender } = render(<SpaceManagePanel {...baseProps} />);
     const panel = container.querySelector('.space-manage-panel')!;
@@ -114,7 +114,7 @@ describe('SpaceManagePanel — the switcher grid', () => {
   });
 });
 
-describe('SpaceManagePanel — out of a Space', () => {
+describe('SpaceManagePanel: out of a Space', () => {
   const noSpace = { ...baseProps, activeSpace: null, otherSpaces: [] };
 
   it('renders Create and Join in the action row when out of a Space', () => {

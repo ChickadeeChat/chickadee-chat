@@ -82,7 +82,7 @@ import { playCue } from './lib/sfx';
 import { overlayDockWidth, overlayReservesEscape, type OpenOverlays } from './lib/overlays';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
-// cold start — each chunk loads the first time the modal opens. Named exports are
+// cold start: each chunk loads the first time the modal opens. Named exports are
 // adapted to the default-export shape React.lazy expects. Render sites are wrapped
 // in <Suspense fallback={null}> (a modal popping in a frame late is imperceptible).
 const ScreenSharePicker = lazy(() =>
@@ -333,7 +333,7 @@ export function App(): React.JSX.Element {
   const { sendFilesTo, browsable: browsableUserIds } = fileTransfers;
   const incomingOffer = fileTransfers.incomingOffer;
 
-  // electron-updater bridge (NSIS-installed builds only — no-op on portable/dev).
+  // electron-updater bridge (NSIS-installed builds only, no-op on portable/dev).
   const appUpdate = useAppUpdate();
 
   // The room's soundboard / reactions are off for everyone.
@@ -368,7 +368,7 @@ export function App(): React.JSX.Element {
   // An overlay needs more width than the compact dock strip. Rather than leave
   // compact mode (which would re-show the room + re-decode video behind the
   // overlay, and persist the exit), temporarily widen the OS window while one is
-  // open — the app stays compact and snaps back to the dock on close.
+  // open: the app stays compact and snaps back to the dock on close.
   const overlayWidth = overlayDockWidth(openOverlays);
   useEffect(() => setOverlayWidth(overlayWidth), [overlayWidth]);
 

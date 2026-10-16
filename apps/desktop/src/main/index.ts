@@ -47,7 +47,7 @@ if (!app.isPackaged) {
 // (ClearType) for text on an opaque uncomposited surface and grayscale for text
 // in a transparent compositor layer, so an opacity transition merely NEXT TO
 // text re-rasterizes it mid-transition and the glyph weight visibly shifts.
-// theme.css's `-webkit-font-smoothing: antialiased` does NOT do this — that
+// theme.css's `-webkit-font-smoothing: antialiased` does NOT do this; that
 // property is macOS-only and a no-op on Windows. Must precede app.whenReady().
 app.commandLine.appendSwitch('disable-lcd-text');
 
@@ -60,7 +60,7 @@ app.commandLine.appendSwitch('disable-lcd-text');
 // can draw them into a canvas untainted), which makes every fetch a CORS
 // request, and a scheme without this privilege refuses those no matter what
 // Access-Control-Allow-Origin the handler returns. An <img> WITHOUT
-// crossOrigin — the composer's attachment chip — keeps working throughout,
+// crossOrigin, the composer's attachment chip, keeps working throughout,
 // which is what makes it read as "only the big image is broken".
 protocol.registerSchemesAsPrivileged([
   {
@@ -117,7 +117,7 @@ function createWindow(): void {
     webPreferences: {
       // Main and preload are built as CommonJS (the package is not
       // "type": "module"), so the preload is index.js. Keeping these in sync
-      // is essential — a wrong extension leaves window.chickadee undefined.
+      // is essential: a wrong extension leaves window.chickadee undefined.
       preload: join(__dirname, '../preload/index.js'),
       // The preload must stay sandbox-safe: contextBridge/ipcRenderer/webFrame
       // and process.argv only. @chickadee/shared is bundled in (pure TS, no node
@@ -141,7 +141,7 @@ function createWindow(): void {
 
   // Minimize, never hide: the Tray is created lazily on the renderer's first
   // set-tray-icon, so a window hidden this early would have nothing to come back
-  // from — minimizing leaves the taskbar button. Applies to EVERY launch (no
+  // from: minimizing leaves the taskbar button. Applies to EVERY launch (no
   // --hidden login-item arg), so boot-launch and a manual launch behave alike.
   const initialReveal = (): void => {
     if (window.isDestroyed()) return;
@@ -165,8 +165,8 @@ function createWindow(): void {
   attachWindowGeometry(window);
 
   // Lets the renderer stop decoding frames nobody can see. Focus/blur is NOT
-  // enough — a window on a 2nd monitor is unfocused but visible and must keep
-  // decoding — and document.hidden doesn't flip on minimize.
+  // enough: a window on a 2nd monitor is unfocused but visible and must keep
+  // decoding, and document.hidden doesn't flip on minimize.
   const sendVisibility = (): void => {
     if (window.isDestroyed()) return;
     const visible = !window.isMinimized() && window.isVisible();
@@ -203,7 +203,7 @@ function createWindow(): void {
   // Scheme-allowlisted because shell.openExternal hands the URL to the OS, which
   // would otherwise launch anything it knows how to handle (file://, smb://,
   // ms-msdt:, ...). Chat linkification means PEER-CONTROLLED URLs reach here, so
-  // this is layer 3 of 3 — lib/chatText.ts only mints http(s) candidates and
+  // this is layer 3 of 3: lib/chatText.ts only mints http(s) candidates and
   // sanitizeExternalUrl re-checks before an <a href> exists. Layer 2 is not
   // redundant: an in-page javascript:/data: href is executed by Chromium in the
   // renderer and never reaches this handler at all.
@@ -212,7 +212,7 @@ function createWindow(): void {
     try {
       protocol = new URL(url).protocol;
     } catch {
-      return { action: 'deny' }; // unparseable — never hand it to the OS
+      return { action: 'deny' }; // unparseable, never hand it to the OS
     }
     if (protocol === 'https:' || protocol === 'http:') {
       void shell.openExternal(url);

@@ -201,7 +201,7 @@ describe('checkClipSlot and stampClipSlot', () => {
 
   // The sender/receiver ordering, the same implication the two rate policies
   // are asserted on: anything the local window lets out, every listener's
-  // shorter window accepts — so a compliant press is never played to an empty
+  // shorter window accepts, so a compliant press is never played to an empty
   // room. Swap the two constants and this fails.
   it('never lets the sender fire a repeat its listeners would drop', () => {
     const sender = new Map<string, number>();
@@ -292,7 +292,7 @@ describe('isTriggerAdvertised', () => {
   });
 
   it('accepts a clip advertised by someone OTHER than the sender', () => {
-    // The cross-peer trigger — the popover's whole purpose. peer-a pressing
+    // The cross-peer trigger: the popover's whole purpose. peer-a pressing
     // peer-b's tile broadcasts hash-3, which peer-a does not own; binding this
     // gate to the sender dropped it on every other client, silently and with
     // no float note. Authority comes from the room, not the presser.
@@ -301,13 +301,13 @@ describe('isTriggerAdvertised', () => {
 
   it("accepts this user's OWN clip fired by a peer", () => {
     // The room roster excludes self, so ownHashes is the only thing that can
-    // authorize it — without it, the same bug one seat over.
+    // authorize it: without it, the same bug one seat over.
     expect(isTriggerAdvertised('own-hash', peers, new Set(['own-hash']))).toBe(true);
   });
 
   it('rejects a hash nobody advertises', () => {
     // The retraction case, still enforced: a clip whose owner set its group
-    // Inactive, or one synced from a third party who has since left — cached
+    // Inactive, or one synced from a third party who has since left: cached
     // locally, but no longer triggerable by anyone.
     expect(isTriggerAdvertised('retracted-hash', peers, noOwn)).toBe(false);
   });
@@ -363,8 +363,8 @@ describe('popover tiles agree with the inbound gate', () => {
   // Each receiver's roster excludes itself (the server snapshots peers before
   // adding the newcomer), which is why ownHashes has to be part of the gate.
   it.each([
-    ['Cara — hears her own clip fired by someone else', [self, dev], new Set([peerHash])],
-    ['Dev — owns nothing, hears both from the roster alone', [self, cara], new Set<string>()],
+    ['Cara: hears her own clip fired by someone else', [self, dev], new Set([peerHash])],
+    ['Dev: owns nothing, hears both from the roster alone', [self, cara], new Set<string>()],
   ])('%s accepts every tile self can press', (_who, roster, ownHashes) => {
     for (const tile of pressable) {
       expect(isTriggerAdvertised(tile.clipId, roster, ownHashes)).toBe(true);
@@ -415,8 +415,8 @@ describe('pending triggers', () => {
     expect(pending.size).toBe(1);
   });
 
-  // Nothing else revisits an entry whose clip never arrives — the possessor may
-  // have left, or never had it — so the write path is the only sweep there is.
+  // Nothing else revisits an entry whose clip never arrives: the possessor may
+  // have left, or never had it, so the write path is the only sweep there is.
   it('prunes only entries past the TTL', () => {
     const pending = new Map<string, PendingTrigger>([
       ['old', { fromPeerId: 'alice', fromUserId: 'user-alice', at: 1_000 }],

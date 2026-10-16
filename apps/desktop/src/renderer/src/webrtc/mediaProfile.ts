@@ -15,7 +15,7 @@ export interface MediaSettings {
   screenFramerate: string;
   videoQuality: VideoQuality;
   audioQuality: AudioQuality;
-  /** Which of our streams holds the room stage, if any — a stage stream is encoded high-quality. */
+  /** Which of our streams holds the room stage, if any: a stage stream is encoded high-quality. */
   stageKind: 'screen' | 'camera' | null;
   /** Peers subscribed to our stage stream; the upload budget is divided between them. */
   stageWatcherCount: number;

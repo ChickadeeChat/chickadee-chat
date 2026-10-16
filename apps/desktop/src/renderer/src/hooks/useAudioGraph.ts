@@ -7,7 +7,7 @@ interface AudioGraphOptions {
   active: boolean;
   /** Output volume 0–2 (default 1, where 2 = 200% boost). */
   volume?: number;
-  /** Auto-level incoming audio (compressor + makeup gain) — a voice-loudness feature. */
+  /** Auto-level incoming audio (compressor + makeup gain): a voice-loudness feature. */
   normalize?: boolean;
 }
 
@@ -15,7 +15,7 @@ interface AudioGraphOptions {
  * Stream-agnostic gain plumbing shared by `usePeerAudioGraph` (voice) and
  * `ScreenView` (screen audio), so gain > 1.0 is possible. Reports whether audio
  * is routed, so the caller knows to mute its own `<video>` and avoid double
- * playback. Touches no DOM — callers own their srcObject binding.
+ * playback. Touches no DOM: callers own their srcObject binding.
  */
 export function useAudioGraph({ stream, active, volume, normalize }: AudioGraphOptions): {
   audioRouted: boolean;

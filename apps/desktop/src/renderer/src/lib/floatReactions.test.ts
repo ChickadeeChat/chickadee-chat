@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_RISE, MIN_RISE, NOTE_GLYPHS, pickNoteGlyph, planFloat, type Rect } from './floatReactions';
 
-/** A 1000x800 shell at the viewport origin — round numbers keep the % math readable. */
+/** A 1000x800 shell at the viewport origin: round numbers keep the % math readable. */
 const SHELL: Rect = { left: 0, top: 0, width: 1000, height: 800 };
 /** The stage, inset by a 200px sidebar. */
 const STAGE: Rect = { left: 200, top: 40, width: 800, height: 760 };
@@ -39,7 +39,7 @@ describe('planFloat', () => {
 
   it('drops the spawn point so the travel always fits inside the shell', () => {
     // The regression this guards: the shell clips, so honouring the rise floor
-    // from a high anchor fired the particle straight out of view — it read as
+    // from a high anchor fired the particle straight out of view: it read as
     // "appeared, sat still, vanished" for anyone whose tile reached the top.
     const ceiling = SHELL.height - 48;
     for (const top of [0, 10, 120, 400, 700]) {
@@ -76,7 +76,7 @@ describe('planFloat', () => {
   it('falls back to the STAGE band, not the shell, when the tile is unmounted', () => {
     // The whole point: an un-anchored particle must not drift over the sidebar.
     // The band is 20%..80% of the STAGE (200..1000), i.e. 360px..840px, which
-    // against the 1000px shell is 36%..84% — the floor is what excludes the
+    // against the 1000px shell is 36%..84%: the floor is what excludes the
     // 200px sidebar.
     for (const spread of [0, 0.25, 0.5, 0.75, 0.999]) {
       const { x } = planFloat(SHELL, null, STAGE, NO_JITTER, spread);

@@ -8,7 +8,7 @@ import { usePositionColors } from './useSoundboardTileSlots';
 export interface SoundboardManifestArgs {
   setMirror: SetMirror;
   enabled: boolean;
-  /** Custom clips specifically — off stops syncing them out and stops adding new ones, without deleting what's already local. */
+  /** Custom clips specifically: off stops syncing them out and stops adding new ones, without deleting what's already local. */
   customEnabled: boolean;
 }
 
@@ -28,7 +28,7 @@ export function useSoundboardManifest({
   // Advertised in place of each clip's own colour, so peers see the pad layout too.
   const positionColors = usePositionColors();
 
-  // Disabled (either flag) yields an EMPTY manifest — an explicit retraction to
+  // Disabled (either flag) yields an EMPTY manifest: an explicit retraction to
   // already-connected peers, not just a locally-hidden button. Only
   // SHARED-group clips are ever advertised, regardless of flags.
   const meta = useMemo<SoundboardClipMeta[]>(

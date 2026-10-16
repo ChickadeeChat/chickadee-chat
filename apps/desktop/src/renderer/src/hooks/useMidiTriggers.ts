@@ -29,12 +29,12 @@ function bindLearnedNote(id: string, note: number): void {
  * bound.
  *
  * ONE note -> id map covers every binding family. This used to take a set of
- * props per family — positions, groups, the soundboard panel — which meant each
+ * props per family (positions, groups, the soundboard panel) which meant each
  * new kind of binding cost four more props, four more refs and another arm in an
  * ordered `if` chain. Resolving to an id means a new binding kind costs nothing
  * in the message handler at all.
  *
- * Requires 'midiSysex' in main's GRANTED_PERMISSIONS — Chromium asks for that
+ * Requires 'midiSysex' in main's GRANTED_PERMISSIONS: Chromium asks for that
  * string even at { sysex: false }. The handler is deny-by-default, so without it
  * requestMIDIAccess rejects and the feature silently never works.
  */
@@ -72,7 +72,7 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
   }, [groups]);
 
   // Live refs so the message handler never needs re-attaching when a binding
-  // changes — re-attaching on every keystroke in Settings would drop pad
+  // changes: re-attaching on every keystroke in Settings would drop pad
   // presses mid-edit. The learn target is read from its store as each message lands.
   const bindingsRef = useRef(bindings);
   bindingsRef.current = bindings;

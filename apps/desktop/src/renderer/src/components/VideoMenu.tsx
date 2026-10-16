@@ -58,7 +58,7 @@ export function VideoMenu({
   // What a given Quality would actually send at the current resolution/framerate,
   // judged at ONE watcher (the same rule as the Settings notice). Carrying it in
   // each option's label puts the trade in front of the choice being made, and
-  // CustomSelect renders the selected label on the closed trigger — so it states
+  // CustomSelect renders the selected label on the closed trigger, so it states
   // permanently what a separate warning line only said once something was wrong.
   const sentAt = (quality: VideoQuality, budgetMbps: number): string =>
     resolutionLabel(
@@ -127,13 +127,13 @@ export function VideoMenu({
           options={[
             ...QUALITY_PRESETS.map((p) => ({
               value: p.id,
-              label: `${p.short} (${p.uploadBudgetMbps} Mbps) — ${sentAt(p.videoQuality, p.uploadBudgetMbps)}`,
+              label: `${p.short} (${p.uploadBudgetMbps} Mbps) · ${sentAt(p.videoQuality, p.uploadBudgetMbps)}`,
             })),
             ...(presetId === CUSTOM_PRESET_ID
               ? [
                   {
                     value: CUSTOM_PRESET_ID,
-                    label: `Custom${uploadBudgetMbps > 0 ? ` (${uploadBudgetMbps} Mbps)` : ''} — ${sentAt(videoQuality, uploadBudgetMbps)}`,
+                    label: `Custom${uploadBudgetMbps > 0 ? ` (${uploadBudgetMbps} Mbps)` : ''} · ${sentAt(videoQuality, uploadBudgetMbps)}`,
                   },
                 ]
               : []),

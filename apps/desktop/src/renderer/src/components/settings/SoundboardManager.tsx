@@ -115,7 +115,7 @@ export function SoundboardManager({
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null);
   /**
    * Which appearance picker is open, or null for closed. A union rather than
-   * separate nullable states so "one picker at a time" holds by construction —
+   * separate nullable states so "one picker at a time" holds by construction:
    * the same shape `DragStart` uses just below.
    */
   const [appearanceEdit, setAppearanceEdit] = useState<
@@ -274,7 +274,7 @@ export function SoundboardManager({
             </div>
 
             {/* Deleting every group is allowed, so this is a state the user
-                can reach deliberately — say what to do rather than leaving an
+                can reach deliberately: say what to do rather than leaving an
                 empty list. */}
             {groups.length === 0 && (
               <p className="soundboard-manager__empty-hint">
@@ -310,7 +310,7 @@ export function SoundboardManager({
 
       {dragStart && <DragGhost x={dragStart.x} y={dragStart.y} />}
 
-      {/* Menus and overlays render HERE — siblings of the whole group list —
+      {/* Menus and overlays render HERE, siblings of the whole group list,
           and not inside a row, so no ancestor carries a `data-soundboard-*`
           attribute and the drag's elementFromPoint hit-test can never resolve
           one as a drop target. A backdrop also covers every grip while open. */}

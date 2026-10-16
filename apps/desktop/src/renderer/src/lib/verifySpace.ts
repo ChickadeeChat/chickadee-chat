@@ -10,7 +10,7 @@ const VERIFY_TIMEOUT_MS = 8_000;
  * All of them, not just the primary: during a signaling outage a group fails
  * over to a backup, so a Space joined by invite code may only exist there. Any
  * endpoint reporting it wins; 'not-found' means at least one server answered
- * and none of them had it; 'unreachable' means none answered at all — which is
+ * and none of them had it; 'unreachable' means none answered at all, which is
  * the distinction that decides whether the user sees "no such Space" or "can't
  * reach the server".
  *
@@ -33,7 +33,7 @@ export async function verifySpace(
 }
 
 /**
- * Non-mutating Space existence probe over a throwaway socket — deliberately
+ * Non-mutating Space existence probe over a throwaway socket: deliberately
  * independent of useSignaling's persistent connection (its own WebSocket, never
  * socketRef) so probing can't disturb an active call. Resolves
  * 'exists'/'not-found' from the server's `space-status` reply, or 'unreachable'

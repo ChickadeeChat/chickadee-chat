@@ -11,7 +11,7 @@ import { MAX_FILE_REASON_LEN, clampString } from '@chickadee/shared';
 export const CHUNK_BYTES = 64 * 1024;
 /** Sender stops slicing while dc.bufferedAmount is at/above this. */
 export const SEND_HIGH_WATER = 8 * 1024 * 1024;
-/** dc.bufferedAmountLowThreshold — resume slicing once buffered falls to this. */
+/** dc.bufferedAmountLowThreshold: resume slicing once buffered falls to this. */
 export const SEND_LOW_WATER = 1 * 1024 * 1024;
 /** Receiver asks the sender to pause once this much is queued for disk. */
 export const RECV_QUEUE_HIGH = 16 * 1024 * 1024;
@@ -52,7 +52,7 @@ export function isTerminalStatus(status: TransferStatus): boolean {
 
 /**
  * JSON control messages exchanged as DataChannel string frames (binary frames =
- * payload chunks). `done`/`ack-done` delimit ONE payload, not the whole link —
+ * payload chunks). `done`/`ack-done` delimit ONE payload, not the whole link:
  * a link carrying N payloads exchanges N of each. `skip` is sender-to-receiver
  * only: a payload the sender cannot produce is skipped so the untried remainder
  * still runs, where a receive-side failure stays link-fatal (a full disk or a
@@ -162,7 +162,7 @@ export function updateRate(prev: RateSample | null, bytes: number, ts: number): 
 
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 
-/** "512 B", "12.4 MB", "2.1 GB" — one decimal below 100, whole numbers above. */
+/** "512 B", "12.4 MB", "2.1 GB": one decimal below 100, whole numbers above. */
 export function formatBytes(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '0 B';
   let value = n;
@@ -183,7 +183,7 @@ export function formatRate(bps: number): string {
 
 /**
  * Card auto-dismiss delay per terminal status (0 = keep until manually
- * dismissed — used for non-terminal statuses). Completed receives linger so
+ * dismissed: used for non-terminal statuses). Completed receives linger so
  * "Show in folder" stays reachable; completed sends get a short confirmation.
  */
 export function dismissDelayMs(status: TransferStatus, direction: 'send' | 'receive'): number {

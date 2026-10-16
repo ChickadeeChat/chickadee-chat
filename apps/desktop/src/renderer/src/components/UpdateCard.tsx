@@ -12,7 +12,7 @@ interface UpdateCardProps extends AppUpdateState {
 /**
  * Floating card mirroring TransferTray's visual language, but a single card:
  * an update never downloads without the user clicking Download here first.
- * Renders nothing outside the available/downloading/downloaded states — the
+ * Renders nothing outside the available/downloading/downloaded states: the
  * silent background check (idle/checking/not-available/error) stays invisible.
  */
 export function UpdateCard({

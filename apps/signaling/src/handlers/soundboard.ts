@@ -6,7 +6,7 @@ import { broadcast, isRoomFeatureOff, soundboardMutes, type Connection } from '.
 /**
  * Gate order is deliberate: the room's switch and the per-user mute are cheap
  * lookups and the broadest, so they answer first. The rate window runs LAST so it only ever
- * charges a trigger that would otherwise have been relayed — charged earlier, a
+ * charges a trigger that would otherwise have been relayed: charged earlier, a
  * muted user could exhaust their own budget against nothing.
  */
 export function handleSoundboardTrigger(conn: Connection, source: SoundboardTriggerSource, clipId: string): void {

@@ -20,7 +20,7 @@ export const USER_COLORS = [
 
 /** The UI accent baked into theme.css as `--orange`. Must stay equal to it:
  *  matching this value is how the accent effect knows to drop its overrides
- *  and let the stylesheet's own token stand. Lowercase — call sites compare. */
+ *  and let the stylesheet's own token stand. Lowercase: call sites compare. */
 export const DEFAULT_UI_ACCENT = '#d9480f';
 
 /** The UI-accent pickers' swatches: Deep Amber first, then the palette. */

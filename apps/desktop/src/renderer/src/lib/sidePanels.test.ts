@@ -391,7 +391,7 @@ describe('resolveRoomDivider', () => {
   });
 
   // Shrinking hands width BACK to the room, so a room already at its floor must
-  // not block it — only growth is bounded by headroom.
+  // not block it; only growth is bounded by headroom.
   it('can still shrink when the room is at its floor', () => {
     expect(resolveRoomDivider({ ...BASE, roomWidth: MIN_ROOM_WIDTH, deltaPx: -50 })).toBe(230);
   });

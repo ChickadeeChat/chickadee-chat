@@ -179,7 +179,7 @@ describe('evaluateIdentityClaim', () => {
     expect(evaluateIdentityClaim({ stored: TOKEN, presented: TOKEN })).toEqual({ verdict: 'ok' });
   });
 
-  it('denies a different token for a bound userId — the impersonation case', () => {
+  it('denies a different token for a bound userId: the impersonation case', () => {
     expect(evaluateIdentityClaim({ stored: TOKEN, presented: OTHER })).toEqual({ verdict: 'deny' });
   });
 
@@ -215,7 +215,7 @@ describe('planLruEvictions', () => {
 
   it('skips non-evictable keys and keeps walking down the list', () => {
     // A Space occupied for days receives no new joins, so it drifts to the
-    // oldest end while very much alive — it must be passed over, not dropped.
+    // oldest end while very much alive: it must be passed over, not dropped.
     const live = new Set(['a', 'b']);
     expect(planLruEvictions(['a', 'b', 'c', 'd'], 4, 2, (k) => !live.has(k))).toEqual(['c', 'd']);
   });
@@ -236,7 +236,7 @@ describe('resolveClientIp', () => {
     expect(resolveClientIp(undefined, '203.0.113.7')).toBe('203.0.113.7');
   });
 
-  it('takes the LAST forwarded hop — the only one the proxy vouches for', () => {
+  it('takes the LAST forwarded hop: the only one the proxy vouches for', () => {
     // A client that forges its own x-forwarded-for only pollutes earlier
     // entries; the proxy appends what it actually observed.
     expect(resolveClientIp('198.51.100.9, 203.0.113.7', '10.0.0.1')).toBe('203.0.113.7');
@@ -265,7 +265,7 @@ describe('evaluateSpaceCapacity', () => {
     expect(evaluateSpaceCapacity({ memberCount: 8, alreadyMember: false, cap: 8 })).toBe('space-full');
   });
 
-  it('always readmits an existing member at cap — the reconnect-vs-ghost race', () => {
+  it('always readmits an existing member at cap: the reconnect-vs-ghost race', () => {
     // A reconnecting member still occupies a slot via their half-open ghost, so
     // counting them against the cap would lock them out of their own Space.
     expect(evaluateSpaceCapacity({ memberCount: 8, alreadyMember: true, cap: 8 })).toBe('ok');

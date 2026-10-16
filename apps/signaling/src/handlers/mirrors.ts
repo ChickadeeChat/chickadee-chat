@@ -11,7 +11,7 @@ type MirrorMessage = Extract<ClientMessage, { type: PeerMirrorType }>;
  */
 export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
   // PEER_MIRRORS is keyed by message type, so TypeScript can't correlate the
-  // narrowed `msg` with the entry it selects — hence the two casts here.
+  // narrowed `msg` with the entry it selects: hence the two casts here.
   const spec = PEER_MIRRORS[msg.type];
   Object.assign(conn.peer, (spec.patch as (p: MirrorMessage) => Partial<Peer>)(msg));
 

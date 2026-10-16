@@ -65,7 +65,7 @@ export function ConnectionTab(): React.JSX.Element {
   const [copied, setCopied] = useState<string | null>(null);
 
   // The server lives in the main process and outlives this modal, so its state
-  // is read on open rather than assumed — reopening Settings, or a reload,
+  // is read on open rather than assumed: reopening Settings, or a reload,
   // must show hosting that is actually still running.
   useEffect(() => {
     let cancelled = false;

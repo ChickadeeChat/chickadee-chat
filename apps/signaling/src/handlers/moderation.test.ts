@@ -51,7 +51,7 @@ describe('authority is enforced at the call sites, not just in canModerate', () 
     expect(spaceOwners.get(SPACE)).toBeUndefined();
   });
 
-  /** Silent no-op on deny is deliberate — a deterrent, not a security boundary. */
+  /** Silent no-op on deny is deliberate: a deterrent, not a security boundary. */
   it('a denied command answers nothing at all', () => {
     const plain = member('a');
     member('b');

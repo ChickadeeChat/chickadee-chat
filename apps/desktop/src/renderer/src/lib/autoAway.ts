@@ -8,8 +8,8 @@ export interface AwayDecision {
 
 /**
  * Auto-away only ever moves 'online' → 'away', and only ever restores what it
- * set. 'dnd' is an explicit intent and is never touched — the bug every chat
- * app has shipped once — and an Away the user chose by hand is never "restored"
+ * set. 'dnd' is an explicit intent and is never touched: the bug every chat
+ * app has shipped once, and an Away the user chose by hand is never "restored"
  * to Online on the next keypress either. Null means leave the status alone.
  */
 export function decideAwayStatus(p: {

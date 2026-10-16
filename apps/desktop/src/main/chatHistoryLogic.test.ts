@@ -222,7 +222,7 @@ describe('pruneStore byte budget', () => {
     const pruned = pruneStore(store);
     expect(pruned.rooms.recent).toBeDefined();
     expect(pruned.rooms.old).toBeUndefined();
-    // Whole rooms only — a surviving room is never truncated to fit.
+    // Whole rooms only: a surviving room is never truncated to fit.
     expect(pruned.rooms.recent).toHaveLength(200);
   });
 

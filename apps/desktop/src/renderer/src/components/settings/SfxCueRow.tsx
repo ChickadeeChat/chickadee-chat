@@ -9,7 +9,7 @@ import type { ROWS } from './settingsRows';
 
 /**
  * A ToggleRow for one customizable SFX cue group, with "Choose file" /
- * "Preview" / "Reset" icon buttons before the toggle —
+ * "Preview" / "Reset" icon buttons before the toggle:
  * Preview/Reset only appear once a custom sound is set for this slot. The
  * row's id is the group's toggle, and the slot follows from it.
  */

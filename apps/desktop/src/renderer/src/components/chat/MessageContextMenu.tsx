@@ -7,7 +7,7 @@ export interface MessageMenuTarget {
   msg: ChatMessage;
   x: number;
   y: number;
-  /** The link that was right-clicked, if any — enables "Copy link". */
+  /** The link that was right-clicked, if any: enables "Copy link". */
   linkHref: string | null;
 }
 
@@ -26,7 +26,7 @@ interface MessageContextMenuProps {
 
 /**
  * Right-click menu on a chat message. Built on the shared `ContextMenu`, so it
- * clamps into the viewport — which matters more here than anywhere else, since
+ * clamps into the viewport, which matters more here than anywhere else, since
  * the newest messages sit at the panel's bottom edge and that's exactly where
  * a right-click lands.
  */
@@ -81,7 +81,7 @@ export function MessageContextMenu({
         {msg.self && (
           <button
             className="menu-item menu-item--danger"
-            // "for me" is not hedging — there is no delete-for-everyone in this
+            // "for me" is not hedging: there is no delete-for-everyone in this
             // protocol, and a bare "Delete" would imply one.
             title="Removes it from your view only; other people keep their copy."
             onClick={act(() => onDelete(msg))}

@@ -3,7 +3,7 @@ import { MAX_CHAT_IMAGE_FETCH_HASHES, type ChatImageMime } from '@chickadee/shar
 /** Pure decisions and numbers for the chat image pull; the pull module (webrtc/pull.ts) runs it. */
 
 /**
- * One sender's simultaneous send links, across EVERY requester at once — not per
+ * One sender's simultaneous send links, across EVERY requester at once, not per
  * fetch-request, which multiplied by the room: a posted image reaches all peers
  * in the same instant, so their debounces expire together and the poster opened
  * a link per peer. Half the soundboard's, because an image is up to 8x a clip.
@@ -20,7 +20,7 @@ export const CHAT_IMAGE_REQUEST_CONCURRENCY = 2;
 /**
  * Per-SESSION cap on images pulled from one sender, keyed on the stable userId
  * so a reconnect can't reset it. 8 peers x this x MAX_CHAT_IMAGE_BYTES is
- * MAX_CHAT_IMAGE_CACHE_BYTES — the disk cap and this are one bound, twice.
+ * MAX_CHAT_IMAGE_CACHE_BYTES: the disk cap and this are one bound, twice.
  */
 export const MAX_CHAT_IMAGE_FETCHES_PER_PEER = 64;
 /** Images arrive one message at a time; this coalesces a burst into one request. */
@@ -32,14 +32,14 @@ export interface PendingImage {
   hash: string;
   mime: ChatImageMime;
   sizeBytes: number;
-  /** The sender — the ONLY peer authorized to serve this image (see useChatImages). */
+  /** The sender: the ONLY peer authorized to serve this image (see useChatImages). */
   fromUserId: string;
 }
 
 export interface PlannedImageFetch {
-  /** Session id — what the request is addressed to. */
+  /** Session id, what the request is addressed to. */
   toPeerId: string;
-  /** Stable identity of the same peer — what the caller charges the budget against. */
+  /** Stable identity of the same peer, what the caller charges the budget against. */
   toUserId: string;
   images: PendingImage[];
 }
@@ -57,8 +57,8 @@ export interface ImageFetchPlan {
 
 /**
  * Group what is missing by its sender. Unlike the soundboard there is no
- * possessor choice to make — a chat image can only come from the person who
- * posted it — so a sender who has left, or who is over budget, yields
+ * possessor choice to make: a chat image can only come from the person who
+ * posted it, so a sender who has left, or who is over budget, yields
  * `unreachable` rather than a different candidate.
  */
 export function planChatImageFetches(

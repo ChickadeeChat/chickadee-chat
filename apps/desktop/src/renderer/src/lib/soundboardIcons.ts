@@ -327,7 +327,7 @@ import {
 import { SOUNDBOARD_ICON_NAME_SET, type SoundboardIconName } from '@chickadee/shared';
 
 /**
- * The COMPONENT half of the soundboard icon allowlist — see
+ * The COMPONENT half of the soundboard icon allowlist: see
  * `@chickadee/shared`'s soundboardIcons.ts for the name half and why the two
  * are split (shared is consumed by the Bun signaling server and can never
  * import React).
@@ -335,7 +335,7 @@ import { SOUNDBOARD_ICON_NAME_SET, type SoundboardIconName } from '@chickadee/sh
  * The explicit `Record<SoundboardIconName, LucideIcon>` annotation is the
  * anti-drift guard: TS errors on a MISSING key (Record demands every union
  * member) and on an UNKNOWN one (excess property). Do not weaken it to
- * `satisfies` and do not let it be inferred — `npm run typecheck` is what
+ * `satisfies` and do not let it be inferred: `npm run typecheck` is what
  * keeps this map and the shared name list in step.
  *
  * Static named imports rather than lucide's `DynamicIcon`: these tree-shake to
@@ -682,7 +682,7 @@ export const SOUNDBOARD_ICONS: Record<SoundboardIconName, LucideIcon> = {
 
 /**
  * Shown for a clip with no icon, and for one naming an icon this build doesn't
- * know. Deliberately NOT in the allowlist, so it can never be picked — that
+ * know. Deliberately NOT in the allowlist, so it can never be picked: that
  * keeps "no icon" visually indistinct from the fallback without letting a user
  * choose a glyph that would then read as "unset" in the manager.
  */

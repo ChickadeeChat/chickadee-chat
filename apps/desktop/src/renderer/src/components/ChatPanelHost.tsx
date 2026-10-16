@@ -81,7 +81,7 @@ export function ChatPanelHost({
   }, [chatIdentityKey, userId, self.name, self.color, self.avatarUrl, ownerUserId, moderatorUserId, selfRole]);
 
   // Names for @-mention autocomplete: who is online on the channel shown. Self is
-  // excluded — you can't ping yourself. A string key, so the array keeps its
+  // excluded: you can't ping yourself. A string key, so the array keeps its
   // identity until the names change.
   const chatMemberNamesKey = useMemo(
     () =>

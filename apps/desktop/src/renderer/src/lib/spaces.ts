@@ -25,7 +25,7 @@ export function claimOwnership(spaceId: string): void {
 }
 
 // Removal is local-only either way (the server is in-memory and other
-// members' persisted lists resurrect the Space) — confirmation happens
+// members' persisted lists resurrect the Space): confirmation happens
 // in Space Settings or the Space menu before this is ever called.
 //
 // Leaving the active Space lands in the no-Space state even when others

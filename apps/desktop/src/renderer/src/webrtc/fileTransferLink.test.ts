@@ -25,7 +25,7 @@ async function flush(): Promise<void> {
 }
 
 /**
- * Single payload — the file-transfer shape, and the regression guard for it: a
+ * Single payload, the file-transfer shape, and the regression guard for it: a
  * sequence of one must stay byte-identical on the wire to what this sent before
  * sequences existed.
  */
@@ -79,7 +79,7 @@ function makeReceiveLink(sizes: number[]) {
   return { link, cb, pc, dc, writes, finished };
 }
 
-describe('createSendLink — control frames', () => {
+describe('createSendLink: control frames', () => {
   /**
    * The documented invariant: the sender's last send() only proves local
    * buffering, so a transfer completes on the receiver's ack, never before.
@@ -103,7 +103,7 @@ describe('createSendLink — control frames', () => {
     expect(cb.onError).toHaveBeenCalledWith('disk full');
   });
 
-  it('settles once — a cancel after an error does not fire a second callback', () => {
+  it('settles once: a cancel after an error does not fire a second callback', () => {
     const { cb, dc } = makeSendLink();
     dc.deliverControl({ t: 'error', reason: 'disk full' });
     dc.deliverControl({ t: 'cancel' });
@@ -126,7 +126,7 @@ describe('createSendLink — control frames', () => {
   });
 });
 
-describe('createSendLink — connection state', () => {
+describe('createSendLink: connection state', () => {
   it('fails immediately when the connection fails', () => {
     const { cb, pc } = makeSendLink();
     pc.setConnectionState('failed');
@@ -165,7 +165,7 @@ describe('createSendLink — connection state', () => {
   });
 });
 
-describe('createSendLink — flow control', () => {
+describe('createSendLink: flow control', () => {
   it('arms the low-water threshold so the SCTP buffer can wake the pump', () => {
     const { dc } = makeSendLink();
     expect(dc.bufferedAmountLowThreshold).toBeGreaterThan(0);
@@ -179,7 +179,7 @@ describe('createSendLink — flow control', () => {
     expect(dc.controls()).toContainEqual(expect.objectContaining({ t: 'cancel' }));
   });
 
-  it('a control send that throws is swallowed — the peer state watch is the ground truth', () => {
+  it('a control send that throws is swallowed: the peer state watch is the ground truth', () => {
     const { link, dc } = makeSendLink();
     dc.readyState = 'open';
     dc.throwOnSend = new Error('channel gone');
@@ -194,7 +194,7 @@ describe('createSendLink — flow control', () => {
   });
 });
 
-describe('createSendLink — teardown', () => {
+describe('createSendLink: teardown', () => {
   it('close() closes the peer connection', () => {
     const { link, pc } = makeSendLink();
     link.close();
@@ -212,10 +212,10 @@ describe('createSendLink — teardown', () => {
 
 /**
  * A link carries a SEQUENCE. The soundboard pulls up to 32 clips down one
- * connection, where it used to open one per clip — in a full room that was
+ * connection, where it used to open one per clip: in a full room that was
  * 7 requesters x 25 clips of RTCPeerConnection churn on the possessor.
  */
-describe('createSendLink — payload sequence', () => {
+describe('createSendLink: payload sequence', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -274,7 +274,7 @@ describe('createSendLink — payload sequence', () => {
 
   /**
    * The pump PARKS awaiting ack-done, and every fatal path reaches it only
-   * through onError — so without a wake there it would stay suspended forever.
+   * through onError, so without a wake there it would stay suspended forever.
    */
   it('wakes the parked pump when the connection fails mid-sequence', async () => {
     const { cb, pc, dc } = makeMultiSendLink([8, 8]);
@@ -289,7 +289,7 @@ describe('createSendLink — payload sequence', () => {
   });
 });
 
-describe('createReceiveLink — payload sequence', () => {
+describe('createReceiveLink: payload sequence', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -329,7 +329,7 @@ describe('createReceiveLink — payload sequence', () => {
 
   /**
    * The connection stays up while a sender goes quiet between payloads, so
-   * nothing else would notice. Armed only in that gap — a general "no frames"
+   * nothing else would notice. Armed only in that gap: a general "no frames"
    * watchdog would false-fire the moment WE sent a pause.
    */
   it('gives up when the sender goes quiet between payloads', async () => {
@@ -365,7 +365,7 @@ describe('createReceiveLink — payload sequence', () => {
   });
 });
 
-describe('createSendLink — upload throttle', () => {
+describe('createSendLink: upload throttle', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -501,7 +501,7 @@ describe("the receiver's rate limit", () => {
   });
 });
 
-describe('createSendLink — a payload read on demand', () => {
+describe('createSendLink: a payload read on demand', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -564,7 +564,7 @@ describe('createSendLink — a payload read on demand', () => {
   });
 });
 
-describe('createReceiveLink — a bounded payload', () => {
+describe('createReceiveLink: a bounded payload', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 

@@ -50,7 +50,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
 
   const tabs: NavTab<SpaceTabId>[] = [
     { id: 'general', label: TAB_LABELS.general, icon: Sliders },
-    // Every control on it is owner-gated, so a non-owner gets no tab at all —
+    // Every control on it is owner-gated, so a non-owner gets no tab at all:
     // the same rule UserContextMenu follows for unauthorized moderation items.
     ...(isOwner ? [{ id: 'moderation' as const, label: TAB_LABELS.moderation, icon: Shield }] : []),
     { id: 'connection', label: TAB_LABELS.connection, icon: Wifi },

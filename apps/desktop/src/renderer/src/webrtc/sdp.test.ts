@@ -4,7 +4,7 @@ import { tuneOpusSdp } from './sdp';
 describe('tuneOpusSdp', () => {
   const base = ['v=0', 'a=rtpmap:111 opus/48000/2', 'a=fmtp:111 minptime=10;useinbandfec=1'].join('\r\n');
 
-  /** The fmtp params for the Nth Opus line, as a set — substring matching is unsafe
+  /** The fmtp params for the Nth Opus line, as a set: substring matching is unsafe
    *  here because `stereo=1` is a substring of `sprop-stereo=1`. */
   const fmtpParams = (sdp: string, nth = 0): string[] => {
     const lines = sdp.split('\r\n').filter((l) => l.startsWith('a=fmtp:'));
@@ -51,7 +51,7 @@ describe('tuneOpusSdp', () => {
     expect(params).not.toContain('usedtx=1');
   });
 
-  it('is idempotent — re-tuning the same options changes nothing', () => {
+  it('is idempotent: re-tuning the same options changes nothing', () => {
     const opts = { mic: { maxAverageBitrate: 48000, stereo: false } };
     const once = tuneOpusSdp(base, opts);
     expect(tuneOpusSdp(once, opts)).toBe(once);
@@ -101,7 +101,7 @@ describe('tuneOpusSdp', () => {
   });
 });
 
-describe('tuneOpusSdp — the mic / screen-audio m-line split', () => {
+describe('tuneOpusSdp: the mic / screen-audio m-line split', () => {
   // Two audio m-lines in peerLink's own order: the mic sender is added at link
   // construction, a screen-audio sender only once a share starts.
   const twoLines = [

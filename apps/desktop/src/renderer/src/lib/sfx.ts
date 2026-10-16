@@ -48,7 +48,7 @@ interface Tone {
   /**
    * Fade-in length (s) before the decay begins; defaults to 0 (instant attack).
    * An instant attack on a loud, high-register tone clicks audibly, so the bell
-   * layers of the presence cues soften it — every other recipe omits this.
+   * layers of the presence cues soften it: every other recipe omits this.
    */
   attack?: number;
   /** Envelope length (s): peak → silence, then the oscillator stops. */
@@ -59,12 +59,12 @@ interface Tone {
 
 /**
  * The synth recipe per cue. Values are exact translations of the original
- * hand-rolled oscillators — tweak sounds here, not in playTone.
+ * hand-rolled oscillators: tweak sounds here, not in playTone.
  */
 const RECIPES: Record<SfxType, Tone[]> = {
   // A layered bell rising a perfect fifth, A5 → E6, each note shadowed by a
   // quiet triangle harmonic for shimmer. Deliberately the only cue that layers
-  // oscillators, the only one above 1200 Hz, and the longest (~530 ms) — missing
+  // oscillators, the only one above 1200 Hz, and the longest (~530 ms): missing
   // someone's arrival was the whole reason presence events got reworked, and
   // three axes of contrast are what make it stand out from the other 23 cues.
   join: [
@@ -81,14 +81,14 @@ const RECIPES: Record<SfxType, Tone[]> = {
     { freq: 659.25, rampTo: 493.88, rampTime: 0.28, attack: 0.01, duration: 0.34, peak: 0.22 },
     { type: 'triangle', freq: 987.77, attack: 0.01, duration: 0.12, peak: 0.05 },
   ],
-  // Warm ambient chime — soft ascending triad with gentle attack and subtle shimmer.
+  // Warm ambient chime: soft ascending triad with gentle attack and subtle shimmer.
   'space-join': [
     { freq: 349.23, attack: 0.02, duration: 0.35, peak: 0.25 },
     { freq: 440, at: 0.08, attack: 0.02, duration: 0.4, peak: 0.28 },
     { freq: 523.25, at: 0.16, attack: 0.02, duration: 0.5, peak: 0.3 },
     { type: 'triangle', freq: 1046.5, at: 0.16, attack: 0.02, duration: 0.35, peak: 0.06 },
   ],
-  // Smooth warm descending resolution — calming mid-register chord descent.
+  // Smooth warm descending resolution: calming mid-register chord descent.
   'space-leave': [
     { freq: 523.25, rampTo: 440, rampTime: 0.2, attack: 0.02, duration: 0.35, peak: 0.25 },
     { freq: 349.23, at: 0.1, rampTo: 261.63, rampTime: 0.25, attack: 0.02, duration: 0.4, peak: 0.25 },
@@ -98,7 +98,7 @@ const RECIPES: Record<SfxType, Tone[]> = {
   mute: [{ freq: 400, rampTo: 150, duration: 0.08, peak: 0.5 }],
   // Very short ascending chirp.
   unmute: [{ freq: 300, rampTo: 800, duration: 0.08, peak: 0.5 }],
-  // Two quick muted "thunks" (triangle, low) — distinct from the self
+  // Two quick muted "thunks" (triangle, low): distinct from the self
   // mute/unmute sine chirps so muting someone else sounds different.
   'mute-other': [
     { type: 'triangle', freq: 330, duration: 0.06, peak: 0.45 },
@@ -122,72 +122,72 @@ const RECIPES: Record<SfxType, Tone[]> = {
     { freq: 150, rampTo: 450, duration: 0.12, peak: 0.4 },
     { freq: 200, rampTo: 600, at: 0.05, duration: 0.15, peak: 0.4 },
   ],
-  // Subtle quick ascending tick — shorter and quieter than unmute.
+  // Subtle quick ascending tick: shorter and quieter than unmute.
   'transmit-open': [{ freq: 500, rampTo: 650, duration: 0.04, peak: 0.3 }],
-  // Subtle quick descending tick — shorter and quieter than mute.
+  // Subtle quick descending tick: shorter and quieter than mute.
   'transmit-close': [{ freq: 650, rampTo: 500, duration: 0.04, peak: 0.3 }],
-  // Very short low blip — distinct from mute's click, signals "that key did nothing".
+  // Very short low blip: distinct from mute's click, signals "that key did nothing".
   'ptt-blocked': [{ type: 'square', freq: 180, duration: 0.05, peak: 0.3 }],
-  // Harsh descending two-tone buzzer (sawtooth) — kicked/banned from a room or Space.
+  // Harsh descending two-tone buzzer (sawtooth): kicked/banned from a room or Space.
   kicked: [
     { type: 'sawtooth', freq: 220, duration: 0.12, peak: 0.4 },
     { type: 'sawtooth', freq: 160, at: 0.13, duration: 0.22, peak: 0.4 },
   ],
-  // Heavy descending thunk (triangle) — a room or the Space just got locked.
+  // Heavy descending thunk (triangle): a room or the Space just got locked.
   locked: [{ type: 'triangle', freq: 300, rampTo: 140, duration: 0.14, peak: 0.4 }],
-  // Its ascending mirror — unlocked.
+  // Its ascending mirror: unlocked.
   unlocked: [{ type: 'triangle', freq: 140, rampTo: 320, duration: 0.14, peak: 0.4 }],
-  // Two quick key-turn ticks, then a rising fifth (G5-D6) — a pasted invite code unlocked chat.
+  // Two quick key-turn ticks, then a rising fifth (G5-D6): a pasted invite code unlocked chat.
   'chat-unlocked': [
     { type: 'triangle', freq: 1200, duration: 0.03, peak: 0.2 },
     { type: 'triangle', freq: 900, at: 0.05, duration: 0.03, peak: 0.2 },
     { freq: 783.99, at: 0.12, attack: 0.008, duration: 0.18, peak: 0.3 },
     { freq: 1174.66, at: 0.22, attack: 0.008, duration: 0.3, peak: 0.3 },
   ],
-  // Ascending major-triad arpeggio (C5-E5-G5) — Space ownership transferred to you.
+  // Ascending major-triad arpeggio (C5-E5-G5): Space ownership transferred to you.
   ownership: [
     { freq: 523.25, duration: 0.12, peak: 0.35 },
     { freq: 659.25, at: 0.09, duration: 0.12, peak: 0.35 },
     { freq: 783.99, at: 0.18, duration: 0.22, peak: 0.4 },
   ],
-  // Bright quick double-ding — someone took the camera stage spotlight.
+  // Bright quick double-ding: someone took the camera stage spotlight.
   'spotlight-claim': [
     { freq: 700, duration: 0.06, peak: 0.35 },
     { freq: 1000, at: 0.05, duration: 0.12, peak: 0.35 },
   ],
-  // Soft single descending tone — the camera stage spotlight was released/taken.
+  // Soft single descending tone: the camera stage spotlight was released/taken.
   'spotlight-lose': [{ freq: 500, rampTo: 300, duration: 0.12, peak: 0.3 }],
-  // Two ascending square blips (distinct timbre from join) — a screen share started.
+  // Two ascending square blips (distinct timbre from join): a screen share started.
   'screen-share-start': [
     { type: 'square', freq: 350, duration: 0.05, peak: 0.22 },
     { type: 'square', freq: 500, at: 0.06, duration: 0.08, peak: 0.22 },
   ],
-  // Its descending mirror — a screen share stopped.
+  // Its descending mirror: a screen share stopped.
   'screen-share-stop': [
     { type: 'square', freq: 500, duration: 0.05, peak: 0.22 },
     { type: 'square', freq: 350, at: 0.06, duration: 0.08, peak: 0.22 },
   ],
-  // Cheerful quick ascending triad — a file transfer finished.
+  // Cheerful quick ascending triad: a file transfer finished.
   'transfer-done': [
     { freq: 600, duration: 0.06, peak: 0.3 },
     { freq: 800, at: 0.06, duration: 0.06, peak: 0.3 },
     { freq: 1000, at: 0.12, duration: 0.14, peak: 0.32 },
   ],
-  // Low descending triangle — a file transfer failed.
+  // Low descending triangle: a file transfer failed.
   'transfer-failed': [{ type: 'triangle', freq: 300, rampTo: 150, duration: 0.18, peak: 0.35 }],
   // Two soft descending notes: someone started downloading from your shared folder.
   'shared-folder-download': [
     { freq: 880, duration: 0.07, peak: 0.25 },
     { freq: 660, at: 0.08, duration: 0.12, peak: 0.25 },
   ],
-  // Two quick wobbling triangle tones — a peer link is degrading.
+  // Two quick wobbling triangle tones: a peer link is degrading.
   'connection-warn': [
     { type: 'triangle', freq: 400, duration: 0.08, peak: 0.3 },
     { type: 'triangle', freq: 320, at: 0.1, duration: 0.1, peak: 0.3 },
   ],
-  // Harsh descending sawtooth sweep — a peer link failed.
+  // Harsh descending sawtooth sweep: a peer link failed.
   'connection-lost': [{ type: 'sawtooth', freq: 280, rampTo: 90, duration: 0.3, peak: 0.4 }],
-  // Dual ascending sweeps — a peer link recovered.
+  // Dual ascending sweeps: a peer link recovered.
   'connection-restored': [
     { freq: 300, rampTo: 550, duration: 0.1, peak: 0.35 },
     { freq: 400, rampTo: 700, at: 0.08, duration: 0.14, peak: 0.35 },
@@ -196,7 +196,7 @@ const RECIPES: Record<SfxType, Tone[]> = {
 
 /**
  * Which cues each customizable Settings → Sound effects toggle-group row
- * covers — one local custom sound file (see lib/customSfxPlayer.ts) can
+ * covers: one local custom sound file (see lib/customSfxPlayer.ts) can
  * replace every cue in its group at once. Must cover every SfxType exactly
  * once (checked in sfx.test.ts) so a future cue addition can't silently fall
  * outside all slots.
@@ -257,7 +257,7 @@ export const SETTING_TO_SLOT = Object.fromEntries(
 
 /**
  * Slots Do Not Disturb silences: the ones other people cause. The rest stay
- * audible on purpose — `mute`/`deafen`/`transmit`/`muteOther` are feedback for
+ * audible on purpose: `mute`/`deafen`/`transmit`/`muteOther` are feedback for
  * the user's OWN press (docked with no meter and no stream, the mute cue is the
  * only sign it registered), and `moderation`/`connection` are rare and
  * consequential enough that going quiet about them would be a bug, not courtesy.
@@ -273,11 +273,11 @@ const DND_SILENCED_SLOTS = new Set<CustomSfxSlot>([
 ]);
 
 /**
- * Decoded custom-sound buffers, keyed by slot — populated by
+ * Decoded custom-sound buffers, keyed by slot: populated by
  * lib/customSfx.ts (which owns the IPC read + decode). At most one
  * entry per slot by construction, so no LRU eviction is needed. A slot with no
  * entry (never set, reset, or still decoding) transparently falls back to
- * the synthesized RECIPES tone below — a cue always plays.
+ * the synthesized RECIPES tone below: a cue always plays.
  */
 const customBuffers = new Map<CustomSfxSlot, AudioBuffer>();
 
@@ -311,7 +311,7 @@ function playTone(ctx: AudioContext, out: AudioNode, now: number, tone: Tone): v
   if (tone.at) gain.gain.setValueAtTime(0, now);
   const attack = tone.attack ?? 0;
   if (attack > 0) {
-    // Ramp up first, then decay from the peak — exponentialRamp can't start
+    // Ramp up first, then decay from the peak: exponentialRamp can't start
     // from 0, so the linear fade-in has to land on the peak before the decay.
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(tone.peak, start + attack);

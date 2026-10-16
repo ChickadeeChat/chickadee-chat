@@ -6,7 +6,7 @@ import type { ChatImageMeta } from '@chickadee/shared';
  *
  * This lives here rather than in `ChatPanel.tsx` (where it used to) because the
  * hook, the panel, the pure logic modules and the persistence layer all need it
- * — the component importing it back from the hook was an inverted dependency.
+ * because the component importing it back from the hook was an inverted dependency.
  */
 
 /**
@@ -15,7 +15,7 @@ import type { ChatImageMeta } from '@chickadee/shared';
  * Deliberately carries NO color and NO avatar: those are resolved live from the
  * peer list at render (see `ChatIdentity`), so a rename or accent change applies
  * retroactively, and a persisted log doesn't store a copy of every sender's
- * avatar per message. `image` follows the same rule from the other direction —
+ * avatar per message. `image` follows the same rule from the other direction:
  * it is the hash that ADDRESSES the pixels, never the pixels.
  */
 export interface ChatMessage {
@@ -29,7 +29,7 @@ export interface ChatMessage {
   id: string;
   /** Stable sender identity; '' when the peer had already left and couldn't be resolved. */
   userId: string;
-  /** Sender's name at receive time — a FALLBACK only; the live name wins when the peer is present. */
+  /** Sender's name at receive time: a FALLBACK only; the live name wins when the peer is present. */
   senderName: string;
   text: string;
   /**
@@ -46,7 +46,7 @@ export interface ChatMessage {
   /** Sender's synced TTS voice-category id (for reading the message aloud); '' = system default. */
   voicePreference?: string;
   /**
-   * An embedded image, as METADATA only — the bytes live in the
+   * An embedded image, as METADATA only: the bytes live in the
    * content-addressed chat-image-cache and are pulled peer-to-peer. Same
    * reasoning as the no-avatar rule above: a message never carries pixels.
    */
@@ -73,7 +73,7 @@ export const SPACE_CHAT_KEY = '__space__';
 
 export type ChatChannel = 'space' | 'room' | 'whispers';
 
-/** Cap on retained chat history — bounds the JS array and the DOM (rows render 1:1). */
+/** Cap on retained chat history: bounds the JS array and the DOM (rows render 1:1). */
 export const MAX_MESSAGES = 400;
 
 /** Reply chips truncate to this many characters. */

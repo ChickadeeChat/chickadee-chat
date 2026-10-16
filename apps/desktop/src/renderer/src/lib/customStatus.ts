@@ -1,5 +1,5 @@
 /**
- * Custom-status helpers: the pure expiry math. No DOM, no refs —
+ * Custom-status helpers: the pure expiry math. No DOM, no refs:
  * everything here takes plain values so it stays unit-testable (same split as
  * `stage`/`presenceEvents`).
  */
@@ -18,7 +18,7 @@ export const EXPIRY_LABELS: Record<ExpiryChoice, string> = {
 /**
  * Turn an expiry preset into an absolute epoch-ms deadline (null = never).
  *
- * `'today'` is the LOCAL end of day, not "now + 24h" — "clear it today" means
+ * `'today'` is the LOCAL end of day, not "now + 24h": "clear it today" means
  * midnight tonight, and at 23:50 that is ten minutes away, not tomorrow night.
  */
 export function resolveExpiryTimestamp(choice: ExpiryChoice, now: number): number | null {
@@ -42,7 +42,7 @@ export function resolveExpiryTimestamp(choice: ExpiryChoice, now: number): numbe
  * deadline. A timestamp can't be reverse-mapped to the preset that produced it
  * (we deliberately don't persist when the status was set), so this picks the
  * preset landing CLOSEST to the stored deadline. It only decides which chip
- * looks selected — the real remaining time is shown as a countdown beside it —
+ * looks selected, the real remaining time is shown as a countdown beside it,
  * so an approximation here is honest rather than misleading.
  */
 export function nearestExpiryChoice(expiresAt: number | null, now: number): ExpiryChoice {

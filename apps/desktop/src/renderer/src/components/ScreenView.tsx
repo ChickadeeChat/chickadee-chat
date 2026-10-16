@@ -36,11 +36,11 @@ export interface ScreenViewProps {
 }
 
 /**
- * Large presentation view of the room stage — a shared screen or a spotlighted
+ * Large presentation view of the room stage: a shared screen or a spotlighted
  * camera. Uses object-fit: contain so the whole frame is visible (never cropped);
  * a self camera is mirrored. The `<video>` element itself is always muted (self
  * to avoid echoing our own captured audio, remote to avoid double-playing audio
- * that a Web Audio graph already routes elsewhere) — see the screen-audio graph
+ * that a Web Audio graph already routes elsewhere): see the screen-audio graph
  * below for how a remote screen share's audio actually reaches the speakers.
  */
 export function ScreenView({
@@ -88,7 +88,7 @@ export function ScreenView({
 
   // Screen-share audio gets its own Web Audio gain graph (independent of voice
   // volume) so it can be muted/boosted 0–200%. A spotlighted CAMERA has no
-  // separate audio track of its own — that peer's mic is already fully routed
+  // separate audio track of its own: that peer's mic is already fully routed
   // through their (always-rendered) filmstrip tile via usePeerAudioGraph, so
   // building a second graph here would double-play their voice. The <video>
   // element below is unconditionally muted for both kinds; audio for a remote
