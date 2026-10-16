@@ -3438,7 +3438,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   justify-content: space-between;
   gap: var(--s-2);
   width: 100%;
-  padding: var(--s-1) var(--s-2);
+  min-height: var(--h-1);
+  padding: 0 var(--s-2);
   border-radius: var(--r-1);
   border: none;
   background: var(--panel);
@@ -5423,7 +5424,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   /* Not .seg-btn's inline-flex: text-overflow can't ellipsize a flex container's text. */
   display: block;
   line-height: var(--h-2);
-  /* Fills the row (.seg-btn's min-height is --h-2). */
+  /* Fills the --h-2 row, taller than .seg-btn's --h-1. */
   padding: 0 var(--s-2);
   border: none;
   background: var(--panel);
@@ -7222,47 +7223,34 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   min-width: 0;
 }
 
+/* The track clips a square half-width block, so the block takes the outer
+   corners of whichever side it sits on without animating border-radius. */
 .switch {
   flex-shrink: 0;
   width: 40px;
   height: var(--h-1);
-  border-radius: var(--r-pill);
-  background: var(--border);
-  border: 1px solid var(--border);
+  border-radius: var(--r-1);
+  background: var(--card);
   position: relative;
-  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
-}
-
-.switch--on {
-  background: var(--orange);
-  border-color: var(--orange);
+  overflow: hidden;
 }
 
 .switch__knob {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--dim);
-  /* Slides via transform, not `left` — the toggle animates on the compositor. */
+  inset: 0 auto 0 0;
+  width: 50%;
+  background: var(--fade);
   transition: transform var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 
 .switch--on .switch__knob {
-  transform: translateX(16px);
-  background: var(--knob);
-}
-
-.switch--mixed {
-  border-color: var(--orange);
-  background: color-mix(in srgb, var(--orange) 22%, transparent);
+  transform: translateX(100%);
+  background: var(--orange);
 }
 
 .switch--mixed .switch__knob {
-  transform: translateX(8px);
-  background: var(--orange);
+  transform: translateX(50%);
+  background: color-mix(in srgb, var(--orange) 50%, var(--fade));
 }
 
 .switch:disabled {
@@ -7274,7 +7262,8 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .rebind {
   flex-shrink: 0;
   min-width: 84px;
-  padding: var(--s-1) var(--s-3);
+  min-height: var(--h-1);
+  padding: 0 var(--s-3);
   border-radius: var(--r-1);
   border: 1px solid transparent;
   background: var(--card);
@@ -7317,7 +7306,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 }
 
 .seg-btn {
-  min-height: var(--h-2);
+  min-height: var(--h-1);
   padding: 0 var(--s-3);
   display: inline-flex;
   align-items: center;
@@ -9895,11 +9884,8 @@ body.room-dragging * {
   font-style: italic;
 }
 
-/* The key button's box (.rebind), so a binding's key and MIDI buttons stand the same height. */
 .midi-btn {
   flex-shrink: 0;
-  min-height: 0;
-  padding: var(--s-1) var(--s-3);
 }
 
 /* Per-clip appearance picker (icon + color). A nested overlay rather than an anchored popover: the
