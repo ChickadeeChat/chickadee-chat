@@ -3476,7 +3476,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   gap: var(--s-2);
   width: 100%;
   min-height: var(--h-1);
-  padding: 0 var(--s-2);
+  padding: 0 var(--s-2) 1px;
   border-radius: var(--r-1);
   border: none;
   background: var(--panel);
@@ -3698,7 +3698,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   gap: var(--s-1);
   height: var(--h-2);
-  padding: 0 var(--s-3);
+  padding: 0 var(--s-3) 1px;
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
   color: var(--fade);
@@ -3878,7 +3878,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   align-items: center;
   justify-content: center;
   height: var(--h-2);
-  padding: 0 var(--s-2);
+  padding: 0 var(--s-2) 1px;
   border-radius: var(--r-1);
   background: var(--panel);
   color: var(--text);
@@ -7301,7 +7301,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   flex-shrink: 0;
   min-width: 84px;
   min-height: var(--h-1);
-  padding: 0 var(--s-3);
+  padding: 0 var(--s-3) 1px;
   border-radius: var(--r-1);
   border: 1px solid transparent;
   background: var(--card);
@@ -7343,9 +7343,10 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   /* Prevent subpixel clipping on the right-most border */
 }
 
+/* 1px bottom: 9px of ink in an even height cannot centre, so the spare pixel goes below, where lowercase mass reads centred. */
 .seg-btn {
   min-height: var(--h-1);
-  padding: 0 var(--s-3);
+  padding: 0 var(--s-3) 1px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7475,7 +7476,7 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
 .ctx-menu .menu-item {
   gap: var(--s-2);
   min-height: var(--h-2);
-  padding: 0 var(--s-2);
+  padding: 0 var(--s-2) 1px;
   font-size: var(--fs-1);
   border-radius: var(--r-1);
 }
