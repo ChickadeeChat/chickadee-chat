@@ -84,8 +84,9 @@ export interface DropPane {
 
 /**
  * The drop under `pointer` while `dragged` moves: `panes` in document order, the
- * first that resolves wins. The dragged pane is no target, and an action that
- * would re-create `layout` is blocked.
+ * first that resolves wins. The dragged pane is no target, except as the front
+ * of a tab group, where it stands in for the tab behind it; an action that would
+ * re-create `layout` is blocked.
  */
 export function hitTestDrop(
   pointer: { x: number; y: number },
@@ -95,9 +96,15 @@ export function hitTestDrop(
   mirrored: boolean,
 ): DropTargetResult | null {
   for (const pane of panes) {
-    if (pane.panel === dragged) continue;
-    const blocked = DROP_ACTIONS.filter((a) => isNoOpDrop(layout, dragged, pane.panel, a));
-    const result = resolveDropTarget(pointer, pane.rect, pane.panel, blocked, pane.columnRect, mirrored);
+    let target = pane.panel;
+    if (target === dragged) {
+      const group = layout.find((col) => col.type === 'tabs' && col.tabs.includes(dragged));
+      const behind = group?.type === 'tabs' && group.tabs.find((t) => t !== dragged);
+      if (!behind) continue;
+      target = behind;
+    }
+    const blocked = DROP_ACTIONS.filter((a) => isNoOpDrop(layout, dragged, target, a));
+    const result = resolveDropTarget(pointer, pane.rect, target, blocked, pane.columnRect, mirrored);
     if (result) return result;
   }
   return null;

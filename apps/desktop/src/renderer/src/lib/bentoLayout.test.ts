@@ -334,6 +334,16 @@ describe('hitTestDrop', () => {
     expect(hitTestDrop({ x: 300, y: 250 }, panes, split, 'chat', false)).toBeNull();
   });
 
+  it('splits the front tab out of its own group against the tab behind', () => {
+    const tabs: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
+    const front: DropPane[] = [{ panel: 'chat', rect: column, columnRect: column }];
+    expect(hitTestDrop({ x: 300, y: 100 }, front, tabs, 'chat', false)).toMatchObject({ action: 'split-top', targetPanel: 'soundboard' });
+    expect(hitTestDrop({ x: 300, y: 900 }, front, tabs, 'chat', false)?.action).toBe('split-bottom');
+    expect(hitTestDrop({ x: 450, y: 500 }, front, tabs, 'chat', false)?.action).toBe('column-after');
+    // tab-merge is a no-op here, so the two splits take half each.
+    expect(hitTestDrop({ x: 300, y: 450 }, front, tabs, 'chat', false)?.action).toBe('split-top');
+  });
+
   it('lets the first resolving pane win', () => {
     // Inside both panes' 5% margins: y 510 is the chat pane's bottom edge and the soundboard's top.
     expect(hitTestDrop({ x: 300, y: 510 }, panes, SIDE_BY_SIDE, 'chat', false)?.targetPanel).toBe('soundboard');
