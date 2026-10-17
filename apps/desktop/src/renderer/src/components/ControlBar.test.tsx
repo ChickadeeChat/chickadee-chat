@@ -58,7 +58,6 @@ describe('ControlBar', () => {
     voice: voice(),
     mesh: mesh(),
     menus: menus(),
-    onOpenSettings: vi.fn(),
     onToggleShare: vi.fn(),
     reactionsOff: false,
     onLeave: vi.fn(),
@@ -176,17 +175,15 @@ describe('ControlBar', () => {
     expect(container.querySelector('.control-bar__status')?.textContent).toBe('ranked');
   });
 
-  it('toggles mic and deafen, opens the audio menus from the chevrons and right-click, and opens settings', () => {
+  it('toggles mic and deafen, opens the audio menus from the chevrons and right-click',() => {
     const onToggleMic = vi.fn();
     const onToggleDeafen = vi.fn();
     const onAudioMenu = vi.fn();
-    const onOpenSettings = vi.fn();
     render(
       <ControlBar
         {...baseProps}
         voice={voice({ toggleMute: onToggleMic, toggleDeafen: onToggleDeafen })}
         menus={menus({ openMenu: onAudioMenu })}
-        onOpenSettings={onOpenSettings}
       />,
     );
 
@@ -203,9 +200,6 @@ describe('ControlBar', () => {
     fireEvent.contextMenu(screen.getByRole('button', { name: 'Deafen' }));
     expect(onAudioMenu).toHaveBeenCalledTimes(3);
     expect(onAudioMenu).toHaveBeenLastCalledWith('output', expect.any(Object));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the mute button live before a room join, where there is no mic stream', () => {
@@ -217,10 +211,11 @@ describe('ControlBar', () => {
     expect((screen.getByRole('button', { name: 'Mute' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('shows the stage group and Leave only in a room, and no stage group in the compact dock', () => {
+  it('shows input mode, the stage group and Leave only in a room, and no stage group in the compact dock', () => {
     setRoom(null);
     const { container } = render(<ControlBar {...baseProps} />);
     expect(container.querySelector('.control-bar__stage')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Voice' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Leave' })).toBeNull();
     expect(container.querySelector('.control-bar__audio')).not.toBeNull();
 
@@ -230,6 +225,7 @@ describe('ControlBar', () => {
 
     act(() => writeSettings({ compactMode: true }));
     expect(container.querySelector('.control-bar__stage')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Voice' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
     act(() => writeSettings({ compactMode: false }));
   });

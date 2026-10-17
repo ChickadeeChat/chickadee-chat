@@ -12,7 +12,6 @@ import {
   MicOff,
   Headphones,
   HeadphoneOff,
-  Settings,
   FolderOpen,
 } from 'lucide-react';
 import { AvatarBadge } from './AvatarBadge';
@@ -153,7 +152,6 @@ interface ControlBarProps {
   voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
   mesh: Pick<PeerMesh, 'micFailed' | 'cameraEnabled' | 'toggleCamera' | 'sharingScreen'>;
   menus: Pick<ControlBarMenus, 'open' | 'openMenu' | 'startReactionCloseTimeout' | 'cancelReactionCloseTimeout'>;
-  onOpenSettings: () => void;
   onToggleShare: () => void;
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
   reactionsOff: boolean;
@@ -168,7 +166,6 @@ export function ControlBar({
   voice,
   mesh,
   menus,
-  onOpenSettings,
   onToggleShare,
   reactionsOff,
   onLeave,
@@ -266,31 +263,31 @@ export function ControlBar({
               <ChevronDown size={12} />
             </button>
           </div>
-
-          <ControlButton icon={Settings} label="Settings" onClick={onOpenSettings} />
         </div>
+
+        {inRoom && (
+          <div className="ctrl-group">
+            <InputModeButton
+              icon={INPUT_MODE_ICONS[inputMode]}
+              label={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
+              state="default"
+              title="Click to cycle: Voice Activation → Push-to-Talk"
+              onClick={cycleInputMode}
+              onContextMenu={menuOnRightClick('inputMode')}
+            />
+            <button
+              className="ctrl-btn--chevron"
+              title="Input mode settings"
+              aria-expanded={openMenu === 'inputMode'}
+              onClick={(e) => menus.openMenu('inputMode', e.currentTarget.getBoundingClientRect())}
+            >
+              <ChevronDown size={12} />
+            </button>
+          </div>
+        )}
 
         {inRoom && !compact && (
           <div className="control-bar__stage">
-            <div className="ctrl-group">
-              <InputModeButton
-                icon={INPUT_MODE_ICONS[inputMode]}
-                label={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
-                state="default"
-                title="Click to cycle: Voice Activation → Push-to-Talk"
-                onClick={cycleInputMode}
-                onContextMenu={menuOnRightClick('inputMode')}
-              />
-              <button
-                className="ctrl-btn--chevron"
-                title="Input mode settings"
-                aria-expanded={openMenu === 'inputMode'}
-                onClick={(e) => menus.openMenu('inputMode', e.currentTarget.getBoundingClientRect())}
-              >
-                <ChevronDown size={12} />
-              </button>
-            </div>
-
             <div className="ctrl-group">
               <ControlButton
                 icon={cameraEnabled ? VideoOff : (sharingScreen ? ScreenShareOff : (activeVideoMode === 'screen' ? ScreenShare : Video))}

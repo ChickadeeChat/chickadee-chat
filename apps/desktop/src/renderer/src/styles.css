@@ -1713,7 +1713,7 @@ body:has(.backdrop--scrim) .title-bar__right {
 
 body:has(.backdrop--scrim) .title-bar__brand,
 body:has(.backdrop--scrim) .title-bar__toggle-btn,
-body:has(.backdrop--scrim) .title-bar__collapse-btn {
+body:has(.backdrop--scrim) .title-bar__action-btn {
   opacity: 0.5;
   pointer-events: none;
   -webkit-app-region: drag;
@@ -1801,12 +1801,12 @@ body:has(.backdrop--scrim) .title-bar__collapse-btn {
   -webkit-app-region: no-drag;
 }
 
-.title-bar__collapse-btn {
+.title-bar__action-btn {
   width: 28px;
   height: 28px;
 }
 
-.title-bar__collapse-btn:hover {
+.title-bar__action-btn:hover {
   background: var(--veil-1);
   color: var(--orange);
 }

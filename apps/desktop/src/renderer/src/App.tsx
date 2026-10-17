@@ -605,6 +605,7 @@ export function App(): React.JSX.Element {
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onOpenAbout={() => setAboutOpen(true)}
+        onOpenSettings={() => openSettings('profile')}
       />
 
       <div className={`app-body${columns.length > 0 ? ' app-body--panels' : ''}${stageChat ? ' app-body--stage-chat' : ''}`}>
@@ -707,7 +708,6 @@ export function App(): React.JSX.Element {
           voice={voice}
           mesh={mesh}
           menus={menus}
-          onOpenSettings={() => openSettings('profile')}
           onToggleShare={() => {
             menus.close();
             mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);

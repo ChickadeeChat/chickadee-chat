@@ -280,20 +280,20 @@ describe('narrow windows', () => {
   });
 
   it("caps the room's give at what the control bar leaves, and the column pays the rest", () => {
-    const l = computeLayout({ ...BASE, chatOpen: true, chatFontSize: 24, windowWidth: 760 });
-    expect(l.roomFloor).toBe(148);
-    expect(l.frames.chat.min).toBeCloseTo(308, 0);
+    const l = computeLayout({ ...BASE, chatOpen: true, chatFontSize: 30, windowWidth: 760 });
+    expect(l.roomFloor).toBe(96);
+    expect(l.frames.chat.min).toBeCloseTo(360, 0);
   });
 
-  it('gives the room nothing beside the rail, whose bar needs all 356', () => {
+  it('gives the room nothing beside the rail, whose bar needs all 304', () => {
     const l = computeLayout({ ...BASE, chatOpen: true, chatFontSize: 24, sidebarMini: true, windowWidth: 760 });
-    expect(l.roomFloor).toBe(356);
-    expect(l.frames.chat.min).toBeCloseTo(308, 0);
+    expect(l.roomFloor).toBe(304);
+    expect(l.frames.chat.min).toBeCloseTo(360, 0);
   });
 
-  // 888 - 64 - 24 - (240 + 8) - (240 + 8) = 304: the room exactly at the 7-square floor, under the 8-square one.
+  // 888 - 64 - 24 - (240 + 8) - (240 + 8) = 252: the room exactly at the 7-square floor, under the 8-square one.
   it('keeps two columns beside the rail only while the React button is hidden', () => {
-    const rail = { ...both, sidebarMini: true, windowWidth: 888 };
+    const rail = { ...both, sidebarMini: true, windowWidth: 836 };
     expect(computeLayout({ ...rail, reactButton: false }).columns).toHaveLength(2);
     expect(computeLayout({ ...rail, reactButton: true }).columns).toMatchObject([{ type: 'tabs', auto: true }]);
   });
@@ -351,10 +351,10 @@ describe('roomFloorFor', () => {
   it('is the plain floor beside the full sidebar and grows to fit the bar beside the rail', () => {
     expect(roomFloorFor(SIDEBAR_BASE_WIDTH, true)).toBe(MIN_ROOM_WIDTH);
     expect(roomFloorFor(SIDEBAR_BASE_WIDTH, false)).toBe(MIN_ROOM_WIDTH);
-    expect(roomFloorFor(SIDEBAR_MINI_WIDTH, true)).toBe(356);
-    expect(roomFloorFor(SIDEBAR_MINI_WIDTH, false)).toBe(304);
-    expect(computeLayout({ ...BASE, sidebarMini: true }).roomFloor).toBe(356);
-    expect(computeLayout({ ...BASE, sidebarMini: true, reactButton: false }).roomFloor).toBe(304);
+    expect(roomFloorFor(SIDEBAR_MINI_WIDTH, true)).toBe(304);
+    expect(roomFloorFor(SIDEBAR_MINI_WIDTH, false)).toBe(252);
+    expect(computeLayout({ ...BASE, sidebarMini: true }).roomFloor).toBe(304);
+    expect(computeLayout({ ...BASE, sidebarMini: true, reactButton: false }).roomFloor).toBe(252);
     expect(computeLayout(BASE).roomFloor).toBe(MIN_ROOM_WIDTH);
   });
 });

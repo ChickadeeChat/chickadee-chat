@@ -49,9 +49,9 @@ export function roomFloorFor(sidebarWidth: number, reactButton: boolean): number
   return Math.max(MIN_ROOM_WIDTH, barNeedFor(sidebarWidth, reactButton));
 }
 
-/** What the control bar needs of the room beside this sidebar: 7 squares (profile, mic, deafen, settings, input mode, video, Leave) plus React when shown; ControlBar.tsx is the list. */
+/** What the control bar needs of the room beside this sidebar: 6 squares (profile, mic, deafen, input mode, video, Leave) plus React when shown; ControlBar.tsx is the list. */
 const barNeedFor = (sidebarWidth: number, reactButton: boolean): number =>
-  barWidthFor(reactButton ? 8 : 7) - sidebarWidth - PANEL_GUTTER_PX;
+  barWidthFor(reactButton ? 7 : 6) - sidebarWidth - PANEL_GUTTER_PX;
 
 /** Every panel's floor, scaled with the chat text; `chatFontSize` comes from a setting, so it may be anything. */
 export function panelFloor(chatFontSize: number): number {

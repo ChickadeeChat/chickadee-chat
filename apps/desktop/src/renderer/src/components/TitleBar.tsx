@@ -1,4 +1,4 @@
-import { MessageSquare, ChevronsLeft } from 'lucide-react';
+import { MessageSquare, ChevronsLeft, Settings } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { UnreadBadge } from './UnreadBadge';
@@ -62,6 +62,7 @@ interface TitleBarProps {
   compact: boolean;
   onToggleCompact: () => void;
   onOpenAbout: () => void;
+  onOpenSettings: () => void;
 }
 
 export function TitleBar({
@@ -77,6 +78,7 @@ export function TitleBar({
   compact,
   onToggleCompact,
   onOpenAbout,
+  onOpenSettings,
 }: TitleBarProps): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
   const [soundboardMuted] = useSetting('soundboardMuted');
@@ -110,7 +112,7 @@ export function TitleBar({
 
   const collapseBtn = (
     <button
-      className="icon-btn title-bar__collapse-btn"
+      className="icon-btn title-bar__action-btn"
       onClick={onToggleCompact}
       title={compact ? 'Expand' : 'Collapse to sidebar'}
       aria-label={compact ? 'Expand' : 'Collapse to sidebar'}
@@ -157,6 +159,9 @@ export function TitleBar({
         {chatToggle}
         {soundboardToggle}
         {collapseBtn}
+        <button className="icon-btn title-bar__action-btn" onClick={onOpenSettings} title="Settings" aria-label="Settings">
+          <Settings size={14} />
+        </button>
         <WindowControls showMaximize={!compact} />
       </div>
     </header>

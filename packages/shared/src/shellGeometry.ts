@@ -37,7 +37,7 @@ export const BAR_BUTTON_GAP = 4;
 /**
  * The full sidebar at scale 1.0; `sidebarWidthScale` multiplies it up to SIDEBAR_MAX_SCALE.
  * 272 because the bar under it is 8 + 48 avatar + 4 + four 48px controls + three 4px gaps + 8,
- * an exact fit for mic, deafen, settings and Leave.
+ * an exact fit for mic, deafen, input mode and Leave.
  */
 export const SIDEBAR_BASE_WIDTH = 272;
 /** 448 - 16 (the banner card's 8px side insets) = 432 = 3 x 144. The plain dock's window cap is plainDockWidth of this. */
