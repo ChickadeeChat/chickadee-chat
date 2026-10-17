@@ -39,8 +39,10 @@ const SIDE_BY_SIDE: PanelColumn[] = [
 /** In a room, full view, both panels closed, the full sidebar. */
 const BASE: LayoutInput = {
   inRoom: true,
-  chatOpen: false,
-  soundboardOpen: false,
+  chatVisible: false,
+  soundboardVisible: false,
+  chatEnabled: true,
+  soundboardEnabled: true,
   compact: false,
   hasSpace: true,
   panelLayout: SIDE_BY_SIDE,
@@ -137,21 +139,34 @@ describe('clampPanelWidth', () => {
 describe('computeLayout', () => {
   // Docking width for a panel that renders nothing would leave a gap.
   it('arranges nothing without a Space, whatever the toggles say', () => {
-    const layout = computeLayout({ ...BASE, inRoom: false, hasSpace: false, chatOpen: true, soundboardOpen: true, compact: true });
+    const layout = computeLayout({ ...BASE, inRoom: false, hasSpace: false, chatVisible: true, soundboardVisible: true, compact: true });
     expect(layout.columns).toEqual([]);
     expect(layout.compactPanels).toBe(false);
     const plain = plainDockWidth(SIDEBAR_BASE_WIDTH);
     expect(layout.dock).toEqual({ width: plain, min: plain, max: plain, panelCount: 0 });
   });
 
+  it('makes a panel available from its enable plus a Space (chat) or a room (soundboard)', () => {
+    expect(computeLayout(BASE).available).toEqual({ chat: true, soundboard: true });
+    expect(computeLayout({ ...BASE, hasSpace: false }).available).toEqual({ chat: false, soundboard: true });
+    expect(computeLayout({ ...BASE, chatEnabled: false }).available).toEqual({ chat: false, soundboard: true });
+    expect(computeLayout({ ...BASE, inRoom: false }).available).toEqual({ chat: true, soundboard: false });
+    expect(computeLayout({ ...BASE, soundboardEnabled: false }).available).toEqual({ chat: true, soundboard: false });
+  });
+
+  it('shows no column for a visible panel that is unavailable', () => {
+    const layout = computeLayout({ ...BASE, chatVisible: true, soundboardVisible: true, chatEnabled: false, soundboardEnabled: false });
+    expect(layout.columns).toEqual([]);
+  });
+
   it('opens chat in a Space with no room, while the soundboard stays room-only', () => {
-    const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true, soundboardOpen: true, compact: true });
+    const layout = computeLayout({ ...BASE, inRoom: false, chatVisible: true, soundboardVisible: true, compact: true });
     expect(layout.columns.map((c) => c.owner)).toEqual(['chat']);
   });
 
   // With no room to face, lounge chat is the elastic column itself.
   it('fills the full view with lounge chat, as a column with no divider to drag', () => {
-    const layout = computeLayout({ ...BASE, inRoom: false, chatOpen: true });
+    const layout = computeLayout({ ...BASE, inRoom: false, chatVisible: true });
     expect(layout.stageChat).toBe(true);
     expect(layout.columns.map((c) => c.owner)).toEqual(['chat']);
     expect(layout.frames.chat).toMatchObject({ fill: true, divider: false });
@@ -160,7 +175,7 @@ describe('computeLayout', () => {
 
   // A divider faces the room, because the room is what pays for the drag.
   it('gives each column in full view a divider on its stage-facing edge, and tells main nothing', () => {
-    const layout = computeLayout({ ...BASE, chatOpen: true, soundboardOpen: true });
+    const layout = computeLayout({ ...BASE, chatVisible: true, soundboardVisible: true });
     expect(layout.stageChat).toBe(false);
     expect(layout.columns.map((c) => [c.index, c.owner])).toEqual([[0, 'chat'], [1, 'soundboard']]);
     expect(layout.frames.chat).toEqual({ width: PANEL_DEFAULT_WIDTH, floor: PANEL_FLOOR, min: PANEL_FLOOR, fill: false, divider: true });
@@ -169,14 +184,14 @@ describe('computeLayout', () => {
   });
 
   it('draws no divider for a closed panel', () => {
-    expect(computeLayout({ ...BASE, chatOpen: true }).frames.soundboard.divider).toBe(false);
+    expect(computeLayout({ ...BASE, chatVisible: true }).frames.soundboard.divider).toBe(false);
   });
 
   it('follows the stored order and gives a stacked column ONE frame, its owner\'s', () => {
     const layout = computeLayout({
       ...BASE,
-      chatOpen: true,
-      soundboardOpen: true,
+      chatVisible: true,
+      soundboardVisible: true,
       panelLayout: [{ type: 'split', ratio: 0.5, top: 'soundboard', bottom: 'chat' }],
     });
     expect(layout.columns).toHaveLength(1);
@@ -185,8 +200,8 @@ describe('computeLayout', () => {
     expect(layout.frames.chat.divider).toBe(false);
     const reversed = computeLayout({
       ...BASE,
-      chatOpen: true,
-      soundboardOpen: true,
+      chatVisible: true,
+      soundboardVisible: true,
       panelLayout: [{ type: 'single', panel: 'soundboard' }, { type: 'single', panel: 'chat' }],
     });
     expect(reversed.columns.map((c) => c.owner)).toEqual(['soundboard', 'chat']);
@@ -195,7 +210,7 @@ describe('computeLayout', () => {
   // The dock has no room: its one divider is the seam BETWEEN the columns, owned
   // by the outermost, so it sits on the left.
   it("gives the dock one divider, on the outermost column's left, and lets that panel fill", () => {
-    const layout = computeLayout({ ...BASE, compact: true, chatOpen: true, soundboardOpen: true, chatWidth: 400 });
+    const layout = computeLayout({ ...BASE, compact: true, chatVisible: true, soundboardVisible: true, chatWidth: 400 });
     expect(layout.frames.chat).toMatchObject({ width: 400, fill: false, divider: false });
     expect(layout.frames.soundboard).toMatchObject({ width: PANEL_DEFAULT_WIDTH, fill: true, divider: true });
     expect(layout.dock).toEqual({
@@ -213,8 +228,8 @@ describe('computeLayout', () => {
     const layout = computeLayout({
       ...BASE,
       compact: true,
-      chatOpen: true,
-      soundboardOpen: true,
+      chatVisible: true,
+      soundboardVisible: true,
       chatWidth: 400,
       panelLayout: [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }],
     });
@@ -226,14 +241,14 @@ describe('computeLayout', () => {
   });
 
   it('gives a lone docked panel no divider, since there is no seam', () => {
-    const layout = computeLayout({ ...BASE, compact: true, chatOpen: true });
+    const layout = computeLayout({ ...BASE, compact: true, chatVisible: true });
     expect(layout.compactPanels).toBe(true);
     expect(layout.frames.chat).toMatchObject({ fill: true, divider: false });
     expect(layout.dock).toMatchObject({ panelCount: 1 });
   });
 
   it('docks chat outside a room in the compact dock', () => {
-    const layout = computeLayout({ ...BASE, inRoom: false, compact: true, chatOpen: true });
+    const layout = computeLayout({ ...BASE, inRoom: false, compact: true, chatVisible: true });
     expect(layout.stageChat).toBe(false);
     expect(layout.compactPanels).toBe(true);
   });
@@ -243,20 +258,20 @@ describe('computeLayout', () => {
     const mini = { ...BASE, sidebarMini: true };
     expect(computeLayout(mini)).toMatchObject({ rail: true, sidebarWidth: SIDEBAR_MINI_WIDTH });
     expect(computeLayout({ ...mini, compact: true }).rail).toBe(false);
-    expect(computeLayout({ ...mini, compact: true, chatOpen: true }).rail).toBe(true);
+    expect(computeLayout({ ...mini, compact: true, chatVisible: true }).rail).toBe(true);
     expect(computeLayout({ ...mini, hasSpace: false }).rail).toBe(false);
     expect(computeLayout({ ...BASE, sidebarScale: 1.5 }).sidebarWidth).toBe(SIDEBAR_BASE_WIDTH * 1.5);
   });
 });
 
 describe('narrow windows', () => {
-  const both = { ...BASE, chatOpen: true, soundboardOpen: true };
+  const both = { ...BASE, chatVisible: true, soundboardVisible: true };
 
   // 1032 - 272 - (240 + 8) - (240 + 8) - 24 = 240: the room exactly at its floor.
   it('keeps two columns while they fit at their floors and merges them one pixel short', () => {
     expect(computeLayout({ ...both, windowWidth: 1032 }).columns).toHaveLength(2);
-    expect(computeLayout({ ...BASE, chatOpen: true, windowWidth: 1032 }).twoColumnsFit).toBe(true);
-    expect(computeLayout({ ...BASE, chatOpen: true, windowWidth: 1031 }).twoColumnsFit).toBe(false);
+    expect(computeLayout({ ...BASE, chatVisible: true, windowWidth: 1032 }).twoColumnsFit).toBe(true);
+    expect(computeLayout({ ...BASE, chatVisible: true, windowWidth: 1031 }).twoColumnsFit).toBe(false);
     const merged = computeLayout({ ...both, windowWidth: 1031 });
     expect(merged.columns).toEqual([{ type: 'tabs', auto: true, tabs: ['chat', 'soundboard'], active: 'chat', index: -1, owner: 'chat' }]);
   });
@@ -273,20 +288,20 @@ describe('narrow windows', () => {
   });
 
   it("splits a lone column's shortfall equally with the room", () => {
-    const l = computeLayout({ ...BASE, chatOpen: true, windowWidth: 760 });
+    const l = computeLayout({ ...BASE, chatVisible: true, windowWidth: 760 });
     expect(l.roomFloor).toBeCloseTo(228, 10);
     expect(l.frames.chat.min).toBeCloseTo(228, 10);
     expect(l.frames.chat.floor).toBeCloseTo(PANEL_FLOOR, 10);
   });
 
   it("caps the room's give at what the control bar leaves, and the column pays the rest", () => {
-    const l = computeLayout({ ...BASE, chatOpen: true, chatFontSize: 30, windowWidth: 760 });
+    const l = computeLayout({ ...BASE, chatVisible: true, chatFontSize: 30, windowWidth: 760 });
     expect(l.roomFloor).toBe(96);
     expect(l.frames.chat.min).toBeCloseTo(360, 0);
   });
 
   it('gives the room nothing beside the rail, whose bar needs all 304', () => {
-    const l = computeLayout({ ...BASE, chatOpen: true, chatFontSize: 24, sidebarMini: true, windowWidth: 760 });
+    const l = computeLayout({ ...BASE, chatVisible: true, chatFontSize: 24, sidebarMini: true, windowWidth: 760 });
     expect(l.roomFloor).toBe(304);
     expect(l.frames.chat.min).toBeCloseTo(360, 0);
   });
@@ -299,7 +314,7 @@ describe('narrow windows', () => {
   });
 
   it('leaves min at the floor when everything fits', () => {
-    const l = computeLayout({ ...BASE, chatOpen: true });
+    const l = computeLayout({ ...BASE, chatVisible: true });
     expect(l.frames.chat.min).toBe(l.frames.chat.floor);
     expect(l.roomFloor).toBe(MIN_ROOM_WIDTH);
   });

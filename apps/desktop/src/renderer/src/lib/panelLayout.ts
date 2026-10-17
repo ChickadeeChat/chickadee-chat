@@ -85,9 +85,10 @@ function storedLayout(): PersistedSettings['panelLayout'] {
 function readInput(): LayoutInput {
   return {
     inRoom: readCurrentRoom() !== null,
-    // Chat off wins over a remembered-open panel.
-    chatOpen: readSetting('chatVisible') && readSetting('chatEnabled'),
-    soundboardOpen: readSetting('soundboardPanelVisible') && readSetting('soundboardEnabled'),
+    chatVisible: readSetting('chatVisible'),
+    soundboardVisible: readSetting('soundboardPanelVisible'),
+    chatEnabled: readSetting('chatEnabled'),
+    soundboardEnabled: readSetting('soundboardEnabled'),
     compact: readSetting('compactMode'),
     hasSpace: readSpace(readSetting('activeSpaceId')) !== undefined,
     panelLayout: storedLayout(),
@@ -110,6 +111,7 @@ function share(prev: PanelLayout, next: PanelLayout): PanelLayout {
   if (same(prev, next)) return prev;
   return {
     ...next,
+    available: keep(prev.available, next.available),
     columns: keep(prev.columns, next.columns),
     frames: { chat: keep(prev.frames.chat, next.frames.chat), soundboard: keep(prev.frames.soundboard, next.frames.soundboard) },
     dock: keep(prev.dock, next.dock),
@@ -325,8 +327,14 @@ export function isPanelShown(panel: PanelId): boolean {
   return panelState(layout.columns, panel) === 'shown';
 }
 
+/** Read from the live inputs, not the held layout: a key pressed right after a feature switch-off must write nothing. */
+export function isPanelAvailable(panel: PanelId): boolean {
+  return computeLayout(readInput()).available[panel];
+}
+
 /** Opens `panel` and brings it forward in its tab group, in one write. */
 export function showPanel(panel: PanelId): void {
+  if (!isPanelAvailable(panel)) return;
   front = panel;
   const cols = storedLayout();
   const patch: Partial<PersistedSettings> = { [VISIBLE_KEY[panel]]: true };
@@ -342,6 +350,7 @@ export function frontPanel(panel: PanelId): void {
 }
 
 export function togglePanel(panel: PanelId): void {
+  if (!isPanelAvailable(panel)) return;
   // A panel behind another tab comes forward rather than closing.
   if (isPanelShown(panel)) writeSetting(VISIBLE_KEY[panel], false);
   else showPanel(panel);

@@ -48,7 +48,7 @@ import { useWindowFocus } from './hooks/useWindowFocus';
 import { useFillScreen } from './hooks/useFillScreen';
 import { useVideoOptIn } from './hooks/useVideoSubscriptions';
 import { isTextEntryTarget } from './lib/textEntry';
-import { isPanelShown, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
+import { isPanelAvailable, isPanelShown, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -62,7 +62,7 @@ import { ChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
-import { panelState, type BentoDropAction } from './lib/bentoLayout';
+import type { BentoDropAction } from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
 import { useWhisperCandidates } from './hooks/useWhisperCandidates';
 import { threadKey } from './lib/whisper';
@@ -178,11 +178,8 @@ export function App(): React.JSX.Element {
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
-  const [soundboardEnabled] = useSetting('soundboardEnabled');
-  const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
 
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
-  const hasSpace = activeSpace !== undefined;
 
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
   const roomFeaturesOff = currentRoom?.featuresOff ?? [];
@@ -281,23 +278,12 @@ export function App(): React.JSX.Element {
     return result;
   }
 
-  // Chat needs a Space, the soundboard a room; a key pressed without one would only persist a surprise for the next join.
-  function toggleChat(): void {
-    if (hasSpace) togglePanel('chat');
-  }
-
-  function toggleSoundboardPanel(): void {
-    if (inRoom) togglePanel('soundboard');
-  }
-
   // Before paint, so the first frame already has the sidebar's width and the dock's bounds.
   useLayoutEffect(startPanelLayout, []);
   const columns = usePanelLayout((layout) => layout.columns);
   const stageChat = usePanelLayout((layout) => layout.stageChat);
   const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
   const rail = usePanelLayout((layout) => layout.rail);
-  const chatState = usePanelLayout((layout) => panelState(layout.columns, 'chat'));
-  const soundboardState = usePanelLayout((layout) => panelState(layout.columns, 'soundboard'));
 
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
@@ -391,8 +377,8 @@ export function App(): React.JSX.Element {
     screenShareKey: {
       toggle: () => { mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true); },
     },
-    chatPanelKey: { toggle: toggleChat },
-    soundboardPanelKey: { toggle: toggleSoundboardPanel },
+    chatPanelKey: { toggle: () => togglePanel('chat') },
+    soundboardPanelKey: { toggle: () => togglePanel('soundboard') },
     soundboardStopKey: { toggle: soundboard.stopAll },
     soundboardMuteKey: {
       toggle: () => {
@@ -497,8 +483,7 @@ export function App(): React.JSX.Element {
         !e.metaKey &&
         !e.altKey &&
         !overlayOpen() &&
-        hasSpace &&
-        chatEnabled &&
+        isPanelAvailable('chat') &&
         !isTextEntryTarget(document.activeElement)
       ) {
         e.preventDefault();
@@ -511,7 +496,7 @@ export function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hasSpace, onboardingNeeded, chatEnabled]);
+  }, [onboardingNeeded]);
 
   const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
   const { openThread: openChatThread } = chat;
@@ -571,15 +556,7 @@ export function App(): React.JSX.Element {
       data-bento-drag={bentoDrag?.dragged}
     >
       <TitleBar
-        chatToggleVisible={chatEnabled}
-        chatState={chatState}
         chatUnreadCount={chat.unread}
-        onToggleChat={toggleChat}
-        soundboardState={soundboardState}
-        onToggleSoundboard={toggleSoundboardPanel}
-        soundboardToggleVisible={soundboardEnabled && soundboardButtonEnabled}
-        inRoom={inRoom}
-        hasSpace={hasSpace}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onOpenAbout={setAboutTab}

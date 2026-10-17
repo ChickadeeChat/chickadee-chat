@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
-import type { PanelState } from '../lib/bentoLayout';
+import { panelState, type PanelState } from '../lib/bentoLayout';
+import { togglePanel } from '../lib/panelLayout';
 import type { AboutTabId } from './AboutModal';
 import { ContextMenu } from './ContextMenu';
 import { Logo } from './Logo';
 import { UnreadBadge } from './UnreadBadge';
 import { WindowControls } from './WindowControls';
+import { usePanelLayout } from '../hooks/usePanelLayout';
 import { useSetting } from '../hooks/useSetting';
 
 /** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
@@ -51,18 +53,7 @@ function BeamedSixteenthNoteOff(props: { size?: number; className?: string }): R
 }
 
 interface TitleBarProps {
-  /** Master chat enable: off removes the toggle, matching the soundboard. */
-  chatToggleVisible: boolean;
-  chatState: PanelState;
   chatUnreadCount: number;
-  onToggleChat: () => void;
-  soundboardState: PanelState;
-  onToggleSoundboard: () => void;
-  /** Caller ANDs the soundboard master enable + toggle-visibility settings into this one flag. */
-  soundboardToggleVisible: boolean;
-  inRoom: boolean;
-  /** Chat opens in the lobby too, so its toggle follows the Space. */
-  hasSpace: boolean;
   compact: boolean;
   onToggleCompact: () => void;
   onOpenAbout: (tab: AboutTabId) => void;
@@ -71,15 +62,7 @@ interface TitleBarProps {
 }
 
 export function TitleBar({
-  chatToggleVisible,
-  chatState,
   chatUnreadCount,
-  onToggleChat,
-  soundboardState,
-  onToggleSoundboard,
-  soundboardToggleVisible,
-  inRoom,
-  hasSpace,
   compact,
   onToggleCompact,
   onOpenAbout,
@@ -90,6 +73,11 @@ export function TitleBar({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const sidebarRight = sidebarSide === 'right';
   const [soundboardMuted] = useSetting('soundboardMuted');
+  // The key still opens the soundboard with its button hidden, so the button's own switch is read here, not folded into `available`.
+  const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
+  const available = usePanelLayout((layout) => layout.available);
+  const chatState = usePanelLayout((layout) => panelState(layout.columns, 'chat'));
+  const soundboardState = usePanelLayout((layout) => panelState(layout.columns, 'soundboard'));
   const chatBadge = <UnreadBadge count={chatUnreadCount} />;
 
   /** A side-panel toggle. Icon-only in both modes: the title bar is a drag
@@ -133,18 +121,17 @@ export function TitleBar({
   );
 
   const chatToggle =
-    hasSpace &&
-    chatToggleVisible &&
-    panelToggle('chat', MessageCircleText, PANEL_LABEL.chat, chatState, onToggleChat, chatBadge);
+    available.chat &&
+    panelToggle('chat', MessageCircleText, PANEL_LABEL.chat, chatState, () => togglePanel('chat'), chatBadge);
   const soundboardToggle =
-    inRoom &&
-    soundboardToggleVisible &&
+    available.soundboard &&
+    soundboardButtonEnabled &&
     panelToggle(
       'soundboard',
       soundboardMuted ? BeamedSixteenthNoteOff : BeamedSixteenthNote,
       PANEL_LABEL.soundboard,
       soundboardState,
-      onToggleSoundboard,
+      () => togglePanel('soundboard'),
     );
 
   const toggles = (

@@ -136,8 +136,11 @@ export type { PanelId } from '@chickadee/shared';
 
 export interface LayoutInput {
   inRoom: boolean;
-  chatOpen: boolean;
-  soundboardOpen: boolean;
+  /** The remembered open state; whether it shows is `available` (the master enable wins over a remembered-open panel). */
+  chatVisible: boolean;
+  soundboardVisible: boolean;
+  chatEnabled: boolean;
+  soundboardEnabled: boolean;
   compact: boolean;
   /** Without an active Space the Space picker is the whole sidebar, so it is never the rail. */
   hasSpace: boolean;
@@ -170,6 +173,8 @@ export interface PanelFrame {
 }
 
 export interface PanelLayout {
+  /** Whether a panel may open at all: chat needs a Space and its enable, the soundboard a room and its enable. */
+  available: Record<PanelId, boolean>;
   /** Open columns from the stage outward. */
   columns: VisibleColumn[];
   /** Two columns fit beside the stage at their floors; when not, a popped-out tab would only merge back. */
@@ -190,9 +195,10 @@ export interface PanelLayout {
 }
 
 export function computeLayout(input: LayoutInput): PanelLayout {
-  const chatOpen = input.hasSpace && input.chatOpen;
+  const available = { chat: input.hasSpace && input.chatEnabled, soundboard: input.inRoom && input.soundboardEnabled };
+  const chatOpen = available.chat && input.chatVisible;
   const stageChat = !input.inRoom && !input.compact && chatOpen;
-  let columns = visibleColumns(input.panelLayout, { chat: chatOpen, soundboard: input.inRoom && input.soundboardOpen });
+  let columns = visibleColumns(input.panelLayout, { chat: chatOpen, soundboard: available.soundboard && input.soundboardVisible });
   const compactPanels = input.compact && columns.length > 0;
   // The plain dock is the sidebar alone, so only a column beside something can be the rail.
   const rail = input.sidebarMini && input.hasSpace && (!input.compact || compactPanels);
@@ -252,7 +258,7 @@ export function computeLayout(input: LayoutInput): PanelLayout {
         }
       : { width: plainDockWidth(sidebarWidth), min: plainDockWidth(sidebarWidth), max: plainDockWidth(sidebarWidth), panelCount: 0 };
   }
-  return { columns, twoColumnsFit, stageChat, compactPanels, rail, sidebarWidth, roomFloor: roomFloor - roomGive, frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
+  return { available, columns, twoColumnsFit, stageChat, compactPanels, rail, sidebarWidth, roomFloor: roomFloor - roomGive, frames: { chat: frame('chat'), soundboard: frame('soundboard') }, dock };
 }
 
 /**

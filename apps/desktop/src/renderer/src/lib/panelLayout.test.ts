@@ -355,4 +355,16 @@ describe('setting effects', () => {
     await setup({ soundboardPanelVisible: true, soundboardEnabled: false });
     expect(layout.isPanelShown('soundboard')).toBe(false);
   });
+
+  it('writes nothing when an unavailable panel is toggled or shown', async () => {
+    await setup({ chatEnabled: false, soundboardEnabled: false });
+    saves.length = 0;
+    layout.togglePanel('chat');
+    layout.showPanel('chat');
+    layout.togglePanel('soundboard');
+    layout.showPanel('soundboard');
+    expect(saves).toEqual([]);
+    expect(settings.readSetting('chatVisible')).toBe(false);
+    expect(settings.readSetting('soundboardPanelVisible')).toBe(false);
+  });
 });
