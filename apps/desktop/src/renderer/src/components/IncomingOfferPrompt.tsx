@@ -16,7 +16,7 @@ export function IncomingOfferPrompt({ offer, accept, decline }: IncomingOfferPro
   const [trustSender, setTrustSender] = useState(false);
 
   return (
-    <Modal title={offer.files ? 'Incoming files' : 'Incoming file'} onClose={decline}>
+    <Modal title={offer.files ? 'Incoming files' : 'Incoming file'} onClose={decline} dockWidth={0}>
       <p className="incoming-text" style={{ marginBottom: offer.files ? 'var(--s-2)' : 'var(--s-4)' }}>
         {offer.fromName} wants to send you{' '}
         {offer.files ? (

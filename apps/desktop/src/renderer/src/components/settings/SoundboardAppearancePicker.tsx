@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { SOUNDBOARD_ICON_NAMES, type SoundboardIconName } from '@chickadee/shared';
+import { useOverlay } from '../../lib/overlays';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
 import { iconMatchesQuery } from '../../lib/soundboardIconSearch';
 import { ColorPicker } from '../ColorPicker';
@@ -47,20 +48,13 @@ export function SoundboardAppearancePicker({
     if (color && draft && draft !== color.current) color.onPick(draft);
     else onClose();
   }
+  useOverlay({ onClose: close });
 
   return (
     <div className="backdrop backdrop--scrim backdrop--nested" onClick={close}>
       <div
         className="soundboard-appearance-picker"
         onClick={(e) => e.stopPropagation()}
-        // Scopes Escape to this picker. SettingsModal has a window-level
-        // keydown that closes the whole panel, and React's root listener runs
-        // before the event reaches window.
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape') return;
-          e.stopPropagation();
-          close();
-        }}
       >
         <div className="soundboard-appearance-picker__title">{heading}</div>
 

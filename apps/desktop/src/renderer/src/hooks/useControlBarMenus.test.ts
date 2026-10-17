@@ -52,14 +52,6 @@ describe('useControlBarMenus', () => {
     expect(result.current.open).toBeNull();
   });
 
-  // The open menu reserves Escape from the shell, so nothing else would take it.
-  it('Escape closes the open menu', () => {
-    const { result } = renderHook(() => useControlBarMenus(true));
-    act(() => result.current.openMenu('video', rect));
-    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    expect(result.current.open).toBeNull();
-  });
-
   it('closeMenu leaves a menu opened since', () => {
     const { result } = renderHook(() => useControlBarMenus(true));
     act(() => result.current.openMenu('reaction', rect));

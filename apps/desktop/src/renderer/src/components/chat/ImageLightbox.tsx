@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, ImageIcon, X } from 'lucide-react';
 import type { ChatImageMime } from '@chickadee/shared';
 import { chatImageUrl } from '../../lib/chatImageUrl';
+import { DOCK_WIDE_MODAL, useOverlay } from '../../lib/overlays';
 import { ContextMenu, contextMenuAnchor } from '../ContextMenu';
 
 interface ImageLightboxProps {
@@ -17,11 +18,9 @@ interface ImageLightboxProps {
 /**
  * Full-size view of one chat image.
  *
- * Deliberately NOT built on `Modal`: its chrome is wrong for a full-bleed image,
- * and more importantly it installs a WINDOW-level Escape listener while the
- * shell already has one for leaving fill-screen, so one press would close this
- * and drop out of fill-screen at once. Hence the local handler with
- * stopPropagation, the same shape the soundboard panel's search input uses.
+ * Deliberately NOT built on `Modal`: its chrome is wrong for a full-bleed image.
+ * It joins the overlay stack itself, so Escape closes its own context menu
+ * (stacked above it) before it, and fill screen never sees the key.
  *
  * Portaled to document.body for the same reason ChevronMenu is: rendered inside
  * `.chat-panel` its fixed backdrop paints BENEATH the sidebar, so the image was
@@ -37,18 +36,7 @@ export function ImageLightbox({
   const imgRef = useRef<HTMLImageElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      // The menu is the innermost thing open, so it goes first.
-      if (menu) setMenu(null);
-      else onClose();
-    };
-    // Capture phase, so this runs before the shell's own window listener.
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose, menu]);
+  useOverlay({ dockWidth: DOCK_WIDE_MODAL, onClose });
 
   const act = (fn: () => void) => (): void => {
     fn();

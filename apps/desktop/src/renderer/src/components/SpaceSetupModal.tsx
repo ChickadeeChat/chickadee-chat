@@ -4,6 +4,7 @@ import { MAX_BANNER_DATA_URL_LEN } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
 import { AvatarCropModal } from './AvatarCropModal';
+import { DOCK_MODAL, useOverlay } from '../lib/overlays';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../lib/spaceHeader';
 import type { AddSpaceResult } from '../hooks/useSpaces';
 
@@ -52,9 +53,8 @@ export function SpaceSetupModal({
 
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Both yield while the crop modal is up: the window-focus refocus would pull
-  // focus out from under it when its file picker closes, and Escape belongs to
-  // the topmost dialog. Closing the crop returns focus here.
+  // Yields while the crop modal is up: the window-focus refocus would pull
+  // focus out from under it when its file picker closes. Closing the crop returns focus here.
   useEffect(() => {
     if (bannerCropOpen) return;
     function tryFocus(): void {
@@ -68,14 +68,7 @@ export function SpaceSetupModal({
     };
   }, [step, action, bannerCropOpen]);
 
-  useEffect(() => {
-    if (!onClose) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !bannerCropOpen) onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, bannerCropOpen]);
+  useOverlay({ dockWidth: DOCK_MODAL, onClose });
 
   function next(): void {
     if (displayName.trim()) {

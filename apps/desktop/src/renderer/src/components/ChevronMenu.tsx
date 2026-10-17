@@ -1,5 +1,6 @@
 import { useState, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useOverlay } from '../lib/overlays';
 
 /**
  * Centers a popover over its anchor button (above by default, below when
@@ -79,6 +80,7 @@ export function ChevronMenu({
   snapToControlBar,
   placement = 'above',
 }: ChevronMenuProps): React.JSX.Element {
+  useOverlay({ onClose });
   const [measuredSize, setMeasuredSize] = useState({ width: 0, height: 0 });
   const ref = useRef<HTMLDivElement>(null);
 

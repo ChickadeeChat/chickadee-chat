@@ -8,6 +8,7 @@ import {
   type SoundboardLibraryClip,
   type SoundboardTrimRange,
 } from '@chickadee/shared';
+import { useOverlay } from '../../lib/overlays';
 import { computeWaveformPeaks } from '../../lib/waveformPeaks';
 import { decodeClip, playClip, previewingClipId, stopClipPreview, subscribeClipPreview } from '../../lib/soundboardPlayer';
 
@@ -86,6 +87,7 @@ function TrimField({
  * successful save changes the clip's hash, which also unmounts this.
  */
 export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProps): React.JSX.Element {
+  useOverlay({ onClose });
   const base = clip.trim?.original ?? clip;
   const fullMs = base.durationMs;
   const [sel, setSel] = useState<SoundboardTrimRange>(() =>
@@ -180,11 +182,6 @@ export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProp
       <div
         className="soundboard-trim"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape') return;
-          e.stopPropagation();
-          onClose();
-        }}
       >
         <div className="soundboard-trim__title">Trim &ldquo;{clip.name}&rdquo;</div>
         <span className="hint">Drag an edge or type a time. The full sound is kept, so you can change this later.</span>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ROOM_FEATURES, clampRoomUserLimit, withRoomFeature, type RoomFeature } from '@chickadee/shared';
 import { ROOM_FEATURE_INFO } from '../lib/roomFeatures';
+import { DOCK_ROOM_MODAL } from '../lib/overlays';
 import { createRoom } from '../lib/rooms';
 import { CustomSelect } from './CustomSelect';
 import { Modal } from './Modal';
@@ -33,7 +34,7 @@ export function RoomModal({ onClose }: RoomModalProps): React.JSX.Element {
   }
 
   return (
-    <Modal title="Create a room" onClose={onClose} className="modal-panel--room">
+    <Modal title="Create a room" onClose={onClose} className="modal-panel--room" dockWidth={DOCK_ROOM_MODAL}>
       <div className="room-modal">
         <label className="field">
           <span>Room name</span>

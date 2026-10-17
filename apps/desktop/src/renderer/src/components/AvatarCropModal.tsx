@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_AVATAR_DATA_URL_LEN } from '@chickadee/shared';
 import { compressToBudget } from '../lib/compressToBudget';
+import { useOverlay } from '../lib/overlays';
 import {
   MAX_ZOOM_FACTOR,
   clampOffset,
@@ -52,6 +53,7 @@ export function AvatarCropModal({
   onSave,
   onCancel,
 }: AvatarCropModalProps): React.JSX.Element {
+  useOverlay({ onClose: onCancel });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<DragState | null>(null);

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { useOverlay } from '../lib/overlays';
 import { useFillScreen } from './useFillScreen';
 
-function setup(initial: { active: boolean; escapeReserved?: boolean }) {
-  return renderHook(
-    (props: { active: boolean; escapeReserved: boolean }) => useFillScreen(props),
-    { initialProps: { escapeReserved: false, ...initial } },
-  );
+afterEach(cleanup);
+
+function setup(initial: { active: boolean }) {
+  return renderHook((props: { active: boolean }) => useFillScreen(props), { initialProps: initial });
 }
 
 describe('useFillScreen', () => {
@@ -28,7 +28,7 @@ describe('useFillScreen', () => {
     const { result, rerender } = setup({ active: true });
     act(() => result.current.toggleFillScreen());
     expect(result.current.fillScreen).toBe(true);
-    rerender({ active: false, escapeReserved: false });
+    rerender({ active: false });
     expect(result.current.fillScreen).toBe(false);
   });
 
@@ -50,9 +50,9 @@ describe('useFillScreen', () => {
   });
 
   it('leaves Escape and F to an overlay that reserves them', () => {
-    const { result, rerender } = setup({ active: true });
+    const { result } = setup({ active: true });
     act(() => result.current.toggleFillScreen());
-    rerender({ active: true, escapeReserved: true });
+    renderHook(() => useOverlay());
 
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
     expect(result.current.fillScreen).toBe(true);

@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { DOCK_MODAL, DOCK_WIDE_MODAL, useOverlay } from '../lib/overlays';
 
 interface ModalProps {
   title: string;
@@ -8,20 +9,15 @@ interface ModalProps {
   /** Use the wider panel variant (780px) for content-heavier dialogs. */
   wide?: boolean;
   className?: string;
-  /** Opened over a Settings window: layers above it, and its Escape closes only this. */
+  /** Opened over a Settings window: layers above it. */
   nested?: boolean;
+  /** CSS px the compact dock widens to; defaults to the panel's own width. */
+  dockWidth?: number;
 }
 
 /** Base modal: dim overlay + centered glass panel, closes on overlay/Escape. */
-export function Modal({ title, onClose, children, wide, className, nested }: ModalProps): React.JSX.Element {
-  useEffect(() => {
-    if (nested) return;
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, nested]);
+export function Modal({ title, onClose, children, wide, className, nested, dockWidth }: ModalProps): React.JSX.Element {
+  useOverlay({ dockWidth: dockWidth ?? (wide ? DOCK_WIDE_MODAL : DOCK_MODAL), onClose });
 
   return (
     <div className={`backdrop backdrop--scrim ${nested ? 'backdrop--nested' : 'backdrop--modal'}`} onClick={onClose}>
@@ -30,16 +26,6 @@ export function Modal({ title, onClose, children, wide, className, nested }: Mod
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        // React's root listener runs before the Settings window's own window-level Escape.
-        onKeyDown={
-          nested
-            ? (e) => {
-                if (e.key !== 'Escape') return;
-                e.stopPropagation();
-                onClose();
-              }
-            : undefined
-        }
       >
         <div className="modal-panel__head">
           <h2 className="modal-panel__title">{title}</h2>

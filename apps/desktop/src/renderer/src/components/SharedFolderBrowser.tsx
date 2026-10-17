@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, File, Folder, RefreshCw, X } from 'lucide-react';
+import { DOCK_WIDE_MODAL, useOverlay } from '../lib/overlays';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import {
   isExecutableName,
@@ -79,6 +80,7 @@ export function SharedFolderBrowser({
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const loadRef = useRef(load);
   loadRef.current = load;
+  useOverlay({ dockWidth: DOCK_WIDE_MODAL, onClose });
 
   const refresh = (): void => {
     setLoading(true);
@@ -202,12 +204,6 @@ export function SharedFolderBrowser({
         role="dialog"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          // Kept from Settings' own Escape handler when this opens over it.
-          if (e.key !== 'Escape') return;
-          e.stopPropagation();
-          onClose();
-        }}
       >
         <div className="modal-panel__head">
           <h2 className="modal-panel__title">{title}</h2>

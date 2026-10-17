@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { useOverlay } from '../lib/overlays';
 
 /**
  * Clamp a cursor-anchored menu so it stays fully on screen.
@@ -88,10 +89,10 @@ interface ContextMenuProps {
  *   `left`/`top`, so a menu opened near the bottom or right edge ran off screen.
  *   That's routine for a chat message (the newest messages sit at the panel's
  *   bottom edge, which is exactly where you right-click).
- * - **Escape to close**, via focus on the menu root, where it stops: no
- *   window-level listener ever sees it.
+ * - **Escape to close**, from the overlay stack (`useOverlay`).
  */
 export function ContextMenu({ x, y, onClose, nested = false, compact = false, children }: ContextMenuProps): React.JSX.Element {
+  useOverlay({ onClose });
   const menuRef = useRef<HTMLDivElement>(null);
   // Hidden for the first frame so the menu can be measured before it's placed:
   // its height depends on how many items the caller rendered.
@@ -125,12 +126,6 @@ export function ContextMenu({ x, y, onClose, nested = false, compact = false, ch
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            onClose();
-            return;
-          }
           const nav = ARROW_KEYS[e.key];
           // A slider in the menu owns its arrow keys.
           if (!nav || e.target instanceof HTMLInputElement) return;

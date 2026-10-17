@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +16,7 @@ import {
   TITLE_BAR_HEIGHT,
 } from '@chickadee/shared';
 import { panelFloor } from './sidePanels';
-import { overlayDockWidth, type OpenOverlays, type OverlayId } from './overlays';
+import { DOCK_MODAL, DOCK_ROOM_MODAL, DOCK_WIDE_MODAL } from './overlays';
 
 const read = (name: string): string => readFileSync(join(__dirname, '..', name), 'utf8');
 const theme = read('theme.css');
@@ -35,7 +36,6 @@ function decl(css: string, selector: string, prop: string): string {
 
 const px = (value: string): number => Number(/^(\d+)px$/.exec(value)?.[1]);
 const fallback = (value: string): number => Number(/,\s*(\d+)(?:px)?\)/.exec(value)?.[1]);
-const only = (id: OverlayId): OpenOverlays => new Proxy({}, { get: (_, key) => key === id }) as OpenOverlays;
 const scrimGutters = 2 * px(decl(theme, ':root', '--s-6'));
 /** A `var(--token)` value resolved against :root. */
 const token = (value: string): number => px(decl(theme, ':root', /var\((--[\w-]+)\)/.exec(value)?.[1] ?? ''));
@@ -55,13 +55,13 @@ describe('CSS literals the shell geometry mirrors', () => {
     expect(fallback(decl(styles, '.side-panel', 'max-width'))).toBe(PANEL_MAX_WIDTH);
   });
   it('a plain modal overlay docks at the modal width plus both scrim gutters', () => {
-    expect(overlayDockWidth(only('spaceSetup'))).toBe(px(decl(styles, '.modal-panel', 'max-width')) + scrimGutters);
+    expect(DOCK_MODAL).toBe(px(decl(styles, '.modal-panel', 'max-width')) + scrimGutters);
   });
   it('a wide modal overlay docks at the wide width plus both scrim gutters', () => {
-    expect(overlayDockWidth(only('folderBrowser'))).toBe(px(decl(styles, '.modal-panel--wide', 'max-width')) + scrimGutters);
+    expect(DOCK_WIDE_MODAL).toBe(px(decl(styles, '.modal-panel--wide', 'max-width')) + scrimGutters);
   });
   it('the room modal overlay docks at its own width plus both scrim gutters', () => {
-    expect(overlayDockWidth(only('createRoom'))).toBe(px(decl(styles, '.modal-panel--room', 'max-width')) + scrimGutters);
+    expect(DOCK_ROOM_MODAL).toBe(px(decl(styles, '.modal-panel--room', 'max-width')) + scrimGutters);
   });
   it('the pre-measure bar height', () => {
     expect(fallback(decl(styles, '.app--compact .sidebar__resize-handle', 'bottom'))).toBe(CONTROL_BAR_HEIGHT);

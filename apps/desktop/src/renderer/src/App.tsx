@@ -48,7 +48,7 @@ import { useWindowFocus } from './hooks/useWindowFocus';
 import { useFillScreen } from './hooks/useFillScreen';
 import { useVideoOptIn } from './hooks/useVideoSubscriptions';
 import { isTextEntryTarget } from './lib/textEntry';
-import { isPanelShown, setOverlayWidth, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
+import { isPanelShown, showPanel, startPanelLayout, togglePanel } from './lib/panelLayout';
 import { readSetting, store, writeSetting } from './lib/settings';
 import { useMidiTriggers } from './hooks/useMidiTriggers';
 import { Sidebar } from './components/Sidebar';
@@ -77,9 +77,8 @@ import { Logo } from './components/Logo';
 import { Modal } from './components/Modal';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
 import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
-import { useFolderBrowserTarget } from './hooks/useFolderBrowserTarget';
 import { playCue } from './lib/sfx';
-import { overlayDockWidth, overlayReservesEscape, type OpenOverlays } from './lib/overlays';
+import { overlayOpen } from './lib/overlays';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
 // cold start: each chunk loads the first time the modal opens. Named exports are
@@ -347,31 +346,6 @@ export function App(): React.JSX.Element {
     roomSoundboardOff,
   });
 
-  const folderBrowserTarget = useFolderBrowserTarget();
-  const openOverlays: OpenOverlays = {
-    settings: settingsOpen,
-    about: aboutTab != null,
-    spaceSettings: spaceSettingsTarget != null,
-    roomSettings: roomSettingsRoom != null,
-    createRoom: createOpen,
-    spaceSetup: onboardingNeeded || spaceSetup != null,
-    folderBrowser: folderBrowserTarget != null,
-    screenPicker: pickerOpen,
-    incomingOffer: incomingOffer != null,
-    takeover: pendingTakeover != null,
-    // Its render condition: a menu a dropped connection hid must not hold the keys.
-    userMenu: userMenu != null && status === 'connected',
-    barMenu: menus.open != null,
-  };
-  const escapeReserved = overlayReservesEscape(openOverlays);
-
-  // An overlay needs more width than the compact dock strip. Rather than leave
-  // compact mode (which would re-show the room + re-decode video behind the
-  // overlay, and persist the exit), temporarily widen the OS window while one is
-  // open: the app stays compact and snaps back to the dock on close.
-  const overlayWidth = overlayDockWidth(openOverlays);
-  useEffect(() => setOverlayWidth(overlayWidth), [overlayWidth]);
-
   // A popover opened before reactions were switched off would still send them,
   // and each would float locally while reaching nobody.
   useEffect(() => {
@@ -507,15 +481,14 @@ export function App(): React.JSX.Element {
   const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder, mesh);
   const fillScreenState = useFillScreen({
     active: stageView != null && stageView.show !== 'watch' && !compactMode,
-    escapeReserved,
   });
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
       if ((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<') && !onboardingNeeded) {
         e.preventDefault();
-        // Closes Settings, but never opens it beneath another overlay, whose window Escape would close both.
-        setSettingsTarget((open) => (open || escapeReserved ? null : 'profile'));
+        // Closes Settings, but never opens it over another overlay.
+        setSettingsTarget((open) => (open || overlayOpen() ? null : 'profile'));
         return;
       }
       if (
@@ -523,7 +496,7 @@ export function App(): React.JSX.Element {
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
-        !escapeReserved &&
+        !overlayOpen() &&
         hasSpace &&
         chatEnabled &&
         !isTextEntryTarget(document.activeElement)
@@ -538,7 +511,7 @@ export function App(): React.JSX.Element {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [escapeReserved, hasSpace, onboardingNeeded, chatEnabled]);
+  }, [hasSpace, onboardingNeeded, chatEnabled]);
 
   const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
   const { openThread: openChatThread } = chat;

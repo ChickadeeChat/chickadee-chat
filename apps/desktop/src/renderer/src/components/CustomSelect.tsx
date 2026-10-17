@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useOverlay } from '../lib/overlays';
 
 interface SelectOption {
   value: string;
@@ -49,6 +50,7 @@ export function CustomSelect({
   const [placement, setPlacement] = useState<SelectMenuPlacement | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  useOverlay({ onClose: () => setAnchor(null), active: anchor !== null });
 
   const selectedLabel = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? '';
 

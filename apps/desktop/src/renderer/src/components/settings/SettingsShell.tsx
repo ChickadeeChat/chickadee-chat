@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, type LucideIcon } from 'lucide-react';
+import { DOCK_SETTINGS, useOverlay } from '../../lib/overlays';
 import { resolveOnAccent } from '../../lib/userColors';
 import { useWheelScrollX } from '../../hooks/useWheelScrollX';
 import { JumpContext, type Jump, type JumpTarget } from './settingsJump';
@@ -64,13 +65,7 @@ export function SettingsShell<T extends string>({
     // Consumed, so a control mounted later never replays it.
     setTarget(null);
   }, [target]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useOverlay({ dockWidth: DOCK_SETTINGS, onClose });
 
   const group = nav.find((g) => g.tabs.some((t) => t.id === active));
   const activeTab = group?.tabs.find((t) => t.id === active);
