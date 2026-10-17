@@ -35,7 +35,7 @@
     "electron-builder": "^26.15.3",
     "electron-vite": "^6.0.0-beta.5",
     "jsdom": "^30.1.2",
-    "lucide-react": "^1.52.0",
+    "lucide-react": "^1.56.0",
     "png-to-ico": "^3.0.2",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

@@ -1707,6 +1707,7 @@ body:has(.backdrop--scrim) .title-bar {
   background: linear-gradient(var(--scrim), var(--scrim)), var(--bg);
 }
 
+body:has(.backdrop--scrim) .title-bar__left,
 body:has(.backdrop--scrim) .title-bar__right {
   -webkit-app-region: drag;
 }
@@ -1724,47 +1725,26 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
   pointer-events: none;
-  transition: left var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
-}
-
-.app--compact .title-bar__center {
-  left: var(--s-4);
-  transform: translateX(0);
 }
 
 .title-bar__brand {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
   -webkit-app-region: no-drag;
   background: none;
   border: none;
-  padding: var(--s-1) var(--s-2);
-  margin: calc(var(--s-1) * -1) calc(var(--s-2) * -1);
   border-radius: var(--r-1);
-  font: inherit;
-  color: inherit;
   cursor: pointer;
-  transition: background var(--dur-1) var(--ease), gap var(--dur-1) var(--ease);
+  transition: background var(--dur-1) var(--ease);
 }
 
-.title-bar__brand:hover {
+.title-bar__brand:hover,
+.title-bar__brand[aria-expanded="true"] {
   background: var(--veil-1);
 }
-
-/* The wordmark collapses to max-width:0 in compact mode but stays in the flex
-   flow (for its own opacity/max-width transition), so the gap before it must
-   collapse too; otherwise it leaves dead space to the right of the logo,
-   throwing off centering. */
-.app--compact .title-bar__brand {
-  gap: 0;
-}
-
 
 .title-bar__logo {
   width: 20px;
@@ -1778,27 +1758,32 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   letter-spacing: var(--ls-caps);
   color: var(--text-sub);
   white-space: nowrap;
-  overflow: hidden;
-  max-width: 200px;
-  opacity: 1;
-  transition: opacity var(--dur-1) var(--ease), max-width var(--dur-1) var(--ease);
+  transition: opacity var(--dur-2) var(--ease);
 }
 
-
+/* Out instantly: the dock switch itself is instant, so a fade-out lingers over it. */
 .app--compact .title-bar__wordmark {
   opacity: 0;
-  max-width: 0;
+  transition: none;
 }
 
 .title-bar__spacer {
   flex: 1;
 }
 
+.title-bar__left,
 .title-bar__right {
   display: flex;
   align-items: center;
   gap: var(--s-1);
   -webkit-app-region: no-drag;
+}
+
+/* The half-pixel nudge centres lines on integer coordinates in a pixel row, not across two;
+   `translate`, not `transform`, so the collapse icon's flip still composes. */
+.title-bar__left svg:not(.title-bar__logo),
+.title-bar__right svg {
+  translate: 0.5px 0.5px;
 }
 
 .title-bar__action-btn {
@@ -1873,6 +1858,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   -webkit-app-region: no-drag;
   display: flex;
   gap: var(--s-1);
+  margin-inline-start: var(--s-2);
 }
 
 .winctl__btn {

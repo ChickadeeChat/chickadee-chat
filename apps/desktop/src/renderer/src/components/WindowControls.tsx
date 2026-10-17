@@ -11,11 +11,11 @@ export function WindowControls({ showMaximize = true }: WindowControlsProps): Re
   return (
     <div className="winctl">
       <button className="winctl__btn" onClick={() => wc?.minimize()} aria-label="Minimize">
-        <Minus size={14} />
+        <Minus size={18} />
       </button>
       {showMaximize && (
         <button className="winctl__btn" onClick={() => wc?.toggleMaximize()} aria-label="Maximize">
-          <Square size={14} />
+          <Square size={18} />
         </button>
       )}
       <button
@@ -23,7 +23,8 @@ export function WindowControls({ showMaximize = true }: WindowControlsProps): Re
         onClick={() => wc?.close()}
         aria-label="Close"
       >
-        <X size={14} />
+        {/* Lucide's X spans only half its box; 20px matches its weight to the minus and square. */}
+        <X size={20} absoluteStrokeWidth strokeWidth={1.5} />
       </button>
     </div>
   );

@@ -1,14 +1,17 @@
-import { MessageSquare, ChevronsLeft, Settings } from 'lucide-react';
+import { useState } from 'react';
+import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
+import type { AboutTabId } from './AboutModal';
+import { ContextMenu } from './ContextMenu';
 import { Logo } from './Logo';
 import { UnreadBadge } from './UnreadBadge';
 import { WindowControls } from './WindowControls';
 import { useSetting } from '../hooks/useSetting';
 
 /** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
- *  subpixel aliasing at small sizes (14px) on the title bar. */
+ *  subpixel aliasing at small sizes (18px) on the title bar. */
 function BeamedSixteenthNote({
-  size = 14,
+  size = 18,
   className,
   children,
 }: {
@@ -61,8 +64,9 @@ interface TitleBarProps {
   hasSpace: boolean;
   compact: boolean;
   onToggleCompact: () => void;
-  onOpenAbout: () => void;
+  onOpenAbout: (tab: AboutTabId) => void;
   onOpenSettings: () => void;
+  onCheckForUpdates: () => void;
 }
 
 export function TitleBar({
@@ -79,13 +83,16 @@ export function TitleBar({
   onToggleCompact,
   onOpenAbout,
   onOpenSettings,
+  onCheckForUpdates,
 }: TitleBarProps): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const sidebarRight = sidebarSide === 'right';
   const [soundboardMuted] = useSetting('soundboardMuted');
   const chatBadge = <UnreadBadge count={chatUnreadCount} />;
 
   /** A side-panel toggle. Icon-only in both modes: the title bar is a drag
-   *  region with the brand centred in it, and two labelled pills crowded that
+   *  region with the wordmark centred in it, and two labelled pills crowded that
    *  centre off-balance as soon as the second panel existed. */
   function panelToggle(
     key: string,
@@ -104,7 +111,7 @@ export function TitleBar({
         title={action}
         aria-label={action}
       >
-        <Icon size={14} />
+        <Icon size={18} />
         {badge}
       </button>
     );
@@ -118,8 +125,8 @@ export function TitleBar({
       aria-label={compact ? 'Expand' : 'Collapse to sidebar'}
     >
       <ChevronsLeft
-        size={14}
-        className={`title-bar__collapse-icon${compact !== (sidebarSide === 'right') ? ' title-bar__collapse-icon--flipped' : ''}`}
+        size={18}
+        className={`title-bar__collapse-icon${compact !== sidebarRight ? ' title-bar__collapse-icon--flipped' : ''}`}
       />
     </button>
   );
@@ -127,7 +134,7 @@ export function TitleBar({
   const chatToggle =
     hasSpace &&
     chatToggleVisible &&
-    panelToggle('chat', MessageSquare, PANEL_LABEL.chat, chatOpen, onToggleChat, chatBadge);
+    panelToggle('chat', MessageCircleText, PANEL_LABEL.chat, chatOpen, onToggleChat, chatBadge);
   const soundboardToggle =
     inRoom &&
     soundboardToggleVisible &&
@@ -139,31 +146,70 @@ export function TitleBar({
       onToggleSoundboard,
     );
 
+  const toggles = (
+    <>
+      {chatToggle}
+      {soundboardToggle}
+    </>
+  );
+  const pick = (action: () => void) => () => {
+    setMenu(null);
+    action();
+  };
+
+  // Collapse sits at the sidebar's end, the edge the window keeps fixed on a collapse or expand.
   return (
     <header className="title-bar">
-      <div className="title-bar__center">
+      <div className="title-bar__left">
         <button
           className="title-bar__brand"
-          onClick={onOpenAbout}
-          title="About Chickadee Chat"
-          aria-label="About Chickadee Chat"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setMenu({ x: r.left, y: r.bottom + 4 });
+          }}
+          title="Chickadee Chat"
+          aria-label="Chickadee Chat menu"
+          aria-haspopup="menu"
+          aria-expanded={menu != null}
         >
           <Logo size={16} staticLogo className="title-bar__logo" />
-          <span className="title-bar__wordmark">CHICKADEE CHAT</span>
         </button>
+        {sidebarRight ? toggles : collapseBtn}
+      </div>
+
+      <div className="title-bar__center">
+        <span className="title-bar__wordmark">CHICKADEE CHAT</span>
       </div>
 
       <div className="title-bar__spacer" />
 
       <div className="title-bar__right">
-        {chatToggle}
-        {soundboardToggle}
-        {collapseBtn}
-        <button className="icon-btn title-bar__action-btn" onClick={onOpenSettings} title="Settings" aria-label="Settings">
-          <Settings size={14} />
-        </button>
+        {sidebarRight ? collapseBtn : toggles}
         <WindowControls showMaximize={!compact} />
       </div>
+
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
+          <button className="menu-item" onClick={pick(onOpenSettings)}>
+            <Settings size={14} />
+            Settings
+            <span className="menu-item__shortcut">Ctrl+,</span>
+          </button>
+          <hr className="ctx-menu__divider" />
+          <button className="menu-item" onClick={pick(() => onOpenAbout('about'))}>
+            <Info size={14} />
+            About
+          </button>
+          <button className="menu-item" onClick={pick(() => onOpenAbout('help'))}>
+            <CircleHelp size={14} />
+            Help
+          </button>
+          <button className="menu-item" onClick={pick(onCheckForUpdates)}>
+            <RefreshCw size={14} />
+            Check for updates
+          </button>
+        </ContextMenu>
+      )}
     </header>
   );
 }

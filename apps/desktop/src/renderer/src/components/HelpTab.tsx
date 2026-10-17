@@ -8,7 +8,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
       ['Invite friends', 'Click the Space banner and use the copy button, or right-click the banner → Copy Space Code.'],
       ['Make a room', 'Use the + beside Rooms. Every member can make one room; the Space Owner manages them all.'],
-      ['Find a setting', 'Open Settings from the cog in the title bar (or Ctrl+,) and type in its search box.'],
+      ['Find a setting', 'Open Settings from the logo menu in the title bar (or Ctrl+,) and type in its search box.'],
     ],
   },
   {

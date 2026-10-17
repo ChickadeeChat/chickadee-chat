@@ -101,7 +101,7 @@ const SpaceSettingsModal = lazy(() =>
 const RoomSettingsModal = lazy(() =>
   import('./components/RoomSettingsModal').then((m) => ({ default: m.RoomSettingsModal })),
 );
-import { AboutModal } from './components/AboutModal';
+import { AboutModal, type AboutTabId } from './components/AboutModal';
 import type { TabId } from './components/settings/types';
 import { cancelSpeech } from './lib/tts';
 
@@ -169,7 +169,7 @@ export function App(): React.JSX.Element {
   const [createOpen, setCreateOpen] = useState(false);
   const [roomSettingsTarget, setRoomSettingsTarget] = useState<string | null>(null);
   const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutTab, setAboutTab] = useState<AboutTabId | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // Focus/visibility (gates animations + video decode). On focus gain, stop any
@@ -350,7 +350,7 @@ export function App(): React.JSX.Element {
   const folderBrowserTarget = useFolderBrowserTarget();
   const openOverlays: OpenOverlays = {
     settings: settingsOpen,
-    about: aboutOpen,
+    about: aboutTab != null,
     spaceSettings: spaceSettingsTarget != null,
     roomSettings: roomSettingsRoom != null,
     createRoom: createOpen,
@@ -604,8 +604,13 @@ export function App(): React.JSX.Element {
         hasSpace={hasSpace}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
-        onOpenAbout={() => setAboutOpen(true)}
+        onOpenAbout={setAboutTab}
         onOpenSettings={() => openSettings('profile')}
+        onCheckForUpdates={() => {
+          // The result line lives in About.
+          setAboutTab('about');
+          appUpdate.check();
+        }}
       />
 
       <div className={`app-body${columns.length > 0 ? ' app-body--panels' : ''}${stageChat ? ' app-body--stage-chat' : ''}`}>
@@ -880,9 +885,10 @@ export function App(): React.JSX.Element {
           />
         </Suspense>
       )}
-      {aboutOpen && (
+      {aboutTab && (
         <AboutModal
-          onClose={() => setAboutOpen(false)}
+          initialTab={aboutTab}
+          onClose={() => setAboutTab(null)}
           updateStatus={appUpdate.status}
           updateVersion={appUpdate.version}
           updateError={appUpdate.error}
