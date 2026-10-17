@@ -1,4 +1,3 @@
-import { useSetting } from '../../hooks/useSetting';
 import { BindingRow } from './BindingRow';
 import { SegmentedRow } from './SegmentedRow';
 import { SettingsCard } from './SettingsCard';
@@ -39,12 +38,11 @@ export function VideoKeybindsCard({ id, wide }: CardProps): React.JSX.Element {
 }
 
 export function ChatKeybindsCard({ id, wide }: CardProps): React.JSX.Element {
-  const [chatEnabled] = useSetting('chatEnabled');
   return (
     <SettingsCard id={id} wide={wide}>
-      <BindingRow row={ROWS.chatPanelKey} disabled={!chatEnabled} />
-      <BindingRow row={ROWS.ttsToggleKey} disabled={!chatEnabled} />
-      <BindingRow row={ROWS.ttsStopKey} disabled={!chatEnabled} />
+      <BindingRow row={ROWS.chatPanelKey} />
+      <BindingRow row={ROWS.ttsToggleKey} />
+      <BindingRow row={ROWS.ttsStopKey} />
     </SettingsCard>
   );
 }

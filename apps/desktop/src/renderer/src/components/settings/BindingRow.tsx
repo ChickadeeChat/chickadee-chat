@@ -2,6 +2,7 @@ import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { KEYBIND_LABELS, type KeybindSettingKey } from '../../lib/keybindConflicts';
+import { gatedBindingIds } from '../../lib/keyBindings';
 import { KeybindRow } from '../KeybindRow';
 import { MidiLearnControl } from './MidiLearnControl';
 import { SettingsRow } from './SettingsRow';
@@ -14,13 +15,16 @@ import type { ROWS } from './settingsRows';
  */
 export function BindingRow({
   row,
-  disabled = false,
+  disabled: disabledByCaller = false,
 }: {
   row: (typeof ROWS)[KeybindSettingKey];
-  /** The action's feature is off: both controls grey out. */
+  /** A reason beyond the feature gate, which the row reads itself. */
   disabled?: boolean;
 }): React.JSX.Element {
   const [key, setKey] = useSetting(row.id);
+  const [chatEnabled] = useSetting('chatEnabled');
+  const [soundboardEnabled] = useSetting('soundboardEnabled');
+  const disabled = disabledByCaller || gatedBindingIds({ chatEnabled, soundboardEnabled }).has(row.id);
   const conflictFor = useKeybindConflicts();
   const midiConflictFor = useMidiConflicts();
   const name = KEYBIND_LABELS[row.id];

@@ -72,6 +72,28 @@ describe('KeybindingsTab soundboard', () => {
   });
 });
 
+describe('KeybindingsTab feature gate', () => {
+  const live = (row: HTMLElement): boolean => [...row.querySelectorAll('button')].every((b) => !b.disabled);
+
+  it('greys the rows the key and MIDI paths drop with chat off, and leaves TTS Stop reachable', async () => {
+    writeSettings({ chatEnabled: false });
+    const { row } = await renderTab();
+
+    expect(live(row('Chat Panel Key'))).toBe(false);
+    expect(live(row('TTS Toggle Key'))).toBe(false);
+    expect(live(row('TTS Stop Key'))).toBe(true);
+  });
+
+  it('greys the three soundboard rows with the soundboard off', async () => {
+    writeSettings({ soundboardEnabled: false });
+    const { row } = await renderTab();
+
+    for (const label of ['Soundboard Panel Key', 'Stop All Sounds Key', 'Mute Soundboard Key']) {
+      expect(live(row(label))).toBe(false);
+    }
+  });
+});
+
 describe('KeybindingsTab MIDI', () => {
   it('says how many controllers are connected, and arms the one Learn that was clicked', async () => {
     const { getByText, getAllByText } = await renderTab();
