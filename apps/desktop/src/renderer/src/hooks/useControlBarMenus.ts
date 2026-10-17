@@ -3,15 +3,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export type BarMenu = 'input' | 'output' | 'inputMode' | 'video' | 'reaction';
 
 /** One popover at a time: opening a menu replaces whichever was open. */
-export function useControlBarMenus(inRoom: boolean) {
+export function useControlBarMenus(inRoom: boolean, compact: boolean) {
   const [open, setOpen] = useState<{ menu: BarMenu; anchor: DOMRect } | null>(null);
 
-  // Entering or leaving a room moves the bar's anchors (the stage group comes and goes), so an open menu would point at nothing.
-  const wasInRoom = useRef(inRoom);
+  // Entering or leaving a room, or toggling compact mode, moves or hides the bar's buttons (the stage group comes and goes), so an open menu would point at nothing.
+  const layout = useRef({ inRoom, compact });
   useEffect(() => {
-    if (wasInRoom.current !== inRoom) setOpen(null);
-    wasInRoom.current = inRoom;
-  }, [inRoom]);
+    if (layout.current.inRoom !== inRoom || layout.current.compact !== compact) setOpen(null);
+    layout.current = { inRoom, compact };
+  }, [inRoom, compact]);
 
   const reactionCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reactionHasEnteredPopoverRef = useRef(false);
@@ -70,5 +70,3 @@ export function useControlBarMenus(inRoom: boolean) {
     handleReactionPopoverEnter,
   };
 }
-
-export type ControlBarMenus = ReturnType<typeof useControlBarMenus>;

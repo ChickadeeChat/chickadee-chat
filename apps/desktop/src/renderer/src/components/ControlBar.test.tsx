@@ -5,6 +5,7 @@ import { readSetting, store, writeSettings } from '../lib/settings';
 import { resetPresence, writePresence } from '../lib/presence';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { closeModal, readOpenModal } from '../lib/modals';
 import { ControlBar } from './ControlBar';
 
 type Props = Parameters<typeof ControlBar>[0];
@@ -29,6 +30,7 @@ describe('ControlBar', () => {
     cleanup();
     resetPresence();
     resetCurrentRoom();
+    closeModal();
     vi.useRealTimers();
   });
 
@@ -44,21 +46,14 @@ describe('ControlBar', () => {
     cameraEnabled: false,
     toggleCamera: vi.fn(),
     sharingScreen: false,
-    ...over,
-  });
-  const menus = (over: Partial<Props['menus']> = {}): Props['menus'] => ({
-    open: null,
-    openMenu: vi.fn(),
-    startReactionCloseTimeout: vi.fn(),
-    cancelReactionCloseTimeout: vi.fn(),
+    stopScreenShare: vi.fn(),
     ...over,
   });
   const baseProps: Props = {
     online: true,
     voice: voice(),
     mesh: mesh(),
-    menus: menus(),
-    onToggleShare: vi.fn(),
+    onReact: vi.fn(),
     reactionsOff: false,
     onLeave: vi.fn(),
     fillScreen: false,
@@ -175,15 +170,13 @@ describe('ControlBar', () => {
     expect(container.querySelector('.control-bar__status')?.textContent).toBe('ranked');
   });
 
-  it('toggles mic and deafen, opens the audio menus from the chevrons and right-click',() => {
+  it('toggles mic and deafen, opens the audio menus from the chevrons and right-click', () => {
     const onToggleMic = vi.fn();
     const onToggleDeafen = vi.fn();
-    const onAudioMenu = vi.fn();
     render(
       <ControlBar
         {...baseProps}
         voice={voice({ toggleMute: onToggleMic, toggleDeafen: onToggleDeafen })}
-        menus={menus({ openMenu: onAudioMenu })}
       />,
     );
 
@@ -193,13 +186,14 @@ describe('ControlBar', () => {
     expect(onToggleDeafen).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Input settings' }));
-    expect(onAudioMenu).toHaveBeenLastCalledWith('input', expect.any(Object));
+    expect(screen.getByText('Input device')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Output settings' }));
-    expect(onAudioMenu).toHaveBeenLastCalledWith('output', expect.any(Object));
+    expect(screen.getByText('Output device')).not.toBeNull();
+    expect(screen.queryByText('Input device')).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Output settings' }));
     fireEvent.contextMenu(screen.getByRole('button', { name: 'Deafen' }));
-    expect(onAudioMenu).toHaveBeenCalledTimes(3);
-    expect(onAudioMenu).toHaveBeenLastCalledWith('output', expect.any(Object));
+    expect(screen.getByText('Output device')).not.toBeNull();
   });
 
   it('keeps the mute button live before a room join, where there is no mic stream', () => {
@@ -231,13 +225,37 @@ describe('ControlBar', () => {
   });
 
   it('flags the open menu on its chevron and styles an off mic as muted', () => {
-    const anchor = { menu: 'input' as const, anchor: new DOMRect() };
-    const { rerender } = render(<ControlBar {...baseProps} menus={menus({ open: anchor })} />);
+    const { rerender } = render(<ControlBar {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Input settings' }));
     expect(screen.getByRole('button', { name: 'Input settings' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Output settings' }).getAttribute('aria-expanded')).toBe('false');
 
     rerender(<ControlBar {...baseProps} voice={voice({ muted: true })} />);
     expect(screen.getByRole('button', { name: 'Unmute' }).classList.contains('ctrl-btn--muted')).toBe(true);
+  });
+
+  it('closes the video menu when compact mode hides its button', () => {
+    render(<ControlBar {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Video settings' }));
+    expect(screen.getByText('Max resolution')).not.toBeNull();
+
+    act(() => writeSettings({ compactMode: true }));
+    expect(screen.queryByText('Max resolution')).toBeNull();
+    act(() => writeSettings({ compactMode: false }));
+    expect(screen.queryByText('Max resolution')).toBeNull();
+  });
+
+  it('opens the screen picker from the share button, and stops an active share instead', () => {
+    const stopScreenShare = vi.fn();
+    const { rerender } = render(<ControlBar {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    expect(readOpenModal()).toEqual({ kind: 'screenPicker' });
+
+    closeModal();
+    rerender(<ControlBar {...baseProps} mesh={mesh({ sharingScreen: true, stopScreenShare })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop Share' }));
+    expect(stopScreenShare).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toBeNull();
   });
 
   it('shows and cycles the stored input mode, and hides React when either reactions switch is off', () => {

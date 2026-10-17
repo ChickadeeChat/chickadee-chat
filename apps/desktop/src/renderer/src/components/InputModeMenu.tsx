@@ -1,16 +1,14 @@
-import { Settings } from 'lucide-react';
 import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
 import { KEYBIND_LABELS } from '../lib/keybindConflicts';
 import { DEFAULTS } from '../lib/settings';
 import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
 import { useSetting } from '../hooks/useSetting';
-import { ChevronMenu } from './ChevronMenu';
+import { BarMenu } from './BarMenu';
 import { SettingsSlider } from './SettingsSlider';
 import { UnifiedSensitivitySlider } from './settings/UnifiedSensitivitySlider';
 
 interface InputModeMenuProps {
-  onOpenVoiceSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
 }
@@ -21,7 +19,6 @@ const MODE_LABELS: Record<'voice' | 'ptt', string> = {
 };
 
 export function InputModeMenu({
-  onOpenVoiceSettings,
   onClose,
   anchorRect,
 }: InputModeMenuProps): React.JSX.Element {
@@ -34,24 +31,25 @@ export function InputModeMenu({
   const vadPct = thresholdToPct(vadThreshold);
 
   return (
-    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={236} className="audio-menu menu-surface" snapToControlBar={true}>
-        <div className="audio-menu__head">
-          <div className="seg-group">
-            {(['voice', 'ptt'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`seg-btn${inputMode === m ? ' seg-btn--active' : ''}`}
-                onClick={() => onSwitchMode(m)}
-              >
-                {MODE_LABELS[m]}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="icon-btn" onClick={onOpenVoiceSettings} title="Voice settings" aria-label="Voice settings">
-            <Settings size={14} />
-          </button>
+    <BarMenu
+      anchorRect={anchorRect}
+      onClose={onClose}
+      settingsTab="audio"
+      head={
+        <div className="seg-group">
+          {(['voice', 'ptt'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`seg-btn${inputMode === m ? ' seg-btn--active' : ''}`}
+              onClick={() => onSwitchMode(m)}
+            >
+              {MODE_LABELS[m]}
+            </button>
+          ))}
         </div>
+      }
+    >
 
         {inputMode === 'ptt' && (
           <KeybindControl
@@ -93,6 +91,6 @@ export function InputModeMenu({
             />
           </>
         )}
-    </ChevronMenu>
+    </BarMenu>
   );
 }

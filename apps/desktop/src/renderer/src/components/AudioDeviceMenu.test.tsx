@@ -14,7 +14,7 @@ describe('AudioDeviceMenu', () => {
     ['input', 'Clear Mute keybind', 'muteKey', 'deafenKey'],
     ['output', 'Clear Deafen keybind', 'deafenKey', 'muteKey'],
   ] as const)('the %s side clears its own key', (mode, label, cleared, kept) => {
-    render(<AudioDeviceMenu mode={mode} onOpenVoiceSettings={vi.fn()} onClose={vi.fn()} anchorRect={fakeRect} />);
+    render(<AudioDeviceMenu mode={mode} onClose={vi.fn()} anchorRect={fakeRect} />);
     fireEvent.click(screen.getByLabelText(label));
     expect(readSetting(cleared)).toBe('');
     expect(readSetting(kept)).not.toBe('');
@@ -30,7 +30,7 @@ describe('AudioDeviceMenu', () => {
       },
     });
     try {
-      const { baseElement } = render(<AudioDeviceMenu mode="input" onOpenVoiceSettings={vi.fn()} onClose={vi.fn()} anchorRect={fakeRect} />);
+      const { baseElement } = render(<AudioDeviceMenu mode="input" onClose={vi.fn()} anchorRect={fakeRect} />);
       fireEvent.click(baseElement.querySelector('.custom-select__trigger')!);
       await waitFor(() => expect(baseElement.textContent).toContain('Headset mic'));
     } finally {

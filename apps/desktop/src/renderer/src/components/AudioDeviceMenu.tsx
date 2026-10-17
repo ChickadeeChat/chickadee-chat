@@ -1,4 +1,3 @@
-import { Settings } from 'lucide-react';
 import { deviceOptions, useMediaDevices } from '../hooks/useMediaDevices';
 import { CustomSelect } from './CustomSelect';
 import { KeybindControl } from './KeybindControl';
@@ -7,11 +6,10 @@ import { useSetting } from '../hooks/useSetting';
 import { KEYBIND_LABELS } from '../lib/keybindConflicts';
 import { DEFAULTS } from '../lib/settings';
 import { SettingsSlider } from './SettingsSlider';
-import { ChevronMenu } from './ChevronMenu';
+import { BarMenu } from './BarMenu';
 
 interface AudioDeviceMenuProps {
   mode: 'input' | 'output';
-  onOpenVoiceSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
 }
@@ -24,7 +22,6 @@ const SIDES = {
 
 export function AudioDeviceMenu({
   mode,
-  onOpenVoiceSettings,
   onClose,
   anchorRect,
 }: AudioDeviceMenuProps): React.JSX.Element {
@@ -41,15 +38,12 @@ export function AudioDeviceMenu({
 
 
   return (
-    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={236} className="audio-menu menu-surface" snapToControlBar={true}>
-        <div className="audio-menu__head">
-          <div className="label">
-            {isInput ? 'Input device' : 'Output device'}
-          </div>
-          <button type="button" className="icon-btn" onClick={onOpenVoiceSettings} title="Voice settings" aria-label="Voice settings">
-            <Settings size={14} />
-          </button>
-        </div>
+    <BarMenu
+      anchorRect={anchorRect}
+      onClose={onClose}
+      settingsTab="audio"
+      head={<div className="label">{isInput ? 'Input device' : 'Output device'}</div>}
+    >
         <CustomSelect
           value={selectedDeviceId}
           onChange={onSelectDevice}
@@ -85,6 +79,6 @@ export function AudioDeviceMenu({
           modeLabel={isInput ? 'Mute mode' : 'Deafen mode'}
           conflict={conflictFor(side.key)}
         />
-    </ChevronMenu>
+    </BarMenu>
   );
 }

@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
 } from 'react';
-import { Layers, PanelTop, PanelBottom, Columns2, CameraOff } from 'lucide-react';
+import { Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
 import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
@@ -16,7 +16,6 @@ import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useStageHolder, useStageView } from './hooks/useStage';
 import { useChat } from './hooks/useChat';
-import { showToast } from './lib/toasts';
 import { Toasts } from './components/Toasts';
 import { FloatLayer } from './components/FloatLayer';
 import { useSpacePresence } from './hooks/useSpacePresence';
@@ -25,7 +24,6 @@ import { useSetting } from './hooks/useSetting';
 import type { KeybindSettingKey } from './lib/keybindConflicts';
 import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
-import { useControlBarMenus } from './hooks/useControlBarMenus';
 import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
@@ -67,11 +65,7 @@ import { useWhisperCandidates } from './hooks/useWhisperCandidates';
 import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
-import { ReactionPopover } from './components/ReactionPopover';
 import { UserContextMenu } from './components/UserContextMenu';
-import { AudioDeviceMenu } from './components/AudioDeviceMenu';
-import { InputModeMenu } from './components/InputModeMenu';
-import { VideoMenu } from './components/VideoMenu';
 import { Logo } from './components/Logo';
 import { Modal } from './components/Modal';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
@@ -188,9 +182,6 @@ export function App(): React.JSX.Element {
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
-
-  // Control-bar chevron popovers + reaction popover (the open one, its anchor, timeouts).
-  const menus = useControlBarMenus(inRoom);
 
   // One owner of whether the mic is open. Push-to-talk, mute, the voice gate and
   // the input mode all feed it, and it is the only caller of setMicEnabled left.
@@ -318,12 +309,6 @@ export function App(): React.JSX.Element {
     iceServers,
     roomSoundboardOff,
   });
-
-  // A popover opened before reactions were switched off would still send them,
-  // and each would float locally while reaching nobody.
-  useEffect(() => {
-    if (roomReactionsOff) menus.closeMenu('reaction');
-  }, [roomReactionsOff, menus.closeMenu]);
 
   const { arrivedUserIds } = usePresenceEvents({
     currentRoomId,
@@ -634,11 +619,7 @@ export function App(): React.JSX.Element {
           online={status === 'connected'}
           voice={voice}
           mesh={mesh}
-          menus={menus}
-          onToggleShare={() => {
-            menus.close();
-            mesh.sharingScreen ? mesh.stopScreenShare() : openModal({ kind: 'screenPicker' });
-          }}
+          onReact={chat.react}
           reactionsOff={roomReactionsOff}
           onLeave={leaveRoom}
           fillScreen={fillScreenState.fillScreen}
@@ -663,50 +644,6 @@ export function App(): React.JSX.Element {
           </div>
         )}
       </div>
-
-      {menus.open?.menu === 'input' && (
-        <AudioDeviceMenu
-          mode="input"
-          onOpenVoiceSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'audio' }); }}
-          onClose={menus.close}
-          anchorRect={menus.open.anchor}
-        />
-      )}
-      {menus.open?.menu === 'output' && (
-        <AudioDeviceMenu
-          mode="output"
-          onOpenVoiceSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'audio' }); }}
-          onClose={menus.close}
-          anchorRect={menus.open.anchor}
-        />
-      )}
-      {menus.open?.menu === 'inputMode' && (
-        <InputModeMenu
-          onOpenVoiceSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'audio' }); }}
-          onClose={menus.close}
-          anchorRect={menus.open.anchor}
-        />
-      )}
-      {menus.open?.menu === 'video' && (
-        <VideoMenu
-          onOpenVideoSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'video' }); }}
-          onClose={menus.close}
-          anchorRect={menus.open.anchor}
-          onNoCamera={() => {
-            showToast('No camera detected.', { icon: CameraOff });
-            menus.close();
-          }}
-        />
-      )}
-      {menus.open?.menu === 'reaction' && (
-        <ReactionPopover
-          onReact={chat.react}
-          onClose={menus.close}
-          anchorRect={menus.open.anchor}
-          onMouseEnter={menus.handleReactionPopoverEnter}
-          onMouseLeave={menus.startReactionCloseTimeout}
-        />
-      )}
 
       {modal?.kind === 'screenPicker' && (
         <Suspense fallback={null}>

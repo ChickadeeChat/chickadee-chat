@@ -1,18 +1,16 @@
-import { Settings } from 'lucide-react';
+import { CameraOff } from 'lucide-react';
 import type { VideoQuality } from '@chickadee/shared';
 import { CustomSelect } from './CustomSelect';
-import { ChevronMenu } from './ChevronMenu';
+import { BarMenu } from './BarMenu';
 import { useSetting } from '../hooks/useSetting';
 import { useHasCamera } from '../hooks/useMediaDevices';
+import { showToast } from '../lib/toasts';
 import { computeStageEncoding, resolutionLabel } from '../webrtc/encodingParams';
 import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './settings/qualityPresets';
 
 interface VideoMenuProps {
-  onOpenVideoSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
-  /** Camera picked with no camera to pick: the mode stays as it was. */
-  onNoCamera: () => void;
 }
 
 const CAMERA_RESOLUTIONS = [
@@ -32,16 +30,17 @@ const FRAMERATES = [
 ];
 
 export function VideoMenu({
-  onOpenVideoSettings,
   onClose,
   anchorRect,
-  onNoCamera,
 }: VideoMenuProps): React.JSX.Element {
   const hasCamera = useHasCamera();
   const [activeVideoMode, setActiveVideoMode] = useSetting('defaultVideoAction');
   const onSelectVideoMode = (mode: 'camera' | 'screen'): void => {
-    if (mode === 'camera' && !hasCamera) onNoCamera();
-    else setActiveVideoMode(mode);
+    if (mode === 'camera' && !hasCamera) {
+      // The mode stays as it was.
+      showToast('No camera detected.', { icon: CameraOff });
+      onClose();
+    } else setActiveVideoMode(mode);
   };
   const [cameraResolution, onChangeCameraResolution] = useSetting('cameraResolution');
   const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
@@ -74,31 +73,31 @@ export function VideoMenu({
     );
 
   return (
-    <ChevronMenu anchorRect={anchorRect} onClose={onClose} width={236} className="audio-menu menu-surface" snapToControlBar={true}>
-        <div className="audio-menu__head">
-          <div style={{ display: 'flex', flex: 1, gap: 'var(--s-1)' }}>
-            <button
-              type="button"
-              className={`seg-btn${activeVideoMode === 'screen' ? ' seg-btn--active' : ''}`}
-              style={{ flex: 1, borderRadius: 'var(--r-1)', textAlign: 'center' }}
-              onClick={() => onSelectVideoMode('screen')}
-            >
-              Screen
-            </button>
-            <button
-              type="button"
-              className={`seg-btn${activeVideoMode === 'camera' ? ' seg-btn--active' : ''}`}
-              style={{ flex: 1, borderRadius: 'var(--r-1)', textAlign: 'center' }}
-              onClick={() => onSelectVideoMode('camera')}
-            >
-              Camera
-            </button>
-          </div>
-          <button type="button" className="icon-btn" onClick={onOpenVideoSettings} title="Video settings" aria-label="Video settings">
-            <Settings size={14} />
+    <BarMenu
+      anchorRect={anchorRect}
+      onClose={onClose}
+      settingsTab="video"
+      head={
+        <div style={{ display: 'flex', flex: 1, gap: 'var(--s-1)' }}>
+          <button
+            type="button"
+            className={`seg-btn${activeVideoMode === 'screen' ? ' seg-btn--active' : ''}`}
+            style={{ flex: 1, borderRadius: 'var(--r-1)', textAlign: 'center' }}
+            onClick={() => onSelectVideoMode('screen')}
+          >
+            Screen
+          </button>
+          <button
+            type="button"
+            className={`seg-btn${activeVideoMode === 'camera' ? ' seg-btn--active' : ''}`}
+            style={{ flex: 1, borderRadius: 'var(--r-1)', textAlign: 'center' }}
+            onClick={() => onSelectVideoMode('camera')}
+          >
+            Camera
           </button>
         </div>
-
+      }
+    >
         <div className="label" style={{ marginBottom: 'var(--s-1)' }}>{camera ? 'Resolution' : 'Max resolution'}</div>
         <CustomSelect
           value={resolution}
@@ -140,6 +139,6 @@ export function VideoMenu({
           ]}
           className="settings-device-select"
         />
-    </ChevronMenu>
+    </BarMenu>
   );
 }

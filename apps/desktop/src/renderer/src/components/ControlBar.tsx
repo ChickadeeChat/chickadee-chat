@@ -15,6 +15,10 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { AvatarBadge } from './AvatarBadge';
+import { AudioDeviceMenu } from './AudioDeviceMenu';
+import { InputModeMenu } from './InputModeMenu';
+import { VideoMenu } from './VideoMenu';
+import { ReactionPopover } from './ReactionPopover';
 import { RoleStar } from './RoleStar';
 import { SelfStatusMenu } from './sidebar/SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
@@ -32,7 +36,8 @@ import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import type { PeerMesh } from '../hooks/usePeerMesh';
-import type { BarMenu, ControlBarMenus } from '../hooks/useControlBarMenus';
+import { useControlBarMenus, type BarMenu } from '../hooks/useControlBarMenus';
+import { openModal } from '../lib/modals';
 
 export type ButtonState = 'default' | 'muted' | 'leave' | 'fade' | 'live';
 
@@ -151,9 +156,8 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
 interface ControlBarProps {
   online: boolean;
   voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
-  mesh: Pick<PeerMesh, 'micFailed' | 'cameraEnabled' | 'toggleCamera' | 'sharingScreen'>;
-  menus: Pick<ControlBarMenus, 'open' | 'openMenu' | 'startReactionCloseTimeout' | 'cancelReactionCloseTimeout'>;
-  onToggleShare: () => void;
+  mesh: Pick<PeerMesh, 'micFailed' | 'cameraEnabled' | 'toggleCamera' | 'sharingScreen' | 'stopScreenShare'>;
+  onReact: (emoji: string) => void;
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
   reactionsOff: boolean;
   onLeave: () => void;
@@ -166,8 +170,7 @@ export function ControlBar({
   online,
   voice,
   mesh,
-  menus,
-  onToggleShare,
+  onReact,
   reactionsOff,
   onLeave,
   fillScreen,
@@ -175,8 +178,9 @@ export function ControlBar({
   // The stage group and Leave exist only in a room; the dock has no stage, so no stage group.
   const inRoom = useCurrentRoom() !== null;
   const [compact] = useSetting('compactMode');
+  const menus = useControlBarMenus(inRoom, compact);
+  const menu = menus.open?.menu ?? null;
   const { cameraEnabled, toggleCamera, sharingScreen } = mesh;
-  const openMenu = menus.open?.menu ?? null;
   const overlayOpen = useOverlayOpen();
   const micEnabled = !voice.muted;
   const [activeVideoMode] = useSetting('defaultVideoAction');
@@ -185,6 +189,21 @@ export function ControlBar({
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
   const isBroadcasting = cameraEnabled || sharingScreen;
   const leave = useArmThenConfirm();
+  const showStage = inRoom && !compact;
+  const showReact = showStage && reactionsEnabled && reactionsButtonEnabled;
+  const { closeMenu } = menus;
+
+  // A popover opened before reactions were switched off would still send them,
+  // and each would float locally while reaching nobody.
+  useEffect(() => {
+    if (reactionsOff) closeMenu('reaction');
+  }, [reactionsOff, closeMenu]);
+
+  const toggleShare = (): void => {
+    menus.close();
+    if (sharingScreen) mesh.stopScreenShare();
+    else openModal({ kind: 'screenPicker' });
+  };
 
   useEffect(() => {
     if (!isBroadcasting) leave.disarm();
@@ -238,7 +257,7 @@ export function ControlBar({
               className="ctrl-btn--chevron"
               title="Input settings"
               aria-label="Input settings"
-              aria-expanded={openMenu === 'input'}
+              aria-expanded={menu === 'input'}
               onClick={(e) => menus.openMenu('input', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
@@ -258,7 +277,7 @@ export function ControlBar({
               className="ctrl-btn--chevron"
               title="Output settings"
               aria-label="Output settings"
-              aria-expanded={openMenu === 'output'}
+              aria-expanded={menu === 'output'}
               onClick={(e) => menus.openMenu('output', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
@@ -279,7 +298,7 @@ export function ControlBar({
             <button
               className="ctrl-btn--chevron"
               title="Input mode settings"
-              aria-expanded={openMenu === 'inputMode'}
+              aria-expanded={menu === 'inputMode'}
               onClick={(e) => menus.openMenu('inputMode', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
@@ -287,7 +306,7 @@ export function ControlBar({
           </div>
         )}
 
-        {inRoom && !compact && (
+        {showStage && (
           <div className="control-bar__stage">
             <div className="ctrl-group">
               <ControlButton
@@ -298,10 +317,10 @@ export function ControlBar({
                   if (cameraEnabled) {
                     toggleCamera();
                   } else if (sharingScreen) {
-                    onToggleShare();
+                    toggleShare();
                   } else {
                     if (activeVideoMode === 'screen') {
-                      onToggleShare();
+                      toggleShare();
                     } else {
                       toggleCamera();
                     }
@@ -312,14 +331,14 @@ export function ControlBar({
               <button
                 className="ctrl-btn--chevron"
                 title="Video settings"
-                aria-expanded={openMenu === 'video'}
+                aria-expanded={menu === 'video'}
                 onClick={(e) => menus.openMenu('video', e.currentTarget.getBoundingClientRect())}
               >
                 <ChevronDown size={12} />
               </button>
             </div>
 
-            {reactionsEnabled && reactionsButtonEnabled && (
+            {showReact && (
               <div
                 onMouseEnter={menus.cancelReactionCloseTimeout}
                 onMouseLeave={menus.startReactionCloseTimeout}
@@ -350,6 +369,24 @@ export function ControlBar({
           />
         )}
       </div>
+      {menus.open && (menu === 'input' || menu === 'output') && (
+        <AudioDeviceMenu mode={menu} onClose={menus.close} anchorRect={menus.open.anchor} />
+      )}
+      {menus.open && menu === 'inputMode' && inRoom && (
+        <InputModeMenu onClose={menus.close} anchorRect={menus.open.anchor} />
+      )}
+      {menus.open && menu === 'video' && showStage && (
+        <VideoMenu onClose={menus.close} anchorRect={menus.open.anchor} />
+      )}
+      {menus.open && menu === 'reaction' && showReact && (
+        <ReactionPopover
+          onReact={onReact}
+          onClose={menus.close}
+          anchorRect={menus.open.anchor}
+          onMouseEnter={menus.handleReactionPopoverEnter}
+          onMouseLeave={menus.startReactionCloseTimeout}
+        />
+      )}
     </footer>
   );
 }

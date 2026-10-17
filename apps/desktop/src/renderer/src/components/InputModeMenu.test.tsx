@@ -26,7 +26,6 @@ describe('InputModeMenu', () => {
   });
 
   const props = {
-    onOpenVoiceSettings: vi.fn(),
     onClose: vi.fn(),
     anchorRect: fakeRect,
   };
@@ -69,14 +68,10 @@ describe('InputModeMenu', () => {
     expect(baseElement.querySelector('.kb-control')).not.toBeNull();
   });
 
-  it('switches the mode and opens Voice Settings', () => {
-    const onOpenVoiceSettings = vi.fn();
-    const { getByText, getByLabelText } = render(<InputModeMenu {...props} onOpenVoiceSettings={onOpenVoiceSettings} />);
+  it('switches the mode', () => {
+    const { getByText } = render(<InputModeMenu {...props} />);
 
     fireEvent.click(getByText('Push-Talk'));
     expect(readSetting('inputMode')).toBe('ptt');
-
-    fireEvent.click(getByLabelText('Voice settings'));
-    expect(onOpenVoiceSettings).toHaveBeenCalledTimes(1);
   });
 });
