@@ -156,9 +156,9 @@ export function SoundboardTab(): React.JSX.Element {
       </SettingsCard>
 
       <SettingsCard id="section-soundboard-keybindings">
-        <BindingRow row={ROWS.soundboardPanelKey} disabled={!soundboardEnabled} />
-        <BindingRow row={ROWS.soundboardStopKey} disabled={!soundboardEnabled} />
-        <BindingRow row={ROWS.soundboardMuteKey} disabled={!soundboardEnabled} />
+        <BindingRow row={ROWS.soundboardPanelKey} />
+        <BindingRow row={ROWS.soundboardStopKey} />
+        <BindingRow row={ROWS.soundboardMuteKey} />
 
         <SoundboardGlobalToggle disabled={!soundboardEnabled} />
 
