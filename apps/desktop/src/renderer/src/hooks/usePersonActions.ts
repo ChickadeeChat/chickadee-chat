@@ -14,6 +14,7 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
   const online = usePresence((s) => s.spacePresence.some((p) => p.peer.userId === userId && p.leftAt === undefined));
   const invisible = usePresence((s) => s.spacePresence.some((p) => p.peer.userId === userId && p.leftAt === undefined && p.peer.status === 'invisible'));
   const roomId = usePresence((s) => s.spacePresence.find((p) => p.peer.userId === userId && p.leftAt === undefined)?.roomId ?? null);
+  const whispersOff = usePresence((s) => s.spacePresence.some((p) => p.peer.userId === userId && p.leftAt === undefined && !!p.peer.whispersOff));
   const currentRoomId = useCurrentRoom();
   const [chatEnabled] = useSetting('chatEnabled');
   const [incomingFiles] = useSetting('incomingFiles');
@@ -36,7 +37,7 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
         acceptsFiles: incomingFiles !== 'nobody',
         sharing,
       }),
-    // `reachVersion` is not read below: `whisperReach` reads the verdicts it versions.
-    [self, online, invisible, roomId, currentRoomId, isOwner, isModerator, ownerId, userId, chatEnabled, browsable, incomingFiles, sharing, reachVersion],
+    // `reachVersion` and `whispersOff` are not read below: `whisperReach` reads the verdicts the one versions and the Chat-off flip the other, which moves no verdict.
+    [self, online, invisible, roomId, currentRoomId, isOwner, isModerator, ownerId, userId, chatEnabled, browsable, incomingFiles, sharing, reachVersion, whispersOff],
   );
 }
