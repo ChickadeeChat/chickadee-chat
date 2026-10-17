@@ -180,7 +180,7 @@ export const ROWS = declareRows({
   cameraResolution: { tab: 'video', section: 'section-camera', label: 'Resolution', keywords: ['camera resolution', 'camera', '720p', '1080p', '4k', 'quality'] },
   cameraFramerate: { tab: 'video', section: 'section-camera', label: 'Framerate', keywords: ['camera', 'fps'] },
 
-  sfxEnabled: { tab: 'sfx', label: 'Sound effects', hint: 'Enable or disable all audio cues.', keywords: ['sfx', 'sounds', 'audio cues', 'beep', 'chime', 'notification'] },
+  sfxEnabled: { tab: 'sfx', label: 'Enable sound effects', hint: 'Play audio cues for calls, chat and alerts.', keywords: ['sound effects', 'sfx', 'sounds', 'audio cues', 'beep', 'chime', 'notification'] },
   sfxVolume: { tab: 'sfx', label: 'SFX volume', hint: 'Sound effects volume.', keywords: ['sfx volume', 'sound effects volume', 'sounds'] },
   sfxJoinLeaveEnabled: { tab: 'sfx', label: 'Someone joins', hint: 'Plays when you or anyone else arrives in your room.', keywords: ['join & leave sounds', 'join', 'arrive', 'arrival', 'entered', 'chime', 'presence', 'someone joined'] },
   sfxLeaveEnabled: { tab: 'sfx', label: 'Someone leaves', hint: 'Plays when you or anyone else leaves your room.', keywords: ['join & leave sounds', 'leave', 'left', 'chime', 'presence'] },

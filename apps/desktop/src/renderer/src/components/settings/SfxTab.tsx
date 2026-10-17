@@ -1,5 +1,5 @@
 import { useSetting } from '../../hooks/useSetting';
-import { Toggle } from './Toggle';
+import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SfxCueRow } from './SfxCueRow';
 import { useCustomSfx } from '../../hooks/useCustomSfx';
@@ -8,15 +8,13 @@ import { ROWS } from './settingsRows';
 
 export function SfxTab(): React.JSX.Element {
   const customSfxError = useCustomSfx().error;
-  const [sfxEnabled, onChangeSfxEnabled] = useSetting('sfxEnabled');
+  const [sfxEnabled] = useSetting('sfxEnabled');
 
   return (
     <>
-      <SettingsCard
-        title="Sound effects"
-        wide
-        action={<Toggle on={sfxEnabled} onClick={() => onChangeSfxEnabled(!sfxEnabled)} label={ROWS.sfxEnabled.label} />}
-      >
+      <SettingsCard title="Sound effects" wide>
+        <ToggleRow row={ROWS.sfxEnabled} />
+
         <SliderRow
           row={ROWS.sfxVolume}
           disabled={!sfxEnabled}
