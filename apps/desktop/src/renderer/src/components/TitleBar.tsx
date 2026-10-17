@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
+import type { PanelState } from '../lib/bentoLayout';
 import type { AboutTabId } from './AboutModal';
 import { ContextMenu } from './ContextMenu';
 import { Logo } from './Logo';
@@ -52,10 +53,10 @@ function BeamedSixteenthNoteOff(props: { size?: number; className?: string }): R
 interface TitleBarProps {
   /** Master chat enable: off removes the toggle, matching the soundboard. */
   chatToggleVisible: boolean;
-  chatOpen: boolean;
+  chatState: PanelState;
   chatUnreadCount: number;
   onToggleChat: () => void;
-  soundboardOpen: boolean;
+  soundboardState: PanelState;
   onToggleSoundboard: () => void;
   /** Caller ANDs the soundboard master enable + toggle-visibility settings into this one flag. */
   soundboardToggleVisible: boolean;
@@ -71,10 +72,10 @@ interface TitleBarProps {
 
 export function TitleBar({
   chatToggleVisible,
-  chatOpen,
+  chatState,
   chatUnreadCount,
   onToggleChat,
-  soundboardOpen,
+  soundboardState,
   onToggleSoundboard,
   soundboardToggleVisible,
   inRoom,
@@ -98,15 +99,15 @@ export function TitleBar({
     key: string,
     Icon: React.ComponentType<{ size?: number; className?: string }>,
     label: string,
-    on: boolean,
+    state: PanelState,
     onToggle: () => void,
     badge?: React.ReactNode,
   ): React.JSX.Element {
-    const action = on ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`;
+    const action = state === 'shown' ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`;
     return (
       <button
         key={key}
-        className={`icon-btn title-bar__toggle-btn${on ? ' title-bar__toggle-btn--active' : ''}`}
+        className={`icon-btn title-bar__toggle-btn${state === 'shown' ? ' title-bar__toggle-btn--active' : state === 'behind' ? ' title-bar__toggle-btn--behind' : ''}`}
         onClick={onToggle}
         title={action}
         aria-label={action}
@@ -134,7 +135,7 @@ export function TitleBar({
   const chatToggle =
     hasSpace &&
     chatToggleVisible &&
-    panelToggle('chat', MessageCircleText, PANEL_LABEL.chat, chatOpen, onToggleChat, chatBadge);
+    panelToggle('chat', MessageCircleText, PANEL_LABEL.chat, chatState, onToggleChat, chatBadge);
   const soundboardToggle =
     inRoom &&
     soundboardToggleVisible &&
@@ -142,7 +143,7 @@ export function TitleBar({
       'soundboard',
       soundboardMuted ? BeamedSixteenthNoteOff : BeamedSixteenthNote,
       PANEL_LABEL.soundboard,
-      soundboardOpen,
+      soundboardState,
       onToggleSoundboard,
     );
 

@@ -62,7 +62,7 @@ import { ChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
-import { panelShown, type BentoDropAction } from './lib/bentoLayout';
+import { panelState, type BentoDropAction } from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
 import { useWhisperCandidates } from './hooks/useWhisperCandidates';
 import { threadKey } from './lib/whisper';
@@ -297,8 +297,8 @@ export function App(): React.JSX.Element {
   const stageChat = usePanelLayout((layout) => layout.stageChat);
   const showCompactPanels = usePanelLayout((layout) => layout.compactPanels);
   const rail = usePanelLayout((layout) => layout.rail);
-  const chatShown = usePanelLayout((layout) => panelShown(layout.columns, 'chat'));
-  const soundboardShown = usePanelLayout((layout) => panelShown(layout.columns, 'soundboard'));
+  const chatState = usePanelLayout((layout) => panelState(layout.columns, 'chat'));
+  const soundboardState = usePanelLayout((layout) => panelState(layout.columns, 'soundboard'));
 
   const toggleCompactMode = useCallback(() => writeSetting('compactMode', !readSetting('compactMode')), []);
 
@@ -594,10 +594,10 @@ export function App(): React.JSX.Element {
     >
       <TitleBar
         chatToggleVisible={chatEnabled}
-        chatOpen={chatShown}
+        chatState={chatState}
         chatUnreadCount={chat.unread}
         onToggleChat={toggleChat}
-        soundboardOpen={soundboardShown}
+        soundboardState={soundboardState}
         onToggleSoundboard={toggleSoundboardPanel}
         soundboardToggleVisible={soundboardEnabled && soundboardButtonEnabled}
         inRoom={inRoom}

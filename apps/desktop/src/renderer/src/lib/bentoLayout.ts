@@ -128,11 +128,15 @@ export function visibleColumns(cols: PanelColumn[], open: Record<PanelId, boolea
   return out;
 }
 
-/** True when `panel` is on screen: a tab behind the active one is open but not shown. */
-export function panelShown(columns: VisibleColumn[], panel: PanelId): boolean {
-  return columns.some((col) =>
-    col.type === 'single' ? col.panel === panel : col.type === 'split' ? col.top === panel || col.bottom === panel : col.active === panel,
-  );
+/** `shown` is on screen; `behind` is an open tab under the active one. */
+export type PanelState = 'shown' | 'behind' | 'closed';
+
+export function panelState(columns: VisibleColumn[], panel: PanelId): PanelState {
+  for (const col of columns) {
+    if (col.type === 'single' ? col.panel === panel : col.type === 'split' ? col.top === panel || col.bottom === panel : col.active === panel) return 'shown';
+    if (col.type === 'tabs' && col.tabs.includes(panel)) return 'behind';
+  }
+  return 'closed';
 }
 
 /**

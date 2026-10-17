@@ -8,7 +8,7 @@ import {
   sidebarWidthFor,
   type PersistedSettings,
 } from '@chickadee/shared';
-import { applyDropAction, panelShown, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
+import { applyDropAction, panelState, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { onSettingChange, readSetting, subscribeSetting, writeSetting, writeSettings } from './settings';
 import {
@@ -322,7 +322,7 @@ export function selectTab(index: number, tab: PanelId): void {
 }
 
 export function isPanelShown(panel: PanelId): boolean {
-  return panelShown(layout.columns, panel);
+  return panelState(layout.columns, panel) === 'shown';
 }
 
 /** Opens `panel` and brings it forward in its tab group, in one write. */

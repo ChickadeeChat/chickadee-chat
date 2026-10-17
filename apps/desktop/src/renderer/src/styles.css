@@ -1779,11 +1779,12 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   -webkit-app-region: no-drag;
 }
 
-/* The half-pixel nudge centres lines on integer coordinates in a pixel row, not across two;
-   `translate`, not `transform`, so the collapse icon's flip still composes. */
+/* Down only: it lands the horizontal lines on integer coordinates (the minus, chat's
+   text lines, the note's beams) in one pixel row, not across two; no vertical line here
+   gains from a sideways nudge. `translate`, not `transform`, so the collapse flip composes. */
 .title-bar__left svg:not(.title-bar__logo),
 .title-bar__right svg {
-  translate: 0.5px 0.5px;
+  translate: 0 0.5px;
 }
 
 .title-bar__action-btn {
@@ -1820,6 +1821,11 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .title-bar__toggle-btn--active,
 .title-bar__toggle-btn--active:hover {
   background: var(--float);
+  color: var(--text);
+}
+
+/* Open behind another tab: bright ink, no fill, since the fill means "in front". */
+.title-bar__toggle-btn--behind {
   color: var(--text);
 }
 

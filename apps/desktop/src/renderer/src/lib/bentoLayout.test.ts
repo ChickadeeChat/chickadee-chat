@@ -4,7 +4,7 @@ import {
   applyDropAction,
   hitTestDrop,
   isNoOpDrop,
-  panelShown,
+  panelState,
   removePanelFromColumns,
   resolveDropTarget,
   setActiveTab,
@@ -155,19 +155,20 @@ describe('visibleColumns', () => {
   });
 });
 
-describe('panelShown', () => {
+describe('panelState', () => {
   const split: PanelColumn = { type: 'split', ratio: 0.3, top: 'chat', bottom: 'soundboard' };
   const tabs: PanelColumn = { type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] };
 
   it.each([
-    ['a single', SIDE_BY_SIDE, BOTH, 'chat', true],
-    ['a single, closed', SIDE_BY_SIDE, { chat: false, soundboard: true }, 'chat', false],
-    ['a split top', [split], BOTH, 'chat', true],
-    ['a split bottom', [split], BOTH, 'soundboard', true],
-    ['the active tab', [tabs], BOTH, 'soundboard', true],
-    ['a background tab', [tabs], BOTH, 'chat', false],
+    ['a single', SIDE_BY_SIDE, BOTH, 'chat', 'shown'],
+    ['a single, closed', SIDE_BY_SIDE, { chat: false, soundboard: true }, 'chat', 'closed'],
+    ['a split top', [split], BOTH, 'chat', 'shown'],
+    ['a split bottom', [split], BOTH, 'soundboard', 'shown'],
+    ['the active tab', [tabs], BOTH, 'soundboard', 'shown'],
+    ['a background tab', [tabs], BOTH, 'chat', 'behind'],
+    ['a closed tab', [tabs], { chat: false, soundboard: true }, 'chat', 'closed'],
   ] as const)('%s', (_name, cols, open, panel, expected) => {
-    expect(panelShown(visibleColumns([...cols], open), panel)).toBe(expected);
+    expect(panelState(visibleColumns([...cols], open), panel)).toBe(expected);
   });
 });
 
