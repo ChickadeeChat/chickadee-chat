@@ -18,6 +18,7 @@ import { AvatarBadge } from './AvatarBadge';
 import { RoleStar } from './RoleStar';
 import { SelfStatusMenu } from './sidebar/SelfStatusMenu';
 import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
+import { useOverlayOpen } from '../lib/overlays';
 import { ARM_MS, useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { useSetting } from '../hooks/useSetting';
 import { useTransmitting } from '../hooks/useTransmitting';
@@ -176,6 +177,7 @@ export function ControlBar({
   const [compact] = useSetting('compactMode');
   const { cameraEnabled, toggleCamera, sharingScreen } = mesh;
   const openMenu = menus.open?.menu ?? null;
+  const overlayOpen = useOverlayOpen();
   const micEnabled = !voice.muted;
   const [activeVideoMode] = useSetting('defaultVideoAction');
   const [inputMode] = useSetting('inputMode');
@@ -214,9 +216,8 @@ export function ControlBar({
     return () => observer.disconnect();
   }, []);
 
-  const menuOpen = openMenu !== null;
   const className = fillScreen
-    ? `control-bar control-bar--overlay${menuOpen ? ' control-bar--pinned' : ''}`
+    ? `control-bar control-bar--overlay${overlayOpen ? ' control-bar--pinned' : ''}`
     : 'control-bar';
   return (
     <footer className={className} ref={barRef}>
