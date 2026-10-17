@@ -48,6 +48,15 @@ describe('SpaceSwitcher: the menu inside a Space', () => {
     fireEvent.click(titleRow(container));
     expect(isOpen(container)).toBe(true);
   });
+
+  it('puts the menu away when a modal opens from it', async () => {
+    const { openModal, closeModal } = await import('../../lib/modals');
+    const { container } = render(<SpaceSwitcher {...baseProps} />);
+    fireEvent.click(titleRow(container));
+    act(() => openModal({ kind: 'spaceSettings', spaceId: 'space-1' }));
+    expect(isOpen(container)).toBe(false);
+    act(() => closeModal());
+  });
 });
 describe('SpaceSwitcher in the mini rail', () => {
   it('shows neither name nor chevron, names the Space for assistive tech, and opening it leaves the rail with the menu open', () => {

@@ -9,6 +9,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyInviteCode } from '../../lib/spaceKey';
 import { useOverlay } from '../../lib/overlays';
+import { useOpenModal } from '../../lib/modals';
 
 interface SpaceSwitcherProps {
   spaces: SpaceInfo[];
@@ -83,10 +84,11 @@ export function SpaceSwitcher({
     }
   }, [menuOpen]);
 
-  // The rail has no room for the menu.
+  // The rail has no room for the menu, and a modal opened from it (Create, Join, a tile's Space Settings) replaces it.
+  const modal = useOpenModal();
   useEffect(() => {
-    if (mini) setMenuOpen(false);
-  }, [mini]);
+    if (mini || modal) setMenuOpen(false);
+  }, [mini, modal]);
 
   // Typewriter effect for the Copy Space Code hover.
   useEffect(() => {
