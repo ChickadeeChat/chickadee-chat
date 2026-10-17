@@ -420,7 +420,12 @@ export function App(): React.JSX.Element {
     chatPanelKey: { toggle: toggleChat },
     soundboardPanelKey: { toggle: toggleSoundboardPanel },
     soundboardStopKey: { toggle: soundboard.stopAll },
-    soundboardMuteKey: { toggle: () => writeSetting('soundboardMuted', !readSetting('soundboardMuted')) },
+    soundboardMuteKey: {
+      toggle: () => {
+        writeSetting('soundboardMuted', !readSetting('soundboardMuted'));
+        playCue('mute-other');
+      },
+    },
     ttsToggleKey: { toggle: () => setChatTtsEnabled(!chatTtsEnabled) },
     ttsStopKey: { toggle: cancelSpeech },
     leaveRoomKey: { toggle: leaveRoom },

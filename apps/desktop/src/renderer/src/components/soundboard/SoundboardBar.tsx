@@ -2,6 +2,7 @@ import { Square, Volume2, VolumeX } from 'lucide-react';
 import { defaultSettings } from '@chickadee/shared';
 import { useSetting } from '../../hooks/useSetting';
 import { writeSettings } from '../../lib/settings';
+import { playCue } from '../../lib/sfx';
 import { SettingsSlider } from '../SettingsSlider';
 
 interface SoundboardBarProps {
@@ -26,9 +27,11 @@ export function SoundboardBar({ onStop, stopRefusal }: SoundboardBarProps): Reac
         type="button"
         className={`emoji-trigger-btn soundboard-bar__mute${showMuted ? ' ctrl-btn--muted' : ''}`}
         // At volume 0 unmuting means sound again, so it restores the default volume too.
-        onClick={() =>
-          volume === 0 ? writeSettings({ soundboardVolume: defaultSettings().soundboardVolume, soundboardMuted: false }) : setMuted(!muted)
-        }
+        onClick={() => {
+          if (volume === 0) writeSettings({ soundboardVolume: defaultSettings().soundboardVolume, soundboardMuted: false });
+          else setMuted(!muted);
+          playCue('mute-other');
+        }}
         aria-pressed={showMuted}
         title={muteTitle}
         aria-label={muteTitle}
