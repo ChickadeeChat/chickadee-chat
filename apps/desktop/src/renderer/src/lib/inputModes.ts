@@ -9,3 +9,8 @@ export const INPUT_MODE_ICONS: Record<InputMode, LucideIcon> = {
   voice: AudioLines,
   ptt: Hand,
 };
+
+export const INPUT_MODE_LABELS: Record<InputMode, string> = {
+  voice: 'Voice',
+  ptt: 'Push-to-Talk',
+};

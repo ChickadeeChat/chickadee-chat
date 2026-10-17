@@ -2,7 +2,11 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, act } from '@testing-library/react';
 import { resetMicLevel, setMicAnalyser } from '../../lib/micLevel';
+import { pctToThreshold } from '../../lib/audioGate';
+import { readSetting, writeSettings } from '../../lib/settings';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
+
+const setPct = (pct: number): void => writeSettings({ vadThreshold: pctToThreshold(pct) });
 
 afterEach(() => {
   resetMicLevel();
@@ -11,7 +15,8 @@ afterEach(() => {
 
 describe('UnifiedSensitivitySlider', () => {
   it('fills the track to the value with the meter inside it and three markers', () => {
-    const { container } = render(<UnifiedSensitivitySlider value={25} onChange={() => {}} />);
+    setPct(25);
+    const { container } = render(<UnifiedSensitivitySlider />);
 
     expect(container.querySelector('.unified-sensitivity-slider__meter .mic-meter__fill')).not.toBeNull();
     const track = container.querySelector('.settings-slider-container') as HTMLDivElement;
@@ -23,7 +28,8 @@ describe('UnifiedSensitivitySlider', () => {
   // analyser change: a writer that replaced className once left it wrong for good.
   it('keeps its fill class with no analyser, then drives level and clipping once one arrives', () => {
     vi.useFakeTimers();
-    const { container } = render(<UnifiedSensitivitySlider value={25} onChange={() => {}} />);
+    setPct(25);
+    const { container } = render(<UnifiedSensitivitySlider />);
     const fill = container.querySelector('.mic-meter__fill') as HTMLDivElement;
     expect(fill.style.transform).toBe('translateX(-100%)');
 
@@ -40,28 +46,26 @@ describe('UnifiedSensitivitySlider', () => {
   });
 
   it('moves the track fill when the value changes', () => {
-    const { container, rerender } = render(<UnifiedSensitivitySlider value={30} onChange={() => {}} />);
+    setPct(30);
+    const { container } = render(<UnifiedSensitivitySlider />);
 
     const track = container.querySelector('.settings-slider-container') as HTMLDivElement;
     expect(track.style.getPropertyValue('--fill')).toBe('30%');
 
-    rerender(<UnifiedSensitivitySlider value={65} onChange={() => {}} />);
+    act(() => setPct(65));
     expect(track.style.getPropertyValue('--fill')).toBe('65%');
   });
 
-  it('calls onChange with new value on user input and snaps near markers', () => {
-    const onChange = vi.fn();
-    const { container } = render(<UnifiedSensitivitySlider value={20} onChange={onChange} />);
-
+  it('writes vadThreshold through pctToThreshold and snaps near markers', () => {
+    setPct(20);
+    const { container } = render(<UnifiedSensitivitySlider />);
     const input = container.querySelector('input[type="range"]') as HTMLInputElement;
-    expect(input).not.toBeNull();
 
-    // Change to 51 -> should magnetically snap to 50 (marker at 50, snapThreshold 1.5)
+    // 51 magnetically snaps to the 50 marker (snapThreshold 1.5)
     fireEvent.change(input, { target: { value: '51' } });
-    expect(onChange).toHaveBeenCalledWith(50);
+    expect(readSetting('vadThreshold')).toBe(pctToThreshold(50));
 
-    // Change to 75 -> not near marker [0, 50, 100]
     fireEvent.change(input, { target: { value: '75' } });
-    expect(onChange).toHaveBeenCalledWith(75);
+    expect(readSetting('vadThreshold')).toBe(pctToThreshold(75));
   });
 });

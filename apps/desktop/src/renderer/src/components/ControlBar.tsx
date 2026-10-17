@@ -21,7 +21,7 @@ import { VideoMenu } from './VideoMenu';
 import { ReactionPopover } from './ReactionPopover';
 import { RoleStar } from './RoleStar';
 import { SelfStatusMenu } from './sidebar/SelfStatusMenu';
-import { INPUT_MODE_ICONS } from '../lib/inputModeIcons';
+import { INPUT_MODE_ICONS, INPUT_MODE_LABELS } from '../lib/inputModes';
 import { useOverlayOpen } from '../lib/overlays';
 import { ARM_MS, useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { useSetting } from '../hooks/useSetting';
@@ -289,7 +289,7 @@ export function ControlBar({
           <div className="ctrl-group">
             <InputModeButton
               icon={INPUT_MODE_ICONS[inputMode]}
-              label={inputMode === 'ptt' ? 'Push-Talk' : 'Voice'}
+              label={INPUT_MODE_LABELS[inputMode]}
               state="default"
               title="Click to cycle: Voice Activation → Push-to-Talk"
               onClick={cycleInputMode}

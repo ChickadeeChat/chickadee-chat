@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSetting } from '../../hooks/useSetting';
+import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
 import { DEFAULTS } from '../../lib/settings';
-import { thresholdToPct } from '../../lib/audioGate';
 import { SettingsSlider } from '../SettingsSlider';
 import { useMicLevelBar } from './MicMeter';
 
@@ -13,18 +14,11 @@ const LABELS = [
 ];
 
 /**
- * The voice threshold slider: a SettingsSlider with the live mic level drawn
- * inside its track, so the threshold thumb sits directly on the meter.
+ * The voice threshold slider, bound to `vadThreshold`: a SettingsSlider with the
+ * live mic level drawn inside its track, so the threshold thumb sits directly on the meter.
  */
-export function UnifiedSensitivitySlider({
-  value,
-  onChange,
-  defaultValue = DEFAULT_PCT,
-}: {
-  value: number;
-  onChange: (val: number) => void;
-  defaultValue?: number;
-}): React.JSX.Element {
+export function UnifiedSensitivitySlider(): React.JSX.Element {
+  const [threshold, setThreshold] = useSetting('vadThreshold');
   const barRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -47,12 +41,12 @@ export function UnifiedSensitivitySlider({
       onPointerDown={() => setDragging(true)}
     >
       <SettingsSlider
-        value={value}
-        onChange={onChange}
+        value={thresholdToPct(threshold)}
+        onChange={(pct) => setThreshold(pctToThreshold(pct))}
         markers={MARKERS}
         labels={LABELS}
         snapThreshold={1.5}
-        defaultValue={defaultValue}
+        defaultValue={DEFAULT_PCT}
         ariaLabel="Voice threshold"
       >
         <div className="unified-sensitivity-slider__meter">

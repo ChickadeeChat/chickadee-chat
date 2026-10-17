@@ -1,22 +1,17 @@
-import { thresholdToPct, pctToThreshold } from '../lib/audioGate';
+import { thresholdToPct } from '../lib/audioGate';
 import { KEYBIND_LABELS } from '../lib/keybindConflicts';
-import { DEFAULTS } from '../lib/settings';
+import { INPUT_MODE_LABELS } from '../lib/inputModes';
 import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
 import { useSetting } from '../hooks/useSetting';
 import { BarMenu } from './BarMenu';
-import { SettingsSlider } from './SettingsSlider';
+import { HoldTimeSlider } from './settings/audioSliders';
 import { UnifiedSensitivitySlider } from './settings/UnifiedSensitivitySlider';
 
 interface InputModeMenuProps {
   onClose: () => void;
   anchorRect: DOMRect;
 }
-
-const MODE_LABELS: Record<'voice' | 'ptt', string> = {
-  voice: 'Voice',
-  ptt: 'Push-Talk',
-};
 
 export function InputModeMenu({
   onClose,
@@ -25,8 +20,8 @@ export function InputModeMenu({
   const [inputMode, onSwitchMode] = useSetting('inputMode');
   const [pttMode, onChangePttMode] = useSetting('pttMode');
   const [pushToTalkKey, onChangePushToTalkKey] = useSetting('pushToTalkKey');
-  const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
-  const [vadReleaseMs, onChangeVadReleaseMs] = useSetting('vadReleaseMs');
+  const [vadThreshold] = useSetting('vadThreshold');
+  const [vadReleaseMs] = useSetting('vadReleaseMs');
   const conflictFor = useKeybindConflicts();
   const vadPct = thresholdToPct(vadThreshold);
 
@@ -44,7 +39,7 @@ export function InputModeMenu({
               className={`seg-btn${inputMode === m ? ' seg-btn--active' : ''}`}
               onClick={() => onSwitchMode(m)}
             >
-              {MODE_LABELS[m]}
+              {INPUT_MODE_LABELS[m]}
             </button>
           ))}
         </div>
@@ -69,26 +64,13 @@ export function InputModeMenu({
               <span>Voice threshold</span>
               <span>{vadPct}%</span>
             </div>
-            <UnifiedSensitivitySlider
-              value={vadPct}
-              onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
-            />
+            <UnifiedSensitivitySlider />
 
             <div className="label audio-menu__value-label" style={{ marginTop: 'var(--s-2)' }}>
               <span>Voice hold time</span>
               <span>{vadReleaseMs} ms</span>
             </div>
-            <SettingsSlider
-              value={vadReleaseMs}
-              onChange={onChangeVadReleaseMs}
-              snapValues={[100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000]}
-              labels={[
-                { value: 100, text: 'Short' },
-                { value: 1000, text: 'Medium' },
-                { value: 3000, text: 'Long' },
-              ]}
-              defaultValue={DEFAULTS.vadReleaseMs}
-            />
+            <HoldTimeSlider />
           </>
         )}
     </BarMenu>

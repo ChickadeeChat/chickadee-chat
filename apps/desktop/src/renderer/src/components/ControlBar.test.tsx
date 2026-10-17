@@ -262,7 +262,7 @@ describe('ControlBar', () => {
     render(<ControlBar {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Voice' }));
     expect(readSetting('inputMode')).toBe('ptt');
-    expect(screen.getByRole('button', { name: 'Push-Talk' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Push-to-Talk' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Share' })).toBeDefined();
 
     act(() => writeSettings({ defaultVideoAction: 'camera', reactionsButtonEnabled: false }));

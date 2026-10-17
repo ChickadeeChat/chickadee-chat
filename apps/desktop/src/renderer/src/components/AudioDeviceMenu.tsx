@@ -4,8 +4,7 @@ import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
 import { useSetting } from '../hooks/useSetting';
 import { KEYBIND_LABELS } from '../lib/keybindConflicts';
-import { DEFAULTS } from '../lib/settings';
-import { SettingsSlider } from './SettingsSlider';
+import { MicVolumeSlider, OutputVolumeSlider } from './settings/audioSliders';
 import { BarMenu } from './BarMenu';
 
 interface AudioDeviceMenuProps {
@@ -28,12 +27,11 @@ export function AudioDeviceMenu({
   const side = SIDES[mode];
   const devices = useMediaDevices()[mode === 'input' ? 'inputs' : 'outputs'];
   const [selectedDeviceId, onSelectDevice] = useSetting(side.device);
-  const [volume, onChangeVolume] = useSetting(side.volume);
+  const [volume] = useSetting(side.volume);
   const [keybindValue, onChangeKeybind] = useSetting(side.key);
   const [keybindMode, onChangeKeybindMode] = useSetting(side.keyMode);
   const conflictFor = useKeybindConflicts();
   const isInput = mode === 'input';
-  const volumeMax = 2;
   const volumePct = Math.round(volume * 100);
 
 
@@ -54,21 +52,7 @@ export function AudioDeviceMenu({
           <span>{isInput ? 'Mic volume' : 'Output volume'}</span>
           <span>{volumePct}%</span>
         </div>
-        <SettingsSlider
-          min={0}
-          max={volumeMax}
-          step={0.05}
-          value={volume}
-          onChange={onChangeVolume}
-          boostFrom={1}
-          markers={[0, 0.5, 1, 1.5, 2]}
-          labels={[
-            { value: 0, text: '0%' },
-            { value: 1, text: '100%' },
-            { value: 2, text: '200%' },
-          ]}
-          defaultValue={isInput ? DEFAULTS.micVolume : DEFAULTS.outputVolume}
-        />
+        {isInput ? <MicVolumeSlider /> : <OutputVolumeSlider />}
 
         <KeybindControl
           mode={keybindMode}

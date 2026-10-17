@@ -4,7 +4,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { CustomSelect } from '../CustomSelect';
 import { getMasterBus, getSharedAudioContext } from '../../lib/audioContext';
 import { rmsOf, useMicAnalyser } from '../../lib/micLevel';
-import { thresholdToPct, pctToThreshold } from '../../lib/audioGate';
+import { thresholdToPct } from '../../lib/audioGate';
 import { playSfx } from '../../lib/sfx';
 import { computeAudioEncoding, computeScreenAudioEncoding, formatBitrate } from '../../webrtc/encodingParams';
 import { SettingsCard } from './SettingsCard';
@@ -16,6 +16,8 @@ import { HOLD_TOGGLE, VoiceKeybindsCard } from './KeybindCards';
 import { ToggleRow } from './ToggleRow';
 import { LevelGauge, setMeterLevel, useMicLevelBar } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
+import { HoldTimeSlider, MicVolumeSlider, OutputVolumeSlider } from './audioSliders';
+import { INPUT_MODE_LABELS } from '../../lib/inputModes';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
@@ -28,7 +30,7 @@ export function AudioTab(): React.JSX.Element {
   const [inputMode] = useSetting('inputMode');
   const [pttReleaseMs] = useSetting('pttReleaseMs');
   const [vadReleaseMs] = useSetting('vadReleaseMs');
-  const [vadThreshold, onChangeVadThreshold] = useSetting('vadThreshold');
+  const [vadThreshold] = useSetting('vadThreshold');
 
   const [micTestActive, setMicTestActive] = useState(false);
 
@@ -127,22 +129,11 @@ export function AudioTab(): React.JSX.Element {
               <LevelGauge barRef={micFillRef} markerPct={inputMode === 'voice' ? thresholdToPct(vadThreshold) : undefined} />
             </div>
 
-            <SliderRow
-              row={ROWS.micVolume}
-              slider={{
-                min: 0,
-                max: 2,
-                step: 0.05,
-                boostFrom: 1.0,
-                markers: [0, 0.5, 1.0, 1.5, 2.0],
-                labels: [
-                  { value: 0, text: '0%' },
-                  { value: 1.0, text: '100%' },
-                  { value: 2.0, text: '200%' },
-                ],
-                snapThreshold: 0.08,
-              }}
-            />
+            <SettingsRow row={ROWS.micVolume}>
+              <div className="slider-wrap">
+                <MicVolumeSlider />
+              </div>
+            </SettingsRow>
           </div>
 
           <div className="devices-card__half">
@@ -163,22 +154,11 @@ export function AudioTab(): React.JSX.Element {
               <LevelGauge barRef={outFillRef} />
             </div>
 
-            <SliderRow
-              row={ROWS.outputVolume}
-              slider={{
-                min: 0,
-                max: 2,
-                step: 0.05,
-                boostFrom: 1.0,
-                markers: [0, 0.5, 1.0, 1.5, 2.0],
-                labels: [
-                  { value: 0, text: '0%' },
-                  { value: 1.0, text: '100%' },
-                  { value: 2.0, text: '200%' },
-                ],
-                snapThreshold: 0.04,
-              }}
-            />
+            <SettingsRow row={ROWS.outputVolume}>
+              <div className="slider-wrap">
+                <OutputVolumeSlider />
+              </div>
+            </SettingsRow>
           </div>
         </div>
       </SettingsCard>
@@ -186,35 +166,25 @@ export function AudioTab(): React.JSX.Element {
       <SettingsCard id="section-input-mode">
         <SegmentedRow
           row={ROWS.inputMode}
-          options={[
-            { value: 'voice', label: 'Voice' },
-            { value: 'ptt', label: 'Push-to-Talk' },
-          ]}
+          options={(['voice', 'ptt'] as const).map((value) => ({ value, label: INPUT_MODE_LABELS[value] }))}
         />
 
         {inputMode === 'voice' && (
           <>
             <SettingsRow row={ROWS.vadThreshold}>
               <div className="slider-wrap">
-                <UnifiedSensitivitySlider
-                  value={thresholdToPct(vadThreshold)}
-                  onChange={(pct) => onChangeVadThreshold(pctToThreshold(pct))}
-                />
+                <UnifiedSensitivitySlider />
               </div>
             </SettingsRow>
 
-            <SliderRow
+            <SettingsRow
               row={ROWS.vadReleaseMs}
               hint={<>{ROWS.vadReleaseMs.hint} <strong>Currently {vadReleaseMs} ms.</strong></>}
-              slider={{
-                snapValues: [100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000],
-                labels: [
-                  { value: 100, text: 'Short' },
-                  { value: 1000, text: 'Medium' },
-                  { value: 3000, text: 'Long' },
-                ],
-              }}
-            />
+            >
+              <div className="slider-wrap">
+                <HoldTimeSlider />
+              </div>
+            </SettingsRow>
           </>
         )}
 

@@ -71,7 +71,7 @@ describe('InputModeMenu', () => {
   it('switches the mode', () => {
     const { getByText } = render(<InputModeMenu {...props} />);
 
-    fireEvent.click(getByText('Push-Talk'));
+    fireEvent.click(getByText('Push-to-Talk'));
     expect(readSetting('inputMode')).toBe('ptt');
   });
 });
