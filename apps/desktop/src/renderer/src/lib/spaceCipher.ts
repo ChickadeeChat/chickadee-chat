@@ -1,6 +1,6 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
-import type { ChatBody, ServerMessage } from '@chickadee/shared';
+import type { ChatBody, ServerMessage, SpacePresence } from '@chickadee/shared';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
@@ -236,9 +236,11 @@ export function useWhisperReachVersion(): number {
  * Inside `thread`, an invisible member counts as online once their current session has whispered there.
  */
 export function whisperReach(userId: string, thread?: string | null): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
-  const online = readPresence().spacePresence.filter(
-    (p) => p.peer.userId === userId && (appearsOnline(p, readCurrentRoom()) || (p.leftAt === undefined && !!thread && revealed.has(`${thread}\n${p.peer.id}`))),
-  );
+  return reachAmong(userId, (p) => appearsOnline(p, readCurrentRoom()) || (p.leftAt === undefined && !!thread && revealed.has(`${thread}\n${p.peer.id}`)));
+}
+
+function reachAmong(userId: string, live: (p: SpacePresence) => boolean): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
+  const online = readPresence().spacePresence.filter((p) => p.peer.userId === userId && live(p));
   if (online.length === 0) return { reachable: false, reason: 'Offline' };
   const chatOn = online.filter((p) => !p.peer.whispersOff);
   if (chatOn.length === 0) return { reachable: false, reason: 'Chat is off' };
@@ -252,8 +254,9 @@ export function whisperReach(userId: string, thread?: string | null): { reachabl
 }
 
 /**
- * Seals `body` once and wraps its key for every reachable session of `to`. Returns who it cannot
- * reach, or null, sending nothing, when there is no key or nobody it can reach.
+ * Seals `body` once, only when someone we can see is reachable, and wraps its key for every live
+ * session of `to` (Invisible included) whose key verifies. Returns who it could not seal for, or
+ * null, sending nothing, when there is no key or nobody visible is reachable.
  */
 export function sendWhisper(
   to: readonly string[],
@@ -266,8 +269,7 @@ export function sendWhisper(
   if (!spaceId || !spaceKey) return null;
   const userId = store.getUserId();
   const thread = threadKey(to, userId);
-  const undelivered = to.filter((member) => !whisperReach(member, thread).reachable);
-  if (undelivered.length === to.length) return null;
+  if (!to.some((member) => whisperReach(member, thread).reachable)) return null;
   const sessions = readPresence().spacePresence.filter((p) => p.leftAt === undefined && !p.peer.whispersOff && to.includes(p.peer.userId));
   openInOrder(
     (async () => {
@@ -282,5 +284,5 @@ export function sendWhisper(
       if (sealed) send(sealed);
     },
   );
-  return undelivered;
+  return to.filter((member) => !reachAmong(member, (p) => p.leftAt === undefined).reachable);
 }

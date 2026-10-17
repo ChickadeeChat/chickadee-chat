@@ -260,6 +260,28 @@ describe('whispers', () => {
       expect(await others.openWhisper(SPACE, 'w1', aad, box, keys, 'peer-user-ada', { key: sender!, published: mine })).toEqual({ text: 'psst' });
     });
 
+    it('seals for an invisible member outside our room and leaves them out of the undelivered list', async () => {
+      seat([await member('user-ada'), await member('user-bob')]);
+      await verified('user-ada');
+      await verified('user-bob');
+      seat([await member('user-ada'), await member('user-bob', { status: 'invisible' })]);
+      const send = vi.fn();
+      expect(cipher.sendWhisper(['user-ada', 'user-bob'], 'w1', { text: 'psst' }, send)).toEqual([]);
+      await flush();
+      expect(Object.keys((send.mock.calls[0]![0] as { keys: object }).keys).sort()).toEqual(['peer-user-ada', 'peer-user-bob']);
+    });
+
+    it('sends nothing when the only live recipient is invisible outside our room', async () => {
+      seat([await member('user-ada'), await member('user-bob')]);
+      await verified('user-ada');
+      await verified('user-bob');
+      seat([await member('user-ada'), await member('user-bob', { status: 'invisible' })], 'user-ada');
+      const send = vi.fn();
+      expect(cipher.sendWhisper(['user-ada', 'user-bob'], 'w1', { text: 'psst' }, send)).toBeNull();
+      await flush();
+      expect(send).not.toHaveBeenCalled();
+    });
+
     it('refuses with null, sending nothing, when no one is reachable, named or keyed for', async () => {
       const other = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-bob');
       seat([await member('user-ada'), await member('user-bob', {}, other)]);
