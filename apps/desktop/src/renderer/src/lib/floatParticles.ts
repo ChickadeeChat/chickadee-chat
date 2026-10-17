@@ -1,15 +1,18 @@
+import type { SoundboardIconName } from '@chickadee/shared';
 import { subscribeCurrentRoom } from './currentRoom';
 import { planFloat, type FloatPlan, type Rect } from './floatReactions';
 
-/** Both kinds share ONE set of keyframes: they are told apart by glyph, size and color at the render site. */
-export type FloatKind = 'reaction' | 'note';
+/** Every kind shares ONE set of keyframes: they are told apart by glyph, size and color at the render site. */
+export type FloatKind = 'reaction' | 'note' | 'stop';
 
 export interface FloatParticle {
   id: number;
   kind: FloatKind;
   glyph: string;
-  /** Tint for the glyph: the sender's accent. Only notes use it; emoji carry their own color. */
+  /** Tint for the glyph: the sender's accent, or red for Stop. Reactions leave it unset; emoji carry their own color. */
   color?: string;
+  /** Notes only: the clip's own icon, drawn in place of `glyph`. */
+  icon?: SoundboardIconName;
   /** Horizontal spawn point, as a % of the app shell's width. */
   x: number;
   /** Spawn height above the shell's bottom edge, in px. */
@@ -86,7 +89,7 @@ function measureFloat(fromId: string): FloatPlan {
  * already-resolved color. `fromId` is the sender's tile anchor: a peer session
  * id, or 'self'.
  */
-export function spawn(glyph: string, fromId: string, kind: FloatKind, color?: string): void {
+export function spawn(glyph: string, fromId: string, kind: FloatKind, color?: string, icon?: SoundboardIconName): void {
   // Purely decorative: don't build the DOM for a minimized window.
   if (!visible) return;
 
@@ -97,6 +100,7 @@ export function spawn(glyph: string, fromId: string, kind: FloatKind, color?: st
     kind,
     glyph,
     color,
+    icon,
     x,
     bottom,
     rise,

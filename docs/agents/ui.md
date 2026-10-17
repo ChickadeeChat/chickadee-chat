@@ -87,7 +87,7 @@ Chat reactions (an emoji) and soundboard notes (♪) share one system: `lib/floa
 - **Opacity holds at 1 until 70% of the life**; a fade across the whole travel reads as gone by the midpoint.
 - **Peak scale ~1.18**; size comes from the base `font-size`, since a large scale grows the layer's raster area.
 - **Particles anchor to the sender's AVATAR** (`data-reaction-anchor` inside the `data-peer-id` tile; `'self'` for the local one), not the tile box, which can reach the top of the shell. `planFloat` drops the spawn point when headroom is short of `MIN_RISE`, since the shell clips (`overflow: hidden`).
-- **Legibility over video is a dark contact `text-shadow`** (`--scrim-media-2`), never `filter: drop-shadow`, which re-rasterizes per frame under a scale animation. A reaction has no accent halo (the avatar already attributes it); a note, being pure color, adds `--fr-glow` (`.float-reaction--note`). `--fr-color`/`--fr-glow` are injected only for notes.
+- **Every float particle is drawn flat: no shadow, no glow**, by the user's choice; if one is ever needed over video, use `text-shadow`, never `filter: drop-shadow`, which re-rasterizes per frame under a scale animation. A soundboard note (`.float-reaction--note`) or Stop square (`.float-reaction--stop`) is monochrome where a reaction is a full-color emoji. `--fr-color` is injected only for those two. A note, text glyph or clip icon (`size="1em"`), is a reaction's size; the Stop square stays smaller (`* 1.15`), because a solid square reads heavier.
 - **Nothing spawns while minimized.**
 - **Reduced motion KEEPS the rise** (`floatUpCalm`) and drops only sway, spin and overshoot; a motionless fade reads as broken.
 

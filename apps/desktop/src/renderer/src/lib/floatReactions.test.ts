@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RISE, MIN_RISE, NOTE_GLYPHS, pickNoteGlyph, planFloat, type Rect } from './floatReactions';
+import { MAX_RISE, MIN_RISE, NOTE_GLYPHS, clipIcon, pickNoteGlyph, planFloat, type Rect } from './floatReactions';
 
 /** A 1000x800 shell at the viewport origin: round numbers keep the % math readable. */
 const SHELL: Rect = { left: 0, top: 0, width: 1000, height: 800 };
@@ -138,5 +138,19 @@ describe('pickNoteGlyph', () => {
   it('clamps a nonsense r rather than returning undefined', () => {
     expect(NOTE_GLYPHS).toContain(pickNoteGlyph(-5));
     expect(NOTE_GLYPHS).toContain(pickNoteGlyph(42));
+  });
+});
+
+describe('clipIcon', () => {
+  const sender = [{ hash: 'h1' }, { hash: 'h2', icon: 'bell' as const }];
+  const other = [{ hash: 'h1', icon: 'drum' as const }];
+
+  it("takes the first owner's icon, skipping owners without one", () => {
+    expect(clipIcon('h2', [sender, other])).toBe('bell');
+    expect(clipIcon('h1', [undefined, sender, other])).toBe('drum');
+  });
+
+  it('is undefined when nobody gave the clip an icon', () => {
+    expect(clipIcon('h3', [sender, other])).toBeUndefined();
   });
 });

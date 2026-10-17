@@ -6344,34 +6344,30 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
      20px top end: still derived from the token, never a raw px. */
   font-size: calc(var(--fs-4) * 1.5);
   line-height: 1;
-  /* A plain contact shadow, purely for legibility over live video, no accent
-     halo: attribution already comes from the particle rising off the sender's
-     own avatar, which reads better than a colored glow and stays out of the
-     way of the flat Blaze surfaces. text-shadow, NOT filter: drop-shadow:
-     the latter re-rasterizes per frame under a scale animation. */
-  text-shadow: 0 2px 6px var(--scrim-media-2);
   /* Longhand name for the same reason as the sway above. */
   animation: var(--fr-life) linear forwards;
   animation-name: var(--motion-rise);
   will-change: transform, opacity;
 }
 
-/* A soundboard trigger, attributing the clip to whoever fired it. Deliberately
-   lighter than a reaction: smaller, and monochrome in the sender's accent
-   rather than a full-color emoji, so the two are never mistaken for each other
-   at a glance. Both --fr-* vars are injected only for notes, so reactions fall
-   through to the defaults here and are byte-for-byte unchanged.
-
-   The glow is a second text-shadow rather than a filter, for exactly the reason
-   the contact shadow above is: filter re-rasterizes per frame under the scale.
-   Unlike a reaction, a note IS pure color, so it needs the extra separation
-   from live video behind it. */
-.float-reaction--note .float-reaction__inner {
+/* A soundboard trigger or Stop, attributed to whoever fired it. A reaction's
+   size, but monochrome (the sender's accent, or red for Stop) rather than a
+   full-color emoji, so the two are never mistaken for each other at a glance.
+   --fr-color is injected only for these, so reactions fall through to the
+   default here. */
+.float-reaction--note .float-reaction__inner,
+.float-reaction--stop .float-reaction__inner {
   color: var(--fr-color, var(--accent-ink));
+}
+
+/* A solid square reads heavier than a note at the same size. */
+.float-reaction--stop .float-reaction__inner {
   font-size: calc(var(--fs-4) * 1.15);
-  text-shadow:
-    0 0 10px var(--fr-glow, transparent),
-    0 2px 6px var(--scrim-media-2);
+}
+
+/* A clip's own icon in place of the note glyph; block drops the inline baseline gap below it. */
+.float-reaction--note .float-reaction__inner svg {
+  display: block;
 }
 
 /* ── Toasts ───────────────────────────────────────────────── */

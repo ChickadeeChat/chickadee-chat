@@ -5,7 +5,7 @@ import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
 import { writeSettings } from '../lib/settings';
 import { clearDecodedCache, stopAllClips, type SoundboardClipSource } from '../lib/soundboardPlayer';
-import { STOP_GLYPH } from '../lib/floatReactions';
+import { STOP_COLOR, STOP_GLYPH } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
 import { BOARD_REST, STOP_REST } from '../lib/soundboardTriggers';
 import { useSoundboardPlayback, type SoundboardPlaybackArgs } from './useSoundboardPlayback';
@@ -81,7 +81,7 @@ const SELF_COLOR = '#ff6700';
 
 beforeEach(() => {
   resetPresence();
-  writeSettings({ soundboardVolume: 1, soundboardMutedUsers: [] });
+  writeSettings({ soundboardVolume: 1, soundboardMutedUsers: [], soundboardShowPeerIcons: true });
   vi.useFakeTimers();
   vi.setSystemTime(T0);
   vi.clearAllMocks();
@@ -100,7 +100,7 @@ const peer = (id: string, userId: string, hashes: string[] = [], accentColor = '
     id,
     userId,
     accentColor,
-    soundboardClips: hashes.map((hash) => ({ hash, name: hash, durationMs: 100, sizeBytes: 4, group: 'g' })),
+    soundboardClips: hashes.map((hash) => ({ hash, name: hash, durationMs: 100, sizeBytes: 4, group: 'g', ...(hash === 'h-bell' ? { icon: 'bell' } : {}) })),
   }) as unknown as Peer;
 
 const ada = peer('peer-ada', 'user-ada', ['h1']);
@@ -166,7 +166,7 @@ describe('our own press', () => {
     const { press, sent, spawnFloat, rests } = mount();
     press('preset', 'air-horn');
     expect(player.played).toEqual(['preset:air-horn']);
-    expect(spawnFloat).toHaveBeenCalledWith(expect.any(String), 'self', 'note', SELF_COLOR);
+    expect(spawnFloat).toHaveBeenCalledWith(expect.any(String), 'self', 'note', SELF_COLOR, 'megaphone');
     expect(sent).toEqual([{ type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' }]);
     expect(rests).toHaveLength(2);
     expect(rests).toEqual(expect.arrayContaining([[BOARD_REST, T0 + 800], ['preset:air-horn', T0 + 6_000]]));
@@ -237,13 +237,24 @@ describe('a listener that subscribes late', () => {
 });
 
 describe("a peer's press", () => {
-  it('plays with a note off the sender in their accent, and rests the clip for us', () => {
+  it("plays with a note off the sender in their accent and the clip's icon, and rests the clip for us", () => {
     const { deliver, sent, spawnFloat, rests } = mount();
     deliver('peer-ada', 'preset', 'air-horn');
     expect(player.played).toEqual(['preset:air-horn']);
-    expect(spawnFloat).toHaveBeenCalledWith(expect.any(String), 'peer-ada', 'note', resolveAccentColor('#3366ff', 'user-ada'));
+    expect(spawnFloat).toHaveBeenCalledWith(expect.any(String), 'peer-ada', 'note', resolveAccentColor('#3366ff', 'user-ada'), 'megaphone');
     expect(sent).toEqual([]);
     expect(rests).toEqual([['preset:air-horn', T0 + 6_000]]);
+  });
+
+  it("shows a custom clip's icon from its sender, and a plain note once peer icons are hidden", () => {
+    const { deliver, spawnFloat } = mount({ peers: [peer('peer-ada', 'user-ada', ['h-bell'])] });
+    deliver('peer-ada', 'custom', 'h-bell');
+    expect(spawnFloat).toHaveBeenLastCalledWith(expect.any(String), 'peer-ada', 'note', expect.any(String), 'bell');
+    writeSettings({ soundboardShowPeerIcons: false });
+    later(6_000);
+    deliver('peer-ada', 'custom', 'h-bell');
+    expect(spawnFloat).toHaveBeenCalledTimes(2);
+    expect(spawnFloat).toHaveBeenLastCalledWith(expect.any(String), 'peer-ada', 'note', expect.any(String), undefined);
   });
 
   it('is dropped while the soundboard is off', () => {
@@ -384,7 +395,7 @@ describe('a press that found no bytes', () => {
     act(() => cacheAdded?.('h1'));
     expect(player.played).toEqual(['custom:h1']);
     expect(spawnFloat).toHaveBeenCalledTimes(2);
-    expect(spawnFloat).toHaveBeenLastCalledWith(expect.any(String), 'peer-ada', 'note', resolveAccentColor('#3366ff', 'user-ada'));
+    expect(spawnFloat).toHaveBeenLastCalledWith(expect.any(String), 'peer-ada', 'note', resolveAccentColor('#3366ff', 'user-ada'), undefined);
   });
 
   it('replays only once', async () => {
@@ -431,11 +442,11 @@ describe('a press that found no bytes', () => {
 });
 
 describe('our own stop', () => {
-  it('silences everything, raises our own square, sends the stop and rests the button', () => {
+  it('silences everything, raises a red square off us, sends the stop and rests the button', () => {
     const { stop, sent, spawnFloat, rests } = mount();
     stop();
     expect(stopAllClips).toHaveBeenCalledTimes(1);
-    expect(spawnFloat).toHaveBeenCalledWith(STOP_GLYPH, 'self', 'note', SELF_COLOR);
+    expect(spawnFloat).toHaveBeenCalledWith(STOP_GLYPH, 'self', 'stop', STOP_COLOR);
     expect(sent).toEqual([{ type: 'soundboard-stop' }]);
     expect(rests.some(([key]) => key === STOP_REST)).toBe(true);
   });
@@ -457,11 +468,11 @@ describe('our own stop', () => {
 });
 
 describe("a peer's stop", () => {
-  it('silences everything and raises a square off the sender in their accent', () => {
+  it('silences everything and raises a red square off the sender', () => {
     const { deliverStop, spawnFloat } = mount();
     deliverStop('peer-ada');
     expect(stopAllClips).toHaveBeenCalledTimes(1);
-    expect(spawnFloat).toHaveBeenCalledWith(STOP_GLYPH, 'peer-ada', 'note', resolveAccentColor('#3366ff', 'user-ada'));
+    expect(spawnFloat).toHaveBeenCalledWith(STOP_GLYPH, 'peer-ada', 'stop', STOP_COLOR);
   });
 
   it('is ignored while the soundboard is off', () => {

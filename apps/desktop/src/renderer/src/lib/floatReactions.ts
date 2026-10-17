@@ -1,3 +1,5 @@
+import type { SoundboardIconName } from '@chickadee/shared';
+
 /**
  * Placement math for the floating reaction particles.
  *
@@ -109,8 +111,24 @@ export function planFloat(
  */
 export const NOTE_GLYPHS = ['♪', '♫', '♬'] as const;
 
-/** Rises off whoever pressed Stop: a plain text square, so it takes the sender's tint like the notes. */
+/** Rises off whoever pressed Stop: a plain text square, always red so it reads as a stop rather than a clip. */
 export const STOP_GLYPH = '■';
+export const STOP_COLOR = 'var(--red)';
+
+/**
+ * The icon a clip's note shows in place of a note glyph: the first owner in
+ * `manifests` that gave the clip one. Callers order it, since anyone can fire anyone's clip.
+ */
+export function clipIcon(
+  clipId: string,
+  manifests: readonly (readonly { hash: string; icon?: SoundboardIconName }[] | undefined)[],
+): SoundboardIconName | undefined {
+  for (const clips of manifests) {
+    const icon = clips?.find((c) => c.hash === clipId)?.icon;
+    if (icon) return icon;
+  }
+  return undefined;
+}
 
 /** Pick one note glyph. `r` is expected in [0, 1): injected, like planFloat's, so a test can pin the result. */
 export function pickNoteGlyph(r: number): string {

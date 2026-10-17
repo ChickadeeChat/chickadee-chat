@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
+import type { NonMirrorMessage, ServerMessage, SoundboardIconName } from '@chickadee/shared';
 import { createTriggerGate, type RestListener, type TriggerConditions } from '../lib/soundboardTriggers';
 import { activeVoices, clearDecodedCache, playClip, stopAllClips, stopCount, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { clipRef } from '../lib/soundboardRefs';
 import { noteRecentClip } from '../lib/soundboardRecents';
-import { STOP_GLYPH, pickNoteGlyph } from '../lib/floatReactions';
+import { STOP_COLOR, STOP_GLYPH, clipIcon, pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
 import { readPresence } from '../lib/presence';
 import { readSetting } from '../lib/settings';
 import { spawn } from '../lib/floatParticles';
+import { PRESET_BY_ID } from '../lib/soundboardAssets';
+import { readSoundboardLibrary } from '../lib/soundboardLibrary';
 
 export interface SoundboardPlaybackArgs {
   subscribe: (listener: (message: ServerMessage) => void) => () => void;
@@ -63,6 +65,16 @@ function conditionsOf(args: SoundboardPlaybackArgs): TriggerConditions {
   };
 }
 
+/** Sender first, then our own library (a peer can fire our clip), then anyone; `soundboardShowPeerIcons` hides peers' as the panel does. */
+function pressIcon(source: SoundboardClipSource, clipId: string, fromPeerId: string): SoundboardIconName | undefined {
+  if (source === 'preset') return PRESET_BY_ID.get(clipId)?.icon;
+  const own = readSoundboardLibrary().active;
+  if (!readSetting('soundboardShowPeerIcons')) return clipIcon(clipId, [own]);
+  const { peers } = readPresence();
+  const sender = peers.find((p) => p.id === fromPeerId)?.soundboardClips;
+  return clipIcon(clipId, [sender, own, ...peers.map((p) => p.soundboardClips)]);
+}
+
 /**
  * Wires the trigger gate (lib/soundboardTriggers.ts), which holds every gate and
  * their order, to signaling and the player: it hears peers' presses, plays what
@@ -80,18 +92,16 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   argsRef.current = args;
 
   /** The note is the sender's identity colour, matching their tile and sidebar row. */
-  const spawnNoteFor = useCallback(
-    (fromPeerId: string, glyph = pickNoteGlyph(Math.random())) => {
-      const peer = readPresence().peers.find((p) => p.id === fromPeerId);
-      spawn(
-        glyph,
-        fromPeerId,
-        'note',
-        peer ? resolveAccentColor(peer.accentColor, peer.userId) : undefined,
-      );
-    },
-    [],
-  );
+  const spawnNoteFor = useCallback((fromPeerId: string, source: SoundboardClipSource, clipId: string) => {
+    const peer = readPresence().peers.find((p) => p.id === fromPeerId);
+    spawn(
+      pickNoteGlyph(Math.random()),
+      fromPeerId,
+      'note',
+      peer ? resolveAccentColor(peer.accentColor, peer.userId) : undefined,
+      pressIcon(source, clipId, fromPeerId),
+    );
+  }, []);
 
   // Decoded clips are the soundboard's largest runtime cost, and the cache is
   // module-level: without this it holds megabytes for a feature the user has
@@ -115,7 +125,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
         if (!argsRef.current.enabled) return;
         stopAllClips();
         gate.dropHeld();
-        spawnNoteFor(msg.from, STOP_GLYPH);
+        spawn(STOP_GLYPH, msg.from, 'stop', STOP_COLOR);
         return;
       }
       if (msg.type !== 'soundboard-trigger') return;
@@ -132,7 +142,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
         // Unless a stop landed meanwhile: it silenced this press too.
         if (!played && source === 'custom' && stopCount() === stops) gate.hold(clipId, from, fromUserId, Date.now());
       });
-      spawnNoteFor(from);
+      spawnNoteFor(from, source, clipId);
     });
   }, [subscribe, gate, spawnNoteFor]);
 
@@ -144,7 +154,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
       const press = gate.replay(hash, conditionsOf(argsRef.current), Date.now());
       if (!press) return;
       void playClip(hash, 'custom');
-      spawnNoteFor(press.fromPeerId);
+      spawnNoteFor(press.fromPeerId, 'custom', hash);
     });
   }, [gate, spawnNoteFor]);
 
@@ -156,7 +166,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
       // The server never echoes a trigger back to its sender, so this is the
       // only self path, and the only confirmation a hotkey or MIDI pad gets,
       // neither of which has a panel tile to grey out.
-      spawn(pickNoteGlyph(Math.random()), 'self', 'note', selfColor);
+      spawn(pickNoteGlyph(Math.random()), 'self', 'note', selfColor, pressIcon(source, clipId, 'self'));
       send({ type: 'soundboard-trigger', source, clipId });
     },
     [gate, send, selfColor],
@@ -167,9 +177,9 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     if (!enabled || roomOff || !gate.stop(Date.now())) return;
     stopAllClips();
     // As with a trigger, the server never echoes a stop, so this is our only ■.
-    spawn(STOP_GLYPH, 'self', 'note', selfColor);
+    spawn(STOP_GLYPH, 'self', 'stop', STOP_COLOR);
     send({ type: 'soundboard-stop' });
-  }, [gate, send, selfColor]);
+  }, [gate, send]);
 
   return { triggerClip, stopAll, subscribeRests: gate.subscribeRests };
 }
