@@ -8453,7 +8453,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   z-index: 100;
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--s-2);
   padding: var(--s-2);
   width: min(100%, 1200px);
@@ -8618,26 +8618,34 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   opacity: 0.7;
 }
 
-/* Spans both columns so the sidebar tile and the first cards share one top edge;
-   the title starts on the sidebar's text line (tile padding + item padding). */
-.settings-content__head {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  min-height: var(--h-2);
-  padding-left: calc(var(--s-2) + var(--s-3));
+/* --inset into the top-right card's corner (panel padding + inset), the title bar's close size. */
+.settings-panel__close {
+  position: absolute;
+  top: calc(var(--s-2) + var(--inset));
+  right: calc(var(--s-2) + var(--inset));
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bg);
 }
 
-.settings-content__title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-4);
-  font-weight: var(--fw-2);
-  color: var(--text);
+.settings-panel__close:hover {
+  background: linear-gradient(var(--veil-1), var(--veil-1)), var(--bg);
+}
+
+/* The top-right card (the first, or the second beside it) keeps its first row clear of the close button. */
+.settings-grid > :first-child,
+.settings-grid > :not(.settings-card--wide):first-child + :not(.settings-card--wide) {
+  --close-room: 28px;
+}
+
+.settings-card-stack > :not(:first-child) {
+  --close-room: 0px;
+}
+
+.settings-card > :first-child {
+  margin-inline-end: var(--close-room, 0px);
 }
 
 /* The cards' color, not the gutter's: a --bg fade darkens every card scrolling under it. */
@@ -9009,12 +9017,14 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 @media (max-width: 640px) {
   .settings-panel {
     grid-template-columns: 1fr;
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
+  /* Now the top-right tile, under the close button. */
   .settings-sidebar {
     height: auto;
     flex-direction: row;
+    padding-inline-end: calc(28px + var(--s-3));
   }
 
   .settings-sidebar__nav {

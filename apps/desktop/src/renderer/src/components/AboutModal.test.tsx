@@ -34,7 +34,6 @@ describe('AboutModal', () => {
     const helpTab = screen.getByRole('button', { name: 'Help' });
     fireEvent.click(helpTab);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Help' })).toBeDefined();
     expect(screen.getByRole('heading', { level: 3, name: 'Getting started' })).toBeDefined();
     expect(screen.getByText('Ctrl+F')).toBeDefined();
   });
@@ -45,7 +44,6 @@ describe('AboutModal', () => {
     const legalTab = screen.getByRole('button', { name: 'Legal Information' });
     fireEvent.click(legalTab);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Legal Information' })).toBeDefined();
     expect(screen.getByText(/Chickadee Chat is built with the following open-source software/)).toBeDefined();
   });
 

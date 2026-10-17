@@ -30,7 +30,7 @@ interface SettingsShellProps<T extends string> {
   children: React.ReactNode;
 }
 
-/** The settings bento window: a sidebar tile + a titled, scrolling grid of card tiles. */
+/** The settings bento window: a sidebar tile + a scrolling grid of card tiles. */
 export function SettingsShell<T extends string>({
   nav,
   active,
@@ -74,7 +74,6 @@ export function SettingsShell<T extends string>({
 
   const group = nav.find((g) => g.tabs.some((t) => t.id === active));
   const activeTab = group?.tabs.find((t) => t.id === active);
-  const title = activeTab?.label;
   const sectionKey = activeTab?.sections?.map((s) => s.id).join('|') ?? '';
 
   useEffect(() => {
@@ -125,12 +124,9 @@ export function SettingsShell<T extends string>({
         onClick={onClose}
       >
         <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
-          <div className="settings-content__head">
-            <h2 className="settings-content__title">{title}</h2>
-            <button className="icon-btn" onClick={onClose} aria-label="Close settings">
-              <X size={18} />
-            </button>
-          </div>
+          <button className="icon-btn settings-panel__close" onClick={onClose} aria-label="Close settings">
+            <X size={20} absoluteStrokeWidth strokeWidth={1.5} />
+          </button>
 
           <div className="settings-sidebar">
             {head}
