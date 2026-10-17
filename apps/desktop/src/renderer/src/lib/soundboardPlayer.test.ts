@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultSettings } from '@chickadee/shared';
 import {
   activeVoices,
   clearDecodedCache,
@@ -10,13 +12,53 @@ import {
   stopClipPreview,
   stopCount,
   subscribeClipPreview,
+  toggleLocalSoundboardMute,
+  useSoundboardSilenced,
 } from './soundboardPlayer';
 import { getSharedAudioContext } from './audioContext';
+import { readSetting, writeSettings } from './settings';
 
 vi.mock('./audioContext', () => ({
   getSharedAudioContext: vi.fn(),
   getMasterBus: vi.fn(() => ({})),
 }));
+
+const playCue = vi.hoisted(() => vi.fn(() => true));
+vi.mock('./sfx', () => ({ playCue }));
+
+describe('soundboard mute', () => {
+  beforeEach(() => {
+    playCue.mockClear();
+    writeSettings({ soundboardVolume: 0.7, soundboardMuted: false });
+  });
+
+  it('flips the mute, keeps the volume and plays the cue on every press', () => {
+    toggleLocalSoundboardMute();
+    expect(readSetting('soundboardMuted')).toBe(true);
+    toggleLocalSoundboardMute();
+    expect(readSetting('soundboardMuted')).toBe(false);
+    expect(readSetting('soundboardVolume')).toBe(0.7);
+    expect(playCue.mock.calls).toEqual([['mute-other'], ['mute-other']]);
+  });
+
+  it('at volume 0 restores the default volume and unmutes, muted or not', () => {
+    for (const muted of [false, true]) {
+      writeSettings({ soundboardVolume: 0, soundboardMuted: muted });
+      toggleLocalSoundboardMute();
+      expect(readSetting('soundboardVolume')).toBe(defaultSettings().soundboardVolume);
+      expect(readSetting('soundboardMuted')).toBe(false);
+    }
+  });
+
+  it('reads silent when muted or at volume 0', () => {
+    const { result } = renderHook(() => useSoundboardSilenced());
+    expect(result.current).toBe(false);
+    act(() => writeSettings({ soundboardMuted: true }));
+    expect(result.current).toBe(true);
+    act(() => writeSettings({ soundboardMuted: false, soundboardVolume: 0 }));
+    expect(result.current).toBe(true);
+  });
+});
 
 // AudioBuffer isn't constructible in jsdom (no Web Audio API), so
 // `as unknown as AudioBuffer` stands in for opaque buffers nothing here reads.

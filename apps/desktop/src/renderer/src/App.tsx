@@ -78,6 +78,7 @@ import { Modal } from './components/Modal';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
 import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
 import { playCue } from './lib/sfx';
+import { toggleLocalSoundboardMute } from './lib/soundboardPlayer';
 import { overlayOpen } from './lib/overlays';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
@@ -380,12 +381,7 @@ export function App(): React.JSX.Element {
     chatPanelKey: { toggle: () => togglePanel('chat') },
     soundboardPanelKey: { toggle: () => togglePanel('soundboard') },
     soundboardStopKey: { toggle: soundboard.stopAll },
-    soundboardMuteKey: {
-      toggle: () => {
-        writeSetting('soundboardMuted', !readSetting('soundboardMuted'));
-        playCue('mute-other');
-      },
-    },
+    soundboardMuteKey: { toggle: toggleLocalSoundboardMute },
     ttsToggleKey: { toggle: () => setChatTtsEnabled(!chatTtsEnabled) },
     ttsStopKey: { toggle: cancelSpeech },
     leaveRoomKey: { toggle: leaveRoom },

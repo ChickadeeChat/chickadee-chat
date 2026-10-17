@@ -3,6 +3,7 @@ import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw 
 import { PANEL_LABEL } from '@chickadee/shared';
 import { panelState, type PanelState } from '../lib/bentoLayout';
 import { togglePanel } from '../lib/panelLayout';
+import { useSoundboardSilenced } from '../lib/soundboardPlayer';
 import type { AboutTabId } from './AboutModal';
 import { ContextMenu } from './ContextMenu';
 import { Logo } from './Logo';
@@ -72,7 +73,7 @@ export function TitleBar({
   const [sidebarSide] = useSetting('sidebarSide');
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const sidebarRight = sidebarSide === 'right';
-  const [soundboardMuted] = useSetting('soundboardMuted');
+  const soundboardSilenced = useSoundboardSilenced();
   // The key still opens the soundboard with its button hidden, so the button's own switch is read here, not folded into `available`.
   const [soundboardButtonEnabled] = useSetting('soundboardButtonEnabled');
   const available = usePanelLayout((layout) => layout.available);
@@ -128,7 +129,7 @@ export function TitleBar({
     soundboardButtonEnabled &&
     panelToggle(
       'soundboard',
-      soundboardMuted ? BeamedSixteenthNoteOff : BeamedSixteenthNote,
+      soundboardSilenced ? BeamedSixteenthNoteOff : BeamedSixteenthNote,
       PANEL_LABEL.soundboard,
       soundboardState,
       () => togglePanel('soundboard'),

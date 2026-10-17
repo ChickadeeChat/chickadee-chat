@@ -1,6 +1,8 @@
-import type { SoundboardTrimRange } from '@chickadee/shared';
+import { defaultSettings, type SoundboardTrimRange } from '@chickadee/shared';
+import { useSetting } from '../hooks/useSetting';
 import { getMasterBus, getSharedAudioContext } from './audioContext';
-import { onSettingChange, readSetting } from './settings';
+import { onSettingChange, readSetting, writeSetting, writeSettings } from './settings';
+import { playCue } from './sfx';
 import { getPresetUrl } from './soundboardAssets';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 
@@ -61,6 +63,20 @@ onSettingChange('soundboardVolume', (volume) => {
 onSettingChange('soundboardMuted', (muted) => {
   if (muteBus) muteBus.gain.value = muted ? 0 : 1;
 });
+
+/** Silent by either gain: muted, or the volume at 0. */
+export function useSoundboardSilenced(): boolean {
+  const [muted] = useSetting('soundboardMuted');
+  const [volume] = useSetting('soundboardVolume');
+  return muted || volume === 0;
+}
+
+/** The mute button and key. At volume 0 unmuting means sound again, so it restores the default volume too. */
+export function toggleLocalSoundboardMute(): void {
+  if (readSetting('soundboardVolume') === 0) writeSettings({ soundboardVolume: defaultSettings().soundboardVolume, soundboardMuted: false });
+  else writeSetting('soundboardMuted', !readSetting('soundboardMuted'));
+  playCue('mute-other');
+}
 
 function setActivePreview(next: typeof activePreview): void {
   activePreview = next;
