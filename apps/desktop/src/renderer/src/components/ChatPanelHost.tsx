@@ -28,7 +28,6 @@ interface ChatPanelHostProps {
   soundboard: Soundboard;
   embedded: boolean;
   onStartDrag: (e: React.PointerEvent) => void;
-  onOpenSettings: () => void;
 }
 
 /** The chat side panel, composed from the chat hook and the active Space and room. */
@@ -38,7 +37,6 @@ export function ChatPanelHost({
   soundboard,
   embedded,
   onStartDrag,
-  onOpenSettings,
 }: ChatPanelHostProps): React.JSX.Element | null {
   const [displayName] = useSetting('displayName');
   const [spaces] = useSetting('spaces');
@@ -159,7 +157,6 @@ export function ChatPanelHost({
       key={chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel}
       embedded={embedded}
       onStartDrag={onStartDrag}
-      onOpenSettings={onOpenSettings}
       messages={chat.channel === 'whispers' ? threadMessages : chat[chat.channel].messages}
       target={target}
       composer={composer}

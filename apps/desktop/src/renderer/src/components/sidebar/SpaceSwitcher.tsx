@@ -14,10 +14,7 @@ interface SpaceSwitcherProps {
   spaces: SpaceInfo[];
   activeSpaceId: string | null;
   onSelectSpace: (id: string) => void;
-  onCreateSpace: () => void;
-  onJoinSpace: () => void;
   onDeleteSpace: (id: string) => void;
-  onSpaceSettings: (id: string) => void;
   /** Local stable userId: active-space owner check for ownership actions. */
   myUserId: string;
   onToggleSpaceLock?: (locked: boolean) => void;
@@ -35,10 +32,7 @@ export function SpaceSwitcher({
   spaces,
   activeSpaceId,
   onSelectSpace,
-  onCreateSpace,
-  onJoinSpace,
   onDeleteSpace,
-  onSpaceSettings,
   myUserId,
   onToggleSpaceLock,
   mini,
@@ -186,11 +180,8 @@ export function SpaceSwitcher({
         activeSpace={activeSpace}
         otherSpaces={otherSpaces}
         myUserId={myUserId}
-        onSpaceSettings={onSpaceSettings}
         onDeleteSpace={onDeleteSpace}
         onSelectSpace={onSelectSpace}
-        onCreateSpace={onCreateSpace}
-        onJoinSpace={onJoinSpace}
         onClose={() => setMenuOpen(false)}
         onHoverCopyCode={setHovered}
         onCopyCode={copyActive}
@@ -203,10 +194,8 @@ export function SpaceSwitcher({
           isHeader={true}
           locked={activeSpace.locked ?? false}
           onToggleLock={onToggleSpaceLock}
-          onSpaceSettings={onSpaceSettings}
           onCopyCode={copyActive}
-          onCreateSpace={onCreateSpace}
-          onJoinSpace={onJoinSpace}
+          offerAdd
           onClose={() => setCtxMenu(null)}
         />
       )}

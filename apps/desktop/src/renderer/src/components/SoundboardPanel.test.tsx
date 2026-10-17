@@ -11,6 +11,7 @@ import { useSoundboardSync, type SoundboardSyncArgs } from '../hooks/useSoundboa
 import { FakeDataChannel, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
 import { resolveSoundboardIcon } from '../lib/soundboardIcons';
+import { readOpenModal, resetModals } from '../lib/modals';
 import { SoundboardPanel } from './SoundboardPanel';
 
 // A tile resolves its glyph on every render, so these calls are the render probe.
@@ -114,18 +115,20 @@ const bobTile = (container: HTMLElement): HTMLButtonElement =>
   )!;
 
 describe('SoundboardPanel', () => {
-  afterEach(() => act(() => pushLibrary({ clips: [], groups: [] })));
+  afterEach(() => {
+    act(() => pushLibrary({ clips: [], groups: [] }));
+    resetModals();
+  });
 
   it('opens settings from the cog inside the search bar', () => {
-    const onOpenSettings = vi.fn();
-    render(<SoundboardPanel {...baseProps} onOpenSettings={onOpenSettings} />);
+    render(<SoundboardPanel {...baseProps} />);
     fireEvent.click(screen.getByLabelText('Search and settings'));
 
     const btn = screen.getByLabelText<HTMLButtonElement>('Soundboard settings');
     expect(btn.getAttribute('title')).toBe('Soundboard settings');
 
     fireEvent.click(btn);
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'soundboard' });
   });
 
   it('unfolds the search over the whole header row, and one Escape closes it and clears the query', () => {
@@ -141,7 +144,7 @@ describe('SoundboardPanel', () => {
     );
     act(() => pushLibrary({ clips: ownClips, groups: [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }] }));
 
-    const { container } = render(<SoundboardPanel {...baseProps} onOpenSettings={vi.fn()} onStartDrag={vi.fn()} />);
+    const { container } = render(<SoundboardPanel {...baseProps} onStartDrag={vi.fn()} />);
     expect(container.querySelector('.soundboard-panel__bank')).not.toBeNull();
 
     fireEvent.click(screen.getByLabelText('Search and settings'));

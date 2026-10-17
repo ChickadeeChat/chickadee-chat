@@ -2,16 +2,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import type { SpaceInfo } from '@chickadee/shared';
+import { readOpenModal, resetModals } from '../../lib/modals';
 import { SpaceContextMenu } from './SpaceContextMenu';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetModals();
+});
 
 const space: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [] };
 
 const baseProps = {
   menu: { space, x: 10, y: 20 },
   isOwned: true,
-  onSpaceSettings: vi.fn(),
   onCopyCode: vi.fn(),
   onDeleteSpace: vi.fn(),
   onClose: vi.fn(),
@@ -82,8 +85,6 @@ describe('SpaceContextMenu', () => {
   describe('isHeader (active space header right-click)', () => {
     it('shows Space Settings, Lock space, Copy Space Code, Create Space, and Join Space for owners', () => {
       const onToggleLock = vi.fn();
-      const onCreateSpace = vi.fn();
-      const onJoinSpace = vi.fn();
       const onClose = vi.fn();
 
       const { container } = render(
@@ -93,8 +94,7 @@ describe('SpaceContextMenu', () => {
           isOwned={true}
           locked={false}
           onToggleLock={onToggleLock}
-          onCreateSpace={onCreateSpace}
-          onJoinSpace={onJoinSpace}
+          offerAdd
           onClose={onClose}
         />,
       );
@@ -132,8 +132,7 @@ describe('SpaceContextMenu', () => {
           {...baseProps}
           isHeader={true}
           isOwned={false}
-          onCreateSpace={vi.fn()}
-          onJoinSpace={vi.fn()}
+          offerAdd
         />,
       );
       expect(labels(container)).toEqual([
@@ -147,27 +146,24 @@ describe('SpaceContextMenu', () => {
       expect(labels(container)).not.toContain('Delete Space');
     });
 
-    it('fires onCreateSpace and onJoinSpace and closes menu', () => {
-      const onCreateSpace = vi.fn();
-      const onJoinSpace = vi.fn();
+    it('opens Space setup on Create and Join and closes the menu', () => {
       const onClose = vi.fn();
 
       const { container } = render(
         <SpaceContextMenu
           {...baseProps}
           isHeader={true}
-          onCreateSpace={onCreateSpace}
-          onJoinSpace={onJoinSpace}
+          offerAdd
           onClose={onClose}
         />,
       );
 
       fireEvent.click(itemNamed(container, 'Create Space'));
-      expect(onCreateSpace).toHaveBeenCalled();
+      expect(readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
       expect(onClose).toHaveBeenCalledTimes(1);
 
       fireEvent.click(itemNamed(container, 'Join Space'));
-      expect(onJoinSpace).toHaveBeenCalled();
+      expect(readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'join' });
       expect(onClose).toHaveBeenCalledTimes(2);
     });
   });

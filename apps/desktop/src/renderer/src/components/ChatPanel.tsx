@@ -62,8 +62,6 @@ interface ChatPanelProps {
   onOpenWhisper?: (msg: ChatMessage) => void;
   embedded?: boolean;
   onStartDrag?: (e: React.PointerEvent) => void;
-  /** The header cog: opens Settings → Chat. */
-  onOpenSettings?: () => void;
 }
 
 export function ChatPanel({
@@ -86,7 +84,6 @@ export function ChatPanel({
   onOpenWhisper,
   embedded = false,
   onStartDrag,
-  onOpenSettings,
 }: ChatPanelProps): React.JSX.Element {
   // The panel derives its whole type scale from the font size.
   const [chatFontSize] = useSetting('chatFontSize');
@@ -382,7 +379,6 @@ export function ChatPanel({
         panel="chat"
         className="chat-panel__head"
         onStartDrag={onStartDrag}
-        onOpenSettings={onOpenSettings}
         onOpenSearch={() => setSearchOpen(true)}
         onCloseSearch={closeSearch}
         search={

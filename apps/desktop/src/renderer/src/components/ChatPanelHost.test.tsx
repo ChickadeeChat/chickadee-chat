@@ -42,7 +42,7 @@ afterEach(cleanup);
 describe('ChatPanelHost identities', () => {
   it('rebuilds on a rename, keeps its identity through a speaking edge, and crowns the owner', () => {
     show(member());
-    render(<ChatPanelHost chat={chat} whisperCandidates={[]} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} onOpenSettings={vi.fn()} />);
+    render(<ChatPanelHost chat={chat} whisperCandidates={[]} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} />);
     const first = seen!;
     expect(first.get('a')).toMatchObject({ name: 'Ada', role: 'owner' });
     expect(first.get('a')?.role).toBe('owner');

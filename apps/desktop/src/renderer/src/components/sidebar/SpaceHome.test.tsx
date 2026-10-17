@@ -6,6 +6,7 @@ import type { SpaceInfo } from '@chickadee/shared';
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
 let SpaceHome: typeof import('./SpaceHome').SpaceHome;
+let modals: typeof import('../../lib/modals');
 
 beforeAll(async () => {
   window.chickadee = {
@@ -14,9 +15,13 @@ beforeAll(async () => {
     signalingUrl: 'ws://localhost:8080',
   } as unknown as typeof window.chickadee;
   ({ SpaceHome } = await import('./SpaceHome'));
+  modals = await import('../../lib/modals');
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  modals.resetModals();
+});
 
 const lounge: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [] };
 const attic: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
@@ -25,9 +30,6 @@ const baseProps = {
   spaces: [lounge, attic],
   myUserId: 'u-me',
   onSelectSpace: vi.fn(),
-  onCreateSpace: vi.fn(),
-  onJoinSpace: vi.fn(),
-  onSpaceSettings: vi.fn(),
   onDeleteSpace: vi.fn(),
 };
 
@@ -51,18 +53,14 @@ describe('SpaceHome', () => {
     expect(container.querySelector('.space-home__empty')).not.toBeNull();
   });
 
-  it('wires Create and Join to their handlers', () => {
-    const onCreateSpace = vi.fn();
-    const onJoinSpace = vi.fn();
-    const { container } = render(
-      <SpaceHome {...baseProps} onCreateSpace={onCreateSpace} onJoinSpace={onJoinSpace} />,
-    );
+  it('opens Space setup on Create and on Join', () => {
+    const { container } = render(<SpaceHome {...baseProps} />);
     const button = (label: string): HTMLElement =>
       container.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!;
 
     fireEvent.click(button('Create Space'));
+    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
     fireEvent.click(button('Join Space'));
-    expect(onCreateSpace).toHaveBeenCalledTimes(1);
-    expect(onJoinSpace).toHaveBeenCalledTimes(1);
+    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'join' });
   });
 });

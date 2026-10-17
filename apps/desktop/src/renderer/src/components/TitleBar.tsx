@@ -4,7 +4,7 @@ import { PANEL_LABEL } from '@chickadee/shared';
 import { panelState, type PanelState } from '../lib/bentoLayout';
 import { togglePanel } from '../lib/panelLayout';
 import { useSoundboardSilenced } from '../lib/soundboardPlayer';
-import type { AboutTabId } from './AboutModal';
+import { openModal } from '../lib/modals';
 import { ContextMenu } from './ContextMenu';
 import { Logo } from './Logo';
 import { UnreadBadge } from './UnreadBadge';
@@ -57,8 +57,6 @@ interface TitleBarProps {
   chatUnreadCount: number;
   compact: boolean;
   onToggleCompact: () => void;
-  onOpenAbout: (tab: AboutTabId) => void;
-  onOpenSettings: () => void;
   onCheckForUpdates: () => void;
 }
 
@@ -66,8 +64,6 @@ export function TitleBar({
   chatUnreadCount,
   compact,
   onToggleCompact,
-  onOpenAbout,
-  onOpenSettings,
   onCheckForUpdates,
 }: TitleBarProps): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
@@ -179,21 +175,28 @@ export function TitleBar({
 
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>
-          <button className="menu-item" onClick={pick(onOpenSettings)}>
+          <button className="menu-item" onClick={pick(() => openModal({ kind: 'settings', tab: 'profile' }))}>
             <Settings size={14} />
             Settings
             <span className="menu-item__shortcut">Ctrl+,</span>
           </button>
           <hr className="ctx-menu__divider" />
-          <button className="menu-item" onClick={pick(() => onOpenAbout('about'))}>
+          <button className="menu-item" onClick={pick(() => openModal({ kind: 'about', tab: 'about' }))}>
             <Info size={14} />
             About
           </button>
-          <button className="menu-item" onClick={pick(() => onOpenAbout('help'))}>
+          <button className="menu-item" onClick={pick(() => openModal({ kind: 'about', tab: 'help' }))}>
             <CircleHelp size={14} />
             Help
           </button>
-          <button className="menu-item" onClick={pick(onCheckForUpdates)}>
+          <button
+            className="menu-item"
+            onClick={pick(() => {
+              // The result line lives in About.
+              openModal({ kind: 'about', tab: 'about' });
+              onCheckForUpdates();
+            })}
+          >
             <RefreshCw size={14} />
             Check for updates
           </button>

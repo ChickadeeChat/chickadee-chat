@@ -32,8 +32,6 @@ interface SoundboardPanelProps {
   soundboard: Pick<Soundboard, 'availability' | 'triggerClip' | 'subscribeRests' | 'block' | 'stopAll'>;
   /** The local user's identity colour: tints their section heading and outlines their tiles. Peers' come off their presence entry. */
   selfAccent: string;
-  /** Open the soundboard settings tab in SettingsModal. */
-  onOpenSettings?: () => void;
   embedded?: boolean;
   onStartDrag?: (e: React.PointerEvent) => void;
 }
@@ -56,7 +54,6 @@ interface SoundboardPanelProps {
 export function SoundboardPanel({
   soundboard,
   selfAccent,
-  onOpenSettings,
   embedded = false,
   onStartDrag,
 }: SoundboardPanelProps): React.JSX.Element {
@@ -159,7 +156,6 @@ export function SoundboardPanel({
       <PanelHead
         panel="soundboard"
         onStartDrag={onStartDrag}
-        onOpenSettings={onOpenSettings}
         onOpenSearch={() => setSearchOpen(true)}
         onCloseSearch={closeSearch}
         search={

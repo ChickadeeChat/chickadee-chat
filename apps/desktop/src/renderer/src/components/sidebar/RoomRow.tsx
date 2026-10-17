@@ -10,6 +10,7 @@ import { useTransmitting } from '../../hooks/useTransmitting';
 import { Avatar } from '../Avatar';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
+import { openModal } from '../../lib/modals';
 import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import type { SelfUser } from '../../hooks/useProfileSync';
@@ -21,7 +22,6 @@ interface RoomRowProps {
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   onContextMenu: (room: Room, x: number, y: number) => void;
-  onRoomSettings: (roomId: string) => void;
   /** The mini rail: an icon tile, its name and count in the tooltip. */
   mini?: boolean;
   onDragStart?: (id: string, e: React.PointerEvent) => void;
@@ -35,7 +35,6 @@ export function RoomRow({
   self,
   onUserContextMenu,
   onContextMenu,
-  onRoomSettings,
   mini = false,
   onDragStart,
   dragging = false,
@@ -114,7 +113,7 @@ export function RoomRow({
       {/* A sibling, never a child: .room-row__main is itself a button, and a click inside it joins or leaves. */}
       <button
         className="icon-btn icon-btn--sm room-row__settings"
-        onClick={() => onRoomSettings(r.id)}
+        onClick={() => openModal({ kind: 'roomSettings', roomId: r.id })}
         aria-label="Room Settings"
         title="Room Settings"
       >

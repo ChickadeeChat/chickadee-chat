@@ -1,5 +1,6 @@
 import { Settings, X } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
+import { openModal } from '../lib/modals';
 import type { PanelId } from '../lib/sidePanels';
 
 interface PanelHeadProps {
@@ -8,7 +9,6 @@ interface PanelHeadProps {
   search: React.ReactNode;
   onOpenSearch?: () => void;
   onCloseSearch: () => void;
-  onOpenSettings?: () => void;
   onStartDrag?: (e: React.PointerEvent) => void;
   className?: string;
   children?: React.ReactNode;
@@ -47,7 +47,6 @@ export function PanelHead({
   search,
   onOpenSearch,
   onCloseSearch,
-  onOpenSettings,
   onStartDrag,
   className,
   children,
@@ -59,17 +58,15 @@ export function PanelHead({
         <div className="panel-search">
           {search}
           <div className="panel-head__actions">
-            {onOpenSettings && (
-              <button
-                type="button"
-                className="panel-head__btn"
-                title={`${label} settings`}
-                aria-label={`${label} settings`}
-                onClick={onOpenSettings}
-              >
-                <Settings size={14} />
-              </button>
-            )}
+            <button
+              type="button"
+              className="panel-head__btn"
+              title={`${label} settings`}
+              aria-label={`${label} settings`}
+              onClick={() => openModal({ kind: 'settings', tab: panel })}
+            >
+              <Settings size={14} />
+            </button>
             <button type="button" className="panel-head__btn" title="Close search" aria-label="Close search" onClick={onCloseSearch}>
               <X size={14} />
             </button>

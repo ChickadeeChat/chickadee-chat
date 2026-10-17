@@ -5,6 +5,7 @@ import { HelpTab } from './HelpTab';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SettingsCard } from './settings/SettingsCard';
 import { getAppVersion } from '../lib/appInfo';
+import { openModal } from '../lib/modals';
 import { parseChangelog } from '../lib/changelog';
 import { LEGAL_NOTICES } from '../lib/legalNotices';
 import type { UpdateStatus } from '../hooks/useAppUpdate';
@@ -34,7 +35,6 @@ export interface AboutModalProps {
   updateVersion: string | null;
   updateError: string | null;
   onCheckForUpdates: () => void;
-  onOpenSettings: () => void;
   initialTab?: AboutTabId;
 }
 
@@ -64,7 +64,6 @@ export function AboutModal({
   updateVersion,
   updateError,
   onCheckForUpdates,
-  onOpenSettings,
   initialTab = 'about',
 }: AboutModalProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<AboutTabId>(initialTab);
@@ -87,10 +86,7 @@ export function AboutModal({
         <button
           type="button"
           className="btn btn--secondary btn--block"
-          onClick={() => {
-            onClose();
-            onOpenSettings();
-          }}
+          onClick={() => openModal({ kind: 'settings', tab: 'profile' })}
         >
           <Settings size={14} />
           <span>Settings</span>

@@ -9,6 +9,7 @@ import {
 import type { SpaceInfo } from '@chickadee/shared';
 import { SpaceTiles } from './SpaceTiles';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
+import { openModal } from '../../lib/modals';
 import { copyInviteCode } from '../../lib/spaceKey';
 
 interface SpaceManagePanelProps {
@@ -18,11 +19,8 @@ interface SpaceManagePanelProps {
   otherSpaces: SpaceInfo[];
   /** Local stable userId: ownership is derived per space, since the context menu reaches Spaces we aren't in. */
   myUserId: string;
-  onSpaceSettings: (spaceId: string) => void;
   onDeleteSpace: (spaceId: string) => void;
   onSelectSpace: (spaceId: string) => void;
-  onCreateSpace: () => void;
-  onJoinSpace: () => void;
   /** Every action here closes the panel behind it. */
   onClose: () => void;
   /** Hovering Copy Space Code animates the typewriter on the banner title. */
@@ -37,11 +35,8 @@ export function SpaceManagePanel({
   activeSpace,
   otherSpaces,
   myUserId,
-  onSpaceSettings,
   onDeleteSpace,
   onSelectSpace,
-  onCreateSpace,
-  onJoinSpace,
   onClose,
   onHoverCopyCode,
   onCopyCode,
@@ -84,7 +79,7 @@ export function SpaceManagePanel({
                 <button
                   type="button"
                   className="space-manage-action-btn space-manage-action-btn--labeled"
-                  onClick={pick(onCreateSpace)}
+                  onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'create' }))}
                   title="Create Space"
                   aria-label="Create Space"
                 >
@@ -95,7 +90,7 @@ export function SpaceManagePanel({
                 <button
                   type="button"
                   className="space-manage-action-btn space-manage-action-btn--labeled"
-                  onClick={pick(onJoinSpace)}
+                  onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'join' }))}
                   title="Join Space"
                   aria-label="Join Space"
                 >
@@ -121,7 +116,7 @@ export function SpaceManagePanel({
                   <button
                     type="button"
                     className="space-manage-action-btn space-manage-action-btn--icon"
-                    onClick={pick(() => onSpaceSettings(activeSpace.id))}
+                    onClick={pick(() => openModal({ kind: 'spaceSettings', spaceId: activeSpace.id }))}
                     title="Space Settings"
                     aria-label="Space Settings"
                   >
@@ -138,10 +133,6 @@ export function SpaceManagePanel({
                 myUserId={myUserId}
                 onSelectSpace={(id) => {
                   onSelectSpace(id);
-                  onClose();
-                }}
-                onSpaceSettings={(id) => {
-                  onSpaceSettings(id);
                   onClose();
                 }}
                 onDeleteSpace={onDeleteSpace}

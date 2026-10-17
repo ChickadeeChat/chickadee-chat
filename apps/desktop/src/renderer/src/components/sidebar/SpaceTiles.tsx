@@ -10,7 +10,6 @@ interface SpaceTilesProps {
   /** Local stable userId: ownership is derived per space, since the context menu reaches Spaces we aren't in. */
   myUserId: string;
   onSelectSpace: (spaceId: string) => void;
-  onSpaceSettings: (spaceId: string) => void;
   onDeleteSpace: (spaceId: string) => void;
   /** The list container's class; it is the scroller wherever one is wanted. */
   className: string;
@@ -21,7 +20,6 @@ export function SpaceTiles({
   spaces,
   myUserId,
   onSelectSpace,
-  onSpaceSettings,
   onDeleteSpace,
   className,
 }: SpaceTilesProps): React.JSX.Element {
@@ -61,7 +59,6 @@ export function SpaceTiles({
         <SpaceContextMenu
           menu={{ space: ctxSpace, x: ctxMenu.x, y: ctxMenu.y }}
           isOwned={ownsSpace(ctxSpace)}
-          onSpaceSettings={onSpaceSettings}
           onCopyCode={() => copyInviteCode(ctxSpace, myUserId)}
           onDeleteSpace={onDeleteSpace}
           onClose={() => setCtxMenu(null)}

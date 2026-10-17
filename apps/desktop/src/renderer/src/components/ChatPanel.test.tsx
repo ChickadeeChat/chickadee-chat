@@ -8,6 +8,7 @@ import { clearDraft, writeDraft } from '../lib/chatDrafts';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatRowActions } from './chat/ChatMessageRow';
 import type { ChatTarget } from '../lib/chatTarget';
+import { readOpenModal, resetModals } from '../lib/modals';
 import { ChatPanel } from './ChatPanel';
 
 // The row behind the real one's default shallow memo, so a render here is a row
@@ -96,6 +97,7 @@ afterEach(() => {
   cleanup();
   clearDraft('test');
   clearDraft('other');
+  resetModals();
   vi.unstubAllGlobals();
 });
 
@@ -251,11 +253,10 @@ describe('ChatPanel header', () => {
   });
 
   it('opens chat settings from the cog inside the search bar', () => {
-    const onOpenSettings = vi.fn();
-    render(withHeader({ onOpenSettings }));
+    render(withHeader({}));
     fireEvent.click(screen.getByLabelText('Search and settings'));
     fireEvent.click(screen.getByLabelText('Chat settings'));
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'chat' });
   });
 
   it('searches a body by query: opens a whispers field, passes the query, folds back', () => {

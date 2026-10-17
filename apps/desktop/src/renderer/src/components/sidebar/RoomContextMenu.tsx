@@ -2,6 +2,7 @@ import { Lock, LockOpen, Settings, Trash2 } from 'lucide-react';
 import { ROOM_FEATURES, type Room } from '@chickadee/shared';
 import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
 import { ConfirmButton } from '../ConfirmButton';
+import { openModal } from '../../lib/modals';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import { deleteRoom, lockRoom, setRoomFeature } from '../../lib/rooms';
 import { useRoomAuthority } from '../../hooks/useRoomAuthority';
@@ -9,14 +10,12 @@ import { useRoomAuthority } from '../../hooks/useRoomAuthority';
 interface RoomContextMenuProps {
   menu: { room: Room; x: number; y: number };
   onClose: () => void;
-  onRoomSettings: (roomId: string) => void;
 }
 
 /** Right-click context menu for a room row: Room Settings for everyone, then Lock–Unlock / feature switches / Delete, each shown only when authorized. */
 export function RoomContextMenu({
   menu,
   onClose,
-  onRoomSettings,
 }: RoomContextMenuProps): React.JSX.Element {
   const { canManage, canLock, locked } = useRoomAuthority(menu.room.id);
   const featuresOff = menu.room.featuresOff ?? [];
@@ -27,7 +26,7 @@ export function RoomContextMenu({
         <button
           className="menu-item"
           onClick={() => {
-            onRoomSettings(menu.room.id);
+            openModal({ kind: 'roomSettings', roomId: menu.room.id });
             onClose();
           }}
         >

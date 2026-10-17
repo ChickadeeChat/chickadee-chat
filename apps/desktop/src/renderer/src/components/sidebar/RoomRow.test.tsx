@@ -60,7 +60,6 @@ const baseProps = {
   users: [] as SpaceUser[],
   self: { name: 'Me', initial: 'M', color: '#ff6700', status: 'online' as const, avatarUrl: null },
   onContextMenu: vi.fn(),
-  onRoomSettings: vi.fn(),
 };
 
 const refused = (c: HTMLElement, selector: string): boolean =>

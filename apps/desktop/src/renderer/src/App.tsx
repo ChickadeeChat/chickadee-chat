@@ -5,7 +5,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useState,
 } from 'react';
 import { Layers, PanelTop, PanelBottom, Columns2, CameraOff } from 'lucide-react';
 import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
@@ -80,6 +79,7 @@ import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
 import { playCue } from './lib/sfx';
 import { toggleLocalSoundboardMute } from './lib/soundboardPlayer';
 import { overlayOpen } from './lib/overlays';
+import { closeModal, openModal, readOpenModal, useOpenModal } from './lib/modals';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
 // cold start: each chunk loads the first time the modal opens. Named exports are
@@ -101,8 +101,7 @@ const SpaceSettingsModal = lazy(() =>
 const RoomSettingsModal = lazy(() =>
   import('./components/RoomSettingsModal').then((m) => ({ default: m.RoomSettingsModal })),
 );
-import { AboutModal, type AboutTabId } from './components/AboutModal';
-import type { TabId } from './components/settings/types';
+import { AboutModal } from './components/AboutModal';
 import { cancelSpeech } from './lib/tts';
 
 /** Stable empty list, so a Space with no backups configured doesn't remint an
@@ -138,10 +137,8 @@ export function App(): React.JSX.Element {
     else if (health === 'failed') playCue('connection-lost');
     else playCue('connection-restored');
   }, []);
-  // The tab Settings opens on; null while closed.
-  const [settingsTarget, setSettingsTarget] = useState<TabId | null>(null);
-  const settingsOpen = settingsTarget != null;
-  const openSettings = (tab: TabId): void => setSettingsTarget(tab);
+  const modal = useOpenModal();
+  const settingsOpen = modal?.kind === 'settings';
   const mesh = usePeerMesh(signaling, {
     iceServers,
     stageKind: stageHolder.myStageKind,
@@ -160,17 +157,8 @@ export function App(): React.JSX.Element {
     switchSpace,
     addSpace,
   } = useSpaces(signaling, userId);
-  // Which half `SpaceSetupModal` opens on, or null for closed. Onboarding mounts
-  // the same dialog off `onboardingNeeded` instead.
-  const [spaceSetup, setSpaceSetup] = useState<'create' | 'join' | null>(null);
-
   const [compactMode] = useSetting('compactMode');
   useVideoOptIn(signaling.setMirror);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [roomSettingsTarget, setRoomSettingsTarget] = useState<string | null>(null);
-  const [spaceSettingsTarget, setSpaceSettingsTarget] = useState<string | null>(null);
-  const [aboutTab, setAboutTab] = useState<AboutTabId | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   // Focus/visibility (gates animations + video decode). On focus gain, stop any
   // queued read-aloud backlog.
@@ -200,9 +188,6 @@ export function App(): React.JSX.Element {
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
-  useEffect(() => {
-    if (!inRoom) setPickerOpen(false);
-  }, [inRoom]);
 
   // Control-bar chevron popovers + reaction popover (the open one, its anchor, timeouts).
   const menus = useControlBarMenus(inRoom);
@@ -230,12 +215,12 @@ export function App(): React.JSX.Element {
   );
 
   // Looked up rather than stored, so a room deleted while its settings are open just closes them.
-  const roomSettingsRoom = rooms.find((r) => r.id === roomSettingsTarget) ?? null;
+  const roomSettingsRoom = modal?.kind === 'roomSettings' ? rooms.find((r) => r.id === modal.roomId) ?? null : null;
   // ...and forgotten, because room ids are slugs: a later "general" (every Space has
   // one) would otherwise reopen them out of nowhere.
   useEffect(() => {
-    if (roomSettingsTarget && !roomSettingsRoom) setRoomSettingsTarget(null);
-  }, [roomSettingsTarget, roomSettingsRoom]);
+    if (modal?.kind === 'roomSettings' && !roomSettingsRoom) closeModal();
+  }, [modal, roomSettingsRoom]);
 
   const {
     userMenu,
@@ -261,7 +246,8 @@ export function App(): React.JSX.Element {
     removeSpace: (spaceId) => {
       deleteSpace(spaceId);
       // A settings target left pointing at a removed Space would still count as an open overlay.
-      setSpaceSettingsTarget((open) => (open === spaceId ? null : open));
+      const open = readOpenModal();
+      if (open?.kind === 'spaceSettings' && open.spaceId === spaceId) closeModal();
     },
   });
 
@@ -376,7 +362,7 @@ export function App(): React.JSX.Element {
     ...voice.actions,
     cameraKey: { toggle: () => { mesh.toggleCamera(); } },
     screenShareKey: {
-      toggle: () => { mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true); },
+      toggle: () => { mesh.sharingScreen ? mesh.stopScreenShare() : openModal({ kind: 'screenPicker' }); },
     },
     chatPanelKey: { toggle: () => togglePanel('chat') },
     soundboardPanelKey: { toggle: () => togglePanel('soundboard') },
@@ -470,7 +456,8 @@ export function App(): React.JSX.Element {
       if ((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<') && !onboardingNeeded) {
         e.preventDefault();
         // Closes Settings, but never opens it over another overlay.
-        setSettingsTarget((open) => (open || overlayOpen() ? null : 'profile'));
+        if (readOpenModal()?.kind === 'settings') closeModal();
+        else if (!overlayOpen()) openModal({ kind: 'settings', tab: 'profile' });
         return;
       }
       if (
@@ -519,7 +506,6 @@ export function App(): React.JSX.Element {
             soundboard={soundboard}
             embedded={embedded}
             onStartDrag={(e) => startBentoDrag('chat', e)}
-            onOpenSettings={() => openSettings('chat')}
           />
         );
       case 'soundboard':
@@ -529,7 +515,6 @@ export function App(): React.JSX.Element {
             onStartDrag={(e) => startBentoDrag('soundboard', e)}
             soundboard={soundboard}
             selfAccent={selfColor}
-            onOpenSettings={() => openSettings('soundboard')}
           />
         );
     }
@@ -555,13 +540,7 @@ export function App(): React.JSX.Element {
         chatUnreadCount={chat.unread}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
-        onOpenAbout={setAboutTab}
-        onOpenSettings={() => openSettings('profile')}
-        onCheckForUpdates={() => {
-          // The result line lives in About.
-          setAboutTab('about');
-          appUpdate.check();
-        }}
+        onCheckForUpdates={appUpdate.check}
       />
 
       <div className={`app-body${columns.length > 0 ? ' app-body--panels' : ''}${stageChat ? ' app-body--stage-chat' : ''}`}>
@@ -569,16 +548,11 @@ export function App(): React.JSX.Element {
 
         <Sidebar
           rooms={rooms}
-          onCreateRoom={() => setCreateOpen(true)}
-          onRoomSettings={setRoomSettingsTarget}
           users={users}
           spaces={spaces}
           activeSpaceId={currentSpaceId}
           onSelectSpace={switchSpace}
-          onCreateSpace={() => setSpaceSetup('create')}
-          onJoinSpace={() => setSpaceSetup('join')}
           onDeleteSpace={deleteSpace}
-          onSpaceSettings={(id) => setSpaceSettingsTarget(id)}
           onToggleSpaceLock={(on) => setSpaceSwitch('locked', on)}
           arrivedUserIds={arrivedUserIds}
           onSendFile={fileTransfers.sendFileTo}
@@ -638,10 +612,10 @@ export function App(): React.JSX.Element {
                       <h2>Chirp...? Aren't you forgetting something?</h2>
                       <p>Create or join a space to get started.</p>
                       <div className="empty-lounge__actions">
-                        <button className="btn btn--primary" onClick={() => setSpaceSetup('create')}>
+                        <button className="btn btn--primary" onClick={() => openModal({ kind: 'spaceSetup', action: 'create' })}>
                           Create Space
                         </button>
-                        <button className="btn btn--ghost" onClick={() => setSpaceSetup('join')}>
+                        <button className="btn btn--ghost" onClick={() => openModal({ kind: 'spaceSetup', action: 'join' })}>
                           Join Space
                         </button>
                       </div>
@@ -666,7 +640,7 @@ export function App(): React.JSX.Element {
           menus={menus}
           onToggleShare={() => {
             menus.close();
-            mesh.sharingScreen ? mesh.stopScreenShare() : setPickerOpen(true);
+            mesh.sharingScreen ? mesh.stopScreenShare() : openModal({ kind: 'screenPicker' });
           }}
           reactionsOff={roomReactionsOff}
           onLeave={leaveRoom}
@@ -697,7 +671,7 @@ export function App(): React.JSX.Element {
         <AudioDeviceMenu
           mode="input"
           devices={devices.inputs}
-          onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
+          onOpenVoiceSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'audio' }); }}
           onClose={menus.close}
           anchorRect={menus.open.anchor}
         />
@@ -706,21 +680,21 @@ export function App(): React.JSX.Element {
         <AudioDeviceMenu
           mode="output"
           devices={devices.outputs}
-          onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
+          onOpenVoiceSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'audio' }); }}
           onClose={menus.close}
           anchorRect={menus.open.anchor}
         />
       )}
       {menus.open?.menu === 'inputMode' && (
         <InputModeMenu
-          onOpenVoiceSettings={() => { menus.close(); openSettings('audio'); }}
+          onOpenVoiceSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'audio' }); }}
           onClose={menus.close}
           anchorRect={menus.open.anchor}
         />
       )}
       {menus.open?.menu === 'video' && (
         <VideoMenu
-          onOpenVideoSettings={() => { menus.close(); openSettings('video'); }}
+          onOpenVideoSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'video' }); }}
           onClose={menus.close}
           anchorRect={menus.open.anchor}
           hasCamera={hasCamera}
@@ -740,14 +714,14 @@ export function App(): React.JSX.Element {
         />
       )}
 
-      {pickerOpen && (
+      {modal?.kind === 'screenPicker' && (
         <Suspense fallback={null}>
           <ScreenSharePicker
             onPick={(id, withAudio) => {
-              setPickerOpen(false);
+              closeModal();
               mesh.startScreenShare(id, withAudio);
             }}
-            onClose={() => setPickerOpen(false)}
+            onClose={closeModal}
           />
         </Suspense>
       )}
@@ -810,20 +784,20 @@ export function App(): React.JSX.Element {
         onDismiss={appUpdate.dismiss}
       />
 
-      {(onboardingNeeded || spaceSetup) && (
+      {(onboardingNeeded || modal?.kind === 'spaceSetup') && (
         <Suspense fallback={null}>
           <SpaceSetupModal
             needsName={onboardingNeeded}
-            initialAction={spaceSetup ?? 'create'}
+            initialAction={modal?.kind === 'spaceSetup' ? modal.action : 'create'}
             onSubmit={handleSpaceSetup}
-            onClose={onboardingNeeded ? undefined : () => setSpaceSetup(null)}
+            onClose={onboardingNeeded ? undefined : closeModal}
           />
         </Suspense>
       )}
 
-      {createOpen && (
+      {modal?.kind === 'createRoom' && (
         <Suspense fallback={null}>
-          <RoomModal onClose={() => setCreateOpen(false)} />
+          <RoomModal onClose={closeModal} />
         </Suspense>
       )}
 
@@ -832,39 +806,38 @@ export function App(): React.JSX.Element {
           <RoomSettingsModal
             room={roomSettingsRoom}
             onClearChat={() => chat.clearLog(roomSettingsRoom.id)}
-            onClose={() => setRoomSettingsTarget(null)}
+            onClose={closeModal}
           />
         </Suspense>
       )}
-      {aboutTab && (
+      {modal?.kind === 'about' && (
         <AboutModal
-          initialTab={aboutTab}
-          onClose={() => setAboutTab(null)}
+          initialTab={modal.tab}
+          onClose={closeModal}
           updateStatus={appUpdate.status}
           updateVersion={appUpdate.version}
           updateError={appUpdate.error}
           onCheckForUpdates={appUpdate.check}
-          onOpenSettings={() => openSettings('profile')}
         />
       )}
-      {settingsTarget && (
+      {modal?.kind === 'settings' && (
         <Suspense fallback={null}>
         <SettingsModal
-          initialTab={settingsTarget}
+          initialTab={modal.tab}
           hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
           inputDevices={devices.inputs}
           videoInputDevices={devices.videoInputs}
           outputDevices={devices.outputs}
           onClearChatHistory={chat.clearView}
-          onClose={() => setSettingsTarget(null)}
+          onClose={closeModal}
         />
         </Suspense>
       )}
 
-      {spaceSettingsTarget && (
+      {modal?.kind === 'spaceSettings' && (
         <Suspense fallback={null}>
-          <SpaceSettingsModal spaceId={spaceSettingsTarget} onClose={() => setSpaceSettingsTarget(null)} />
+          <SpaceSettingsModal spaceId={modal.spaceId} onClose={closeModal} />
         </Suspense>
       )}
     </div>

@@ -23,16 +23,11 @@ const space: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [general] };
 
 const props = {
   rooms: [general],
-  onCreateRoom: vi.fn(),
-  onRoomSettings: vi.fn(),
   users: [],
   spaces: [space],
   activeSpaceId: 'space-1',
   onSelectSpace: vi.fn(),
-  onCreateSpace: vi.fn(),
-  onJoinSpace: vi.fn(),
   onDeleteSpace: vi.fn(),
-  onSpaceSettings: vi.fn(),
   arrivedUserIds: new Set<string>(),
 };
 

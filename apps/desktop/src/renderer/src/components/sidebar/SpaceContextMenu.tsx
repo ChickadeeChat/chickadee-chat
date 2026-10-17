@@ -3,13 +3,13 @@ import { Check, Copy, Lock, LockOpen, LogIn, LogOut, Plus, Settings } from 'luci
 import type { SpaceInfo } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
 import { ConfirmButton } from '../ConfirmButton';
+import { openModal } from '../../lib/modals';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
 interface SpaceContextMenuProps {
   menu: { space: SpaceInfo; x: number; y: number };
   /** Owner of THIS space, read from the `ownerId` every member mirrors, so it holds for a Space we aren't connected to. */
   isOwned: boolean;
-  onSpaceSettings: (spaceId: string) => void;
   /** Resolves whether anything was copied. */
   onCopyCode: (spaceId: string) => Promise<boolean>;
   onDeleteSpace?: (spaceId: string) => void;
@@ -19,8 +19,8 @@ interface SpaceContextMenuProps {
   /** Whether the active space is locked. */
   locked?: boolean;
   onToggleLock?: (locked: boolean) => void;
-  onCreateSpace?: () => void;
-  onJoinSpace?: () => void;
+  /** Header menu only: offer Create and Join Space. */
+  offerAdd?: boolean;
 }
 
 /**
@@ -31,15 +31,13 @@ interface SpaceContextMenuProps {
 export function SpaceContextMenu({
   menu,
   isOwned,
-  onSpaceSettings,
   onCopyCode,
   onDeleteSpace,
   onClose,
   isHeader = false,
   locked = false,
   onToggleLock,
-  onCreateSpace,
-  onJoinSpace,
+  offerAdd = false,
 }: SpaceContextMenuProps): React.JSX.Element {
   const [copied, setCopied] = useState(false);
   const { arm: armClose } = useDismissTimeout(onClose);
@@ -59,7 +57,7 @@ export function SpaceContextMenu({
           <button
             className="menu-item"
             onClick={() => {
-              onSpaceSettings(space.id);
+              openModal({ kind: 'spaceSettings', spaceId: space.id });
               onClose();
             }}
           >
@@ -96,32 +94,32 @@ export function SpaceContextMenu({
             )}
           </button>
 
-          {(onCreateSpace || onJoinSpace) && <hr className="ctx-menu__divider" />}
+          {offerAdd && (
+            <>
+              <hr className="ctx-menu__divider" />
 
-          {onCreateSpace && (
-            <button
-              className="menu-item"
-              onClick={() => {
-                onCreateSpace();
-                onClose();
-              }}
-            >
-              <Plus size={14} />
-              Create Space
-            </button>
-          )}
+              <button
+                className="menu-item"
+                onClick={() => {
+                  openModal({ kind: 'spaceSetup', action: 'create' });
+                  onClose();
+                }}
+              >
+                <Plus size={14} />
+                Create Space
+              </button>
 
-          {onJoinSpace && (
-            <button
-              className="menu-item"
-              onClick={() => {
-                onJoinSpace();
-                onClose();
-              }}
-            >
-              <LogIn size={14} />
-              Join Space
-            </button>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  openModal({ kind: 'spaceSetup', action: 'join' });
+                  onClose();
+                }}
+              >
+                <LogIn size={14} />
+                Join Space
+              </button>
+            </>
           )}
         </>
       </ContextMenu>
@@ -134,7 +132,7 @@ export function SpaceContextMenu({
         <button
           className="menu-item"
           onClick={() => {
-            onSpaceSettings(space.id);
+            openModal({ kind: 'spaceSettings', spaceId: space.id });
             onClose();
           }}
         >

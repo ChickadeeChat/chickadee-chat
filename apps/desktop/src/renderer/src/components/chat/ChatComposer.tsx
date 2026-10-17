@@ -79,7 +79,7 @@ export function ChatComposer({
   const [triggerEmoji, setTriggerEmoji] = useState('😊');
   const [chatSpellCheck] = useSetting('chatSpellCheck');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
   const [plusAnchor, setPlusAnchor] = useState<DOMRect | null>(null);
   const resting = useSoundboardRests(soundboard?.subscribeRests);
@@ -104,7 +104,7 @@ export function ChatComposer({
     setShade((s) => (s.index < count ? s : { ...s, index: 0 }));
   }, []);
   const hasEnteredPopoverRef = useRef(false);
-  const { arm, cancel: cancelCloseTimeout } = useDismissTimeout(() => setPickerOpen(false));
+  const { arm, cancel: cancelCloseTimeout } = useDismissTimeout(() => setEmojiPickerOpen(false));
 
   // Linger 3s before the pointer first enters the popover, then a snappier 1s after.
   const startCloseTimeout = useCallback((): void => {
@@ -112,9 +112,9 @@ export function ChatComposer({
   }, [arm]);
 
   useEffect(() => {
-    if (pickerOpen) hasEnteredPopoverRef.current = false;
+    if (emojiPickerOpen) hasEnteredPopoverRef.current = false;
     else cancelCloseTimeout();
-  }, [pickerOpen, cancelCloseTimeout]);
+  }, [emojiPickerOpen, cancelCloseTimeout]);
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -384,7 +384,7 @@ export function ChatComposer({
           disabled={disabled}
           onClick={(e) => {
             setPickerAnchor(e.currentTarget.getBoundingClientRect());
-            setPickerOpen((prev) => !prev);
+            setEmojiPickerOpen((prev) => !prev);
           }}
           onMouseEnter={() => {
             cancelCloseTimeout();
@@ -415,13 +415,13 @@ export function ChatComposer({
         />
       )}
 
-      {pickerOpen && pickerAnchor && (
+      {emojiPickerOpen && pickerAnchor && (
         <EmojiPickerPopover
           onSelectEmoji={(emoji) => {
             insertEmoji(emoji);
-            setPickerOpen(false);
+            setEmojiPickerOpen(false);
           }}
-          onClose={() => setPickerOpen(false)}
+          onClose={() => setEmojiPickerOpen(false)}
           anchorRect={pickerAnchor}
           onMouseEnter={() => {
             cancelCloseTimeout();

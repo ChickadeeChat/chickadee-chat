@@ -7,6 +7,7 @@ import type { SpaceInfo } from '@chickadee/shared';
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
 let SpaceManagePanel: typeof import('./SpaceManagePanel').SpaceManagePanel;
 let writeSetting: typeof import('../../lib/settings').writeSetting;
+let modals: typeof import('../../lib/modals');
 
 beforeAll(async () => {
   window.chickadee = {
@@ -16,9 +17,13 @@ beforeAll(async () => {
   } as unknown as typeof window.chickadee;
   ({ SpaceManagePanel } = await import('./SpaceManagePanel'));
   ({ writeSetting } = await import('../../lib/settings'));
+  modals = await import('../../lib/modals');
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  modals.resetModals();
+});
 beforeEach(() => writeSetting('hideSpaceBanner', false));
 
 const BANNER = 'data:image/webp;base64,AAAA';
@@ -31,11 +36,8 @@ const baseProps = {
   activeSpace: active,
   otherSpaces: [other],
   myUserId: 'u-me',
-  onSpaceSettings: vi.fn(),
   onDeleteSpace: vi.fn(),
   onSelectSpace: vi.fn(),
-  onCreateSpace: vi.fn(),
-  onJoinSpace: vi.fn(),
   onClose: vi.fn(),
 };
 
@@ -158,32 +160,23 @@ describe('SpaceManagePanel: out of a Space', () => {
     ]);
   });
 
-  it('triggers onCreateSpace and onJoinSpace from the action row', () => {
-    const onCreateSpace = vi.fn();
-    const onJoinSpace = vi.fn();
+  it('opens Space setup from the action row and closes the panel', () => {
     const onClose = vi.fn();
 
-    const { container } = render(
-      <SpaceManagePanel
-        {...baseProps}
-        onCreateSpace={onCreateSpace}
-        onJoinSpace={onJoinSpace}
-        onClose={onClose}
-      />,
-    );
+    const { container } = render(<SpaceManagePanel {...baseProps} onClose={onClose} />);
 
     const createBtn = Array.from(
       container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
     ).find((b) => b.getAttribute('aria-label') === 'Create Space')!;
     fireEvent.click(createBtn);
-    expect(onCreateSpace).toHaveBeenCalled();
+    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
     expect(onClose).toHaveBeenCalled();
 
     const joinBtn = Array.from(
       container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
     ).find((b) => b.getAttribute('aria-label') === 'Join Space')!;
     fireEvent.click(joinBtn);
-    expect(onJoinSpace).toHaveBeenCalled();
+    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'join' });
   });
 });
 

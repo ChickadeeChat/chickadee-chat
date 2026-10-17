@@ -6,6 +6,7 @@ import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
 import { resetPresence, writePresence } from '../../lib/presence';
 import { subscribeOutbox, type OutboxMessage } from '../../lib/outbox';
 import { readSetting, store, writeSettings } from '../../lib/settings';
+import { readOpenModal, resetModals } from '../../lib/modals';
 import { RoomContextMenu } from './RoomContextMenu';
 
 afterEach(cleanup);
@@ -29,9 +30,12 @@ beforeEach(() => {
   stop = subscribeOutbox((m) => sends.push(m));
   writeSettings({ spaces: [{ id: 's', name: 'S', rooms: [room] }], activeSpaceId: 's' });
 });
-afterEach(() => stop());
+afterEach(() => {
+  stop();
+  resetModals();
+});
 
-const props = (r: Room = room) => ({ menu: { room: r, x: 10, y: 20 }, onClose: vi.fn(), onRoomSettings: vi.fn() });
+const props = (r: Room = room) => ({ menu: { room: r, x: 10, y: 20 }, onClose: vi.fn() });
 
 const labels = (c: HTMLElement): string[] =>
   Array.from(c.querySelectorAll('.menu-item')).map((b) => b.textContent?.trim() ?? '');
@@ -101,7 +105,7 @@ describe('RoomContextMenu', () => {
     const p = props();
     const { container } = render(<RoomContextMenu {...p} />);
     fireEvent.click(itemNamed(container, 'Room Settings'));
-    expect(p.onRoomSettings).toHaveBeenCalledWith('gaming');
+    expect(readOpenModal()).toEqual({ kind: 'roomSettings', roomId: 'gaming' });
   });
 
   it('arms before deleting, so one stray click cannot delete a room', () => {

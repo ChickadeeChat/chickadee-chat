@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { readOpenModal, resetModals } from '../lib/modals';
 import { PanelHead } from './PanelHead';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetModals();
+});
 
 describe('PanelHead', () => {
   it('folded: shows the children and one button that opens the search', () => {
@@ -24,14 +28,12 @@ describe('PanelHead', () => {
   });
 
   it('unfolded: hides the children and the menu, shows the search with settings and close', () => {
-    const onOpenSettings = vi.fn();
     const onCloseSearch = vi.fn();
     render(
       <PanelHead
         panel="soundboard"
         search={<input aria-label="the search" />}
         onOpenSearch={() => {}}
-        onOpenSettings={onOpenSettings}
         onCloseSearch={onCloseSearch}
       >
         <span>chips</span>
@@ -41,7 +43,7 @@ describe('PanelHead', () => {
     expect(screen.queryByLabelText('Search and settings')).toBeNull();
     expect(screen.getByLabelText('the search')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Soundboard settings'));
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'soundboard' });
     fireEvent.click(screen.getByLabelText('Close search'));
     expect(onCloseSearch).toHaveBeenCalledTimes(1);
   });

@@ -11,6 +11,7 @@ import { usePanelLayout } from '../hooks/usePanelLayout';
 import { dragSidebar, toggleSidebarRail } from '../lib/panelLayout';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
 import { SpaceHome } from './sidebar/SpaceHome';
+import { openModal } from '../lib/modals';
 import { mayCreateRoom, reorderRoom } from '../lib/rooms';
 import { useMayReorderRooms } from '../hooks/useRoomAuthority';
 import { RoomRow } from './sidebar/RoomRow';
@@ -20,18 +21,13 @@ import { RoomContextMenu } from './sidebar/RoomContextMenu';
 
 interface SidebarProps {
   rooms: Room[];
-  onCreateRoom: () => void;
-  onRoomSettings: (roomId: string) => void;
   users: SpaceUser[];
 
   // Space additions
   spaces: SpaceInfo[];
   activeSpaceId: string | null;
   onSelectSpace: (id: string) => void;
-  onCreateSpace: () => void;
-  onJoinSpace: () => void;
   onDeleteSpace: (id: string) => void;
-  onSpaceSettings: (id: string) => void;
   onToggleSpaceLock?: (locked: boolean) => void;
 
   /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
@@ -56,16 +52,11 @@ interface SidebarProps {
 
 export function Sidebar({
   rooms,
-  onCreateRoom,
-  onRoomSettings,
   users,
   spaces,
   activeSpaceId,
   onSelectSpace,
-  onCreateSpace,
-  onJoinSpace,
   onDeleteSpace,
-  onSpaceSettings,
   onToggleSpaceLock,
 
   arrivedUserIds,
@@ -110,7 +101,6 @@ export function Sidebar({
       onUserContextMenu={onUserContextMenu}
       // Always opens: Room Settings is there for everyone.
       onContextMenu={(room, x, y) => setMenu({ room, x, y })}
-      onRoomSettings={onRoomSettings}
       mini={mini}
       onDragStart={onPointerDown}
       dragging={draggingId === r.id}
@@ -128,10 +118,7 @@ export function Sidebar({
             spaces={spaces}
             activeSpaceId={activeSpaceId}
             onSelectSpace={onSelectSpace}
-            onCreateSpace={onCreateSpace}
-            onJoinSpace={onJoinSpace}
             onDeleteSpace={onDeleteSpace}
-            onSpaceSettings={onSpaceSettings}
             myUserId={store.getUserId()}
             onToggleSpaceLock={onToggleSpaceLock}
           />
@@ -140,9 +127,6 @@ export function Sidebar({
             spaces={spaces}
             myUserId={store.getUserId()}
             onSelectSpace={onSelectSpace}
-            onCreateSpace={onCreateSpace}
-            onJoinSpace={onJoinSpace}
-            onSpaceSettings={onSpaceSettings}
             onDeleteSpace={onDeleteSpace}
           />
         )}
@@ -168,7 +152,7 @@ export function Sidebar({
                 type="button"
                 className="sidebar__section-create-btn"
                 onClick={() => {
-                  if (mayCreateRoom()) onCreateRoom();
+                  if (mayCreateRoom()) openModal({ kind: 'createRoom' });
                 }}
                 title="Create Room"
               >
@@ -216,7 +200,6 @@ export function Sidebar({
         <RoomContextMenu
           menu={{ room: menuRoom, x: menu.x, y: menu.y }}
           onClose={() => setMenu(null)}
-          onRoomSettings={onRoomSettings}
         />
       )}
 

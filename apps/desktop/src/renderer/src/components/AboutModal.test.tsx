@@ -2,10 +2,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { AboutModal } from './AboutModal';
+import { readOpenModal, resetModals } from '../lib/modals';
 
 describe('AboutModal', () => {
   afterEach(() => {
     cleanup();
+    resetModals();
   });
 
   const baseProps = {
@@ -14,7 +16,6 @@ describe('AboutModal', () => {
     updateVersion: null,
     updateError: null,
     onCheckForUpdates: vi.fn(),
-    onOpenSettings: vi.fn(),
   };
 
   it('renders About tab by default with app information', () => {
@@ -47,16 +48,12 @@ describe('AboutModal', () => {
     expect(screen.getByText(/Chickadee Chat is built with the following open-source software/)).toBeDefined();
   });
 
-  it('calls onOpenSettings and onClose when Settings button is clicked', () => {
-    const onOpenSettings = vi.fn();
-    const onClose = vi.fn();
-    render(<AboutModal {...baseProps} onOpenSettings={onOpenSettings} onClose={onClose} />);
+  it('opens Settings on the profile tab when the Settings button is clicked', () => {
+    render(<AboutModal {...baseProps} />);
 
-    const settingsBtn = screen.getByRole('button', { name: 'Settings' });
-    fireEvent.click(settingsBtn);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
 
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'profile' });
   });
 
   it('triggers onCheckForUpdates on clicking the update button', () => {

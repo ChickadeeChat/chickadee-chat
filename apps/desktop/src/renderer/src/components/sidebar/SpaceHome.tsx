@@ -1,14 +1,12 @@
 import { LogIn, Plus } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
+import { openModal } from '../../lib/modals';
 import { SpaceTiles } from './SpaceTiles';
 
 interface SpaceHomeProps {
   spaces: SpaceInfo[];
   myUserId: string;
   onSelectSpace: (id: string) => void;
-  onCreateSpace: () => void;
-  onJoinSpace: () => void;
-  onSpaceSettings: (id: string) => void;
   onDeleteSpace: (id: string) => void;
 }
 
@@ -17,9 +15,6 @@ export function SpaceHome({
   spaces,
   myUserId,
   onSelectSpace,
-  onCreateSpace,
-  onJoinSpace,
-  onSpaceSettings,
   onDeleteSpace,
 }: SpaceHomeProps): React.JSX.Element {
   return (
@@ -34,7 +29,6 @@ export function SpaceHome({
             spaces={spaces}
             myUserId={myUserId}
             onSelectSpace={onSelectSpace}
-            onSpaceSettings={onSpaceSettings}
             onDeleteSpace={onDeleteSpace}
           />
         </div>
@@ -45,7 +39,7 @@ export function SpaceHome({
         <button
           type="button"
           className="space-manage-action-btn space-manage-action-btn--labeled space-home__action"
-          onClick={onCreateSpace}
+          onClick={() => openModal({ kind: 'spaceSetup', action: 'create' })}
           title="Create Space"
           aria-label="Create Space"
         >
@@ -55,7 +49,7 @@ export function SpaceHome({
         <button
           type="button"
           className="space-manage-action-btn space-manage-action-btn--labeled space-home__action"
-          onClick={onJoinSpace}
+          onClick={() => openModal({ kind: 'spaceSetup', action: 'join' })}
           title="Join Space"
           aria-label="Join Space"
         >
