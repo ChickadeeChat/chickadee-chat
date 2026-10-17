@@ -6159,28 +6159,24 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   margin-top: var(--s-1);
 }
 
-/* In a settings row the manager is its own bounded column so its wrapping
-   chips (up to 24 favorites) can't spill into the label/hint column. */
+/* In a settings row the manager wraps onto its own line under the label, so
+   up to 24 chips get the card's whole width. */
 .settings-row>.emoji-manager {
-  flex: 0 1 67%;
+  flex: 1 1 100%;
   min-width: 0;
   margin-top: 0;
 }
 
-/* Top-align the label against the (often tall) emoji column. */
-.settings-row:has(> .emoji-manager) {
-  align-items: flex-start;
-}
-
 .emoji-manager__list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
   gap: var(--s-1);
 }
 
 .emoji-manager__item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--s-1);
   background: var(--veil-1);
   border: 1px solid transparent;
@@ -6212,7 +6208,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
   height: 28px;
   background: var(--veil-1);
   border: 1px dashed var(--border);

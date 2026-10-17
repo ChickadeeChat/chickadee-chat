@@ -38,7 +38,6 @@ export function ReactionsTab(): React.JSX.Element {
             emojis={quickReactions}
             onChange={setQuickReactions}
             max={24}
-            hint="Pick up to 24 quick reaction emojis."
           />
         </SettingsRow>
       </SettingsCard>

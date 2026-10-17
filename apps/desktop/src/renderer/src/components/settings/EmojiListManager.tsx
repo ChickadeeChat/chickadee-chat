@@ -12,13 +12,11 @@ export function EmojiListManager({
   emojis,
   onChange,
   max,
-  hint,
   placement = 'left',
 }: {
   emojis: string[];
   onChange: (emojis: string[]) => void;
   max: number;
-  hint?: string;
   placement?: 'above' | 'below' | 'left';
 }): React.JSX.Element {
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
@@ -64,9 +62,6 @@ export function EmojiListManager({
             <Plus size={14} className="emoji-manager__add-icon" />
           </button>
         )}
-      </div>
-      <div className="hint">
-        {hint ?? `Pick up to ${max} emojis pinned to the top of your emoji picker.`}
       </div>
 
       {pickerAnchor && (

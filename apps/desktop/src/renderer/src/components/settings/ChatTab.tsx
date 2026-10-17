@@ -123,7 +123,6 @@ export function ChatTab({
               emojis={customEmojis}
               onChange={setCustomEmojis}
               max={24}
-              hint="Pick up to 24 favorite emojis pinned to the top of the emoji picker."
             />
           </SettingsRow>
         </SettingsCard>
