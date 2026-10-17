@@ -3258,7 +3258,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   /* Nested inside the 14px card with 8px inset padding: 14 - 8 = 6px concentric curve */
   border-radius: var(--r-1);
   border: none;
-  background: var(--veil-1);
+  background: transparent;
   color: var(--text-sub);
   transition-property: background, color, border-color, transform, opacity;
   transition-duration: var(--dur-1);
@@ -3360,7 +3360,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   /* Explicitly draw the dividing line on the chevron's left edge: the deck's
      own chrome color, so it reads as a gap. */
   border-inline-start: 1px solid var(--card);
-  background: var(--veil-1);
+  background: transparent;
   color: var(--dim);
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
@@ -3377,6 +3377,13 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .ctrl-btn--chevron[aria-expanded='true'] {
   background: var(--veil-2);
   color: var(--text-sub);
+}
+
+/* Buttons rest transparent, so hovering either half of a split shows the whole split
+   rather than a square-ended half. */
+.ctrl-group:hover>.ctrl-btn:not(:hover, .ctrl-btn--muted, .ctrl-btn--live),
+.ctrl-group:hover>.ctrl-btn--chevron:not(:hover, [aria-expanded='true'], .ctrl-btn--muted + *) {
+  background: var(--veil-1);
 }
 
 /* Its open menu drops the red, so the lone neutral chevron marks which menu is up. */
