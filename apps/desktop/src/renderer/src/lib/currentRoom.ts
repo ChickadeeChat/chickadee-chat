@@ -1,5 +1,5 @@
 import { evaluateRoomEntry, roomCapacity, type RoomEntryDecision } from '@chickadee/shared';
-import { readPresence } from './presence';
+import { othersInRoom, readPresence } from './presence';
 import { readSetting } from './settings';
 import { readActiveSpace } from './spaceRecord';
 
@@ -48,7 +48,7 @@ export function joinRoom(id: string): RoomRefusal | undefined {
     locked: lockedRooms.includes(id),
     knownToLock: false,
     isOwner,
-    memberCount: spacePresence.filter((p) => p.peer.userId !== userId && p.roomId === id).length,
+    memberCount: othersInRoom(spacePresence, userId, id),
     cap: roomCapacity(rooms.find((r) => r.id === id)),
   });
   if (entry !== 'ok') return entry;

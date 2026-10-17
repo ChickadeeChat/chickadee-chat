@@ -41,6 +41,10 @@ export function resetPresence(): void {
 export const appearsOnline = (p: SpacePresence, currentRoomId: string | null): boolean =>
   p.leftAt === undefined && (p.peer.status !== 'invisible' || (currentRoomId !== null && p.roomId === currentRoomId));
 
+/** Room occupancy without us: the other members whose presence names the room, Invisible ones included. */
+export const othersInRoom = (spacePresence: readonly SpacePresence[], selfUserId: string | undefined, roomId: string): number =>
+  spacePresence.filter((p) => p.peer.userId !== selfUserId && p.roomId === roomId).length;
+
 export interface PresenceMember {
   id: string;
   userId: string;

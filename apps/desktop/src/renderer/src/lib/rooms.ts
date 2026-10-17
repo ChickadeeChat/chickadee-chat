@@ -2,7 +2,7 @@ import { DoorOpen } from 'lucide-react';
 import { canManageRoom, canModerate, withRoomFeature, type Room, type RoomFeature } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { emit } from './outbox';
-import { readPresence } from './presence';
+import { othersInRoom, readPresence } from './presence';
 import { moveRoom } from './spaceOps';
 import { patchSpace, readActiveSpace } from './spaceRecord';
 import { showToast } from './toasts';
@@ -66,7 +66,7 @@ export function readRoomAuthority(roomId: string): RoomAuthority {
     isModerator: selfId != null && moderatorId === selfId,
     connected: status === 'connected',
     currentRoomId: readCurrentRoom(),
-    othersInRoom: spacePresence.filter((p) => p.peer.userId !== userId && p.roomId === roomId).length,
+    othersInRoom: othersInRoom(spacePresence, userId, roomId),
     locked: lockedRooms.includes(roomId),
   });
 }

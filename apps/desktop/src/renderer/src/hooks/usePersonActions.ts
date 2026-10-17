@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { appearsOnline, sameFields } from '../lib/presence';
 import { store } from '../lib/settings';
 import { personActions, type PersonActions } from '../lib/personActions';
 import { useWhisperReachVersion, whisperReach } from '../lib/spaceCipher';
@@ -11,11 +12,11 @@ import { useSetting } from './useSetting';
 export function usePersonActions(userId: string, browsable: boolean): PersonActions {
   const { isOwner, ownerId } = useActiveSpace();
   const isModerator = usePresence((s) => s.selfId != null && s.moderatorId === s.selfId);
-  const online = usePresence((s) => s.spacePresence.some((p) => p.peer.userId === userId && p.leftAt === undefined));
-  const invisible = usePresence((s) => s.spacePresence.some((p) => p.peer.userId === userId && p.leftAt === undefined && p.peer.status === 'invisible'));
-  const roomId = usePresence((s) => s.spacePresence.find((p) => p.peer.userId === userId && p.leftAt === undefined)?.roomId ?? null);
-  const whispersOff = usePresence((s) => s.spacePresence.some((p) => p.peer.userId === userId && p.leftAt === undefined && !!p.peer.whispersOff));
   const currentRoomId = useCurrentRoom();
+  const entry = usePresence((s) => {
+    const p = s.spacePresence.find((q) => q.peer.userId === userId && q.leftAt === undefined);
+    return p ? { shown: appearsOnline(p, currentRoomId), roomId: p.roomId, whispersOff: !!p.peer.whispersOff } : null;
+  }, sameFields);
   const [chatEnabled] = useSetting('chatEnabled');
   const [incomingFiles] = useSetting('incomingFiles');
   const [sharing] = useSetting('sharedFolderEnabled');
@@ -25,9 +26,8 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
     () =>
       personActions({
         self,
-        online,
-        invisible,
-        roomId,
+        shown: !!entry?.shown,
+        roomId: entry?.roomId ?? null,
         currentRoomId,
         isOwner,
         isModerator,
@@ -37,7 +37,7 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
         acceptsFiles: incomingFiles !== 'nobody',
         sharing,
       }),
-    // `reachVersion` and `whispersOff` are not read below: `whisperReach` reads the verdicts the one versions and the Chat-off flip the other, which moves no verdict.
-    [self, online, invisible, roomId, currentRoomId, isOwner, isModerator, ownerId, userId, chatEnabled, browsable, incomingFiles, sharing, reachVersion, whispersOff],
+    // `reachVersion` and `entry.whispersOff` are not read below: `whisperReach` reads the verdicts the one versions and the Chat-off flip the other, which moves no verdict.
+    [self, entry?.shown, entry?.roomId, currentRoomId, isOwner, isModerator, ownerId, userId, chatEnabled, browsable, incomingFiles, sharing, reachVersion, entry?.whispersOff],
   );
 }

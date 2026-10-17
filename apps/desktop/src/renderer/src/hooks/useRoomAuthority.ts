@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { othersInRoom } from '../lib/presence';
 import { store } from '../lib/settings';
 import { roomAuthority, type RoomAuthority } from '../lib/rooms';
 import { useCurrentRoom } from './useCurrentRoom';
@@ -20,12 +21,12 @@ export function useRoomAuthority(roomId: string): RoomAuthority {
   const isModerator = usePresence((s) => s.selfId != null && s.moderatorId === s.selfId);
   const connected = usePresence((s) => s.status === 'connected');
   const currentRoomId = useCurrentRoom();
-  const othersInRoom = usePresence((s) => s.spacePresence.filter((p) => p.peer.userId !== userId && p.roomId === roomId).length);
+  const occupants = usePresence((s) => othersInRoom(s.spacePresence, userId, roomId));
   const locked = usePresence((s) => s.lockedRooms.includes(roomId));
   const room = rooms?.find((r) => r.id === roomId);
   return useMemo(
-    () => roomAuthority(roomId, { room, userId, isOwner, isModerator, connected, currentRoomId, othersInRoom, locked }),
-    [roomId, room, userId, isOwner, isModerator, connected, currentRoomId, othersInRoom, locked],
+    () => roomAuthority(roomId, { room, userId, isOwner, isModerator, connected, currentRoomId, othersInRoom: occupants, locked }),
+    [roomId, room, userId, isOwner, isModerator, connected, currentRoomId, occupants, locked],
   );
 }
 

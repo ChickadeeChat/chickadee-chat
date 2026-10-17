@@ -129,6 +129,18 @@ stage holder, the room moderator, locks and the connection status
 reads a slice and re-renders its reader only when that slice changes;
 `readPresence()` reads the latest from a handler or a timer.
 
+## Invisible
+
+A presence status. The member's room-mates see them as they are; everyone
+else sees an Offline USERS row and cannot reach in: no new whisper, file
+send, folder browse, @mention or kick from the Space (a ban still works).
+Each viewer's client renders it (`appearsOnline`), so a modified client can
+tell, and some things still show by choice: their room's row and count
+include them, their Offline row keeps a live status line, avatar and name and
+never expires, and a group whisper someone visible can receive reaches them
+too, with the sender's "didn't get this" note leaving them out. A reply in a
+thread their current session whispered in reaches them as well.
+
 ## Current room
 
 The Room this client is in, as far as it knows: set by a join it asked for,
@@ -142,9 +154,10 @@ the live room itself.
 ## Room occupancy
 
 Who is in a room as this client counts it: the other members whose Space
-presence names that room, plus ourselves in the current room. An offline member
-names no room. One count serves the sidebar row, Room Settings, the lock offer
-and the join pre-check, so they cannot disagree about a full or empty room.
+presence names that room (Invisible ones included), plus ourselves in the
+current room. An offline member names no room. One count serves the sidebar
+row, Room Settings, the lock offer and the join pre-check, so they cannot
+disagree about a full or empty room.
 
 ## Room authority
 
