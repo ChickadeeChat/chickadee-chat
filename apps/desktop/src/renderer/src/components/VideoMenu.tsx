@@ -3,6 +3,7 @@ import type { VideoQuality } from '@chickadee/shared';
 import { CustomSelect } from './CustomSelect';
 import { ChevronMenu } from './ChevronMenu';
 import { useSetting } from '../hooks/useSetting';
+import { useHasCamera } from '../hooks/useMediaDevices';
 import { computeStageEncoding, resolutionLabel } from '../webrtc/encodingParams';
 import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './settings/qualityPresets';
 
@@ -10,7 +11,6 @@ interface VideoMenuProps {
   onOpenVideoSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
-  hasCamera: boolean;
   /** Camera picked with no camera to pick: the mode stays as it was. */
   onNoCamera: () => void;
 }
@@ -35,9 +35,9 @@ export function VideoMenu({
   onOpenVideoSettings,
   onClose,
   anchorRect,
-  hasCamera,
   onNoCamera,
 }: VideoMenuProps): React.JSX.Element {
+  const hasCamera = useHasCamera();
   const [activeVideoMode, setActiveVideoMode] = useSetting('defaultVideoAction');
   const onSelectVideoMode = (mode: 'camera' | 'screen'): void => {
     if (mode === 'camera' && !hasCamera) onNoCamera();

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { deviceOptions } from '../../hooks/useMediaDevices';
+import { deviceOptions, useMediaDevices } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
 import { CustomSelect } from '../CustomSelect';
 import { getMasterBus, getSharedAudioContext } from '../../lib/audioContext';
@@ -16,16 +16,11 @@ import { HOLD_TOGGLE, VoiceKeybindsCard } from './KeybindCards';
 import { ToggleRow } from './ToggleRow';
 import { LevelGauge, setMeterLevel, useMicLevelBar } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
-import type { MediaDeviceOption } from '../../hooks/useMediaDevices';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
-interface AudioTabProps {
-  inputDevices: MediaDeviceOption[];
-  outputDevices: MediaDeviceOption[];
-}
-
-export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.JSX.Element {
+export function AudioTab(): React.JSX.Element {
+  const { inputs, outputs } = useMediaDevices();
   const analyserNode = useMicAnalyser();
   const [inputDeviceId, onChangeInputDevice] = useSetting('inputDeviceId');
   const [outputDeviceId, onChangeOutputDevice] = useSetting('outputDeviceId');
@@ -115,7 +110,7 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
               <CustomSelect
                 value={inputDeviceId}
                 onChange={onChangeInputDevice}
-                options={deviceOptions(inputDevices)}
+                options={deviceOptions(inputs)}
                 className="settings-device-select"
               />
             </SettingsRow>
@@ -155,7 +150,7 @@ export function AudioTab({ inputDevices, outputDevices }: AudioTabProps): React.
               <CustomSelect
                 value={outputDeviceId}
                 onChange={onChangeOutputDevice}
-                options={deviceOptions(outputDevices)}
+                options={deviceOptions(outputs)}
                 className="settings-device-select"
               />
             </SettingsRow>

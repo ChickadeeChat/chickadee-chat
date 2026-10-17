@@ -25,9 +25,6 @@ afterEach(cleanup);
 function renderModal(): void {
   render(
     <SettingsModal
-      inputDevices={[]}
-      outputDevices={[]}
-      videoInputDevices={[]}
       onClearChatHistory={vi.fn()}
       onClose={vi.fn()}
       initialTab="ui"

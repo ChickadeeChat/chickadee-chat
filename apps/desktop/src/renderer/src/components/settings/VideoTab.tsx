@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useCameraPreview } from '../../hooks/useCameraPreview';
-import { deviceOptions, type MediaDeviceOption } from '../../hooks/useMediaDevices';
+import { deviceOptions, useHasCamera, useMediaDevices } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
 import { SettingsCard } from './SettingsCard';
 import { CustomSelect } from '../CustomSelect';
@@ -21,17 +21,13 @@ import { VideoKeybindsCard } from './KeybindCards';
 import { ROWS } from './settingsRows';
 
 interface VideoTabProps {
-  videoInputDevices: MediaDeviceOption[];
-  hasCamera?: boolean;
   /** The mesh camera is live; the preview yields to it rather than opening a second handle. */
   cameraOn?: boolean;
 }
 
-export function VideoTab({
-  hasCamera = true,
-  videoInputDevices,
-  cameraOn = false,
-}: VideoTabProps): React.JSX.Element {
+export function VideoTab({ cameraOn = false }: VideoTabProps): React.JSX.Element {
+  const { videoInputs } = useMediaDevices();
+  const hasCamera = useHasCamera();
   const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraFramerate] = useSetting('cameraFramerate');
   const [cameraResolution] = useSetting('cameraResolution');
@@ -195,7 +191,7 @@ export function VideoTab({
           <CustomSelect
             value={cameraDeviceId}
             onChange={onChangeCameraDeviceId}
-            options={deviceOptions(videoInputDevices)}
+            options={deviceOptions(videoInputs)}
             className="settings-device-select"
           />
         </SettingsRow>

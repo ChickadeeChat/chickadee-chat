@@ -72,10 +72,8 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       {activeTab === 'profile' && (
         <ProfileTab />
       )}
-      {activeTab === 'audio' && <AudioTab inputDevices={props.inputDevices} outputDevices={props.outputDevices} />}
-      {activeTab === 'video' && (
-        <VideoTab videoInputDevices={props.videoInputDevices} hasCamera={props.hasCamera} cameraOn={props.cameraOn} />
-      )}
+      {activeTab === 'audio' && <AudioTab />}
+      {activeTab === 'video' && <VideoTab cameraOn={props.cameraOn} />}
       {activeTab === 'sfx' && <SfxTab />}
       {activeTab === 'soundboard' && <SoundboardTab />}
       {activeTab === 'chat' && <ChatTab onClearChatHistory={props.onClearChatHistory} />}

@@ -385,7 +385,7 @@ export function App(): React.JSX.Element {
     onRelease: (id) => keybinds.dispatch(id, 'release', 'midi'),
   });
 
-  // Audio/video device lists for Settings and the chevron menus, which exist only in a room.
+  // Scanned while in a room or Settings; the menus and tabs read the shared scan themselves.
   const devices = useMediaDevices(inRoom || settingsOpen);
 
   // Reconciles a selected input device that just vanished back to system
@@ -404,9 +404,6 @@ export function App(): React.JSX.Element {
       mesh.prepareMedia();
     }
   }, [devices.inputs, devices.videoInputs, devices.scanned, inputDeviceId, cameraDeviceId, inRoom, settingsOpen, mesh.localStream, mesh.prepareMedia]);
-  // Optimistic until the first device scan resolves, so the UI doesn't flash
-  // "(No camera detected)" / disabled controls before enumerateDevices() returns.
-  const hasCamera = !devices.scanned || devices.videoInputs.length > 0;
 
   useTraySync({ currentRoomLabel: currentRoom?.label ?? null, handleToggleMic: voice.toggleMute, toggleDeafen: voice.toggleDeafen });
 
@@ -670,7 +667,6 @@ export function App(): React.JSX.Element {
       {menus.open?.menu === 'input' && (
         <AudioDeviceMenu
           mode="input"
-          devices={devices.inputs}
           onOpenVoiceSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'audio' }); }}
           onClose={menus.close}
           anchorRect={menus.open.anchor}
@@ -679,7 +675,6 @@ export function App(): React.JSX.Element {
       {menus.open?.menu === 'output' && (
         <AudioDeviceMenu
           mode="output"
-          devices={devices.outputs}
           onOpenVoiceSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'audio' }); }}
           onClose={menus.close}
           anchorRect={menus.open.anchor}
@@ -697,7 +692,6 @@ export function App(): React.JSX.Element {
           onOpenVideoSettings={() => { menus.close(); openModal({ kind: 'settings', tab: 'video' }); }}
           onClose={menus.close}
           anchorRect={menus.open.anchor}
-          hasCamera={hasCamera}
           onNoCamera={() => {
             showToast('No camera detected.', { icon: CameraOff });
             menus.close();
@@ -824,11 +818,7 @@ export function App(): React.JSX.Element {
         <Suspense fallback={null}>
         <SettingsModal
           initialTab={modal.tab}
-          hasCamera={hasCamera}
           cameraOn={mesh.cameraEnabled}
-          inputDevices={devices.inputs}
-          videoInputDevices={devices.videoInputs}
-          outputDevices={devices.outputs}
           onClearChatHistory={chat.clearView}
           onClose={closeModal}
         />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 export interface MediaDeviceOption {
   deviceId: string;
@@ -41,31 +41,43 @@ export function deviceOptions(devices: readonly MediaDeviceOption[]): { value: s
   return [{ value: '', label: 'System Default' }, ...devices.map((d) => ({ value: d.deviceId, label: d.label }))];
 }
 
-/** Labels are only populated once mic permission is granted, so callers must acquire the mic before relying on readable ones. */
-export function useMediaDevices(enabled: boolean): MediaDevicesState {
-  const [state, setState] = useState<MediaDevicesState>({ inputs: [], outputs: [], videoInputs: [], scanned: false });
+let state: MediaDevicesState = { inputs: [], outputs: [], videoInputs: [], scanned: false };
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
-    if (!enabled || !navigator.mediaDevices?.enumerateDevices) return;
+async function refresh(): Promise<void> {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    state = { ...splitDevices(devices), scanned: true };
+    for (const listener of listeners) listener();
+  } catch {
+    /* ignore: keep last known list */
+  }
+}
 
-    let cancelled = false;
-    const refresh = async (): Promise<void> => {
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        if (cancelled) return;
-        setState({ ...splitDevices(devices), scanned: true });
-      } catch {
-        /* ignore: keep last known list */
-      }
-    };
-
-    void refresh();
+/** The first reader starts the scan and the last stops it; the list outlives the scan, so a reopened menu shows it at once. */
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  if (listeners.size === 1 && typeof navigator.mediaDevices?.enumerateDevices === 'function') {
     navigator.mediaDevices.addEventListener('devicechange', refresh);
-    return () => {
-      cancelled = true;
-      navigator.mediaDevices.removeEventListener('devicechange', refresh);
-    };
-  }, [enabled]);
+    void refresh();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) navigator.mediaDevices?.removeEventListener('devicechange', refresh);
+  };
+}
 
-  return state;
+// Two stable functions, so toggling `active` never churns the subscription identity.
+const noSubscribe = (): (() => void) => () => {};
+const readState = (): MediaDevicesState => state;
+const readHasCamera = (): boolean => !state.scanned || state.videoInputs.length > 0;
+
+/** Labels are only populated once mic permission is granted, so callers must acquire the mic before relying on readable ones. */
+export function useMediaDevices(active = true): MediaDevicesState {
+  return useSyncExternalStore(active ? subscribe : noSubscribe, readState);
+}
+
+/** Optimistic until the first scan resolves, so the UI doesn't flash "No camera detected" before enumerateDevices() returns. */
+export function useHasCamera(): boolean {
+  return useSyncExternalStore(subscribe, readHasCamera);
 }

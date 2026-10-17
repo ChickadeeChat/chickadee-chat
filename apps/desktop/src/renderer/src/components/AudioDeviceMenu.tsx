@@ -1,5 +1,5 @@
 import { Settings } from 'lucide-react';
-import { deviceOptions, type MediaDeviceOption } from '../hooks/useMediaDevices';
+import { deviceOptions, useMediaDevices } from '../hooks/useMediaDevices';
 import { CustomSelect } from './CustomSelect';
 import { KeybindControl } from './KeybindControl';
 import { useKeybindConflicts } from '../hooks/useKeybindConflicts';
@@ -11,7 +11,6 @@ import { ChevronMenu } from './ChevronMenu';
 
 interface AudioDeviceMenuProps {
   mode: 'input' | 'output';
-  devices: MediaDeviceOption[];
   onOpenVoiceSettings: () => void;
   onClose: () => void;
   anchorRect: DOMRect;
@@ -25,12 +24,12 @@ const SIDES = {
 
 export function AudioDeviceMenu({
   mode,
-  devices,
   onOpenVoiceSettings,
   onClose,
   anchorRect,
 }: AudioDeviceMenuProps): React.JSX.Element {
   const side = SIDES[mode];
+  const devices = useMediaDevices()[mode === 'input' ? 'inputs' : 'outputs'];
   const [selectedDeviceId, onSelectDevice] = useSetting(side.device);
   const [volume, onChangeVolume] = useSetting(side.volume);
   const [keybindValue, onChangeKeybind] = useSetting(side.key);
