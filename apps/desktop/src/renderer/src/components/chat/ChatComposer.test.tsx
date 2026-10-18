@@ -504,6 +504,26 @@ describe('ChatComposer picker', () => {
     expect(input().value).toBe('😭');
   });
 
+  it('an emoticon like :-p never opens the emoji pills, so Enter sends it', () => {
+    render(<Harness />);
+    type('lol :-p');
+    expect(options()).toEqual([]);
+    enter();
+    expect(send).toHaveBeenCalledWith('lol :-p', { to: undefined, replyTo: undefined, image: undefined });
+  });
+
+  it('the @ and : pickers work in the message of a /w whose name resolved', () => {
+    render(<Harness />);
+    type('/w Ada hi :so');
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Emoji');
+    expect(options()[0]).toContain('😭');
+    type('/w Ada hi @Al');
+    expect(screen.getByRole('listbox').getAttribute('aria-label')).toBe('Mention');
+    expect(options()).toEqual(['Alice', 'Albert']);
+    type('/w @Al');
+    expect(options()).toEqual([]);
+  });
+
   it('/sb renders the clip foot, resting marker and plays the shaded clip', () => {
     render(<Harness soundboard={board} />);
     type('/sb ');

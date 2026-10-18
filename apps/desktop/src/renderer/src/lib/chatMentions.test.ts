@@ -38,11 +38,6 @@ describe('findTriggerQuery', () => {
     expect(findTriggerQuery('@al', -5)).toBeNull();
   });
 
-  it('takes another trigger, which then rejects itself in the query', () => {
-    expect(findTriggerQuery('hey :so', 7, ':')).toEqual({ start: 4, query: 'so' });
-    expect(findTriggerQuery(':a:b', 4, ':')).toBeNull();
-  });
-
   it('gives up on an absurdly long query', () => {
     expect(findTriggerQuery(`@${'a'.repeat(40)}`, 41)).toBeNull();
   });

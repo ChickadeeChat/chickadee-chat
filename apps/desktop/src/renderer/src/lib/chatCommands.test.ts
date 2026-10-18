@@ -164,6 +164,14 @@ describe('/w', () => {
     expect(keys('/w @x')).toEqual([]);
   });
 
+  it('gives way once a name resolves and nothing is left to list, but keeps an empty picker otherwise', () => {
+    expect(commandPicker('/w Ada hi', ctxOf())).toBeNull();
+    expect(commandPicker('/w Ada', ctxOf())).not.toBeNull();
+    const partial = commandPicker('/w @Al', ctxOf())!;
+    expect(partial.label).toBe('Whisper to');
+    expect(partial.chips).toEqual([]);
+  });
+
   it('offers only the room when roomOnly', () => {
     expect(labels('/w', ctxOf({ whisper: { roomOnly: true } }))).toEqual(['Ada', 'Bo']);
   });

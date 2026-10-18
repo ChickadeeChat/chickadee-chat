@@ -20,15 +20,15 @@ export interface MentionQuery {
 }
 
 /**
- * The mention (or, with another `trigger`, the `:shortcode`) being typed at `caret`, or null.
+ * The mention being typed at `caret`, or null.
  *
- * The trigger must start a word (string start or preceded by whitespace) so an email
+ * The `@` must start a word (string start or preceded by whitespace) so an email
  * address or a mid-word `@` doesn't open the picker, and the run between it and
  * the caret must be a plain name fragment: a space or newline ends it.
  */
-export function findTriggerQuery(text: string, caret: number, trigger = '@'): MentionQuery | null {
+export function findTriggerQuery(text: string, caret: number): MentionQuery | null {
   const upto = text.slice(0, Math.max(0, Math.min(caret, text.length)));
-  const at = upto.lastIndexOf(trigger);
+  const at = upto.lastIndexOf('@');
   if (at === -1) return null;
 
   const before = at === 0 ? '' : upto[at - 1]!;
@@ -38,7 +38,7 @@ export function findTriggerQuery(text: string, caret: number, trigger = '@'): Me
   if (query.length > MAX_QUERY_LEN) return null;
   // Names can contain spaces, but a query can't; otherwise the picker would
   // stay open for the rest of the sentence after an unmatched trigger.
-  if (/\s/.test(query) || query.includes(trigger)) return null;
+  if (/\s/.test(query) || query.includes('@')) return null;
 
   return { start: at, query };
 }

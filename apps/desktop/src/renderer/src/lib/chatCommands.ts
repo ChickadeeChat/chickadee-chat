@@ -123,13 +123,14 @@ function commandChip(c: ChatCommand, text: string, ctx: CommandContext): PickerC
   };
 }
 
-/** The picker a draft opens (`/w`, `/sb`, `/react`, a bare `/status `, or `/` + a partial command), or null when it is none of these. A command draft with nothing to list keeps its empty picker, so no `@` picker opens under it. */
+/** The picker a draft opens (`/w`, `/sb`, `/react`, a bare `/status `, or `/` + a partial command), or null when it is none of these. A command draft with nothing to list keeps its empty picker, so no `@` picker opens under it, except a `/w` whose name has resolved: the rest is its message, where the `@` and `:` pickers work. */
 export function commandPicker(text: string, ctx: CommandContext): Picker | null {
   const { whisper, soundboard, react } = ctx;
 
   const wc = whisper && parseWhisperCommand(text);
   if (whisper && wc?.kind === 'w') {
-    const chips = rankByName(slashPool(whisper), wc.rest, (c) => c.name).map(
+    const pool = slashPool(whisper);
+    const chips = rankByName(pool, wc.rest, (c) => c.name).map(
       (c): PickerChip => ({
         key: c.userId,
         label: c.name,
@@ -140,6 +141,7 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
         },
       }),
     );
+    if (chips.length === 0 && resolveWhisperName(wc.rest, pool)) return null;
     return { label: 'Whisper to', people: true, chips };
   }
 
