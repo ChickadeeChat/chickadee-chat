@@ -6429,6 +6429,8 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
    `left`/`bottom` are static placement, set once; nothing animates them. */
 .float-reaction {
   position: absolute;
+  /* Centres the glyph on its x; the individual property composes with the sway's animated transform. */
+  translate: -50% 0;
   pointer-events: none;
   z-index: 99;
   /* One-shot decorative float: intentionally off the --dur/--ease tokens.

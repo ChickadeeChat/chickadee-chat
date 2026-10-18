@@ -37,17 +37,33 @@ describe('planFloat', () => {
     expect(planFloat(SHELL, tile, STAGE, NO_JITTER, 0).rise).toBe(MIN_RISE);
   });
 
-  it('drops the spawn point so the travel always fits inside the shell', () => {
-    // The regression this guards: the shell clips, so honouring the rise floor
-    // from a high anchor fired the particle straight out of view: it read as
-    // "appeared, sat still, vanished" for anyone whose tile reached the top.
-    const ceiling = SHELL.height - 48;
-    for (const top of [0, 10, 120, 400, 700]) {
-      const anchor: Rect = { left: 400, top, width: 200, height: 150 };
+  it('keeps the travel inside the shell and the spawn on the anchor', () => {
+    // The shell clips, so honouring the rise floor from a high anchor fired the
+    // particle straight out of view ("appeared, sat still, vanished"); dropping
+    // past the anchor instead put it on someone else's avatar.
+    for (const top of [0, 10, 60, 120, 400, 700]) {
+      const anchor: Rect = { left: 400, top, width: 48, height: 48 };
       const { bottom, rise } = planFloat(SHELL, anchor, STAGE, NO_JITTER, 0);
-      expect(bottom).toBeGreaterThanOrEqual(0);
-      expect(bottom + rise).toBeLessThanOrEqual(ceiling);
+      expect(bottom).toBeGreaterThanOrEqual(SHELL.height - (top + 48));
+      expect(bottom).toBeLessThanOrEqual(SHELL.height - top);
+      expect(bottom + rise).toBeLessThanOrEqual(SHELL.height);
     }
+  });
+
+  it('drops a high row avatar no further than its own foot', () => {
+    // Row tiles share one avatar column: the old unbounded drop of up to MIN_RISE
+    // spawned a top row's particle on a lower row's avatar.
+    const avatar: Rect = { left: 16, top: 60, width: 32, height: 32 };
+    const { bottom, rise } = planFloat(SHELL, avatar, STAGE, NO_JITTER, 0);
+    expect(bottom).toBe(SHELL.height - 92);
+    expect(rise).toBe(92);
+  });
+
+  it('still drops to fit a full MIN_RISE when the anchor allows it', () => {
+    const avatar: Rect = { left: 400, top: 150, width: 96, height: 96 };
+    const { bottom, rise } = planFloat(SHELL, avatar, STAGE, NO_JITTER, 0);
+    expect(rise).toBe(MIN_RISE);
+    expect(bottom + rise).toBe(SHELL.height - 48);
   });
 
   it('leaves a comfortably-placed anchor untouched', () => {
@@ -56,14 +72,11 @@ describe('planFloat', () => {
     expect(planFloat(SHELL, anchor, STAGE, NO_JITTER, 0).bottom).toBe(200);
   });
 
-  it('jitters x around the anchor, symmetrically', () => {
+  it('jitters x across the anchor width, never past it', () => {
+    // Tile spans 400..600 = 40%..60% of the shell.
     const tile: Rect = { left: 400, top: 300, width: 200, height: 150 };
-    const low = planFloat(SHELL, tile, STAGE, 0, 0).x;
-    const high = planFloat(SHELL, tile, STAGE, 0.999, 0).x;
-    expect(low).toBeLessThan(50);
-    expect(high).toBeGreaterThan(50);
-    // Equal and opposite around the anchor.
-    expect(50 - low).toBeCloseTo(high - 50, 1);
+    expect(planFloat(SHELL, tile, STAGE, 0, 0).x).toBeCloseTo(40);
+    expect(planFloat(SHELL, tile, STAGE, 0.999, 0).x).toBeCloseTo(60, 0);
   });
 
   it('keeps a jittered particle clear of the shell edges', () => {

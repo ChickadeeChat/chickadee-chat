@@ -39,9 +39,7 @@ const FALLBACK_BOTTOM = 80;
 /** Horizontal band of the stage an un-anchored particle can spawn in. */
 const SPREAD_MIN = 0.2;
 const SPREAD_RANGE = 0.6;
-/** Max jitter applied to the anchored x, in % of shell width (+/-). */
-const X_JITTER = 5;
-/** Keeps a jittered particle clear of either shell edge. */
+/** Keeps a particle clear of either shell edge. */
 const X_MIN = 4;
 const X_MAX = 96;
 
@@ -58,7 +56,7 @@ export function clamp(v: number, lo: number, hi: number): number {
  * to a spread across `stage`: deliberately NOT across the whole shell, which
  * would drift particles over the sidebar.
  *
- * `jitter` and `spread` are both expected in [0, 1).
+ * `jitter` (a point across the anchor's width) and `spread` are both expected in [0, 1).
  */
 export function planFloat(
   shell: Rect | null,
@@ -73,32 +71,39 @@ export function planFloat(
   }
   const shellBottom = shell.top + shell.height;
 
-  let x: number;
+  let at: number;
   let bottom: number;
+  // Lowest spawn the fit rule below may drop to.
+  let foot = 0;
   if (anchor && anchor.width > 0) {
-    // Off the top edge of the avatar, like a thought bubble off the head.
-    x = ((anchor.left + anchor.width / 2 - shell.left) / shell.width) * 100;
+    // Off the top edge of the avatar, like a thought bubble off the head; jittered
+    // across its width so repeats don't stack into one column yet never leave it.
+    at = anchor.left + anchor.width * jitter;
     bottom = shellBottom - anchor.top;
+    foot = clamp(shellBottom - (anchor.top + anchor.height), 0, shell.height);
   } else {
     const band = stage && stage.width > 0 ? stage : shell;
-    const at = band.left + band.width * (SPREAD_MIN + spread * SPREAD_RANGE);
-    x = ((at - shell.left) / shell.width) * 100;
+    at = band.left + band.width * (SPREAD_MIN + spread * SPREAD_RANGE);
     bottom = FALLBACK_BOTTOM;
   }
 
-  // Jitter so repeat reactions from one person don't stack into one column.
-  x = clamp(x + (jitter * 2 - 1) * X_JITTER, X_MIN, X_MAX);
+  const x = clamp(((at - shell.left) / shell.width) * 100, X_MIN, X_MAX);
   bottom = clamp(bottom, 0, shell.height);
 
   // Rise as far as the room above the spawn point allows, so the particle
   // crosses the stage instead of nudging upward and vanishing.
   const ceiling = shell.height - RISE_TOP_MARGIN;
-  const rise = clamp(ceiling - bottom, MIN_RISE, MAX_RISE);
+  let rise = clamp(ceiling - bottom, MIN_RISE, MAX_RISE);
   // An anchor sitting high in the shell can't supply MIN_RISE of headroom. The
   // shell clips (overflow: hidden), so honouring the floor from that spawn point
   // launches the particle straight out of view: it reads as "appeared, sat
-  // still, vanished". Drop the spawn point instead so the travel always fits.
-  if (bottom + rise > ceiling) bottom = Math.max(0, ceiling - rise);
+  // still, vanished". Drop the spawn point so the travel fits, but never below
+  // the anchor's foot: row tiles share one avatar column, so a deeper drop lands
+  // on someone else. What still doesn't fit rises less, up to the shell's top.
+  if (bottom + rise > ceiling) {
+    bottom = Math.max(foot, ceiling - rise);
+    rise = Math.min(rise, shell.height - bottom);
+  }
 
   return { x, bottom, rise };
 }
