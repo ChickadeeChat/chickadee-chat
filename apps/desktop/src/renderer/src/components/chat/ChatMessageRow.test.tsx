@@ -14,6 +14,7 @@ const baseProps: ChatRowProps = {
   fresh: false,
   flashing: false,
   showAvatar: true,
+  timeFormat: 'system',
   selfName: 'Bob',
   highlight: '',
   actions: {

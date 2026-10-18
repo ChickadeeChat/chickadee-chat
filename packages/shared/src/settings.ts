@@ -79,6 +79,9 @@ export type ThemeName = 'light' | 'dark';
 /** `system` follows the OS `prefers-reduced-motion`; the other two override it in either direction. */
 export type MotionPreference = 'system' | 'full' | 'reduced';
 
+/** `system` follows the locale's clock. */
+export type TimeFormat = 'system' | '12h' | '24h';
+
 export type IncomingFilesPolicy = 'everyone' | 'trusted' | 'nobody';
 export type TransferLimitScope = 'room' | 'always';
 
@@ -294,6 +297,8 @@ export interface PersistedSettings {
   windowLayouts: Record<string, WindowLayout>;
   theme: ThemeName;
   motionPreference: MotionPreference;
+  /** Every clock the app shows: chat times and the shared folder's Recent downloads. */
+  timeFormat: TimeFormat;
   /**
    * Off removes this client from Space and room text chat entirely: no toggle, no panel,
    * and inbound messages are dropped before they reach the log, the badges,
@@ -582,6 +587,7 @@ export function defaultSettings(): PersistedSettings {
     windowLayouts: {},
     theme: 'dark',
     motionPreference: 'system',
+    timeFormat: 'system',
     chatEnabled: true,
     chatFontSize: 14,
     chatPanelWidth: PANEL_DEFAULT_WIDTH,
@@ -776,6 +782,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   rememberWindowBounds: 'reset',
   theme: 'reset',
   motionPreference: 'reset',
+  timeFormat: 'reset',
   chatEnabled: 'reset',
   chatFontSize: 'reset',
   chatPanelWidth: 'reset',
@@ -973,6 +980,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   rememberWindowBounds: 'export',
   theme: 'export',
   motionPreference: 'export',
+  timeFormat: 'export',
   chatEnabled: 'export',
   chatFontSize: 'export',
   chatPanelWidth: 'export',

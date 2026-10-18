@@ -67,6 +67,15 @@ export function UiTab(): React.JSX.Element {
           ]}
         />
 
+        <SegmentedRow
+          row={ROWS.timeFormat}
+          options={[
+            { value: 'system', label: 'System' },
+            { value: '12h', label: '12-hour' },
+            { value: '24h', label: '24-hour' },
+          ]}
+        />
+
         <ToggleRow
           row={ROWS.hideSpaceBanner}
         />

@@ -3,6 +3,7 @@
  * under it. That, not the absence of avatars, is what makes the panel read
  * lighter than Discord: the repeated per-message chrome is the cost.
  */
+import type { TimeFormat } from '@chickadee/shared';
 import { CHAT_GROUP_GAP_MS } from './chatTypes';
 
 /** The minimum a message must carry for a grouping decision. */
@@ -65,12 +66,14 @@ export function formatDaySeparator(at: number, now: number): string {
   return new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+const hour12 = (format: TimeFormat): boolean | undefined => (format === 'system' ? undefined : format === '12h');
+
 /** `14:32`: the compact clock on a group header. */
-export function formatClock(at: number): string {
-  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+export function formatClock(at: number, format: TimeFormat): string {
+  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: hour12(format) });
 }
 
 /** Full date + time, for the `title` tooltip on a clock. */
-export function formatFullTimestamp(at: number): string {
-  return new Date(at).toLocaleString();
+export function formatFullTimestamp(at: number, format: TimeFormat): string {
+  return new Date(at).toLocaleString([], { hour12: hour12(format) });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAT_GROUP_GAP_MS } from './chatTypes';
-import { decideGrouping, formatDaySeparator } from './chatGrouping';
+import { decideGrouping, formatClock, formatDaySeparator, formatFullTimestamp } from './chatGrouping';
 
 // A fixed local noon, so day-boundary cases don't depend on the runner's clock.
 const noon = new Date(2026, 7, 22, 12, 0, 0).getTime();
@@ -90,5 +90,16 @@ describe('formatDaySeparator', () => {
     const firstOfMonth = new Date(2026, 8, 1, 0, 30, 0).getTime();
     const lastOfPrevMonth = new Date(2026, 7, 31, 23, 30, 0).getTime();
     expect(formatDaySeparator(lastOfPrevMonth, firstOfMonth)).toBe('Yesterday');
+  });
+});
+
+describe('clocks', () => {
+  const evening = new Date(2026, 7, 22, 18, 5, 0).getTime();
+
+  it('follows the chosen clock, whatever the locale', () => {
+    expect(formatClock(evening, '24h')).toMatch(/18.05/);
+    expect(formatClock(evening, '12h')).toMatch(/06.05|6.05/);
+    expect(formatFullTimestamp(evening, '24h')).toMatch(/18.05/);
+    expect(formatFullTimestamp(evening, '12h')).not.toMatch(/18.05/);
   });
 });

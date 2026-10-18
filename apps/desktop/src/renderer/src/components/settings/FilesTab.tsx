@@ -17,6 +17,7 @@ import { parseCatalog, type Catalog } from '../../lib/sharedFolderCatalog';
 import { audienceFor } from '../../lib/sharedFolderPolicy';
 import { useShareHost } from '../../hooks/useSharedFolderHost';
 import { resolveAccentColor } from '../../lib/userColors';
+import { formatClock } from '../../lib/chatGrouping';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
 import { CustomSelect } from '../CustomSelect';
 import { SegmentedGroup } from '../SegmentedGroup';
@@ -129,6 +130,7 @@ export function FilesTab(): React.JSX.Element {
   const downloadLimit = normalizeLimitMbps('download', downloadLimitMbps);
   const status = useSharedFolderStatus(true);
   const activity = useShareActivity();
+  const [timeFormat] = useSetting('timeFormat');
   const [downloadProblem, setDownloadProblem] = useState(false);
   const [folderProblem, setFolderProblem] = useState<ShareRootRefusal | 'unreadable' | null>(null);
   const [candidate, setCandidate] = useState<{ path: string; catalog: Catalog } | null>(null);
@@ -412,7 +414,7 @@ export function FilesTab(): React.JSX.Element {
                     </span>
                     <span className="hint">
                       {a.outcome === 'done' ? formatBytes(a.bytes) : 'Stopped'},{' '}
-                      {new Date(a.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatClock(a.at, timeFormat)}
                     </span>
                   </div>
                 ))}

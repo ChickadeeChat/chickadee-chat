@@ -88,6 +88,7 @@ export function ChatPanel({
   // The panel derives its whole type scale from the font size.
   const [chatFontSize] = useSetting('chatFontSize');
   const [showAvatars] = useSetting('chatShowAvatars');
+  const [timeFormat] = useSetting('timeFormat');
   const [imageDownload] = useSetting('chatImageDownload');
   // Off drops Attach image from the + menu and refuses paste/drop.
   const imagesEnabled = imageDownload !== 'off' && composer.kind === 'open';
@@ -448,6 +449,7 @@ export function ChatPanel({
                     flashing={flashId === msg.id}
                     imageState={msg.image ? imageStateFor(msg.image.hash) : undefined}
                     showAvatar={showAvatars}
+                    timeFormat={timeFormat}
                     selfName={selfName}
                     knownNames={knownNames}
                     mentionColor={mentionColor}

@@ -1,4 +1,5 @@
 import { Fragment, memo } from 'react';
+import type { TimeFormat } from '@chickadee/shared';
 import { Copy, CornerUpLeft, ImageOff, ImageIcon, Mouth, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { Avatar } from '../Avatar';
@@ -40,6 +41,7 @@ export interface ChatRowProps {
   flashing: boolean;
   imageState?: ChatImageState;
   showAvatar: boolean;
+  timeFormat: TimeFormat;
   selfName: string;
   knownNames?: readonly string[];
   /** The accent of the person a mention names, if anyone present has that name. */
@@ -65,6 +67,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   flashing,
   imageState,
   showAvatar,
+  timeFormat,
   selfName,
   knownNames,
   mentionColor,
@@ -116,7 +119,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     <div
       className={className}
       data-chat-msg={msg.id}
-      title={startsGroup ? undefined : formatFullTimestamp(msg.at)}
+      title={startsGroup ? undefined : formatFullTimestamp(msg.at, timeFormat)}
       onClick={
         preview
           ? (e) => {
@@ -149,8 +152,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               <span className="chat-msg__whisper-to">{whisperTag}</span>
             </span>
           )}
-          <span className="chat-msg__time" title={formatFullTimestamp(msg.at)}>
-            {formatClock(msg.at)}
+          <span className="chat-msg__time" title={formatFullTimestamp(msg.at, timeFormat)}>
+            {formatClock(msg.at, timeFormat)}
           </span>
         </div>
       )}
