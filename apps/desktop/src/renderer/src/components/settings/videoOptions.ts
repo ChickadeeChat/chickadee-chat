@@ -1,4 +1,24 @@
 import type { VideoQuality } from '@chickadee/shared';
+import { writeSettings } from '../../lib/settings';
+import { RESOLUTION_MAP } from '../../webrtc/mediaConstraints';
+
+// Settings → Video and the control-bar Video menu both offer these, so the two cannot drift.
+type Option = { value: string; label: string };
+
+/** Every resolution capture supports, highest first; a screen share offers none below 720p. */
+export function resolutionOptions(kind: 'camera' | 'screen'): Option[] {
+  return Object.entries(RESOLUTION_MAP)
+    .sort(([, a], [, b]) => b.height - a.height)
+    .filter(([value]) => kind === 'camera' || value !== '480p')
+    .map(([value]) => ({ value, label: value }));
+}
+
+export function framerateOptions(kind: 'camera' | 'screen'): Option[] {
+  return ['60', '30', '15'].map((value) => ({
+    value,
+    label: kind === 'screen' && value === '30' ? '30 fps (recommended)' : `${value} fps`,
+  }));
+}
 
 /**
  * Video quality and upload limit are one decision, not two. They used to be
@@ -39,4 +59,10 @@ export function presetIdFor(videoQuality: VideoQuality, uploadBudgetMbps: number
 
 export function presetById(id: string): QualityPreset | undefined {
   return QUALITY_PRESETS.find((p) => p.id === id);
+}
+
+/** Both keys in one write, so a pick saves and re-encodes once. 'Custom' is a state, not a choice: it writes nothing. */
+export function applyPreset(id: string): void {
+  const preset = presetById(id);
+  if (preset) writeSettings({ videoQuality: preset.videoQuality, uploadBudgetMbps: preset.uploadBudgetMbps });
 }

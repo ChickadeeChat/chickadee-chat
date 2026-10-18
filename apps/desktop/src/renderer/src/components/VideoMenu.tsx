@@ -6,28 +6,19 @@ import { useSetting } from '../hooks/useSetting';
 import { useHasCamera } from '../hooks/useMediaDevices';
 import { showToast } from '../lib/toasts';
 import { computeStageEncoding, resolutionLabel } from '../webrtc/encodingParams';
-import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './settings/qualityPresets';
+import {
+  CUSTOM_PRESET_ID,
+  QUALITY_PRESETS,
+  applyPreset,
+  framerateOptions,
+  presetIdFor,
+  resolutionOptions,
+} from './settings/videoOptions';
 
 interface VideoMenuProps {
   onClose: () => void;
   anchorRect: DOMRect;
 }
-
-const CAMERA_RESOLUTIONS = [
-  { value: '4K', label: '4K' },
-  { value: '1440p', label: '1440p' },
-  { value: '1080p', label: '1080p' },
-  { value: '720p', label: '720p' },
-  { value: '480p', label: '480p' },
-];
-
-const SCREEN_RESOLUTIONS = CAMERA_RESOLUTIONS.filter((o) => o.value !== '480p');
-
-const FRAMERATES = [
-  { value: '60', label: '60 fps' },
-  { value: '30', label: '30 fps' },
-  { value: '15', label: '15 fps' },
-];
 
 export function VideoMenu({
   onClose,
@@ -46,8 +37,8 @@ export function VideoMenu({
   const [cameraFramerate, onChangeCameraFramerate] = useSetting('cameraFramerate');
   const [screenResolution, onChangeScreenResolution] = useSetting('screenResolution');
   const [screenFramerate, onChangeScreenFramerate] = useSetting('screenFramerate');
-  const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
-  const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
+  const [videoQuality] = useSetting('videoQuality');
+  const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
 
   const camera = activeVideoMode === 'camera' && hasCamera;
   const resolution = camera ? cameraResolution : screenResolution;
@@ -102,7 +93,7 @@ export function VideoMenu({
         <CustomSelect
           value={resolution}
           onChange={camera ? onChangeCameraResolution : onChangeScreenResolution}
-          options={camera ? CAMERA_RESOLUTIONS : SCREEN_RESOLUTIONS}
+          options={resolutionOptions(camera ? 'camera' : 'screen')}
           className="settings-device-select"
         />
 
@@ -110,19 +101,14 @@ export function VideoMenu({
         <CustomSelect
           value={framerate}
           onChange={camera ? onChangeCameraFramerate : onChangeScreenFramerate}
-          options={FRAMERATES}
+          options={framerateOptions(camera ? 'camera' : 'screen')}
           className="settings-device-select"
         />
 
         <div className="label" style={{ marginTop: 'var(--s-2)', marginBottom: 'var(--s-1)' }}>Upload bandwidth</div>
         <CustomSelect
           value={presetId}
-          onChange={(id) => {
-            const preset = presetById(id);
-            if (!preset) return; // 'Custom' is a state, not a choice
-            onChangeVideoQuality(preset.videoQuality);
-            onChangeUploadBudgetMbps(preset.uploadBudgetMbps);
-          }}
+          onChange={applyPreset}
           options={[
             ...QUALITY_PRESETS.map((p) => ({
               value: p.id,

@@ -10,7 +10,14 @@ import { SettingsRow } from './SettingsRow';
 import { SelectRow } from './SelectRow';
 import { SettingsDisclosure } from './SettingsDisclosure';
 import { ToggleRow } from './ToggleRow';
-import { CUSTOM_PRESET_ID, QUALITY_PRESETS, presetById, presetIdFor } from './qualityPresets';
+import {
+  CUSTOM_PRESET_ID,
+  QUALITY_PRESETS,
+  applyPreset,
+  framerateOptions,
+  presetIdFor,
+  resolutionOptions,
+} from './videoOptions';
 
 import {
   computeStageEncoding,
@@ -31,8 +38,8 @@ export function VideoTab(): React.JSX.Element {
   const [cameraResolution] = useSetting('cameraResolution');
   const [screenFramerate] = useSetting('screenFramerate');
   const [screenResolution] = useSetting('screenResolution');
-  const [uploadBudgetMbps, onChangeUploadBudgetMbps] = useSetting('uploadBudgetMbps');
-  const [videoQuality, onChangeVideoQuality] = useSetting('videoQuality');
+  const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
+  const [videoQuality] = useSetting('videoQuality');
   const cameraControlsEnabled = hasCamera;
   // Behind a button, never auto-started: opening Settings must not light the
   // webcam LED. Yields to a live camera rather than opening a second handle.
@@ -102,12 +109,7 @@ export function VideoTab(): React.JSX.Element {
         <SettingsRow row={ROWS.uploadBandwidth}>
           <CustomSelect
             value={presetId}
-            onChange={(id) => {
-              const preset = presetById(id);
-              if (!preset) return; // 'Custom' is a state, not a choice: the pair already says so
-              onChangeVideoQuality(preset.videoQuality);
-              onChangeUploadBudgetMbps(preset.uploadBudgetMbps);
-            }}
+            onChange={applyPreset}
             options={[
               ...QUALITY_PRESETS.map((p) => ({ value: p.id, label: p.label })),
               ...(presetId === CUSTOM_PRESET_ID
@@ -158,21 +160,12 @@ export function VideoTab(): React.JSX.Element {
       <SettingsCard id="section-screen-share">
         <SelectRow
           row={ROWS.screenResolution}
-          options={[
-            { value: '4K', label: '4K' },
-            { value: '1440p', label: '1440p' },
-            { value: '1080p', label: '1080p' },
-            { value: '720p', label: '720p' },
-          ]}
+          options={resolutionOptions('screen')}
         />
 
         <SelectRow
           row={ROWS.screenFramerate}
-          options={[
-            { value: '60', label: '60 fps' },
-            { value: '30', label: '30 fps (recommended)' },
-            { value: '15', label: '15 fps' },
-          ]}
+          options={framerateOptions('screen')}
         />
 
         <ToggleRow
@@ -224,23 +217,13 @@ export function VideoTab(): React.JSX.Element {
         <SelectRow
           row={ROWS.cameraResolution}
           disabled={!cameraControlsEnabled}
-          options={[
-            { value: '4K', label: '4K' },
-            { value: '1440p', label: '1440p' },
-            { value: '1080p', label: '1080p' },
-            { value: '720p', label: '720p' },
-            { value: '480p', label: '480p' },
-          ]}
+          options={resolutionOptions('camera')}
         />
 
         <SelectRow
           row={ROWS.cameraFramerate}
           disabled={!cameraControlsEnabled}
-          options={[
-            { value: '60', label: '60 fps' },
-            { value: '30', label: '30 fps' },
-            { value: '15', label: '15 fps' },
-          ]}
+          options={framerateOptions('camera')}
         />
 
         <SettingsRow

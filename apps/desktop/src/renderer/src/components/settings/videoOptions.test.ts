@@ -1,11 +1,39 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
   CUSTOM_PRESET_ID,
   QUALITY_PRESETS,
+  applyPreset,
+  framerateOptions,
   presetById,
   presetIdFor,
-} from './qualityPresets';
+  resolutionOptions,
+} from './videoOptions';
 import { defaultSettings } from '@chickadee/shared';
+import { readSetting, writeSettings } from '../../lib/settings';
+
+describe('the option lists both video surfaces offer', () => {
+  it('lists every capture resolution highest first, the screen stopping at 720p', () => {
+    expect(resolutionOptions('camera').map((o) => o.value)).toEqual(['4K', '1440p', '1080p', '720p', '480p']);
+    expect(resolutionOptions('screen').map((o) => o.value)).toEqual(['4K', '1440p', '1080p', '720p']);
+  });
+
+  it("recommends 30 fps for the screen alone", () => {
+    expect(framerateOptions('screen').map((o) => o.label)).toEqual(['60 fps', '30 fps (recommended)', '15 fps']);
+    expect(framerateOptions('camera').map((o) => o.label)).toEqual(['60 fps', '30 fps', '15 fps']);
+  });
+});
+
+describe('applyPreset', () => {
+  it('writes both halves of a preset, and nothing for Custom', () => {
+    applyPreset('low');
+    expect([readSetting('videoQuality'), readSetting('uploadBudgetMbps')]).toEqual(['saver', 10]);
+
+    writeSettings({ videoQuality: 'high', uploadBudgetMbps: 50 });
+    applyPreset(CUSTOM_PRESET_ID);
+    expect([readSetting('videoQuality'), readSetting('uploadBudgetMbps')]).toEqual(['high', 50]);
+  });
+});
 
 describe('presetIdFor', () => {
   it('maps each preset pair back to its own id', () => {
