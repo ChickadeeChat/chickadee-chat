@@ -59,7 +59,7 @@ beforeEach(() => {
     customStatusEmoji: '',
     customStatusText: '',
     customStatusExpiresAt: null,
-    reactionsUseFavorites: false,
+    sharedEmojis: 'off',
     quickReactions: ['👍', '❤️', '😂'],
   });
   resting.clear();

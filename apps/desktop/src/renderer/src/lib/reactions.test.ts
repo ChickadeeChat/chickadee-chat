@@ -1,11 +1,21 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_QUICK_REACTIONS } from '@chickadee/shared';
-import { reactionChoices } from './reactions';
+import { emojiListKey, reactionChoices } from './reactions';
 import { writeSettings } from './settings';
 
 beforeEach(() => {
-  writeSettings({ reactionsUseFavorites: false, quickReactions: ['👍', '❤️', '😂'], customEmojis: [] });
+  writeSettings({ sharedEmojis: 'off', quickReactions: ['👍', '❤️', '😂'], customEmojis: [] });
+});
+
+describe('emojiListKey', () => {
+  it('keeps each list its own while off, and names the shared list otherwise', () => {
+    expect(emojiListKey('customEmojis')).toBe('customEmojis');
+    expect(emojiListKey('quickReactions')).toBe('quickReactions');
+    writeSettings({ sharedEmojis: 'quickReactions' });
+    expect(emojiListKey('customEmojis')).toBe('quickReactions');
+    expect(emojiListKey('quickReactions', 'customEmojis')).toBe('customEmojis');
+  });
 });
 
 describe('reactionChoices', () => {
@@ -13,10 +23,10 @@ describe('reactionChoices', () => {
     expect(reactionChoices('')).toEqual(['👍', '❤️', '😂']);
   });
 
-  it('uses favorites when asked, and the defaults when the list is empty', () => {
-    writeSettings({ reactionsUseFavorites: true, customEmojis: ['🔥'] });
+  it('uses favorites when shared, and the defaults when the list is empty', () => {
+    writeSettings({ sharedEmojis: 'customEmojis', customEmojis: ['🔥'] });
     expect(reactionChoices('')).toEqual(['🔥']);
-    writeSettings({ reactionsUseFavorites: false, quickReactions: [] });
+    writeSettings({ sharedEmojis: 'off', quickReactions: [] });
     expect(reactionChoices('')).toEqual([...new Set(DEFAULT_QUICK_REACTIONS)]);
   });
 

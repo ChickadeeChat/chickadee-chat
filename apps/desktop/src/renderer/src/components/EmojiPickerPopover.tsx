@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import { ChevronMenu } from './ChevronMenu';
 import { GROUPS, searchEmojis } from '../lib/emojiData';
 import { useSetting } from '../hooks/useSetting';
+import { emojiListKey } from '../lib/reactions';
 
 interface EmojiPickerPopoverProps {
   onSelectEmoji: (emoji: string) => void;
@@ -25,7 +26,8 @@ export function EmojiPickerPopover({
 }: EmojiPickerPopoverProps): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [customEmojis] = useSetting('customEmojis');
+  const [sharedEmojis] = useSetting('sharedEmojis');
+  const [customEmojis] = useSetting(emojiListKey('customEmojis', sharedEmojis));
   const searchInputRef = useRef<HTMLInputElement>(null);
   const scrollableRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Map<string, HTMLDivElement>>(new Map());

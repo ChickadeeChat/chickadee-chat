@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, X } from 'lucide-react';
 import { ChevronMenu } from './ChevronMenu';
-import { reactionChoices } from '../lib/reactions';
+import { emojiListKey, reactionChoices } from '../lib/reactions';
 import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
 
@@ -22,9 +22,8 @@ export function ReactionPopover({
 }: ReactionPopoverProps): React.JSX.Element {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [quickReactions] = useSetting('quickReactions');
-  const [customEmojis] = useSetting('customEmojis');
-  const [reactionsUseFavorites] = useSetting('reactionsUseFavorites');
+  const [sharedEmojis] = useSetting('sharedEmojis');
+  const [quickReactions] = useSetting(emojiListKey('quickReactions', sharedEmojis));
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -35,8 +34,8 @@ export function ReactionPopover({
   }, [isSearchOpen]);
 
   const query = searchQuery.trim();
-  // reactionChoices reads the settings itself; they are deps so the row follows an edit.
-  const displayedEmojis = useMemo(() => reactionChoices(query), [query, reactionsUseFavorites, customEmojis, quickReactions]);
+  // reactionChoices reads the setting itself; the list is a dep so the row follows an edit.
+  const displayedEmojis = useMemo(() => reactionChoices(query), [query, quickReactions]);
 
   function handleToggleSearch(): void {
     if (isSearchOpen) {

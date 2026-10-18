@@ -377,8 +377,8 @@ export interface PersistedSettings {
   alwaysShowSharedFolderButton: boolean;
   customEmojis: string[];
   quickReactions: string[];
-  /** When true, quick reactions sync directly with customEmojis (Chat Favorites). */
-  reactionsUseFavorites: boolean;
+  /** The one list both the picker's Favorites and the quick reactions use; 'off' keeps each its own. */
+  sharedEmojis: 'off' | 'customEmojis' | 'quickReactions';
   /** ANDed with `reactionsButtonEnabled` for the React button: off hides it, on alone isn't sufficient. */
   reactionsEnabled: boolean;
   /** Lets a user hide their own reaction UI while still seeing floating reactions others trigger. */
@@ -632,7 +632,7 @@ export function defaultSettings(): PersistedSettings {
     alwaysShowSharedFolderButton: true,
     customEmojis: [],
     quickReactions: [...DEFAULT_QUICK_REACTIONS],
-    reactionsUseFavorites: false,
+    sharedEmojis: 'off',
     reactionsEnabled: true,
     reactionsButtonEnabled: true,
     autoAcceptEnabled: true,
@@ -825,7 +825,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   hideSpaceBanner: 'reset',
   alwaysShowSharedFolderButton: 'reset',
   quickReactions: 'reset',
-  reactionsUseFavorites: 'reset',
+  sharedEmojis: 'reset',
   reactionsEnabled: 'reset',
   reactionsButtonEnabled: 'reset',
   autoAcceptEnabled: 'reset',
@@ -1024,7 +1024,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   alwaysShowSharedFolderButton: 'export',
   customEmojis: 'export',
   quickReactions: 'export',
-  reactionsUseFavorites: 'export',
+  sharedEmojis: 'export',
   reactionsEnabled: 'export',
   reactionsButtonEnabled: 'export',
   autoAcceptEnabled: 'export',

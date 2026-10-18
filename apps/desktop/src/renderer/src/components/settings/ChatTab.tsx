@@ -3,7 +3,7 @@ import { CustomSelect } from '../CustomSelect';
 import { VOICE_GROUPS } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
 import { useSetting } from '../../hooks/useSetting';
-import { EmojiListManager } from './EmojiListManager';
+import { EmojiListRows } from './EmojiListRows';
 import { ChatHistoryRow } from './ChatHistoryRow';
 import { ChatImageStorageRow } from './ChatImageStorageRow';
 import { SettingsCard, SettingsCardStack } from './SettingsCard';
@@ -27,7 +27,6 @@ export function ChatTab({
   const [chatHistoryPersist] = useSetting('chatHistoryPersist');
   const [chatTtsEnabled] = useSetting('chatTtsEnabled');
   const [whispersEnabled] = useSetting('whispersEnabled');
-  const [customEmojis, setCustomEmojis] = useSetting('customEmojis');
   const ttsOff = !chatEnabled || !chatTtsEnabled;
 
   return (
@@ -141,13 +140,7 @@ export function ChatTab({
       </SettingsCard>
 
       <SettingsCard id="section-chat-emojis">
-        <SettingsRow row={ROWS.customEmojis}>
-          <EmojiListManager
-            emojis={customEmojis}
-            onChange={setCustomEmojis}
-            max={24}
-          />
-        </SettingsRow>
+        <EmojiListRows own="customEmojis" />
       </SettingsCard>
 
       <SettingsCard id="section-chat-history">

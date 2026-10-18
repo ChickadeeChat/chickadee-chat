@@ -238,7 +238,7 @@ export const ROWS = declareRows({
 
   reactionsEnabled: { tab: 'reactions', label: 'Enable reactions', hint: 'See floating emoji reactions from others and send your own.', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },
   reactionsButtonEnabled: { tab: 'reactions', label: 'Show React button', hint: 'Show the React button in the control bar.', keywords: ['reactions', 'react', 'button', 'show', 'hide', 'control bar'] },
-  reactionsUseFavorites: { tab: 'reactions', label: 'Use Chat Favorites', hint: 'Use Chat Favorite Emojis for quick reactions.', keywords: ['favorites', 'favourites', 'sync', 'quick reactions'] },
+  sharedEmojis: { tab: 'reactions', label: 'Shared emoji list', hint: 'Use one list for chat favorites and quick reactions.', keywords: ['favorites', 'favourites', 'sync', 'share', 'link', 'quick reactions', 'emoji'] },
   quickReactions: { tab: 'reactions', label: 'Quick Reactions', hint: 'Up to 24 emojis shown in the quick reaction popover.', keywords: ['quick', 'reactions', 'favourites', 'favorites', 'emoji', 'popover', 'picker'] },
 
   incomingFiles: { tab: 'files', section: 'section-files-receiving', label: 'Who can send you files', keywords: ['who can send me files', 'file', 'files', 'transfer', 'receive', 'incoming', 'offer', 'block', 'decline', 'nobody', 'trusted', 'spam', 'privacy'] },

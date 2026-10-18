@@ -94,7 +94,7 @@ const stageImage = async (): Promise<void> => {
 };
 
 beforeEach(() => {
-  writeSettings({ chatSpellCheck: false, status: 'online', customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null, reactionsUseFavorites: false, quickReactions: ['👍', '❤️', '😂'] });
+  writeSettings({ chatSpellCheck: false, status: 'online', customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null, sharedEmojis: 'off', quickReactions: ['👍', '❤️', '😂'] });
   react.mockClear();
   send.mockClear();
   onClear.mockClear();
