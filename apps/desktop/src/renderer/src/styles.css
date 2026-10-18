@@ -813,9 +813,8 @@
 }
 
 
-/* Inset rounded "rail" rows, on the same 8px inset as the section headers. The hover nub (::before) is a standing rounded-rect
-   capsule flush with the pill's left inner edge: it's hidden on the active
-   row, which stays a plain solid-orange pill (see below). */
+/* Inset rounded "rail" rows, on the same 8px inset as the section headers. The nub (::before) is a standing rounded-rect
+   capsule flush with the pill's left inner edge, shown on hover and on the active row. */
 .room-row {
   position: relative;
   overflow: visible;
@@ -855,7 +854,7 @@
   opacity: 0.4;
 }
 
-/* In the 4px gap between rows, not on the pill: the active pill is orange already. */
+/* In the 4px gap between rows, not on the pill, where it would read as the active row's nub. */
 .room-row--drop-before::after,
 .room-row--drop-after::after {
   content: '';
@@ -875,12 +874,22 @@
   bottom: -3px;
 }
 
-/* Must match the hover rule's specificity, and come after it, or a hovered
-   active row loses its orange to the veil. The cog-hover rule excludes the active row instead: its :has() outranks this. */
+/* Accent ink on a veil, never the solid --active-bg, which read as a call to action.
+   Must match the hover rule's specificity, and come after it, or a hovered
+   active row drops to the hover veil. The cog-hover rule excludes the active row instead: its :has() outranks this. */
 .room-row--active .room-row__main,
 .room-row--active:hover .room-row__main {
-  background: var(--active-bg);
-  color: var(--active-text);
+  background: var(--veil-2);
+  color: var(--accent-ink);
+}
+
+/* A click leaves the room, so it still answers hover: the filled-control veil layered over its fill. */
+.room-row--active .room-row__main:hover {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.room-row--active .room-row__name {
+  font-weight: var(--fw-2);
 }
 
 .room-row--create:active {
@@ -891,9 +900,7 @@
 /* The animated part is transform/opacity only (compositor-safe); `height`
    is never transitioned: the nub scales in at a fixed size. A standing
    rounded-rect capsule flush against the pill's own left inner edge (left: 0)
-   so it never spills past the pill's edge. Hover-only: it's a "you could go
-   here" cue, not a state marker, so an ACTIVE row hides it entirely (opacity
-   0, no color flip) and just reads as a plain solid-orange pill. */
+   so it never spills past the pill's edge. */
 .room-row__main::before {
   content: '';
   position: absolute;
@@ -910,14 +917,10 @@
 }
 
 .room-row__main:hover::before,
+.room-row--active .room-row__main::before,
 .room-row:not(.room-row--active):has(.room-row__settings:hover) .room-row__main::before {
   opacity: 1;
   transform: translateY(-50%) scaleY(1);
-}
-
-.room-row--active .room-row__main::before,
-.room-row--active:hover .room-row__main::before {
-  opacity: 0;
 }
 
 /* A 32px box, the avatars' size, holding a 28px glyph: the silhouettes run to the
@@ -948,20 +951,12 @@
   color: var(--dim);
 }
 
-.room-row--active .room-row__lock {
-  color: var(--active-text);
-}
-
 /* Switched-off features: revealed on hover like the empty count. */
 .room-row__off {
   display: none;
   gap: var(--s-1);
   flex-shrink: 0;
   color: var(--dim);
-}
-
-.room-row--active .room-row__off {
-  color: var(--active-text);
 }
 
 .room-row__main:hover .room-row__off,
@@ -990,14 +985,6 @@
 
 .room-row__count--full {
   color: var(--red);
-}
-
-
-/* On the solid-blaze active row the count joins the row's near-black ink:
-   accent-on-accent would vanish. */
-.room-row--active .room-row__count,
-.room-row--active .room-row__count--full {
-  color: var(--active-text);
 }
 
 .room-row__count--empty {
@@ -1037,15 +1024,6 @@
 .room-row__main:hover,
 .room-row:has(.room-row__settings:hover, .room-row__settings:focus-visible) .room-row__main {
   padding-right: calc(var(--s-3) + var(--s-2) + 24px);
-}
-
-.room-row--active .room-row__settings,
-.room-row--active .room-row__settings:hover {
-  color: var(--active-text);
-}
-
-.room-row--active .room-row__settings:hover {
-  background: color-mix(in srgb, var(--active-text) 12%, transparent);
 }
 
 .room-row__avatar {
@@ -9705,7 +9683,7 @@ button.space-banner-preview:has(img) {
   color: var(--accent-ink);
 }
 
-/* Armed confirm (ConfirmButton; ControlBar's Leave): the hover tint turned bold, under a solid red copy
+/* Armed confirm (ConfirmButton): the hover tint turned bold, under a solid red copy
    (.arm-fill) that recedes over --arm-ms, so the button itself is the countdown. */
 .seg-btn[data-armed] {
   display: inline-flex;
@@ -9713,8 +9691,8 @@ button.space-banner-preview:has(img) {
   gap: var(--s-1);
 }
 
-:is(.btn, .seg-btn, .menu-item, .ctrl-btn--leave)[data-armed],
-:is(.btn, .seg-btn, .menu-item, .ctrl-btn--leave)[data-armed]:hover:not(:disabled) {
+:is(.btn, .seg-btn, .menu-item)[data-armed],
+:is(.btn, .seg-btn, .menu-item)[data-armed]:hover:not(:disabled) {
   position: relative;
   overflow: hidden;
   background: var(--danger-bg-hover);

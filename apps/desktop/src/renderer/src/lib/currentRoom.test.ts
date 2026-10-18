@@ -86,13 +86,13 @@ describe('clickRoom', () => {
     expect(room.readCurrentRoom()).toBeNull();
   });
 
-  it('never leaves on a click in the dock', () => {
+  it('leaves on a click in the dock too', () => {
     vi.useFakeTimers();
     writeSetting('compactMode', true);
     room.clickRoom('general');
-    vi.advanceTimersByTime(10_000);
+    vi.advanceTimersByTime(600);
     room.clickRoom('general');
-    expect(room.readCurrentRoom()).toBe('general');
+    expect(room.readCurrentRoom()).toBeNull();
   });
 
   it('does nothing without a Space', () => {

@@ -67,7 +67,7 @@ describe('ControlBar', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Stop Share in live state and arms Leave on first click while sharing screen', () => {
+  it('renders Stop Share in live state and still leaves on one click while sharing screen', () => {
     const onLeave = vi.fn();
     capture.set({ screen: STREAM });
     render(<ControlBar {...baseProps} onLeave={onLeave} />);
@@ -79,18 +79,10 @@ describe('ControlBar', () => {
     expect(leaveBtn.getAttribute('title')).toBe('Leave room');
     fireEvent.click(leaveBtn);
 
-    expect(onLeave).not.toHaveBeenCalled();
-    const confirmBtn = screen.getByRole('button', { name: 'Confirm' });
-    expect(confirmBtn).toBeDefined();
-    expect(confirmBtn.getAttribute('title')).toBe('Confirm leave');
-
-    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
-    fireEvent.click(confirmBtn);
-    later.mockRestore();
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Stop Cam in live state and arms Leave on first click while camera is on', () => {
+  it('renders Stop Cam in live state and still leaves on one click while camera is on', () => {
     const onLeave = vi.fn();
     capture.set({ camera: STREAM });
     render(<ControlBar {...baseProps} onLeave={onLeave} />);
@@ -98,41 +90,9 @@ describe('ControlBar', () => {
     const stopCamBtn = screen.getByRole('button', { name: 'Stop Cam' });
     expect(stopCamBtn.classList.contains('ctrl-btn--live')).toBe(true);
 
-    const leaveBtn = screen.getByRole('button', { name: 'Leave' });
-    fireEvent.click(leaveBtn);
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
 
-    expect(onLeave).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDefined();
-  });
-
-  it('disarms Leave back to default after the 4-second timeout', () => {
-    vi.useFakeTimers();
-    capture.set({ screen: STREAM });
-    render(<ControlBar {...baseProps} />);
-
-    const leaveBtn = screen.getByRole('button', { name: 'Leave' });
-    fireEvent.click(leaveBtn);
-    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDefined();
-
-    act(() => {
-      vi.advanceTimersByTime(4000);
-    });
-
-    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
-  });
-
-  it('disarms Leave automatically when broadcasting stops while armed', () => {
-    capture.set({ screen: STREAM });
-    render(<ControlBar {...baseProps} />);
-
-    const leaveBtn = screen.getByRole('button', { name: 'Leave' });
-    fireEvent.click(leaveBtn);
-    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDefined();
-
-    act(() => capture.set({ screen: null }));
-    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
+    expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
   it('pulses the input-mode button while we transmit', () => {

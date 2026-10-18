@@ -74,7 +74,9 @@ export function RoomRow({
     >
       <button
         className="room-row__main"
-        title={mini ? `${r.label} (${occupancy}/${cap})${locked ? ', locked' : ''}` : undefined}
+        title={mini
+          ? `${r.label} (${occupancy}/${cap})${locked ? ', locked' : ''}${active ? ' · Leave room' : ''}`
+          : active ? 'Leave room' : undefined}
         aria-label={mini ? r.label : undefined}
         onPointerDown={onDragStart && ((e) => onDragStart(r.id, e))}
         onClick={() => setRefused(clickRoom(r.id) ?? null)}

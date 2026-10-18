@@ -63,17 +63,16 @@ export function leaveRoom(): void {
 
 export type RoomClick = 'join' | 'leave' | 'ignore';
 
-/** What a click on a room row means: your own room toggles you out, except in the dock, where it is easy to misclick. */
+/** What a click on a room row means: your own room toggles you out, in every mode. */
 export function decideRoomClick(p: {
   id: string;
   current: string | null;
-  compact: boolean;
   sinceJoinMs: number;
   hasSpace: boolean;
 }): RoomClick {
   if (!p.hasSpace) return 'ignore';
   if (p.id !== p.current) return 'join';
-  if (p.compact || p.sinceJoinMs < DOUBLE_CLICK_MS) return 'ignore';
+  if (p.sinceJoinMs < DOUBLE_CLICK_MS) return 'ignore';
   return 'leave';
 }
 
@@ -81,7 +80,6 @@ export function clickRoom(id: string): RoomRefusal | undefined {
   const click = decideRoomClick({
     id,
     current,
-    compact: readSetting('compactMode'),
     sinceJoinMs: Date.now() - joinedAt,
     hasSpace: readSetting('activeSpaceId') !== null,
   });

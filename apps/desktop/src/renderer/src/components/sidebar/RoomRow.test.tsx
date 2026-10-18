@@ -209,8 +209,18 @@ describe('RoomRow in the mini rail', () => {
     const { container } = render(<RoomRow {...baseProps} mini users={[inside('a')]} />);
     const main = container.querySelector('.room-row__main')!;
     expect(main.getAttribute('aria-label')).toBe('Duo');
-    expect(main.getAttribute('title')).toBe('Duo (2/2), locked');
+    expect(main.getAttribute('title')).toBe('Duo (2/2), locked · Leave room');
     expect(container.querySelector('.room-row__avatar-strip')).toBeNull();
+  });
+});
+
+describe('RoomRow leave tooltip', () => {
+  it('names the leave only on the current room', () => {
+    const main = (): Element => render(<RoomRow {...baseProps} />).container.querySelector('.room-row__main')!;
+    expect(main().getAttribute('title')).toBeNull();
+    cleanup();
+    act(() => void joinRoom('duo'));
+    expect(main().getAttribute('title')).toBe('Leave room');
   });
 });
 

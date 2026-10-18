@@ -23,7 +23,6 @@ import { RoleStar } from './RoleStar';
 import { SelfStatusMenu } from './sidebar/SelfStatusMenu';
 import { INPUT_MODE_ICONS, INPUT_MODE_LABELS } from '../lib/inputModes';
 import { useOverlayOpen } from '../lib/overlays';
-import { ARM_MS, useArmThenConfirm } from '../hooks/useArmThenConfirm';
 import { useSetting } from '../hooks/useSetting';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
@@ -49,10 +48,7 @@ export function ControlButton({
   title,
   onClick,
   speaking,
-  armed,
-  onBlur,
   onContextMenu,
-  style,
 }: {
   icon: LucideIcon;
   label: string;
@@ -61,31 +57,18 @@ export function ControlButton({
   title?: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   speaking?: boolean;
-  armed?: boolean;
-  onBlur?: () => void;
   onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  style?: React.CSSProperties;
 }): React.JSX.Element {
   return (
     <button
       className={`ctrl-btn ctrl-btn--${state}`}
-      data-armed={armed || undefined}
-      onBlur={onBlur}
       onContextMenu={onContextMenu}
-      style={style}
       onClick={onClick}
       disabled={disabled}
       title={title ?? label}
       aria-label={label}
     >
       <Icon size={20} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
-      {armed && (
-        <span className="arm-fill" aria-hidden="true">
-          <span>
-            <Icon size={20} />
-          </span>
-        </span>
-      )}
     </button>
   );
 }
@@ -192,7 +175,6 @@ export function ControlBar({
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
   const isBroadcasting = cameraEnabled || sharingScreen;
-  const leave = useArmThenConfirm();
   const showStage = inRoom && !compact;
   const showReact = showStage && reactionsEnabled && reactionsButtonEnabled;
   const { closeMenu } = menus;
@@ -207,15 +189,6 @@ export function ControlBar({
     menus.close();
     if (sharingScreen) stopScreenShare();
     else openModal({ kind: 'screenPicker' });
-  };
-
-  useEffect(() => {
-    if (!isBroadcasting) leave.disarm();
-  }, [isBroadcasting, leave.disarm]);
-
-  const handleLeaveClick = (): void => {
-    if (isBroadcasting) leave.press(onLeave);
-    else onLeave();
   };
 
   const menuOnRightClick = (menu: BarMenu) => (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -363,13 +336,10 @@ export function ControlBar({
         {inRoom && (
           <ControlButton
             icon={DoorOpen}
-            label={leave.armed ? 'Confirm' : 'Leave'}
-            title={leave.armed ? 'Confirm leave' : 'Leave room'}
+            label="Leave"
+            title="Leave room"
             state="leave"
-            armed={leave.armed}
-            onBlur={leave.disarm}
-            style={leave.armed ? ({ '--arm-ms': `${ARM_MS}ms` } as React.CSSProperties) : undefined}
-            onClick={handleLeaveClick}
+            onClick={onLeave}
           />
         )}
       </div>
