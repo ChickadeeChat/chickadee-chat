@@ -308,6 +308,33 @@ describe('processing switches', () => {
     expect(applied(initial)).toEqual({ noiseSuppression: true, echoCancellation: true, autoGainControl: true });
     expect(initial.track.applyConstraints).toHaveBeenCalledTimes(3);
   });
+
+  // One switch off at a time, so a transposed argument to buildMicAudioConstraints fails.
+  it('each open a new mic in their own constraint', async () => {
+    const opened: MediaTrackConstraints[] = [];
+    installMediaDevices({
+      getUserMedia: (c: MediaStreamConstraints) => {
+        opened.push(c.audio as MediaTrackConstraints);
+        return Promise.resolve(fakeMic('mic').stream);
+      },
+    });
+    for (const off of ['echoCancellation', 'autoGainControl', 'noiseSuppression'] as const) {
+      writeSettings({
+        echoCancellation: off !== 'echoCancellation',
+        autoGainControl: off !== 'autoGainControl',
+        noiseSuppression: off !== 'noiseSuppression',
+      });
+      const release = holdMic();
+      await flush();
+      release();
+    }
+
+    expect(opened.map((c) => [c.echoCancellation, c.autoGainControl, c.noiseSuppression])).toEqual([
+      [false, true, true],
+      [true, false, true],
+      [true, true, false],
+    ]);
+  });
 });
 
 describe('Import', () => {
