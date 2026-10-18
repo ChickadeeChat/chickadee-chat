@@ -6,7 +6,7 @@ import {
   isSpaceKey,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
-  sanitizeBannedUsers,
+  sanitizePersonList,
   sanitizeBannerDataUrl,
   sanitizeRoomList,
   sanitizeSignalingEndpoints,
@@ -1091,7 +1091,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
     ...(ownerId ? { ownerId } : {}),
     ...(sp.bannerDataUrl !== undefined ? { bannerDataUrl: sanitizeBannerDataUrl(sp.bannerDataUrl) } : {}),
     ...(sp.uiAccentColor !== undefined ? { uiAccentColor: sanitizeUiAccentColor(sp.uiAccentColor) } : {}),
-    ...(sp.bannedUsers !== undefined ? { bannedUsers: sanitizeBannedUsers(sp.bannedUsers) } : {}),
+    ...(sp.bannedUsers !== undefined ? { bannedUsers: sanitizePersonList(sp.bannedUsers) } : {}),
     ...(sp.locked !== undefined ? { locked: sp.locked === true } : {}),
     ...(sp.sharedFoldersOff !== undefined ? { sharedFoldersOff: sp.sharedFoldersOff === true } : {}),
     ...(sp.spaceChatOff !== undefined ? { spaceChatOff: sp.spaceChatOff === true } : {}),
@@ -1105,8 +1105,8 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
  * rejecting the file (the `normalizeManifestEntry` rule), and re-filtered by the
  * export policy so a hand-edited file can't smuggle in a `userId` or a device
  * id. Tokens are stripped again on the way in: a foreign token is never trusted.
- * The display name, avatar and accents pass the rules the wire's copies pass, since they render
- * unchecked.
+ * The display name, avatar, accents and the two trusted-people lists pass the
+ * rules the wire's copies pass, since every reader trusts them unchecked.
  */
 export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -1132,6 +1132,8 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
   if (out.accentColor !== undefined) out.accentColor = sanitizeAccentColor(out.accentColor);
   if (out.uiAccentColor !== undefined) out.uiAccentColor = sanitizeAccentColor(out.uiAccentColor);
   if (out.panelLayout) out.panelLayout = sanitizePanelLayout(out.panelLayout);
+  if (out.autoAcceptUsers) out.autoAcceptUsers = sanitizePersonList(out.autoAcceptUsers);
+  if (out.trustedFolderViewers) out.trustedFolderViewers = sanitizePersonList(out.trustedFolderViewers);
   if (out.spaces) {
     out.spaces = out.spaces
       .filter(

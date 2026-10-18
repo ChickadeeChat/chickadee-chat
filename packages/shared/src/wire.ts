@@ -12,7 +12,7 @@ import {
   clampString,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
-  sanitizeBannedUsers,
+  sanitizePersonList,
   sanitizeBannerDataUrl,
   sanitizeChatId,
   sanitizeContentHashes,
@@ -257,7 +257,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'moderatorId', idOrNull),
     ...optional(m, 'mutedSoundboards', ids),
     ...optional(m, 'lockedRooms', ids),
-    ...optional(m, 'bannedUsers', sanitizeBannedUsers),
+    ...optional(m, 'bannedUsers', sanitizePersonList),
     ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
     ...spaceName(m.spaceName),
     ...optional(m, 'spaceSwitches', spaceSwitches),
@@ -329,7 +329,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     userId: need(id(m.userId)),
     muted: flag(m.muted),
   }),
-  'ban-state': (m) => ({ type: 'ban-state', spaceId: need(id(m.spaceId)), bannedUsers: sanitizeBannedUsers(m.bannedUsers) }),
+  'ban-state': (m) => ({ type: 'ban-state', spaceId: need(id(m.spaceId)), bannedUsers: sanitizePersonList(m.bannedUsers) }),
   'space-fallbacks-state': (m) => ({ type: 'space-fallbacks-state', spaceId: need(id(m.spaceId)), urls: sanitizeSignalingEndpoints(m.urls) }),
   // An unknown scope or reason drops the message: each one selects what the client does.
   kicked: (m) =>
@@ -439,7 +439,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'set-space-switch': (m) => ({ type: 'set-space-switch', name: spaceSwitch(m.name), on: flag(m.on) }),
   'seed-moderation': (m) => ({
     type: 'seed-moderation',
-    bannedUsers: sanitizeBannedUsers(m.bannedUsers),
+    bannedUsers: sanitizePersonList(m.bannedUsers),
     switches: spaceSwitches(m.switches),
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
     ...spaceName(m.spaceName),

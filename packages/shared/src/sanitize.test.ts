@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAT_MAX_LEN,
   MAX_AVATAR_DATA_URL_LEN,
-  MAX_BANNED_USERS,
+  MAX_PERSON_LIST,
   MAX_SIGNALING_URL_LEN,
   MAX_SPACE_FALLBACKS,
   MAX_BANNER_DATA_URL_LEN,
@@ -35,7 +35,7 @@ import {
   sanitizeAccentColor,
   sanitizeUiAccentColor,
   sanitizeAvatarDataUrl,
-  sanitizeBannedUsers,
+  sanitizePersonList,
   sanitizeRoomFeatures,
   withRoomFeature,
   sanitizeRoomList,
@@ -318,22 +318,22 @@ describe('sanitizeFileOfferMeta', () => {
   });
 });
 
-describe('sanitizeBannedUsers', () => {
+describe('sanitizePersonList', () => {
   it('passes a normal list through', () => {
-    expect(sanitizeBannedUsers([{ userId: 'u1', displayName: 'Alice' }])).toEqual([
+    expect(sanitizePersonList([{ userId: 'u1', displayName: 'Alice' }])).toEqual([
       { userId: 'u1', displayName: 'Alice' },
     ]);
   });
 
   it('returns [] for non-arrays', () => {
-    expect(sanitizeBannedUsers(undefined)).toEqual([]);
-    expect(sanitizeBannedUsers('u1')).toEqual([]);
-    expect(sanitizeBannedUsers({ userId: 'u1' })).toEqual([]);
+    expect(sanitizePersonList(undefined)).toEqual([]);
+    expect(sanitizePersonList('u1')).toEqual([]);
+    expect(sanitizePersonList({ userId: 'u1' })).toEqual([]);
   });
 
   it('drops malformed entries and empty userIds, tolerates missing names', () => {
     expect(
-      sanitizeBannedUsers([null, 42, {}, { userId: '' }, { userId: '  ' }, { userId: 'u2' }, { userId: 'u3', displayName: 7 }]),
+      sanitizePersonList([null, 42, {}, { userId: '' }, { userId: '  ' }, { userId: 'u2' }, { userId: 'u3', displayName: 7 }]),
     ).toEqual([
       { userId: 'u2', displayName: '' },
       { userId: 'u3', displayName: '' },
@@ -341,21 +341,21 @@ describe('sanitizeBannedUsers', () => {
   });
 
   it('clamps over-long ids/names', () => {
-    const [entry] = sanitizeBannedUsers([{ userId: 'x'.repeat(500), displayName: 'y'.repeat(500) }]);
+    const [entry] = sanitizePersonList([{ userId: 'x'.repeat(500), displayName: 'y'.repeat(500) }]);
     expect(entry!.userId).toHaveLength(MAX_ID_LEN);
     expect(entry!.displayName).toHaveLength(MAX_DISPLAY_NAME_LEN);
   });
 
   it('de-duplicates by userId (first wins) and caps the list length', () => {
     expect(
-      sanitizeBannedUsers([
+      sanitizePersonList([
         { userId: 'u1', displayName: 'first' },
         { userId: 'u1', displayName: 'second' },
       ]),
     ).toEqual([{ userId: 'u1', displayName: 'first' }]);
 
-    const flood = Array.from({ length: MAX_BANNED_USERS + 50 }, (_, i) => ({ userId: `u${i}`, displayName: '' }));
-    expect(sanitizeBannedUsers(flood)).toHaveLength(MAX_BANNED_USERS);
+    const flood = Array.from({ length: MAX_PERSON_LIST + 50 }, (_, i) => ({ userId: `u${i}`, displayName: '' }));
+    expect(sanitizePersonList(flood)).toHaveLength(MAX_PERSON_LIST);
   });
 });
 

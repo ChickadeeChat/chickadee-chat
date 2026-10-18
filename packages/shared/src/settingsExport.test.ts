@@ -141,6 +141,14 @@ describe('readSettingsBackup', () => {
     expect(name('   ')).toStrictEqual({});
   });
 
+  it('restores trusted people only as well-formed, distinct entries', () => {
+    const messy = [null, 42, 'u0', {}, { userId: '' }, { userId: 'u1', displayName: 7 }, { userId: 'u2', displayName: 'Ada' }, { userId: 'u2', displayName: 'Dup' }];
+    const back = readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { autoAcceptUsers: messy, trustedFolderViewers: messy } });
+    const clean = [{ userId: 'u1', displayName: '' }, { userId: 'u2', displayName: 'Ada' }];
+    expect(back?.autoAcceptUsers).toEqual(clean);
+    expect(back?.trustedFolderViewers).toEqual(clean);
+  });
+
   it("restores a Space's server-held fields only as a server's copy would pass parse", () => {
     const back = readSettingsBackup({
       kind: SETTINGS_BACKUP_KIND,

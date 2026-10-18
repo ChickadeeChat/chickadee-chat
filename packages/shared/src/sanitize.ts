@@ -294,15 +294,18 @@ export function sanitizeSaveFileName(value: unknown): string {
 }
 
 /** An anti-nonsense bound for an 8-person hangout app. */
-export const MAX_BANNED_USERS = 200;
+export const MAX_PERSON_LIST = 200;
 
-/** De-duplicates by userId (first wins). Reject-only: never throws. */
-export function sanitizeBannedUsers(value: unknown): { userId: string; displayName: string }[] {
+/**
+ * A list of people (a Space's bans, a backup's trusted senders and viewers).
+ * De-duplicates by userId (first wins). Reject-only: never throws.
+ */
+export function sanitizePersonList(value: unknown): { userId: string; displayName: string }[] {
   if (!Array.isArray(value)) return [];
   const out: { userId: string; displayName: string }[] = [];
   const seen = new Set<string>();
   for (const entry of value) {
-    if (out.length >= MAX_BANNED_USERS) break;
+    if (out.length >= MAX_PERSON_LIST) break;
     if (!entry || typeof entry !== 'object') continue;
     const userId = clampString((entry as { userId?: unknown }).userId, MAX_ID_LEN);
     if (!userId || seen.has(userId)) continue;
