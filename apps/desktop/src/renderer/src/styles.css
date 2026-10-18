@@ -482,12 +482,17 @@
     'bar bar panels';
 }
 
-/* Outside a room the panel region takes the stage's place. */
-.app-body--stage-chat {
+/* Outside a room there is no stage for the bar to span, so it stays under the sidebar;
+   lounge chat takes the main area's place. */
+.app--lobby .app-body {
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
-    'sidebar panels'
-    'bar bar';
+    'sidebar main'
+    'bar main';
+}
+
+.app-body--stage-chat > .panel-region {
+  grid-area: main;
 }
 
 .app-body--stage-chat .main {
@@ -599,7 +604,7 @@
 }
 
 /* Bar on top: the areas still place every column; only the rows swap. The panels
-   area spans both rows, except outside a room, where the bar spans it too. */
+   area spans both rows, as does the main area outside a room. */
 .app--bar-top:not(.app--fillscreen) .app-body {
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -608,8 +613,8 @@
   grid-row: 1;
 }
 
-.app--bar-top:not(.app--fillscreen) :is(.sidebar, .main),
-.app--bar-top .app-body--stage-chat > .panel-region {
+.app--bar-top:not(.app--fillscreen) .sidebar,
+.app--bar-top:not(.app--fillscreen):not(.app--lobby) .main {
   grid-row: 2;
 }
 
@@ -3223,25 +3228,25 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   pointer-events: auto;
 }
 
-/* The rail in the dock: the bar stacks under it, the profile as the avatar alone.
-   In full view the bar still spans the stage, so the name stays. */
-.app--compact.app--rail .control-bar__meta {
+/* The rail in the dock or outside a room: the bar stacks under it, the profile as the
+   avatar alone. In a room the bar still spans the stage, so the name stays. */
+:is(.app--compact, .app--lobby).app--rail .control-bar__meta {
   display: none;
 }
 
-.app--compact.app--rail .control-bar {
+:is(.app--compact, .app--lobby).app--rail .control-bar {
   flex-direction: column;
   height: auto;
   gap: var(--s-1);
 }
 
-.app--compact.app--rail .control-bar__profile {
+:is(.app--compact, .app--lobby).app--rail .control-bar__profile {
   flex: none;
   min-width: 0;
   container-type: normal;
 }
 
-.app--compact.app--rail .control-bar__controls {
+:is(.app--compact, .app--lobby).app--rail .control-bar__controls {
   flex-direction: column;
   gap: var(--s-1);
   margin-inline: 0;
@@ -6394,16 +6399,11 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 /* Lounge toasts are a grid item in the stage's cell, so they sit where in-room toasts do. */
 .app-body > .toasts {
-  grid-row: 1;
-  grid-column: 2;
+  grid-area: main;
   position: static;
   align-self: end;
   justify-self: left;
   margin: 0 0 var(--s-2) var(--s-2);
-}
-
-.app--bar-top .app-body > .toasts {
-  grid-row: 2;
 }
 
 .sidebar .toasts {
