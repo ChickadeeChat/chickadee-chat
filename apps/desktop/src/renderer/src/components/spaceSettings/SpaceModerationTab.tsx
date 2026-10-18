@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BannedUser, SpaceSwitch } from '@chickadee/shared';
+import { SPACE_SWITCH_NAMES, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
 import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from '../settings/SettingsRow';
@@ -8,17 +8,49 @@ import { Toggle } from '../settings/Toggle';
 import type { TransferCandidate } from './types';
 
 interface SpaceModerationTabProps {
+  space: SpaceInfo;
   /** Moderation needs a live connection: the server is the authority. */
   isLive: boolean;
-  spaceLocked: boolean;
-  sharedFoldersOff: boolean;
-  spaceChatOff: boolean;
   onSetSwitch: (name: SpaceSwitch, on: boolean) => void;
   onlineMembers: TransferCandidate[];
   onTransferOwnership: (toUserId: string) => void;
-  bannedUsers: BannedUser[];
   onUnban: (userId: string) => void;
 }
+
+interface SwitchRow {
+  label: string;
+  /** The toggle shows the switch itself, or its inverse for a switch that turns a feature off. */
+  showsSwitch: boolean;
+  offline: string;
+  /** The hint while the switch is on, and while it is off. */
+  on: string;
+  off: string;
+}
+
+// `satisfies` fails the typecheck for a switch added to SPACE_SWITCHES without a row here.
+const SWITCH_ROWS = {
+  locked: {
+    label: 'Lock Space',
+    showsSwitch: true,
+    offline: 'Connect to this Space to lock or unlock it.',
+    on: "Newcomers can't join with the invite code. Members already in the Space, and you, still can.",
+    off: 'Anyone with the invite code can join.',
+  },
+  sharedFoldersOff: {
+    label: 'Allow shared folders',
+    showsSwitch: false,
+    offline: 'Connect to this Space to change this.',
+    on: "Nobody can browse anyone's shared folder here, and downloads stop when this turns off.",
+    off: 'Members may let others here browse a folder they share.',
+  },
+  spaceChatOff: {
+    label: 'Space chat',
+    showsSwitch: false,
+    offline: 'Connect to this Space to change this.',
+    on: 'Nobody can post in the Space-wide chat here. Room chat is unaffected.',
+    off: 'Members may chat Space-wide.',
+  },
+} satisfies Record<SpaceSwitch, SwitchRow>;
 
 /**
  * Space Settings → Moderation, owner-only: the space lock, the shared-folder
@@ -26,64 +58,30 @@ interface SpaceModerationTabProps {
  * row here states the offline reason in its own hint rather than a tooltip.
  */
 export function SpaceModerationTab({
+  space,
   isLive,
-  spaceLocked,
-  sharedFoldersOff,
-  spaceChatOff,
   onSetSwitch,
   onlineMembers,
   onTransferOwnership,
-  bannedUsers,
   onUnban,
 }: SpaceModerationTabProps): React.JSX.Element {
   const [transferTarget, setTransferTarget] = useState('');
 
   const target = onlineMembers.find((m) => m.userId === transferTarget);
+  const bannedUsers = space.bannedUsers ?? [];
 
   return (
     <>
       <SettingsCard title="Access">
-        <SettingsRow
-          label="Lock Space"
-          hint={
-            !isLive
-              ? 'Connect to this Space to lock or unlock it.'
-              : spaceLocked
-                ? "Newcomers can't join with the invite code. Members already in the Space, and you, still can."
-                : 'Anyone with the invite code can join.'
-          }
-          disabled={!isLive}
-        >
-          <Toggle on={spaceLocked} onClick={() => onSetSwitch('locked', !spaceLocked)} />
-        </SettingsRow>
-
-        <SettingsRow
-          label="Allow shared folders"
-          hint={
-            !isLive
-              ? 'Connect to this Space to change this.'
-              : sharedFoldersOff
-                ? "Nobody can browse anyone's shared folder here, and downloads stop when this turns off."
-                : 'Members may let others here browse a folder they share.'
-          }
-          disabled={!isLive}
-        >
-          <Toggle on={!sharedFoldersOff} onClick={() => onSetSwitch('sharedFoldersOff', !sharedFoldersOff)} />
-        </SettingsRow>
-
-        <SettingsRow
-          label="Space chat"
-          hint={
-            !isLive
-              ? 'Connect to this Space to change this.'
-              : spaceChatOff
-                ? 'Nobody can post in the Space-wide chat here. Room chat is unaffected.'
-                : 'Members may chat Space-wide.'
-          }
-          disabled={!isLive}
-        >
-          <Toggle on={!spaceChatOff} onClick={() => onSetSwitch('spaceChatOff', !spaceChatOff)} />
-        </SettingsRow>
+        {SPACE_SWITCH_NAMES.map((name) => {
+          const row = SWITCH_ROWS[name];
+          const on = space[name] ?? false;
+          return (
+            <SettingsRow key={name} label={row.label} hint={!isLive ? row.offline : on ? row.on : row.off} disabled={!isLive}>
+              <Toggle on={row.showsSwitch ? on : !on} label={row.label} onClick={() => onSetSwitch(name, !on)} />
+            </SettingsRow>
+          );
+        })}
       </SettingsCard>
 
       <SettingsCard title="Ownership">

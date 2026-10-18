@@ -93,14 +93,11 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
       )}
       {activeTab === 'moderation' && (
         <SpaceModerationTab
+          space={space}
           isLive={isLive}
-          spaceLocked={space.locked ?? false}
-          sharedFoldersOff={space.sharedFoldersOff ?? false}
-          spaceChatOff={space.spaceChatOff ?? false}
           onSetSwitch={setSpaceSwitch}
           onlineMembers={onlineMembers}
           onTransferOwnership={transferOwnership}
-          bannedUsers={space.bannedUsers ?? []}
           onUnban={unbanUser}
         />
       )}
