@@ -9,7 +9,7 @@ const INTERVAL_MS = 20;
 /**
  * The mic's analyser, which sits on the gain node BEFORE the transmit gate, so
  * it carries the live signal even while the gate is closed (the gated output
- * would only ever be silent and the gate could never open). useLocalMedia is
+ * would only ever be silent and the gate could never open). lib/localCapture.ts is
  * the only writer.
  */
 let analyser: AnalyserNode | null = null;

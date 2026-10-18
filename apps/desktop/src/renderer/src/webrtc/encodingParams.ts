@@ -99,7 +99,7 @@ const AUDIO_BPS: Record<AudioQuality, number> = {
 
 /**
  * Screen-share audio is deliberately NOT a user tier. Its source is stereo by
- * construction (`useScreenCapture` builds the WASAPI track at 48 kHz / 2ch), so
+ * construction (`lib/localCapture.ts` builds the WASAPI track at 48 kHz / 2ch), so
  * the mono voice cap that used to land on this m-line was throwing away half the
  * signal on every game and music share.
  */

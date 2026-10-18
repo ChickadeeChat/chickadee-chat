@@ -13,7 +13,7 @@ paths:
   - "apps/desktop/src/renderer/src/lib/stage.ts"
   - "apps/desktop/src/renderer/src/hooks/useStage.ts"
   - "apps/desktop/src/renderer/src/components/Stage.tsx"
-  - "apps/desktop/src/renderer/src/hooks/useScreenCapture.ts"
+  - "apps/desktop/src/renderer/src/lib/localCapture.ts"
   - "apps/desktop/src/renderer/src/hooks/useCameraPreview.ts"
   - "apps/desktop/src/renderer/src/components/ParticipantTile.tsx"
   - "apps/desktop/src/renderer/src/components/ScreenView.tsx"

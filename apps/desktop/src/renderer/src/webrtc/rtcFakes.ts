@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+
 /**
  * Minimal stand-ins for the WebRTC objects the link modules construct directly.
  * Imported only by tests, so nothing here reaches the app bundle.
@@ -198,3 +200,73 @@ export function lastPeerConnection(): FakePeerConnection {
   if (!pc) throw new Error('no RTCPeerConnection was constructed');
   return pc;
 }
+
+/** Stands in for `navigator.mediaDevices`; the returned `fire()` is a `devicechange`. */
+export function installMediaDevices(methods: Record<string, unknown>): { fire: () => void } {
+  const listeners = new Set<() => void>();
+  Object.defineProperty(globalThis.navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      enumerateDevices: () => Promise.resolve([]),
+      ...methods,
+      addEventListener: (_type: string, fn: () => void) => void listeners.add(fn),
+      removeEventListener: (_type: string, fn: () => void) => void listeners.delete(fn),
+    },
+  });
+  return { fire: () => listeners.forEach((fn) => fn()) };
+}
+
+let made = 0;
+export const track = (kind: 'audio' | 'video'): MediaStreamTrack =>
+  ({ kind, id: `${kind}-${(made += 1)}`, stop: vi.fn(), enabled: true, onended: null, contentHint: '' }) as unknown as MediaStreamTrack;
+
+/**
+ * A mic, a camera and a window to share. Each capture is a fresh stream of fresh
+ * tracks, kept in order. With `holdMic` the mic opens only on `openMic()`, and
+ * with `holdCamera` the camera only on `openCamera()`; with `noMic` there is none
+ * until `plugMic()`; a device pinned to an id in `gone` is not found.
+ */
+export function withDevices({ holdMic = false, holdCamera = false, noMic = false, gone = [] as string[] } = {}) {
+  const captured = { mic: [] as MediaStream[], camera: [] as MediaStream[], screen: [] as MediaStream[] };
+  const held: (() => void)[] = [];
+  const heldCameras: (() => void)[] = [];
+  let missing = noMic;
+  const capture = (kind: keyof typeof captured, tracks: MediaStreamTrack[]): MediaStream => {
+    const stream = new FakeMediaStream(tracks) as unknown as MediaStream;
+    captured[kind].push(stream);
+    return stream;
+  };
+  vi.stubGlobal('MediaStream', FakeMediaStream);
+  const { fire } = installMediaDevices({
+    getUserMedia: (c: MediaStreamConstraints) => {
+      const pinned = (((c.video || c.audio) as MediaTrackConstraints).deviceId as { exact?: string } | undefined)?.exact;
+      if (pinned && gone.includes(pinned)) return Promise.reject(new DOMException('gone', 'NotFoundError'));
+      if (c.video && !holdCamera) return Promise.resolve(capture('camera', [track('video')]));
+      if (c.video) return new Promise<MediaStream>((resolve) => heldCameras.push(() => resolve(capture('camera', [track('video')]))));
+      if (missing) return Promise.reject(new DOMException('no mic', 'NotFoundError'));
+      if (!holdMic) return Promise.resolve(capture('mic', [track('audio')]));
+      return new Promise<MediaStream>((resolve) => held.push(() => resolve(capture('mic', [track('audio')]))));
+    },
+    getDisplayMedia: () => Promise.resolve(capture('screen', [track('video'), track('audio')])),
+  });
+  // 'system': the display capture carries the share's audio itself.
+  window.chickadee = { setShareSource: () => Promise.resolve('system') } as unknown as typeof window.chickadee;
+  // jsdom has no AudioContext: the shared one logs, and the raw mic stream is sent.
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  return {
+    captured,
+    openMic: () => held.shift()?.(),
+    openCamera: () => heldCameras.shift()?.(),
+    plugMic: () => {
+      missing = false;
+    },
+    deviceChange: fire,
+  };
+}
+
+/** The newest capture's track of `kind`. */
+export const latest = (streams: MediaStream[], kind: 'audio' | 'video'): MediaStreamTrack =>
+  streams.at(-1)!.getTracks().find((t) => t.kind === kind)!;
+
+/** The track each of a connection's senders carries now; null is a held line. */
+export const sending = (pc: FakePeerConnection): (MediaStreamTrack | null)[] => pc.senders.map((s) => s.track);

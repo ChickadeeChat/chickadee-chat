@@ -11,7 +11,7 @@ import { useVoiceGate } from './useVoiceGate';
  * the master switch, the release hangover must not outlive the intent that
  * ended it, and a mode change re-derives rather than being pushed.
  *
- * The mic stub mirrors `useLocalMedia` exactly: `setMicEnabled` no-ops on an
+ * The mic stub mirrors `setMicEnabled` in lib/localCapture.ts exactly: `setMicEnabled` no-ops on an
  * unchanged value, only records one made with no stream, and a mic acquired
  * later starts in what it recorded, because a test that reported those as
  * edges would show gate churn the app never has.
@@ -73,10 +73,10 @@ function setup(initial: Partial<Props> = {}) {
     pttReleaseMs: PTT_RELEASE_MS,
     ...initial,
   };
-  /** `useLocalMedia`'s `micEnabledRef`. */
+  /** `micEnabled` in lib/localCapture.ts. */
   const mic = { enabled: true };
   let renders = 0;
-  // A mic acquired before mount is handed over as useLocalMedia hands it over.
+  // A mic acquired before mount is handed over as lib/localCapture.ts hands it over.
   if (props.hasStream) writeTransmitting(mic.enabled);
   store(props);
 

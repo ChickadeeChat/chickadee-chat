@@ -19,7 +19,7 @@ Adding one:
 
 1. Add a field to `Peer` and a `*-state` message to both unions. `wire.ts` generates the message's rows in both tables from the table, but `peer()` builds the field by the mirror's rule (and the `join` row too, if the join carries it), and `wire.test.ts` needs a sample in each direction; typecheck insists on all of them.
 2. Add a `PEER_MIRRORS` row (`wire` / `patch` / `scope`, plus `join` if the join carries it; every space-scoped row must) and init the field in `handlers/room.ts` `buildPeer`, from the `join` row's field if the join carries it.
-3. Set it on the **Local Peer** from the module that owns the value: `signaling.setMirror(type, payload)` in an effect keyed on that value, so every path that changes it (a toggle, `onended`, a teardown, Reset, Import) reaches the record. `signaling.send` takes a `NonMirrorMessage`, so a mirror cannot bypass the record.
+3. Set it on the **Local Peer** from the module that owns the value: `signaling.setMirror(type, payload)` in an effect keyed on that value, so every path that changes it (a toggle, `onended`, a teardown, Reset, Import) reaches the record; `cam-state` and `screen-state` are set by the mesh from the `Outbound` it sends, the one value every camera and share path changes. `signaling.send` takes a `NonMirrorMessage`, so a mirror cannot bypass the record.
 4. React to it in the mesh `subscribe` handler if it affects media.
 
 No server handler, dispatch arm or reducer case is needed: `applyPeerMirror` (`apps/signaling/src/handlers/mirrors.ts`) and `applyPresenceUpdate` both read the table, so a mirror cannot reach one side and not the other. Both consume it through a cast, since TypeScript cannot correlate a narrowed `msg` with the entry it selects.

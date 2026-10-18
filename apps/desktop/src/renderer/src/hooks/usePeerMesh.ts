@@ -1,7 +1,6 @@
-import { CameraOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PeerId } from '@chickadee/shared';
-import { createPeerLink, NO_OUTBOUND, type Outbound, type PeerLink } from '../webrtc/peerLink';
+import { createPeerLink, type Outbound, type PeerLink } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import {
   deriveMediaProfile,
@@ -9,7 +8,6 @@ import {
   mediaSettingsSignature,
   type MediaSettings,
 } from '../webrtc/mediaProfile';
-import { isStaleDeviceError } from '../webrtc/mediaConstraints';
 import { deriveWants, classifyPeerStreams } from '../webrtc/meshLogic';
 import {
   HEALTH_TICK_MS,
@@ -23,12 +21,18 @@ import {
   type HealthUi,
   type LinkHealth,
 } from '../webrtc/connectionHealthPolicy';
-import { showToast } from '../lib/toasts';
-import { useScreenCapture } from './useScreenCapture';
-import { useLocalMedia } from './useLocalMedia';
+import {
+  micSettled,
+  readOutbound,
+  setMicEnabled,
+  startScreenShare,
+  stopScreenShare,
+  subscribeOutbound,
+  toggleCamera,
+  useLocalCapture,
+} from '../lib/localCapture';
 import { useSetting } from './useSetting';
 import { readPresence } from '../lib/presence';
-import { writeSetting } from '../lib/settings';
 import { usePresence } from './usePresence';
 import { useCurrentRoom } from './useCurrentRoom';
 
@@ -61,8 +65,6 @@ export interface PeerMesh {
   cameraEnabled: boolean;
   sharingScreen: boolean;
   remote: Record<PeerId, RemoteMedia>;
-  /** Opens the mic unless it is open; App retries a failed one with it after a device appears. */
-  prepareMedia: () => void;
   setMicEnabled: (on: boolean) => void;
   toggleCamera: () => void;
   startScreenShare: (sourceId: string, withAudio: boolean) => void;
@@ -77,8 +79,6 @@ export interface PeerMeshOptions {
   /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
   userId: string;
   onHealthChange?: (peerId: PeerId, health: HealthUi) => void;
-  /** Keep the mic open outside a room, for Settings' mic test. */
-  keepMic?: boolean;
 }
 
 /** Everything the mesh holds for one remote peer, so forgetting a peer is one delete. */
@@ -141,7 +141,7 @@ export function usePeerMesh(
   const { subscribe, send, setMirror } = signaling;
   const status = usePresence((s) => s.status);
 
-  const { iceServers, stageKind, stageWatcherCount, userId, onHealthChange, keepMic = false } = options;
+  const { iceServers, stageKind, stageWatcherCount, userId, onHealthChange } = options;
   const roomId = useCurrentRoom();
 
   const onHealthChangeRef = useRef(onHealthChange);
@@ -170,15 +170,12 @@ export function usePeerMesh(
   };
 
   // Memoised on a value signature, since `media` is a fresh literal every render:
-  // a re-render that changes nothing cannot re-acquire the mic or renegotiate.
+  // a re-render that changes nothing cannot renegotiate.
   const mediaSignature = mediaSettingsSignature(media);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the signature IS the dependency
   const profile = useMemo(() => deriveMediaProfile(media), [mediaSignature]);
 
-  // One ref for every capture/encoding decision. The stable callbacks below
-  // (ensureLink, toggleCamera, startScreenShare) read the latest through it;
-  // closing over the values directly left a resolution change unseen until some
-  // unrelated dependency happened to recreate the callback.
+  // The stable ensureLink reads the latest encoding through this ref.
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
@@ -190,50 +187,30 @@ export function usePeerMesh(
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
 
-  const [localCameraStream, setLocalCameraStream] = useState<MediaStream | null>(null);
+  const localStream = useLocalCapture((s) => s.mic);
+  const micFailed = useLocalCapture((s) => s.micFailed);
+  const localCameraStream = useLocalCapture((s) => s.camera);
+  const localScreenStream = useLocalCapture((s) => s.screen);
   const cameraEnabled = localCameraStream != null;
+  const sharingScreen = localScreenStream != null;
   const [remote, setRemote] = useState<Record<PeerId, RemoteMedia>>({});
 
   const remotePeersRef = useRef<Map<PeerId, RemotePeer>>(new Map());
   const selfIdRef = useRef<PeerId | null>(null);
   /** Pending link↔presence mismatches for reconcileMesh (first-seen stamps). */
   const reconcilePendingRef = useRef<Record<string, number>>({});
-  const disposedRef = useRef(false);
 
-  // What every link sends; a new link starts from it.
-  const outboundRef = useRef<Outbound>(NO_OUTBOUND);
-  const setOutbound = useCallback((change: Partial<Outbound>) => {
-    outboundRef.current = { ...outboundRef.current, ...change };
-    for (const peer of remotePeersRef.current.values()) peer.link?.setOutbound(outboundRef.current);
-  }, []);
-
-  const {
-    sharingScreen,
-    localScreenStream,
-    startScreenShare,
-    stopScreenShare,
-    resetScreenState,
-  } = useScreenCapture({ setOutbound, profileRef, disposedRef, setMirror });
-
-  const {
-    localStream,
-    micFailed,
-    ensureLocalStream,
-    prepareMedia,
-    setMicEnabled,
-    resetLocalMedia,
-  } = useLocalMedia({
-    setOutbound,
-    profileRef,
-    disposedRef,
-  });
-  // endCall is a stable callback, so it reaches the current reset through a ref.
-  const resetLocalMediaRef = useRef(resetLocalMedia);
-  resetLocalMediaRef.current = resetLocalMedia;
-  // endCall is a stable callback, so it reaches the current reset through a ref.
-  const resetScreenStateRef = useRef(resetScreenState);
-  resetScreenStateRef.current = resetScreenState;
-
+  // Every change to what we send reaches the live links, and cam-state and
+  // screen-state are set from the same value, so what we announce is what we send.
+  useEffect(() => {
+    const apply = (out: Outbound): void => {
+      for (const peer of remotePeersRef.current.values()) peer.link?.setOutbound(out);
+      setMirror('cam-state', { on: out.camera != null });
+      setMirror('screen-state', { streamId: out.screen?.id ?? null });
+    };
+    apply(readOutbound());
+    return subscribeOutbound(apply);
+  }, [setMirror]);
 
   // Re-apply video bitrate/framerate caps to every live sender when the quality
   // tier / capture resolution/framerate changes, OR when our stage role or the
@@ -314,7 +291,7 @@ export function usePeerMesh(
       const link = createPeerLink({
         peerId,
         polite,
-        outbound: outboundRef.current,
+        outbound: readOutbound(),
         iceServers: iceServersRef.current,
         send,
         onRemoteStream: (stream) => recordRemoteStream(peerId, stream),
@@ -412,114 +389,20 @@ export function usePeerMesh(
     setRemote({});
   }, []);
 
-  /** Ends the call: every link, the camera and the share, and the mic unless `keepMic`. */
-  const endCall = useCallback((keepMic: boolean) => {
-    // A held mic stays live, so what guards its late acquisitions and its unplug must not trip.
-    if (!keepMic) disposedRef.current = true;
-    forgetPeers();
-    if (!keepMic) resetLocalMediaRef.current();
-    resetScreenStateRef.current();
-    for (const track of outboundRef.current.camera?.getTracks() ?? []) track.stop();
-
-    selfIdRef.current = null;
-    outboundRef.current = keepMic ? { ...NO_OUTBOUND, mic: outboundRef.current.mic } : NO_OUTBOUND;
-    setLocalCameraStream(null);
-  }, [forgetPeers]);
-
-  // Local media follows the current room: entering one opens the mic, leaving
-  // ends the call, and outside a room only Settings keeps the mic.
+  // Leaving ends the links; lib/localCapture.ts ends the camera, share and mic by itself.
   useEffect(() => {
-    if (!roomId) endCall(keepMic);
-    if (roomId || keepMic) prepareMedia();
-  }, [roomId, keepMic, endCall, prepareMedia]);
-
-
-  /** The id the live camera was ACTUALLY opened with, '' after a stale-device fallback. */
-  const openedCameraDeviceIdRef = useRef('');
-
-  // Mirrors useLocalMedia's acquireMicStream: one retry against the default
-  // device when the pinned one turns out to be gone, clearing the persisted id
-  // so it isn't re-pinned on every attempt.
-  const acquireCameraStream = useCallback(async (deviceId: string): Promise<MediaStream> => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: profileRef.current.cameraConstraintsFor(deviceId),
-      });
-      openedCameraDeviceIdRef.current = deviceId;
-      return stream;
-    } catch (err) {
-      if (!deviceId || !isStaleDeviceError(err)) throw err;
-      profileRef.current = deriveMediaProfile({ ...profileRef.current.settings, cameraDeviceId: '' });
-      writeSetting('cameraDeviceId', '');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: profileRef.current.cameraConstraintsFor(''),
-      });
-      openedCameraDeviceIdRef.current = '';
-      return stream;
+    if (roomId === null) {
+      forgetPeers();
+      selfIdRef.current = null;
     }
-  }, []);
-
-  const stopCamera = useCallback(() => {
-    const camera = outboundRef.current.camera;
-    setOutbound({ camera: null });
-    for (const track of camera?.getTracks() ?? []) track.stop();
-    setLocalCameraStream(null);
-  }, [setOutbound]);
-
-  const toggleCamera = useCallback(() => {
-    if (outboundRef.current.camera) {
-      stopCamera();
-      return;
-    }
-    void (async () => {
-      try {
-        const camStream = await acquireCameraStream(profileRef.current.cameraDeviceId);
-        const videoTrack = camStream.getVideoTracks()[0];
-        if (!videoTrack) return;
-        // Hint the encoder this is camera motion (favor smooth frame rate /
-        // motion compensation over per-frame detail).
-        videoTrack.contentHint = 'motion';
-        if (disposedRef.current) {
-          videoTrack.stop();
-          return;
-        }
-
-        setOutbound({ camera: camStream });
-        // Auto-disable if the camera is unplugged or revoked.
-        videoTrack.onended = () => stopCamera();
-
-        setLocalCameraStream(camStream);
-      } catch (err) {
-        console.error('camera getUserMedia failed', err);
-        showToast('Could not start the camera.', { icon: CameraOff });
-      }
-    })();
-  }, [stopCamera, acquireCameraStream, setOutbound]);
-
-  // Keyed on the state, so every way the camera stops reaches the Local Peer:
-  // ending the call resets it without going through stopCamera.
-  useEffect(() => setMirror('cam-state', { on: cameraEnabled }), [cameraEnabled, setMirror]);
-
-  // A camera pick while the camera is live restarts it: stop + start, not a
-  // hot-swap: unlike the mic there is no audio graph to rebuild and no sender
-  // that must not drop, so a brief black frame is the whole cost. Compared
-  // against the id ACTUALLY opened rather than the previous setting, so the
-  // stale-device fallback (which re-derives to '' and then persists '') can't
-  // trigger a second, pointless restart on an already-degraded path.
-  useEffect(() => {
-    if (!outboundRef.current.camera) return;
-    if (openedCameraDeviceIdRef.current === profile.cameraDeviceId) return;
-    stopCamera();
-    toggleCamera();
-  }, [profile.cameraDeviceId, stopCamera, toggleCamera]);
-
+  }, [roomId, forgetPeers]);
 
   // React to signaling messages: set up / tear down links and route negotiation.
   useEffect(() => {
     const handle: MessageListener = (msg) => {
       switch (msg.type) {
         case 'welcome': {
-          // Every welcome rebuilds every link (local media streams are kept): a
+          // Every welcome rebuilds every link (local capture is kept): a
           // new room holds other peers, and after a reconnect peers tore down
           // their links to our old id.
           selfIdRef.current = msg.selfId;
@@ -535,7 +418,7 @@ export function usePeerMesh(
             record.wants = computeWants(peer.videoSubscriptions, peer.wantsVideo);
           }
           void (async () => {
-            await ensureLocalStream();
+            await micSettled();
             for (const peer of msg.peers) ensureLink(peer.id);
           })();
           break;
@@ -590,7 +473,7 @@ export function usePeerMesh(
       }
     };
     return subscribe(handle);
-  }, [subscribe, ensureLocalStream, ensureLink, closeLink, dropLinkForRebuild, forgetPeers, recomputeRemote, computeWants]);
+  }, [subscribe, ensureLink, closeLink, dropLinkForRebuild, forgetPeers, recomputeRemote, computeWants]);
 
   // Health monitor: the one interval in this hook (setInterval, never rAF; it
   // must keep firing while minimized; backgroundThrottling:false protects it).
@@ -655,7 +538,7 @@ export function usePeerMesh(
   }, [status, publishHealth, relinkPeer, closeLink, ensureLink, computeWants]);
 
   // Final cleanup on unmount.
-  useEffect(() => () => endCall(false), [endCall]);
+  useEffect(() => forgetPeers, [forgetPeers]);
 
   return {
     localStream,
@@ -665,7 +548,6 @@ export function usePeerMesh(
     cameraEnabled,
     sharingScreen,
     remote,
-    prepareMedia,
     setMicEnabled,
     toggleCamera,
     startScreenShare,

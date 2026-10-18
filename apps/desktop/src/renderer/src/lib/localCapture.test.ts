@@ -1,0 +1,650 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
+import { installMediaDevices, latest, withDevices } from '../webrtc/rtcFakes';
+import { joinRoom, leaveRoom, resetCurrentRoom } from './currentRoom';
+import {
+  holdMic,
+  readLocalCapture,
+  readOutbound,
+  resetLocalCapture,
+  setMicEnabled,
+  startScreenShare,
+  stopScreenShare,
+  subscribeLocalCapture,
+  toggleCamera,
+} from './localCapture';
+import { readMicAnalyser, resetMicLevel } from './micLevel';
+import { readSetting, writeSetting, writeSettings } from './settings';
+import { readToasts, resetToasts } from './toasts';
+import { readTransmitting, resetTransmitting } from './transmit';
+
+/** Off, there is no AudioContext and the raw stream is sent, as jsdom has none; on, a fake graph records its volume. */
+const graph = vi.hoisted(() => ({ on: false, built: [] as number[], gainNode: { gain: { value: 0 }, disconnect: () => {} }, analyserNode: { disconnect: () => {} } as unknown as AnalyserNode }));
+vi.mock('./audioContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./audioContext')>()),
+  getSharedAudioContext: () => (graph.on ? ({} as AudioContext) : null),
+}));
+vi.mock('../webrtc/mediaConstraints', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../webrtc/mediaConstraints')>()),
+  createMicProcessingGraph: (_ctx: AudioContext, stream: MediaStream, volume: number) => {
+    graph.built.push(volume);
+    graph.gainNode.gain.value = volume;
+    return { gainNode: graph.gainNode, analyserNode: graph.analyserNode, processedStream: stream };
+  },
+}));
+
+/**
+ * The real module over fake devices. Every writer of the input device and the
+ * three processing switches (Settings, the control bar, Reset, Import) reaches the
+ * live mic through the setting effects the module registers at import, and what
+ * is open follows the current room by itself.
+ */
+
+const flush = async (): Promise<void> => {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+};
+
+function fakeMic(id: string) {
+  const track = {
+    stop: vi.fn(),
+    applyConstraints: vi.fn((_constraints: MediaTrackConstraints) => Promise.resolve()),
+    enabled: true,
+    onended: null as (() => void) | null,
+  };
+  const stream = { id, getTracks: () => [track], getAudioTracks: () => [track], getVideoTracks: () => [], addTrack: vi.fn() };
+  return { stream: stream as unknown as MediaStream, track };
+}
+
+/** Every constraint applied to a live mic, merged; the call count says whether any repeated. */
+const applied = (mic: ReturnType<typeof fakeMic>): MediaTrackConstraints =>
+  Object.assign({}, ...mic.track.applyConstraints.mock.calls.map(([constraints]) => constraints));
+
+/** Every mic getUserMedia call in order: the device it pinned ('' = system default) and its settlers. */
+let requests: { deviceId: string; resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[];
+
+/** Devices that hand each mic request to the test to settle. */
+function controlledMic(): void {
+  installMediaDevices({
+    getUserMedia: (c: MediaStreamConstraints) =>
+      new Promise<MediaStream>((resolve, reject) => {
+        const exact = ((c.audio as MediaTrackConstraints).deviceId as { exact?: string } | undefined)?.exact;
+        requests.push({ deviceId: exact ?? '', resolve, reject });
+      }),
+  });
+  // jsdom has no AudioContext: the shared one logs and the raw-stream path runs.
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+}
+
+beforeEach(() => {
+  resetLocalCapture();
+  resetCurrentRoom();
+  resetToasts();
+  resetTransmitting();
+  resetMicLevel();
+  writeSettings(resetSettingsPatch());
+  requests = [];
+});
+
+afterEach(() => {
+  resetLocalCapture();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  graph.on = false;
+  graph.built.length = 0;
+});
+
+/** The mic live on `deviceId`, held outside a room. */
+async function liveMic(deviceId = '') {
+  controlledMic();
+  writeSettings({ inputDeviceId: deviceId });
+  const release = holdMic();
+  const initial = fakeMic('initial');
+  requests.shift()!.resolve(initial.stream);
+  await flush();
+  return { initial, release };
+}
+
+describe('mic volume', () => {
+  it('builds the graph at the stored volume and applies a change to the live gain without a render', async () => {
+    graph.on = true;
+    writeSetting('micVolume', 1.5);
+    await liveMic();
+    expect(graph.built).toEqual([1.5]);
+
+    const seen = vi.fn();
+    subscribeLocalCapture(seen);
+    writeSetting('micVolume', 0.4);
+    expect(graph.gainNode.gain.value).toBe(0.4);
+    expect(seen).not.toHaveBeenCalled();
+  });
+});
+
+describe('the mic analyser', () => {
+  it('is published with the mic and withdrawn when the mic is released', async () => {
+    graph.on = true;
+    const { release } = await liveMic();
+    expect(readMicAnalyser()).toBe(graph.analyserNode);
+
+    release();
+    expect(readMicAnalyser()).toBeNull();
+  });
+});
+
+describe('input device', () => {
+  it('switches the live mic when written, as the control bar and Settings do', async () => {
+    const { initial } = await liveMic();
+
+    writeSetting('inputDeviceId', 'usb');
+    expect(requests.map((r) => r.deviceId)).toEqual(['usb']);
+    const usb = fakeMic('usb');
+    requests.shift()!.resolve(usb.stream);
+    await flush();
+
+    expect(readLocalCapture().mic).toBe(usb.stream);
+    expect(readOutbound().mic).toBe(usb.stream);
+    expect(initial.track.stop).toHaveBeenCalled();
+  });
+
+  it('switches back to the system default on Reset', async () => {
+    await liveMic('usb');
+
+    writeSettings(resetSettingsPatch());
+    expect(requests.map((r) => r.deviceId)).toEqual(['']);
+    const fallback = fakeMic('default');
+    requests.shift()!.resolve(fallback.stream);
+    await flush();
+
+    expect(readLocalCapture().mic).toBe(fallback.stream);
+  });
+
+  it('applies a device written before the mic is open on its first acquisition', async () => {
+    controlledMic();
+    writeSetting('inputDeviceId', 'usb');
+    expect(requests).toHaveLength(0);
+
+    holdMic();
+    expect(requests.map((r) => r.deviceId)).toEqual(['usb']);
+  });
+
+  it('stops a switch that a newer one superseded while it was acquiring', async () => {
+    await liveMic();
+
+    writeSetting('inputDeviceId', 'a');
+    writeSetting('inputDeviceId', 'b');
+    const [older, newer] = requests;
+    const a = fakeMic('a');
+    const b = fakeMic('b');
+    // The superseded one lands last, which is when it would otherwise win.
+    newer!.resolve(b.stream);
+    await flush();
+    older!.resolve(a.stream);
+    await flush();
+
+    expect(readLocalCapture().mic).toBe(b.stream);
+    expect(a.track.stop).toHaveBeenCalled();
+    expect(b.track.stop).not.toHaveBeenCalled();
+  });
+
+  it('reports no failure from a switch that a newer one superseded', async () => {
+    await liveMic();
+
+    writeSetting('inputDeviceId', 'busy');
+    writeSetting('inputDeviceId', 'b');
+    const [older, newer] = requests;
+    newer!.resolve(fakeMic('b').stream);
+    await flush();
+    older!.reject(new DOMException('in use', 'NotReadableError'));
+    await flush();
+
+    expect(readToasts()).toEqual([]);
+  });
+
+  it('keeps only the newest mic when the device vanishes mid-switch', async () => {
+    await liveMic();
+
+    writeSetting('inputDeviceId', 'gone');
+    requests.shift()!.reject(new DOMException('gone', 'NotFoundError'));
+    await flush();
+
+    // The fallback clears the saved id, and that write re-enters the switch
+    // before the fallback's own request goes out.
+    expect(readSetting('inputDeviceId')).toBe('');
+    expect(requests.map((r) => r.deviceId)).toEqual(['', '']);
+    const [fromWrite, fromFallback] = requests;
+    const current = fakeMic('from-write');
+    const superseded = fakeMic('from-fallback');
+    fromWrite!.resolve(current.stream);
+    await flush();
+    fromFallback!.resolve(superseded.stream);
+    await flush();
+
+    expect(readLocalCapture().mic).toBe(current.stream);
+    expect(superseded.track.stop).toHaveBeenCalled();
+    expect(current.track.stop).not.toHaveBeenCalled();
+  });
+});
+
+describe('whether we transmit', () => {
+  it('follows the mic without notifying the capture store', async () => {
+    await liveMic();
+    expect(readTransmitting()).toBe(true);
+    const seen = vi.fn();
+    subscribeLocalCapture(seen);
+
+    setMicEnabled(false);
+    expect(readTransmitting()).toBe(false);
+    setMicEnabled(true);
+    expect(readTransmitting()).toBe(true);
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  it('stops when the mic dies or is released', async () => {
+    const { initial, release } = await liveMic();
+    initial.track.onended?.();
+    expect(readTransmitting()).toBe(false);
+
+    // The mic is still wanted, so a dead one is reopened at once.
+    requests.shift()!.resolve(fakeMic('again').stream);
+    await flush();
+    expect(readTransmitting()).toBe(true);
+
+    release();
+    expect(readTransmitting()).toBe(false);
+  });
+
+  // The gate decides before any mic exists: at join the mic arrives after it.
+  it('starts a mic acquired later in the state the gate last asked for', async () => {
+    controlledMic();
+    let release = (): void => {};
+    const acquire = async (): Promise<ReturnType<typeof fakeMic>> => {
+      release = holdMic();
+      const mic = fakeMic('mic');
+      requests.shift()!.resolve(mic.stream);
+      await flush();
+      return mic;
+    };
+
+    setMicEnabled(false);
+    expect((await acquire()).track.enabled).toBe(false);
+    expect(readTransmitting()).toBe(false);
+
+    // A released mic leaves the decision standing for the next one.
+    release();
+    expect((await acquire()).track.enabled).toBe(false);
+
+    // So does a failed one: the gate opened before the mic, then the first attempt failed.
+    release();
+    setMicEnabled(true);
+    release = holdMic();
+    requests.shift()!.reject(new Error('no device'));
+    await flush();
+    release();
+    expect((await acquire()).track.enabled).toBe(true);
+    expect(readTransmitting()).toBe(true);
+  });
+});
+
+describe('processing switches', () => {
+  it('apply to the live mic when written, as the Settings toggles do', async () => {
+    const { initial } = await liveMic();
+
+    writeSetting('noiseSuppression', false);
+    writeSetting('echoCancellation', false);
+    writeSetting('autoGainControl', false);
+
+    expect(applied(initial)).toEqual({ noiseSuppression: false, echoCancellation: false, autoGainControl: false });
+    expect(initial.track.applyConstraints).toHaveBeenCalledTimes(3);
+    expect(requests).toHaveLength(0);
+  });
+
+  it('go back to their defaults on the live mic on Reset', async () => {
+    const { initial } = await liveMic();
+    writeSettings({ noiseSuppression: false, echoCancellation: false, autoGainControl: false });
+    initial.track.applyConstraints.mockClear();
+
+    writeSettings(resetSettingsPatch());
+
+    expect(applied(initial)).toEqual({ noiseSuppression: true, echoCancellation: true, autoGainControl: true });
+    expect(initial.track.applyConstraints).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('Import', () => {
+  it('applies the processing switches a backup carries, and never moves the mic device', async () => {
+    const { initial } = await liveMic();
+
+    // Hand-edited: the export policy refuses a device id even when the file carries one.
+    const restored = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      version: 1,
+      exportedAt: '2026-09-18T00:00:00.000Z',
+      settings: { inputDeviceId: 'usb', noiseSuppression: false, echoCancellation: false, autoGainControl: false },
+    });
+    writeSettings(restored!);
+
+    expect(applied(initial)).toEqual({ noiseSuppression: false, echoCancellation: false, autoGainControl: false });
+    expect(initial.track.applyConstraints).toHaveBeenCalledTimes(3);
+    expect(requests).toHaveLength(0);
+    expect(readSetting('inputDeviceId')).toBe('');
+  });
+});
+
+describe('capture settings', () => {
+  it('opens the chosen mic and camera, and forgets a choice whose device is gone', async () => {
+    writeSettings({ inputDeviceId: 'gone-mic', cameraDeviceId: 'gone-cam' });
+    const { captured } = withDevices({ gone: ['gone-mic', 'gone-cam'] });
+    joinRoom('room-1');
+    await flush();
+    toggleCamera();
+    await flush();
+
+    expect(captured.mic).toHaveLength(1);
+    expect(captured.camera).toHaveLength(1);
+    expect(readLocalCapture().camera).not.toBeNull();
+    expect(readSetting('inputDeviceId')).toBe('');
+    expect(readSetting('cameraDeviceId')).toBe('');
+  });
+});
+
+describe('when we leave the room', () => {
+  it('releases the mic, camera and screen share', async () => {
+    const { captured } = withDevices();
+    joinRoom('room-1');
+    toggleCamera();
+    startScreenShare('window:1:0', true);
+    await flush();
+    expect(readLocalCapture()).toMatchObject({ micFailed: false });
+    expect(readLocalCapture().mic).not.toBeNull();
+
+    leaveRoom();
+
+    expect(latest(captured.mic, 'audio').stop).toHaveBeenCalled();
+    expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
+    expect(latest(captured.screen, 'video').stop).toHaveBeenCalled();
+    expect(readLocalCapture()).toEqual({ mic: null, micFailed: false, camera: null, screen: null });
+    expect(readOutbound()).toEqual({ mic: null, camera: null, screen: null });
+  });
+
+  it('stops the camera and screen share at once, and the mic only once Settings lets it go', async () => {
+    const { captured } = withDevices();
+    joinRoom('room-1');
+    const release = holdMic();
+    toggleCamera();
+    startScreenShare('window:1:0', true);
+    await flush();
+
+    leaveRoom();
+    expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
+    expect(latest(captured.screen, 'video').stop).toHaveBeenCalled();
+    expect(latest(captured.mic, 'audio').stop).not.toHaveBeenCalled();
+    expect(readLocalCapture()).toMatchObject({ camera: null, screen: null });
+
+    release();
+    expect(latest(captured.mic, 'audio').stop).toHaveBeenCalled();
+    expect(readLocalCapture().mic).toBeNull();
+  });
+
+  it('counts holds, and a release twice is a no-op', async () => {
+    const { captured } = withDevices();
+    const first = holdMic();
+    const second = holdMic();
+    await flush();
+    expect(captured.mic).toHaveLength(1);
+
+    first();
+    first();
+    expect(readLocalCapture().mic).not.toBeNull();
+    second();
+    expect(readLocalCapture().mic).toBeNull();
+  });
+
+  it('opens the mic for Settings outside a room', async () => {
+    const { captured } = withDevices();
+    holdMic();
+    await flush();
+
+    expect(captured.mic).toHaveLength(1);
+    expect(readLocalCapture().mic?.getAudioTracks()).toEqual([latest(captured.mic, 'audio')]);
+  });
+
+  it('switches the device of a mic Settings kept', async () => {
+    const { captured } = withDevices();
+    joinRoom('room-1');
+    holdMic();
+    await flush();
+    leaveRoom();
+
+    writeSetting('inputDeviceId', 'usb');
+    await flush();
+    expect(captured.mic).toHaveLength(2);
+    expect(readLocalCapture().mic?.getAudioTracks()).toEqual([latest(captured.mic, 'audio')]);
+  });
+
+  it('keeps the camera, the share and the mic across a direct room switch', async () => {
+    const { captured } = withDevices();
+    joinRoom('room-1');
+    toggleCamera();
+    startScreenShare('window:1:0', true);
+    await flush();
+    const before = readLocalCapture();
+
+    joinRoom('room-2');
+    await flush();
+    expect(readLocalCapture()).toBe(before);
+    expect(captured.mic).toHaveLength(1);
+    expect(latest(captured.camera, 'video').stop).not.toHaveBeenCalled();
+    expect(latest(captured.screen, 'video').stop).not.toHaveBeenCalled();
+  });
+
+  it('never starts a camera still opening when we leave while Settings holds the mic', async () => {
+    const { captured, openCamera } = withDevices({ holdCamera: true });
+    joinRoom('room-1');
+    holdMic();
+    await flush();
+
+    toggleCamera();
+    leaveRoom();
+    openCamera();
+    await flush();
+    expect(readLocalCapture().camera).toBeNull();
+    expect(readOutbound().camera).toBeNull();
+    expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
+  });
+
+  it('stops a mic still opening when we leave and rejoin, keeping only the new one', async () => {
+    const { captured, openMic } = withDevices({ holdMic: true });
+    joinRoom('room-1');
+    await flush();
+
+    leaveRoom();
+    joinRoom('room-2');
+    await flush();
+    openMic();
+    openMic();
+    await flush();
+    expect(captured.mic).toHaveLength(2);
+    expect(captured.mic[0]!.getTracks()[0]!.stop).toHaveBeenCalled();
+    expect(readLocalCapture().mic?.getAudioTracks()).toEqual([latest(captured.mic, 'audio')]);
+  });
+
+  it('opens no camera outside a room, even once Settings holds the mic', async () => {
+    const { captured } = withDevices();
+    joinRoom('room-1');
+    await flush();
+
+    leaveRoom();
+    holdMic();
+    await flush();
+    toggleCamera();
+    await flush();
+    expect(captured.camera).toHaveLength(0);
+    expect(readLocalCapture().camera).toBeNull();
+  });
+});
+
+describe('the camera', () => {
+  it('is cancelled by a press while it is opening', async () => {
+    const { captured, openCamera } = withDevices({ holdCamera: true });
+    joinRoom('room-1');
+    await flush();
+
+    toggleCamera();
+    toggleCamera();
+    openCamera();
+    await flush();
+    expect(readLocalCapture().camera).toBeNull();
+    expect(readOutbound().camera).toBeNull();
+    expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
+  });
+
+  it('restarts on a pick while live, and the stale fallback does not restart it twice', async () => {
+    const { captured } = withDevices({ gone: ['gone-cam'] });
+    joinRoom('room-1');
+    toggleCamera();
+    await flush();
+    const first = latest(captured.camera, 'video');
+
+    writeSetting('cameraDeviceId', 'cam-b');
+    await flush();
+    expect(captured.camera).toHaveLength(2);
+    expect(first.stop).toHaveBeenCalled();
+
+    writeSetting('cameraDeviceId', 'gone-cam');
+    await flush();
+    expect(captured.camera).toHaveLength(3);
+    expect(readSetting('cameraDeviceId')).toBe('');
+    expect(readLocalCapture().camera?.getVideoTracks()).toEqual([latest(captured.camera, 'video')]);
+  });
+
+  it('is stopped when the device ends it', async () => {
+    withDevices();
+    joinRoom('room-1');
+    toggleCamera();
+    await flush();
+
+    readLocalCapture().camera!.getVideoTracks()[0]!.onended?.(new Event('ended'));
+    expect(readLocalCapture().camera).toBeNull();
+    expect(readOutbound().camera).toBeNull();
+  });
+});
+
+describe('a missing mic', () => {
+  it('is retried when the device scan changes while the mic is wanted', async () => {
+    const { plugMic, deviceChange } = withDevices({ noMic: true });
+    joinRoom('room-1');
+    await flush();
+    expect(readLocalCapture()).toMatchObject({ mic: null, micFailed: true });
+
+    plugMic();
+    deviceChange();
+    await flush();
+    expect(readLocalCapture().mic).not.toBeNull();
+    expect(readLocalCapture().micFailed).toBe(false);
+  });
+
+  it('is not retried once the mic is no longer wanted', async () => {
+    const { captured, plugMic, deviceChange } = withDevices({ noMic: true });
+    joinRoom('room-1');
+    await flush();
+    leaveRoom();
+
+    plugMic();
+    deviceChange();
+    await flush();
+    expect(captured.mic).toHaveLength(0);
+    expect(readLocalCapture()).toMatchObject({ mic: null, micFailed: false });
+  });
+
+  it('is replaced at once when the open mic dies', async () => {
+    const { captured } = withDevices();
+    joinRoom('room-1');
+    await flush();
+
+    latest(captured.mic, 'audio').onended?.(new Event('ended'));
+    await flush();
+    expect(captured.mic).toHaveLength(2);
+    expect(readLocalCapture().mic?.getAudioTracks()).toEqual([latest(captured.mic, 'audio')]);
+    expect(readLocalCapture().micFailed).toBe(false);
+    expect(readToasts().map((t) => t.text)).toContain('Microphone disconnected.');
+  });
+});
+
+describe('the screen share', () => {
+  const stopScreenAudioCapture = vi.fn();
+  beforeEach(() => stopScreenAudioCapture.mockClear());
+
+  /** Settles the pick that main is answering. */
+  function pendingPick() {
+    let answer: (mode: string) => void = () => {};
+    const setShareSource = vi.fn(() => new Promise<string>((resolve) => (answer = resolve)));
+    Object.assign(window.chickadee, { setShareSource, stopScreenAudioCapture });
+    return { setShareSource, answer: (mode: string) => answer(mode) };
+  }
+
+  it('stops the native audio capture when the pick was torn down by a leave', async () => {
+    const { captured } = withDevices();
+    const pick = pendingPick();
+    joinRoom('room-1');
+    startScreenShare('window:1:0', true);
+    leaveRoom();
+    pick.answer('process');
+    await flush();
+
+    expect(stopScreenAudioCapture).toHaveBeenCalled();
+    expect(latest(captured.screen, 'video').stop).toHaveBeenCalled();
+    expect(readLocalCapture().screen).toBeNull();
+    expect(readOutbound().screen).toBeNull();
+  });
+
+  it('stops it when getDisplayMedia fails after a process-audio pick', async () => {
+    withDevices();
+    Object.assign(window.chickadee, { stopScreenAudioCapture, setShareSource: vi.fn(() => Promise.resolve('process')) });
+    vi.spyOn(navigator.mediaDevices, 'getDisplayMedia').mockRejectedValueOnce(new Error('denied'));
+    joinRoom('room-1');
+    startScreenShare('window:1:0', true);
+    await flush();
+
+    expect(stopScreenAudioCapture).toHaveBeenCalled();
+    expect(readLocalCapture().screen).toBeNull();
+  });
+
+  it('ignores a second pick while the first is in flight', async () => {
+    withDevices();
+    const { setShareSource, answer } = pendingPick();
+    joinRoom('room-1');
+    startScreenShare('screen:1', false);
+    startScreenShare('screen:2', false);
+    answer('none');
+    await flush();
+
+    expect(setShareSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts only in a room', async () => {
+    const { captured } = withDevices();
+    startScreenShare('screen:1', false);
+    await flush();
+
+    expect(captured.screen).toHaveLength(0);
+    expect(readLocalCapture().screen).toBeNull();
+  });
+
+  it('records the share as stopped, and sends the same wire stream after a restart', async () => {
+    withDevices();
+    joinRoom('room-1');
+    startScreenShare('screen:1', false);
+    await flush();
+    const wire = readOutbound().screen;
+    expect(wire?.id).toMatch(/^stream-/);
+    expect(readLocalCapture().screen).not.toBeNull();
+
+    stopScreenShare();
+    expect(readOutbound().screen).toBeNull();
+    expect(readLocalCapture().screen).toBeNull();
+
+    startScreenShare('screen:1', false);
+    await flush();
+    expect(readOutbound().screen).toBe(wire);
+  });
+});

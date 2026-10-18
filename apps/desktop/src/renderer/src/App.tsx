@@ -11,6 +11,7 @@ import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
+import { holdMic } from './lib/localCapture';
 import { deleteSpace, setSpaceSwitch } from './lib/spaces';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
@@ -139,8 +140,8 @@ export function App(): React.JSX.Element {
     stageWatcherCount: stageHolder.watcherNames.length,
     userId,
     onHealthChange: onLinkHealthChange,
-    keepMic: settingsOpen,
   });
+  useEffect(() => (settingsOpen ? holdMic() : undefined), [settingsOpen]);
 
   const [displayName, setDisplayName] = useSetting('displayName');
   const currentRoomId = useCurrentRoom();
@@ -347,7 +348,10 @@ export function App(): React.JSX.Element {
     ...voice.actions,
     cameraKey: { toggle: () => { mesh.toggleCamera(); } },
     screenShareKey: {
-      toggle: () => { mesh.sharingScreen ? mesh.stopScreenShare() : openModal({ kind: 'screenPicker' }); },
+      toggle: () => {
+        if (mesh.sharingScreen) mesh.stopScreenShare();
+        else if (inRoom) openModal({ kind: 'screenPicker' });
+      },
     },
     chatPanelKey: { toggle: () => togglePanel('chat') },
     soundboardPanelKey: { toggle: () => togglePanel('soundboard') },
@@ -373,10 +377,7 @@ export function App(): React.JSX.Element {
   // Scanned while in a room or Settings; the menus and tabs read the shared scan themselves.
   const devices = useMediaDevices(inRoom || settingsOpen);
 
-  // Reconciles a selected input device that just vanished back to system
-  // default, and retries a previously-failed mic acquisition (a headset
-  // replugged after the initial getUserMedia at join failed). prepareMedia() is
-  // a no-op once the mic is live, so this can't storm or re-prompt.
+  // Reconciles a selected input device that just vanished back to system default.
   useEffect(() => {
     if (!devices.scanned) return;
     if (inputDeviceId && !devices.inputs.some((d) => d.deviceId === inputDeviceId)) {
@@ -385,10 +386,7 @@ export function App(): React.JSX.Element {
     if (cameraDeviceId && !devices.videoInputs.some((d) => d.deviceId === cameraDeviceId)) {
       setCameraDeviceId('');
     }
-    if ((inRoom || settingsOpen) && !mesh.localStream) {
-      mesh.prepareMedia();
-    }
-  }, [devices.inputs, devices.videoInputs, devices.scanned, inputDeviceId, cameraDeviceId, inRoom, settingsOpen, mesh.localStream, mesh.prepareMedia]);
+  }, [devices.inputs, devices.videoInputs, devices.scanned, inputDeviceId, cameraDeviceId]);
 
   useTraySync({ currentRoomLabel: currentRoom?.label ?? null, handleToggleMic: voice.toggleMute, toggleDeafen: voice.toggleDeafen });
 

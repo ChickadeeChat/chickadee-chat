@@ -9,7 +9,7 @@ export type RoomRefusal = Exclude<RoomEntryDecision, 'ok'>;
 /**
  * The Room this client is in, as far as it knows: set by a join it asked for,
  * cleared by a leave, a room kick or a session that ended. The one copy: every
- * join reads it as its socket opens, and the wire, local media and the view
+ * join reads it as its socket opens, and the wire, local capture and the view
  * follow it rather than being told.
  */
 let current: string | null = null;

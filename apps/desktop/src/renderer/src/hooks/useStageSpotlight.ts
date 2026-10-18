@@ -139,7 +139,7 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
   }, [subscribe]);
 
   // Re-claim the stage after a reconnect (new selfId) or room switch, which clears
-  // the server-side slot but not our local media. No-op unless we still intend to hold it.
+  // the server-side slot but not our local capture. No-op unless we still intend to hold it.
   useEffect(() => {
     if (status === 'connected' && currentRoomId && desiredStageKindRef.current) {
       claimSpotlight(desiredStageKindRef.current);
