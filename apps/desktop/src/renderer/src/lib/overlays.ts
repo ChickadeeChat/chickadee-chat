@@ -56,7 +56,10 @@ function join(entry: Entry): () => void {
   };
 }
 
-/** Joins the stack while `active`; the place in it is fixed at joining, however often the caller re-renders. */
+/**
+ * Joins the stack while `active`; the place in it is fixed at joining, however often the caller re-renders.
+ * Layout effects run child-first, so an overlay mounted in the same commit as its parent would sit under it.
+ */
 export function useOverlay({
   dockWidth = 0,
   onClose,
