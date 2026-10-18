@@ -120,6 +120,14 @@ followed by the mirrors it does not carry, so a new socket learns our state as
 it is now; nothing else re-tells it, and the ordinary sender's type leaves the
 mirrors out, so nothing else can send one.
 
+## Local capture
+
+The mic, camera and screen share this client captures to send the room. The
+mic is open while we are in a room, and outside one while the Voice & audio
+settings hold it for the mic test; the camera and the share start only in a
+room and end when we leave it, so a direct switch to another room keeps them.
+Not the Local Peer, which is what the server holds about us.
+
 ## Presence
 
 The Local Peer's counterpart: what this client last heard from the server
@@ -147,7 +155,7 @@ The Room this client is in, as far as it knows: set by a join it asked for,
 cleared by a leave, a room kick or a session that ended, so a reconnect after
 the session ended lands in the Space with no room. There is one copy
 (`lib/currentRoom.ts`); every join reads it as its socket opens, and the wire,
-local media and the view follow it rather than being told. Where the server
+local capture and the view follow it rather than being told. Where the server
 actually placed us arrives in Presence. Not the server's room session, which is
 the live room itself.
 
@@ -195,18 +203,6 @@ whether we show the stream, offer Watch, or are waiting for it.
 
 The layout follows the stage: **Voice Lounge** (no video) → **Gallery** (video,
 none spotlighted) → **Theater** (one stage tile plus a filmstrip).
-
-## Media profile
-
-How this client captures and encodes, resolved from settings plus live stage
-state into one value (`webrtc/mediaProfile.ts`): mic constraints for a given
-device, camera and screen capture constraints, and the outbound `MeshEncoding`.
-
-`usePeerMesh` holds it in a single ref and memoises it on a **value signature**,
-never object identity, so a caller may build the settings object inline, and a
-re-render that changes nothing cannot re-acquire the mic. A second, narrower
-signature covers only the encoding inputs, because re-applying sender parameters
-is not free.
 
 ## Pull
 
