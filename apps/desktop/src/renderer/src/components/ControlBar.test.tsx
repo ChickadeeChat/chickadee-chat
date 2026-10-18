@@ -6,12 +6,18 @@ import { resetPresence, writePresence } from '../lib/presence';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { closeModal, readOpenModal } from '../lib/modals';
+import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { ControlBar } from './ControlBar';
+
+vi.mock('../lib/localCapture', async () => (await import('../lib/localCaptureFake')).localCaptureFake);
+
+const STREAM = {} as MediaStream;
 
 type Props = Parameters<typeof ControlBar>[0];
 
 describe('ControlBar', () => {
   beforeEach(() => {
+    capture.reset();
     resetTransmitting();
     joinRoom('general');
     writeSettings({
@@ -41,18 +47,9 @@ describe('ControlBar', () => {
     toggleDeafen: vi.fn(),
     ...over,
   });
-  const mesh = (over: Partial<Props['mesh']> = {}): Props['mesh'] => ({
-    micFailed: false,
-    cameraEnabled: false,
-    toggleCamera: vi.fn(),
-    sharingScreen: false,
-    stopScreenShare: vi.fn(),
-    ...over,
-  });
   const baseProps: Props = {
     online: true,
     voice: voice(),
-    mesh: mesh(),
     onReact: vi.fn(),
     reactionsOff: false,
     onLeave: vi.fn(),
@@ -72,7 +69,8 @@ describe('ControlBar', () => {
 
   it('renders Stop Share in live state and arms Leave on first click while sharing screen', () => {
     const onLeave = vi.fn();
-    render(<ControlBar {...baseProps} mesh={mesh({ sharingScreen: true })} onLeave={onLeave} />);
+    capture.set({ screen: STREAM });
+    render(<ControlBar {...baseProps} onLeave={onLeave} />);
 
     const stopShareBtn = screen.getByRole('button', { name: 'Stop Share' });
     expect(stopShareBtn.classList.contains('ctrl-btn--live')).toBe(true);
@@ -94,7 +92,8 @@ describe('ControlBar', () => {
 
   it('renders Stop Cam in live state and arms Leave on first click while camera is on', () => {
     const onLeave = vi.fn();
-    render(<ControlBar {...baseProps} mesh={mesh({ cameraEnabled: true })} onLeave={onLeave} />);
+    capture.set({ camera: STREAM });
+    render(<ControlBar {...baseProps} onLeave={onLeave} />);
 
     const stopCamBtn = screen.getByRole('button', { name: 'Stop Cam' });
     expect(stopCamBtn.classList.contains('ctrl-btn--live')).toBe(true);
@@ -108,7 +107,8 @@ describe('ControlBar', () => {
 
   it('disarms Leave back to default after the 4-second timeout', () => {
     vi.useFakeTimers();
-    render(<ControlBar {...baseProps} mesh={mesh({ sharingScreen: true })} />);
+    capture.set({ screen: STREAM });
+    render(<ControlBar {...baseProps} />);
 
     const leaveBtn = screen.getByRole('button', { name: 'Leave' });
     fireEvent.click(leaveBtn);
@@ -123,13 +123,14 @@ describe('ControlBar', () => {
   });
 
   it('disarms Leave automatically when broadcasting stops while armed', () => {
-    const { rerender } = render(<ControlBar {...baseProps} mesh={mesh({ sharingScreen: true })} />);
+    capture.set({ screen: STREAM });
+    render(<ControlBar {...baseProps} />);
 
     const leaveBtn = screen.getByRole('button', { name: 'Leave' });
     fireEvent.click(leaveBtn);
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDefined();
 
-    rerender(<ControlBar {...baseProps} mesh={mesh()} />);
+    act(() => capture.set({ screen: null }));
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Leave' })).toBeDefined();
   });
@@ -198,7 +199,8 @@ describe('ControlBar', () => {
 
   it('keeps the mute button live before a room join, where there is no mic stream', () => {
     setRoom(null);
-    render(<ControlBar {...baseProps} mesh={mesh({ micFailed: true })} />);
+    capture.set({ micFailed: true });
+    render(<ControlBar {...baseProps} />);
     expect((screen.getByRole('button', { name: 'Mute' }) as HTMLButtonElement).disabled).toBe(false);
 
     setRoom('general');
@@ -246,15 +248,14 @@ describe('ControlBar', () => {
   });
 
   it('opens the screen picker from the share button, and stops an active share instead', () => {
-    const stopScreenShare = vi.fn();
-    const { rerender } = render(<ControlBar {...baseProps} />);
+    render(<ControlBar {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     expect(readOpenModal()).toEqual({ kind: 'screenPicker' });
 
     closeModal();
-    rerender(<ControlBar {...baseProps} mesh={mesh({ sharingScreen: true, stopScreenShare })} />);
+    act(() => capture.set({ screen: STREAM }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop Share' }));
-    expect(stopScreenShare).toHaveBeenCalledTimes(1);
+    expect(capture.stopScreenShare).toHaveBeenCalledTimes(1);
     expect(readOpenModal()).toBeNull();
   });
 

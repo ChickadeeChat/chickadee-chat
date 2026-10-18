@@ -21,16 +21,7 @@ import {
   type HealthUi,
   type LinkHealth,
 } from '../webrtc/connectionHealthPolicy';
-import {
-  micSettled,
-  readOutbound,
-  setMicEnabled,
-  startScreenShare,
-  stopScreenShare,
-  subscribeOutbound,
-  toggleCamera,
-  useLocalCapture,
-} from '../lib/localCapture';
+import { micSettled, readOutbound, subscribeOutbound } from '../lib/localCapture';
 import { useSetting } from './useSetting';
 import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
@@ -57,18 +48,7 @@ export interface RemoteMedia {
 }
 
 export interface PeerMesh {
-  localStream: MediaStream | null;
-  micFailed: boolean;
-  /** Our camera, for our own view. */
-  localCameraStream: MediaStream | null;
-  localScreenStream: MediaStream | null;
-  cameraEnabled: boolean;
-  sharingScreen: boolean;
   remote: Record<PeerId, RemoteMedia>;
-  setMicEnabled: (on: boolean) => void;
-  toggleCamera: () => void;
-  startScreenShare: (sourceId: string, withAudio: boolean) => void;
-  stopScreenShare: () => void;
 }
 
 /** The stage inputs come from App; the capture and encoding settings the mesh reads itself. */
@@ -187,12 +167,6 @@ export function usePeerMesh(
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
 
-  const localStream = useLocalCapture((s) => s.mic);
-  const micFailed = useLocalCapture((s) => s.micFailed);
-  const localCameraStream = useLocalCapture((s) => s.camera);
-  const localScreenStream = useLocalCapture((s) => s.screen);
-  const cameraEnabled = localCameraStream != null;
-  const sharingScreen = localScreenStream != null;
   const [remote, setRemote] = useState<Record<PeerId, RemoteMedia>>({});
 
   const remotePeersRef = useRef<Map<PeerId, RemotePeer>>(new Map());
@@ -540,17 +514,5 @@ export function usePeerMesh(
   // Final cleanup on unmount.
   useEffect(() => forgetPeers, [forgetPeers]);
 
-  return {
-    localStream,
-    micFailed,
-    localCameraStream,
-    localScreenStream,
-    cameraEnabled,
-    sharingScreen,
-    remote,
-    setMicEnabled,
-    toggleCamera,
-    startScreenShare,
-    stopScreenShare,
-  };
+  return { remote };
 }

@@ -73,7 +73,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
         <ProfileTab />
       )}
       {activeTab === 'audio' && <AudioTab />}
-      {activeTab === 'video' && <VideoTab cameraOn={props.cameraOn} />}
+      {activeTab === 'video' && <VideoTab />}
       {activeTab === 'sfx' && <SfxTab />}
       {activeTab === 'soundboard' && <SoundboardTab />}
       {activeTab === 'chat' && <ChatTab onClearChatHistory={props.onClearChatHistory} />}

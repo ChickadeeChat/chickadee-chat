@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { setMicEnabled, useLocalCapture } from '../lib/localCapture';
 import { micOpen, type VoiceGateState } from '../lib/voiceGate';
 import type { SetMirror } from '../lib/localPeer';
 import { playCue } from '../lib/sfx';
@@ -10,8 +11,6 @@ import type { KeybindAction } from './useKeybinds';
 
 export interface VoiceGateArgs {
   inRoom: boolean;
-  localStream: MediaStream | null;
-  setMicEnabled: (on: boolean) => void;
   setMirror: SetMirror;
 }
 
@@ -43,12 +42,8 @@ export interface VoiceGate {
  * renders nothing but what shows it. `muted` and `deafened` are state because
  * the UI renders them.
  */
-export function useVoiceGate({
-  inRoom,
-  localStream,
-  setMicEnabled,
-  setMirror,
-}: VoiceGateArgs): VoiceGate {
+export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
+  const localStream = useLocalCapture((s) => s.mic);
   // Preferences seeded once, deliberately not remembered transients: mute is
   // edge-driven from four sources, so persisting the live state would silently
   // mute the next launch with nothing on screen saying why.
@@ -59,11 +54,9 @@ export function useVoiceGate({
   const stateRef = useRef<VoiceGateState>({ muted, pttHeld: false, hangover: false, vadOpen: false });
   const modeRef = useRef(inputMode);
   modeRef.current = inputMode;
-  const setMicEnabledRef = useRef(setMicEnabled);
-  setMicEnabledRef.current = setMicEnabled;
 
   const apply = useCallback(() => {
-    setMicEnabledRef.current(micOpen(stateRef.current, modeRef.current));
+    setMicEnabled(micOpen(stateRef.current, modeRef.current));
   }, []);
 
   const releaseTimerRef = useRef<number | null>(null);

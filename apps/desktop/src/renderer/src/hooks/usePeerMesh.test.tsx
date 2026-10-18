@@ -24,7 +24,7 @@ import {
 import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
 import { resetPresence, writePresence } from '../lib/presence';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
-import { holdMic, resetLocalCapture } from '../lib/localCapture';
+import { holdMic, readLocalCapture, resetLocalCapture, startScreenShare, stopScreenShare, toggleCamera } from '../lib/localCapture';
 import { writeSetting, writeSettings } from '../lib/settings';
 import { usePeerMesh, type PeerMeshOptions } from './usePeerMesh';
 import type { ConnectionStatus } from './useSignaling';
@@ -259,16 +259,16 @@ describe('link lifecycle', () => {
 describe('our own mirrors', () => {
   it('announces the camera as it starts and as it stops', async () => {
     withDevices();
-    const { view, sent } = setup();
+    const { sent } = setup();
     sent.length = 0;
     const camera = (): boolean[] => sent.flatMap((m) => (m.type === 'cam-state' ? [m.on] : []));
 
-    act(() => view.result.current.toggleCamera());
+    act(() => toggleCamera());
     await flush();
-    expect(view.result.current.cameraEnabled).toBe(true);
+    expect(readLocalCapture().camera).not.toBeNull();
     expect(camera()).toEqual([true]);
 
-    act(() => view.result.current.toggleCamera());
+    act(() => toggleCamera());
     expect(camera()).toEqual([true, false]);
   });
 
@@ -276,10 +276,10 @@ describe('our own mirrors', () => {
   // Local Peer last recorded is what the next socket is told.
   it('records the camera off when we leave the room', async () => {
     const { captured } = withDevices();
-    const { view, sent } = setup();
+    const { sent } = setup();
     const camera = (): boolean[] => sent.flatMap((m) => (m.type === 'cam-state' ? [m.on] : []));
 
-    act(() => view.result.current.toggleCamera());
+    act(() => toggleCamera());
     await flush();
     act(() => leaveRoom());
     expect(camera().at(-1)).toBe(false);
@@ -288,25 +288,25 @@ describe('our own mirrors', () => {
 
   it('announces the share as its wire stream, null once stopped, and the same id after a restart', async () => {
     withDevices();
-    const { view, sent } = setup();
+    const { sent } = setup();
     sent.length = 0;
     const announced = (): (string | null)[] => sent.flatMap((m) => (m.type === 'screen-state' ? [m.streamId] : []));
 
-    await startShare(view);
+    await startShare();
     const [id] = announced();
     expect(id).toMatch(/^stream-/);
 
-    act(() => view.result.current.stopScreenShare());
-    await startShare(view);
+    act(() => stopScreenShare());
+    await startShare();
     expect(announced()).toEqual([id, null, id]);
   });
 
   it('leaves telling a new socket about the camera to the Local Peer', async () => {
     withDevices();
-    const { view, deliver, sent } = setup();
+    const { deliver, sent } = setup();
     deliver(welcome([]));
     await flush();
-    act(() => view.result.current.toggleCamera());
+    act(() => toggleCamera());
     await flush();
 
     const before = sent.length;
@@ -330,13 +330,12 @@ const offer = (from: string): ServerMessage =>
 const sinkState = (from: string, wantsVideo: boolean): ServerMessage =>
   ({ type: 'sink-state', from, subscriptions: ['u-me'], wantsVideo }) as unknown as ServerMessage;
 
-type View = ReturnType<typeof setup>['view'];
-const startCamera = async (view: View): Promise<void> => {
-  act(() => view.result.current.toggleCamera());
+const startCamera = async (): Promise<void> => {
+  act(() => toggleCamera());
   await flush();
 };
-const startShare = async (view: View): Promise<void> => {
-  act(() => view.result.current.startScreenShare('window:1:0', true));
+const startShare = async (): Promise<void> => {
+  act(() => startScreenShare('window:1:0', true));
   await flush();
 };
 
@@ -361,8 +360,8 @@ describe('what each peer is sent', () => {
   });
 
   it('sends the camera only to a peer who watches us, from the moment they start', async () => {
-    const { view, deliver, captured, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')]);
-    await startCamera(view);
+    const { deliver, captured, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')]);
+    await startCamera();
     const camera = latest(captured.camera, 'video');
     expect(sending(a!)).toContain(camera);
     expect(sending(b!)).not.toContain(camera);
@@ -372,8 +371,8 @@ describe('what each peer is sent', () => {
   });
 
   it("sends a share's audio to everyone subscribed and its video only to those watching", async () => {
-    const { view, captured, pcs: [watching, docked, other] } = await inRoom([viewer('a'), viewer('c', true), peer('b')]);
-    await startShare(view);
+    const { captured, pcs: [watching, docked, other] } = await inRoom([viewer('a'), viewer('c', true), peer('b')]);
+    await startShare();
     const video = latest(captured.screen, 'video');
     const audio = latest(captured.screen, 'audio');
 
@@ -384,9 +383,9 @@ describe('what each peer is sent', () => {
   });
 
   it('holds video from a viewer who docks, keeping every line, the voice and the game audio', async () => {
-    const { view, deliver, captured, pcs: [a] } = await inRoom([viewer('a')]);
-    await startCamera(view);
-    await startShare(view);
+    const { deliver, captured, pcs: [a] } = await inRoom([viewer('a')]);
+    await startCamera();
+    await startShare();
     expect(a!.senders).toHaveLength(4);
 
     deliver(sinkState('a', false));
@@ -394,17 +393,17 @@ describe('what each peer is sent', () => {
   });
 
   it('reuses one line per kind when the camera and the share restart', async () => {
-    const { view, captured, pcs: [a] } = await inRoom([viewer('a')]);
-    await startCamera(view);
-    await startShare(view);
+    const { captured, pcs: [a] } = await inRoom([viewer('a')]);
+    await startCamera();
+    await startShare();
     const lines = [...a!.senders];
 
-    act(() => view.result.current.toggleCamera());
-    act(() => view.result.current.stopScreenShare());
+    act(() => toggleCamera());
+    act(() => stopScreenShare());
     expect(sending(a!)).toEqual([latest(captured.mic, 'audio'), null, null, null]);
 
-    await startCamera(view);
-    await startShare(view);
+    await startCamera();
+    await startShare();
     expect(a!.senders.map((s) => lines.indexOf(s))).toEqual([0, 1, 2, 3]);
     expect(sending(a!)).toEqual([
       latest(captured.mic, 'audio'),
@@ -415,9 +414,9 @@ describe('what each peer is sent', () => {
   });
 
   it('brings a peer who joins or relinks mid-call up to the camera and the share', async () => {
-    const { view, deliver, setPeers, captured } = await inRoom([viewer('a')]);
-    await startCamera(view);
-    await startShare(view);
+    const { deliver, setPeers, captured } = await inRoom([viewer('a')]);
+    await startCamera();
+    await startShare();
     const everything = [
       latest(captured.mic, 'audio'),
       latest(captured.camera, 'video'),
@@ -439,10 +438,10 @@ describe('what each peer is sent', () => {
 
   // A viewer groups tracks by stream id and plays voice from the camera's stream.
   it('adds a camera started after a mic switch to the stream the voice went out under', async () => {
-    const { view, deliver, captured, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')]);
+    const { deliver, captured, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')]);
     act(() => writeSetting('inputDeviceId', 'usb'));
     await flush();
-    await startCamera(view);
+    await startCamera();
     deliver(sinkState('b', true));
 
     expect(captured.mic).toHaveLength(2);
@@ -454,18 +453,18 @@ describe('what each peer is sent', () => {
   });
 
   it('sends a camera without a mic, and shows it in our own view', async () => {
-    const { view, captured, pcs: [a] } = await inRoom([viewer('a')], { noMic: true });
-    await startCamera(view);
+    const { captured, pcs: [a] } = await inRoom([viewer('a')], { noMic: true });
+    await startCamera();
     const camera = latest(captured.camera, 'video');
 
-    expect(view.result.current.cameraEnabled).toBe(true);
-    expect(view.result.current.localCameraStream?.getVideoTracks()).toEqual([camera]);
+    expect(readLocalCapture().camera).not.toBeNull();
+    expect(readLocalCapture().camera?.getVideoTracks()).toEqual([camera]);
     expect(sending(a!)).toEqual([camera]);
   });
 
   it("sends a mic that opens after the camera under the camera's stream id", async () => {
-    const { view, deliver, captured, plugMic, deviceChange, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')], { noMic: true });
-    await startCamera(view);
+    const { deliver, captured, plugMic, deviceChange, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')], { noMic: true });
+    await startCamera();
     plugMic();
     deviceChange();
     await flush();
@@ -492,9 +491,9 @@ describe('what each peer is sent', () => {
   });
 
   it("caps every line at its kind's encoding", async () => {
-    const { view, pcs: [a] } = await inRoom([viewer('a')]);
-    await startCamera(view);
-    await startShare(view);
+    const { pcs: [a] } = await inRoom([viewer('a')]);
+    await startCamera();
+    await startShare();
     const { encoding } = deriveMediaProfile(MEDIA);
     const caps = [
       encoding.mic.maxAverageBitrate,
@@ -549,7 +548,7 @@ describe('what the mesh keeps of each peer', () => {
   it('forgets a peer who leaves: what it wanted from us and the share it announced', async () => {
     const share = theirShare();
     const { view, deliver, captured, pcs: [a] } = await inRoom([{ ...viewer('a'), screenStreamId: share.id }]);
-    await startCamera(view);
+    await startCamera();
     const camera = latest(captured.camera, 'video');
     expect(sending(a!)).toContain(camera);
 
@@ -583,8 +582,8 @@ describe('what the mesh keeps of each peer', () => {
 
   it('forgets what a peer gone from the roster wanted from us', async () => {
     vi.useFakeTimers();
-    const { view, deliver, setPeers, captured, pcs: [a] } = await inRoom([viewer('a')]);
-    await startCamera(view);
+    const { deliver, setPeers, captured, pcs: [a] } = await inRoom([viewer('a')]);
+    await startCamera();
     a!.setConnectionState('connected');
 
     setPeers([]);
@@ -677,7 +676,7 @@ describe('what the mesh keeps of each peer', () => {
     vi.useFakeTimers();
     const share = theirShare();
     const { view, sent, captured, pcs: [first] } = await inRoom([{ ...viewer('a'), screenStreamId: share.id }]);
-    await startCamera(view);
+    await startCamera();
     const camera = latest(captured.camera, 'video');
     const relinks = (): number => sent.filter((m) => m.type === 'relink').length;
 

@@ -3,20 +3,21 @@ import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { useStageHolder } from '../hooks/useStage';
 import { useRole } from '../lib/roles';
+import { useLocalCapture } from '../lib/localCapture';
 import { store } from '../lib/settings';
 import { ParticipantTile } from './ParticipantTile';
 
 interface SelfTileProps {
-  cameraStream: MediaStream | null;
-  cameraOn: boolean;
   muted: boolean;
   deafened: boolean;
   windowVisible: boolean;
   onSpotlight: () => void;
 }
 
-/** Our own tile. It selects our identity, crown, status and stage kind itself; App passes the mesh and mic state. */
-export const SelfTile = memo(function SelfTile({ cameraStream, cameraOn, muted, deafened, windowVisible, onSpotlight }: SelfTileProps) {
+/** Our own tile. It selects our identity, crown, status, camera and stage kind itself; App passes the mic state. */
+export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible, onSpotlight }: SelfTileProps) {
+  const cameraStream = useLocalCapture((s) => s.camera);
+  const cameraOn = cameraStream != null;
   const { name, color, avatarUrl } = useSelfUser();
   const role = useRole(store.getUserId());
   const { customStatus } = useOwnCustomStatus();

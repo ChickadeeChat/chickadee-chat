@@ -11,7 +11,14 @@ import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
-import { holdMic } from './lib/localCapture';
+import {
+  holdMic,
+  readLocalCapture,
+  startScreenShare,
+  stopScreenShare,
+  toggleCamera,
+  useLocalCapture,
+} from './lib/localCapture';
 import { deleteSpace, setSpaceSwitch } from './lib/spaces';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
@@ -188,8 +195,6 @@ export function App(): React.JSX.Element {
   // the input mode all feed it, and it is the only caller of setMicEnabled left.
   const voice = useVoiceGate({
     inRoom,
-    localStream: mesh.localStream,
-    setMicEnabled: mesh.setMicEnabled,
     setMirror: signaling.setMirror,
   });
   const deafened = voice.deafened;
@@ -275,9 +280,6 @@ export function App(): React.JSX.Element {
       claimSpotlight: signaling.claimSpotlight,
       releaseSpotlight: signaling.releaseSpotlight,
       subscribe: signaling.subscribe,
-      sharingScreen: mesh.sharingScreen,
-      stopScreenShare: mesh.stopScreenShare,
-      cameraEnabled: mesh.cameraEnabled,
       currentRoomId,
     });
 
@@ -324,11 +326,12 @@ export function App(): React.JSX.Element {
     (s) => s.peers.filter((p) => p.screenStreamId).map((p) => p.id),
     samePresenceList,
   );
+  const sharingSelf = useLocalCapture((s) => s.screen != null);
   const sharingScreenIdsStr = useMemo(() => {
     const ids = [...sharingPeerIds];
-    if (mesh.sharingScreen) ids.push('_self');
+    if (sharingSelf) ids.push('_self');
     return ids.sort().join(',');
-  }, [sharingPeerIds, mesh.sharingScreen]);
+  }, [sharingPeerIds, sharingSelf]);
 
   useSfxEvents({
     currentSpaceId,
@@ -346,10 +349,10 @@ export function App(): React.JSX.Element {
   // with a Hold mode; everything else is toggle-only.
   const keybindActions: Record<KeybindSettingKey, KeybindAction> = {
     ...voice.actions,
-    cameraKey: { toggle: () => { mesh.toggleCamera(); } },
+    cameraKey: { toggle: toggleCamera },
     screenShareKey: {
       toggle: () => {
-        if (mesh.sharingScreen) mesh.stopScreenShare();
+        if (readLocalCapture().screen) stopScreenShare();
         else if (inRoom) openModal({ kind: 'screenPicker' });
       },
     },
@@ -398,8 +401,6 @@ export function App(): React.JSX.Element {
   const tiles = inRoom && (
     <>
       <SelfTile
-        cameraStream={mesh.localCameraStream}
-        cameraOn={mesh.cameraEnabled}
         muted={!micButtonOn}
         deafened={deafened}
         windowVisible={mediaVisible}
@@ -426,7 +427,7 @@ export function App(): React.JSX.Element {
     </>
   );
 
-  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder, mesh);
+  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder, mesh.remote);
   const fillScreenState = useFillScreen({
     active: stageView != null && stageView.show !== 'watch' && !compactMode,
   });
@@ -546,12 +547,7 @@ export function App(): React.JSX.Element {
               <>
                 {toasts}
                 {transferTray}
-                <SidebarLive
-                  selfScreen={mesh.sharingScreen}
-                  selfCamera={mesh.cameraEnabled}
-                  onStopScreen={mesh.stopScreenShare}
-                  onStopCamera={mesh.toggleCamera}
-                />
+                <SidebarLive />
               </>
             ) : null
           }
@@ -616,7 +612,6 @@ export function App(): React.JSX.Element {
         <ControlBar
           online={status === 'connected'}
           voice={voice}
-          mesh={mesh}
           onReact={chat.react}
           reactionsOff={roomReactionsOff}
           onLeave={leaveRoom}
@@ -648,7 +643,7 @@ export function App(): React.JSX.Element {
           <ScreenSharePicker
             onPick={(id, withAudio) => {
               closeModal();
-              mesh.startScreenShare(id, withAudio);
+              startScreenShare(id, withAudio);
             }}
             onClose={closeModal}
           />
@@ -677,7 +672,7 @@ export function App(): React.JSX.Element {
           </p>
           <div style={{ display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end' }}>
             <button className="btn btn--ghost" onClick={cancelTakeover}>
-              {pendingTakeover.kind === 'screen' && mesh.sharingScreen ? 'Stop sharing' : 'Cancel'}
+              {pendingTakeover.kind === 'screen' && sharingSelf ? 'Stop sharing' : 'Cancel'}
             </button>
             <button className="btn btn--primary" onClick={confirmTakeover}>Take over</button>
           </div>
@@ -753,7 +748,6 @@ export function App(): React.JSX.Element {
         <Suspense fallback={null}>
         <SettingsModal
           initialTab={modal.tab}
-          cameraOn={mesh.cameraEnabled}
           onClearChatHistory={chat.clearView}
           onClose={closeModal}
         />

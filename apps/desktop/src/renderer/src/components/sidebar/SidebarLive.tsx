@@ -1,16 +1,9 @@
 import { ScreenShareOff, VideoOff, Play } from 'lucide-react';
 import { useStageHolder } from '../../hooks/useStage';
 import { Avatar } from '../Avatar';
+import { stopCamera, stopScreenShare, useLocalCapture } from '../../lib/localCapture';
 import { writeSetting } from '../../lib/settings';
 import { joinVideo } from '../../lib/videoSubscriptions';
-
-interface SidebarLiveProps {
-  /** We're screen-sharing right now. */
-  selfScreen: boolean;
-  selfCamera: boolean;
-  onStopScreen: () => void;
-  onStopCamera: () => void;
-}
 
 function StopRow({ label, Icon, onClick }: { label: string; Icon: typeof VideoOff; onClick: () => void }): React.JSX.Element {
   return (
@@ -25,12 +18,9 @@ function StopRow({ label, Icon, onClick }: { label: string; Icon: typeof VideoOf
  *  hides the stage and the Control Bar, so without this a docked user can't see
  *  that they're broadcasting, can't stop it, and can't discover a peer's share.
  *  Renders nothing when nothing is live. */
-export function SidebarLive({
-  selfScreen,
-  selfCamera,
-  onStopScreen,
-  onStopCamera,
-}: SidebarLiveProps): React.JSX.Element | null {
+export function SidebarLive(): React.JSX.Element | null {
+  const selfScreen = useLocalCapture((s) => s.screen != null);
+  const selfCamera = useLocalCapture((s) => s.camera != null);
   const { holder } = useStageHolder();
   const peer = holder && !holder.self ? holder : null;
   if (!selfScreen && !selfCamera && !peer) return null;
@@ -45,8 +35,8 @@ export function SidebarLive({
 
   return (
     <div className="sidebar__live">
-      {selfScreen && <StopRow label="Stop sharing screen" Icon={ScreenShareOff} onClick={onStopScreen} />}
-      {selfCamera && <StopRow label="Stop sharing camera" Icon={VideoOff} onClick={onStopCamera} />}
+      {selfScreen && <StopRow label="Stop sharing screen" Icon={ScreenShareOff} onClick={stopScreenShare} />}
+      {selfCamera && <StopRow label="Stop sharing camera" Icon={VideoOff} onClick={stopCamera} />}
       {peer && (
         <button
           className="live-row live-row--watch"

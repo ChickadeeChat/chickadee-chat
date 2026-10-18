@@ -35,7 +35,7 @@ import { store } from '../lib/settings';
 import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
-import type { PeerMesh } from '../hooks/usePeerMesh';
+import { stopScreenShare, toggleCamera, useLocalCapture } from '../lib/localCapture';
 import { useControlBarMenus, type BarMenu } from '../hooks/useControlBarMenus';
 import { openModal } from '../lib/modals';
 
@@ -156,7 +156,6 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
 interface ControlBarProps {
   online: boolean;
   voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
-  mesh: Pick<PeerMesh, 'micFailed' | 'cameraEnabled' | 'toggleCamera' | 'sharingScreen' | 'stopScreenShare'>;
   onReact: (emoji: string) => void;
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
   reactionsOff: boolean;
@@ -169,7 +168,6 @@ interface ControlBarProps {
 export function ControlBar({
   online,
   voice,
-  mesh,
   onReact,
   reactionsOff,
   onLeave,
@@ -180,7 +178,9 @@ export function ControlBar({
   const [compact] = useSetting('compactMode');
   const menus = useControlBarMenus(inRoom, compact);
   const menu = menus.open?.menu ?? null;
-  const { cameraEnabled, toggleCamera, sharingScreen } = mesh;
+  const micFailed = useLocalCapture((s) => s.micFailed);
+  const cameraEnabled = useLocalCapture((s) => s.camera != null);
+  const sharingScreen = useLocalCapture((s) => s.screen != null);
   const overlayOpen = useOverlayOpen();
   const micEnabled = !voice.muted;
   const [activeVideoMode] = useSetting('defaultVideoAction');
@@ -201,7 +201,7 @@ export function ControlBar({
 
   const toggleShare = (): void => {
     menus.close();
-    if (sharingScreen) mesh.stopScreenShare();
+    if (sharingScreen) stopScreenShare();
     else openModal({ kind: 'screenPicker' });
   };
 
@@ -248,8 +248,8 @@ export function ControlBar({
               icon={micEnabled ? Mic : MicOff}
               label={micEnabled ? 'Mute' : 'Unmute'}
               state={micEnabled ? 'default' : 'muted'}
-              disabled={inRoom && mesh.micFailed}
-              title={inRoom && mesh.micFailed ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
+              disabled={inRoom && micFailed}
+              title={inRoom && micFailed ?'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
               onClick={voice.toggleMute}
               onContextMenu={menuOnRightClick('input')}
             />

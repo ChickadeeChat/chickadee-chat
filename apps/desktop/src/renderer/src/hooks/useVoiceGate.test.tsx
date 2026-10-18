@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetMicLevel, setMicAnalyser } from '../lib/micLevel';
+import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { useVoiceGate } from './useVoiceGate';
 
@@ -29,6 +30,8 @@ vi.mock('../lib/settings', () => ({
   },
   subscribeSetting: () => () => {},
 }));
+
+vi.mock('../lib/localCapture', async () => (await import('../lib/localCaptureFake')).localCaptureFake);
 
 vi.mock('../lib/sfx', () => ({
   playCue: (cue: string) => {
@@ -75,6 +78,16 @@ function setup(initial: Partial<Props> = {}) {
   };
   /** `micEnabled` in lib/localCapture.ts. */
   const mic = { enabled: true };
+  // Stable across renders, as a real MediaStream is.
+  const stream = {} as MediaStream;
+  capture.setMicEnabled.mockImplementation((on: boolean) => {
+    if (mic.enabled === on) return;
+    mic.enabled = on;
+    if (!capture.readLocalCapture().mic) return;
+    micCalls.push(on);
+    writeTransmitting(on);
+  });
+  capture.set({ mic: props.hasStream ? stream : null });
   let renders = 0;
   // A mic acquired before mount is handed over as lib/localCapture.ts hands it over.
   if (props.hasStream) writeTransmitting(mic.enabled);
@@ -83,28 +96,12 @@ function setup(initial: Partial<Props> = {}) {
   const view = renderHook(
     (p: Props) => {
       renders += 1;
-      // Stable across renders, as a real MediaStream is: a fresh object each
-      // render would re-run the gate's re-derive effect unconditionally and
-      // hide whether it is actually keyed on anything.
-      const streamOnce = useRef({} as MediaStream);
-      const stream = p.hasStream ? streamOnce.current : null;
-      const streamRef = useRef(stream);
-      streamRef.current = stream;
-      const setMicEnabled = useCallback((on: boolean) => {
-        if (mic.enabled === on) return;
-        mic.enabled = on;
-        if (!streamRef.current) return;
-        micCalls.push(on);
-        writeTransmitting(on);
-      }, []);
       const setMirror = useCallback((type: string, payload: { muted?: boolean; speaking?: boolean; deafened?: boolean }) => {
         sent.push(`${type}:${payload.muted ?? payload.speaking ?? payload.deafened}`);
       }, []);
 
       return useVoiceGate({
         inRoom: p.inRoom,
-        localStream: stream,
-        setMicEnabled,
         setMirror: setMirror as never,
       });
     },
@@ -119,6 +116,7 @@ function setup(initial: Partial<Props> = {}) {
     act(() => {
       if (acquired) writeTransmitting(mic.enabled);
       if (released) writeTransmitting(false);
+      capture.set({ mic: props.hasStream ? stream : null });
       view.rerender({ ...props });
     });
   };
@@ -151,6 +149,7 @@ function setup(initial: Partial<Props> = {}) {
 }
 
 beforeEach(() => {
+  capture.reset();
   env.settings = { startMuted: false, startDeafened: false };
   env.cues.length = 0;
   resetTransmitting();

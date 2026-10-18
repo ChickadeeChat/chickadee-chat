@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useCameraPreview } from '../../hooks/useCameraPreview';
 import { deviceOptions, useHasCamera, useMediaDevices } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
+import { useLocalCapture } from '../../lib/localCapture';
 import { SettingsCard } from './SettingsCard';
 import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from './SettingsRow';
@@ -20,12 +21,9 @@ import {
 import { VideoKeybindsCard } from './KeybindCards';
 import { ROWS } from './settingsRows';
 
-interface VideoTabProps {
-  /** The mesh camera is live; the preview yields to it rather than opening a second handle. */
-  cameraOn?: boolean;
-}
-
-export function VideoTab({ cameraOn = false }: VideoTabProps): React.JSX.Element {
+export function VideoTab(): React.JSX.Element {
+  // The preview yields to a live camera rather than opening a second handle.
+  const cameraOn = useLocalCapture((s) => s.camera != null);
   const { videoInputs } = useMediaDevices();
   const hasCamera = useHasCamera();
   const [cameraDeviceId, onChangeCameraDeviceId] = useSetting('cameraDeviceId');

@@ -1,6 +1,7 @@
 import { Presentation } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MessageListener } from './useSignaling';
+import { stopScreenShare, useLocalCapture } from '../lib/localCapture';
 import { readPresence } from '../lib/presence';
 import { showToast } from '../lib/toasts';
 import { usePresence } from './usePresence';
@@ -9,9 +10,6 @@ export interface StageSpotlightArgs {
   claimSpotlight: (kind: 'screen' | 'camera', force?: boolean) => void;
   releaseSpotlight: () => void;
   subscribe: (listener: MessageListener) => () => void;
-  sharingScreen: boolean;
-  stopScreenShare: () => void;
-  cameraEnabled: boolean;
   currentRoomId: string | null;
 }
 
@@ -35,11 +33,10 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
     claimSpotlight,
     releaseSpotlight,
     subscribe,
-    sharingScreen,
-    stopScreenShare,
-    cameraEnabled,
     currentRoomId,
   } = args;
+  const sharingScreen = useLocalCapture((s) => s.screen != null);
+  const cameraEnabled = useLocalCapture((s) => s.camera != null);
 
   // Take-over prompt: set when our (non-force) claim lost to the current holder.
   const [pendingTakeover, setPendingTakeover] = useState<{ kind: 'screen' | 'camera'; holderName: string } | null>(null);
@@ -73,7 +70,7 @@ export function useStageSpotlight(args: StageSpotlightArgs): StageSpotlight {
   const cancelTakeover = useCallback(() => {
     if (pendingTakeover?.kind === 'screen' && sharingScreen) stopScreenShare();
     setPendingTakeover(null);
-  }, [pendingTakeover, sharingScreen, stopScreenShare]);
+  }, [pendingTakeover, sharingScreen]);
 
   // Auto-claim the single room stage when a screen share starts (a thumbnail-sized
   // screen is unreadable); release it when the share stops if we still held it.

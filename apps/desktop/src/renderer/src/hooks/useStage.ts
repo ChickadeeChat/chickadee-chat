@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
+import type { PeerId } from '@chickadee/shared';
 import { sameFields, sameMembers, samePresenceList, selectMembers } from '../lib/presence';
 import { ownStageKind, stageView, type StageKind, type StageView } from '../lib/stage';
+import { useLocalCapture } from '../lib/localCapture';
 import { store } from '../lib/settings';
 import { resolveAccentColor } from '../lib/userColors';
 import { stageWatcherNames } from '../webrtc/meshLogic';
 import { useSelfUser } from './useProfileSync';
-import type { PeerMesh } from './usePeerMesh';
+import type { RemoteMedia } from './usePeerMesh';
 import { usePresence } from './usePresence';
 import { useVideoSubscriptions } from './useVideoSubscriptions';
 
@@ -63,29 +65,31 @@ export function useStageHolder(): StageHolderState {
 /** What the room shows of the stage, and the stream when it shows one. */
 export function useStageView(
   holder: StageHolder | null,
-  mesh: Pick<PeerMesh, 'localScreenStream' | 'localCameraStream' | 'remote'>,
+  remote: Record<PeerId, RemoteMedia>,
 ): { view: StageView | null; stream: MediaStream | null } {
+  const localScreen = useLocalCapture((s) => s.screen);
+  const localCamera = useLocalCapture((s) => s.camera);
   const selfId = usePresence((s) => s.selfId);
   const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const spotlightKind = usePresence((s) => s.spotlightKind);
   const peers = usePresence(selectMembers, sameMembers);
   const subscribedUserIds = useVideoSubscriptions();
 
-  const media = holder && !holder.self ? mesh.remote[holder.peerId] : undefined;
+  const media = holder && !holder.self ? remote[holder.peerId] : undefined;
   const view = stageView({
     spotlightHolderId,
     spotlightKind,
     selfId,
     peers,
     subscribedUserIds,
-    local: { screen: mesh.localScreenStream != null, camera: mesh.localCameraStream != null },
+    local: { screen: localScreen != null, camera: localCamera != null },
     holderMedia: { screen: media?.screenStream != null, cameraVideo: media?.cameraVideoId != null },
   });
 
   let stream: MediaStream | null = null;
   if (view?.show === 'stream') {
     stream = view.self
-      ? view.kind === 'screen' ? mesh.localScreenStream : mesh.localCameraStream
+      ? view.kind === 'screen' ? localScreen : localCamera
       : view.kind === 'screen' ? media?.screenStream ?? null : media?.cameraStream ?? null;
   }
   return { view, stream };
