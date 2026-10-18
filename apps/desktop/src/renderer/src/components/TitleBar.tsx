@@ -9,6 +9,7 @@ import { ContextMenu } from './ContextMenu';
 import { Logo } from './Logo';
 import { UnreadBadge } from './UnreadBadge';
 import { WindowControls } from './WindowControls';
+import { ROWS } from './settings/settingsRows';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { useSetting } from '../hooks/useSetting';
 
@@ -178,7 +179,7 @@ export function TitleBar({
           <button className="menu-item" onClick={pick(() => openModal({ kind: 'settings', tab: 'profile' }))}>
             <Settings size={14} />
             Settings
-            <span className="menu-item__shortcut">Ctrl+,</span>
+            <span className="menu-item__shortcut">{ROWS.shortcutSettings.shortcut}</span>
           </button>
           <hr className="ctx-menu__divider" />
           <button className="menu-item" onClick={pick(() => openModal({ kind: 'about', tab: 'about' }))}>

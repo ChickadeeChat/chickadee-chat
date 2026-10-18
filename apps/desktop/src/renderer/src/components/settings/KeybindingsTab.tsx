@@ -54,46 +54,22 @@ export function KeybindingsTab(): React.JSX.Element {
       </SettingsCard>
 
       <SettingsCard id="section-kb-builtin" wide>
-        <SettingsRow row={ROWS.shortcutChatSearch}>
-          <div className="keybind-row">
-            <span className="rebind rebind--readonly">Ctrl+F</span>
-          </div>
-        </SettingsRow>
-        <SettingsRow row={ROWS.shortcutClose}>
-          <div className="keybind-row">
-            <span className="rebind rebind--readonly">Escape</span>
-          </div>
-        </SettingsRow>
-        <SettingsRow row={ROWS.shortcutSendMessage}>
-          <div className="keybind-row">
-            <span className="rebind rebind--readonly">Enter</span>
-          </div>
-        </SettingsRow>
-        <SettingsRow row={ROWS.shortcutNewLine}>
-          <div className="keybind-row">
-            <span className="rebind rebind--readonly">Shift+Enter</span>
-          </div>
-        </SettingsRow>
-        <SettingsRow row={ROWS.shortcutMention}>
-          <div className="keybind-row">
-            <span className="rebind rebind--readonly">Tab / Enter</span>
-          </div>
-        </SettingsRow>
-        <SettingsRow row={ROWS.shortcutFocusChat}>
-          <div className="keybind-row">
-            <span className="rebind rebind--readonly">/</span>
-          </div>
-        </SettingsRow>
-        <SettingsRow row={ROWS.shortcutSettings}>
-          <div className="keybind-row">
-            <span className="rebind rebind--readonly">Ctrl+,</span>
-          </div>
-        </SettingsRow>
-        <SettingsRow row={ROWS.shortcutFillScreen}>
-          <div className="keybind-row">
-            <span className="rebind rebind--readonly">F / F11</span>
-          </div>
-        </SettingsRow>
+        {[
+          ROWS.shortcutSettings,
+          ROWS.shortcutFocusChat,
+          ROWS.shortcutChatSearch,
+          ROWS.shortcutSendMessage,
+          ROWS.shortcutNewLine,
+          ROWS.shortcutMention,
+          ROWS.shortcutFillScreen,
+          ROWS.shortcutClose,
+        ].map((row) => (
+          <SettingsRow key={row.id} row={row}>
+            <div className="keybind-row">
+              <span className="rebind rebind--readonly">{row.shortcut}</span>
+            </div>
+          </SettingsRow>
+        ))}
       </SettingsCard>
     </>
   );

@@ -132,6 +132,8 @@ export interface SettingsRowDef {
   hint?: string;
   /** Search-only words: a name the row used to go by, slang, the parts of a composite control. */
   keywords?: readonly string[];
+  /** The fixed key a built-in shortcut row shows read-only. */
+  shortcut?: string;
   /** Settings the row changes besides the one its id names. */
   keys?: readonly SettingKey[];
 }
@@ -276,14 +278,14 @@ export const ROWS = declareRows({
   soundboardStopKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Stop All Sounds Key', hint: 'Stop every soundboard sound playing in the room, for everyone.', keywords: ['soundboard', 'stop', 'silence', 'panic', 'keybind', 'hotkey', 'bind'] },
   soundboardMuteKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Mute Soundboard Key', hint: 'Mute or unmute soundboard sounds on this device only.', keywords: ['soundboard', 'mute', 'unmute', 'silence', 'keybind', 'hotkey', 'bind'] },
   soundboardHotkeysGlobal: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Trigger while other apps are focused', hint: 'Allow soundboard hotkeys to trigger while other apps are focused.', keywords: ['global', 'background', 'trigger keys', 'soundboard'] },
-  shortcutChatSearch: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Chat search', hint: 'Toggle search in the chat panel.', keywords: ['ctrl+f', 'find'] },
-  shortcutClose: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Close or cancel', hint: 'Close an open modal, menu, or lightbox, or exit fill-screen.', keywords: ['escape', 'esc'] },
-  shortcutSendMessage: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Send chat message', hint: 'Send the typed message in chat.', keywords: ['enter'] },
-  shortcutNewLine: { tab: 'keybindings', section: 'section-kb-builtin', label: 'New line in chat', hint: 'Insert a line break without sending.', keywords: ['shift+enter'] },
-  shortcutMention: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Mention autocomplete', hint: 'Navigate and select user mentions in chat.', keywords: ['tab', '@'] },
-  shortcutFocusChat: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Focus chat input', hint: 'Focus the chat composer and open chat panel.', keywords: ['/', 'slash'] },
-  shortcutSettings: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Open or close Settings', hint: 'Open or close the settings modal.', keywords: ['ctrl+,'] },
-  shortcutFillScreen: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Toggle fill-screen', hint: 'Toggle fill-screen when watching a stream.', keywords: ['f11', 'fullscreen', 'full screen'] },
+  shortcutChatSearch: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Chat search', hint: 'Toggle search in the chat panel.', shortcut: 'Ctrl+F', keywords: ['find'] },
+  shortcutClose: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Close or cancel', hint: 'Close an open modal, menu, or lightbox, or exit fill-screen.', shortcut: 'Escape', keywords: ['esc'] },
+  shortcutSendMessage: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Send chat message', hint: 'Send the typed message in chat.', shortcut: 'Enter' },
+  shortcutNewLine: { tab: 'keybindings', section: 'section-kb-builtin', label: 'New line in chat', hint: 'Insert a line break without sending.', shortcut: 'Shift+Enter' },
+  shortcutMention: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Chat picker', hint: 'Tab steps through the commands, names or emoji offered while typing; Enter picks.', shortcut: 'Tab / Enter', keywords: ['@', 'mention autocomplete', 'emoji', 'command'] },
+  shortcutFocusChat: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Focus chat input', hint: 'Focus the chat composer and open chat panel.', shortcut: '/', keywords: ['slash'] },
+  shortcutSettings: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Open or close Settings', hint: 'Open or close the settings modal.', shortcut: 'Ctrl+,' },
+  shortcutFillScreen: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Toggle fill-screen', hint: 'Toggle fill-screen when watching a stream.', shortcut: 'F / F11', keywords: ['fullscreen', 'full screen'] },
 
   theme: { tab: 'ui', section: 'section-ui-appearance', label: 'Theme', hint: 'Application color theme.', keywords: ['theme', 'color', 'light', 'dark', 'blaze', 'orange', 'midnight', 'appearance', 'colours'] },
   useSpaceUiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'Use Space’s UI Accent Color', hint: "Use the active Space's accent in the main window. Settings keeps your personal color.", keywords: ["use space's ui accent color", 'space accent', 'accent', 'color', 'colour', 'space color', 'ui accent', 'theme'] },
@@ -370,7 +372,7 @@ const ROW_LIST: [string, SettingsRowDef][] = Object.entries(ROWS);
 const TAB_SECTIONS = Object.entries(SECTIONS) as [TabId, readonly SectionDef[]][];
 
 const SEARCHABLE = [
-  ...ROW_LIST.map(([id, row]) => ({ id, label: row.label, tab: row.tab, sectionId: row.section, hint: row.hint, keywords: row.keywords })),
+  ...ROW_LIST.map(([id, row]) => ({ id, label: row.label, tab: row.tab, sectionId: row.section, hint: row.hint, keywords: row.shortcut ? [...(row.keywords ?? []), row.shortcut] : row.keywords })),
   ...TAB_SECTIONS.flatMap(([tab, sections]) =>
     sections
       .filter((s) => s.keywords)

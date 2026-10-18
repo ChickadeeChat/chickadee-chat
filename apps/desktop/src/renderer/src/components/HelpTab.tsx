@@ -8,7 +8,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
       ['Invite friends', 'Click the Space banner and use the copy button, or right-click the banner → Copy Space Code.'],
       ['Make a room', 'Use the + beside Rooms. Every member can make one room; the Space Owner manages them all.'],
-      ['Find a setting', 'Open Settings from the logo menu in the title bar (or Ctrl+,) and type in its search box.'],
+      ['Find a setting', `Open Settings from the logo menu in the title bar (or ${ROWS.shortcutSettings.shortcut}) and type in its search box.`],
     ],
   },
   {
@@ -27,7 +27,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ['Share', 'Use the video button in the control bar. Its ▲ menu switches between Screen and Camera and sets resolution and frame rate.'],
       ['Game audio', 'Sharing a window sends only that app’s sound. Sharing a whole screen sends all system sound, so wear headphones.'],
       ['The stage', 'One stream at a time gets the big view. A screen share takes it; spotlight your camera from your own tile.'],
-      ['Watch', 'Video is opt-in: click Watch to start receiving it. F or F11 fills the screen, Escape exits.'],
+      ['Watch', `Video is opt-in: click Watch to start receiving it. ${ROWS.shortcutFillScreen.shortcut} fills the screen, ${ROWS.shortcutClose.shortcut} exits.`],
     ],
   },
   {
@@ -35,7 +35,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     items: [
       ['Space and room chat', 'Space chat reaches the whole Space, room chat only your room. Toggle the panel from the title bar.'],
       ['Images', 'Paste an image, drop it on the chat, or use the + button by the message box.'],
-      ['Replies and mentions', 'Hover a message to reply to it; type @ to mention someone. Ctrl+F searches the chat.'],
+      ['Replies and mentions', `Hover a message to reply to it; type @ to mention someone. ${ROWS.shortcutChatSearch.shortcut} searches the chat.`],
       ['Whispers', 'Message one or a few people privately: click or right-click someone in Users, use + → Whisper to, open the Whispers tab, or type /w to pick someone (on the Room tab, someone in your room). /r answers the last whisper. Messages and whispers are end-to-end encrypted, so the server relaying them can’t read them; reactions, names, statuses and who talks to whom are not encrypted.'],
       ['Reactions', 'The React button in the control bar floats an emoji over your tile.'],
       ['Read aloud', 'Have messages spoken in Settings → Chat → Text-to-Speech.'],
@@ -80,15 +80,15 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
   },
 ];
 
-const SHORTCUTS: [keys: string, label: string][] = [
-  ['Ctrl+,', ROWS.shortcutSettings.label],
-  ['/', ROWS.shortcutFocusChat.label],
-  ['Ctrl+F', ROWS.shortcutChatSearch.label],
-  ['Enter', ROWS.shortcutSendMessage.label],
-  ['Shift+Enter', ROWS.shortcutNewLine.label],
-  ['Tab / Enter', ROWS.shortcutMention.label],
-  ['F / F11', ROWS.shortcutFillScreen.label],
-  ['Escape', ROWS.shortcutClose.label],
+const SHORTCUTS = [
+  ROWS.shortcutSettings,
+  ROWS.shortcutFocusChat,
+  ROWS.shortcutChatSearch,
+  ROWS.shortcutSendMessage,
+  ROWS.shortcutNewLine,
+  ROWS.shortcutMention,
+  ROWS.shortcutFillScreen,
+  ROWS.shortcutClose,
 ];
 
 export function HelpTab(): React.JSX.Element {
@@ -108,12 +108,12 @@ export function HelpTab(): React.JSX.Element {
       ))}
       <SettingsCard title="Shortcuts" wide>
         <dl className="help-shortcuts">
-          {SHORTCUTS.map(([keys, label]) => (
-            <div key={keys}>
+          {SHORTCUTS.map((row) => (
+            <div key={row.id}>
               <dt>
-                <kbd className="kbd">{keys}</kbd>
+                <kbd className="kbd">{row.shortcut}</kbd>
               </dt>
-              <dd>{label}</dd>
+              <dd>{row.label}</dd>
             </div>
           ))}
         </dl>

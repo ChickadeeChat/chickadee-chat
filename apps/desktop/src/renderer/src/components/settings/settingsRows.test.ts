@@ -42,6 +42,14 @@ describe('getSearchResults', () => {
   it('caps the result list at 6', () => {
     expect(getSearchResults('e').length).toBeLessThanOrEqual(6);
   });
+
+  it('finds a built-in shortcut by its key text and the picker by its old name', () => {
+    const finds = (query: string, id: string): boolean => getSearchResults(query).some((r) => r.id === id);
+    expect(finds('ctrl+f', 'shortcutChatSearch')).toBe(true);
+    expect(finds('ctrl+,', 'shortcutSettings')).toBe(true);
+    expect(finds('f11', 'shortcutFillScreen')).toBe(true);
+    expect(finds('mention', 'shortcutMention')).toBe(true);
+  });
 });
 
 // Asserts where a query lands, never what the result is called: labels may
