@@ -1,5 +1,7 @@
 import type { PresenceStatus } from '@chickadee/shared';
+import { UserPen } from 'lucide-react';
 import { useSetting } from '../../hooks/useSetting';
+import { openModal } from '../../lib/modals';
 import { ChevronMenu } from '../ChevronMenu';
 import { CustomStatusEditor } from '../CustomStatusEditor';
 
@@ -13,10 +15,12 @@ const STATUS_OPTIONS: { value: PresenceStatus; label: string; hint?: string }[] 
 interface SelfStatusMenuProps {
   anchorRect: DOMRect;
   onClose: () => void;
+  /** Opened from the status line itself: the cursor goes straight into the field. */
+  focusStatus?: boolean;
 }
 
 /**
- * The sidebar avatar popover: presence dot plus the custom-status editor.
+ * The control bar's profile popover: presence dots, the custom-status editor and Edit profile.
  *
  * Built on the shared `ChevronMenu` rather than the hand-positioned dropdown it
  * replaced: that one hardcoded `bottom: 50px; left: 12px` against the sidebar
@@ -25,6 +29,7 @@ interface SelfStatusMenuProps {
 export function SelfStatusMenu({
   anchorRect,
   onClose,
+  focusStatus,
 }: SelfStatusMenuProps): React.JSX.Element {
   const [selfStatus, onChangeStatus] = useSetting('status');
   return (
@@ -54,7 +59,21 @@ export function SelfStatusMenu({
       <hr className="self-status-menu__divider" />
 
       <div className="status-editor__label">Custom status</div>
-      <CustomStatusEditor />
+      <CustomStatusEditor autoFocus={focusStatus} />
+
+      <hr className="self-status-menu__divider" />
+
+      <button
+        type="button"
+        className="menu-item"
+        onClick={() => {
+          onClose();
+          openModal({ kind: 'settings', tab: 'profile' });
+        }}
+      >
+        <UserPen size={14} />
+        <span>Edit profile</span>
+      </button>
     </ChevronMenu>
   );
 }

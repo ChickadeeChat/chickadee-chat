@@ -1566,25 +1566,38 @@
   }
 }
 
-.control-bar__avatar-btn {
+.control-bar__profile-btn {
   background: none;
   border: none;
   padding: 0;
+  padding-inline-end: var(--s-2);
   margin: 0;
   display: flex;
   align-items: center;
+  gap: var(--s-2);
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
   position: relative;
   cursor: pointer;
-  flex-shrink: 0;
   border-radius: var(--r-1);
+}
+
+.control-bar__profile-btn:hover {
+  background: var(--veil-1);
+}
+
+.control-bar__profile-btn .avatar {
+  border-radius: var(--r-1);
+}
+
+.control-bar__profile-btn .friend-row__avatar-wrap {
   transition: transform var(--dur-1) var(--ease);
 }
 
-.control-bar__avatar-btn .avatar {
-  border-radius: var(--r-1);
-}
-
-.control-bar__avatar-btn:active {
+.control-bar__profile-btn:active .friend-row__avatar-wrap {
   transform: scale(0.95);
 }
 
@@ -1609,7 +1622,7 @@
 }
 
 /* ── Custom status editor ─────────────────────────────────── */
-/* One component, two hosts: the sidebar avatar popover and Settings → My
+/* One component, two hosts: the control bar's profile popover and Settings → My
    profile. It fills whichever container it sits in. */
 .status-editor {
   display: flex;
@@ -3232,6 +3245,10 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
    avatar alone. In a room the bar still spans the stage, so the name stays. */
 :is(.app--compact, .app--lobby).app--rail .control-bar__meta {
   display: none;
+}
+
+:is(.app--compact, .app--lobby).app--rail .control-bar__profile-btn {
+  padding: 0;
 }
 
 :is(.app--compact, .app--lobby).app--rail .control-bar {

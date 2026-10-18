@@ -171,6 +171,22 @@ describe('ControlBar', () => {
     expect(container.querySelector('.control-bar__status')?.textContent).toBe('ranked');
   });
 
+  it('opens the status menu from the name, focuses the field from the status line, and edits the profile', () => {
+    writeSettings({ customStatusText: 'ranked' });
+    const { container } = render(<ControlBar {...baseProps} />);
+
+    fireEvent.click(container.querySelector('.control-bar__name-text')!);
+    expect(screen.getByRole('textbox', { name: 'Custom status' })).not.toBe(document.activeElement);
+    fireEvent.click(container.querySelector('.control-bar__name-text')!);
+    expect(screen.queryByRole('textbox', { name: 'Custom status' })).toBeNull();
+
+    fireEvent.click(container.querySelector('.control-bar__status-text')!);
+    expect(screen.getByRole('textbox', { name: 'Custom status' })).toBe(document.activeElement);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }));
+    expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'profile' });
+    expect(screen.queryByRole('textbox', { name: 'Custom status' })).toBeNull();
+  });
   it('toggles mic and deafen, opens the audio menus from the chevrons and right-click', () => {
     const onToggleMic = vi.fn();
     const onToggleDeafen = vi.fn();

@@ -6,7 +6,7 @@ import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
 export function NotificationsTab(): React.JSX.Element {
-  // Read only to say what DND is doing right now; it is set from the avatar popover.
+  // Read only to say what DND is doing right now; it is set from the profile popover.
   const [status] = useSetting('status');
   const dnd = status === 'dnd';
 

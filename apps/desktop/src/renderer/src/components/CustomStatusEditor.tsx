@@ -21,7 +21,7 @@ function clampStatusText(val: string): string {
 }
 
 /**
- * The one custom-status editor, shared by the sidebar avatar popover and
+ * The one custom-status editor, shared by the control bar's profile popover and
  * Settings → My profile. One value, two entry points: the same shape the app
  * already uses for `customSignalingUrl`, and what keeps the two from drifting.
  */
@@ -33,7 +33,8 @@ interface StatusEditorParts {
 /** `children` lays the parts out itself (Settings spreads them across its profile card); without it they stack. */
 export function CustomStatusEditor({
   children,
-}: { children?: (parts: StatusEditorParts) => React.ReactNode } = {}): React.JSX.Element {
+  autoFocus,
+}: { children?: (parts: StatusEditorParts) => React.ReactNode; autoFocus?: boolean } = {}): React.JSX.Element {
   const { customStatus: status, customStatusExpiresAt: expiresAt } = useOwnCustomStatus();
   const emoji = status?.emoji ?? '';
   const [expiry, setExpiry] = useState<ExpiryChoice>(() => nearestExpiryChoice(expiresAt, Date.now()));
@@ -74,6 +75,7 @@ export function CustomStatusEditor({
         {...draft.inputProps}
         placeholder="What's up?"
         aria-label="Custom status"
+        autoFocus={autoFocus}
       />
       {(status || draft.inputProps.value) && (
         <button

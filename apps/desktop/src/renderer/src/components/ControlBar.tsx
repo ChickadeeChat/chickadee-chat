@@ -96,14 +96,14 @@ function InputModeButton(props: Omit<Parameters<typeof ControlButton>[0], 'speak
   return <ControlButton {...props} speaking={transmitting} />;
 }
 
-/** Avatar (opens the status menu) plus name, role, shared-folder mark and status line. */
+/** Avatar plus name, role, shared-folder mark and status line: one button opening the status menu. */
 function BarProfile({ online }: { online: boolean }): React.JSX.Element {
   // Who can browse this client's shared folder here; absent while nobody can.
   const sharingLabel = useShareHost(shareLabel);
   const { name, color, avatarUrl, status } = useSelfUser();
   const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
   const role = useRole(store.getUserId());
-  const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
+  const [menu, setMenu] = useState<{ anchor: DOMRect; focusStatus: boolean } | null>(null);
 
   const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
   // Only the local user sees the countdown: the deadline is a client-only
@@ -113,13 +113,15 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
   return (
     <div className="control-bar__profile">
       <button
-        className="control-bar__avatar-btn"
+        className="control-bar__profile-btn"
         onClick={(e) => {
           // Read the rect SYNCHRONOUSLY here, never inside the updater below:
           // React resets `currentTarget` to null once the handler returns, and
           // a functional updater runs after that, so reading it there throws.
-          const rect = e.currentTarget.getBoundingClientRect();
-          setMenuAnchor((prev) => (prev ? null : rect));
+          // Anchored on the avatar: the button can span half the bar.
+          const anchor = e.currentTarget.firstElementChild!.getBoundingClientRect();
+          const focusStatus = (e.target as Element).closest('.control-bar__status') !== null;
+          setMenu((prev) => (prev ? null : { anchor, focusStatus }));
         }}
         aria-label="Change status"
         title={statusLine ? `${name || 'You'}\n${statusLine}` : name || 'You'}
@@ -130,25 +132,27 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
           color={color}
           status={online ? status : 'offline'}
         />
-      </button>
-      <div className="control-bar__meta" style={{ '--user-accent': color } as React.CSSProperties}>
-        <div className="control-bar__name" title={name || 'You'}>
-          <span className="control-bar__name-text">{name || 'You'}</span>
-          {role && <RoleStar role={role} />}
-          {sharingLabel && (
-            <span className="control-bar__sharing" title={sharingLabel} role="img" aria-label={sharingLabel}>
-              <FolderOpen size={12} />
+        <span className="control-bar__meta" style={{ '--user-accent': color } as React.CSSProperties}>
+          <span className="control-bar__name">
+            <span className="control-bar__name-text">{name || 'You'}</span>
+            {role && <RoleStar role={role} />}
+            {sharingLabel && (
+              <span className="control-bar__sharing" title={sharingLabel} role="img" aria-label={sharingLabel}>
+                <FolderOpen size={12} />
+              </span>
+            )}
+          </span>
+          {statusLine && (
+            <span className="control-bar__status">
+              <span className="control-bar__status-text">{statusLine}</span>
+              {countdown && <span className="control-bar__status-expiry">{countdown}</span>}
             </span>
           )}
-        </div>
-        {statusLine && (
-          <div className="control-bar__status" title={statusLine}>
-            <span className="control-bar__status-text">{statusLine}</span>
-            {countdown && <span className="control-bar__status-expiry">{countdown}</span>}
-          </div>
-        )}
-      </div>
-      {menuAnchor && <SelfStatusMenu anchorRect={menuAnchor} onClose={() => setMenuAnchor(null)} />}
+        </span>
+      </button>
+      {menu && (
+        <SelfStatusMenu anchorRect={menu.anchor} focusStatus={menu.focusStatus} onClose={() => setMenu(null)} />
+      )}
     </div>
   );
 }
