@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Mouth, X } from 'lucide-react';
+import { Check, MessageCircle, X } from 'lucide-react';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { addRecipient, cannotAdd } from '../../lib/whisper';
 import { ChatStrip } from './ChatStrip';
@@ -25,7 +25,7 @@ export function WhisperToRow({ to, candidates, onChange }: WhisperToProps): Reac
   return (
     <ChatStrip
       className="whisper-to"
-      icon={<Mouth aria-hidden="true" />}
+      icon={<MessageCircle aria-hidden="true" />}
       label="Whispering to"
       scroll
       contentKey={to.join()}

@@ -6,53 +6,13 @@ import { togglePanel } from '../lib/panelLayout';
 import { useSoundboardSilenced } from '../lib/soundboardPlayer';
 import { openModal } from '../lib/modals';
 import { ContextMenu } from './ContextMenu';
+import { BeamedNote, BeamedNoteOff } from './featureIcons';
 import { Logo } from './Logo';
 import { UnreadBadge } from './UnreadBadge';
 import { WindowControls } from './WindowControls';
 import { ROWS } from './settings/settingsRows';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { useSetting } from '../hooks/useSetting';
-
-/** A horizontal, non-slanted beamed sixteenth note icon. Avoids diagonal
- *  subpixel aliasing at small sizes (18px) on the title bar. */
-function BeamedSixteenthNote({
-  size = 18,
-  className,
-  children,
-}: {
-  size?: number;
-  className?: string;
-  children?: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M9 18V4h12v14" />
-      <path d="M9 8h12" />
-      <circle cx="6" cy="18" r="3" />
-      <circle cx="18" cy="18" r="3" />
-      {children}
-    </svg>
-  );
-}
-
-function BeamedSixteenthNoteOff(props: { size?: number; className?: string }): React.JSX.Element {
-  return (
-    <BeamedSixteenthNote {...props}>
-      <path d="m2 2 20 20" />
-    </BeamedSixteenthNote>
-  );
-}
 
 interface TitleBarProps {
   chatUnreadCount: number;
@@ -126,7 +86,7 @@ export function TitleBar({
     soundboardButtonEnabled &&
     panelToggle(
       'soundboard',
-      soundboardSilenced ? BeamedSixteenthNoteOff : BeamedSixteenthNote,
+      soundboardSilenced ? BeamedNoteOff : BeamedNote,
       PANEL_LABEL.soundboard,
       soundboardState,
       () => togglePanel('soundboard'),

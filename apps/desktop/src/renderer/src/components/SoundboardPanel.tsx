@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, Music } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { groupShareState } from '@chickadee/shared';
 import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
 import { useSoundboardBindings } from '../hooks/useSoundboardBindings';
@@ -22,7 +22,7 @@ import { SoundboardBar } from './soundboard/SoundboardBar';
 import { SidePanel } from './SidePanel';
 import { PanelHead } from './PanelHead';
 import { PanelSearch } from './PanelSearch';
-import { MusicOff } from './MusicOff';
+import { BeamedNote, BeamedNoteOff } from './featureIcons';
 import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
 import { useSoundboardRests } from '../hooks/useSoundboardRests';
@@ -260,7 +260,7 @@ export function SoundboardPanel({
                       title={muted ? `Unmute ${section.label}'s sounds` : `Mute ${section.label}'s sounds`}
                       aria-pressed={muted}
                     >
-                      {muted ? <MusicOff size={13} /> : <Music size={13} />}
+                      {muted ? <BeamedNoteOff size={13} /> : <BeamedNote size={13} />}
                     </button>
                   )}
                   {hideKey !== undefined && (

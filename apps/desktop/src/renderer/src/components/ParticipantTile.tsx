@@ -8,7 +8,7 @@ import { withAlpha } from '../lib/userColors';
 import { formatStatusLine } from '../lib/customStatus';
 import { Avatar } from './Avatar';
 import { RoleStar } from './RoleStar';
-import { MusicOff } from './MusicOff';
+import { BeamedNoteOff } from './featureIcons';
 import { contextMenuAnchor } from './ContextMenu';
 
 export interface ParticipantTileProps {
@@ -266,7 +266,7 @@ function ParticipantTileImpl({
         {role && <RoleStar role={role} />}
         {muted && showVideo && <MicOff size={14} className="tile__badge-mute" />}
         {deafened && showVideo && <HeadphoneOff size={14} className="tile__badge-mute" />}
-        {soundboardMuted && <MusicOff size={14} className="tile__badge-mute" />}
+        {soundboardMuted && <BeamedNoteOff size={14} className="tile__badge-mute" />}
       </div>
 
       {statusLine && (

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, ImagePlus, Mouth } from 'lucide-react';
+import { ChevronRight, ImagePlus, MessageCircle } from 'lucide-react';
 import { ChevronMenu } from '../ChevronMenu';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import { WhisperPeople } from './WhisperToRow';
@@ -55,7 +55,7 @@ export function ComposerPlusMenu({ anchorRect, onClose, onAttach, whisper }: Com
             aria-expanded={subOpen}
             onClick={() => setSubOpen((open) => !open)}
           >
-            <Mouth size={14} />
+            <MessageCircle size={14} />
             Whisper to
             <ChevronRight size={14} className="plus-menu__chevron" />
           </button>

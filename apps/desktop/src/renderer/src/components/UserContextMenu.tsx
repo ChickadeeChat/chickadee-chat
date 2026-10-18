@@ -1,4 +1,4 @@
-import { Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, MessageSquare, Music, UserX, Volume2, VolumeX } from 'lucide-react';
+import { Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, UserX, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
@@ -8,7 +8,7 @@ import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import { toggleLocalSoundboardMute, trustedSenders, trustedViewers } from '../lib/personLists';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
-import { MusicOff } from './MusicOff';
+import { BeamedNote, BeamedNoteOff } from './featureIcons';
 
 export interface UserMenuTarget {
   userId: string;
@@ -89,7 +89,7 @@ export function UserContextMenu({
               onClose();
             }}
           >
-            <MessageSquare size={14} />
+            <MessageCircle size={14} />
             Whisper to {menu.name}
           </button>
         )}
@@ -111,7 +111,7 @@ export function UserContextMenu({
             title={`Their soundboard only. ${menu.name}'s voice is unaffected.`}
             onClick={() => toggleLocalSoundboardMute(menu.userId)}
           >
-            {sbMuted ? <MusicOff size={14} /> : <Music size={14} />}
+            {sbMuted ? <BeamedNoteOff size={14} /> : <BeamedNote size={14} />}
             {sbMuted ? 'Unmute soundboard' : 'Mute soundboard'}
           </button>
         )}
@@ -122,7 +122,7 @@ export function UserContextMenu({
             title={`Silences ${menu.name}'s soundboard for everyone in this room until it empties.`}
             onClick={() => onToggleModMute(menu.userId, !modMuted)}
           >
-            {modMuted ? <MusicOff size={14} /> : <Music size={14} />}
+            {modMuted ? <BeamedNoteOff size={14} /> : <BeamedNote size={14} />}
             {modMuted ? 'Unmute soundboard for room' : 'Mute soundboard for room'}
           </button>
         )}

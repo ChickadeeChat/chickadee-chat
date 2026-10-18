@@ -1,6 +1,6 @@
 import { Fragment, memo } from 'react';
 import type { TimeFormat } from '@chickadee/shared';
-import { Copy, CornerUpLeft, ImageOff, ImageIcon, Mouth, Trash2 } from 'lucide-react';
+import { Copy, CornerUpLeft, ImageOff, ImageIcon, MessageCircle, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { Avatar } from '../Avatar';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
@@ -148,7 +148,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           {role && <RoleStar role={role} />}
           {preview && (
             <span className="chat-msg__whisper-tag" title={whisperTitle}>
-              <Mouth aria-hidden="true" />
+              <MessageCircle aria-hidden="true" />
               <span className="chat-msg__whisper-to">{whisperTag}</span>
             </span>
           )}

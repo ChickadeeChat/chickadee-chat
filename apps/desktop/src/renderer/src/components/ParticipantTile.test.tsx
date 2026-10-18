@@ -95,7 +95,7 @@ describe('the voice-mute button', () => {
 });
 
 describe('the soundboard mute badge', () => {
-  it('shows a MusicOff icon in the name badge', () => {
+  it('shows a slashed beamed-note icon in the name badge', () => {
     const { container } = render(<ParticipantTile {...SELF} isSelf={false} soundboardMuted />);
     expect(container.querySelector('.tile__badge .tile__badge-mute')).not.toBeNull();
   });

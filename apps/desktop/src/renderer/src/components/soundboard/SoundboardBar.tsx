@@ -1,4 +1,5 @@
-import { Square, Volume2, VolumeX } from 'lucide-react';
+import { Square } from 'lucide-react';
+import { BeamedNote, BeamedNoteOff } from '../featureIcons';
 import { useSetting } from '../../hooks/useSetting';
 import { toggleLocalSoundboardMute, useSoundboardSilenced } from '../../lib/soundboardPlayer';
 import { SettingsSlider } from '../SettingsSlider';
@@ -29,7 +30,7 @@ export function SoundboardBar({ onStop, stopRefusal }: SoundboardBarProps): Reac
         title={muteTitle}
         aria-label={muteTitle}
       >
-        {showMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        {showMuted ? <BeamedNoteOff size={16} /> : <BeamedNote size={16} />}
       </button>
       <div className="soundboard-bar__volume" title={`Soundboard volume: ${Math.round(volume * 100)}%`}>
         <SettingsSlider
