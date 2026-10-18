@@ -18,6 +18,7 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
     return p ? { shown: appearsOnline(p, currentRoomId), roomId: p.roomId, whispersOff: !!p.peer.whispersOff } : null;
   }, sameFields);
   const [chatEnabled] = useSetting('chatEnabled');
+  const [whispersEnabled] = useSetting('whispersEnabled');
   const [incomingFiles] = useSetting('incomingFiles');
   const [sharing] = useSetting('sharedFolderEnabled');
   const reachVersion = useWhisperReachVersion();
@@ -32,12 +33,12 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
         isOwner,
         isModerator,
         targetIsOwner: ownerId === userId,
-        whisperable: chatEnabled && whisperReach(userId).reachable,
+        whisperable: chatEnabled && whispersEnabled && whisperReach(userId).reachable,
         browsable,
         acceptsFiles: incomingFiles !== 'nobody',
         sharing,
       }),
-    // `reachVersion` and `entry.whispersOff` are not read below: `whisperReach` reads the verdicts the one versions and the Chat-off flip the other, which moves no verdict.
-    [self, entry?.shown, entry?.roomId, currentRoomId, isOwner, isModerator, ownerId, userId, chatEnabled, browsable, incomingFiles, sharing, reachVersion, entry?.whispersOff],
+    // `reachVersion` and `entry.whispersOff` are not read below: `whisperReach` reads the verdicts the one versions and the whispers-off flip the other, which moves no verdict.
+    [self, entry?.shown, entry?.roomId, currentRoomId, isOwner, isModerator, ownerId, userId, chatEnabled, whispersEnabled, browsable, incomingFiles, sharing, reachVersion, entry?.whispersOff],
   );
 }

@@ -19,7 +19,7 @@ interface ComposerInput {
 
 const WHY: Record<WhisperUnreachable, (name: string) => string> = {
   Offline: (name) => `${name} is offline`,
-  'Chat is off': (name) => `${name} has chat off`,
+  'Whispers are off': (name) => `${name} has whispers off`,
   'Needs the current invite code': (name) => `${name} needs the current invite code`,
   // Past the key check we hold one, so this cannot occur.
   'You need the current invite code': (name) => `${name} needs the current invite code`,

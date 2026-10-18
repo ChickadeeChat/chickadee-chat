@@ -26,6 +26,7 @@ export function ChatTab({
   const [chatFontSize] = useSetting('chatFontSize');
   const [chatHistoryPersist] = useSetting('chatHistoryPersist');
   const [chatTtsEnabled] = useSetting('chatTtsEnabled');
+  const [whispersEnabled] = useSetting('whispersEnabled');
   const [customEmojis, setCustomEmojis] = useSetting('customEmojis');
   const ttsOff = !chatEnabled || !chatTtsEnabled;
 
@@ -60,6 +61,18 @@ export function ChatTab({
         <ToggleRow
           row={ROWS.chatSpellCheck}
           disabled={!chatEnabled}
+        />
+      </SettingsCard>
+
+      <SettingsCard id="section-chat-whispers">
+        <ToggleRow
+          row={ROWS.whispersEnabled}
+          disabled={!chatEnabled}
+        />
+
+        <ToggleRow
+          row={ROWS.whisperPreviews}
+          disabled={!chatEnabled || !whispersEnabled}
         />
       </SettingsCard>
 

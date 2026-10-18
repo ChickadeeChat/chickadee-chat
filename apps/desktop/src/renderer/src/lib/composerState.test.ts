@@ -45,13 +45,13 @@ describe('composerState', () => {
 
     it('says why the one member cannot be reached', () => {
       expect(thread([{ ...ada, reason: 'Offline' }])).toEqual({ kind: 'off', placeholder: 'Ada is offline' });
-      expect(thread([{ ...ada, reason: 'Chat is off' }])).toEqual({ kind: 'off', placeholder: 'Ada has chat off' });
+      expect(thread([{ ...ada, reason: 'Whispers are off' }])).toEqual({ kind: 'off', placeholder: 'Ada has whispers off' });
       expect(thread([{ ...ada, reason: 'Needs the current invite code' }])).toEqual({ kind: 'off', placeholder: 'Ada needs the current invite code' });
       expect(thread([{ ...ada, reason: 'You need the current invite code' }])).toEqual({ kind: 'off', placeholder: 'Ada needs the current invite code' });
     });
 
     it('does not name a reason when several members are all out of reach', () => {
-      expect(thread([{ ...ada, reason: 'Offline' }, { ...bo, reason: 'Chat is off' }])).toEqual({ kind: 'off', placeholder: 'Nobody here can be reached' });
+      expect(thread([{ ...ada, reason: 'Offline' }, { ...bo, reason: 'Whispers are off' }])).toEqual({ kind: 'off', placeholder: 'Nobody here can be reached' });
     });
 
     it("ignores the room's and the Space's switches", () => {

@@ -47,7 +47,8 @@ interface ChatTargetInput {
   roomId: string | null;
   sendChat: (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => void;
   sendWhisper: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
-  whisper: { to: string[]; setTo: (ids: string[]) => void; candidates: WhisperCandidate[]; lastMembers: string[] };
+  /** Absent while our own whispers are off. */
+  whisper?: { to: string[]; setTo: (ids: string[]) => void; candidates: WhisperCandidate[]; lastMembers: string[] };
   soundboard?: ComposerSoundboard;
   react?: (emoji: string) => void;
   clearLog: (logKey: string) => void;
@@ -76,7 +77,7 @@ export function chatTarget(input: ChatTargetInput): ChatTarget | null {
       opts?.to && opts.to.length > 0
         ? input.sendWhisper(opts.to, text, opts.replyTo, opts.image)
         : input.sendChat(channel, text, opts?.replyTo, opts?.image),
-    whisper: { ...input.whisper, roomOnly: channel === 'room' },
+    whisper: input.whisper && { ...input.whisper, roomOnly: channel === 'room' },
     soundboard: input.soundboard,
     react: input.react,
   };

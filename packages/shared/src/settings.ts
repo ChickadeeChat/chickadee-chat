@@ -311,6 +311,10 @@ export interface PersistedSettings {
   chatImageDownload: 'auto' | 'manual' | 'off';
   /** Off also erases what is already stored. */
   chatHistoryPersist: boolean;
+  /** ANDed with `chatEnabled`: off drops inbound whispers and publishes `whispersOff`, leaving Space and room chat alone. */
+  whispersEnabled: boolean;
+  /** Off gives a whisper no `shownIn`, so it shows only in the Whispers tab. */
+  whisperPreviews: boolean;
   /** `${spaceId}\0${threadKey}` -> this device's own mute and nickname for a whisper thread. */
   /** `closedAt`: the thread's last message time when closed; the list hides it until a later one. */
   whisperThreadPrefs: Record<string, { muted?: boolean; name?: string; closedAt?: number }>;
@@ -576,6 +580,8 @@ export function defaultSettings(): PersistedSettings {
     chatShowAvatars: true,
     chatImageDownload: 'auto',
     chatHistoryPersist: true,
+    whispersEnabled: true,
+    whisperPreviews: true,
     whisperThreadPrefs: {},
     chatSpellCheck: false,
     sidebarWidthScale: 1.0,
@@ -765,6 +771,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatShowAvatars: 'reset',
   chatImageDownload: 'reset',
   chatHistoryPersist: 'reset',
+  whispersEnabled: 'reset',
+  whisperPreviews: 'reset',
   // Per-thread choices, like soundboardMutedUsers: a reset must not un-mute a thread.
   whisperThreadPrefs: 'preserve',
   chatSpellCheck: 'reset',
@@ -957,6 +965,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatShowAvatars: 'export',
   chatImageDownload: 'export',
   chatHistoryPersist: 'export',
+  whispersEnabled: 'export',
+  whisperPreviews: 'export',
   // Keyed to thread logs, which never leave this machine.
   whisperThreadPrefs: 'skip',
   chatSpellCheck: 'export',

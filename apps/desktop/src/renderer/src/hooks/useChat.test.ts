@@ -157,6 +157,8 @@ beforeEach(() => {
     reactionsEnabled: true,
     chatVisible: false,
     chatHistoryPersist: true,
+    whispersEnabled: true,
+    whisperPreviews: true,
     badgeNotificationsEnabled: true,
     activeSpaceId: SPACE,
     spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }],
@@ -672,6 +674,28 @@ describe('chat: whispers', () => {
     await whisper();
     expect(result.current.whispers.threads).toEqual([]);
     expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: true, key: '' });
+  });
+
+  it('drops whispers with only whispers off, keeps chat, and leaves the Whispers tab', async () => {
+    writeSetting('whispersEnabled', false);
+    const { result } = mount();
+    act(() => result.current.setChannel('whispers'));
+    await whisper();
+    expect(result.current.whispers.threads).toEqual([]);
+    expect(result.current.channel).toBe('room');
+    expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: true, key: '' });
+    act(() => result.current.sendChat('room', 'still here'));
+    expect(result.current.room.messages.map((m) => m.text)).toEqual(['still here']);
+  });
+
+  it('keeps a whisper out of the room log, and counted, with previews off', async () => {
+    writeSetting('whisperPreviews', false);
+    writeSetting('chatVisible', true);
+    const { result } = mount();
+    await whisper();
+    expect(result.current.room.messages).toEqual([]);
+    expect(result.current.whispers.threads[0]!.messages[0]!.shownIn).toBeUndefined();
+    expect(result.current.whispers.unread).toBe(1);
   });
 
   it('publishes its whisper key once the Space key has MAC\'d it, and none without a Space key', async () => {

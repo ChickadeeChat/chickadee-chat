@@ -44,6 +44,7 @@ export function ChatPanelHost({
   const currentRoomId = useCurrentRoom();
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
+  const [whispersEnabled] = useSetting('whispersEnabled');
   const userId = store.getUserId();
   const space = spaces.find((s) => s.id === spaceId);
   const room = space?.rooms.find((r) => r.id === currentRoomId) ?? null;
@@ -145,7 +146,9 @@ export function ChatPanelHost({
     roomId: currentRoomId,
     sendChat: chat.sendChat,
     sendWhisper: chat.whispers.send,
-    whisper: { to: chat.whispers.to, setTo: chat.whispers.setTo, candidates: whisperCandidates, lastMembers: lastWhisperMembers },
+    whisper: whispersEnabled
+      ? { to: chat.whispers.to, setTo: chat.whispers.setTo, candidates: whisperCandidates, lastMembers: lastWhisperMembers }
+      : undefined,
     soundboard: composerSoundboard,
     react: canReact ? chat.react : undefined,
     clearLog: chat.clearLog,
@@ -201,7 +204,9 @@ export function ChatPanelHost({
         ...(room
           ? [{ value: 'room' as const, label: room.label, unread: chat.room.unread > 0 }]
           : []),
-        { value: 'whispers' as const, label: 'Whispers', unread: false, count: chat.whispers.unread },
+        ...(whispersEnabled
+          ? [{ value: 'whispers' as const, label: 'Whispers', unread: false, count: chat.whispers.unread }]
+          : []),
       ]}
       channel={chat.channel}
       onChannel={chat.setChannel}

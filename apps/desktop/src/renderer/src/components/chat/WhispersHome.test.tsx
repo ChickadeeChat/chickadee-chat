@@ -176,7 +176,7 @@ describe('WhispersHome picker', () => {
     person('u-ada', 'Ada'),
     person('u-bo', 'Bo'),
     person('u-off', 'Off', { inRoom: false, reachable: false, unreachableReason: 'Offline' }),
-    person('u-mute', 'Mute', { inRoom: false, reachable: false, unreachableReason: 'Chat is off' }),
+    person('u-mute', 'Mute', { inRoom: false, reachable: false, unreachableReason: 'Whispers are off' }),
   ];
   const open = (threads: WhisperThread[] = [], candidates = crowd) => {
     render(home(threads, candidates));
@@ -188,7 +188,7 @@ describe('WhispersHome picker', () => {
     open();
     expect(tile('Off').disabled).toBe(true);
     expect(tile('Off').title).toBe('Offline');
-    expect(tile('Mute').title).toBe('Chat is off');
+    expect(tile('Mute').title).toBe('Whispers are off');
     expect(tile('Ada').disabled).toBe(false);
   });
 

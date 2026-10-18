@@ -104,7 +104,7 @@ export function sendLine(scope: Scope, mid: string, body: ChatBody, send: (box: 
 }
 
 /**
- * Publishes our whisper key on the `whisper-state` mirror: peers read Chat off, or no key, as
+ * Publishes our whisper key on the `whisper-state` mirror: peers read whispers off, or no key, as
  * "cannot be whispered". The key is MAC'd under the Space key, so it waits for it, and a
  * settings write that leaves the active Space's (id, key) alone republishes nothing.
  */
@@ -172,7 +172,7 @@ export function receiveWhisper(msg: Whisper, deliver: (body: ChatBody) => void):
 // thread until that session ends, and a new session id closes it without any expiry.
 const revealed = new Set<string>();
 
-export type WhisperUnreachable = 'Offline' | 'Chat is off' | 'You need the current invite code' | 'Needs the current invite code';
+export type WhisperUnreachable = 'Offline' | 'Whispers are off' | 'You need the current invite code' | 'Needs the current invite code';
 
 // Whether each published whisper key verifies under the active Space's key; null while the check
 // runs. Keyed by everything the answer depends on, so an entry is never stale.
@@ -232,7 +232,7 @@ export function useWhisperReachVersion(): number {
 }
 
 /**
- * A whisper reaches a member who is online with Chat on and a whisper key that verifies under our Space key; one still being checked is not yet reachable.
+ * A whisper reaches a member who is online with whispers on and a whisper key that verifies under our Space key; one still being checked is not yet reachable.
  * Inside `thread`, an invisible member counts as online once their current session has whispered there.
  */
 export function whisperReach(userId: string, thread?: string | null): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
@@ -242,13 +242,13 @@ export function whisperReach(userId: string, thread?: string | null): { reachabl
 function reachAmong(userId: string, live: (p: SpacePresence) => boolean): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
   const online = readPresence().spacePresence.filter((p) => p.peer.userId === userId && live(p));
   if (online.length === 0) return { reachable: false, reason: 'Offline' };
-  const chatOn = online.filter((p) => !p.peer.whispersOff);
-  if (chatOn.length === 0) return { reachable: false, reason: 'Chat is off' };
+  const listening = online.filter((p) => !p.peer.whispersOff);
+  if (listening.length === 0) return { reachable: false, reason: 'Whispers are off' };
   const spaceId = readSetting('activeSpaceId');
   const spaceKey = readSpace(spaceId)?.spaceKey;
   if (!spaceId || !spaceKey) return { reachable: false, reason: 'You need the current invite code' };
   const pair = `${spaceId}\n${spaceKey}`;
-  return chatOn.some((p) => verdicts.get(verdictKey(pair, userId, p.peer.whisperKey)) === true)
+  return listening.some((p) => verdicts.get(verdictKey(pair, userId, p.peer.whisperKey)) === true)
     ? { reachable: true }
     : { reachable: false, reason: 'Needs the current invite code' };
 }

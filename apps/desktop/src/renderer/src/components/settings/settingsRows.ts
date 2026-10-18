@@ -67,6 +67,7 @@ export const SECTIONS = {
   ],
   chat: [
     { id: 'section-chat-settings', title: 'General' },
+    { id: 'section-chat-whispers', title: 'Whispers' },
     { id: 'section-chat-tts', title: 'Text-to-speech' },
     { id: 'section-chat-images', title: 'Images' },
     { id: 'section-chat-emojis', title: 'Emojis' },
@@ -215,7 +216,9 @@ export const ROWS = declareRows({
   soundboardShowPeerColors: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile colors", hint: 'Show colors chosen by other users on their clips.', keywords: ['peer', 'others', 'color', 'colour', 'tile', 'button', 'soundboard', 'hide', 'show', 'other users'] },
   soundStorage: { tab: 'soundboard', section: 'section-soundboard-storage', label: 'Sound storage', keywords: ['storage', 'disk', 'space', 'cache', 'clear', 'size', 'cleanup', 'delete', 'synced', 'bloat', 'mb'] },
 
-  chatEnabled: { tab: 'chat', section: 'section-chat-settings', label: 'Enable Chat', hint: 'Enable Space and room text chat. Disabling hides the chat panel and stops incoming message processing.', keywords: ['chat', 'enable', 'disable', 'off', 'text', 'messages', 'panel', 'hide', 'opt out'] },
+  chatEnabled: { tab: 'chat', section: 'section-chat-settings', label: 'Enable Chat', hint: 'Space chat, room chat and Whispers. Off hides the chat panel, ignores incoming messages, and nobody can whisper you.', keywords: ['chat', 'enable', 'disable', 'off', 'text', 'messages', 'panel', 'hide', 'opt out', 'whispers'] },
+  whispersEnabled: { tab: 'chat', section: 'section-chat-whispers', label: 'Allow whispers', hint: 'Let Space members whisper you. Off hides the Whispers tab, and others see your whispers are off.', keywords: ['whisper', 'whispers', 'dm', 'direct message', 'private', 'pm', 'block', 'disable', 'enable'] },
+  whisperPreviews: { tab: 'chat', section: 'section-chat-whispers', label: 'Show whisper previews', hint: 'Also show whispers in the Space or room chat you have open. Off keeps them in the Whispers tab only.', keywords: ['whisper', 'whispers', 'preview', 'inline', 'dm', 'direct message', 'private', 'streaming', 'privacy'] },
   chatFontSize: { tab: 'chat', section: 'section-chat-settings', label: 'Chat Font Size', hint: 'Text size for chat messages and the input field.', keywords: ['font', 'size', 'scale', 'text', 'chat', 'zoom'] },
   chatShowAvatars: { tab: 'chat', section: 'section-chat-settings', label: 'Show avatars', hint: 'Show avatars beside message groups.', keywords: ['avatar', 'picture', 'compact', 'density', 'chat', 'grouping'] },
   chatSpellCheck: { tab: 'chat', section: 'section-chat-settings', label: 'Spell check', hint: 'Highlight misspelled words in the chat input using your system language dictionary.', keywords: ['spell', 'spelling', 'check', 'dictionary', 'language', 'typo', 'grammar', 'squiggles'] },

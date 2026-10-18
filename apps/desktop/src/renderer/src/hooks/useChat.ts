@@ -107,10 +107,18 @@ export function useChat({
   const spaceLog = store.logs[SPACE_CHAT_KEY] ?? EMPTY_LOG;
   const roomLog = roomId ? (store.logs[roomId] ?? EMPTY_LOG) : EMPTY_LOG;
   const [taskbarUnread, setTaskbarUnread] = useState(0);
+  const [whispersOn] = useSetting('whispersEnabled');
+  const [previewsOn] = useSetting('whisperPreviews');
+  const whispersEnabled = enabled && whispersOn;
+  const showPreviews = whispersEnabled && previewsOn;
 
   const [picked, setPicked] = useState<ChatChannel>('room');
   const channel: ChatChannel =
-    picked === 'whispers' ? 'whispers' : roomId ? (spaceChatOff ? 'room' : picked) : 'space';
+    picked === 'whispers' && whispersEnabled
+      ? 'whispers'
+      : roomId
+        ? spaceChatOff || picked === 'whispers' ? 'room' : picked
+        : 'space';
   useEffect(() => {
     if (roomId) setPicked('room');
   }, [roomId]);
@@ -129,7 +137,7 @@ export function useChat({
 
   const { append, merge, markRead, deleteMessage, clear } = store;
 
-  const previewKey = previewLog({ roomId, roomChatOff, spaceChatOff });
+  const previewKey = showPreviews ? previewLog({ roomId, roomChatOff, spaceChatOff }) : null;
   /**
    * The only images this device will serve: ones IT posted that are still in a
    * live buffer. Possessing a hash in the cache is not authorization to hand it
@@ -176,7 +184,7 @@ export function useChat({
     userId,
     displayName,
     spaceId,
-    enabled,
+    enabled: whispersEnabled,
     store,
     previewKey,
     screen: () => channelRef.current,
@@ -195,7 +203,7 @@ export function useChat({
     [setOpenThread],
   );
 
-  useWhisperKeyMirror(setMirror, enabled);
+  useWhisperKeyMirror(setMirror, whispersEnabled);
 
   const clearView = useCallback(() => clear(), [clear]);
   useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearView(); }), [clearView]);
@@ -345,18 +353,18 @@ export function useChat({
 
   // Each log as shown: its own lines, plus the whispers that previewed in it.
   const withPreviews = (log: ChatMessage[], key: string | null): ChatMessage[] => {
-    const previews = key ? store.threads.flatMap((t) => t.messages.filter((m) => m.shownIn === key)) : [];
+    const previews = key && showPreviews ? store.threads.flatMap((t) => t.messages.filter((m) => m.shownIn === key)) : [];
     return previews.length ? mergeChatMessages(log, previews) : log;
   };
   const spaceMessages = useMemo(
     () => withPreviews(spaceLog.messages, SPACE_CHAT_KEY),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spaceLog.messages, store.threads],
+    [spaceLog.messages, store.threads, showPreviews],
   );
   const roomMessages = useMemo(
     () => withPreviews(roomLog.messages, roomId),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roomLog.messages, store.threads, roomId],
+    [roomLog.messages, store.threads, roomId, showPreviews],
   );
 
   // The live buffer has to go too (a no-op for a key not live): it is still on
@@ -374,7 +382,7 @@ export function useChat({
     channel,
     setChannel: setPicked,
     openThread,
-    unread: (spaceChatOff ? 0 : spaceLog.unread) + roomLog.unread + whispers.unread,
+    unread: (spaceChatOff ? 0 : spaceLog.unread) + roomLog.unread + (whispersEnabled ? whispers.unread : 0),
     sendChat,
     react,
     deleteLocal,

@@ -214,11 +214,11 @@ describe('whispers', () => {
       expect(cipher.whisperReach('user-ada')).toEqual({ reachable: true });
     });
 
-    it('says Chat is off ahead of a missing key, ours or theirs', async () => {
+    it('says Whispers are off ahead of a missing key, ours or theirs', async () => {
       seat([await member('user-ada', { whispersOff: true, whisperKey: '' })]);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Chat is off'));
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Whispers are off'));
       settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Chat is off'));
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Whispers are off'));
     });
 
     it('says You need the current invite code when we hold no Space key, whatever they publish', async () => {

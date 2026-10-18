@@ -162,6 +162,7 @@ export function App(): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
+  const [whispersEnabled] = useSetting('whispersEnabled');
   const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
 
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
@@ -453,8 +454,8 @@ export function App(): React.JSX.Element {
   );
   const menuInRoom = !!userMenu && inRoom && members.some((p) => p.userId === userMenu.userId);
   const whisperableUserIds = useMemo(
-    () => new Set(chatEnabled ? whisperCandidates.filter((c) => c.reachable).map((c) => c.userId) : []),
-    [chatEnabled, whisperCandidates],
+    () => new Set(chatEnabled && whispersEnabled ? whisperCandidates.filter((c) => c.reachable).map((c) => c.userId) : []),
+    [chatEnabled, whispersEnabled, whisperCandidates],
   );
 
   const renderPanel = (id: PanelId, embedded = false): React.JSX.Element => {
