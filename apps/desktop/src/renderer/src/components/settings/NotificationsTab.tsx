@@ -1,6 +1,7 @@
 import { useSetting } from '../../hooks/useSetting';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardStack } from './SettingsCard';
+import { SegmentedRow } from './SegmentedRow';
 import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
@@ -29,8 +30,13 @@ export function NotificationsTab(): React.JSX.Element {
         <ToggleRow
           row={ROWS.presenceNotifyEnabled}
         />
-        <ToggleRow
-          row={ROWS.badgeNotificationsEnabled}
+        <SegmentedRow
+          row={ROWS.taskbarBadge}
+          options={[
+            { value: 'all', label: 'All messages' },
+            { value: 'pings', label: 'Mentions & whispers' },
+            { value: 'off', label: 'Off' },
+          ]}
         />
       </SettingsCard>
 

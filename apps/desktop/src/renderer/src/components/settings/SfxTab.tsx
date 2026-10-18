@@ -46,6 +46,7 @@ export function SfxTab(): React.JSX.Element {
           <SfxCueRow row={ROWS.sfxMuteOtherEnabled} />
           <SfxCueRow row={ROWS.sfxTransmitEnabled} />
           <SfxCueRow row={ROWS.sfxChatEnabled} />
+          <SfxCueRow row={ROWS.sfxMentionEnabled} />
           <SfxCueRow row={ROWS.sfxDeafenEnabled} />
           <SfxCueRow row={ROWS.sfxModerationEnabled} />
           <SfxCueRow row={ROWS.sfxSpotlightEnabled} />

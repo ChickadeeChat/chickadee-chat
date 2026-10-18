@@ -231,7 +231,7 @@ export function useChat({
     if (isPanelShown('chat')) markSeen(channel);
   }, [channel, markSeen]);
 
-  const [badgeOn] = useSetting('badgeNotificationsEnabled');
+  const badgeOn = useSetting('taskbarBadge')[0] !== 'off';
   useEffect(() => {
     if (windowFocused) setTaskbarUnread(0);
   }, [windowFocused]);
@@ -307,6 +307,8 @@ export function useChat({
           chatVisible: isPanelShown('chat'),
           focused: document.hasFocus(),
           inRoom: roomIdRef.current !== null,
+          spaceCueInCall: readSetting('spaceChatInCall') === 'all',
+          taskbarPingsOnly: readSetting('taskbarBadge') === 'pings',
         };
         land(key, arrivalOf({ kind: space ? 'space' : 'room' }, msg, body, scene));
       });

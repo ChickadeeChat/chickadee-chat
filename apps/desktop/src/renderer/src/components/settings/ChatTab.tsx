@@ -37,6 +37,15 @@ export function ChatTab({
           row={ROWS.chatEnabled}
         />
 
+        <SegmentedRow
+          row={ROWS.spaceChatInCall}
+          disabled={!chatEnabled}
+          options={[
+            { value: 'mentions', label: 'Mentions only' },
+            { value: 'all', label: 'Every message' },
+          ]}
+        />
+
         <SliderRow
           row={ROWS.chatFontSize}
           hint={<>{ROWS.chatFontSize.hint} <strong>Currently {chatFontSize}px.</strong></>}

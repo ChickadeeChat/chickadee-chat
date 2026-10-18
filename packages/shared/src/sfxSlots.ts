@@ -15,6 +15,7 @@ export const CUSTOM_SFX_SLOTS = [
   'muteOther',
   'transmit',
   'chat',
+  'mention',
   'deafen',
   'moderation',
   'spotlight',

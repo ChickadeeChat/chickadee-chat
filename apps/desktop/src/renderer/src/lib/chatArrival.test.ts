@@ -48,6 +48,18 @@ describe('arrivalOf: a line', () => {
     }
   }
 
+  it('cues every Space line in a call when asked, still never reading one aloud', () => {
+    const a = arrivalOf({ kind: 'space' }, wire, { text: 'hey' }, scene({ inRoom: true, spaceCueInCall: true }));
+    expect(a.cue).toBe('chat');
+    expect(a.speak).toBe(false);
+  });
+
+  it('bumps the taskbar only for a mention when it counts pings only', () => {
+    const pings = scene({ focused: false, taskbarPingsOnly: true });
+    expect(arrivalOf({ kind: 'room' }, wire, { text: 'hey' }, pings).taskbar).toBe(false);
+    expect(arrivalOf({ kind: 'room' }, wire, { text: 'hey @Me' }, pings).taskbar).toBe(true);
+  });
+
   it('counts as unread while the panel is closed', () => {
     expect(arrivalOf({ kind: 'room' }, wire, { text: 'hi' }, scene({ chatVisible: false })).countUnread).toBe(true);
   });

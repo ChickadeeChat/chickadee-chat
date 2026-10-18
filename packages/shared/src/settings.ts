@@ -185,6 +185,8 @@ export interface PersistedSettings {
   sfxMuteOtherEnabled: boolean;
   sfxTransmitEnabled: boolean;
   sfxChatEnabled: boolean;
+  /** The `mention` slot: a mention, or a whisper you are not looking at. */
+  sfxMentionEnabled: boolean;
   sfxDeafenEnabled: boolean;
   sfxModerationEnabled: boolean;
   sfxSpotlightEnabled: boolean;
@@ -192,7 +194,8 @@ export interface PersistedSettings {
   sfxTransferEnabled: boolean;
   sfxSharedFolderEnabled: boolean;
   sfxConnectionEnabled: boolean;
-  badgeNotificationsEnabled: boolean;
+  /** `pings` counts only mentions and whispers; `off` clears the badge. */
+  taskbarBadge: 'all' | 'pings' | 'off';
   /** Reads a join/leave aloud in the arriving peer's own synced voice. Off by default: it's chatty. */
   presenceTtsEnabled: boolean;
   /** Briefly highlight an arriving user's sidebar row + participant tile. */
@@ -315,6 +318,8 @@ export interface PersistedSettings {
   whispersEnabled: boolean;
   /** Off gives a whisper no `shownIn`, so it shows only in the Whispers tab. */
   whisperPreviews: boolean;
+  /** In a room, `mentions` keeps a Space line silent unless it names you. Read-aloud ignores it: Space chat is never read in a call. */
+  spaceChatInCall: 'mentions' | 'all';
   /** `${spaceId}\0${threadKey}` -> this device's own mute and nickname for a whisper thread. */
   /** `closedAt`: the thread's last message time when closed; the list hides it until a later one. */
   whisperThreadPrefs: Record<string, { muted?: boolean; name?: string; closedAt?: number }>;
@@ -529,6 +534,7 @@ export function defaultSettings(): PersistedSettings {
     sfxMuteOtherEnabled: true,
     sfxTransmitEnabled: false,
     sfxChatEnabled: true,
+    sfxMentionEnabled: true,
     sfxDeafenEnabled: true,
     sfxModerationEnabled: true,
     sfxSpotlightEnabled: true,
@@ -536,7 +542,7 @@ export function defaultSettings(): PersistedSettings {
     sfxTransferEnabled: true,
     sfxSharedFolderEnabled: true,
     sfxConnectionEnabled: true,
-    badgeNotificationsEnabled: true,
+    taskbarBadge: 'all',
     presenceTtsEnabled: false,
     presencePulseEnabled: true,
     presenceNotifyEnabled: false,
@@ -582,6 +588,7 @@ export function defaultSettings(): PersistedSettings {
     chatHistoryPersist: true,
     whispersEnabled: true,
     whisperPreviews: true,
+    spaceChatInCall: 'mentions',
     whisperThreadPrefs: {},
     chatSpellCheck: false,
     sidebarWidthScale: 1.0,
@@ -727,6 +734,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   sfxMuteOtherEnabled: 'reset',
   sfxTransmitEnabled: 'reset',
   sfxChatEnabled: 'reset',
+  sfxMentionEnabled: 'reset',
   sfxDeafenEnabled: 'reset',
   sfxModerationEnabled: 'reset',
   sfxSpotlightEnabled: 'reset',
@@ -734,7 +742,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   sfxTransferEnabled: 'reset',
   sfxSharedFolderEnabled: 'reset',
   sfxConnectionEnabled: 'reset',
-  badgeNotificationsEnabled: 'reset',
+  taskbarBadge: 'reset',
   presenceTtsEnabled: 'reset',
   presencePulseEnabled: 'reset',
   presenceNotifyEnabled: 'reset',
@@ -773,6 +781,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatHistoryPersist: 'reset',
   whispersEnabled: 'reset',
   whisperPreviews: 'reset',
+  spaceChatInCall: 'reset',
   // Per-thread choices, like soundboardMutedUsers: a reset must not un-mute a thread.
   whisperThreadPrefs: 'preserve',
   chatSpellCheck: 'reset',
@@ -920,6 +929,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   sfxMuteOtherEnabled: 'export',
   sfxTransmitEnabled: 'export',
   sfxChatEnabled: 'export',
+  sfxMentionEnabled: 'export',
   sfxDeafenEnabled: 'export',
   sfxModerationEnabled: 'export',
   sfxSpotlightEnabled: 'export',
@@ -927,7 +937,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   sfxTransferEnabled: 'export',
   sfxSharedFolderEnabled: 'export',
   sfxConnectionEnabled: 'export',
-  badgeNotificationsEnabled: 'export',
+  taskbarBadge: 'export',
   presenceTtsEnabled: 'export',
   presencePulseEnabled: 'export',
   presenceNotifyEnabled: 'export',
@@ -967,6 +977,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatHistoryPersist: 'export',
   whispersEnabled: 'export',
   whisperPreviews: 'export',
+  spaceChatInCall: 'export',
   // Keyed to thread logs, which never leave this machine.
   whisperThreadPrefs: 'skip',
   chatSpellCheck: 'export',

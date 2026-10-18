@@ -192,7 +192,8 @@ export const ROWS = declareRows({
   sfxMuteEnabled: { tab: 'sfx', label: 'Mic mute / unmute', hint: 'Plays when toggling mic mute, or pressing Push-to-Talk while muted.' },
   sfxMuteOtherEnabled: { tab: 'sfx', label: 'Mute / unmute others', hint: "Plays when silencing/unsilencing someone's voice or soundboard." },
   sfxTransmitEnabled: { tab: 'sfx', label: 'Transmission start / stop', hint: 'Plays when mic opens or closes.' },
-  sfxChatEnabled: { tab: 'sfx', label: 'Chat messages', hint: 'Plays on incoming chat messages.' },
+  sfxChatEnabled: { tab: 'sfx', label: 'Chat messages', hint: 'Plays on incoming chat messages, and a whisper in the conversation you have open.' },
+  sfxMentionEnabled: { tab: 'sfx', label: 'Mentions & whispers', hint: 'Plays when someone names you or whispers you.', keywords: ['mention', 'ping', 'whisper', 'dm', 'direct message', 'chat', '@'] },
   sfxDeafenEnabled: { tab: 'sfx', label: 'Deafen / undeafen', hint: 'Plays when toggling deafen.' },
   sfxModerationEnabled: { tab: 'sfx', label: 'Moderation & Space events', hint: 'Plays on kicks, bans, locks, ownership transfers, or unlocking chat with an invite code.' },
   sfxSpotlightEnabled: { tab: 'sfx', label: 'Stage spotlight', hint: 'Plays when someone claims or loses the camera stage spotlight.' },
@@ -217,6 +218,7 @@ export const ROWS = declareRows({
   soundStorage: { tab: 'soundboard', section: 'section-soundboard-storage', label: 'Sound storage', keywords: ['storage', 'disk', 'space', 'cache', 'clear', 'size', 'cleanup', 'delete', 'synced', 'bloat', 'mb'] },
 
   chatEnabled: { tab: 'chat', section: 'section-chat-settings', label: 'Enable Chat', hint: 'Space chat, room chat and Whispers. Off hides the chat panel, ignores incoming messages, and nobody can whisper you.', keywords: ['chat', 'enable', 'disable', 'off', 'text', 'messages', 'panel', 'hide', 'opt out', 'whispers'] },
+  spaceChatInCall: { tab: 'chat', section: 'section-chat-settings', label: 'Space chat sounds in a call', hint: "While you're in a room: mentions only, or every Space message. Space chat is never read aloud during a call.", keywords: ['space chat', 'sound', 'cue', 'call', 'room', 'quiet', 'silent', 'mentions only', 'every message'] },
   whispersEnabled: { tab: 'chat', section: 'section-chat-whispers', label: 'Allow whispers', hint: 'Let Space members whisper you. Off hides the Whispers tab, and others see your whispers are off.', keywords: ['whisper', 'whispers', 'dm', 'direct message', 'private', 'pm', 'block', 'disable', 'enable'] },
   whisperPreviews: { tab: 'chat', section: 'section-chat-whispers', label: 'Show whisper previews', hint: 'Also show whispers in the Space or room chat you have open. Off keeps them in the Whispers tab only.', keywords: ['whisper', 'whispers', 'preview', 'inline', 'dm', 'direct message', 'private', 'streaming', 'privacy'] },
   chatFontSize: { tab: 'chat', section: 'section-chat-settings', label: 'Chat Font Size', hint: 'Text size for chat messages and the input field.', keywords: ['font', 'size', 'scale', 'text', 'chat', 'zoom'] },
@@ -259,7 +261,7 @@ export const ROWS = declareRows({
   notifyTransfers: { tab: 'notifications', section: 'section-notify-desktop', label: 'File transfers', hint: "An incoming offer, or a Trusted File Sender's transfer starting.", keywords: ['file transfer notifications', 'file', 'files', 'transfer', 'notification', 'desktop', 'toast', 'incoming', 'offer', 'download', 'alert'] },
   notifySharedFolder: { tab: 'notifications', section: 'section-notify-desktop', label: 'Shared folder downloads', hint: 'Someone starting a download from your shared folder.', keywords: ['shared folder notifications', 'shared folder', 'download', 'notification', 'desktop', 'toast', 'alert', 'files'] },
   presenceNotifyEnabled: { tab: 'notifications', section: 'section-notify-desktop', label: 'Someone arrives', hint: 'Notify when someone joins your room.', keywords: ['notify when unfocused', 'join', 'arrival', 'notification', 'desktop', 'toast', 'unfocused', 'background', 'game', 'presence', 'alert'] },
-  badgeNotificationsEnabled: { tab: 'notifications', section: 'section-notify-desktop', label: 'Taskbar unread badge', hint: 'Unread count on the taskbar icon.', keywords: ['taskbar badge', 'badge', 'taskbar', 'unread', 'notification', 'count'] },
+  taskbarBadge: { tab: 'notifications', section: 'section-notify-desktop', label: 'Taskbar unread badge', hint: 'Unread count on the taskbar icon: every message, or only mentions and whispers.', keywords: ['taskbar badge', 'badge', 'taskbar', 'unread', 'notification', 'count', 'mentions only', 'pings', 'whispers'] },
   presencePulseEnabled: { tab: 'notifications', section: 'section-notify-arrivals', label: 'Highlight arrivals', hint: "Briefly highlights the new arrival's row and tile.", keywords: ['join', 'arrival', 'highlight', 'pulse', 'flash', 'presence', 'notice', 'visual'] },
   presenceTtsEnabled: { tab: 'notifications', section: 'section-notify-arrivals', label: 'Read arrivals aloud', hint: 'Announce member arrivals using text-to-speech.', keywords: ['join', 'arrival', 'tts', 'text to speech', 'read aloud', 'speak', 'announce', 'voice', 'presence'] },
 

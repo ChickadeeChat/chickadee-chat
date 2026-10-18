@@ -159,7 +159,7 @@ beforeEach(() => {
     chatHistoryPersist: true,
     whispersEnabled: true,
     whisperPreviews: true,
-    badgeNotificationsEnabled: true,
+    taskbarBadge: 'all',
     activeSpaceId: SPACE,
     spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }],
   });
@@ -349,7 +349,7 @@ describe('chat: badges and the mention toast', () => {
     setFocused(false);
     mount({ windowFocused: false });
     await arrive();
-    act(() => writeSetting('badgeNotificationsEnabled', false));
+    act(() => writeSetting('taskbarBadge', 'off'));
     expect(setBadge).toHaveBeenLastCalledWith(0, null);
   });
 });

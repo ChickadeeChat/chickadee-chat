@@ -16,6 +16,9 @@ export interface Scene {
   chatVisible: boolean;
   focused: boolean;
   inRoom: boolean;
+  /** A line's settings, which a whisper ignores: `spaceChatInCall === 'all'`, and `taskbarBadge === 'pings'`. */
+  spaceCueInCall?: boolean;
+  taskbarPingsOnly?: boolean;
 }
 
 /** One arrival, decided: the hook applies it and decides nothing. */
@@ -77,11 +80,11 @@ export function arrivalOf(
   );
   return {
     message: { ...base, mentioned },
-    // In a call a Space message must not talk over it, unless it names you.
-    cue: space && scene.inRoom && !mentioned ? null : mentioned ? 'chat-mention' : 'chat',
+    // In a call a Space message must not talk over it, unless it names you or the user asked for every one.
+    cue: space && scene.inRoom && !mentioned && !scene.spaceCueInCall ? null : mentioned ? 'chat-mention' : 'chat',
     // A mention counts even with its channel on screen; everything else only while it is hidden.
     countUnread: mentioned || !(scene.chatVisible && scene.channel === log.kind),
-    taskbar: !scene.focused,
+    taskbar: !scene.focused && (mentioned || !scene.taskbarPingsOnly),
     // Chat has no toast of its own (too noisy), but being named while elsewhere warrants one.
     notify: mentioned && !scene.focused ? { kind: 'mention', title: `${senderName} mentioned you`, body: body.text } : null,
     speak: !(space && scene.inRoom),

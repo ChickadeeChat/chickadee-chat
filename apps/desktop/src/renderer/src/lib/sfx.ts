@@ -209,10 +209,8 @@ export const SFX_SLOTS: Record<CustomSfxSlot, SfxType[]> = {
   mute: ['mute', 'unmute', 'ptt-blocked'],
   muteOther: ['mute-other'],
   transmit: ['transmit-open', 'transmit-close'],
-  // A mention shares the chat slot deliberately: it's the same event class, so
-  // a user's custom chat sound covers both and there's no 13th slot to add to
-  // CUSTOM_SFX_SLOTS (and no new Settings row for it).
-  chat: ['chat', 'chat-mention'],
+  chat: ['chat'],
+  mention: ['chat-mention'],
   deafen: ['deafen', 'undeafen'],
   moderation: ['kicked', 'locked', 'unlocked', 'chat-unlocked', 'ownership'],
   spotlight: ['spotlight-claim', 'spotlight-lose'],
@@ -240,6 +238,7 @@ export const SLOT_TO_SETTING = {
   muteOther: 'sfxMuteOtherEnabled',
   transmit: 'sfxTransmitEnabled',
   chat: 'sfxChatEnabled',
+  mention: 'sfxMentionEnabled',
   deafen: 'sfxDeafenEnabled',
   moderation: 'sfxModerationEnabled',
   spotlight: 'sfxSpotlightEnabled',
@@ -266,6 +265,7 @@ const DND_SILENCED_SLOTS = new Set<CustomSfxSlot>([
   'join',
   'leave',
   'chat',
+  'mention',
   'spotlight',
   'screenShare',
   'transfer',
