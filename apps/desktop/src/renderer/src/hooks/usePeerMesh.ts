@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PeerId } from '@chickadee/shared';
+import type { Peer, PeerId } from '@chickadee/shared';
 import { createPeerLink, type Outbound, type PeerLink } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import { computeMeshEncoding } from '../webrtc/encodingParams';
@@ -102,6 +102,22 @@ function recordFor(peers: Map<PeerId, RemotePeer>, peerId: PeerId): RemotePeer {
     peers.set(peerId, peer);
   }
   return peer;
+}
+
+/**
+ * What a peer's record tells us before its link exists: the share it announced
+ * and what it wants from us (against our `userId`). Every arrival seeds both, so
+ * a peer already subscribed to us gets the first frame and nobody else does, and
+ * a peer who joins mid-share sorts its streams by that id: a room switch keeps a
+ * share running and sends no screen-state.
+ */
+function seedPeer(peers: Map<PeerId, RemotePeer>, peer: Peer, userId: string): void {
+  const record = recordFor(peers, peer.id);
+  if (peer.screenStreamId) {
+    record.screenId = peer.screenStreamId;
+    record.knownScreenIds.add(peer.screenStreamId);
+  }
+  record.wants = deriveWants(peer.videoSubscriptions, peer.wantsVideo, userId);
 }
 
 /** The records holding a link, as [peerId, link]. */
@@ -228,15 +244,6 @@ export function usePeerMesh(
       recomputeRemote(peerId, peer);
     },
     [recomputeRemote],
-  );
-
-  // What a viewer wants from us, derived from their opt-in state against our
-  // own userId: screen audio while they're subscribed to us; video while
-  // subscribed AND rendering (not docked). Camera + screen video move together.
-  const computeWants = useCallback(
-    (subscriptions: string[] | undefined, wantsVideo: boolean): { video: boolean; screenAudio: boolean } =>
-      deriveWants(subscriptions, wantsVideo, userIdRef.current),
-    [],
   );
 
   const ensureLink = useCallback(
@@ -367,16 +374,7 @@ export function usePeerMesh(
           // their links to our old id.
           selfIdRef.current = msg.selfId;
           forgetPeers();
-          for (const peer of msg.peers) {
-            const record = recordFor(remotePeersRef.current, peer.id);
-            if (peer.screenStreamId) {
-              record.screenId = peer.screenStreamId;
-              record.knownScreenIds.add(peer.screenStreamId);
-            }
-            // Seed before ensureLink so a peer already subscribed to us (e.g. across
-            // our own reconnect) receives the first frame, and nobody else does.
-            record.wants = computeWants(peer.videoSubscriptions, peer.wantsVideo);
-          }
+          for (const peer of msg.peers) seedPeer(remotePeersRef.current, peer, userIdRef.current);
           void (async () => {
             await micSettled();
             for (const peer of msg.peers) ensureLink(peer.id);
@@ -384,11 +382,7 @@ export function usePeerMesh(
           break;
         }
         case 'peer-joined':
-          // Seed before ensureLink with whatever this peer has already opted into.
-          recordFor(remotePeersRef.current, msg.peer.id).wants = computeWants(
-            msg.peer.videoSubscriptions,
-            msg.peer.wantsVideo,
-          );
+          seedPeer(remotePeersRef.current, msg.peer, userIdRef.current);
           ensureLink(msg.peer.id);
           break;
         case 'peer-left':
@@ -426,14 +420,14 @@ export function usePeerMesh(
           // what they want from us and apply it to just their link. Mic/voice is
           // never affected (separate sender).
           const peer = recordFor(remotePeersRef.current, msg.from);
-          peer.wants = computeWants(msg.subscriptions, msg.wantsVideo);
+          peer.wants = deriveWants(msg.subscriptions, msg.wantsVideo, userIdRef.current);
           peer.link?.setMediaActive(peer.wants);
           break;
         }
       }
     };
     return subscribe(handle);
-  }, [subscribe, ensureLink, closeLink, dropLinkForRebuild, forgetPeers, recomputeRemote, computeWants]);
+  }, [subscribe, ensureLink, closeLink, dropLinkForRebuild, forgetPeers, recomputeRemote]);
 
   // Health monitor: the one interval in this hook (setInterval, never rAF; it
   // must keep firing while minimized; backgroundThrottling:false protects it).
@@ -486,7 +480,7 @@ export function usePeerMesh(
         for (const id of create) {
           const peer = peers.find((p) => p.id === id);
           if (!peer) continue;
-          recordFor(remotePeersRef.current, id).wants = computeWants(peer.videoSubscriptions, peer.wantsVideo);
+          seedPeer(remotePeersRef.current, peer, userIdRef.current);
           ensureLink(id);
         }
       })();
@@ -495,7 +489,7 @@ export function usePeerMesh(
       cancelled = true;
       clearInterval(timer);
     };
-  }, [status, publishHealth, relinkPeer, closeLink, ensureLink, computeWants]);
+  }, [status, publishHealth, relinkPeer, closeLink, ensureLink]);
 
   // Final cleanup on unmount.
   useEffect(() => forgetPeers, [forgetPeers]);

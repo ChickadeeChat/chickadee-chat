@@ -527,6 +527,25 @@ describe('what we receive', () => {
     expect(view.result.current.remote.a?.cameraStream).toBe(theirs);
     expect(view.result.current.remote.a?.cameraAudioId).toBe(voice.id);
   });
+
+  // A room switch keeps a share running and sends no screen-state: the id rides only on peer-joined.
+  it('sorts the streams of a peer who joins mid-share by the share id its join carries', async () => {
+    const { view, deliver, setPeers } = setup();
+    deliver(welcome([]));
+    await settle();
+    const voice = new FakeMediaStream([track('audio')]) as unknown as MediaStream;
+    const screen = new FakeMediaStream([track('audio'), track('video')]) as unknown as MediaStream;
+    const sharer = { ...peer('a'), screenStreamId: screen.id } as Peer;
+    setPeers([sharer]);
+    deliver({ type: 'peer-joined', peer: sharer } as unknown as ServerMessage);
+    await settle();
+
+    const pc = lastPeerConnection();
+    act(() => pc.ontrack?.({ streams: [voice] }));
+    act(() => pc.ontrack?.({ streams: [screen] }));
+    expect(view.result.current.remote.a?.cameraStream).toBe(voice);
+    expect(view.result.current.remote.a?.screenStream).toBe(screen);
+  });
 });
 
 /**
