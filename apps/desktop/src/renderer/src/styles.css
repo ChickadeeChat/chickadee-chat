@@ -1575,7 +1575,7 @@
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   font: inherit;
   color: inherit;
