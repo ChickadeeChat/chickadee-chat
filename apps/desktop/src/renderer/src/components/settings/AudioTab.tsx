@@ -3,6 +3,7 @@ import { deviceOptions, useMediaDevices } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
 import { CustomSelect } from '../CustomSelect';
 import { getMasterBus, getSharedAudioContext } from '../../lib/audioContext';
+import { holdMic } from '../../lib/localCapture';
 import { rmsOf, useMicAnalyser } from '../../lib/micLevel';
 import { thresholdToPct } from '../../lib/audioGate';
 import { playSfx } from '../../lib/sfx';
@@ -22,6 +23,9 @@ import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
 export function AudioTab(): React.JSX.Element {
+  // The mic test, the meter and the sensitivity bar need a live mic, so this tab
+  // keeps one open outside a room; no other Settings tab opens it.
+  useEffect(() => holdMic(), []);
   const { inputs, outputs } = useMediaDevices();
   const analyserNode = useMicAnalyser();
   const [inputDeviceId, onChangeInputDevice] = useSetting('inputDeviceId');

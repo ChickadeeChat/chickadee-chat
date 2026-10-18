@@ -29,7 +29,7 @@ export interface LocalCapture {
 /**
  * This device's mic, camera and screen share, and the `Outbound` value the mesh
  * sends. It follows the current room by itself: the mic is wanted in a room or
- * while held (Settings' mic test), the camera and the share start only in a room
+ * while held (the Voice & audio tab), the camera and the share start only in a room
  * and a leave ends both. A room switch keeps all three.
  *
  * The processed mic is a synthetic MediaStreamDestination output, so it carries

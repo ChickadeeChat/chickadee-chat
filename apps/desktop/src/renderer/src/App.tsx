@@ -12,7 +12,6 @@ import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
 import {
-  holdMic,
   readLocalCapture,
   startScreenShare,
   stopScreenShare,
@@ -148,7 +147,6 @@ export function App(): React.JSX.Element {
     userId,
     onHealthChange: onLinkHealthChange,
   });
-  useEffect(() => (settingsOpen ? holdMic() : undefined), [settingsOpen]);
 
   const [displayName, setDisplayName] = useSetting('displayName');
   const currentRoomId = useCurrentRoom();
