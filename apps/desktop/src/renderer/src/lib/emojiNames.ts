@@ -427,7 +427,7 @@ export const EMOJI_NAMES: Record<string, readonly [codes: string, keywords: stri
   '💸': ['money_with_wings', 'bank banknote bill billion cash dollar fly million money note pay wings flying spend'],
   '💳': ['credit_card', 'bank card cash charge credit money pay payment buy'],
   '✉️': ['envelope email', 'e-mail letter mail'],
-  '📧': ['e-mail email', 'letter mail'],
+  '📧': ['e-mail', 'email letter mail'],
   '📦': ['package', 'box communication delivery parcel shipping shipment'],
   '✏️': ['pencil2', 'pencil write draw'],
   '✒️': ['black_nib', 'black nib pen'],

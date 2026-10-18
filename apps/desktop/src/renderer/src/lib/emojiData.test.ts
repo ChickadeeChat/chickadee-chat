@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMOJI_NAMES } from './emojiNames';
-import { GROUPS, EMOJI_DATABASE, getRandomEmoji, searchEmojis } from './emojiData';
+import { GROUPS, EMOJI_DATABASE, emojiForCode, getRandomEmoji, searchEmojis } from './emojiData';
 
 describe('emojiData', () => {
   it('defines 6 populated groups with required metadata', () => {
@@ -31,6 +31,27 @@ describe('emojiData', () => {
     for (const filler of ['loudly', 'face', '143', 'ily', 'emoji']) expect(keywords).not.toContain(filler);
     const aliases = EMOJI_DATABASE.flatMap((e) => e.codes.slice(1));
     expect(aliases.filter((c) => c.split('_').length >= 5)).toEqual([]);
+  });
+
+  it('every code names one emoji', () => {
+    const owner = new Map<string, string>();
+    const duplicates: string[] = [];
+    for (const e of EMOJI_DATABASE) {
+      for (const c of e.codes) {
+        if (owner.has(c)) duplicates.push(`${c}: ${owner.get(c)} ${e.char}`);
+        else owner.set(c, e.char);
+      }
+    }
+    expect(duplicates).toEqual([]);
+    expect(emojiForCode('email')).toBe('✉️');
+    expect(searchEmojis('email')).toContain('📧');
+  });
+
+  it('searchEmojis puts a typed emoji first, once, even when the table lacks it', () => {
+    expect(searchEmojis('🫠')).toEqual(['🫠']);
+    const hits = searchEmojis('😭');
+    expect(hits[0]).toBe('😭');
+    expect(hits.filter((h) => h === '😭')).toHaveLength(1);
   });
 
   it('searchEmojis ranks shortcodes first and ignores name fragments', () => {

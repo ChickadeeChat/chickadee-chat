@@ -1,3 +1,4 @@
+import { leadingEmoji } from './customStatus';
 import { EMOJI_NAMES } from './emojiNames';
 
 export interface Emoji {
@@ -170,7 +171,8 @@ export function searchEmojis(query: string): string[] {
     else if (e.keywords.some((k) => k.includes(q)) || e.codes.some((c) => c.includes(q))) rank = 4;
     if (rank >= 0) buckets[rank]!.push(e.char);
   }
-  return buckets.flat().slice(0, 100);
+  const typed = leadingEmoji(query.trim())?.emoji;
+  return [...new Set([...(typed ? [typed] : []), ...buckets.flat()])].slice(0, 100);
 }
 
 export function getRandomEmoji(exclude?: string): string {
