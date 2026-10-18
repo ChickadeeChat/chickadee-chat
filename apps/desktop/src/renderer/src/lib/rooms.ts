@@ -108,10 +108,7 @@ function slugify(label: string): string {
 
 /** Adds a room from `draft` and enters it. Its id is its slug, so a name slugging to a room's id is taken. */
 export function createRoom(draft: RoomDraft): RoomCreateRefusal | undefined {
-  if (atRoomQuota()) {
-    showToast(ROOM_QUOTA_NOTICE, { ms: 4000, icon: DoorOpen });
-    return 'quota';
-  }
+  if (!mayCreateRoom()) return 'quota';
   const { rooms, userId } = readActiveSpace();
   const { label, icon, userLimit, featuresOff } = draft;
   const id = slugify(label);
