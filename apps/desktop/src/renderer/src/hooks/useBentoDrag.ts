@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { hitTestDrop, type BentoDropAction, type DropPane, type Rect } from '../lib/bentoLayout';
-import { dropPanel } from '../lib/panelLayout';
+import { dropPanel, readPanelLayout } from '../lib/panelLayout';
 import { readSetting } from '../lib/settings';
 import { isTextEntryTarget } from '../lib/textEntry';
 import type { PanelId } from '../lib/sidePanels';
@@ -61,7 +61,7 @@ export function useBentoDrag() {
         const slot = el.closest<HTMLElement>('[data-bento-slot]');
         return { panel: el.getAttribute('data-bento-panel') as PanelId, rect, columnRect: slot ? toRect(slot.getBoundingClientRect()) : rect };
       });
-      const result = hitTestDrop(pointer, panes, readSetting('panelLayout'), dragged, readSetting('sidebarSide') === 'right');
+      const result = hitTestDrop(pointer, panes, readSetting('panelLayout'), readPanelLayout().columns, dragged, readSetting('sidebarSide') === 'right');
       const next: BentoDragState = result
         ? { active: true, dragged, ghost: result.ghostRect, action: result.action, target: result.targetPanel }
         : { active: true, dragged, ghost: null, action: null, target: null };

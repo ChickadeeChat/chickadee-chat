@@ -324,43 +324,49 @@ describe('hitTestDrop', () => {
   const split: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
 
   it('resolves against the hovered pane whichever panel is dragged, ghosting the column', () => {
-    const overSound = hitTestDrop({ x: 300, y: 700 }, panes, split, 'chat', false);
+    const overSound = hitTestDrop({ x: 300, y: 700 }, panes, split, visibleColumns(split, BOTH), 'chat', false);
     expect(overSound).toMatchObject({ action: 'tab-merge', targetPanel: 'soundboard', ghostRect: column });
-    const overChat = hitTestDrop({ x: 300, y: 250 }, panes, split, 'soundboard', false);
+    const overChat = hitTestDrop({ x: 300, y: 250 }, panes, split, visibleColumns(split, BOTH), 'soundboard', false);
     expect(overChat).toMatchObject({ action: 'tab-merge', targetPanel: 'chat', ghostRect: column });
   });
 
   it('skips the dragged pane', () => {
-    expect(hitTestDrop({ x: 300, y: 250 }, panes, split, 'chat', false)).toBeNull();
+    expect(hitTestDrop({ x: 300, y: 250 }, panes, split, visibleColumns(split, BOTH), 'chat', false)).toBeNull();
   });
 
   it('splits the front tab out of its own group against the tab behind', () => {
     const tabs: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
     const front: DropPane[] = [{ panel: 'chat', rect: column, columnRect: column }];
-    expect(hitTestDrop({ x: 300, y: 100 }, front, tabs, 'chat', false)).toMatchObject({ action: 'split-top', targetPanel: 'soundboard' });
-    expect(hitTestDrop({ x: 300, y: 900 }, front, tabs, 'chat', false)?.action).toBe('split-bottom');
-    expect(hitTestDrop({ x: 450, y: 500 }, front, tabs, 'chat', false)?.action).toBe('column-after');
+    expect(hitTestDrop({ x: 300, y: 100 }, front, tabs, visibleColumns(tabs, BOTH), 'chat', false)).toMatchObject({ action: 'split-top', targetPanel: 'soundboard' });
+    expect(hitTestDrop({ x: 300, y: 900 }, front, tabs, visibleColumns(tabs, BOTH), 'chat', false)?.action).toBe('split-bottom');
+    expect(hitTestDrop({ x: 450, y: 500 }, front, tabs, visibleColumns(tabs, BOTH), 'chat', false)?.action).toBe('column-after');
     // tab-merge is a no-op here, so the two splits take half each.
-    expect(hitTestDrop({ x: 300, y: 450 }, front, tabs, 'chat', false)?.action).toBe('split-top');
+    expect(hitTestDrop({ x: 300, y: 450 }, front, tabs, visibleColumns(tabs, BOTH), 'chat', false)?.action).toBe('split-top');
+  });
+
+  it('offers nothing for the only open tab of a stored group', () => {
+    const front: DropPane[] = [{ panel: 'chat', rect: column, columnRect: column }];
+    const shown = visibleColumns(DEFAULT_PANEL_LAYOUT, { chat: true, soundboard: false });
+    expect(hitTestDrop({ x: 300, y: 100 }, front, DEFAULT_PANEL_LAYOUT, shown, 'chat', false)).toBeNull();
   });
 
   it('lets the first resolving pane win', () => {
     // Inside both panes' 5% margins: y 510 is the chat pane's bottom edge and the soundboard's top.
-    expect(hitTestDrop({ x: 300, y: 510 }, panes, SIDE_BY_SIDE, 'chat', false)?.targetPanel).toBe('soundboard');
+    expect(hitTestDrop({ x: 300, y: 510 }, panes, SIDE_BY_SIDE, visibleColumns(SIDE_BY_SIDE, BOTH), 'chat', false)?.targetPanel).toBe('soundboard');
     const three: DropPane[] = [{ panel: 'chat', rect: chatRect, columnRect: column }, ...panes];
-    expect(hitTestDrop({ x: 300, y: 495 }, three, SIDE_BY_SIDE, 'soundboard', false)?.targetPanel).toBe('chat');
+    expect(hitTestDrop({ x: 300, y: 495 }, three, SIDE_BY_SIDE, visibleColumns(SIDE_BY_SIDE, BOTH), 'soundboard', false)?.targetPanel).toBe('chat');
   });
 
   it('blocks actions that would re-create the layout', () => {
     // chat already sits directly above soundboard: split-top over it is a no-op, so its zone goes to tab-merge.
-    const res = hitTestDrop({ x: 300, y: 520 }, panes, split, 'chat', false);
+    const res = hitTestDrop({ x: 300, y: 520 }, panes, split, visibleColumns(split, BOTH), 'chat', false);
     expect(res?.action).toBe('tab-merge');
     expect(isNoOpDrop(split, 'chat', 'soundboard', 'split-top')).toBe(true);
   });
 
   it('flips column-before and column-after when mirrored', () => {
     const single: DropPane[] = [{ panel: 'soundboard', rect: soundRect, columnRect: soundRect }];
-    expect(hitTestDrop({ x: 150, y: 750 }, single, split, 'chat', false)?.action).toBe('column-before');
-    expect(hitTestDrop({ x: 150, y: 750 }, single, split, 'chat', true)?.action).toBe('column-after');
+    expect(hitTestDrop({ x: 150, y: 750 }, single, split, visibleColumns(split, BOTH), 'chat', false)?.action).toBe('column-before');
+    expect(hitTestDrop({ x: 150, y: 750 }, single, split, visibleColumns(split, BOTH), 'chat', true)?.action).toBe('column-after');
   });
 });

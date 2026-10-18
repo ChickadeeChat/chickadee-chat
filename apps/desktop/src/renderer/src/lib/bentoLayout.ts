@@ -85,20 +85,22 @@ export interface DropPane {
 /**
  * The drop under `pointer` while `dragged` moves: `panes` in document order, the
  * first that resolves wins. The dragged pane is no target, except as the front
- * of a tab group, where it stands in for the tab behind it; an action that would
- * re-create `layout` is blocked.
+ * of a stored tab group on screen (`shown`), where it stands in for an open tab
+ * behind it; an action that would re-create `layout` is blocked.
  */
 export function hitTestDrop(
   pointer: { x: number; y: number },
   panes: DropPane[],
   layout: PanelColumn[],
+  shown: VisibleColumn[],
   dragged: PanelId,
   mirrored: boolean,
 ): DropTargetResult | null {
   for (const pane of panes) {
     let target = pane.panel;
     if (target === dragged) {
-      const group = layout.find((col) => col.type === 'tabs' && col.tabs.includes(dragged));
+      // The stored group keeps a closed tab, which must not become a target the drop would move it against.
+      const group = shown.find((col) => col.type === 'tabs' && !col.auto && col.tabs.includes(dragged));
       const behind = group?.type === 'tabs' && group.tabs.find((t) => t !== dragged);
       if (!behind) continue;
       target = behind;
