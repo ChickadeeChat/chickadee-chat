@@ -36,7 +36,6 @@ import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceGate } from './hooks/useVoiceGate';
-import { useMediaDevices } from './hooks/useMediaDevices';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { usePresence } from './hooks/usePresence';
@@ -124,8 +123,6 @@ export function App(): React.JSX.Element {
   const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const spotlightKind = usePresence((s) => s.spotlightKind);
   const members = usePresence(selectMembers, sameMembers);
-  const [inputDeviceId, setInputDeviceId] = useSetting('inputDeviceId');
-  const [cameraDeviceId, setCameraDeviceId] = useSetting('cameraDeviceId');
 
   useProfileSync({ setMirror: signaling.setMirror });
   const userId = useMemo(() => store.getUserId(), []);
@@ -139,7 +136,6 @@ export function App(): React.JSX.Element {
     else playCue('connection-restored');
   }, []);
   const modal = useOpenModal();
-  const settingsOpen = modal?.kind === 'settings';
   const mesh = usePeerMesh(signaling, {
     iceServers,
     stageKind: stageHolder.myStageKind,
@@ -374,20 +370,6 @@ export function App(): React.JSX.Element {
     onPress: (id) => keybinds.dispatch(id, 'press', 'midi'),
     onRelease: (id) => keybinds.dispatch(id, 'release', 'midi'),
   });
-
-  // Scanned while in a room or Settings; the menus and tabs read the shared scan themselves.
-  const devices = useMediaDevices(inRoom || settingsOpen);
-
-  // Reconciles a selected input device that just vanished back to system default.
-  useEffect(() => {
-    if (!devices.scanned) return;
-    if (inputDeviceId && !devices.inputs.some((d) => d.deviceId === inputDeviceId)) {
-      setInputDeviceId('');
-    }
-    if (cameraDeviceId && !devices.videoInputs.some((d) => d.deviceId === cameraDeviceId)) {
-      setCameraDeviceId('');
-    }
-  }, [devices.inputs, devices.videoInputs, devices.scanned, inputDeviceId, cameraDeviceId]);
 
   useTraySync({ currentRoomLabel: currentRoom?.label ?? null, handleToggleMic: voice.toggleMute, toggleDeafen: voice.toggleDeafen });
 
