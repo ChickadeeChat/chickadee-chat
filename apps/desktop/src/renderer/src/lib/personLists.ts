@@ -1,21 +1,26 @@
-import { readSetting, store, writeSetting } from './settings';
+import { useSetting } from '../hooks/useSetting';
+import { readSetting, writeSetting } from './settings';
 import { playCue } from './sfx';
 
-/** The right-click toggle: the one way to trust someone who has never sent you anything. */
-export function toggleTrustedSender(userId: string, displayName: string): void {
-  if (store.getAutoAcceptUsers().some((u) => u.userId === userId)) store.removeAutoAcceptUser(userId);
-  else store.addAutoAcceptUser(userId, displayName);
+function personList(key: 'autoAcceptUsers' | 'trustedFolderViewers') {
+  const has = (userId: string): boolean => readSetting(key).some((p) => p.userId === userId);
+  const add = (userId: string, displayName: string): void => {
+    if (!has(userId)) writeSetting(key, [...readSetting(key), { userId, displayName }]);
+  };
+  const remove = (userId: string): void => writeSetting(key, readSetting(key).filter((p) => p.userId !== userId));
+  return {
+    has,
+    useHas: (userId: string): boolean => useSetting(key, (people) => people.some((p) => p.userId === userId))[0],
+    add,
+    remove,
+    toggle: (userId: string, displayName: string): void => (has(userId) ? remove(userId) : add(userId, displayName)),
+  };
 }
 
-/** Adds or removes a Trusted Folder Viewer. */
-export function toggleTrustedViewer(userId: string, displayName: string): void {
-  const stored = readSetting('trustedFolderViewers');
-  const viewers = Array.isArray(stored) ? stored : [];
-  writeSetting(
-    'trustedFolderViewers',
-    viewers.some((v) => v.userId === userId) ? viewers.filter((v) => v.userId !== userId) : [...viewers, { userId, displayName }],
-  );
-}
+/** Trusted File Senders. Its `toggle` is the right-click way to trust someone who has never sent you anything. */
+export const trustedSenders = personList('autoAcceptUsers');
+
+export const trustedViewers = personList('trustedFolderViewers');
 
 /** Silences or unsilences one user's soundboard for this client alone; their clips still sync. */
 export function toggleLocalSoundboardMute(userId: string): void {

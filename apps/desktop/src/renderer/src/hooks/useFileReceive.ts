@@ -3,6 +3,7 @@ import type { NonMirrorMessage, PeerId } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { batchFileIo, claimDestination, openSaveIo, releaseDestination } from '../lib/saveIo';
 import { declinesOffer } from '../lib/filePolicy';
+import { trustedSenders } from '../lib/personLists';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
 import { downloadLimit } from '../lib/transferLimits';
@@ -212,8 +213,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
 
   const receiveOffer = useCallback(
     (offer: IncomingOffer) => {
-      const trusted =
-        offer.fromUserId !== '' && store.getAutoAcceptUsers().some((u) => u.userId === offer.fromUserId);
+      const trusted = offer.fromUserId !== '' && trustedSenders.has(offer.fromUserId);
       if (declinesOffer(readSetting('incomingFiles'), trusted)) {
         decline(offer);
         return;

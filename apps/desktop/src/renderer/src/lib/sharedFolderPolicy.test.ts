@@ -10,7 +10,6 @@ import {
   shareHost,
   shareLabel,
   takeCatalogSlot,
-  trustedViewerIds,
   type RateWindow,
 } from './sharedFolderPolicy';
 
@@ -22,13 +21,6 @@ describe('audienceFor', () => {
     for (const id of ['c', 'd', 'missing', 'toString']) expect(audienceFor(spaces, id), id).toBeUndefined();
     expect(audienceFor(spaces, null)).toBeUndefined();
     for (const bad of [null, undefined, 'everyone', 7]) expect(audienceFor(bad, 'a')).toBeUndefined();
-  });
-});
-
-describe('trustedViewerIds', () => {
-  it('keeps the ids of well-formed entries only', () => {
-    expect([...trustedViewerIds([{ userId: 'u1', displayName: 'A' }, { userId: 2 }, null, 'u3', { userId: 'u4' }])]).toEqual(['u1', 'u4']);
-    expect(trustedViewerIds('u1').size).toBe(0);
   });
 });
 
@@ -63,7 +55,10 @@ describe('shareHost', () => {
       spaceName: 'Den',
       spaceOff: false,
       spaces: { s1: 'everyone', s2: 'trusted' },
-      viewers: [{ userId: 'u1' }, { userId: 'u2' }],
+      viewers: [
+        { userId: 'u1', displayName: 'A' },
+        { userId: 'u2', displayName: 'B' },
+      ],
       ...over,
     });
 
@@ -79,7 +74,7 @@ describe('shareHost', () => {
     expect(shareLabel(host())).toBe('Sharing your folder with everyone in Den');
     expect(shareLabel(host({ spaceName: undefined }))).toBe('Sharing your folder with everyone in this Space');
     expect(shareLabel(host({ spaceId: 's2' }))).toBe('Sharing your folder with 2 Trusted Folder Viewers');
-    expect(shareLabel(host({ spaceId: 's2', viewers: [{ userId: 'u1' }] }))).toBe('Sharing your folder with 1 Trusted Folder Viewer');
+    expect(shareLabel(host({ spaceId: 's2', viewers: [{ userId: 'u1', displayName: 'A' }] }))).toBe('Sharing your folder with 1 Trusted Folder Viewer');
     expect(shareLabel(host({ spaceOff: true }))).toBeUndefined();
   });
 

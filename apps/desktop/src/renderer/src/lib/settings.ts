@@ -159,14 +159,6 @@ export const store = {
   setPeerScreenVolume: (userId: string, volume: number): void =>
     persist({ peerScreenVolumes: { ...(cache.peerScreenVolumes ?? {}), [userId]: volume } }),
   getAutoAcceptEnabled: getter('autoAcceptEnabled'),
-  getAutoAcceptUsers: getter('autoAcceptUsers'),
-  addAutoAcceptUser: (userId: string, displayName: string): void => {
-    const current = cache.autoAcceptUsers ?? [];
-    if (current.some((u) => u.userId === userId)) return;
-    persist({ autoAcceptUsers: [...current, { userId, displayName }] });
-  },
-  removeAutoAcceptUser: (userId: string): void =>
-    persist({ autoAcceptUsers: (cache.autoAcceptUsers ?? []).filter((u) => u.userId !== userId) }),
   setChatPanelWidth: setter('chatPanelWidth'),
   setSidebarWidthScale: setter('sidebarWidthScale'),
   setSoundboardPanelWidth: setter('soundboardPanelWidth'),

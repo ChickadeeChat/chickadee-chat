@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   MAX_SHARED_FOLDER_FILES,
   type IncomingFilesPolicy,
+  type PersistedSettings,
   type SharedFolderAudience,
 } from '@chickadee/shared';
 import type { ShareRootRefusal, SharedFolderSkipCounts } from '../../../../ipc/channels';
@@ -11,7 +12,7 @@ import { useShareActivity } from '../../hooks/useShareActivity';
 import { useSharedFolderStatus } from '../../hooks/useSharedFolderStatus';
 import type { CatalogResult } from '../../hooks/useSharedFolderFetch';
 import { LIMIT_CHOICES_MBPS, normalizeLimitMbps, type LimitDirection } from '../../lib/filePolicy';
-import { store } from '../../lib/settings';
+import { trustedSenders, trustedViewers } from '../../lib/personLists';
 import { parseCatalog, type Catalog } from '../../lib/sharedFolderCatalog';
 import { audienceFor } from '../../lib/sharedFolderPolicy';
 import { useShareHost } from '../../hooks/useSharedFolderHost';
@@ -85,6 +86,33 @@ async function loadOwnCatalog(): Promise<CatalogResult> {
   return catalog ? { catalog } : { error: 'failed' };
 }
 
+function PersonList({
+  people,
+  nameStyle,
+  onRemove,
+}: {
+  people: PersistedSettings['autoAcceptUsers'];
+  nameStyle: (userId: string) => React.CSSProperties;
+  onRemove: (userId: string) => void;
+}): React.JSX.Element {
+  return (
+    <div className="edge-fade settings-card__list">
+      <div className="mod-banlist edge-fade__scroll">
+        {people.map((p) => (
+          <div key={p.userId} className="mod-row">
+            <span className="mod-row__label mod-row__who" style={nameStyle(p.userId)} title={p.userId}>
+              {p.displayName || p.userId}
+            </span>
+            <button className="seg-btn" onClick={() => onRemove(p.userId)}>
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function FilesTab(): React.JSX.Element {
   const spacePresence = usePresence((s) => s.spacePresence);
   const [incomingFiles] = useSetting('incomingFiles');
@@ -93,7 +121,7 @@ export function FilesTab(): React.JSX.Element {
   const [sharedFolderEnabled] = useSetting('sharedFolderEnabled');
   const [sharedFolderPath, setSharedFolderPath] = useSetting('sharedFolderPath');
   const [sharedFolderSpaces, setSharedFolderSpaces] = useSetting('sharedFolderSpaces');
-  const [trustedFolderViewers, setTrustedFolderViewers] = useSetting('trustedFolderViewers');
+  const [viewers] = useSetting('trustedFolderViewers');
   const [spaces] = useSetting('spaces');
   const [uploadLimitMbps, setUploadLimitMbps] = useSetting('uploadLimitMbps');
   const [downloadLimitMbps, setDownloadLimitMbps] = useSetting('downloadLimitMbps');
@@ -105,7 +133,6 @@ export function FilesTab(): React.JSX.Element {
   const [folderProblem, setFolderProblem] = useState<ShareRootRefusal | 'unreadable' | null>(null);
   const [candidate, setCandidate] = useState<{ path: string; catalog: Catalog } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const viewers = Array.isArray(trustedFolderViewers) ? trustedFolderViewers : [];
   const accents = useMemo(
     () => new Map(spacePresence.map((p) => [p.peer.userId, p.peer.accentColor])),
     [spacePresence],
@@ -248,20 +275,7 @@ export function FilesTab(): React.JSX.Element {
           }
         >
           {autoAcceptUsers.length > 0 ? (
-            <div className="edge-fade settings-card__list">
-              <div className="mod-banlist edge-fade__scroll">
-                {autoAcceptUsers.map((u) => (
-                  <div key={u.userId} className="mod-row">
-                    <span className="mod-row__label mod-row__who" style={nameStyle(u.userId)} title={u.userId}>
-                      {u.displayName || u.userId}
-                    </span>
-                    <button className="seg-btn" onClick={() => store.removeAutoAcceptUser(u.userId)}>
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <PersonList people={autoAcceptUsers} nameStyle={nameStyle} onRemove={trustedSenders.remove} />
           ) : null}
         </SettingsRow>
       </SettingsCard>
@@ -378,25 +392,7 @@ export function FilesTab(): React.JSX.Element {
           row={ROWS.trustedFolderViewers}
           hint={viewers.length > 0 ? undefined : 'Right-click someone and switch on Trusted Folder Viewer to add them.'}
         >
-          {viewers.length > 0 ? (
-            <div className="edge-fade settings-card__list">
-              <div className="mod-banlist edge-fade__scroll">
-                {viewers.map((v) => (
-                  <div key={v.userId} className="mod-row">
-                    <span className="mod-row__label mod-row__who" style={nameStyle(v.userId)} title={v.userId}>
-                      {v.displayName || v.userId}
-                    </span>
-                    <button
-                      className="seg-btn"
-                      onClick={() => setTrustedFolderViewers(viewers.filter((other) => other.userId !== v.userId))}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
+          {viewers.length > 0 ? <PersonList people={viewers} nameStyle={nameStyle} onRemove={trustedViewers.remove} /> : null}
         </SettingsRow>
 
         <SettingsRow

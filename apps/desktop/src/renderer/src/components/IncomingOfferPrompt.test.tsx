@@ -4,12 +4,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { IncomingOffer } from '../hooks/useFileTransfers';
 
 let IncomingOfferPrompt: typeof import('./IncomingOfferPrompt').IncomingOfferPrompt;
-let store: typeof import('../lib/settings').store;
+let trustedSenders: typeof import('../lib/personLists').trustedSenders;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   ({ IncomingOfferPrompt } = await import('./IncomingOfferPrompt'));
-  ({ store } = await import('../lib/settings'));
+  ({ trustedSenders } = await import('../lib/personLists'));
 });
 
 afterEach(cleanup);
@@ -26,7 +26,7 @@ describe('IncomingOfferPrompt', () => {
 
   it('passes a callback that trusts the sender once the box is checked', () => {
     const accept = vi.fn();
-    const trust = vi.spyOn(store, 'addAutoAcceptUser').mockImplementation(() => {});
+    const trust = vi.spyOn(trustedSenders, 'add').mockImplementation(() => {});
     render(<IncomingOfferPrompt offer={offer} accept={accept} decline={vi.fn()} />);
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));

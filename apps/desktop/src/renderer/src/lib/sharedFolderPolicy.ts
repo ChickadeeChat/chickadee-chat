@@ -1,4 +1,4 @@
-import type { SharedFolderAudience, SpacePresence } from '@chickadee/shared';
+import type { PersistedSettings, SharedFolderAudience, SpacePresence } from '@chickadee/shared';
 import { appearsOnline } from './presence';
 
 /** File jobs uploading at once, across every requester. */
@@ -19,14 +19,6 @@ export function audienceFor(spaces: unknown, spaceId: string | null): SharedFold
   if (!spaceId || !spaces || typeof spaces !== 'object') return undefined;
   const value = (spaces as Record<string, unknown>)[spaceId];
   return value === 'everyone' || value === 'trusted' ? value : undefined;
-}
-
-/** The store does not validate on read either. */
-export function trustedViewerIds(viewers: unknown): Set<string> {
-  if (!Array.isArray(viewers)) return new Set();
-  return new Set(
-    viewers.flatMap((v) => (v && typeof (v as { userId?: unknown }).userId === 'string' ? [(v as { userId: string }).userId] : [])),
-  );
 }
 
 /**
@@ -69,7 +61,7 @@ export function shareHost(input: {
   spaceName: string | undefined;
   spaceOff: boolean;
   spaces: unknown;
-  viewers: unknown;
+  viewers: PersistedSettings['trustedFolderViewers'];
 }): ShareHost {
   const live = input.enabled && input.ready;
   return {
@@ -79,7 +71,7 @@ export function shareHost(input: {
     spaceOff: input.spaceOff,
     spaces: input.spaces,
     audience: live && !input.spaceOff ? audienceFor(input.spaces, input.spaceId) : undefined,
-    trusted: trustedViewerIds(input.viewers),
+    trusted: new Set(input.viewers.map((v) => v.userId)),
   };
 }
 

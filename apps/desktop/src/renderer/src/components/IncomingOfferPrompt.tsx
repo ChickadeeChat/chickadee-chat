@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal } from './Modal';
 import type { FileTransfers, IncomingOffer } from '../hooks/useFileTransfers';
-import { store } from '../lib/settings';
+import { trustedSenders } from '../lib/personLists';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 
 interface IncomingOfferPromptProps {
@@ -57,7 +57,7 @@ export function IncomingOfferPrompt({ offer, accept, decline }: IncomingOfferPro
             accept(
               trustSender
                 ? (o) => {
-                    if (o.fromUserId) store.addAutoAcceptUser(o.fromUserId, o.fromName);
+                    if (o.fromUserId) trustedSenders.add(o.fromUserId, o.fromName);
                   }
                 : undefined,
             )

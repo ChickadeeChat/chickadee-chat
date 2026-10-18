@@ -5,8 +5,7 @@ import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
 import { openFolderBrowser } from '../lib/folderBrowser';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
-import { toggleLocalSoundboardMute, toggleTrustedSender, toggleTrustedViewer } from '../lib/personLists';
-import { trustedViewerIds } from '../lib/sharedFolderPolicy';
+import { toggleLocalSoundboardMute, trustedSenders, trustedViewers } from '../lib/personLists';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
 import { MusicOff } from './MusicOff';
@@ -60,8 +59,8 @@ export function UserContextMenu({
   const voiceMuted = volume <= 0;
   const modMuted = usePresence((s) => s.mutedSoundboards.includes(menu.userId));
   const [mutedUsers] = useSetting('soundboardMutedUsers');
-  const [autoAcceptUsers] = useSetting('autoAcceptUsers');
-  const [trustedFolderViewers] = useSetting('trustedFolderViewers');
+  const senderTrusted = trustedSenders.useHas(menu.userId);
+  const viewerTrusted = trustedViewers.useHas(menu.userId);
   const sbMuted = mutedUsers.includes(menu.userId);
   const hasGeneral = can.localMute || can.modMute || can.kickRoom || can.whisper;
   const hasFileItems = can.sendFile || can.browseFolder || can.trustSender || can.trustViewer;
@@ -169,8 +168,8 @@ export function UserContextMenu({
             icon={FileCheck}
             label="Trusted File Sender"
             title={`Files from ${menu.name} skip the prompt and save to your download folder.`}
-            on={autoAcceptUsers.some((u) => u.userId === menu.userId)}
-            onToggle={() => toggleTrustedSender(menu.userId, menu.name)}
+            on={senderTrusted}
+            onToggle={() => trustedSenders.toggle(menu.userId, menu.name)}
           />
         )}
         {can.trustViewer && (
@@ -178,8 +177,8 @@ export function UserContextMenu({
             icon={FolderKey}
             label="Trusted Folder Viewer"
             title={`${menu.name} can browse your shared folder in Spaces set to Trusted Folder Viewers.`}
-            on={trustedViewerIds(trustedFolderViewers).has(menu.userId)}
-            onToggle={() => toggleTrustedViewer(menu.userId, menu.name)}
+            on={viewerTrusted}
+            onToggle={() => trustedViewers.toggle(menu.userId, menu.name)}
           />
         )}
         {(can.kickSpace || can.ban) && (hasGeneral || hasFileItems || inRoom) && (
