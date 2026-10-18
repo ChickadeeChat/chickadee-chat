@@ -73,17 +73,33 @@ export function ChatTab({
         />
       </SettingsCard>
 
-      <SettingsCard id="section-chat-whispers">
-        <ToggleRow
-          row={ROWS.whispersEnabled}
-          disabled={!chatEnabled}
-        />
+      <SettingsCardStack>
+        <SettingsCard id="section-chat-whispers">
+          <ToggleRow
+            row={ROWS.whispersEnabled}
+            disabled={!chatEnabled}
+          />
 
-        <ToggleRow
-          row={ROWS.whisperPreviews}
-          disabled={!chatEnabled || !whispersEnabled}
-        />
-      </SettingsCard>
+          <ToggleRow
+            row={ROWS.whisperPreviews}
+            disabled={!chatEnabled || !whispersEnabled}
+          />
+        </SettingsCard>
+
+        <SettingsCard id="section-chat-images">
+          <SegmentedRow
+            row={ROWS.chatImageDownload}
+            disabled={!chatEnabled}
+            options={[
+              { value: 'auto', label: 'Automatically' },
+              { value: 'manual', label: 'On click' },
+              { value: 'off', label: 'Never' },
+            ]}
+          />
+
+          <ChatImageStorageRow disabled={!chatEnabled} />
+        </SettingsCard>
+      </SettingsCardStack>
 
       <SettingsCard id="section-chat-tts">
         <ToggleRow
@@ -124,49 +140,31 @@ export function ChatTab({
         </SettingsRow>
       </SettingsCard>
 
-      <SettingsCardStack>
-        <SettingsCard id="section-chat-images">
-          <SegmentedRow
-            row={ROWS.chatImageDownload}
-            disabled={!chatEnabled}
-            options={[
-              { value: 'auto', label: 'Automatically' },
-              { value: 'manual', label: 'On click' },
-              { value: 'off', label: 'Never' },
-            ]}
+      <SettingsCard id="section-chat-emojis">
+        <SettingsRow row={ROWS.customEmojis}>
+          <EmojiListManager
+            emojis={customEmojis}
+            onChange={setCustomEmojis}
+            max={24}
           />
+        </SettingsRow>
+      </SettingsCard>
 
-          <ChatImageStorageRow disabled={!chatEnabled} />
-        </SettingsCard>
+      <SettingsCard id="section-chat-history">
+        <ToggleRow
+          row={ROWS.chatHistoryPersist}
+          disabled={!chatEnabled}
+        />
 
-        <SettingsCard id="section-chat-emojis">
-          <SettingsRow row={ROWS.customEmojis}>
-            <EmojiListManager
-              emojis={customEmojis}
-              onChange={setCustomEmojis}
-              max={24}
-            />
-          </SettingsRow>
-        </SettingsCard>
-      </SettingsCardStack>
+        <ToggleRow
+          row={ROWS.whisperHistoryPersist}
+          disabled={!chatEnabled || !chatHistoryPersist || !whispersEnabled}
+        />
 
-      <SettingsCardStack>
-        <SettingsCard id="section-chat-history">
-          <ToggleRow
-            row={ROWS.chatHistoryPersist}
-            disabled={!chatEnabled}
-          />
+        <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
+      </SettingsCard>
 
-          <ToggleRow
-            row={ROWS.whisperHistoryPersist}
-            disabled={!chatEnabled || !chatHistoryPersist || !whispersEnabled}
-          />
-
-          <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
-        </SettingsCard>
-
-        <ChatKeybindsCard id="section-chat-keybindings" />
-      </SettingsCardStack>
+      <ChatKeybindsCard id="section-chat-keybindings" />
     </>
   );
 }

@@ -68,8 +68,8 @@ export const SECTIONS = {
   chat: [
     { id: 'section-chat-settings', title: 'General' },
     { id: 'section-chat-whispers', title: 'Whispers' },
-    { id: 'section-chat-tts', title: 'Text-to-speech' },
     { id: 'section-chat-images', title: 'Images' },
+    { id: 'section-chat-tts', title: 'Text-to-speech' },
     { id: 'section-chat-emojis', title: 'Emojis' },
     { id: 'section-chat-history', title: 'History' },
     { id: 'section-chat-keybindings', title: 'Keybindings' },
