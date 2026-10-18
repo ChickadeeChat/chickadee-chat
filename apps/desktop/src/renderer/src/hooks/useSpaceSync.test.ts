@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
+import { DoorOpen } from 'lucide-react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readToasts, resetToasts } from '../lib/toasts';
 import type { BannedUser, NonMirrorMessage, Room, ServerMessage, SpaceInfo } from '@chickadee/shared';
@@ -225,16 +226,16 @@ describe('the Space record, as the wire reaches it', () => {
     emit({ type: 'kicked', scope: 'room', reason: 'kicked' });
 
     expect(readCurrentRoom()).toBeNull();
-    expect(readToasts().map((t) => t.text)).toEqual(['You were removed from the room.']);
+    expect(readToasts().map((t) => [t.text, t.icon])).toEqual([['You were removed from the room.', DoorOpen]]);
   });
 
-  it('removes the Space on a Space ban, with a notice', () => {
+  it('removes the Space on a Space ban, with the same door as a room kick', () => {
     mount();
 
     emit({ type: 'kicked', scope: 'space', spaceId: SPACE, reason: 'banned' });
 
     expect(removeSpace).toHaveBeenCalledWith(SPACE);
-    expect(readToasts().map((t) => t.text)).toEqual(['You were banned from Lounge.']);
+    expect(readToasts().map((t) => [t.text, t.icon])).toEqual([['You were banned from Lounge.', DoorOpen]]);
   });
 });
 

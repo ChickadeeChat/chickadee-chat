@@ -70,7 +70,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       }
       if (r.removal) {
         opts.removeSpace(r.removal.spaceId);
-        showToast(r.removal.notice, { ms: 4000 });
+        showToast(r.removal.notice, { ms: 4000, icon: DoorOpen });
       }
     });
   }, [o.subscribe]);
