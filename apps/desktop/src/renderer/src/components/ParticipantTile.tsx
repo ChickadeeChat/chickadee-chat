@@ -1,5 +1,7 @@
 import { memo } from 'react';
 import { MicOff, HeadphoneOff, Eye, EyeOff, Maximize2, WifiOff, Monitor, Video, Volume2, VolumeX } from 'lucide-react';
+import type { PresenceStatus } from '@chickadee/shared';
+import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { withAlpha } from '../lib/userColors';
@@ -87,6 +89,8 @@ export interface ParticipantTileProps {
    */
   statusEmoji?: string;
   statusText?: string;
+  /** This participant's presence status, flashed as the sidebar's dot when it changes (Invisible reads as Online to room-mates). */
+  presenceStatus?: PresenceStatus;
 }
 
 const CONN_LABEL: Partial<Record<RTCPeerConnectionState, string>> = {
@@ -131,8 +135,12 @@ function ParticipantTileImpl({
   arrived = false,
   statusEmoji = '',
   statusText = '',
+  presenceStatus,
 }: ParticipantTileProps): React.JSX.Element {
   const statusLine = formatStatusLine(statusEmoji, statusText);
+  const shownPresence = presenceStatus === 'invisible' ? 'online' : (presenceStatus ?? '');
+  const presenceFlash = useChangeFlash(shownPresence);
+  const statusFlash = useChangeFlash(statusLine);
 
   // Incoming-audio plumbing (remote only): <video> binding, per-peer Web Audio
   // graph, live gain, and the no-AudioContext fallback. See usePeerAudioGraph.
@@ -195,6 +203,9 @@ function ParticipantTileImpl({
       data-reaction-anchor=""
     >
       {extraOverlay}
+      {presenceFlash && shownPresence && (
+        <span key={shownPresence} className={`presence-dot presence-dot--${shownPresence} tile__presence-flash`} aria-hidden />
+      )}
     </Avatar>
   );
 
@@ -246,7 +257,8 @@ function ParticipantTileImpl({
       <div className="tile__badge">
         {/* Rendered in BOTH places and CSS-toggled by the layout: a large voice
             tile shows the full line below, a small one this inline emoji, and
-            camera and filmstrip tiles neither. Doing it in CSS rather than with a prop is what keeps
+            camera and filmstrip tiles neither (they flash the line on a change via
+            .tile__status-flash). Doing it in CSS rather than with a prop is what keeps
             the tiles RoomLayout shares reconciling across the Theater
             transition (see docs/agents/spaces.md), and costs zero re-renders. */}
         {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
@@ -259,6 +271,12 @@ function ParticipantTileImpl({
 
       {statusLine && (
         <div className="tile__status" title={statusLine}>
+          {statusLine}
+        </div>
+      )}
+
+      {statusFlash && statusLine && (
+        <div key={statusLine} className="tile__status-flash" aria-hidden>
           {statusLine}
         </div>
       )}

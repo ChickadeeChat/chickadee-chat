@@ -100,3 +100,35 @@ describe('the soundboard mute badge', () => {
     expect(container.querySelector('.tile__badge .tile__badge-mute')).not.toBeNull();
   });
 });
+
+describe('the change flash', () => {
+  const flashes = (c: HTMLElement) => ({
+    dot: c.querySelector('.tile__presence-flash'),
+    chip: c.querySelector('.tile__status-flash'),
+  });
+
+  it('shows nothing for the values the tile mounted with', () => {
+    const { container } = render(<ParticipantTile {...SELF} presenceStatus="online" statusText="Busy" />);
+    expect(flashes(container)).toEqual({ dot: null, chip: null });
+  });
+
+  it('flashes the new presence dot on a change', () => {
+    const { container, rerender } = render(<ParticipantTile {...SELF} presenceStatus="online" />);
+    rerender(<ParticipantTile {...SELF} presenceStatus="away" />);
+    expect(flashes(container).dot?.classList.contains('presence-dot--away')).toBe(true);
+  });
+
+  it('reads Invisible as Online, so online to invisible flashes nothing', () => {
+    const { container, rerender } = render(<ParticipantTile {...SELF} presenceStatus="online" />);
+    rerender(<ParticipantTile {...SELF} presenceStatus="invisible" />);
+    expect(flashes(container).dot).toBeNull();
+  });
+
+  it('flashes a changed status line and not a cleared one', () => {
+    const { container, rerender } = render(<ParticipantTile {...SELF} statusText="Busy" />);
+    rerender(<ParticipantTile {...SELF} statusText="Lunch" />);
+    expect(flashes(container).chip?.textContent).toBe('Lunch');
+    rerender(<ParticipantTile {...SELF} statusText="" />);
+    expect(flashes(container).chip).toBeNull();
+  });
+});

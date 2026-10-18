@@ -170,6 +170,8 @@
   /* One-shot attention highlights that outlive an interaction: keep in step
      with PRESENCE_PULSE_MS in lib/presenceEvents.ts, which times the class. */
   --dur-3: 1.6s;
+  /* The status flash: keep in step with STATUS_FLASH_MS in hooks/useChangeFlash.ts. */
+  --dur-4: 4s;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Z-index: strict overlay layering (low → high) */
@@ -510,6 +512,25 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   }
 
   to {
+    opacity: 0;
+  }
+}
+
+/* Opacity only, so it never clobbers the Away dot's rotate/scale transform; a fade needs no reduced-motion variant. */
+@keyframes statusFlash {
+  0% {
+    opacity: 0;
+  }
+
+  8% {
+    opacity: 1;
+  }
+
+  80% {
+    opacity: 1;
+  }
+
+  100% {
     opacity: 0;
   }
 }

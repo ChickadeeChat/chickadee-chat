@@ -23,6 +23,7 @@ type PeerTileProps = Omit<
   | 'userId'
   | 'statusEmoji'
   | 'statusText'
+  | 'presenceStatus'
   | 'volume'
   | 'peerVolume'
   | 'onToggleMute'
@@ -77,6 +78,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       userId={peer.userId}
       statusEmoji={peer.customStatus?.emoji ?? ''}
       statusText={peer.customStatus?.text ?? ''}
+      presenceStatus={peer.status}
     />
   );
 });

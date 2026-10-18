@@ -18,7 +18,7 @@ interface SelfTileProps {
 export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible, onSpotlight }: SelfTileProps) {
   const cameraStream = useLocalCapture((s) => s.camera);
   const cameraOn = cameraStream != null;
-  const { name, color, avatarUrl } = useSelfUser();
+  const { name, color, avatarUrl, status } = useSelfUser();
   const role = useRole(store.getUserId());
   const { customStatus } = useOwnCustomStatus();
   const { myStageKind } = useStageHolder();
@@ -31,6 +31,7 @@ export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible,
       role={role}
       statusEmoji={customStatus?.emoji ?? ''}
       statusText={customStatus?.text ?? ''}
+      presenceStatus={status}
       muted={muted}
       deafened={deafened}
       cameraOn={cameraOn}

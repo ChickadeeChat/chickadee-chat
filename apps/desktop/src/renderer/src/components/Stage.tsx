@@ -1,6 +1,9 @@
 import { Eye } from 'lucide-react';
 import type { StageHolder } from '../hooks/useStage';
 import { Avatar } from './Avatar';
+import { useOwnCustomStatus } from '../hooks/useCustomStatus';
+import { usePresence } from '../hooks/usePresence';
+import { formatStatusLine } from '../lib/customStatus';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { StageView } from '../lib/stage';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
@@ -34,6 +37,12 @@ export function Stage({
   watcherNames,
 }: StageProps): React.JSX.Element {
   const screenAudioLevel = usePeerVolume('screen', holder.userId);
+  const peerStatusLine = usePresence((s) => {
+    const c = s.peers.find((p) => p.id === holder.peerId)?.customStatus;
+    return formatStatusLine(c?.emoji ?? '', c?.text ?? '');
+  });
+  const { customStatus: ownStatus } = useOwnCustomStatus();
+  const statusLine = holder.self ? formatStatusLine(ownStatus?.emoji ?? '', ownStatus?.text ?? '') : peerStatusLine;
   if (view.show === 'stream') {
     // Screen-share audio is independent of voice volume; a camera has no separate audio track.
     const remoteScreen = !view.self && view.kind === 'screen';
@@ -43,6 +52,7 @@ export function Stage({
         displayName={holder.name}
         color={holder.color}
         isSelf={view.self}
+        statusLine={statusLine}
         kind={view.kind}
         stream={stream}
         windowVisible={windowVisible}

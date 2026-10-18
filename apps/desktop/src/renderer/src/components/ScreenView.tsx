@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, Minimize2, Monitor, Video } from 'lucide-react';
+import { useChangeFlash } from '../hooks/useChangeFlash';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { TileVolumeControl } from './TileVolumeControl';
 
@@ -8,6 +9,8 @@ export interface ScreenViewProps {
   /** The holder's accent, for the label's name as on their gallery tile. */
   color: string;
   isSelf: boolean;
+  /** The holder's custom status, flashed on change. */
+  statusLine?: string;
   /** What the stage is showing: a screen share or a spotlighted camera. */
   kind?: 'screen' | 'camera';
   stream: MediaStream | null;
@@ -47,6 +50,7 @@ export function ScreenView({
   displayName,
   color,
   isSelf,
+  statusLine,
   kind = 'screen',
   stream,
   windowVisible = true,
@@ -62,6 +66,7 @@ export function ScreenView({
   selfDeafened,
 }: ScreenViewProps): React.JSX.Element {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const statusFlash = useChangeFlash(statusLine ?? '');
 
   // The share's audio alone: the graph's source, and the element's binding while
   // minimized/hidden, so the game audio keeps playing while Chromium stops decoding
@@ -126,6 +131,11 @@ export function ScreenView({
           </span>
         )}
       </div>
+      {statusFlash && statusLine && (
+        <div key={statusLine} className="screen__status-flash" aria-hidden>
+          {statusLine}
+        </div>
+      )}
       <div className="tile__volume-stack">
         {fillScreen && (selfMuted || selfDeafened) && (
           <span className="screen__self-state">

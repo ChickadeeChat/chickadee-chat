@@ -2117,6 +2117,25 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   border-radius: calc(var(--r-1) + 3px);
 }
 
+/* The border is the cutout, as on the mute chip: an outline or shadow antialiases separately and leaks the avatar. */
+.tile__presence-flash {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  z-index: 2;
+  width: max(10px, 17%);
+  height: auto;
+  aspect-ratio: 1;
+  box-sizing: content-box;
+  border: 3px solid var(--card);
+  pointer-events: none;
+  animation: statusFlash var(--dur-4) ease-in-out forwards;
+}
+
+.tile--video .tile__presence-flash {
+  border-color: var(--media);
+}
+
 /* Base badge = the VOICE-tile name: plain centered text beneath the grid-
    centered avatar (no floating tag). The offset is avatar--lg half (48px)
    + s-3, so it tracks the avatar at every tile size and clears the speaking
@@ -2203,8 +2222,8 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 /* Grid vs filmstrip is decided HERE, in CSS, not by a prop: RoomLayout renders
    the same `tiles` under one parent chain in both layouts so React reconciles
    across the Theater transition, and a layout prop would fight that. Filmstrip and camera
-   tiles show no status at all: their badge is a name pill, kept to identity;
-   the full text stays in the sidebar USERS list. */
+   tiles: their badge stays a name pill (identity only) and the status flashes briefly
+   under it on a change (.tile__status-flash); the full text stays in the sidebar USERS list. */
 .tile__status-emoji {
   display: none;
   flex-shrink: 0;
@@ -2214,6 +2233,39 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .filmstrip .tile__status,
 .tile--video .tile__status {
   display: none;
+}
+
+.tile__status-flash {
+  display: none;
+  position: absolute;
+  top: calc(var(--inset) + var(--fs-1) * var(--lh-1) + 4px + var(--s-1));
+  left: var(--inset);
+  z-index: 2;
+  max-width: calc(100% - 2 * var(--inset));
+  padding: 2px var(--s-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  border-radius: var(--r-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  animation: statusFlash var(--dur-4) ease-in-out forwards;
+}
+
+.filmstrip .tile__status-flash,
+.tile--video .tile__status-flash {
+  display: block;
+}
+
+.tile--video .tile__status-flash {
+  background: var(--scrim-media);
+  color: var(--on-media);
+}
+
+.filmstrip .tile:not(.tile--video) .tile__status-flash {
+  background: color-mix(in srgb, var(--float) 96%, transparent);
+  color: var(--text-sub);
 }
 
 .tile__badge-mute {
@@ -2859,6 +2911,31 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   white-space: nowrap;
 }
 
+.screen__status-flash {
+  position: absolute;
+  top: var(--inset);
+  left: var(--inset);
+  z-index: 2;
+  max-width: calc(100% - 2 * var(--inset));
+  padding: 2px var(--s-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--on-media);
+  background: var(--scrim-media);
+  border-radius: var(--r-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: statusFlash var(--dur-4) ease-in-out forwards;
+}
+
+/* The label takes this spot on hover. */
+.screen:hover .screen__status-flash,
+.app-body:has(.control-bar--overlay:hover) .screen__status-flash {
+  visibility: hidden;
+}
+
 .screen__label svg,
 .screen__watchers svg {
   flex-shrink: 0;
@@ -3118,7 +3195,8 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 @container filmtile (max-width: 95px) {
-  .filmstrip .tile__badge {
+  .filmstrip .tile__badge,
+  .filmstrip .tile__status-flash {
     display: none;
   }
 }
