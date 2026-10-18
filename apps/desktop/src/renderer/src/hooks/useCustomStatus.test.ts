@@ -27,6 +27,10 @@ beforeAll(async () => {
 const GAMEPAD = String.fromCodePoint(0x1f3ae);
 const STATUS: CustomStatus = { emoji: GAMEPAD, text: 'ranked' };
 
+/** A stored status with an exact deadline, which no preset can express. */
+const storeStatus = (status: CustomStatus, expiresAt: number | null): void =>
+  writeSettings({ customStatusEmoji: status.emoji, customStatusText: status.text, customStatusExpiresAt: expiresAt });
+
 beforeEach(() => {
   vi.useFakeTimers();
   // The store is a module-level singleton, so every test starts from the same presence.
@@ -60,7 +64,6 @@ function setup(focused = true) {
         selfStatus,
         applyStatus,
         ...mod.useOwnCustomStatus(),
-        applyCustomStatus: mod.applyCustomStatus,
       };
     },
     { initialProps: { f: focused } },
@@ -71,7 +74,7 @@ function setup(focused = true) {
 describe('useCustomStatus: sending both halves together', () => {
   it('sends the enum AND the custom status on a presence change', () => {
     const { send, result } = setup();
-    act(() => result.current.applyCustomStatus(STATUS, null));
+    act(() => storeStatus(STATUS, null));
     send.mockClear();
     act(() => result.current.applyStatus('dnd'));
     expect(send).toHaveBeenCalledWith({
@@ -85,7 +88,7 @@ describe('useCustomStatus: sending both halves together', () => {
     const { send, result } = setup();
     act(() => result.current.applyStatus('away'));
     send.mockClear();
-    act(() => result.current.applyCustomStatus(STATUS, null));
+    act(() => storeStatus(STATUS, null));
     expect(send).toHaveBeenCalledWith({
       type: 'status-state',
       status: 'away',
@@ -95,7 +98,7 @@ describe('useCustomStatus: sending both halves together', () => {
 
   it('announces a change once, and nothing for a render that changed nothing', () => {
     const { send, result, rerender } = setup();
-    act(() => result.current.applyCustomStatus(STATUS, null));
+    act(() => storeStatus(STATUS, null));
     send.mockClear();
 
     act(() => result.current.applyStatus('dnd'));
@@ -116,7 +119,7 @@ const backup = (settings: object): unknown => ({
 describe('useCustomStatus: writes from outside the hook', () => {
   it('Reset reaches the live status and the room, keeping the custom status it preserves', () => {
     const { send, result } = setup();
-    act(() => result.current.applyCustomStatus(STATUS, null));
+    act(() => storeStatus(STATUS, null));
     act(() => result.current.applyStatus('dnd'));
     send.mockClear();
 
@@ -143,7 +146,7 @@ describe('useCustomStatus: writes from outside the hook', () => {
 describe('useCustomStatus: expiry auto-clear', () => {
   it('clears immediately when the persisted deadline is already past', () => {
     const { send, result } = setup();
-    act(() => result.current.applyCustomStatus(STATUS, Date.now() - 1));
+    act(() => storeStatus(STATUS, Date.now() - 1));
     // The apply itself writes the status; the effect then finds it expired.
     expect(result.current.customStatus).toBeNull();
     expect(result.current.customStatusExpiresAt).toBeNull();
@@ -156,7 +159,7 @@ describe('useCustomStatus: expiry auto-clear', () => {
 
   it('clears when the timer fires, and re-announces the cleared state', () => {
     const { send, result } = setup();
-    act(() => result.current.applyCustomStatus(STATUS, Date.now() + 30_000));
+    act(() => storeStatus(STATUS, Date.now() + 30_000));
     expect(result.current.customStatus).toEqual(STATUS);
     send.mockClear();
 
@@ -173,7 +176,7 @@ describe('useCustomStatus: expiry auto-clear', () => {
 
   it('never clears a status with no deadline', () => {
     const { result } = setup();
-    act(() => result.current.applyCustomStatus(STATUS, null));
+    act(() => storeStatus(STATUS, null));
     act(() => {
       vi.advanceTimersByTime(60 * 60_000);
     });
@@ -182,7 +185,7 @@ describe('useCustomStatus: expiry auto-clear', () => {
 
   it('catches a deadline missed while the timer was not running (OS sleep) on focus gain', () => {
     const { result, rerender } = setup(false);
-    act(() => result.current.applyCustomStatus(STATUS, Date.now() + 60_000));
+    act(() => storeStatus(STATUS, Date.now() + 60_000));
     expect(result.current.customStatus).toEqual(STATUS);
 
     // Jump the clock WITHOUT running timers, what a suspended machine does.

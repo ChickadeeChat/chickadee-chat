@@ -1,7 +1,8 @@
 /**
- * Custom-status helpers: the pure expiry math. No DOM, no refs:
+ * Custom-status helpers: the pure expiry math. No DOM, no refs, no store:
  * everything here takes plain values so it stays unit-testable (same split as
- * `stage`/`presenceEvents`).
+ * `stage`/`presenceEvents`), and pure modules like `emojiData` import it. The
+ * one writer is `customStatusWriter.ts`.
  */
 import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
 

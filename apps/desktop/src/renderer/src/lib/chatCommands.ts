@@ -1,8 +1,8 @@
 import { type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
-import { applyCustomStatus } from '../hooks/useCustomStatus';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { rankByName } from './chatMentions';
 import { parseStatusCommand } from './customStatus';
+import { clearCustomStatus, setCustomStatus } from './customStatusWriter';
 import { formatRoll, parseDice, rollDice } from './dice';
 import { reactionChoices } from './reactions';
 import { readSetting, writeSetting } from './settings';
@@ -190,7 +190,7 @@ export function commandPicker(text: string, ctx: CommandContext): Picker | null 
               key: 'clear',
               label: 'Clear status',
               pick: () => {
-                applyCustomStatus(null, null);
+                clearCustomStatus();
                 return DONE;
               },
             },
@@ -215,7 +215,8 @@ export function submitCommand(text: string, ctx: CommandContext): ComposerResult
   }
   const st = STATUS.exec(text);
   if (st) {
-    applyCustomStatus(parseStatusCommand(st[1] ?? ''), null);
+    // A typed status is a new one: it drops any countdown the editor armed for the last.
+    setCustomStatus(parseStatusCommand(st[1] ?? ''), 'never');
     return DONE;
   }
   if (CLEAR.test(text)) {

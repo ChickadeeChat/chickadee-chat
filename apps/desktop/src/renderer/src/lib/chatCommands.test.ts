@@ -363,6 +363,13 @@ describe('/status', () => {
     expect(readSetting('customStatusText')).toBe('');
   });
 
+  it('submit sets a status that never expires, dropping a countdown the editor armed', () => {
+    writeSettings({ customStatusText: 'In a meeting', customStatusExpiresAt: Date.now() + 30 * 60_000 });
+    expect(submitCommand('/status Gaming', ctxOf())).toEqual(DONE);
+    expect(readSetting('customStatusText')).toBe('Gaming');
+    expect(readSetting('customStatusExpiresAt')).toBeNull();
+  });
+
   it('/away /dnd /online submit sets the status and clears', () => {
     expect(submitCommand('/away', ctxOf())).toEqual(DONE);
     expect(readSetting('status')).toBe('away');

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { MAX_CUSTOM_STATUS_LEN } from '@chickadee/shared';
 import { readSetting, writeSettings } from '../lib/settings';
@@ -76,5 +76,66 @@ describe('CustomStatusEditor', () => {
     const input = getByLabelText('Custom status') as HTMLInputElement;
     expect(input.value).toBe('');
     expect(applied()).toEqual({ emoji: '', text: '', expiresAt: null });
+  });
+});
+
+/**
+ * The countdown. The chip shown for a status already counting down is only the
+ * preset nearest its deadline, so an edit keeps the deadline and only a chip
+ * click sets a new one.
+ */
+describe('CustomStatusEditor countdown', () => {
+  const NOW = new Date('2026-10-18T12:00:00').getTime();
+  const MIN = 60_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    writeSettings({ customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('keeps the deadline when the text is edited', () => {
+    // 20 minutes left: the chip reads 30m, which an edit must not restart from.
+    writeSettings({ customStatusEmoji: '', customStatusText: 'In a meetnig', customStatusExpiresAt: NOW + 20 * MIN });
+    const { getByLabelText } = render(<CustomStatusEditor />);
+    const input = getByLabelText('Custom status');
+    fireEvent.change(input, { target: { value: 'In a meeting' } });
+    fireEvent.blur(input);
+
+    expect(readSetting('customStatusText')).toBe('In a meeting');
+    expect(readSetting('customStatusExpiresAt')).toBe(NOW + 20 * MIN);
+  });
+
+  it('keeps the deadline when the emoji is picked', () => {
+    writeSettings({ customStatusEmoji: '', customStatusText: 'Busy', customStatusExpiresAt: NOW + 20 * MIN });
+    const { getByTitle } = render(<CustomStatusEditor />);
+    fireEvent.click(getByTitle('Add a status emoji'));
+    fireEvent.click(document.querySelector<HTMLButtonElement>('.emoji-picker-pop__btn')!);
+
+    expect(readSetting('customStatusEmoji')).not.toBe('');
+    expect(readSetting('customStatusExpiresAt')).toBe(NOW + 20 * MIN);
+  });
+
+  it('sets a new deadline from now when a chip is clicked', () => {
+    writeSettings({ customStatusEmoji: '', customStatusText: 'Busy', customStatusExpiresAt: null });
+    const { getByText } = render(<CustomStatusEditor />);
+    fireEvent.click(getByText('4h'));
+
+    expect(readSetting('customStatusExpiresAt')).toBe(NOW + 240 * MIN);
+  });
+
+  it('gives a new status the chip shown', () => {
+    const { getByLabelText, getByText } = render(<CustomStatusEditor />);
+    fireEvent.click(getByText('30m'));
+    expect(readSetting('customStatusExpiresAt')).toBeNull();
+
+    const input = getByLabelText('Custom status');
+    fireEvent.change(input, { target: { value: 'Lunch' } });
+    fireEvent.blur(input);
+    expect(readSetting('customStatusExpiresAt')).toBe(NOW + 30 * MIN);
   });
 });

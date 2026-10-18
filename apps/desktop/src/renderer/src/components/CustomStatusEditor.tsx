@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Smile, X } from 'lucide-react';
-import { MAX_CUSTOM_STATUS_LEN, graphemes, sanitizeCustomStatus } from '@chickadee/shared';
-import { applyCustomStatus, useOwnCustomStatus } from '../hooks/useCustomStatus';
+import { MAX_CUSTOM_STATUS_LEN, graphemes } from '@chickadee/shared';
+import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { useDraft } from '../hooks/useDraft';
 import { EmojiPickerPopover } from './EmojiPickerPopover';
 import { SegmentedGroup } from './SegmentedGroup';
@@ -10,9 +10,9 @@ import {
   EXPIRY_LABELS,
   formatStatusExpiry,
   nearestExpiryChoice,
-  resolveExpiryTimestamp,
   type ExpiryChoice,
 } from '../lib/customStatus';
+import { clearCustomStatus, setCustomStatus } from '../lib/customStatusWriter';
 
 // Not clampGraphemes: it trims and collapses whitespace, which would eat a space as it is typed.
 function clampStatusText(val: string): string {
@@ -45,13 +45,15 @@ export function CustomStatusEditor({
    * Takes an object, not positional args: `emoji` and `text` are both strings,
    * so a mis-ordered call would type-check cleanly and silently put the text
    * where the emoji goes. (Same hazard `JoinParams` documents in useSignaling.)
+   * An edit keeps the countdown a status has: the chip shown is only the
+   * nearest preset, so restarting from it would move the deadline. A new status
+   * takes the chip.
    */
-  function commit(next: { emoji: string; text: string; expiry: ExpiryChoice }): void {
-    const safe = sanitizeCustomStatus({ emoji: next.emoji, text: next.text });
-    applyCustomStatus(safe, safe ? resolveExpiryTimestamp(next.expiry, Date.now()) : null);
+  function commit(next: { emoji: string; text: string }): void {
+    setCustomStatus(next, status ? 'keep' : expiry);
   }
 
-  const draft = useDraft(status?.text ?? '', (next) => commit({ emoji, text: next, expiry }), {
+  const draft = useDraft(status?.text ?? '', (next) => commit({ emoji, text: next }), {
     allowEmpty: true,
     format: clampStatusText,
   });
@@ -79,7 +81,7 @@ export function CustomStatusEditor({
           className="icon-btn icon-btn--sm status-editor__clear"
           title="Clear status"
           aria-label="Clear status"
-          onClick={() => applyCustomStatus(null, null)}
+          onClick={clearCustomStatus}
         >
           <X size={14} />
         </button>
@@ -99,7 +101,7 @@ export function CustomStatusEditor({
           setExpiry(next);
           // Only re-apply if there's something to expire; otherwise this is
           // just arming the choice for whatever gets typed next.
-          if (status) commit({ emoji: status.emoji, text: status.text, expiry: next });
+          if (status) setCustomStatus(status, next);
         }}
         options={EXPIRY_CHOICES.map((c) => ({ value: c, label: EXPIRY_LABELS[c] }))}
       />
@@ -111,7 +113,7 @@ export function CustomStatusEditor({
       anchorRect={pickerAnchor}
       onSelectEmoji={(picked) => {
         setPickerAnchor(null);
-        commit({ emoji: picked, text: status?.text ?? '', expiry });
+        commit({ emoji: picked, text: status?.text ?? '' });
       }}
       onClose={() => setPickerAnchor(null)}
     />

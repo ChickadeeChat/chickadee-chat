@@ -1,18 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
-import { writeSettings } from '../lib/settings';
 import type { SetMirror } from '../lib/localPeer';
 import { isStatusExpired } from '../lib/customStatus';
+import { clearCustomStatus } from '../lib/customStatusWriter';
 import { useSetting } from './useSetting';
-
-/** Set (or clear, with null) the custom status. The deadline is local-only, never sent. */
-export function applyCustomStatus(next: CustomStatus | null, expiresAt: number | null): void {
-  writeSettings({
-    customStatusEmoji: next?.emoji ?? '',
-    customStatusText: next?.text ?? '',
-    customStatusExpiresAt: expiresAt,
-  });
-}
 
 /** This client's custom status, and its local deadline, for render. */
 export function useOwnCustomStatus(): {
@@ -65,10 +56,10 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): v
   useEffect(() => {
     if (customStatusExpiresAt === null || !customStatus) return;
     if (isStatusExpired(customStatusExpiresAt, Date.now())) {
-      applyCustomStatus(null, null);
+      clearCustomStatus();
       return;
     }
-    const timer = setTimeout(() => applyCustomStatus(null, null), customStatusExpiresAt - Date.now());
+    const timer = setTimeout(clearCustomStatus, customStatusExpiresAt - Date.now());
     return () => clearTimeout(timer);
   }, [customStatusExpiresAt, customStatus, windowFocused]);
 }
