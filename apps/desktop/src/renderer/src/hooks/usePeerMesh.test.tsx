@@ -21,7 +21,7 @@ import {
   RELINK_VERIFY_MS,
   STALL_AFTER_MS,
 } from '../webrtc/connectionHealthPolicy';
-import { deriveMediaProfile, type MediaSettings } from '../webrtc/mediaProfile';
+import { computeMeshEncoding } from '../webrtc/encodingParams';
 import { resetPresence, writePresence } from '../lib/presence';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { holdMic, readLocalCapture, resetLocalCapture, startScreenShare, stopScreenShare, toggleCamera } from '../lib/localCapture';
@@ -51,7 +51,8 @@ const peer = (id: string): Peer =>
 /** A peer subscribed to us; a docked one hears our share's audio but renders no video. */
 const viewer = (id: string, docked = false): Peer => ({ ...peer(id), videoSubscriptions: ['u-me'], wantsVideo: !docked });
 
-const MEDIA: MediaSettings = {
+/** The settings the mesh reads from the store. */
+const STORED = {
   noiseSuppression: true,
   echoCancellation: true,
   autoGainControl: true,
@@ -63,13 +64,8 @@ const MEDIA: MediaSettings = {
   screenFramerate: '60',
   videoQuality: 'high',
   audioQuality: 'high',
-  stageKind: null,
-  stageWatcherCount: 0,
   uploadBudgetMbps: 0,
-};
-
-/** The mesh reads its capture and encoding settings from the store; this stores `media`'s. */
-const storeMedia = ({ stageKind, stageWatcherCount, ...stored }: MediaSettings): void => writeSettings(stored);
+} as const;
 
 /** In a room, the mesh with its transport. */
 function setup(
@@ -99,8 +95,8 @@ function setup(
   const view = renderHook(() =>
     usePeerMesh(base as unknown as Parameters<typeof usePeerMesh>[0], {
       iceServers: [],
-      stageKind: MEDIA.stageKind,
-      stageWatcherCount: MEDIA.stageWatcherCount,
+      stageKind: null,
+      stageWatcherCount: 0,
       userId: 'u-me',
       onHealthChange,
     }),
@@ -146,7 +142,7 @@ beforeEach(() => {
   resetPresence();
   resetLocalCapture();
   resetCurrentRoom();
-  storeMedia(MEDIA);
+  writeSettings(STORED);
   restore = installRtcFakes();
   // No mic in jsdom: the hook is designed to fall through to listen-only rather
   // than skip link creation, which is exactly the path under test here.
@@ -494,7 +490,10 @@ describe('what each peer is sent', () => {
     const { pcs: [a] } = await inRoom([viewer('a')]);
     await startCamera();
     await startShare();
-    const { encoding } = deriveMediaProfile(MEDIA);
+    const encoding = computeMeshEncoding(
+      STORED.cameraResolution, STORED.cameraFramerate, STORED.screenResolution, STORED.screenFramerate,
+      STORED.videoQuality, STORED.audioQuality, null, 0, STORED.uploadBudgetMbps,
+    );
     const caps = [
       encoding.mic.maxAverageBitrate,
       encoding.camera.maxBitrate,

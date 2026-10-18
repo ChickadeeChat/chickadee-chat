@@ -249,7 +249,7 @@ export function ControlBar({
               label={micEnabled ? 'Mute' : 'Unmute'}
               state={micEnabled ? 'default' : 'muted'}
               disabled={inRoom && micFailed}
-              title={inRoom && micFailed ?'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
+              title={inRoom && micFailed ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
               onClick={voice.toggleMute}
               onContextMenu={menuOnRightClick('input')}
             />

@@ -2,12 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PeerId } from '@chickadee/shared';
 import { createPeerLink, type Outbound, type PeerLink } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
-import {
-  deriveMediaProfile,
-  encodingSignature,
-  mediaSettingsSignature,
-  type MediaSettings,
-} from '../webrtc/mediaProfile';
+import { computeMeshEncoding } from '../webrtc/encodingParams';
+import type { StageKind } from '../lib/stage';
 import { deriveWants, classifyPeerStreams } from '../webrtc/meshLogic';
 import {
   HEALTH_TICK_MS,
@@ -54,7 +50,7 @@ export interface PeerMesh {
 /** The stage inputs come from App; the capture and encoding settings the mesh reads itself. */
 export interface PeerMeshOptions {
   iceServers: RTCIceServer[];
-  stageKind: MediaSettings['stageKind'];
+  stageKind: StageKind | null;
   stageWatcherCount: number;
   /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
   userId: string;
@@ -131,11 +127,6 @@ export function usePeerMesh(
   const iceServersRef = useRef(iceServers);
   iceServersRef.current = iceServers;
 
-  const [noiseSuppression] = useSetting('noiseSuppression');
-  const [echoCancellation] = useSetting('echoCancellation');
-  const [autoGainControl] = useSetting('autoGainControl');
-  const [inputDeviceId] = useSetting('inputDeviceId');
-  const [cameraDeviceId] = useSetting('cameraDeviceId');
   const [cameraResolution] = useSetting('cameraResolution');
   const [cameraFramerate] = useSetting('cameraFramerate');
   const [screenResolution] = useSetting('screenResolution');
@@ -143,25 +134,18 @@ export function usePeerMesh(
   const [videoQuality] = useSetting('videoQuality');
   const [audioQuality] = useSetting('audioQuality');
   const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
-  const media: MediaSettings = {
-    noiseSuppression, echoCancellation, autoGainControl, inputDeviceId,
-    cameraDeviceId, cameraResolution, cameraFramerate, screenResolution, screenFramerate,
-    videoQuality, audioQuality, stageKind, stageWatcherCount, uploadBudgetMbps,
-  };
-
-  // Memoised on a value signature, since `media` is a fresh literal every render:
-  // a re-render that changes nothing cannot renegotiate.
-  const mediaSignature = mediaSettingsSignature(media);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the signature IS the dependency
-  const profile = useMemo(() => deriveMediaProfile(media), [mediaSignature]);
+  const encoding = useMemo(
+    () =>
+      computeMeshEncoding(
+        cameraResolution, cameraFramerate, screenResolution, screenFramerate,
+        videoQuality, audioQuality, stageKind, stageWatcherCount, uploadBudgetMbps,
+      ),
+    [cameraResolution, cameraFramerate, screenResolution, screenFramerate, videoQuality, audioQuality, stageKind, stageWatcherCount, uploadBudgetMbps],
+  );
 
   // The stable ensureLink reads the latest encoding through this ref.
-  const profileRef = useRef(profile);
-  profileRef.current = profile;
-
-  // Narrower than the profile: pushing sender parameters is not free, so a
-  // mic or camera change must not renegotiate encoding on every link.
-  const encodingKey = encodingSignature(media);
+  const encodingRef = useRef(encoding);
+  encodingRef.current = encoding;
 
   // In a ref so the stable message handler reads the latest.
   const userIdRef = useRef(userId);
@@ -191,9 +175,11 @@ export function usePeerMesh(
   // number of stage watchers changes (both shift the effective caps: stage vs
   // thumbnail role, and the adaptive per-viewer budget). encodingRef already holds
   // the fresh config; this pushes it to existing senders without renegotiation.
+  // `encoding` changes identity only with its nine inputs, so a device pick or a
+  // processing toggle pushes no setParameters.
   useEffect(() => {
     for (const peer of remotePeersRef.current.values()) peer.link?.applyEncoding();
-  }, [encodingKey]);
+  }, [encoding]);
 
 
   const patchRemote = useCallback((peerId: PeerId, patch: Partial<RemoteMedia>) => {
@@ -270,7 +256,7 @@ export function usePeerMesh(
         send,
         onRemoteStream: (stream) => recordRemoteStream(peerId, stream),
         onConnectionState: (connectionState) => patchRemote(peerId, { connectionState }),
-        getEncoding: () => profileRef.current.encoding,
+        getEncoding: () => encodingRef.current,
       });
 
       peer.link = link;
