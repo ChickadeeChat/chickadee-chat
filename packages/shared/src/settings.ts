@@ -314,6 +314,8 @@ export interface PersistedSettings {
   chatImageDownload: 'auto' | 'manual' | 'off';
   /** Off also erases what is already stored. */
   chatHistoryPersist: boolean;
+  /** ANDed with `chatHistoryPersist` for whisper threads; off also erases the stored ones. */
+  whisperHistoryPersist: boolean;
   /** ANDed with `chatEnabled`: off drops inbound whispers and publishes `whispersOff`, leaving Space and room chat alone. */
   whispersEnabled: boolean;
   /** Off gives a whisper no `shownIn`, so it shows only in the Whispers tab. */
@@ -586,6 +588,7 @@ export function defaultSettings(): PersistedSettings {
     chatShowAvatars: true,
     chatImageDownload: 'auto',
     chatHistoryPersist: true,
+    whisperHistoryPersist: true,
     whispersEnabled: true,
     whisperPreviews: true,
     spaceChatInCall: 'mentions',
@@ -779,6 +782,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatShowAvatars: 'reset',
   chatImageDownload: 'reset',
   chatHistoryPersist: 'reset',
+  whisperHistoryPersist: 'reset',
   whispersEnabled: 'reset',
   whisperPreviews: 'reset',
   spaceChatInCall: 'reset',
@@ -975,6 +979,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatShowAvatars: 'export',
   chatImageDownload: 'export',
   chatHistoryPersist: 'export',
+  whisperHistoryPersist: 'export',
   whispersEnabled: 'export',
   whisperPreviews: 'export',
   spaceChatInCall: 'export',

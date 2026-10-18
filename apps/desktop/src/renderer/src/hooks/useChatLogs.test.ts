@@ -30,7 +30,7 @@ const old = (id: string): ChatMessage => msg(id, 0);
 type Props = Parameters<typeof useChatLogs>[0];
 
 function mount(initial: Partial<Props> = {}) {
-  return renderHook((p: Partial<Props>) => useChatLogs({ spaceId: SPACE, roomId: null, enabled: true, persist: true, ...p }), {
+  return renderHook((p: Partial<Props>) => useChatLogs({ spaceId: SPACE, roomId: null, enabled: true, persist: true, persistWhispers: true, ...p }), {
     initialProps: initial,
   });
 }
@@ -132,6 +132,43 @@ describe('chat history: a key is written only once its saved log is back', () =>
     expect(result.current.logs[THREAD]!.unread).toBe(1);
     await flush(1500);
     expect(saves()).toEqual([[SPACE, THREAD, [old('h1'), msg('w1')]]]);
+  });
+
+  it('neither loads nor writes a whisper thread with whisper history off, and still writes the Space log', async () => {
+    const { result } = mount({ persistWhispers: false });
+    await flush();
+    act(() => {
+      result.current.append(THREAD, msg('w1'), true);
+      result.current.append(SPACE_CHAT_KEY, msg('s1'), false);
+    });
+    await flush(5000);
+    expect(history.loadWhispers).not.toHaveBeenCalled();
+    expect(saves()).toEqual([[SPACE, SPACE_CHAT_KEY, [msg('s1')]]]);
+  });
+
+  it('loads saved threads under the live ones when whisper history is switched on', async () => {
+    history.loadWhispers.mockResolvedValue({ '["user-ada"]': [old('h1')] });
+    const { result, rerender } = mount({ persistWhispers: false });
+    await flush();
+    act(() => result.current.append(THREAD, msg('w1'), false));
+    rerender({ persistWhispers: true });
+    await flush();
+    await flush(1500);
+    expect(result.current.logs[THREAD]!.messages.map((m) => m.id)).toEqual(['h1', 'w1']);
+    expect(saves()).toEqual([[SPACE, THREAD, [old('h1'), msg('w1')]]]);
+  });
+
+  it('clear with a predicate drops only the keys it matches', async () => {
+    const { result } = mount();
+    await flush();
+    act(() => {
+      result.current.append(THREAD, msg('w1'), false);
+      result.current.append(SPACE_CHAT_KEY, msg('s1'), false);
+    });
+    act(() => result.current.clear((k) => k === THREAD));
+    expect(Object.keys(result.current.logs)).toEqual([SPACE_CHAT_KEY]);
+    await flush(1500);
+    expect(saves()).toEqual([[SPACE, SPACE_CHAT_KEY, [msg('s1')]]]);
   });
 
   it('writes the room being left under its own name, at once', async () => {

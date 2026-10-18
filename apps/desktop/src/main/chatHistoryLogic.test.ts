@@ -6,6 +6,7 @@ import {
   type StoredChatMessage,
   chatLogKey,
   clearRoomLog,
+  clearWhisperLogs,
   emptyStore,
   normalizeStore,
   normalizeStoredMessage,
@@ -108,6 +109,15 @@ describe('whisper fields', () => {
     s = putRoomLog(s, chatLogKey('sp1', 'tavern'), [msg('b')]);
     s = putRoomLog(s, chatLogKey('sp2', '~w:u2'), [msg('c')]);
     expect(whisperLogs(s, 'sp1')).toEqual({ u2: [msg('a')] });
+  });
+
+  it("clears every Space's whisper logs and nothing else", () => {
+    let s = putRoomLog(emptyStore(), chatLogKey('sp1', '~w:u2'), [msg('a')]);
+    s = putRoomLog(s, chatLogKey('sp1', 'tavern'), [msg('b')]);
+    s = putRoomLog(s, chatLogKey('sp2', '~w:u2'), [msg('c')]);
+    const out = clearWhisperLogs(s);
+    expect(out.rooms).toEqual({ [chatLogKey('sp1', 'tavern')]: [msg('b')] });
+    expect(out.order).toEqual([chatLogKey('sp1', 'tavern')]);
   });
 });
 

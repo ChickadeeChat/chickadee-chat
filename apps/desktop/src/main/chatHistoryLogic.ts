@@ -117,6 +117,12 @@ export function whisperLogs(store: ChatLogStore, spaceId: string): Record<string
   return out;
 }
 
+/** Every Space's whisper threads, leaving Space and room logs. */
+export function clearWhisperLogs(store: ChatLogStore): ChatLogStore {
+  const keep = (key: string): boolean => !key.slice(key.indexOf('\0') + 1).startsWith(WHISPER_LOG_PREFIX);
+  return { rooms: Object.fromEntries(Object.entries(store.rooms).filter(([k]) => keep(k))), order: store.order.filter(keep) };
+}
+
 export function clearRoomLog(store: ChatLogStore, key?: string): ChatLogStore {
   if (key === undefined) return emptyStore();
   const rooms = { ...store.rooms };

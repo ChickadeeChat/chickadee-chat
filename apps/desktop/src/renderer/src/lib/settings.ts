@@ -173,3 +173,6 @@ onSettingChange('rememberWindowBounds', (on) => {
 onSettingChange('chatHistoryPersist', (on) => {
   if (!on) void window.chickadee?.chatHistory?.clear();
 });
+onSettingChange('whisperHistoryPersist', (on) => {
+  if (!on) void window.chickadee?.chatHistory?.clear('whispers');
+});

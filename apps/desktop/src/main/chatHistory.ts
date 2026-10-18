@@ -8,6 +8,7 @@ import {
   type StoredChatMessage,
   chatLogKey,
   clearRoomLog,
+  clearWhisperLogs,
   emptyStore,
   normalizeStore,
   normalizeStoredMessage,
@@ -109,12 +110,15 @@ export function configureChatHistory(): void {
 
   handleInvoke(
     'chickadee:chat-history-clear',
-    (_e, spaceId: unknown, roomId: unknown): void => {
+    (_e, scope: unknown): void => {
       load();
+      const room = typeof scope === 'object' && scope !== null ? (scope as Record<string, unknown>) : null;
       store =
-        typeof spaceId === 'string' && typeof roomId === 'string'
-          ? clearRoomLog(store, chatLogKey(spaceId, roomId))
-          : clearRoomLog(store);
+        scope === 'whispers'
+          ? clearWhisperLogs(store)
+          : typeof room?.spaceId === 'string' && typeof room.roomId === 'string'
+            ? clearRoomLog(store, chatLogKey(room.spaceId, room.roomId))
+            : clearRoomLog(store);
       dirty = true;
       // Clearing is a privacy action, so it hits the disk immediately rather
       // than waiting out the debounce.

@@ -120,7 +120,8 @@ export interface InvokeChannels {
 
   'chickadee:chat-history-load': (spaceId: string, roomId: string) => Promise<StoredChatMessage[]>;
   'chickadee:chat-history-load-whispers': (spaceId: string) => Promise<Record<string, StoredChatMessage[]>>;
-  'chickadee:chat-history-clear': (spaceId?: string, roomId?: string) => Promise<void>;
+  /** No scope clears everything; `'whispers'` every whisper thread of every Space. */
+  'chickadee:chat-history-clear': (scope?: { spaceId: string; roomId: string } | 'whispers') => Promise<void>;
   'chickadee:chat-history-stats': () => Promise<{ bytes: number; rooms: number }>;
 
   // The chat image cache (main/contentCache.ts, as the soundboard's is).

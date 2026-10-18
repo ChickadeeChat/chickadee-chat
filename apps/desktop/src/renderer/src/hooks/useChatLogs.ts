@@ -44,9 +44,11 @@ interface UseChatLogsArgs {
   roomId: string | null;
   enabled: boolean;
   persist: boolean;
+  /** ANDed with `persist` for whisper threads alone. */
+  persistWhispers: boolean;
 }
 
-const isWhisperKey = (key: string): boolean => key.startsWith(WHISPER_LOG_PREFIX);
+export const isWhisperKey = (key: string): boolean => key.startsWith(WHISPER_LOG_PREFIX);
 
 /**
  * Every log of the live Space in one record keyed by its SAVED key: the Space's
@@ -54,7 +56,7 @@ const isWhisperKey = (key: string): boolean => key.startsWith(WHISPER_LOG_PREFIX
  * `whisperLogKey`. One persistence path serves them all: a key is written only
  * once its saved log is back, because a save REPLACES that key's log.
  */
-export function useChatLogs({ spaceId, roomId, enabled, persist }: UseChatLogsArgs) {
+export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers }: UseChatLogsArgs) {
   const [logs, setLogs] = useState<Record<string, ChatLog>>({});
 
   const p = useRef({
@@ -165,10 +167,15 @@ export function useChatLogs({ spaceId, roomId, enabled, persist }: UseChatLogsAr
 
   // Erasing the stored logs has to take the live copy with it: the panel is the
   // one place those messages are still visible, and a dirty mark kept would write them back.
-  const clear = useCallback((key?: string): void => {
+  const clear = useCallback((key?: string | ((key: string) => boolean)): void => {
     if (key === undefined) {
       setLogs({});
       p.dirty.clear();
+      return;
+    }
+    if (typeof key === 'function') {
+      setLogs((all) => Object.fromEntries(Object.entries(all).filter(([k]) => !key(k))));
+      for (const k of [...p.dirty]) if (key(k)) p.dirty.delete(k);
       return;
     }
     setLogs((all) => (all[key] ? { ...all, [key]: EMPTY_LOG } : all));
@@ -210,7 +217,6 @@ export function useChatLogs({ spaceId, roomId, enabled, persist }: UseChatLogsAr
   // Not a dependency of the reset above: switching history on loads and merges, never wipes.
   useEffect(() => {
     p.loaded.keys.delete(SPACE_CHAT_KEY);
-    p.loaded.whispers = false;
     if (!enabled || !persist || !spaceId) return;
     let cancelled = false;
     void window.chickadee?.chatHistory
@@ -221,6 +227,17 @@ export function useChatLogs({ spaceId, roomId, enabled, persist }: UseChatLogsAr
       .catch(() => {
         // Nothing is written over a log that could not be read.
       });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceId, enabled, persist]);
+
+  // Never loaded means never written, which is all whisper history off has to do here.
+  useEffect(() => {
+    p.loaded.whispers = false;
+    if (!enabled || !persist || !persistWhispers || !spaceId) return;
+    let cancelled = false;
     void window.chickadee?.chatHistory
       ?.loadWhispers(spaceId)
       .then((saved) => {
@@ -233,7 +250,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist }: UseChatLogsAr
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spaceId, enabled, persist]);
+  }, [spaceId, enabled, persist, persistWhispers]);
 
   useEffect(() => {
     if (roomId) p.loaded.keys.delete(roomId);

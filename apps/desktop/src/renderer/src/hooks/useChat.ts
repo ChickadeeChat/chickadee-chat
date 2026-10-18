@@ -6,7 +6,7 @@ import { receiveLine, receiveReplay, resetUndecryptable, sendLine, useWhisperKey
 import { spawn } from '../lib/floatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
-import { EMPTY_LOG, useChatLogs } from './useChatLogs';
+import { EMPTY_LOG, isWhisperKey, useChatLogs } from './useChatLogs';
 import { useChatImages, type ChatImages, type OwnChatImage } from './useChatImages';
 import { useWhispers, type Whispers } from './useWhispers';
 import { mergeChatMessages } from '../lib/chatMerge';
@@ -103,7 +103,8 @@ export function useChat({
   const { subscribe, send, setMirror } = signaling;
 
   const [persist] = useSetting('chatHistoryPersist');
-  const store = useChatLogs({ spaceId, roomId, enabled, persist });
+  const [persistWhispers] = useSetting('whisperHistoryPersist');
+  const store = useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers });
   const spaceLog = store.logs[SPACE_CHAT_KEY] ?? EMPTY_LOG;
   const roomLog = roomId ? (store.logs[roomId] ?? EMPTY_LOG) : EMPTY_LOG;
   const [taskbarUnread, setTaskbarUnread] = useState(0);
@@ -207,6 +208,7 @@ export function useChat({
 
   const clearView = useCallback(() => clear(), [clear]);
   useEffect(() => onSettingChange('chatHistoryPersist', (on) => { if (!on) clearView(); }), [clearView]);
+  useEffect(() => onSettingChange('whisperHistoryPersist', (on) => { if (!on) clear(isWhisperKey); }), [clear]);
 
   // Opening the panel reads what the badge was counting, whoever opens it. So
   // does moving to a channel while it is open.
@@ -374,7 +376,7 @@ export function useChat({
   const clearLog = (key: string): void => {
     if (!spaceId) return;
     clear(key);
-    void window.chickadee?.chatHistory?.clear(spaceId, key);
+    void window.chickadee?.chatHistory?.clear({ spaceId, roomId: key });
   };
 
   return {

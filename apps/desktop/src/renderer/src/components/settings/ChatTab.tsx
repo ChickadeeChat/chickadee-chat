@@ -157,6 +157,11 @@ export function ChatTab({
             disabled={!chatEnabled}
           />
 
+          <ToggleRow
+            row={ROWS.whisperHistoryPersist}
+            disabled={!chatEnabled || !chatHistoryPersist || !whispersEnabled}
+          />
+
           <ChatHistoryRow disabled={!chatEnabled || !chatHistoryPersist} onCleared={onClearChatHistory} />
         </SettingsCard>
 

@@ -285,11 +285,11 @@ describe('chat: history', () => {
     const { result } = mount();
     await arrive();
     act(() => result.current.clearLog('room-2'));
-    expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-2');
+    expect(history.clear).toHaveBeenLastCalledWith({ spaceId: 'space-1', roomId: 'room-2' });
     expect(result.current.room.messages).toHaveLength(1);
 
     act(() => result.current.clearLog('room-1'));
-    expect(history.clear).toHaveBeenLastCalledWith('space-1', 'room-1');
+    expect(history.clear).toHaveBeenLastCalledWith({ spaceId: 'space-1', roomId: 'room-1' });
     expect(result.current).toMatchObject({ room: { messages: [], unread: 0 }, unread: 0 });
   });
 });
