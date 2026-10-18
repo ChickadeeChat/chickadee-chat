@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
+import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import type { ChatMessage } from './chatTypes';
 import { writeSetting, writeSettings } from './settings';
+import { importSettings } from './settingsBackup';
 import { speakChat, speakPresence } from './tts';
 import { initVoices } from './voices';
 
@@ -123,13 +124,14 @@ describe('read-aloud setting effect', () => {
     expect(cancel).toHaveBeenCalledTimes(2);
 
     writeSetting('chatTtsEnabled', true);
-    const restored = readSettingsBackup({
-      kind: SETTINGS_BACKUP_KIND,
-      version: 1,
-      exportedAt: '2026-09-18T00:00:00.000Z',
-      settings: { chatTtsEnabled: false },
-    });
-    writeSettings(restored!);
+    importSettings(
+      JSON.stringify({
+        kind: SETTINGS_BACKUP_KIND,
+        version: 1,
+        exportedAt: '2026-09-18T00:00:00.000Z',
+        settings: { chatTtsEnabled: false },
+      }),
+    );
     expect(cancel).toHaveBeenCalledTimes(3);
   });
 });

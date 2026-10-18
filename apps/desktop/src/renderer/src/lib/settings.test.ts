@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
+import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 
 // The store reads window.chickadee at module load, so stub the bridge (the real
 // production path: jsdom's localStorage is unusable here anyway) BEFORE the
@@ -12,6 +12,7 @@ let writeSetting: typeof import('./settings').writeSetting;
 let writeSettings: typeof import('./settings').writeSettings;
 let subscribeSetting: typeof import('./settings').subscribeSetting;
 let onSettingChange: typeof import('./settings').onSettingChange;
+let importSettings: typeof import('./settingsBackup').importSettings;
 const saveSettings = vi.fn();
 const clearChatHistory = vi.fn();
 
@@ -22,6 +23,7 @@ beforeAll(async () => {
     chatHistory: { clear: clearChatHistory },
   } as unknown as typeof window.chickadee;
   ({ store, readSetting, writeSetting, writeSettings, subscribeSetting, onSettingChange } = await import('./settings'));
+  ({ importSettings } = await import('./settingsBackup'));
 });
 
 describe('settings store (bridge path)', () => {
@@ -127,7 +129,7 @@ describe('off also clears', () => {
     // Reset turns it back on, which leaves nothing to erase.
     writeSettings(resetSettingsPatch());
     expect(clearChatHistory).toHaveBeenCalledTimes(1);
-    writeSettings(readSettingsBackup(backup({ chatHistoryPersist: false }))!);
+    importSettings(JSON.stringify(backup({ chatHistoryPersist: false })));
     expect(clearChatHistory).toHaveBeenCalledTimes(2);
   });
 
@@ -145,7 +147,7 @@ describe('off also clears', () => {
     expect(saveSettings).toHaveBeenLastCalledWith(forgotten);
 
     writeSettings({ rememberWindowBounds: true, ...remembered });
-    writeSettings(readSettingsBackup(backup({ rememberWindowBounds: false }))!);
+    importSettings(JSON.stringify(backup({ rememberWindowBounds: false })));
     expect(readSetting('windowLayouts')).toEqual({});
     expect(saveSettings).toHaveBeenLastCalledWith(forgotten);
   });

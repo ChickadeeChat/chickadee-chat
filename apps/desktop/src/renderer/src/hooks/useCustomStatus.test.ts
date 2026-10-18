@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
-import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND, type CustomStatus } from '@chickadee/shared';
+import { resetSettingsPatch, SETTINGS_BACKUP_KIND, type CustomStatus } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 
 // The settings store reads window.chickadee at module load, so the bridge has to
@@ -10,6 +10,7 @@ import type { SetMirror } from '../lib/localPeer';
 let mod: typeof import('./useCustomStatus');
 let writeSettings: typeof import('../lib/settings').writeSettings;
 let useSetting: typeof import('./useSetting').useSetting;
+let importSettings: typeof import('../lib/settingsBackup').importSettings;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
@@ -20,6 +21,7 @@ beforeAll(async () => {
   mod = await import('./useCustomStatus');
   ({ writeSettings } = await import('../lib/settings'));
   ({ useSetting } = await import('./useSetting'));
+  ({ importSettings } = await import('../lib/settingsBackup'));
 });
 
 const GAMEPAD = String.fromCodePoint(0x1f3ae);
@@ -129,7 +131,9 @@ describe('useCustomStatus: writes from outside the hook', () => {
     act(() => result.current.applyStatus('away'));
     send.mockClear();
 
-    act(() => writeSettings(readSettingsBackup(backup({ customStatusEmoji: GAMEPAD, customStatusText: 'ranked' }))!));
+    act(() => {
+      importSettings(JSON.stringify(backup({ customStatusEmoji: GAMEPAD, customStatusText: 'ranked' })));
+    });
     expect(result.current.customStatus).toEqual(STATUS);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith({ type: 'status-state', status: 'away', customStatus: STATUS });

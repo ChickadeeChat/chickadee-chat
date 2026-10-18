@@ -3,11 +3,11 @@ import { Check } from 'lucide-react';
 
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
-import { DEFAULTS, readSetting, writeSettings } from '../../lib/settings';
+import { writeSettings } from '../../lib/settings';
+import { exportSettings, importSettings } from '../../lib/settingsBackup';
 import { resetLayout } from '../../lib/panelLayout';
 import { resetVolumes } from '../../lib/peerVolumes';
-import { importSpaces } from '../../lib/spaceRecord';
-import { buildSettingsBackup, readSettingsBackup, resetSettingsPatch, type PersistedSettings } from '@chickadee/shared';
+import { resetSettingsPatch } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardStack } from './SettingsCard';
@@ -28,37 +28,14 @@ export function AppTab(): React.JSX.Element {
     setBackupNotice(text);
     clearBackupNotice.arm(4000);
   };
-  // The renderer serialises: it holds the live cache and the export policy, so
-  // main only ever sees opaque JSON.
-  const exportSettings = (): void => {
-    const snapshot = Object.fromEntries(
-      (Object.keys(DEFAULTS) as (keyof PersistedSettings)[]).map((key) => [key, readSetting(key)]),
-    ) as unknown as PersistedSettings;
-    const json = JSON.stringify(buildSettingsBackup(snapshot), null, 2);
-    void window.chickadee?.settingsBackup?.exportJson?.(json).then((path) => {
+  const runExport = (): void => {
+    void window.chickadee?.settingsBackup?.exportJson?.(exportSettings()).then((path) => {
       if (path) showNotice('Exported.');
     });
   };
   const runImport = (): void => {
     void window.chickadee?.settingsBackup?.importJson?.().then((text) => {
-      if (text == null) return;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        showNotice('That file is not valid JSON.');
-        return;
-      }
-      const restored = readSettingsBackup(parsed);
-      if (!restored) {
-        showNotice('That file is not a Chickadee settings backup.');
-        return;
-      }
-      const { spaces, ...rest } = restored;
-      // Through the store, like Reset, so subscribers update live and setting effects run.
-      writeSettings(rest);
-      if (spaces) importSpaces(spaces);
-      showNotice(`Imported ${Object.keys(restored).length} settings.`);
+      if (text != null) showNotice(importSettings(text));
     });
   };
   // A LIST would render raw userIds: unlike the trusted senders, these maps
@@ -106,7 +83,7 @@ export function AppTab(): React.JSX.Element {
         <SettingsCard id="section-app-backup">
           <SettingsRow row={ROWS.backupSettings} hint={backupNotice}>
             <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-              <button className="seg-btn" onClick={exportSettings}>
+              <button className="seg-btn" onClick={runExport}>
                 Export…
               </button>
               <ConfirmButton

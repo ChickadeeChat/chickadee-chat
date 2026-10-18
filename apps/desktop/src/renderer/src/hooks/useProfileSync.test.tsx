@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
+import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 
 // The store reads window.chickadee at module load, so stub the bridge BEFORE the
@@ -9,6 +9,7 @@ import type { SetMirror } from '../lib/localPeer';
 let useProfileSync: typeof import('./useProfileSync').useProfileSync;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
+let importSettings: typeof import('../lib/settingsBackup').importSettings;
 
 beforeAll(async () => {
   window.chickadee = {
@@ -17,6 +18,7 @@ beforeAll(async () => {
   } as unknown as typeof window.chickadee;
   ({ useProfileSync } = await import('./useProfileSync'));
   ({ writeSetting, writeSettings } = await import('../lib/settings'));
+  ({ importSettings } = await import('../lib/settingsBackup'));
 });
 
 beforeEach(() => writeSettings({ avatarDataUrl: null, accentColor: '', voicePreference: '', displayName: '' }));
@@ -66,9 +68,9 @@ describe('useProfileSync', () => {
   it('Import reaches the Space: every attribute a backup carries is set', () => {
     const { send, result } = setup();
     send.mockClear();
-    act(() =>
-      writeSettings(readSettingsBackup(backup({ avatarDataUrl: AVATAR, accentColor: '#00ff00', voicePreference: 'uk-male' }))!),
-    );
+    act(() => {
+      importSettings(JSON.stringify(backup({ avatarDataUrl: AVATAR, accentColor: '#00ff00', voicePreference: 'uk-male' })));
+    });
     expect(send).toHaveBeenCalledTimes(3);
     expect(send).toHaveBeenCalledWith({ type: 'avatar-state', avatarDataUrl: AVATAR });
     expect(send).toHaveBeenCalledWith({ type: 'accent-state', accentColor: '#00ff00' });

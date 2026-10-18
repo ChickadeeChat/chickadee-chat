@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSettingsBackup, resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
+import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import { installMediaDevices, latest, withDevices } from '../webrtc/rtcFakes';
 import { joinRoom, leaveRoom, resetCurrentRoom } from './currentRoom';
 import {
@@ -16,6 +16,7 @@ import {
 } from './localCapture';
 import { readMicAnalyser, resetMicLevel } from './micLevel';
 import { readSetting, writeSetting, writeSettings } from './settings';
+import { importSettings } from './settingsBackup';
 import { readToasts, resetToasts } from './toasts';
 import { readTransmitting, resetTransmitting } from './transmit';
 
@@ -342,13 +343,14 @@ describe('Import', () => {
     const { initial } = await liveMic();
 
     // Hand-edited: the export policy refuses a device id even when the file carries one.
-    const restored = readSettingsBackup({
-      kind: SETTINGS_BACKUP_KIND,
-      version: 1,
-      exportedAt: '2026-09-18T00:00:00.000Z',
-      settings: { inputDeviceId: 'usb', noiseSuppression: false, echoCancellation: false, autoGainControl: false },
-    });
-    writeSettings(restored!);
+    importSettings(
+      JSON.stringify({
+        kind: SETTINGS_BACKUP_KIND,
+        version: 1,
+        exportedAt: '2026-09-18T00:00:00.000Z',
+        settings: { inputDeviceId: 'usb', noiseSuppression: false, echoCancellation: false, autoGainControl: false },
+      }),
+    );
 
     expect(applied(initial)).toEqual({ noiseSuppression: false, echoCancellation: false, autoGainControl: false });
     expect(initial.track.applyConstraints).toHaveBeenCalledTimes(3);
