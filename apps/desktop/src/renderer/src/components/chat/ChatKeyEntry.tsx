@@ -27,7 +27,11 @@ export function ChatKeyEntry(): React.JSX.Element {
             readOnly={checking}
             onChange={(e) => setCode(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setOpen(false);
+              if (e.key === 'Escape') {
+                // Kept from the window, or the shell's Escape would also leave fill screen.
+                e.stopPropagation();
+                setOpen(false);
+              }
               if (e.key !== 'Enter') return;
               e.preventDefault();
               if (!code.trim() || checking) return;
