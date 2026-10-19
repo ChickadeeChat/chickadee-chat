@@ -75,7 +75,7 @@ export function EmojiPickerPopover({
       onClose={onClose}
       width={272}
       placement={placement}
-      className="emoji-picker-pop menu-surface menu-surface--frosted"
+      className="emoji-picker-pop menu-surface"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >

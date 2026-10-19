@@ -58,7 +58,7 @@ export function ReactionPopover({
       anchorRect={anchorRect}
       onClose={onClose}
       width={272}
-      className="reaction-pop menu-surface menu-surface--frosted"
+      className="reaction-pop menu-surface"
       snapToControlBar={true}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}

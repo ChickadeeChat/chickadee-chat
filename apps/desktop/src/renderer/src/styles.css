@@ -124,14 +124,6 @@
   animation: popIn var(--dur-1) var(--ease);
 }
 
-/* Near-opaque elevated surface. Formerly a backdrop-filter blur: removed:
-   these popovers (emoji/reactions/status) can open over the live video grid,
-   where a backdrop blur re-rasterizes every video frame. The modifier name is
-   kept so the three call sites need no churn. */
-.menu-surface--frosted {
-  background: color-mix(in srgb, var(--float) 98%, transparent);
-}
-
 /* ── Menu item primitive (.menu-item) ──────────────────────── */
 .menu-item {
   display: flex;
@@ -2454,13 +2446,13 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   width: 32px;
   height: 32px;
   padding: 0;
-  color: var(--on-accent);
-  background: var(--orange);
+  color: var(--orange);
+  background: var(--scrim-media);
   border: none;
   border-radius: var(--r-1);
   cursor: pointer;
   opacity: 0;
-  transition: transform var(--dur-1) var(--ease);
+  transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
 /* Focus surfaces these exactly as hover does. Without it they are `opacity: 0`
@@ -2468,12 +2460,11 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
    invisible button. */
 .tile:hover .tile__spotlight,
 .tile__spotlight:focus-visible {
-  opacity: 0.95;
+  opacity: 1;
 }
 
 .tile__spotlight:hover {
-  opacity: 1;
-  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+  background: var(--scrim-media-2);
 }
 
 .tile__spotlight:active {
@@ -2490,9 +2481,9 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   width: 32px;
   height: 32px;
   padding: 0;
-  color: var(--badge-fg);
-  background: var(--red);
-  border: 1px solid var(--red);
+  color: var(--red);
+  background: var(--scrim-media);
+  border: none;
   border-radius: var(--r-1);
   cursor: pointer;
   opacity: 0;
@@ -2501,19 +2492,17 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 .tile:hover .tile__leave,
 .tile__leave:focus-visible {
-  opacity: 0.9;
+  opacity: 1;
+}
+
+.tile__leave:hover {
+  background: var(--scrim-media-2);
 }
 
 /* Volume / leave / spotlight no longer need video-tile-specific corner
    overrides: now that the name has moved to a top-left pill (above), their
    normal (non-video-tile) bottom-left/bottom-right positions never collide
    with it. */
-
-.tile__leave:hover {
-  opacity: 1;
-  background: var(--red);
-  border-color: var(--red);
-}
 
 .tile__leave:active {
   transform: scale(0.92);
@@ -2853,7 +2842,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   position: absolute;
   top: var(--inset);
   left: var(--inset);
-  right: calc(180px + var(--s-2));
+  right: calc(84px + var(--s-2));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2939,38 +2928,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   gap: var(--s-1);
 }
 
-.screen__leave {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  height: 40px;
-  padding: var(--s-1) var(--s-3);
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--badge-fg);
-  background: var(--red);
-  border: 1px solid var(--red);
-  border-radius: var(--r-1);
-  cursor: pointer;
-  opacity: 0;
-  transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
-}
-
-.screen:hover .screen__leave,
-.app-body:has(.control-bar--overlay:hover) .screen__leave {
-  opacity: 0.95;
-}
-
-.screen__leave:hover {
-  opacity: 1;
-  background: var(--red);
-  border-color: var(--red);
-}
-
-.screen__leave:active {
-  transform: scale(0.95);
-}
-
+.screen__leave,
 .screen__fillscreen,
 .screen__unstage {
   display: grid;
@@ -2987,43 +2945,51 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
 }
 
+.screen__leave {
+  position: absolute;
+  bottom: var(--inset);
+  right: var(--inset);
+  z-index: 3;
+  color: var(--red);
+}
+
+.screen__unstage {
+  color: var(--orange);
+}
+
+.screen__leave svg,
 .screen__fillscreen svg,
 .screen__unstage svg {
   width: 20px;
   height: 20px;
 }
 
-.screen:hover .screen__fillscreen,
-.screen:hover .screen__unstage,
-.app-body:has(.control-bar--overlay:hover) .screen__fillscreen,
-.app-body:has(.control-bar--overlay:hover) .screen__unstage {
-  opacity: 0.95;
+.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__unstage),
+.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__unstage) {
+  opacity: 1;
 }
 
+.screen__leave:hover,
 .screen__fillscreen:hover,
 .screen__unstage:hover {
-  opacity: 1;
   background: var(--scrim-media-2);
 }
 
+.screen__leave:active,
 .screen__fillscreen:active,
 .screen__unstage:active {
   transform: scale(0.92);
 }
 
 /* Screen-share audio volume control: reuses .tile__volume, shown with the
-   stage hover like .screen__info/.screen__actions. Bottom-left; stage actions
-   (.screen__fillscreen and .screen__leave) sit at top-right. */
+   stage hover like .screen__info/.screen__actions. Bottom-left; Stop watching
+   holds bottom-right and the other stage actions top-right. */
 .screen .tile__volume {
   opacity: 0;
 }
 
 .screen:hover .tile__volume,
-.app-body:has(.control-bar--overlay:hover) .screen .tile__volume {
-  opacity: 0.95;
-}
-
-.screen .tile__volume:hover,
+.app-body:has(.control-bar--overlay:hover) .screen .tile__volume,
 .screen .tile__volume:focus-within {
   opacity: 1;
 }
@@ -3064,32 +3030,23 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 @container stage (max-width: 420px) {
-  .screen__leave-label {
-    display: none;
-  }
-
-  .screen__leave {
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    justify-content: center;
-  }
-
+  .screen__leave,
   .screen__fillscreen,
   .screen__unstage {
     width: 32px;
     height: 32px;
   }
 
+  .screen__leave svg,
   .screen__fillscreen svg,
   .screen__unstage svg {
     width: 16px;
     height: 16px;
   }
 
-  /* Clear of the icon-only top-right actions */
+  /* Clear of the top-right actions */
   .screen__info {
-    right: calc(74px + var(--s-2));
+    right: calc(68px + var(--s-2));
   }
 }
 

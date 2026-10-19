@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { MicOff, HeadphoneOff, Eye, EyeOff, Maximize2, WifiOff, Monitor, Video, Volume2, VolumeX } from 'lucide-react';
+import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiOff, Monitor, Video, Volume2, VolumeX } from 'lucide-react';
 import type { PresenceStatus } from '@chickadee/shared';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
@@ -332,7 +332,7 @@ function ParticipantTileImpl({
           title="Spotlight your camera on the stage"
           aria-label="Spotlight your camera on the stage"
         >
-          <Maximize2 size={15} strokeWidth={2.5} />
+          <ArrowBigUpDash size={15} strokeWidth={2.5} />
         </button>
       )}
 

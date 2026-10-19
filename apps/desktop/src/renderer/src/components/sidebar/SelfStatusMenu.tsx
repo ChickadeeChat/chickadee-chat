@@ -38,7 +38,7 @@ export function SelfStatusMenu({
       onClose={onClose}
       width={272}
       snapToControlBar
-      className="self-status-menu menu-surface menu-surface--frosted"
+      className="self-status-menu menu-surface"
     >
       {STATUS_OPTIONS.map((opt) => (
         <button

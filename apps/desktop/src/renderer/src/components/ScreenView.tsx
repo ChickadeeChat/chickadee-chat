@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, Minimize2, Monitor, Video } from 'lucide-react';
+import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, ArrowBigDownDash, Monitor, Video } from 'lucide-react';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -152,19 +152,18 @@ export function ScreenView({
           />
         )}
       </div>
+      {!isSelf && onLeave && (
+        <button
+          type="button"
+          className="screen__leave"
+          onClick={onLeave}
+          title="Stop watching"
+          aria-label="Stop watching"
+        >
+          <EyeOff size={20} strokeWidth={2.5} />
+        </button>
+      )}
       <div className="screen__actions">
-        {!isSelf && onLeave && (
-          <button
-            type="button"
-            className="screen__leave"
-            onClick={onLeave}
-            title="Stop watching"
-            aria-label="Stop watching"
-          >
-            <EyeOff size={16} strokeWidth={2.5} />
-            <span className="screen__leave-label">Stop watching</span>
-          </button>
-        )}
         {onTakeOffStage && (
           <button
             type="button"
@@ -173,7 +172,7 @@ export function ScreenView({
             title="Take off stage"
             aria-label="Take off stage"
           >
-            <Minimize2 size={20} strokeWidth={2.5} />
+            <ArrowBigDownDash size={20} strokeWidth={2.5} />
           </button>
         )}
         <button
