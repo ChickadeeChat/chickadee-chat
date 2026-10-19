@@ -146,6 +146,8 @@ export interface LayoutInput {
   hasSpace: boolean;
   /** The stored column list, closed panels included. */
   panelLayout: PanelColumn[];
+  /** The sidebar is on the right, so the transient tab group's tabs read in screen order. */
+  mirrored: boolean;
   chatWidth: number;
   soundboardWidth: number;
   sidebarScale: number;
@@ -211,8 +213,9 @@ export function computeLayout(input: LayoutInput): PanelLayout {
   const beside = !input.compact && !stageChat;
   const twoColumnsFit = !beside || fits(2) >= roomFloor;
   if (columns.length === 2 && !twoColumnsFit) {
-    const tabs = [columns[0].owner, columns[1].owner];
-    columns = [{ type: 'tabs', auto: true, tabs, active: input.front && tabs.includes(input.front) ? input.front : tabs[0], index: -1, owner: tabs[0] }];
+    const owner = columns[0].owner;
+    const tabs = input.mirrored ? [columns[1].owner, owner] : [owner, columns[1].owner];
+    columns = [{ type: 'tabs', auto: true, tabs, active: input.front && tabs.includes(input.front) ? input.front : owner, index: -1, owner }];
   }
   const width: Record<PanelId, number> = {
     chat: clampPanelWidth(input.chatWidth, floor),

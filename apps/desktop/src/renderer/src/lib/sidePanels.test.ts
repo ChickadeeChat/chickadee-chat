@@ -46,6 +46,7 @@ const BASE: LayoutInput = {
   compact: false,
   hasSpace: true,
   panelLayout: SIDE_BY_SIDE,
+  mirrored: false,
   chatWidth: PANEL_DEFAULT_WIDTH,
   soundboardWidth: PANEL_DEFAULT_WIDTH,
   sidebarScale: 1,
@@ -281,6 +282,11 @@ describe('narrow windows', () => {
     expect(computeLayout({ ...at, front: 'soundboard' }).columns[0]).toMatchObject({ active: 'soundboard', owner: 'chat', auto: true });
     const reversed = computeLayout({ ...at, panelLayout: [{ type: 'single', panel: 'soundboard' }, { type: 'single', panel: 'chat' }] });
     expect(reversed.columns[0]).toMatchObject({ active: 'soundboard', owner: 'soundboard' });
+  });
+
+  it('reads the transient group in screen order when mirrored, the owner staying stage-side', () => {
+    const mirrored = computeLayout({ ...both, windowWidth: 1031, mirrored: true });
+    expect(mirrored.columns).toEqual([{ type: 'tabs', auto: true, tabs: ['soundboard', 'chat'], active: 'chat', index: -1, owner: 'chat' }]);
   });
 
   it('never merges in the dock', () => {

@@ -4,6 +4,7 @@ import {
   applyDropAction,
   hitTestDrop,
   isNoOpDrop,
+  panelScreenOrder,
   panelState,
   removePanelFromColumns,
   resolveDropTarget,
@@ -12,6 +13,7 @@ import {
   unmergePanel,
   visibleColumns,
   type DropPane,
+  type DropTab,
   type Rect,
 } from './bentoLayout';
 
@@ -225,6 +227,42 @@ describe('applyDropAction', () => {
   });
 });
 
+describe('tab-merge side', () => {
+  const tabsOf = (cols: PanelColumn[]): string[] => (cols[0].type === 'tabs' ? cols[0].tabs : []);
+  const reversed: PanelColumn[] = [...SIDE_BY_SIDE].reverse();
+  const split: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+
+  it('lands on the side the dragged panel came from', () => {
+    expect(tabsOf(applyDropAction(SIDE_BY_SIDE, 'soundboard', 'chat', 'tab-merge'))).toEqual(['chat', 'soundboard']);
+    expect(tabsOf(applyDropAction(SIDE_BY_SIDE, 'chat', 'soundboard', 'tab-merge'))).toEqual(['chat', 'soundboard']);
+    expect(tabsOf(applyDropAction(reversed, 'chat', 'soundboard', 'tab-merge'))).toEqual(['soundboard', 'chat']);
+    expect(tabsOf(applyDropAction(reversed, 'soundboard', 'chat', 'tab-merge'))).toEqual(['soundboard', 'chat']);
+  });
+
+  it('reads stored order reversed when the sidebar is on the right', () => {
+    expect(tabsOf(applyDropAction(SIDE_BY_SIDE, 'soundboard', 'chat', 'tab-merge', true))).toEqual(['soundboard', 'chat']);
+    expect(tabsOf(applyDropAction(SIDE_BY_SIDE, 'chat', 'soundboard', 'tab-merge', true))).toEqual(['soundboard', 'chat']);
+    expect(tabsOf(applyDropAction(reversed, 'chat', 'soundboard', 'tab-merge', true))).toEqual(['chat', 'soundboard']);
+  });
+
+  it('puts a split panel first when it was the top, last when the bottom', () => {
+    expect(tabsOf(applyDropAction(split, 'chat', 'soundboard', 'tab-merge'))).toEqual(['chat', 'soundboard']);
+    expect(tabsOf(applyDropAction(split, 'soundboard', 'chat', 'tab-merge'))).toEqual(['chat', 'soundboard']);
+  });
+});
+
+describe('tab-move', () => {
+  it('swaps two tabs and activates the moved one', () => {
+    const tabs: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
+    expect(applyDropAction(tabs, 'soundboard', 'chat', 'tab-move')).toEqual([
+      { type: 'tabs', active: 'soundboard', tabs: ['soundboard', 'chat'] },
+    ]);
+    expect(applyDropAction(tabs, 'chat', 'soundboard', 'tab-move')).toEqual([
+      { type: 'tabs', active: 'chat', tabs: ['soundboard', 'chat'] },
+    ]);
+  });
+});
+
 describe('side by side drops', () => {
   const split: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
   const tabs: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
@@ -257,16 +295,37 @@ describe('side by side drops', () => {
 });
 
 describe('unmergePanel', () => {
-  it('re-inserts the panel as its own column right after the one it left', () => {
-    const merged: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
-    expect(unmergePanel(merged, 'chat')).toEqual([
-      { type: 'single', panel: 'soundboard' },
-      { type: 'single', panel: 'chat' },
-    ]);
+  const tabs: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
+  const flipped: PanelColumn[] = [...SIDE_BY_SIDE].reverse();
+
+  it('pops the first tab out to the screen left and the second to the right', () => {
+    expect(unmergePanel(tabs, 'chat', false)).toEqual(SIDE_BY_SIDE);
+    expect(unmergePanel(tabs, 'soundboard', false)).toEqual(SIDE_BY_SIDE);
   });
 
-  it('does not move a panel that is already alone', () => {
-    expect(unmergePanel(SIDE_BY_SIDE, 'chat')).toBe(SIDE_BY_SIDE);
+  it('reverses the stored side when mirrored', () => {
+    expect(unmergePanel(tabs, 'chat', true)).toEqual(flipped);
+    expect(unmergePanel(tabs, 'soundboard', true)).toEqual(flipped);
+  });
+
+  it('does not move a panel that is not in a tab group', () => {
+    expect(unmergePanel(SIDE_BY_SIDE, 'chat', false)).toBe(SIDE_BY_SIDE);
+  });
+});
+
+describe('panelScreenOrder', () => {
+  const split: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+  const tabs: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['soundboard', 'chat'] }];
+
+  it('runs stage-outward unmirrored and reversed mirrored', () => {
+    expect(panelScreenOrder(SIDE_BY_SIDE, false)).toEqual(['chat', 'soundboard']);
+    expect(panelScreenOrder(SIDE_BY_SIDE, true)).toEqual(['soundboard', 'chat']);
+  });
+
+  it('keeps a split top first and a group left to right either way', () => {
+    expect(panelScreenOrder(split, true)).toEqual(['chat', 'soundboard']);
+    expect(panelScreenOrder(tabs, false)).toEqual(['soundboard', 'chat']);
+    expect(panelScreenOrder(tabs, true)).toEqual(['soundboard', 'chat']);
   });
 });
 
@@ -362,6 +421,21 @@ describe('hitTestDrop', () => {
     const res = hitTestDrop({ x: 300, y: 520 }, panes, split, visibleColumns(split, BOTH), 'chat', false);
     expect(res?.action).toBe('tab-merge');
     expect(isNoOpDrop(split, 'chat', 'soundboard', 'split-top')).toBe(true);
+  });
+
+  it('offers tab-move over the other tab of its own group only', () => {
+    const own: PanelColumn[] = [{ type: 'tabs', active: 'chat', tabs: ['chat', 'soundboard'] }];
+    const rects: DropTab[] = [
+      { panel: 'chat', rect: { left: 0, top: 0, width: 50, height: 20 } },
+      { panel: 'soundboard', rect: { left: 50, top: 0, width: 50, height: 20 } },
+    ];
+    expect(hitTestDrop({ x: 70, y: 10 }, [], own, visibleColumns(own, BOTH), 'chat', false, rects)).toEqual({
+      action: 'tab-move',
+      targetPanel: 'soundboard',
+      ghostRect: rects[1].rect,
+    });
+    expect(hitTestDrop({ x: 20, y: 10 }, [], own, visibleColumns(own, BOTH), 'chat', false, rects)).toBeNull();
+    expect(hitTestDrop({ x: 70, y: 10 }, [], SIDE_BY_SIDE, visibleColumns(SIDE_BY_SIDE, BOTH), 'chat', false, rects)).toBeNull();
   });
 
   it('flips column-before and column-after when mirrored', () => {

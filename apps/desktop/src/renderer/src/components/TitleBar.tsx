@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
-import { panelState, type PanelState } from '../lib/bentoLayout';
+import { panelScreenOrder, panelState, type PanelState } from '../lib/bentoLayout';
 import { togglePanel } from '../lib/panelLayout';
 import { useSoundboardSilenced } from '../lib/soundboardPlayer';
 import { openModal } from '../lib/modals';
@@ -28,6 +28,7 @@ export function TitleBar({
   onCheckForUpdates,
 }: TitleBarProps): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
+  const [panelLayout] = useSetting('panelLayout');
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const sidebarRight = sidebarSide === 'right';
   const soundboardSilenced = useSoundboardSilenced();
@@ -92,12 +93,8 @@ export function TitleBar({
       () => togglePanel('soundboard'),
     );
 
-  const toggles = (
-    <>
-      {chatToggle}
-      {soundboardToggle}
-    </>
-  );
+  const toggleOf = { chat: chatToggle, soundboard: soundboardToggle };
+  const toggles = <>{panelScreenOrder(panelLayout, sidebarRight).map((p) => toggleOf[p])}</>;
   const pick = (action: () => void) => () => {
     setMenu(null);
     action();

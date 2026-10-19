@@ -1,7 +1,7 @@
 import { DEFAULT_SPLIT_RATIO, PANEL_GUTTER_PX, clampSplitRatio, type PanelColumn, type PanelId } from '@chickadee/shared';
 
-/** `column-before`/`after` place the dragged panel as its own column beside the target's, in stored (stage-outward) order. */
-export type BentoDropAction = 'split-top' | 'split-bottom' | 'tab-merge' | 'column-before' | 'column-after';
+/** `column-before`/`after` place the dragged panel as its own column beside the target's, in stored (stage-outward) order; `tab-move` reorders a tab within its own group. */
+export type BentoDropAction = 'split-top' | 'split-bottom' | 'tab-merge' | 'column-before' | 'column-after' | 'tab-move';
 
 export interface Rect {
   left: number;
@@ -82,8 +82,14 @@ export interface DropPane {
   columnRect: Rect;
 }
 
+export interface DropTab {
+  panel: PanelId;
+  rect: Rect;
+}
+
 /**
- * The drop under `pointer` while `dragged` moves: `panes` in document order, the
+ * The drop under `pointer` while `dragged` moves: a tab of its own stored group
+ * under it (`tabs`) reorders; else `panes` in document order, the
  * first that resolves wins. The dragged pane is no target, except as the front
  * of a stored tab group on screen (`shown`), where it stands in for an open tab
  * behind it; an action that would re-create `layout` is blocked.
@@ -95,7 +101,16 @@ export function hitTestDrop(
   shown: VisibleColumn[],
   dragged: PanelId,
   mirrored: boolean,
+  tabs: DropTab[] = [],
 ): DropTargetResult | null {
+  const own = layout.find((col) => col.type === 'tabs' && col.tabs.includes(dragged));
+  for (const tab of tabs) {
+    const { left, top, width, height } = tab.rect;
+    const inside = pointer.x > left && pointer.x < left + width && pointer.y > top && pointer.y < top + height;
+    if (inside && tab.panel !== dragged && own?.type === 'tabs' && own.tabs.includes(tab.panel)) {
+      return { action: 'tab-move', targetPanel: tab.panel, ghostRect: tab.rect };
+    }
+  }
   for (const pane of panes) {
     let target = pane.panel;
     if (target === dragged) {
@@ -178,32 +193,46 @@ export function removePanelFromColumns(columns: PanelColumn[], panel: PanelId): 
 
 /**
  * Applies a drop action when moving `dragged` relative to `target`, inside the
- * target's stored column.
+ * target's stored column. A tab-merge lands on the screen side the dragged
+ * panel came from (`mirrored`: sidebar on the right, so stored order is reversed).
  */
 export function applyDropAction(
   cols: PanelColumn[],
   dragged: PanelId,
   target: PanelId,
   action: BentoDropAction,
+  mirrored = false,
 ): PanelColumn[] {
   if (dragged === target) return cols;
 
+  if (action === 'tab-move') {
+    return cols.map((col) => {
+      if (col.type !== 'tabs' || !col.tabs.includes(dragged) || !col.tabs.includes(target)) return col;
+      const tabs = col.tabs.filter((t) => t !== dragged);
+      tabs.splice(col.tabs.indexOf(target), 0, dragged);
+      return { ...col, tabs, active: dragged };
+    });
+  }
+
+  const at = (panel: PanelId): number => cols.findIndex((col) => panelsOf(col).includes(panel));
+  const from = cols[at(dragged)];
+  const before = at(dragged) === at(target) ? from?.type === 'split' && from.top === dragged : (at(dragged) < at(target)) !== mirrored;
   const rest = removePanelFromColumns(cols, dragged);
   if (action === 'column-before' || action === 'column-after') {
-    const at = rest.findIndex((col) => panelsOf(col).includes(target)) + (action === 'column-after' ? 1 : 0);
-    return [...rest.slice(0, at), { type: 'single', panel: dragged }, ...rest.slice(at)];
+    const index = rest.findIndex((col) => panelsOf(col).includes(target)) + (action === 'column-after' ? 1 : 0);
+    return [...rest.slice(0, index), { type: 'single', panel: dragged }, ...rest.slice(index)];
   }
   return rest.map((col) => {
     if (col.type === 'single' && col.panel === target) {
       if (action === 'split-top') return { type: 'split', ratio: DEFAULT_SPLIT_RATIO, top: dragged, bottom: target };
       if (action === 'split-bottom') return { type: 'split', ratio: DEFAULT_SPLIT_RATIO, top: target, bottom: dragged };
-      return { type: 'tabs', active: dragged, tabs: [target, dragged] };
+      return { type: 'tabs', active: dragged, tabs: before ? [dragged, target] : [target, dragged] };
     }
     if (col.type === 'tabs' && col.tabs.includes(target) && action === 'tab-merge') {
-      return { type: 'tabs', active: dragged, tabs: Array.from(new Set([...col.tabs, dragged])) };
+      return { type: 'tabs', active: dragged, tabs: before ? [dragged, ...col.tabs] : [...col.tabs, dragged] };
     }
     if (col.type === 'split' && (col.top === target || col.bottom === target) && action === 'tab-merge') {
-      return { type: 'tabs', active: dragged, tabs: [col.top, col.bottom, dragged] };
+      return { type: 'tabs', active: dragged, tabs: before ? [dragged, col.top, col.bottom] : [col.top, col.bottom, dragged] };
     }
     return col;
   });
@@ -245,12 +274,16 @@ export function setSplitRatio(cols: PanelColumn[], columnIndex: number, ratio: n
 }
 
 /**
- * Separates a panel out of a stack/tab into its own column, right after the one it left.
+ * Separates a panel out of a tab group into its own column on its tab's screen side: the first tab left, the rest right.
  */
-export function unmergePanel(cols: PanelColumn[], panel: PanelId): PanelColumn[] {
-  const at = cols.findIndex((col) => panelsOf(col).includes(panel));
-  if (at < 0 || cols[at].type === 'single') return cols;
-  const next = [...cols];
-  next.splice(at, 1, ...removePanelFromColumns([cols[at]], panel), { type: 'single', panel });
-  return next;
+export function unmergePanel(cols: PanelColumn[], panel: PanelId, mirrored: boolean): PanelColumn[] {
+  const col = cols.find((c) => c.type === 'tabs' && c.tabs.includes(panel));
+  if (col?.type !== 'tabs') return cols;
+  const left = col.tabs[0] === panel;
+  return applyDropAction(cols, panel, col.tabs.find((t) => t !== panel)!, left !== mirrored ? 'column-before' : 'column-after');
+}
+
+/** Every panel in screen order, left to right. */
+export function panelScreenOrder(cols: PanelColumn[], mirrored: boolean): PanelId[] {
+  return (mirrored ? [...cols].reverse() : cols).flatMap(panelsOf);
 }

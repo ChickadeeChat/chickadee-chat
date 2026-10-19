@@ -72,6 +72,7 @@ export function BentoSlotView({
                   {col.tabs.map((tab) => (
                     <button
                       key={tab}
+                      data-bento-tab={col.auto ? undefined : tab}
                       type="button"
                       role="tab"
                       aria-selected={col.active === tab}

@@ -50,6 +50,7 @@ const INPUTS = [
   'spaces',
   'uiScale',
   'panelLayout',
+  'sidebarSide',
   'chatPanelWidth',
   'soundboardPanelWidth',
   'sidebarWidthScale',
@@ -92,6 +93,7 @@ function readInput(): LayoutInput {
     compact: readSetting('compactMode'),
     hasSpace: readSpace(readSetting('activeSpaceId')) !== undefined,
     panelLayout: storedLayout(),
+    mirrored: readSetting('sidebarSide') === 'right',
     chatWidth: draft.chatPanelWidth ?? readSetting('chatPanelWidth'),
     soundboardWidth: draft.soundboardPanelWidth ?? readSetting('soundboardPanelWidth'),
     sidebarScale: draft.sidebarWidthScale ?? readSetting('sidebarWidthScale'),
@@ -315,7 +317,7 @@ export function dragDivider(panel: PanelId, deltaPx: number, commit: boolean): v
 
 /** `dragged` was dropped on `target`'s zone; arranging is the only thing that writes the column list. */
 export function dropPanel(dragged: PanelId, target: PanelId, action: BentoDropAction): void {
-  writeSetting('panelLayout', applyDropAction(storedLayout(), dragged, target, action));
+  writeSetting('panelLayout', applyDropAction(storedLayout(), dragged, target, action, readSetting('sidebarSide') === 'right'));
 }
 
 export function selectTab(index: number, tab: PanelId): void {
@@ -356,7 +358,7 @@ export function togglePanel(panel: PanelId): void {
 }
 
 export function popOutPanel(panel: PanelId): void {
-  writeSetting('panelLayout', unmergePanel(storedLayout(), panel));
+  writeSetting('panelLayout', unmergePanel(storedLayout(), panel, readSetting('sidebarSide') === 'right'));
 }
 
 /** The split in stored column `index` moved to `ratio`; `commit` on release. */

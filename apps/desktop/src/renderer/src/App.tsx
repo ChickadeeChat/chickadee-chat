@@ -112,6 +112,7 @@ const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
   'tab-merge': <><Layers size={14} />Add as tab</>,
   'column-before': <><Columns2 size={14} />Side by side</>,
   'column-after': <><Columns2 size={14} />Side by side</>,
+  'tab-move': null,
 };
 
 export function App(): React.JSX.Element {
@@ -616,9 +617,9 @@ export function App(): React.JSX.Element {
               height: bentoDrag.ghost.height,
             }}
           >
-            <span className="bento-snap-ghost__hint">
-              {DROP_HINTS[bentoDrag.action!]}
-            </span>
+            {DROP_HINTS[bentoDrag.action!] && (
+              <span className="bento-snap-ghost__hint">{DROP_HINTS[bentoDrag.action!]}</span>
+            )}
           </div>
         )}
       </div>
