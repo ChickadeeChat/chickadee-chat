@@ -1812,11 +1812,10 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 .title-bar__toggle-btn--active,
 .title-bar__toggle-btn--active:hover {
-  background: var(--float);
-  color: var(--text);
+  color: var(--accent-ink);
 }
 
-/* Open behind another tab: bright ink, no fill, since the fill means "in front". */
+/* Open behind another tab: bright ink, not orange, since orange means on screen. */
 .title-bar__toggle-btn--behind {
   color: var(--text);
 }
