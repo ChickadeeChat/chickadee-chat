@@ -56,8 +56,8 @@ async function setup(initial: Partial<PersistedSettings> = {}): Promise<void> {
   vi.resetModules();
   settings = await import('./settings');
   const room = await import('./currentRoom');
-  layout = await import('./panelLayout');
   room.joinRoom('general');
+  layout = await import('./panelLayout');
   stop = layout.startPanelLayout();
 }
 
@@ -290,22 +290,22 @@ describe('the sidebar', () => {
   });
 });
 
-describe('the dock with the sidebar on the right', () => {
-  // The window moves its LEFT edge, so a layout painted at the old size would shift every panel for a frame first.
+describe.each(['left', 'right'] as const)('the dock with the sidebar on the %s', (sidebarSide) => {
+  // A layout painted at the old window size stretches or squeezes every column until the window catches up.
   it('tells the window at once but holds the new layout until it has resized', async () => {
-    await setup({ compactMode: true, chatVisible: true, sidebarSide: 'right' });
+    await setup({ compactMode: true, chatVisible: true, panelLayout: SIDE_BY_SIDE, sidebarSide });
     const before = layout.readPanelLayout();
 
-    layout.toggleSidebarRail();
+    layout.togglePanel('soundboard');
 
-    expect(lastDock().width).toBeLessThan(before.dock!.width);
+    expect(lastDock().width).toBeGreaterThan(before.dock!.width);
     expect(layout.readPanelLayout()).toBe(before);
     window.dispatchEvent(new Event('resize'));
-    expect(layout.readPanelLayout()).toMatchObject({ rail: true, sidebarWidth: SIDEBAR_MINI_WIDTH });
+    expect(layout.readPanelLayout().columns).toHaveLength(2);
   });
 
   it('applies the held layout anyway when no resize comes', async () => {
-    await setup({ compactMode: true, chatVisible: true, sidebarSide: 'right' });
+    await setup({ compactMode: true, chatVisible: true, sidebarSide });
     vi.useFakeTimers();
     try {
       layout.toggleSidebarRail();

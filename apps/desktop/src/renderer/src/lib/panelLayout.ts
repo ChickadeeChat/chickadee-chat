@@ -132,10 +132,9 @@ function publishRoomFloor(): void {
 
 function refresh(): void {
   const next = share(held ?? layout, computeLayout(readInput()));
-  // With the sidebar on the right the dock moves the window's LEFT edge, and a
-  // layout painted at the old window size first would shift every panel for a
-  // frame; so main hears now and the DOM follows on the window's own resize.
-  const holds = !fromWindow && readSetting('sidebarSide') === 'right' && layout.dock && next.dock && next.dock.width !== layout.dock.width;
+  // A dock layout painted at the old window size stretches or squeezes its columns
+  // until main has resized it; so main hears now and the DOM follows on the window's own resize.
+  const holds = !fromWindow && layout.dock && next.dock && next.dock.width !== layout.dock.width;
   if (holds) {
     held = next;
     clearTimeout(heldTimer);
