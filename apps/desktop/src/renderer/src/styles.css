@@ -121,17 +121,15 @@
   --edge-bg: var(--float);
   background: var(--float);
   border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
   animation: popIn var(--dur-1) var(--ease);
 }
 
 /* Near-opaque elevated surface. Formerly a backdrop-filter blur: removed:
    these popovers (emoji/reactions/status) can open over the live video grid,
    where a backdrop blur re-rasterizes every video frame. The modifier name is
-   kept so the three call sites need no churn; --sh-1 carries the depth. */
+   kept so the three call sites need no churn. */
 .menu-surface--frosted {
   background: color-mix(in srgb, var(--float) 98%, transparent);
-  box-shadow: var(--sh-1);
 }
 
 /* ── Menu item primitive (.menu-item) ──────────────────────── */
@@ -3899,7 +3897,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   background: var(--float);
   color: var(--text-sub);
   font-size: var(--fs-1);
-  box-shadow: var(--sh-1);
   white-space: nowrap;
 }
 
@@ -4263,7 +4260,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   padding: 2px;
   background: var(--float);
   border-radius: var(--r-1);
-  box-shadow: var(--sh-1);
   opacity: 0;
   pointer-events: none;
   user-select: none;
@@ -4362,7 +4358,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   font-size: calc(11px * var(--chat-font-scale));
   font-weight: var(--fw-2);
   cursor: pointer;
-  box-shadow: var(--sh-1);
   animation: popIn var(--dur-1) var(--ease);
   /* Above the log's edge fade (2), which is showing whenever this pill is. */
   z-index: 3;
@@ -5101,7 +5096,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   background: var(--float);
   color: var(--text-sub);
   font-size: var(--fs-1);
-  box-shadow: var(--sh-1);
   pointer-events: none;
 }
 
@@ -6599,7 +6593,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   background: var(--float);
   border: 1px solid var(--border);
   border-radius: var(--r-2);
-  box-shadow: var(--sh-1);
   padding: var(--s-3);
   animation: popIn var(--dur-2) var(--ease);
 }
@@ -9794,7 +9787,6 @@ button.space-banner-preview:has(img) {
   border-radius: var(--r-1);
   background: var(--float);
   color: var(--dim);
-  box-shadow: var(--sh-1);
 }
 
 /* Forces a consistent grabbing cursor everywhere for the duration of a
