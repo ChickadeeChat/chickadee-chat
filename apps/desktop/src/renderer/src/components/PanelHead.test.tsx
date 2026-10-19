@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readOpenModal, resetModals } from '../lib/modals';
+import { readSetting, writeSettings } from '../lib/settings';
 import { PanelHead } from './PanelHead';
 
 afterEach(() => {
@@ -46,5 +47,21 @@ describe('PanelHead', () => {
     expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'soundboard' });
     fireEvent.click(screen.getByLabelText('Close search'));
     expect(onCloseSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('right-click opens the panel menu, and Close writes the panel hidden', () => {
+    writeSettings({ chatVisible: true });
+    render(<PanelHead panel="chat" search={null} onCloseSearch={() => {}} />);
+    fireEvent.contextMenu(document.querySelector('.panel-head')!);
+    expect(screen.getByText('Chat settings')).toBeTruthy();
+    fireEvent.click(screen.getByText('Close Chat'));
+    expect(readSetting('chatVisible')).toBe(false);
+    expect(screen.queryByText('Close Chat')).toBeNull();
+  });
+
+  it('right-click opens no panel menu while the search is open', () => {
+    render(<PanelHead panel="chat" search={<input aria-label="the search" />} onCloseSearch={() => {}} />);
+    fireEvent.contextMenu(document.querySelector('.panel-head')!);
+    expect(screen.queryByText('Close Chat')).toBeNull();
   });
 });

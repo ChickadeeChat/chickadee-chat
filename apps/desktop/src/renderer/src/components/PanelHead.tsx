@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Settings, X } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
 import { openModal } from '../lib/modals';
 import type { PanelId } from '../lib/sidePanels';
+import { contextMenuAnchor } from './ContextMenu';
+import { PanelContextMenu } from './PanelContextMenu';
 
 interface PanelHeadProps {
   panel: PanelId;
@@ -52,44 +55,60 @@ export function PanelHead({
   children,
 }: PanelHeadProps): React.JSX.Element {
   const label = PANEL_LABEL[panel];
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
-    <div className={`panel-head${className ? ` ${className}` : ''}`} onPointerDown={onStartDrag}>
-      {search ? (
-        <div className="panel-search">
-          {search}
-          <div className="panel-head__actions">
-            <button
-              type="button"
-              className="panel-head__btn"
-              title={`${label} settings`}
-              aria-label={`${label} settings`}
-              onClick={() => openModal({ kind: 'settings', tab: panel })}
-            >
-              <Settings size={14} />
-            </button>
-            <button type="button" className="panel-head__btn" title="Close search" aria-label="Close search" onClick={onCloseSearch}>
-              <X size={14} />
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          {children}
-          <div className="panel-head__actions">
-            {onOpenSearch && (
+    <>
+      <div
+        className={`panel-head${className ? ` ${className}` : ''}`}
+        onPointerDown={onStartDrag}
+        onContextMenu={
+          search
+            ? undefined
+            : (e) => {
+                e.preventDefault();
+                setMenu(contextMenuAnchor(e));
+              }
+        }
+      >
+        {search ? (
+          <div className="panel-search">
+            {search}
+            <div className="panel-head__actions">
               <button
                 type="button"
-                className="panel-head__btn panel-head__menu"
-                title="Search and settings, or drag to move"
-                aria-label="Search and settings"
-                onClick={onOpenSearch}
+                className="panel-head__btn"
+                title={`${label} settings`}
+                aria-label={`${label} settings`}
+                onClick={() => openModal({ kind: 'settings', tab: panel })}
               >
-                <MenuIcon />
+                <Settings size={14} />
               </button>
-            )}
+              <button type="button" className="panel-head__btn" title="Close search" aria-label="Close search" onClick={onCloseSearch}>
+                <X size={14} />
+              </button>
+            </div>
           </div>
-        </>
-      )}
-    </div>
+        ) : (
+          <>
+            {children}
+            <div className="panel-head__actions">
+              {onOpenSearch && (
+                <button
+                  type="button"
+                  className="panel-head__btn panel-head__menu"
+                  title="Search and settings, or drag to move"
+                  aria-label="Search and settings"
+                  onClick={onOpenSearch}
+                >
+                  <MenuIcon />
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+      {/* A sibling, not a child: React bubbles the menu's events through the row's drag and right-click handlers. */}
+      {menu && <PanelContextMenu panel={panel} {...menu} onClose={() => setMenu(null)} />}
+    </>
   );
 }

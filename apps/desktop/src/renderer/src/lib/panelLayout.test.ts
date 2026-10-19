@@ -224,6 +224,15 @@ describe('the panel columns', () => {
     expect(layout.readPanelLayout().columns.map((c) => c.owner)).toEqual(['chat', 'soundboard']);
   });
 
+  it('merges two columns into one tab group in screen order, the merged panel in front', async () => {
+    await setup({ chatVisible: true, soundboardPanelVisible: true, panelLayout: SIDE_BY_SIDE });
+    saves = [];
+
+    layout.mergePanel('soundboard', 'chat');
+
+    expect(saves).toEqual([{ panelLayout: [{ type: 'tabs', active: 'soundboard', tabs: ['chat', 'soundboard'] }] }]);
+  });
+
   it('is not written by opening or closing a panel', async () => {
     await setup({ chatVisible: true, soundboardPanelVisible: true, panelLayout: stacked });
     saves = [];
@@ -354,6 +363,18 @@ describe('setting effects', () => {
   it('shows no soundboard while it is off, whatever was remembered', async () => {
     await setup({ soundboardPanelVisible: true, soundboardEnabled: false });
     expect(layout.isPanelShown('soundboard')).toBe(false);
+  });
+
+  it('hidePanel closes a background tab without fronting it or touching the layout', async () => {
+    const tabs: PanelColumn[] = [{ type: 'tabs', tabs: ['chat', 'soundboard'], active: 'chat' }];
+    await setup({ chatVisible: true, soundboardPanelVisible: true, panelLayout: tabs });
+    saves = [];
+
+    layout.hidePanel('soundboard');
+
+    expect(settings.readSetting('soundboardPanelVisible')).toBe(false);
+    expect(settings.readSetting('panelLayout')).toEqual(tabs);
+    expect(saves.every((save) => !('panelLayout' in save))).toBe(true);
   });
 
   it('writes nothing when an unavailable panel is toggled or shown', async () => {

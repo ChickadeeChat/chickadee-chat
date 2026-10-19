@@ -4,6 +4,7 @@ import {
   applyDropAction,
   hitTestDrop,
   isNoOpDrop,
+  mergeTarget,
   panelScreenOrder,
   panelState,
   removePanelFromColumns,
@@ -310,6 +311,21 @@ describe('unmergePanel', () => {
 
   it('does not move a panel that is not in a tab group', () => {
     expect(unmergePanel(SIDE_BY_SIDE, 'chat', false)).toBe(SIDE_BY_SIDE);
+  });
+});
+
+describe('mergeTarget', () => {
+  const open = { chat: true, soundboard: true };
+
+  it('offers the other open panel when they show apart', () => {
+    expect(mergeTarget(visibleColumns(SIDE_BY_SIDE, open), 'chat')).toBe('soundboard');
+    const split: PanelColumn[] = [{ type: 'split', ratio: 0.5, top: 'chat', bottom: 'soundboard' }];
+    expect(mergeTarget(visibleColumns(split, open), 'soundboard')).toBe('chat');
+  });
+
+  it('offers nothing to a tab or a panel showing alone', () => {
+    expect(mergeTarget(visibleColumns(DEFAULT_PANEL_LAYOUT, open), 'chat')).toBeUndefined();
+    expect(mergeTarget(visibleColumns(SIDE_BY_SIDE, { chat: true, soundboard: false }), 'chat')).toBeUndefined();
   });
 });
 

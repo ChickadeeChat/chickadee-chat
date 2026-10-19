@@ -283,6 +283,12 @@ export function unmergePanel(cols: PanelColumn[], panel: PanelId, mirrored: bool
   return applyDropAction(cols, panel, col.tabs.find((t) => t !== panel)!, left !== mirrored ? 'column-before' : 'column-after');
 }
 
+/** The open panel `panel` would join as a tab: none while it already sits in a tab group or shows alone. */
+export function mergeTarget(shown: VisibleColumn[], panel: PanelId): PanelId | undefined {
+  if (shown.some((col) => col.type === 'tabs' && col.tabs.includes(panel))) return undefined;
+  return shown.flatMap(panelsOf).find((p) => p !== panel);
+}
+
 /** Every panel in screen order, left to right. */
 export function panelScreenOrder(cols: PanelColumn[], mirrored: boolean): PanelId[] {
   return (mirrored ? [...cols].reverse() : cols).flatMap(panelsOf);

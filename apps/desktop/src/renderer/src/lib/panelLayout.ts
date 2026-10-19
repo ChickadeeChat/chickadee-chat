@@ -350,15 +350,25 @@ export function frontPanel(panel: PanelId): void {
   refresh();
 }
 
+/** Closes `panel` even when it is a background tab (togglePanel would front it instead). */
+export function hidePanel(panel: PanelId): void {
+  writeSetting(VISIBLE_KEY[panel], false);
+}
+
 export function togglePanel(panel: PanelId): void {
   if (!isPanelAvailable(panel)) return;
   // A panel behind another tab comes forward rather than closing.
-  if (isPanelShown(panel)) writeSetting(VISIBLE_KEY[panel], false);
+  if (isPanelShown(panel)) hidePanel(panel);
   else showPanel(panel);
 }
 
 export function popOutPanel(panel: PanelId): void {
   writeSetting('panelLayout', unmergePanel(storedLayout(), panel, readSetting('sidebarSide') === 'right'));
+}
+
+/** `panel` joins `target` as its front tab, the pair keeping their screen order. */
+export function mergePanel(panel: PanelId, target: PanelId): void {
+  writeSetting('panelLayout', applyDropAction(storedLayout(), panel, target, 'tab-merge', readSetting('sidebarSide') === 'right'));
 }
 
 /** The split in stored column `index` moved to `ratio`; `commit` on release. */

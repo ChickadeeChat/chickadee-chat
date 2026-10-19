@@ -1,10 +1,12 @@
-import { Fragment, useCallback, useRef } from 'react';
+import { Fragment, useCallback, useRef, useState } from 'react';
 import { Columns2 } from 'lucide-react';
 import { PANEL_LABEL, clampSplitRatio } from '@chickadee/shared';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import type { VisibleColumn } from '../lib/bentoLayout';
-import { dragSplit, frontPanel, popOutPanel, selectTab } from '../lib/panelLayout';
+import { dragSplit, frontPanel, hidePanel, popOutPanel, selectTab } from '../lib/panelLayout';
 import type { PanelId } from '../lib/sidePanels';
+import { contextMenuAnchor } from './ContextMenu';
+import { PanelContextMenu } from './PanelContextMenu';
 import { SidePanel } from './SidePanel';
 import { UnreadBadge } from './UnreadBadge';
 
@@ -23,6 +25,7 @@ export function BentoSlotView({
 }: BentoSlotViewProps): React.JSX.Element | null {
   const splitRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const twoColumnsFit = usePanelLayout((layout) => layout.twoColumnsFit);
+  const [menu, setMenu] = useState<{ panel: PanelId; x: number; y: number } | null>(null);
 
   const handleSplitDividerPointerDown = useCallback(
     (colIndex: number, ratio: number, e: React.PointerEvent) => {
@@ -79,6 +82,13 @@ export function BentoSlotView({
                       className={`bento-tab${col.active === tab ? ' bento-tab--active' : ''}`}
                       onClick={() => (col.auto ? frontPanel(tab) : selectTab(col.index, tab))}
                       onPointerDown={(e) => onStartDrag?.(tab, e)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setMenu({ panel: tab, ...contextMenuAnchor(e) });
+                      }}
+                      onAuxClick={(e) => {
+                        if (e.button === 1) hidePanel(tab);
+                      }}
                     >
                       {PANEL_LABEL[tab]}
                       <UnreadBadge count={unread?.[tab] ?? 0} />
@@ -135,6 +145,7 @@ export function BentoSlotView({
 
         return null;
       })}
+      {menu && <PanelContextMenu {...menu} onClose={() => setMenu(null)} />}
     </>
   );
 }
