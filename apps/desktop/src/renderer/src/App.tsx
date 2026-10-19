@@ -72,8 +72,7 @@ import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
 import { UserContextMenu } from './components/UserContextMenu';
-import { Logo } from './components/Logo';
-import { Modal } from './components/Modal';
+import { Logo } from './components/Logo';import { Modal } from './components/Modal';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
 import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
 import { playCue } from './lib/sfx';
@@ -560,9 +559,14 @@ export function App(): React.JSX.Element {
           ) : (
             columns.length === 0 && (
               <div className="empty-lounge">
-                {!currentSpaceId && <div className="empty-lounge__card">
+                <div className="empty-lounge__card">
                   <Logo size={72} className="empty-lounge__bird" />
-                  {spaces.length > 0 ? (
+                  {currentSpaceId ? (
+                    <>
+                      <h2>Pick a room to start a call</h2>
+                      {chatEnabled && <p>Or press <kbd className="kbd">/</kbd> to chat with the Space.</p>}
+                    </>
+                  ) : spaces.length > 0 ? (
                     <h2>Pick a space to continue</h2>
                   ) : (
                     <>
@@ -578,7 +582,7 @@ export function App(): React.JSX.Element {
                       </div>
                     </>
                   )}
-                </div>}
+                </div>
               </div>
             )
           )}
