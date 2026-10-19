@@ -2,7 +2,6 @@
 // so they can't drift. No Electron imports, so it stays unit-testable.
 import {
   CONTROL_BAR_HEIGHT,
-  FILMSTRIP_HEIGHT,
   NORMAL_MIN_WIDTH,
   PANEL_GUTTER_PX,
   SIDEBAR_BASE_WIDTH,
@@ -29,12 +28,13 @@ export const COMPACT_MAX_WIDTH = plainDockWidth(SIDEBAR_MAX_WIDTH);
 export const COMPACT_MIN_HEIGHT = 360;
 export const DEFAULT_HEIGHT = 711;
 
-// The width that makes the theater stage exactly 16:9 at DEFAULT_HEIGHT with no panel open, so a screen share has no bars.
-const STAGE_HEIGHT =
-  DEFAULT_HEIGHT - TITLE_BAR_HEIGHT - PANEL_GUTTER_PX - PANEL_GUTTER_PX - CONTROL_BAR_HEIGHT - PANEL_GUTTER_PX - FILMSTRIP_HEIGHT;
+const PRESENTATION_HEIGHT = DEFAULT_HEIGHT - TITLE_BAR_HEIGHT - PANEL_GUTTER_PX - CONTROL_BAR_HEIGHT - PANEL_GUTTER_PX;
+// The room width where the width-limited 16:9 stage leaves the filmstrip a height whose
+// 16:9 tile cap is exactly half the strip, so one tile fills the left half and two split it.
+const SPLIT_ROOM_WIDTH = (2 / 3) * (((PRESENTATION_HEIGHT - PANEL_GUTTER_PX) * 16) / 9 + PANEL_GUTTER_PX / 2);
 /** Default full-view width (also the fallback when expanding from compact). */
 export const DEFAULT_FULL_WIDTH = Math.round(
-  PANEL_GUTTER_PX + SIDEBAR_BASE_WIDTH + PANEL_GUTTER_PX + (STAGE_HEIGHT * 16) / 9 + PANEL_GUTTER_PX,
+  PANEL_GUTTER_PX + SIDEBAR_BASE_WIDTH + PANEL_GUTTER_PX + SPLIT_ROOM_WIDTH + PANEL_GUTTER_PX,
 );
 
 // Every size in this file is CSS px, the unit the layout is designed in. The OS
