@@ -8657,7 +8657,8 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   position: absolute;
   top: var(--inset);
   right: calc(var(--s-2) + var(--inset));
-  z-index: 1;
+  /* Above .seg-btn--active (1) and the .edge-fade scrims (2). */
+  z-index: 3;
   width: 28px;
   height: 28px;
   border-radius: 50%;
