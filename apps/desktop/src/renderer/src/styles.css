@@ -5410,10 +5410,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   animation-range: calc(100% - var(--edge-w)) 100%;
 }
 
-.edge-fade--x {
-  --edge-w: var(--s-4);
-}
-
 .edge-fade--x::before,
 .edge-fade--x::after {
   --edge-0: 0px;
@@ -9062,10 +9058,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
     overflow-x: auto;
     padding-bottom: 0;
     scroll-timeline: --edge x;
-  }
-
-  .settings-sidebar__fade {
-    --edge-w: var(--s-4);
   }
 
   .settings-sidebar__fade::before,

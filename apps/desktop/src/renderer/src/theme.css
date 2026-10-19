@@ -106,7 +106,7 @@
   --s-4: 16px;
   --s-5: 20px;
   --s-6: 24px;
-  --edge-w: var(--s-6);
+  --edge-w: var(--s-4);
 
   /* Accent tints */
   --accent-wash: color-mix(in srgb, var(--orange) 10%, transparent);
