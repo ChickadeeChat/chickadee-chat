@@ -879,11 +879,11 @@
    active row drops to the hover veil. The cog-hover rule excludes the active row instead: its :has() outranks this. */
 .room-row--active .room-row__main,
 .room-row--active:hover .room-row__main {
-  background: var(--veil-2);
+  background: var(--veil-1);
   color: var(--accent-ink);
 }
 
-/* A click leaves the room, so it still answers hover: the filled-control veil layered over its fill. */
+/* A click leaves the room, so it still answers hover: a second veil layered over its fill. */
 .room-row--active .room-row__main:hover {
   background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
