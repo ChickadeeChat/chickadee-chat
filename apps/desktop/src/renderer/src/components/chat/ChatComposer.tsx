@@ -286,7 +286,7 @@ export function ChatComposer({
               <img src={chatImageUrl(image.hash, image.mime)} alt="" />
               <button
                 type="button"
-                className="icon-btn icon-btn--sm"
+                className="icon-btn"
                 onClick={() => updateAttachments((prev) => prev.filter((a) => a.hash !== image.hash))}
                 aria-label="Remove image"
               >
@@ -332,7 +332,7 @@ export function ChatComposer({
       <div className="chat-panel__input-row">
         {(imagesEnabled || w) && (
           <button
-            className="emoji-trigger-btn"
+            className="icon-btn emoji-trigger-btn"
             disabled={disabled}
             onClick={(e) => setPlusAnchor(plusAnchor ? null : e.currentTarget.getBoundingClientRect())}
             aria-label="More"
@@ -380,7 +380,7 @@ export function ChatComposer({
           maxLength={CHAT_MAX_LEN}
         />
         <button
-          className="emoji-trigger-btn chat-panel__emoji-btn"
+          className="icon-btn emoji-trigger-btn chat-panel__emoji-btn"
           disabled={disabled}
           onClick={(e) => {
             setPickerAnchor(e.currentTarget.getBoundingClientRect());
@@ -397,7 +397,7 @@ export function ChatComposer({
         </button>
         <span className="chat-panel__input-divider" aria-hidden="true" />
         <button
-          className="send-btn"
+          className="icon-btn send-btn"
           onClick={submit}
           aria-label="Send"
           disabled={disabled || (!input.trim() && attachments.length === 0)}

@@ -10,16 +10,16 @@ export function WindowControls({ showMaximize = true }: WindowControlsProps): Re
   const wc = window.chickadee?.windowControls;
   return (
     <div className="winctl">
-      <button className="winctl__btn" onClick={() => wc?.minimize()} aria-label="Minimize">
+      <button className="icon-btn winctl__btn" onClick={() => wc?.minimize()} aria-label="Minimize">
         <Minus size={18} />
       </button>
       {showMaximize && (
-        <button className="winctl__btn" onClick={() => wc?.toggleMaximize()} aria-label="Maximize">
+        <button className="icon-btn winctl__btn" onClick={() => wc?.toggleMaximize()} aria-label="Maximize">
           <Square size={18} />
         </button>
       )}
       <button
-        className="winctl__btn winctl__btn--close"
+        className="icon-btn winctl__btn winctl__btn--close"
         onClick={() => wc?.close()}
         aria-label="Close"
       >

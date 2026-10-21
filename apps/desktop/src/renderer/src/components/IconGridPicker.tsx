@@ -46,7 +46,7 @@ export function IconGridPicker<T extends string>({
           />
           {query && (
             <button
-              className="search-field__clear"
+              className="icon-btn icon-btn--20 search-field__clear"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setQuery('')}
               aria-label="Clear search"

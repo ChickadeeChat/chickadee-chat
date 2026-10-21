@@ -65,7 +65,7 @@ export function KeybindRow({
     <div className="keybind-row">
       <button
         type="button"
-        className={`rebind${capturing ? ' rebind--active' : ''}`}
+        className={`seg-btn rebind${capturing ? ' rebind--active' : ''}`}
         title={blocked ?? undefined}
         disabled={disabled}
         onClick={() => {

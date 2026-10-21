@@ -26,7 +26,7 @@ export function SfxCueRow({ row }: { row: (typeof ROWS)[CueSettingKey] }): React
     <SettingsRow row={row} disabled={disabled}>
       <div className="sfx-cue-actions">
       <button
-        className="icon-btn icon-btn--sm"
+        className="icon-btn"
         title="Choose a custom sound"
         aria-label={`Choose a custom sound for ${label}`}
         onClick={() => chooseCustomSfx(slot)}
@@ -37,7 +37,7 @@ export function SfxCueRow({ row }: { row: (typeof ROWS)[CueSettingKey] }): React
       {hasCustom && (
         <>
           <button
-            className="icon-btn icon-btn--sm"
+            className="icon-btn"
             title="Preview"
             aria-label={`Preview the custom sound for ${label}`}
             onClick={() => previewCustomSfx(slot)}
@@ -46,7 +46,7 @@ export function SfxCueRow({ row }: { row: (typeof ROWS)[CueSettingKey] }): React
             <Play size={14} />
           </button>
           <button
-            className="icon-btn icon-btn--sm"
+            className="icon-btn"
             title="Reset to default sound"
             aria-label={`Reset ${label} to the default sound`}
             onClick={() => resetCustomSfx(slot)}

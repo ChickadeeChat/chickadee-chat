@@ -30,7 +30,7 @@ export function TileVolumeControl({
     <div className={`tile__volume${pvBoosted ? ' tile__volume--boost' : ''}${pvMuted ? ' tile__volume--muted' : ''}`}>
       <button
         type="button"
-        className="tile__volume-icon-btn"
+        className="icon-btn tile__volume-icon-btn"
         onClick={onToggleMute}
         title={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
         aria-label={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}

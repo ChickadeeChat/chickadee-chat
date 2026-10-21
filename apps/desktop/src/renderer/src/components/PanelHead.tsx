@@ -76,14 +76,14 @@ export function PanelHead({
             <div className="panel-head__actions">
               <button
                 type="button"
-                className="panel-head__btn"
+                className="icon-btn icon-btn--32"
                 title={`${label} settings`}
                 aria-label={`${label} settings`}
                 onClick={() => openModal({ kind: 'settings', tab: panel })}
               >
                 <Settings size={14} />
               </button>
-              <button type="button" className="panel-head__btn" title="Close search" aria-label="Close search" onClick={onCloseSearch}>
+              <button type="button" className="icon-btn icon-btn--32" title="Close search" aria-label="Close search" onClick={onCloseSearch}>
                 <X size={14} />
               </button>
             </div>
@@ -95,7 +95,7 @@ export function PanelHead({
               {onOpenSearch && (
                 <button
                   type="button"
-                  className="panel-head__btn panel-head__menu"
+                  className="icon-btn icon-btn--32 panel-head__menu"
                   title="Search and settings, or drag to move"
                   aria-label="Search and settings"
                   onClick={onOpenSearch}

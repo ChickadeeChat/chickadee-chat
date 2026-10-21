@@ -327,7 +327,7 @@ function ParticipantTileImpl({
       {showSpotlightButton && onSpotlight && (
         <button
           type="button"
-          className="tile__spotlight"
+          className="media-btn tile__spotlight"
           onClick={onSpotlight}
           title="Spotlight your camera on the stage"
           aria-label="Spotlight your camera on the stage"
@@ -341,7 +341,7 @@ function ParticipantTileImpl({
       {!isSelf && subscribed && showVideo && !connNote && userId != null && (
         <button
           type="button"
-          className="tile__leave"
+          className="media-btn tile__leave"
           onClick={() => onLeaveVideo?.(userId)}
           title={`Stop watching ${displayName}`}
           aria-label={`Stop watching ${displayName}`}

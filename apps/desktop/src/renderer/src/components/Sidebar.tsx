@@ -150,7 +150,7 @@ export function Sidebar({
               </button>
               <button
                 type="button"
-                className="sidebar__section-create-btn"
+                className="icon-btn"
                 onClick={() => {
                   if (mayCreateRoom()) openModal({ kind: 'createRoom' });
                 }}

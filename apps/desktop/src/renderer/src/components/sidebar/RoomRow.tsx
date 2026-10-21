@@ -114,7 +114,7 @@ export function RoomRow({
       </button>
       {/* A sibling, never a child: .room-row__main is itself a button, and a click inside it joins or leaves. */}
       <button
-        className="icon-btn icon-btn--sm room-row__settings"
+        className="icon-btn room-row__settings"
         onClick={() => openModal({ kind: 'roomSettings', roomId: r.id })}
         aria-label="Room Settings"
         title="Room Settings"

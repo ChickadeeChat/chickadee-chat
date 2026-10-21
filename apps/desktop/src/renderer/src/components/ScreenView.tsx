@@ -155,7 +155,7 @@ export function ScreenView({
       {!isSelf && onLeave && (
         <button
           type="button"
-          className="screen__leave"
+          className="media-btn screen__leave"
           onClick={onLeave}
           title="Stop watching"
           aria-label="Stop watching"
@@ -167,7 +167,7 @@ export function ScreenView({
         {onTakeOffStage && (
           <button
             type="button"
-            className="screen__unstage"
+            className="media-btn screen__unstage"
             onClick={onTakeOffStage}
             title="Take off stage"
             aria-label="Take off stage"
@@ -177,7 +177,7 @@ export function ScreenView({
         )}
         <button
           type="button"
-          className="screen__fillscreen"
+          className="media-btn screen__fillscreen"
           onClick={onToggleFillScreen}
           title={fillScreen ? 'Exit fill screen' : 'Fill screen'}
           aria-label={fillScreen ? 'Exit fill screen' : 'Fill screen'}

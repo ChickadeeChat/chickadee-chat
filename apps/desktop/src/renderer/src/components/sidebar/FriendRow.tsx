@@ -123,7 +123,7 @@ function FriendRowImpl({
       </button>
       {onSendFile && u.status !== 'offline' && (
         <button
-          className="icon-btn icon-btn--sm friend-row__action friend-row__action--hover"
+          className="icon-btn friend-row__action friend-row__action--hover"
           title={`Send a file to ${u.name}`}
           aria-label={`Send a file to ${u.name}`}
           onClick={(e) => {
@@ -136,7 +136,7 @@ function FriendRowImpl({
       )}
       {canBrowse && u.status !== 'offline' && (
         <button
-          className={`icon-btn icon-btn--sm friend-row__action${pinFolderButton ? '' : ' friend-row__action--hover'}`}
+          className={`icon-btn friend-row__action${pinFolderButton ? '' : ' friend-row__action--hover'}`}
           title={`Browse ${u.name}'s shared folder`}
           aria-label={`Browse ${u.name}'s shared folder`}
           onClick={(e) => {

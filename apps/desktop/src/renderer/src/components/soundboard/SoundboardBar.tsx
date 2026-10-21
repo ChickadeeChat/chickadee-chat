@@ -24,7 +24,7 @@ export function SoundboardBar({ onStop, stopRefusal }: SoundboardBarProps): Reac
     <div className="soundboard-bar">
       <button
         type="button"
-        className={`emoji-trigger-btn soundboard-bar__mute${showMuted ? ' ctrl-btn--muted' : ''}`}
+        className={`icon-btn emoji-trigger-btn soundboard-bar__mute${showMuted ? ' ctrl-btn--muted' : ''}`}
         onClick={toggleLocalSoundboardMute}
         aria-pressed={showMuted}
         title={muteTitle}
@@ -48,7 +48,7 @@ export function SoundboardBar({ onStop, stopRefusal }: SoundboardBarProps): Reac
       <span className="soundboard-bar__divider" aria-hidden="true" />
       <button
         type="button"
-        className="emoji-trigger-btn soundboard-bar__stop"
+        className="icon-btn emoji-trigger-btn soundboard-bar__stop"
         onClick={onStop}
         disabled={stopRefusal !== null}
         title={stopRefusal ?? stopTitle}

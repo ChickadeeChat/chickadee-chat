@@ -12,7 +12,7 @@ export function ChatKeyEntry(): React.JSX.Element {
       <div className="chat-panel__input-row">
         <button
           type="button"
-          className="emoji-trigger-btn"
+          className="icon-btn emoji-trigger-btn"
           onClick={() => setOpen(!open)}
           aria-label="Enter invite code"
           title="Enter the full invite code"

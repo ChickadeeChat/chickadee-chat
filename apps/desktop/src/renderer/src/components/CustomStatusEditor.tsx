@@ -80,7 +80,7 @@ export function CustomStatusEditor({
       {(status || draft.inputProps.value) && (
         <button
           type="button"
-          className="icon-btn icon-btn--sm status-editor__clear"
+          className="icon-btn status-editor__clear"
           title="Clear status"
           aria-label="Clear status"
           onClick={clearCustomStatus}

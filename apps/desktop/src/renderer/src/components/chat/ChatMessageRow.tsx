@@ -268,7 +268,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       <div className="chat-msg__actions">
         <button
           type="button"
-          className="icon-btn icon-btn--sm"
+          className="icon-btn"
           onClick={() => actions.copy(msg)}
           aria-label="Copy message"
           title="Copy message"
@@ -277,7 +277,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         </button>
         <button
           type="button"
-          className="icon-btn icon-btn--sm"
+          className="icon-btn"
           onClick={() => actions.reply(msg)}
           aria-label="Reply"
           title="Reply"
@@ -287,7 +287,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         {msg.self && (
           <button
             type="button"
-            className="icon-btn icon-btn--sm icon-btn--danger"
+            className="icon-btn icon-btn--danger"
             onClick={() => actions.delete(msg)}
             aria-label="Delete for me"
             title="Delete for me"

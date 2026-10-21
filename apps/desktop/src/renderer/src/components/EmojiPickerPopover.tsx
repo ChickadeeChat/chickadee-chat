@@ -160,7 +160,7 @@ export function EmojiPickerPopover({
             />
             <button
               type="button"
-              className="emoji-picker-pop__search-clear"
+              className="icon-btn icon-btn--20"
               onMouseDown={(e) => e.preventDefault()}
               onClick={handleCloseSearch}
               title="Close search"

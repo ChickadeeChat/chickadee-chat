@@ -104,7 +104,7 @@ export function AboutModal({
                 A lightweight peer-to-peer chat app for friends.
               </p>
               <button
-                className="btn btn--secondary btn--pill about-modal__check-btn"
+                className="btn btn--secondary btn--compact about-modal__check-btn"
                 disabled={checking}
                 onClick={onCheckForUpdates}
               >

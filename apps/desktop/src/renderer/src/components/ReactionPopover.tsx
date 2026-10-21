@@ -81,7 +81,7 @@ export function ReactionPopover({
           />
           <button
             type="button"
-            className="reaction-pop__search-clear"
+            className="icon-btn icon-btn--20"
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleCloseSearch}
             title="Clear and close search"
@@ -95,7 +95,7 @@ export function ReactionPopover({
       <div className="reaction-pop__row">
         <button
           type="button"
-          className={`reaction-pop__search-btn${isSearchOpen ? ' reaction-pop__search-btn--active' : ''}`}
+          className={`icon-btn icon-btn--32 reaction-pop__search-btn${isSearchOpen ? ' reaction-pop__search-btn--active' : ''}`}
           title={isSearchOpen ? 'Close search' : 'Search emojis'}
           aria-label={isSearchOpen ? 'Close search' : 'Search emojis'}
           onClick={handleToggleSearch}

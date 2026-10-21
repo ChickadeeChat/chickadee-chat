@@ -137,7 +137,7 @@ export function ClipRow({
         {seconds(clip.durationMs)}
       </button>
       <button
-        className="icon-btn icon-btn--sm"
+        className="icon-btn"
         title={previewing ? 'Stop preview' : 'Preview'}
         aria-label={previewing ? `Stop preview of ${clip.name}` : `Preview ${clip.name}`}
         disabled={disabled && !previewing}
@@ -160,7 +160,7 @@ export function ClipRow({
       </span>
       <button
         type="button"
-        className="icon-btn icon-btn--sm soundboard-manager__more"
+        className="icon-btn soundboard-manager__more"
         disabled={disabled}
         title="More"
         aria-label={`More actions for ${clip.name}`}

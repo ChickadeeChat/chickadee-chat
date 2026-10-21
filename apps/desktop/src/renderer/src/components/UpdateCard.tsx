@@ -40,7 +40,7 @@ export function UpdateCard({
           </span>
           {status !== 'downloading' && (
             <button
-              className="icon-btn icon-btn--sm"
+              className="icon-btn"
               title="Dismiss"
               aria-label="Dismiss"
               onClick={onDismiss}

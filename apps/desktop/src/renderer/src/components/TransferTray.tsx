@@ -81,7 +81,7 @@ export function TransferTray({
                   {t.fileName}
                 </span>
                 <button
-                  className="icon-btn icon-btn--sm"
+                  className="icon-btn"
                   title={terminal ? 'Dismiss' : 'Cancel transfer'}
                   aria-label={terminal ? 'Dismiss' : 'Cancel transfer'}
                   onClick={() => (terminal ? onDismiss(t.id) : onCancel(t.id))}

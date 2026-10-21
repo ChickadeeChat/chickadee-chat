@@ -38,7 +38,7 @@ export function SpaceHome({
       <div className="space-home__actions">
         <button
           type="button"
-          className="space-manage-action-btn space-manage-action-btn--labeled space-home__action"
+          className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-home__action"
           onClick={() => openModal({ kind: 'spaceSetup', action: 'create' })}
           title="Create Space"
           aria-label="Create Space"
@@ -48,7 +48,7 @@ export function SpaceHome({
         </button>
         <button
           type="button"
-          className="space-manage-action-btn space-manage-action-btn--labeled space-home__action"
+          className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-home__action"
           onClick={() => openModal({ kind: 'spaceSetup', action: 'join' })}
           title="Join Space"
           aria-label="Join Space"

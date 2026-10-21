@@ -80,7 +80,7 @@ export function GroupGroup({
       >
         <button
           type="button"
-          className="soundboard-manager__collapse-btn"
+          className="icon-btn icon-btn--20 soundboard-manager__collapse-btn"
           disabled={disabled}
           title={isCollapsed ? `Expand "${group.name}"` : `Collapse "${group.name}"`}
           aria-label={isCollapsed ? `Expand ${group.name}` : `Collapse ${group.name}`}
@@ -120,7 +120,7 @@ export function GroupGroup({
         </span>
         <button
           type="button"
-          className="icon-btn icon-btn--sm"
+          className="icon-btn"
           disabled={disabled || adding}
           title={`Add a sound to "${group.name}"`}
           aria-label={`Add a sound to ${group.name}`}
@@ -146,7 +146,7 @@ export function GroupGroup({
         </span>
         <button
           type="button"
-          className="icon-btn icon-btn--sm"
+          className="icon-btn"
           disabled={disabled}
           title="More"
           aria-label={`More actions for ${group.name}`}

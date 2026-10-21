@@ -66,7 +66,7 @@ export function KeybindingsTab(): React.JSX.Element {
         ].map((row) => (
           <SettingsRow key={row.id} row={row}>
             <div className="keybind-row">
-              <span className="rebind rebind--readonly">{row.shortcut}</span>
+              <span className="seg-btn rebind rebind--readonly">{row.shortcut}</span>
             </div>
           </SettingsRow>
         ))}

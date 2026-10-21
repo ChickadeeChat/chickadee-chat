@@ -78,7 +78,7 @@ export function SpaceManagePanel({
               <div className="space-manage-panel__actions-group">
                 <button
                   type="button"
-                  className="space-manage-action-btn space-manage-action-btn--labeled"
+                  className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
                   onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'create' }))}
                   title="Create Space"
                   aria-label="Create Space"
@@ -89,7 +89,7 @@ export function SpaceManagePanel({
 
                 <button
                   type="button"
-                  className="space-manage-action-btn space-manage-action-btn--labeled"
+                  className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
                   onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'join' }))}
                   title="Join Space"
                   aria-label="Join Space"
@@ -103,7 +103,7 @@ export function SpaceManagePanel({
                 <div className="space-manage-panel__actions-group">
                   <button
                     type="button"
-                    className="space-manage-action-btn space-manage-action-btn--icon"
+                    className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
                     onClick={handleCopy}
                     onMouseEnter={() => onHoverCopyCode?.(true)}
                     onMouseLeave={() => onHoverCopyCode?.(false)}
@@ -115,7 +115,7 @@ export function SpaceManagePanel({
 
                   <button
                     type="button"
-                    className="space-manage-action-btn space-manage-action-btn--icon"
+                    className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
                     onClick={pick(() => openModal({ kind: 'spaceSettings', spaceId: activeSpace.id }))}
                     title="Space Settings"
                     aria-label="Space Settings"
