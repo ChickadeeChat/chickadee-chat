@@ -28,14 +28,15 @@
   --fade: #7c837d;
 
   /* Semantic accent colors: Deep Amber is THE accent, both themes */
-  --green: #5fb81f;
+  --green: #4aa300;
   --orange: #d9480f;
   --red: #b91f12;
 
-  /* The accent as INK; in light it is clamped to the person-ink band, because raw Deep Amber is only 4.0:1 on --card. */
-  --accent-ink: oklch(from var(--orange) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
-  /* Text-field focus edge; resolves per theme because both inputs are themed on :root. */
-  --field-focus: var(--border);
+  /* The accent as INK: its own lightness bounds, apart from the person-ink band. Light caps at 0.54, where it
+     clears 4.5:1 on the current-room row. */
+  --accent-ink: oklch(from var(--orange) min(l, 0.54) c h);
+  /* Text-field focus edge, neutral because orange is reserved for live; --border is 1.3:1, this 3:1+. */
+  --field-focus: var(--fade);
   /* A person's color as text keeps its hue and chroma, its OKLCH lightness
      clamped to this band: a custom accent can be any color, and a near-white
      one vanished on paper. 0.55 is where grey reaches 4.5:1 on --card. */
@@ -43,13 +44,13 @@
   --ink-l-max: 0.55;
 
   /* Status */
-  --online: #5fb81f;
-  /* Away is clearly YELLOW: #ffa400 read as a second accent next to blaze */
-  --away: #ffc400;
-  --offline: #b5b0a8;
+  --online: #4aa300;
+  /* Away: yellow in dark (#ffa400 read as a 2nd accent), amber in light for 3:1 on paper */
+  --away: #bd8400;
+  --offline: #948f87;
 
   /* Authority badges: Space Owner gold / Room Moderator silver */
-  --crown-gold: #c68a00;
+  --crown-gold: #bf8400;
   --crown-silver: #707e7b;
 
   /* Actions / active: solid blaze labels with near-black ink (poster style),
@@ -58,7 +59,7 @@
   --active-text: var(--on-accent);
 
   /* Supporting */
-  --placeholder: #68736f;
+  --placeholder: #636e6a;
   /* Logo */
   --logo-fill: var(--text);
 
@@ -205,11 +206,11 @@
   --active-text: var(--on-accent);
   --accent-wash: color-mix(in srgb, var(--orange) 10%, transparent);
   --accent-tint: color-mix(in srgb, var(--orange) 20%, transparent);
-  --accent-ink: oklch(from var(--orange) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
+  --accent-ink: oklch(from var(--orange) min(l, 0.54) c h);
 }
 
 :root[data-theme="dark"] .accent-scope {
-  --accent-ink: var(--orange);
+  --accent-ink: oklch(from var(--orange) max(l, 0.68) c h);
 }
 
 /* ── Dark theme: "Blaze" ────────────────────────────────────
@@ -217,7 +218,7 @@
    weight/motion/z-index) are theme-agnostic and stay shared. The whole
    surface family is a teal-tinted near-black ladder derived from the Almost
    Black canvas (#070D0D); Blaze Orange stays the identity accent in both
-   themes (--accent-ink resolves to it raw here; it clears 4.5:1 on these
+   themes (--accent-ink lifts it to 0.68 lightness for 4.5:1 text on these
    surfaces). Accent/active/on-accent are shared (:root): poster
    black-on-orange works on both themes by design. */
 :root[data-theme="dark"] {
@@ -232,12 +233,17 @@
   --text-sub: #b8c0bd;
   --fade: #6b7777;
 
-  /* Danger lifts vs light: #b91f12 sits at 3.1:1 on near-black chrome,
-     this at 4.0:1. Ember (hue ~4°, no blue) so it reads as kin to the
-     orange (hue ~17°) instead of a pink crimson beside it. */
-  --red: #d92a1c;
+  --green: #5fb81f;
+  --online: #5fb81f;
+  --away: #ffc400;
+  --offline: #b5b0a8;
 
-  --accent-ink: var(--orange);
+  /* Danger lifts vs light: #b91f12 sits at 3.1:1 on near-black chrome, and this keeps a glyph at 3:1 on
+     --danger-bg-hover. Ember (hue ~4°, no blue) so it reads as kin to the orange (hue ~17°) instead of a pink
+     crimson beside it; red is a mark (glyph, tint, border), never text ink. */
+  --red: #de3021;
+
+  --accent-ink: oklch(from var(--orange) max(l, 0.68) c h);
   /* The darkest palette color (Blue) sits at 0.59, so only off-palette colors below it lift. */
   --ink-l-min: 0.58;
   --ink-l-max: 1;

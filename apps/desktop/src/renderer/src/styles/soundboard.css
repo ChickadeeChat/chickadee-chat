@@ -280,7 +280,7 @@
   padding: var(--s-2);
   border-radius: var(--r-1);
   background: color-mix(in srgb, var(--red) 12%, var(--card));
-  color: var(--red);
+  color: var(--text-sub);
   font-size: var(--fs-1);
   line-height: var(--lh-1);
 }

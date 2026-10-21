@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { X } from 'lucide-react';
+import { CircleAlert, X } from 'lucide-react';
 import { toAccelerator } from '../lib/accelerator';
 import { useDismissTimeout } from '../hooks/useDismissTimeout';
 
@@ -91,7 +91,7 @@ export function KeybindRow({
           <X size={14} />
         </button>
       )}
-      {conflict && !capturing && <span className="keybind-row__conflict">{conflict}</span>}
+      {conflict && !capturing && <span className="keybind-row__conflict"><CircleAlert size={12} className="danger-mark" aria-hidden />{conflict}</span>}
     </div>
   );
 }

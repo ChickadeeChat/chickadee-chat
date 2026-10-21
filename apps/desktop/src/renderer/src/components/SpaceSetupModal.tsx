@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import { CircleAlert, ImagePlus, X } from 'lucide-react';
 import { MAX_BANNER_DATA_URL_LEN } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
@@ -190,7 +190,7 @@ export function SpaceSetupModal({
                   disabled={checking}
                 />
 
-                {error && <p className="field-error">{error}</p>}
+                {error && <p className="field-error"><CircleAlert size={12} className="danger-mark" aria-hidden />{error}</p>}
 
                 {action === 'create' && (
                   <>

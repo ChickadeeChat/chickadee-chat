@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { ROOM_FEATURES, clampRoomUserLimit, withRoomFeature, type RoomFeature } from '@chickadee/shared';
 import { ROOM_FEATURE_INFO } from '../lib/roomFeatures';
 import { DOCK_ROOM_MODAL } from '../lib/overlays';
@@ -49,7 +50,7 @@ export function RoomModal({ onClose }: RoomModalProps): React.JSX.Element {
             autoFocus
             maxLength={MAX_ROOM_LABEL_LEN}
           />
-          {refusal && <span className="field-error">{refusal}</span>}
+          {refusal && <span className="field-error"><CircleAlert size={12} className="danger-mark" aria-hidden />{refusal}</span>}
         </label>
 
         <RoomIconPicker label={<span>Icon</span>} value={icon} onPick={setIcon} />

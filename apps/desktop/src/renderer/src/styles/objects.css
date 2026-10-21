@@ -173,13 +173,12 @@
   font-weight: var(--fw-2);
 }
 
-.menu-item--danger {
+.menu-item--danger svg {
   color: var(--red);
 }
 
 .menu-item--danger:hover {
   background: var(--mute-bg);
-  color: var(--red);
 }
 
 .menu-item--muted svg {

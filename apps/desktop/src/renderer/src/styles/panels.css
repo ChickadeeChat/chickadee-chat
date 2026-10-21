@@ -158,7 +158,7 @@
   padding: 0 var(--s-3) 1px;
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
-  color: var(--fade);
+  color: var(--dim);
   background: transparent;
   border: none;
   border-radius: var(--r-2) var(--r-2) 0 0;

@@ -227,7 +227,7 @@
 
 .field-error {
   font-size: var(--fs-1);
-  color: var(--red);
+  color: var(--text-sub);
   margin: var(--s-2) 0 0;
 }
 
@@ -399,6 +399,10 @@
 
 .btn--danger-soft:hover:not(:disabled) {
   background: var(--danger-bg-hover);
+  color: var(--text);
+}
+
+.btn--danger-soft:hover:not(:disabled) svg {
   color: var(--red);
 }
 

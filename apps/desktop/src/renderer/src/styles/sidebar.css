@@ -297,7 +297,8 @@
 
 
 .room-row__count--full {
-  color: var(--red);
+  color: var(--text);
+  background: var(--danger-bg);
 }
 
 .room-row__count--empty {
@@ -547,7 +548,7 @@
 }
 
 .friend-row__name--off+.friend-row__sub {
-  color: var(--fade);
+  color: var(--dim);
 }
 
 .friend-row__where {
@@ -792,7 +793,7 @@
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-0);
-  color: var(--fade);
+  color: var(--dim);
 }
 
 @container profile (max-width: 119px) {

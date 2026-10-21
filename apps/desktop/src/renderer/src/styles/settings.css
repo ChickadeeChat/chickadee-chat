@@ -792,7 +792,7 @@
   flex-basis: 100%;
   text-align: right;
   font-size: var(--fs-1);
-  color: var(--red);
+  color: var(--text-sub);
 }
 
 
@@ -909,7 +909,17 @@ button.space-banner-preview:has(img) {
 
 /* A folder in effect: the download folder always, the shared folder while it is being shared. */
 .folder-path--live {
-  color: var(--green);
+  color: var(--text);
+}
+
+.folder-path--live::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--s-1);
+  border-radius: 50%;
+  background: var(--green);
 }
 
 /* ─── Settings → Soundboard sounds manager ───────────────────────────────── */
@@ -919,7 +929,9 @@ button.space-banner-preview:has(img) {
 }
 
 .soundboard-manager__stat--max {
-  color: var(--red);
+  padding: 0 var(--s-1);
+  border-radius: var(--r-1);
+  background: var(--danger-bg);
 }
 
 /* Basis 0 so a long notice ellipsises in place instead of wrapping the tab strip to a second line. */
@@ -942,7 +954,7 @@ button.space-banner-preview:has(img) {
   justify-content: flex-end;
   gap: var(--s-1);
   font-size: var(--fs-1);
-  color: var(--red);
+  color: var(--text-sub);
   animation: popIn var(--dur-2) var(--ease);
   white-space: nowrap;
   overflow: hidden;
@@ -951,6 +963,7 @@ button.space-banner-preview:has(img) {
 
 .soundboard-manager__notice > svg {
   flex: none;
+  color: var(--red);
 }
 
 .soundboard-manager__spacer {
@@ -1226,7 +1239,7 @@ button.space-banner-preview:has(img) {
   position: relative;
   overflow: hidden;
   background: var(--danger-bg-hover);
-  color: var(--red);
+  color: var(--text);
   font-weight: var(--fw-2);
 }
 
@@ -1613,7 +1626,6 @@ body.room-dragging * {
 
 .avatar-settings-remove:hover {
   opacity: 1;
-  color: var(--red);
   border-color: color-mix(in srgb, var(--red) 35%, transparent);
 }
 

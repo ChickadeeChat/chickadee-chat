@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { endpointLabel, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
@@ -173,7 +174,7 @@ export function ConnectionTab(): React.JSX.Element {
 
           {host.error && (
             <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">
-              <span className="hint" style={{ color: 'var(--red)' }}>{host.error}</span>
+              <span className="hint"><CircleAlert size={12} className="danger-mark" aria-hidden />{host.error}</span>
             </SettingsRow>
           )}
 

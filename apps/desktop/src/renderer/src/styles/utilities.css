@@ -1,8 +1,25 @@
 /* ════════════ ⑥ UTILITIES / TRUMPS ════════════ */
 
 .error {
-  color: var(--red);
+  color: var(--text-sub);
   font-size: var(--fs-2);
+}
+
+/* Colour marks, words stay ink: a status message's colour lives in its leading icon. Inline, so the
+   icon never adds to a wrapping row's min-content width. */
+.danger-mark,
+.ok-mark {
+  flex-shrink: 0;
+  margin-right: var(--s-1);
+  vertical-align: -2px;
+}
+
+.danger-mark {
+  color: var(--red);
+}
+
+.ok-mark {
+  color: var(--green);
 }
 
 .hint {

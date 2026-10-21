@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { SpaceManagePanel } from './SpaceManagePanel';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import type { SpaceInfo } from '@chickadee/shared';
@@ -162,7 +162,7 @@ export function SpaceSwitcher({
                 title={activeSpace?.name}
               >
                 {copied ? (
-                  <span className="space-header__name--code" style={{ color: 'var(--green)' }}>copied</span>
+                  <span className="space-header__name--code space-header__name--copied"><Check size={16} className="ok-mark" aria-hidden />copied</span>
                 ) : hovered && typedCode ? (
                   <span className="space-header__name--code">{typedCode}</span>
                 ) : (

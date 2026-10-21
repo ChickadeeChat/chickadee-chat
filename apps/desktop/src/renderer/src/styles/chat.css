@@ -103,12 +103,11 @@
   line-height: calc(24px * var(--chat-font-scale));
 }
 
-/* Header metadata, a step quieter than --dim (about 4:1 on the panel, not 6:1). */
 .chat-msg__time,
 .chat-msg__whisper-tag,
 .chat-reply,
 .chat-strip {
-  color: color-mix(in srgb, var(--dim) 50%, var(--fade));
+  color: var(--dim);
 }
 
 .chat-msg__body {

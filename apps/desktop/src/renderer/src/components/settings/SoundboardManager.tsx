@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CircleAlert, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
@@ -254,7 +254,7 @@ export function SoundboardManager({
       </SettingsTabStrip>
 
       <div id={SOUNDBOARD_PANE} role="tabpanel" aria-labelledby={`tab-${view}`} className="settings-card__pane">
-        {addError && <p className="field-error">{addError}</p>}
+        {addError && <p className="field-error"><CircleAlert size={12} className="danger-mark" aria-hidden />{addError}</p>}
         {view === 'sounds' ? (
           <>
             <div className="mod-row">

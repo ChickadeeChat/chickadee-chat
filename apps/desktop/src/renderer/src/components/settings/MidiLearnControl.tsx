@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import { useMidiLearn } from '../../hooks/useMidiLearn';
 import { useSetting } from '../../hooks/useSetting';
 import { armMidiLearn } from '../../lib/midiLearn';
@@ -75,7 +76,7 @@ export function MidiLearnControl({
           Clear
         </button>
       )}
-      {conflict && !learning && <span className="keybind-row__conflict">{conflict}</span>}
+      {conflict && !learning && <span className="keybind-row__conflict"><CircleAlert size={12} className="danger-mark" aria-hidden />{conflict}</span>}
     </>
   );
 }

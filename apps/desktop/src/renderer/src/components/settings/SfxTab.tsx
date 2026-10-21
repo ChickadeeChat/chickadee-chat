@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import { useSetting } from '../../hooks/useSetting';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
@@ -35,7 +36,7 @@ export function SfxTab(): React.JSX.Element {
       </SettingsCard>
 
       <SettingsCard title="Cues" wide>
-        {customSfxError && <p className="field-error">{customSfxError}</p>}
+        {customSfxError && <p className="field-error"><CircleAlert size={12} className="danger-mark" aria-hidden />{customSfxError}</p>}
 
         <div className="sfx-cue-grid">
           <SfxCueRow row={ROWS.sfxJoinLeaveEnabled} />

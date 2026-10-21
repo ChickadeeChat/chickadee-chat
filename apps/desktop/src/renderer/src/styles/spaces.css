@@ -194,6 +194,10 @@
   letter-spacing: 0.02em;
 }
 
+.space-header__name--copied {
+  color: var(--text);
+}
+
 /* Manage Spaces: revealed in normal flow (pushes ROOMS/USERS down). A single-track grid row animates 0fr
    -> 1fr with no JS measuring; `overflow: hidden` + `min-height: 0` on the inner wrapper let it collapse
    to zero. Intermediate values stay linear only because css-grid clamps the flex-factor SUM to 1

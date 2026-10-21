@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 
 import { useSetting } from '../hooks/useSetting';
 import { Modal } from './Modal';
@@ -53,7 +54,7 @@ export function ScreenSharePicker({ onPick, onClose }: ScreenSharePickerProps): 
         Share system / game audio
       </label>
 
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error"><CircleAlert size={12} className="danger-mark" aria-hidden />{error}</p>}
       {!sources && !error && <p className="hint">Loading sources…</p>}
 
       {sources && (

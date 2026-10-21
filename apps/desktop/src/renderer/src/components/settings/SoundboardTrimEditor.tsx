@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Play, Square } from 'lucide-react';
+import { CircleAlert, Play, Square } from 'lucide-react';
 import {
   MIN_SOUNDBOARD_TRIM_MS,
   isStoredTrim,
@@ -219,7 +219,7 @@ export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProp
           </span>
         </div>
 
-        {error && <p className="field-error">{error}</p>}
+        {error && <p className="field-error"><CircleAlert size={12} className="danger-mark" aria-hidden />{error}</p>}
 
         <div className="soundboard-trim__actions">
           <button

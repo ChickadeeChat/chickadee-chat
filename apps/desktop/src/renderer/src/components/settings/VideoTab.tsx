@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 
 import { useCameraPreview } from '../../hooks/useCameraPreview';
 import { deviceOptions, useHasCamera, useMediaDevices } from '../../hooks/useMediaDevices';
@@ -91,7 +92,8 @@ export function VideoTab(): React.JSX.Element {
   // bandwidth disagree outright, rather than the room simply having filled up.
   const overQuality = (kind: 'camera' | 'screen'): React.ReactNode =>
     (stageAt(kind, 1).scaleResolutionDownBy ?? 1) > 1 ? (
-      <span style={{ color: 'var(--red)' }}>
+      <span>
+        <CircleAlert size={12} className="danger-mark" aria-hidden />
         Too high for your upload bandwidth. Lower the resolution or framerate, or raise Upload bandwidth.
       </span>
     ) : undefined;
@@ -100,7 +102,9 @@ export function VideoTab(): React.JSX.Element {
   const uncapped = videoQuality === 'max' && uploadBudgetMbps === 0;
 
   const cameraNote = hasCamera ? undefined : (
-    <span style={{ color: 'var(--red)', fontSize: 'var(--fs-1)', fontWeight: 'var(--fw-2)' }}>(No camera detected)</span>
+    <span style={{ fontSize: 'var(--fs-1)', fontWeight: 'var(--fw-2)' }}>
+      <CircleAlert size={12} className="danger-mark" aria-hidden />No camera detected
+    </span>
   );
 
   return (
@@ -146,9 +150,10 @@ export function VideoTab(): React.JSX.Element {
 
           {uncapped && (
             <SettingsRow
-              label={<span style={{ color: 'var(--red)' }}>No ceiling at all</span>}
+              label="No ceiling at all"
               hint={
-                <span style={{ color: 'var(--red)' }}>
+                <span>
+                  <CircleAlert size={12} className="danger-mark" aria-hidden />
                   Upload is uncapped. Streaming to multiple viewers may saturate your connection.
                 </span>
               }

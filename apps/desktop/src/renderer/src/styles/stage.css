@@ -481,8 +481,7 @@
   background: var(--mute-bg);
 }
 
-.tile__volume--muted .tile__volume-icon-btn,
-.tile__volume--muted .tile__volume-pct {
+.tile__volume--muted .tile__volume-icon-btn {
   color: var(--red);
 }
 
