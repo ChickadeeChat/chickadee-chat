@@ -118,10 +118,12 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   position: relative;
 }
 
+/* The ring in the title bar's colour cuts the badge out of the glyph it overlaps. */
 .title-bar__toggle-btn .chat-badge {
   position: absolute;
   top: -4px;
   right: -4px;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .title-bar__toggle-btn--active,
@@ -144,8 +146,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 
 
-/* Circular for one digit; min-width + r-1 grows into a pill for 2-3 digits (the one numeric exception to
-   r-1/r-2 + 50% being reserved). --fs-0 since larger overflows. */
+/* Circular for one digit, a pill for 2-3. --fs-0 since larger overflows. */
 .chat-badge {
   display: inline-flex;
   align-items: center;
@@ -155,7 +156,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   min-width: 16px;
   height: 16px;
   padding: 0 3px;
-  border-radius: var(--r-1);
+  border-radius: var(--r-pill);
   background: var(--orange);
   color: var(--on-accent);
   font-size: var(--fs-0);

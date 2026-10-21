@@ -348,7 +348,7 @@ describe('ChatPanel whispers', () => {
         body={() => <div data-testid="body" />}
       />,
     );
-    expect(container.querySelector('.chat-tab__count')?.textContent).toBe('3');
+    expect(container.querySelector('.chat-tab .chat-badge')?.textContent).toBe('3');
     expect(screen.getByTestId('head')).toBeTruthy();
     expect(screen.getByTestId('body')).toBeTruthy();
     expect(container.querySelector('.chat-panel__log')).toBeNull();

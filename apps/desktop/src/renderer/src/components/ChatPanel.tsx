@@ -18,6 +18,7 @@ import { ChatKeyEntry } from './chat/ChatKeyEntry';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
 import { PanelHead } from './PanelHead';
 import { PanelSearch } from './PanelSearch';
+import { UnreadBadge } from './UnreadBadge';
 import { ImageLightbox } from './chat/ImageLightbox';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import { copyText } from '../lib/clipboard';
@@ -415,7 +416,7 @@ export function ChatPanel({
               >
                 <span className="chat-tab__label">{t.label}</span>
                 {t.unread && <span className="chat-tab__dot" aria-label="unread" />}
-                {!!t.count && <span className="chat-tab__count">{t.count}</span>}
+                <UnreadBadge count={t.count ?? 0} />
               </button>
             ))}
           </div>
