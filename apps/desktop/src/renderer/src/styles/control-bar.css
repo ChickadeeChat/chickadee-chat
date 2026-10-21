@@ -1,9 +1,8 @@
 /* ── Control bar ──────────────────────────────────────────── */
-/* One bar: the grid's `bar` area spans sidebar + stage, below or (.app--bar-top) above
-   them, so it is 64px = 48px controls + 2x8. ChevronMenu's snapToControlBar measures its
-   rect, so popovers sit 8px off whichever side the bar is on. Profile at the sidebar end,
-   controls at the far end. Every control is an icon square; inline-size containment
-   keeps its buttons from widening the dock's auto track. */
+/* One bar: the grid's `bar` area spans sidebar + stage, below or (.app--bar-top) above them, so it is
+   64px = 48px controls + 2x8. ChevronMenu's snapToControlBar measures its rect, so popovers sit 8px
+   off whichever side the bar is on. Inline-size containment keeps its buttons from widening the
+   dock's auto track. */
 .control-bar {
   grid-area: bar;
   container-type: inline-size;
@@ -14,8 +13,8 @@
   padding: var(--inset);
 }
 
-/* One flat row with one gap: the audio and stage groups are only markup, so every
-   button sits the same 4px from the next. */
+/* One flat row with one gap: the audio and stage groups are only markup, so every button sits the
+   same 4px from the next. */
 .control-bar__controls {
   display: flex;
   align-items: center;
@@ -101,7 +100,7 @@
   height: var(--h-3);
   width: var(--h-3);
   flex: none;
-  /* Nested inside the 14px card with 8px inset padding: 14 - 8 = 6px concentric curve */
+  /* Concentric: nested in the 14px card with 8px inset padding, 14 - 8 = 6px curve */
   border-radius: var(--r-1);
   border: none;
   background: transparent;
@@ -202,8 +201,7 @@
   border-start-end-radius: var(--r-1);
   border-end-end-radius: var(--r-1);
   border: none;
-  /* Explicitly draw the dividing line on the chevron's left edge: the deck's
-     own chrome color, so it reads as a gap. */
+  /* The chevron's left edge draws the divider in the deck's own chrome color, so it reads as a gap. */
   border-inline-start: 1px solid var(--card);
   background: transparent;
   color: var(--dim);
@@ -223,7 +221,6 @@
   color: var(--text-sub);
 }
 
-/* An open menu reads as pressed. */
 .ctrl-btn--chevron[aria-expanded='true'] {
   background: var(--veil-2);
   color: var(--text-sub);

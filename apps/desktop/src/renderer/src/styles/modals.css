@@ -27,7 +27,6 @@
   gap: var(--s-4);
 }
 
-/* About modal */
 .about-modal__sidebar-brand {
   display: flex;
   align-items: center;
@@ -81,7 +80,6 @@
   margin: 0;
 }
 
-/* The bundled CHANGELOG. */
 .about-modal__notes {
   display: flex;
   flex-direction: column;
@@ -286,16 +284,13 @@
   pointer-events: none;
 }
 
-/* Layout/dimensions for select dropdowns in settings. */
 .settings-select,
 .settings-device-select {
   width: 220px;
 }
 
-/* Settings: the figures a section's controls actually produce, Video's stage
-   output at both ends of the watcher split, Audio's two Opus lines. Two columns
-   so they line up down the tab, and the same 220px as the selects above so the
-   whole right column shares one left edge. */
+/* Figures the section's controls produce; two columns at the selects' 220px so the whole right
+   column shares one left edge. */
 .settings-sends {
   display: grid;
   grid-template-columns: auto auto;
@@ -363,7 +358,8 @@
   /* Prevent subpixel clipping on the right-most border */
 }
 
-/* 1px bottom: 9px of ink in an even height cannot centre, so the spare pixel goes below, where lowercase mass reads centred. */
+/* 1px bottom: 9px of ink in an even height cannot centre, so the spare pixel goes below, where
+   lowercase mass reads centred. */
 .seg-btn {
   min-height: var(--h-1);
   padding: 0 var(--s-3) 1px;
@@ -384,9 +380,9 @@
   border-radius: 0;
 }
 
-/* The soundboard bank chip's look: borderless, one step below its surface (--recess), a veil
-   on hover. :where keeps the hover at .seg-btn's specificity so every modifier still wins.
-   Danger buttons look the same at rest, tint red on hover, and armed is their solid red. */
+/* Soundboard bank chip look: borderless, one step below its surface (--recess), a veil on hover.
+   :where keeps the hover at .seg-btn's specificity so every modifier still wins. Danger buttons
+   look the same at rest, tint red on hover, and armed is their solid red. */
 .btn--danger-soft {
   border-color: transparent;
   background: var(--recess);
@@ -429,12 +425,9 @@
   z-index: 1;
 }
 
-/* The affirmative action in a row of seg-btns: the solid-fill treatment a
-   standalone .btn--primary gets, at .seg-btn's smaller row-button size.
-   --on-accent (not raw text color) since it sits on a solid orange fill in both
-   themes. Distinct from --active, which means "currently selected", not "this
-   is the button you want". Must stay BELOW the .seg-btn base rule: a modifier
-   is one class like the base, so equal specificity makes source order decide. */
+/* The affirmative action in a row of seg-btns, at .seg-btn's smaller size. --on-accent (not raw
+   text color) since it sits on solid orange in both themes. Distinct from --active ("currently
+   selected"). Must stay BELOW the .seg-btn base: equal specificity, so source order decides. */
 .seg-btn--primary {
   border-color: var(--orange);
   background: var(--orange);
@@ -495,7 +488,7 @@
 }
 
 /* The capture prompt and blocked reasons outgrow a 236px menu's key column: wrap, don't overflow.
-   KeybindRow hides the X while capturing, else the wrapping row would drop it to its own line first. */
+   KeybindRow hides the X while capturing, else the wrapping row would drop it to its own line. */
 .kb-control .rebind {
   flex-shrink: 1;
   min-width: 0;

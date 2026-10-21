@@ -4,11 +4,9 @@
   border-radius: var(--r-1);
 }
 
-/* Separation is carried by the message that STARTS a group, never as a bottom
-   margin on every row: a bottom margin would space a group's own follow-ups
-   exactly like it spaces two different senders, which is the one distinction
-   this layout exists to make. The `+` also excludes the first row, which needs
-   no leading gap. */
+/* Separation is carried by the message that STARTS a group, never a bottom margin on every row: that
+   would space a group's follow-ups like two different senders. The `+` also excludes the first
+   row, which needs no leading gap. */
 .chat-msg-wrap + .chat-msg-wrap > .chat-msg:not(.chat-msg--follow) {
   margin-top: var(--s-3);
 }
@@ -18,23 +16,20 @@
   margin-top: 0;
 }
 
-/* A follow-up in a sender's run: no header, tucked under the avatar column.
-   Collapsing the repeated name/time chrome, not dropping avatars, is what
-   makes this read lighter than a per-message-header layout. */
+/* A follow-up in a sender's run: no header, tucked under the avatar column. */
 .chat-msg--follow {
   margin-top: 1px;
   padding-left: var(--chat-indent);
 }
 
-/* Live arrivals only. Restored history must not animate: a room switch would
-   otherwise fire one entrance animation per message, all at once. */
+/* Live arrivals only. Restored history must not animate: a room switch would otherwise fire one
+   entrance animation per message, all at once. */
 .chat-msg--fresh {
   animation: popIn var(--dur-1) var(--ease);
 }
 
-/* One-shot attention flash after jumping to a replied-to message. Opacity only,
-   and deliberately not gated under .app--unfocused (that freeze is for infinite
-   animations): same reasoning as the presence arrive pulse. */
+/* One-shot attention flash after jumping to a replied-to message. Opacity only, and deliberately
+   not gated under .app--unfocused (that freeze is for infinite animations). */
 .chat-msg--flash::after {
   content: '';
   position: absolute;
@@ -61,9 +56,8 @@
 }
 
 .chat-msg__avatar {
-  /* Structural override on the .avatar--sm primitive so it tracks --chat-font-scale.
-     The initial has to scale with the box, or a large font scale leaves a tiny
-     letter floating in a big square. */
+  /* Structural override on the .avatar--sm primitive so it tracks --chat-font-scale; the initial
+       has to scale with the box, or a large scale leaves a tiny letter in a big square. */
   width: calc(24px * var(--chat-font-scale));
   height: calc(24px * var(--chat-font-scale));
   font-size: calc(var(--fs-1) * var(--chat-font-scale));
@@ -131,12 +125,9 @@
   line-height: var(--lh-2);
   word-break: break-word;
   white-space: pre-wrap;
-  /* THE selection override. theme.css sets `user-select: none` on body for the
-     whole app; chat message text is the one reading surface that has to be
-     copyable. Scoped to the text leaf, not the panel, so dragging inside a
-     message can't rubber-band the composer chrome or the hover toolbar. This
-     also makes theme.css's already-branded ::selection reachable for the first
-     time. */
+  /* THE selection override: theme.css sets `user-select: none` on body, and chat message text is the
+       one reading surface that must be copyable. Scoped to the text leaf, not the panel, so dragging
+       in a message can't rubber-band the composer chrome or the hover toolbar. */
   user-select: text;
   cursor: text;
 }
@@ -326,11 +317,9 @@
 }
 
 /* ── Mention autocomplete ─────────────────────────────────── */
-/* The @-mention / `/w` / command picker, the reply and the To row dock onto the top
-   of the input bar as one shape with it: in flow, so the log makes room rather than
-   being covered. The reply and To rows are one-line strips; the picker wraps its
-   pills onto at most three lines. A 1px rule between rows and above the bar keeps
-   them apart. */
+/* The @-mention / `/w` / command picker, the reply and the To row dock onto the top of the input
+   bar as one shape with it: in flow, so the log makes room rather than being covered. A 1px rule
+   between rows and above the bar keeps them apart. */
 .chat-composer__dock {
   display: flex;
   flex-direction: column;
@@ -406,7 +395,6 @@
   gap: var(--s-1);
 }
 
-/* A pill; the one Enter would pick gets a soft shade over its fill. */
 .mention-menu__name {
   flex: none;
   padding: 2px var(--s-2);
@@ -428,7 +416,6 @@
   opacity: 0.45;
 }
 
-/* A clip pill's optional icon sits before its name. */
 .mention-menu__name svg {
   flex: none;
 }
@@ -550,7 +537,6 @@
 }
 
 .whisper-to__text {
-  /* About one letter and the ellipsis. */
   min-width: 1.7em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -644,7 +630,6 @@
   box-shadow: none;
 }
 
-/* The Whispers tab with no thread open. */
 .whispers {
   flex: 1;
   min-height: 0;
@@ -752,7 +737,6 @@
   background: var(--orange);
 }
 
-/* Shown on hover like a friend row's actions. */
 .whisper-row__close {
   flex: none;
   opacity: 0;
@@ -875,15 +859,11 @@
 }
 
 /* ── Composer ─────────────────────────────────────────────── */
-/* Embedded chat images.
-
-   .chat-img is sized ENTIRELY from --img-ar, so the box is identical while the
-   bytes are still arriving and once they land: that is what makes an image
-   appear without shifting the log, and keeps useChatScroll's stick-to-bottom
-   out of it. Measured across both states plus a broken <img>, at both panel
-   widths, before relying on it. Only those two states get this box; a declined,
-   hidden or unavailable image collapses to .chat-img-line instead. px rather
-   than em on purpose: --chat-font-size scales the text, not the pictures. */
+/* Embedded chat images. .chat-img is sized ENTIRELY from --img-ar, so the box is identical while
+   bytes are still arriving and once they land: the image appears without shifting the log, and
+   useChatScroll's stick-to-bottom stays out of it. Declined, hidden or unavailable images collapse
+   to .chat-img-line instead. px rather than em on purpose: --chat-font-size scales the text, not
+   the pictures. */
 .chat-img {
   aspect-ratio: var(--img-ar);
   max-width: min(100%, 400px);
@@ -930,10 +910,9 @@
   color: var(--text-sub);
 }
 
-/* The one-line stand-in for an image that is not going to be shown: declined,
-   unavailable, or hidden by the download setting. Deliberately text-sized rather
-   than picture-sized, since sparing the reader a screen of placeholder is the
-   entire reason those states exist. */
+/* The one-line stand-in for an image that will not be shown (declined, unavailable, hidden by the
+   download setting). Text-sized on purpose: sparing the reader a screen of placeholder is why
+   those states exist. */
 .chat-img-line {
   display: inline-flex;
   align-items: center;
@@ -964,7 +943,6 @@
   opacity: 0.7;
 }
 
-/* Staged attachments, above the input row. */
 .chat-attachments {
   display: flex;
   flex-wrap: wrap;

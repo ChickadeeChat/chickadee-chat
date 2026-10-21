@@ -81,7 +81,6 @@
   min-width: 0;
 }
 
-/* Section title + empty-state reuse the .hint primitive; these hold only the residual layout. */
 .emoji-picker-pop__empty {
   text-align: center;
   padding: var(--s-3) 0;
@@ -95,8 +94,7 @@
   margin-top: var(--s-1);
 }
 
-/* In a settings row the manager wraps onto its own line under the label, so
-   up to 24 chips get the card's whole width. */
+/* Wraps onto its own line under the label so up to 24 chips get the card's whole width. */
 .settings-row>.emoji-manager {
   flex: 1 1 100%;
   min-width: 0;
@@ -165,8 +163,8 @@
   display: block;
 }
 
-/* One bar edge to edge, a shade below the panel like the sidebar, with its
-   buttons inset; the field inside is bare, and the bar carries its focus ring. */
+/* One bar edge to edge, a shade below the panel like the sidebar; the bar carries the focus ring,
+   the field inside is bare. */
 .chat-panel__input-row {
   display: flex;
   gap: var(--s-1);
@@ -211,10 +209,8 @@
   overflow-y: auto;
 }
 
-/* field-sizing sizes an EMPTY field from its placeholder, so a narrow input grew
-   a second line just to fit "Message…". Unwrapped and clipped instead, and only
-   while empty: typed text wraps as normal. overflow hidden also stops the unwrapped
-   placeholder adding a horizontal scroll. */
+/* field-sizing sizes an EMPTY field from its placeholder, so a narrow input grew a second line
+   for "Message…". Unwrapped and clipped while empty; overflow hidden stops a horizontal scroll. */
 .chat-panel__input-row textarea:placeholder-shown {
   white-space: nowrap;
   overflow: hidden;
@@ -234,7 +230,6 @@
   margin-bottom: calc((var(--chat-text) * 1.4 - 14px) / 2);
 }
 
-/* Nothing to send: the bare arrow goes dim, like the emoji button beside it. */
 .send-btn:disabled {
   color: var(--dim);
 }

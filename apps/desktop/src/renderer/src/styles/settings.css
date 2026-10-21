@@ -1,5 +1,4 @@
 /* ── Mic Volume & Level Meter ──────────────────────────────── */
-/* `.slider-wrap` = a width-capped slider column. */
 .slider-wrap {
   display: flex;
   flex-direction: column;
@@ -101,9 +100,8 @@
   transform: translateX(-50%);
 }
 
-/* No glow shadows here: the fill moves every 20 ms while the mic is live, so a
-   box-shadow would re-rasterize beyond the 6px track each time. Level is carried
-   by fill length + the red swap. */
+/* No glow shadows here: the fill moves every 20 ms while the mic is live, so a box-shadow would
+   re-rasterize beyond the 6px track each time. Level is carried by fill length + the red swap. */
 .mic-meter__fill {
   height: 100%;
   background: var(--online);
@@ -140,8 +138,8 @@
 }
 
 /* ── Settings window: a --bg canvas holding a sidebar tile and a grid of --float card tiles ── */
-/* One rule at every window size: the full height under the title bar, as wide as the
-   window up to a cap. The window's height never changes the layout. */
+/* One rule at every window size: the full height under the title bar, as wide as the window up to
+   a cap. */
 .backdrop--scrim:has(.settings-panel) {
   padding: 0;
 }
@@ -153,7 +151,7 @@
   grid-template-columns: 232px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: var(--s-2);
-  /* No top padding: the title bar already owns the 8px gutter, so the cards line up with the shell's tiles. */
+  /* No top padding: the title bar already owns the 8px gutter, so cards line up with the shell's tiles. */
   padding: 0 var(--s-2) var(--s-2);
   width: min(100%, 1200px);
   height: 100%;
@@ -161,8 +159,7 @@
   overflow: hidden;
   box-shadow: var(--sh-2);
   animation: modalIn var(--dur-2) var(--ease);
-  /* No transition: the panel has no interactive state changes; a blanket
-     one would only catch the responsive width/height snaps (layout). */
+  /* No transition: a blanket one would only catch the responsive width/height snaps. */
 }
 
 .settings-sidebar {
@@ -189,7 +186,8 @@
 
 .settings-sidebar__title {
   padding: var(--s-2) var(--s-3) var(--s-1);
-  /* overflow: hidden drops a flex item's min-height to 0, so a nav taller than the sidebar would squeeze it */
+  /* overflow: hidden drops a flex item's min-height to 0, so a nav taller than the sidebar would
+       squeeze it */
   flex-shrink: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -261,7 +259,6 @@
 }
 
 
-/* Search box composes the .search-field__* primitive; this holds only the sidebar-specific spacing. */
 .settings-sidebar__search-wrap {
   margin: 0 0 var(--s-1);
 }
@@ -288,9 +285,8 @@
   transition: background var(--dur-1) var(--ease);
 }
 
-/* Hover/keyboard highlight: veil language (this is a hover cursor, not a
-   selected state; solid --active-bg blaze would also bury the rows' own
-   text/dim ink colors). */
+/* Hover/keyboard highlight: a veil, not a selected state; solid --active-bg would also bury the
+   rows' own text/dim ink colors. */
 .settings-sidebar__search-result:hover,
 .settings-sidebar__search-result--highlighted {
   background: var(--veil-2);
@@ -316,7 +312,6 @@
   opacity: 0.7;
 }
 
-/* --inset into the top-right card's corner, the title bar's close size. */
 .settings-panel__close {
   position: absolute;
   top: var(--inset);
@@ -333,7 +328,8 @@
   background: linear-gradient(var(--veil-1), var(--veil-1)), var(--bg);
 }
 
-/* The top-right card (the first, or the second beside it) keeps its first row clear of the close button. */
+/* The top-right card (the first, or the second beside it) keeps its first row clear of the close
+   button. */
 .settings-grid > :first-child,
 .settings-grid > :not(.settings-card--wide):first-child + :not(.settings-card--wide) {
   --close-room: 28px;
@@ -352,16 +348,15 @@
   --edge-bg: var(--card);
 }
 
-/* The grid gap is the gutter; the body ends at a card edge. */
 .settings-content__body {
   flex: 1;
   overflow-y: auto;
 }
 
-/* No container-type anywhere above a card: it would become the containing block of
-   CustomSelect's position: fixed menu and of the nested modals. Columns come from
-   the track minimum instead. */
-/* At most two columns: a track is never narrower than half the row, so a wide window cannot add a third. */
+/* No container-type anywhere above a card: it would become the containing block of CustomSelect's
+   position: fixed menu and of the nested modals. Columns come from the track minimum instead. */
+/* At most two columns: a track is never narrower than half the row, so a wide window cannot add
+   a third. */
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, max(300px, calc((100% - var(--s-2)) / 2))), 1fr));
@@ -417,7 +412,6 @@
   gap: var(--s-1);
 }
 
-/* A control drops under its label only when the column is narrow. */
 .settings-card .settings-row {
   flex-wrap: wrap;
 }
@@ -450,9 +444,6 @@
   gap: var(--s-3);
 }
 
-/* My profile: the card is the live preview and the editor. */
-/* Beside the avatar only the name and the status; everything else runs full width
-   below, so the profile reads as a header. */
 .profile-card__grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -464,7 +455,6 @@
   border-radius: var(--r-2);
 }
 
-/* Dims the avatar on hover, or while a keyboard user is on one of its buttons. */
 .profile-card__avatar-overlay {
   position: absolute;
   inset: 0;
@@ -494,7 +484,6 @@
   color: var(--on-media);
 }
 
-/* Name over status with no gap, as the bar's profile stacks them. */
 .profile-card__head {
   align-self: center;
   display: flex;
@@ -526,8 +515,8 @@
   min-width: 0;
 }
 
-/* Read as the profile itself until pointed at: the field's fill shows on hover and
-   stays, with the focus border, while typing. */
+/* Reads as the profile itself until pointed at: the fill shows on hover and stays, with the focus
+   border, while typing. */
 .profile-card__name,
 .profile-card .status-editor__input {
   background: transparent;
@@ -578,7 +567,6 @@
   color: var(--text);
 }
 
-/* Shown with the field's fill: on hover, or while keyboard focus is in the field. */
 .profile-card .status-editor__clear {
   position: static;
   transform: none;
@@ -607,7 +595,6 @@
   background: var(--veil-1);
 }
 
-/* One label style down the column: Clear custom status after, Accent. */
 .profile-card .status-editor__label,
 .profile-card__label {
   font-size: var(--fs-1);
@@ -632,7 +619,6 @@
   margin-top: 0;
 }
 
-/* Devices: input and output halves side by side once the card is wide enough. */
 .devices-card {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
@@ -695,7 +681,6 @@
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  /* Now the top-right tile, under the close button. */
   .settings-sidebar {
     height: auto;
     flex-direction: row;
@@ -751,11 +736,9 @@
 }
 
 
-/* Collapsible settings subdivision: a heading-style button with
-   a chevron and a hit area. Folds away controls
-   most users never need (see SettingsDisclosure). font-weight is set
-   explicitly: the global button reset inherits font-family but NOT weight, so
-   a button-hosted heading would otherwise fall back to the UA default 400. */
+/* Collapsible settings subdivision (SettingsDisclosure). font-weight is set explicitly: the global
+   button reset inherits font-family but NOT weight, so a button-hosted heading would otherwise
+   fall back to the UA default 400. */
 .settings-disclosure {
   display: flex;
   align-items: center;
@@ -809,8 +792,7 @@
   object-fit: cover;
 }
 
-/* Its own line, so a long collision message can't squeeze the buttons. Never
-   wraps when absent: the two buttons have always fitted one line. */
+/* Its own line, so a long collision message can't squeeze the buttons. */
 .keybind-row__conflict {
   flex-basis: 100%;
   text-align: right;
@@ -840,12 +822,11 @@
 
 .space-banner-preview {
   width: 100%;
-  /* Life-size: the settings body is wider than the sidebar ever gets, and a
-     preview stretched past 432px misrepresents the crop it is previewing. */
+  /* Life-size: the settings body is wider than the sidebar ever gets, and a preview stretched past
+       432px misrepresents the crop it is previewing. */
   max-width: 432px;
-  /* Matches the banner at the sidebar's widest resizable state (432px) over its hero
-     header height (144px): see .sidebar__space-header above and
-     lib/spaceHeader.ts (the source of truth these two derive from). */
+  /* The banner at the sidebar's widest resizable state (432px) over its hero header height (144px):
+       keep in step with .sidebar__space-header and lib/spaceHeader.ts. */
   aspect-ratio: 432 / 144;
   border-radius: var(--r-2);
   overflow: hidden;
@@ -860,9 +841,9 @@
   display: block;
 }
 
-/* Space setup dialog: the preview IS the picker, so the empty state has to read
-   as a control: there is no room in that panel for a preview plus its own
-   button row, and the clear button on top of it rules out nesting the two. */
+/* Space setup dialog: the preview IS the picker, so the empty state has to read as a control:
+   there is no room for a preview plus its own button row, and the clear button on top of it rules
+   out nesting the two. */
 .welcome__banner {
   position: relative;
   width: 100%;
@@ -900,9 +881,7 @@ button.space-banner-preview:has(img) {
   color: var(--on-media);
 }
 
-/* ─── Compact action row (named for the moderation list it was written for,
-   now the shared shape wherever a list item needs a stretching label/select and
-   a trailing seg-btn: the soundboard manager, Settings → Connection and App) ── */
+/* ─── Compact action row: a stretching label/select and a trailing seg-btn, shared by lists ─── */
 .mod-row {
   display: flex;
   align-items: center;
@@ -920,7 +899,6 @@ button.space-banner-preview:has(img) {
   white-space: nowrap;
 }
 
-/* A person's name, in their own accent (injected per row). */
 .mod-row__who {
   color: var(--user-accent);
 }
@@ -930,19 +908,16 @@ button.space-banner-preview:has(img) {
   min-width: 0;
 }
 
-/* A block of .mod-rows, set off from whatever precedes it. */
 .mod-banlist {
   margin-top: var(--s-3);
 }
 
-/* A folder in effect: the download folder always, the shared folder while it is actually being shared. */
+/* A folder in effect: the download folder always, the shared folder while it is being shared. */
 .folder-path--live {
   color: var(--green);
 }
 
 /* ─── Settings → Soundboard sounds manager ───────────────────────────────── */
-/* One list on the settings surface: no recessed wells, no inner scrolling wells. */
-/* The X/Y counters: bolded so they're legible at a glance. */
 .soundboard-manager__stat {
   font-weight: var(--fw-2);
   color: var(--text);
@@ -1011,7 +986,6 @@ button.space-banner-preview:has(img) {
   text-overflow: ellipsis;
 }
 
-/* One group section (header row + its nested clip rows). */
 .soundboard-manager__group {
   /* On the group, never the manager: a container is the containing block for the
      manager's fixed drag ghost and menus. */
@@ -1066,7 +1040,6 @@ button.space-banner-preview:has(img) {
   transform: rotate(-90deg);
 }
 
-/* Group name at rest: a header label; clicking it folds the group. */
 .soundboard-manager__group-name {
   min-width: 0;
   font-size: var(--fs-2);
@@ -1079,16 +1052,16 @@ button.space-banner-preview:has(img) {
   user-select: none;
 }
 
-/* Nested clip rows indent under their group header: offset matches
-   the collapse chevron (20px) + row gap, so clip grips align with the group grip. */
+/* Nested clip rows indent by the collapse chevron (20px) + row gap, so clip grips align with the
+   group grip. */
 .soundboard-manager__clips {
   margin-left: calc(20px + var(--s-2));
   border-radius: var(--r-1);
   transition: background var(--dur-1) var(--ease);
 }
 
-/* The zone currently under the pointer: a clean solid tint (no dashed
-   outline) marks the drop target without adding another boxy shape. */
+/* The zone under the pointer: a solid tint (no dashed outline) marks the drop target without
+   adding another boxy shape. */
 .soundboard-manager__clips--drop,
 .soundboard-manager__group--drop {
   background: color-mix(in srgb, var(--orange) 12%, transparent);
@@ -1116,19 +1089,16 @@ button.space-banner-preview:has(img) {
   background: var(--veil-1);
 }
 
-/* The row being dragged fades so its origin position reads clearly among the others. */
 .soundboard-manager__clip-row--dragging {
   opacity: 0.4;
 }
 
-/* Hovering directly over a row while dragging indicates "will insert before this sound". */
 .soundboard-manager__clip-row--drop {
   border-top-color: var(--orange);
 }
 
-/* Same fade for a whole group being dragged. Group order is behaviour,
-   not decoration: it decides which block of hotkey positions each shared
-   group's clips occupy (see activeClips' ordering contract). */
+/* Same fade for a whole group being dragged. Group order is behaviour, not decoration: it decides
+   which block of hotkey positions each shared group's clips occupy (see activeClips). */
 .soundboard-manager__group--dragging {
   opacity: 0.4;
 }
@@ -1342,11 +1312,9 @@ button.space-banner-preview:has(img) {
   opacity: 1;
 }
 
-/* Custom drag ghost (pointer-events drag, not native HTML5 DnD, see
-   SoundboardManager's doc comment for why): a small fixed-position badge
-   that follows the cursor, pointer-events:none so it's invisible to
-   elementFromPoint's hit-testing. This is the ONLY drag-in-progress visual
-   riding with the cursor, no OS-composited ghost/cursor decorations. */
+/* Custom drag ghost (pointer-events drag, not native HTML5 DnD, see SoundboardManager for why): a
+   fixed-position badge that follows the cursor, pointer-events:none so elementFromPoint ignores
+   it. The ONLY drag-in-progress visual riding with the cursor, no OS-composited ghost. */
 .soundboard-manager__drag-ghost {
   position: fixed;
   z-index: var(--z-tooltip);
@@ -1361,8 +1329,7 @@ button.space-banner-preview:has(img) {
   color: var(--dim);
 }
 
-/* Forces a consistent grabbing cursor everywhere for the duration of a
-   sounds-manager drag: fully our own CSS, so (unlike native HTML5 DnD) it
+/* Forces a consistent grabbing cursor everywhere for the duration of a sounds-manager drag, so it
    can never flicker to the browser's default/not-allowed cursor. */
 body.soundboard-manager-dragging,
 body.soundboard-manager-dragging *,
@@ -1371,7 +1338,7 @@ body.room-dragging * {
   cursor: grabbing !important;
 }
 
-/* Color swatch on a Positions row: 24x24px rounded square (matching .accent-swatch). */
+/* Matches .accent-swatch. */
 .soundboard-manager__color-swatch {
   position: relative;
   width: 24px;
@@ -1408,10 +1375,9 @@ body.room-dragging * {
   border-color: var(--text);
 }
 
-/* Two columns, filled down then across, once a group is wide enough (the default
-   window is). A clip row compacts: `⋯` goes (right-click opens the same menu) and
-   the name takes the spacer's slack, pushing the trim button right. The header
-   spans the columns and has the room, so it keeps its `⋯`. */
+/* Two columns, filled down then across, once a group is wide enough (the default window is). A
+   clip row compacts: `⋯` goes (right-click opens the same menu) and the name takes the spacer's
+   slack, pushing the trim button right. The header spans the columns, so it keeps its `⋯`. */
 @container sound-group (min-width: 560px) {
   .soundboard-manager__clips {
     columns: 2;
@@ -1445,7 +1411,6 @@ body.room-dragging * {
   }
 }
 
-/* The Positions view: groups, then the 25 positions in as many columns as fit, filled top to bottom. */
 .soundboard-positions__hint {
   margin: 0 0 var(--s-2);
 }
@@ -1540,8 +1505,8 @@ body.room-dragging * {
 }
 
 /* Per-clip appearance picker (icon + color). A nested overlay rather than an anchored popover: the
-   settings body scrolls, and a position:fixed menu would detach from its row.
-   Sits at --z-nested (above --z-modal) via .backdrop--nested. */
+   settings body scrolls, and a position:fixed menu would detach from its row. Sits at --z-nested
+   (above --z-modal) via .backdrop--nested. */
 .soundboard-appearance-picker,
 .soundboard-trim {
   width: 420px;

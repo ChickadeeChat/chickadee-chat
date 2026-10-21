@@ -1,40 +1,31 @@
 /* ── Floating particles (chat reactions + soundboard notes) ─── */
 
-/* Two nested layers so the sway and the rise are independent composited
-   transforms (one element can only hold one `transform` animation): the outer
-   drifts horizontally, the inner rises/fades/spins. Both are one-shot and
-   short-lived, and every per-particle value (--fr-*) is injected by
-   lib/floatParticles at spawn: geometry is measured ONCE there, never per frame.
-
-   The two kinds share this motion exactly, no second set of keyframes, no
-   second timing budget. They're told apart by glyph, size and color below.
-
-   `left`/`bottom` are static placement, set once; nothing animates them. */
+/* Two nested layers so the sway and the rise are independent composited transforms (one element
+   holds one `transform` animation): the outer drifts horizontally, the inner rises/fades/spins.
+   Both are one-shot and short-lived, and every per-particle value (--fr-*) is injected by
+   lib/floatParticles at spawn: geometry is measured ONCE there, never per frame. Reactions and
+   notes share this motion exactly; glyph, size and color tell them apart below. */
 .float-reaction {
   position: absolute;
   /* Centres the glyph on its x; the individual property composes with the sway's animated transform. */
   translate: -50% 0;
   pointer-events: none;
   z-index: 99;
-  /* One-shot decorative float: intentionally off the --dur/--ease tokens.
-     The keyframe NAME comes from the motion-preference token, so this rule
-     never repeats itself per preference. animation-name is set as a LONGHAND
-     after the shorthand on purpose: `none` is valid for both animation-name
-     and animation-fill-mode, so `animation: none <time> ease-in-out forwards`
-     is ambiguous and Chromium reads it as fill-mode:none + name:forwards:
-     i.e. it "works" only by naming a keyframe that doesn't exist. */
+  /* One-shot decorative float: intentionally off the --dur/--ease tokens. animation-name is a
+       LONGHAND after the shorthand on purpose: `none` is valid for both animation-name and
+       animation-fill-mode, so `animation: none <time> ease-in-out forwards` is ambiguous and
+       Chromium reads it as fill-mode:none + name:forwards. */
   animation: var(--fr-life) ease-in-out forwards;
   animation-name: var(--motion-sway);
-  /* Short-lived by construction, so this is a genuine promotion hint at
-     creation time, not a permanent layer left lying around, but don't pay for
-     a layer per particle when reduced motion means this element never moves. */
+  /* Short-lived, so a genuine promotion hint at creation, not a permanent layer; skipped under
+       reduced motion, where this element never moves. */
   will-change: var(--motion-sway-hint);
 }
 
 .float-reaction__inner {
   display: block;
-  /* Decorative media rather than UI type, so it steps past the --fs ladder's
-     20px top end: still derived from the token, never a raw px. */
+  /* Decorative media rather than UI type, so it steps past the --fs ladder's 20px top end: still
+       derived from the token, never a raw px. */
   font-size: calc(var(--fs-4) * 1.5);
   line-height: 1;
   /* Longhand name for the same reason as the sway above. */
@@ -43,11 +34,9 @@
   will-change: transform, opacity;
 }
 
-/* A soundboard trigger or Stop, attributed to whoever fired it. A reaction's
-   size, but monochrome (the sender's accent, or red for Stop) rather than a
-   full-color emoji, so the two are never mistaken for each other at a glance.
-   --fr-color is injected only for these, so reactions fall through to the
-   default here. */
+/* A soundboard trigger or Stop, attributed to whoever fired it. A reaction's size, but monochrome
+   (the sender's accent, or red for Stop) so the two are never mistaken for each other at a glance.
+   --fr-color is injected only for these, so reactions fall through to the default here. */
 .float-reaction--note .float-reaction__inner,
 .float-reaction--stop .float-reaction__inner {
   color: var(--fr-color, var(--accent-ink));
@@ -64,7 +53,6 @@
 }
 
 /* ── Toasts ───────────────────────────────────────────────── */
-/* 8px in from the panel's left and bottom edges wherever they render. */
 .toasts {
   position: absolute;
   left: var(--s-2);
@@ -141,7 +129,8 @@
   display: none;
 }
 
-/* Mini rail: a toast is a 48px icon square on the rail's centre line, like the room rows; its title holds the text. */
+/* Mini rail: a toast is a 48px icon square on the rail's centre line, like the room rows; its
+   title holds the text. */
 .sidebar--mini .toasts {
   margin: 0 var(--s-3) var(--s-2);
   align-items: center;
@@ -165,7 +154,6 @@
   display: none;
 }
 
-/* The connection toast becomes its own icon-only Reconnect button. */
 .sidebar--mini .toast__action {
   display: grid;
   place-items: center;
@@ -203,7 +191,8 @@
   animation: popIn var(--dur-2) var(--ease);
 }
 
-/* max-height: two cards (2 x 109px: 2 border + 24 padding + 24 head + 27 peer + 4 track + 28 foot) plus one 8px gap. */
+/* max-height: two cards (2 x 109px: 2 border + 24 padding + 24 head + 27 peer + 4 track + 28 foot)
+   plus one 8px gap. */
 .sidebar .transfer-tray {
   position: static;
   max-width: none;
@@ -340,7 +329,6 @@
   margin-top: var(--s-1);
 }
 
-/* Incoming-batch file list in the accept modal. */
 .incoming-files__fade {
   --edge-bg: color-mix(in srgb, var(--tint) 6%, var(--float));
   margin: 0 0 var(--s-4);
@@ -386,7 +374,6 @@
   overflow-wrap: anywhere;
 }
 
-/* "Always accept files from X" checkbox on the incoming prompt. */
 .incoming-trust {
   display: flex;
   align-items: center;

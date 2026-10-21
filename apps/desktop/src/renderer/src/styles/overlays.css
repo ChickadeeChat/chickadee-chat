@@ -31,8 +31,7 @@
 }
 
 
-/* The tile's volume control, fully open: a menu row has the room a tile corner
-   lacks, so there is nothing to collapse or reveal. */
+/* Fully open: a menu row has room a tile corner lacks, so nothing collapses or reveals. */
 .ctx-menu__volume .tile__volume {
   max-width: none;
   opacity: 1;
@@ -40,9 +39,8 @@
   border: none;
 }
 
-/* Scrolls itself rather than delegating to a .modal-panel__body: this panel has
-   no head/body split, and expanding Advanced Connection Settings outgrows the
-   80vh cap, which silently put the submit button past the panel's bottom edge. */
+/* Scrolls itself, not via .modal-panel__body: no head/body split here, and expanding Advanced
+   Connection Settings outgrew the 80vh cap, pushing the submit button past the bottom edge. */
 .modal-panel--welcome {
   position: relative;
   max-width: 380px;

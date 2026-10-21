@@ -1,7 +1,6 @@
 /* ════════════ ④ OBJECTS: Ultra-Lean primitives ════════════ */
 
-/* ── Button primitive (.btn) ─────────────────────────────────
- */
+/* ── Button primitive (.btn) ───────────────────────────────── */
 .btn {
   -webkit-app-region: no-drag;
   display: inline-flex;
@@ -79,8 +78,8 @@
   padding: var(--s-2) var(--s-5);
 }
 
-/* Sits on .btn--secondary .btn--compact on a --card surface, so it steps up the ladder to stand off it;
-   after them so its padding and fills win. */
+/* Sits on .btn--secondary .btn--compact on a --card surface, so it steps up the ladder to stand
+   off it; after them so its padding and fills win. */
 .btn--soft {
   flex-shrink: 0;
   gap: var(--s-2);
@@ -89,8 +88,7 @@
   background: var(--float);
 }
 
-/* ── Menu surface primitive ──────────────────────────────────
- */
+/* ── Menu surface primitive ────────────────────────────────── */
 .menu-surface {
   --edge-bg: var(--float);
   --recess: var(--card);
@@ -133,7 +131,7 @@
      12 + 8 centres the 24px count and cog on the line 32px in from the right. */
   padding: 0 var(--s-3) 0 var(--s-2);
   text-align: left;
-  /* Radius role: list rows are CONTROLS, small radius, like every button. */
+  /* Radius role: rows are controls, so --r-1 like every button. */
   border-radius: var(--r-1);
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
@@ -252,8 +250,7 @@
   transform: scale(var(--press-icon));
 }
 
-/* ── Avatar primitive ────────────────────────────────────────
- */
+/* ── Avatar primitive ──────────────────────────────────────── */
 .avatar {
   width: 48px;
   height: 48px;
@@ -264,8 +261,8 @@
   place-items: center;
   font-size: var(--fs-3);
   font-weight: var(--fw-2);
-  /* Near-black initials on the vivid identity fills: poster "label sticker"
-     look; --badge-fg stays reserved for ink on red fills. */
+  /* Near-black initials on the vivid identity fills: poster "label sticker" look; --badge-fg
+       stays reserved for ink on red fills. */
   color: var(--on-accent);
 }
 
@@ -483,9 +480,8 @@
   -webkit-app-region: no-drag;
 }
 
-/* Opacity-only dim, no backdrop-filter: a full-window blur re-rasterizes
-   the entire app (including live video) for as long as a modal is open.
-   --scrim is tuned slightly stronger to carry the focus on its own. */
+/* Opacity-only dim, no backdrop-filter: a full-window blur re-rasterizes the entire app (including
+   live video) for as long as a modal is open. --scrim is stronger to carry the focus on its own. */
 .backdrop--scrim {
   /* Stops at the title bar instead of covering it: draggable regions compose in
      DOM order, so a full-viewport `no-drag` mounted after TitleBar subtracts the
@@ -497,7 +493,6 @@
   padding: var(--s-6);
 }
 
-/* Z-index modifiers: replace inline `style={{ zIndex: 'var(--z-*)' }}` on backdrops. */
 .backdrop--dropdown {
   z-index: var(--z-dropdown);
 }
@@ -511,10 +506,9 @@
 }
 
 /* ── Resize handle primitive (.resize-handle) ──────────────── */
-/* Shared drag-to-resize edge: a wide invisible hit area with a 4px pill `::after`
-   that grows in on hover (grey) and turns orange while dragging. Residuals set
-   the edge (left/right), centre the pill in their gutter, and any `no-drag`
-   override. */
+/* Shared drag-to-resize edge: a wide invisible hit area with a 4px `::after` pill that grows in on
+   hover and turns orange while dragging. Residuals set the edge, centre the pill in its gutter,
+   and any `no-drag` override. */
 .resize-handle {
   position: absolute;
   top: 0;
