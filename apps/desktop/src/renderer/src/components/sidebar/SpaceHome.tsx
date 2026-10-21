@@ -19,7 +19,7 @@ export function SpaceHome({
 }: SpaceHomeProps): React.JSX.Element {
   return (
     <div className="space-home">
-      <div className="sidebar__section-header">
+      <div className="section-label sidebar__section-header">
         <span className="space-home__title">Spaces</span>
       </div>
       {spaces.length ? (

@@ -28,7 +28,7 @@ export function SettingsCard({
     >
       {(heading || action) && (
         <div className="settings-card__head">
-          <h3 className="settings-card__title">{heading}</h3>
+          <h3 className="card-title settings-card__title">{heading}</h3>
           {action && <div className="settings-card__action">{action}</div>}
         </div>
       )}

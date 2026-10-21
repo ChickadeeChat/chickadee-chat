@@ -85,7 +85,7 @@ export function ClipDropZone({
       }
     >
       {clips.length === 0 ? (
-        <p className="soundboard-manager__empty-hint">Drag sounds here</p>
+        <p className="hint soundboard-manager__empty-hint">Drag sounds here</p>
       ) : (
         clips.map((clip) => (
           <ClipRow

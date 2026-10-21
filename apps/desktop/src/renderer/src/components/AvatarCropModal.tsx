@@ -243,8 +243,8 @@ export function AvatarCropModal({
       onClick={onCancel}
     >
       <div className="avatar-crop-modal dialog-surface" onClick={(e) => e.stopPropagation()}>
-        <div className="avatar-crop-modal__title">{title}</div>
-        <div className="avatar-crop-modal__hint">
+        <div className="dialog-title">{title}</div>
+        <div className="hint avatar-crop-modal__hint">
           {imageSrc ? 'Drag to reposition · Scroll or slider to zoom' : 'Choose an image to get started'}
           {' · Crops to '}
           <strong>{outputWidth}×{outputHeight}px</strong>

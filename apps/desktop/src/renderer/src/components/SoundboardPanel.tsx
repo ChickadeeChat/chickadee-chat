@@ -241,7 +241,7 @@ export function SoundboardPanel({
                   style={section.accent ? ({ '--sb-section-accent': section.accent } as React.CSSProperties) : undefined}
                   {...foldProps}
                 >
-                  <span className="soundboard-panel__section-label">{section.label}</span>
+                  <span className="section-label soundboard-panel__section-label">{section.label}</span>
                   {syncing > 0 && (
                     <span className="soundboard-panel__section-count" title={`${syncing} of ${section.tiles.length} still arriving`}>
                       {section.tiles.length - syncing}/{section.tiles.length}

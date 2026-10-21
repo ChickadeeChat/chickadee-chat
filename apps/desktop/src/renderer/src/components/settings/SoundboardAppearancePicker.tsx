@@ -56,7 +56,7 @@ export function SoundboardAppearancePicker({
         className="soundboard-appearance-picker dialog-surface"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="soundboard-appearance-picker__title">{heading}</div>
+        <div className="dialog-title">{heading}</div>
 
         {color && (
           <>

@@ -202,11 +202,17 @@
   width: 100%;
 }
 
-.menu-label {
-  padding: var(--s-1) var(--s-2) 0;
+.menu-label,
+.status-editor__label,
+.mic-meter__label,
+.soundboard-positions__label {
   font-size: var(--fs-1);
   font-weight: var(--fw-2);
   color: var(--dim);
+}
+
+.menu-label {
+  padding: var(--s-1) var(--s-2) 0;
   user-select: none;
 }
 
@@ -438,8 +444,26 @@
 .label {
   font-size: var(--fs-1);
   font-weight: var(--fw-2);
-  color: var(--text);
+  color: var(--text-sub);
   margin-bottom: var(--s-2);
+}
+
+.dialog-title {
+  font-size: var(--fs-3);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.card-title {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.section-label {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--dim);
 }
 
 /* ── Keycap primitive (.kbd) ───────────────────────────────── */
@@ -832,10 +856,6 @@
   margin: 0 var(--s-2) var(--s-1);
   height: 32px;
   font-family: var(--font-base);
-  /* Heading label: mixed case reads smaller than caps at the same size, so it steps up to --fs-2. */
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-  color: var(--dim);
   background: transparent;
   cursor: pointer;
   position: relative;
@@ -1664,9 +1684,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s-2);
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--dim);
 }
 
 .status-editor__countdown {
@@ -3387,10 +3404,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   justify-content: space-between;
   gap: var(--s-2);
   margin-bottom: var(--s-2);
-}
-
-.audio-menu .label {
-  color: var(--text-sub);
 }
 
 .audio-menu__value-label {
@@ -5503,8 +5516,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .soundboard-panel__section-label {
   flex: 1;
   min-width: 0;
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
   color: var(--sb-section-accent, var(--dim));
 }
 
@@ -6586,11 +6597,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   padding: var(--s-4) var(--s-4);
 }
 
-.modal-panel__title {
-  font-size: var(--fs-3);
-  font-weight: var(--fw-2);
-}
-
 .modal-panel__body {
   padding: var(--s-4);
   overflow-y: auto;
@@ -6629,11 +6635,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   align-items: center;
   text-align: center;
   gap: var(--s-2);
-}
-
-.about-modal__name {
-  font-size: var(--fs-3);
-  font-weight: var(--fw-2);
 }
 
 .about-modal__version {
@@ -6801,7 +6802,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 .field-label {
   font-size: var(--fs-1);
-  color: var(--dim);
+  color: var(--text-sub);
 }
 
 .field-error {
@@ -7214,9 +7215,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 .srcgroup__title {
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-  color: var(--dim);
   margin-bottom: var(--s-2);
 }
 
@@ -8008,12 +8006,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   background: var(--red) !important;
 }
 
-.mic-meter__label {
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--dim);
-}
-
 .unified-sensitivity-slider__meter {
   position: absolute;
   z-index: 1;
@@ -8086,9 +8078,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 .settings-sidebar__title {
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-  color: var(--text);
   padding: var(--s-2) var(--s-3) var(--s-1);
   /* overflow: hidden drops a flex item's min-height to 0, so a nav taller than the sidebar would squeeze it */
   flex-shrink: 0;
@@ -8310,9 +8299,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 .settings-card__title {
   flex: 1;
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-  color: var(--text);
 }
 
 .settings-card__action {
@@ -8818,7 +8804,7 @@ button.space-banner-preview:has(img) {
   flex: 1;
   min-width: 0;
   font-size: var(--fs-1);
-  color: var(--dim);
+  color: var(--text-sub);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -9001,8 +8987,6 @@ button.space-banner-preview:has(img) {
 .soundboard-manager__empty-hint {
   margin: 0;
   padding: var(--s-1) 0;
-  color: var(--dim);
-  font-size: var(--fs-1);
   font-style: italic;
 }
 
@@ -9354,15 +9338,10 @@ body.room-dragging * {
 /* The Positions view: groups, then the 25 positions in as many columns as fit, filled top to bottom. */
 .soundboard-positions__hint {
   margin: 0 0 var(--s-2);
-  font-size: var(--fs-1);
-  color: var(--dim);
 }
 
 .soundboard-positions__label {
   margin: var(--s-3) 0 var(--s-1);
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--dim);
 }
 
 .soundboard-positions__empty {
@@ -9462,13 +9441,6 @@ body.room-dragging * {
   flex-direction: column;
   gap: var(--s-3);
   padding: var(--s-4);
-}
-
-.soundboard-appearance-picker__title,
-.soundboard-trim__title {
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
-  color: var(--text);
 }
 
 .soundboard-appearance-picker__positions,
@@ -9641,15 +9613,7 @@ body.room-dragging * {
   user-select: none;
 }
 
-.avatar-crop-modal__title {
-  font-size: var(--fs-3);
-  font-weight: var(--fw-2);
-  color: var(--text);
-}
-
 .avatar-crop-modal__hint {
-  font-size: var(--fs-1);
-  color: var(--dim);
   text-align: center;
   margin-top: calc(var(--s-1) * -1);
 }

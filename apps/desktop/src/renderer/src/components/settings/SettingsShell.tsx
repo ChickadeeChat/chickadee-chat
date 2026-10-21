@@ -131,7 +131,7 @@ export function SettingsShell<T extends string>({
                 {nav.map((g, i) => (
                   <Fragment key={g.title ?? i}>
                     {g.title && (
-                      <div className="settings-sidebar__title" title={g.title}>
+                      <div className="card-title settings-sidebar__title" title={g.title}>
                         {g.title}
                       </div>
                     )}

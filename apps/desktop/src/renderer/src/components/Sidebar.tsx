@@ -134,7 +134,7 @@ export function Sidebar({
       {activeSpace && (
         <div className="edge-fade edge-fade--fill">
           <div className="sidebar__scroll edge-fade__scroll">
-            <div className="sidebar__section-header">
+            <div className="section-label sidebar__section-header">
               <button
                 type="button"
                 className="sidebar__section-toggle"
@@ -161,7 +161,7 @@ export function Sidebar({
             </div>
             {!roomsCollapsed && rooms.map(renderRoomRow)}
 
-            <div className="sidebar__section-header sidebar__section-header--spaced">
+            <div className="section-label sidebar__section-header sidebar__section-header--spaced">
               <button
                 type="button"
                 className="sidebar__section-toggle"

@@ -77,7 +77,7 @@ function renderGroup(
   if (list.length === 0) return null;
   return (
     <section className="srcgroup">
-      <h3 className="srcgroup__title">{title}</h3>
+      <h3 className="section-label srcgroup__title">{title}</h3>
       {showFullScreenAudioWarning && (
         <p className="hint">
           Sharing a full screen shares all system audio, including voice chat. Share a single window to avoid this.

@@ -277,7 +277,7 @@ export function SoundboardManager({
                 can reach deliberately: say what to do rather than leaving an
                 empty list. */}
             {groups.length === 0 && (
-              <p className="soundboard-manager__empty-hint">
+              <p className="hint soundboard-manager__empty-hint">
                 No groups yet. Add one above to start building your soundboard.
               </p>
             )}

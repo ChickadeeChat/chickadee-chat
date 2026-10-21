@@ -183,7 +183,7 @@ export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProp
         className="soundboard-trim dialog-surface"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="soundboard-trim__title">Trim &ldquo;{clip.name}&rdquo;</div>
+        <div className="dialog-title">Trim &ldquo;{clip.name}&rdquo;</div>
         <span className="hint">Drag an edge or type a time. The full sound is kept, so you can change this later.</span>
 
         <div

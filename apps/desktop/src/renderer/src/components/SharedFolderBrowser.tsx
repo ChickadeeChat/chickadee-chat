@@ -206,7 +206,7 @@ export function SharedFolderBrowser({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-panel__head">
-          <h2 className="modal-panel__title">{title}</h2>
+          <h2 className="dialog-title modal-panel__title">{title}</h2>
           <button className="icon-btn" onClick={refresh} disabled={loading} title="Refresh" aria-label="Refresh">
             <RefreshCw size={15} />
           </button>

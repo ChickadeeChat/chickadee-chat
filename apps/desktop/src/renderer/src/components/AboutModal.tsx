@@ -98,7 +98,7 @@ export function AboutModal({
           <SettingsCard title="Version & updates" wide>
             <div className="about-modal">
               <Logo size={48} staticLogo />
-              <div className="about-modal__name">Chickadee Chat</div>
+              <div className="dialog-title">Chickadee Chat</div>
               <div className="about-modal__version">Version {getAppVersion()}</div>
               <p className="about-modal__tagline">
                 A lightweight peer-to-peer chat app for friends.
