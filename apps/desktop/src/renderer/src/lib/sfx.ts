@@ -1,6 +1,19 @@
 import type { CustomSfxSlot, PersistedSettings } from '@chickadee/shared';
 import { getSharedAudioContext, getMasterBus } from './audioContext';
 import { readSetting } from './settings';
+import {
+  BRIGHT_DB,
+  ECHO_FEEDBACK,
+  ECHO_TIME,
+  ECHO_TO_VERB,
+  REVERB_DAMP,
+  REVERB_MIX,
+  REVERB_SIZE,
+  RECIPES,
+  VARY_CENTS,
+  expandLayers,
+  type Layer,
+} from './sfxRecipes';
 
 export type SfxType =
   | 'join'
@@ -32,167 +45,6 @@ export type SfxType =
   | 'connection-restored'
   | 'space-join'
   | 'space-leave';
-
-/** One synthesized tone: an oscillator with an exponential-decay gain envelope. */
-interface Tone {
-  /** Oscillator wave shape. */
-  type?: OscillatorType;
-  /** Start frequency (Hz). */
-  freq: number;
-  /** Optional exponential frequency sweep target (Hz). */
-  rampTo?: number;
-  /** Sweep length (s); defaults to the tone duration. */
-  rampTime?: number;
-  /** Start offset (s) from the cue's start, for multi-tone sequences. */
-  at?: number;
-  /**
-   * Fade-in length (s) before the decay begins; defaults to 0 (instant attack).
-   * An instant attack on a loud, high-register tone clicks audibly, so the bell
-   * layers of the presence cues soften it: every other recipe omits this.
-   */
-  attack?: number;
-  /** Envelope length (s): peak → silence, then the oscillator stops. */
-  duration: number;
-  /** Envelope peak gain. */
-  peak: number;
-}
-
-/**
- * The synth recipe per cue. Values are exact translations of the original
- * hand-rolled oscillators: tweak sounds here, not in playTone.
- */
-const RECIPES: Record<SfxType, Tone[]> = {
-  // A layered bell rising a perfect fifth, A5 → E6, each note shadowed by a
-  // quiet triangle harmonic for shimmer. Deliberately the only cue that layers
-  // oscillators, the only one above 1200 Hz, and the longest (~530 ms): missing
-  // someone's arrival was the whole reason presence events got reworked, and
-  // three axes of contrast are what make it stand out from the other 23 cues.
-  join: [
-    { freq: 880, attack: 0.008, duration: 0.2, peak: 0.3 },
-    { type: 'triangle', freq: 1318.51, attack: 0.008, duration: 0.16, peak: 0.09 },
-    { freq: 1318.51, at: 0.11, attack: 0.008, duration: 0.42, peak: 0.3 },
-    { type: 'triangle', freq: 1760, at: 0.11, attack: 0.01, duration: 0.26, peak: 0.07 },
-  ],
-  // Deliberately NOT a mirror of `join` (the two used to be the same pair of
-  // pitches in reverse, which the ear can't tell apart): one soft note falling a
-  // minor third, quieter and shorter. A departure should register without
-  // competing with an arrival for attention.
-  leave: [
-    { freq: 659.25, rampTo: 493.88, rampTime: 0.28, attack: 0.01, duration: 0.34, peak: 0.22 },
-    { type: 'triangle', freq: 987.77, attack: 0.01, duration: 0.12, peak: 0.05 },
-  ],
-  // Warm ambient chime: soft ascending triad with gentle attack and subtle shimmer.
-  'space-join': [
-    { freq: 349.23, attack: 0.02, duration: 0.35, peak: 0.25 },
-    { freq: 440, at: 0.08, attack: 0.02, duration: 0.4, peak: 0.28 },
-    { freq: 523.25, at: 0.16, attack: 0.02, duration: 0.5, peak: 0.3 },
-    { type: 'triangle', freq: 1046.5, at: 0.16, attack: 0.02, duration: 0.35, peak: 0.06 },
-  ],
-  // Smooth warm descending resolution: calming mid-register chord descent.
-  'space-leave': [
-    { freq: 523.25, rampTo: 440, rampTime: 0.2, attack: 0.02, duration: 0.35, peak: 0.25 },
-    { freq: 349.23, at: 0.1, rampTo: 261.63, rampTime: 0.25, attack: 0.02, duration: 0.4, peak: 0.25 },
-    { type: 'triangle', freq: 174.61, at: 0.1, attack: 0.02, duration: 0.3, peak: 0.08 },
-  ],
-  // Very short descending click.
-  mute: [{ freq: 400, rampTo: 150, duration: 0.08, peak: 0.5 }],
-  // Very short ascending chirp.
-  unmute: [{ freq: 300, rampTo: 800, duration: 0.08, peak: 0.5 }],
-  // Two quick muted "thunks" (triangle, low): distinct from the self
-  // mute/unmute sine chirps so muting someone else sounds different.
-  'mute-other': [
-    { type: 'triangle', freq: 330, duration: 0.06, peak: 0.45 },
-    { type: 'triangle', freq: 220, at: 0.07, duration: 0.06, peak: 0.45 },
-  ],
-  // Gentle water bubble/pop (fast sweep, slightly longer tail).
-  chat: [{ freq: 600, rampTo: 1200, rampTime: 0.05, duration: 0.08, peak: 0.3 }],
-  // Being @-mentioned: two rising notes a fourth apart, pitched clearly above
-  // the plain chat pop so it's distinguishable without being louder.
-  'chat-mention': [
-    { freq: 1046, duration: 0.07, peak: 0.32 },
-    { freq: 1397, at: 0.08, duration: 0.1, peak: 0.32 },
-  ],
-  // Dual low-frequency descending sweeps.
-  deafen: [
-    { freq: 300, rampTo: 100, duration: 0.12, peak: 0.4 },
-    { freq: 250, rampTo: 80, at: 0.05, duration: 0.15, peak: 0.4 },
-  ],
-  // Dual ascending sweeps.
-  undeafen: [
-    { freq: 150, rampTo: 450, duration: 0.12, peak: 0.4 },
-    { freq: 200, rampTo: 600, at: 0.05, duration: 0.15, peak: 0.4 },
-  ],
-  // Subtle quick ascending tick: shorter and quieter than unmute.
-  'transmit-open': [{ freq: 500, rampTo: 650, duration: 0.04, peak: 0.3 }],
-  // Subtle quick descending tick: shorter and quieter than mute.
-  'transmit-close': [{ freq: 650, rampTo: 500, duration: 0.04, peak: 0.3 }],
-  // Very short low blip: distinct from mute's click, signals "that key did nothing".
-  'ptt-blocked': [{ type: 'square', freq: 180, duration: 0.05, peak: 0.3 }],
-  // Harsh descending two-tone buzzer (sawtooth): kicked/banned from a room or Space.
-  kicked: [
-    { type: 'sawtooth', freq: 220, duration: 0.12, peak: 0.4 },
-    { type: 'sawtooth', freq: 160, at: 0.13, duration: 0.22, peak: 0.4 },
-  ],
-  // Heavy descending thunk (triangle): a room or the Space just got locked.
-  locked: [{ type: 'triangle', freq: 300, rampTo: 140, duration: 0.14, peak: 0.4 }],
-  // Its ascending mirror: unlocked.
-  unlocked: [{ type: 'triangle', freq: 140, rampTo: 320, duration: 0.14, peak: 0.4 }],
-  // Two quick key-turn ticks, then a rising fifth (G5-D6): a pasted invite code unlocked chat.
-  'chat-unlocked': [
-    { type: 'triangle', freq: 1200, duration: 0.03, peak: 0.2 },
-    { type: 'triangle', freq: 900, at: 0.05, duration: 0.03, peak: 0.2 },
-    { freq: 783.99, at: 0.12, attack: 0.008, duration: 0.18, peak: 0.3 },
-    { freq: 1174.66, at: 0.22, attack: 0.008, duration: 0.3, peak: 0.3 },
-  ],
-  // Ascending major-triad arpeggio (C5-E5-G5): Space ownership transferred to you.
-  ownership: [
-    { freq: 523.25, duration: 0.12, peak: 0.35 },
-    { freq: 659.25, at: 0.09, duration: 0.12, peak: 0.35 },
-    { freq: 783.99, at: 0.18, duration: 0.22, peak: 0.4 },
-  ],
-  // Bright quick double-ding: someone took the camera stage spotlight.
-  'spotlight-claim': [
-    { freq: 700, duration: 0.06, peak: 0.35 },
-    { freq: 1000, at: 0.05, duration: 0.12, peak: 0.35 },
-  ],
-  // Soft single descending tone: the camera stage spotlight was released/taken.
-  'spotlight-lose': [{ freq: 500, rampTo: 300, duration: 0.12, peak: 0.3 }],
-  // Two ascending square blips (distinct timbre from join): a screen share started.
-  'screen-share-start': [
-    { type: 'square', freq: 350, duration: 0.05, peak: 0.22 },
-    { type: 'square', freq: 500, at: 0.06, duration: 0.08, peak: 0.22 },
-  ],
-  // Its descending mirror: a screen share stopped.
-  'screen-share-stop': [
-    { type: 'square', freq: 500, duration: 0.05, peak: 0.22 },
-    { type: 'square', freq: 350, at: 0.06, duration: 0.08, peak: 0.22 },
-  ],
-  // Cheerful quick ascending triad: a file transfer finished.
-  'transfer-done': [
-    { freq: 600, duration: 0.06, peak: 0.3 },
-    { freq: 800, at: 0.06, duration: 0.06, peak: 0.3 },
-    { freq: 1000, at: 0.12, duration: 0.14, peak: 0.32 },
-  ],
-  // Low descending triangle: a file transfer failed.
-  'transfer-failed': [{ type: 'triangle', freq: 300, rampTo: 150, duration: 0.18, peak: 0.35 }],
-  // Two soft descending notes: someone started downloading from your shared folder.
-  'shared-folder-download': [
-    { freq: 880, duration: 0.07, peak: 0.25 },
-    { freq: 660, at: 0.08, duration: 0.12, peak: 0.25 },
-  ],
-  // Two quick wobbling triangle tones: a peer link is degrading.
-  'connection-warn': [
-    { type: 'triangle', freq: 400, duration: 0.08, peak: 0.3 },
-    { type: 'triangle', freq: 320, at: 0.1, duration: 0.1, peak: 0.3 },
-  ],
-  // Harsh descending sawtooth sweep: a peer link failed.
-  'connection-lost': [{ type: 'sawtooth', freq: 280, rampTo: 90, duration: 0.3, peak: 0.4 }],
-  // Dual ascending sweeps: a peer link recovered.
-  'connection-restored': [
-    { freq: 300, rampTo: 550, duration: 0.1, peak: 0.35 },
-    { freq: 400, rampTo: 700, at: 0.08, duration: 0.14, peak: 0.35 },
-  ],
-};
 
 /**
  * Which cues each customizable Settings → Sound effects toggle-group row
@@ -277,7 +129,7 @@ const DND_SILENCED_SLOTS = new Set<CustomSfxSlot>([
  * lib/customSfx.ts (which owns the IPC read + decode). At most one
  * entry per slot by construction, so no LRU eviction is needed. A slot with no
  * entry (never set, reset, or still decoding) transparently falls back to
- * the synthesized RECIPES tone below: a cue always plays.
+ * the synthesized cue (sfxRecipes.ts): a cue always plays.
  */
 const customBuffers = new Map<CustomSfxSlot, AudioBuffer>();
 
@@ -296,34 +148,166 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): voi
   src.start();
 }
 
-function playTone(ctx: AudioContext, out: AudioNode, now: number, tone: Tone): void {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  const start = now + (tone.at ?? 0);
+const ECHO_TAIL = (ECHO_TIME * Math.log(0.001)) / Math.log(ECHO_FEEDBACK); // s until the echo repeats fall below -60 dB
 
-  osc.type = tone.type ?? 'sine';
-  osc.frequency.setValueAtTime(tone.freq, start);
-  if (tone.rampTo != null) {
-    osc.frequency.exponentialRampToValueAtTime(tone.rampTo, start + (tone.rampTime ?? tone.duration));
+let noise: AudioBuffer | null = null;
+function noiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (!noise) {
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  return noise;
+}
 
-  // Delayed tones hold silence until their start so nothing leaks early.
-  if (tone.at) gain.gain.setValueAtTime(0, now);
-  const attack = tone.attack ?? 0;
-  if (attack > 0) {
-    // Ramp up first, then decay from the peak: exponentialRamp can't start
-    // from 0, so the linear fade-in has to land on the peak before the decay.
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(tone.peak, start + attack);
+interface WetBus {
+  reverbIn: AudioNode;
+  echoIn: AudioNode;
+  wetOut: GainNode;
+}
+let bus: WetBus | null = null;
+
+function wetBus(ctx: AudioContext): WetBus {
+  if (bus) return bus;
+  const wetOut = ctx.createGain();
+
+  const reverbIn = ctx.createGain();
+  reverbIn.channelCount = 2;
+  reverbIn.channelCountMode = 'explicit';
+  reverbIn.channelInterpretation = 'speakers';
+  const damp = ctx.createBiquadFilter();
+  damp.type = 'lowpass';
+  damp.frequency.value = REVERB_DAMP;
+  const predelay = 0.012;
+  const len = Math.ceil(REVERB_SIZE * ctx.sampleRate);
+  const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = impulse.getChannelData(c);
+    for (let i = 0; i < len; i++) {
+      const t = i / ctx.sampleRate - predelay;
+      d[i] = t < 0 ? 0 : (Math.random() * 2 - 1) * Math.exp((-6.9 * t) / REVERB_SIZE);
+    }
+  }
+  const conv = ctx.createConvolver();
+  conv.buffer = impulse;
+  reverbIn.connect(damp);
+  damp.connect(conv);
+  conv.connect(wetOut);
+
+  const echoIn = ctx.createGain();
+  const echoLp = ctx.createBiquadFilter();
+  echoLp.type = 'lowpass';
+  echoLp.frequency.value = 3500;
+  const delayL = ctx.createDelay(1);
+  const delayR = ctx.createDelay(1);
+  delayL.delayTime.value = ECHO_TIME;
+  delayR.delayTime.value = ECHO_TIME;
+  const fbL = ctx.createGain();
+  const fbR = ctx.createGain();
+  fbL.gain.value = ECHO_FEEDBACK;
+  fbR.gain.value = ECHO_FEEDBACK;
+  const merger = ctx.createChannelMerger(2);
+  echoIn.connect(echoLp);
+  echoLp.connect(delayL);
+  delayL.connect(merger, 0, 0);
+  delayL.connect(fbL);
+  fbL.connect(delayR);
+  delayR.connect(merger, 0, 1);
+  delayR.connect(fbR);
+  fbR.connect(delayL);
+  merger.connect(wetOut);
+  const toVerb = ctx.createGain();
+  toVerb.gain.value = ECHO_TO_VERB;
+  merger.connect(toVerb);
+  toVerb.connect(reverbIn);
+
+  bus = { reverbIn, echoIn, wetOut };
+  return bus;
+}
+
+let wetUntil = 0; // ctx time
+let wetConnected = false;
+let wetTimer: ReturnType<typeof setTimeout> | undefined;
+
+function keepWet(ctx: AudioContext, master: AudioNode, until: number): void {
+  if (!bus) return;
+  const { wetOut } = bus;
+  if (until > wetUntil) wetUntil = until;
+  // A connected convolver and feedback delay loop are processed every render quantum; detached from the master bus between cues they cost nothing.
+  if (!wetConnected) {
+    wetOut.connect(master);
+    wetConnected = true;
+  }
+  clearTimeout(wetTimer);
+  wetTimer = setTimeout(() => {
+    wetOut.disconnect(master);
+    wetConnected = false;
+  }, (wetUntil - ctx.currentTime) * 1000 + 100);
+}
+
+function playVoice(ctx: AudioContext, out: AudioNode, now: number, v: Layer, ratio: number): void {
+  const s = now + (v.at ?? 0);
+  const end = s + v.dur;
+  const atk = v.attack ?? 0;
+  const hold = v.hold ?? 0;
+
+  const env = ctx.createGain();
+  const g = env.gain;
+  if (v.at) g.setValueAtTime(0, now);
+  if (atk > 0) {
+    g.setValueAtTime(0, s);
+    g.linearRampToValueAtTime(v.peak, s + atk);
+  } else g.setValueAtTime(v.peak, s);
+  if (hold > 0) g.setValueAtTime(v.peak, Math.min(s + atk + hold, end - 0.002));
+  g.exponentialRampToValueAtTime(0.0005, end);
+
+  let src: AudioScheduledSourceNode;
+  if (v.wave === 'noise') {
+    const n = ctx.createBufferSource();
+    n.buffer = noiseBuffer(ctx);
+    n.loop = true;
+    src = n;
   } else {
-    gain.gain.setValueAtTime(tone.peak, start);
+    const osc = ctx.createOscillator();
+    osc.type = v.wave ?? 'sine';
+    const f = v.freq! * ratio;
+    osc.frequency.setValueAtTime(f, s);
+    if (v.to) osc.frequency.exponentialRampToValueAtTime(v.to * ratio, s + (v.glide || v.dur));
+    if (v.vib) {
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = v.vib[0];
+      const depth = ctx.createGain();
+      depth.gain.value = f * (2 ** (v.vib[1] / 1200) - 1);
+      lfo.connect(depth);
+      depth.connect(osc.frequency);
+      lfo.start(s);
+      lfo.stop(end);
+    }
+    src = osc;
   }
-  gain.gain.exponentialRampToValueAtTime(0.001, start + tone.duration);
 
-  osc.connect(gain);
-  gain.connect(out);
-  osc.start(start);
-  osc.stop(start + tone.duration);
+  let node: AudioNode = src;
+  const sweep = (type: BiquadFilterType, from: number, to: number | undefined, q?: number) => {
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    if (q != null) f.Q.value = q;
+    f.frequency.setValueAtTime(from, s);
+    if (to) f.frequency.exponentialRampToValueAtTime(to, end);
+    node.connect(f);
+    node = f;
+  };
+  if (v.lp) sweep('lowpass', v.lp[0], v.lp[1]);
+  if (v.bp) sweep('bandpass', v.bp[0], v.bp[1], v.bp[2]);
+  node.connect(env);
+  if (v.pan) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = v.pan;
+    env.connect(p);
+    p.connect(out);
+  } else env.connect(out);
+
+  src.start(s);
+  src.stop(end + 0.005);
 }
 
 /**
@@ -355,12 +339,38 @@ export function playSfx(type: SfxType, volume: number): void {
     return;
   }
 
+  const r = RECIPES[type];
   const now = ctx.currentTime;
+  const master = getMasterBus() ?? ctx.destination;
+  const ratio = r.vary ? 2 ** (((Math.random() * 2 - 1) * VARY_CENTS) / 1200) : 1;
+  const jitter = r.vary ? 10 ** ((Math.random() * 2 - 1) / 20) : 1;
 
-  // Cue-level volume node (the user's SFX volume), into the master bus limiter.
-  const gainNode = ctx.createGain();
-  gainNode.gain.setValueAtTime(volume, now);
-  gainNode.connect(getMasterBus() ?? ctx.destination);
+  const shelf = ctx.createBiquadFilter();
+  shelf.type = 'highshelf';
+  shelf.frequency.value = 3000;
+  shelf.gain.value = BRIGHT_DB;
+  const cue = ctx.createGain();
+  cue.gain.value = volume * r.gain * jitter;
+  shelf.connect(cue);
+  cue.connect(master);
 
-  for (const tone of RECIPES[type]) playTone(ctx, gainNode, now, tone);
+  if (r.verb || r.echo) {
+    const wet = wetBus(ctx);
+    if (r.verb) {
+      const send = ctx.createGain();
+      send.gain.value = r.verb * REVERB_MIX;
+      cue.connect(send);
+      send.connect(wet.reverbIn);
+    }
+    if (r.echo) {
+      const send = ctx.createGain();
+      send.gain.value = r.echo;
+      cue.connect(send);
+      send.connect(wet.echoIn);
+    }
+    const cueEnd = Math.max(...r.layers.map((l) => (l.at ?? 0) + l.dur));
+    keepWet(ctx, master, now + cueEnd + ECHO_TAIL + REVERB_SIZE);
+  }
+
+  for (const v of expandLayers(r.layers)) playVoice(ctx, shelf, now, v, ratio);
 }
