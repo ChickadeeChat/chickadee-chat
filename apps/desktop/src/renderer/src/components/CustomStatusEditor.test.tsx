@@ -114,7 +114,7 @@ describe('CustomStatusEditor countdown', () => {
     writeSettings({ customStatusEmoji: '', customStatusText: 'Busy', customStatusExpiresAt: NOW + 20 * MIN });
     const { getByTitle } = render(<CustomStatusEditor />);
     fireEvent.click(getByTitle('Add a status emoji'));
-    fireEvent.click(document.querySelector<HTMLButtonElement>('.emoji-picker-pop__btn')!);
+    fireEvent.click(document.querySelector<HTMLButtonElement>('.emoji-cell')!);
 
     expect(readSetting('customStatusEmoji')).not.toBe('');
     expect(readSetting('customStatusExpiresAt')).toBe(NOW + 20 * MIN);

@@ -98,7 +98,7 @@ describe('UserContextMenu file group', () => {
 
   it('adds no divider when there is no file group', () => {
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
-    expect(document.querySelector('.ctx-menu__divider')).toBeNull();
+    expect(document.querySelector('.menu-divider')).toBeNull();
   });
 
   // The mini rail has no room for the USERS row's hover button, so the menu carries it.

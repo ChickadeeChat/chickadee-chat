@@ -346,7 +346,7 @@ export function SoundboardManager({
             <Palette size={14} />
             Icon and color…
           </button>
-          <hr className="ctx-menu__divider" />
+          <hr className="menu-divider" />
           <button
             className="menu-item menu-item--danger"
             onClick={() => {
@@ -444,7 +444,7 @@ function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onClose }
         <Pencil size={14} />
         Rename
       </button>
-      <hr className="ctx-menu__divider" />
+      <hr className="menu-divider" />
       {(soundCount === 0 || !isLastGroup) && (
         <button
           className="menu-item menu-item--danger"

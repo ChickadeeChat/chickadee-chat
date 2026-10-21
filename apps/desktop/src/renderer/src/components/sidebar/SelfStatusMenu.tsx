@@ -56,12 +56,12 @@ export function SelfStatusMenu({
         </button>
       ))}
 
-      <hr className="self-status-menu__divider" />
+      <hr className="menu-divider" />
 
       <div className="status-editor__label">Custom status</div>
       <CustomStatusEditor autoFocus={focusStatus} />
 
-      <hr className="self-status-menu__divider" />
+      <hr className="menu-divider" />
 
       <button
         type="button"

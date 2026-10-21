@@ -78,7 +78,7 @@ export function SpaceContextMenu({
             </button>
           )}
 
-          <hr className="ctx-menu__divider" />
+          <hr className="menu-divider" />
 
           <button className="menu-item" onClick={handleCopy}>
             {copied ? (
@@ -96,7 +96,7 @@ export function SpaceContextMenu({
 
           {offerAdd && (
             <>
-              <hr className="ctx-menu__divider" />
+              <hr className="menu-divider" />
 
               <button
                 className="menu-item"
@@ -154,7 +154,7 @@ export function SpaceContextMenu({
           )}
         </button>
 
-        {!isOwned && onDeleteSpace && <hr className="ctx-menu__divider" />}
+        {!isOwned && onDeleteSpace && <hr className="menu-divider" />}
         {!isOwned && onDeleteSpace && (
           <ConfirmButton
             className="menu-item menu-item--danger"

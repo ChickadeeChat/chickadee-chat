@@ -76,10 +76,10 @@ describe('SpaceContextMenu', () => {
 
   it('renders a divider before Leave Space for non-owners', () => {
     const { container: owned } = render(<SpaceContextMenu {...baseProps} isOwned={true} />);
-    expect(owned.querySelectorAll('.ctx-menu__divider').length).toBe(0);
+    expect(owned.querySelectorAll('.menu-divider').length).toBe(0);
 
     const { container: notOwned } = render(<SpaceContextMenu {...baseProps} isOwned={false} />);
-    expect(notOwned.querySelectorAll('.ctx-menu__divider').length).toBe(1);
+    expect(notOwned.querySelectorAll('.menu-divider').length).toBe(1);
   });
 
   describe('isHeader (active space header right-click)', () => {
@@ -106,7 +106,7 @@ describe('SpaceContextMenu', () => {
         'Create Space',
         'Join Space',
       ]);
-      expect(container.querySelectorAll('.ctx-menu__divider').length).toBe(2);
+      expect(container.querySelectorAll('.menu-divider').length).toBe(2);
 
       fireEvent.click(itemNamed(container, 'Lock space'));
       expect(onToggleLock).toHaveBeenCalledWith(true);

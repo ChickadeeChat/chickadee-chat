@@ -107,7 +107,8 @@
   align-items: center;
   gap: var(--s-2);
   width: 100%;
-  padding: var(--s-1) var(--s-2);
+  min-height: var(--h-2);
+  padding: 0 var(--s-2) 1px;
   font-size: var(--fs-1);
   font-weight: var(--fw-2);
   color: var(--text-sub);
@@ -146,11 +147,62 @@
   color: var(--red);
 }
 
-/* The negative block margin cancels the item's own padding, so a row carrying
-   the settings switch is no taller than a plain one beside it. */
 .menu-item__switch {
   margin-left: auto;
-  margin-block: calc(-1 * var(--s-1));
+}
+
+.menu-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: var(--s-0) 0;
+  width: 100%;
+}
+
+.menu-label {
+  padding: var(--s-1) var(--s-2) 0;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--dim);
+  user-select: none;
+}
+
+.emoji-cell {
+  background: transparent;
+  border: none;
+  border-radius: var(--r-1);
+  cursor: pointer;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  transition: background var(--dur-1) var(--ease);
+  user-select: none;
+}
+
+.emoji-cell:hover {
+  background: var(--veil-1);
+}
+
+.emoji-cell--selected {
+  background: var(--veil-2);
+  box-shadow: inset 0 0 0 1.5px var(--orange);
+}
+
+.emoji-cell__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-3);
+  line-height: 1;
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.emoji-cell:hover .emoji-cell__glyph {
+  transform: scale(1.25);
+}
+
+.emoji-cell:active .emoji-cell__glyph {
+  transform: scale(var(--press-icon));
 }
 
 /* ── Avatar primitive ────────────────────────────────────────
@@ -1563,17 +1615,10 @@
 .self-status-menu {
   position: fixed;
   z-index: var(--z-dropdown);
-  padding: var(--s-2);
+  padding: var(--inset);
   display: flex;
   flex-direction: column;
-  gap: var(--s-1);
-}
-
-.self-status-menu__divider {
-  border: none;
-  border-top: 1px solid var(--border);
-  margin: var(--s-1) 0;
-  width: 100%;
+  gap: var(--s-0);
 }
 
 /* ── Custom status editor ─────────────────────────────────── */
@@ -3449,7 +3494,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .custom-select__list {
   max-height: inherit;
   overflow-y: auto;
-  padding: var(--s-1);
+  padding: var(--inset);
   list-style: none;
   margin: 0;
 }
@@ -4486,14 +4531,10 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   position: fixed;
   z-index: var(--z-dropdown);
   min-width: 180px;
-  padding: var(--s-1);
+  padding: var(--inset);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.plus-menu .menu-item {
-  cursor: pointer;
+  gap: var(--s-0);
 }
 
 .plus-menu__whisper {
@@ -4516,22 +4557,15 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .plus-menu__list {
   max-height: inherit;
   overflow-y: auto;
-  padding: var(--s-1);
+  padding: var(--inset);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s-0);
 }
 
 .plus-menu__sub--flip {
   left: auto;
   right: calc(100% + var(--s-2));
-}
-
-.plus-menu__label {
-  padding: var(--s-1) var(--s-2) 0;
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--dim);
 }
 
 .plus-menu .menu-item:disabled {
@@ -5040,7 +5074,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .reaction-pop {
   position: fixed;
   z-index: var(--z-dropdown);
-  padding: var(--s-1) var(--s-2);
+  padding: var(--inset);
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
@@ -5063,46 +5097,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   color: var(--text);
 }
 
-.reaction-pop__search-wrap {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  width: 100%;
-  height: 26px;
-  background: var(--panel);
-  border: 1px solid transparent;
-  border-radius: var(--r-1);
-  padding: 0 4px 0 6px;
-  box-sizing: border-box;
-  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
-}
-
-.reaction-pop__search-wrap:focus-within {
-  border-color: var(--field-focus);
-}
-
-.reaction-pop__search-icon {
-  color: var(--dim);
-  flex-shrink: 0;
-}
-
-.reaction-pop__search-input {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-size: var(--fs-1);
-  color: var(--text);
-  padding: 0;
-}
-
-.reaction-pop__search-input:focus,
-.reaction-pop__search-input:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
 .reaction-pop__scroll {
   display: flex;
   align-items: center;
@@ -5113,40 +5107,10 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   min-width: 0;
 }
 
-.reaction-pop__btn {
-  background: transparent;
-  border: none;
-  border-radius: var(--r-1);
-  cursor: pointer;
-  padding: 0;
+.reaction-pop .emoji-cell {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-  transition: background var(--dur-1) var(--ease);
-}
-
-.reaction-pop__glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-3);
-  line-height: 1;
-  transition: transform var(--dur-1) var(--ease);
-}
-
-.reaction-pop__btn:hover {
-  background: var(--veil-1);
-}
-
-.reaction-pop__btn:hover .reaction-pop__glyph {
-  transform: scale(1.25);
-}
-
-.reaction-pop__btn:active .reaction-pop__glyph {
-  transform: scale(var(--press-icon));
 }
 
 .reaction-pop__empty {
@@ -5814,7 +5778,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .emoji-picker-pop {
   position: fixed;
   z-index: var(--z-dropdown);
-  padding: var(--s-2);
+  padding: var(--inset);
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
@@ -5827,57 +5791,14 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   gap: 2px;
 }
 
-.emoji-picker-pop__header {
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--dim);
-  padding: var(--s-1) 2px 2px;
-  user-select: none;
-}
-
 .emoji-picker-pop__grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: 0;
 }
 
-.emoji-picker-pop__btn {
-  background: transparent;
-  border: none;
-  border-radius: var(--r-1);
-  font-size: var(--fs-3);
-  cursor: pointer;
+.emoji-picker-pop__grid .emoji-cell {
   aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  transition: background var(--dur-1) var(--ease);
-  padding: 0;
-  user-select: none;
-}
-
-.emoji-picker-pop__btn:hover {
-  background: var(--veil-1);
-}
-
-.emoji-picker-pop__btn--selected {
-  background: var(--veil-2);
-  box-shadow: inset 0 0 0 1.5px var(--orange);
-}
-
-.emoji-picker-pop__glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  transition: transform var(--dur-1) var(--ease);
-}
-
-.emoji-picker-pop__btn:hover .emoji-picker-pop__glyph {
-  transform: scale(1.22);
-}
-
-.emoji-picker-pop__btn:active .emoji-picker-pop__glyph {
-  transform: scale(var(--press-icon));
 }
 
 .emoji-picker-pop__scrollable {
@@ -5918,7 +5839,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 .emoji-picker-pop__tab:hover {
-  background: var(--veil-2);
+  background: var(--veil-1);
   opacity: 1;
   color: var(--text);
 }
@@ -5931,44 +5852,9 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   justify-content: center;
 }
 
-.emoji-picker-pop__search-wrap {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  width: 100%;
-  height: 26px;
-  background: var(--panel);
-  border: 1px solid transparent;
-  border-radius: var(--r-1);
-  padding: 0 4px 0 6px;
-  box-sizing: border-box;
-  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
-}
-
-.emoji-picker-pop__search-wrap:focus-within {
-  border-color: var(--field-focus);
-}
-
-.emoji-picker-pop__search-icon {
-  color: var(--dim);
-  flex-shrink: 0;
-}
-
-.emoji-picker-pop__search-input {
+.emoji-picker-pop__footer .search-field__wrap {
   flex: 1;
   min-width: 0;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-size: var(--fs-1);
-  color: var(--text);
-  padding: 0;
-}
-
-.emoji-picker-pop__search-input:focus,
-.emoji-picker-pop__search-input:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 
 /* Section title + empty-state reuse the .hint primitive; these hold only the residual layout. */
@@ -7000,7 +6886,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 .icon-grid__item:hover {
-  background: var(--veil-1);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .icon-grid__item--active,
@@ -7259,19 +7145,10 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   flex-direction: column;
   padding: var(--inset);
   gap: var(--s-0);
-  border-radius: var(--r-2);
 }
 
 .ctx-menu--compact {
   min-width: 0;
-}
-
-.ctx-menu .menu-item {
-  gap: var(--s-2);
-  min-height: var(--h-2);
-  padding: 0 var(--s-2) 1px;
-  font-size: var(--fs-1);
-  border-radius: var(--r-1);
 }
 
 .ctx-menu .menu-item:disabled {
@@ -7292,17 +7169,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   color: var(--dim);
 }
 
-.ctx-menu .menu-item__switch {
-  margin-left: auto;
-  margin-block: 0;
-}
-
-.ctx-menu__divider {
-  border: none;
-  border-top: 1px solid var(--border);
-  margin: var(--s-0) 0;
-  width: 100%;
-}
 
 /* The tile's volume control, fully open: a menu row has the room a tile corner
    lacks, so there is nothing to collapse or reveal. */

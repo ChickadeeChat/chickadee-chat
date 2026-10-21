@@ -45,7 +45,7 @@ export function RoomContextMenu({
             {locked ? 'Unlock room' : 'Lock room'}
           </button>
         )}
-        {canManage && <hr className="ctx-menu__divider" />}
+        {canManage && <hr className="menu-divider" />}
         {canManage &&
           ROOM_FEATURES.map((feature) => {
             const { label, icon } = ROOM_FEATURE_INFO[feature];
@@ -60,7 +60,7 @@ export function RoomContextMenu({
               />
             );
           })}
-        {canManage && <hr className="ctx-menu__divider" />}
+        {canManage && <hr className="menu-divider" />}
         {canManage && (
           <ConfirmButton
             className="menu-item menu-item--danger"

@@ -81,7 +81,7 @@ export function WhisperPeople({ to, candidates, onChange }: WhisperToProps): Rea
   const section = (label: string, list: WhisperCandidate[]): React.ReactNode =>
     list.length > 0 && (
       <>
-        <div className="plus-menu__label">{label}</div>
+        <div className="menu-label">{label}</div>
         {list.map((c) => {
           const selected = to.includes(c.userId);
           const why = cannotAdd(c, to);

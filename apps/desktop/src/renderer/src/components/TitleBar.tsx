@@ -138,7 +138,7 @@ export function TitleBar({
             Settings
             <span className="menu-item__shortcut">{ROWS.shortcutSettings.shortcut}</span>
           </button>
-          <hr className="ctx-menu__divider" />
+          <hr className="menu-divider" />
           <button className="menu-item" onClick={pick(() => openModal({ kind: 'about', tab: 'about' }))}>
             <Info size={14} />
             About

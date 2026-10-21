@@ -77,7 +77,7 @@ export function MessageContextMenu({
           <CornerUpLeft size={14} />
           Reply
         </button>
-        {msg.self && <hr className="ctx-menu__divider" />}
+        {msg.self && <hr className="menu-divider" />}
         {msg.self && (
           <button
             className="menu-item menu-item--danger"

@@ -79,7 +79,7 @@ export function UserContextMenu({
           </div>
         )}
         {inRoom && (hasGeneral || hasFileItems || can.kickSpace || can.ban) && (
-          <hr className="ctx-menu__divider" />
+          <hr className="menu-divider" />
         )}
         {can.whisper && (
           <button
@@ -138,7 +138,7 @@ export function UserContextMenu({
             Kick from room
           </button>
         )}
-        {hasFileItems && hasGeneral && <hr className="ctx-menu__divider" />}
+        {hasFileItems && hasGeneral && <hr className="menu-divider" />}
         {can.sendFile && (
           <button
             className="menu-item"
@@ -182,7 +182,7 @@ export function UserContextMenu({
           />
         )}
         {(can.kickSpace || can.ban) && (hasGeneral || hasFileItems || inRoom) && (
-          <hr className="ctx-menu__divider" />
+          <hr className="menu-divider" />
         )}
         {can.kickSpace && (
           <button

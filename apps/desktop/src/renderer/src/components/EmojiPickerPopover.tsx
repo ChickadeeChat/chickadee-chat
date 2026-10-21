@@ -83,7 +83,7 @@ export function EmojiPickerPopover({
         <div ref={scrollableRef} className="emoji-picker-pop__scrollable edge-fade__scroll">
           {isSearching ? (
             <div className="emoji-picker-pop__section">
-              <div className="emoji-picker-pop__header">Search results</div>
+              <div className="menu-label">Search results</div>
               {searchResults.length > 0 ? (
                 <div className="emoji-picker-pop__grid">
                   {searchResults.map((emoji, idx) => {
@@ -92,11 +92,11 @@ export function EmojiPickerPopover({
                       <button
                         key={`${emoji}-${idx}`}
                         type="button"
-                        className={`emoji-picker-pop__btn${isSelected ? ' emoji-picker-pop__btn--selected' : ''}`}
+                        className={`emoji-cell${isSelected ? ' emoji-cell--selected' : ''}`}
                         onClick={() => onSelectEmoji(emoji)}
                         title={emoji}
                       >
-                        <span className="emoji-picker-pop__glyph">{emoji}</span>
+                        <span className="emoji-cell__glyph">{emoji}</span>
                       </button>
                     );
                   })}
@@ -116,7 +116,7 @@ export function EmojiPickerPopover({
                   }}
                   className="emoji-picker-pop__section"
                 >
-                  <div className="emoji-picker-pop__header">{cat.name}</div>
+                  <div className="menu-label">{cat.name}</div>
                   <div className="emoji-picker-pop__grid">
                     {cat.emojis.map((emoji, idx) => {
                       const isSelected = selectedEmojis?.includes(emoji);
@@ -124,11 +124,11 @@ export function EmojiPickerPopover({
                         <button
                           key={`${emoji}-${idx}`}
                           type="button"
-                          className={`emoji-picker-pop__btn${isSelected ? ' emoji-picker-pop__btn--selected' : ''}`}
+                          className={`emoji-cell${isSelected ? ' emoji-cell--selected' : ''}`}
                           onClick={() => onSelectEmoji(emoji)}
                           title={emoji}
                         >
-                          <span className="emoji-picker-pop__glyph">{emoji}</span>
+                          <span className="emoji-cell__glyph">{emoji}</span>
                         </button>
                       );
                     })}
@@ -142,12 +142,12 @@ export function EmojiPickerPopover({
 
       <div className="emoji-picker-pop__footer">
         {isSearchOpen ? (
-          <div className="emoji-picker-pop__search-wrap">
-            <Search size={12} className="emoji-picker-pop__search-icon" />
+          <div className="search-field__wrap">
+            <Search size={12} className="search-field__icon" />
             <input
               ref={searchInputRef}
               type="text"
-              className="emoji-picker-pop__search-input"
+              className="search-field__input"
               placeholder="Search emojis…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -160,7 +160,7 @@ export function EmojiPickerPopover({
             />
             <button
               type="button"
-              className="icon-btn icon-btn--20"
+              className="icon-btn icon-btn--20 search-field__clear"
               onMouseDown={(e) => e.preventDefault()}
               onClick={handleCloseSearch}
               title="Close search"

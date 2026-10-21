@@ -124,10 +124,10 @@ describe('RoomContextMenu', () => {
 
   it('renders dividers separating sections when features and delete are present', () => {
     const { container: plain } = render(<RoomContextMenu {...props()} />);
-    expect(plain.querySelectorAll('.ctx-menu__divider').length).toBe(0);
+    expect(plain.querySelectorAll('.menu-divider').length).toBe(0);
 
     asOwner();
     const { container: full } = render(<RoomContextMenu {...props()} />);
-    expect(full.querySelectorAll('.ctx-menu__divider').length).toBe(2);
+    expect(full.querySelectorAll('.menu-divider').length).toBe(2);
   });
 });

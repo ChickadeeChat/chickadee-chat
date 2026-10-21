@@ -64,11 +64,12 @@ export function ReactionPopover({
       onMouseLeave={onMouseLeave}
     >
       {isSearchOpen && (
-        <div className="reaction-pop__search-wrap">
+        <div className="search-field__wrap">
+          <Search size={12} className="search-field__icon" />
           <input
             ref={searchInputRef}
             type="text"
-            className="reaction-pop__search-input"
+            className="search-field__input"
             placeholder="Search emojis…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -81,7 +82,7 @@ export function ReactionPopover({
           />
           <button
             type="button"
-            className="icon-btn icon-btn--20"
+            className="icon-btn icon-btn--20 search-field__clear"
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleCloseSearch}
             title="Clear and close search"
@@ -109,11 +110,11 @@ export function ReactionPopover({
                 <button
                   key={emoji}
                   type="button"
-                  className="reaction-pop__btn"
+                  className="emoji-cell"
                   onClick={() => onReact(emoji)}
                   title={`Send ${emoji}`}
                 >
-                  <span className="reaction-pop__glyph">{emoji}</span>
+                  <span className="emoji-cell__glyph">{emoji}</span>
                 </button>
               ))
             ) : (
