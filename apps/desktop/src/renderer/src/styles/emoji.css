@@ -182,6 +182,15 @@
   box-shadow: inset 0 0 0 1px var(--field-focus);
 }
 
+/* The keyboard ring frames the whole bar, as the faint edge does, not the textarea inside it. */
+:root[data-kbd] .chat-panel__input-row:has(textarea:focus) {
+  box-shadow: inset 0 0 0 2px var(--accent-ink);
+}
+
+:root[data-kbd] .chat-panel__input-row textarea:focus {
+  outline: none;
+}
+
 .chat-panel__input-divider {
   flex: none;
   width: 1px;
