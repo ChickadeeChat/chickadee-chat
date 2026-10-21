@@ -72,7 +72,7 @@ export function TransferTray({
           const pct = t.size > 0 ? Math.min(100, (t.bytesDone / t.size) * 100) : t.status === 'done' ? 100 : 0;
           const label = statusLabel(t);
           return (
-            <div key={t.id} className="transfer-card">
+            <div key={t.id} className="transfer-card overlay-card">
               <div className="transfer-card__head">
                 <span className="transfer-card__dir">
                   {t.direction === 'send' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}

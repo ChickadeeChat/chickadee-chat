@@ -339,7 +339,7 @@ export function ChatPanel({
       panel="chat"
       embedded={embedded}
       ref={navRef}
-      className={`chat-panel${showAvatars ? '' : ' chat-panel--no-avatars'}${dropActive ? ' chat-panel--drop' : ''}`}
+      className={`chat-panel bento-tile${showAvatars ? '' : ' chat-panel--no-avatars'}${dropActive ? ' chat-panel--drop' : ''}`}
       style={{ '--chat-font-size': chatFontSize } as React.CSSProperties}
       // The WHOLE panel is the drop target, composer included: that is where a
       // drag instinctively lands, and a target that excluded it silently did

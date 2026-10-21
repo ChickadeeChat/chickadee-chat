@@ -24,7 +24,7 @@ export function Toasts({ onReconnect }: { onReconnect: () => void }) {
   return (
     <div className="toasts">
       {showConnError && (
-        <div className="toast toast--conn" title={error}>
+        <div className="toast overlay-card toast--conn" title={error}>
           <ToastBody text={error} Icon={WifiOff} />
           {status === 'error' && (
             <button type="button" className="btn toast__action" onClick={onReconnect} aria-label="Reconnect" title="Reconnect">
@@ -35,12 +35,12 @@ export function Toasts({ onReconnect }: { onReconnect: () => void }) {
         </div>
       )}
       {showReconnecting && (
-        <div className="toast toast--info" title="Reconnecting…">
+        <div className="toast overlay-card toast--info" title="Reconnecting…">
           <ToastBody text="Reconnecting…" Icon={WifiOff} />
         </div>
       )}
       {toasts.map((t) => (
-        <div key={t.text} className={t.info ? 'toast toast--info' : 'toast'} title={t.text}>
+        <div key={t.text} className={t.info ? 'toast overlay-card toast--info' : 'toast overlay-card'} title={t.text}>
           <ToastBody text={t.text} Icon={t.icon ?? (t.info ? Info : TriangleAlert)} />
         </div>
       ))}

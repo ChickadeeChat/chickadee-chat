@@ -180,7 +180,7 @@ export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProp
   return (
     <div className="backdrop backdrop--scrim backdrop--nested" onClick={onClose}>
       <div
-        className="soundboard-trim"
+        className="soundboard-trim dialog-surface"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="soundboard-trim__title">Trim &ldquo;{clip.name}&rdquo;</div>

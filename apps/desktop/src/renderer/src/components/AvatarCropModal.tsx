@@ -242,7 +242,7 @@ export function AvatarCropModal({
       className="backdrop backdrop--scrim backdrop--nested"
       onClick={onCancel}
     >
-      <div className="avatar-crop-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="avatar-crop-modal dialog-surface" onClick={(e) => e.stopPropagation()}>
         <div className="avatar-crop-modal__title">{title}</div>
         <div className="avatar-crop-modal__hint">
           {imageSrc ? 'Drag to reposition · Scroll or slider to zoom' : 'Choose an image to get started'}

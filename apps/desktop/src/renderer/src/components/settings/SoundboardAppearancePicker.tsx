@@ -53,7 +53,7 @@ export function SoundboardAppearancePicker({
   return (
     <div className="backdrop backdrop--scrim backdrop--nested" onClick={close}>
       <div
-        className="soundboard-appearance-picker"
+        className="soundboard-appearance-picker dialog-surface"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="soundboard-appearance-picker__title">{heading}</div>

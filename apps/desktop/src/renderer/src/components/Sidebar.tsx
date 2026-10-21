@@ -110,7 +110,7 @@ export function Sidebar({
 
   return (
     <nav className={`sidebar${mini ? ' sidebar--mini' : ''}`} ref={navRef}>
-      <div className="sidebar__card">
+      <div className="sidebar__card bento-tile">
         {activeSpace ? (
           <SpaceSwitcher
             mini={mini}

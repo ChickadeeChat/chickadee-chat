@@ -151,7 +151,7 @@ export function SoundboardPanel({
     <SidePanel
       panel="soundboard"
       embedded={embedded}
-      className="soundboard-panel"
+      className="soundboard-panel bento-tile"
     >
       <PanelHead
         panel="soundboard"

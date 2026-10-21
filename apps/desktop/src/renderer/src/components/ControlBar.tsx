@@ -213,8 +213,8 @@ export function ControlBar({
   }, []);
 
   const className = fillScreen
-    ? `control-bar control-bar--overlay${overlayOpen ? ' control-bar--pinned' : ''}`
-    : 'control-bar';
+    ? `control-bar bento-tile control-bar--overlay${overlayOpen ? ' control-bar--pinned' : ''}`
+    : 'control-bar bento-tile';
   return (
     <footer className={className} ref={barRef}>
       <BarProfile online={online} />

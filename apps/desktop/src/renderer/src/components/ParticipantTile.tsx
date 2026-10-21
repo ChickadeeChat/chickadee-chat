@@ -211,7 +211,7 @@ function ParticipantTileImpl({
 
   return (
     <li
-      className={`tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}${arrived ? ' tile--arrived' : ''}`}
+      className={`tile bento-tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}${arrived ? ' tile--arrived' : ''}`}
       /* Identifies whose tile this is, so a reaction can find the avatar anchor
          inside it (see data-reaction-anchor below). */
       data-peer-id={isSelf ? 'self' : peerId}

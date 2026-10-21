@@ -102,6 +102,28 @@
   animation: popIn var(--dur-1) var(--ease);
 }
 
+/* ── Card surface primitives ─────────────────────────────────
+   .bento-tile: the shell's tiles on the --bg canvas. .dialog-surface: a modal card (the one shadow).
+   .overlay-card: a floating shell card, the top of the ladder. */
+.bento-tile {
+  background: var(--card);
+  border-radius: var(--r-2);
+}
+
+.dialog-surface {
+  --edge-bg: var(--card);
+  --recess: var(--panel);
+  background: var(--card);
+  border-radius: var(--r-2);
+  box-shadow: var(--sh-2);
+  animation: modalIn var(--dur-2) var(--ease);
+}
+
+.overlay-card {
+  background: var(--float);
+  border-radius: var(--r-2);
+}
+
 /* ── Menu item primitive (.menu-item) ──────────────────────── */
 .menu-item {
   display: flex;
@@ -700,8 +722,6 @@
 .sidebar__card {
   flex: 1;
   min-height: 0;
-  background: var(--card);
-  border-radius: var(--r-2);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1993,9 +2013,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   justify-content: center;
   min-height: 0;
   overflow: hidden;
-  background: var(--card);
   border: none;
-  border-radius: var(--r-2);
   transition: border var(--dur-2) var(--ease);
 }
 
@@ -3141,8 +3159,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   gap: var(--s-1);
   height: 64px;
   padding: var(--inset);
-  border-radius: var(--r-2);
-  background: var(--card);
 }
 
 /* One flat row with one gap: the audio and stage groups are only markup, so every
@@ -3599,9 +3615,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--card);
   border: none;
-  border-radius: var(--r-2);
 }
 
 /* A panel divider sits CENTRED IN THE GUTTER between two surfaces, not on the
@@ -5147,9 +5161,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
      gutter to half its width. Nothing here needs the clip: the panel's own
      padding already keeps the scrollable clear of the rounded corners, which is
      the job it does on .chat-panel__log. */
-  background: var(--card);
   border: none;
-  border-radius: var(--r-2);
 }
 
 /* Scroll-driven edge fades. A fade shows only while there is more content on its
@@ -6120,11 +6132,9 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   gap: var(--s-3);
   max-width: 400px;
   padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
-  background: var(--float);
   color: var(--text);
   font-size: var(--fs-2);
   line-height: var(--lh-1);
-  border-radius: var(--r-1);
   animation: popIn var(--dur-1) var(--ease);
 }
 
@@ -6219,9 +6229,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .transfer-card {
   width: 280px;
   max-width: calc(100vw - var(--s-3) * 2);
-  background: var(--float);
-  border: 1px solid var(--border);
-  border-radius: var(--r-2);
   padding: var(--s-3);
   animation: popIn var(--dur-2) var(--ease);
 }
@@ -6614,18 +6621,11 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 /* ── Modals ───────────────────────────────────────────────── */
 .modal-panel {
-  --edge-bg: var(--card);
-  --recess: var(--panel);
   width: 100%;
   max-width: 420px;
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--r-2);
-  box-shadow: var(--sh-2);
-  animation: modalIn var(--dur-2) var(--ease);
 }
 
 
@@ -9533,12 +9533,6 @@ body.room-dragging * {
   flex-direction: column;
   gap: var(--s-3);
   padding: var(--s-4);
-  --edge-bg: var(--card);
-  --recess: var(--panel);
-  background: var(--card);
-  border-radius: var(--r-2);
-  box-shadow: var(--sh-2);
-  animation: modalIn var(--dur-2) var(--ease);
 }
 
 .soundboard-appearance-picker__title,
@@ -9714,13 +9708,7 @@ body.room-dragging * {
 /* ─── AvatarCropModal ─────────────────────────────────────────────────────── */
 
 .avatar-crop-modal {
-  --edge-bg: var(--card);
-  --recess: var(--panel);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--r-2);
-  box-shadow: var(--sh-2);
-  padding: var(--s-6);
+  padding: var(--s-4);
   width: 340px;
   display: flex;
   flex-direction: column;

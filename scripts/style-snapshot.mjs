@@ -382,6 +382,8 @@ try {
   }
   if (rest.length < 1) throw new Error('usage: snapshot:styles -- <label> [--diff <base>] | --diff <a> <b>');
   const label = rest[0];
+  // surfaces.json is the fixture's own output in the same folder.
+  if (label === 'surfaces') throw new Error('"surfaces" is reserved; pick another label');
   snapshot(label);
   if (di > 0) {
     if (rest.length < 2) throw new Error('--diff needs a base label');

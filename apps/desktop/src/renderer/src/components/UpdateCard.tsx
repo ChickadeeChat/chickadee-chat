@@ -32,7 +32,7 @@ export function UpdateCard({
 
   return (
     <div className="update-card-tray">
-      <div className="transfer-card update-card">
+      <div className="transfer-card overlay-card update-card">
         <div className="transfer-card__head">
           <span className="transfer-card__name">
             {status === 'downloaded' ? 'Update ready' : 'Update available'}

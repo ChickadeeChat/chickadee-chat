@@ -200,7 +200,7 @@ export function SharedFolderBrowser({
   return (
     <div className={`backdrop backdrop--scrim ${nested ? 'backdrop--nested' : 'backdrop--modal'}`} onClick={onClose}>
       <div
-        className="modal-panel modal-panel--wide share-browser"
+        className="modal-panel dialog-surface modal-panel--wide share-browser"
         role="dialog"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}

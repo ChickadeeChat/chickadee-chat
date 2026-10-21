@@ -22,7 +22,7 @@ export function Modal({ title, onClose, children, wide, className, nested, dockW
   return (
     <div className={`backdrop backdrop--scrim ${nested ? 'backdrop--nested' : 'backdrop--modal'}`} onClick={onClose}>
       <div
-        className={`modal-panel${wide ? ' modal-panel--wide' : ''}${className ? ` ${className}` : ''}`}
+        className={`modal-panel dialog-surface${wide ? ' modal-panel--wide' : ''}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
