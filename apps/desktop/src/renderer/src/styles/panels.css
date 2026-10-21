@@ -27,8 +27,7 @@
   line-height: var(--lh-2);
 }
 
-/* Only rendered in the no-space state: the copy above it asks for an action,
-   so it offers one here rather than sending the user off to find a control. */
+/* Only rendered with no Space: the copy above asks for an action, so it offers one. */
 .empty-lounge__actions {
   display: flex;
   flex-wrap: wrap;
@@ -38,24 +37,14 @@
 }
 
 /* ── Side panels (chat, soundboard): shared sizing ───────────
-   A side panel is a FIXED-WIDTH column. The room is the elastic one, so
-   widening the window feeds the room and a panel keeps exactly the width the
-   user gave it: including when the window is maximized. Opening a panel in
-   full view takes its width from the room; the window never moves.
-
-   flex-grow: 0 is the load-bearing half. An earlier revision made panels the
-   grow items so the window's edge would widen them; that also meant opening a
-   second panel re-split the slack and silently resized the first, and it made
-   "remembered width" a fiction the moment the window moved.
-
-   When the window is too narrow for what is open, the room gives way first and
-   the panels second, with no JS: the room's flex-basis is 0, so its min-width
-   (above) freezes it at its floor, and flex-shrink takes the rest from the
-   panels in proportion to their widths, toward the panel floor
-   (--panel-min). Two columns that cannot fit at their floors are made ONE tab
-   group by the layout module, and a lone column that still cannot fit shares the
-   shortfall with the room: the module publishes both numbers (--panel-min on the
-   frame, --room-min-width). Stored widths return once there is room. */
+   A side panel is a FIXED-WIDTH column and the room is the elastic one, so a panel keeps the
+   width the user gave it, even when the window is maximized. flex-grow: 0 is load-bearing:
+   grow items would re-split slack when a second panel opens and resize the first.
+   Too narrow: the room's flex-basis is 0, so its min-width freezes it at its floor and
+   flex-shrink takes the rest from the panels toward --panel-min. Two columns that cannot
+   fit at their floors become ONE tab group (layout module); a lone column that cannot fit
+   shares the shortfall with the room. The module publishes --panel-min (on the frame) and
+   --room-min-width; stored widths return once there is room. */
 .side-panel {
   flex-grow: 0;
   flex-shrink: 1;
@@ -70,21 +59,19 @@
   border-radius: var(--r-2);
 }
 
-/* The compact dock has no room to be elastic, so the OUTERMOST panel takes that
-   job and the dock's own edge resizes it. Its frame marks it (the layout knows
-   which panels are open); a :last-child rule would pick the display:none room instead. The
-   width is written back, exactly like the sidebar's dock-edge drag.
-   Basis 0, not its stored width: the OS resizes the window before the renderer
-   hears of it, and a stored-width basis overflowed for that frame, so flex-shrink
-   took part of each step from the inner panel, which flickered back after.
-   Outside a room, lounge chat fills full view the same way, uncapped. */
+/* The compact dock has no elastic room, so the OUTERMOST panel is elastic and the dock's edge
+   resizes it (width written back like the sidebar's dock-edge drag). Its frame marks it: a
+   :last-child rule would pick the display:none room. Basis 0, not the stored width: the OS
+   resizes the window before the renderer hears, and a stored basis overflowed for that frame,
+   so flex-shrink took from the inner panel. Outside a room, lounge chat fills full view
+   the same way, uncapped. */
 .side-panel--fill {
   flex-grow: 1;
   flex-basis: 0;
   max-width: none;
 }
 
-/* Bento container owns all seams uniformly. */
+/* The container owns the seams. */
 .app:not(.app--compact-panels) .side-panel--fill {
   margin: 0 !important;
 }
@@ -99,18 +86,11 @@
   border: none;
 }
 
-/* A panel divider sits CENTRED IN THE GUTTER between two surfaces, not on the
-   owning panel's border edge: it moves both sides, so it should not look like
-   it belongs to one of them. The hit area is the whole var(--s-2) gutter, which
-   is also why it must NOT be clipped by the panel: `overflow: hidden` on
-   .soundboard-panel used to cut this line to half its width, which is exactly
-   how it ended up visibly thinner than the chat one.
-
-   It always sits on the stage-facing edge (left, right when the sidebar is); in the compact dock, which has
-   no room to face, it is the seam between the two columns. */
+/* A divider sits CENTRED IN THE GUTTER, not on a panel's border: it moves both sides. The hit area is the
+   whole var(--s-2) gutter, so the panel must NOT clip it (overflow: hidden cut it to half width). It
+   faces the stage (left; right when the sidebar is); in the compact dock it is the seam between columns. */
 .side-panel__divider {
   width: var(--s-2);
-  /* Stop short of the rounded corners instead of running into them. */
   top: var(--r-2);
   bottom: var(--r-2);
 }
@@ -123,11 +103,8 @@
   right: calc(-1 * var(--s-2));
 }
 
-/* Centre the 4px pill in that gutter. Symmetric, so it needs no per-edge
-   mirror. No top/bottom override either: .side-panel__divider is this
-   pseudo-element's containing block and is already shrunk by var(--r-2) on both
-   ends, so the inherited top:0/bottom:0 already matches that extent: repeating
-   var(--r-2) here would inset a second time. */
+/* Centre the 4px pill in the gutter. No top/bottom override: the divider is this pseudo-element's
+   containing block and is already shrunk by var(--r-2), so repeating it would inset twice. */
 .side-panel__divider::after {
   left: calc((var(--s-2) - 4px) / 2);
 }
@@ -156,8 +133,7 @@
   border-radius: 0 0 var(--r-2) var(--r-2) !important;
 }
 
-/* Folder tabs: a recessed strip whose selected tab is the panel's own surface
-   reaching up into it, so it never reads as one more row of chat tabs. */
+/* Folder tabs: a recessed strip whose selected tab is the panel's own surface reaching up into it. */
 .bento-tabs {
   display: flex;
   align-items: center;
@@ -252,8 +228,7 @@
   overflow: hidden;
 }
 
-/* The tile gutter, like .side-panel__divider turned on its side: the line shows
-   only on hover and stops short of the rounded corners. */
+/* The tile gutter, .side-panel__divider turned on its side. */
 .bento-split__divider {
   position: relative;
   width: 100%;
@@ -310,10 +285,8 @@
   opacity: 0.5;
 }
 
-/* The log needs its own positioning context for the jump-to-latest pill, and
-   its own clip rather than `overflow: hidden` on .chat-panel itself, which
-   would also cut the divider hanging in the gutter beside it. It sits under the
-   tabs row, so it never meets the panel's rounded top. */
+/* Own positioning context for the jump-to-latest pill, and its own clip: overflow: hidden on .chat-panel
+   would cut the divider in the gutter. */
 .chat-panel__log {
   position: relative;
   flex: 1;
@@ -332,11 +305,9 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding: var(--s-2) var(--chat-inset);
-  /* Clears the input bar, which overlaps the log's foot by its corner radius. */
   padding-bottom: calc(var(--s-2) + var(--r-1));
-  /* Chromium's scroll anchoring fights a manual stick-to-bottom: it re-pins to
-     an element above the fold whenever a row's height settles, which reads as
-     jitter while messages arrive. useChatScroll owns this instead. */
+  /* Chromium scroll anchoring re-pins to an element above the fold as row heights settle, jittering;
+     useChatScroll owns stick-to-bottom. */
   overflow-anchor: none;
 }
 
@@ -422,18 +393,11 @@
   text-align: center;
 }
 
-/* The panel's whole type scale hangs off ONE injected number: --chat-font-size,
-   the message text size in px (unitless so it can size boxes too). Everything
-   else is `Npx * --chat-font-scale`, so the chrome grows with the setting
-   instead of the text drifting away from it.
-   The two numbers below are NOT the same 13-vs-14 typo they look like: 13 is
-   the RATIO BASE every N was calibrated against, and never moves; 14 is the
-   app default, used only when the panel renders without the prop.
-   --chat-text is shared by the messages AND the composer: those two carried
-   separate literals (13px vs 14px) and so rendered at different sizes, which
-   is exactly what one shared token stops recurring.
-   --chat-indent drives the avatar column and the follow-up indent together;
-   dropping avatars collapses it to a plain text inset. */
+/* One injected number, --chat-font-size (message text px, unitless so it sizes boxes), drives the type
+   scale as `Npx * --chat-font-scale`. The 13 is the RATIO BASE every N was calibrated against and never
+   moves; 14 is the app default, used when the panel renders without the prop. --chat-text is shared by
+   messages and composer so they cannot drift apart. --chat-indent drives the avatar column and follow-up
+   indent; no avatars collapses it to a text inset. */
 .chat-panel {
   --chat-font-scale: calc(var(--chat-font-size, 14) / 13);
   --chat-text: calc(13px * var(--chat-font-scale));

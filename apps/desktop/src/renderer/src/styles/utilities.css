@@ -11,12 +11,8 @@
   font-weight: var(--fw-1);
 }
 
-/* The key control on a Positions row (KeybindRow, via TriggerBinding).
-
-   Only the width is residual: a row carries a number, this, and the clip name in
-   half a settings panel, so the 84px `.rebind` sized for a full-width row would
-   squeeze the name. The key itself is short: accelerators are `F1`-shaped, and
-   the button grows past this whenever a long combo needs it. */
+/* The key control on a Positions row (KeybindRow via TriggerBinding): only the width is residual, so the
+   84px `.rebind` of a full-width row does not squeeze the clip name. */
 .soundboard-manager__keybind {
   flex-shrink: 0;
 }
@@ -25,12 +21,9 @@
   min-width: 60px;
 }
 
-/* A BOUND key keeps the accent ink the old read-only badge had, so a bound row
-   is still findable at a glance down a list of 25; an unbound one stays plain,
-   so a column of "Unbound" doesn't shout. KeybindRow renders its clear button
-   only when a key is set, which is what `:has()` reads here: structural, but
-   the alternative is a bound/unbound modifier prop on a primitive whose every
-   other caller is a full-width row that doesn't need one. */
+/* Bound keys keep accent ink to be findable down a list of 25; unbound stay plain so a column of
+   "Unbound" doesn't shout. `:has()` reads KeybindRow rendering its clear button only when a key is set,
+   avoiding a modifier prop on a shared primitive. */
 .soundboard-manager__keybind:has(.unbind-btn) .rebind {
   color: var(--accent-ink);
 }

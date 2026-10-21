@@ -25,10 +25,8 @@
   position: relative;
 }
 
-/* Drag handle beside the sidebar: resizes it or snaps it to the mini rail, and the
-   docked window follows. no-drag so it overrides the header drag region. Centred
-   in the var(--s-2) gutter, stopping short of the rounded corners like
-   .side-panel__divider. */
+/* Drag handle: resizes the sidebar or snaps it to the mini rail, and the docked window follows. no-drag
+   overrides the header drag region; stops short of the rounded corners like .side-panel__divider. */
 .sidebar__resize-handle {
   position: absolute;
   top: var(--r-2);
@@ -50,8 +48,8 @@
   left: calc(-1 * var(--s-2));
 }
 
-/* In the dock the bar shares the sidebar's column alone, so the gutter beside the
-   sidebar runs on past it; the handle follows to the window's edge. */
+/* In the dock the bar shares the sidebar's column alone, so the gutter runs on past the sidebar and the
+   handle follows to the window's edge. */
 .app--compact .sidebar__resize-handle {
   bottom: calc(var(--r-2) - var(--s-2) - var(--bar-height, 64px));
 }
@@ -67,18 +65,15 @@
   letter-spacing: -0.01em;
 }
 
-/* Flat poster mark: solid accent ink (blaze on the dark canvas, burnt
-   orange on paper), no gradient. */
+/* Solid accent ink (blaze on dark, burnt orange on paper), no gradient. */
 .sidebar__wordmark-accent {
   color: var(--accent-ink);
 }
 
-/* The 20px of breathing room is two spacer BOXES, not padding: with a zeroed flex
-   basis this region has to be able to reach EXACTLY 0 so an open space menu meets
-   the card's foot, and border-box padding survives that: measured at 20px of
-   --card stranded between the menu and the footer. A box scrolls away instead.
-   Not :first/:last-child margins: those are (0,2,0) and would REPLACE the rows'
-   own, and today's bottom gap is the last row's var(--s-1) PLUS this one. */
+/* The 20px of breathing room is two spacer BOXES, not padding: with a zeroed flex basis this region must
+   reach EXACTLY 0 so an open space menu meets the card's foot, and border-box padding would strand 20px
+   of --card there. Not :first/:last-child margins: (0,2,0) would REPLACE the rows' own, and the bottom
+   gap is the last row's var(--s-1) PLUS this one. */
 .sidebar__scroll {
   flex: 1;
   overflow-y: auto;
@@ -156,8 +151,8 @@
 }
 
 
-/* Inset rounded "rail" rows, on the same 8px inset as the section headers. The nub (::before) is a standing rounded-rect
-   capsule flush with the pill's left inner edge, shown on hover and on the active row. */
+/* Inset rail rows on the same 8px inset as the section headers; the nub (::before) shows on hover and the
+   active row. */
 .room-row {
   position: relative;
   overflow: visible;
@@ -200,9 +195,9 @@
   bottom: -3px;
 }
 
-/* Accent ink on a veil, never the solid --active-bg, which read as a call to action.
-   Must match the hover rule's specificity, and come after it, or a hovered
-   active row drops to the hover veil. The cog-hover rule excludes the active row instead: its :has() outranks this. */
+/* Accent ink on a veil, never the solid --active-bg (read as a call to action). Must match the hover
+   rule's specificity and follow it, or a hovered active row drops to the hover veil. The cog-hover rule
+   excludes the active row instead: its :has() outranks this. */
 .room-row--active .room-row__main,
 .room-row--active:hover .room-row__main {
   background: var(--veil-1);
@@ -219,10 +214,7 @@
 }
 
 
-/* The animated part is transform/opacity only (compositor-safe); `height`
-   is never transitioned: the nub scales in at a fixed size. A standing
-   rounded-rect capsule flush against the pill's own left inner edge (left: 0)
-   so it never spills past the pill's edge. */
+/* Transform/opacity only; `height` is never transitioned, the nub scales in at a fixed size. */
 .room-row__main::before {
   content: '';
   position: absolute;
@@ -267,7 +259,6 @@
 }
 
 
-/* Lock indicator on a locked room (moderation): quiet dimmed ink beside the name. */
 .room-row__lock {
   flex-shrink: 0;
   color: var(--dim);
@@ -324,8 +315,8 @@
   animation: refusedFlash var(--dur-2) var(--ease) 2;
 }
 
-/* Revealed by keyboard focus on the cog itself, never :focus-within: a clicked
-   row keeps focus on its main button and would pin the cog open. */
+/* Revealed by focus on the cog itself, never :focus-within: a clicked row keeps focus on its main button
+   and would pin the cog open. */
 .room-row__settings {
   position: absolute;
   /* (40 - 24) / 2 against the main row, not the whole .room-row, which grows with the avatar strip. */
@@ -341,8 +332,8 @@
   opacity: 1;
 }
 
-/* The lock and count step aside for the cog: a discrete snap, never animated,
-   and the cog snaps in with them or the count's spot blinks empty while it fades. */
+/* The lock and count step aside for the cog in a discrete snap; the cog snaps in with them or the count's
+   spot blinks empty while it fades. */
 .room-row__main:hover,
 .room-row:has(.room-row__settings:hover, .room-row__settings:focus-visible) .room-row__main {
   padding-right: calc(var(--s-3) + var(--s-2) + 24px);
@@ -363,8 +354,8 @@
   outline-offset: -2px;
 }
 
-/* A muted avatar is its mute chip, which covers the box: an outline under it leaks a
-   fringe at the rounded corners, so the chip draws the ring on itself. */
+/* A muted avatar is its mute chip, which covers the box: an outline under it leaks a fringe at the
+   rounded corners, so the chip draws the ring itself. */
 .room-row--active .room-row__avatar--speaking:has(.room-row__avatar-mute) {
   outline: none;
 }
@@ -449,7 +440,6 @@
   cursor: inherit;
 }
 
-/* The ring outlines the whole row, not just the button inside it. */
 .friend-row:has(> .friend-row__main:focus-visible) {
   outline: 2px solid var(--accent-ink);
   outline-offset: -2px;
@@ -465,8 +455,8 @@
 }
 
 
-/* The gap around the dot is masked out of the avatar, not a ring in one colour,
-   because the avatar sits on cards, hover veils and the control bar. */
+/* The gap around the dot is masked out of the avatar, not a one-colour ring: the avatar sits on cards,
+   hover veils and the control bar. */
 .friend-row__avatar-wrap {
   --dot: 12px;
   --dot-gap: 3px;
@@ -527,8 +517,7 @@
   min-width: 0;
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
-  /* The user's own accent, injected per row (--off below overrides it back to
-     --dim, so an offline row still reads as offline). */
+  /* The user's own accent, per row (--off overrides it back to --dim so an offline row reads offline). */
   color: var(--user-accent, var(--text));
   line-height: var(--lh-1);
 }
@@ -546,11 +535,8 @@
   color: var(--dim);
 }
 
-/* Second line, rendered only when the user actually has a custom status: the
-   row stays single-line otherwise, so nothing shifts for the common case.
-   .friend-row has no fixed height and .friend-row__meta already has
-   `min-width: 0; flex: 1`, so this needed no layout change. Tinted with the
-   user's accent: the status is their own words, the room only metadata. */
+/* Second line only when the user has a custom status, so the common row stays single-line. Tinted with
+   the user's accent: the status is their own words, the room only metadata. */
 .friend-row__sub {
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
@@ -567,7 +553,6 @@
 .friend-row__where {
   font-size: var(--fs-1);
   color: var(--dim);
-  /* Un-bolds from the parent __name (fw-2). */
   font-weight: var(--fw-1);
   margin-left: var(--s-2);
   flex-shrink: 0;
@@ -578,8 +563,7 @@
   align-self: center;
 }
 
-/* Authority badge (gold = Space Owner, silver = room moderator).
-   Inline-flex so the crown baseline-aligns inside name rows. */
+/* Gold = Space Owner, silver = room moderator; inline-flex so the crown baseline-aligns in name rows. */
 .role-star {
   display: inline-flex;
   align-items: center;
@@ -605,7 +589,7 @@
   color: var(--crown-silver);
 }
 
-/* Over dark video-scrim pills, keep crowns luminous regardless of active theme. */
+/* Over dark video-scrim pills, crowns stay luminous in any theme. */
 .tile--video .role-star--owner {
   color: var(--crown-gold-media);
 }
@@ -615,8 +599,8 @@
 }
 
 .tile__badge .role-star {
-  /* Flex gap on .tile__badge is already var(--s-1) (4px); zero out margin-left
-     so the net spacing between name and crown matches the chat-panel baseline. */
+  /* The .tile__badge flex gap is already var(--s-1); zero the margin so name-to-crown spacing matches the
+     chat panel. */
   margin-left: 0;
 }
 
@@ -624,11 +608,10 @@
   flex-shrink: 0;
 }
 
-/* Hover-revealed row actions, also surfaced on keyboard focus. Collapsed, not
-   just transparent, until then, so an idle row never truncates its name for
-   buttons nobody can see; the margin gives back the row gap a zero-width item
-   still takes. Not display: none, which would drop them from the tab order.
-   The width snaps (layout); only the fade animates. */
+/* Hover-revealed row actions, also on keyboard focus. Collapsed, not just transparent, so an idle row
+   never truncates its name for invisible buttons; the margin gives back the row gap a zero-width item
+   still takes. Not display: none, which drops them from the tab order. The width snaps; only the fade
+   animates. */
 .friend-row__action--hover {
   opacity: 0;
   transition: opacity var(--dur-1) var(--ease);
@@ -646,16 +629,15 @@
   opacity: 1;
 }
 
-/* Drop-target highlight while OS files drag over a row (outline: no layout shift). */
+/* Drop target for OS files over a row (outline: no layout shift). */
 .friend-row--drop {
   outline: 1px dashed var(--orange);
   outline-offset: -1px;
   background: color-mix(in srgb, var(--orange) 10%, transparent);
 }
 
-/* Someone just arrived in your room. The highlight lives on its own ::after
-   layer rather than on the row, so the fade is opacity-only (compositor work)
-   and the row's own hover/drop states are untouched. See @keyframes arrivePulse. */
+/* Arrival highlight on its own ::after layer, so the fade is opacity-only and the row's hover/drop states
+   are untouched. See @keyframes arrivePulse. */
 .friend-row--arrived {
   position: relative;
 }
@@ -706,9 +688,8 @@
 }
 
 
-/* Compact dock only: what's live right now, since .app--compact hides the stage.
-   Inset 8px from the card's sides and foot, so its cards take the rows' concentric
-   var(--r-1) inside the card's var(--r-2). */
+/* Compact dock only: what's live now, since .app--compact hides the stage. Inset 8px so its cards take
+   concentric var(--r-1) inside the card's var(--r-2). */
 .sidebar__live {
   display: flex;
   flex-direction: column;
@@ -720,9 +701,8 @@
 .live-row {
   height: 40px;
   font-size: var(--fs-1);
-  /* A step above the card, so the strip reads as its own thing; hover
-     leaves the neutral ladder for a wash that names what a click does. Opaque
-     (veil-2 over the card) so the rail's play glyph can outline itself in it. */
+  /* A step above the card; hover washes to name what a click does. Opaque (veil-2 over the card) so the
+     rail's play glyph can outline itself in it. */
   --live-bg: color-mix(in srgb, var(--tint) 12%, var(--card));
   background: var(--live-bg);
 }
@@ -758,9 +738,8 @@
   --live-bg: var(--mute-bg);
 }
 
-/* The bar's profile: the 48px avatar and, beside it, the name and status line. It
-   takes whatever width the controls leave, down to the avatar alone. With the
-   sidebar on the right it mirrors with the bar's rtl: avatar at the outer edge. */
+/* The bar's profile: 48px avatar plus name and status; takes the width the controls leave, down to the
+   avatar alone. Mirrors with the bar's rtl when the sidebar is on the right. */
 .control-bar__profile {
   display: flex;
   align-items: center;
@@ -787,7 +766,7 @@
   line-height: var(--lh-1);
 }
 
-/* Second line under the name: two lines (~33px) fit cleanly inside the 48px avatar band. */
+/* Second line: two lines (~33px) fit inside the 48px avatar band. */
 .control-bar__status {
   display: flex;
   align-items: baseline;
@@ -808,8 +787,7 @@
   white-space: nowrap;
 }
 
-/* Local-only: the deadline never goes on the wire, so no peer could render
-   this even if we wanted them to. */
+/* Local-only: the deadline never goes on the wire. */
 .control-bar__status-expiry {
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
@@ -858,10 +836,8 @@
   transform: scale(var(--press-icon));
 }
 
-/* Hosted by ChevronMenu, which portals to <body> and computes left/bottom,
-   so this class MUST supply position + z-index itself (.menu-surface is
-   visuals only). Replaced .status-dropdown, which hardcoded
-   `bottom: 50px; left: 12px` against the sidebar and had no viewport clamp. */
+/* Hosted by ChevronMenu, which portals to <body> and computes left/bottom, so this class MUST supply
+   position + z-index (.menu-surface is visuals only). */
 .self-status-menu {
   position: fixed;
   z-index: var(--z-dropdown);
@@ -872,15 +848,14 @@
 }
 
 /* ── Custom status editor ─────────────────────────────────── */
-/* One component, two hosts: the control bar's profile popover and Settings → My
-   profile. It fills whichever container it sits in. */
+/* One component, two hosts: the control bar's profile popover and Settings → My profile. */
 .status-editor {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
 }
 
-/* A label and its control; the same gap as the editor's, so the popover's spacing is unchanged. */
+/* Same gap as the editor's, so the popover's spacing holds. */
 .status-editor__group {
   display: flex;
   flex-direction: column;
