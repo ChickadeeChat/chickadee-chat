@@ -378,8 +378,10 @@
   justify-content: center;
   gap: var(--s-2);
   font-size: var(--fs-2);
-  font-weight: var(--fw-0);
-  color: var(--dim);
+  font-weight: var(--fw-1);
+  /* Placeholder, not content: ~3:1 on --card in both themes, below --dim's 6:1. */
+  color: color-mix(in srgb, var(--dim) 60%, var(--card));
+  --logo-fill: currentColor;
   text-align: center;
 }
 

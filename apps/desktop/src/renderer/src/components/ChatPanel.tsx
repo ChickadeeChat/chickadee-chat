@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ImagePlus, MessagesSquare } from 'lucide-react';
+import { ArrowDown, ImagePlus } from 'lucide-react';
 import type { ChatImageMeta } from '@chickadee/shared';
 import { REPLY_EXCERPT_LEN, type ChatChannel, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { decideGrouping, formatDaySeparator } from '../lib/chatGrouping';
@@ -11,6 +11,7 @@ import { isTextEntryTarget } from '../lib/textEntry';
 import { useChatScroll } from '../hooks/useChatScroll';
 import { useSetting } from '../hooks/useSetting';
 import { userColor } from '../lib/userColors';
+import { Logo } from './Logo';
 import { SidePanel } from './SidePanel';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
@@ -436,7 +437,7 @@ export function ChatPanel({
             <div className="chat-panel__scroll edge-fade__scroll" ref={scrollRef} onScroll={onScroll}>
               {messages.length === 0 && (
                 <div className="chat-panel__empty">
-                  <MessagesSquare size={32} strokeWidth={1.5} aria-hidden />
+                  <Logo size={48} staticLogo />
                   No messages yet
                 </div>
               )}
