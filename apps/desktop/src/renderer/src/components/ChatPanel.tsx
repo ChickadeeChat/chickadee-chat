@@ -56,6 +56,8 @@ interface ChatPanelProps {
   header?: React.ReactNode;
   /** Replaces the log and composer; given the header search's query. */
   body?: (query: string) => React.ReactNode;
+  /** The toast stack, given when chat fills the stage's cell, so it rides above the composer. */
+  toasts?: React.ReactNode;
   /** A message to scroll to and flash on mount. */
   revealId?: string;
   /** A whisper's preview was clicked. */
@@ -80,6 +82,7 @@ export function ChatPanel({
   onChannel,
   header,
   body,
+  toasts,
   revealId,
   onOpenWhisper,
   embedded = false,
@@ -422,7 +425,10 @@ export function ChatPanel({
       {header}
 
       {body ? (
-        body(query)
+        <>
+          {body(query)}
+          {toasts}
+        </>
       ) : (
         <>
           <div className="chat-panel__log edge-fade">
@@ -468,6 +474,7 @@ export function ChatPanel({
                 <span className="chat-jump-pill__label">{unread > 0 ? 'new' : 'Latest'}</span>
               </button>
             )}
+            {toasts}
           </div>
 
           {composer.kind === 'needs-key' ? (

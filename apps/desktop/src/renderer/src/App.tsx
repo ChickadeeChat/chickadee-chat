@@ -468,6 +468,7 @@ export function App(): React.JSX.Element {
             soundboard={soundboard}
             embedded={embedded}
             onStartDrag={(e) => startBentoDrag('chat', e)}
+            toasts={stageChat && toasts}
           />
         );
       case 'soundboard':
@@ -604,7 +605,7 @@ export function App(): React.JSX.Element {
           fillScreen={fillScreenState.fillScreen}
         />
 
-        {!inRoom && !compactMode && toasts}
+        {!inRoom && !compactMode && !stageChat && toasts}
 
         {bentoDrag?.ghost && (
           <div
