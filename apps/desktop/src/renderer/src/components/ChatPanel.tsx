@@ -93,8 +93,8 @@ export function ChatPanel({
   const [showAvatars] = useSetting('chatShowAvatars');
   const [timeFormat] = useSetting('timeFormat');
   const [imageDownload] = useSetting('chatImageDownload');
-  // Off drops Attach image from the + menu and refuses paste/drop.
-  const imagesEnabled = imageDownload !== 'off' && composer.kind === 'open';
+  // Off drops Attach image from the + menu and refuses paste/drop; a body (the Whispers home) has no composer to attach to.
+  const imagesEnabled = imageDownload !== 'off' && composer.kind === 'open' && !body;
   const draftKey = target?.draftKey ?? '';
   const replyToId = useChatDraft(draftKey, (d) => d.replyToId);
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
