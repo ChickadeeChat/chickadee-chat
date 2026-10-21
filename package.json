@@ -19,7 +19,8 @@
     "release": "npm run dist && node scripts/publish-r2.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "probe:webrtc": "node scripts/webrtc-probe/run.mjs"
+    "probe:webrtc": "node scripts/webrtc-probe/run.mjs",
+    "snapshot:styles": "node scripts/style-snapshot.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.5",

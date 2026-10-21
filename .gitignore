@@ -33,3 +33,6 @@ scripts/webrtc-probe/probe-bundle.js
 # Generated per build by scripts/release-notes.mjs from the CHANGELOG.md
 # section for the current version (electron-builder releaseInfo.releaseNotesFile).
 apps/desktop/release-notes.md
+
+# Output of scripts/style-snapshot.mjs
+.style-snapshot/
