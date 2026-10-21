@@ -54,7 +54,7 @@ function FriendRowImpl({
 
   return (
     <div
-      className={`friend-row${onWhisper ? ' friend-row--whisper' : ''}${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
+      className={`list-row friend-row${onWhisper ? ' friend-row--whisper' : ''}${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
       title={tooltip}
       onContextMenu={
         onContextMenu

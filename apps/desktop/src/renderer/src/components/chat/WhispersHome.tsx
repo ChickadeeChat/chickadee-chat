@@ -160,7 +160,7 @@ function ThreadRow({ thread, identities, prefs, spaceId, renaming, hit, query, o
   const sender = last.self ? null : memberFace(last.userId, thread.messages, identities);
   return (
     <div
-      className="whisper-row"
+      className="list-row whisper-row"
       onClick={renaming ? undefined : onOpen}
       onContextMenu={(e) => {
         e.preventDefault();

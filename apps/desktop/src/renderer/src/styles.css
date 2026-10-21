@@ -124,6 +124,27 @@
   border-radius: var(--r-2);
 }
 
+/* ── List row primitive (.list-row) ─────────────────────────── */
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 40px;
+  /* Left 8 + 8 margin centres the 32px icon on x = 32, the rail's centre line; right
+     12 + 8 centres the 24px count and cog on the line 32px in from the right. */
+  padding: 0 var(--s-3) 0 var(--s-2);
+  text-align: left;
+  /* Radius role: list rows are CONTROLS, small radius, like every button. */
+  border-radius: var(--r-1);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.list-row:hover {
+  background: var(--veil-1);
+}
+
 /* ── Menu item primitive (.menu-item) ──────────────────────── */
 .menu-item {
   display: flex;
@@ -875,28 +896,11 @@
 }
 
 
-.room-row__main,
-.room-row--create {
-  position: relative;
-  width: 100%;
-  min-height: 40px;
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  /* Left 8 + 8 margin centres the 32px icon on x = 32, the rail's centre line; right
-     12 + 8 centres the 24px count and cog on the line 32px in from the right. */
-  padding: 0 var(--s-3) 0 var(--s-2);
+.room-row__main {
   font-size: var(--fs-3);
-  text-align: left;
-  /* Radius role: list rows are CONTROLS, small radius, like every button. */
-  border-radius: var(--r-1);
-  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
-
-.room-row__main:hover,
-.room-row:not(.room-row--active):has(.room-row__settings:hover) .room-row__main,
-.room-row--create:hover {
+.room-row:not(.room-row--active):has(.room-row__settings:hover) .room-row__main {
   background: var(--veil-1);
 }
 
@@ -940,10 +944,6 @@
 
 .room-row--active .room-row__name {
   font-weight: var(--fw-2);
-}
-
-.room-row--create:active {
-  transform: scale(0.97);
 }
 
 
@@ -1154,48 +1154,10 @@
   height: 15px;
 }
 
-.room-row--create {
-  border: 1px dashed var(--border);
-  opacity: 0.75;
-  margin-top: var(--s-2);
-}
-
-.room-row--create:hover {
-  opacity: 1;
-  border-color: var(--orange);
-}
-
-.room-row--create-inline {
-  border: 1px dashed var(--border);
-  padding: var(--s-2) var(--s-3);
-  margin: var(--s-2) var(--s-4);
-  cursor: pointer;
-  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
-  color: var(--dim);
-}
-
-.room-row--create-inline:hover {
-  background: var(--veil-1);
-  border-color: var(--orange);
-  color: var(--text);
-}
-
-
 /* .room-row's margin plus .room-row__main's padding, so avatars share the room icons' column. */
 .friend-row {
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  gap: var(--s-2);
-  /* The room row's insets: avatar on x = 32, actions on the line 32px in from the right. */
-  padding: var(--s-1) var(--s-3) var(--s-1) var(--s-2);
+  width: auto;
   margin: 0 var(--s-2) var(--s-1);
-  border-radius: var(--r-1);
-  transition: background var(--dur-1) var(--ease);
-}
-
-.friend-row:hover {
-  background: var(--veil-1);
 }
 
 .friend-row--whisper {
@@ -1484,22 +1446,17 @@
 }
 
 .live-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  width: 100%;
   height: 40px;
-  /* The room row's shape: the 32px avatar on x = 32, the label at x = 56, the icon slot on the line 32px in from the right. */
-  padding: 0 var(--s-3) 0 var(--s-2);
   font-size: var(--fs-1);
-  text-align: left;
-  border-radius: var(--r-1);
   /* A step above the card, so the strip reads as its own thing; hover
      leaves the neutral ladder for a wash that names what a click does. Opaque
      (veil-2 over the card) so the rail's play glyph can outline itself in it. */
   --live-bg: color-mix(in srgb, var(--tint) 12%, var(--card));
   background: var(--live-bg);
-  transition: background var(--dur-1) var(--ease);
+}
+
+.live-row:hover {
+  background: var(--live-bg);
 }
 
 .live-row__label {
@@ -3722,7 +3679,8 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   background: var(--card);
 }
 
-.bento-tabs__actions {
+.bento-tabs__actions,
+.sfx-cue-actions {
   display: flex;
   align-items: center;
   gap: var(--s-1);
@@ -4676,17 +4634,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 .whisper-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-2);
-  border-radius: var(--r-1);
   cursor: pointer;
-  transition: background var(--dur-1) var(--ease);
-}
-
-.whisper-row:hover {
-  background: var(--veil-1);
 }
 
 .whisper-row__text {
@@ -4820,7 +4768,11 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   margin-bottom: var(--s-3);
 }
 
-.whisper-go__row {
+.whisper-go__row,
+.transfer-card__head,
+.help-shortcuts > div,
+.avatar-settings-actions,
+.kb-position-row {
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -6252,12 +6204,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   max-width: none;
 }
 
-.transfer-card__head {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-}
-
 .transfer-card__dir {
   display: inline-flex;
   color: var(--dim);
@@ -6834,12 +6780,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   gap: var(--s-2) var(--s-4);
   margin: 0;
   font-size: var(--fs-1);
-}
-
-.help-shortcuts > div {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
 }
 
 .help-shortcuts dt {
@@ -8166,7 +8106,8 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   align-items: center;
   gap: var(--s-3);
   width: 100%;
-  padding: var(--s-2) var(--s-3);
+  min-height: var(--h-2);
+  padding: 0 var(--s-3);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
   color: var(--text-sub);
@@ -8633,12 +8574,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   align-items: start;
 }
 
-.sfx-cue-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-}
-
 /* An unbounded list inside a card scrolls instead of stretching it. */
 .settings-card__list {
   max-height: 240px;
@@ -8801,12 +8736,6 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   align-items: center;
   gap: var(--s-5);
   padding: var(--s-1) 0 var(--s-2);
-}
-
-.avatar-settings-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
 }
 
 .avatar-settings-actions--row {
@@ -9020,7 +8949,7 @@ button.space-banner-preview:has(img) {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  min-height: 32px;
+  min-height: var(--h-2);
   padding-right: var(--s-2);
 }
 
@@ -9081,7 +9010,7 @@ button.space-banner-preview:has(img) {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  min-height: 36px;
+  min-height: var(--h-2);
   /* matches the grip glyph's inset on the left, so the hover fill frames both ends */
   padding-right: var(--s-2);
   border-top: 2px solid transparent;
@@ -9542,7 +9471,8 @@ body.room-dragging * {
   color: var(--text);
 }
 
-.soundboard-appearance-picker__positions {
+.soundboard-appearance-picker__positions,
+.soundboard-trim__fields {
   display: flex;
   align-items: center;
   gap: var(--s-3);
@@ -9616,12 +9546,6 @@ body.room-dragging * {
   width: 2px;
   margin-left: -1px;
   background: var(--orange);
-}
-
-.soundboard-trim__fields {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
 }
 
 .soundboard-trim__field {
@@ -9913,13 +9837,6 @@ body.room-dragging * {
   color: var(--dim);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
-}
-
-/* Key + MIDI controls side by side on one soundboard position row. */
-.kb-position-row {
-  display: flex;
-  gap: var(--s-2);
-  align-items: center;
 }
 
 /* The key control on a Positions row (KeybindRow, via TriggerBinding).

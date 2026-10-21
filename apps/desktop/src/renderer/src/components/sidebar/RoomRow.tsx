@@ -73,7 +73,7 @@ export function RoomRow({
       className={`room-row${active ? ' room-row--active' : ''}${dragging ? ' room-row--dragging' : ''}${dropEdge ? ` room-row--drop-${dropEdge}` : ''}`}
     >
       <button
-        className="room-row__main"
+        className="list-row room-row__main"
         title={mini
           ? `${r.label} (${occupancy}/${cap})${locked ? ', locked' : ''}${active ? ' · Leave room' : ''}`
           : active ? 'Leave room' : undefined}

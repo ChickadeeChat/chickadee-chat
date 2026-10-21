@@ -7,7 +7,7 @@ import { joinVideo } from '../../lib/videoSubscriptions';
 
 function StopRow({ label, Icon, onClick }: { label: string; Icon: typeof VideoOff; onClick: () => void }): React.JSX.Element {
   return (
-    <button className="live-row live-row--stop" onClick={onClick} title={label}>
+    <button className="list-row live-row live-row--stop" onClick={onClick} title={label}>
       <span className="live-row__label">{label}</span>
       <Icon className="live-row__icon" size={14} />
     </button>
@@ -39,7 +39,7 @@ export function SidebarLive(): React.JSX.Element | null {
       {selfCamera && <StopRow label="Stop sharing camera" Icon={VideoOff} onClick={stopCamera} />}
       {peer && (
         <button
-          className="live-row live-row--watch"
+          className="list-row live-row live-row--watch"
           onClick={watch}
           title={`Watch ${peer.name}`}
         >
