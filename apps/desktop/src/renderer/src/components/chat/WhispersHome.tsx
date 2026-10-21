@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, BellOff, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BellOff, Check, MessageCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { PersistedSettings } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
@@ -70,8 +70,8 @@ export function WhisperThreadHeader({
   const faces = threadMembers(thread).map((id) => memberFace(id, messages, identities));
   return (
     <div className="whisper-head">
-      <button type="button" className="icon-btn" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
-        <ArrowLeft size={14} />
+      <button type="button" className="icon-btn whisper-back" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
+        <ArrowLeft size={16} />
       </button>
       <AvatarStack faces={faces} />
       <span className="whisper-head__names">
@@ -348,20 +348,23 @@ function WhisperPicker({
     <div className="edge-fade edge-fade--fill">
       <div className="whispers edge-fade__scroll">
         <div className="whisper-go">
-          <button type="button" className="icon-btn whisper-go__back" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
-            <ArrowLeft size={14} />
-          </button>
-          <button
-            type="button"
-            className="btn btn--secondary btn--pill btn--soft btn--block"
-            disabled={selected.length === 0}
-            aria-label={selected.length === 0 ? goLabel : `${goLabel} ${selected.map(nameOf).join(', ')}`}
-            onClick={() => onConfirm(selected)}
-          >
-            {goLabel}
-          </button>
+          <div className="whisper-go__row">
+            <button type="button" className="icon-btn whisper-back" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
+              <ArrowLeft size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn btn--secondary btn--pill btn--soft btn--block"
+              disabled={selected.length === 0}
+              aria-label={selected.length === 0 ? goLabel : `${goLabel} ${selected.map(nameOf).join(', ')}`}
+              onClick={() => onConfirm(selected)}
+            >
+              {goLabel}
+            </button>
+          </div>
           {/* Always laid out, hidden while empty, so picking the first person shifts nothing below. */}
           <div className={`chat-strip whisper-go__dock${selected.length === 0 ? ' whisper-go__dock--empty' : ''}`}>
+            <MessageCircle aria-hidden="true" />
             <div className="chat-strip__scroll edge-fade edge-fade--x">
               <div ref={namesRef} className="chat-strip__track edge-fade__scroll">
                 {selected.map((id) => (

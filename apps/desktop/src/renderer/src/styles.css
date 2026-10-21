@@ -101,18 +101,22 @@
   padding: var(--s-2) var(--s-5);
 }
 
-/* Sits on .btn--secondary .btn--pill; after them so its padding and hover ink win. */
+/* Sits on .btn--secondary .btn--pill on a --card surface, so it steps up the ladder to stand off it;
+   after them so its padding and fills win. */
 .btn--soft {
   flex-shrink: 0;
   gap: var(--s-2);
   height: var(--h-2);
   padding: 0 var(--s-4);
-  border-color: color-mix(in srgb, var(--dim) 30%, var(--border));
-  color: color-mix(in srgb, var(--accent-ink) 60%, var(--dim));
+  background: var(--float);
 }
 
 .btn--soft:hover:not(:disabled) {
-  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--tint) 6%, var(--float));
+}
+
+.btn--soft:active:not(:disabled) {
+  background: color-mix(in srgb, var(--tint) 12%, var(--float));
 }
 
 /* ── Menu surface primitive ──────────────────────────────────
@@ -4681,13 +4685,13 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   min-height: 0;
 }
 
-/* The picker's geometry: its back arrow sits 16px in, centred on a 30px row 8px down. */
+/* The picker's geometry, so the back arrow holds still between them. */
 .whisper-head {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  height: calc(30px + 2 * var(--s-2));
-  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  height: calc(var(--h-2) + 2 * var(--s-2));
+  padding: var(--s-2);
 }
 
 .whisper-head__names,
@@ -4861,36 +4865,29 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 .whisper-go {
-  position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
+  gap: var(--s-1);
   margin-bottom: var(--s-3);
 }
 
-/* Over the go button's left padding, centred on its 30px. */
-.whisper-go__back {
-  position: absolute;
-  top: 3px;
-  left: var(--s-2);
-  z-index: 1;
+.whisper-go__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
 }
 
-/* Clear of the arrow on both sides, so the label stays centred. */
-.whisper-go > .btn {
-  padding-inline: calc(24px + 2 * var(--s-2));
+.whisper-back {
+  flex: none;
+  width: var(--h-2);
+  height: var(--h-2);
 }
 
-/* Docked: the button's rounding stops at its bottom edge, where the names hang on. */
-.whisper-go:has(.whisper-go__dock:not(.whisper-go__dock--empty)) .btn {
-  border-radius: 15px 15px 0 0;
-}
-
+/* Under the go button, clear of the back arrow. */
 .whisper-go__dock {
   --edge-bg: var(--card);
-  border: 1px solid color-mix(in srgb, var(--dim) 30%, var(--border));
-  border-top: none;
-  border-radius: 0 0 var(--r-2) var(--r-2);
+  padding-left: calc(var(--h-2) + 2 * var(--s-2));
 }
 
 .whisper-go__dock--empty {
