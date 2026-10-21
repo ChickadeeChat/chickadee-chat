@@ -1,0 +1,504 @@
+/* ── Modals ───────────────────────────────────────────────── */
+.modal-panel {
+  width: 100%;
+  max-width: 420px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+
+
+.modal-panel--wide {
+  max-width: 780px;
+}
+
+.modal-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-4) var(--s-4);
+}
+
+.modal-panel__body {
+  padding: var(--s-4);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+/* About modal */
+.about-modal__sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  margin-bottom: var(--s-1);
+}
+
+.about-modal__sidebar-logo {
+  width: 18px;
+  height: 18px;
+  --logo-fill: var(--text-sub);
+  flex-shrink: 0;
+}
+
+.about-modal__sidebar-wordmark {
+  font-weight: var(--fw-2);
+  font-size: var(--fs-1);
+  letter-spacing: 0.05em;
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+
+.about-modal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--s-2);
+}
+
+.about-modal__version {
+  color: var(--dim);
+  font-size: var(--fs-1);
+}
+
+.about-modal__tagline {
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+  max-width: 480px;
+}
+
+.about-modal__check-btn {
+  margin: var(--s-2) 0 var(--s-1);
+}
+
+.about-modal__update-status {
+  color: var(--dim);
+  font-size: var(--fs-1);
+  margin: 0;
+}
+
+/* The bundled CHANGELOG. */
+.about-modal__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.about-modal__release-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+}
+
+.about-modal__release-version {
+  color: var(--accent-ink);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+}
+
+.about-modal__release-date {
+  color: var(--dim);
+  font-size: var(--fs-1);
+}
+
+.about-modal__bullets {
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+  margin: 0;
+  padding-left: var(--s-4);
+}
+
+.about-modal__bullets li + li {
+  margin-top: var(--s-1);
+}
+
+/* ── Legal Information modal ─────────────────────────────── */
+.legal-modal__intro {
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+}
+
+.legal-modal__list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: 0;
+  margin: 0;
+}
+
+.legal-modal__entry {
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.legal-modal__entry:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.legal-modal__entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.legal-modal__entry-name {
+  font-weight: var(--fw-2);
+}
+
+.legal-modal__entry-head a,
+.legal-modal__entry-source {
+  color: var(--accent-ink);
+  font-size: var(--fs-1);
+  white-space: nowrap;
+}
+
+.legal-modal__entry-head a:hover,
+.legal-modal__entry-source:hover {
+  text-decoration: underline;
+}
+
+.legal-modal__entry-note {
+  margin: var(--s-1) 0 0;
+}
+
+.legal-modal__entry-source {
+  display: inline-block;
+  margin-top: var(--s-1);
+  font-size: var(--fs-1);
+}
+
+/* ── Help tab ─────────────────────────────────────────────── */
+.help-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: 0;
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+}
+
+.help-items dt {
+  color: var(--text);
+  font-weight: var(--fw-2);
+}
+
+.help-items dd {
+  margin: 0;
+  color: var(--text-sub);
+}
+
+.help-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: var(--s-2) var(--s-4);
+  margin: 0;
+  font-size: var(--fs-1);
+}
+
+.help-shortcuts dt {
+  flex-shrink: 0;
+}
+
+.help-shortcuts dd {
+  margin: 0;
+  color: var(--text-sub);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+.field-label {
+  font-size: var(--fs-1);
+  color: var(--text-sub);
+}
+
+.field-error {
+  font-size: var(--fs-1);
+  color: var(--red);
+  margin: var(--s-2) 0 0;
+}
+
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(48px, 100%), 1fr));
+  gap: var(--s-2);
+}
+
+.icon-grid__item {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-4);
+  border-radius: var(--r-1);
+  background: var(--veil-1);
+  border: 1px solid transparent;
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+
+.icon-grid__item:hover {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.icon-grid__item--active,
+.icon-grid__item--active:hover {
+  background: var(--active-bg);
+  border-color: var(--orange);
+  color: var(--active-text);
+}
+
+.settings-note {
+  font-size: var(--fs-1);
+  color: var(--dim);
+  line-height: var(--lh-2);
+}
+
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+
+.settings-row--nested {
+  padding-left: var(--s-4);
+}
+
+.settings-row.is-disabled,
+.settings-row--nested.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Layout/dimensions for select dropdowns in settings. */
+.settings-select,
+.settings-device-select {
+  width: 220px;
+}
+
+/* Settings: the figures a section's controls actually produce, Video's stage
+   output at both ends of the watcher split, Audio's two Opus lines. Two columns
+   so they line up down the tab, and the same 220px as the selects above so the
+   whole right column shares one left edge. */
+.settings-sends {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--s-1) var(--s-2);
+  min-width: 220px;
+  font-size: var(--fs-1);
+}
+
+.settings-sends__when {
+  color: var(--dim);
+}
+
+.settings-row__label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text-sub);
+  flex: 1;
+  min-width: 0;
+}
+
+/* The track clips a square half-width block, so the block takes the outer
+   corners of whichever side it sits on without animating border-radius. */
+.switch {
+  flex-shrink: 0;
+  width: 40px;
+  height: var(--h-1);
+  border-radius: var(--r-1);
+  background: var(--recess);
+  position: relative;
+  overflow: hidden;
+}
+
+.switch__knob {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 50%;
+  background: var(--fade);
+  transition: transform var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.switch--on .switch__knob {
+  transform: translateX(100%);
+  background: var(--orange);
+}
+
+.switch--mixed .switch__knob {
+  transform: translateX(50%);
+  background: color-mix(in srgb, var(--orange) 50%, var(--fade));
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+
+.seg-group {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding-right: 1px;
+  /* Prevent subpixel clipping on the right-most border */
+}
+
+/* 1px bottom: 9px of ink in an even height cannot centre, so the spare pixel goes below, where lowercase mass reads centred. */
+.seg-btn {
+  min-height: var(--h-1);
+  padding: 0 var(--s-3) 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  background: var(--recess);
+  color: var(--text);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  cursor: pointer;
+  position: relative;
+}
+
+.seg-group>.seg-btn {
+  border-radius: 0;
+}
+
+/* The soundboard bank chip's look: borderless, one step below its surface (--recess), a veil
+   on hover. :where keeps the hover at .seg-btn's specificity so every modifier still wins.
+   Danger buttons look the same at rest, tint red on hover, and armed is their solid red. */
+.btn--danger-soft {
+  border-color: transparent;
+  background: var(--recess);
+  color: var(--text);
+}
+
+.seg-btn:where(:hover:not(:disabled)) {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.seg-btn:where(:active:not(:disabled)) {
+  background-image: linear-gradient(var(--veil-2), var(--veil-2));
+}
+
+.btn--danger-soft:hover:not(:disabled) {
+  background: var(--danger-bg-hover);
+  color: var(--red);
+}
+
+.seg-group>.seg-btn:not(:first-child) {
+  margin-left: -1px;
+}
+
+.seg-group>.seg-btn:first-child {
+  border-radius: var(--r-1) 0 0 var(--r-1);
+}
+
+.seg-group>.seg-btn:last-child {
+  border-radius: 0 var(--r-1) var(--r-1) 0;
+}
+
+.seg-group>.seg-btn:only-child {
+  border-radius: var(--r-1);
+}
+
+.seg-btn--active {
+  border-color: var(--orange);
+  color: var(--on-accent);
+  background: var(--orange);
+  z-index: 1;
+}
+
+/* The affirmative action in a row of seg-btns: the solid-fill treatment a
+   standalone .btn--primary gets, at .seg-btn's smaller row-button size.
+   --on-accent (not raw text color) since it sits on a solid orange fill in both
+   themes. Distinct from --active, which means "currently selected", not "this
+   is the button you want". Must stay BELOW the .seg-btn base rule: a modifier
+   is one class like the base, so equal specificity makes source order decide. */
+.seg-btn--primary {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--on-accent);
+  font-weight: var(--fw-2);
+}
+
+.seg-btn--primary:hover:not(:disabled) {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.seg-btn__cap {
+  font-weight: var(--fw-1);
+}
+
+/* After .seg-btn's base and hover, so capturing stays orange under the cursor. */
+.rebind {
+  flex-shrink: 0;
+  min-width: 84px;
+}
+
+.rebind:focus-visible {
+  border-radius: var(--r-2);
+}
+
+.rebind--active {
+  border-color: var(--orange);
+  color: var(--active-text);
+  background: var(--active-bg);
+}
+
+.rebind--readonly {
+  cursor: default;
+  user-select: none;
+  opacity: 0.85;
+}
+
+
+.kb-control {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  margin-top: var(--s-2);
+}
+
+.kb-control__col {
+  display: flex;
+  flex-direction: column;
+}
+
+.kb-control__col--key {
+  flex: 1;
+  min-width: 0;
+}
+
+.kb-control__col--key > .label {
+  text-align: right;
+}
+
+/* The capture prompt and blocked reasons outgrow a 236px menu's key column: wrap, don't overflow.
+   KeybindRow hides the X while capturing, else the wrapping row would drop it to its own line first. */
+.kb-control .rebind {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+

@@ -1,6 +1,6 @@
 // Computed-style snapshot harness: renders the real renderer components (via the
 // styleSnapshot.surfaces.tsx fixture under vitest + jsdom), loads their HTML into
-// headless Edge with the real theme.css/styles.css, and records every element's
+// headless Edge with the real theme.css/styles.css (and its styles/*.css imports), and records every element's
 // computed style in both themes, at rest and with hover / focus / active forced.
 //
 //   npm run snapshot:styles -- <label>                    snapshot
@@ -76,6 +76,8 @@ const PAGE_SCRIPT = String.raw`
             for (const [re, to] of SUBS) sel = sel.replace(re, to);
             try { parent.insertRule(sel + ' { ' + r.style.cssText + ' }', i + 1); } catch (e) { /* a pseudo-element before the state pseudo cannot be forced */ }
           }
+        } else if (r.type === 3 && r.styleSheet) {
+          rewrite(r.styleSheet.cssRules, r.styleSheet, collect);
         } else if (r.cssRules && r.type !== 7 && r.type !== 8) {
           rewrite(r.cssRules, r, collect);
         }
@@ -169,7 +171,7 @@ function customProps(surfaces) {
   const names = new Set();
   const texts = [
     fs.readFileSync(path.join(rendererDir, 'theme.css'), 'utf8'),
-    fs.readFileSync(path.join(rendererDir, 'styles.css'), 'utf8'),
+    ...fs.readdirSync(path.join(rendererDir, 'styles')).map((f) => fs.readFileSync(path.join(rendererDir, 'styles', f), 'utf8')),
     ...surfaces.map((s) => s.html),
   ];
   for (const t of texts) for (const m of t.matchAll(/(?<![\w-])(--[a-zA-Z0-9_-]+)\s*:/g)) names.add(m[1]);

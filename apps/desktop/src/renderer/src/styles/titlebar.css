@@ -1,0 +1,184 @@
+/* ── Title Bar ────────────────────────────────────────────── */
+.title-bar {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Owns the 8px gutter above the tiles (`.app-body` has no top padding) so the
+     whole canvas strip above them drags the window. */
+  padding: var(--s-2);
+  height: 44px;
+  background: var(--bg);
+  -webkit-app-region: drag;
+}
+
+body:has(.backdrop--scrim) .title-bar {
+  z-index: var(--z-titlebar);
+  background: linear-gradient(var(--scrim), var(--scrim)), var(--bg);
+}
+
+/* A settings window's undimmed --bg canvas runs up to the bar, so the bar matches it
+   until a nested modal scrims both. */
+body:has(.settings-panel):not(:has(.backdrop--nested)) .title-bar {
+  background: var(--bg);
+}
+
+body:has(.backdrop--scrim) .title-bar__left,
+body:has(.backdrop--scrim) .title-bar__right {
+  -webkit-app-region: drag;
+}
+
+body:has(.backdrop--scrim) .title-bar__brand,
+body:has(.backdrop--scrim) .title-bar__toggle-btn,
+body:has(.backdrop--scrim) .title-bar__action-btn {
+  opacity: 0.5;
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+
+
+.title-bar__center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.title-bar__brand {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  -webkit-app-region: no-drag;
+  background: none;
+  border: none;
+  border-radius: var(--r-1);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.title-bar__brand:hover,
+.title-bar__brand[aria-expanded="true"] {
+  background: var(--veil-1);
+}
+
+.title-bar__logo {
+  width: 20px;
+  height: 20px;
+  --logo-fill: var(--text-sub);
+}
+
+.title-bar__wordmark {
+  font-weight: var(--fw-3);
+  font-size: var(--fs-1);
+  letter-spacing: var(--ls-caps);
+  color: var(--text-sub);
+  white-space: nowrap;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+/* Out instantly: the dock switch itself is instant, so a fade-out lingers over it. */
+.app--compact .title-bar__wordmark {
+  opacity: 0;
+  transition: none;
+}
+
+.title-bar__spacer {
+  flex: 1;
+}
+
+.title-bar__left,
+.title-bar__right {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  -webkit-app-region: no-drag;
+}
+
+/* Down only: it lands the horizontal lines on integer coordinates (the minus, chat's
+   text lines, the note's beams) in one pixel row, not across two; no vertical line here
+   gains from a sideways nudge. `translate`, not `transform`, so the collapse flip composes. */
+.title-bar__left svg:not(.title-bar__logo),
+.title-bar__right svg {
+  translate: 0 0.5px;
+}
+
+.title-bar__action-btn,
+.title-bar__toggle-btn,
+.winctl__btn {
+  width: 28px;
+  height: 28px;
+}
+
+.title-bar__action-btn:hover,
+.winctl__btn:hover {
+  color: var(--orange);
+}
+
+/* A docked side-panel toggle (chat, soundboard). One class for the family so
+   the pair can't drift apart: `position: relative` is what the unread badge
+   below anchors against, and only chat carries one. */
+.title-bar__toggle-btn {
+  position: relative;
+}
+
+.title-bar__toggle-btn .chat-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
+.title-bar__toggle-btn--active,
+.title-bar__toggle-btn--active:hover {
+  color: var(--accent-ink);
+}
+
+/* Open behind another tab: bright ink, not orange, since orange means on screen. */
+.title-bar__toggle-btn--behind {
+  color: var(--text);
+}
+
+.title-bar__collapse-icon {
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.title-bar__collapse-icon--flipped {
+  transform: rotate(180deg);
+}
+
+
+
+/* Unread-chat counter chip on the title-bar Chat button. Circular for a single
+   digit; min-width + r-1 lets it grow into a rounded pill for 2-3 digits
+   instead of squashing a circle (r-1/r-2 + 50% stay reserved for controls/
+   floats/dots per the design system: this is the one numeric exception).
+   --fs-0 (numerals only), since a larger size would overflow a chip this compact. */
+.chat-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Even, so centring it in an even box (the 32px tab) lands on a whole pixel instead of snapping the digit 1px high. */
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: var(--r-1);
+  background: var(--orange);
+  color: var(--on-accent);
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  line-height: 1;
+}
+
+.winctl {
+  -webkit-app-region: no-drag;
+  display: flex;
+  gap: var(--s-1);
+  margin-inline-start: var(--s-2);
+}
+
+.winctl__btn--close:hover {
+  background: var(--red);
+  color: var(--badge-fg);
+}
+

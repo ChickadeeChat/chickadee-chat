@@ -1,0 +1,213 @@
+/* ── Cursor-anchored context menu ─────────────────────────── */
+.ctx-menu {
+  position: fixed;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--inset);
+  gap: var(--s-0);
+}
+
+.ctx-menu--compact {
+  min-width: 0;
+}
+
+.ctx-menu .menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
+.ctx-menu .menu-item__shortcut {
+  margin-left: auto;
+  color: var(--fade);
+  font-size: var(--fs-0);
+  font-weight: var(--fw-1);
+  letter-spacing: 0;
+}
+
+.ctx-menu .menu-item:hover .menu-item__shortcut {
+  color: var(--dim);
+}
+
+
+/* The tile's volume control, fully open: a menu row has the room a tile corner
+   lacks, so there is nothing to collapse or reveal. */
+.ctx-menu__volume .tile__volume {
+  max-width: none;
+  opacity: 1;
+  background: transparent;
+  border: none;
+}
+
+/* Scrolls itself rather than delegating to a .modal-panel__body: this panel has
+   no head/body split, and expanding Advanced Connection Settings outgrows the
+   80vh cap, which silently put the submit button past the panel's bottom edge. */
+.modal-panel--welcome {
+  position: relative;
+  max-width: 380px;
+  gap: 0;
+}
+
+.welcome__scroll {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--s-6);
+  overflow-y: auto;
+}
+
+.welcome__close {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+}
+
+.welcome__logo {
+  margin-bottom: var(--s-3);
+}
+
+.welcome__title {
+  font-size: var(--fs-4);
+  font-weight: var(--fw-2);
+}
+
+.welcome__sub {
+  font-size: var(--fs-2);
+  color: var(--dim);
+  margin: var(--s-2) 0 var(--s-4);
+}
+
+.welcome__input {
+  width: 100%;
+  text-align: center;
+  margin-bottom: var(--s-4);
+}
+
+.welcome__seg {
+  width: 100%;
+  margin-bottom: var(--s-4);
+}
+
+.welcome__seg>.seg-btn {
+  flex: 1;
+  text-align: center;
+}
+
+.welcome__field {
+  width: 100%;
+  margin-bottom: var(--s-5);
+}
+
+.welcome__field>.field-label {
+  text-align: left;
+}
+
+.welcome__actions {
+  display: flex;
+  gap: var(--s-2);
+  width: 100%;
+}
+
+.welcome__back {
+  flex: 1;
+}
+
+.welcome__submit {
+  flex: 2;
+}
+
+/* ── Screen-share picker: uses the shared .modal-panel shell ── */
+.srcpicker__audio {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-2);
+  color: var(--text-sub);
+}
+
+.srcpicker__audio input {
+  width: 16px;
+  height: 16px;
+}
+
+.srcgroup__title {
+  margin-bottom: var(--s-2);
+}
+
+.srcgroup__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--s-3);
+}
+
+.srccard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-2);
+  background: var(--bg);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  text-align: left;
+  color: var(--text);
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+.srccard:hover {
+  border-color: var(--orange);
+}
+
+.srccard__thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--media);
+  border-radius: var(--r-1);
+}
+
+.srccard__name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.srccard__icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* ── Error boundary fallback ──────────────────────────────── */
+.crash {
+  max-width: 560px;
+  margin: var(--s-6) auto;
+  padding: var(--s-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  align-items: flex-start;
+}
+
+.crash__title {
+  font-size: var(--fs-4);
+  font-weight: var(--fw-2);
+}
+
+.crash__message {
+  width: 100%;
+  padding: var(--s-3);
+  background: var(--card);
+  border: 1px solid var(--red);
+  border-radius: var(--r-1);
+  color: var(--red);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--fs-2);
+}
+

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -20,7 +20,7 @@ import { DOCK_MODAL, DOCK_ROOM_MODAL, DOCK_WIDE_MODAL } from './overlays';
 
 const read = (name: string): string => readFileSync(join(__dirname, '..', name), 'utf8');
 const theme = read('theme.css');
-const styles = read('styles.css');
+const styles = readdirSync(join(__dirname, '..', 'styles')).map((f) => read(join('styles', f))).join('\n');
 
 const escape = (text: string): string => text.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
 

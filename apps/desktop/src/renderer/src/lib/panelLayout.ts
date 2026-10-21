@@ -232,7 +232,7 @@ function drag(patch: Draft, commit: boolean): void {
 /** Follows the layout's inputs and publishes it until the returned stop. */
 export function startPanelLayout(): () => void {
   const root = document.documentElement.style;
-  // styles.css clamps against the same numbers a divider drag does, not a copy of them.
+  // styles/*.css clamp against the same numbers a divider drag does, not a copy of them.
   root.setProperty('--panel-max-width', String(PANEL_MAX_WIDTH));
   publishSidebarWidth();
   publishRoomFloor();

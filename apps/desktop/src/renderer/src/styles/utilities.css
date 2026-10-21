@@ -1,0 +1,40 @@
+/* ════════════ ⑥ UTILITIES / TRUMPS ════════════ */
+
+.error {
+  color: var(--red);
+  font-size: var(--fs-2);
+}
+
+.hint {
+  color: var(--dim);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+}
+
+/* The key control on a Positions row (KeybindRow, via TriggerBinding).
+
+   Only the width is residual: a row carries a number, this, and the clip name in
+   half a settings panel, so the 84px `.rebind` sized for a full-width row would
+   squeeze the name. The key itself is short: accelerators are `F1`-shaped, and
+   the button grows past this whenever a long combo needs it. */
+.soundboard-manager__keybind {
+  flex-shrink: 0;
+}
+
+.soundboard-manager__keybind .rebind {
+  min-width: 60px;
+}
+
+/* A BOUND key keeps the accent ink the old read-only badge had, so a bound row
+   is still findable at a glance down a list of 25; an unbound one stays plain,
+   so a column of "Unbound" doesn't shout. KeybindRow renders its clear button
+   only when a key is set, which is what `:has()` reads here: structural, but
+   the alternative is a bound/unbound modifier prop on a primitive whose every
+   other caller is a full-width row that doesn't need one. */
+.soundboard-manager__keybind:has(.unbind-btn) .rebind {
+  color: var(--accent-ink);
+}
+
+.soundboard-manager__keybind .rebind:disabled {
+  color: var(--dim);
+}

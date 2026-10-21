@@ -1,0 +1,368 @@
+/* ── Control bar ──────────────────────────────────────────── */
+/* One bar: the grid's `bar` area spans sidebar + stage, below or (.app--bar-top) above
+   them, so it is 64px = 48px controls + 2x8. ChevronMenu's snapToControlBar measures its
+   rect, so popovers sit 8px off whichever side the bar is on. Profile at the sidebar end,
+   controls at the far end. Every control is an icon square; inline-size containment
+   keeps its buttons from widening the dock's auto track. */
+.control-bar {
+  grid-area: bar;
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  height: 64px;
+  padding: var(--inset);
+}
+
+/* One flat row with one gap: the audio and stage groups are only markup, so every
+   button sits the same 4px from the next. */
+.control-bar__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-inline-start: auto;
+}
+
+.control-bar__stage,
+.control-bar__audio {
+  display: contents;
+}
+
+/* Sidebar on the right: rtl mirrors the bar's rows, margins and split buttons (chevron on
+   the main button's left); it must out-specify the shell's `.app-body > *` ltr reset. */
+.app--sidebar-right .control-bar {
+  direction: rtl;
+}
+
+/* Fill screen: the bar is the stage's hover-revealed pill (profile hidden), pinned
+   while a popover is open since the popover's backdrop takes the hover. It sizes to
+   its content, which inline-size containment would collapse. */
+.app--fillscreen .control-bar {
+  grid-area: main;
+  align-self: end;
+  justify-self: center;
+  z-index: 2;
+  margin-bottom: var(--s-2);
+  container-type: normal;
+}
+
+.app--fillscreen .control-bar__profile {
+  display: none;
+}
+
+.app--fillscreen .control-bar__controls {
+  margin-inline: 0;
+}
+
+.control-bar--overlay {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-body:has(.screen:hover, .control-bar--overlay:hover) .control-bar--overlay,
+.control-bar--overlay.control-bar--pinned {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The rail in the dock or outside a room: the bar stacks under it, the profile as the
+   avatar alone. In a room the bar still spans the stage, so the name stays. */
+:is(.app--compact, .app--lobby).app--rail .control-bar__meta {
+  display: none;
+}
+
+:is(.app--compact, .app--lobby).app--rail .control-bar__profile-btn {
+  padding: 0;
+}
+
+:is(.app--compact, .app--lobby).app--rail .control-bar {
+  flex-direction: column;
+  height: auto;
+  gap: var(--s-1);
+}
+
+:is(.app--compact, .app--lobby).app--rail .control-bar__profile {
+  flex: none;
+  min-width: 0;
+  container-type: normal;
+}
+
+:is(.app--compact, .app--lobby).app--rail .control-bar__controls {
+  flex-direction: column;
+  gap: var(--s-1);
+  margin-inline: 0;
+}
+
+.ctrl-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--s-1);
+  height: var(--h-3);
+  width: var(--h-3);
+  flex: none;
+  /* Nested inside the 14px card with 8px inset padding: 14 - 8 = 6px concentric curve */
+  border-radius: var(--r-1);
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  transition-property: background, color, border-color, transform, opacity;
+  transition-duration: var(--dur-1);
+  transition-timing-function: var(--ease);
+}
+
+/* Over the global focus rule */
+.ctrl-btn:focus-visible {
+  border-radius: var(--r-1);
+}
+
+.ctrl-btn__icon--speaking {
+  color: var(--green);
+}
+
+.ctrl-btn:hover:not(:disabled) {
+  background: var(--veil-1);
+  color: var(--text-sub);
+}
+
+.ctrl-btn:active:not(:disabled) {
+  transform: scale(var(--press-icon));
+}
+
+.ctrl-btn:active:not(:disabled, .ctrl-btn--muted, .ctrl-btn--live) {
+  background: var(--veil-2);
+}
+
+.ctrl-btn:disabled {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+/* Accent reads as enabled and solid red is an armed confirm, so muted is the danger veil. */
+.ctrl-btn--muted {
+  background: var(--mute-bg);
+  color: var(--red);
+}
+
+.ctrl-btn--muted:hover:not(:disabled) {
+  background: var(--danger-bg-hover);
+  color: var(--red);
+}
+
+.ctrl-btn--leave:hover:not(:disabled) {
+  background: var(--danger-bg-hover);
+  color: var(--red);
+}
+
+.ctrl-btn--live {
+  background: var(--orange);
+  color: var(--on-accent);
+}
+
+.ctrl-btn--live:hover:not(:disabled) {
+  background: var(--orange);
+  color: var(--on-accent);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.ctrl-btn--fade {
+  color: var(--fade);
+}
+
+/* Main button + its chevron read (and lift) as ONE grouped control: no gap,
+   shared outer rounding, the chevron's 1px --card seam as the divider. */
+.ctrl-group {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+}
+
+.ctrl-group>.ctrl-btn {
+  width: 32px;
+  border-start-start-radius: var(--r-1);
+  border-end-start-radius: var(--r-1);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  border-inline-end: none;
+}
+
+.ctrl-group>.ctrl-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ctrl-btn--chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: 16px;
+  flex-shrink: 0;
+  border-radius: 0;
+  border-start-end-radius: var(--r-1);
+  border-end-end-radius: var(--r-1);
+  border: none;
+  /* Explicitly draw the dividing line on the chevron's left edge: the deck's
+     own chrome color, so it reads as a gap. */
+  border-inline-start: 1px solid var(--card);
+  background: transparent;
+  color: var(--dim);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+.ctrl-btn--chevron svg {
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.ctrl-btn--chevron[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.ctrl-btn--chevron:hover {
+  background: var(--veil-1);
+  color: var(--text-sub);
+}
+
+/* An open menu reads as pressed. */
+.ctrl-btn--chevron[aria-expanded='true'] {
+  background: var(--veil-2);
+  color: var(--text-sub);
+}
+
+/* Buttons rest transparent, so hovering either half of a split shows the whole split
+   rather than a square-ended half. */
+.ctrl-group:hover>:is(.ctrl-btn, .ctrl-btn--chevron):not(:hover, .ctrl-btn--muted, .ctrl-btn--live, [aria-expanded='true'], .ctrl-btn--muted + *) {
+  background: var(--veil-1);
+}
+
+/* Its open menu drops the red, so the lone neutral chevron marks which menu is up. */
+.ctrl-btn--muted+.ctrl-btn--chevron:not([aria-expanded='true']) {
+  background: var(--mute-bg);
+  color: var(--red);
+}
+
+.ctrl-btn--muted+.ctrl-btn--chevron:not([aria-expanded='true']):hover {
+  background: var(--danger-bg-hover);
+}
+
+.ctrl-btn--chevron:active {
+  background: var(--veil-2);
+  transform: scale(var(--press-icon));
+}
+
+/* Its own shape over the global focus rule's --r-1. */
+.ctrl-btn--chevron:focus-visible {
+  border-radius: 0;
+  border-start-end-radius: var(--r-2);
+  border-end-end-radius: var(--r-2);
+}
+
+/* ── Audio device menu ────────────────────────────────────── */
+.audio-menu {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  padding: var(--inset);
+}
+
+.audio-menu__select {
+  width: 100%;
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-1);
+  background: var(--veil-1);
+  color: var(--text);
+  font-size: var(--fs-1);
+}
+
+
+
+.audio-menu__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.audio-menu__value-label {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-menu__head > .label {
+  margin-bottom: 0;
+}
+
+
+
+.audio-menu__toggle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--text-sub);
+  cursor: pointer;
+  padding: var(--s-1) 0;
+}
+
+.audio-menu__toggle-row input[type='checkbox'] {
+  accent-color: var(--orange);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ── Custom select ────────────────────────────────────────── */
+.custom-select {
+  position: relative;
+}
+
+.custom-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: var(--h-1);
+  padding: 0 var(--s-2) 1px;
+  border-radius: var(--r-1);
+  border: none;
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--fs-1);
+  text-align: left;
+  transition: background var(--dur-1) var(--ease);
+  cursor: pointer;
+}
+
+.custom-select__trigger:hover {
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
+}
+
+.custom-select__trigger-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select__menu {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  /* --menu-room: what the side it opened toward can hold (CustomSelect). */
+  max-height: min(200px, var(--menu-room, 200px));
+}
+
+.custom-select__list {
+  max-height: inherit;
+  overflow-y: auto;
+  padding: var(--inset);
+  list-style: none;
+  margin: 0;
+}
+
+

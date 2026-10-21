@@ -1,0 +1,553 @@
+/* ════════════ ④ OBJECTS: Ultra-Lean primitives ════════════ */
+
+/* ── Button primitive (.btn) ─────────────────────────────────
+ */
+.btn {
+  -webkit-app-region: no-drag;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-1);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition-property: background, color, border-color, transform, opacity;
+  transition-duration: var(--dur-1);
+  transition-timing-function: var(--ease);
+}
+
+.btn:hover:not(:disabled) {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.btn:active:not(:disabled) {
+  background-image: linear-gradient(var(--veil-2), var(--veil-2));
+  transform: scale(var(--press-label));
+}
+
+.btn:disabled {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+
+.btn--primary {
+  background: var(--orange);
+  color: var(--on-accent);
+  font-weight: var(--fw-2);
+}
+
+
+.btn--secondary {
+  background: var(--recess);
+  color: var(--text-sub);
+}
+
+.btn--secondary:hover:not(:disabled),
+.btn--ghost:hover:not(:disabled) {
+  color: var(--text);
+}
+
+
+.btn--ghost {
+  color: var(--dim);
+}
+
+
+.btn--danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--badge-fg);
+  font-weight: var(--fw-2);
+}
+
+
+.btn--block {
+  width: 100%;
+}
+
+.btn--compact {
+  border-radius: var(--r-1);
+  padding: var(--s-2) var(--s-5);
+}
+
+/* Sits on .btn--secondary .btn--compact on a --card surface, so it steps up the ladder to stand off it;
+   after them so its padding and fills win. */
+.btn--soft {
+  flex-shrink: 0;
+  gap: var(--s-2);
+  height: var(--h-2);
+  padding: 0 var(--s-4);
+  background: var(--float);
+}
+
+/* ── Menu surface primitive ──────────────────────────────────
+ */
+.menu-surface {
+  --edge-bg: var(--float);
+  --recess: var(--card);
+  background: var(--float);
+  border-radius: var(--r-2);
+  animation: popIn var(--dur-1) var(--ease);
+}
+
+/* ── Card surface primitives ─────────────────────────────────
+   .bento-tile: the shell's tiles on the --bg canvas. .dialog-surface: a modal card (the one shadow).
+   .overlay-card: a floating shell card, the top of the ladder. */
+.bento-tile {
+  background: var(--card);
+  border-radius: var(--r-2);
+}
+
+.dialog-surface {
+  --edge-bg: var(--card);
+  --recess: var(--panel);
+  background: var(--card);
+  border-radius: var(--r-2);
+  box-shadow: var(--sh-2);
+  animation: modalIn var(--dur-2) var(--ease);
+}
+
+.overlay-card {
+  background: var(--float);
+  border-radius: var(--r-2);
+}
+
+/* ── List row primitive (.list-row) ─────────────────────────── */
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 40px;
+  /* Left 8 + 8 margin centres the 32px icon on x = 32, the rail's centre line; right
+     12 + 8 centres the 24px count and cog on the line 32px in from the right. */
+  padding: 0 var(--s-3) 0 var(--s-2);
+  text-align: left;
+  /* Radius role: list rows are CONTROLS, small radius, like every button. */
+  border-radius: var(--r-1);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.list-row:hover {
+  background: var(--veil-1);
+}
+
+/* ── Menu item primitive (.menu-item) ──────────────────────── */
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: var(--h-2);
+  padding: 0 var(--s-2) 1px;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text-sub);
+  border-radius: var(--r-1);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  text-align: left;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.menu-item:hover {
+  background: var(--veil-1);
+  color: var(--text);
+}
+
+.menu-item--active {
+  background: var(--active-bg);
+  color: var(--active-text);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+}
+
+.menu-item--danger {
+  color: var(--red);
+}
+
+.menu-item--danger:hover {
+  background: var(--mute-bg);
+  color: var(--red);
+}
+
+.menu-item--muted svg {
+  color: var(--red);
+}
+
+.menu-item__switch {
+  margin-left: auto;
+}
+
+.menu-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: var(--s-0) 0;
+  width: 100%;
+}
+
+.menu-label,
+.status-editor__label,
+.mic-meter__label,
+.soundboard-positions__label {
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--dim);
+}
+
+.menu-label {
+  padding: var(--s-1) var(--s-2) 0;
+  user-select: none;
+}
+
+.emoji-cell {
+  background: transparent;
+  border: none;
+  border-radius: var(--r-1);
+  cursor: pointer;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  transition: background var(--dur-1) var(--ease);
+  user-select: none;
+}
+
+.emoji-cell:hover {
+  background: var(--veil-1);
+}
+
+.emoji-cell--selected {
+  background: var(--veil-2);
+  box-shadow: inset 0 0 0 1.5px var(--orange);
+}
+
+.emoji-cell__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-3);
+  line-height: 1;
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.emoji-cell:hover .emoji-cell__glyph {
+  transform: scale(1.25);
+}
+
+.emoji-cell:active .emoji-cell__glyph {
+  transform: scale(var(--press-icon));
+}
+
+/* ── Avatar primitive ────────────────────────────────────────
+ */
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-2);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-2);
+  /* Near-black initials on the vivid identity fills: poster "label sticker"
+     look; --badge-fg stays reserved for ink on red fills. */
+  color: var(--on-accent);
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+.avatar--sm {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-1);
+  font-size: var(--fs-1);
+}
+
+.avatar--md {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-1);
+  font-size: var(--fs-2);
+}
+
+.avatar--lg {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--r-2);
+  font-size: var(--fs-4);
+}
+
+/* ── Icon button primitive (.icon-btn) ───────────────────────
+   :where(:not(:disabled)) keeps the hover/press at two classes: above a component's resting
+   color, below its own :hover ink. */
+.icon-btn {
+  color: var(--dim);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-1);
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+  cursor: pointer;
+}
+
+.icon-btn:hover:where(:not(:disabled)) {
+  background: var(--veil-1);
+  color: var(--text);
+}
+
+.icon-btn:active:where(:not(:disabled)) {
+  background: var(--veil-2);
+  transform: scale(var(--press-icon));
+}
+
+.icon-btn:disabled {
+  opacity: var(--disabled);
+  cursor: default;
+}
+
+.icon-btn--20 {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-btn--32 {
+  width: 32px;
+  height: 32px;
+}
+
+.icon-btn--danger:hover {
+  background: var(--danger-bg) !important;
+  color: var(--red) !important;
+}
+
+/* ── Media button primitive (.media-btn): over video and photos ─ */
+.media-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-1);
+  background: var(--scrim-media);
+  color: var(--on-media);
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+.media-btn:hover {
+  background: var(--scrim-media-2);
+}
+
+.media-btn:active {
+  transform: scale(var(--press-icon));
+}
+
+/* ── Input primitive (.input) ──────────────────────────────── */
+.input,
+.welcome__input {
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  color: var(--text);
+  font-size: var(--fs-2);
+  padding: var(--s-2) var(--s-3);
+}
+
+.field input {
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  color: var(--text);
+  font-size: var(--fs-1);
+  padding: var(--s-1) var(--s-2);
+}
+
+.input:focus,
+.welcome__input:focus,
+.field input:focus {
+  border-color: var(--field-focus);
+  outline: none;
+}
+
+/* ── Search field primitive (icon + input + clear-X) ───────── */
+.search-field__wrap {
+  position: relative;
+}
+
+.search-field__icon {
+  position: absolute;
+  left: var(--s-2);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dim);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.search-field__input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-1);
+  padding: var(--s-1) var(--s-6);
+  transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+
+.search-field__input::placeholder {
+  color: var(--dim);
+  opacity: 0.5;
+}
+
+.search-field__input:focus {
+  border-color: var(--field-focus);
+  outline: none;
+}
+
+.search-field__clear {
+  position: absolute;
+  right: var(--s-2);
+  inset-block: 0;
+  margin-block: auto;
+}
+
+/* ── Label primitive (.label) ──────────────────────────────── */
+.label {
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text-sub);
+  margin-bottom: var(--s-2);
+}
+
+.dialog-title {
+  font-size: var(--fs-3);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.card-title {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.section-label {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--dim);
+}
+
+/* ── Keycap primitive (.kbd) ───────────────────────────────── */
+.kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--r-1);
+  background: var(--recess);
+  color: var(--text);
+  font-size: var(--fs-0);
+  font-weight: var(--fw-2);
+  white-space: nowrap;
+}
+
+/* ── Backdrop primitive (.backdrop) ────────────────────────── */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  -webkit-app-region: no-drag;
+}
+
+/* Opacity-only dim, no backdrop-filter: a full-window blur re-rasterizes
+   the entire app (including live video) for as long as a modal is open.
+   --scrim is tuned slightly stronger to carry the focus on its own. */
+.backdrop--scrim {
+  /* Stops at the title bar instead of covering it: draggable regions compose in
+     DOM order, so a full-viewport `no-drag` mounted after TitleBar subtracts the
+     bar's `drag` rect whatever its z-index. */
+  top: 44px;
+  background: var(--scrim);
+  display: grid;
+  place-items: center;
+  padding: var(--s-6);
+}
+
+/* Z-index modifiers: replace inline `style={{ zIndex: 'var(--z-*)' }}` on backdrops. */
+.backdrop--dropdown {
+  z-index: var(--z-dropdown);
+}
+
+.backdrop--modal {
+  z-index: var(--z-modal);
+}
+
+.backdrop--nested {
+  z-index: var(--z-nested);
+}
+
+/* ── Resize handle primitive (.resize-handle) ──────────────── */
+/* Shared drag-to-resize edge: a wide invisible hit area with a 4px pill `::after`
+   that grows in on hover (grey) and turns orange while dragging. Residuals set
+   the edge (left/right), centre the pill in their gutter, and any `no-drag`
+   override. */
+.resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+  z-index: 5;
+  background: transparent;
+}
+
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--fade);
+  opacity: 0;
+  transform: scaleY(0.85);
+  transition: opacity var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+/* The delay applies only on the way in, so a cursor crossing gutters does not flicker them. */
+.resize-handle:hover::after,
+.resize-handle:active::after {
+  opacity: 1;
+  transform: none;
+  transition-delay: 80ms;
+}
+
+.resize-handle:active::after {
+  background: var(--accent-ink);
+}
+
+

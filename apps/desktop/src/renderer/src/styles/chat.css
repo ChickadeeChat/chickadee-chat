@@ -1,0 +1,1163 @@
+/* ── Chat message ─────────────────────────────────────────── */
+.chat-msg {
+  position: relative;
+  border-radius: var(--r-1);
+}
+
+/* Separation is carried by the message that STARTS a group, never as a bottom
+   margin on every row: a bottom margin would space a group's own follow-ups
+   exactly like it spaces two different senders, which is the one distinction
+   this layout exists to make. The `+` also excludes the first row, which needs
+   no leading gap. */
+.chat-msg-wrap + .chat-msg-wrap > .chat-msg:not(.chat-msg--follow) {
+  margin-top: var(--s-3);
+}
+
+/* A day separator already supplies the gap above the message it introduces. */
+.chat-day-sep + .chat-msg {
+  margin-top: 0;
+}
+
+/* A follow-up in a sender's run: no header, tucked under the avatar column.
+   Collapsing the repeated name/time chrome, not dropping avatars, is what
+   makes this read lighter than a per-message-header layout. */
+.chat-msg--follow {
+  margin-top: 1px;
+  padding-left: var(--chat-indent);
+}
+
+/* Live arrivals only. Restored history must not animate: a room switch would
+   otherwise fire one entrance animation per message, all at once. */
+.chat-msg--fresh {
+  animation: popIn var(--dur-1) var(--ease);
+}
+
+/* One-shot attention flash after jumping to a replied-to message. Opacity only,
+   and deliberately not gated under .app--unfocused (that freeze is for infinite
+   animations): same reasoning as the presence arrive pulse. */
+.chat-msg--flash::after {
+  content: '';
+  position: absolute;
+  /* Out to where a whisper card's edge sits, 8px in from the panel. */
+  inset: calc(-1 * var(--chat-card-pad));
+  border-radius: var(--r-1);
+  /* Neutral, so a jump never reads as a whisper (orange) and shows on a whisper card too. */
+  background: var(--veil-2);
+  pointer-events: none;
+  /* forwards: ended without it, the overlay snapped back to full before React dropped the class. */
+  animation: arrivePulse var(--dur-3) var(--ease) forwards;
+}
+
+/* A whisper card already carries that padding, so its flash fills the card exactly. */
+.chat-msg--whisper.chat-msg--flash::after {
+  inset: 0;
+}
+
+.chat-msg__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: 2px;
+}
+
+.chat-msg__avatar {
+  /* Structural override on the .avatar--sm primitive so it tracks --chat-font-scale.
+     The initial has to scale with the box, or a large font scale leaves a tiny
+     letter floating in a big square. */
+  width: calc(24px * var(--chat-font-scale));
+  height: calc(24px * var(--chat-font-scale));
+  font-size: calc(var(--fs-1) * var(--chat-font-scale));
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.chat-msg__name {
+  color: var(--person-ink);
+  font-size: var(--chat-text);
+  font-weight: var(--fw-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-msg__head .role-star {
+  /* Tighten spacing from the name so it stays tucked closer than the 8px head gap. */
+  margin-left: calc(var(--s-1) - var(--s-2));
+}
+
+.chat-msg__head .role-star svg {
+  width: calc(11px * var(--chat-font-scale));
+  height: calc(11px * var(--chat-font-scale));
+}
+
+.chat-msg__time {
+  font-variant-numeric: tabular-nums;
+  font-size: calc(11px * var(--chat-font-scale));
+  flex-shrink: 0;
+}
+
+/* The name's run of text shares one baseline; the avatar and crown stay centred. */
+.chat-msg__name,
+.chat-msg__whisper-tag,
+.chat-msg__time {
+  align-self: baseline;
+}
+
+/* As tall as the avatar: a baseline group sits at the line's top, so a shorter
+   name would ride above the avatar's centre. */
+.chat-msg__avatar ~ .chat-msg__name {
+  line-height: calc(24px * var(--chat-font-scale));
+}
+
+/* Header metadata, a step quieter than --dim (about 4:1 on the panel, not 6:1). */
+.chat-msg__time,
+.chat-msg__whisper-tag,
+.chat-reply,
+.chat-strip {
+  color: color-mix(in srgb, var(--dim) 50%, var(--fade));
+}
+
+.chat-msg__body {
+  padding-left: var(--chat-indent);
+}
+
+.chat-msg--follow .chat-msg__body {
+  padding-left: 0;
+}
+
+.chat-msg__text {
+  font-size: var(--chat-text);
+  color: var(--text-sub);
+  line-height: var(--lh-2);
+  word-break: break-word;
+  white-space: pre-wrap;
+  /* THE selection override. theme.css sets `user-select: none` on body for the
+     whole app; chat message text is the one reading surface that has to be
+     copyable. Scoped to the text leaf, not the panel, so dragging inside a
+     message can't rubber-band the composer chrome or the hover toolbar. This
+     also makes theme.css's already-branded ::selection reachable for the first
+     time. */
+  user-select: text;
+  cursor: text;
+}
+
+.chat-msg__text--jumbo {
+  font-size: calc(30px * var(--chat-font-scale));
+  line-height: 1.2;
+}
+
+.chat-msg__text--me {
+  font-style: italic;
+}
+
+.chat-link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.chat-link:hover {
+  opacity: 0.75;
+}
+
+/* `--who` is the person's raw accent, set inline; one nobody resolves to stays the app's accent. */
+.chat-msg__name,
+.chat-mention,
+.chat-reply__name,
+.chat-composer__reply-name,
+.whisper-to__name,
+.whisper-name,
+.whisper-tile__name,
+.chat-msg__whisper-to b,
+.mention-menu__name,
+.mention-menu__owner--person,
+.profile-card__name {
+  --person-ink: oklch(from var(--who, var(--accent-ink)) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
+}
+
+.chat-mention {
+  color: var(--person-ink);
+  font-weight: var(--fw-2);
+  border-radius: var(--r-1);
+  padding: 0 2px;
+}
+
+.chat-mention--self {
+  background: color-mix(in srgb, var(--who, var(--orange)) 20%, transparent);
+}
+
+.chat-code {
+  background: var(--veil-1);
+  border-radius: var(--r-1);
+  padding: 0 var(--s-1);
+  font-size: 0.92em;
+}
+
+.chat-msg__hl {
+  background: var(--orange);
+  color: var(--on-accent);
+  border-radius: var(--r-1);
+  padding: 0 1px;
+}
+
+/* Hover toolbar. CSS-only visibility: a `hoveredId` in React state would
+   re-render the whole list on every pointer move across rows. */
+.chat-msg__actions {
+  position: absolute;
+  top: 0;
+  right: calc(var(--s-1) - var(--chat-inset));
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--float);
+  border-radius: var(--r-1);
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.chat-msg:hover .chat-msg__actions,
+.chat-msg:focus-within .chat-msg__actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ── Day separator ────────────────────────────────────────── */
+.chat-day-sep {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 var(--s-2);
+  user-select: none;
+}
+
+.chat-day-sep::before,
+.chat-day-sep::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.chat-day-sep__label {
+  font-size: calc(var(--fs-1) * var(--chat-font-scale));
+  font-weight: var(--fw-2);
+  color: var(--dim);
+}
+
+/* ── Reply chip ───────────────────────────────────────────── */
+.chat-reply {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: calc(11px * var(--chat-font-scale));
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.chat-reply:hover:not(:disabled) {
+  color: var(--text-sub);
+}
+
+.chat-reply:disabled {
+  cursor: default;
+}
+
+.chat-reply__name {
+  color: var(--person-ink);
+  font-weight: var(--fw-2);
+  flex-shrink: 0;
+}
+
+.chat-reply__excerpt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  user-select: text;
+}
+
+.chat-reply__excerpt--missing {
+  font-style: italic;
+  opacity: 0.7;
+}
+
+/* ── Jump to latest ───────────────────────────────────────── */
+.chat-jump-pill {
+  position: absolute;
+  bottom: calc(var(--s-2) + var(--r-2));
+  inset-inline: 0;
+  margin-inline: auto;
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-3);
+  border: none;
+  border-radius: var(--r-1);
+  background: var(--float);
+  color: var(--text);
+  font-family: inherit;
+  font-size: calc(11px * var(--chat-font-scale));
+  font-weight: var(--fw-2);
+  cursor: pointer;
+  animation: popIn var(--dur-1) var(--ease);
+  /* Above the log's edge fade (2), which is showing whenever this pill is. */
+  z-index: 3;
+}
+
+/* Orange only when it carries unread messages: orange is the app's "new". */
+.chat-jump-pill--new {
+  background: var(--active-bg);
+  color: var(--active-text);
+}
+
+.chat-jump-pill:hover {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+/* ── Mention autocomplete ─────────────────────────────────── */
+/* The @-mention / `/w` / command picker, the reply and the To row dock onto the top
+   of the input bar as one shape with it: in flow, so the log makes room rather than
+   being covered. The reply and To rows are one-line strips; the picker wraps its
+   pills onto at most three lines. A 1px rule between rows and above the bar keeps
+   them apart. */
+.chat-composer__dock {
+  display: flex;
+  flex-direction: column;
+  margin: 0 var(--inset);
+  border-radius: var(--r-1) var(--r-1) 0 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  /* Its rows' highlights stay inside the rounded corners. */
+  overflow: hidden;
+}
+
+.chat-composer__dock + .chat-panel__input-row {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.chat-strip {
+  --edge-bg: var(--panel);
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-2);
+  overflow: hidden;
+  font-size: calc(11px * var(--chat-font-scale));
+}
+
+.chat-strip + .chat-strip,
+.mention-menu + .chat-strip {
+  border-top: 1px solid var(--border);
+}
+
+.chat-strip > svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.chat-strip__label {
+  flex: none;
+}
+
+/* The names' own track, so the icon and label stay put while it scrolls. The 2px
+   in and out make room for the picker's shade without growing the row. */
+.chat-strip__scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  margin-block: -2px;
+}
+
+.chat-strip__track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding-block: 2px;
+  overflow-x: auto;
+}
+
+.mention-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-2);
+  font-size: calc(11px * var(--chat-font-scale));
+}
+
+.mention-menu__chips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+/* A pill; the one Enter would pick gets a soft shade over its fill. */
+.mention-menu__name {
+  flex: none;
+  padding: 2px var(--s-2);
+  border: none;
+  border-radius: var(--r-pill);
+  background-color: var(--card);
+  font: inherit;
+  font-weight: var(--fw-2);
+  color: var(--person-ink);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.mention-menu__name--command {
+  color: var(--text);
+}
+
+.mention-menu__name--resting {
+  opacity: 0.45;
+}
+
+/* A clip pill's optional icon sits before its name. */
+.mention-menu__name svg {
+  flex: none;
+}
+
+.mention-menu__name:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mention-menu__name--active {
+  background-image: linear-gradient(var(--veil-2), var(--veil-2));
+}
+
+.mention-menu__more {
+  flex: none;
+  align-self: center;
+  padding: 2px var(--s-1);
+  color: var(--dim);
+}
+
+.mention-menu__probe {
+  position: absolute;
+  visibility: hidden;
+}
+
+.mention-menu__foot {
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mention-menu__foot b {
+  color: var(--text);
+}
+
+.mention-menu__owner--person {
+  color: var(--person-ink);
+}
+
+/* ── Whispers ─────────────────────────────────────────────── */
+/* A preview in the Room or Space log: a tinted card 8px in from the panel's
+   edges, its negative margin matching its padding so the text stays in column. */
+.chat-msg--whisper {
+  background: color-mix(in srgb, var(--orange) 9%, transparent);
+  border-radius: var(--r-1);
+  margin-left: calc(-1 * var(--chat-card-pad));
+  margin-right: calc(-1 * var(--chat-card-pad));
+  padding: var(--chat-card-pad);
+  cursor: pointer;
+}
+
+/* The shorthand above would drop a follow-up line's avatar indent. */
+.chat-msg--follow.chat-msg--whisper {
+  padding-left: calc(var(--chat-indent) + var(--chat-card-pad));
+}
+
+.chat-msg--whisper .chat-msg__actions {
+  top: var(--s-1);
+  right: var(--s-1);
+}
+
+.chat-msg--whisper .chat-msg__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.chat-msg__whisper-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: calc(11px * var(--chat-font-scale));
+}
+
+/* Sized with their text, so they scale with the chat font size. */
+.chat-msg__whisper-tag svg,
+.chat-reply > svg,
+.chat-img-line > svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.chat-msg__whisper-to {
+  align-self: baseline; /* the tag's baseline comes from its text, not the icon's bottom edge */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-msg__whisper-to b {
+  color: var(--person-ink);
+  font-weight: var(--fw-2);
+}
+
+.chat-msg__undelivered {
+  font-size: calc(11px * var(--chat-font-scale));
+  color: var(--dim);
+}
+
+/* Names give way down to their first letter, each keeping its ✕; then the track scrolls. */
+.whisper-to__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 1 auto;
+  /* The text's floor, its gap and the 10px ✕: left to the browser, a nowrap name's
+     minimum is its whole width, and it would never truncate. */
+  min-width: calc(1.7em + 2px + 10px);
+  color: var(--person-ink);
+  font-weight: var(--fw-2);
+}
+
+.whisper-to__text {
+  /* About one letter and the ellipsis. */
+  min-width: 1.7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whisper-to__name .whisper-pill__x {
+  flex: none;
+}
+
+.whisper-pill__x {
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-1);
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.whisper-pill__x:hover {
+  color: var(--text);
+}
+
+/* The composer's "+" menu. Portaled to the body by ChevronMenu, so sizes use the
+   app scale rather than the chat panel's --chat-font-scale, which is not set there. */
+.plus-menu {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  min-width: 180px;
+  padding: var(--inset);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-0);
+}
+
+.plus-menu__whisper {
+  position: relative;
+}
+
+.plus-menu__chevron {
+  margin-left: auto;
+}
+
+/* Bottom-aligned to its row, so the list grows upward like the menu itself. */
+.plus-menu__sub {
+  position: absolute;
+  left: calc(100% + var(--s-2));
+  bottom: calc(-1 * var(--s-1));
+  min-width: 180px;
+  max-height: 280px;
+}
+
+.plus-menu__list {
+  max-height: inherit;
+  overflow-y: auto;
+  padding: var(--inset);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-0);
+}
+
+.plus-menu__sub--flip {
+  left: auto;
+  right: calc(100% + var(--s-2));
+}
+
+.plus-menu .menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* No hover shade; its wrapper carries the reason, since this button takes no pointer events. */
+.plus-menu__whisper > .menu-item:disabled {
+  pointer-events: none;
+}
+
+.whisper-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-1);
+  /* The sidebar shade: a --border outline alone vanished on the --float menu. */
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.plus-menu__sub [aria-checked='true'] .whisper-check {
+  background: var(--active-bg);
+  color: var(--active-text);
+  box-shadow: none;
+}
+
+/* The Whispers tab with no thread open. */
+.whispers {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-2);
+  overflow-y: auto;
+}
+
+/* The one scroller at the panel's foot: the host's clip rounds its bottom fade to the panel's corners. */
+.chat-panel > .edge-fade--fill {
+  border-radius: 0 0 var(--r-2) var(--r-2);
+}
+
+/* The rest of the list, not 100%: beside the New whisper button that overflowed and lit the bottom fade. */
+.whispers > .chat-panel__empty {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The picker's geometry, so the back arrow holds still between them. */
+.whisper-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: calc(var(--h-2) + 2 * var(--s-2));
+  padding: var(--s-2);
+}
+
+.whisper-head__names,
+.whisper-row__names,
+.whisper-row__last,
+.whisper-tile__name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whisper-head__names {
+  flex: 1;
+  font-weight: var(--fw-1);
+  color: var(--text);
+}
+
+.whisper-stack {
+  display: flex;
+  flex: none;
+}
+
+/* Only an overlapping face needs the ring, as its separator; a lone one showed it as an outline on hover. */
+.whisper-stack .avatar + .avatar {
+  margin-left: calc(-1 * var(--s-2));
+  box-shadow: 0 0 0 2px var(--card);
+}
+
+/* The hover veil stacked over the ring (first shadow paints on top), so it matches the row exactly. */
+.whisper-row:hover .whisper-stack .avatar + .avatar {
+  box-shadow: 0 0 0 2px var(--veil-1), 0 0 0 2px var(--card);
+}
+
+.whisper-row {
+  cursor: pointer;
+}
+
+.whisper-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.whisper-row__names {
+  font-weight: var(--fw-1);
+  color: var(--text);
+}
+
+.whisper-name,
+.whisper-tile__name {
+  color: var(--person-ink);
+}
+
+.whisper-row__last {
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+.whisper-row__rename {
+  padding: var(--s-1) var(--s-2);
+  font-size: var(--fs-1);
+}
+
+.whisper-row__muted {
+  flex: none;
+  color: var(--dim);
+}
+
+.whisper-row__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
+/* Shown on hover like a friend row's actions. */
+.whisper-row__close {
+  flex: none;
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.whisper-row:not(:hover) .whisper-row__close:not(:focus-visible) {
+  width: 0;
+  margin-left: calc(-1 * var(--s-2));
+  overflow: hidden;
+}
+
+.whisper-row:hover .whisper-row__close,
+.whisper-row__close:focus-visible {
+  opacity: 1;
+}
+
+.whisper-picker__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.whisper-label {
+  font-size: calc(var(--fs-1) * var(--chat-font-scale));
+  font-weight: var(--fw-2);
+  color: var(--dim);
+}
+
+.whisper-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(72px, 100%), 1fr));
+  gap: var(--s-1);
+}
+
+.whisper-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-2);
+  border-radius: var(--r-1);
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.whisper-tile:hover:not(:disabled) {
+  background: var(--veil-1);
+}
+
+.whisper-tile:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.whisper-tile--selected {
+  background: var(--veil-1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dim) 30%, var(--border));
+  color: var(--text);
+}
+
+.whisper-tile--selected:hover:not(:disabled) {
+  background: var(--veil-2);
+}
+
+.whisper-tile__check {
+  position: absolute;
+  top: var(--s-1);
+  right: var(--s-1);
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--active-bg);
+  color: var(--active-text);
+}
+
+.whisper-go {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin-bottom: var(--s-3);
+}
+
+.whisper-go__row,
+.transfer-card__head,
+.help-shortcuts > div,
+.avatar-settings-actions,
+.kb-position-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.whisper-back {
+  flex: none;
+  width: var(--h-2);
+  height: var(--h-2);
+}
+
+/* Under the go button, clear of the back arrow. */
+.whisper-go__dock {
+  --edge-bg: var(--card);
+  padding-left: calc(var(--h-2) + 2 * var(--s-2));
+}
+
+.whisper-go__dock--empty {
+  visibility: hidden;
+}
+
+/* One name's line, so the empty dock holds the height it will have. */
+.whisper-go__dock .chat-strip__track {
+  min-height: calc(1lh + 4px);
+}
+
+/* ── Composer ─────────────────────────────────────────────── */
+/* Embedded chat images.
+
+   .chat-img is sized ENTIRELY from --img-ar, so the box is identical while the
+   bytes are still arriving and once they land: that is what makes an image
+   appear without shifting the log, and keeps useChatScroll's stick-to-bottom
+   out of it. Measured across both states plus a broken <img>, at both panel
+   widths, before relying on it. Only those two states get this box; a declined,
+   hidden or unavailable image collapses to .chat-img-line instead. px rather
+   than em on purpose: --chat-font-size scales the text, not the pictures. */
+.chat-img {
+  aspect-ratio: var(--img-ar);
+  max-width: min(100%, 400px);
+  max-height: 320px;
+  width: auto;
+  margin-top: 2px;
+  border-radius: var(--r-2);
+  overflow: hidden;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-img > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  cursor: zoom-in;
+}
+
+.chat-img__note,
+.chat-img__load {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-2);
+  background: none;
+  border: none;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: var(--fs-1);
+  text-align: center;
+}
+
+.chat-img__load {
+  cursor: pointer;
+  border-radius: var(--r-1);
+}
+
+.chat-img__load:hover {
+  background: var(--veil-1);
+  color: var(--text-sub);
+}
+
+/* The one-line stand-in for an image that is not going to be shown: declined,
+   unavailable, or hidden by the download setting. Deliberately text-sized rather
+   than picture-sized, since sparing the reader a screen of placeholder is the
+   entire reason those states exist. */
+.chat-img-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  margin-top: 2px;
+  padding: 2px var(--s-2) 2px var(--s-1);
+  border-radius: var(--r-1);
+  background: none;
+  border: none;
+  color: var(--dim);
+  font-family: inherit;
+  font-size: calc(11px * var(--chat-font-scale));
+  text-align: left;
+}
+
+.chat-img-line--action {
+  cursor: pointer;
+  background: var(--veil-1);
+}
+
+.chat-img-line--action:hover {
+  background: var(--veil-2);
+  color: var(--text-sub);
+}
+
+.chat-img-line__size {
+  color: var(--dim);
+  opacity: 0.7;
+}
+
+/* Staged attachments, above the input row. */
+.chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  padding: 0 var(--inset) var(--s-1);
+}
+
+.chat-attachments__chip {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-1);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.chat-attachments__chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.chat-attachments__chip .icon-btn {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  background: var(--scrim-media-2);
+  color: var(--on-media);
+}
+
+/* Drop target: the whole panel, composer included, since that is where a drag
+   instinctively lands. An overlay rather than a border, so nothing inside the
+   panel shifts while a file is dragged over it. */
+.chat-panel--drop::after {
+  content: '';
+  position: absolute;
+  inset: var(--s-1);
+  border: 1px dashed var(--accent-ink);
+  border-radius: var(--r-2);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.chat-panel__drop-hint {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--s-3);
+  z-index: 3;
+  margin-inline: auto;
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-1);
+  background: var(--float);
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  pointer-events: none;
+}
+
+/* Full-size image view. Not a Modal: see ImageLightbox for why. */
+.lightbox {
+  z-index: var(--z-modal);
+}
+
+.lightbox__frame {
+  position: relative;
+  display: inline-flex;
+  max-width: 92vw;
+  max-height: 92vh;
+}
+
+.lightbox__img {
+  max-width: 92vw;
+  max-height: 92vh;
+  object-fit: contain;
+  border-radius: var(--r-2);
+  display: block;
+}
+
+.lightbox__close {
+  position: absolute;
+  top: var(--s-3);
+  right: var(--s-3);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--scrim-media);
+  color: var(--on-media);
+}
+
+.lightbox__close:hover {
+  background: var(--scrim-media-2);
+  color: var(--on-media);
+}
+
+.lightbox__close:focus-visible {
+  border-radius: 50%;
+}
+
+.chat-composer {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+/* The shape's top (the dock, else the bar) rises into the log by its corner radius,
+   which the log fade's --edge-foot fills, so its rounded corners never show a
+   message. Not while an image attachment sits above it. z-index clears the fade's 2. */
+.chat-composer > .chat-composer__dock:first-child,
+.chat-composer > .chat-panel__input-row:first-child {
+  position: relative;
+  z-index: 3;
+  margin-top: calc(-1 * var(--r-1));
+}
+
+/* The excerpt (basis 0) gives way first, then the label, and only then the name. */
+.chat-composer__reply-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--person-ink);
+  font-weight: var(--fw-2);
+}
+
+.chat-composer__reply-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.emoji-trigger-btn {
+  font-size: 18px;
+  flex-shrink: 0;
+  margin-bottom: calc((var(--chat-text) * 1.4 - 14px) / 2);
+}
+
+.chat-panel__input-row textarea:disabled {
+  cursor: default;
+}
+
+/* ── Reaction Popover ─────────────────────────────────────── */
+.reaction-pop {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  padding: var(--inset);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.reaction-pop__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-1);
+  width: 100%;
+}
+
+.reaction-pop__search-btn {
+  flex-shrink: 0;
+}
+
+.reaction-pop__search-btn--active,
+.reaction-pop__search-btn--active:hover {
+  background: var(--veil-2);
+  color: var(--text);
+}
+
+.reaction-pop__scroll {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.reaction-pop .emoji-cell {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.reaction-pop__empty {
+  text-align: center;
+  padding: var(--s-2) 0;
+  width: 100%;
+}
+

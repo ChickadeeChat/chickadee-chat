@@ -5,7 +5,7 @@
  * same numbers. Sizes the CSS owns (title bar, bar, filmstrip) are named here for
  * the TS arithmetic that needs them, and `shellGeometry.css.test.ts` fails if a
  * CSS literal drifts from its constant. The layout module also publishes some of
- * these as CSS variables, whose literals in styles.css are pre-script fallbacks.
+ * these as CSS variables, whose literals in styles/*.css are pre-script fallbacks.
  */
 
 /**
@@ -69,7 +69,7 @@ export function sidebarCapFor(windowWidth: number): number {
   return Math.max(SIDEBAR_BASE_WIDTH, windowWidth - (NORMAL_MIN_WIDTH - SIDEBAR_BASE_WIDTH));
 }
 
-/** The in-room control bar with `squares` icon squares (the profile is one): squares and gaps inside the bar's two insets (styles.css .control-bar). */
+/** The in-room control bar with `squares` icon squares (the profile is one): squares and gaps inside the bar's two insets (styles/control-bar.css .control-bar). */
 export function barWidthFor(squares: number): number {
   return squares * BAR_BUTTON_SIZE + (squares - 1) * BAR_BUTTON_GAP + 2 * PANEL_GUTTER_PX;
 }

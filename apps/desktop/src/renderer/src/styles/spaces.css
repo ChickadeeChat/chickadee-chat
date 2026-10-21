@@ -1,0 +1,595 @@
+/* ── Space Switcher ───────────────────────────────────────── */
+/* A flex column whose `min-height: 0` IS the dropdown's cap, not a safety net:
+   the panel is content-sized, so this is the only thing that stops it. As a plain
+   block the container's automatic minimum size is its content, which cannot
+   shrink, so in the compact dock, where the panel's own chrome already exceeds
+   the height left over, it pushed the card's foot off the bottom of the window.
+   It is also the floating card, inset at the sides and
+   flush under the title bar, so banner and menu
+   are one card that grows as the menu opens. The clip leaves the context menus
+   alone: they are position: fixed and this box is not their containing block. */
+.sidebar__space-header-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* Many Spaces would otherwise squeeze the room list to nothing. */
+  max-height: 60%;
+  margin: var(--s-2) var(--s-2) 0;
+  border-radius: var(--r-1);
+  overflow: hidden;
+  background: var(--card);
+}
+
+/* Basis 0, not --fill's auto: an auto basis is the whole room list, and flex
+   shrinks by basis, so the open menu would be squeezed to a single tile row. */
+.sidebar__card > .edge-fade--fill {
+  flex-basis: 0;
+}
+
+/* Header at the top of the card: 144px hero when a banner image is set,
+   collapsing to a 40px compact bar when none is set or when hidden. The card's
+   corners clip it. Keep in sync with SIDEBAR_HEADER_HEIGHT_PX in lib/spaceHeader.ts. */
+.sidebar__space-header {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+  height: 144px;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  background: var(--card);
+  position: relative;
+  overflow: hidden;
+  /* A no-op mask makes image and scrim one group, so the card's rounded clip cuts
+     them once; clipped apart, their stacked edge pixels let the bright image through. */
+  mask-image: linear-gradient(#000, #000);
+  transition: height var(--dur-2) var(--ease);
+}
+
+/* Compact typographic strip (40px) used when no banner image is set or when
+   "Hide space banner image" is on. Keep in sync with SIDEBAR_HEADER_MINIMAL_HEIGHT_PX
+   in lib/spaceHeader.ts. */
+.sidebar__space-header--minimal {
+  height: 40px;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.sidebar__space-header--minimal .space-header__name {
+  font-size: var(--fs-3);
+}
+
+.sidebar__space-header-banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease);
+}
+
+.sidebar__space-header-banner-img--loaded {
+  opacity: 1;
+}
+
+/* Title row button at bottom of banner (or filling the minimal bar).
+   Only this row is interactive; clicking it toggles the dropdown menu. */
+.space-header__title-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  /* Inside the 8px card inset: the name at x = 20 with the room icons, the chevron over the ROOMS "+". */
+  padding: 0 0 0 var(--s-3);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  z-index: 3;
+  text-align: left;
+  width: 100%;
+  font-family: inherit;
+}
+
+.sidebar__space-header--minimal .space-header__title-row {
+  position: relative;
+  height: 100%;
+}
+
+/* Dark gradient shadow behind the space name in the title row.
+   Always visible to ground the title and chevron over any banner photo. */
+.sidebar__space-header--banner .space-header__title-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60px;
+  background: linear-gradient(to top, var(--scrim-media-2) 0%, var(--scrim-edge) 60%, transparent 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Deeper dark gradient overlay that fades in on hover of the interactive row
+   (or while open) to give strong visual feedback and interaction affordance. */
+.sidebar__space-header--banner .space-header__title-row::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60px;
+  background: linear-gradient(to top, var(--scrim-legibility) 0%, color-mix(in srgb, var(--scrim-legibility) 50%, transparent) 60%, transparent 100%);
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.sidebar__space-header--banner .space-header__title-row:hover::after,
+.sidebar__space-header--banner.sidebar__space-header--open .space-header__title-row::after {
+  opacity: 1;
+}
+
+.sidebar__space-header--minimal .space-header__title-row::before,
+.sidebar__space-header--minimal .space-header__title-row::after {
+  display: none;
+}
+
+.sidebar__space-header--minimal:hover,
+.sidebar__space-header--minimal.sidebar__space-header--open {
+  background: var(--veil-1);
+}
+
+/* Chevron indicator aligned to the right inside the title row.
+   Always visible in var(--dim); brightens to var(--text) when hovering
+   the interactive row or when open. Rotates 180° when open.
+   The 24px wrap aligns its center exactly with the 24px add-room button below. */
+.space-header__chevron-wrap {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.space-header__chevron {
+  color: var(--dim);
+  flex-shrink: 0;
+  transition: transform var(--dur-2) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.space-header__title-row:hover .space-header__chevron,
+.sidebar__space-header--open .space-header__chevron {
+  color: var(--text);
+}
+
+.sidebar__space-header--open .space-header__chevron {
+  transform: rotate(180deg);
+}
+
+.space-header__name {
+  position: relative;
+  display: block;
+  font-family: var(--font-base);
+  font-weight: var(--fw-3);
+  font-size: var(--fs-5);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  text-align: left;
+  line-height: var(--lh-1);
+  flex: 1;
+}
+
+/* Banner-only override: light text with subtle drop-shadow for legibility over an arbitrary photo. */
+.sidebar__space-header--banner .space-header__name {
+  color: var(--block-fg);
+  text-shadow: 0 1px 3px var(--scrim-legibility);
+}
+
+/* Truncates itself: the parent's ellipsis would be drawn in the name's larger font. */
+.space-header__name--code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-4);
+  color: var(--accent-ink);
+  font-weight: var(--fw-2);
+  letter-spacing: 0.02em;
+}
+
+/* Manage Spaces panel: revealed below the banner inside the same card, in
+   normal flow (pushes ROOMS/USERS down, never overlays them).
+   A single-track CSS Grid row animates 0fr -> 1fr for a smooth height reveal
+   with no JS measuring; `overflow: hidden` + `min-height: 0` on the inner
+   wrapper let that track collapse cleanly to zero. Intermediate values stay
+   linear only because css-grid clamps the flex-factor SUM to 1 (§12.7.1):
+   without that, 0.5fr would resolve to all the space and the reveal would be a
+   step function.
+
+   It is CONTENT-sized: it grows with the tile grid and pushes ROOMS/USERS down,
+   rather than claiming the whole column, and the cap is the shrink chain: this
+   `min-height: 0` plus the container's, which are the only things bounding it.
+   `flex-grow` is inert: a content-sized flex container has no free space. */
+.space-manage-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-2) var(--ease);
+  margin: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  --edge-bg: var(--float);
+}
+
+.space-manage-panel--open {
+  grid-template-rows: 1fr;
+}
+
+/* The ONE scroll container: the grid inside is unbounded, so the action row and
+   footer scroll with it rather than staying pinned. That is the deliberate
+   trade: at COMPACT_MIN_HEIGHT the panel's chrome alone exceeds the height
+   left over, and pinning it would clip Create/Join. */
+.space-manage-panel__inner {
+  min-height: 0;
+  overflow: hidden auto;
+  /* Only the menu: --float behind the banner would show through its rounded corners. */
+  background: var(--float);
+}
+
+.space-manage-panel__card {
+  border: none;
+  border-radius: 0;
+  padding: var(--s-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+/* Action toolbar (Create, Join, Copy Code, Space Settings): a full-bleed row
+   under the banner on the menu's own --float, since a separate band would read as
+   a gap cutting the card in two. The negative margins cancel the card's padding on three
+   sides. */
+.space-manage-panel__actions {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  margin: calc(var(--s-2) * -1) calc(var(--s-2) * -1) 0;
+  border: none;
+  border-radius: 0;
+  padding: 5px var(--s-2);
+  gap: var(--s-2);
+}
+
+.space-manage-panel__actions:only-child {
+  margin-bottom: calc(var(--s-2) * -1);
+}
+
+.space-manage-panel__actions-group {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+
+.space-manage-panel__actions-group:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.space-manage-action-btn {
+  height: var(--h-2);
+  min-width: 0;
+}
+
+.space-manage-action-btn--labeled {
+  flex: 1;
+  padding: 0 var(--s-2);
+  gap: 6px;
+  font-size: var(--fs-2);
+}
+
+.space-manage-action-btn--icon {
+  width: var(--h-2);
+  flex-shrink: 0;
+  padding: 0;
+}
+
+/* Tiles hold a FIXED height and gain WIDTH as the sidebar widens, revealing more
+   of the banner until another column fits: the soundboard grid's shape, and the
+   reason the track is auto-fill rather than a fixed column count.
+
+   The min() floor is what guarantees two columns at the narrowest sidebar,
+   structurally rather than by a literal tuned against other numbers. */
+.space-manage-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(128px, calc(50% - var(--s-2) / 2)), 1fr));
+  gap: var(--s-2);
+  padding: 0;
+}
+
+
+.space-manage-grid-card {
+  position: relative;
+  height: 64px;
+  /* One clip over image and scrim as a group (the no-op mask forces it); border-radius
+     + overflow clips them apart, and their stacked edge pixels let the image through. */
+  clip-path: inset(0 round var(--r-1));
+  mask-image: linear-gradient(#000, #000);
+  background: var(--card);
+  color: var(--text);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: filter var(--dur-1) var(--ease);
+}
+
+.space-manage-grid-card:hover {
+  filter: brightness(1.08);
+}
+
+/* NOT scaled to the tile: painted at the size the sidebar header paints it and
+   then clipped by the card, so a tile shows the same pixels the banner does at
+   the same scale: a crop of it, never a miniature of it. The header renders the
+   864x288 source into its fixed 144px strip, i.e. at exactly 0.5, which is what
+   these two numbers are; a 1:1 `object-fit: none` crop is the same idea at the
+   WRONG scale and reads as 2x zoomed, because the source is authored at 2x
+   density. Keep in sync with BANNER_WIDTH_PX / SIDEBAR_HEADER_HEIGHT_PX in
+   lib/spaceHeader.ts. */
+.space-manage-grid-card__img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 432px;
+  height: 144px;
+  object-fit: cover;
+  display: block;
+}
+
+.space-manage-grid-card__name {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  right: 8px;
+  font-size: var(--fs-3);
+  font-weight: var(--fw-2);
+  line-height: var(--lh-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  /* Lifts the name over the --banner scrim below: a ::after is generated as the
+     LAST child, so without this it would paint on top of the name. */
+  z-index: 1;
+}
+
+.space-manage-grid-card--banner .space-manage-grid-card__name {
+  color: var(--on-media);
+}
+
+/* A scrim, because a text-shadow alone did not carry a 16px name over a bright
+   photo, but as a pseudo-element, so it costs no DOM node and cannot appear on
+   a bannerless tile. */
+.space-manage-grid-card--banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--scrim-media-2) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* "Hide space banner image": a name-only chip, a miniature of the 40px
+   .sidebar__space-header--minimal the same setting produces. Its height is a
+   literal for its OWN reason (nothing left to show but the name): it is not
+   pinned to SIDEBAR_HEADER_MINIMAL_HEIGHT_PX. `top`/`transform` rather than
+   flex centering keeps the name a block box, so it can still ellipsis. */
+.space-manage-grid-card--compact {
+  height: 40px;
+}
+
+.space-manage-grid-card--compact .space-manage-grid-card__name {
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* The no-Space sidebar: a static Spaces list over pinned Create/Join, with no dropdown. */
+.space-home {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  --edge-bg: var(--card);
+}
+
+.space-home .sidebar__section-header {
+  flex-shrink: 0;
+  cursor: default;
+}
+
+.space-home .sidebar__section-header:hover {
+  color: var(--dim);
+}
+
+.space-home__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: 0 var(--s-2);
+  overflow: hidden auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* Full-width 72px tiles; the compact rule is repeated after it so hidden banners keep their 40px chip. */
+.space-home__list .space-manage-grid-card {
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.space-home__list .space-manage-grid-card--compact {
+  height: 40px;
+}
+
+.space-home__empty {
+  flex: 1 1 auto;
+  padding: var(--s-2);
+  color: var(--dim);
+  font-size: var(--fs-2);
+}
+
+.space-home__actions {
+  display: flex;
+  gap: var(--s-2);
+  padding: var(--s-2);
+  flex-shrink: 0;
+}
+
+.space-home__action {
+  flex: 1;
+  height: 40px;
+}
+
+/* ── Mini sidebar ─────────────────────────────────────────── */
+/* The 64px rail (SIDEBAR_MINI_WIDTH, shellGeometry.ts) is the full sidebar's
+   left 64px, whose icons and avatars all centre on x = 32 (spaces.md), so
+   snapping moves nothing sideways: only the footer stacks, and your room's
+   avatar strip is left out. Text is cut; the room badges tuck into the pill's
+   right 12px. A class, never a container query: container-type would make the
+   sidebar the containing block of the room and Space menus it renders. It
+   comes after every sidebar rule because several it overrides tie on
+   specificity. */
+
+/* The header is a 48px square, banner or not, and the whole square is the
+   button; no scrim, which would cover most of it. */
+.sidebar__space-header--mini {
+  height: 48px;
+}
+
+.sidebar__space-header--mini .space-header__title-row {
+  height: 100%;
+}
+
+.sidebar__space-header--mini .space-header__title-row::before,
+.sidebar__space-header--mini .space-header__title-row::after {
+  display: none;
+}
+
+.sidebar--mini .room-row__name,
+.sidebar--mini .room-row__settings,
+.sidebar--mini .room-row__cap,
+.sidebar--mini .room-row__main .room-row__count--empty,
+.sidebar--mini .room-row__main .room-row__off,
+.sidebar--mini .friend-row__action,
+.sidebar--mini .live-row__label {
+  display: none;
+}
+
+/* No right-hand controls in the rail, so the 48px pill centres its 32px icon or avatar with 8 a side. */
+.sidebar--mini .room-row__main,
+.sidebar--mini .friend-row {
+  padding-right: var(--s-2);
+}
+
+.sidebar--mini .room-row__count,
+.sidebar--mini .room-row__lock {
+  position: absolute;
+  right: 0;
+}
+
+.sidebar--mini .room-row__count {
+  bottom: 2px;
+  height: 14px;
+  min-width: 14px;
+  padding: 0 2px;
+  font-size: var(--fs-0);
+  line-height: 1;
+}
+
+.sidebar--mini .room-row__lock {
+  top: 2px;
+}
+
+/* Hidden but still laid out, so a row with a status line keeps its full-view
+   height; clipped, so the hidden text can't scroll the list sideways. */
+.sidebar--mini .friend-row__meta {
+  visibility: hidden;
+  flex: none;
+  width: 0;
+  overflow: hidden;
+}
+
+.sidebar--mini .friend-row:has(.friend-row__name--off) .avatar {
+  opacity: 0.5;
+}
+
+/* One item per card in the rail, on x = 32: the stop icon, or the holder's avatar with play over it. */
+.sidebar--mini .live-row--stop {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar--mini .live-row--watch {
+  position: relative;
+}
+
+/* Over the avatar's centre (8 + 16), outlined in the card's own fill: a stroke
+   painted under the glyph's fill, so the halo follows the hover wash. */
+.sidebar--mini .live-row--watch .live-row__icon {
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  stroke: var(--live-bg);
+  stroke-width: 5;
+  paint-order: stroke;
+}
+
+.settings-slider {
+  width: 96px;
+  flex-shrink: 0;
+  accent-color: var(--orange);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  background: transparent;
+  position: relative;
+  z-index: 1;
+}
+
+.settings-slider:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* The visible track is the container's ::before, so the ticks can sit under it and the thumb. */
+.settings-slider::-webkit-slider-runnable-track {
+  height: 6px;
+}
+
+.settings-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--edge-bg, var(--card));
+  border: 2px solid var(--thumb, var(--orange));
+  cursor: pointer;
+}
+

@@ -1,0 +1,651 @@
+/* ── Soundboard panel ─────────────────────────────────────── */
+/* A side panel, structurally the same as .chat-panel: a floating tile in
+   .panel-region, resizable by the divider on its inner edge, docked on
+   whichever side its setting names. It replaced a control-bar popover, which
+   had nothing to anchor to in compact mode (the stage group is hidden there).
+
+   Shell is a flex column that does NOT scroll: the search field is pinned and
+   only the results scroll beneath it. With overflow on the shell instead, the
+   search input scrolls out of view as soon as the list is long.
+
+   No max-width/max-height: both belonged to the popover (one had to match
+   ChevronMenu's inline width, the other was derived from its control-bar snap
+   offset). A panel is sized by its own width setting and the flex row. */
+.soundboard-panel {
+  position: relative;
+  /* Width and flex come from the shared side-panel rule above. */
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  padding: var(--s-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  /* Deliberately NOT `overflow: hidden`: that clipped the divider hanging in the
+     gutter to half its width. Nothing here needs the clip: the panel's own
+     padding already keeps the scrollable clear of the rounded corners, which is
+     the job it does on .chat-panel__log. */
+  border: none;
+}
+
+/* Scroll-driven edge fades. A fade shows only while there is more content on its
+   side, driven on the compositor (no scroll JS). Base opacity 0 is what a
+   non-overflowing scroller keeps, since its timeline is inactive. The host carries
+   the fades because a scroller's own pseudo-elements scroll away; the timeline is
+   hoisted to it. z-index 2 is above .seg-btn's z-index: 1. */
+/* :where so a host that is itself positioned (menus) keeps its own position. */
+:where(.edge-fade) {
+  position: relative;
+  overflow: hidden;
+  timeline-scope: --edge;
+}
+
+.edge-fade--fill {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.edge-fade::before,
+.edge-fade::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  animation: edgeFade auto linear both;
+  animation-timeline: --edge;
+  --edge-0: 0px;
+  --edge-c: var(--edge-bg, var(--card));
+  /* Eased "scrim" stops: a linear ramp shows a hard line where it meets the content. */
+  --edge-ramp: var(--edge-c) var(--edge-0),
+    color-mix(in srgb, var(--edge-c) 73.8%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.19),
+    color-mix(in srgb, var(--edge-c) 54.1%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.34),
+    color-mix(in srgb, var(--edge-c) 38.2%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.47),
+    color-mix(in srgb, var(--edge-c) 27.8%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.565),
+    color-mix(in srgb, var(--edge-c) 19.4%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.65),
+    color-mix(in srgb, var(--edge-c) 12.6%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.73),
+    color-mix(in srgb, var(--edge-c) 7.5%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.802),
+    color-mix(in srgb, var(--edge-c) 4.2%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.861),
+    color-mix(in srgb, var(--edge-c) 2.1%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.91),
+    transparent calc(var(--edge-0) + var(--edge-w));
+}
+
+.edge-fade::before {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--edge-w);
+  background: linear-gradient(to bottom, var(--edge-ramp));
+  animation-range: 0 var(--edge-w);
+}
+
+.edge-fade::after {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  /* --edge-foot: a solid band under a bar that overlaps the scroller, so its rounded corners show no content. */
+  --edge-0: var(--edge-foot, 0px);
+  height: calc(var(--edge-w) + var(--edge-foot, 0px));
+  background: linear-gradient(to top, var(--edge-ramp));
+  animation-direction: reverse;
+  animation-range: calc(100% - var(--edge-w)) 100%;
+}
+
+.edge-fade--x::before,
+.edge-fade--x::after {
+  --edge-0: 0px;
+  top: 0;
+  bottom: 0;
+  width: var(--edge-w);
+  height: auto;
+}
+
+.edge-fade--x::before {
+  left: 0;
+  right: auto;
+  background: linear-gradient(to right, var(--edge-ramp));
+}
+
+.edge-fade--x::after {
+  right: 0;
+  left: auto;
+  background: linear-gradient(to left, var(--edge-ramp));
+}
+
+.edge-fade__scroll {
+  scroll-timeline: --edge y;
+}
+
+.edge-fade--x .edge-fade__scroll {
+  scroll-timeline: --edge x;
+}
+
+@keyframes edgeFade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Group chips: one per group, each toggling that whole group on or off
+   exactly as the sounds manager's switch does. Sits OUTSIDE
+   .soundboard-panel__scrollable deliberately: the panel root is a column flex
+   with its own gap, so a direct child is pinned above the scroll region for free.
+   Scrolls rather than wraps: groups are capped at 16 and a wrapping row
+   would push the grid down by an amount that changes as groups are added.
+
+   The leading fade, and a chip cut off under it or under the ⋮ button, are what
+   say the row scrolls; drop them and chips past the edge read as absent.
+   It shares the panel's header row (PanelHead), so it renders before the notice. */
+.soundboard-panel__banks-wrap {
+  /* Runs under the ⋮ button and clips where its right corners start rounding,
+     so a chip never shows through them or past the button. */
+  --sb-under: calc(var(--h-2) - var(--r-1) + var(--s-1));
+  flex: 1 1 0;
+  min-width: 0;
+  margin-left: calc(-1 * var(--s-2));
+  margin-right: calc(-1 * var(--sb-under));
+}
+
+/* Ends at the button's leading edge; at the wrap's own end it would sit hidden under the button. */
+.soundboard-panel__banks-wrap::after {
+  right: calc(var(--h-2) - var(--r-1));
+}
+
+.soundboard-panel__banks {
+  display: flex;
+  align-items: center;
+  /* A tile header row: --h-2 controls, --inset (the panel padding) from the panel top, like .chat-tab. */
+  height: var(--h-2);
+  gap: var(--s-1);
+  overflow-x: auto;
+  /* Lets the last chip scroll clear of the button. */
+  padding: 0 var(--sb-under) 0 var(--s-2);
+}
+
+/* Two classes: .seg-btn sits later in the file and would win these back. */
+.seg-btn.soundboard-panel__bank {
+  flex: 0 0 auto;
+  /* Not .seg-btn's inline-flex: text-overflow can't ellipsize a flex container's text. */
+  display: block;
+  line-height: var(--h-2);
+  /* Fills the --h-2 row, taller than .seg-btn's --h-1. */
+  padding: 0 var(--s-2);
+  border: none;
+  background: var(--panel);
+  /* Narrower than it reads: the panel's default 280px leaves ~256px of content,
+     so a wider chip means barely two visible before scrolling starts. */
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+/* Off deliberately gets no red: it is the resting state of most chips at once, and a row of red
+   reads as broken rather than as off.
+   .chat-tab shares this hover. */
+.soundboard-panel__bank:hover {
+  background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex: none;
+}
+
+/* Into the 4px edge gap the bento strip's pop-out button keeps, so the two line up. */
+.panel-head__actions {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  margin-right: calc(var(--s-1) - var(--inset));
+  /* Square and opaque above the soundboard chips, which scroll under it: a chip
+     must not show through the buttons' rounded corners. */
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+}
+
+.panel-head__dots {
+  transition: transform var(--motion-morph-dur) var(--ease);
+}
+
+.panel-head__menu:hover .panel-head__dots {
+  transform: translateX(-3px);
+}
+
+.panel-head__menu:hover .panel-head__dots--b {
+  transform: translateX(3px);
+}
+
+.panel-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  transform-origin: right center;
+  animation: unfoldX var(--dur-1) var(--ease);
+}
+
+.panel-search .search-field__wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 32px, so unfolding never changes the row's height. */
+.panel-search .search-field__input {
+  height: var(--h-2);
+  padding-right: var(--s-2);
+}
+
+.panel-search__count {
+  flex: none;
+  font-size: var(--fs-1);
+  color: var(--dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* How many of an owner's clips have actually landed, shown only while some are
+   still arriving. Per section rather than per tile: a spinner on each of 25
+   tiles is 25 animated layers over live video, and the header is already the
+   per-owner surface. */
+.soundboard-panel__section-count {
+  margin-left: var(--s-1);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sits between the ellipsising label and the fold chevron, so a narrow panel
+   spends its width on the peer's name rather than on this. */
+.soundboard-panel__section-mute {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+.soundboard-panel__section-head:hover .soundboard-panel__section-mute,
+.soundboard-panel__section-mute:focus-visible {
+  opacity: 1;
+}
+.soundboard-panel__section-mute:hover { color: var(--text); }
+/* A mute stays visible unhovered: it is the only thing on screen saying why
+   that person went quiet. Red, matching .tile__mute and every mute badge:
+   one colour for "this person is silenced", wherever the switch happens to be. */
+.soundboard-panel__section-mute--on,
+.soundboard-panel__section-mute--on:hover {
+  opacity: 1;
+  color: var(--red);
+}
+
+.soundboard-panel__notice {
+  margin-bottom: var(--s-2);
+  padding: var(--s-2);
+  border-radius: var(--r-1);
+  background: color-mix(in srgb, var(--red) 12%, var(--card));
+  color: var(--red);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+
+/* Pinned below the scroller like the chat input bar: it rises over the scroller's
+   foot by --r-1, which the fade's --edge-foot fills. The panel's own
+   padding is the side and bottom inset, and its gap is added to the rise.
+   z-index clears the fade's 2. */
+.soundboard-bar {
+  --edge-bg: var(--panel);
+  position: relative;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: var(--h-3);
+  margin-top: calc(-1 * (var(--r-1) + var(--s-2)));
+  padding: 0 var(--inset);
+  background: var(--panel);
+  border-radius: var(--r-1);
+}
+
+.soundboard-panel > .edge-fade--fill {
+  --edge-foot: var(--r-1);
+}
+
+.soundboard-bar .emoji-trigger-btn {
+  margin-bottom: 0;
+}
+
+.soundboard-bar__mute.ctrl-btn--muted {
+  background: var(--mute-bg);
+  color: var(--red);
+  border-radius: var(--r-1);
+}
+
+.soundboard-bar__mute.ctrl-btn--muted:hover {
+  background: var(--danger-bg-hover);
+  color: var(--red);
+}
+
+.soundboard-bar__volume {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.soundboard-bar__divider {
+  flex: none;
+  width: 1px;
+  height: var(--h-1);
+  background: var(--border);
+}
+
+.soundboard-bar__stop:hover:not(:disabled) {
+  color: var(--red);
+}
+
+.soundboard-panel__scrollable {
+  /* Clears the bar, which overlaps the scroller's foot by its corner radius, plus the panel's gap. */
+  padding-bottom: calc(var(--r-1) + var(--s-2));
+  display: flex;
+  flex-direction: column;
+  /* Tight enough that a run of FOLDED headers reads as a list; the extra
+     separation an expanded section needs rides its grid, not this gap. */
+  gap: var(--s-3);
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+/* --sb-section-accent is a RUNTIME var injected per section by SoundboardPanel
+   (the shape ParticipantTile uses for --accent), never a theme token: a section
+   is headed by its OWNER, tinted with their identity colour so a block of tiles
+   is attributable before you read the name. Presets and Search Results belong
+   to nobody and set nothing, falling through to --dim. */
+.soundboard-panel__section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 20px;
+  margin-bottom: var(--s-1);
+}
+
+.soundboard-panel__section-head--collapsed {
+  margin-bottom: 0;
+}
+
+/* Only a section somebody owns folds: Search Results has no role and stays inert. */
+.soundboard-panel__section-head[role='button'] {
+  cursor: pointer;
+}
+
+.soundboard-panel__section-chevron {
+  flex-shrink: 0;
+  /* Neutral rather than the owner's accent the label carries: it's a control,
+     not part of the attribution. */
+  color: var(--dim);
+  transition: color var(--dur-1) var(--ease), transform var(--dur-2) var(--ease);
+}
+
+.soundboard-panel__section-head:hover .soundboard-panel__section-chevron {
+  color: var(--text);
+}
+
+.soundboard-panel__section-chevron--collapsed {
+  transform: rotate(-90deg);
+}
+
+.soundboard-panel__section-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--sb-section-accent, var(--dim));
+}
+
+/* A launchpad, not a word-cloud: every tile is the same size whatever its clip
+   is called. `minmax(0, …)` rather than a bare `1fr` is load-bearing: `1fr`
+   means `minmax(auto, 1fr)`, so one long unbroken name blows its own track out
+   and the columns stop being uniform, which is the entire point of the grid.
+
+   63px is the labelled tile floor because it keeps the panel floor at every chat
+   text size more than 8px under a column breakpoint (shellGeometry.css.test.ts):
+   a floor a few px short of one snaps to another column within one short drag. */
+.soundboard-panel__grid {
+  display: grid;
+  /* min(…, 100%): a panel narrower than one track would otherwise overflow the
+     scroller sideways and grow a horizontal scroll; one column shrinks instead. */
+  grid-template-columns: repeat(auto-fill, minmax(min(38px, 100%), 1fr));
+  gap: var(--s-2);
+  /* The one thing that outweighs the header's own margin above, so tiles group
+     with the name over them rather than with the owner below. */
+  margin-bottom: var(--s-2);
+}
+
+/* A section with no icon to show takes --labels too (see sectionGrid). */
+.soundboard-panel__grid--labels,
+.soundboard-panel__grid--full {
+  grid-template-columns: repeat(auto-fill, minmax(min(63px, 100%), 1fr));
+}
+
+/* Base rule (--pads grid): compact 38px-tall pad when labels are OFF (icons-only, or both off).
+   A lone centred 16px icon (or empty pad), stretching horizontally to fill the row. */
+.soundboard-panel__tile {
+  /* A faint fill (same treatment as .icon-grid__item) so each pad reads as its
+     own surface against --float. Transparent tiles relied entirely on the
+     hairline border, which is nearly invisible in dark theme. */
+  background: var(--veil-1);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  /* Icon tint, matching .ctrl-btn. The tile runs two tints: --text-sub for
+     the glyph, --dim for the label below it. --text for both (the
+     obvious choice) is brighter than either and made these labels look
+     heavier despite identical font metrics: under grayscale
+     antialiasing (main forces it app-wide via --disable-lcd-text; the
+     -webkit-font-smoothing declaration in theme.css is macOS-only and does
+     nothing on Windows), brighter text on a dark ground renders thicker
+     strokes. */
+  color: var(--text-sub);
+  cursor: pointer;
+  /* border-color + box-shadow carry the hover ring now that it replaced the
+     scale. One 1px inset ring on one small tile at a time: cheaper than the
+     composited scale-up it replaced, and it can't overflow anything. */
+  transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  width: 100%;
+  height: 38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Labels ON: horizontal padding for the name, still 38px tall when icons are off. */
+.soundboard-panel__grid--labels .soundboard-panel__tile,
+.soundboard-panel__grid--full .soundboard-panel__tile {
+  padding: var(--s-2) var(--s-1);
+}
+
+/* --full grid (icons and labels): taller box, and space-between pins the glyph to
+   the top with the label along the bottom. Sized so that split yields an
+   EVEN rhythm rather than a void; border-box, so all of it counts: 56 - 2
+   (borders) - 16 (padding) - 16 (icon) - 14.4 (label) leaves a 7.6px gap
+   against 9px of space above and below, balanced and slightly tighter in the
+   middle. This was 64 back when
+   the icon was 22px; shrinking the icon to 16px handed all 6 of
+   those pixels straight to the middle gap, which is what left the tiles looking
+   hollow. Re-do this arithmetic if the icon size, label size, padding or border
+   width changes. */
+.soundboard-panel__grid--full .soundboard-panel__tile {
+  height: 56px;
+  justify-content: space-between;
+}
+
+/* One slot suppressed on this tile alone (the peer icon/label toggles), inside
+   a --full grid: space-between would pin the survivor to an edge and leave
+   the other 40px void. Centring is what the compact modes already do, and the
+   height is deliberately unchanged: a shorter tile here would break the one
+   thing the uniform grid exists for. */
+.soundboard-panel__grid--full .soundboard-panel__tile--solo {
+  justify-content: center;
+}
+
+/* --fs-1 / --fw-1. The weight is NOT inheritable here: the
+   global `button` reset sets font-family but not font-weight, so without this
+   the label falls back to the UA default 400 and sits visibly lighter. --fs-1 rather than --fs-0 because 10px is the app's floor,
+   reserved for secondary metadata, and this label is the ONLY text identifying
+   a sound. Truncation (rather than wrapping or shrinking the tile) is what
+   keeps the grid uniform; the button's `title` carries the full name. */
+.soundboard-panel__tile-label {
+  width: 100%;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-1);
+  color: var(--dim);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--dur-1) var(--ease);
+}
+
+/* The trigger key standing in for the tile's glyph. Sized and coloured like
+   the icon it replaces (--text-sub, matching .ctrl-btn's glyph tint) so the
+   substitution keeps the tile's rhythm: it occupies the same slot, so the
+   grid's height rules above still hold with no extra cases. --fs-1
+   because an accelerator is text, not a 16px glyph; the width clamp is what
+   stops a long combo ("Ctrl+Shift+F1") blowing out the uniform grid the tiles
+   exist to keep. The full name AND key are on the button's `title`. */
+.soundboard-panel__tile-keybind {
+  max-width: 100%;
+  /* The tile itself has no horizontal padding in the labels-off layout (it was
+     sized for a centred glyph), so the key carries its own; otherwise a long
+     combo truncates flush against the border. */
+  padding: 0 var(--s-1);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text-sub);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--dur-1) var(--ease);
+}
+
+/* Same slot, same truncation as a name; only the weight lifts, so a key reads
+   as a key rather than as a very short clip name. */
+.soundboard-panel__tile-label--keybind {
+  font-weight: var(--fw-2);
+}
+
+.soundboard-panel__tile:hover:not(:disabled) .soundboard-panel__tile-keybind {
+  color: var(--text);
+}
+
+
+/* Highlight is drawn ENTIRELY inside the tile's own border box: the border
+   plus an inset shadow, never a scale-up or an outset ring.
+   A grow-on-hover (this was `transform: scale(1.04)`) is wrong here for two
+   reasons that only show up inside a scroll container: the scaled tile is
+   clipped by the panel's `overflow: hidden` at the edges, and, because a
+   transform contributes to the SCROLLABLE OVERFLOW REGION even though it
+   doesn't affect layout: merely hovering a tile could push the content over
+   the threshold and make it scroll. Colour-only feedback costs nothing to
+   composite and can't do either. */
+/* The ring is the OWNER'S identity colour: --sb-accent is injected per tile by
+   SoundboardTileButton from the same resolveAccentColor the tiles and sidebar use,
+   so a sound is visibly attributable to whoever shared it before you play it.
+   Presets set no var and fall through to blaze: they belong to nobody. */
+.soundboard-panel__tile:hover:not(:disabled) {
+  background: var(--veil-2);
+  border-color: var(--sb-accent, var(--orange));
+  box-shadow: inset 0 0 0 1px var(--sb-accent, var(--orange));
+  color: var(--text);
+}
+
+/* Both tints step up one on hover, so the tile you're aiming at is fully
+   legible without dropping the at-rest match. The hover is plain colour
+   changes, not a filter: a filter would re-rasterize the tile (and tint the
+   orange ring with it), where two colour props composite for free. */
+.soundboard-panel__tile:hover:not(:disabled) .soundboard-panel__tile-label {
+  color: var(--text-sub);
+}
+
+/* Custom button surface colour (local-only). Fills the button surface while the
+   hover ring continues to display the user's identity accent colour. */
+.soundboard-panel__tile--colored {
+  background: var(--sb-btn-color);
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+.soundboard-panel__tile--colored .soundboard-panel__tile-label {
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+.soundboard-panel__tile--colored .soundboard-panel__tile-keybind {
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+.soundboard-panel__tile--colored:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sb-btn-color) 88%, white);
+  border-color: var(--sb-accent, var(--orange));
+  box-shadow: inset 0 0 0 1px var(--sb-accent, var(--orange));
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+.soundboard-panel__tile--colored:hover:not(:disabled) .soundboard-panel__tile-label {
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+/* Needs the full --colored:hover chain to outrank the generic
+   .tile:hover .tile-keybind rule above: same reason the label has its own. */
+.soundboard-panel__tile--colored:hover:not(:disabled) .soundboard-panel__tile-keybind {
+  color: var(--sb-btn-ink, var(--on-accent));
+}
+
+/* Safe to keep: shrinking can't overflow anything. */
+.soundboard-panel__tile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+
+.soundboard-panel__tile--unavailable {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Opacity ONLY, deliberately: the tile's base rule already transitions opacity,
+   so the dim eases in and out, while the `filter: grayscale` this used to also
+   carry was not in that transition and snapped, which is what read as a flash
+   on a short rest. Adding filter to the transition is not the fix: that is
+   paint-per-frame on up to 210 tiles, where opacity is compositor-only. The dim
+   carries "unavailable" on its own. */
+.soundboard-panel__tile--cooldown {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.soundboard-panel__empty {
+  font-size: var(--fs-2);
+  color: var(--dim);
+  padding: var(--s-2) 0;
+}
+

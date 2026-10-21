@@ -1,6 +1,6 @@
 /* Chickadee Chat: design tokens & globals */
 /* ITCSS lower tiers: ① Settings · ② Generic · ③ Elements · Animations.
-   Upper tiers (Objects → Components → Utilities) live in styles.css, loaded after this. */
+   Upper tiers (Objects → Components → Utilities) live in styles.css (an index of styles/*.css), loaded after this. */
 
 /* ════════════ ① SETTINGS: design tokens ════════════ */
 @font-face {

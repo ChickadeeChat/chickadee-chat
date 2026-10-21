@@ -9,7 +9,7 @@ import { setOverlayWidth } from './panelLayout';
  */
 
 // CSS px: the panel's own width plus `.backdrop--scrim`'s gutter on both sides.
-// Mirrors styles.css; shellGeometry.css.test.ts pins the modal ones if a max-width moves.
+// Mirrors styles/modals.css; shellGeometry.css.test.ts pins the modal ones if a max-width moves.
 const SCRIM_GUTTER_PX = 24;
 export const DOCK_MODAL = 420 + 2 * SCRIM_GUTTER_PX;
 export const DOCK_WIDE_MODAL = 780 + 2 * SCRIM_GUTTER_PX;

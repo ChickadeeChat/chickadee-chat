@@ -1,0 +1,585 @@
+/* ── Floating particles (chat reactions + soundboard notes) ─── */
+
+/* Two nested layers so the sway and the rise are independent composited
+   transforms (one element can only hold one `transform` animation): the outer
+   drifts horizontally, the inner rises/fades/spins. Both are one-shot and
+   short-lived, and every per-particle value (--fr-*) is injected by
+   lib/floatParticles at spawn: geometry is measured ONCE there, never per frame.
+
+   The two kinds share this motion exactly, no second set of keyframes, no
+   second timing budget. They're told apart by glyph, size and color below.
+
+   `left`/`bottom` are static placement, set once; nothing animates them. */
+.float-reaction {
+  position: absolute;
+  /* Centres the glyph on its x; the individual property composes with the sway's animated transform. */
+  translate: -50% 0;
+  pointer-events: none;
+  z-index: 99;
+  /* One-shot decorative float: intentionally off the --dur/--ease tokens.
+     The keyframe NAME comes from the motion-preference token, so this rule
+     never repeats itself per preference. animation-name is set as a LONGHAND
+     after the shorthand on purpose: `none` is valid for both animation-name
+     and animation-fill-mode, so `animation: none <time> ease-in-out forwards`
+     is ambiguous and Chromium reads it as fill-mode:none + name:forwards:
+     i.e. it "works" only by naming a keyframe that doesn't exist. */
+  animation: var(--fr-life) ease-in-out forwards;
+  animation-name: var(--motion-sway);
+  /* Short-lived by construction, so this is a genuine promotion hint at
+     creation time, not a permanent layer left lying around, but don't pay for
+     a layer per particle when reduced motion means this element never moves. */
+  will-change: var(--motion-sway-hint);
+}
+
+.float-reaction__inner {
+  display: block;
+  /* Decorative media rather than UI type, so it steps past the --fs ladder's
+     20px top end: still derived from the token, never a raw px. */
+  font-size: calc(var(--fs-4) * 1.5);
+  line-height: 1;
+  /* Longhand name for the same reason as the sway above. */
+  animation: var(--fr-life) linear forwards;
+  animation-name: var(--motion-rise);
+  will-change: transform, opacity;
+}
+
+/* A soundboard trigger or Stop, attributed to whoever fired it. A reaction's
+   size, but monochrome (the sender's accent, or red for Stop) rather than a
+   full-color emoji, so the two are never mistaken for each other at a glance.
+   --fr-color is injected only for these, so reactions fall through to the
+   default here. */
+.float-reaction--note .float-reaction__inner,
+.float-reaction--stop .float-reaction__inner {
+  color: var(--fr-color, var(--accent-ink));
+}
+
+/* A solid square reads heavier than a note at the same size. */
+.float-reaction--stop .float-reaction__inner {
+  font-size: calc(var(--fs-4) * 1.15);
+}
+
+/* A clip's own icon in place of the note glyph; block drops the inline baseline gap below it. */
+.float-reaction--note .float-reaction__inner svg {
+  display: block;
+}
+
+/* ── Toasts ───────────────────────────────────────────────── */
+/* 8px in from the panel's left and bottom edges wherever they render. */
+.toasts {
+  position: absolute;
+  left: var(--s-2);
+  bottom: var(--s-2);
+  z-index: var(--z-tooltip);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  align-items: flex-start;
+  max-width: calc(100% - var(--s-2) * 2);
+}
+
+/* Lounge toasts are a grid item in the stage's cell, so they sit where in-room toasts do. */
+.app-body > .toasts {
+  grid-area: main;
+  position: static;
+  align-self: end;
+  justify-self: left;
+  margin: 0 0 var(--s-2) var(--s-2);
+}
+
+.sidebar .toasts {
+  position: static;
+  align-items: stretch;
+  gap: var(--s-1);
+  margin: 0 var(--s-2) var(--s-2);
+  max-width: none;
+  flex-shrink: 0;
+}
+
+.toast {
+  --tone: var(--red);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  max-width: 400px;
+  padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
+  color: var(--text);
+  font-size: var(--fs-2);
+  line-height: var(--lh-1);
+  animation: popIn var(--dur-1) var(--ease);
+}
+
+.toast--info {
+  --tone: var(--orange);
+}
+
+.toast__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--tone);
+}
+
+.toast--conn {
+  align-items: center;
+}
+
+.toast__action {
+  flex-shrink: 0;
+  padding: var(--s-1) var(--s-3);
+  font-size: var(--fs-1);
+  background: var(--tone);
+  color: var(--badge-fg);
+  border: 0;
+  border-radius: var(--r-1);
+  font-weight: var(--fw-2);
+}
+
+.toast__action:hover {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.toast__action svg {
+  display: none;
+}
+
+/* Mini rail: a toast is a 48px icon square on the rail's centre line, like the room rows; its title holds the text. */
+.sidebar--mini .toasts {
+  margin: 0 var(--s-3) var(--s-2);
+  align-items: center;
+}
+
+.sidebar--mini .toast {
+  width: var(--h-3);
+  height: var(--h-3);
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar--mini .toast__icon {
+  margin: 0;
+}
+
+.sidebar--mini .toast__text,
+.sidebar--mini .toast__action span,
+.sidebar--mini .toast--conn:has(.toast__action) .toast__icon {
+  display: none;
+}
+
+/* The connection toast becomes its own icon-only Reconnect button. */
+.sidebar--mini .toast__action {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: inherit;
+}
+
+.sidebar--mini .toast__action svg {
+  display: block;
+}
+
+/* ── File-transfer tray ───────────────────────────────────── */
+/* Bottom-right stack in full view; docks in the sidebar footer in compact. */
+.transfer-tray {
+  position: fixed;
+  right: var(--s-4);
+  bottom: 86px;
+  max-width: calc(100vw - var(--s-3) * 2);
+  z-index: var(--z-tooltip);
+  overflow: visible;
+}
+
+.transfer-tray__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.transfer-card {
+  width: 280px;
+  max-width: calc(100vw - var(--s-3) * 2);
+  padding: var(--s-3);
+  animation: popIn var(--dur-2) var(--ease);
+}
+
+/* max-height: two cards (2 x 109px: 2 border + 24 padding + 24 head + 27 peer + 4 track + 28 foot) plus one 8px gap. */
+.sidebar .transfer-tray {
+  position: static;
+  max-width: none;
+  margin: 0 var(--s-2) var(--s-1);
+  flex-shrink: 0;
+  max-height: 226px;
+}
+
+.sidebar .transfer-tray__list {
+  max-height: inherit;
+  overflow-y: auto;
+}
+
+.sidebar .transfer-card {
+  width: auto;
+  max-width: none;
+}
+
+.transfer-card__dir {
+  display: inline-flex;
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+.transfer-card__name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transfer-card__peer {
+  font-size: var(--fs-1);
+  color: var(--dim);
+  margin: var(--s-1) 0 var(--s-2);
+}
+
+/* Same bar recipe as .mic-meter__track/__fill; width updates arrive throttled
+   (~4/s), so the linear width transition is a cheap catch-up, not a spring. */
+.transfer-card__track {
+  height: 4px;
+  background: var(--border);
+  border-radius: var(--r-1);
+  overflow: hidden;
+}
+
+.transfer-card__fill {
+  height: 100%;
+  width: 0%;
+  background: var(--online);
+  border-radius: var(--r-1);
+  transition: width var(--dur-1) linear, background-color var(--dur-1) var(--ease);
+}
+
+.transfer-card__fill--error {
+  background: var(--red);
+}
+
+.transfer-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--dim);
+  min-height: 20px;
+}
+
+.transfer-card__reveal,
+.transfer-card__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+  color: var(--text-sub);
+  cursor: pointer;
+  transition: color var(--dur-1) var(--ease);
+}
+
+.transfer-card__reveal:hover,
+.transfer-card__retry:hover {
+  color: var(--text);
+}
+
+/* Update notification: same .transfer-card shell, own fixed slot (top-right)
+   so it can never collide with the file-transfer tray (bottom-right). */
+.update-card-tray {
+  position: fixed;
+  /* Clears the 44px title bar (+ its own window-control buttons) below it. */
+  top: calc(44px + var(--s-3));
+  right: var(--s-4);
+  max-width: calc(100vw - var(--s-3) * 2);
+  z-index: var(--z-tooltip);
+}
+
+.app--compact .update-card-tray {
+  right: var(--s-3);
+}
+
+.update-card__action {
+  padding: var(--s-1) var(--s-3);
+  width: 100%;
+}
+
+/* Capped in CSS rather than by slicing the bullet list, so a long release can't
+   grow this fixed-position card off the bottom of the screen. */
+.update-card__fade {
+  --edge-bg: var(--float);
+  margin: var(--s-2) 0 0;
+  max-height: 148px;
+}
+
+.update-card__notes {
+  color: var(--text-sub);
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+  margin: 0;
+  max-height: inherit;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+  padding-left: var(--s-4);
+}
+
+.update-card__notes li + li {
+  margin-top: var(--s-1);
+}
+
+/* Incoming-batch file list in the accept modal. */
+.incoming-files__fade {
+  --edge-bg: color-mix(in srgb, var(--tint) 6%, var(--float));
+  margin: 0 0 var(--s-4);
+  background: var(--veil-1);
+  border-radius: var(--r-1);
+  max-height: 160px;
+}
+
+.incoming-files {
+  list-style: none;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  max-height: inherit;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.incoming-files li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font-size: var(--fs-1);
+}
+
+.incoming-files__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.incoming-files__size,
+.incoming-files__more {
+  color: var(--dim);
+  flex-shrink: 0;
+}
+
+/* Wrap, never truncate: a clipped name could hide a file's real extension. */
+.incoming-text,
+.incoming-trust {
+  overflow-wrap: anywhere;
+}
+
+/* "Always accept files from X" checkbox on the incoming prompt. */
+.incoming-trust {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--text-sub);
+  margin-bottom: var(--s-4);
+  cursor: pointer;
+}
+
+/* ── Shared folder browser ───────────────────────────────── */
+.share-browser {
+  height: 80vh;
+}
+
+.share-browser .modal-panel__head {
+  gap: var(--s-1);
+}
+
+.share-browser .modal-panel__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-browser__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 0 var(--s-4) var(--s-3);
+}
+
+.share-browser__crumbs {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dim);
+}
+
+.share-browser__crumb-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.share-browser__crumb {
+  max-width: 180px;
+  padding: var(--s-1);
+  background: none;
+  border: none;
+  border-radius: var(--r-1);
+  font-size: var(--fs-2);
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.share-browser__crumb:hover:not(:disabled) {
+  background: var(--veil-1);
+  color: var(--text);
+}
+
+.share-browser__crumb:disabled {
+  color: var(--text);
+  font-weight: var(--fw-2);
+  cursor: default;
+}
+
+.share-browser__search {
+  width: 220px;
+  flex-shrink: 0;
+}
+
+.share-browser__table {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin: 0 var(--s-4);
+  background: var(--bg);
+  border-radius: var(--r-1);
+}
+
+.share-browser__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.share-browser__row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 84px 104px;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-1) var(--s-3);
+  font-size: var(--fs-2);
+}
+
+.share-browser__row:not(.share-browser__row--head):hover {
+  background: var(--veil-1);
+}
+
+.share-browser__row--head {
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+.share-browser__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.share-browser__num {
+  justify-content: flex-end;
+  text-align: right;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.share-browser__name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+}
+
+.share-browser__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-browser__name svg {
+  flex-shrink: 0;
+  color: var(--dim);
+}
+
+.share-browser__name--folder {
+  cursor: pointer;
+}
+
+.share-browser__name--folder:hover span {
+  color: var(--accent-ink);
+}
+
+.share-browser__name .share-browser__risk {
+  color: var(--red);
+}
+
+.share-browser__where {
+  flex-shrink: 1;
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+.share-browser__notice {
+  padding: var(--s-4);
+  text-align: center;
+  font-size: var(--fs-2);
+  color: var(--dim);
+}
+
+.share-browser__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4) var(--s-4);
+}
+
+.share-browser__foot .hint {
+  flex: 1;
+  min-width: 0;
+}
+

@@ -1,0 +1,241 @@
+/* ── Emoji Picker Popover ─────────────────────────────────── */
+.emoji-picker-pop {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  padding: var(--inset);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  overflow: hidden;
+}
+
+.emoji-picker-pop__section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emoji-picker-pop__grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0;
+}
+
+.emoji-picker-pop__grid .emoji-cell {
+  aspect-ratio: 1;
+}
+
+.emoji-picker-pop__scrollable {
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.emoji-picker-pop__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--s-1);
+  border-top: 1px solid var(--veil-1);
+  gap: 2px;
+  min-height: 28px;
+}
+
+.emoji-picker-pop__tab {
+  flex: 1;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-1);
+  padding: 4px 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+  opacity: 0.65;
+  min-width: 0;
+}
+
+.emoji-picker-pop__tab--search {
+  color: var(--dim);
+  opacity: 0.85;
+}
+
+.emoji-picker-pop__tab:hover {
+  background: var(--veil-1);
+  opacity: 1;
+  color: var(--text);
+}
+
+.emoji-picker-pop__tab-icon {
+  font-size: var(--fs-2);
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.emoji-picker-pop__footer .search-field__wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Section title + empty-state reuse the .hint primitive; these hold only the residual layout. */
+.emoji-picker-pop__empty {
+  text-align: center;
+  padding: var(--s-3) 0;
+}
+
+/* ── Emoji Manager (Settings) ────────────────────────────── */
+.emoji-manager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin-top: var(--s-1);
+}
+
+/* In a settings row the manager wraps onto its own line under the label, so
+   up to 24 chips get the card's whole width. */
+.settings-row>.emoji-manager {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.emoji-manager__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: var(--s-1);
+}
+
+.emoji-manager__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1);
+  background: var(--veil-1);
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  padding: 2px 6px;
+  font-size: var(--fs-3);
+  height: 28px;
+  box-sizing: border-box;
+}
+
+.emoji-manager__remove {
+  background: transparent;
+  border: none;
+  color: var(--dim);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: var(--r-1);
+}
+
+.emoji-manager__remove:hover {
+  background: var(--veil-2);
+  color: var(--red);
+}
+
+.emoji-manager__add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  background: var(--veil-1);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-1);
+  cursor: pointer;
+  padding: 0;
+  box-sizing: border-box;
+  color: var(--text-sub);
+  transition: background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.emoji-manager__add-btn:hover {
+  background: var(--veil-2);
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.emoji-manager__add-icon {
+  display: block;
+}
+
+/* One bar edge to edge, a shade below the panel like the sidebar, with its
+   buttons inset; the field inside is bare, and the bar carries its focus ring. */
+.chat-panel__input-row {
+  display: flex;
+  gap: var(--s-1);
+  margin: 0 var(--inset) var(--inset);
+  /* 48px tall at one line: the textarea's line box plus its own padding fills the rest. */
+  --row-pad: max(var(--s-1), (48px - var(--chat-text) * 1.4 - 2 * var(--s-1)) / 2);
+  padding: var(--row-pad) var(--inset);
+  align-items: flex-end;
+  background: var(--panel);
+  border-radius: var(--r-1);
+  transition: box-shadow var(--dur-1) var(--ease);
+}
+
+.chat-panel__input-row:has(textarea:focus) {
+  box-shadow: inset 0 0 0 1px var(--field-focus);
+}
+
+.chat-panel__input-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--s-1) calc(var(--chat-text) * 0.7 - 4px);
+  background: var(--border);
+}
+
+.chat-panel__input-row textarea {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  /* Bleeds through the bar's padding so its top and bottom are clickable too. */
+  margin-block: calc(-1 * var(--row-pad));
+  padding: calc(var(--s-1) + var(--row-pad)) var(--s-1);
+  color: var(--text-sub);
+  font-size: var(--chat-text);
+  font-family: inherit;
+  line-height: 1.4;
+  resize: none;
+  field-sizing: content;
+  max-height: calc(120px + 2 * var(--row-pad));
+  overflow-y: auto;
+}
+
+/* field-sizing sizes an EMPTY field from its placeholder, so a narrow input grew
+   a second line just to fit "Message…". Unwrapped and clipped instead, and only
+   while empty: typed text wraps as normal. overflow hidden also stops the unwrapped
+   placeholder adding a horizontal scroll. */
+.chat-panel__input-row textarea:placeholder-shown {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.chat-panel__input-row textarea:focus {
+  outline: none;
+}
+
+.send-btn,
+.send-btn:hover {
+  color: var(--accent-ink);
+}
+
+.send-btn {
+  flex-shrink: 0;
+  margin-bottom: calc((var(--chat-text) * 1.4 - 14px) / 2);
+}
+
+/* Nothing to send: the bare arrow goes dim, like the emoji button beside it. */
+.send-btn:disabled {
+  color: var(--dim);
+}
+

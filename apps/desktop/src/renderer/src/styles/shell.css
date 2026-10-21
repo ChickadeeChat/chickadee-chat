@@ -1,0 +1,192 @@
+/* ════════════ ⑤ COMPONENTS ════════════ */
+
+/* ── App shell ────────────────────────────────────────────── */
+.app {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  /* The canvas: the ladder's deepest level, flat by design. The title bar sits
+     on it and the --card tiles float on it, separated by shade alone. */
+  background: var(--bg);
+}
+
+/* The shell is one grid so the control bar can span sidebar + stage while panels run
+   full height beside it. Every child is an item in its own area; modes only swap
+   templates, so no node moves. The main track's floor is the room's minimum: when the
+   window is narrow the panels (an auto track that may shrink to 0) give way first. */
+.app-body {
+  display: grid;
+  grid-template-columns: auto minmax(calc(var(--room-min-width, 240) * 1px), 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'sidebar main'
+    'bar bar';
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+  padding: 0 var(--s-2) var(--s-2);
+  gap: var(--s-2);
+  background: var(--bg);
+}
+
+.app-body--panels {
+  grid-template-columns: auto minmax(calc(var(--room-min-width, 240) * 1px), 1fr) minmax(0, auto);
+  grid-template-areas:
+    'sidebar main panels'
+    'bar bar panels';
+}
+
+/* Outside a room there is no stage for the bar to span, so it stays under the sidebar;
+   lounge chat takes the main area's place. */
+.app--lobby .app-body {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'sidebar main'
+    'bar main';
+}
+
+.app-body--stage-chat > .panel-region {
+  grid-area: main;
+}
+
+.app-body--stage-chat .main {
+  display: none;
+}
+
+.main {
+  grid-area: main;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+}
+
+/* No overflow clip: a panel's divider sits in the gutter, outside this box. */
+.panel-region {
+  grid-area: panels;
+  display: flex;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Legacy inner corner ramp is replaced by floating Bento tiles. */
+.main::before {
+  display: none;
+}
+
+.app--compact .main {
+  display: none;
+}
+
+.app--compact .app-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'sidebar'
+    'bar';
+}
+
+.app--compact .sidebar {
+  width: 100%;
+}
+
+/* Compact + side panels: dock widened to also show the room chat and/or
+   soundboard panel; the outermost panel takes the width the sidebar leaves. Both
+   .app--compact and .app--compact-panels are on the root at once, so these
+   overrides win by source order (equal specificity). */
+.app--compact .app-body--panels {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'sidebar panels'
+    'bar panels';
+}
+
+.app--compact-panels .sidebar {
+  width: var(--sidebar-width, 272px);
+}
+
+/* The dock has no room to pin, so the panels simply fill it, which the shared
+   flex-grow already does. Only the margins change (the container owns the seams
+   here), so this deliberately no longer re-specifies width/flex: every panel but
+   the dock's elastic outermost is sized by the same rule in both modes, which is
+   what makes a divider drag behave identically in both. */
+.app--compact-panels .chat-panel,
+.app--compact-panels .soundboard-panel {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* Fill screen: the spotlighted stage stream takes over the whole window below
+   the title bar (which always stays visible/functional; this app is
+   frameless, so it's the only drag region + window controls). Sidebar and
+   filmstrip hide; the stage goes edge-to-edge; chat stays independently
+   toggleable via the title bar exactly as it already is elsewhere. */
+.app--fillscreen .app-body {
+  padding: 0;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'main'
+    'main';
+}
+
+.app--fillscreen .app-body--panels {
+  column-gap: var(--s-2);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'main panels'
+    'main panels';
+}
+
+/* Sidebar on the right: one RTL grid mirrors every template, area and column line; the
+   items are reset to ltr so only their placement flips. */
+.app--sidebar-right .app-body {
+  direction: rtl;
+}
+
+.app-body > * {
+  direction: ltr;
+}
+
+/* Stored order runs stage-outward, and the region's own direction is reset to ltr. */
+.app--sidebar-right .panel-region {
+  flex-direction: row-reverse;
+}
+
+/* Bar on top: the areas still place every column; only the rows swap. The panels
+   area spans both rows, as does the main area outside a room. */
+.app--bar-top:not(.app--fillscreen) .app-body {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.app--bar-top:not(.app--fillscreen) .control-bar {
+  grid-row: 1;
+}
+
+.app--bar-top:not(.app--fillscreen) .sidebar,
+.app--bar-top:not(.app--fillscreen):not(.app--lobby) .main {
+  grid-row: 2;
+}
+
+.app--fillscreen .sidebar,
+.app--fillscreen .filmstrip-frame {
+  display: none;
+}
+
+.app--fillscreen .presentation {
+  padding: 0;
+  gap: 0;
+}
+
+.app--fillscreen .screen {
+  border-radius: 0;
+  box-shadow: none;
+}
+
