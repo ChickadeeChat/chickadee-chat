@@ -50,7 +50,7 @@
 
 
 .btn--secondary {
-  background: var(--card);
+  background: var(--recess);
   color: var(--text-sub);
 }
 
@@ -96,6 +96,7 @@
  */
 .menu-surface {
   --edge-bg: var(--float);
+  --recess: var(--card);
   background: var(--float);
   border-radius: var(--r-2);
   animation: popIn var(--dur-1) var(--ease);
@@ -404,7 +405,7 @@
   border: 1px solid var(--border);
   border-bottom-width: 2px;
   border-radius: var(--r-1);
-  background: var(--card);
+  background: var(--recess);
   color: var(--text);
   font-size: var(--fs-0);
   font-weight: var(--fw-2);
@@ -6613,13 +6614,14 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 /* ── Modals ───────────────────────────────────────────────── */
 .modal-panel {
-  --edge-bg: var(--float);
+  --edge-bg: var(--card);
+  --recess: var(--panel);
   width: 100%;
   max-width: 420px;
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  background: var(--float);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--r-2);
   box-shadow: var(--sh-2);
@@ -6961,7 +6963,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   width: 40px;
   height: var(--h-1);
   border-radius: var(--r-1);
-  background: var(--card);
+  background: var(--recess);
   position: relative;
   overflow: hidden;
 }
@@ -7007,7 +7009,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   justify-content: center;
   border: 1px solid transparent;
   border-radius: var(--r-1);
-  background: var(--card);
+  background: var(--recess);
   color: var(--text);
   font-size: var(--fs-1);
   font-weight: var(--fw-1);
@@ -7019,12 +7021,12 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   border-radius: 0;
 }
 
-/* The soundboard bank chip's look: borderless, a shade below the --float surface, a veil
+/* The soundboard bank chip's look: borderless, one step below its surface (--recess), a veil
    on hover. :where keeps the hover at .seg-btn's specificity so every modifier still wins.
    Danger buttons look the same at rest, tint red on hover, and armed is their solid red. */
 .btn--danger-soft {
   border-color: transparent;
-  background: var(--card);
+  background: var(--recess);
   color: var(--text);
 }
 
@@ -8122,8 +8124,9 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 .settings-sidebar {
-  --edge-bg: var(--float);
-  background: var(--float);
+  --edge-bg: var(--card);
+  --recess: var(--panel);
+  background: var(--card);
   border-radius: var(--r-2);
   padding: var(--s-2);
   display: flex;
@@ -8306,7 +8309,7 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 
 /* The cards' color, not the gutter's: a --bg fade darkens every card scrolling under it. */
 .settings-content__fade {
-  --edge-bg: var(--float);
+  --edge-bg: var(--card);
 }
 
 /* The grid gap is the gutter; the body ends at a card edge. */
@@ -8327,8 +8330,9 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 }
 
 .settings-card {
-  --edge-bg: var(--float);
-  background: var(--float);
+  --edge-bg: var(--card);
+  --recess: var(--panel);
+  background: var(--card);
   border-radius: var(--r-2);
   padding: var(--s-3);
   display: flex;
@@ -8391,18 +8395,9 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   gap: 0;
 }
 
-.settings-card--tabs .bento-tabs {
-  background: var(--card);
-}
-
-/* --dim, not the strip's --fade, which is 3.6:1 on --card in both themes. */
+/* --dim, not the strip's --fade, which is 3.3:1 (light) / 4.0:1 (dark) on --panel. */
 .settings-card--tabs .bento-tab:not(.bento-tab--active, :hover) {
   color: var(--dim);
-}
-
-.settings-card--tabs .bento-tab--active,
-.settings-card--tabs .bento-tab--active:hover {
-  background: var(--float);
 }
 
 /* The strip already has var(--s-1) of right padding; this brings the readout to var(--s-3). */
@@ -9201,7 +9196,7 @@ button.space-banner-preview:has(img) {
   border-radius: 7px;
   background: var(--active-bg);
   color: var(--active-text);
-  box-shadow: 0 0 0 2px var(--float);
+  box-shadow: 0 0 0 2px var(--card);
   font-size: 9px;
   font-weight: var(--fw-2);
   line-height: 1;
@@ -9538,7 +9533,9 @@ body.room-dragging * {
   flex-direction: column;
   gap: var(--s-3);
   padding: var(--s-4);
-  background: var(--float);
+  --edge-bg: var(--card);
+  --recess: var(--panel);
+  background: var(--card);
   border-radius: var(--r-2);
   box-shadow: var(--sh-2);
   animation: modalIn var(--dur-2) var(--ease);
@@ -9667,7 +9664,7 @@ body.room-dragging * {
   gap: var(--s-3);
   margin-top: var(--s-2);
   padding: var(--s-3);
-  background: var(--card);
+  background: var(--recess);
   border-radius: var(--r-2);
   width: fit-content;
   max-width: 100%;
@@ -9717,7 +9714,9 @@ body.room-dragging * {
 /* ─── AvatarCropModal ─────────────────────────────────────────────────────── */
 
 .avatar-crop-modal {
-  background: var(--float);
+  --edge-bg: var(--card);
+  --recess: var(--panel);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--r-2);
   box-shadow: var(--sh-2);

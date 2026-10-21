@@ -17,6 +17,8 @@
   --panel: #f2ede3;
   --card: #faf7f0;
   --float: #ffffff;
+  /* The fill of a control resting inside a surface, one step below it; surfaces re-declare it. */
+  --recess: var(--card);
   --border: #d8d1c2;
 
   /* Text: the poster black IS the ink (#070D0D family; AAA on every level) */
