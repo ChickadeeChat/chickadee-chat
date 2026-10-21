@@ -1027,22 +1027,8 @@
 
 .lightbox__close {
   position: absolute;
-  top: var(--s-3);
-  right: var(--s-3);
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--scrim-media);
-  color: var(--on-media);
-}
-
-.lightbox__close:hover {
-  background: var(--scrim-media-2);
-  color: var(--on-media);
-}
-
-.lightbox__close:focus-visible {
-  border-radius: 50%;
+  top: var(--inset);
+  right: var(--inset);
 }
 
 .chat-composer {

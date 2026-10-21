@@ -318,9 +318,6 @@
   right: calc(var(--s-2) + var(--inset));
   /* Above .seg-btn--active (1) and the .edge-fade scrims (2). */
   z-index: 3;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
   background: var(--bg);
 }
 
@@ -332,7 +329,7 @@
    button. */
 .settings-grid > :first-child,
 .settings-grid > :not(.settings-card--wide):first-child + :not(.settings-card--wide) {
-  --close-room: 28px;
+  --close-room: 32px;
 }
 
 .settings-card-stack > :not(:first-child) {
@@ -586,8 +583,6 @@
   top: 50%;
   left: var(--s-1);
   transform: translateY(-50%);
-  width: var(--h-1);
-  height: var(--h-1);
   background: none;
 }
 

@@ -871,8 +871,8 @@
 
 .status-editor__emoji {
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: var(--h-1);
+  height: var(--h-1);
   display: grid;
   place-items: center;
   padding: 0;

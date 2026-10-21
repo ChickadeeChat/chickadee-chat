@@ -62,7 +62,7 @@ export function ImageLightbox({
         />
         <button
           type="button"
-          className="icon-btn lightbox__close"
+          className="media-btn lightbox__close"
           onClick={onClose}
           aria-label="Close"
         >

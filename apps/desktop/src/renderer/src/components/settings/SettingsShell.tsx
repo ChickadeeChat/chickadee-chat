@@ -119,7 +119,7 @@ export function SettingsShell<T extends string>({
         onClick={onClose}
       >
         <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
-          <button className="icon-btn settings-panel__close" onClick={onClose} aria-label="Close settings">
+          <button className="icon-btn icon-btn--32 settings-panel__close" onClick={onClose} aria-label="Close settings">
             <X size={20} absoluteStrokeWidth strokeWidth={1.5} />
           </button>
 
