@@ -228,11 +228,11 @@
 
 /* Buttons rest transparent, so hovering either half of a split shows the whole split
    rather than a square-ended half. */
-.ctrl-group:hover>:is(.ctrl-btn, .ctrl-btn--chevron):not(:hover, .ctrl-btn--muted, .ctrl-btn--live, [aria-expanded='true'], .ctrl-btn--muted + *) {
+.ctrl-group:hover>:is(.ctrl-btn, .ctrl-btn--chevron):not(:hover, .ctrl-btn--muted, .ctrl-btn--live, [aria-expanded='true'], .ctrl-btn--muted + *, .ctrl-btn--live + *) {
   background: var(--veil-1);
 }
 
-/* Its open menu drops the red, so the lone neutral chevron marks which menu is up. */
+/* A muted or live chevron wears its button's fill; its open menu drops it, so the lone neutral chevron marks which menu is up. */
 .ctrl-btn--muted+.ctrl-btn--chevron:not([aria-expanded='true']) {
   background: var(--mute-bg);
   color: var(--red);
@@ -240,6 +240,15 @@
 
 .ctrl-btn--muted+.ctrl-btn--chevron:not([aria-expanded='true']):hover {
   background: var(--danger-bg-hover);
+}
+
+.ctrl-btn--live+.ctrl-btn--chevron:not([aria-expanded='true']) {
+  background: var(--orange);
+  color: var(--on-accent);
+}
+
+.ctrl-btn--live+.ctrl-btn--chevron:not([aria-expanded='true']):hover {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .ctrl-btn--chevron:active {
