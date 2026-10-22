@@ -315,6 +315,8 @@
 /* ── Custom select ────────────────────────────────────────── */
 .custom-select {
   position: relative;
+  /* The hovered trigger's fill (--veil-1 over --panel) as one solid colour, so the menu's edge fades can match it. */
+  --select-open: color-mix(in srgb, var(--tint) 6%, var(--panel));
 }
 
 .custom-select__trigger {
@@ -355,7 +357,7 @@
 
 .custom-select__trigger--open,
 .custom-select__trigger--open:hover {
-  background: var(--float);
+  background: var(--select-open);
   border-radius: var(--r-1) var(--r-1) 0 0;
 }
 
@@ -376,6 +378,8 @@
   z-index: var(--z-dropdown);
   /* --menu-room: what the side it opened toward can hold (CustomSelect). */
   max-height: min(200px, var(--menu-room, 200px));
+  --edge-bg: var(--select-open);
+  background: var(--select-open);
   border-radius: 0 0 var(--r-1) var(--r-1);
   overflow: hidden;
   /* popIn's rise and scale would open a seam between trigger and menu. */

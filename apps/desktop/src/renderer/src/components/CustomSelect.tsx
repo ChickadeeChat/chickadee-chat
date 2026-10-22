@@ -16,7 +16,11 @@ interface CustomSelectProps {
 }
 
 const MENU_GAP = 0;
-const VIEWPORT_MARGIN = 8;
+const EDGE_MARGIN = 8;
+/** Px: a surface leaving less than this (and less than the menu) would scroll barely a row, so the window bounds it instead. */
+const MIN_ROOM = 120;
+/** The surfaces a select's menu stays inside: a bar popover, a settings card, a dialog. */
+const SELECT_SURFACE = '.menu-surface, .settings-card, .dialog-surface';
 
 export interface SelectMenuPlacement {
   top?: number;
@@ -25,20 +29,31 @@ export interface SelectMenuPlacement {
   room: number;
 }
 
-/**
- * Below the trigger when the menu fits there, otherwise on whichever side has
- * more room: a select near the bottom of the window opens upward rather than
- * past its edge, where the window clips it.
- */
-export function placeSelectMenu(
-  trigger: { top: number; bottom: number },
-  menuHeight: number,
-  viewportHeight: number,
-): SelectMenuPlacement {
-  const below = Math.max(0, viewportHeight - VIEWPORT_MARGIN - trigger.bottom - MENU_GAP);
-  const above = Math.max(0, trigger.top - MENU_GAP - VIEWPORT_MARGIN);
+interface Span {
+  top: number;
+  bottom: number;
+}
+
+function placeWithin(trigger: Span, menuHeight: number, viewportHeight: number, bounds: Span): SelectMenuPlacement {
+  const below = Math.max(0, bounds.bottom - EDGE_MARGIN - trigger.bottom - MENU_GAP);
+  const above = Math.max(0, trigger.top - MENU_GAP - EDGE_MARGIN - bounds.top);
   if (menuHeight <= below || below >= above) return { top: trigger.bottom + MENU_GAP, room: below };
   return { bottom: viewportHeight - trigger.top + MENU_GAP, room: above };
+}
+
+/**
+ * Below the trigger when the menu fits there, otherwise on whichever side has
+ * more room: a select near the bottom of its surface (or the window) opens
+ * upward rather than past its edge.
+ */
+export function placeSelectMenu(trigger: Span, menuHeight: number, viewportHeight: number, surface?: Span): SelectMenuPlacement {
+  const inWindow = placeWithin(trigger, menuHeight, viewportHeight, { top: 0, bottom: viewportHeight });
+  if (!surface) return inWindow;
+  const inSurface = placeWithin(trigger, menuHeight, viewportHeight, {
+    top: Math.max(0, surface.top),
+    bottom: Math.min(viewportHeight, surface.bottom),
+  });
+  return inSurface.room >= Math.min(menuHeight, MIN_ROOM) ? inSurface : inWindow;
 }
 
 export function CustomSelect({
@@ -60,7 +75,8 @@ export function CustomSelect({
   // before the first paint, so it never shows on the wrong side first.
   useLayoutEffect(() => {
     if (anchor && menuRef.current) {
-      setPlacement(placeSelectMenu(anchor, menuRef.current.offsetHeight, window.innerHeight));
+      const surface = triggerRef.current?.closest(SELECT_SURFACE)?.getBoundingClientRect();
+      setPlacement(placeSelectMenu(anchor, menuRef.current.offsetHeight, window.innerHeight, surface));
     }
   }, [anchor]);
 

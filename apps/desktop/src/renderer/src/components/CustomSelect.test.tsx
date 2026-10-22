@@ -30,6 +30,21 @@ describe('placeSelectMenu', () => {
   it('never reports negative room for a trigger at the very edge', () => {
     expect(placeSelectMenu({ top: 590, bottom: 610 }, 50, VH)).toEqual({ bottom: 10, room: 582 });
   });
+
+  it('stays inside its surface, 8px in from its edge', () => {
+    expect(placeSelectMenu(TRIGGER, 100, VH, { top: 300, bottom: 560 })).toEqual({ top: 420, room: 132 });
+    expect(placeSelectMenu(TRIGGER, 200, VH, { top: 100, bottom: 560 })).toEqual({ bottom: 200, room: 292 });
+  });
+
+  it('clips the surface to the window', () => {
+    expect(placeSelectMenu(TRIGGER, 100, VH, { top: -50, bottom: 900 })).toEqual(placeSelectMenu(TRIGGER, 100, VH));
+  });
+
+  it('falls back to the window when the surface would leave barely a row', () => {
+    expect(placeSelectMenu(TRIGGER, 200, VH, { top: 380, bottom: 480 })).toEqual(placeSelectMenu(TRIGGER, 200, VH));
+    // A short menu that fits the small room still stays in.
+    expect(placeSelectMenu(TRIGGER, 40, VH, { top: 380, bottom: 480 })).toEqual({ top: 420, room: 52 });
+  });
 });
 
 describe('CustomSelect', () => {
@@ -50,6 +65,26 @@ describe('CustomSelect', () => {
     expect(menu.style.top).toBe('');
     expect(menu.style.getPropertyValue('--menu-room')).toBe('392px');
     expect(menu.style.left).toBe('50px');
+  });
+
+  it('caps its menu to the card it sits in', () => {
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(VH);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100);
+    const { container } = render(
+      <div className="settings-card">
+        <CustomSelect value="0" onChange={() => {}} options={OPTIONS} />
+      </div>,
+    );
+    vi.spyOn(container.querySelector('.settings-card')!, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 300, width: 400, height: 260 }),
+    );
+    const trigger = screen.getByRole('button', { name: 'Unlimited' });
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 50, y: TRIGGER.top, width: 120, height: TRIGGER.bottom - TRIGGER.top }),
+    );
+    fireEvent.click(trigger);
+
+    expect(document.querySelector<HTMLElement>('.custom-select__menu')!.style.getPropertyValue('--menu-room')).toBe('132px');
   });
 
   it('marks the selected option and shows its detail in the trigger', () => {
