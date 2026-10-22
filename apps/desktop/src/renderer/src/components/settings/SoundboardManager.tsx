@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CircleAlert, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CircleAlert, FolderOutput, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
@@ -444,6 +444,18 @@ function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onClose }
         <Pencil size={14} />
         Rename
       </button>
+      {soundCount > 0 && (
+        <button
+          className="menu-item"
+          onClick={() => {
+            void window.chickadee?.soundboard.exportClips({ kind: 'group', groupId });
+            onClose();
+          }}
+        >
+          <FolderOutput size={14} />
+          Export sounds…
+        </button>
+      )}
       <hr className="menu-divider" />
       {(soundCount === 0 || !isLastGroup) && (
         <button

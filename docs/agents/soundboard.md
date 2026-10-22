@@ -114,6 +114,12 @@ The clip cache is a content cache (`createContentCache` in `soundboardLibrary.ts
 - **Clear synced sounds unlinks only the synced clips**, never debris (a receive may be in flight).
 - **Clear synced sounds pushes `chickadee:soundboard-cache-cleared`**. `useSoundboardFetch` must forget what it holds and what it asked for and bump its re-plan nonce on it, or cleared clips read ready and are never pulled again until restart.
 
+## Export
+
+- **Clips leave as copies of their cache files** (`chickadee:soundboard-export`, `planClipExport` in `soundboardLibraryLogic.ts`), so an export never runs ffmpeg, and a trimmed clip exports its cut (`hash`, what everyone hears), never `trim.original`. Three scopes: Storage's "Export my sounds" (`My sounds/<Group>/<Clip>.mp3`, inactive clips too) and "Export synced sounds" (`Synced sounds/<Person>/<Their group>/<Clip>.mp3`), and a group's `⋯` "Export sounds" (`<Group>/<Clip>.mp3`).
+- **Each export makes ONE new root inside the picked folder**, numbered when taken (`availableDirName`), so nothing is ever overwritten; the plan numbers what collides inside it (two clips or two people with one name, names that sanitize or case-fold alike, since Windows paths are case-insensitive). Main reveals the root, or removes it when nothing copied.
+- **Synced export follows LIVE presence**: a synced clip stores no name, owner or group of its own (Cache retention), so the renderer sends the online peers' manifests at click time (`group` is the wire field the panel never renders), main re-validates them (`parseExportRequest`), and a clip not yet on disk counts as `skipped`. Offline peers' clips cannot be exported; remembering their names would be new persisted state with its own eviction.
+
 ## Manifest broadcast and hot-swap
 
 - **Every library edit runs one chain**: main applies and commits it → the renderer's library mirror (`lib/soundboardLibrary.ts`, one module-level copy fed by `onLibraryChanged`) → `useSoundboardManifest` derives `deriveSharedClipMeta` and sets it on the Local Peer → `soundboard-manifest-state`, Space-wide ([protocol.md](protocol.md)) → peers' `applyPresenceUpdate` → panel re-render and fetch.

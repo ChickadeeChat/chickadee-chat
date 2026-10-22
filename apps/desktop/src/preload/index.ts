@@ -195,6 +195,8 @@ const api = {
     edit: invoker('chickadee:soundboard-edit'),
     /** Cut one of this user's own clips to `range` of its untrimmed original; the full range restores it. */
     trimClip: invoker('chickadee:soundboard-trim-clip'),
+    /** Copies clips as MP3s into a new folder inside one the user picks, then reveals it. */
+    exportClips: invoker('chickadee:soundboard-export'),
     onLibraryChanged: subscription('chickadee:soundboard-manifest-changed'),
     cache: {
       /** Which of these content hashes are already cached locally, index-aligned with the input. Batched because every caller asks about a whole set at once. */

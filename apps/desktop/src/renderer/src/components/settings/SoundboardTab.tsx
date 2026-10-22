@@ -9,6 +9,7 @@ import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SoundboardManager } from './SoundboardManager';
 import { SoundboardStorageRow } from './SoundboardStorageRow';
+import { SoundboardExportRow } from './SoundboardExportRow';
 import { SoundboardGlobalToggle } from './SoundboardGlobalToggle';
 import { MidiToggle } from './MidiToggle';
 import { BindingRow } from './BindingRow';
@@ -153,6 +154,7 @@ export function SoundboardTab(): React.JSX.Element {
 
       <SettingsCard id="section-soundboard-storage">
         <SoundboardStorageRow />
+        <SoundboardExportRow />
       </SettingsCard>
 
       <SettingsCard id="section-soundboard-keybindings">

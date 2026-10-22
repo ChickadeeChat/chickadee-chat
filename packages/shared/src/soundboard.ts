@@ -88,6 +88,18 @@ export interface SoundboardEditResult {
   error?: 'invalid' | 'too-many-groups' | 'too-many-active-clips';
 }
 
+/** What to copy out as MP3s. `synced` carries the live manifests of the peers online now: a synced clip stores no name, owner or group of its own. */
+export type SoundboardExportRequest =
+  | { kind: 'own' }
+  | { kind: 'group'; groupId: string }
+  | { kind: 'synced'; owners: { name: string; clips: { hash: string; name: string; group: string }[] }[] };
+
+/** `skipped`: clips whose file could not be copied, usually a synced clip not on this device yet. */
+export interface SoundboardExportResult {
+  exported: number;
+  skipped: number;
+}
+
 /** An IPC payload shape, never a wire message; here so preload and the renderer share one definition. */
 export interface SoundboardStorageStats {
   /** This user's own clips: bounded by MAX_LOCAL_SOUNDBOARD_CLIPS. */

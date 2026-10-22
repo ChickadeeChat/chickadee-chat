@@ -28,6 +28,8 @@ const env = vi.hoisted(() => ({
   picked: null as string[] | null,
   /** Holds every transcode until released, so a test can edit the library mid-batch. */
   gate: null as Promise<void> | null,
+  /** Every folder an export revealed. */
+  revealed: [] as string[],
 }));
 
 vi.mock('electron', () => ({
@@ -40,7 +42,10 @@ vi.mock('electron', () => ({
   dialog: {
     showOpenDialog: async () => (env.picked ? { canceled: false, filePaths: env.picked } : { canceled: true, filePaths: [] }),
   },
+  shell: { showItemInFolder: (path: string) => env.revealed.push(path) },
 }));
+
+vi.mock('./fileTransfer', () => ({ autoSaveDir: () => env.userData }));
 
 vi.mock('./ipcHandle', () => ({
   handleInvoke: (channel: string, handler: (...args: unknown[]) => unknown) => {
@@ -141,6 +146,7 @@ async function setup(seed?: Library | string, prepare?: () => void) {
   env.sizes.clear();
   env.picked = null;
   env.gate = null;
+  env.revealed = [];
   pushes.length = 0;
   mkdirSync(join(env.userData, 'soundboard-cache'), { recursive: true });
   if (seed !== undefined) {
@@ -697,5 +703,43 @@ describe('cache', () => {
     for (const listener of env.quit) listener();
 
     await vi.waitFor(() => expect(listCache()).toEqual([`${OWN}.mp3`]));
+  });
+});
+
+describe('export', () => {
+  const A = h('a');
+  const B = h('b');
+  const exportClips = (request: unknown) => invoke('chickadee:soundboard-export', request);
+
+  it('copies into a fresh numbered root beside an earlier export, and reveals it', async () => {
+    await setup({ clips: [clip(A, 'g1', false, 'Horn')], groups: [group('g1')] });
+    const out = join(env.userData, 'out');
+    mkdirSync(join(out, 'My sounds'), { recursive: true });
+    env.picked = [out];
+
+    expect(await exportClips({ kind: 'own' })).toEqual({ exported: 1, skipped: 0 });
+    expect(readFileSync(join(out, 'My sounds (2)', 'g1', 'Horn.mp3'), 'utf8')).toBe('audio');
+    expect(readdirSync(join(out, 'My sounds'))).toEqual([]);
+    expect(env.revealed).toEqual([join(out, 'My sounds (2)')]);
+  });
+
+  it('counts a synced clip that is not on disk as skipped, and leaves no folder when nothing copied', async () => {
+    await setup({ clips: [clip(A, 'g1')], groups: [group('g1')] });
+    const out = join(env.userData, 'out');
+    mkdirSync(out);
+    env.picked = [out];
+    const synced = { kind: 'synced', owners: [{ name: 'Alex', clips: [{ hash: B, name: 'Bruh', group: 'Memes' }] }] };
+
+    expect(await exportClips(synced)).toEqual({ exported: 0, skipped: 1 });
+    expect(readdirSync(out)).toEqual([]);
+    expect(env.revealed).toEqual([]);
+  });
+
+  it('returns null on cancel or with nothing to export, writing nothing', async () => {
+    await setup({ clips: [clip(A, 'g1')], groups: [group('g1'), group('g2')] });
+    expect(await exportClips({ kind: 'own' })).toBeNull();
+    env.picked = [env.userData];
+    expect(await exportClips({ kind: 'group', groupId: 'g2' })).toBeNull();
+    expect(existsSync(join(env.userData, 'My sounds'))).toBe(false);
   });
 });

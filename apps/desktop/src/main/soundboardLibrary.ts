@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { readFile, rename, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
-import { app, dialog } from 'electron';
+import { copyFile, mkdir, readFile, rename, rm, unlink } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { app, dialog, shell } from 'electron';
 import {
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   isStoredTrim,
   normalizeClipTrim,
   sanitizeContentHash,
   type SoundboardEditResult,
+  type SoundboardExportResult,
   type SoundboardLibrary,
   type SoundboardLibraryEdit,
   type SoundboardStorageStats,
@@ -27,11 +28,15 @@ import {
   deriveClipName,
   defaultGroups,
   normalizeManifestFile,
+  parseExportRequest,
   parseLibraryEdit,
+  planClipExport,
   reconcileMissingFiles,
 } from './soundboardLibraryLogic';
 import { transcodeClip, type TranscodeProfile } from './soundboardTranscode';
 import { createContentCache } from './contentCache';
+import { autoSaveDir } from './fileTransfer';
+import { availableDirName } from './fileTransferLogic';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
 
@@ -297,6 +302,36 @@ export function configureSoundboard(): Promise<void> {
     // would stay dim until an app restart). It clears those sets and re-plans.
     pushToRenderer('chickadee:soundboard-cache-cleared');
     return storageStats();
+  });
+
+  handleInvoke('chickadee:soundboard-export', async (_e, raw: unknown): Promise<SoundboardExportResult | null> => {
+    const request = parseExportRequest(raw);
+    const win = getMainWindow();
+    if (!request || !win) return null;
+    const { root, files } = planClipExport(library, request);
+    if (files.length === 0) return null;
+    const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {
+      title: 'Export sounds to',
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: autoSaveDir(),
+    }));
+    const parent = canceled ? undefined : filePaths[0];
+    if (!parent) return null;
+    const dir = join(parent, availableDirName(root, (name) => existsSync(join(parent, name))));
+    let exported = 0;
+    for (const { relPath, hash } of files) {
+      const dest = join(dir, ...relPath);
+      try {
+        await mkdir(dirname(dest), { recursive: true });
+        await copyFile(clips.path(hash), dest);
+        exported++;
+      } catch {
+        // A synced clip still on its way, or one swept since it was advertised.
+      }
+    }
+    if (exported > 0) shell.showItemInFolder(dir);
+    else await rm(dir, { recursive: true, force: true });
+    return { exported, skipped: files.length - exported };
   });
 
   handleInvoke('chickadee:soundboard-cache-begin-write', (_e, hash: unknown): boolean => clips.beginWrite(hash));

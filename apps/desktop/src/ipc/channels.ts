@@ -4,6 +4,8 @@ import type {
   PersistedSettings,
   ScreenSource,
   SoundboardEditResult,
+  SoundboardExportRequest,
+  SoundboardExportResult,
   SoundboardLibrary,
   SoundboardLibraryEdit,
   SoundboardStorageStats,
@@ -187,6 +189,8 @@ export interface InvokeChannels {
   'chickadee:soundboard-cache-abort-write': (hash: string) => Promise<void>;
   'chickadee:soundboard-storage-stats': () => Promise<SoundboardStorageStats>;
   'chickadee:soundboard-clear-synced': () => Promise<SoundboardStorageStats>;
+  /** null when cancelled or there is nothing to export. */
+  'chickadee:soundboard-export': (request: SoundboardExportRequest) => Promise<SoundboardExportResult | null>;
 
   'chickadee:custom-sfx-choose': (
     slot: CustomSfxSlot,

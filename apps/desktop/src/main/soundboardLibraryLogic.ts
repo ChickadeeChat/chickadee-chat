@@ -1,6 +1,7 @@
 import type {
   SoundboardClipTrim,
   SoundboardEditResult,
+  SoundboardExportRequest,
   SoundboardGroup,
   SoundboardLibrary,
   SoundboardLibraryClip,
@@ -8,7 +9,10 @@ import type {
 } from '@chickadee/shared';
 import {
   DEFAULT_GROUP_NAME,
+  MAX_ACTIVE_SOUNDBOARD_CLIPS,
+  MAX_DISPLAY_NAME_LEN,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
+  MAX_PERSON_LIST,
   MAX_SOUNDBOARD_GROUPS_TOTAL,
   MAX_SOUNDBOARD_GROUP_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
@@ -21,6 +25,7 @@ import {
   sanitizeContentHash,
   sanitizeSoundboardIcon,
 } from '@chickadee/shared';
+import { availableDirName, availableFileName } from './fileTransferLogic';
 
 /**
  * Kept free of any electron/filesystem import (like windowSize.ts and
@@ -738,4 +743,83 @@ export function reconcileMissingFiles(
     taken.add(trim.original.hash);
     return [withoutTrim({ ...c, ...trim.original })];
   });
+}
+
+/** The renderer's export request, rebuilt field by field like parseLibraryEdit; a synced clip with a bad hash is dropped. */
+export function parseExportRequest(value: unknown): SoundboardExportRequest | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (v.kind === 'own') return { kind: 'own' };
+  if (v.kind === 'group') return typeof v.groupId === 'string' ? { kind: 'group', groupId: v.groupId } : null;
+  if (v.kind !== 'synced' || !Array.isArray(v.owners)) return null;
+  const owners = v.owners.slice(0, MAX_PERSON_LIST).map((raw: unknown) => {
+    const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const clips = (Array.isArray(o.clips) ? o.clips : []).slice(0, MAX_ACTIVE_SOUNDBOARD_CLIPS).flatMap((c: unknown) => {
+      const meta = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>;
+      const hash = sanitizeContentHash(meta.hash);
+      if (!hash) return [];
+      return [{ hash, name: clampString(meta.name, MAX_SOUNDBOARD_CLIP_NAME_LEN), group: clampString(meta.group, MAX_SOUNDBOARD_GROUP_NAME_LEN) }];
+    });
+    return { name: clampString(o.name, MAX_DISPLAY_NAME_LEN), clips };
+  });
+  return { kind: 'synced', owners };
+}
+
+/** A folder level of an export: `key` tells apart two folders that share a name (two peers called Alex). */
+interface ExportDir {
+  key: string;
+  name: string;
+}
+
+/**
+ * The export's root folder name, and each clip's path under it with every folder
+ * and file name free WITHIN the export; main makes the root itself new, so nothing
+ * is ever overwritten. A trimmed clip exports its cut: `hash` is what everyone hears.
+ */
+export function planClipExport(
+  library: SoundboardLibrary,
+  request: SoundboardExportRequest,
+): { root: string; files: { relPath: string[]; hash: string }[] } {
+  let root: string;
+  let entries: { dirs: ExportDir[]; name: string; hash: string }[];
+  if (request.kind === 'synced') {
+    root = 'Synced sounds';
+    entries = request.owners.flatMap((o, i) =>
+      o.clips.map((c) => ({ dirs: [{ key: String(i), name: o.name }, { key: c.group, name: c.group }], name: c.name, hash: c.hash })),
+    );
+  } else {
+    const groups = request.kind === 'group' ? library.groups.filter((g) => g.id === request.groupId) : library.groups;
+    root = request.kind === 'group' ? (groups[0]?.name ?? '') : 'My sounds';
+    entries = groups.flatMap((g) =>
+      library.clips
+        .filter((c) => c.groupId === g.id)
+        .map((c) => ({ dirs: request.kind === 'group' ? [] : [{ key: g.id, name: g.name }], name: c.name, hash: c.hash })),
+    );
+  }
+  // Lowercased: Windows paths are case-insensitive, so "Alex" and "alex" are one folder.
+  const taken = new Map<string, Set<string>>();
+  const claim = (parent: string[], pick: (isTaken: (name: string) => boolean) => string): string => {
+    const at = parent.join('/');
+    const names = taken.get(at) ?? new Set<string>();
+    taken.set(at, names);
+    const name = pick((candidate) => names.has(candidate.toLowerCase()));
+    names.add(name.toLowerCase());
+    return name;
+  };
+  const dirs = new Map<string, string[]>();
+  const files = entries.map(({ dirs: path, name, hash }) => {
+    let parent: string[] = [];
+    let id = '';
+    for (const dir of path) {
+      id += `\0${dir.key}`;
+      let resolved = dirs.get(id);
+      if (!resolved) {
+        resolved = [...parent, claim(parent, (isTaken) => availableDirName(dir.name, isTaken))];
+        dirs.set(id, resolved);
+      }
+      parent = resolved;
+    }
+    return { relPath: [...parent, claim(parent, (isTaken) => availableFileName(`${name}${CACHE_EXT}`, isTaken))], hash };
+  });
+  return { root, files };
 }

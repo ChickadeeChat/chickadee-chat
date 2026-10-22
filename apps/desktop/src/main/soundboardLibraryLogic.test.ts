@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SoundboardGroup, SoundboardLibrary, SoundboardLibraryClip } from '@chickadee/shared';
 import {
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
+  MAX_PERSON_LIST,
   MAX_LOCAL_SOUNDBOARD_CLIPS,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   MAX_SOUNDBOARD_GROUPS_TOTAL,
@@ -24,7 +25,9 @@ import {
   normalizeGroupEntry,
   normalizeManifestEntry,
   normalizeManifestFile,
+  parseExportRequest,
   parseLibraryEdit,
+  planClipExport,
   reconcileMissingFiles,
   reconcileOrphanGroups,
   reorderGroup,
@@ -1257,5 +1260,83 @@ describe('applyTrimResult', () => {
   it('hands back the library itself when the trim cannot apply', () => {
     const before = party([clip(OWN)]);
     expect(applyTrimResult(before, CUT, cutAudio, null)).toEqual({ library: before, result: 'missing', unlink: [] });
+  });
+});
+
+describe('planClipExport', () => {
+  const paths = (plan: ReturnType<typeof planClipExport>): string[] => plan.files.map((f) => f.relPath.join('/'));
+
+  it('exports the whole library by group order, inactive clips included, and a trimmed clip as its cut', () => {
+    const trimmed: SoundboardLibraryClip = {
+      ...clip('c'.repeat(64), 'g1', 'Cut'),
+      trim: { startMs: 0, endMs: 500, original: { hash: 'd'.repeat(64), durationMs: 1000, sizeBytes: 80_000 } },
+    };
+    const library: SoundboardLibrary = {
+      groups: [group('g2', 'Memes'), group('g1', 'Party')],
+      clips: [clip('a'.repeat(64), 'g1', 'Horn', true), trimmed, clip('b'.repeat(64), 'g2', 'Bruh')],
+    };
+    const plan = planClipExport(library, { kind: 'own' });
+    expect(plan.root).toBe('My sounds');
+    expect(paths(plan)).toEqual(['Memes/Bruh.mp3', 'Party/Horn.mp3', 'Party/Cut.mp3']);
+    expect(plan.files[2]!.hash).toBe('c'.repeat(64));
+  });
+
+  it("exports one group flat under the group's name", () => {
+    const library: SoundboardLibrary = {
+      groups: [group('g1', 'Party'), group('g2', 'Memes')],
+      clips: [clip('a'.repeat(64), 'g1', 'Horn'), clip('b'.repeat(64), 'g2', 'Bruh')],
+    };
+    const plan = planClipExport(library, { kind: 'group', groupId: 'g1' });
+    expect(plan.root).toBe('Party');
+    expect(paths(plan)).toEqual(['Horn.mp3']);
+    expect(planClipExport(library, { kind: 'group', groupId: 'gone' }).files).toEqual([]);
+  });
+
+  it('numbers duplicate clip names, and groups that sanitize alike or differ only in case', () => {
+    const library: SoundboardLibrary = {
+      groups: [group('g1', 'A:B'), group('g2', 'a_b')],
+      clips: [clip('a'.repeat(64), 'g1', 'Horn'), clip('b'.repeat(64), 'g1', 'horn'), clip('c'.repeat(64), 'g2', 'CON')],
+    };
+    expect(paths(planClipExport(library, { kind: 'own' }))).toEqual(['A_B/Horn.mp3', 'A_B/horn (2).mp3', 'a_b (2)/_CON.mp3']);
+  });
+
+  it('puts synced clips under each person and their group, numbering two people who share a name', () => {
+    const clipMeta = (c: string, group: string) => ({ hash: c.repeat(64), name: 'Horn', group });
+    const plan = planClipExport({ clips: [], groups: [] }, {
+      kind: 'synced',
+      owners: [
+        { name: 'Alex', clips: [clipMeta('a', 'Party'), clipMeta('b', 'Party')] },
+        { name: 'Alex', clips: [clipMeta('c', 'Party')] },
+      ],
+    });
+    expect(plan.root).toBe('Synced sounds');
+    expect(paths(plan)).toEqual(['Alex/Party/Horn.mp3', 'Alex/Party/Horn (2).mp3', 'Alex (2)/Party/Horn.mp3']);
+  });
+});
+
+describe('parseExportRequest', () => {
+  it('accepts the three kinds and rejects anything else', () => {
+    expect(parseExportRequest({ kind: 'own', extra: 1 })).toEqual({ kind: 'own' });
+    expect(parseExportRequest({ kind: 'group', groupId: 'g1' })).toEqual({ kind: 'group', groupId: 'g1' });
+    expect(parseExportRequest({ kind: 'group' })).toBeNull();
+    expect(parseExportRequest({ kind: 'synced' })).toBeNull();
+    expect(parseExportRequest({ kind: 'all' })).toBeNull();
+    expect(parseExportRequest(null)).toBeNull();
+  });
+
+  it('drops synced clips with a bad hash and caps both lists', () => {
+    const good = { hash: 'a'.repeat(64), name: 'Horn', group: 'Party', icon: 'bell' };
+    const parsed = parseExportRequest({
+      kind: 'synced',
+      owners: [
+        { name: 'Alex', clips: [good, { ...good, hash: '../../evil' }, ...Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, () => good)] },
+        ...Array.from({ length: MAX_PERSON_LIST }, () => ({ name: 'Bo', clips: [] })),
+      ],
+    });
+    expect(parsed?.kind).toBe('synced');
+    if (parsed?.kind !== 'synced') return;
+    expect(parsed.owners).toHaveLength(MAX_PERSON_LIST);
+    expect(parsed.owners[0]!.clips).toHaveLength(MAX_ACTIVE_SOUNDBOARD_CLIPS - 1);
+    expect(parsed.owners[0]!.clips[0]).toEqual({ hash: good.hash, name: 'Horn', group: 'Party' });
   });
 });
