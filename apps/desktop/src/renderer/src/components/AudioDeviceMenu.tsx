@@ -25,13 +25,14 @@ export function AudioDeviceMenu({
   anchorRect,
 }: AudioDeviceMenuProps): React.JSX.Element {
   const side = SIDES[mode];
-  const devices = useMediaDevices()[mode === 'input' ? 'inputs' : 'outputs'];
+  const scan = useMediaDevices();
   const [selectedDeviceId, onSelectDevice] = useSetting(side.device);
   const [volume] = useSetting(side.volume);
   const [keybindValue, onChangeKeybind] = useSetting(side.key);
   const [keybindMode, onChangeKeybindMode] = useSetting(side.keyMode);
   const conflictFor = useKeybindConflicts();
   const isInput = mode === 'input';
+  const options = deviceOptions(isInput ? scan.inputs : scan.outputs, isInput ? scan.defaultInput : scan.defaultOutput);
   const volumePct = Math.round(volume * 100);
 
 
@@ -45,7 +46,7 @@ export function AudioDeviceMenu({
         <CustomSelect
           value={selectedDeviceId}
           onChange={onSelectDevice}
-          options={deviceOptions(devices)}
+          options={options}
         />
 
         <div className="label audio-menu__value-label" style={{ marginTop: 'var(--s-2)' }}>

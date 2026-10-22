@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useOverlay } from '../lib/overlays';
 
 interface SelectOption {
   value: string;
   label: string;
+  detail?: string;
 }
 
 interface CustomSelectProps {
@@ -14,7 +15,7 @@ interface CustomSelectProps {
   className?: string;
 }
 
-const MENU_GAP = 4;
+const MENU_GAP = 0;
 const VIEWPORT_MARGIN = 8;
 
 export interface SelectMenuPlacement {
@@ -52,7 +53,8 @@ export function CustomSelect({
   const menuRef = useRef<HTMLDivElement>(null);
   useOverlay({ onClose: () => setAnchor(null), active: anchor !== null });
 
-  const selectedLabel = options.find((o) => o.value === value)?.label ?? options[0]?.label ?? '';
+  const selected = options.find((o) => o.value === value) ?? options[0];
+  const up = placement?.bottom !== undefined;
 
   // The menu's height is only known once it renders; a layout effect places it
   // before the first paint, so it never shows on the wrong side first.
@@ -76,11 +78,14 @@ export function CustomSelect({
     <div className={`custom-select${className ? ` ${className}` : ''}`}>
       <button
         ref={triggerRef}
-        className="custom-select__trigger"
+        className={`custom-select__trigger${anchor ? ' custom-select__trigger--open' : ''}${anchor && up ? ' custom-select__trigger--up' : ''}`}
         onClick={handleOpen}
         type="button"
       >
-        <span className="custom-select__trigger-label">{selectedLabel}</span>
+        <span className="custom-select__trigger-label">
+          <span className="custom-select__name">{selected?.label}</span>
+          {selected?.detail && <span className="custom-select__detail">· {selected.detail}</span>}
+        </span>
         <ChevronDown size={11} />
       </button>
 
@@ -89,7 +94,7 @@ export function CustomSelect({
           <div className="backdrop backdrop--dropdown" onClick={() => setAnchor(null)} />
           <div
             ref={menuRef}
-            className="custom-select__menu menu-surface edge-fade"
+            className={`custom-select__menu menu-surface edge-fade${up ? ' custom-select__menu--up' : ''}`}
             style={
               {
                 left: anchor.left,
@@ -105,10 +110,14 @@ export function CustomSelect({
                 <li key={opt.value}>
                   <button
                     type="button"
-                    className={`menu-item${opt.value === value ? ' menu-item--active' : ''}`}
+                    className={`menu-item custom-select__option${opt.detail ? ' custom-select__option--two-line' : ''}${opt.value === selected?.value ? ' custom-select__option--selected' : ''}`}
                     onClick={() => handleSelect(opt.value)}
                   >
-                    {opt.label}
+                    <span className="custom-select__text">
+                      <span className="custom-select__name">{opt.label}</span>
+                      {opt.detail && <span className="custom-select__detail">{opt.detail}</span>}
+                    </span>
+                    {opt.value === selected?.value && <Check size={12} />}
                   </button>
                 </li>
               ))}

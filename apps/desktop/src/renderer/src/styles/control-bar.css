@@ -339,12 +339,36 @@
   background: linear-gradient(var(--veil-1), var(--veil-1)) var(--panel);
 }
 
+/* Name and detail each truncate, so the ellipsis wears the ink of the text it cuts. */
 .custom-select__trigger-label {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  gap: var(--s-1);
+}
+
+/* The detail gives way first; the name truncates only once the detail is gone. */
+.custom-select__trigger-label > .custom-select__name {
+  flex: none;
+  max-width: 100%;
+}
+
+.custom-select__trigger--open,
+.custom-select__trigger--open:hover {
+  background: var(--float);
+  border-radius: var(--r-1) var(--r-1) 0 0;
+}
+
+.custom-select__trigger--open.custom-select__trigger--up {
+  border-radius: 0 0 var(--r-1) var(--r-1);
+}
+
+.custom-select__trigger--open svg {
+  transform: rotate(180deg);
+}
+
+.custom-select__detail {
+  color: var(--dim);
 }
 
 .custom-select__menu {
@@ -352,14 +376,62 @@
   z-index: var(--z-dropdown);
   /* --menu-room: what the side it opened toward can hold (CustomSelect). */
   max-height: min(200px, var(--menu-room, 200px));
+  border-radius: 0 0 var(--r-1) var(--r-1);
+  overflow: hidden;
+  /* popIn's rise and scale would open a seam between trigger and menu. */
+  animation-name: fadeIn;
+}
+
+.custom-select__menu--up {
+  border-radius: var(--r-1) var(--r-1) 0 0;
 }
 
 .custom-select__list {
   max-height: inherit;
   overflow-y: auto;
-  padding: var(--inset);
+  padding: var(--s-0) 0 var(--s-1);
   list-style: none;
   margin: 0;
 }
 
+.custom-select__menu--up .custom-select__list {
+  padding: var(--s-1) 0 var(--s-0);
+}
 
+.custom-select__option {
+  min-height: calc(var(--h-1) + var(--s-1));
+  border-radius: 0;
+  font-weight: var(--fw-1);
+  padding: 0 var(--s-2) 1px;
+  gap: var(--s-2);
+}
+
+.custom-select__option--selected {
+  color: var(--text);
+}
+
+.custom-select__option--selected svg {
+  color: var(--accent-ink);
+  flex-shrink: 0;
+}
+
+.custom-select__option--two-line {
+  min-height: calc(var(--h-2) + var(--s-2));
+  padding-bottom: 0;
+}
+
+.custom-select__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-0);
+}
+
+.custom-select__name,
+.custom-select__detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

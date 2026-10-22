@@ -26,7 +26,7 @@ export function AudioTab(): React.JSX.Element {
   // The mic test, the meter and the sensitivity bar need a live mic, so this tab
   // keeps one open outside a room; no other Settings tab opens it.
   useEffect(() => holdMic(), []);
-  const { inputs, outputs } = useMediaDevices();
+  const { inputs, outputs, defaultInput, defaultOutput } = useMediaDevices();
   const analyserNode = useMicAnalyser();
   const [inputDeviceId, onChangeInputDevice] = useSetting('inputDeviceId');
   const [outputDeviceId, onChangeOutputDevice] = useSetting('outputDeviceId');
@@ -116,7 +116,7 @@ export function AudioTab(): React.JSX.Element {
               <CustomSelect
                 value={inputDeviceId}
                 onChange={onChangeInputDevice}
-                options={deviceOptions(inputs)}
+                options={deviceOptions(inputs, defaultInput)}
                 className="settings-device-select"
               />
             </SettingsRow>
@@ -145,7 +145,7 @@ export function AudioTab(): React.JSX.Element {
               <CustomSelect
                 value={outputDeviceId}
                 onChange={onChangeOutputDevice}
-                options={deviceOptions(outputs)}
+                options={deviceOptions(outputs, defaultOutput)}
                 className="settings-device-select"
               />
             </SettingsRow>

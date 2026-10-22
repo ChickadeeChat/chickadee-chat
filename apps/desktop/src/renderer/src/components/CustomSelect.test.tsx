@@ -9,26 +9,26 @@ afterEach(() => {
 });
 
 const VH = 600;
-// 8px margin and 4px gap on either side of a trigger spanning 400..420.
+// 8px margin and no gap on either side of a trigger spanning 400..420.
 const TRIGGER = { top: 400, bottom: 420 };
 
 describe('placeSelectMenu', () => {
   it('opens below when the menu fits there, with the room below as its cap', () => {
-    expect(placeSelectMenu(TRIGGER, 100, VH)).toEqual({ top: 424, room: 168 });
-    expect(placeSelectMenu(TRIGGER, 168, VH)).toEqual({ top: 424, room: 168 });
+    expect(placeSelectMenu(TRIGGER, 100, VH)).toEqual({ top: 420, room: 172 });
+    expect(placeSelectMenu(TRIGGER, 172, VH)).toEqual({ top: 420, room: 172 });
   });
 
   it('opens above, growing up from the trigger, when only the space above fits it', () => {
-    expect(placeSelectMenu(TRIGGER, 169, VH)).toEqual({ bottom: 204, room: 388 });
+    expect(placeSelectMenu(TRIGGER, 173, VH)).toEqual({ bottom: 200, room: 392 });
   });
 
   it('takes the roomier side, and scrolls, when the menu fits on neither', () => {
-    expect(placeSelectMenu({ top: 100, bottom: 120 }, 500, VH)).toEqual({ top: 124, room: 468 });
-    expect(placeSelectMenu({ top: 500, bottom: 520 }, 500, VH)).toEqual({ bottom: 104, room: 488 });
+    expect(placeSelectMenu({ top: 100, bottom: 120 }, 500, VH)).toEqual({ top: 120, room: 472 });
+    expect(placeSelectMenu({ top: 500, bottom: 520 }, 500, VH)).toEqual({ bottom: 100, room: 492 });
   });
 
   it('never reports negative room for a trigger at the very edge', () => {
-    expect(placeSelectMenu({ top: 590, bottom: 610 }, 50, VH)).toEqual({ bottom: 14, room: 578 });
+    expect(placeSelectMenu({ top: 590, bottom: 610 }, 50, VH)).toEqual({ bottom: 10, room: 582 });
   });
 });
 
@@ -46,10 +46,25 @@ describe('CustomSelect', () => {
     fireEvent.click(trigger);
 
     const menu = document.querySelector<HTMLElement>('.custom-select__menu')!;
-    expect(menu.style.bottom).toBe('204px');
+    expect(menu.style.bottom).toBe('200px');
     expect(menu.style.top).toBe('');
-    expect(menu.style.getPropertyValue('--menu-room')).toBe('388px');
+    expect(menu.style.getPropertyValue('--menu-room')).toBe('392px');
     expect(menu.style.left).toBe('50px');
+  });
+
+  it('marks the selected option and shows its detail in the trigger', () => {
+    const options = [
+      { value: '', label: 'System Default', detail: 'Speakers (Focusrite)' },
+      { value: 'a', label: 'Headset' },
+    ];
+    render(<CustomSelect value="" onChange={() => {}} options={options} />);
+    const trigger = screen.getByRole('button', { name: /System Default/ });
+    expect(trigger.querySelector('.custom-select__detail')?.textContent).toBe('· Speakers (Focusrite)');
+    fireEvent.click(trigger);
+    const selected = document.querySelectorAll('.custom-select__option--selected');
+    expect(selected).toHaveLength(1);
+    expect(selected[0].textContent).toContain('System Default');
+    expect(selected[0].querySelector('svg')).not.toBeNull();
   });
 
   it('closes on a pick and reports it', () => {

@@ -490,6 +490,12 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   }
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes popIn {
   from {
     opacity: 0;

@@ -12,6 +12,9 @@ interface MediaDevicesState {
   /** False until the first successful enumerateDevices() resolves. Lets callers
    * tell "not yet scanned" from "scanned and genuinely empty". */
   scanned: boolean;
+  /** Chromium's `default` pseudo-device labels minus their `Default - ` prefix: the device Windows routes System Default to. */
+  defaultInput?: string;
+  defaultOutput?: string;
 }
 
 /**
@@ -23,8 +26,15 @@ export function splitDevices(devices: readonly Pick<MediaDeviceInfo, 'deviceId' 
   const inputs: MediaDeviceOption[] = [];
   const outputs: MediaDeviceOption[] = [];
   const videoInputs: MediaDeviceOption[] = [];
+  let defaultInput: string | undefined;
+  let defaultOutput: string | undefined;
   for (const d of devices) {
-    if (d.deviceId === 'default') continue;
+    if (d.deviceId === 'default') {
+      const name = d.label.replace(/^Default - /, '') || undefined;
+      if (d.kind === 'audioinput') defaultInput = name;
+      else if (d.kind === 'audiooutput') defaultOutput = name;
+      continue;
+    }
     if (d.kind === 'audioinput') {
       inputs.push({ deviceId: d.deviceId, label: d.label || `Microphone ${inputs.length + 1}` });
     } else if (d.kind === 'audiooutput') {
@@ -33,12 +43,27 @@ export function splitDevices(devices: readonly Pick<MediaDeviceInfo, 'deviceId' 
       videoInputs.push({ deviceId: d.deviceId, label: d.label || `Camera ${videoInputs.length + 1}` });
     }
   }
-  return { inputs, outputs, videoInputs };
+  return { inputs, outputs, videoInputs, defaultInput, defaultOutput };
 }
 
-/** A device select's options: System Default (no deviceId constraint) first. */
-export function deviceOptions(devices: readonly MediaDeviceOption[]): { value: string; label: string }[] {
-  return [{ value: '', label: 'System Default' }, ...devices.map((d) => ({ value: d.deviceId, label: d.label }))];
+const USB_ID = / \([0-9a-f]{4}:[0-9a-f]{4}\)$/i;
+
+/**
+ * Splits "Speakers (Focusrite USB Audio) (1235:8210)" into a name and its adapter, dropping Chromium's USB id.
+ * A role alias is named by its role, its detail the whole device it points to, so no line holds two ` · `.
+ */
+export function splitDeviceLabel(label: string): { label: string; detail?: string } {
+  const clean = label.replace(USB_ID, '');
+  const role = /^Communications - (.+)$/.exec(clean);
+  if (role) return { label: 'Communications', detail: role[1] };
+  const m = /^(.+?) \((.+)\)$/.exec(clean);
+  return m ? { label: m[1], detail: m[2] } : { label: clean };
+}
+
+/** A device select's options: System Default (no deviceId constraint) first, its detail naming the device Windows routes it to. */
+export function deviceOptions(devices: readonly MediaDeviceOption[], defaultLabel?: string): { value: string; label: string; detail?: string }[] {
+  const detail = defaultLabel?.replace(USB_ID, '');
+  return [{ value: '', label: 'System Default', ...(detail ? { detail } : {}) }, ...devices.map((d) => ({ value: d.deviceId, ...splitDeviceLabel(d.label) }))];
 }
 
 let state: MediaDevicesState = { inputs: [], outputs: [], videoInputs: [], scanned: false };
