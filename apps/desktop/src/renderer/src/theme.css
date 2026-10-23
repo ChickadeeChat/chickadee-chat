@@ -26,7 +26,8 @@
   --fade: #6a716c;
 
   /* Semantic accent colors: Deep Amber is THE accent, both themes */
-  --green: #4aa300;
+  /* Day's marks (green, away, offline, crown gold) sit at 3:1 on --card, where the dots and the crown rest. */
+  --green: #479c00;
   --orange: #d9480f;
   --red: #b91f12;
 
@@ -41,13 +42,13 @@
 
   /* Status */
   --online: var(--green);
-  /* Away: yellow in dark (#ffa400 read as a 2nd accent), amber in light for 3:1 on paper */
-  --away: #bd8400;
-  --offline: #948f87;
+  /* Away: yellow at Night (#ffa400 read as a 2nd accent), amber by Day for 3:1 on --card */
+  --away: #b67f00;
+  --offline: #8e8981;
 
   /* Authority badges: Space Owner gold / Room Moderator silver */
-  /* Matching --away (#bd8400) is a coincidence: different meanings and shapes (crown vs diamond), so they stay separate. */
-  --crown-gold: #bf8400;
+  /* Matching --away (#b67f00) is a coincidence: different meanings and shapes (crown vs diamond), so they stay separate. */
+  --crown-gold: #b87f00;
   --crown-silver: #707e7b;
 
   /* Actions / active: solid blaze labels with near-black ink (poster style),
