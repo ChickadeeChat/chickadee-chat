@@ -163,7 +163,6 @@
 }
 
 .settings-sidebar {
-  --edge-bg: var(--card);
   background: var(--card);
   border-radius: var(--r-2);
   padding: var(--s-2);
@@ -315,7 +314,7 @@
   position: absolute;
   top: var(--inset);
   right: calc(var(--s-2) + var(--inset));
-  /* Above .seg-btn--active (1) and the .edge-fade scrims (2). */
+  /* Above .seg-btn--active (1). */
   z-index: 3;
   background: var(--bg);
 }
@@ -339,11 +338,6 @@
   margin-inline-end: var(--close-room, 0px);
 }
 
-/* The cards' color, not the gutter's: a --bg fade darkens every card scrolling under it. */
-.settings-content__fade {
-  --edge-bg: var(--card);
-}
-
 .settings-content__body {
   flex: 1;
   overflow-y: auto;
@@ -361,7 +355,7 @@
 }
 
 .settings-card {
-  --edge-bg: var(--card);
+  --surface: var(--card);
   background: var(--card);
   border-radius: var(--r-2);
   padding: var(--s-3);
@@ -656,7 +650,7 @@
   flex-direction: column;
 }
 
-.settings-card__list > .edge-fade__scroll {
+.settings-card__list > * {
   overflow-y: auto;
   min-height: 0;
 }
@@ -686,28 +680,6 @@
     overflow-y: visible;
     overflow-x: auto;
     padding-bottom: 0;
-    scroll-timeline: --edge x;
-  }
-
-  .settings-sidebar__fade::before,
-  .settings-sidebar__fade::after {
-    --edge-0: 0px;
-    top: 0;
-    bottom: 0;
-    width: var(--edge-w);
-    height: auto;
-  }
-
-  .settings-sidebar__fade::before {
-    left: 0;
-    right: auto;
-    background: linear-gradient(to right, var(--edge-ramp));
-  }
-
-  .settings-sidebar__fade::after {
-    right: 0;
-    left: auto;
-    background: linear-gradient(to left, var(--edge-ramp));
   }
 
   .settings-sidebar__title {
@@ -1532,7 +1504,7 @@ body.room-dragging * {
 }
 
 /* Only the grid scrolls: the title, color and search field stay pinned. */
-.soundboard-appearance-picker .icon-picker__fade {
+.soundboard-appearance-picker .icon-picker__frame {
   max-height: none;
 }
 
@@ -1828,7 +1800,7 @@ body.room-dragging * {
   color: var(--dim);
 }
 
-.icon-picker__fade {
+.icon-picker__frame {
   max-height: 240px;
 }
 
@@ -1861,7 +1833,7 @@ body.room-dragging * {
   gap: var(--s-2);
 }
 
-.room-modal > .icon-picker__fade,
+.room-modal > .icon-picker__frame,
 .room-modal > .btn {
   grid-column: 1 / -1;
 }

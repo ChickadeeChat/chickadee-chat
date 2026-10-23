@@ -17,18 +17,13 @@
   border: none;
 }
 
-/* Scroll-driven edge fades: shown only while there is more content on that side, on the compositor (no
-   scroll JS). Base opacity 0 is what a non-overflowing scroller keeps (inactive timeline). The host
-   carries the fades because a scroller's own pseudo-elements scroll away; the timeline is hoisted to it.
-   z-index 2 is above .seg-btn's 1. */
 /* :where so a host that is itself positioned (menus) keeps its own position. */
-:where(.edge-fade) {
+:where(.scroll-host) {
   position: relative;
   overflow: hidden;
-  timeline-scope: --edge;
 }
 
-.edge-fade--fill {
+.scroll-host--fill {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -36,110 +31,15 @@
   flex-direction: column;
 }
 
-.edge-fade::before,
-.edge-fade::after {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  z-index: 2;
-  opacity: 0;
-  animation: edgeFade auto linear both;
-  animation-timeline: --edge;
-  --edge-0: 0px;
-  --edge-c: var(--edge-bg, var(--card));
-  /* Eased stops: a linear ramp shows a hard line where it meets the content. */
-  --edge-ramp: var(--edge-c) var(--edge-0),
-    color-mix(in srgb, var(--edge-c) 73.8%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.19),
-    color-mix(in srgb, var(--edge-c) 54.1%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.34),
-    color-mix(in srgb, var(--edge-c) 38.2%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.47),
-    color-mix(in srgb, var(--edge-c) 27.8%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.565),
-    color-mix(in srgb, var(--edge-c) 19.4%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.65),
-    color-mix(in srgb, var(--edge-c) 12.6%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.73),
-    color-mix(in srgb, var(--edge-c) 7.5%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.802),
-    color-mix(in srgb, var(--edge-c) 4.2%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.861),
-    color-mix(in srgb, var(--edge-c) 2.1%, transparent) calc(var(--edge-0) + var(--edge-w) * 0.91),
-    transparent calc(var(--edge-0) + var(--edge-w));
-}
-
-.edge-fade::before {
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--edge-w);
-  background: linear-gradient(to bottom, var(--edge-ramp));
-  animation-range: 0 var(--edge-w);
-}
-
-.edge-fade::after {
-  bottom: 0;
-  left: 0;
-  right: 0;
-  /* --edge-foot: a solid band under a bar overlapping the scroller, so its rounded corners show no
-     content. */
-  --edge-0: var(--edge-foot, 0px);
-  height: calc(var(--edge-w) + var(--edge-foot, 0px));
-  background: linear-gradient(to top, var(--edge-ramp));
-  animation-direction: reverse;
-  animation-range: calc(100% - var(--edge-w)) 100%;
-}
-
-.edge-fade--x::before,
-.edge-fade--x::after {
-  --edge-0: 0px;
-  top: 0;
-  bottom: 0;
-  width: var(--edge-w);
-  height: auto;
-}
-
-.edge-fade--x::before {
-  left: 0;
-  right: auto;
-  background: linear-gradient(to right, var(--edge-ramp));
-}
-
-.edge-fade--x::after {
-  right: 0;
-  left: auto;
-  background: linear-gradient(to left, var(--edge-ramp));
-}
-
-.edge-fade__scroll {
-  scroll-timeline: --edge y;
-}
-
-.edge-fade--x .edge-fade__scroll {
-  scroll-timeline: --edge x;
-}
-
-@keyframes edgeFade {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
 /* Group chips toggle a whole group like the sounds manager's switch. OUTSIDE
    .soundboard-panel__scrollable so the column flex pins it above the scroll region. Scrolls rather than
-   wraps: groups cap at 16 and wrapping would shift the grid as groups are added. The leading fade and a
-   chip cut off under it or the ⋮ button say the row scrolls; without them chips past the edge read as
-   absent. Shares the header row (PanelHead), so it renders before the notice. */
+   wraps: groups cap at 16 and wrapping would shift the grid as groups are added. A chip cut off at
+   either end says the row scrolls. It ends the head's 4px gap before the ⋮ button, the inset the button
+   keeps on its right. Shares the header row (PanelHead), so it renders before the notice. */
 .soundboard-panel__banks-wrap {
-  /* Runs under the ⋮ button, clipping where its right corners start rounding so no chip shows through
-     them. */
-  --sb-under: calc(var(--h-2) - var(--r-1) + var(--s-1));
   flex: 1 1 0;
   min-width: 0;
   margin-left: calc(-1 * var(--s-2));
-  margin-right: calc(-1 * var(--sb-under));
-}
-
-/* Ends at the button's leading edge; at the wrap's own end it would sit hidden under the button. */
-.soundboard-panel__banks-wrap::after {
-  right: calc(var(--h-2) - var(--r-1));
 }
 
 .soundboard-panel__banks {
@@ -149,8 +49,7 @@
   height: var(--h-2);
   gap: var(--s-1);
   overflow-x: auto;
-  /* Lets the last chip scroll clear of the button. */
-  padding: 0 var(--sb-under) 0 var(--s-2);
+  padding-left: var(--s-2);
 }
 
 /* Two classes: .seg-btn sits later in the file and would win these back. */
@@ -190,11 +89,6 @@
   flex: none;
   margin-left: auto;
   margin-right: calc(var(--s-1) - var(--inset));
-  /* Square and opaque above the chips scrolling under it: none may show through the buttons' rounded
-     corners. */
-  position: relative;
-  z-index: 1;
-  background: var(--card);
 }
 
 .panel-head__dots {
@@ -285,26 +179,20 @@
   line-height: var(--lh-1);
 }
 
-/* Pinned below the scroller like the chat input bar: rises over the scroller's foot by --r-1, which the
-   fade's --edge-foot fills. The panel padding is the side/bottom inset and its gap adds to the rise.
-   z-index clears the fade's 2. */
+/* Pinned below the scroller like the chat input bar: the negative margin cancels the panel gap, which the
+   scroller's bottom padding restores inside the scroll. The panel padding is the side/bottom inset. */
 .soundboard-bar {
-  --edge-bg: var(--panel);
+  --surface: var(--panel);
   position: relative;
-  z-index: 3;
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--s-2);
   height: var(--h-3);
-  margin-top: calc(-1 * (var(--r-1) + var(--s-2)));
+  margin-top: calc(-1 * var(--s-2));
   padding: 0 var(--inset);
   background: var(--panel);
   border-radius: var(--r-1);
-}
-
-.soundboard-panel > .edge-fade--fill {
-  --edge-foot: var(--r-1);
 }
 
 .soundboard-bar .emoji-trigger-btn {
@@ -340,8 +228,8 @@
 }
 
 .soundboard-panel__scrollable {
-  /* Clears the bar overlapping the scroller's foot by its corner radius, plus the panel gap. */
-  padding-bottom: calc(var(--r-1) + var(--s-2));
+  /* The panel gap the bar's margin cancels. */
+  padding-bottom: var(--s-2);
   display: flex;
   flex-direction: column;
   /* Tight so a run of FOLDED headers reads as a list; an expanded section's extra separation rides its

@@ -132,8 +132,8 @@ export function Sidebar({
         )}
 
       {activeSpace && (
-        <div className="edge-fade edge-fade--fill">
-          <div className="sidebar__scroll edge-fade__scroll">
+        <div className="scroll-host scroll-host--fill">
+          <div className="sidebar__scroll">
             <div className="section-label sidebar__section-header">
               <button
                 type="button"

@@ -65,8 +65,8 @@ export function TransferTray({
 }: TransferTrayProps): React.JSX.Element | null {
   if (transfers.length === 0) return null;
   return (
-    <div className="transfer-tray edge-fade">
-      <div className="transfer-tray__list edge-fade__scroll">
+    <div className="transfer-tray scroll-host">
+      <div className="transfer-tray__list">
         {transfers.map((t) => {
           const terminal = isTerminalStatus(t.status);
           const pct = t.size > 0 ? Math.min(100, (t.bytesDone / t.size) * 100) : t.status === 'done' ? 100 : 0;

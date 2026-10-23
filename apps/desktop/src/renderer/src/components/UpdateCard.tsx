@@ -50,8 +50,8 @@ export function UpdateCard({
           )}
         </div>
         {bullets.length > 0 && (
-          <div className="update-card__fade edge-fade">
-            <ul className="update-card__notes edge-fade__scroll">
+          <div className="update-card__frame scroll-host">
+            <ul className="update-card__notes">
               {bullets.map((bullet) => (
                 <li key={bullet}>{bullet}</li>
               ))}

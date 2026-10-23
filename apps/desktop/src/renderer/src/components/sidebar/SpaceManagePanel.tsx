@@ -79,8 +79,8 @@ export function SpaceManagePanel({
         if (e.propertyName === 'grid-template-rows' && !open) setGridMounted(false);
       }}
     >
-      <div className="edge-fade edge-fade--fill">
-        <div className="space-manage-panel__inner edge-fade__scroll">
+      <div className="scroll-host scroll-host--fill">
+        <div className="space-manage-panel__inner">
           <div className="space-manage-panel__card">
             {activeSpace && (
               <div className="space-manage-panel__actions">

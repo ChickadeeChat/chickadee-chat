@@ -30,8 +30,8 @@ export function IncomingOfferPrompt({ offer, accept, decline }: IncomingOfferPro
         )}
       </p>
       {offer.files && (
-        <div className="incoming-files__fade edge-fade">
-          <ul className="incoming-files edge-fade__scroll">
+        <div className="incoming-files__frame scroll-host">
+          <ul className="incoming-files">
             {offer.files.slice(0, 5).map((f, i) => (
               <li key={i}>
                 <span className="incoming-files__name">{f.name}</span>

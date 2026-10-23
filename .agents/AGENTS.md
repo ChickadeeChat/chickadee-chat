@@ -59,7 +59,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 - **One shared `AudioContext`, never closed; everything heard locally goes through `getMasterBus()`.** See `media.md`.
 - **Audio-decision loops use `setInterval`, never `requestAnimationFrame`**, which stalls while minimized.
 - **Nothing animates continuously**; animate only `transform`/`opacity`; no `backdrop-filter`. See `ui.md`.
-- **No scrollbars: every scroll container is an `.edge-fade` host**, or it has no scroll cue at all. See `ui.md`.
+- **No scrollbars and no scroll cue: a scroller sits in a `.scroll-host`**. See `ui.md`.
 - **A write that must do more than persist is a setting effect** (`onSettingChange`), never a handler beside one control, so Reset, Import and every other writer get it. See `settings.md`.
 - **Every IPC channel (invoke, event, send) is declared in `apps/desktop/src/ipc/channels.ts`**, and main and preload reach it only through their typed wrappers.
 - **Anything from the wire is validated once, at parse: `parseServerMessage` before it renders, `parseClientMessage` before a server handler sees it**, and a settings backup at Import: a Space may point at ANY signaling server, and a client may send anything.

@@ -110,7 +110,7 @@ export function CustomSelect({
           <div className="backdrop backdrop--dropdown" onClick={() => setAnchor(null)} />
           <div
             ref={menuRef}
-            className={`custom-select__menu menu-surface edge-fade${up ? ' custom-select__menu--up' : ''}`}
+            className={`custom-select__menu menu-surface scroll-host${up ? ' custom-select__menu--up' : ''}`}
             style={
               {
                 left: anchor.left,
@@ -121,7 +121,7 @@ export function CustomSelect({
               } as React.CSSProperties
             }
           >
-            <ul className="custom-select__list edge-fade__scroll">
+            <ul className="custom-select__list">
               {options.map((opt) => (
                 <li key={opt.value}>
                   <button

@@ -79,7 +79,7 @@
 
 /* ── Menu surface primitive ────────────────────────────────── */
 .menu-surface {
-  --edge-bg: var(--float);
+  --surface: var(--float);
   --recess: var(--card);
   background: var(--float);
   border-radius: var(--r-2);
@@ -95,7 +95,7 @@
 }
 
 .dialog-surface {
-  --edge-bg: var(--card);
+  --surface: var(--card);
   background: var(--card);
   border-radius: var(--r-2);
   box-shadow: var(--sh-2);

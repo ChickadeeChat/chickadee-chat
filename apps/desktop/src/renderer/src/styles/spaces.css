@@ -18,7 +18,7 @@
 
 /* Basis 0, not --fill's auto: flex shrinks by basis, and an auto basis (the whole room list) would
    squeeze the open menu to one tile row. */
-.sidebar__card > .edge-fade--fill {
+.sidebar__card > .scroll-host--fill {
   flex-basis: 0;
 }
 
@@ -210,7 +210,6 @@
   margin: 0;
   flex: 1 1 auto;
   min-height: 0;
-  --edge-bg: var(--float);
 }
 
 .space-manage-panel--open {
@@ -372,11 +371,10 @@
   flex-direction: column;
   flex: 1 1 0;
   min-height: 0;
-  --edge-bg: var(--card);
 }
 
 /* Content-sized, so Add Space follows the last tile; it still shrinks and scrolls when the list is long. */
-.space-home > .edge-fade--fill {
+.space-home > .scroll-host--fill {
   flex-grow: 0;
 }
 
@@ -558,7 +556,7 @@
   height: 14px;
   margin-top: -4px;
   border-radius: 50%;
-  background: var(--edge-bg, var(--card));
+  background: var(--surface, var(--card));
   border: 2px solid var(--thumb, var(--orange));
   cursor: pointer;
 }

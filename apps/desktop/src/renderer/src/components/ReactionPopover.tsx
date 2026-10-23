@@ -103,8 +103,8 @@ export function ReactionPopover({
         >
           <Search size={16} />
         </button>
-        <div className="edge-fade edge-fade--x edge-fade--fill">
-          <div ref={wheelRef} className="reaction-pop__scroll edge-fade__scroll">
+        <div className="scroll-host scroll-host--fill">
+          <div ref={wheelRef} className="reaction-pop__scroll">
             {displayedEmojis.length > 0 ? (
               displayedEmojis.map((emoji) => (
                 <button

@@ -264,8 +264,8 @@ export function SharedFolderBrowser({
                 Modified {sortMark('date')}
               </button>
             </div>
-            <div className="edge-fade edge-fade--fill">
-              <div className="share-browser__list edge-fade__scroll">
+            <div className="scroll-host scroll-host--fill">
+              <div className="share-browser__list">
                 {shown.length === 0 && (
                   <div className="share-browser__notice">{query.trim() ? 'No matches.' : 'This folder is empty.'}</div>
                 )}

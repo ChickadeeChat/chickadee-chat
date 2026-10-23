@@ -315,8 +315,7 @@
 
 /* Capped in CSS rather than by slicing the bullet list, so a long release can't
    grow this fixed-position card off the bottom of the screen. */
-.update-card__fade {
-  --edge-bg: var(--float);
+.update-card__frame {
   margin: var(--s-2) 0 0;
   max-height: 148px;
 }
@@ -336,8 +335,7 @@
   margin-top: var(--s-1);
 }
 
-.incoming-files__fade {
-  --edge-bg: color-mix(in srgb, var(--tint) 6%, var(--float));
+.incoming-files__frame {
   margin: 0 0 var(--s-4);
   background: var(--veil-1);
   border-radius: var(--r-1);

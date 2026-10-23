@@ -24,9 +24,9 @@ export function SpaceHome({
         {spaces.length > 0 && <span className="space-home__count">{spaces.length}</span>}
       </h2>
       {spaces.length ? (
-        <div className="edge-fade edge-fade--fill">
+        <div className="scroll-host scroll-host--fill">
           <SpaceTiles
-            className="space-home__list edge-fade__scroll"
+            className="space-home__list"
             spaces={spaces}
             myUserId={myUserId}
             onSelectSpace={onSelectSpace}

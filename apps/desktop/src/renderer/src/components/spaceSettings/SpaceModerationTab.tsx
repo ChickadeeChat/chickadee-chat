@@ -132,8 +132,8 @@ export function SpaceModerationTab({
             hint="Bans key on the user's ID, and survive a signaling server restart."
           />
         ) : (
-          <div className="edge-fade settings-card__list">
-            <div className="edge-fade__scroll settings-card__rows">
+          <div className="scroll-host settings-card__list">
+            <div className="settings-card__rows">
               {bannedUsers.map((b) => (
                 <SettingsRow
                   key={b.userId}

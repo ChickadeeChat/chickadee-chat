@@ -170,8 +170,8 @@ export function SoundboardPanel({
         }
       >
         {showBanks && (
-          <div className="soundboard-panel__banks-wrap edge-fade edge-fade--x">
-            <div ref={banksRef} className="soundboard-panel__banks edge-fade__scroll" role="group" aria-label="Sound banks">
+          <div className="soundboard-panel__banks-wrap scroll-host">
+            <div ref={banksRef} className="soundboard-panel__banks" role="group" aria-label="Sound banks">
               {banks.map((bank) => {
                 const turnsOn = groupToggleTurnsOn(bank.state);
                 const groupKey = groupHotkeys[bank.id];
@@ -201,8 +201,8 @@ export function SoundboardPanel({
         </div>
       )}
 
-      <div className="edge-fade edge-fade--fill">
-        <div className="soundboard-panel__scrollable edge-fade__scroll">
+      <div className="scroll-host scroll-host--fill">
+        <div className="soundboard-panel__scrollable">
           {sections.length === 0 && (
             <div className="soundboard-panel__empty">
               {query.trim() ? 'No sounds match that search.' : 'No sounds yet. Add some in Settings.'}

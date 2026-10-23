@@ -433,8 +433,8 @@ export function ChatPanel({
         </>
       ) : (
         <>
-          <div className="chat-panel__log edge-fade">
-            <div className="chat-panel__scroll edge-fade__scroll" ref={scrollRef} onScroll={onScroll}>
+          <div className="chat-panel__log scroll-host">
+            <div className="chat-panel__scroll" ref={scrollRef} onScroll={onScroll}>
               {messages.length === 0 && (
                 <div className="chat-panel__empty">
                   <Logo size={48} staticLogo />

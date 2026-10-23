@@ -242,8 +242,8 @@ function WhisperList({
         .filter((t) => t.messages.at(-1)!.at > (prefs[threadPrefKey(spaceId, t.key)]?.closedAt ?? 0))
         .map((thread) => ({ thread, hitId: null }));
   return (
-    <div className="edge-fade edge-fade--fill">
-      <div className="whispers edge-fade__scroll">
+    <div className="scroll-host scroll-host--fill">
+      <div className="whispers">
         <button type="button" className="btn btn--secondary btn--compact btn--block" onClick={onNew}>
           <Plus size={16} />
           New whisper
@@ -345,8 +345,8 @@ function WhisperPicker({
   const elsewhere = candidates.filter((c) => !c.inRoom);
 
   return (
-    <div className="edge-fade edge-fade--fill">
-      <div className="whispers edge-fade__scroll">
+    <div className="scroll-host scroll-host--fill">
+      <div className="whispers">
         <div className="whisper-go">
           <div className="whisper-go__row">
             <button type="button" className="icon-btn whisper-back" onClick={onBack} aria-label="Back to whispers" title="Back to whispers">
@@ -365,8 +365,8 @@ function WhisperPicker({
           {/* Always laid out, hidden while empty, so picking the first person shifts nothing below. */}
           <div className={`chat-strip whisper-go__dock${selected.length === 0 ? ' whisper-go__dock--empty' : ''}`}>
             <MessageCircle aria-hidden="true" />
-            <div className="chat-strip__scroll edge-fade edge-fade--x">
-              <div ref={namesRef} className="chat-strip__track edge-fade__scroll">
+            <div className="chat-strip__scroll scroll-host">
+              <div ref={namesRef} className="chat-strip__track">
                 {selected.map((id) => (
                   <span key={id} className="whisper-to__name" style={{ '--who': byId.get(id)?.color } as React.CSSProperties}>
                     <span className="whisper-to__text">{nameOf(id)}</span>
@@ -379,8 +379,8 @@ function WhisperPicker({
             </div>
           </div>
         </div>
-        <div className="edge-fade edge-fade--fill">
-          <div className="whisper-picker__scroll edge-fade__scroll">
+        <div className="scroll-host scroll-host--fill">
+          <div className="whisper-picker__scroll">
             {here.length > 0 && <div className="whisper-label">In this room</div>}
             {tiles(here)}
             {elsewhere.length > 0 && <div className="whisper-label">{here.length > 0 ? 'Elsewhere in the Space' : 'In the Space'}</div>}

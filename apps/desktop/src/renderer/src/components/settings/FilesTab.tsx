@@ -97,8 +97,8 @@ function PersonList({
   onRemove: (userId: string) => void;
 }): React.JSX.Element {
   return (
-    <div className="edge-fade settings-card__list">
-      <div className="mod-banlist edge-fade__scroll">
+    <div className="scroll-host settings-card__list">
+      <div className="mod-banlist">
         {people.map((p) => (
           <div key={p.userId} className="mod-row">
             <span className="mod-row__label mod-row__who" style={nameStyle(p.userId)} title={p.userId}>
@@ -402,8 +402,8 @@ export function FilesTab(): React.JSX.Element {
           hint={activity.length > 0 ? 'Since Chickadee started.' : 'Nobody has downloaded from your folder since Chickadee started.'}
         >
           {activity.length > 0 ? (
-            <div className="edge-fade settings-card__list">
-              <div className="mod-banlist share-log edge-fade__scroll">
+            <div className="scroll-host settings-card__list">
+              <div className="mod-banlist share-log">
                 {activity.map((a) => (
                   <div key={a.id} className="mod-row">
                     <span className="mod-row__label">

@@ -105,13 +105,13 @@ export function SpaceSetupModal({
 
   return (
     <div className="backdrop backdrop--scrim backdrop--modal" onClick={onClose}>
-      <div className="modal-panel dialog-surface modal-panel--welcome edge-fade" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-panel dialog-surface modal-panel--welcome scroll-host" onClick={(e) => e.stopPropagation()}>
         {onClose && (
           <button className="icon-btn welcome__close" onClick={onClose} aria-label="Close">
             <X size={14} />
           </button>
         )}
-        <div className="welcome__scroll edge-fade__scroll">
+        <div className="welcome__scroll">
           <Logo size={64} className="welcome__logo" />
           <h2 className="welcome__title">
             {needsName ? (

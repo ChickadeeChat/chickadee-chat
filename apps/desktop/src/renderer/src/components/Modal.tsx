@@ -33,8 +33,8 @@ export function Modal({ title, onClose, children, wide, className, nested, dockW
             <X size={14} />
           </button>
         </div>
-        <div className="edge-fade edge-fade--fill">
-          <div className="modal-panel__body edge-fade__scroll">{children}</div>
+        <div className="scroll-host scroll-host--fill">
+          <div className="modal-panel__body">{children}</div>
         </div>
       </div>
     </div>

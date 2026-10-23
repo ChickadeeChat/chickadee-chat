@@ -295,17 +295,11 @@
   overflow: hidden;
 }
 
-/* The input bar overlaps the log's foot by --r-1. */
-.chat-panel__log.edge-fade {
-  --edge-foot: var(--r-1);
-}
-
 .chat-panel__scroll {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
   padding: var(--s-2) var(--chat-inset);
-  padding-bottom: calc(var(--s-2) + var(--r-1));
   /* Chromium scroll anchoring re-pins to an element above the fold as row heights settle, jittering;
      useChatScroll owns stick-to-bottom. */
   overflow-anchor: none;

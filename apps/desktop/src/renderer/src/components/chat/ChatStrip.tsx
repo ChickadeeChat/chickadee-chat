@@ -8,7 +8,7 @@ interface ChatStripProps {
   icon: React.ReactNode;
   /** Shown while the names fit beside it; the first thing to go when they don't. */
   label: string;
-  /** The names (and anything after them) scroll sideways inside their own track, with edge fades. */
+  /** The names (and anything after them) scroll sideways inside their own track. */
   scroll?: boolean;
   role?: string;
   onContextMenu?: React.MouseEventHandler<HTMLDivElement>;
@@ -82,8 +82,8 @@ export function ChatStrip({ className, icon, label, scroll, role, onContextMenu,
       {icon}
       {!compact && <span className="chat-strip__label">{label}</span>}
       {scroll ? (
-        <div className="chat-strip__scroll edge-fade edge-fade--x">
-          <div ref={wheelRef} className="chat-strip__track edge-fade__scroll">
+        <div className="chat-strip__scroll scroll-host">
+          <div ref={wheelRef} className="chat-strip__track">
             {children}
           </div>
         </div>

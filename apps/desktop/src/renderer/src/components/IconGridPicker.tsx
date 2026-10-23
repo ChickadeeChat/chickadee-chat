@@ -57,8 +57,8 @@ export function IconGridPicker<T extends string>({
         </div>
       </div>
 
-      <div className="icon-picker__fade edge-fade edge-fade--fill">
-        <div className="icon-picker__scroll edge-fade__scroll">
+      <div className="icon-picker__frame scroll-host scroll-host--fill">
+        <div className="icon-picker__scroll">
           <div className="icon-grid">
             {/* Outside the filter deliberately: clearing an icon stays one click away no matter what's been typed. */}
             {onClear && (

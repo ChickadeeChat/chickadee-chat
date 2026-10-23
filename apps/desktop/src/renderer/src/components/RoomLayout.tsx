@@ -24,9 +24,9 @@ export function RoomLayout({
           </div>
         )}
         <div className={theater ? 'filmstrip-frame' : 'room__pass'}>
-          <div className={theater ? 'filmstrip-fade edge-fade edge-fade--x' : 'room__pass'}>
+          <div className={theater ? 'filmstrip-host scroll-host' : 'room__pass'}>
             <ul
-              className={theater ? 'filmstrip edge-fade__scroll' : 'grid'}
+              className={theater ? 'filmstrip' : 'grid'}
               ref={wheelRef}
               data-count={Math.min(count, MAX_PEERS_HYBRID)}
             >

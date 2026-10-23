@@ -324,7 +324,7 @@
 /* ── Custom select ────────────────────────────────────────── */
 .custom-select {
   position: relative;
-  /* The hovered trigger's fill (--veil-1 over --panel) as one solid colour, so the menu's edge fades can match it. */
+  /* The hovered trigger's fill (--veil-1 over --panel) as one solid colour, which the open menu wears too. */
   --select-open: color-mix(in srgb, var(--tint) 6%, var(--panel));
 }
 
@@ -387,7 +387,6 @@
   z-index: var(--z-dropdown);
   /* --menu-room: what the side it opened toward can hold (CustomSelect). */
   max-height: min(200px, var(--menu-room, 200px));
-  --edge-bg: var(--select-open);
   background: var(--select-open);
   border-radius: 0 0 var(--r-1) var(--r-1);
   overflow: hidden;

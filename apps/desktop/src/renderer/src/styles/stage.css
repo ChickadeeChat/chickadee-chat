@@ -378,7 +378,7 @@
 }
 
 .tile__volume {
-  --edge-bg: var(--float);
+  --surface: var(--float);
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -1071,8 +1071,7 @@
   container: filmstrip / size;
 }
 
-.filmstrip-fade {
-  --edge-bg: var(--bg);
+.filmstrip-host {
   height: 100%;
 }
 

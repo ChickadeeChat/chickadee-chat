@@ -126,8 +126,8 @@ export function SettingsShell<T extends string>({
           <div className="settings-sidebar">
             {head}
             {/* Scrolls sideways once the panel narrows to a top bar. */}
-            <div className="settings-sidebar__fade edge-fade edge-fade--fill">
-              <div ref={wheelRef} className="settings-sidebar__nav edge-fade__scroll">
+            <div className="scroll-host scroll-host--fill">
+              <div ref={wheelRef} className="settings-sidebar__nav">
                 {nav.map((g, i) => (
                   <Fragment key={g.title ?? i}>
                     {g.title && (
@@ -166,9 +166,9 @@ export function SettingsShell<T extends string>({
             {footer && <div className="settings-sidebar__footer">{footer}</div>}
           </div>
 
-          {/* Keyed by tab: each one opens at its top, its fades driven by its own scroll, never the last tab's. */}
-          <div key={active} className="settings-content__fade edge-fade edge-fade--fill">
-            <div ref={contentRef} className="settings-content__body edge-fade__scroll">
+          {/* Keyed by tab: each one opens at its top, never at the last tab's scroll. */}
+          <div key={active} className="scroll-host scroll-host--fill">
+            <div ref={contentRef} className="settings-content__body">
               <div className="settings-grid">{children}</div>
             </div>
           </div>

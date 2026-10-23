@@ -79,8 +79,8 @@ export function EmojiPickerPopover({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      <div className="edge-fade">
-        <div ref={scrollableRef} className="emoji-picker-pop__scrollable edge-fade__scroll">
+      <div className="scroll-host">
+        <div ref={scrollableRef} className="emoji-picker-pop__scrollable">
           {isSearching ? (
             <div className="emoji-picker-pop__section">
               <div className="menu-label">Search results</div>
