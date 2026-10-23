@@ -101,7 +101,7 @@ export function ReactionPopover({
           aria-label={isSearchOpen ? 'Close search' : 'Search emojis'}
           onClick={handleToggleSearch}
         >
-          <Search size={13} />
+          <Search size={16} />
         </button>
         <div className="edge-fade edge-fade--x edge-fade--fill">
           <div ref={wheelRef} className="reaction-pop__scroll edge-fade__scroll">

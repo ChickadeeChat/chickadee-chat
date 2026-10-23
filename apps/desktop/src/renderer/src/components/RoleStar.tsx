@@ -18,7 +18,7 @@ export function RoleStar({ role }: RoleStarProps): React.JSX.Element {
       title={owner ? 'Space Owner' : 'Room Moderator'}
       aria-label={owner ? 'Space Owner' : 'Room Moderator'}
     >
-      <Crown size={11} strokeWidth={2.5} fill="currentColor" />
+      <Crown size={11} fill="currentColor" />
     </span>
   );
 }

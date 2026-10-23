@@ -88,7 +88,7 @@ export function GroupGroup({
           onClick={() => onToggleCollapse()}
         >
           <ChevronDown
-            size={14}
+            size={12}
             className={`soundboard-manager__collapse-chevron${isCollapsed ? ' soundboard-manager__collapse-chevron--collapsed' : ''}`}
           />
         </button>
@@ -129,7 +129,7 @@ export function GroupGroup({
             addFiles(group.id);
           }}
         >
-          <Plus size={14} strokeWidth={2.5} />
+          <Plus size={14} />
         </button>
         {/* Hidden, not removed, when empty: the slot keeps the switches in one column. */}
         <span className="soundboard-manager__switch-slot">

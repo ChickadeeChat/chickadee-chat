@@ -81,10 +81,10 @@ export function PanelHead({
                 aria-label={`${label} settings`}
                 onClick={() => openModal({ kind: 'settings', tab: panel })}
               >
-                <Settings size={14} />
+                <Settings size={16} />
               </button>
               <button type="button" className="icon-btn icon-btn--32" title="Close search" aria-label="Close search" onClick={onCloseSearch}>
-                <X size={14} />
+                <X size={16} />
               </button>
             </div>
           </div>

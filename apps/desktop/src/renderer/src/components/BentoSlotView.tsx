@@ -105,7 +105,7 @@ export function BentoSlotView({
                       aria-label={`Pop out ${col.active} into separate column`}
                       onClick={() => popOutPanel(col.active)}
                     >
-                      <Columns2 size={13} />
+                      <Columns2 size={16} />
                     </button>
                   </div>
                 )}

@@ -288,7 +288,7 @@ function ParticipantTileImpl({
           aria-label={connNote}
           role="status"
         >
-          <WifiOff size={15} />
+          <WifiOff size={16} />
         </div>
       )}
 
@@ -307,7 +307,7 @@ function ParticipantTileImpl({
           aria-label={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
           aria-pressed={pvMuted}
         >
-          {pvMuted ? <VolumeX size={15} strokeWidth={2.5} /> : <Volume2 size={15} />}
+          {pvMuted ? <VolumeX size={16} strokeWidth={2.5} /> : <Volume2 size={16} />}
         </button>
       )}
 
@@ -319,7 +319,7 @@ function ParticipantTileImpl({
           title={`Watch ${displayName}`}
           aria-label={`Watch ${displayName}`}
         >
-          <Eye size={15} strokeWidth={2.5} />
+          <Eye size={16} strokeWidth={2.5} />
           <span className="tile__watch-label">Watch</span>
         </button>
       )}
@@ -332,7 +332,7 @@ function ParticipantTileImpl({
           title="Spotlight your camera on the stage"
           aria-label="Spotlight your camera on the stage"
         >
-          <ArrowBigUpDash size={15} strokeWidth={2.5} />
+          <ArrowBigUpDash size={16} strokeWidth={2.5} />
         </button>
       )}
 
@@ -346,7 +346,7 @@ function ParticipantTileImpl({
           title={`Stop watching ${displayName}`}
           aria-label={`Stop watching ${displayName}`}
         >
-          <EyeOff size={15} strokeWidth={2.5} />
+          <EyeOff size={16} strokeWidth={2.5} />
         </button>
       )}
     </li>

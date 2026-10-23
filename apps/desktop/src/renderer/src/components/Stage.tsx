@@ -78,7 +78,7 @@ export function Stage({
           <>
             <p>{holder.name} is streaming</p>
             <button className="btn btn--primary" onClick={() => joinVideo(holder.userId)}>
-              <Eye size={15} strokeWidth={2.5} /> Watch
+              <Eye size={16} /> Watch
             </button>
           </>
         ) : (

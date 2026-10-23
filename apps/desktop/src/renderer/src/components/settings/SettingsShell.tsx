@@ -141,7 +141,7 @@ export function SettingsShell<T extends string>({
                           className={`settings-sidebar__item${active === id ? ' settings-sidebar__item--active' : ''}`}
                           onClick={() => onSelect(id)}
                         >
-                          <Icon size={15} />
+                          <Icon size={14} />
                           <span>{label}</span>
                         </button>
                         {active === id && sections && sections.length > 0 && (

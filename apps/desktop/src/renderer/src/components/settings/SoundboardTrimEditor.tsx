@@ -228,7 +228,7 @@ export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProp
             disabled={!previewing && (saving || !selection)}
             onClick={togglePreview}
           >
-            {previewing ? <Square size={12} /> : <Play size={12} />}
+            {previewing ? <Square size={14} /> : <Play size={14} />}
             <span>{previewing ? 'Stop' : 'Preview'}</span>
           </button>
           <button

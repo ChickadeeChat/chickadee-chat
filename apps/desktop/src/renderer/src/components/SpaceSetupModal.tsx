@@ -108,7 +108,7 @@ export function SpaceSetupModal({
       <div className="modal-panel dialog-surface modal-panel--welcome edge-fade" onClick={(e) => e.stopPropagation()}>
         {onClose && (
           <button className="icon-btn welcome__close" onClick={onClose} aria-label="Close">
-            <X size={16} />
+            <X size={14} />
           </button>
         )}
         <div className="welcome__scroll edge-fade__scroll">

@@ -48,7 +48,7 @@ export function ProfileTab(): React.JSX.Element {
                     aria-label={avatarDataUrl ? 'Change avatar' : 'Set avatar'}
                     title={avatarDataUrl ? 'Change avatar' : 'Set avatar'}
                   >
-                    <Pencil size={18} />
+                    <Pencil size={16} />
                   </button>
                   {avatarDataUrl && (
                     <button
@@ -58,7 +58,7 @@ export function ProfileTab(): React.JSX.Element {
                       aria-label="Remove avatar"
                       title="Remove avatar"
                     >
-                      <X size={18} />
+                      <X size={16} />
                     </button>
                   )}
                 </div>

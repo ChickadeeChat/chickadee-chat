@@ -55,7 +55,6 @@ export function ChatHistoryRow({
       <ConfirmButton
         className="seg-btn btn--danger-soft"
         icon={Trash2}
-        iconSize={13}
         confirmLabel="Confirm clear?"
         onConfirm={handleClear}
         disabled={empty}

@@ -133,7 +133,7 @@ export function CustomSelect({
                       <span className="custom-select__name">{opt.label}</span>
                       {opt.detail && <span className="custom-select__detail">{opt.detail}</span>}
                     </span>
-                    {opt.value === selected?.value && <Check size={12} />}
+                    {opt.value === selected?.value && <Check size={14} />}
                   </button>
                 </li>
               ))}

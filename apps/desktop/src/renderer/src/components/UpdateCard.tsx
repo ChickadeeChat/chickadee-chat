@@ -45,7 +45,7 @@ export function UpdateCard({
               aria-label="Dismiss"
               onClick={onDismiss}
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           )}
         </div>

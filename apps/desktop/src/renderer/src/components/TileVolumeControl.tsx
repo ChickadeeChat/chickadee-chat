@@ -35,7 +35,7 @@ export function TileVolumeControl({
         title={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
         aria-label={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
       >
-        {pvMuted ? <VolumeX size={15} strokeWidth={2.5} /> : <Volume2 size={15} />}
+        {pvMuted ? <VolumeX size={14} strokeWidth={2.5} /> : <Volume2 size={14} />}
       </button>
       <SettingsSlider
         min={0}

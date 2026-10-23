@@ -65,7 +65,7 @@ export function SettingsSearch(): React.JSX.Element {
           onClick={() => { setSearchQuery(''); setHighlightedIndex(-1); searchInputRef.current?.focus(); }}
           aria-label="Clear search"
         >
-          <X size={10} />
+          <X size={12} />
         </button>
       )}
       {showResults && (

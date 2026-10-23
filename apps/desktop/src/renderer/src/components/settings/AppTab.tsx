@@ -88,7 +88,6 @@ export function AppTab(): React.JSX.Element {
               </button>
               <ConfirmButton
                 className="seg-btn"
-                iconSize={13}
                 confirmLabel="Confirm import?"
                 onConfirm={runImport}
                 armedTitle="Replaces your preferences with the file; Spaces are added, never removed"
@@ -127,7 +126,6 @@ export function AppTab(): React.JSX.Element {
           <SettingsRow row={ROWS.resetSettings}>
             <ConfirmButton
               className="seg-btn btn--danger-soft"
-              iconSize={13}
               confirmLabel="Confirm reset?"
               onConfirm={resetAppSettings}
             >
@@ -148,7 +146,7 @@ function DoneSwap({ done, children }: { done: boolean; children: React.ReactNode
         {children}
       </span>
       <span className={done ? undefined : 'done-swap--off'} aria-hidden={!done}>
-        <Check size={13} />
+        <Check size={12} />
         Done
       </span>
     </span>

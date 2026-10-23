@@ -120,7 +120,6 @@ export function RoomGeneralTab({
           <ConfirmButton
             className="seg-btn btn--danger-soft"
             icon={Trash2}
-            iconSize={13}
             confirmLabel="Confirm clear?"
             onConfirm={onClearChat}
           >

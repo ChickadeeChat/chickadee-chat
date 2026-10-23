@@ -234,7 +234,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                 />
               ) : (
                 <span className="chat-img__note">
-                  <ImageIcon size={13} /> Loading…
+                  <ImageIcon size={12} /> Loading…
                 </span>
               )}
             </div>
@@ -273,7 +273,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           aria-label="Copy message"
           title="Copy message"
         >
-          <Copy size={12} />
+          <Copy size={14} />
         </button>
         <button
           type="button"
@@ -282,7 +282,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           aria-label="Reply"
           title="Reply"
         >
-          <CornerUpLeft size={12} />
+          <CornerUpLeft size={14} />
         </button>
         {msg.self && (
           <button
@@ -292,7 +292,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             aria-label="Delete for me"
             title="Delete for me"
           >
-            <Trash2 size={12} />
+            <Trash2 size={14} />
           </button>
         )}
       </div>

@@ -178,7 +178,7 @@ export function EmojiPickerPopover({
               aria-label="Search emojis"
               onClick={() => setIsSearchOpen(true)}
             >
-              <Search size={13} className="emoji-picker-pop__tab-icon" />
+              <Search size={14} className="emoji-picker-pop__tab-icon" />
             </button>
             {displayGroups.map((cat) => (
               <button

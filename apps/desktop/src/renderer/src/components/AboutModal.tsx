@@ -88,7 +88,7 @@ export function AboutModal({
           className="btn btn--secondary btn--block"
           onClick={() => openModal({ kind: 'settings', tab: 'profile' })}
         >
-          <Settings size={14} />
+          <Settings size={16} />
           <span>Settings</span>
         </button>
       }

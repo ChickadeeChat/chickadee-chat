@@ -45,7 +45,7 @@ export function SidebarLive(): React.JSX.Element | null {
         >
           <Avatar name={peer.name} color={peer.color} avatarUrl={peer.avatarUrl} size="md" />
           <span className="live-row__label">{peer.name} is streaming</span>
-          <Play className="live-row__icon" size={13} strokeWidth={2.5} fill="currentColor" />
+          <Play className="live-row__icon" size={12} fill="currentColor" />
         </button>
       )}
     </div>

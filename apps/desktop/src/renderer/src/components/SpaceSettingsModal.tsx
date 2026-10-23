@@ -65,7 +65,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
       footer={
         isOwner ? (
           <button type="button" className="btn btn--danger-soft btn--block" onClick={() => setDeleting(true)}>
-            <Trash2 size={14} />
+            <Trash2 size={16} />
             <span>Delete Space</span>
           </button>
         ) : (
@@ -73,6 +73,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
             type="button"
             className="btn btn--danger-soft btn--block"
             icon={LogOut}
+            iconSize={16}
             confirmLabel="Confirm leave?"
             onConfirm={removeSpace}
           >

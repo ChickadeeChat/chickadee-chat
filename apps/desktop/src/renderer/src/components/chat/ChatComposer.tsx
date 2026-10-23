@@ -290,7 +290,7 @@ export function ChatComposer({
                 onClick={() => updateAttachments((prev) => prev.filter((a) => a.hash !== image.hash))}
                 aria-label="Remove image"
               >
-                <X size={11} />
+                <X size={14} />
               </button>
             </div>
           ))}
@@ -402,7 +402,7 @@ export function ChatComposer({
           aria-label="Send"
           disabled={disabled || (!input.trim() && attachments.length === 0)}
         >
-          <SendHorizontal size={18} />
+          <SendHorizontal size={16} />
         </button>
       </div>
 

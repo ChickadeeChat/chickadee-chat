@@ -112,7 +112,6 @@ export function SpaceModerationTab({
               key={transferTarget}
               className="seg-btn btn--danger-soft"
               disabled={!target}
-              iconSize={13}
               confirmLabel="Confirm transfer?"
               onConfirm={() => {
                 if (!target) return;

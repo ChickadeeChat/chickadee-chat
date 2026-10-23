@@ -75,7 +75,7 @@ export function TransferTray({
             <div key={t.id} className="transfer-card overlay-card">
               <div className="transfer-card__head">
                 <span className="transfer-card__dir">
-                  {t.direction === 'send' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+                  {t.direction === 'send' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
                 </span>
                 <span className="transfer-card__name" title={t.fileName}>
                   {t.fileName}
@@ -86,7 +86,7 @@ export function TransferTray({
                   aria-label={terminal ? 'Dismiss' : 'Cancel transfer'}
                   onClick={() => (terminal ? onDismiss(t.id) : onCancel(t.id))}
                 >
-                  <X size={13} />
+                  <X size={14} />
                 </button>
               </div>
               <div className="transfer-card__peer">

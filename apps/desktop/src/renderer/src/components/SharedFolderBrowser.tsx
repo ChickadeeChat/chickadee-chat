@@ -208,10 +208,10 @@ export function SharedFolderBrowser({
         <div className="modal-panel__head">
           <h2 className="dialog-title modal-panel__title">{title}</h2>
           <button className="icon-btn" onClick={refresh} disabled={loading} title="Refresh" aria-label="Refresh">
-            <RefreshCw size={15} />
+            <RefreshCw size={14} />
           </button>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={16} />
+            <X size={14} />
           </button>
         </div>
 

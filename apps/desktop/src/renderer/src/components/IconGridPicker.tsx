@@ -51,7 +51,7 @@ export function IconGridPicker<T extends string>({
               onClick={() => setQuery('')}
               aria-label="Clear search"
             >
-              <X size={10} />
+              <X size={12} />
             </button>
           )}
         </div>

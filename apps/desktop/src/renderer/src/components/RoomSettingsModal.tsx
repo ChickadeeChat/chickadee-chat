@@ -51,6 +51,7 @@ export function RoomSettingsModal({
             type="button"
             className="btn btn--danger-soft btn--block"
             icon={Trash2}
+            iconSize={16}
             confirmLabel="Confirm delete?"
             onConfirm={() => {
               deleteRoom(room.id);
