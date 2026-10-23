@@ -50,6 +50,8 @@
   gap: var(--s-1);
   overflow-x: auto;
   padding-left: var(--s-2);
+  /* The chips' own corner, so one cut off at either end slides under a rounded edge. */
+  border-radius: var(--r-1);
 }
 
 /* Two classes: .seg-btn sits later in the file and would win these back. */
