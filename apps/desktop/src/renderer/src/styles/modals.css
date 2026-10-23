@@ -38,7 +38,7 @@
 .about-modal__sidebar-logo {
   width: 18px;
   height: 18px;
-  --logo-fill: var(--text-sub);
+  --logo-fill: var(--text);
   flex-shrink: 0;
 }
 

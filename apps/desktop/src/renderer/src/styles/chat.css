@@ -163,7 +163,7 @@
 .mention-menu__name,
 .mention-menu__owner--person,
 .profile-card__name {
-  --person-ink: oklch(from var(--who, var(--accent-ink)) clamp(var(--ink-l-min), l, var(--ink-l-max)) c h);
+  --person-ink: color(from color(from oklch(from var(--who, var(--accent-ink)) max(l, var(--ink-l-min)) c h) xyz-d65 calc(x * min(1, var(--ink-y-max) / y)) calc(y * min(1, var(--ink-y-max) / y)) calc(z * min(1, var(--ink-y-max) / y))) xyz-d65 calc(x + (0.9505 - x) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(y + (1 - y) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(z + (1.0891 - z) * max(0, (var(--ink-y-min) - y) / (1 - y))));
 }
 
 .chat-mention {

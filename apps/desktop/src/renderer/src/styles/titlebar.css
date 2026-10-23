@@ -65,14 +65,14 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
 .title-bar__logo {
   width: 20px;
   height: 20px;
-  --logo-fill: var(--text-sub);
+  --logo-fill: var(--text);
 }
 
 .title-bar__wordmark {
   font-weight: var(--fw-3);
   font-size: var(--fs-1);
   letter-spacing: var(--ls-caps);
-  color: var(--text-sub);
+  color: var(--text);
   white-space: nowrap;
   transition: opacity var(--dur-2) var(--ease);
 }

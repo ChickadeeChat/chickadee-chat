@@ -9,39 +9,35 @@
 }
 
 :root {
-  /* Surfaces, "Blaze on Paper": a 4-step warm-paper ladder, canvas <
-     panel (recessed controls) < card (tiles, cards, dialogs) < float (overlays).
-     Shell regions separate by shade ONLY (no hairline seams), so adjacent
-     steps must stay clearly perceptible. */
-  --bg: #eae4d8;
-  --panel: #f2ede3;
-  --card: #faf7f0;
+  /* Surfaces, Day: cream tiles on a teal-grey canvas (the Night ink's hue, #070D0D, brought into daylight);
+     canvas < panel (recessed controls) < card (tiles, cards, dialogs) < float (overlays), separated by shade only. */
+  --bg: #c7d6d6;
+  --panel: #e7e2d7;
+  --card: #f3f0e8;
   --float: #ffffff;
   /* The fill of a control resting inside a surface, one step below it; .menu-surface re-declares it as --card. */
   --recess: var(--panel);
-  --border: #d8d1c2;
+  --border: #c4baa6;
 
   /* Text: the poster black IS the ink (#070D0D family; AAA on every level) */
-  --dim: #4e5a57;
+  --dim: #3f4a48;
   --text: #070d0d;
-  --text-sub: #333d3c;
-  --fade: #7c837d;
+  --text-sub: #262f2e;
+  --fade: #6a716c;
 
   /* Semantic accent colors: Deep Amber is THE accent, both themes */
   --green: #4aa300;
   --orange: #d9480f;
   --red: #b91f12;
 
-  /* The accent as INK: its own lightness bounds, apart from the person-ink band. Light caps at 0.54, where it
-     clears 4.5:1 on the current-room row. */
-  --accent-ink: oklch(from var(--orange) min(l, 0.54) c h);
+  --accent-ink: color(from color(from oklch(from var(--orange) max(l, var(--ink-l-min)) c h) xyz-d65 calc(x * min(1, var(--ink-y-max) / y)) calc(y * min(1, var(--ink-y-max) / y)) calc(z * min(1, var(--ink-y-max) / y))) xyz-d65 calc(x + (0.9505 - x) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(y + (1 - y) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(z + (1.0891 - z) * max(0, (var(--ink-y-min) - y) / (1 - y))));
   /* Text-field focus edge, deliberately faint (design choice): a field holds focus for long stretches. */
   --field-focus: var(--border);
-  /* A person's color as text keeps its hue and chroma, its OKLCH lightness
-     clamped to this band: a custom accent can be any color, and a near-white
-     one vanished on paper. 0.55 is where grey reaches 4.5:1 on --card. */
+  /* Text-clamp bounds are WCAG luminance (xyz-d65 y), not OKLCH lightness, which disagrees by hue (teal and lime
+     passed a 0.55 cap at under 4:1). 0.1306 holds 4.5:1 on Day's darkest text ground (--panel, the current-room row). */
   --ink-l-min: 0;
-  --ink-l-max: 0.55;
+  --ink-y-min: 0;
+  --ink-y-max: 0.1306;
 
   /* Status */
   --online: var(--green);
@@ -50,6 +46,7 @@
   --offline: #948f87;
 
   /* Authority badges: Space Owner gold / Room Moderator silver */
+  /* Matching --away (#bd8400) is a coincidence: different meanings and shapes (crown vs diamond), so they stay separate. */
   --crown-gold: #bf8400;
   --crown-silver: #707e7b;
 
@@ -59,7 +56,7 @@
   --active-text: var(--on-accent);
 
   /* Supporting */
-  --placeholder: #636e6a;
+  --placeholder: #515c58;
   /* Logo */
   --logo-fill: var(--text);
 
@@ -204,11 +201,7 @@
   --active-bg: var(--orange);
   --active-text: var(--on-accent);
   --accent-wash: color-mix(in srgb, var(--orange) 10%, transparent);
-  --accent-ink: oklch(from var(--orange) min(l, 0.54) c h);
-}
-
-:root[data-theme="dark"] .accent-scope {
-  --accent-ink: oklch(from var(--orange) max(l, 0.68) c h);
+  --accent-ink: color(from color(from oklch(from var(--orange) max(l, var(--ink-l-min)) c h) xyz-d65 calc(x * min(1, var(--ink-y-max) / y)) calc(y * min(1, var(--ink-y-max) / y)) calc(z * min(1, var(--ink-y-max) / y))) xyz-d65 calc(x + (0.9505 - x) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(y + (1 - y) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(z + (1.0891 - z) * max(0, (var(--ink-y-min) - y) / (1 - y))));
 }
 
 /* ── Dark theme: "Blaze" ────────────────────────────────────
@@ -216,7 +209,7 @@
    weight/motion/z-index) are theme-agnostic and stay shared. The whole
    surface family is a teal-tinted near-black ladder derived from the Almost
    Black canvas (#070D0D); Blaze Orange stays the identity accent in both
-   themes (--accent-ink lifts it to 0.68 lightness for 4.5:1 text on these
+   themes (--accent-ink lifts it for 4.5:1 text on these
    surfaces). Accent/active/on-accent are shared (:root): poster
    black-on-orange works on both themes by design. */
 :root[data-theme="dark"] {
@@ -240,10 +233,11 @@
      crimson beside it; red is a mark (glyph, tint, border), never text ink. */
   --red: #de3021;
 
-  --accent-ink: oklch(from var(--orange) max(l, 0.68) c h);
-  /* The darkest palette color (Blue) sits at 0.59, so only off-palette colors below it lift. */
-  --ink-l-min: 0.58;
-  --ink-l-max: 1;
+  /* 0.2879 holds 4.5:1 on Night's lightest text ground (--float); lifting OKLCH lightness to 0.68 first keeps a
+     saturated accent from washing out as it lightens toward white. */
+  --ink-l-min: 0.68;
+  --ink-y-min: 0.2879;
+  --ink-y-max: 1;
 
   --crown-gold: var(--crown-gold-media);
   --crown-silver: #d4dedb;

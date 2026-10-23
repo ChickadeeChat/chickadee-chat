@@ -294,7 +294,7 @@ export const ROWS = declareRows({
   shortcutSettings: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Open or close Settings', hint: 'Open or close the settings modal.', shortcut: 'Ctrl+,' },
   shortcutFillScreen: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Toggle fill-screen', hint: 'Toggle fill-screen when watching a stream.', shortcut: 'F / F11', keywords: ['fullscreen', 'full screen'] },
 
-  theme: { tab: 'ui', section: 'section-ui-appearance', label: 'Theme', hint: 'Application color theme.', keywords: ['theme', 'color', 'light', 'dark', 'blaze', 'orange', 'midnight', 'appearance', 'colours'] },
+  theme: { tab: 'ui', section: 'section-ui-appearance', label: 'Theme', hint: 'Application color theme.', keywords: ['theme', 'color', 'light', 'dark', 'day', 'night', 'dark mode', 'light mode', 'blaze', 'orange', 'midnight', 'appearance', 'colours'] },
   useSpaceUiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'Use Space’s UI Accent Color', hint: "Use the active Space's accent in the main window. Settings keeps your personal color.", keywords: ["use space's ui accent color", 'space accent', 'accent', 'color', 'colour', 'space color', 'ui accent', 'theme'] },
   uiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'UI Accent Color', hint: 'Your personal accent color, always applied in Settings.', keywords: ['ui accent', 'accent', 'color', 'colour', 'orange', 'custom color', 'interface color', 'theme'] },
   uiScale: { tab: 'ui', section: 'section-ui-display', label: 'UI Scale', hint: 'Adjust overall application size.', keywords: ['scale', 'zoom', 'size', 'ui', 'interface', 'accessibility', 'dpi'] },

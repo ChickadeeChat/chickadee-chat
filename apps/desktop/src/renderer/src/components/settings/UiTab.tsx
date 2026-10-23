@@ -15,8 +15,8 @@ export function UiTab(): React.JSX.Element {
         <SegmentedRow
           row={ROWS.theme}
           options={[
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
+            { value: 'light', label: 'Day' },
+            { value: 'dark', label: 'Night' },
           ]}
         />
 
