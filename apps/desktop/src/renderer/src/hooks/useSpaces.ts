@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import { DEFAULT_ROOMS, freshEndpointPreference, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
-import { leaveRoom } from '../lib/currentRoom';
 import { readSetting, store, writeSetting } from '../lib/settings';
 import { newSpaceKey } from '../lib/chatCrypto';
 import { ensureSpaceIdentityToken, readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { subscribeOutbox } from '../lib/outbox';
+import { switchSpace } from '../lib/spaces';
 import { adoptSpaceKey, parseInviteCode } from '../lib/spaceKey';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 import { useSetting } from './useSetting';
@@ -113,13 +113,6 @@ export function useSpaces(
   useEffect(() => {
     if (liveEndpoint && currentSpaceId) store.setLastGoodSignalingUrl(currentSpaceId, liveEndpoint);
   }, [liveEndpoint, currentSpaceId]);
-
-  // `null` is the no-Space state: connected nowhere, the sidebar showing SpaceHome.
-  // Not exposed on the result type: the only way in is leaving the active Space.
-  function switchSpace(spaceId: string | null): void {
-    leaveRoom();
-    writeSetting('activeSpaceId', spaceId);
-  }
 
   async function addSpace(val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     let spaceId: string;

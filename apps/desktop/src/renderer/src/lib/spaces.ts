@@ -42,10 +42,13 @@ export function deleteSpace(spaceId: string): void {
   const { [spaceId]: sharedHere, ...sharedElsewhere } = readSetting('sharedFolderSpaces');
   if (sharedHere) writeSetting('sharedFolderSpaces', sharedElsewhere);
 
-  if (spaceId === readSetting('activeSpaceId')) {
-    leaveRoom();
-    writeSetting('activeSpaceId', null);
-  }
+  if (spaceId === readSetting('activeSpaceId')) switchSpace(null);
+}
+
+/** `null` is the no-Space state (Disconnect): connected nowhere, the Space kept, the sidebar showing SpaceHome. */
+export function switchSpace(spaceId: string | null): void {
+  leaveRoom();
+  writeSetting('activeSpaceId', spaceId);
 }
 
 export function setSpaceSwitch(name: SpaceSwitch, on: boolean): void {

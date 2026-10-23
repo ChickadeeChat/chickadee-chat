@@ -142,10 +142,10 @@ describe('SpaceManagePanel: action row and Add Space', () => {
     expect(container.querySelector('.space-manage-panel__actions')).not.toBeNull();
   });
 
-  it('shows Invite and Space Settings to a member', () => {
+  it('shows Invite, Space Settings and Disconnect to a member', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} onToggleLock={vi.fn()} />);
 
-    expect(rowLabels(container)).toEqual(['Invite', 'Space Settings']);
+    expect(rowLabels(container)).toEqual(['Invite', 'Space Settings', 'Disconnect']);
   });
 
   it('adds Lock for the owner, between Invite and Space Settings', () => {
@@ -153,7 +153,7 @@ describe('SpaceManagePanel: action row and Add Space', () => {
       <SpaceManagePanel {...baseProps} activeSpace={{ ...active, ownerId: 'u-me' }} onToggleLock={vi.fn()} />,
     );
 
-    expect(rowLabels(container)).toEqual(['Invite', 'Lock space', 'Space Settings']);
+    expect(rowLabels(container)).toEqual(['Invite', 'Lock space', 'Space Settings', 'Disconnect']);
   });
 
   it('toggles the lock in place without closing the panel', () => {

@@ -153,4 +153,14 @@ describe('deleteSpace', () => {
     expect(readSetting('activeSpaceId')).toBe('space-1');
     expect(stored().rooms).toEqual(ROOMS);
   });
+
+  it('Disconnect leaves the active Space and its room but keeps the Space', () => {
+    joinRoom('general');
+
+    spaces.switchSpace(null);
+
+    expect(readSetting('activeSpaceId')).toBeNull();
+    expect(readCurrentRoom()).toBeNull();
+    expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-1', 'space-2']);
+  });
 });

@@ -5,6 +5,7 @@ import {
   LockOpen,
   Plus,
   Settings,
+  Unplug,
   UserPlus,
 } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
@@ -12,6 +13,7 @@ import { SpaceTiles } from './SpaceTiles';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { openModal } from '../../lib/modals';
 import { copyInviteCode } from '../../lib/spaceKey';
+import { switchSpace } from '../../lib/spaces';
 
 interface SpaceManagePanelProps {
   open: boolean;
@@ -119,6 +121,16 @@ export function SpaceManagePanel({
                     aria-label="Space Settings"
                   >
                     <Settings size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
+                    onClick={pick(() => switchSpace(null))}
+                    title="Disconnect"
+                    aria-label="Disconnect"
+                  >
+                    <Unplug size={16} />
                   </button>
                 </div>
               </div>
