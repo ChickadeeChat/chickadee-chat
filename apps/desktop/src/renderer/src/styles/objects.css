@@ -241,7 +241,8 @@
 .avatar {
   width: 48px;
   height: 48px;
-  border-radius: var(--r-2);
+  /* The control bar's 6px on 48 at every size; a percentage because the tiles' container queries resize --lg. */
+  border-radius: 12.5%;
   overflow: hidden;
   flex-shrink: 0;
   display: grid;
@@ -264,22 +265,18 @@
 .avatar--sm {
   width: 24px;
   height: 24px;
-  border-radius: var(--r-1);
   font-size: var(--fs-1);
 }
 
 .avatar--md {
   width: 32px;
   height: 32px;
-  border-radius: var(--r-1);
   font-size: var(--fs-2);
 }
 
 .avatar--lg {
   width: 96px;
   height: 96px;
-  /* The 48px avatar's --r-2 proportion; a percentage because the tiles' container queries shrink --lg without touching the radius. */
-  border-radius: 29%;
   font-size: var(--fs-4);
 }
 

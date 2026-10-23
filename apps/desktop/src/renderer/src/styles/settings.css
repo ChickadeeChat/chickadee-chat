@@ -447,7 +447,7 @@
 
 .profile-card__avatar {
   position: relative;
-  border-radius: var(--r-2);
+  border-radius: 12.5%;
 }
 
 .profile-card__avatar-overlay {
@@ -457,7 +457,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--s-2);
-  border-radius: var(--r-2);
+  border-radius: inherit;
   background: var(--scrim-media);
   opacity: 0;
   transition: opacity var(--dur-1) var(--ease);

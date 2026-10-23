@@ -825,10 +825,6 @@
   background: var(--veil-1);
 }
 
-.control-bar__profile-btn .avatar {
-  border-radius: var(--r-1);
-}
-
 .control-bar__profile-btn .friend-row__avatar-wrap {
   transition: transform var(--dur-1) var(--ease);
 }
