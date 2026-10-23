@@ -4,6 +4,13 @@
   display: grid;
   place-items: center;
   padding: var(--s-6);
+  border-radius: var(--r-2);
+  background: radial-gradient(
+    ellipse 90% 55% at 50% 112%,
+    color-mix(in srgb, var(--orange) 20%, transparent),
+    color-mix(in srgb, var(--orange) 6%, transparent) 55%,
+    transparent
+  );
 }
 
 .empty-lounge__card {
