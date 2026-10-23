@@ -844,6 +844,11 @@
   gap: var(--s-0);
 }
 
+/* The avatar's cut-out gap, in the menu's own shade, so the dot holds against the orange selected row. */
+.self-status-menu .presence-dot {
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
 /* ── Custom status editor ─────────────────────────────────── */
 /* One component, two hosts: the control bar's profile popover and Settings → My profile. */
 .status-editor {
