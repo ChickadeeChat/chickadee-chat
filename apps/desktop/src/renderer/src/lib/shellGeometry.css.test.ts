@@ -64,8 +64,8 @@ describe('CSS literals the shell geometry mirrors', () => {
     expect(DOCK_ROOM_MODAL).toBe(px(decl(styles, '.modal-panel--room', 'max-width')) + scrimGutters);
   });
   it('the pre-measure bar height', () => {
-    expect(fallback(decl(styles, '.app--compact .sidebar__resize-handle', 'bottom'))).toBe(CONTROL_BAR_HEIGHT);
-    expect(fallback(decl(styles, '.app--compact.app--bar-top .sidebar__resize-handle', 'top'))).toBe(CONTROL_BAR_HEIGHT);
+    expect(fallback(decl(styles, ':is(.app--compact, .app--lobby) .sidebar__resize-handle', 'bottom'))).toBe(CONTROL_BAR_HEIGHT);
+    expect(fallback(decl(styles, ':is(.app--compact, .app--lobby).app--bar-top .sidebar__resize-handle', 'top'))).toBe(CONTROL_BAR_HEIGHT);
   });
   // 72px tiles left the 14px floor 8px under a breakpoint, and it snapped to another column on the first short drag.
   it.each(CHAT_FONT_SIZES)('the soundboard panel floor at %ipx chat text sits clear of a grid breakpoint', (size) => {

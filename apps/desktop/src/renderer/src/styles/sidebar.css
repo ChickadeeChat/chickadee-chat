@@ -48,13 +48,13 @@
   left: calc(-1 * var(--s-2));
 }
 
-/* In the dock the bar shares the sidebar's column alone, so the gutter runs on past the sidebar and the
-   handle follows to the window's edge. */
-.app--compact .sidebar__resize-handle {
+/* In the dock and the lobby the bar shares the sidebar's column alone, so the gutter runs on past the
+   sidebar and the handle follows to the window's edge. */
+:is(.app--compact, .app--lobby) .sidebar__resize-handle {
   bottom: calc(var(--r-2) - var(--s-2) - var(--bar-height, 64px));
 }
 
-.app--compact.app--bar-top .sidebar__resize-handle {
+:is(.app--compact, .app--lobby).app--bar-top .sidebar__resize-handle {
   top: calc(var(--r-2) - var(--s-2) - var(--bar-height, 64px));
   bottom: var(--r-2);
 }
