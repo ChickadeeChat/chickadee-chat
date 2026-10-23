@@ -572,6 +572,11 @@
   position: relative;
 }
 
+.plus-menu__whisper > .menu-item[aria-expanded='true'] {
+  background: var(--veil-1);
+  color: var(--text);
+}
+
 .plus-menu__chevron {
   margin-left: auto;
 }
@@ -616,15 +621,13 @@
   width: 14px;
   height: 14px;
   border-radius: var(--r-1);
-  /* The sidebar shade: a --border outline alone vanished on the --float menu. */
+  /* The sidebar shade, so the empty box reads on the --float menu. */
   background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .plus-menu__sub [aria-checked='true'] .whisper-check {
   background: var(--active-bg);
   color: var(--active-text);
-  box-shadow: none;
 }
 
 .whispers {

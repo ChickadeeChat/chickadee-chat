@@ -49,7 +49,7 @@ export function ComposerPlusMenu({ anchorRect, onClose, onAttach, whisper }: Com
         >
           <button
             type="button"
-            className={`menu-item${subOpen ? ' menu-item--active' : ''}`}
+            className="menu-item"
             disabled={nobody}
             aria-haspopup="menu"
             aria-expanded={subOpen}
