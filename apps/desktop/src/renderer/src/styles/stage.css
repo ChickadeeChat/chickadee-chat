@@ -275,8 +275,8 @@
   max-width: min(220px, calc(100% - 88px));
   font-size: var(--fs-1);
   line-height: var(--lh-1);
-  font-weight: var(--fw-1);
-  color: color-mix(in srgb, var(--accent) 15%, var(--text-sub));
+  font-weight: var(--fw-0);
+  color: var(--text-sub);
   text-align: center;
   text-wrap: balance;
   display: -webkit-box;

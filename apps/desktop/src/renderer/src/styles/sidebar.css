@@ -536,12 +536,12 @@
   color: var(--dim);
 }
 
-/* Second line only when the user has a custom status, so the common row stays single-line. Tinted with
-   the user's accent: the status is their own words, the room only metadata. */
+/* Second line only when the user has a custom status, so the common row stays single-line. Regular weight
+   keeps it from reading as a chat message. */
 .friend-row__sub {
   font-size: var(--fs-1);
-  font-weight: var(--fw-1);
-  color: color-mix(in srgb, var(--user-accent, var(--text)) 15%, var(--text-sub));
+  font-weight: var(--fw-0);
+  color: var(--text-sub);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -551,9 +551,10 @@
   color: var(--dim);
 }
 
+/* --fade, a step below --dim: at --dim it reads as the same grey as the --text-sub status under it. */
 .friend-row__where {
   font-size: var(--fs-1);
-  color: var(--dim);
+  color: var(--fade);
   font-weight: var(--fw-1);
   margin-left: var(--s-2);
   flex-shrink: 0;
@@ -773,8 +774,8 @@
   align-items: baseline;
   gap: var(--s-1);
   font-size: var(--fs-1);
-  font-weight: var(--fw-1);
-  color: color-mix(in srgb, var(--user-accent, var(--text)) 15%, var(--text-sub));
+  font-weight: var(--fw-0);
+  color: var(--text-sub);
   white-space: nowrap;
 }
 
