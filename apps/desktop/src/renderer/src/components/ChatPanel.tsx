@@ -234,6 +234,9 @@ export function ChatPanel({
       openImage: (msg) => {
         if (msg.image) setLightbox(msg.image);
       },
+      saveImage: (msg) => {
+        if (msg.image) void window.chickadee?.chatImages.saveAs(msg.image.hash, msg.image.mime);
+      },
       openWhisper: (msg) => onOpenWhisper?.(msg),
       keepPinned,
     }),

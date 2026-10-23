@@ -1,6 +1,6 @@
 import { Fragment, memo } from 'react';
 import type { TimeFormat } from '@chickadee/shared';
-import { Copy, CornerUpLeft, ImageOff, ImageIcon, MessageCircle, Trash2 } from 'lucide-react';
+import { Copy, CornerUpLeft, Download, ImageOff, ImageIcon, MessageCircle, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { Avatar } from '../Avatar';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
@@ -21,6 +21,7 @@ export interface ChatRowActions {
   openMenu: (msg: ChatMessage, x: number, y: number, linkHref: string | null) => void;
   loadImage: (msg: ChatMessage) => void;
   openImage: (msg: ChatMessage) => void;
+  saveImage: (msg: ChatMessage) => void;
   /** A whisper's preview in the Room or Space log opens its thread. */
   openWhisper: (msg: ChatMessage) => void;
   /** Re-pins the log after an image paints, so expanding one from a line doesn't scroll the reader off the bottom. */
@@ -266,15 +267,28 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       </div>
 
       <div className="chat-msg__actions">
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => actions.copy(msg)}
-          aria-label="Copy message"
-          title="Copy message"
-        >
-          <Copy size={14} />
-        </button>
+        {msg.text && (
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => actions.copy(msg)}
+            aria-label="Copy message"
+            title="Copy message"
+          >
+            <Copy size={14} />
+          </button>
+        )}
+        {image && imageState === 'ready' && !preview && (
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => actions.saveImage(msg)}
+            aria-label="Save image as…"
+            title="Save image as…"
+          >
+            <Download size={14} />
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn"

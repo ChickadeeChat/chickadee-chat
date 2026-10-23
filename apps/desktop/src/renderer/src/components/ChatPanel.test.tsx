@@ -120,7 +120,8 @@ describe('ChatPanel rows', () => {
   it('offers the image actions only once the image is here, even with the menu open', () => {
     const { rerender } = render(panel(log, () => 'loading'));
     act(() => rows.actions!.openMenu(log[2]!, 10, 10, null));
-    expect(screen.getByText('Copy text')).toBeTruthy();
+    expect(screen.getByText('Reply')).toBeTruthy();
+    expect(screen.queryByText('Copy text')).toBeNull();
     expect(screen.queryByText('Copy image')).toBeNull();
     rerender(panel(log, () => 'ready'));
     expect(screen.getByText('Copy image')).toBeTruthy();

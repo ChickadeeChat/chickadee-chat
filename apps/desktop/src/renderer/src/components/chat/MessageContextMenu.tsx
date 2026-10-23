@@ -51,10 +51,12 @@ export function MessageContextMenu({
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
       <>
-        <button className="menu-item" onClick={act(() => onCopy(msg))}>
-          <Copy size={14} />
-          Copy text
-        </button>
+        {msg.text && (
+          <button className="menu-item" onClick={act(() => onCopy(msg))}>
+            <Copy size={14} />
+            Copy text
+          </button>
+        )}
         {menu.linkHref && (
           <button className="menu-item" onClick={act(() => onCopyLink(menu.linkHref!))}>
             <Link2 size={14} />

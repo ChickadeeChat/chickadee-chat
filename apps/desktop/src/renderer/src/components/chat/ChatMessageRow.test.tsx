@@ -25,6 +25,7 @@ const baseProps: ChatRowProps = {
     openMenu: vi.fn(),
     loadImage: vi.fn(),
     openImage: vi.fn(),
+    saveImage: vi.fn(),
     openWhisper: vi.fn(),
     keepPinned: vi.fn(),
   },
@@ -135,6 +136,29 @@ describe('ChatMessageRow whisper', () => {
     expect(row({ msg: m }).querySelector('.chat-msg__undelivered')?.textContent).toBe("Cy didn't get this (offline)");
     cleanup();
     expect(row({ msg: m, preview: false }).querySelector('.chat-msg__undelivered')?.textContent).toBe("Cy didn't get this (offline)");
+  });
+});
+
+describe('ChatMessageRow image actions', () => {
+  const image = { hash: 'ab'.repeat(32), mime: 'image/webp' as const, width: 4, height: 3, sizeBytes: 9 };
+  const bar = (props: Partial<ChatRowProps>) =>
+    render(<ChatMessageRow {...baseProps} {...props} />).container.querySelector('.chat-msg__actions')!;
+
+  it('offers save but not copy on a caption-less image', () => {
+    const saveImage = vi.fn();
+    const m = { ...msg, text: '', image };
+    const actions = bar({ msg: m, imageState: 'ready', actions: { ...baseProps.actions, saveImage } });
+    expect(actions.querySelector('[aria-label="Copy message"]')).toBeNull();
+    fireEvent.click(actions.querySelector('[aria-label="Save image as…"]')!);
+    expect(saveImage).toHaveBeenCalledWith(m);
+  });
+
+  it('offers both on a captioned image, and save only once the image is here', () => {
+    const captioned = bar({ msg: { ...msg, image }, imageState: 'ready' });
+    expect(captioned.querySelector('[aria-label="Copy message"]')).not.toBeNull();
+    expect(captioned.querySelector('[aria-label="Save image as…"]')).not.toBeNull();
+    cleanup();
+    expect(bar({ msg: { ...msg, image }, imageState: 'loading' }).querySelector('[aria-label="Save image as…"]')).toBeNull();
   });
 });
 
