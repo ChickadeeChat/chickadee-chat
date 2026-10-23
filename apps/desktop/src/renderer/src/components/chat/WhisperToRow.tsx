@@ -96,7 +96,7 @@ export function WhisperPeople({ to, candidates, onChange }: WhisperToProps): Rea
               title={why}
               onClick={() => onChange(selected ? to.filter((id) => id !== c.userId) : addRecipient(to, c.userId))}
             >
-              <span className="whisper-check">{selected && <Check size={14} />}</span>
+              <span className="whisper-check">{selected && <Check size={12} />}</span>
               {c.name}
             </button>
           );
