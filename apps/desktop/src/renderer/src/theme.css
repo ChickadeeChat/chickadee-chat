@@ -9,8 +9,8 @@
 }
 
 :root {
-  /* Surfaces, "Blaze on Paper": a 4-step warm-paper ladder, canvas (stage) <
-     panel (shell chrome) < card (in-shell floats) < float (overlays).
+  /* Surfaces, "Blaze on Paper": a 4-step warm-paper ladder, canvas <
+     panel (recessed controls) < card (tiles, cards, dialogs) < float (overlays).
      Shell regions separate by shade ONLY (no hairline seams), so adjacent
      steps must stay clearly perceptible. */
   --bg: #eae4d8;
@@ -65,8 +65,8 @@
 
   /* Structural tokens */
   --tint: #070d0d;
-  /* Ink on accent fills: near-black in BOTH themes (white on #FF6700 is 2.9:1
-     and must never be used). */
+  /* Ink on accent fills: near-black in BOTH themes (white on Deep Amber is 4.30:1,
+     near-black 4.55:1). */
   --on-accent: #070d0d;
   --badge-fg: #f4efe9;
   /* Tuned to carry modal focus on opacity alone: the backdrop deliberately
