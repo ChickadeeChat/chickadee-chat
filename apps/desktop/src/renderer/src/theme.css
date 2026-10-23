@@ -518,6 +518,27 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   }
 }
 
+/* The tile's presence dot: a fade would turn its card-colored cutout ring translucent over the avatar, so it scales
+   instead, under reduced motion too (a dot growing in place is not travel). The `scale` property, not `transform`, so
+   the Away dot keeps its rotate. */
+@keyframes presencePop {
+  0% {
+    scale: 0;
+  }
+
+  8% {
+    scale: 1;
+  }
+
+  80% {
+    scale: 1;
+  }
+
+  100% {
+    scale: 0;
+  }
+}
+
 /* Opacity only, so it never clobbers the Away dot's rotate/scale transform; a fade needs no reduced-motion variant. */
 @keyframes statusFlash {
   0% {

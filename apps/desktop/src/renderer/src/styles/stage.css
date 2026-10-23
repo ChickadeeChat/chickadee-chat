@@ -207,7 +207,7 @@
   box-sizing: content-box;
   border: 3px solid var(--card);
   pointer-events: none;
-  animation: statusFlash var(--dur-4) ease-in-out forwards;
+  animation: presencePop var(--dur-4) ease-in-out forwards;
 }
 
 .tile--video .tile__presence-flash {
