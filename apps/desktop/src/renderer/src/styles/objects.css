@@ -62,7 +62,7 @@
 
 
 .btn--danger {
-  background: var(--red);
+  background: var(--red-fill);
   color: var(--badge-fg);
   font-weight: var(--fw-2);
 }
@@ -166,7 +166,7 @@
 }
 
 .menu-item--danger:hover {
-  background: var(--mute-bg);
+  background: var(--danger-bg-hover);
 }
 
 .menu-item--muted svg {
@@ -322,9 +322,10 @@
   height: 32px;
 }
 
-.icon-btn--danger:hover {
-  background: var(--danger-bg) !important;
-  color: var(--red) !important;
+/* Two classes, so it outranks a component's own hover (the profile avatar's ✕). */
+.icon-btn.icon-btn--danger:hover {
+  background: var(--danger-bg-hover);
+  color: var(--red);
 }
 
 /* ── Media button primitive (.media-btn): over video and photos ─ */

@@ -1256,7 +1256,7 @@ button.space-banner-preview:has(img) {
 
 .arm-fill {
   overflow: hidden;
-  background: var(--red);
+  background: var(--red-fill);
   color: var(--badge-fg);
   animation: armRecede var(--arm-ms) linear forwards;
 }

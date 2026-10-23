@@ -120,8 +120,9 @@
   flex-shrink: 0;
   padding: var(--s-1) var(--s-3);
   font-size: var(--fs-1);
-  background: var(--tone);
-  color: var(--badge-fg);
+  /* The toast's primary action, a recovery: orange, never its red tone, which stays in the icon. */
+  background: var(--orange);
+  color: var(--on-accent);
   border: 0;
   border-radius: var(--r-1);
   font-weight: var(--fw-2);

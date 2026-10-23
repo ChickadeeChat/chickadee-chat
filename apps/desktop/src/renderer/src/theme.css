@@ -165,8 +165,10 @@
   --danger-bg: color-mix(in srgb, var(--red) 16%, transparent);
   /* Muted/deafened everywhere; the danger veil made opaque so it holds over avatars and video. */
   --mute-bg: color-mix(in srgb, var(--red) 16%, var(--card));
-  /* Hovered muted controls and hovered danger buttons. */
-  --danger-bg-hover: color-mix(in srgb, var(--red) 24%, var(--card));
+  /* Every destructive hover and a muted control's hover; 22% is the most that holds a dark red glyph at 3:1. */
+  --danger-bg-hover: color-mix(in srgb, var(--red) 22%, var(--card));
+  /* Solid red under --badge-fg in both themes: the dark --red is a glyph colour and carries light ink at only 4.04:1. */
+  --red-fill: #b91f12;
 
   /* Motion */
   --dur-1: 0.12s;
