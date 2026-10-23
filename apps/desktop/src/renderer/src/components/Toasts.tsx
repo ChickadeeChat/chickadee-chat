@@ -6,7 +6,7 @@ import { readToasts, subscribeToasts } from '../lib/toasts';
 function ToastBody({ text, Icon }: { text: string; Icon: LucideIcon }) {
   return (
     <>
-      <Icon className="toast__icon" size={16} strokeWidth={2.25} />
+      <Icon className="toast__icon" size={16} />
       <span className="toast__text">{text}</span>
     </>
   );
@@ -28,7 +28,7 @@ export function Toasts({ onReconnect }: { onReconnect: () => void }) {
           <ToastBody text={error} Icon={WifiOff} />
           {status === 'error' && (
             <button type="button" className="btn toast__action" onClick={onReconnect} aria-label="Reconnect" title="Reconnect">
-              <WifiSync size={20} strokeWidth={2.25} />
+              <WifiSync size={20} />
               <span>Reconnect</span>
             </button>
           )}

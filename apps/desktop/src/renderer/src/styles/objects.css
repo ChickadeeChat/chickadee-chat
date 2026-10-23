@@ -63,7 +63,6 @@
 
 .btn--danger {
   background: var(--red);
-  border-color: var(--red);
   color: var(--badge-fg);
   font-weight: var(--fw-2);
 }
@@ -111,7 +110,7 @@
   background: var(--card);
   border-radius: var(--r-2);
   box-shadow: var(--sh-2);
-  animation: modalIn var(--dur-2) var(--ease);
+  animation: popIn var(--dur-2) var(--ease);
 }
 
 .overlay-card {

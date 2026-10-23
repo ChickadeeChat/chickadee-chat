@@ -158,7 +158,7 @@
   background: var(--bg);
   overflow: hidden;
   box-shadow: var(--sh-2);
-  animation: modalIn var(--dur-2) var(--ease);
+  animation: popIn var(--dur-2) var(--ease);
   /* No transition: a blanket one would only catch the responsive width/height snaps. */
 }
 
