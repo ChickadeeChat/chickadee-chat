@@ -278,7 +278,8 @@
 .avatar--lg {
   width: 96px;
   height: 96px;
-  border-radius: var(--r-2);
+  /* The 48px avatar's --r-2 proportion; a percentage because the tiles' container queries shrink --lg without touching the radius. */
+  border-radius: 29%;
   font-size: var(--fs-4);
 }
 
