@@ -164,7 +164,6 @@
 
 .settings-sidebar {
   --edge-bg: var(--card);
-  --recess: var(--panel);
   background: var(--card);
   border-radius: var(--r-2);
   padding: var(--s-2);
@@ -363,7 +362,6 @@
 
 .settings-card {
   --edge-bg: var(--card);
-  --recess: var(--panel);
   background: var(--card);
   border-radius: var(--r-2);
   padding: var(--s-3);

@@ -77,16 +77,6 @@
   padding: var(--s-2) var(--s-5);
 }
 
-/* Sits on .btn--secondary .btn--compact on a --card surface, so it steps up the ladder to stand
-   off it; after them so its padding and fills win. */
-.btn--soft {
-  flex-shrink: 0;
-  gap: var(--s-2);
-  height: var(--h-2);
-  padding: 0 var(--s-4);
-  background: var(--float);
-}
-
 /* ── Menu surface primitive ────────────────────────────────── */
 .menu-surface {
   --edge-bg: var(--float);
@@ -106,7 +96,6 @@
 
 .dialog-surface {
   --edge-bg: var(--card);
-  --recess: var(--panel);
   background: var(--card);
   border-radius: var(--r-2);
   box-shadow: var(--sh-2);

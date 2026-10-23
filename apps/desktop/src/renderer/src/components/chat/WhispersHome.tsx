@@ -244,7 +244,7 @@ function WhisperList({
   return (
     <div className="edge-fade edge-fade--fill">
       <div className="whispers edge-fade__scroll">
-        <button type="button" className="btn btn--secondary btn--compact btn--soft btn--block" onClick={onNew}>
+        <button type="button" className="btn btn--secondary btn--compact btn--block" onClick={onNew}>
           <Plus size={16} />
           New whisper
         </button>
@@ -354,7 +354,7 @@ function WhisperPicker({
             </button>
             <button
               type="button"
-              className="btn btn--secondary btn--compact btn--soft btn--block"
+              className="btn btn--secondary btn--compact btn--block"
               disabled={selected.length === 0}
               aria-label={selected.length === 0 ? goLabel : `${goLabel} ${selected.map(nameOf).join(', ')}`}
               onClick={() => onConfirm(selected)}

@@ -211,8 +211,6 @@
   flex: 1 1 auto;
   min-height: 0;
   --edge-bg: var(--float);
-  /* Two steps below --float: on --card the dark hover veil lands on --float and the button vanishes. */
-  --recess: var(--panel);
 }
 
 .space-manage-panel--open {
@@ -375,8 +373,6 @@
   flex: 1 1 0;
   min-height: 0;
   --edge-bg: var(--card);
-  /* On the sidebar's --card the default --recess is the surface itself: no fill at rest. */
-  --recess: var(--panel);
 }
 
 /* Content-sized, so Add Space follows the last tile; it still shrinks and scrolls when the list is long. */
