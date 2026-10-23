@@ -1,4 +1,4 @@
-import { LogIn, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { openModal } from '../../lib/modals';
 import { SpaceTiles } from './SpaceTiles';
@@ -10,7 +10,7 @@ interface SpaceHomeProps {
   onDeleteSpace: (id: string) => void;
 }
 
-/** The sidebar with no active Space: every stored Space to pick from, Create/Join pinned below. */
+/** The sidebar with no active Space: every stored Space to pick from, Add Space right below. */
 export function SpaceHome({
   spaces,
   myUserId,
@@ -19,9 +19,10 @@ export function SpaceHome({
 }: SpaceHomeProps): React.JSX.Element {
   return (
     <div className="space-home">
-      <div className="section-label sidebar__section-header">
-        <span className="space-home__title">Spaces</span>
-      </div>
+      <h2 className="space-home__header">
+        <span className="space-header__name">Spaces</span>
+        {spaces.length > 0 && <span className="space-home__count">{spaces.length}</span>}
+      </h2>
       {spaces.length ? (
         <div className="edge-fade edge-fade--fill">
           <SpaceTiles
@@ -35,28 +36,16 @@ export function SpaceHome({
       ) : (
         <p className="space-home__empty">Create a Space or join one with an invite code.</p>
       )}
-      <div className="space-home__actions">
-        <button
-          type="button"
-          className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-home__action"
-          onClick={() => openModal({ kind: 'spaceSetup', action: 'create' })}
-          title="Create Space"
-          aria-label="Create Space"
-        >
-          <Plus size={16} />
-          <span>Create</span>
-        </button>
-        <button
-          type="button"
-          className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-home__action"
-          onClick={() => openModal({ kind: 'spaceSetup', action: 'join' })}
-          title="Join Space"
-          aria-label="Join Space"
-        >
-          <LogIn size={16} />
-          <span>Join</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-home__add"
+        onClick={() => openModal({ kind: 'spaceSetup', action: 'create' })}
+        title="Add Space"
+        aria-label="Add Space"
+      >
+        <Plus size={16} />
+        <span>Add Space</span>
+      </button>
     </div>
   );
 }

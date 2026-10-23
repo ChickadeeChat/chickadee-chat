@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import {
   Check,
-  Copy,
-  LogIn,
+  Lock,
+  LockOpen,
   Plus,
   Settings,
+  UserPlus,
 } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { SpaceTiles } from './SpaceTiles';
@@ -27,9 +28,11 @@ interface SpaceManagePanelProps {
   onHoverCopyCode?: (hovered: boolean) => void;
   /** Copies and flashes the banner title too; resolves whether it copied. */
   onCopyCode?: () => Promise<boolean>;
+  /** Owner-only; the panel stays open so the state flips in place. */
+  onToggleLock?: (locked: boolean) => void;
 }
 
-/** Unified space dropdown below the banner: action row, space switcher, create/join. */
+/** Unified space dropdown below the banner: action row for the active Space, the switcher grid, then Add Space. */
 export function SpaceManagePanel({
   open,
   activeSpace,
@@ -40,6 +43,7 @@ export function SpaceManagePanel({
   onClose,
   onHoverCopyCode,
   onCopyCode,
+  onToggleLock,
 }: SpaceManagePanelProps): React.JSX.Element {
   const { copied, flash } = useCopiedFlash();
   // The panel is always in the DOM (the reveal is a 0fr grid track, not an
@@ -51,6 +55,8 @@ export function SpaceManagePanel({
   // the flag, they vanish on the first frame and the card collapses prematurely.
   const [gridMounted, setGridMounted] = useState(open);
   if (open && !gridMounted) setGridMounted(true);
+
+  const locked = activeSpace?.locked ?? false;
 
   const pick = (fn: () => void) => () => {
     fn();
@@ -74,44 +80,36 @@ export function SpaceManagePanel({
       <div className="edge-fade edge-fade--fill">
         <div className="space-manage-panel__inner edge-fade__scroll">
           <div className="space-manage-panel__card">
-            <div className="space-manage-panel__actions">
-              <div className="space-manage-panel__actions-group">
-                <button
-                  type="button"
-                  className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
-                  onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'create' }))}
-                  title="Create Space"
-                  aria-label="Create Space"
-                >
-                  <Plus size={16} />
-                  <span>Create</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
-                  onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'join' }))}
-                  title="Join Space"
-                  aria-label="Join Space"
-                >
-                  <LogIn size={16} />
-                  <span>Join</span>
-                </button>
-              </div>
-
-              {activeSpace && (
+            {activeSpace && (
+              <div className="space-manage-panel__actions">
                 <div className="space-manage-panel__actions-group">
                   <button
                     type="button"
-                    className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
+                    className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
                     onClick={handleCopy}
                     onMouseEnter={() => onHoverCopyCode?.(true)}
                     onMouseLeave={() => onHoverCopyCode?.(false)}
-                    title={copied ? 'Copied!' : 'Copy Space Code'}
-                    aria-label="Copy Space Code"
+                    title={copied ? 'Copied!' : 'Copy invite code'}
+                    aria-label="Invite"
                   >
-                    {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <Copy size={16} />}
+                    {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <UserPlus size={16} />}
+                    <span>{copied ? 'Copied' : 'Invite'}</span>
                   </button>
+                </div>
+
+                <div className="space-manage-panel__actions-group">
+                  {onToggleLock && activeSpace.ownerId === myUserId && (
+                    <button
+                      type="button"
+                      className={`seg-btn space-manage-action-btn space-manage-action-btn--icon${locked ? ' seg-btn--active' : ''}`}
+                      aria-pressed={locked}
+                      onClick={() => onToggleLock(!locked)}
+                      title={locked ? 'Unlock space' : 'Lock space'}
+                      aria-label={locked ? 'Unlock space' : 'Lock space'}
+                    >
+                      {locked ? <Lock size={16} /> : <LockOpen size={16} />}
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -123,8 +121,8 @@ export function SpaceManagePanel({
                     <Settings size={16} />
                   </button>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {gridMounted && otherSpaces.length > 0 && (
               <SpaceTiles
@@ -138,6 +136,17 @@ export function SpaceManagePanel({
                 onDeleteSpace={onDeleteSpace}
               />
             )}
+
+            <button
+              type="button"
+              className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-manage-panel__add"
+              onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'create' }))}
+              title="Add Space"
+              aria-label="Add Space"
+            >
+              <Plus size={16} />
+              <span>Add Space</span>
+            </button>
           </div>
         </div>
       </div>

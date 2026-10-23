@@ -116,25 +116,23 @@ describe('SpaceManagePanel: the switcher grid', () => {
   });
 });
 
-describe('SpaceManagePanel: out of a Space', () => {
+describe('SpaceManagePanel: action row and Add Space', () => {
   const noSpace = { ...baseProps, activeSpace: null, otherSpaces: [] };
 
-  it('renders Create and Join in the action row when out of a Space', () => {
-    const { container } = render(<SpaceManagePanel {...noSpace} otherSpaces={[other]} />);
+  const rowLabels = (c: HTMLElement): (string | null)[] =>
+    Array.from(c.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button')).map((b) =>
+      b.getAttribute('aria-label'),
+    );
 
-    const labels = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
-    ).map((b) => b.getAttribute('aria-label'));
+  const addButton = (c: HTMLElement): HTMLButtonElement =>
+    c.querySelector<HTMLButtonElement>('button[aria-label="Add Space"]')!;
 
-    expect(labels).toEqual(['Create Space', 'Join Space']);
-    expect(tiles(container)).toHaveLength(1);
-  });
-
-  it('omits the tile grid when out of a Space with nothing to switch to', () => {
+  it('omits the action row and the tile grid out of a Space with nothing to switch to, keeping Add Space', () => {
     const { container } = render(<SpaceManagePanel {...noSpace} />);
 
     expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
-    expect(container.querySelector('.space-manage-panel__actions')).not.toBeNull();
+    expect(container.querySelector('.space-manage-panel__actions')).toBeNull();
+    expect(addButton(container)).not.toBeNull();
   });
 
   it('omits the tile grid inside a Space that is the only one stored', () => {
@@ -144,39 +142,63 @@ describe('SpaceManagePanel: out of a Space', () => {
     expect(container.querySelector('.space-manage-panel__actions')).not.toBeNull();
   });
 
-  it('orders action buttons: Create and Join on the left, Copy Code and Space Settings on the right', () => {
-    const { container } = render(
-      <SpaceManagePanel {...baseProps} activeSpace={active} />,
-    );
-    const labels = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
-    ).map((b) => b.getAttribute('aria-label'));
+  it('shows Invite and Space Settings to a member', () => {
+    const { container } = render(<SpaceManagePanel {...baseProps} onToggleLock={vi.fn()} />);
 
-    expect(labels).toEqual([
-      'Create Space',
-      'Join Space',
-      'Copy Space Code',
-      'Space Settings',
-    ]);
+    expect(rowLabels(container)).toEqual(['Invite', 'Space Settings']);
   });
 
-  it('opens Space setup from the action row and closes the panel', () => {
-    const onClose = vi.fn();
+  it('adds Lock for the owner, between Invite and Space Settings', () => {
+    const { container } = render(
+      <SpaceManagePanel {...baseProps} activeSpace={{ ...active, ownerId: 'u-me' }} onToggleLock={vi.fn()} />,
+    );
 
+    expect(rowLabels(container)).toEqual(['Invite', 'Lock space', 'Space Settings']);
+  });
+
+  it('toggles the lock in place without closing the panel', () => {
+    const onToggleLock = vi.fn();
+    const onClose = vi.fn();
+    const { container } = render(
+      <SpaceManagePanel
+        {...baseProps}
+        activeSpace={{ ...active, ownerId: 'u-me' }}
+        onToggleLock={onToggleLock}
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.click(container.querySelector('button[aria-label="Lock space"]')!);
+    expect(onToggleLock).toHaveBeenCalledWith(true);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shows a locked Space as a pressed Unlock button', () => {
+    const { container } = render(
+      <SpaceManagePanel
+        {...baseProps}
+        activeSpace={{ ...active, ownerId: 'u-me', locked: true }}
+        onToggleLock={vi.fn()}
+      />,
+    );
+    const btn = container.querySelector('button[aria-label="Unlock space"]')!;
+
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('opens Space setup from Add Space and closes the panel', () => {
+    const onClose = vi.fn();
     const { container } = render(<SpaceManagePanel {...baseProps} onClose={onClose} />);
 
-    const createBtn = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
-    ).find((b) => b.getAttribute('aria-label') === 'Create Space')!;
-    fireEvent.click(createBtn);
+    fireEvent.click(addButton(container));
     expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
     expect(onClose).toHaveBeenCalled();
+  });
 
-    const joinBtn = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('.space-manage-panel__actions button'),
-    ).find((b) => b.getAttribute('aria-label') === 'Join Space')!;
-    fireEvent.click(joinBtn);
-    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'join' });
+  it('puts Add Space after the tile grid', () => {
+    const { container } = render(<SpaceManagePanel {...baseProps} />);
+    const grid = container.querySelector('.space-manage-panel__grid')!;
+
+    expect(grid.compareDocumentPosition(addButton(container)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
-

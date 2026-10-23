@@ -53,14 +53,14 @@ describe('SpaceHome', () => {
     expect(container.querySelector('.space-home__empty')).not.toBeNull();
   });
 
-  it('opens Space setup on Create and on Join', () => {
-    const { container } = render(<SpaceHome {...baseProps} />);
-    const button = (label: string): HTMLElement =>
-      container.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!;
+  it('opens Space setup on Add Space, with or without stored Spaces', () => {
+    for (const spaces of [baseProps.spaces, []]) {
+      const { container } = render(<SpaceHome {...baseProps} spaces={spaces} />);
 
-    fireEvent.click(button('Create Space'));
-    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
-    fireEvent.click(button('Join Space'));
-    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'join' });
+      fireEvent.click(container.querySelector<HTMLElement>('button[aria-label="Add Space"]')!);
+      expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
+      cleanup();
+      modals.resetModals();
+    }
   });
 });

@@ -53,8 +53,7 @@ export function SpaceTiles({
 
       {/* Sibling of the list, not a child of it: inside SpaceSwitcher the full-screen
           backdrop is then a descendant of its container, so its outside-click handler
-          reads clicks here as inside and its mouse-leave auto-close can't fire
-          while the pointer is over the menu. */}
+          reads clicks here as inside. */}
       {ctxMenu && ctxSpace && (
         <SpaceContextMenu
           menu={{ space: ctxSpace, x: ctxMenu.x, y: ctxMenu.y }}

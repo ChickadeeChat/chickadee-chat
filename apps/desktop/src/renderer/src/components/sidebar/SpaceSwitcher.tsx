@@ -4,7 +4,6 @@ import { SpaceManagePanel } from './SpaceManagePanel';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import type { SpaceInfo } from '@chickadee/shared';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
-import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyInviteCode } from '../../lib/spaceKey';
@@ -56,10 +55,6 @@ export function SpaceSwitcher({
   }, [banner]);
 
   const containerRef = useRef<HTMLDivElement>(null);
-
-  const { arm: armMenuClose, cancel: cancelMenuClose } = useDismissTimeout(() => {
-    setMenuOpen(false);
-  });
 
   useOverlay({ onClose: () => setMenuOpen(false), active: menuOpen });
 
@@ -116,16 +111,10 @@ export function SpaceSwitcher({
     e.stopPropagation();
     if (mini) onExpand();
     setMenuOpen((open) => mini || !open);
-    cancelMenuClose();
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="sidebar__space-header-container"
-      onMouseLeave={() => { if (menuOpen) armMenuClose(1500); }}
-      onMouseEnter={cancelMenuClose}
-    >
+    <div ref={containerRef} className="sidebar__space-header-container">
       <div
         className={`sidebar__space-header${banner ? ' sidebar__space-header--banner' : ' sidebar__space-header--minimal'}${mini ? ' sidebar__space-header--mini' : ''}${menuOpen ? ' sidebar__space-header--open' : ''}`}
         onContextMenu={(e) => {
@@ -187,6 +176,7 @@ export function SpaceSwitcher({
         onClose={() => setMenuOpen(false)}
         onHoverCopyCode={setHovered}
         onCopyCode={copyActive}
+        onToggleLock={onToggleSpaceLock}
       />
 
       {ctxMenu && activeSpace && (
@@ -197,7 +187,6 @@ export function SpaceSwitcher({
           locked={activeSpace.locked ?? false}
           onToggleLock={onToggleSpaceLock}
           onCopyCode={copyActive}
-          offerAdd
           onClose={() => setCtxMenu(null)}
         />
       )}

@@ -211,6 +211,8 @@
   flex: 1 1 auto;
   min-height: 0;
   --edge-bg: var(--float);
+  /* Two steps below --float: on --card the dark hover veil lands on --float and the button vanishes. */
+  --recess: var(--panel);
 }
 
 .space-manage-panel--open {
@@ -235,21 +237,10 @@
   gap: var(--s-2);
 }
 
-/* Full-bleed row on the menu's own --float (a separate band would read as a gap cutting the card);
-   negative margins cancel the card's padding on three sides. */
 .space-manage-panel__actions {
   display: flex;
   align-items: center;
-  height: 42px;
-  margin: calc(var(--s-2) * -1) calc(var(--s-2) * -1) 0;
-  border: none;
-  border-radius: 0;
-  padding: 5px var(--s-2);
   gap: var(--s-2);
-}
-
-.space-manage-panel__actions:only-child {
-  margin-bottom: calc(var(--s-2) * -1);
 }
 
 .space-manage-panel__actions-group {
@@ -282,6 +273,11 @@
   padding: 0;
 }
 
+/* --labeled's flex: 1 would size it by basis 0 in the card's column, not by its height. */
+.space-manage-panel__add {
+  flex: none;
+}
+
 /* Tiles hold a FIXED height and gain width as the sidebar widens (the soundboard grid's shape), hence
    auto-fill; the min() floor guarantees two columns at the narrowest sidebar. */
 .space-manage-panel__grid {
@@ -299,6 +295,8 @@
      them apart and edge pixels leak the image. */
   clip-path: inset(0 round var(--r-1));
   mask-image: linear-gradient(#000, #000);
+  /* clip-path hides the 144px image but still counts it as scroll overflow: the last tile would scroll its list. */
+  overflow: clip;
   background: var(--card);
   color: var(--text);
   border: none;
@@ -370,37 +368,58 @@
   transform: translateY(-50%);
 }
 
-/* The no-Space sidebar: a static Spaces list over pinned Create/Join, with no dropdown. */
+/* The no-Space sidebar: the Spaces list with Add Space under it, and no dropdown. */
 .space-home {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
   min-height: 0;
   --edge-bg: var(--card);
+  /* On the sidebar's --card the default --recess is the surface itself: no fill at rest. */
+  --recess: var(--panel);
 }
 
-.space-home .sidebar__section-header {
-  flex-shrink: 0;
-  cursor: default;
+/* Content-sized, so Add Space follows the last tile; it still shrinks and scrolls when the list is long. */
+.space-home > .edge-fade--fill {
+  flex-grow: 0;
 }
 
-.space-home .sidebar__section-header:hover {
+/* The bannerless Space header's band and type, so the title sits where a Space's name would (x = 20). */
+.space-home__header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  flex: none;
+  height: 40px;
+  margin: var(--s-2) var(--s-2) 0;
+  padding: 0 var(--s-3);
+  line-height: 40px;
+}
+
+.space-home__header .space-header__name {
+  font-size: var(--fs-3);
+  line-height: inherit;
+}
+
+.space-home__count {
   color: var(--dim);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
 }
 
 .space-home__list {
   display: flex;
   flex-direction: column;
-  gap: var(--s-1);
+  gap: var(--s-2);
   padding: 0 var(--s-2);
   overflow: hidden auto;
   min-height: 0;
   flex: 1 1 auto;
 }
 
-/* Full-width 72px tiles; the compact rule is repeated after it so hidden banners keep their 40px chip. */
+/* Full-width tiles at the dropdown's 64px; the compact rule is repeated after it so hidden banners keep their 40px chip. */
 .space-home__list .space-manage-grid-card {
-  height: 72px;
+  height: 64px;
   flex-shrink: 0;
 }
 
@@ -409,22 +428,15 @@
 }
 
 .space-home__empty {
-  flex: 1 1 auto;
-  padding: var(--s-2);
+  padding: 0 var(--s-2);
   color: var(--dim);
   font-size: var(--fs-2);
 }
 
-.space-home__actions {
-  display: flex;
-  gap: var(--s-2);
-  padding: var(--s-2);
-  flex-shrink: 0;
-}
-
-.space-home__action {
-  flex: 1;
-  height: 40px;
+/* flex: none, as .space-manage-panel__add: --labeled's flex: 1 would size it by basis 0 in this column. */
+.space-home__add {
+  flex: none;
+  margin: var(--s-2);
 }
 
 /* ── Mini sidebar ─────────────────────────────────────────── */

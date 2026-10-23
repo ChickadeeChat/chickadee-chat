@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, Lock, LockOpen, LogIn, LogOut, Plus, Settings } from 'lucide-react';
+import { Check, Copy, Lock, LockOpen, LogOut, Plus, Settings } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
 import { ConfirmButton } from '../ConfirmButton';
@@ -19,13 +19,11 @@ interface SpaceContextMenuProps {
   /** Whether the active space is locked. */
   locked?: boolean;
   onToggleLock?: (locked: boolean) => void;
-  /** Header menu only: offer Create and Join Space. */
-  offerAdd?: boolean;
 }
 
 /**
  * Right-click menu for a space: opened either from the active space header
- * (Space Settings, Lock, Copy Space Code, Create, Join) or from a space tile in
+ * (Space Settings, Lock, Copy Space Code, Add Space) or from a space tile in
  * the management grid (Space Settings, Copy, and Leave Space for non-owners).
  */
 export function SpaceContextMenu({
@@ -37,7 +35,6 @@ export function SpaceContextMenu({
   isHeader = false,
   locked = false,
   onToggleLock,
-  offerAdd = false,
 }: SpaceContextMenuProps): React.JSX.Element {
   const [copied, setCopied] = useState(false);
   const { arm: armClose } = useDismissTimeout(onClose);
@@ -94,33 +91,18 @@ export function SpaceContextMenu({
             )}
           </button>
 
-          {offerAdd && (
-            <>
-              <hr className="menu-divider" />
+          <hr className="menu-divider" />
 
-              <button
-                className="menu-item"
-                onClick={() => {
-                  openModal({ kind: 'spaceSetup', action: 'create' });
-                  onClose();
-                }}
-              >
-                <Plus size={14} />
-                Create Space
-              </button>
-
-              <button
-                className="menu-item"
-                onClick={() => {
-                  openModal({ kind: 'spaceSetup', action: 'join' });
-                  onClose();
-                }}
-              >
-                <LogIn size={14} />
-                Join Space
-              </button>
-            </>
-          )}
+          <button
+            className="menu-item"
+            onClick={() => {
+              openModal({ kind: 'spaceSetup', action: 'create' });
+              onClose();
+            }}
+          >
+            <Plus size={14} />
+            Add Space
+          </button>
         </>
       </ContextMenu>
     );

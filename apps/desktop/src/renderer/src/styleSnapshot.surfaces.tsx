@@ -375,7 +375,7 @@ describe('style snapshot surfaces', () => {
     await shot('space-manage-panel', 280, 600, <SpaceManagePanel open activeSpace={space} otherSpaces={[space2]} myUserId="u-self" onDeleteSpace={noop} onSelectSpace={noop} onClose={noop} onCopyCode={async () => true} />);
     await shot('space-manage-panel-guest', 280, 600, <SpaceManagePanel open activeSpace={space2} otherSpaces={[space]} myUserId="u-self" onDeleteSpace={noop} onSelectSpace={noop} onClose={noop} />);
     const { SpaceContextMenu } = await import('./components/sidebar/SpaceContextMenu');
-    await shot('space-context-menu', 600, 400, <SpaceContextMenu menu={{ space, x: 40, y: 40 }} isOwned onCopyCode={async () => true} onDeleteSpace={noop} onClose={noop} isHeader offerAdd onToggleLock={noop} />);
+    await shot('space-context-menu', 600, 400, <SpaceContextMenu menu={{ space, x: 40, y: 40 }} isOwned onCopyCode={async () => true} onDeleteSpace={noop} onClose={noop} isHeader onToggleLock={noop} />);
     const { RoomContextMenu } = await import('./components/sidebar/RoomContextMenu');
     await shot('room-context-menu', 600, 400, <RoomContextMenu menu={{ room: gaming, x: 40, y: 40 }} onClose={noop} />);
     const { SelfStatusMenu } = await import('./components/sidebar/SelfStatusMenu');

@@ -83,7 +83,7 @@ describe('SpaceContextMenu', () => {
   });
 
   describe('isHeader (active space header right-click)', () => {
-    it('shows Space Settings, Lock space, Copy Space Code, Create Space, and Join Space for owners', () => {
+    it('shows Space Settings, Lock space, Copy Space Code, and Add Space for owners', () => {
       const onToggleLock = vi.fn();
       const onClose = vi.fn();
 
@@ -94,7 +94,6 @@ describe('SpaceContextMenu', () => {
           isOwned={true}
           locked={false}
           onToggleLock={onToggleLock}
-          offerAdd
           onClose={onClose}
         />,
       );
@@ -103,8 +102,7 @@ describe('SpaceContextMenu', () => {
         'Space Settings',
         'Lock space',
         'Copy Space Code',
-        'Create Space',
-        'Join Space',
+        'Add Space',
       ]);
       expect(container.querySelectorAll('.menu-divider').length).toBe(2);
 
@@ -132,39 +130,28 @@ describe('SpaceContextMenu', () => {
           {...baseProps}
           isHeader={true}
           isOwned={false}
-          offerAdd
         />,
       );
       expect(labels(container)).toEqual([
         'Space Settings',
         'Copy Space Code',
-        'Create Space',
-        'Join Space',
+        'Add Space',
       ]);
       expect(labels(container)).not.toContain('Lock space');
       expect(labels(container)).not.toContain('Leave Space');
       expect(labels(container)).not.toContain('Delete Space');
     });
 
-    it('opens Space setup on Create and Join and closes the menu', () => {
+    it('opens Space setup on Add Space and closes the menu', () => {
       const onClose = vi.fn();
 
       const { container } = render(
-        <SpaceContextMenu
-          {...baseProps}
-          isHeader={true}
-          offerAdd
-          onClose={onClose}
-        />,
+        <SpaceContextMenu {...baseProps} isHeader={true} onClose={onClose} />,
       );
 
-      fireEvent.click(itemNamed(container, 'Create Space'));
+      fireEvent.click(itemNamed(container, 'Add Space'));
       expect(readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
       expect(onClose).toHaveBeenCalledTimes(1);
-
-      fireEvent.click(itemNamed(container, 'Join Space'));
-      expect(readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'join' });
-      expect(onClose).toHaveBeenCalledTimes(2);
     });
   });
 });
