@@ -296,8 +296,8 @@
    so it can never collide with the file-transfer tray (bottom-right). */
 .update-card-tray {
   position: fixed;
-  /* Clears the 44px title bar (+ its own window-control buttons) below it. */
-  top: calc(44px + var(--s-3));
+  /* Clears the title bar (+ its own window-control buttons) below it. */
+  top: calc(var(--titlebar-h) + var(--s-3));
   right: var(--s-4);
   max-width: calc(100vw - var(--s-3) * 2);
   z-index: var(--z-tooltip);

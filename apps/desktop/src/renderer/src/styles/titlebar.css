@@ -7,7 +7,7 @@
   justify-content: space-between;
   /* Owns the 8px gutter above the tiles so the whole strip above them drags the window. */
   padding: var(--s-2);
-  height: 44px;
+  height: var(--titlebar-h);
   background: var(--bg);
   -webkit-app-region: drag;
 }

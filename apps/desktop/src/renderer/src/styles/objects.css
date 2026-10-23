@@ -474,7 +474,7 @@
   /* Stops at the title bar instead of covering it: draggable regions compose in
      DOM order, so a full-viewport `no-drag` mounted after TitleBar subtracts the
      bar's `drag` rect whatever its z-index. */
-  top: 44px;
+  top: var(--titlebar-h);
   background: var(--scrim);
   display: grid;
   place-items: center;
