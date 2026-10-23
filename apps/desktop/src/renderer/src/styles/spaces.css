@@ -179,7 +179,7 @@
 
 /* Banner-only override: light text with subtle drop-shadow for legibility over an arbitrary photo. */
 .sidebar__space-header--banner .space-header__name {
-  color: var(--block-fg);
+  color: var(--on-media);
   text-shadow: 0 1px 3px var(--scrim-legibility);
 }
 
