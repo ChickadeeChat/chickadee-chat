@@ -8,6 +8,19 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.7.1 - 2026-10-24
+
+- This version changes how chat and status travel between apps, so everyone should update together.
+- Added Space chat beside room chat, with recent messages replayed when you join, and text Whispers to one or a few people, all encrypted end to end with a key carried in the invite code.
+- Chat gained slash commands (/me, /w, /r, /sb, /react, /roll, /away, /dnd, /status and more), :shortcode: emoji from one bundled set everyone sees the same, and drafts kept per channel.
+- Added an Invisible status that shows you as offline to everyone outside your room, and Idle is now called Away.
+- The window has a new layout: chat and the soundboard are side panels you can drag into tabs or side by side, one control bar runs along the bottom, and new settings add a mini sidebar, a sidebar on the right and the control bar on top.
+- Settings is redesigned as cards, with new options for whispers, mention sounds, Space chat during a call, the taskbar badge and 12 or 24 hour time.
+- New sound effects, a refreshed light theme called Day, 135 room icons, and a soundboard bar with its own mute, volume and a Stop that silences clips for the whole room.
+- Space owners can reorder rooms by dragging, set a room's user limit and features when creating it, and delete a Space by typing DELETE, and Disconnect now leaves a Space without removing it from your list.
+- Soundboard clips can be exported to folders, a group can be deleted together with its sounds, and a shared folder can be previewed before you share it.
+- Fixed screen share breaking, a person who joined during a screen share losing their voice, output volume not applying to every sound, and clicking a notification not bringing the app forward.
+
 ## 0.7.0 - 2026-09-28
 
 - Sending files and chat images now needs this version on both ends, so update together.
