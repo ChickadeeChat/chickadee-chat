@@ -3,6 +3,7 @@
  * layers handle it: main owns the file, preload types the bridge, and the
  * renderer maps it to and from its own `ChatMessage`.
  */
+import type { DiceRoll } from './dice';
 import type { ChatImageMeta } from './sanitize';
 
 /** Prefixes a whisper thread's log key; a room id is a [a-z0-9-] slug, so it cannot collide. */
@@ -31,4 +32,5 @@ export interface StoredChatMessage {
   undelivered?: string[];
   rev?: number;
   deleted?: true;
+  roll?: DiceRoll & { verified?: true };
 }

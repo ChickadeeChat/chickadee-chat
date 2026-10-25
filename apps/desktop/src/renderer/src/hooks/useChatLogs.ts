@@ -22,6 +22,7 @@ export const toStored = (m: ChatMessage): StoredChatMessage => ({
   ...(m.undelivered ? { undelivered: m.undelivered } : {}),
   ...(m.rev ? { rev: m.rev } : {}),
   ...(m.deleted ? { deleted: true as const } : {}),
+  ...(m.roll ? { roll: m.roll } : {}),
 });
 
 export interface ChatLog {

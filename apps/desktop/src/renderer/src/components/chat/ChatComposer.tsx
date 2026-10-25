@@ -92,6 +92,7 @@ export function ChatComposer({
   const resting = useSoundboardRests(soundboard?.subscribeRests);
   const ctx: CommandContext = {
     images: attachments.length > 0,
+    serverRolls: !!target.roll,
     clearLog: target.clearLog,
     whisper: w && { to, candidates: w.candidates, roomOnly: w.roomOnly, lastMembers: w.lastMembers, setTo: w.setTo },
     soundboard: soundboard && { clips: soundboard.clips, play: soundboard.play, isResting: resting },
@@ -149,6 +150,11 @@ export function ChatComposer({
         el?.focus();
         el?.setSelectionRange(at, at);
       }, 0);
+      return;
+    }
+    if ('roll' in result) {
+      if (!target.roll!(result.roll, { to: w && to.length > 0 ? to : undefined, replyTo: reply?.id })) return showToast('Rolling too fast');
+      writeDraft(draftKey, { text: '', replyToId: null });
       return;
     }
     if (!result.send && attachments.length === 0) return;

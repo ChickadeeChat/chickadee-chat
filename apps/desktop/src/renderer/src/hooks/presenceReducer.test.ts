@@ -16,6 +16,7 @@ const BASE_STATE: SignalingState = {
   lockedRooms: [],
   endpoint: '',
   usingFallback: false,
+  serverRolls: false,
 };
 
 function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
@@ -303,6 +304,15 @@ describe('applyPresenceUpdate', () => {
       moderatorId: 'me',
     } as ServerMessage);
     expect(switched.lockedRooms).toEqual(['gaming']);
+  });
+
+  it('serverRolls follows a fresh-join welcome and survives a room-switch welcome', () => {
+    const welcome = (extra: object): ServerMessage => ({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ...extra }) as ServerMessage;
+    const fresh = applyPresenceUpdate(BASE_STATE, welcome({ recentSpaceChat: [], serverRolls: true }));
+    expect(fresh.serverRolls).toBe(true);
+    expect(applyPresenceUpdate(fresh, welcome({})).serverRolls).toBe(true);
+    // A failover to a server without the flag must read false again.
+    expect(applyPresenceUpdate(fresh, welcome({ recentSpaceChat: [] })).serverRolls).toBe(false);
   });
 
   it('moderator-state sets the holder', () => {

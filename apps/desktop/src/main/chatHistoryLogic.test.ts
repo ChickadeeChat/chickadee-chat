@@ -111,6 +111,28 @@ describe('revision fields', () => {
   });
 });
 
+describe('roll', () => {
+  const roll = { spec: { count: 2, sides: 6, modifier: 1 }, values: [3, 5] };
+  const text = '🎲 rolled 2d6+1: 3 + 5 (+1) = 9';
+
+  it('round-trips, keeping verified only when literally true', () => {
+    expect(normalizeStoredMessage(msg('r', { text, roll: { ...roll, verified: true } }))).toMatchObject({ text, roll: { ...roll, verified: true } });
+    expect(normalizeStoredMessage(msg('r', { text, roll }))!.roll).toEqual(roll);
+    expect(normalizeStoredMessage({ ...msg('r', { text }), roll: { ...roll, verified: 1 } })!.roll).toEqual(roll);
+  });
+
+  it('drops the whole message for impossible dice', () => {
+    expect(normalizeStoredMessage(msg('r', { text, roll: { ...roll, values: [3, 7] } }))).toBeNull();
+    expect(normalizeStoredMessage(msg('r', { text, roll: { ...roll, values: [3] } }))).toBeNull();
+    expect(normalizeStoredMessage({ ...msg('r', { text }), roll: 5 })).toBeNull();
+  });
+
+  it('rebuilds the text from the dice', () => {
+    expect(normalizeStoredMessage(msg('r', { text: '🎲 rolled 20d1000: 1000', roll }))!.text).toBe(text);
+    expect(normalizeStoredMessage(msg('r', { text: '', roll }))!.text).toBe(text);
+  });
+});
+
 describe('whisper fields', () => {
   it('keeps a whisper thread, preview log and undelivered list, and drops bad ones', () => {
     expect(normalizeStoredMessage(msg('w1', { thread: 'u2\nu3', shownIn: 'tavern', undelivered: ['u3'] }))).toEqual(

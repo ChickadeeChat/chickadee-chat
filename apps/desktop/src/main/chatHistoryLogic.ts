@@ -1,6 +1,6 @@
 /** No Electron imports, so it stays unit-testable: the usual logic/wiring split. */
 
-import { WHISPER_LOG_PREFIX, sanitizeChatImage, type StoredChatMessage } from '@chickadee/shared';
+import { WHISPER_LOG_PREFIX, formatRoll, sanitizeChatImage, sanitizeDiceRoll, type StoredChatMessage } from '@chickadee/shared';
 
 export type { StoredChatMessage };
 
@@ -45,12 +45,15 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
   const image = sanitizeChatImage(v.image);
   // An image-only post has no text, so emptiness alone is no longer a drop.
   const deleted = v.deleted === true;
-  if (!v.text && !image && !deleted) return null;
+  // A roll is rebuilt from its dice, never trusted from the file: its text, faces and bounds are re-derived.
+  const roll = v.roll === undefined ? undefined : sanitizeDiceRoll(v.roll);
+  if (roll === null) return null;
+  if (!v.text && !image && !deleted && !roll) return null;
   return {
     id: v.id,
     userId: v.userId,
     senderName: typeof v.senderName === 'string' ? v.senderName : '',
-    text: v.text,
+    text: roll ? formatRoll(roll.spec, roll.values) : v.text,
     at: v.at,
     self: v.self === true,
     ...(typeof v.replyTo === 'string' && v.replyTo ? { replyTo: v.replyTo } : {}),
@@ -63,6 +66,7 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
       : {}),
     ...(Number.isSafeInteger(v.rev) && (v.rev as number) > 0 ? { rev: v.rev as number } : {}),
     ...(deleted ? { deleted: true as const } : {}),
+    ...(roll ? { roll: { ...roll, ...((v.roll as { verified?: unknown }).verified === true ? { verified: true as const } : {}) } } : {}),
   };
 }
 

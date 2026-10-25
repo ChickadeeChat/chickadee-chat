@@ -47,6 +47,7 @@ export function ChatPanelHost({
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [whispersEnabled] = useSetting('whispersEnabled');
+  const serverRolls = usePresence((s) => s.serverRolls && s.status === 'connected');
   const userId = store.getUserId();
   const space = spaces.find((s) => s.id === spaceId);
   const room = space?.rooms.find((r) => r.id === currentRoomId) ?? null;
@@ -148,6 +149,7 @@ export function ChatPanelHost({
     roomId: currentRoomId,
     sendChat: chat.sendChat,
     sendWhisper: chat.whispers.send,
+    roll: serverRolls ? chat.roll : undefined,
     whisper: whispersEnabled
       ? { to: chat.whispers.to, setTo: chat.whispers.setTo, candidates: whisperCandidates, lastMembers: lastWhisperMembers }
       : undefined,

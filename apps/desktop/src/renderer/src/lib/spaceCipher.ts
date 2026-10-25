@@ -1,6 +1,7 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
-import type { ChatBody, ServerMessage, SpacePresence } from '@chickadee/shared';
+import { formatRoll, normalizeEndpoint, type ChatBody, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
+import { isBuiltInEndpoint } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
@@ -80,14 +81,46 @@ export function receiveLine(line: Line, scope: Scope, deliver: (body: ChatBody) 
   });
 }
 
-/** `deliver` gets a null for each line that failed, and the whole batch is one failure report. */
-export function receiveReplay(lines: readonly Line[], scope: Scope, deliver: (bodies: (ChatBody | null)[]) => void): void {
+type Roll = Extract<ServerMessage, { type: 'roll' }>;
+
+/** Whether the connected server is one the app ships with, whose dice a roll can be trusted from. */
+function onBuiltInServer(): boolean {
+  const config = window.chickadee;
+  const builtIn = [config?.signalingUrl, ...(config?.fallbackSignalingUrls ?? [])].flatMap((url) => (url ? [normalizeEndpoint(url) ?? ''] : []));
+  return isBuiltInEndpoint(readPresence().endpoint, builtIn);
+}
+
+/**
+ * A server roll needs no opening, only the Space's key (a keyless Space shows no chat, so its rolls drop silently)
+ * and the ordering and moved-on checks a line gets. A whisper roll checks only the Space.
+ */
+export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (verified: boolean) => void): void {
+  const checked = scope === 'whisper' ? 'space' : scope;
+  const at = arrival(checked);
+  if (!at.spaceId || !readSpace(at.spaceId)?.spaceKey) return;
+  if (scope === 'room' && msg.room !== at.room) return;
+  openInOrder(Promise.resolve(onBuiltInServer()), (verified) => {
+    if (movedOn(at, checked)) return;
+    if (scope === 'whisper' && msg.userId !== store.getUserId()) reveal(msg.userId, msg.to!, msg.from);
+    deliver(verified);
+  });
+}
+
+/** `deliver` gets a null for each entry that failed, and the whole batch is one failure report; a roll entry fails silently. */
+export function receiveReplay(entries: readonly (Line | RollReplay)[], scope: Scope, deliver: (bodies: (ChatBody | null)[], verified: boolean) => void): void {
   const at = arrival(scope);
-  openInOrder(Promise.all(lines.map((line) => open(at, scope, line))), (results) => {
+  const keyed = !!readSpace(at.spaceId)?.spaceKey;
+  const verified = onBuiltInServer();
+  const opened = entries.map((entry) =>
+    'box' in entry
+      ? open(at, scope, entry)
+      : Promise.resolve(keyed ? { text: formatRoll(entry.roll.spec, entry.roll.values), ...(entry.replyTo ? { replyTo: entry.replyTo } : {}) } : null),
+  );
+  openInOrder(Promise.all(opened), (results) => {
     if (movedOn(at, scope)) return;
     const failure = results.find((r) => typeof r === 'string');
     if (failure) report(at.spaceId, failure);
-    deliver(results.map((r) => (typeof r === 'string' ? null : r)));
+    deliver(results.map((r) => (typeof r === 'string' ? null : r)), verified);
   });
 }
 
@@ -159,13 +192,16 @@ export function receiveWhisper(msg: Whisper, deliver: (body: ChatBody) => void):
   openInOrder(openIncoming(msg, spaceId), (result) => {
     if (readSetting('activeSpaceId') !== spaceId) return;
     if (typeof result === 'string') return report(spaceId, result);
-    const revealedKey = `${threadKey([msg.userId, ...msg.to], store.getUserId())}\n${msg.from}`;
-    if (!revealed.has(revealedKey)) {
-      revealed.add(revealedKey);
-      bump();
-    }
+    reveal(msg.userId, msg.to, msg.from);
     deliver(result);
   });
+}
+
+function reveal(userId: string, to: readonly string[], from: string): void {
+  const key = `${threadKey([userId, ...to], store.getUserId())}\n${from}`;
+  if (revealed.has(key)) return;
+  revealed.add(key);
+  bump();
 }
 
 // Thread key + session id of each whisper sender: an invisible sender stays answerable in that
@@ -284,5 +320,8 @@ export function sendWhisper(
       if (sealed) send(sealed);
     },
   );
-  return to.filter((member) => !reachAmong(member, (p) => p.leftAt === undefined).reachable);
+  return undelivered(to);
 }
+
+/** The members of `to` with no live session that can be whispered. */
+export const undelivered = (to: readonly string[]): string[] => to.filter((member) => !reachAmong(member, (p) => p.leftAt === undefined).reachable);

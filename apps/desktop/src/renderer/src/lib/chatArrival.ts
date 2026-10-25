@@ -1,4 +1,4 @@
-import type { ChatBody, ChatReplay, Peer } from '@chickadee/shared';
+import { formatRoll, type ChatBody, type ChatReplay, type Peer, type ServerMessage } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from './chatTypes';
 import { mentionsSelf } from './chatText';
 import type { NotifyKind } from './notify';
@@ -91,6 +91,27 @@ export function arrivalOf(
   };
 }
 
+type Roll = Extract<ServerMessage, { type: 'roll' }>;
+
+/** True when `endpoint` is one of the app's own servers, the only ones whose dice a roll can be trusted from. */
+export const isBuiltInEndpoint = (endpoint: string, builtIn: readonly string[]): boolean => endpoint !== '' && builtIn.includes(endpoint);
+
+/** A server roll as it lands: `arrivalOf` over its plain-text form, with the roll attached; our own is silent. */
+export function rollArrival(log: ArrivalLog, msg: Roll, scene: Scene, selfUserId: string, verified: boolean): Arrival {
+  const body: ChatBody = { text: formatRoll(msg.roll.spec, msg.roll.values), ...(msg.replyTo ? { replyTo: msg.replyTo } : {}) };
+  const a = arrivalOf(log, msg, body, scene);
+  const roll = { ...msg.roll, ...(verified ? { verified: true as const } : {}) };
+  if (msg.userId !== selfUserId) return { ...a, message: { ...a.message, roll } };
+  return {
+    message: { ...a.message, roll, self: true, senderName: scene.selfName },
+    cue: null,
+    countUnread: false,
+    taskbar: false,
+    notify: null,
+    speak: log.kind !== 'whisper',
+  };
+}
+
 /** `now - r.ago`: the server stamps a replay with its AGE, never a wall-clock time. */
 export function replayOf(
   r: ChatReplay,
@@ -99,6 +120,7 @@ export function replayOf(
   selfName: string,
   names: readonly string[],
   now: number,
+  verified = false,
 ): ChatMessage {
   const self = r.userId === selfUserId;
   return {
@@ -113,6 +135,7 @@ export function replayOf(
     ...(body.rev ? { rev: body.rev } : {}),
     ...(body.deleted ? { deleted: true as const } : {}),
     ...(!self && mentionsSelf(body.text, selfName, names) ? { mentioned: true } : {}),
+    ...('roll' in r ? { roll: { ...r.roll, ...(verified ? { verified: true as const } : {}) } } : {}),
   };
 }
 

@@ -20,7 +20,7 @@ export function reviseBody(held: ChatMessage, text: string | null): ChatBody | n
 /**
  * `held` with a revision applied, or null to ignore it: only the line's own
  * author (the server-stamped `userId`) may revise it, only upward, and never a
- * deleted one. An edit takes the text alone; the rest stays as first seen.
+ * deleted one or a roll. An edit takes the text alone; the rest stays as first seen.
  */
 export function reviseMessage(
   held: ChatMessage,
@@ -30,7 +30,7 @@ export function reviseMessage(
   names: readonly string[],
 ): ChatMessage | null {
   const rev = body.rev ?? 0;
-  if (held.userId !== userId || held.deleted || rev <= (held.rev ?? 0)) return null;
+  if (held.roll || held.userId !== userId || held.deleted || rev <= (held.rev ?? 0)) return null;
   if (body.deleted) return tombstone(held, rev);
   const { mentioned: _m, ...rest } = held;
   return { ...rest, text: body.text, rev, ...(!held.self && mentionsSelf(body.text, selfName, names) ? { mentioned: true } : {}) };
@@ -38,6 +38,8 @@ export function reviseMessage(
 
 /** `first` with the content of `later`, the copy holding the higher revision; `at` and the rest stay first's. */
 function withContent(first: ChatMessage, later: ChatMessage): ChatMessage {
+  // A roll is final: whichever copy holds it wins whole, so no revision or tombstone touches it.
+  if (first.roll || later.roll) return first.roll ? first : later;
   // A tombstone for an id not yet held names whoever sent the delete, and only the line's author may delete it.
   if (first.userId !== later.userId) return first.deleted ? later : first;
   if (first.deleted || (later.rev ?? 0) <= (first.rev ?? 0)) return first;

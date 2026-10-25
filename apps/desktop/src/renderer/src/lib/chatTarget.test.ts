@@ -70,6 +70,25 @@ describe('chatTarget', () => {
     expect(sendChat).toHaveBeenCalledWith('room', 'open', 'm3', image);
   });
 
+  it('rolls only when the server can, to the thread, the To row or the channel', () => {
+    expect(setup({ channel: 'room' }).target!.roll).toBeUndefined();
+    const roll = vi.fn(() => true);
+    const spec = { count: 2, sides: 6, modifier: 0 };
+    const thread = setup({ channel: 'whispers', openThread: THREAD, roll }).target!;
+    expect(thread.roll!(spec, { to: ['u-x'], replyTo: 'm1' })).toBe(true);
+    expect(roll).toHaveBeenLastCalledWith(spec, { to: ['u-ada', 'u-bo'] }, 'm1');
+    const space = setup({ channel: 'space', roll }).target!;
+    space.roll!(spec);
+    expect(roll).toHaveBeenLastCalledWith(spec, { channel: 'space' }, undefined);
+    space.roll!(spec, { to: [] });
+    expect(roll).toHaveBeenLastCalledWith(spec, { channel: 'space' }, undefined);
+    const room = setup({ channel: 'room', roll }).target!;
+    room.roll!(spec, { to: ['u-bo'] });
+    expect(roll).toHaveBeenLastCalledWith(spec, { to: ['u-bo'] }, undefined);
+    room.roll!(spec);
+    expect(roll).toHaveBeenLastCalledWith(spec, { channel: 'room' }, undefined);
+  });
+
   it('clears the log only when there is one to name', () => {
     const named = setup({ channel: 'room' });
     named.target!.clearLog();

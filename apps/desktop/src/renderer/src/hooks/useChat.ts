@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatBody, ChatImageMeta, LineReplay, Peer } from '@chickadee/shared';
+import { ROLL_POLICY, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type Peer, type RateState } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
-import { arrivalOf, ownMessage, replayOf, type Arrival, type Scene } from '../lib/chatArrival';
-import { receiveLine, receiveReplay, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
+import { arrivalOf, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
+import { receiveLine, receiveReplay, receiveRoll, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
 import { spawn } from '../lib/floatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
@@ -63,6 +63,8 @@ export interface Chat {
   /** Sends on the channel on screen. */
   sendChat: (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => void;
   react: (emoji: string) => void;
+  /** Asks the server to roll; false, sending nothing, when the client bucket is empty. The roll comes back as an ordinary message. */
+  roll: (spec: DiceSpec, where: { channel: 'space' | 'room' } | { to: string[] }, replyTo?: string) => boolean;
   /** Edit one of our own lines or whispers for everyone; null text deletes it for everyone. */
   revise: (msg: ChatMessage, text: string | null) => void;
   /** Drop one message from this device's view only. */
@@ -271,19 +273,39 @@ export function useChat({
         // Silent: no cue, speech, toast or badge, since none of it is new.
         const now = Date.now();
         for (const [entries, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
-          const replay = entries?.filter((r): r is LineReplay => 'box' in r);
-          if (!replay) continue;
-          receiveReplay(replay, space ? 'space' : 'room', (bodies) => {
+          if (!entries) continue;
+          receiveReplay(entries, space ? 'space' : 'room', (bodies, verified) => {
             const names = peersOf(space).map((p) => p.displayName).filter(Boolean);
-            const replayed = replay.flatMap((r, i): ChatMessage[] => {
+            const replayed = entries.flatMap((r, i): ChatMessage[] => {
               const body = bodies[i];
-              return body ? [replayOf(r, body, userIdRef.current, nameRef.current, names, now)] : [];
+              return body ? [replayOf(r, body, userIdRef.current, nameRef.current, names, now, verified)] : [];
             });
             const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
             if (key) merge(key, replayed);
             for (const m of replayed) if (m.image && !m.self) queueFromMessage(m.image, m.userId);
           });
         }
+        return;
+      }
+      if (msg.type === 'roll' && !msg.to) {
+        if (!enabledRef.current) return;
+        const space = msg.scope === 'space';
+        receiveRoll(msg, space ? 'space' : 'room', (verified) => {
+          const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
+          if (!key) return;
+          const scene: Scene = {
+            now: Date.now(),
+            selfName: nameRef.current,
+            peers: peersOf(space),
+            channel: channelRef.current,
+            chatVisible: isPanelShown('chat'),
+            focused: document.hasFocus(),
+            inRoom: roomIdRef.current !== null,
+            spaceCueInCall: readSetting('spaceChatInCall') === 'all',
+            taskbarPingsOnly: readSetting('taskbarBadge') === 'pings',
+          };
+          land(key, rollArrival({ kind: space ? 'space' : 'room' }, msg, scene, userIdRef.current, verified));
+        });
         return;
       }
       if (msg.type !== 'chat') return;
@@ -378,6 +400,23 @@ export function useChat({
     [send],
   );
 
+  const rollBucket = useRef<RateState | undefined>(undefined);
+  const roll = useCallback(
+    (spec: DiceSpec, where: { channel: 'space' | 'room' } | { to: string[] }, replyTo?: string): boolean => {
+      const taken = takeToken(rollBucket.current, Date.now(), ROLL_POLICY);
+      if (!taken.ok) return false;
+      rollBucket.current = taken.state;
+      send({
+        type: 'roll',
+        spec,
+        ...('to' in where ? { to: where.to } : where.channel === 'space' ? { scope: 'space' as const } : {}),
+        ...(replyTo ? { replyTo } : {}),
+      });
+      return true;
+    },
+    [send],
+  );
+
   // A preview's id is its whisper's, so deleting one from a room log deletes the whisper.
   const deleteLocal = useCallback((id: string) => void deleteMessage(id), [deleteMessage]);
 
@@ -416,6 +455,7 @@ export function useChat({
     sendChat,
     revise,
     react,
+    roll,
     deleteLocal,
     clearView,
     clearLog,

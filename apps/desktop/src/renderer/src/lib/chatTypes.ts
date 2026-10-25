@@ -1,4 +1,4 @@
-import type { ChatImageMeta } from '@chickadee/shared';
+import type { ChatImageMeta, DiceRoll } from '@chickadee/shared';
 
 /**
  * The chat message shape, and the identity model that resolves a message's
@@ -61,6 +61,8 @@ export interface ChatMessage {
   rev?: number;
   /** Deleted by its sender for everyone: kept as a hidden tombstone so a restore or replay cannot bring it back. */
   deleted?: true;
+  /** A server roll, immutable; `text` is its plain-text form. `verified`: it arrived over a built-in server. */
+  roll?: DiceRoll & { verified?: true };
 }
 
 /** A sender's currently-live presentation, resolved from the peer list by `userId`. */

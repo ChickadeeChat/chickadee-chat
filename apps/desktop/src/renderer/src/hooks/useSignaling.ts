@@ -66,6 +66,8 @@ export interface SignalingState {
   endpoint: string;
   /** Whether `endpoint` is something other than the first choice, i.e. failover is active. */
   usingFallback: boolean;
+  /** The server rolls dice, so `/roll` goes to it; read off a fresh-join welcome. */
+  serverRolls: boolean;
 }
 
 /**

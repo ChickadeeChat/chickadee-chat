@@ -89,6 +89,25 @@ describe('reviseMessage', () => {
   });
 });
 
+describe('a roll', () => {
+  const roll = msg('r1', 5, { text: '🎲 rolled 1d6: 4', roll: { spec: { count: 1, sides: 6, modifier: 0 }, values: [4] } });
+
+  it('cannot be revised or deleted', () => {
+    expect(reviseMessage(roll, 'u-ada', { text: 'x', rev: 1 }, 'Me', [])).toBeNull();
+    expect(reviseMessage(roll, 'u-ada', { text: '', rev: 1, deleted: true }, 'Me', [])).toBeNull();
+  });
+
+  it('wins a merge in either order, over an edit or a tombstone of the same id', () => {
+    const edited = msg('r1', 5, { text: 'forged', rev: 1 });
+    const gone = msg('r1', 5, { text: '', rev: 2, deleted: true });
+    for (const other of [edited, gone]) {
+      expect(mergeChatMessages([roll], [other])[0]).toBe(roll);
+      expect(mergeChatMessages([other], [roll])[0]).toBe(roll);
+    }
+    expect(mergeChatMessages([roll], [{ ...roll }])[0]).toBe(roll);
+  });
+});
+
 describe('reviseBody', () => {
   const held = msg('m1', 5, { text: 'old', replyTo: 'r0', rev: 2 });
 

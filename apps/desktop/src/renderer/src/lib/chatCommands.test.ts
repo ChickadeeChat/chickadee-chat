@@ -389,6 +389,13 @@ describe('/roll', () => {
     expect(submitCommand('/roll abc', ctxOf())).toEqual({ toast: 'Roll like 2d6, d20, 100 or 1d20+5' });
   });
 
+  it('asks the server when it can roll, and still toasts for bad dice', () => {
+    const ctx = { ...ctxOf(), serverRolls: true };
+    expect(submitCommand('/roll 2d6', ctx)).toEqual({ roll: { count: 2, sides: 6, modifier: 0 } });
+    expect(submitCommand('/roll', ctx)).toEqual({ roll: { count: 1, sides: 20, modifier: 0 } });
+    expect(submitCommand('/roll abc', ctx)).toEqual({ toast: 'Roll like 2d6, d20, 100 or 1d20+5' });
+  });
+
   it('rolls with images staged', () => {
     expect(submitCommand('/roll d6', ctxOf({ images: true }))).toEqual({ send: expect.stringMatching(/^🎲 rolled 1d6: \d+$/) });
   });

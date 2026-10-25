@@ -1,4 +1,4 @@
-import type { ChatImageMeta } from '@chickadee/shared';
+import type { ChatImageMeta, DiceSpec } from '@chickadee/shared';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatMessage } from './chatTypes';
 import type { ChatClip } from './soundboardChatClips';
@@ -19,6 +19,8 @@ export interface ChatTarget {
   draftKey: string;
   /** `to` whispers those people; without it the line goes to the shown channel or thread. */
   send: (text: string, opts?: { to?: string[]; replyTo?: string; image?: ChatImageMeta }) => void;
+  /** Present only while the server can roll: asks it to roll for the shown channel or thread, or for `to`; false when too fast. */
+  roll?: (spec: DiceSpec, opts?: { to?: string[]; replyTo?: string }) => boolean;
   /** Present only on a Room or Space channel: the To row, `/w` and `/r`. */
   whisper?: {
     /** The sticky recipients; empty sends openly. */
@@ -49,6 +51,8 @@ interface ChatTargetInput {
   roomId: string | null;
   sendChat: (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => void;
   sendWhisper: (members: string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  /** Absent unless the server can roll. */
+  roll?: (spec: DiceSpec, where: { channel: 'space' | 'room' } | { to: string[] }, replyTo?: string) => boolean;
   /** Absent while our own whispers are off. */
   whisper?: { to: string[]; setTo: (ids: string[]) => void; candidates: WhisperCandidate[]; lastMembers: string[] };
   soundboard?: ComposerSoundboard;
@@ -73,7 +77,12 @@ export function chatTarget(input: ChatTargetInput): ChatTarget | null {
   };
   if (channel === 'whispers') {
     const members = threadMembers(openThread ?? '');
-    return { ...base, send: (text, opts) => input.sendWhisper(members, text, opts?.replyTo, opts?.image) };
+    const { roll } = input;
+    return {
+      ...base,
+      send: (text, opts) => input.sendWhisper(members, text, opts?.replyTo, opts?.image),
+      roll: roll && ((spec, opts) => roll(spec, { to: members }, opts?.replyTo)),
+    };
   }
   return {
     ...base,
@@ -81,6 +90,9 @@ export function chatTarget(input: ChatTargetInput): ChatTarget | null {
       opts?.to && opts.to.length > 0
         ? input.sendWhisper(opts.to, text, opts.replyTo, opts.image)
         : input.sendChat(channel, text, opts?.replyTo, opts?.image),
+    roll:
+      input.roll &&
+      ((spec, opts) => input.roll!(spec, opts?.to && opts.to.length > 0 ? { to: opts.to } : { channel }, opts?.replyTo)),
     whisper: input.whisper && { ...input.whisper, roomOnly: channel === 'room' },
     soundboard: input.soundboard,
     react: input.react,

@@ -9,6 +9,7 @@ import type { ChatMessage } from '../../lib/chatTypes';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import type { ChatClip } from '../../lib/soundboardChatClips';
 import type { RestListener } from '../../lib/soundboardTriggers';
+import { readToasts, resetToasts } from '../../lib/toasts';
 import type { ChatTarget, ComposerSoundboard } from '../../lib/chatTarget';
 import { ChatComposer } from './ChatComposer';
 
@@ -59,7 +60,7 @@ const board: ComposerSoundboard = {
 const react = vi.fn();
 const revise = vi.fn();
 
-function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true, reply, editing, onEditLast }: { editing?: ChatMessage; onEditLast?: () => void; soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string; reply?: { id: string; name: string; color?: string; text: string } }) {
+function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true, reply, editing, onEditLast, roll }: { roll?: ChatTarget['roll']; editing?: ChatMessage; onEditLast?: () => void; soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string; reply?: { id: string; name: string; color?: string; text: string } }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   const target: ChatTarget = {
@@ -71,6 +72,7 @@ function Harness({ initial = [], withReact = false, lastMembers = [], pool = can
     whisper: withWhisper ? { to, setTo, candidates: pool, roomOnly, lastMembers } : undefined,
     soundboard,
     react: withReact ? react : undefined,
+    roll,
   };
   return (
     <ChatComposer
@@ -108,6 +110,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetToasts();
   clearDraft('k1');
   clearDraft('k2');
   attachRef.current = null;
@@ -281,6 +284,44 @@ describe('ChatComposer images', () => {
     enter();
     expect(send.mock.calls[0]![0]).toMatch(/^🎲 rolled 1d6: \d+$/);
     expect(send.mock.calls[0]![1]).toMatchObject({ image: staged });
+  });
+});
+
+describe('ChatComposer server rolls', () => {
+  const d6 = { count: 1, sides: 6, modifier: 0 };
+
+  it('an accepted roll clears the text and reply but keeps staged images', async () => {
+    const roll = vi.fn(() => true);
+    writeDraft('k1', { replyToId: 'm1' });
+    render(<Harness roll={roll} reply={replyM1} />);
+    await stageImage();
+    type('/roll d6');
+    enter();
+    expect(roll).toHaveBeenCalledWith(d6, { to: undefined, replyTo: 'm1' });
+    expect(send).not.toHaveBeenCalled();
+    expect(readDraft('k1')).toEqual({ text: '', replyToId: null, attachments: [staged], editing: null });
+  });
+
+  it('a refused roll toasts and leaves the draft alone', () => {
+    const roll = vi.fn(() => false);
+    render(<Harness roll={roll} />);
+    type('/roll d6');
+    enter();
+    expect(readToasts().map((t) => t.text)).toEqual(['Rolling too fast']);
+    expect(readDraft('k1').text).toBe('/roll d6');
+  });
+
+  it('hands the To row to the roll, and rolls locally without server support', () => {
+    const roll = vi.fn(() => true);
+    const { unmount } = render(<Harness roll={roll} initial={['u-ada', 'u-bo']} />);
+    type('/roll d6');
+    enter();
+    expect(roll).toHaveBeenCalledWith(d6, { to: ['u-ada', 'u-bo'], replyTo: undefined });
+    unmount();
+    render(<Harness />);
+    type('/roll d6');
+    enter();
+    expect(send.mock.calls[0]![0]).toMatch(/^🎲 rolled 1d6: \d+$/);
   });
 });
 

@@ -1,4 +1,4 @@
-import { formatRoll, parseDice, rollDice, type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
+import { formatRoll, parseDice, rollDice, type DiceSpec, type PresenceStatus, type SoundboardIconName } from '@chickadee/shared';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { rankByName } from './chatMentions';
 import { parseStatusCommand } from './customStatus';
@@ -15,11 +15,14 @@ export type ComposerResult =
   | 'keep'
   | { toast: string }
   | { draft: string; caret?: number }
-  | { send: string; to?: string[] };
+  | { send: string; to?: string[] }
+  | { roll: DiceSpec };
 
 /** What the composer offers the commands; an absent capability means its commands are unavailable here. */
 export interface CommandContext {
   images: boolean;
+  /** The server can roll, so `/roll` asks it to rather than rolling here. */
+  serverRolls?: boolean;
   clearLog: () => void;
   whisper?: {
     to: string[];
@@ -229,6 +232,7 @@ export function submitCommand(text: string, ctx: CommandContext): ComposerResult
   const roll = ROLL.exec(text);
   if (roll) {
     const spec = parseDice(roll[1] ?? '');
+    if (spec && ctx.serverRolls) return { roll: spec };
     return spec ? { send: formatRoll(spec, rollDice(spec)) } : { toast: 'Roll like 2d6, d20, 100 or 1d20+5' };
   }
   const w = ctx.whisper;

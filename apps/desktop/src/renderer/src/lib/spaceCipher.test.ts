@@ -142,7 +142,7 @@ describe('receiveReplay', () => {
     const deliver = vi.fn();
     cipher.receiveReplay(lines, 'space', deliver);
     await flush();
-    expect(deliver).toHaveBeenCalledWith([{ text: 'a' }, null, null]);
+    expect(deliver).toHaveBeenCalledWith([{ text: 'a' }, null, null], false);
     expect(toasts()).toEqual([WRONG_KEY]);
   });
 

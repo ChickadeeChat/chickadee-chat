@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, PersistedSettings } from '@chickadee/shared';
-import { arrivalOf, ownMessage, type Arrival, type Scene } from '../lib/chatArrival';
+import { arrivalOf, ownMessage, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
 import type { ChatChannel, ChatMessage } from '../lib/chatTypes';
 import { reviseBody } from '../lib/chatMerge';
 import { isPanelShown } from '../lib/panelLayout';
@@ -107,30 +107,44 @@ export function useWhispers({
   useEffect(
     () =>
       subscribe((msg) => {
-        if (msg.type !== 'whisper') return;
+        if (msg.type !== 'whisper' && !(msg.type === 'roll' && msg.to)) return;
         const now = latest.current;
         if (!now.enabled || !now.spaceId) return;
-        const key = threadKey([msg.userId, ...msg.to], now.userId);
+        const key = threadKey([msg.userId, ...msg.to!], now.userId);
         if (threadMembers(key).length === 0) return;
         const spaceId = now.spaceId;
+        const sceneOf = (): Scene => ({
+          now: Date.now(),
+          selfName: latest.current.displayName,
+          peers: readPresence().spacePresence.map((p) => p.peer),
+          channel: latest.current.screen(),
+          chatVisible: isPanelShown('chat'),
+          focused: document.hasFocus(),
+          inRoom: false,
+        });
+        const logOf = () => ({
+          kind: 'whisper' as const,
+          thread: key,
+          previewKey: latest.current.previewKey,
+          openThread: openRef.current,
+          muted: !!readSetting('whisperThreadPrefs')[threadPrefKey(spaceId, key)]?.muted,
+        });
+        if (msg.type === 'roll') {
+          cipher.receiveRoll(msg, 'whisper', (verified) => {
+            const arrival = rollArrival(logOf(), msg, sceneOf(), latest.current.userId, verified);
+            const unsent = arrival.message.self ? cipher.undelivered(threadMembers(key)) : [];
+            land(whisperLogKey(key), unsent.length ? { ...arrival, message: { ...arrival.message, undelivered: unsent } } : arrival);
+            if (!arrival.message.self) setLastReceived(key);
+          });
+          return;
+        }
         cipher.receiveWhisper(msg, (body) => {
-          const now = latest.current;
           if (msg.edit) {
             const names = readPresence().spacePresence.map((p) => p.peer.displayName).filter(Boolean);
-            reviseLog(whisperLogKey(key), msg.mid, msg.userId, body, now.displayName, names);
+            reviseLog(whisperLogKey(key), msg.mid, msg.userId, body, latest.current.displayName, names);
             return;
           }
-          const scene: Scene = {
-            now: Date.now(),
-            selfName: now.displayName,
-            peers: readPresence().spacePresence.map((p) => p.peer),
-            channel: now.screen(),
-            chatVisible: isPanelShown('chat'),
-            focused: document.hasFocus(),
-            inRoom: false,
-          };
-          const muted = !!readSetting('whisperThreadPrefs')[threadPrefKey(spaceId, key)]?.muted;
-          land(whisperLogKey(key), arrivalOf({ kind: 'whisper', thread: key, previewKey: now.previewKey, openThread: openRef.current, muted }, msg, body, scene));
+          land(whisperLogKey(key), arrivalOf(logOf(), msg, body, sceneOf()));
           setLastReceived(key);
         });
       }),
