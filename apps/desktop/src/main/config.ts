@@ -43,7 +43,7 @@ export function buildConfig(): AppConfig {
   const signalingUrl =
     process.env.CHICKADEE_SIGNALING_URL ??
     process.env.VITE_SIGNALING_URL ??
-    (app.isPackaged ? 'wss://chickadee-signaling.onrender.com' : 'ws://localhost:8080');
+    (app.isPackaged ? 'wss://p01--signaling--mhnjql8bwzmb.code.run' : 'ws://localhost:8080');
 
   // STUN-only by default (pure P2P); a self-hosted TURN is opt-in via env.
   const iceServers: RTCIceServer[] = [...STUN_SERVERS];
@@ -62,7 +62,7 @@ export function buildConfig(): AppConfig {
     signalingUrl,
     fallbackSignalingUrls: parseEndpointList(
       process.env.CHICKADEE_SIGNALING_URLS ??
-        (app.isPackaged ? 'wss://p01--signaling--mhnjql8bwzmb.code.run' : undefined),
+        (app.isPackaged ? 'wss://chickadee-signaling.onrender.com' : undefined),
     ),
     iceServers,
     appVersion: app.getVersion(),

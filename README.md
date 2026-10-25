@@ -129,7 +129,7 @@ To build a release locally instead of via CI: `npm run release`, with `R2_ACCESS
 
 The desktop app needs a signaling server to broker the WebRTC handshake (it never relays media):
 
-- **Packaged `.exe`** connects to the hosted server `wss://chickadee-signaling.onrender.com` by default.
+- **Packaged `.exe`** connects to the hosted server `wss://p01--signaling--mhnjql8bwzmb.code.run` by default, and fails over to `wss://chickadee-signaling.onrender.com` when it is down.
 - **Dev** (`npm run dev`) uses a local server at `ws://localhost:8080`.
 
 To use a different default server, set **either**:
