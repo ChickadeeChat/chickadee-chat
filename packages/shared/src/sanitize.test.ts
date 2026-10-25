@@ -1088,6 +1088,10 @@ describe('sanitizeRoomList', () => {
     expect(sanitizeRoomList([{ id: 'a' }, { id: 'a' }])).toHaveLength(1);
   });
 
+  it("drops a room whose id holds the server's room-key separator", () => {
+    expect(sanitizeRoomList([{ id: 'b' }, { id: 'b:c' }]).map((r) => r.id)).toEqual(['b']);
+  });
+
   it('caps the list at MAX_ROOMS', () => {
     const flood = Array.from({ length: MAX_ROOMS + 10 }, (_, i) => ({ id: `r${i}`, label: 'R', icon: 'i' }));
     expect(sanitizeRoomList(flood)).toHaveLength(MAX_ROOMS);

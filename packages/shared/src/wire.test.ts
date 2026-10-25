@@ -797,6 +797,15 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'rename-space', spaceId: 'friday', newSpaceName: '   ' })).toBeNull();
   });
 
+  // The server keys a room as `${spaceId}:${room}`, so one more `:` would let two ids share a key prefix.
+  it("refuses a Space or room id holding the server's room-key separator", () => {
+    const join = CLIENT_SAMPLES.join![0]!;
+    expect(parseClient({ ...join, spaceId: 'friday:b' })).toBeNull();
+    expect(parseClient({ ...join, room: 'b:c' })).toMatchObject({ room: null });
+    expect(parseClient({ type: 'join-room', room: 'b:c' })).toStrictEqual({ type: 'join-room', room: null });
+    expect(parseClient({ type: 'set-room-lock', room: 'b:c', locked: true })).toBeNull();
+  });
+
   it('drops a relay its receiver could not use, as the server row would', () => {
     expect(parseClient({ type: 'offer', to: BOB, sdp: 'v=0' })).toBeNull();
     expect(parseClient({ type: 'ice-candidate', to: BOB, candidate: { sdpMid: '0' } })).toBeNull();

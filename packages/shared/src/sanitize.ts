@@ -337,6 +337,12 @@ export function withRoomFeature(off: readonly RoomFeature[] | undefined, feature
 export const MAX_ROOMS = 64;
 
 /** `createdBy` is clamped but otherwise passed through: `evaluateRoomsUpdate` decides whether to trust it. */
+/** '' for an id holding `:`: the server keys a room `${spaceId}:${room}`, and a second `:` lets two rooms share a key prefix. */
+export function sanitizeSpaceOrRoomId(value: unknown): string {
+  const id = clampString(value, MAX_ID_LEN);
+  return id.includes(':') ? '' : id;
+}
+
 export function sanitizeRoomList(value: unknown): Room[] {
   if (!Array.isArray(value)) return [];
   const out: Room[] = [];
@@ -345,7 +351,7 @@ export function sanitizeRoomList(value: unknown): Room[] {
     if (out.length >= MAX_ROOMS) break;
     if (!entry || typeof entry !== 'object') continue;
     const e = entry as Partial<Room>;
-    const id = clampString(e.id, MAX_ID_LEN);
+    const id = sanitizeSpaceOrRoomId(e.id);
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const createdBy = clampString(e.createdBy, MAX_ID_LEN);
