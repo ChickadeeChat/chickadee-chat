@@ -61,7 +61,7 @@ export class FakeDataChannel {
 export class FakeRtpSender {
   /** Set once a track was attached: addTrack reuses only a sender that never sent. */
   used: boolean;
-  parameters: RTCRtpSendParameters = { encodings: [{}] } as RTCRtpSendParameters;
+  parameters: RTCRtpSendParameters = { encodings: [{}], codecs: [] } as unknown as RTCRtpSendParameters;
 
   /** `streams` are what addTrack was given: their ids are the msid a receiver groups tracks by. */
   constructor(public track: MediaStreamTrack | null, public streams: MediaStream[] = []) {
@@ -96,6 +96,7 @@ export class FakePeerConnection {
   onicecandidate: ((ev: { candidate: RTCIceCandidate | null }) => void) | null = null;
   onconnectionstatechange: (() => void) | null = null;
   onnegotiationneeded: (() => void) | null = null;
+  onsignalingstatechange: (() => void) | null = null;
   ondatachannel: ((ev: { channel: FakeDataChannel }) => void) | null = null;
   ontrack: ((ev: unknown) => void) | null = null;
 
@@ -117,10 +118,12 @@ export class FakePeerConnection {
   async setLocalDescription(desc?: RTCSessionDescriptionInit): Promise<void> {
     this.localDescription = desc ?? { type: 'offer', sdp: 'fake-offer' };
     this.signalingState = this.localDescription.type === 'offer' ? 'have-local-offer' : 'stable';
+    this.onsignalingstatechange?.();
   }
   async setRemoteDescription(desc: RTCSessionDescriptionInit): Promise<void> {
     this.remoteDescription = desc;
     this.signalingState = desc.type === 'offer' ? 'have-remote-offer' : 'stable';
+    this.onsignalingstatechange?.();
     // The offer's mic line becomes a receive-only transceiver: a sender with no track.
     if (desc.type === 'offer' && this.senders.length === 0) this.senders.push(new FakeRtpSender(null));
   }
@@ -151,9 +154,12 @@ export class FakePeerConnection {
    * alone across ticks rather than by faking a connection state.
    */
   inboundAudioPackets = 0;
+  /** Extra stats entries getStats() returns, each under its own `id`. */
+  extraStats: Record<string, unknown>[] = [];
   async getStats(): Promise<Map<string, unknown>> {
-    return new Map([
+    return new Map<string, unknown>([
       ['inbound-audio', { type: 'inbound-rtp', kind: 'audio', packetsReceived: this.inboundAudioPackets }],
+      ...this.extraStats.map((e) => [e.id as string, e] as const),
     ]);
   }
   close(): void {

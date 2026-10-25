@@ -16,6 +16,7 @@ import {
   computeAudioEncoding,
   computeScreenAudioEncoding,
   computeVideoEncoding,
+  pickCodec,
 } from '../../apps/desktop/src/renderer/src/webrtc/encodingParams';
 
 const RAMP_MS = Number(new URLSearchParams(location.search).get('ramp') ?? 4000);
@@ -364,11 +365,88 @@ async function videoChecks(checks: Check[]): Promise<void> {
   stream.getTracks().forEach((t) => t.stop());
 }
 
+/** The outbound video entry and the mime type of the codec it reports. */
+async function encoderOf(pc: RTCPeerConnection): Promise<{ mimeType: string; impl: string; powerEfficient: unknown }> {
+  const report = await pc.getStats();
+  let out: any;
+  report.forEach((r: any) => {
+    if (r.type === 'outbound-rtp' && r.kind === 'video') out = r;
+  });
+  const codec: any = out && report.get(out.codecId);
+  return { mimeType: codec?.mimeType ?? 'none', impl: out?.encoderImplementation ?? 'unknown', powerEfficient: out?.powerEfficientEncoder };
+}
+
+async function codecChecks(checks: Check[]): Promise<void> {
+  const id = (s: string): string => s;
+  // Chromium reports encoder stats only to a page that is capturing.
+  const capture = await navigator.mediaDevices.getDisplayMedia({ video: true });
+  const stream = noisyCanvasStream();
+
+  {
+    const pc = new RTCPeerConnection();
+    pc.addTrack(stream.getVideoTracks()[0], stream);
+    const n = pc.getSenders()[0].getParameters().codecs.length;
+    checks.push({
+      name: 'a sender has no codecs to pick from before negotiation',
+      expected: '0 codecs',
+      actual: `${n} codecs`,
+      pass: n === 0,
+    });
+    pc.close();
+  }
+
+  {
+    const { pc1 } = await wire([stream], id, id);
+    const sender = pc1.getSenders().find((s) => s.track?.kind === 'video')!;
+    const setCodec = async (codec: 'VP8' | 'H264' | undefined): Promise<void> => {
+      const p = sender.getParameters();
+      // Mirrors peerLink.applyVideoEncoding.
+      (p.encodings[0] as any).codec = codec && pickCodec(p.codecs as RTCRtpCodec[], codec);
+      await sender.setParameters(p);
+    };
+
+    await setCodec('H264');
+    await sleep(RAMP_MS);
+    const h264 = await encoderOf(pc1);
+    checks.push({
+      name: "the stage's H.264 runs on a hardware encoder",
+      expected: 'video/H264, powerEfficientEncoder true',
+      actual: `${h264.mimeType}, ${h264.impl}, powerEfficientEncoder ${h264.powerEfficient}`,
+      pass: h264.mimeType === 'video/H264' && h264.powerEfficient === true,
+    });
+
+    await setCodec(undefined);
+    await sleep(1500);
+    const kept = await encoderOf(pc1);
+    checks.push({
+      name: 'clearing encodings[0].codec keeps the last codec',
+      expected: 'video/H264',
+      actual: kept.mimeType,
+      pass: kept.mimeType === 'video/H264',
+    });
+
+    await setCodec('VP8');
+    await sleep(1500);
+    const back = await encoderOf(pc1);
+    checks.push({
+      name: 'setting VP8 explicitly switches back',
+      expected: 'video/VP8',
+      actual: back.mimeType,
+      pass: back.mimeType === 'video/VP8',
+    });
+    pc1.close();
+  }
+
+  stream.getTracks().forEach((t) => t.stop());
+  capture.getTracks().forEach((t) => t.stop());
+}
+
 (window as unknown as { runProbe: () => Promise<Check[]> }).runProbe = async () => {
   const ctx = new AudioContext({ sampleRate: 48000 });
   await ctx.resume();
   const checks: Check[] = [];
   await audioChecks(ctx, checks);
   await videoChecks(checks);
+  await codecChecks(checks);
   return checks;
 };

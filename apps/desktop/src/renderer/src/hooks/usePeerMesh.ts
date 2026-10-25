@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Peer, PeerId } from '@chickadee/shared';
 import { createPeerLink, type Outbound, type PeerLink } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
-import { computeMeshEncoding } from '../webrtc/encodingParams';
+import { computeMeshEncoding, softwareH264 } from '../webrtc/encodingParams';
 import type { StageKind } from '../lib/stage';
 import { deriveWants, classifyPeerStreams } from '../webrtc/meshLogic';
 import {
@@ -150,13 +150,18 @@ export function usePeerMesh(
   const [videoQuality] = useSetting('videoQuality');
   const [audioQuality] = useSetting('audioQuality');
   const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
+  // Session-only: the first software H.264 encoder seen in stats ends H.264 until restart.
+  const [hardwareH264, setHardwareH264] = useState(true);
+  useEffect(() => {
+    if (!hardwareH264) console.warn('[mesh] H.264 is encoding in software here; the stage stays on VP8 this session');
+  }, [hardwareH264]);
   const encoding = useMemo(
     () =>
       computeMeshEncoding(
         cameraResolution, cameraFramerate, screenResolution, screenFramerate,
-        videoQuality, audioQuality, stageKind, stageWatcherCount, uploadBudgetMbps,
+        videoQuality, audioQuality, stageKind, stageWatcherCount, uploadBudgetMbps, hardwareH264,
       ),
-    [cameraResolution, cameraFramerate, screenResolution, screenFramerate, videoQuality, audioQuality, stageKind, stageWatcherCount, uploadBudgetMbps],
+    [cameraResolution, cameraFramerate, screenResolution, screenFramerate, videoQuality, audioQuality, stageKind, stageWatcherCount, uploadBudgetMbps, hardwareH264],
   );
 
   // The stable ensureLink reads the latest encoding through this ref.
@@ -191,7 +196,7 @@ export function usePeerMesh(
   // number of stage watchers changes (both shift the effective caps: stage vs
   // thumbnail role, and the adaptive per-viewer budget). encodingRef already holds
   // the fresh config; this pushes it to existing senders without renegotiation.
-  // `encoding` changes identity only with its nine inputs, so a device pick or a
+  // `encoding` changes identity only with its ten inputs, so a device pick or a
   // processing toggle pushes no setParameters.
   useEffect(() => {
     for (const peer of remotePeersRef.current.values()) peer.link?.applyEncoding();
@@ -445,15 +450,16 @@ export function usePeerMesh(
         const sampled = await Promise.all(
           linksOf(remotePeersRef.current).map(async ([peerId, link]) => {
             try {
-              const report = await link.pc.getStats();
-              return [peerId, link, sumInboundAudioPackets([...report.values()])] as const;
+              const entries = [...(await link.pc.getStats()).values()];
+              return [peerId, link, sumInboundAudioPackets(entries), softwareH264(entries)] as const;
             } catch {
               // Stats unavailable (pc closing): report the old count = "frozen".
-              return [peerId, link, remotePeersRef.current.get(peerId)?.health?.packets ?? 0] as const;
+              return [peerId, link, remotePeersRef.current.get(peerId)?.health?.packets ?? 0, false] as const;
             }
           }),
         );
         if (cancelled) return;
+        if (sampled.some(([, , , software]) => software)) setHardwareH264(false);
         const now = Date.now();
         for (const [peerId, link, packetsNow] of sampled) {
           const peer = remotePeersRef.current.get(peerId);

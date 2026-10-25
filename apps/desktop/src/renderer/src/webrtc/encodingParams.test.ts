@@ -9,6 +9,8 @@ import {
   computeStageEncoding,
   resolutionLabel,
   formatBitrate,
+  pickCodec,
+  softwareH264,
 } from './encodingParams';
 
 describe('computeVideoEncoding', () => {
@@ -209,7 +211,7 @@ describe('resolutionLabel', () => {
 
 describe('computeMeshEncoding', () => {
   it('makes both camera + screen thumbnails when we hold no stage', () => {
-    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'balanced', 'balanced', null, 0, 20);
+    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'balanced', 'balanced', null, 0, 20, true);
     expect(mesh.camera).toEqual(computeVideoEncoding('camera', '720p', '30', 'balanced', 'thumbnail'));
     expect(mesh.screen).toEqual(computeVideoEncoding('screen', '1080p', '60', 'balanced', 'thumbnail'));
     expect(mesh.mic).toEqual(computeAudioEncoding('balanced'));
@@ -217,19 +219,94 @@ describe('computeMeshEncoding', () => {
   });
 
   it('promotes only the spotlighted kind to a budget-clamped stage encoding', () => {
-    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'screen', 3, 20);
+    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'screen', 3, 20, true);
     // Screen is the stage: the whole pipeline, budget split across 3 watchers.
     expect(mesh.screen).toEqual(
-      computeStageEncoding('screen', '1080p', '60', 'high', 3, 20),
+      { ...computeStageEncoding('screen', '1080p', '60', 'high', 3, 20), codec: 'H264' },
     );
     // Camera stays a thumbnail.
     expect(mesh.camera).toEqual(computeVideoEncoding('camera', '720p', '30', 'high', 'thumbnail'));
   });
 
   it('promotes the camera when it is the spotlighted kind', () => {
-    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'camera', 1, 20);
+    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'camera', 1, 20, true);
     expect(mesh.screen).toEqual(computeVideoEncoding('screen', '1080p', '60', 'high', 'thumbnail'));
     expect(mesh.camera.scaleResolutionDownBy).toBeUndefined(); // stage, not thumbnail
+  });
+});
+
+describe('the stage codec', () => {
+  it('puts H.264 on the screen stage only, with hardware', () => {
+    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'screen', 2, 20, true);
+    expect(mesh.screen.codec).toBe('H264');
+    expect(mesh.camera.codec).toBeUndefined();
+  });
+
+  it('puts H.264 on the camera stage only, with hardware', () => {
+    const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'camera', 2, 20, true);
+    expect(mesh.camera.codec).toBe('H264');
+    expect(mesh.screen.codec).toBeUndefined();
+  });
+
+  it('sends no H.264 without hardware or without a stage', () => {
+    for (const [stage, hw] of [['screen', false], ['camera', false], [null, true]] as const) {
+      const mesh = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', stage, 2, 20, hw);
+      expect(mesh.camera.codec).toBeUndefined();
+      expect(mesh.screen.codec).toBeUndefined();
+    }
+  });
+});
+
+describe('pickCodec', () => {
+  const vp8 = { mimeType: 'video/VP8', clockRate: 90000 } as RTCRtpCodec;
+  const h264 = (fmtp: string) => ({ mimeType: 'video/H264', clockRate: 90000, sdpFmtpLine: fmtp }) as RTCRtpCodec;
+  const base0 = h264('level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=42001f');
+  const base1 = h264('level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f');
+  const high0 = h264('level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=64001f');
+  const high1 = h264('level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64001f');
+
+  it('prefers High profile with packetization-mode=1 over baseline', () => {
+    expect(pickCodec([vp8, base0, base1, high0, high1], 'H264')).toBe(high1);
+  });
+
+  it('never returns packetization-mode=0', () => {
+    expect(pickCodec([vp8, base0, high0], 'H264')).toBeUndefined();
+  });
+
+  it('falls back to baseline packetization-mode=1 without High', () => {
+    expect(pickCodec([vp8, base0, base1], 'H264')).toBe(base1);
+  });
+
+  it('returns the VP8 entry for VP8', () => {
+    expect(pickCodec([base1, vp8, high1], 'VP8')).toBe(vp8);
+  });
+
+  it('returns undefined before negotiation', () => {
+    expect(pickCodec([], 'H264')).toBeUndefined();
+    expect(pickCodec([], 'VP8')).toBeUndefined();
+  });
+});
+
+describe('softwareH264', () => {
+  const report = (mimeType: string, powerEfficientEncoder?: boolean) => [
+    { id: 'o', type: 'outbound-rtp', kind: 'video', codecId: 'c', powerEfficientEncoder },
+    { id: 'c', type: 'codec', mimeType },
+  ];
+
+  it('is true for H.264 on a software encoder', () => {
+    expect(softwareH264(report('video/H264', false))).toBe(true);
+  });
+
+  it('is false for H.264 on a hardware encoder', () => {
+    expect(softwareH264(report('video/H264', true))).toBe(false);
+  });
+
+  it('is false for VP8 on a software encoder', () => {
+    expect(softwareH264(report('video/VP8', false))).toBe(false);
+  });
+
+  it('is false when the encoder flag is absent', () => {
+    expect(softwareH264(report('video/H264'))).toBe(false);
   });
 });
 

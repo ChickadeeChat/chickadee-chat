@@ -70,7 +70,7 @@ const STORED = {
 /** In a room, the mesh with its transport. */
 function setup(
   status: ConnectionStatus = 'connected',
-  { onHealthChange }: { onHealthChange?: PeerMeshOptions['onHealthChange'] } = {},
+  { onHealthChange, stageKind = null }: { onHealthChange?: PeerMeshOptions['onHealthChange']; stageKind?: PeerMeshOptions['stageKind'] } = {},
 ) {
   writePresence((s) => ({ ...s, status }));
   joinRoom('room-1');
@@ -95,7 +95,7 @@ function setup(
   const view = renderHook(() =>
     usePeerMesh(base as unknown as Parameters<typeof usePeerMesh>[0], {
       iceServers: [],
-      stageKind: null,
+      stageKind,
       stageWatcherCount: 0,
       userId: 'u-me',
       onHealthChange,
@@ -313,9 +313,9 @@ describe('our own mirrors', () => {
 });
 
 /** In a room with `peers`, the mic open and one connection per peer, in roster order. */
-async function inRoom(peers: Peer[], { noMic }: { noMic?: boolean } = {}) {
+async function inRoom(peers: Peer[], { noMic, stageKind }: { noMic?: boolean; stageKind?: PeerMeshOptions['stageKind'] } = {}) {
   const devices = withDevices({ noMic });
-  const room = setup();
+  const room = setup('connected', { stageKind });
   room.setPeers(peers);
   room.deliver(welcome(peers));
   await flush();
@@ -492,7 +492,7 @@ describe('what each peer is sent', () => {
     await startShare();
     const encoding = computeMeshEncoding(
       STORED.cameraResolution, STORED.cameraFramerate, STORED.screenResolution, STORED.screenFramerate,
-      STORED.videoQuality, STORED.audioQuality, null, 0, STORED.uploadBudgetMbps,
+      STORED.videoQuality, STORED.audioQuality, null, 0, STORED.uploadBudgetMbps, true,
     );
     const caps = [
       encoding.mic.maxAverageBitrate,
@@ -596,6 +596,25 @@ describe('what the mesh keeps of each peer', () => {
     await tick(PRESENCE_GRACE_MS + HEALTH_TICK_MS * 2);
     expect(a.closed).toBe(true);
     expect(view.result.current.remote.a).toBeUndefined();
+  });
+
+  it('drops the stage back to VP8 when a health tick sees H.264 on a software encoder', async () => {
+    vi.useFakeTimers();
+    const vp8 = { mimeType: 'video/VP8', clockRate: 90000 } as RTCRtpCodec;
+    const h264 = { mimeType: 'video/H264', clockRate: 90000, sdpFmtpLine: 'packetization-mode=1;profile-level-id=64001f' } as RTCRtpCodec;
+    const { pcs: [a] } = await inRoom([viewer('a')], { stageKind: 'screen' });
+    await startShare();
+    for (const sender of a!.senders) (sender.parameters as { codecs: RTCRtpCodec[] }).codecs = [vp8, h264];
+    a!.setConnectionState('connected');
+    const stage = a!.senders.find((s) => s.parameters.encodings[0]!.codec === h264);
+    expect(stage).toBeDefined();
+
+    a!.extraStats = [
+      { id: 'out', type: 'outbound-rtp', kind: 'video', codecId: 'codec', powerEfficientEncoder: false },
+      { id: 'codec', type: 'codec', mimeType: 'video/H264' },
+    ];
+    await tick(HEALTH_TICK_MS);
+    expect(stage!.parameters.encodings[0]!.codec).toBe(vp8);
   });
 
   it('forgets what a peer gone from the roster wanted from us', async () => {

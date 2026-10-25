@@ -119,7 +119,7 @@ describe('peer link lifecycle', () => {
 });
 
 describe('the mic sender', () => {
-  const ENCODING = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', null, 0, 20);
+  const ENCODING = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', null, 0, 20, true);
   const capture = (kind: 'audio' | 'video'): MediaStream =>
     new FakeMediaStream([{ kind } as MediaStreamTrack]) as unknown as MediaStream;
 
@@ -158,5 +158,48 @@ describe('the mic sender', () => {
     expect(pc.getSenders()[1]!.track).toBe(camera.getVideoTracks()[0]);
     expect(replaceTrack).not.toHaveBeenCalled();
     expect(setParameters).not.toHaveBeenCalled();
+  });
+});
+
+describe('the stage codec', () => {
+  const vp8 = { mimeType: 'video/VP8', clockRate: 90000 } as RTCRtpCodec;
+  const base = { mimeType: 'video/H264', clockRate: 90000, sdpFmtpLine: 'packetization-mode=1;profile-level-id=42001f' } as RTCRtpCodec;
+  const high = { mimeType: 'video/H264', clockRate: 90000, sdpFmtpLine: 'packetization-mode=1;profile-level-id=64001f' } as RTCRtpCodec;
+  const stageOf = (hardware: boolean) =>
+    computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', 'screen', 1, 20, hardware);
+  const codecs = (pc: FakePeerConnection) => (pc.getSenders()[0]!.parameters as { codecs: RTCRtpCodec[] }).codecs;
+
+  /** The screen's video sender, created with `codecs` already negotiated unless `negotiated` is false. */
+  function share(hardware: boolean, negotiated = true) {
+    const made = makeLink(true, () => stageOf(hardware));
+    made.link.setMediaActive({ video: true, screenAudio: false });
+    const stream = new FakeMediaStream([{ kind: 'video' } as MediaStreamTrack]) as unknown as MediaStream;
+    // Fill the codecs before the sender applies: the fake creates its sender inside setOutbound.
+    const add = made.pc.addTrack.bind(made.pc);
+    made.pc.addTrack = (t, ...s) => {
+      const sender = add(t, ...s);
+      if (negotiated) (sender.parameters as { codecs: RTCRtpCodec[] }).codecs = [vp8, base, high];
+      return sender;
+    };
+    made.link.setOutbound({ ...NO_OUTBOUND, screen: stream });
+    return made;
+  }
+
+  it('assigns the High H.264 entry to a stage encoding with the codec', () => {
+    const { pc } = share(true);
+    expect(pc.getSenders()[0]!.parameters.encodings[0]!.codec).toBe(high);
+  });
+
+  it('assigns the VP8 entry to an encoding without the codec', () => {
+    const { pc } = share(false);
+    expect(pc.getSenders()[0]!.parameters.encodings[0]!.codec).toBe(vp8);
+  });
+
+  it('picks the codec once the line is answered and signaling is stable again', async () => {
+    const { link, pc } = share(true, false);
+    expect(pc.getSenders()[0]!.parameters.encodings[0]!.codec).toBeUndefined();
+    codecs(pc).push(vp8, base, high);
+    await link.handleSignal({ type: 'answer', sdp: ANSWER } as never);
+    expect(pc.getSenders()[0]!.parameters.encodings[0]!.codec).toBe(high);
   });
 });

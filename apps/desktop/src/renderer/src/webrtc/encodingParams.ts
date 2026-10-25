@@ -20,6 +20,42 @@ export interface VideoEncoding {
   scaleResolutionDownBy?: number;
   /** How the encoder trades resolution vs. framerate under congestion/CPU pressure. */
   degradationPreference: RTCDegradationPreference;
+  /** H.264 on the stage while this machine encodes it in hardware; absent means VP8. */
+  codec?: 'H264';
+}
+
+export type VideoCodec = 'VP8' | 'H264';
+
+/** One outbound-rtp or codec entry of a `getStats()` report; only the fields `softwareH264` reads. */
+export interface EncoderStatsEntry {
+  id?: string;
+  type?: string;
+  kind?: string;
+  codecId?: string;
+  mimeType?: string;
+  powerEfficientEncoder?: boolean;
+}
+
+/**
+ * The negotiated codec to assign for `codec`. H.264 takes packetization-mode=1
+ * only, High profile (64) first: Chromium offers High only with a hardware
+ * encoder. `[]` (before negotiation) yields undefined.
+ */
+export function pickCodec(codecs: RTCRtpCodec[], codec: VideoCodec): RTCRtpCodec | undefined {
+  if (codec === 'VP8') return codecs.find((c) => c.mimeType === 'video/VP8');
+  const h264 = codecs.filter((c) => c.mimeType === 'video/H264' && c.sdpFmtpLine?.includes('packetization-mode=1'));
+  return h264.find((c) => c.sdpFmtpLine?.includes('profile-level-id=64')) ?? h264[0];
+}
+
+/** True when a video sender reports a software encoder (`powerEfficientEncoder === false`) running H.264. */
+export function softwareH264(entries: EncoderStatsEntry[]): boolean {
+  return entries.some(
+    (e) =>
+      e.type === 'outbound-rtp' &&
+      e.kind === 'video' &&
+      e.powerEfficientEncoder === false &&
+      entries.find((c) => c.id === e.codecId)?.mimeType === 'video/H264',
+  );
 }
 
 /**
@@ -281,6 +317,7 @@ export function formatBitrate(bps?: number): string {
  * peers are watching it. The spotlighted kind gets the full stage pipeline
  * (`computeStageEncoding`); the other kind, if published, is a compressed
  * `'thumbnail'`. With `stageKind = null` both camera + screen are thumbnails.
+ * The stage alone asks for H.264, and only while `hardwareH264` holds; thumbnails stay VP8.
  */
 export function computeMeshEncoding(
   cameraResolution: string,
@@ -292,14 +329,16 @@ export function computeMeshEncoding(
   stageKind: 'screen' | 'camera' | null,
   watcherCount: number,
   budgetMbps: number,
+  hardwareH264: boolean,
 ): MeshEncoding {
+  const codec = hardwareH264 ? ({ codec: 'H264' } as const) : {};
   const camera =
     stageKind === 'camera'
-      ? computeStageEncoding('camera', cameraResolution, cameraFramerate, videoQuality, watcherCount, budgetMbps)
+      ? { ...computeStageEncoding('camera', cameraResolution, cameraFramerate, videoQuality, watcherCount, budgetMbps), ...codec }
       : computeVideoEncoding('camera', cameraResolution, cameraFramerate, videoQuality, 'thumbnail');
   const screen =
     stageKind === 'screen'
-      ? computeStageEncoding('screen', screenResolution, screenFramerate, videoQuality, watcherCount, budgetMbps)
+      ? { ...computeStageEncoding('screen', screenResolution, screenFramerate, videoQuality, watcherCount, budgetMbps), ...codec }
       : computeVideoEncoding('screen', screenResolution, screenFramerate, videoQuality, 'thumbnail');
   return {
     camera,

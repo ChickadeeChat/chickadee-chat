@@ -1,6 +1,6 @@
 // Electron main for the WebRTC probe. Launched by run.mjs, never directly:
 // the bundle it loads has to be built first.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, session, desktopCapturer } = require('electron');
 const path = require('path');
 
 // The probe attaches remote streams to <audio> elements (Chromium only runs the
@@ -18,6 +18,10 @@ app.whenReady().then(async () => {
     if (e && e.message && !e.message.includes('Electron Security Warning')) {
       console.error('[page]', e.message);
     }
+  });
+  // The codec checks hold a screen capture because Chromium reports encoder stats only to a page that is capturing.
+  session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
+    desktopCapturer.getSources({ types: ['screen'] }).then((s) => cb({ video: s[0] }));
   });
   // --quick shortens both measurement windows; the probe reads them off the URL.
   const search = process.env.PROBE_QUICK ? 'ramp=2000&measure=2500' : '';

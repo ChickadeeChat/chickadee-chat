@@ -4,7 +4,7 @@ import {
   type PeerId,
   type ServerMessage,
 } from '@chickadee/shared';
-import type { AudioEncoding, MeshEncoding, VideoEncoding } from './encodingParams';
+import { pickCodec, type AudioEncoding, type MeshEncoding, type VideoEncoding } from './encodingParams';
 import { tuneOpusSdp } from './sdp';
 import type { SdpTuning } from './sdp';
 
@@ -143,6 +143,8 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       // Assign unconditionally: a stage encoding omits this, and skipping it left a
       // promoted thumbnail stuck at its 1/3 downscale (measured: 427x240 on stage).
       e.scaleResolutionDownBy = enc.scaleResolutionDownBy ?? 1;
+      // VP8 is set explicitly: clearing the codec keeps the last one, so a demoted stage would stay H.264.
+      e.codec = pickCodec(params.codecs, enc.codec ?? 'VP8');
       params.degradationPreference = enc.degradationPreference;
       void sender.setParameters(params);
     } catch (err) {
@@ -227,6 +229,11 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       console.error(`[peerLink ${peerId}] restartIce failed`, err);
     }
   }
+
+  // A new m-line has no codecs until answered, so the codec is picked again here.
+  pc.onsignalingstatechange = () => {
+    if (pc.signalingState === 'stable') reapplyAllEncodings();
+  };
 
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') maybeRestartIce();
@@ -340,6 +347,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     pc.onicecandidate = null;
     pc.ontrack = null;
     pc.onconnectionstatechange = null;
+    pc.onsignalingstatechange = null;
     pc.close();
   }
 
