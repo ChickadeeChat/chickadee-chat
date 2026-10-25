@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ENDPOINT_PREFERENCE_TTL_MS,
   endpointLabel,
-  freshEndpointPreference,
   nextEndpointIndex,
   normalizeEndpoint,
   parseEndpointList,
@@ -128,40 +126,25 @@ describe('resolveEndpoints', () => {
     expect(resolveEndpoints({ spaceUrl: 'http://nope' })).toEqual([]);
   });
 
-  it('promotes the last-known-good endpoint to the front', () => {
+  it('gives a pinned Space no app-level fallbacks, but keeps its own list', () => {
     expect(
       resolveEndpoints({
-        defaultUrl: 'wss://primary:1',
-        fallbackUrls: ['ws://backup:2'],
-        preferredUrl: 'ws://backup:2',
+        spaceUrl: 'ws://private:1',
+        defaultUrl: 'wss://public:2',
+        fallbackUrls: ['ws://mine:3'],
+        defaultFallbackUrls: ['wss://backup:4'],
       }),
-    ).toEqual(['ws://backup:2', 'wss://primary:1']);
+    ).toEqual(['ws://private:1', 'ws://mine:3']);
   });
 
-  it('matches the preferred endpoint in canonical form, not by raw string', () => {
+  it('orders an unpinned Space: primary, its own list, then the app list, deduped', () => {
     expect(
       resolveEndpoints({
-        defaultUrl: 'wss://primary:1',
-        fallbackUrls: ['ws://backup:2'],
-        preferredUrl: 'WS://Backup:2/',
+        defaultUrl: 'wss://public:2',
+        fallbackUrls: ['ws://mine:3', 'wss://public:2/'],
+        defaultFallbackUrls: ['wss://backup:4', 'ws://mine:3'],
       }),
-    ).toEqual(['ws://backup:2', 'wss://primary:1']);
-  });
-
-  it('ignores a preference for an endpoint no longer configured, never resurrecting it', () => {
-    expect(
-      resolveEndpoints({ defaultUrl: 'wss://primary:1', preferredUrl: 'ws://removed:9' }),
-    ).toEqual(['wss://primary:1']);
-  });
-
-  it('is a no-op when the preferred endpoint is already first', () => {
-    expect(
-      resolveEndpoints({
-        defaultUrl: 'wss://primary:1',
-        fallbackUrls: ['ws://backup:2'],
-        preferredUrl: 'wss://primary:1',
-      }),
-    ).toEqual(['wss://primary:1', 'ws://backup:2']);
+    ).toEqual(['wss://public:2', 'ws://mine:3', 'wss://backup:4']);
   });
 });
 
@@ -183,40 +166,6 @@ describe('nextEndpointIndex', () => {
   it('recovers from a garbage index instead of returning NaN', () => {
     expect(nextEndpointIndex(Number.NaN, 3)).toBe(0);
     expect(nextEndpointIndex(-5, 3)).toBe(1);
-  });
-});
-
-describe('freshEndpointPreference', () => {
-  const NOW = 1_700_000_000_000;
-
-  it('returns a recent preference', () => {
-    expect(freshEndpointPreference({ url: 'ws://a:1', at: NOW - 1000 }, NOW)).toBe('ws://a:1');
-  });
-
-  it('returns one recorded exactly now', () => {
-    expect(freshEndpointPreference({ url: 'ws://a:1', at: NOW }, NOW)).toBe('ws://a:1');
-  });
-
-  it('keeps it right up to the TTL boundary', () => {
-    expect(freshEndpointPreference({ url: 'ws://a:1', at: NOW - ENDPOINT_PREFERENCE_TTL_MS }, NOW)).toBe(
-      'ws://a:1',
-    );
-  });
-
-  it('drops it past the TTL, so a group drifts back to the primary once it recovers', () => {
-    expect(
-      freshEndpointPreference({ url: 'ws://a:1', at: NOW - ENDPOINT_PREFERENCE_TTL_MS - 1 }, NOW),
-    ).toBe('');
-  });
-
-  it('treats a FUTURE timestamp as stale rather than maximally fresh', () => {
-    expect(freshEndpointPreference({ url: 'ws://a:1', at: NOW + 60_000 }, NOW)).toBe('');
-  });
-
-  it('handles a missing or malformed record', () => {
-    expect(freshEndpointPreference(undefined, NOW)).toBe('');
-    expect(freshEndpointPreference({ url: 'ws://a:1' } as never, NOW)).toBe('');
-    expect(freshEndpointPreference({ at: NOW } as never, NOW)).toBe('');
   });
 });
 

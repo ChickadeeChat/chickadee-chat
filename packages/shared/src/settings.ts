@@ -15,7 +15,6 @@ import {
 } from './sanitize';
 import { DEFAULT_PANEL_LAYOUT, PANEL_DEFAULT_WIDTH, sanitizePanelLayout, type PanelColumn } from './shellGeometry';
 import type { SharedFolderAudience } from './sharedFolder';
-import type { EndpointPreference } from './signalingEndpoints';
 
 /** The Space fields only its owner may change. */
 export type SpaceOwnerField = 'name' | 'bannerDataUrl' | 'uiAccentColor';
@@ -126,17 +125,6 @@ export interface PersistedSettings {
   displayName: string;
   spaces: SpaceInfo[];
   activeSpaceId: string | null;
-  /**
-   * Per-Space memory of the endpoint that last produced a `welcome`, so
-   * relaunching mid-outage doesn't replay the walk from a primary already known
-   * to be down. Deliberately NOT written back into
-   * `SpaceInfo.customSignalingUrl`: useSpaces' connection effect depends on that
-   * field and `signaling.join` is not idempotent, so mutating it on failover
-   * would rebuild the whole WebRTC mesh every time the endpoint changed. An
-   * ordering hint, never a configuration change, and time-bounded, so a group
-   * drifts back to the primary once it recovers.
-   */
-  lastGoodSignalingUrl: Record<string, EndpointPreference>;
   /**
    * Space id -> the `identityToken` of a Space removed from this device. The
    * server keeps that binding after the Space leaves our list, so adding it back
@@ -513,7 +501,6 @@ export function defaultSettings(): PersistedSettings {
     displayName: '',
     spaces: [],
     activeSpaceId: null,
-    lastGoodSignalingUrl: {},
     removedSpaceIdentityTokens: {},
     chatVisible: false,
     noiseSuppression: true,
@@ -702,7 +689,6 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   // an invite code can't be re-derived from nothing.
   spaces: 'preserve',
   activeSpaceId: 'preserve',
-  lastGoodSignalingUrl: 'preserve',
   removedSpaceIdentityTokens: 'preserve',
   // Authored content and per-person data, not preferences.
   customStatusEmoji: 'preserve',
@@ -898,7 +884,6 @@ export type SettingExportPolicy = 'export' | 'skip';
 export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExportPolicy> = {
   userId: 'skip',
   activeSpaceId: 'skip',
-  lastGoodSignalingUrl: 'skip',
   removedSpaceIdentityTokens: 'skip',
   inputDeviceId: 'skip',
   outputDeviceId: 'skip',

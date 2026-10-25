@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { DEFAULT_ROOMS, freshEndpointPreference, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
-import { readSetting, store, writeSetting } from '../lib/settings';
+import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
+import { readSetting, writeSetting } from '../lib/settings';
 import { newSpaceKey } from '../lib/chatCrypto';
 import { ensureSpaceIdentityToken, readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { subscribeOutbox } from '../lib/outbox';
@@ -8,7 +8,6 @@ import { switchSpace } from '../lib/spaces';
 import { adoptSpaceKey, parseInviteCode } from '../lib/spaceKey';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
 import { useSetting } from './useSetting';
-import { usePresence } from './usePresence';
 import type { Signaling } from './useSignaling';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
@@ -32,23 +31,15 @@ export function useSpaces(
   signaling: Pick<Signaling, 'verifySpace' | 'send' | 'join' | 'leave'>,
   userId: string,
 ): UseSpacesResult {
-  const liveEndpoint = usePresence((s) => (s.status === 'connected' ? s.endpoint : null));
   /**
-   * Endpoints to probe for a not-yet-known Space. Mirrors the live connection's
-   * ordering (see shared/resolveEndpoints): a pinned URL replaces the default
-   * rather than preceding it, and the env fallbacks follow, so a Space that
-   * only exists on a backup during an outage is still found.
-   *
-   * A Space's OWN backup list can't contribute here by definition: this runs
-   * before the Space is known, and that list only arrives once joined. The env
-   * var is the only fallback available at this point, which is exactly the
-   * scenario it exists for.
+   * Endpoints to probe for a not-yet-known Space: the live ordering (see
+   * shared/resolveEndpoints) minus the Space's own backups, which only arrive once joined.
    */
   function resolveVerifyEndpoints(customSignalingUrl?: string): string[] {
     return resolveEndpoints({
       spaceUrl: customSignalingUrl,
       defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
-      fallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
+      defaultFallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
     });
   }
 
@@ -75,16 +66,12 @@ export function useSpaces(
       resolveEndpoints({
         spaceUrl,
         defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
-        // The Space's synced list first, then the env escape hatch: the latter is
-        // the one that still works with no server reachable at all (a .env beside
-        // the exe), so it belongs last but must never be dropped.
-        fallbackUrls: [...fallbacks, ...(window.chickadee?.fallbackSignalingUrls ?? [])],
-        // Read imperatively, not as a dep: persisting a new last-known-good must
-        // not recompute this list and reconnect the call that just succeeded.
-        preferredUrl: currentSpaceId ? freshEndpointPreference(store.getLastGoodSignalingUrl(currentSpaceId), Date.now()) : '',
+        fallbackUrls: fallbacks,
+        // Backs the app default only: a pinned private Space must never fail over to it.
+        defaultFallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spaceUrl, fallbacksKey, currentSpaceId],
+    [spaceUrl, fallbacksKey],
   );
   const endpointsKey = endpoints.join('|');
 
@@ -105,14 +92,6 @@ export function useSpaces(
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSpaceId, userId, hasName, endpointsKey, joinSecret]);
-
-  // Remember which endpoint actually worked, per Space, so relaunching during an
-  // outage starts from it instead of walking a primary already known to be down.
-  // Never written into customSignalingUrl: that is a connection param, so writing
-  // it here would tear down the mesh on every failover.
-  useEffect(() => {
-    if (liveEndpoint && currentSpaceId) store.setLastGoodSignalingUrl(currentSpaceId, liveEndpoint);
-  }, [liveEndpoint, currentSpaceId]);
 
   async function addSpace(val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     let spaceId: string;

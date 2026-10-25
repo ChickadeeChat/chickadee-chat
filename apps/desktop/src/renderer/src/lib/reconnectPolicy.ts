@@ -31,6 +31,8 @@ export const COOLDOWN_RECONNECT_MS = 60_000;
  * the whole point is short-circuiting that longer passive wait.
  */
 export const ONLINE_PROBE_TIMEOUT_MS = 4_000;
+/** How often a client on a backup endpoint checks whether the primary answers again. */
+export const FAIL_BACK_INTERVAL_MS = 60_000;
 
 /**
  * Equal-jitter exponential backoff for reconnect attempt `attempt` (1-based):

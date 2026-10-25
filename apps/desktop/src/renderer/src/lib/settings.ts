@@ -1,7 +1,6 @@
 import {
   DEFAULT_ROOMS,
   defaultSettings,
-  type EndpointPreference,
   type PersistedSettings,
   type Room,
   type SpaceInfo,
@@ -143,15 +142,6 @@ function setter<K extends keyof PersistedSettings>(key: K): (value: PersistedSet
 // writes stay hand-written below it.
 export const store = {
   getUserId: (): string => cache.userId,
-  getLastGoodSignalingUrl: (spaceId: string): EndpointPreference | undefined =>
-    (cache.lastGoodSignalingUrl ?? {})[spaceId],
-  setLastGoodSignalingUrl: (spaceId: string, url: string): void =>
-    persist({
-      lastGoodSignalingUrl: {
-        ...(cache.lastGoodSignalingUrl ?? {}),
-        [spaceId]: { url, at: Date.now() },
-      },
-    }),
   getPeerVolumes: getter('peerVolumes'),
   setPeerVolume: (userId: string, volume: number): void =>
     persist({ peerVolumes: { ...(cache.peerVolumes ?? {}), [userId]: volume } }),

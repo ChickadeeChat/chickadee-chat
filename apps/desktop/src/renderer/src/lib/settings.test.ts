@@ -68,14 +68,6 @@ describe('settings store (bridge path)', () => {
     expect(readSetting('soundboardKeybindDisplay')).toBe('label');
     expect(saveSettings).toHaveBeenCalledWith({ soundboardKeybindDisplay: 'label' });
   });
-
-  it('stamps the last-known-good endpoint with a time, keyed per space', () => {
-    store.setLastGoodSignalingUrl('s1', 'ws://backup:2');
-    const pref = store.getLastGoodSignalingUrl('s1');
-    expect(pref?.url).toBe('ws://backup:2');
-    expect(typeof pref?.at).toBe('number');
-    expect(store.getLastGoodSignalingUrl('unknown-space')).toBeUndefined();
-  });
 });
 
 describe('setting effects', () => {

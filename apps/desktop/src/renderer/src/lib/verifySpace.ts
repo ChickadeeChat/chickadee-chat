@@ -39,7 +39,7 @@ export async function verifySpace(
  * 'exists'/'not-found' from the server's `space-status` reply, or 'unreachable'
  * if the server can't be reached within the timeout.
  */
-function verifySpaceAt(
+export function verifySpaceAt(
   spaceId: string,
   signalingUrl: string,
   secret?: string,

@@ -14,13 +14,14 @@ import {
 } from '@chickadee/shared';
 import {
   COOLDOWN_RECONNECT_MS,
+  FAIL_BACK_INTERVAL_MS,
   ONLINE_PROBE_TIMEOUT_MS,
   PING_INTERVAL_MS,
   heartbeatExpired,
   reconnectDelayMs,
   reconnectExhausted,
 } from '../lib/reconnectPolicy';
-import { verifySpace, type SpaceVerifyResult } from '../lib/verifySpace';
+import { verifySpace, verifySpaceAt, type SpaceVerifyResult } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
 import type { SpaceJoinFields } from '../lib/spaceRecord';
@@ -158,6 +159,7 @@ export function useSignaling(): Signaling {
   const attemptsRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const failBackTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastPongRef = useRef(0);
   const connectRef = useRef<() => void>(() => {});
 
@@ -185,6 +187,10 @@ export function useSignaling(): Signaling {
     if (pingTimerRef.current) {
       clearInterval(pingTimerRef.current);
       pingTimerRef.current = null;
+    }
+    if (failBackTimerRef.current) {
+      clearInterval(failBackTimerRef.current);
+      failBackTimerRef.current = null;
     }
   }, []);
 
@@ -233,6 +239,28 @@ export function useSignaling(): Signaling {
       reconnectDelayMs(attemptsRef.current),
     );
   }, []);
+
+  // A client left on a backup while newcomers land on the recovered primary splits the Space,
+  // so it returns once the primary answers; never mid-call, which finishes where it is.
+  const startFailBack = useCallback(
+    (socket: WebSocket) => {
+      if (failBackTimerRef.current) clearInterval(failBackTimerRef.current);
+      failBackTimerRef.current = null;
+      if (endpointIndexRef.current === 0) return;
+      failBackTimerRef.current = setInterval(async () => {
+        if (readCurrentRoom() !== null) return;
+        const result = await verifySpaceAt(spaceIdRef.current, endpointsRef.current[0], joinSecretRef.current);
+        if (result === 'unreachable' || socketRef.current !== socket || readCurrentRoom() !== null) return;
+        closeSocket();
+        clearTimers();
+        attemptsRef.current = 0;
+        endpointIndexRef.current = 0;
+        writePresence({ ...INITIAL, status: 'connecting' });
+        connectRef.current();
+      }, FAIL_BACK_INTERVAL_MS);
+    },
+    [closeSocket, clearTimers],
+  );
 
   const connect = useCallback(() => {
     const url = endpointsRef.current[endpointIndexRef.current] ?? endpointsRef.current[0];
@@ -293,7 +321,10 @@ export function useSignaling(): Signaling {
       for (const listener of listenersRef.current) listener(msg);
 
       // 3. Side effect: reset attempt counter on successful (re)connect.
-      if (msg.type === 'welcome') attemptsRef.current = 0;
+      if (msg.type === 'welcome') {
+        attemptsRef.current = 0;
+        startFailBack(socket);
+      }
 
       // 4. Apply the presence state update.
       writePresence((prev) => applyPresenceUpdate(prev, msg));
@@ -317,6 +348,10 @@ export function useSignaling(): Signaling {
         clearInterval(pingTimerRef.current);
         pingTimerRef.current = null;
       }
+      if (failBackTimerRef.current) {
+        clearInterval(failBackTimerRef.current);
+        failBackTimerRef.current = null;
+      }
       if (shouldReconnectRef.current) {
         scheduleReconnect();
       } else {
@@ -327,7 +362,7 @@ export function useSignaling(): Signaling {
         );
       }
     };
-  }, [scheduleReconnect, clearTimers, closeSocket, localPeer]);
+  }, [scheduleReconnect, clearTimers, closeSocket, localPeer, startFailBack]);
 
   // Keep the ref pointing at the latest connect for scheduleReconnect to call.
   useEffect(() => {

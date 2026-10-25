@@ -1,8 +1,7 @@
 /**
- * Signaling endpoint failover: which URLs to try, in what order, and which to
- * prefer next time. The signaling server is a single hosted process, so its
- * downtime takes the whole app with it (media is P2P and survives, but nobody
- * can JOIN).
+ * Signaling endpoint failover: which URLs to try, in what order. The signaling
+ * server is a single hosted process, so its downtime takes the whole app with it
+ * (media is P2P and survives, but nobody can JOIN).
  *
  * Pure, so the ordering and rotation rules are unit-testable without sockets:
  * useSignaling owns the WebSocket and the timers, as it does for reconnectPolicy.
@@ -68,9 +67,10 @@ export interface EndpointSources {
   /** '' / undefined = use the app default. */
   spaceUrl?: string;
   defaultUrl?: string;
+  /** The Space's owner-managed backups: follow the primary, pinned or not. */
   fallbackUrls?: readonly string[];
-  /** The endpoint that most recently produced a `welcome`, promoted to the front while still configured. */
-  preferredUrl?: string;
+  /** App-level backups: back the app default only, never a pinned `spaceUrl`. */
+  defaultFallbackUrls?: readonly string[];
 }
 
 /**
@@ -78,7 +78,9 @@ export interface EndpointSources {
  * default; deliberately alternatives rather than both being tried: a Space
  * pinned to a private deployment must never quietly fail over to the public
  * server, which would send its join (and its join secret) somewhere that accepts
- * anything, and resurrect the Space there under the same id.
+ * anything, and resurrect the Space there under the same id. For the same
+ * reason the app-level `defaultFallbackUrls` follow only a primary that came
+ * from `defaultUrl`.
  *
  * An empty result means nothing usable is configured at all: the caller must
  * decide, rather than being handed a silently-broken default.
@@ -96,16 +98,10 @@ export function resolveEndpoints(sources: EndpointSources): string[] {
   };
 
   // A Space's pinned URL REPLACES the default rather than preceding it.
-  push(normalizeEndpoint(sources.spaceUrl ?? '') ? sources.spaceUrl : sources.defaultUrl);
+  const pinned = normalizeEndpoint(sources.spaceUrl ?? '') !== null;
+  push(pinned ? sources.spaceUrl : sources.defaultUrl);
   for (const url of sources.fallbackUrls ?? []) push(url);
-
-  // Only ever a REORDER of endpoints still configured: a stale preference for a
-  // URL the user has since removed must not resurrect it, hence reading from
-  // `seen` rather than pushing.
-  const preferred = sources.preferredUrl ? normalizeEndpoint(sources.preferredUrl) : null;
-  if (preferred && seen.has(preferred)) {
-    return [preferred, ...ordered.filter((url) => url !== preferred)];
-  }
+  if (!pinned) for (const url of sources.defaultFallbackUrls ?? []) push(url);
   return ordered;
 }
 
@@ -119,36 +115,6 @@ export function nextEndpointIndex(current: number, total: number): number {
   if (!Number.isFinite(current) || total <= 1) return 0;
   const safe = Math.max(0, Math.floor(current));
   return (safe + 1) % total;
-}
-
-/**
- * Bounded rather than permanent, because this is a recovery aid and not a
- * preference in the user's sense: a group that failed over to a friend's PC
- * would otherwise keep starting there forever once the hosted server came back,
- * quietly parking everyone on the least reliable option available.
- */
-export const ENDPOINT_PREFERENCE_TTL_MS = 12 * 60 * 60 * 1000;
-
-export interface EndpointPreference {
-  url: string;
-  /** Epoch ms of the last successful connection. */
-  at: number;
-}
-
-/**
- * A timestamp in the FUTURE is treated as stale, not as maximally fresh: it
- * means the clock moved (DST correction, NTP jump, dead CMOS battery), and
- * honouring it would pin the preference for up to the TTL past the correction.
- */
-export function freshEndpointPreference(
-  preference: EndpointPreference | undefined,
-  now: number,
-): string {
-  if (!preference || typeof preference.url !== 'string' || typeof preference.at !== 'number') {
-    return '';
-  }
-  const age = now - preference.at;
-  return age >= 0 && age <= ENDPOINT_PREFERENCE_TTL_MS ? preference.url : '';
 }
 
 /** Short label for status text ("Trying chickadee-signaling.onrender.com..."). */

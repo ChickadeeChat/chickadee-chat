@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import type { ServerMessage } from '@chickadee/shared';
 import { useSignaling, type JoinParams } from './useSignaling';
-import { COOLDOWN_RECONNECT_MS, MAX_RECONNECT_MS } from '../lib/reconnectPolicy';
+import { COOLDOWN_RECONNECT_MS, FAIL_BACK_INTERVAL_MS, MAX_RECONNECT_MS, PING_INTERVAL_MS } from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
@@ -21,7 +21,7 @@ class MockWebSocket {
   readyState = 0;
   sent: Record<string, unknown>[] = [];
 
-  constructor(_url: string) {
+  constructor(readonly url: string) {
     MockWebSocket.instances.push(this);
   }
 
@@ -407,5 +407,84 @@ describe('video subscriptions follow the room', () => {
     expect(sinks.map((m) => m.subscriptions)).toEqual([[], ['u-x'], []]);
     const emptied = sent.lastIndexOf(sinks[2]);
     expect(emptied).toBeLessThan(sent.findIndex((m) => m.type === 'join-room' && m.room === 'lounge'));
+  });
+});
+
+describe('useSignaling fail-back to the primary', () => {
+  const PRIMARY = 'ws://primary:1';
+  const BACKUP = 'ws://backup:2';
+
+  /** Primary down, so the session lands on the backup (index 1) and is welcomed there. */
+  function onBackup(): void {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: [PRIMARY, BACKUP] }));
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(latest().url).toBe(BACKUP);
+    act(() => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+  }
+
+  /** Time passes with the live socket answering its pings, so the heartbeat stays quiet. */
+  function elapse(ms: number): void {
+    for (let t = 0; t < ms; t += PING_INTERVAL_MS) {
+      const live = latest();
+      act(() => {
+        vi.advanceTimersByTime(Math.min(PING_INTERVAL_MS, ms - t));
+      });
+      if (latest() === live) live.onmessage?.({ data: JSON.stringify({ type: 'pong' }) });
+    }
+  }
+
+  const answer = (probe: MockWebSocket, exists: boolean) => {
+    act(() => probe.open());
+    act(() => probe.onmessage?.({ data: JSON.stringify({ type: 'space-status', spaceId: 'space1', exists }) }));
+  };
+
+  it('re-joins the primary when it answers and the client is not in a room', async () => {
+    onBackup();
+    const count = MockWebSocket.instances.length;
+    elapse(FAIL_BACK_INTERVAL_MS);
+    const probe = latest();
+    expect(MockWebSocket.instances.length).toBe(count + 1);
+    expect(probe.url).toBe(PRIMARY);
+
+    answer(probe, true);
+    await act(async () => {});
+
+    expect(MockWebSocket.instances.length).toBe(count + 2);
+    expect(latest().url).toBe(PRIMARY);
+    expect(readPresence().usingFallback).toBe(false);
+  });
+
+  it('opens no probe while in a room', () => {
+    onBackup();
+    act(() => void joinRoom('general'));
+    const count = MockWebSocket.instances.length;
+    elapse(FAIL_BACK_INTERVAL_MS * 2);
+    expect(MockWebSocket.instances.length).toBe(count);
+  });
+
+  it('stays on the backup while the primary is unreachable', async () => {
+    onBackup();
+    elapse(FAIL_BACK_INTERVAL_MS);
+    const probe = latest();
+    const count = MockWebSocket.instances.length;
+    act(() => probe.onerror?.());
+    await act(async () => {});
+    expect(MockWebSocket.instances.length).toBe(count);
+    expect(readPresence().endpoint).toBe(BACKUP);
+  });
+
+  it('starts no timer or probe when connected on the primary', () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: [PRIMARY, BACKUP] }));
+    act(() => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+    const count = MockWebSocket.instances.length;
+    elapse(FAIL_BACK_INTERVAL_MS * 2);
+    expect(MockWebSocket.instances.length).toBe(count);
   });
 });
