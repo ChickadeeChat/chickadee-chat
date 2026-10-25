@@ -102,7 +102,7 @@ function RollRow({ roll }: { roll: DiceRoll & { verified?: true } }): React.JSX.
       ))}
       {mod && <span className="chat-roll__dim">{mod}</span>}
       {(count > 1 || modifier !== 0) && <span className="chat-roll__total">= {total}</span>}
-      {roll.verified && <ShieldCheck aria-hidden="true" />}
+      {roll.verified && <ShieldCheck className="chat-roll__mark" aria-hidden="true" />}
     </div>
   );
 }

@@ -151,6 +151,18 @@
   color: var(--dim);
 }
 
+/* Faint at rest: it matters only when a result is in doubt, and hovering the message brings it up. */
+.chat-roll > .chat-roll__mark {
+  width: 1em;
+  height: 1em;
+  opacity: 0.3;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.chat-msg:hover .chat-roll__mark {
+  opacity: 1;
+}
+
 .chat-roll__dim {
   color: var(--dim);
 }
