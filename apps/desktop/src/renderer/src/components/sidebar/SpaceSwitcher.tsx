@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { SpaceManagePanel } from './SpaceManagePanel';
-import { SpaceContextMenu } from './SpaceContextMenu';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { useSetting } from '../../hooks/useSetting';
-import { contextMenuAnchor } from '../ContextMenu';
 import { copyInviteCode } from '../../lib/spaceKey';
 import { store } from '../../lib/settings';
 import { useOverlay } from '../../lib/overlays';
@@ -30,7 +28,6 @@ export function SpaceSwitcher({
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const { copied, flash } = useCopiedFlash();
   const [hovered, setHovered] = useState(false);
   const [typedCode, setTypedCode] = useState('');
@@ -109,8 +106,8 @@ export function SpaceSwitcher({
         onContextMenu={(e) => {
           if (!activeSpace) return;
           e.preventDefault();
-          setMenuOpen(false);
-          setCtxMenu(contextMenuAnchor(e));
+          if (mini) onExpand();
+          setMenuOpen(true);
         }}
       >
         {banner && (
@@ -163,15 +160,6 @@ export function SpaceSwitcher({
         onHoverCopyCode={setHovered}
         onCopyCode={copyActive}
       />
-
-      {ctxMenu && activeSpace && (
-        <SpaceContextMenu
-          menu={{ space: activeSpace, x: ctxMenu.x, y: ctxMenu.y }}
-          isHeader
-          onCopyCode={copyActive}
-          onClose={() => setCtxMenu(null)}
-        />
-      )}
     </div>
   );
 }

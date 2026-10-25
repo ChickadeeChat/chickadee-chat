@@ -9,10 +9,12 @@ let SpaceContextMenu: typeof import('./SpaceContextMenu').SpaceContextMenu;
 let readSetting: typeof import('../../lib/settings').readSetting;
 let writeSetting: typeof import('../../lib/settings').writeSetting;
 let modals: typeof import('../../lib/modals');
-let outbox: typeof import('../../lib/outbox');
+let writeClipboard: ReturnType<typeof vi.fn>;
 
 beforeAll(async () => {
+  writeClipboard = vi.fn().mockResolvedValue(undefined);
   window.chickadee = {
+    writeClipboard,
     settings: { userId: 'u-me', signalingUrl: 'ws://localhost:8080' },
     saveSettings: vi.fn(),
     signalingUrl: 'ws://localhost:8080',
@@ -20,7 +22,6 @@ beforeAll(async () => {
   ({ SpaceContextMenu } = await import('./SpaceContextMenu'));
   ({ readSetting, writeSetting } = await import('../../lib/settings'));
   modals = await import('../../lib/modals');
-  outbox = await import('../../lib/outbox');
 });
 
 afterEach(() => {
@@ -31,11 +32,13 @@ afterEach(() => {
 const mine: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [], ownerId: 'u-me' };
 const theirs: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [], ownerId: 'u-other' };
 
-beforeEach(() => writeSetting('spaces', [mine, theirs]));
+beforeEach(() => {
+  writeSetting('spaces', [mine, theirs]);
+  writeClipboard.mockClear();
+});
 
 const propsFor = (space: SpaceInfo) => ({
   menu: { space, x: 10, y: 20 },
-  onCopyCode: vi.fn(),
   onClose: vi.fn(),
 });
 
@@ -73,21 +76,21 @@ describe('SpaceContextMenu', () => {
   });
 
   it('confirms the copy in place, since the menu outlives the click', async () => {
-    const onCopyCode = vi.fn().mockResolvedValue(true);
-    const { container } = render(<SpaceContextMenu {...propsFor(mine)} onCopyCode={onCopyCode} />);
+    const { container } = render(<SpaceContextMenu {...propsFor(theirs)} />);
 
     fireEvent.click(itemNamed(container, 'Copy Space Code'));
-    expect(onCopyCode).toHaveBeenCalledWith('space-1');
     await waitFor(() => expect(labels(container)).toContain('Copied!'));
+    expect(writeClipboard).toHaveBeenCalledWith('space-2');
   });
 
   it('closes without confirming when nothing was copied', async () => {
     const onClose = vi.fn();
-    const { container } = render(<SpaceContextMenu {...propsFor(mine)} onCopyCode={vi.fn().mockResolvedValue(false)} onClose={onClose} />);
+    const { container } = render(<SpaceContextMenu {...propsFor(mine)} onClose={onClose} />);
 
     fireEvent.click(itemNamed(container, 'Copy Space Code'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(labels(container)).not.toContain('Copied!');
+    expect(writeClipboard).not.toHaveBeenCalled();
   });
 
   it('renders a divider before Leave Space for non-owners', () => {
@@ -96,52 +99,5 @@ describe('SpaceContextMenu', () => {
 
     const { container: notOwned } = render(<SpaceContextMenu {...propsFor(theirs)} />);
     expect(notOwned.querySelectorAll('.menu-divider').length).toBe(1);
-  });
-
-  describe('isHeader (active space header right-click)', () => {
-    it('shows Space Settings, Lock space, Copy Space Code, and Add Space for owners', () => {
-      const sent: unknown[] = [];
-      const unsubscribe = outbox.subscribeOutbox((m) => sent.push(m));
-      const onClose = vi.fn();
-
-      const { container } = render(<SpaceContextMenu {...propsFor(mine)} isHeader onClose={onClose} />);
-
-      expect(labels(container)).toEqual([
-        'Space Settings',
-        'Lock space',
-        'Copy Space Code',
-        'Add Space',
-      ]);
-      expect(container.querySelectorAll('.menu-divider').length).toBe(2);
-
-      fireEvent.click(itemNamed(container, 'Lock space'));
-      unsubscribe();
-      expect(sent).toEqual([{ type: 'set-space-switch', name: 'locked', on: true }]);
-      expect(onClose).toHaveBeenCalled();
-    });
-
-    it('shows Unlock space when currently locked', () => {
-      const { container } = render(<SpaceContextMenu {...propsFor({ ...mine, locked: true })} isHeader />);
-      expect(labels(container)).toContain('Unlock space');
-    });
-
-    it('omits Lock space and Leave Space for non-owners in header menu', () => {
-      const { container } = render(<SpaceContextMenu {...propsFor(theirs)} isHeader />);
-      expect(labels(container)).toEqual([
-        'Space Settings',
-        'Copy Space Code',
-        'Add Space',
-      ]);
-    });
-
-    it('opens Space setup on Add Space and closes the menu', () => {
-      const onClose = vi.fn();
-
-      const { container } = render(<SpaceContextMenu {...propsFor(mine)} isHeader onClose={onClose} />);
-
-      fireEvent.click(itemNamed(container, 'Add Space'));
-      expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
   });
 });

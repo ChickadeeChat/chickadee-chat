@@ -48,6 +48,14 @@ describe('SpaceSwitcher: the menu inside a Space', () => {
     expect(isOpen(container)).toBe(true);
   });
 
+  it('opens the menu on a right-click of the header, as the title row does', () => {
+    const { container } = render(<SpaceSwitcher {...baseProps} />);
+
+    fireEvent.contextMenu(container.querySelector('.sidebar__space-header')!);
+    expect(isOpen(container)).toBe(true);
+    expect(container.querySelector('.menu-item')).toBeNull();
+  });
+
   it('puts the menu away when a modal opens from it', async () => {
     const { openModal, closeModal } = await import('../../lib/modals');
     const { container } = render(<SpaceSwitcher {...baseProps} />);
@@ -66,6 +74,15 @@ describe('SpaceSwitcher in the mini rail', () => {
     expect(titleRow(container).getAttribute('aria-label')).toBe('Lounge');
 
     fireEvent.click(titleRow(container));
+    expect(onExpand).toHaveBeenCalledTimes(1);
+    expect(isOpen(container)).toBe(true);
+  });
+
+  it('leaves the rail when a right-click opens the menu', () => {
+    const onExpand = vi.fn();
+    const { container } = render(<SpaceSwitcher {...baseProps} mini onExpand={onExpand} />);
+
+    fireEvent.contextMenu(container.querySelector('.sidebar__space-header')!);
     expect(onExpand).toHaveBeenCalledTimes(1);
     expect(isOpen(container)).toBe(true);
   });

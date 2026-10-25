@@ -3,8 +3,6 @@ import type { SpaceInfo } from '@chickadee/shared';
 import { useSetting } from '../../hooks/useSetting';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import { contextMenuAnchor } from '../ContextMenu';
-import { copyInviteCode } from '../../lib/spaceKey';
-import { store } from '../../lib/settings';
 import { switchSpace } from '../../lib/spaces';
 
 interface SpaceTilesProps {
@@ -57,7 +55,6 @@ export function SpaceTiles({
       {ctxMenu && ctxSpace && (
         <SpaceContextMenu
           menu={{ space: ctxSpace, x: ctxMenu.x, y: ctxMenu.y }}
-          onCopyCode={() => copyInviteCode(ctxSpace, store.getUserId())}
           onClose={() => setCtxMenu(null)}
         />
       )}
