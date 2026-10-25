@@ -6,7 +6,7 @@ import type { Peer, ServerMessage } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
 import { setVolume } from '../lib/peerVolumes';
 import { writeSettings } from '../lib/settings';
-import { joinVideo, keepWatchable, leaveVideo } from '../lib/videoSubscriptions';
+import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
 import { applyPresenceUpdate } from '../hooks/presenceReducer';
 import type { ParticipantTileProps } from './ParticipantTile';
 import { PeerTile } from './PeerTile';
@@ -111,7 +111,7 @@ describe('PeerTile', () => {
 
     act(() => joinVideo('user-a'));
     expect(commits).toEqual({ a: 1, b: 0 });
-    expect(tiles.a).toMatchObject({ subscribed: true, onJoinVideo: joinVideo, onLeaveVideo: leaveVideo });
+    expect(tiles.a.subscribed).toBe(true);
     expect(tiles.b.subscribed).toBe(false);
 
     act(() => writePresence((s) => ({ ...s, spotlightHolderId: 'b', spotlightKind: 'screen' })));

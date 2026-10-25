@@ -2,9 +2,8 @@ import { memo } from 'react';
 import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
 import { useWatching } from '../hooks/useVideoSubscriptions';
-import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { useRole } from '../lib/roles';
-import { toggleMute, usePeerVolume } from '../lib/peerVolumes';
+import { usePeerVolume } from '../lib/peerVolumes';
 import { resolveAccentColor } from '../lib/userColors';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
@@ -26,13 +25,10 @@ type PeerTileProps = Omit<
   | 'presenceStatus'
   | 'volume'
   | 'peerVolume'
-  | 'onToggleMute'
   | 'normalize'
   | 'soundboardMuted'
   | 'role'
   | 'subscribed'
-  | 'onJoinVideo'
-  | 'onLeaveVideo'
   | 'onStage'
 > & {
   peerId: string;
@@ -57,12 +53,9 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
     <ParticipantTile
       {...props}
       subscribed={subscribed}
-      onJoinVideo={joinVideo}
-      onLeaveVideo={leaveVideo}
       onStage={onStage}
       volume={selfDeafened ? 0 : level}
       peerVolume={level}
-      onToggleMute={() => toggleMute('voice', peer.userId)}
       normalize={normalize}
       soundboardMuted={soundboardMutedUsers.includes(peer.userId)}
       isSelf={false}

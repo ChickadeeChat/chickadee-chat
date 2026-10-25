@@ -2,8 +2,20 @@
 import { Profiler } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Peer } from '@chickadee/shared';
+import { formatStatusLine } from '../lib/customStatus';
+import { resetPresence, writePresence } from '../lib/presence';
+import { readSetting, writeSettings } from '../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
+import { keepWatchable, readVideoSubscriptions } from '../lib/videoSubscriptions';
 import { ParticipantTile } from './ParticipantTile';
+import { PeerTile } from './PeerTile';
+
+// Called once per tile body render, so it counts them.
+vi.mock('../lib/customStatus', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../lib/customStatus')>();
+  return { ...real, formatStatusLine: vi.fn(real.formatStatusLine) };
+});
 
 const SELF = { displayName: 'Me', isSelf: true, muted: false, cameraOn: false, cameraStream: null, color: '#336699' };
 
@@ -73,24 +85,56 @@ describe('the self tile', () => {
   });
 });
 
-describe('the voice-mute button', () => {
-  const PEER = { ...SELF, isSelf: false, displayName: 'Them', peerId: 'p1' };
+const PEER = { ...SELF, isSelf: false, displayName: 'Them', peerId: 'p1', userId: 'u1' };
 
-  it('calls onToggleMute on click', () => {
-    const onToggleMute = vi.fn();
-    const { container } = render(<ParticipantTile {...PEER} onToggleMute={onToggleMute} />);
+describe('the voice-mute button', () => {
+  afterEach(() => writeSettings({ peerVolumes: {} }));
+
+  it('mutes the peer for us on click, and restores them on the next', () => {
+    const { container } = render(<ParticipantTile {...PEER} />);
     fireEvent.click(container.querySelector('.tile__mute')!);
-    expect(onToggleMute).toHaveBeenCalledTimes(1);
+    expect(readSetting('peerVolumes').u1).toBe(0);
+    fireEvent.click(container.querySelector('.tile__mute')!);
+    expect(readSetting('peerVolumes').u1).toBe(1);
   });
 
   it('is marked on while the peer is at volume 0', () => {
-    const { container } = render(<ParticipantTile {...PEER} onToggleMute={vi.fn()} peerVolume={0} />);
+    const { container } = render(<ParticipantTile {...PEER} peerVolume={0} />);
     expect(container.querySelector('.tile__mute--on')).not.toBeNull();
   });
 
   it('is absent on the self tile', () => {
-    const { container } = render(<ParticipantTile {...SELF} onToggleMute={vi.fn()} />);
+    const { container } = render(<ParticipantTile {...SELF} />);
     expect(container.querySelector('.tile__mute')).toBeNull();
+  });
+});
+
+describe('watching', () => {
+  afterEach(() => keepWatchable([]));
+
+  it('Watch subscribes to the peer, and stop watching drops them', () => {
+    const { container, rerender } = render(<ParticipantTile {...PEER} cameraOn />);
+    fireEvent.click(container.querySelector('.tile__watch')!);
+    expect(readVideoSubscriptions()).toEqual(['u1']);
+
+    rerender(<ParticipantTile {...PEER} cameraOn subscribed />);
+    fireEvent.click(container.querySelector('.tile__leave')!);
+    expect(readVideoSubscriptions()).toEqual([]);
+  });
+});
+
+describe('the memo', () => {
+  afterEach(() => writeSettings({ soundboardMutedUsers: [] }));
+
+  it('skips a PeerTile render that changes nothing the tile shows', () => {
+    resetPresence();
+    writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1', displayName: 'Them', muted: false, speaking: false, cameraOn: false, screenStreamId: null, deafened: false } as Peer] }));
+    render(<PeerTile peerId="p1" cameraStream={null} windowVisible selfDeafened={false} />);
+    vi.mocked(formatStatusLine).mockClear();
+
+    act(() => writeSettings({ soundboardMutedUsers: ['someone-else'] }));
+
+    expect(formatStatusLine).not.toHaveBeenCalled();
   });
 });
 

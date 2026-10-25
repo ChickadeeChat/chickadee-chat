@@ -4,7 +4,9 @@ import type { PresenceStatus } from '@chickadee/shared';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
+import { toggleMute } from '../lib/peerVolumes';
 import { withAlpha } from '../lib/userColors';
+import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { formatStatusLine } from '../lib/customStatus';
 import { Avatar } from './Avatar';
 import { RoleStar } from './RoleStar';
@@ -21,8 +23,8 @@ export interface ParticipantTileProps {
   /** A peer's camera and voice; for self, our camera alone (a muted preview). */
   cameraStream: MediaStream | null;
   /**
-   * Remote only: id of the camera video track on `cameraStream` (null when none).
-   * Flips null → trackId when a gated video track arrives on the existing stream
+   * Id of the camera video track on `cameraStream` (null when none). A peer's
+   * flips null → trackId when a gated video track arrives on the existing stream
    * object (same msid as the mic), so the <video> re-binds without changing
    * `cameraStream`'s reference (keeping the per-peer audio graph stable).
    */
@@ -46,10 +48,8 @@ export interface ParticipantTileProps {
   peerVolume?: number;
   /** Remote only: the peer's session id, passed back to the id-keyed callbacks. */
   peerId?: string;
-  /** Remote only: the peer's stable userId, passed back to the video join/leave callbacks. */
+  /** Remote only: the peer's stable userId, which the hover mute and Watch buttons act on. */
   userId?: string;
-  /** Remote only: toggle silence for this peer (the tile's hover mute button). */
-  onToggleMute?: () => void;
   /** Whether this peer's SOUNDBOARD is muted for the local listener. Independent of their voice. */
   soundboardMuted?: boolean;
   deafened?: boolean;
@@ -65,10 +65,6 @@ export interface ParticipantTileProps {
   windowVisible?: boolean;
   /** Remote only: whether we've opted into ("joined") this peer's video/screen. */
   subscribed?: boolean;
-  /** Remote only: join this peer's video (Watch). Takes `userId` so the handler stays stable. */
-  onJoinVideo?: (userId: string) => void;
-  /** Remote only: leave this peer's video (stop watching). Takes `userId` so the handler stays stable. */
-  onLeaveVideo?: (userId: string) => void;
   /** Self only: show the "Spotlight" button (promote this camera to the room stage). */
   showSpotlightButton?: boolean;
   /** Self only: claim the stage for this camera. */
@@ -117,7 +113,6 @@ function ParticipantTileImpl({
   peerVolume,
   peerId,
   userId,
-  onToggleMute,
   soundboardMuted = false,
   deafened,
   avatarUrl,
@@ -126,8 +121,6 @@ function ParticipantTileImpl({
   onStage = null,
   windowVisible = true,
   subscribed = false,
-  onJoinVideo,
-  onLeaveVideo,
   showSpotlightButton = false,
   onSpotlight,
   role = null,
@@ -298,11 +291,11 @@ function ParticipantTileImpl({
         </div>
       )}
 
-      {!isSelf && onToggleMute && peerId != null && (
+      {!isSelf && userId != null && (
         <button
           type="button"
           className={`tile__mute${pvMuted ? ' tile__mute--on' : ''}${pvBoosted ? ' tile__mute--boost' : ''}`}
-          onClick={onToggleMute}
+          onClick={() => toggleMute('voice', userId)}
           title={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
           aria-label={pvMuted ? `Unmute ${displayName}` : `Mute ${displayName}`}
           aria-pressed={pvMuted}
@@ -315,7 +308,7 @@ function ParticipantTileImpl({
         <button
           type="button"
           className="tile__watch"
-          onClick={() => onJoinVideo?.(userId)}
+          onClick={() => joinVideo(userId)}
           title={`Watch ${displayName}`}
           aria-label={`Watch ${displayName}`}
         >
@@ -342,7 +335,7 @@ function ParticipantTileImpl({
         <button
           type="button"
           className="media-btn tile__leave"
-          onClick={() => onLeaveVideo?.(userId)}
+          onClick={() => leaveVideo(userId)}
           title={`Stop watching ${displayName}`}
           aria-label={`Stop watching ${displayName}`}
         >
@@ -356,7 +349,7 @@ function ParticipantTileImpl({
 /**
  * Memoized so a high-frequency update to one peer (speaking edge, volume drag,
  * mute) re-renders only that peer's tile rather than every tile in the grid.
- * Effective only because the parent passes identity-stable, id-keyed callbacks
- * (see App.tsx) and otherwise-primitive props.
+ * Effective only while PeerTile and SelfTile pass primitives, stable streams and
+ * stable callbacks: a fresh closure here re-renders the tile on every adapter render.
  */
 export const ParticipantTile = memo(ParticipantTileImpl);
