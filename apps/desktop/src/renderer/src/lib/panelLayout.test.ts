@@ -61,6 +61,21 @@ async function setup(initial: Partial<PersistedSettings> = {}): Promise<void> {
   stop = layout.startPanelLayout();
 }
 
+type Start = (e: React.PointerEvent<HTMLElement>) => void;
+
+/** Presses a handle with `start`, as the pointerdown that begins a resize drag. */
+function press(start: Start): { move: (dx: number, dy?: number) => void; up: () => void; cancel: () => void } {
+  const handle = document.createElement('div');
+  handle.setPointerCapture = () => {};
+  start({ button: 0, pointerId: 1, screenX: 0, screenY: 0, currentTarget: handle, preventDefault() {} } as unknown as React.PointerEvent<HTMLElement>);
+  const fire = (type: string, init: MouseEventInit = {}): void => void window.dispatchEvent(new MouseEvent(type, init));
+  return {
+    move: (dx, dy = 0) => fire('pointermove', { screenX: dx, screenY: dy }),
+    up: () => fire('pointerup'),
+    cancel: () => fire('pointercancel'),
+  };
+}
+
 afterEach(() => {
   stop();
   vi.unstubAllGlobals();
@@ -90,14 +105,14 @@ describe('the dock', () => {
     const docked = lastDock();
     saves = [];
 
-    layout.beginDividerDrag();
-    layout.dragDivider('soundboard', 40, false);
+    const drag = press((e) => layout.startDividerDrag(e, 'soundboard'));
+    drag.move(-40);
 
     expect(lastDock()).toMatchObject({ width: docked.width, min: docked.min - 40, max: docked.max - 40 });
     expect(layout.readPanelLayout().frames).toMatchObject({ chat: { width: 240 }, soundboard: { width: 320 } });
     const calls = bridge.setCompact.mock.calls.length;
 
-    layout.dragDivider('soundboard', 40, true);
+    drag.up();
 
     expect(saves).toEqual([{ chatPanelWidth: 240, soundboardPanelWidth: 320 }]);
     expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
@@ -126,12 +141,13 @@ describe('the dock', () => {
     await setup({ compactMode: true, uiScale: 1.2 });
     saves = [];
 
-    layout.dragSidebar({ mini: false, scale: 1.5 }, false);
+    const drag = press(layout.startSidebarDrag);
+    drag.move(SIDEBAR_BASE_WIDTH * 0.5);
 
     expect(bridge.setWindowWidth).toHaveBeenLastCalledWith(Math.round((SIDEBAR_BASE_WIDTH * 1.5 + 16) * 1.2));
     expect(saves).toEqual([]);
 
-    layout.dragSidebar({ mini: false, scale: 1.5 }, true);
+    drag.up();
 
     expect(saves).toEqual([{ sidebarMini: false, sidebarWidthScale: 1.5 }]);
     const calls = bridge.setCompact.mock.calls.length;
@@ -163,9 +179,9 @@ describe('full view', () => {
     saves = [];
 
     bridge.push(900);
-    layout.beginDividerDrag();
-    layout.dragDivider('chat', 40, false);
-    layout.dragDivider('chat', 60, false);
+    const drag = press((e) => layout.startDividerDrag(e, 'chat'));
+    drag.move(-40);
+    drag.move(-60);
 
     const during = layout.readPanelLayout();
     expect(during.frames.chat.width).toBe(340);
@@ -174,7 +190,7 @@ describe('full view', () => {
     expect(during.columns).toBe(before.columns);
     expect(saves).toEqual([]);
 
-    layout.dragDivider('chat', 60, true);
+    drag.up();
 
     expect(saves).toEqual([{ chatPanelWidth: 340 }]);
     expect(bridge.setCompact).toHaveBeenCalledTimes(calls);
@@ -198,15 +214,29 @@ describe('the panel columns', () => {
     await setup({ chatVisible: true, soundboardPanelVisible: true, panelLayout: stacked });
     saves = [];
 
-    layout.dragSplit(0, 0.3, false);
-    layout.dragSplit(0, 0.6, false);
+    const drag = press((e) => layout.startSplitDrag(e, 0, 0.5, 100));
+    drag.move(0, -20);
+    drag.move(0, 10);
 
     expect(saves).toEqual([]);
     expect(layout.readPanelLayout().columns[0]).toMatchObject({ type: 'split', ratio: 0.6 });
 
-    layout.dragSplit(0, 0.6, true);
+    drag.up();
 
     expect(saves).toEqual([{ panelLayout: [{ ...stacked[0], ratio: 0.6 }] }]);
+  });
+
+  it('puts a cancelled split drag back and saves nothing', async () => {
+    await setup({ chatVisible: true, soundboardPanelVisible: true, panelLayout: stacked });
+    saves = [];
+
+    const drag = press((e) => layout.startSplitDrag(e, 0, 0.5, 100));
+    drag.move(0, 20);
+    expect(layout.readPanelLayout().columns[0]).toMatchObject({ ratio: 0.7 });
+    drag.cancel();
+
+    expect(layout.readPanelLayout().columns[0]).toMatchObject({ ratio: 0.5 });
+    expect(saves).toEqual([]);
   });
 
   it('switches tabs and pops a panel out in place', async () => {
@@ -276,10 +306,11 @@ describe('the sidebar', () => {
   it('keeps the full width a drag passed through when it ends in the rail', async () => {
     await setup({ sidebarWidthScale: 1.5 });
 
-    layout.dragSidebar({ mini: false, scale: 1 }, false);
-    layout.dragSidebar({ mini: true }, false);
+    const drag = press(layout.startSidebarDrag);
+    drag.move(-SIDEBAR_BASE_WIDTH * 0.5);
+    drag.move(-SIDEBAR_BASE_WIDTH * 1.5);
     expect(layout.readPanelLayout()).toMatchObject({ rail: true, sidebarWidth: SIDEBAR_MINI_WIDTH });
-    layout.dragSidebar({ mini: true }, true);
+    drag.up();
 
     expect(settings.readSetting('sidebarWidthScale')).toBe(1.5);
     layout.toggleSidebarRail();
@@ -291,11 +322,36 @@ describe('the sidebar', () => {
     const published = (): string => document.documentElement.style.getPropertyValue('--sidebar-width');
     expect(published()).toBe(`${SIDEBAR_BASE_WIDTH * 1.25}px`);
 
-    layout.dragSidebar({ mini: false, scale: 1.5 }, false);
+    const drag = press(layout.startSidebarDrag);
+    drag.move(SIDEBAR_BASE_WIDTH * 0.25);
     expect(published()).toBe(`${SIDEBAR_BASE_WIDTH * 1.5}px`);
 
-    layout.dragSidebar({ mini: true }, false);
+    drag.move(-SIDEBAR_BASE_WIDTH * 1.25);
     expect(published()).toBe('64px');
+    drag.cancel();
+  });
+
+  it('sends the dock its original width again when a sidebar drag is cancelled', async () => {
+    await setup({ compactMode: true, chatVisible: true });
+    const docked = lastDock();
+    saves = [];
+
+    const drag = press(layout.startSidebarDrag);
+    drag.move(SIDEBAR_BASE_WIDTH * 0.25);
+    expect(lastDock().width).not.toBe(docked.width);
+    drag.cancel();
+
+    expect(lastDock()).toEqual(docked);
+    expect(saves).toEqual([]);
+  });
+
+  it('saves nothing for a divider pressed and released without moving', async () => {
+    await setup({ chatVisible: true });
+    saves = [];
+
+    press((e) => layout.startDividerDrag(e, 'chat')).up();
+
+    expect(saves).toEqual([]);
   });
 });
 

@@ -1,9 +1,9 @@
-import { Fragment, useCallback, useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Columns2 } from 'lucide-react';
-import { PANEL_LABEL, clampSplitRatio } from '@chickadee/shared';
+import { PANEL_LABEL } from '@chickadee/shared';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import type { VisibleColumn } from '../lib/bentoLayout';
-import { dragSplit, frontPanel, hidePanel, popOutPanel, selectTab } from '../lib/panelLayout';
+import { frontPanel, hidePanel, popOutPanel, selectTab, startSplitDrag } from '../lib/panelLayout';
 import type { PanelId } from '../lib/sidePanels';
 import { contextMenuAnchor } from './ContextMenu';
 import { PanelContextMenu } from './PanelContextMenu';
@@ -26,37 +26,6 @@ export function BentoSlotView({
   const splitRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const twoColumnsFit = usePanelLayout((layout) => layout.twoColumnsFit);
   const [menu, setMenu] = useState<{ panel: PanelId; x: number; y: number } | null>(null);
-
-  const handleSplitDividerPointerDown = useCallback(
-    (colIndex: number, ratio: number, e: React.PointerEvent) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      e.stopPropagation();
-
-      const startY = e.clientY;
-      const startRatio = ratio;
-      const containerEl = splitRefs.current.get(colIndex);
-      const height = containerEl?.clientHeight || 400;
-      let last: number | null = null;
-
-      const onPointerMove = (ev: PointerEvent): void => {
-        last = clampSplitRatio(startRatio + (ev.clientY - startY) / height);
-        dragSplit(colIndex, last, false);
-      };
-
-      const onPointerUp = (): void => {
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        window.removeEventListener('pointercancel', onPointerUp);
-        if (last !== null) dragSplit(colIndex, last, true);
-      };
-
-      window.addEventListener('pointermove', onPointerMove);
-      window.addEventListener('pointerup', onPointerUp);
-      window.addEventListener('pointercancel', onPointerUp);
-    },
-    [],
-  );
 
   if (columns.length === 0) return null;
 
@@ -133,7 +102,10 @@ export function BentoSlotView({
                   role="separator"
                   aria-orientation="horizontal"
                   aria-label="Resize vertical split"
-                  onPointerDown={(e) => handleSplitDividerPointerDown(col.index, col.ratio, e)}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    startSplitDrag(e, col.index, col.ratio, splitRefs.current.get(col.index)?.clientHeight || 400);
+                  }}
                 />
                 <div className="bento-split__pane" style={{ flex: `${1 - col.ratio} 1 0%` }}>
                   {renderPanel(col.bottom, true)}

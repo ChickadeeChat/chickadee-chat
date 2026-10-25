@@ -24,17 +24,18 @@ async function mount(initial: Partial<PersistedSettings>) {
   vi.resetModules();
   const { joinRoom } = await import('../lib/currentRoom');
   const layout = await import('../lib/panelLayout');
+  const settings = await import('../lib/settings');
   const { SidePanel } = await import('./SidePanel');
   joinRoom('general');
   stop = layout.startPanelLayout();
   const view = render(<SidePanel panel="chat" className="chat-panel">content</SidePanel>);
-  return { layout, divider: view.getByRole('separator') };
+  return { layout, settings, view, divider: view.getByRole('separator') };
 }
 
 function drag(divider: HTMLElement, fromX: number, toX: number): void {
   act(() => {
     divider.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, screenX: fromX }));
-    divider.dispatchEvent(new MouseEvent('pointermove', { screenX: toX }));
+    divider.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, screenX: toX }));
   });
 }
 
@@ -46,6 +47,34 @@ it('grows a panel with a leftward drag of the divider on its left edge', async (
   drag(divider, 500, 460);
 
   expect(layout.readPanelLayout().frames.chat.width).toBe(320);
+});
+
+// A hotkey, a kick or a Space switch can hide the panel mid-drag; the release must still end the drag.
+it('saves a drag released after its panel unmounted, so later widths still show', async () => {
+  const { layout, settings, view, divider } = await mount({});
+
+  drag(divider, 500, 460);
+  view.unmount();
+  act(() => {
+    window.dispatchEvent(new MouseEvent('pointerup', { screenX: 460 }));
+  });
+  act(() => settings.writeSetting('chatPanelWidth', 300));
+
+  expect(layout.readPanelLayout().frames.chat.width).toBe(300);
+});
+
+it('puts the width back and saves nothing when the drag is cancelled', async () => {
+  const { layout, settings, divider } = await mount({});
+
+  drag(divider, 500, 460);
+  act(() => {
+    divider.dispatchEvent(new MouseEvent('pointercancel', { bubbles: true }));
+  });
+
+  expect(layout.readPanelLayout().frames.chat.width).toBe(280);
+  expect(window.chickadee!.saveSettings).not.toHaveBeenCalledWith(expect.objectContaining({ chatPanelWidth: expect.anything() }));
+  act(() => settings.writeSetting('chatPanelWidth', 300));
+  expect(layout.readPanelLayout().frames.chat.width).toBe(300);
 });
 
 it('keeps the left divider whichever column the panel sits in', async () => {

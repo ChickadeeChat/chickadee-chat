@@ -6,9 +6,8 @@ import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSetting } from '../hooks/useSetting';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { store } from '../lib/settings';
-import { useSidebarResize } from '../hooks/useSidebarResize';
 import { usePanelLayout } from '../hooks/usePanelLayout';
-import { dragSidebar, toggleSidebarRail } from '../lib/panelLayout';
+import { startSidebarDrag, toggleSidebarRail } from '../lib/panelLayout';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
 import { SpaceHome } from './sidebar/SpaceHome';
 import { openModal } from '../lib/modals';
@@ -71,7 +70,6 @@ export function Sidebar({
   // Our own entry in the room we are in.
   const self = useSelfUser();
   const [compact] = useSetting('compactMode');
-  const [sidebarSide] = useSetting('sidebarSide');
   const [roomsCollapsed, setRoomsCollapsed] = useSetting('roomsSectionCollapsed');
   const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
   // The live room, not the copy taken at right-click: the menu's switches flip while it stays open.
@@ -86,9 +84,6 @@ export function Sidebar({
   const mini = usePanelLayout((layout) => layout.rail);
   // The dock with a side panel draws the sidebar/panel splitter; the plain dock resizes by its window edge alone.
   const compactPanels = usePanelLayout((layout) => layout.compactPanels);
-
-  // No rail without a Space: the Space picker is the whole sidebar there.
-  const { navRef, handleResizeStart } = useSidebarResize(activeSpace != null, dragSidebar, sidebarSide === 'right' ? -1 : 1);
 
   const { draggingId, over, onPointerDown } = useRoomDrag(useMayReorderRooms() ? reorderRoom : undefined);
 
@@ -109,7 +104,7 @@ export function Sidebar({
   );
 
   return (
-    <nav className={`sidebar${mini ? ' sidebar--mini' : ''}`} ref={navRef}>
+    <nav className={`sidebar${mini ? ' sidebar--mini' : ''}`}>
       <div className="sidebar__card bento-tile">
         {activeSpace ? (
           <SpaceSwitcher
@@ -206,7 +201,7 @@ export function Sidebar({
       {(!compact || compactPanels) && (
         <div
           className="resize-handle sidebar__resize-handle"
-          onPointerDown={handleResizeStart}
+          onPointerDown={startSidebarDrag}
           onDoubleClick={activeSpace ? toggleSidebarRail : undefined}
           title={activeSpace ? 'Drag to resize, double-click to toggle the mini sidebar' : 'Drag to resize sidebar'}
           role="separator"
