@@ -270,7 +270,6 @@ export interface SendChannels {
     compact: boolean,
     dock?: { width: number; min: number; max: number; panelCount: number },
   ) => void;
-  'chickadee:window-set-width': (widthPx: number) => void;
   'chickadee:window-set-overlay-expand': (widthPx: number) => void;
   'chickadee:window-reset-position': () => void;
 }

@@ -4,9 +4,7 @@ import {
   PANEL_MAX_WIDTH,
   clampSplitRatio,
   dockSidebarScale,
-  plainDockWidth,
   sidebarCapFor,
-  sidebarWidthFor,
   type PersistedSettings,
 } from '@chickadee/shared';
 import { applyDropAction, panelState, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
@@ -405,10 +403,6 @@ export function startSidebarDrag(e: React.PointerEvent<HTMLElement>): void {
   const sign = readSetting('sidebarSide') === 'right' ? -1 : 1;
   runDrag(e, (dx) => {
     const next = resolveSidebarDrag(start + sign * dx, cap, allowMini);
-    // The plain dock's window is the sidebar plus .app-body's padding, so it follows the drag.
-    if (!next.mini && layout.dock && !layout.compactPanels) {
-      window.chickadee?.windowControls?.setWindowWidth?.(windowPx(plainDockWidth(sidebarWidthFor(next.scale, false))));
-    }
     return next.mini ? { sidebarMini: true } : { sidebarMini: false, sidebarWidthScale: next.scale };
   });
 }

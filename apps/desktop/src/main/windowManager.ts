@@ -42,8 +42,8 @@ let wasMaximized = false;
 // layout and detached video stay put and the exact dock width is restored.
 let overlayExpanded = false;
 let savedCompactWidth: number | null = null;
-// Guards the setWindowWidth -> 'resize' -> push -> setWindowWidth feedback loop:
-// an echo of a width we just sent is dropped instead of bouncing back.
+// Guards the apply -> 'resize' -> push -> apply feedback loop: an echo of a
+// width we just applied is dropped instead of bouncing back.
 let lastPushedCompactWidth: number | null = null;
 // Compared on every setCompact so a divider drag while docked re-applies (the
 // dock follows its contents), which a mode-flag comparison alone would miss.
@@ -213,15 +213,6 @@ export function registerWindowControls(): void {
       }
     },
   );
-  // Live width-only resize while docked (in-app sidebar drag handle + slider).
-  handleSend('chickadee:window-set-width', (e, widthPx) => {
-    const win = BrowserWindow.fromWebContents(e.sender);
-    if (!win || !isCompact || overlayExpanded) return;
-    const bounds = win.getBounds();
-    const width = clampDockWidth(widthPx);
-    lastPushedCompactWidth = width; // renderer-driven; don't echo it back
-    setWidthAnchored(win, bounds, width, bounds.height);
-  });
   // compactMode never flips, so only the window size changes, no room-view
   // flash, no video re-decode, no persisted exit.
   // The px is the OPEN overlay's own requirement, not one flat number: the

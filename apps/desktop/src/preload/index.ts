@@ -269,7 +269,6 @@ const api = {
      *  the dock only the OUTERMOST panel is elastic, so the range depends on the
      *  others' actual widths, not on a static per-count budget. */
     setCompact: sender('chickadee:window-set-compact'),
-    setWindowWidth: sender('chickadee:window-set-width'),
     /** Temporarily widen the docked window to host a modal, then restore. The px
      *  is what THAT overlay needs (0 to restore). Stays in compact mode; no-op
      *  when not compact. */

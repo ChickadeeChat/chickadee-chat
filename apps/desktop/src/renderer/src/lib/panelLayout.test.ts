@@ -14,7 +14,7 @@ const SIDE_BY_SIDE: PanelColumn[] = [
 ];
 const SPACE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [{ id: 'general', label: 'General', icon: 'hash' }] };
 
-type Bridge = Record<'setCompact' | 'setWindowWidth' | 'setOverlayExpand' | 'resetPosition', ReturnType<typeof vi.fn>> & {
+type Bridge = Record<'setCompact' | 'setOverlayExpand' | 'resetPosition', ReturnType<typeof vi.fn>> & {
   /** The docked window's OS edge was dragged to `px`. */
   push: (px: number) => void;
 };
@@ -31,7 +31,6 @@ async function setup(initial: Partial<PersistedSettings> = {}): Promise<void> {
   saves = [];
   bridge = {
     setCompact: vi.fn(),
-    setWindowWidth: vi.fn(),
     setOverlayExpand: vi.fn(),
     resetPosition: vi.fn(),
     push: (px) => onWidth?.(px),
@@ -41,7 +40,6 @@ async function setup(initial: Partial<PersistedSettings> = {}): Promise<void> {
     saveSettings: (partial: Partial<PersistedSettings>) => void saves.push(partial),
     windowControls: {
       setCompact: bridge.setCompact,
-      setWindowWidth: bridge.setWindowWidth,
       setOverlayExpand: bridge.setOverlayExpand,
       resetPosition: bridge.resetPosition,
       onCompactWidthChanged: (listener: (px: number) => void) => {
@@ -137,6 +135,7 @@ describe('the dock', () => {
     }
   });
 
+  // The plain dock draws no sidebar handle; a drag reaches it only when its last panel closes mid-drag.
   it('follows a sidebar drag in the plain dock live, saves on release, and takes an edge drag as the sidebar', async () => {
     await setup({ compactMode: true, uiScale: 1.2 });
     saves = [];
@@ -144,7 +143,7 @@ describe('the dock', () => {
     const drag = press(layout.startSidebarDrag);
     drag.move(SIDEBAR_BASE_WIDTH * 0.5);
 
-    expect(bridge.setWindowWidth).toHaveBeenLastCalledWith(Math.round((SIDEBAR_BASE_WIDTH * 1.5 + 16) * 1.2));
+    expect(lastDock().width).toBe(Math.round((SIDEBAR_BASE_WIDTH * 1.5 + 16) * 1.2));
     expect(saves).toEqual([]);
 
     drag.up();
