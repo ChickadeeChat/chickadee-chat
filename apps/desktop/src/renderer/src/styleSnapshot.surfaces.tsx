@@ -303,7 +303,7 @@ describe('style snapshot surfaces', () => {
     const messages: ChatMessage[] = [
       { id: 'm1', userId: 'u-ada', senderName: 'Ada', text: 'anyone up for a match?', at: AT, self: false },
       { id: 'm2', userId: 'u-self', senderName: 'Alex', text: 'give me five minutes', at: AT + 60_000, self: true, replyTo: 'm1' },
-      { id: 'm3', userId: 'u-bob', senderName: 'Bob', text: 'check https://example.com/map and @Alex', at: AT + 120_000, self: false, mentioned: true },
+      { id: 'm3', userId: 'u-bob', senderName: 'Bob', text: 'check https://example.com/map and @Alex', at: AT + 120_000, self: false },
       { id: 'm4', userId: 'u-ada', senderName: 'Ada', text: 'ok', at: AT + 180_000, self: false },
     ] as ChatMessage[];
     const identities = new Map<string, ChatIdentity>([

@@ -140,8 +140,7 @@ export function useWhispers({
         }
         cipher.receiveWhisper(msg, (body) => {
           if (msg.edit) {
-            const names = readPresence().spacePresence.map((p) => p.peer.displayName).filter(Boolean);
-            reviseLog(whisperLogKey(key), msg.mid, msg.userId, body, latest.current.displayName, names);
+            reviseLog(whisperLogKey(key), msg.mid, msg.userId, body);
             return;
           }
           land(whisperLogKey(key), arrivalOf(logOf(), msg, body, sceneOf()));

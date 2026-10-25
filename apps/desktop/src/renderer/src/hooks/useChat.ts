@@ -275,10 +275,9 @@ export function useChat({
         for (const [entries, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
           if (!entries) continue;
           receiveReplay(entries, space ? 'space' : 'room', (bodies, verified) => {
-            const names = peersOf(space).map((p) => p.displayName).filter(Boolean);
             const replayed = entries.flatMap((r, i): ChatMessage[] => {
               const body = bodies[i];
-              return body ? [replayOf(r, body, userIdRef.current, nameRef.current, names, now, verified)] : [];
+              return body ? [replayOf(r, body, userIdRef.current, now, verified)] : [];
             });
             const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
             if (key) merge(key, replayed);
@@ -338,8 +337,7 @@ export function useChat({
           taskbarPingsOnly: readSetting('taskbarBadge') === 'pings',
         };
         if (msg.edit) {
-          const names = scene.peers.map((p) => p.displayName).filter(Boolean);
-          reviseLog(key, msg.mid, msg.userId, body, scene.selfName, names);
+          reviseLog(key, msg.mid, msg.userId, body);
           return;
         }
         land(key, arrivalOf({ kind: space ? 'space' : 'room' }, msg, body, scene));

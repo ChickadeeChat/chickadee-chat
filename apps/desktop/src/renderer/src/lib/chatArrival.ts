@@ -79,7 +79,7 @@ export function arrivalOf(
     scene.peers.map((p) => p.displayName).filter(Boolean),
   );
   return {
-    message: { ...base, mentioned },
+    message: base,
     // In a call a Space message must not talk over it, unless it names you or the user asked for every one.
     cue: space && scene.inRoom && !mentioned && !scene.spaceCueInCall ? null : mentioned ? 'chat-mention' : 'chat',
     // A mention counts even with its channel on screen; everything else only while it is hidden.
@@ -122,8 +122,6 @@ export function replayOf(
   r: ChatReplay,
   body: ChatBody,
   selfUserId: string,
-  selfName: string,
-  names: readonly string[],
   now: number,
   verified = false,
 ): ChatMessage {
@@ -139,7 +137,6 @@ export function replayOf(
     ...(body.image ? { image: body.image } : {}),
     ...(body.rev ? { rev: body.rev } : {}),
     ...(body.deleted ? { deleted: true as const } : {}),
-    ...(!self && mentionsSelf(body.text, selfName, names) ? { mentioned: true } : {}),
     ...('roll' in r ? { roll: { ...r.roll, ...(verified ? { verified: true as const } : {}) } } : {}),
   };
 }

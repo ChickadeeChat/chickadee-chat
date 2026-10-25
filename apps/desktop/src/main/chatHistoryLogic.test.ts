@@ -46,7 +46,7 @@ describe('chatLogKey', () => {
 
 describe('normalizeStoredMessage', () => {
   it('accepts a well-formed message and preserves optional fields', () => {
-    const m = msg('x', { replyTo: 'y', mentioned: true, self: true });
+    const m = msg('x', { replyTo: 'y', self: true });
     expect(normalizeStoredMessage(m)).toEqual(m);
   });
 
@@ -65,7 +65,6 @@ describe('normalizeStoredMessage', () => {
     const out = normalizeStoredMessage({ id: 'a', userId: 'u', text: 't', at: 1 })!;
     expect(out.senderName).toBe('');
     expect(out.self).toBe(false);
-    expect(out.mentioned).toBeUndefined();
     expect(out.replyTo).toBeUndefined();
   });
 

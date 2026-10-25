@@ -67,26 +67,24 @@ describe('mergeChatMessages', () => {
 
 describe('reviseMessage', () => {
   const IMG = { hash: 'a'.repeat(64), mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 } as const;
-  const held = msg('m1', 5, { text: 'old', replyTo: 'r0', image: IMG, mentioned: true });
+  const held = msg('m1', 5, { text: 'old', replyTo: 'r0', image: IMG });
   const edit = (text: string, rev: number): ChatBody => ({ text, rev });
 
   it('ignores another user, a lower or equal rev, a deleted held message and a body without rev', () => {
-    expect(reviseMessage(held, 'u-eve', edit('x', 1), 'Me', [])).toBeNull();
-    expect(reviseMessage({ ...held, rev: 2 }, 'u-ada', edit('x', 2), 'Me', [])).toBeNull();
-    expect(reviseMessage({ ...held, rev: 2 }, 'u-ada', edit('x', 1), 'Me', [])).toBeNull();
-    expect(reviseMessage({ ...held, deleted: true, rev: 1 }, 'u-ada', edit('x', 2), 'Me', [])).toBeNull();
-    expect(reviseMessage(held, 'u-ada', { text: 'x' }, 'Me', [])).toBeNull();
+    expect(reviseMessage(held, 'u-eve', edit('x', 1))).toBeNull();
+    expect(reviseMessage({ ...held, rev: 2 }, 'u-ada', edit('x', 2))).toBeNull();
+    expect(reviseMessage({ ...held, rev: 2 }, 'u-ada', edit('x', 1))).toBeNull();
+    expect(reviseMessage({ ...held, deleted: true, rev: 1 }, 'u-ada', edit('x', 2))).toBeNull();
+    expect(reviseMessage(held, 'u-ada', { text: 'x' })).toBeNull();
   });
 
-  it('takes only the text of an edit, keeping reply, image and time, and recomputes the mention', () => {
-    const plain = reviseMessage(held, 'u-ada', edit('hello', 1), 'Me', ['Me'])!;
+  it('takes only the text of an edit, keeping reply, image and time', () => {
+    const plain = reviseMessage(held, 'u-ada', edit('hello', 1))!;
     expect(plain).toMatchObject({ text: 'hello', rev: 1, replyTo: 'r0', image: IMG, at: 5 });
-    expect(plain.mentioned).toBeUndefined();
-    expect(reviseMessage(held, 'u-ada', edit('hi @Me', 1), 'Me', ['Me'])).toMatchObject({ text: 'hi @Me', mentioned: true });
   });
 
-  it('turns a delete into a tombstone with no reply, image or mention', () => {
-    const gone = reviseMessage(held, 'u-ada', { text: '', rev: 1, deleted: true }, 'Me', [])!;
+  it('turns a delete into a tombstone with no reply or image', () => {
+    const gone = reviseMessage(held, 'u-ada', { text: '', rev: 1, deleted: true })!;
     expect(gone).toEqual({ id: 'm1', userId: 'u-ada', senderName: 'Ada', text: '', at: 5, self: false, rev: 1, deleted: true });
   });
 });
@@ -95,8 +93,8 @@ describe('a roll', () => {
   const roll = msg('r1', 5, { text: '🎲 rolled 1d6: 4', roll: { spec: { count: 1, sides: 6, modifier: 0 }, values: [4] } });
 
   it('cannot be revised or deleted', () => {
-    expect(reviseMessage(roll, 'u-ada', { text: 'x', rev: 1 }, 'Me', [])).toBeNull();
-    expect(reviseMessage(roll, 'u-ada', { text: '', rev: 1, deleted: true }, 'Me', [])).toBeNull();
+    expect(reviseMessage(roll, 'u-ada', { text: 'x', rev: 1 })).toBeNull();
+    expect(reviseMessage(roll, 'u-ada', { text: '', rev: 1, deleted: true })).toBeNull();
   });
 
   it('wins a merge in either order, over an edit or a tombstone of the same id', () => {

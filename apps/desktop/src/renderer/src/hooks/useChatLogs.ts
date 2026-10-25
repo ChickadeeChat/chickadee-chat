@@ -15,7 +15,6 @@ export const toStored = (m: ChatMessage): StoredChatMessage => ({
   at: m.at,
   self: m.self,
   ...(m.replyTo ? { replyTo: m.replyTo } : {}),
-  ...(m.mentioned ? { mentioned: true } : {}),
   ...(m.image ? { image: m.image } : {}),
   ...(m.thread ? { thread: m.thread } : {}),
   ...(m.shownIn ? { shownIn: m.shownIn } : {}),
@@ -112,8 +111,8 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   );
 
   const revise = useCallback(
-    (key: string, id: string, userId: string, body: ChatBody, selfName = '', names: readonly string[] = []): void => {
-      setLogs((all) => reviseLog(all, key, id, userId, body, Date.now(), selfName, names));
+    (key: string, id: string, userId: string, body: ChatBody): void => {
+      setLogs((all) => reviseLog(all, key, id, userId, body, Date.now()));
       mark(key);
     },
     [mark],

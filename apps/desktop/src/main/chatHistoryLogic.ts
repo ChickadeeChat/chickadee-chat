@@ -57,7 +57,6 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
     at: v.at,
     self: v.self === true,
     ...(typeof v.replyTo === 'string' && v.replyTo ? { replyTo: v.replyTo } : {}),
-    ...(v.mentioned === true ? { mentioned: true } : {}),
     ...(image ? { image } : {}),
     ...(typeof v.thread === 'string' && v.thread ? { thread: v.thread } : {}),
     ...(typeof v.shownIn === 'string' && v.shownIn ? { shownIn: v.shownIn } : {}),

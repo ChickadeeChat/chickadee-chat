@@ -1,6 +1,5 @@
 import { MAX_CHAT_REV, WHISPER_LOG_PREFIX, type ChatBody } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from './chatTypes';
-import { mentionsSelf } from './chatText';
 
 export interface ChatLog {
   messages: ChatMessage[];
@@ -13,7 +12,7 @@ export const EMPTY_LOG: ChatLog = { messages: [], unread: [] };
 export const isWhisperKey = (key: string): boolean => key.startsWith(WHISPER_LOG_PREFIX);
 
 const tombstone = (held: ChatMessage, rev: number): ChatMessage => {
-  const { replyTo: _r, image: _i, mentioned: _m, ...rest } = held;
+  const { replyTo: _r, image: _i, ...rest } = held;
   return { ...rest, text: '', rev, deleted: true };
 };
 
@@ -35,18 +34,11 @@ export function reviseBody(held: ChatMessage, text: string | null): ChatBody | n
  * author (the server-stamped `userId`) may revise it, only upward, and never a
  * deleted one or a roll. An edit takes the text alone; the rest stays as first seen.
  */
-export function reviseMessage(
-  held: ChatMessage,
-  userId: string,
-  body: ChatBody,
-  selfName: string,
-  names: readonly string[],
-): ChatMessage | null {
+export function reviseMessage(held: ChatMessage, userId: string, body: ChatBody): ChatMessage | null {
   const rev = body.rev ?? 0;
   if (held.roll || held.userId !== userId || held.deleted || rev <= (held.rev ?? 0)) return null;
   if (body.deleted) return tombstone(held, rev);
-  const { mentioned: _m, ...rest } = held;
-  return { ...rest, text: body.text, rev, ...(!held.self && mentionsSelf(body.text, selfName, names) ? { mentioned: true } : {}) };
+  return { ...held, text: body.text, rev };
 }
 
 /** `first` with the content of `later`, the copy holding the higher revision; `at` and the rest stay first's. */
@@ -57,8 +49,7 @@ function withContent(first: ChatMessage, later: ChatMessage): ChatMessage {
   if (first.userId !== later.userId) return first.deleted ? later : first;
   if (first.deleted || (later.rev ?? 0) <= (first.rev ?? 0)) return first;
   if (later.deleted) return tombstone(first, later.rev!);
-  const { mentioned: _m, ...rest } = first;
-  return { ...rest, text: later.text, rev: later.rev, ...(later.mentioned ? { mentioned: true } : {}) };
+  return { ...first, text: later.text, rev: later.rev };
 }
 
 /**
@@ -101,16 +92,7 @@ export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[]): 
 }
 
 /** A delete of an unknown id leaves a tombstone, so a saved log still loading cannot bring the line back; an edit of one is dropped. */
-export function reviseLog(
-  all: LogRecord,
-  key: string,
-  id: string,
-  userId: string,
-  body: ChatBody,
-  now: number,
-  selfName = '',
-  names: readonly string[] = [],
-): LogRecord {
+export function reviseLog(all: LogRecord, key: string, id: string, userId: string, body: ChatBody, now: number): LogRecord {
   const log = all[key] ?? EMPTY_LOG;
   const held = log.messages.find((m) => m.id === id);
   if (!held) {
@@ -118,7 +100,7 @@ export function reviseLog(
     const gone: ChatMessage = { id, userId, senderName: '', text: '', at: now, self: false, rev: body.rev!, deleted: true };
     return { ...all, [key]: merged(log, [gone]) };
   }
-  const next = reviseMessage(held, userId, body, selfName, names);
+  const next = reviseMessage(held, userId, body);
   if (!next) return all;
   return { ...all, [key]: { messages: log.messages.map((m) => (m === held ? next : m)), unread: next.deleted ? without(log.unread, id) : log.unread } };
 }

@@ -35,7 +35,6 @@ describe('arrivalOf: a line', () => {
                 { text },
                 scene({ inRoom, focused, channel: onScreen ? kind : kind === 'space' ? 'room' : 'space' }),
               );
-              expect(a.message.mentioned).toBe(mention);
               expect(a.cue).toBe(kind === 'space' && inRoom && !mention ? null : mention ? 'chat-mention' : 'chat');
               expect(a.countUnread).toBe(mention || !onScreen);
               expect(a.taskbar).toBe(!focused);
@@ -78,7 +77,6 @@ describe('arrivalOf: a line', () => {
       at: 5000,
       self: false,
       voicePreference: 'voice-x',
-      mentioned: false,
     });
     expect(arrivalOf({ kind: 'room' }, wire, { text: 'hi', replyTo: 'm0', image }, scene()).message).toMatchObject({ replyTo: 'm0', image });
   });
@@ -123,7 +121,6 @@ describe('arrivalOf: a whisper', () => {
   it('previews in its log and belongs to its thread, with no mention', () => {
     const { message } = arrivalOf(whisper(), wire, { text: 'hi @Me' }, scene());
     expect(message).toMatchObject({ thread: 't1', shownIn: 'room-1' });
-    expect(message).not.toHaveProperty('mentioned');
     expect(arrivalOf(whisper({ previewKey: null }), wire, { text: 'hi' }, scene()).message).not.toHaveProperty('shownIn');
   });
 
@@ -138,7 +135,7 @@ describe('replayOf', () => {
   const replay: ChatReplay = { userId: 'u-ada', mid: 'm1', name: 'Ada', box: 'sealed', ago: 4000 };
 
   it('stamps the arrival time from its age and omits absent optionals', () => {
-    expect(replayOf(replay, { text: 'hi' }, 'u-me', 'Me', [], 10_000)).toEqual({
+    expect(replayOf(replay, { text: 'hi' }, 'u-me', 10_000)).toEqual({
       id: 'm1',
       userId: 'u-ada',
       senderName: 'Ada',
@@ -149,13 +146,8 @@ describe('replayOf', () => {
   });
 
   it('carries a reply target and an image, and flags our own', () => {
-    const m = replayOf({ ...replay, userId: 'u-me' }, { text: 'hi', replyTo: 'm0', image }, 'u-me', 'Me', [], 10_000);
+    const m = replayOf({ ...replay, userId: 'u-me' }, { text: 'hi', replyTo: 'm0', image }, 'u-me', 10_000);
     expect(m).toMatchObject({ self: true, replyTo: 'm0', image });
-  });
-
-  it('flags a mention of us, but never on our own line', () => {
-    expect(replayOf(replay, { text: 'yo @Me' }, 'u-me', 'Me', ['Me'], 10_000).mentioned).toBe(true);
-    expect(replayOf({ ...replay, userId: 'u-me' }, { text: 'yo @Me' }, 'u-me', 'Me', ['Me'], 10_000)).not.toHaveProperty('mentioned');
   });
 });
 
@@ -190,8 +182,8 @@ describe('rollArrival', () => {
 
   it('replayOf attaches a replayed roll, verified or not', () => {
     const entry: ChatReplay = { userId: 'u-ada', mid: 'm1', name: 'Ada', ago: 1000, roll };
-    expect(replayOf(entry, { text }, 'u-me', 'Me', [], 5000, true).roll).toEqual({ ...roll, verified: true });
-    expect(replayOf(entry, { text }, 'u-me', 'Me', [], 5000).roll).toEqual(roll);
+    expect(replayOf(entry, { text }, 'u-me', 5000, true).roll).toEqual({ ...roll, verified: true });
+    expect(replayOf(entry, { text }, 'u-me', 5000).roll).toEqual(roll);
   });
 });
 

@@ -41,8 +41,6 @@ export interface ChatMessage {
   /** Ours. A live line never arrives as ours (a join evicts any other session of our userId); our rolls and replayed lines do, so they set it from userId. */
   self: boolean;
   replyTo?: string;
-  /** The local user was @-mentioned. Derived from the text locally, never from the wire. */
-  mentioned?: boolean;
   /** Sender's synced TTS voice-category id (for reading the message aloud); '' = system default. */
   voicePreference?: string;
   /**

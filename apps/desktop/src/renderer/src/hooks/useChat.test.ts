@@ -197,7 +197,6 @@ describe('chat: arrivals', () => {
         senderName: 'Ada',
         text: 'hi',
         self: false,
-        mentioned: false,
         voicePreference: 'female',
       }),
     ]);
@@ -206,9 +205,8 @@ describe('chat: arrivals', () => {
   });
 
   it('flags an @-mention of us and plays the mention cue instead', async () => {
-    const { result } = mount();
+    mount();
     await arrive({ text: 'look @Me' });
-    expect(result.current.room.messages[0].mentioned).toBe(true);
     expect(playCue.mock.calls).toEqual([['chat-mention']]);
   });
 
@@ -604,7 +602,7 @@ describe('chat: the Space channel', () => {
       recentSpaceChat: [await replay('s1', { text: 'ping @Me' })],
       recentRoomChat: [await roomReplay('r1'), await roomReplay('r2', { userId: ME, name: 'Me', image: IMAGE })],
     });
-    expect(result.current.space.messages).toEqual([expect.objectContaining({ id: 's1', senderName: 'Ada', self: false, mentioned: true })]);
+    expect(result.current.space.messages).toEqual([expect.objectContaining({ id: 's1', senderName: 'Ada', self: false })]);
     expect(result.current.room.messages.map((m) => [m.id, m.self])).toEqual([['r1', false], ['r2', true]]);
     expect(result.current.unread).toBe(0);
     expect(playCue).not.toHaveBeenCalled();
