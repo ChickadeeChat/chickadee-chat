@@ -13,7 +13,8 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import esbuild from 'esbuild';
+// rolldown arrives with vite 8, which no longer brings esbuild.
+import { build } from 'rolldown';
 // In a plain Node process the electron package exports the path to its binary,
 // which avoids spawning the .cmd shim through a shell.
 import electronBinary from 'electron';
@@ -21,13 +22,10 @@ import electronBinary from 'electron';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const quick = process.argv.includes('--quick');
 
-await esbuild.build({
-  entryPoints: [path.join(here, 'probe.ts')],
-  outfile: path.join(here, 'probe-bundle.js'),
-  bundle: true,
-  format: 'iife',
-  target: 'chrome120',
-  logLevel: 'warning',
+await build({
+  input: path.join(here, 'probe.ts'),
+  output: { file: path.join(here, 'probe-bundle.js'), format: 'iife' },
+  logLevel: 'warn',
 });
 
 // ELECTRON_RUN_AS_NODE is set in some agent shells; with it, `require('electron')`
