@@ -281,12 +281,13 @@ export type ClientMessage =
   // ChatReplay), and each client persists its own log. `mid` is chosen by the
   // sender because it is inside the box's AAD. A reaction is a floating particle
   // rather than a log entry, stays plaintext (the server reads `reaction` for the
-  // room switch) and is always room-scoped. `scope` absent is room chat.
+  // room switch) and is always room-scoped. `scope` absent is room chat. `edit`
+  // re-sends an earlier line's `mid` with a newer revision (ChatBody.rev).
   | { type: 'chat'; reaction: true; text: string }
-  | { type: 'chat'; mid: string; box: string; scope?: 'space' }
+  | { type: 'chat'; mid: string; box: string; scope?: 'space'; edit?: true }
   // `to` names userIds anywhere in the Space; the server delivers to those members alone and buffers nothing.
   // `box` is the body sealed under a one-off key, and `keys` wraps that key for each recipient SESSION (session id -> wrapped key).
-  | { type: 'whisper'; to: string[]; mid: string; box: string; keys: Record<string, string> }
+  | { type: 'whisper'; to: string[]; mid: string; box: string; keys: Record<string, string>; edit?: true }
   | { type: 'ping' };
 
 export type ServerMessage =
@@ -399,9 +400,9 @@ export type ServerMessage =
   // has none of its own, so the server mints one. A room line names its room (the slug), so a
   // receiver that has moved on drops it instead of opening it under the room it is in now.
   | { type: 'chat'; from: PeerId; userId: string; reaction: true; text: string; mid: string }
-  | { type: 'chat'; from: PeerId; userId: string; mid: string; box: string; scope?: 'space'; room?: string }
+  | { type: 'chat'; from: PeerId; userId: string; mid: string; box: string; scope?: 'space'; room?: string; edit?: true }
   // `userId` and `mid` as on chat. `to` is every named recipient, so a receiver's thread is the sender plus `to`.
-  | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; box: string; keys: Record<string, string> }
+  | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; box: string; keys: Record<string, string>; edit?: true }
   | { type: 'pong' };
 
 /**
@@ -425,6 +426,10 @@ export interface ChatBody {
   text: string;
   replyTo?: string;
   image?: ChatImageMeta;
+  /** The sender's edit count; a receiver applies only a higher one than it holds. */
+  rev?: number;
+  /** Deleted by its sender: text empty, no reply or image, and no revision follows. */
+  deleted?: true;
 }
 
 export type SignalMessage = ClientMessage | ServerMessage;

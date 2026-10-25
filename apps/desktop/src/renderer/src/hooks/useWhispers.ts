@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, PersistedSettings } from '@chickadee/shared';
 import { arrivalOf, ownMessage, type Arrival, type Scene } from '../lib/chatArrival';
-import type { ChatChannel } from '../lib/chatTypes';
+import type { ChatChannel, ChatMessage } from '../lib/chatTypes';
+import { reviseBody } from '../lib/chatMerge';
 import { isPanelShown } from '../lib/panelLayout';
 import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';
@@ -28,6 +29,8 @@ export interface Whispers {
   to: string[];
   setTo: (to: string[]) => void;
   send: (members: readonly string[], text: string, replyTo?: string, image?: ChatImageMeta) => void;
+  /** Edits one of our own whispers for the thread; null text deletes it for everyone. */
+  revise: (msg: ChatMessage, text: string | null) => void;
   /** Deletes the thread's log and its prefs on this device only. */
   deleteThread: (key: string) => void;
   /** Hides the thread from the list, log kept, until its next message or until it is opened. */
@@ -81,7 +84,7 @@ export function useWhispers({
   land,
 }: UseWhispersArgs): Whispers {
   const { subscribe, send } = signaling;
-  const { append, markRead, drop } = store;
+  const { append, markRead, drop, revise: reviseLog } = store;
   const [openThread, setOpenThreadState] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ thread: string; id: string } | null>(null);
   const [lastReceived, setLastReceived] = useState<string | null>(null);
@@ -112,6 +115,11 @@ export function useWhispers({
         const spaceId = now.spaceId;
         cipher.receiveWhisper(msg, (body) => {
           const now = latest.current;
+          if (msg.edit) {
+            const names = readPresence().spacePresence.map((p) => p.peer.displayName).filter(Boolean);
+            reviseLog(whisperLogKey(key), msg.mid, msg.userId, body, now.displayName, names);
+            return;
+          }
           const scene: Scene = {
             now: Date.now(),
             selfName: now.displayName,
@@ -126,7 +134,7 @@ export function useWhispers({
           setLastReceived(key);
         });
       }),
-    [subscribe, land],
+    [subscribe, land, reviseLog],
   );
 
   const sendWhisper = useCallback(
@@ -151,6 +159,17 @@ export function useWhispers({
       );
     },
     [send, append],
+  );
+
+  const revise = useCallback(
+    (msg: ChatMessage, text: string | null): void => {
+      const body = reviseBody(msg, text);
+      if (!body || !msg.thread) return;
+      const to = threadMembers(msg.thread);
+      const sent = cipher.sendWhisper(to, msg.id, body, (sealed) => send({ type: 'whisper', to, mid: msg.id, ...sealed, edit: true }));
+      if (sent) reviseLog(whisperLogKey(msg.thread), msg.id, latest.current.userId, body);
+    },
+    [send, reviseLog],
   );
 
   const clearReveal = useCallback((): void => setReveal(null), []);
@@ -200,6 +219,7 @@ export function useWhispers({
     to,
     setTo,
     send: sendWhisper,
+    revise,
     deleteThread,
     closeThread,
     markOpenSeen,

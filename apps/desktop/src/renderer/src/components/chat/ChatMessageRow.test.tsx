@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { ChatIdentity, ChatMessage } from '../../lib/chatTypes';
 import { ChatMessageRow, type ChatRowProps } from './ChatMessageRow';
@@ -21,6 +21,8 @@ const baseProps: ChatRowProps = {
     copy: vi.fn(),
     reply: vi.fn(),
     delete: vi.fn(),
+    edit: vi.fn(),
+    remove: vi.fn(),
     jumpToReply: vi.fn(),
     openMenu: vi.fn(),
     loadImage: vi.fn(),
@@ -188,5 +190,53 @@ describe('ChatMessageRow /me lines', () => {
     const text = container.querySelector('.chat-msg__text');
     expect(text?.textContent).toBe('waves');
     expect(text?.classList.contains('chat-msg__text--me')).toBe(true);
+  });
+});
+
+describe('ChatMessageRow edit and delete', () => {
+  const own = { ...msg, self: true };
+  const actions = { ...baseProps.actions, edit: vi.fn(), remove: vi.fn(), delete: vi.fn() };
+  const row = (props: Partial<ChatRowProps>) => render(<ChatMessageRow {...baseProps} actions={actions} {...props} />).container;
+  const btn = (c: HTMLElement, label: string) => c.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('marks an edited message', () => {
+    expect(row({ msg: { ...msg, rev: 1 } }).querySelector('.chat-msg__edited')?.textContent).toBe('(edited)');
+    cleanup();
+    expect(row({}).querySelector('.chat-msg__edited')).toBeNull();
+  });
+
+  it('offers Edit and an arm-then-confirm Delete on our own message when it can be revised', () => {
+    vi.useFakeTimers();
+    const c = row({ msg: own, canRevise: true });
+    fireEvent.click(btn(c, 'Edit message')!);
+    expect(actions.edit).toHaveBeenCalledWith(own);
+    fireEvent.click(btn(c, 'Delete message')!);
+    expect(actions.remove).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(400);
+    fireEvent.click(c.querySelector<HTMLButtonElement>('[data-armed]')!);
+    expect(actions.remove).toHaveBeenCalledWith(own);
+    vi.useRealTimers();
+  });
+
+  it('deletes at once on Shift+click', () => {
+    const c = row({ msg: own, canRevise: true });
+    fireEvent.click(btn(c, 'Delete message')!, { shiftKey: true });
+    expect(actions.remove).toHaveBeenCalledWith(own);
+  });
+
+  it('keeps Delete for me, and no Edit, without canRevise or on a message that is not ours', () => {
+    const c = row({ msg: own });
+    expect(btn(c, 'Edit message')).toBeNull();
+    expect(btn(c, 'Delete message')).toBeNull();
+    fireEvent.click(btn(c, 'Delete for me')!);
+    expect(actions.delete).toHaveBeenCalledWith(own);
+    cleanup();
+    const other = row({ canRevise: true });
+    expect(btn(other, 'Edit message')).toBeNull();
+    expect(btn(other, 'Delete message')).toBeNull();
   });
 });

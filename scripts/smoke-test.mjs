@@ -1893,11 +1893,22 @@ check('a late joiner is replayed the Space chat', wChatLate.recentSpaceChat?.map
 check('a replayed line is its box byte-for-byte', wChatLate.recentSpaceChat[0].box === BOX &&
   wChatLate.recentSpaceChat[0].text === undefined && wChatLate.recentRoomChat[0].box === BOX);
 check('a late joiner is replayed its room chat, without reactions', wChatLate.recentRoomChat?.map((l) => l.mid).join() === 'ci:1');
+// An edit re-sends a line's mid: the buffer swaps its box in place, and one naming another user's line is dropped.
+const EDITED = 'E'.repeat(BOX.length);
+chatIn.ws.send(JSON.stringify({ type: 'chat', box: EDITED, mid: 'ci:1', edit: true }));
+chatLate.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'ci:1', edit: true }));
+chatLobby.ws.send(JSON.stringify({ type: 'chat', box: EDITED, mid: 'cl:1', scope: 'space', edit: true }));
+await wait(200);
+const edits = (cl) => cl.events.filter((ev) => ev.type === 'chat' && ev.edit === true);
+check('an edit is relayed flagged, with its new box', edits(chatLate).some((ev) => ev.mid === 'ci:1' && ev.box === EDITED) &&
+  edits(chatOther).some((ev) => ev.mid === 'cl:1' && ev.box === EDITED && ev.scope === 'space'));
+check("an edit of someone else's line is not relayed", !edits(chatIn).some((ev) => ev.mid === 'ci:1'));
 chatOther.ws.send(JSON.stringify({ type: 'join-room', room: 'chat-a' }));
 await wait(200);
 const switchWelcome = chatOther.events.filter((ev) => ev.type === 'welcome').at(-1);
 check('a room switch replays the new room chat only', switchWelcome?.recentRoomChat?.map((l) => l.mid).join() === 'ci:1' &&
   switchWelcome.recentSpaceChat === undefined);
+check("the replay carries the edited box in the line's place", switchWelcome?.recentRoomChat?.[0]?.box === EDITED);
 
 for (const cl of [chatIn, chatOther, chatLobby, chatLate]) cl.ws.close();
 await wait(100);
@@ -1931,6 +1942,9 @@ check('a whisper reaches each named member, in another room and in the lobby, st
 check("a whisper reaches nobody it doesn't name, not even the sender's room", whispers(wBystander).length === 0 && whispers(wSender).length === 0);
 check('a whisper without a box, keys or mid is dropped', whispers(wTarget).length === 1);
 check('a whisper to yourself reaches nobody', ![wTarget, wLobby, wBystander, wSender].some((cl) => whispers(cl).some((ev) => ev.mid === 'w:2')));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target'], mid: 'w:1', box: BOX, keys: W_KEYS, edit: true }));
+await wait(150);
+check('a whisper edit is relayed flagged', whispers(wTarget).some((ev) => ev.mid === 'w:1' && ev.edit === true));
 const W_PUBLISHED = `${Buffer.alloc(32, 1).toString('base64')}.${Buffer.alloc(32, 2).toString('base64')}`;
 wTarget.ws.send(JSON.stringify({ type: 'whisper-state', off: true, key: W_PUBLISHED }));
 await wait(150);

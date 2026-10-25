@@ -57,6 +57,10 @@ export interface ChatMessage {
   shownIn?: string;
   /** Our own whisper's members it could not reach when sent. */
   undelivered?: string[];
+  /** Edit count; a revision applies only above it. Absent = never edited. */
+  rev?: number;
+  /** Deleted by its sender for everyone: kept as a hidden tombstone so a restore or replay cannot bring it back. */
+  deleted?: true;
 }
 
 /** A sender's currently-live presentation, resolved from the peer list by `userId`. */

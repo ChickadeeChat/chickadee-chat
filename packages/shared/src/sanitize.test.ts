@@ -44,6 +44,7 @@ import {
   sanitizeBannerDataUrl,
   sanitizeChatId,
   sanitizeChatBody,
+  MAX_CHAT_REV,
   sanitizeChatImage,
   sanitizeCustomSfxSlot,
   sanitizeExternalUrl,
@@ -872,6 +873,16 @@ describe('sanitizeChatBody', () => {
     expect(sanitizeChatBody({ text: '  hi  ', replyTo: 'm1', image, evil: 1 })).toStrictEqual({ text: 'hi', replyTo: 'm1', image });
     expect(sanitizeChatBody({ text: 'x'.repeat(CHAT_MAX_LEN + 9) })?.text).toHaveLength(CHAT_MAX_LEN);
     expect(sanitizeChatBody({ text: '', image })).toStrictEqual({ text: '', image });
+  });
+
+  it('keeps a revision only as a bounded positive integer', () => {
+    expect(sanitizeChatBody({ text: 'hi', rev: 2 })).toStrictEqual({ text: 'hi', rev: 2 });
+    for (const rev of [0, -1, 1.5, '2', MAX_CHAT_REV + 1]) expect(sanitizeChatBody({ text: 'hi', rev })).toStrictEqual({ text: 'hi' });
+  });
+
+  it('reduces a deletion to its revision, and needs one', () => {
+    expect(sanitizeChatBody({ text: 'gone', replyTo: 'm1', image, rev: 3, deleted: true })).toStrictEqual({ text: '', rev: 3, deleted: true });
+    expect(sanitizeChatBody({ text: 'gone', deleted: true })).toBeNull();
   });
 
   it('is null with neither text nor a usable image, and for anything that is not an object', () => {

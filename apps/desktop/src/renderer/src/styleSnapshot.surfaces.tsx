@@ -503,7 +503,7 @@ describe('style snapshot surfaces', () => {
     const { ImageLightbox } = await import('./components/chat/ImageLightbox');
     await shot('image-lightbox', 1280, 800, <ImageLightbox hash={hashOf('a')} mime="image/webp" onCopy={noop} onSave={noop} onClose={noop} />);
     const { MessageContextMenu } = await import('./components/chat/MessageContextMenu');
-    await shot('message-context-menu', 600, 400, <MessageContextMenu menu={{ msg: img('a'), x: 40, y: 40, linkHref: 'https://example.com' }} imageReady onCopy={noop} onCopyLink={noop} onReply={noop} onDelete={noop} onCopyImage={noop} onSaveImage={noop} onClose={noop} />);
+    await shot('message-context-menu', 600, 400, <MessageContextMenu menu={{ msg: img('a'), x: 40, y: 40, linkHref: 'https://example.com' }} imageReady canRevise={false} onCopy={noop} onCopyLink={noop} onReply={noop} onDelete={noop} onEdit={noop} onRemove={noop} onCopyImage={noop} onSaveImage={noop} onClose={noop} />);
 
     // Soundboard in more states
     writeSettings({ soundboardKeybindDisplay: 'label', soundboardMutedUsers: ['u-ada'], soundboardShowPeerColors: true, soundboardShowPeerIcons: true });

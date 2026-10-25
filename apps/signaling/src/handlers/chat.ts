@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
 import { whisperRecipients } from '../logic';
-import { broadcast, broadcastSpace, isRoomFeatureOff, rememberRoomChat, rememberSpaceChat, send, spaceConnections, switchOn, type Connection } from '../state';
+import { broadcast, broadcastSpace, isRoomFeatureOff, rememberRoomChat, rememberSpaceChat, reviseRecent, roomChat, send, spaceChat, spaceConnections, switchOn, type Connection } from '../state';
 
 /**
  * `userId` is stamped from the connection, never read off the wire: the same
@@ -17,7 +17,8 @@ import { broadcast, broadcastSpace, isRoomFeatureOff, rememberRoomChat, remember
  * only the owner's Space switch stops it, and it reaches every room and the lobby.
  *
  * Every line (never a reaction) also lands in its channel's catch-up buffer,
- * which the next joiner's `welcome` replays.
+ * which the next joiner's `welcome` replays. An `edit` replaces its line's box
+ * there instead, and one naming another user's line is dropped whole.
  */
 export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type: 'chat' }>): void {
   const space = 'box' in msg && msg.scope === 'space';
@@ -32,16 +33,19 @@ export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type:
     mid: msg.mid,
     box: msg.box,
     ...(space ? { scope: 'space' as const } : {}),
+    ...(msg.edit ? { edit: true as const } : {}),
   };
   const line = { userId: out.userId, mid: out.mid, name: conn.peer.displayName, box: out.box, at: Date.now() };
   if (space) {
-    rememberSpaceChat(conn.space, line);
+    if (!msg.edit) rememberSpaceChat(conn.space, line);
+    else if (reviseRecent(spaceChat, conn.space, line) === 'foreign') return;
     broadcastSpace(conn.space, out, conn);
     return;
   }
   if (!conn.room) return;
   const room = conn.room.slice(conn.space.length + 1);
-  rememberRoomChat(conn.room, { ...line, room });
+  if (!msg.edit) rememberRoomChat(conn.room, { ...line, room });
+  else if (reviseRecent(roomChat, conn.room, line) === 'foreign') return;
   broadcast(conn.room, { ...out, room }, conn.peer.id);
 }
 
@@ -58,6 +62,7 @@ export function handleWhisper(conn: Connection, msg: Extract<ClientMessage, { ty
     to: msg.to.filter((userId) => userId !== conn.peer.userId),
     mid: msg.mid,
     box: msg.box,
+    ...(msg.edit ? { edit: true as const } : {}),
   };
   // Each session gets its own wrapped key alone: the whole map would tell every recipient who else was sent it.
   for (const target of whisperRecipients(spaceConnections.get(conn.space)?.values() ?? [], out.to, conn.peer.userId)) {

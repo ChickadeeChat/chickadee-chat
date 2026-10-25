@@ -110,6 +110,8 @@ export function replayOf(
     self,
     ...(body.replyTo ? { replyTo: body.replyTo } : {}),
     ...(body.image ? { image: body.image } : {}),
+    ...(body.rev ? { rev: body.rev } : {}),
+    ...(body.deleted ? { deleted: true as const } : {}),
     ...(!self && mentionsSelf(body.text, selfName, names) ? { mentioned: true } : {}),
   };
 }
@@ -132,6 +134,8 @@ export function ownMessage(
     self: true,
     ...(body.replyTo ? { replyTo: body.replyTo } : {}),
     ...(body.image ? { image: body.image } : {}),
+    ...(body.rev ? { rev: body.rev } : {}),
+    ...(body.deleted ? { deleted: true as const } : {}),
     ...extra,
   };
 }

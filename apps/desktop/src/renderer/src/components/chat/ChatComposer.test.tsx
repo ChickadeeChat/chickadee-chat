@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ChatImageMeta } from '@chickadee/shared';
 import { readSetting, writeSettings } from '../../lib/settings';
-import { clearDraft, readDraft, writeDraft } from '../../lib/chatDrafts';
+import { clearDraft, readDraft, startEdit, writeDraft } from '../../lib/chatDrafts';
+import type { ChatMessage } from '../../lib/chatTypes';
 import type { WhisperCandidate } from '../../hooks/useWhisperCandidates';
 import type { ChatClip } from '../../lib/soundboardChatClips';
 import type { RestListener } from '../../lib/soundboardTriggers';
@@ -56,14 +57,16 @@ const board: ComposerSoundboard = {
 };
 
 const react = vi.fn();
+const revise = vi.fn();
 
-function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true, reply }: { soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string; reply?: { id: string; name: string; color?: string; text: string } }) {
+function Harness({ initial = [], withReact = false, lastMembers = [], pool = candidates, disabled = false, roomOnly = false, draftKey = 'k1', soundboard, withWhisper = true, reply, editing, onEditLast }: { editing?: ChatMessage; onEditLast?: () => void; soundboard?: ComposerSoundboard; withReact?: boolean; withWhisper?: boolean; initial?: string[]; lastMembers?: string[]; pool?: WhisperCandidate[]; disabled?: boolean; roomOnly?: boolean; draftKey?: string; reply?: { id: string; name: string; color?: string; text: string } }) {
   const [to, setTo] = useState(initial);
   lastTo = to;
   const target: ChatTarget = {
     draftKey,
     send,
     clearLog: onClear,
+    revise,
     memberNames: ['Alice', 'Albert'],
     whisper: withWhisper ? { to, setTo, candidates: pool, roomOnly, lastMembers } : undefined,
     soundboard,
@@ -76,6 +79,8 @@ function Harness({ initial = [], withReact = false, lastMembers = [], pool = can
       imagesEnabled
       attachRef={attachRef}
       reply={reply}
+      editing={editing}
+      onEditLast={onEditLast}
     />
   );
 }
@@ -97,6 +102,7 @@ beforeEach(() => {
   writeSettings({ chatSpellCheck: false, status: 'online', customStatusEmoji: '', customStatusText: '', customStatusExpiresAt: null, sharedEmojis: 'off', quickReactions: ['👍', '❤️', '😂'] });
   react.mockClear();
   send.mockClear();
+  revise.mockClear();
   onClear.mockClear();
   play.mockClear();
 });
@@ -185,6 +191,55 @@ describe('ChatComposer reply', () => {
   });
 });
 
+describe('ChatComposer edit', () => {
+  const own: ChatMessage = { id: 'm9', userId: 'u-me', senderName: 'Me', text: 'old text', at: 1, self: true };
+
+  it('shows the strip with no To row or attach button, and Enter revises with the literal text, then restores the stashed draft', () => {
+    writeDraft('k1', { text: 'half typed', replyToId: 'm1' });
+    startEdit('k1', own);
+    render(<Harness editing={own} />);
+    expect(screen.getByLabelText('Editing message')).not.toBeNull();
+    expect(screen.queryByLabelText('More')).toBeNull();
+    expect(input().value).toBe('old text');
+    type('  new text ');
+    enter();
+    expect(revise).toHaveBeenCalledWith(own, '  new text ');
+    expect(send).not.toHaveBeenCalled();
+    expect(readDraft('k1')).toMatchObject({ text: 'half typed', replyToId: 'm1', editing: null });
+  });
+
+  it('does not run a typed command: a leading slash is literal text', () => {
+    startEdit('k1', own);
+    render(<Harness editing={own} />);
+    type('/clear');
+    enter();
+    expect(onClear).not.toHaveBeenCalled();
+    expect(revise).toHaveBeenCalledWith(own, '/clear');
+  });
+
+  it('Escape and the cancel button end the edit without revising', () => {
+    writeDraft('k1', { text: 'keep me' });
+    startEdit('k1', own);
+    render(<Harness editing={own} />);
+    escape();
+    expect(readDraft('k1')).toMatchObject({ text: 'keep me', editing: null });
+    startEdit('k1', own);
+    fireEvent.click(screen.getByLabelText('Cancel edit'));
+    expect(readDraft('k1').editing).toBeNull();
+    expect(revise).not.toHaveBeenCalled();
+  });
+
+  it('ArrowUp on an empty draft starts an edit, and does nothing once there is text', () => {
+    const onEditLast = vi.fn();
+    render(<Harness onEditLast={onEditLast} />);
+    fireEvent.keyDown(input(), { key: 'ArrowUp' });
+    expect(onEditLast).toHaveBeenCalledTimes(1);
+    type('x');
+    fireEvent.keyDown(input(), { key: 'ArrowUp' });
+    expect(onEditLast).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('ChatComposer images', () => {
   it('a send goes out with the staged image and the reply, then clears both', async () => {
     writeDraft('k1', { replyToId: 'm1' });
@@ -193,7 +248,7 @@ describe('ChatComposer images', () => {
     type('look');
     enter();
     expect(send).toHaveBeenCalledWith('look', { to: undefined, replyTo: 'm1', image: staged });
-    expect(readDraft('k1')).toEqual({ text: '', replyToId: null, attachments: [] });
+    expect(readDraft('k1')).toEqual({ text: '', replyToId: null, attachments: [], editing: null });
     expect(document.querySelector('.chat-attachments')).toBeNull();
     expect(input().value).toBe('');
   });

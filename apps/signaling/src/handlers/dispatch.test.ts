@@ -210,6 +210,22 @@ describe('chat', () => {
     expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'ua:2', room: 'general', name: 'ada', box: BOX, at: expect.any(Number) }]);
   });
 
+  it("swaps an edit into its buffered line in place, drops one naming another user's line, and relays an aged-out one unbuffered", () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    const edited = 'E'.repeat(BOX.length);
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1' });
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:2', scope: 'space' });
+    deliver(ada, { type: 'chat', box: edited, mid: 'ua:1', edit: true });
+    deliver(ada, { type: 'chat', box: edited, mid: 'ua:2', scope: 'space', edit: true });
+    deliver(bob, { type: 'chat', box: edited, mid: 'ua:1', edit: true });
+    deliver(ada, { type: 'chat', box: edited, mid: 'ua:9', edit: true });
+    expect(roomChat.get(`${SPACE}:general`)?.map((l) => [l.mid, l.box])).toEqual([['ua:1', edited]]);
+    expect(spaceChat.get(SPACE)?.map((l) => [l.mid, l.box])).toEqual([['ua:2', edited]]);
+    expect(bob.fake.of('chat').filter((m) => 'edit' in m).map((m) => m.mid)).toEqual(['ua:1', 'ua:2', 'ua:9']);
+    expect(ada.fake.of('chat')).toEqual([]);
+  });
+
   it("drops Space chat while the owner's switch is off, and switching it off drops the catch-up", () => {
     const ada = owner();
     const bob = member('bob');
@@ -247,6 +263,8 @@ describe('whisper', () => {
     expect(bob.fake.of('whisper')).toEqual([{ ...out, keys: { [bob.peer.id]: WRAP } }]);
     expect(cy.fake.of('whisper')).toEqual([{ ...out, keys: { [cy.peer.id]: 'D'.repeat(80) } }]);
     expect(ada.fake.of('whisper')).toEqual([]);
+    deliver(ada, { type: 'whisper', to: ['user-bob'], mid: 'w1', box: BOX, keys, edit: true });
+    expect(bob.fake.of('whisper').at(-1)).toEqual({ ...out, to: ['user-bob'], keys: { [bob.peer.id]: WRAP }, edit: true });
   });
 
   it('sends nothing to a named connection no key was wrapped for', () => {

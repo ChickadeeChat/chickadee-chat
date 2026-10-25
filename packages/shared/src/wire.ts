@@ -190,8 +190,10 @@ function sharedFolderRequest(m: Raw) {
 /** A reaction is plaintext, room-only and never empty. */
 const reaction = (m: Raw) => ({ reaction: true as const, text: need(clampString(m.text, CHAT_MAX_LEN)) });
 
+const edit = (m: Raw) => (m.edit === true ? { edit: true as const } : {});
+
 /** A line is an opaque box, Space-scoped or not. */
-const boxLine = (m: Raw) => ({ box: need(sanitizeSealedBox(m.box)), ...(m.scope === 'space' ? { scope: 'space' as const } : {}) });
+const boxLine = (m: Raw) => ({ box: need(sanitizeSealedBox(m.box)), ...(m.scope === 'space' ? { scope: 'space' as const } : {}), ...edit(m) });
 
 /** A sealed whisper to deduped recipients: at least one, at most MAX_WHISPER_RECIPIENTS, its `mid` required as for a line. */
 function whisperLine(m: Raw) {
@@ -201,6 +203,7 @@ function whisperLine(m: Raw) {
     mid: need(sanitizeChatId(m.mid)),
     box: need(sanitizeSealedBox(m.box)),
     keys: need(sanitizeWhisperKeys(m.keys)),
+    ...edit(m),
   };
 }
 

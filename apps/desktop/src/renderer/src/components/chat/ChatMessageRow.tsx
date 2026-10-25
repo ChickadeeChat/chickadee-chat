@@ -1,6 +1,7 @@
 import { Fragment, memo } from 'react';
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import type { TimeFormat } from '@chickadee/shared';
-import { Copy, CornerUpLeft, Download, ImageOff, ImageIcon, MessageCircle, Trash2 } from 'lucide-react';
+import { Copy, CornerUpLeft, Download, ImageOff, ImageIcon, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { Avatar } from '../Avatar';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
@@ -16,7 +17,12 @@ import { threadMembers } from '../../lib/whisper';
 export interface ChatRowActions {
   copy: (msg: ChatMessage) => void;
   reply: (msg: ChatMessage) => void;
+  /** Removes it from this device's view only. */
   delete: (msg: ChatMessage) => void;
+  /** Puts one of our own messages in the composer to edit. */
+  edit: (msg: ChatMessage) => void;
+  /** Deletes one of our own messages for everyone. */
+  remove: (msg: ChatMessage) => void;
   jumpToReply: (msg: ChatMessage) => void;
   openMenu: (msg: ChatMessage, x: number, y: number, linkHref: string | null) => void;
   loadImage: (msg: ChatMessage) => void;
@@ -50,7 +56,33 @@ export interface ChatRowProps {
   highlight: string;
   /** A whisper shown in the Room or Space log: a tagged, clamped line that opens its thread. */
   preview?: boolean;
+  /** Our own messages can be edited and deleted for everyone here (the composer is open). */
+  canRevise?: boolean;
   actions: ChatRowActions;
+}
+
+/** First click arms, the second confirms; Shift+click deletes at once. */
+function DeleteForAll({ onConfirm }: { onConfirm: () => void }): React.JSX.Element {
+  const { armed, press, disarm } = useArmThenConfirm();
+  const label = armed ? 'Click again to delete' : 'Delete message';
+  return (
+    <button
+      type="button"
+      className="icon-btn icon-btn--danger"
+      onClick={(e) => {
+        if (e.shiftKey) {
+          disarm();
+          onConfirm();
+        } else press(onConfirm);
+      }}
+      onBlur={disarm}
+      data-armed={armed || undefined}
+      aria-label={label}
+      title={label}
+    >
+      <Trash2 size={14} />
+    </button>
+  );
 }
 
 /**
@@ -74,6 +106,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   mentionColor,
   highlight,
   preview,
+  canRevise,
   actions,
 }: ChatRowProps): React.JSX.Element {
   const { name, color, avatarUrl, role } = identityFor(msg);
@@ -195,6 +228,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             highlight={highlight}
           />
         )}
+        {msg.rev ? <span className="chat-msg__edited">(edited)</span> : null}
 
         {/*
           Only the two states that are ACTUALLY going to hold pixels reserve the
@@ -298,7 +332,15 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         >
           <CornerUpLeft size={14} />
         </button>
-        {msg.self && (
+        {msg.self && canRevise && (
+          <>
+            <button type="button" className="icon-btn" onClick={() => actions.edit(msg)} aria-label="Edit message" title="Edit message">
+              <Pencil size={14} />
+            </button>
+            <DeleteForAll onConfirm={() => actions.remove(msg)} />
+          </>
+        )}
+        {msg.self && !canRevise && (
           <button
             type="button"
             className="icon-btn icon-btn--danger"

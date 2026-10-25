@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CHAT_MAX_LEN, MAX_CHAT_ID_LEN, SEALED_MAX_LEN, isSpaceKey, sanitizeSealedBox, sanitizeWhisperKey, type ChatBody } from '@chickadee/shared';
+import { CHAT_MAX_LEN, MAX_CHAT_ID_LEN, MAX_CHAT_REV, SEALED_MAX_LEN, isSpaceKey, sanitizeSealedBox, sanitizeWhisperKey, type ChatBody } from '@chickadee/shared';
 import { fromBase64, lineAad, newSpaceKey, openInOrder, openLine, sealLine, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
 
 const SPACE = 'friday-night-x7k2p';
@@ -87,6 +87,7 @@ describe('the sealed size bound', () => {
       text: worst(CHAT_MAX_LEN),
       replyTo: worst(MAX_CHAT_ID_LEN),
       image: { hash: 'a'.repeat(64), mime: 'image/webp', width: 4096, height: 4096, sizeBytes: 1024 * 1024 },
+      rev: MAX_CHAT_REV,
     };
     const key = await spaceLineKey(newSpaceKey(), SPACE);
     const box = await sealLine(key, aad, worstBody);

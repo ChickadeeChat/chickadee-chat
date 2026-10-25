@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CornerUpLeft, Plus, SendHorizontal, X } from 'lucide-react';
+import { CornerUpLeft, Pencil, Plus, SendHorizontal, X } from 'lucide-react';
 import { CHAT_MAX_LEN, type ChatImageMeta } from '@chickadee/shared';
 import { MAX_CHAT_IMAGE_ATTACHMENTS, ingestChatImage } from '../../lib/chatImageIngest';
 import { chatImageUrl } from '../../lib/chatImageUrl';
@@ -18,7 +18,8 @@ import { ComposerPlusMenu } from './ComposerPlusMenu';
 import { ChatStrip } from './ChatStrip';
 import { useSoundboardRests } from '../../hooks/useSoundboardRests';
 import { keyAcceptedLeft } from '../../lib/spaceKey';
-import { clearDraft, readDraft, useChatDraft, writeDraft } from '../../lib/chatDrafts';
+import { clearDraft, endEdit, readDraft, useChatDraft, writeDraft } from '../../lib/chatDrafts';
+import { REPLY_EXCERPT_LEN, type ChatMessage } from '../../lib/chatTypes';
 
 const NO_RECIPIENTS: string[] = [];
 
@@ -32,6 +33,10 @@ interface ChatComposerProps {
   attachRef: React.MutableRefObject<((files: File[]) => void) | null>;
   /** Given only while the replied-to message is in the shown log; the stored id alone shows nothing and sends nothing. */
   reply?: { id: string; name: string; color?: string; text: string };
+  /** Given while the draft is editing this message: Enter revises it instead of sending, and the To row and attachments are away. */
+  editing?: ChatMessage;
+  /** Given where the last own message can be edited: ArrowUp on an empty draft starts it. */
+  onEditLast?: () => void;
   /** A name's person accent, for the mention and `/w` pickers. */
   mentionColor?: (name: string) => string | undefined;
   /** Replaces the default input text, enabled or disabled. */
@@ -49,12 +54,14 @@ export function ChatComposer({
   imagesEnabled,
   attachRef,
   reply,
+  editing,
+  onEditLast,
   mentionColor,
   placeholder,
 }: ChatComposerProps): React.JSX.Element {
   // With chat off the To row is hidden and nothing whispers.
   const { draftKey, memberNames, soundboard } = target;
-  const w = disabled ? undefined : target.whisper;
+  const w = disabled || editing ? undefined : target.whisper;
   const to = w?.to ?? NO_RECIPIENTS;
   const toNames = to.map((id) => w?.candidates.find((c) => c.userId === id)?.name ?? 'Someone').join(', ');
   const input = useChatDraft(draftKey, (d) => d.text);
@@ -93,7 +100,7 @@ export function ChatComposer({
   // Closed on mount like a fresh field; any edit or caret move reopens it.
   const [caret, setCaret] = useState(0);
   const [dismissed, setDismissed] = useState(true);
-  const found = dismissed ? null : (commandPicker(input, ctx) ?? mentionPicker(input, caret, memberNames, mentionColor) ?? emojiPicker(input, caret));
+  const found = dismissed || editing ? null : (commandPicker(input, ctx) ?? mentionPicker(input, caret, memberNames, mentionColor) ?? emojiPicker(input, caret));
   const picker = found && found.chips.length > 0 ? found : null;
   // The shade belongs to one text: any edit starts it over on the first chip.
   const [shade, setShade] = useState({ text: '', index: 0 });
@@ -123,8 +130,8 @@ export function ChatComposer({
   // Focus the input when a reply or a whisper's recipients are set, so you can just type.
   const toKey = to.join();
   useEffect(() => {
-    if (reply?.id || toKey) textareaRef.current?.focus();
-  }, [reply?.id, toKey]);
+    if (reply?.id || toKey || editing?.id) textareaRef.current?.focus();
+  }, [reply?.id, toKey, editing?.id]);
 
   function apply(result: ComposerResult): void {
     if (result === 'keep') return;
@@ -160,6 +167,11 @@ export function ChatComposer({
   }
 
   function submit(): void {
+    if (editing) {
+      target.revise(editing, input);
+      endEdit(draftKey);
+      return;
+    }
     const text = input.trim();
     if (!text && attachments.length === 0) return;
     apply(submitCommand(text, ctx) ?? { send: text });
@@ -250,6 +262,17 @@ export function ChatComposer({
 
     // Escape unwinds one thing at a time, and consumes the event so the shell's
     // own Escape handling (fill-screen exit) doesn't also fire.
+    if (e.key === 'Escape' && editing) {
+      e.preventDefault();
+      e.stopPropagation();
+      endEdit(draftKey);
+      return;
+    }
+    if (e.key === 'ArrowUp' && onEditLast && !editing && input === '' && attachments.length === 0) {
+      e.preventDefault();
+      onEditLast();
+      return;
+    }
     if (e.key === 'Escape' && reply) {
       e.preventDefault();
       e.stopPropagation();
@@ -275,11 +298,11 @@ export function ChatComposer({
     }
   }
 
-  const docked = !!picker || !!reply || to.length > 0;
+  const docked = !!picker || !!reply || !!editing || to.length > 0;
 
   return (
     <div className="chat-composer">
-      {attachments.length > 0 && (
+      {!editing && attachments.length > 0 && (
         <div className="chat-attachments">
           {attachments.map((image) => (
             <div key={image.hash} className="chat-attachments__chip">
@@ -325,12 +348,20 @@ export function ChatComposer({
               </button>
             </ChatStrip>
           )}
+          {editing && (
+            <ChatStrip className="chat-composer__reply" icon={<Pencil aria-hidden="true" />} label="Editing message" contentKey={editing.id}>
+              <span className="chat-composer__reply-text">{editing.text.slice(0, REPLY_EXCERPT_LEN)}</span>
+              <button type="button" className="whisper-pill__x" onClick={() => endEdit(draftKey)} aria-label="Cancel edit">
+                <X size={10} />
+              </button>
+            </ChatStrip>
+          )}
           {w && <WhisperToRow to={to} candidates={w.candidates} onChange={w.setTo} />}
         </div>
       )}
 
       <div className="chat-panel__input-row">
-        {(imagesEnabled || w) && (
+        {!editing && (imagesEnabled || w) && (
           <button
             className="icon-btn emoji-trigger-btn"
             disabled={disabled}
@@ -369,7 +400,7 @@ export function ChatComposer({
           // is deny-by-default and has no 'clipboard-read', so the async API is
           // silently refused. A paste with no image falls through untouched.
           onPaste={(e) => {
-            if (!imagesEnabled) return;
+            if (!imagesEnabled || editing) return;
             const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'));
             if (files.length === 0) return;
             e.preventDefault();

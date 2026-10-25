@@ -29,4 +29,6 @@ export interface StoredChatMessage {
   shownIn?: string;
   /** Our own whisper's members it could not reach when sent. */
   undelivered?: string[];
+  rev?: number;
+  deleted?: true;
 }

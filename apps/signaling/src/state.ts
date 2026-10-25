@@ -159,6 +159,18 @@ export function rememberSpaceChat(spaceId: string, entry: ChatEntry): void {
   trimSpaceChats();
 }
 
+/**
+ * An edit swaps a buffered line's box in place, keeping its place and age; `foreign` means the
+ * mid is someone else's line, and `absent` that it has aged out, so the edit is relayed unbuffered.
+ */
+export function reviseRecent<K>(map: Map<K, ChatEntry[]>, key: K, edit: Pick<ChatEntry, 'userId' | 'mid' | 'box'>): 'replaced' | 'absent' | 'foreign' {
+  const line = map.get(key)?.find((l) => l.mid === edit.mid);
+  if (!line) return 'absent';
+  if (line.userId !== edit.userId) return 'foreign';
+  line.box = edit.box;
+  return 'replaced';
+}
+
 export function replayOf(lines: readonly ChatEntry[] | undefined, now = Date.now()): ChatReplay[] {
   return (lines ?? []).map(({ at, ...line }) => ({ ...line, ago: Math.max(0, now - at) }));
 }

@@ -1,6 +1,6 @@
 import type { ChatImageMeta } from '@chickadee/shared';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
-import { SPACE_CHAT_KEY } from './chatTypes';
+import { SPACE_CHAT_KEY, type ChatMessage } from './chatTypes';
 import type { ChatClip } from './soundboardChatClips';
 import type { RestListener } from './soundboardTriggers';
 import { threadMembers, whisperLogKey } from './whisper';
@@ -34,6 +34,8 @@ export interface ChatTarget {
   soundboard?: ComposerSoundboard;
   /** Given where `/react` can float a reaction. */
   react?: (emoji: string) => void;
+  /** Edits one of our own messages for everyone; null text deletes it for everyone. */
+  revise: (msg: ChatMessage, text: string | null) => void;
   /** `/clear`: erase the shown log on this device. */
   clearLog: () => void;
   /** Display names in the room, for @-mention autocomplete. */
@@ -51,6 +53,7 @@ interface ChatTargetInput {
   whisper?: { to: string[]; setTo: (ids: string[]) => void; candidates: WhisperCandidate[]; lastMembers: string[] };
   soundboard?: ComposerSoundboard;
   react?: (emoji: string) => void;
+  revise: (msg: ChatMessage, text: string | null) => void;
   clearLog: (logKey: string) => void;
   memberNames: string[];
 }
@@ -66,6 +69,7 @@ export function chatTarget(input: ChatTargetInput): ChatTarget | null {
       if (logKey) input.clearLog(logKey);
     },
     memberNames: input.memberNames,
+    revise: input.revise,
   };
   if (channel === 'whispers') {
     const members = threadMembers(openThread ?? '');

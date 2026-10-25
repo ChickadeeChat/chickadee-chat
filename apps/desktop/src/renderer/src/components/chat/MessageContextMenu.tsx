@@ -1,4 +1,5 @@
-import { Copy, CornerUpLeft, Download, ImageIcon, Link2, Trash2 } from 'lucide-react';
+import { Copy, CornerUpLeft, Download, ImageIcon, Link2, Pencil, Trash2 } from 'lucide-react';
+import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import type { ChatImageMime } from '@chickadee/shared';
 import type { ChatMessage } from '../../lib/chatTypes';
 import { ContextMenu } from '../ContextMenu';
@@ -15,10 +16,14 @@ interface MessageContextMenuProps {
   menu: MessageMenuTarget;
   /** The message's image is actually on disk, so it can be copied and saved. */
   imageReady: boolean;
+  /** Our own message can be edited and deleted for everyone here (the composer is open). */
+  canRevise: boolean;
   onCopy: (msg: ChatMessage) => void;
   onCopyLink: (href: string) => void;
   onReply: (msg: ChatMessage) => void;
   onDelete: (msg: ChatMessage) => void;
+  onEdit: (msg: ChatMessage) => void;
+  onRemove: (msg: ChatMessage) => void;
   onCopyImage: (msg: ChatMessage) => void;
   onSaveImage: (hash: string, mime: ChatImageMime) => void;
   onClose: () => void;
@@ -33,16 +38,20 @@ interface MessageContextMenuProps {
 export function MessageContextMenu({
   menu,
   imageReady,
+  canRevise,
   onCopy,
   onCopyLink,
   onReply,
   onDelete,
+  onEdit,
+  onRemove,
   onCopyImage,
   onSaveImage,
   onClose,
 }: MessageContextMenuProps): React.JSX.Element {
   const { msg } = menu;
   const image = imageReady ? msg.image : undefined;
+  const remove = useArmThenConfirm();
   const act = (fn: () => void) => (): void => {
     fn();
     onClose();
@@ -80,11 +89,27 @@ export function MessageContextMenu({
           Reply
         </button>
         {msg.self && <hr className="menu-divider" />}
-        {msg.self && (
+        {msg.self && canRevise && (
+          <>
+            <button className="menu-item" onClick={act(() => onEdit(msg))}>
+              <Pencil size={14} />
+              Edit
+            </button>
+            <button
+              className="menu-item menu-item--danger"
+              data-armed={remove.armed || undefined}
+              title="Deletes it for everyone. Shift+click skips the confirmation."
+              // The first click arms without closing the menu.
+              onClick={(e) => (e.shiftKey ? act(() => onRemove(msg))() : remove.press(act(() => onRemove(msg))))}
+            >
+              <Trash2 size={14} />
+              {remove.armed ? 'Click again to delete' : 'Delete'}
+            </button>
+          </>
+        )}
+        {msg.self && !canRevise && (
           <button
             className="menu-item menu-item--danger"
-            // "for me" is not hedging: there is no delete-for-everyone in this
-            // protocol, and a bare "Delete" would imply one.
             title="Removes it from your view only; other people keep their copy."
             onClick={act(() => onDelete(msg))}
           >

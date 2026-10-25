@@ -515,6 +515,17 @@
   font-weight: var(--fw-2);
 }
 
+.chat-msg__edited {
+  font-size: calc(11px * var(--chat-font-scale));
+  color: var(--dim);
+}
+
+/* An armed delete: the hover tint held until the second click or the timeout. */
+.icon-btn.icon-btn--danger[data-armed] {
+  background: var(--danger-bg-hover);
+  color: var(--red);
+}
+
 .chat-msg__undelivered {
   font-size: calc(11px * var(--chat-font-scale));
   color: var(--dim);

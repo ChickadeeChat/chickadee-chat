@@ -287,9 +287,10 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:2', box: BOX, room: 'general' },
     { type: 'chat', from: ADA, userId: 'user-ada', text: '🔥', reaction: true, mid: 'f4db15cc-bb94-442b-9f11-3851dcc39fb3' },
     { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:4', box: BOX, scope: 'space' },
+    { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:2', box: BOX, room: 'general', edit: true },
   ],
   whisper: [
-    { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'ua:5', box: BOX, keys: KEYS },
+    { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'ua:5', box: BOX, keys: KEYS, edit: true },
     { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob'], mid: 'ua:6', box: BOX, keys: { 'session-bob': WRAP } },
   ],
   pong: [{ type: 'pong' }],
@@ -466,9 +467,10 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'chat', mid: 'ua:2', box: BOX },
     { type: 'chat', text: '🔥', reaction: true },
     { type: 'chat', mid: 'ua:5', box: BOX, scope: 'space' },
+    { type: 'chat', mid: 'ua:5', box: BOX, scope: 'space', edit: true },
   ],
   whisper: [
-    { type: 'whisper', to: ['user-bob', 'user-cy'], mid: 'ua:6', box: BOX, keys: KEYS },
+    { type: 'whisper', to: ['user-bob', 'user-cy'], mid: 'ua:6', box: BOX, keys: KEYS, edit: true },
     { type: 'whisper', to: ['user-bob'], mid: 'ua:7', box: BOX, keys: { 'session-bob': WRAP } },
   ],
   ping: [{ type: 'ping' }],
@@ -836,6 +838,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'chat', box: BOX })).toBeNull();
     expect(parseClient({ type: 'chat', box: BOX, mid: 'm1', text: 'plain', replyTo: 'm0', image: IMAGE })).toStrictEqual({ type: 'chat', mid: 'm1', box: BOX });
     expect(parseClient({ type: 'chat', box: BOX, mid: 'm1', scope: 'space' })).toStrictEqual({ type: 'chat', mid: 'm1', box: BOX, scope: 'space' });
+    expect(parseClient({ type: 'chat', box: BOX, mid: 'm1', edit: 'yes' })).toStrictEqual({ type: 'chat', mid: 'm1', box: BOX });
     expect(parseClient({ type: 'chat', text: '🔥', reaction: true, mid: 'm2', box: BOX, scope: 'space' })).toStrictEqual({
       type: 'chat',
       reaction: true,

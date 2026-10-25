@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { WHISPER_LOG_PREFIX, type StoredChatMessage } from '@chickadee/shared';
+import { WHISPER_LOG_PREFIX, type ChatBody, type StoredChatMessage } from '@chickadee/shared';
 import { MAX_MESSAGES, SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
-import { mergeChatMessages } from '../lib/chatMerge';
+import { mergeChatMessages, reviseMessage } from '../lib/chatMerge';
 import { threadMembers, unreadPreviewedIn, whisperLogKey } from '../lib/whisper';
 
 /** Coalescing window before dirty logs are handed to main. */
@@ -20,6 +20,8 @@ export const toStored = (m: ChatMessage): StoredChatMessage => ({
   ...(m.thread ? { thread: m.thread } : {}),
   ...(m.shownIn ? { shownIn: m.shownIn } : {}),
   ...(m.undelivered ? { undelivered: m.undelivered } : {}),
+  ...(m.rev ? { rev: m.rev } : {}),
+  ...(m.deleted ? { deleted: true as const } : {}),
 });
 
 export interface ChatLog {
@@ -118,6 +120,26 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
       setLogs((all) => {
         const log = all[key] ?? EMPTY_LOG;
         return { ...all, [key]: { ...log, messages: mergeChatMessages(log.messages, incoming) } };
+      });
+      mark(key);
+    },
+    [mark],
+  );
+
+  // An edit or delete of a held message. A delete of an unknown id leaves a tombstone, so a
+  // saved log still loading cannot bring the line back; an edit of one is dropped.
+  const revise = useCallback(
+    (key: string, id: string, userId: string, body: ChatBody, selfName = '', names: readonly string[] = []): void => {
+      setLogs((all) => {
+        const log = all[key] ?? EMPTY_LOG;
+        const held = log.messages.find((m) => m.id === id);
+        if (!held) {
+          if (!body.deleted) return all;
+          const gone: ChatMessage = { id, userId, senderName: '', text: '', at: Date.now(), self: false, rev: body.rev!, deleted: true };
+          return { ...all, [key]: { ...log, messages: mergeChatMessages(log.messages, [gone]) } };
+        }
+        const next = reviseMessage(held, userId, body, selfName, names);
+        return next ? { ...all, [key]: { ...log, messages: log.messages.map((m) => (m === held ? next : m)) } } : all;
       });
       mark(key);
     },
@@ -285,21 +307,22 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   const lastThreads = useRef<WhisperThread[]>([]);
   const threads = useMemo(() => {
     const next = Object.entries(logs)
-      .filter(([key, log]) => isWhisperKey(key) && log.messages.length > 0)
+      .filter(([key]) => isWhisperKey(key))
       .map(([key, log]) => {
         let thread = threadCache.get(log);
         if (!thread) {
           const bare = key.slice(WHISPER_LOG_PREFIX.length);
-          thread = { key: bare, members: threadMembers(bare), messages: log.messages, unread: log.unread };
+          thread = { key: bare, members: threadMembers(bare), messages: log.messages.filter((m) => !m.deleted), unread: log.unread };
           threadCache.set(log, thread);
         }
         return thread;
       })
+      .filter((t) => t.messages.length > 0)
       .sort((a, b) => b.messages.at(-1)!.at - a.messages.at(-1)!.at);
     const prev = lastThreads.current;
     lastThreads.current = next.length === prev.length && next.every((t, i) => t === prev[i]) ? prev : next;
     return lastThreads.current;
   }, [logs, threadCache]);
 
-  return { logs, threads, append, merge, markRead, deleteMessage, drop, clear };
+  return { logs, threads, append, merge, revise, markRead, deleteMessage, drop, clear };
 }

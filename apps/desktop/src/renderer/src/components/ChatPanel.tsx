@@ -25,7 +25,7 @@ import type { ChatImageState } from '../hooks/useChatImageFetch';
 import { copyText } from '../lib/clipboard';
 import type { ComposerState } from '../lib/composerState';
 import { replyRecipients, threadMembers } from '../lib/whisper';
-import { readDraft, useChatDraft, writeDraft } from '../lib/chatDrafts';
+import { endEdit, readDraft, startEdit, useChatDraft, writeDraft } from '../lib/chatDrafts';
 import type { ChatTarget } from '../lib/chatTarget';
 
 /** How long a jumped-to message stays highlighted. */
@@ -99,6 +99,9 @@ export function ChatPanel({
   const imagesEnabled = imageDownload !== 'off' && composer.kind === 'open' && !body;
   const draftKey = target?.draftKey ?? '';
   const replyToId = useChatDraft(draftKey, (d) => d.replyToId);
+  const editingId = useChatDraft(draftKey, (d) => d.editing?.id);
+  // Our own messages can be revised only where the composer can send them.
+  const canRevise = composer.kind === 'open' && !!target;
   const [menu, setMenu] = useState<MessageMenuTarget | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -161,6 +164,8 @@ export function ChatPanel({
   // Read at click time, so the row actions keep one identity while the candidates change.
   const whisperRef = useRef(target?.whisper);
   whisperRef.current = target?.whisper;
+  const reviseRef = useRef(target?.revise);
+  reviseRef.current = target?.revise;
   const knownNames = useMemo(() => {
     const names = new Set<string>();
     if (selfName) names.add(selfName);
@@ -210,6 +215,11 @@ export function ChatPanel({
 
   // A stored id whose message is not in the log is ignored, not deleted: the log loads asynchronously on room entry.
   const replyTarget = replyToId ? messages.find((m) => m.id === replyToId) : undefined;
+  const editTarget = editingId ? messages.find((m) => m.id === editingId) : undefined;
+  const editLast = (): void => {
+    const last = messages.findLast((m) => m.self && !m.deleted);
+    if (last) startEdit(draftKey, last);
+  };
 
   // One object for every row: a dependency here that changes per arrival re-renders all of them.
   const actions = useMemo<ChatRowActions>(
@@ -223,6 +233,11 @@ export function ChatPanel({
       delete: (msg) => {
         if (readDraft(draftKey).replyToId === msg.id) writeDraft(draftKey, { replyToId: null });
         onDeleteLocal(msg.id);
+      },
+      edit: (msg) => startEdit(draftKey, msg),
+      remove: (msg) => {
+        if (readDraft(draftKey).editing?.id === msg.id) endEdit(draftKey);
+        reviseRef.current?.(msg, null);
       },
       jumpToReply: (msg) => {
         if (msg.replyTo) revealMessage(msg.replyTo);
@@ -466,6 +481,7 @@ export function ChatPanel({
                     mentionColor={mentionColor}
                     highlight={query}
                     preview={!!msg.thread && channel !== 'whispers'}
+                    canRevise={canRevise}
                     actions={actions}
                   />
                 </div>
@@ -499,6 +515,8 @@ export function ChatPanel({
                     text: replyTarget.text.slice(0, REPLY_EXCERPT_LEN),
                   }
                 }
+                editing={editTarget}
+                onEditLast={canRevise ? editLast : undefined}
                 mentionColor={mentionColor}
                 placeholder={composer.placeholder}
               />
@@ -516,10 +534,13 @@ export function ChatPanel({
             menu={menu}
             // Read at render, so the image actions appear once the bytes land, even with the menu open.
             imageReady={!!menu.msg.image && imageStateFor(menu.msg.image.hash) === 'ready'}
+            canRevise={canRevise}
             onCopy={actions.copy}
             onCopyLink={copyText}
             onReply={actions.reply}
             onDelete={actions.delete}
+            onEdit={actions.edit}
+            onRemove={actions.remove}
             onCopyImage={handleCopyImage}
             onSaveImage={handleSaveImage}
             onClose={() => setMenu(null)}

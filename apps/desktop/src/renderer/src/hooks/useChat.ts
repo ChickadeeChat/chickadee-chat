@@ -9,7 +9,7 @@ import { useSetting } from './useSetting';
 import { EMPTY_LOG, isWhisperKey, useChatLogs } from './useChatLogs';
 import { useChatImages, type ChatImages, type OwnChatImage } from './useChatImages';
 import { useWhispers, type Whispers } from './useWhispers';
-import { mergeChatMessages } from '../lib/chatMerge';
+import { mergeChatMessages, reviseBody } from '../lib/chatMerge';
 import { previewLog } from '../lib/whisper';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
@@ -63,7 +63,9 @@ export interface Chat {
   /** Sends on the channel on screen. */
   sendChat: (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => void;
   react: (emoji: string) => void;
-  /** Drop one message from this device's view only (no protocol message exists). */
+  /** Edit one of our own lines or whispers for everyone; null text deletes it for everyone. */
+  revise: (msg: ChatMessage, text: string | null) => void;
+  /** Drop one message from this device's view only. */
   deleteLocal: (id: string) => void;
   /** Empty both logs and their badges: the stored logs they mirror were just erased. */
   clearView: () => void;
@@ -136,7 +138,7 @@ export function useChat({
   const channelRef = useRef(channel);
   channelRef.current = channel;
 
-  const { append, merge, markRead, deleteMessage, clear } = store;
+  const { append, merge, revise: reviseLog, markRead, deleteMessage, clear } = store;
 
   const previewKey = showPreviews ? previewLog({ roomId, roomChatOff, spaceChatOff }) : null;
   /**
@@ -312,11 +314,16 @@ export function useChat({
           spaceCueInCall: readSetting('spaceChatInCall') === 'all',
           taskbarPingsOnly: readSetting('taskbarBadge') === 'pings',
         };
+        if (msg.edit) {
+          const names = scene.peers.map((p) => p.displayName).filter(Boolean);
+          reviseLog(key, msg.mid, msg.userId, body, scene.selfName, names);
+          return;
+        }
         land(key, arrivalOf({ kind: space ? 'space' : 'room' }, msg, body, scene));
       });
     };
     return subscribe(handle);
-  }, [subscribe, queueFromMessage, land, merge]);
+  }, [subscribe, queueFromMessage, land, merge, reviseLog]);
 
   const sendChat = useCallback(
     (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => {
@@ -337,6 +344,24 @@ export function useChat({
       speakChat(message);
     },
     [send, append],
+  );
+
+  const roomLogRef = useRef(roomLog.messages);
+  roomLogRef.current = roomLog.messages;
+  const revise = useCallback(
+    (msg: ChatMessage, text: string | null): void => {
+      if (msg.thread) return whispers.revise(msg, text);
+      const body = reviseBody(msg, text);
+      if (!body) return;
+      const space = !roomLogRef.current.some((m) => m.id === msg.id);
+      const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
+      if (!key) return;
+      const sealing = sendLine(space ? 'space' : 'room', msg.id, body, (box) =>
+        send({ type: 'chat', mid: msg.id, box, edit: true, ...(space ? { scope: 'space' as const } : {}) }),
+      );
+      if (sealing) reviseLog(key, msg.id, userIdRef.current, body);
+    },
+    [send, reviseLog, whispers.revise],
   );
 
   // Here rather than in a picker, so every way of reacting shares the limit.
@@ -361,12 +386,12 @@ export function useChat({
     return previews.length ? mergeChatMessages(log, previews) : log;
   };
   const spaceMessages = useMemo(
-    () => withPreviews(spaceLog.messages, SPACE_CHAT_KEY),
+    () => withPreviews(spaceLog.messages, SPACE_CHAT_KEY).filter((m) => !m.deleted),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [spaceLog.messages, store.threads, showPreviews],
   );
   const roomMessages = useMemo(
-    () => withPreviews(roomLog.messages, roomId),
+    () => withPreviews(roomLog.messages, roomId).filter((m) => !m.deleted),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [roomLog.messages, store.threads, roomId, showPreviews],
   );
@@ -388,6 +413,7 @@ export function useChat({
     openThread,
     unread: (spaceChatOff ? 0 : spaceLog.unread) + roomLog.unread + (whispersEnabled ? whispers.unread : 0),
     sendChat,
+    revise,
     react,
     deleteLocal,
     clearView,

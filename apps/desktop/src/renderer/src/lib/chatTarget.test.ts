@@ -11,7 +11,7 @@ const board = {} as ComposerSoundboard;
 const candidates: WhisperCandidate[] = [];
 
 function setup(over: Partial<Parameters<typeof chatTarget>[0]> = {}) {
-  const fns = { sendChat: vi.fn(), sendWhisper: vi.fn(), clearLog: vi.fn(), setTo: vi.fn(), react: vi.fn() };
+  const fns = { sendChat: vi.fn(), sendWhisper: vi.fn(), clearLog: vi.fn(), revise: vi.fn(), setTo: vi.fn(), react: vi.fn() };
   const target = chatTarget({
     spaceId: 'sp',
     channel: 'room',
@@ -22,6 +22,7 @@ function setup(over: Partial<Parameters<typeof chatTarget>[0]> = {}) {
     whisper: { to: [], setTo: fns.setTo, candidates, lastMembers: ['u-ada'] },
     soundboard: board,
     react: fns.react,
+    revise: fns.revise,
     clearLog: fns.clearLog,
     memberNames: ['Ada'],
     ...over,

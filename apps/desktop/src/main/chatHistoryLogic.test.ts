@@ -96,6 +96,21 @@ describe('normalizeStoredMessage', () => {
   });
 });
 
+describe('revision fields', () => {
+  it('keeps a positive integer rev and drops a bad one', () => {
+    expect(normalizeStoredMessage(msg('a', { rev: 3 }))!.rev).toBe(3);
+    for (const rev of [0, -1, 1.5, '2', Number.NaN]) {
+      expect(normalizeStoredMessage({ ...msg('a'), rev })!.rev).toBeUndefined();
+    }
+  });
+
+  it('keeps an empty deleted tombstone, and only a literal true', () => {
+    const out = normalizeStoredMessage({ ...msg('a'), text: '', rev: 1, deleted: true })!;
+    expect(out).toMatchObject({ text: '', rev: 1, deleted: true });
+    expect(normalizeStoredMessage({ ...msg('a'), text: '', deleted: 'yes' })).toBeNull();
+  });
+});
+
 describe('whisper fields', () => {
   it('keeps a whisper thread, preview log and undelivered list, and drops bad ones', () => {
     expect(normalizeStoredMessage(msg('w1', { thread: 'u2\nu3', shownIn: 'tavern', undelivered: ['u3'] }))).toEqual(

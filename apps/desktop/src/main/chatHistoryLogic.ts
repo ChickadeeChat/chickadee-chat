@@ -44,7 +44,8 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
   // here; only the hash that addresses them in the chat-image cache.
   const image = sanitizeChatImage(v.image);
   // An image-only post has no text, so emptiness alone is no longer a drop.
-  if (!v.text && !image) return null;
+  const deleted = v.deleted === true;
+  if (!v.text && !image && !deleted) return null;
   return {
     id: v.id,
     userId: v.userId,
@@ -60,6 +61,8 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
     ...(Array.isArray(v.undelivered) && v.undelivered.length
       ? { undelivered: v.undelivered.filter((u): u is string => typeof u === 'string') }
       : {}),
+    ...(Number.isSafeInteger(v.rev) && (v.rev as number) > 0 ? { rev: v.rev as number } : {}),
+    ...(deleted ? { deleted: true as const } : {}),
   };
 }
 

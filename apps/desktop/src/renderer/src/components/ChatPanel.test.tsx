@@ -67,6 +67,7 @@ const handlers = { onDeleteLocal: vi.fn(), onLoadImage: vi.fn() };
 const targetFor = (draftKey = 'test', over: Partial<ChatTarget> = {}): ChatTarget => ({
   draftKey,
   send: vi.fn(),
+  revise: vi.fn(),
   clearLog: () => {},
   memberNames,
   ...over,

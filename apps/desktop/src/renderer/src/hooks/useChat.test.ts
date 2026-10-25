@@ -115,9 +115,15 @@ const flush = (): Promise<void> =>
 
 /** A chat line as the server relays it: sealed under the Space key, `userId` stamped from the connection, `mid` the sender's. */
 async function sealed(fields: Record<string, unknown> = {}): Promise<ServerMessage> {
-  const { text = 'hi', replyTo, image, mid = 'm1', userId = ADA.userId, scope, spaceId = SPACE, channel, key = KEY, ...rest } = fields as Record<string, never>;
+  const { text = 'hi', replyTo, image, rev, deleted, mid = 'm1', userId = ADA.userId, scope, spaceId = SPACE, channel, key = KEY, ...rest } = fields as Record<string, never>;
   const aad = lineAad(spaceId, channel ?? (scope === 'space' ? SPACE_CHAT_KEY : 'room-1'), mid, userId);
-  const box = await sealLine(await spaceLineKey(key, spaceId), aad, { text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) });
+  const box = await sealLine(await spaceLineKey(key, spaceId), aad, {
+    text,
+    ...(replyTo ? { replyTo } : {}),
+    ...(image ? { image } : {}),
+    ...(rev ? { rev } : {}),
+    ...(deleted ? { deleted } : {}),
+  });
   return { type: 'chat', from: ADA.id, userId, mid, box, ...(scope ? { scope } : { room: channel ?? 'room-1' }), ...rest } as ServerMessage;
 }
 
@@ -429,6 +435,81 @@ describe('chat: our own messages', () => {
   });
 });
 
+describe('chat: edit and delete', () => {
+  const sentChat = (): { mid: string; box: string; edit?: true; scope?: string }[] =>
+    signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'chat') as never;
+
+  it('edits our own line under the same mid with edit: true and updates the row', async () => {
+    const { result } = mount();
+    act(() => result.current.sendChat('room', 'hello', 'm0'));
+    await flush();
+    const [echo] = result.current.room.messages;
+    act(() => result.current.revise(echo!, ' fixed '));
+    expect(result.current.room.messages[0]).toMatchObject({ id: echo!.id, text: 'fixed', rev: 1, replyTo: 'm0', at: echo!.at });
+    await flush();
+    const [, edit] = sentChat();
+    expect(edit).toEqual({ type: 'chat', mid: echo!.id, box: expect.any(String), edit: true });
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo!.id, ME), edit!.box)).toEqual({ text: 'fixed', replyTo: 'm0', rev: 1 });
+  });
+
+  it('refuses an empty or unchanged edit', async () => {
+    const { result } = mount();
+    act(() => result.current.sendChat('room', 'hello'));
+    await flush();
+    act(() => result.current.revise(result.current.room.messages[0]!, '  '));
+    act(() => result.current.revise(result.current.room.messages[0]!, 'hello'));
+    await flush();
+    expect(sentChat()).toHaveLength(1);
+  });
+
+  it('deletes our own line for everyone and hides the row', async () => {
+    const { result } = mount();
+    act(() => result.current.sendChat('space', 'hello'));
+    await flush();
+    act(() => result.current.revise(result.current.space.messages[0]!, null));
+    expect(result.current.space.messages).toEqual([]);
+    await flush();
+    const [, del] = sentChat();
+    expect(del).toMatchObject({ edit: true, scope: 'space' });
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, SPACE_CHAT_KEY, del!.mid, ME), del!.box)).toEqual({ text: '', rev: 1, deleted: true });
+  });
+
+  it("applies the author's inbound edit silently", async () => {
+    const { result } = mount();
+    await arrive();
+    vi.clearAllMocks();
+    await arrive({ text: 'changed', rev: 1, edit: true });
+    expect(result.current.room.messages).toHaveLength(1);
+    expect(result.current.room.messages[0]).toMatchObject({ text: 'changed', rev: 1 });
+    expect(result.current.room.unread).toBe(1);
+    expect(playCue).not.toHaveBeenCalled();
+    expect(speakChat).not.toHaveBeenCalled();
+  });
+
+  it('ignores an inbound edit naming another user, a stale rev, and an edit of an unknown line', async () => {
+    const { result } = mount();
+    await arrive();
+    await arrive({ text: 'forged', rev: 1, edit: true, userId: 'user-eve' });
+    expect(result.current.room.messages[0]!.text).toBe('hi');
+    await arrive({ text: 'two', rev: 2, edit: true });
+    await arrive({ text: 'stale', rev: 1, edit: true });
+    expect(result.current.room.messages[0]!.text).toBe('two');
+    await arrive({ mid: 'ghost', text: 'x', rev: 1, edit: true });
+    expect(result.current.room.messages.map((m) => m.id)).toEqual(['m1']);
+  });
+
+  it('hides an inbound delete, and a replayed tombstone merged after a restored original keeps it hidden', async () => {
+    let answer!: (log: ChatMessage[]) => void;
+    history.load.mockImplementation((_space: string, key: string) => (key === SPACE_CHAT_KEY ? new Promise((resolve) => (answer = resolve)) : Promise.resolve([])));
+    const { result } = mount();
+    await arrive({ mid: 'm2', scope: 'space', text: 'x' });
+    await arrive({ mid: 'm2', scope: 'space', text: '', rev: 1, deleted: true, edit: true });
+    expect(result.current.space.messages).toEqual([]);
+    await act(async () => answer([{ id: 'm2', userId: ADA.userId, senderName: 'Ada', text: 'x', at: 0, self: false }]));
+    expect(result.current.space.messages).toEqual([]);
+  });
+});
+
 describe('chat: the Space channel', () => {
   const inSpace = (...peers: Peer[]): void =>
     presence.writePresence((s) => ({ ...s, spacePresence: peers.map((peer) => ({ peer, roomId: 'room-2' })) }));
@@ -612,12 +693,11 @@ describe('chat: whispers', () => {
 
   /** A whisper as Ada's client seals it to us, and the server relays it. */
   async function whisperFromAda(fields: Record<string, unknown> = {}): Promise<ServerMessage> {
-    const { text = 'psst', replyTo, image, mid = 'w1', to = [ME], userId = 'user-ada', wrapFor = SELF_SESSION } = fields as Record<string, never>;
+    const { text = 'psst', replyTo, image, rev, deleted, mid = 'w1', to = [ME], userId = 'user-ada', wrapFor = SELF_SESSION, ...rest } = fields as Record<string, never>;
     const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
-    const sealed = await others.sealWhisper(SPACE, mid, whisperAad(SPACE, mid, 'user-ada', to), { text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) }, [
-      { sessionId: wrapFor, key: me!, published: mine },
-    ]);
-    return { type: 'whisper', from: ADA.id, userId, to, mid, ...sealed } as ServerMessage;
+    const body = { text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}), ...(rev ? { rev } : {}), ...(deleted ? { deleted } : {}) };
+    const sealed = await others.sealWhisper(SPACE, mid, whisperAad(SPACE, mid, 'user-ada', to), body, [{ sessionId: wrapFor, key: me!, published: mine }]);
+    return { type: 'whisper', from: ADA.id, userId, to, mid, ...sealed, ...rest } as ServerMessage;
   }
   const whisper = async (fields: Record<string, unknown> = {}): Promise<void> => {
     const msg = await whisperFromAda(fields);
@@ -743,6 +823,34 @@ describe('chat: whispers', () => {
     await flush();
     const sent = signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'whisper');
     expect(Object.keys((sent[0] as { keys: object }).keys)).toEqual(['peer-ada']);
+  });
+
+  it('edits our own whisper under the same mid with edit: true, keeping undelivered, and deletes it for the thread', async () => {
+    const { result } = mount();
+    act(() => result.current.whispers.send(['user-bob', 'user-gus'], 'plan B'));
+    await flush();
+    const [mine0] = result.current.whispers.threads[0]!.messages;
+    act(() => result.current.revise(mine0!, 'plan C'));
+    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ id: mine0!.id, text: 'plan C', rev: 1, undelivered: ['user-gus'] });
+    await flush();
+    const sent = signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'whisper');
+    expect(sent[1]).toMatchObject({ type: 'whisper', mid: mine0!.id, to: ['user-bob', 'user-gus'], edit: true });
+    act(() => result.current.revise(result.current.whispers.threads[0]!.messages[0]!, null));
+    expect(result.current.whispers.threads).toEqual([]);
+    expect(result.current.room.messages).toEqual([]);
+  });
+
+  it("applies the author's inbound whisper edit and delete without a cue or a new unread", async () => {
+    const { result } = mount();
+    await whisper();
+    vi.clearAllMocks();
+    await whisper({ text: 'psst 2', rev: 1, edit: true });
+    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ text: 'psst 2', rev: 1 });
+    expect(result.current.whispers.unread).toBe(1);
+    expect(playCue).not.toHaveBeenCalled();
+    await whisper({ text: '', rev: 2, deleted: true, edit: true });
+    expect(result.current.whispers.threads).toEqual([]);
+    expect(result.current.room.messages).toEqual([]);
   });
 
   it('sends one wrapped key per reachable member session, and a box only they can open', async () => {
