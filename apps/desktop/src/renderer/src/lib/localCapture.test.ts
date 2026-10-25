@@ -21,7 +21,7 @@ import { readToasts, resetToasts } from './toasts';
 import { readTransmitting, resetTransmitting } from './transmit';
 
 /** Off, there is no AudioContext and the raw stream is sent, as jsdom has none; on, a fake graph records its volume. */
-const graph = vi.hoisted(() => ({ on: false, built: [] as number[], gainNode: { gain: { value: 0 }, disconnect: () => {} }, analyserNode: { disconnect: () => {} } as unknown as AnalyserNode }));
+const graph = vi.hoisted(() => ({ on: false, built: [] as number[], sources: [] as { connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }[], gainNode: { gain: { value: 0 }, disconnect: () => {} }, analyserNode: { disconnect: () => {} } as unknown as AnalyserNode }));
 vi.mock('./audioContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./audioContext')>()),
   getSharedAudioContext: () => (graph.on ? ({} as AudioContext) : null),
@@ -31,9 +31,28 @@ vi.mock('../webrtc/mediaConstraints', async (importOriginal) => ({
   createMicProcessingGraph: (_ctx: AudioContext, stream: MediaStream, volume: number) => {
     graph.built.push(volume);
     graph.gainNode.gain.value = volume;
-    return { gainNode: graph.gainNode, analyserNode: graph.analyserNode, processedStream: stream };
+    const source = { connect: vi.fn((n: unknown) => n), disconnect: vi.fn() };
+    graph.sources.push(source);
+    return { source, gainNode: graph.gainNode, analyserNode: graph.analyserNode, processedStream: stream };
   },
 }));
+
+const rnnoise = vi.hoisted(() => ({ create: vi.fn() }));
+vi.mock('./rnnoise', () => ({ createRnnoiseNode: (ctx: AudioContext) => rnnoise.create(ctx) }));
+
+/** The next createRnnoiseNode call hands its settlers to the test. */
+function controlledNode() {
+  const node = { connect: vi.fn((n: unknown) => n), disconnect: vi.fn() };
+  const settle = {} as { resolve: () => void; reject: (e: unknown) => void };
+  rnnoise.create.mockImplementationOnce(
+    () =>
+      new Promise((resolve, reject) => {
+        settle.resolve = () => resolve(node);
+        settle.reject = reject;
+      }),
+  );
+  return { node, settle };
+}
 
 /**
  * The real module over fake devices. Every writer of the input device and the
@@ -62,7 +81,7 @@ const applied = (mic: ReturnType<typeof fakeMic>): MediaTrackConstraints =>
   Object.assign({}, ...mic.track.applyConstraints.mock.calls.map(([constraints]) => constraints));
 
 /** Every mic getUserMedia call in order: the device it pinned ('' = system default) and its settlers. */
-let requests: { deviceId: string; resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[];
+let requests: { deviceId: string; audio: MediaTrackConstraints; resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[];
 
 /** Devices that hand each mic request to the test to settle. */
 function controlledMic(): void {
@@ -70,7 +89,7 @@ function controlledMic(): void {
     getUserMedia: (c: MediaStreamConstraints) =>
       new Promise<MediaStream>((resolve, reject) => {
         const exact = ((c.audio as MediaTrackConstraints).deviceId as { exact?: string } | undefined)?.exact;
-        requests.push({ deviceId: exact ?? '', resolve, reject });
+        requests.push({ deviceId: exact ?? '', audio: c.audio as MediaTrackConstraints, resolve, reject });
       }),
   });
   // jsdom has no AudioContext: the shared one logs and the raw-stream path runs.
@@ -85,6 +104,8 @@ beforeEach(() => {
   resetMicLevel();
   writeSettings(resetSettingsPatch());
   requests = [];
+  rnnoise.create.mockReset();
+  rnnoise.create.mockReturnValue(new Promise(() => {}));
 });
 
 afterEach(() => {
@@ -93,6 +114,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   graph.on = false;
   graph.built.length = 0;
+  graph.sources.length = 0;
 });
 
 /** The mic live on `deviceId`, held outside a room. */
@@ -290,7 +312,7 @@ describe('processing switches', () => {
   it('apply to the live mic when written, as the Settings toggles do', async () => {
     const { initial } = await liveMic();
 
-    writeSetting('noiseSuppression', false);
+    writeSetting('noiseSuppression', 'off');
     writeSetting('echoCancellation', false);
     writeSetting('autoGainControl', false);
 
@@ -301,7 +323,7 @@ describe('processing switches', () => {
 
   it('go back to their defaults on the live mic on Reset', async () => {
     const { initial } = await liveMic();
-    writeSettings({ noiseSuppression: false, echoCancellation: false, autoGainControl: false });
+    writeSettings({ noiseSuppression: 'off', echoCancellation: false, autoGainControl: false });
     initial.track.applyConstraints.mockClear();
 
     writeSettings(resetSettingsPatch());
@@ -323,7 +345,7 @@ describe('processing switches', () => {
       writeSettings({
         echoCancellation: off !== 'echoCancellation',
         autoGainControl: off !== 'autoGainControl',
-        noiseSuppression: off !== 'noiseSuppression',
+        noiseSuppression: off === 'noiseSuppression' ? 'off' : 'standard',
       });
       const release = holdMic();
       await flush();
@@ -338,6 +360,119 @@ describe('processing switches', () => {
   });
 });
 
+describe('strong noise suppression', () => {
+  const lastApplied = (mic: ReturnType<typeof fakeMic>) => mic.track.applyConstraints.mock.calls.at(-1)?.[0];
+
+  it("routes source -> node -> gain only once the node loads, then drops Chromium's suppressor", async () => {
+    graph.on = true;
+    const { node, settle } = controlledNode();
+    const { initial } = await liveMic();
+
+    writeSetting('noiseSuppression', 'strong');
+    expect(rnnoise.create).toHaveBeenCalledTimes(1);
+    expect(graph.sources[0].connect).not.toHaveBeenCalledWith(node);
+    expect(lastApplied(initial)).toEqual({ noiseSuppression: true });
+
+    settle.resolve();
+    await flush();
+
+    expect(graph.sources[0].connect).toHaveBeenLastCalledWith(node);
+    expect(node.connect).toHaveBeenCalledWith(graph.gainNode);
+    expect(lastApplied(initial)).toEqual({ noiseSuppression: false });
+  });
+
+  it("opens a mic that starts while the node loads with Chromium's suppressor on", () => {
+    graph.on = true;
+    controlledNode();
+    writeSetting('noiseSuppression', 'strong');
+    controlledMic();
+    holdMic();
+
+    expect(rnnoise.create).toHaveBeenCalledTimes(1);
+    expect(requests[0].audio.noiseSuppression).toBe(true);
+  });
+
+  it("goes back to Standard by routing source -> gain directly and re-enabling Chromium's suppressor", async () => {
+    graph.on = true;
+    const { node, settle } = controlledNode();
+    const { initial } = await liveMic();
+    writeSetting('noiseSuppression', 'strong');
+    settle.resolve();
+    await flush();
+
+    writeSetting('noiseSuppression', 'standard');
+
+    expect(graph.sources[0].connect).toHaveBeenLastCalledWith(graph.gainNode);
+    expect(node.disconnect).toHaveBeenCalled();
+    expect(lastApplied(initial)).toEqual({ noiseSuppression: true });
+  });
+
+  it('Off opens and applies false and never loads the node', async () => {
+    graph.on = true;
+    writeSetting('noiseSuppression', 'off');
+    controlledMic();
+    holdMic();
+    expect(requests[0].audio.noiseSuppression).toBe(false);
+    const initial = fakeMic('initial');
+    requests.shift()!.resolve(initial.stream);
+    await flush();
+    writeSetting('noiseSuppression', 'standard');
+    writeSetting('noiseSuppression', 'off');
+
+    expect(lastApplied(initial)).toEqual({ noiseSuppression: false });
+    expect(rnnoise.create).not.toHaveBeenCalled();
+  });
+
+  it("a failed load toasts, keeps Chromium's suppressor, and a later trigger retries", async () => {
+    graph.on = true;
+    const first = controlledNode();
+    const { initial } = await liveMic();
+    writeSetting('noiseSuppression', 'strong');
+    first.settle.reject(new Error('no wasm'));
+    await flush();
+
+    expect(readToasts().map((t) => t.text)).toContain('Strong noise suppression could not start. Using Standard.');
+    expect(lastApplied(initial)).toEqual({ noiseSuppression: true });
+
+    const second = controlledNode();
+    writeSetting('noiseSuppression', 'standard');
+    writeSetting('noiseSuppression', 'strong');
+    second.settle.resolve();
+    await flush();
+
+    expect(rnnoise.create).toHaveBeenCalledTimes(2);
+    expect(lastApplied(initial)).toEqual({ noiseSuppression: false });
+  });
+
+  it('a device switch reroutes the new source through the same node', async () => {
+    graph.on = true;
+    const { node, settle } = controlledNode();
+    await liveMic();
+    writeSetting('noiseSuppression', 'strong');
+    settle.resolve();
+    await flush();
+
+    writeSetting('inputDeviceId', 'usb');
+    requests.shift()!.resolve(fakeMic('usb').stream);
+    await flush();
+
+    expect(graph.sources).toHaveLength(2);
+    expect(graph.sources[0].disconnect).toHaveBeenCalled();
+    expect(graph.sources[1].connect).toHaveBeenLastCalledWith(node);
+    expect(node.connect).toHaveBeenLastCalledWith(graph.gainNode);
+    expect(rnnoise.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("without an AudioContext keeps Chromium's suppressor on and never loads", () => {
+    writeSetting('noiseSuppression', 'strong');
+    controlledMic();
+    holdMic();
+
+    expect(requests[0].audio.noiseSuppression).toBe(true);
+    expect(rnnoise.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('Import', () => {
   it('applies the processing switches a backup carries, and never moves the mic device', async () => {
     const { initial } = await liveMic();
@@ -348,7 +483,7 @@ describe('Import', () => {
         kind: SETTINGS_BACKUP_KIND,
         version: 1,
         exportedAt: '2026-09-18T00:00:00.000Z',
-        settings: { inputDeviceId: 'usb', noiseSuppression: false, echoCancellation: false, autoGainControl: false },
+        settings: { inputDeviceId: 'usb', noiseSuppression: 'off', echoCancellation: false, autoGainControl: false },
       }),
     );
 

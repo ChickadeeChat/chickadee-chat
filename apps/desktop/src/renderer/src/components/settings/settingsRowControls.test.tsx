@@ -11,7 +11,7 @@ import { ROWS } from './settingsRows';
 afterEach(cleanup);
 
 beforeEach(() => {
-  writeSettings({ noiseSuppression: true, muteMode: 'toggle', audioQuality: 'high', autoAwayMinutes: 10, micVolume: 1, echoCancellation: true });
+  writeSettings({ muteMode: 'toggle', audioQuality: 'high', autoAwayMinutes: 10, micVolume: 1, echoCancellation: true });
 });
 
 const MODES = [
@@ -21,11 +21,11 @@ const MODES = [
 
 describe('settings rows read and write their own setting', () => {
   it('ToggleRow shows the stored value and writes the opposite', () => {
-    render(<ToggleRow row={ROWS.noiseSuppression} />);
+    render(<ToggleRow row={ROWS.echoCancellation} />);
     const toggle = screen.getByRole('switch');
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(toggle);
-    expect(readSetting('noiseSuppression')).toBe(false);
+    expect(readSetting('echoCancellation')).toBe(false);
     expect(toggle.getAttribute('aria-checked')).toBe('false');
   });
 
@@ -86,9 +86,9 @@ describe('settings rows read and write their own setting', () => {
   });
 
   it('a write to another setting does not change the row', () => {
-    render(<ToggleRow row={ROWS.noiseSuppression} />);
-    act(() => writeSettings({ echoCancellation: false }));
+    render(<ToggleRow row={ROWS.echoCancellation} />);
+    act(() => writeSettings({ autoGainControl: false }));
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
-    expect(readSetting('noiseSuppression')).toBe(true);
+    expect(readSetting('echoCancellation')).toBe(true);
   });
 });

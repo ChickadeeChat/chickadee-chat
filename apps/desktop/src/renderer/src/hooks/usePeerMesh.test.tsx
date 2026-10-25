@@ -53,7 +53,7 @@ const viewer = (id: string, docked = false): Peer => ({ ...peer(id), videoSubscr
 
 /** The settings the mesh reads from the store. */
 const STORED = {
-  noiseSuppression: true,
+  noiseSuppression: 'standard',
   echoCancellation: true,
   autoGainControl: true,
   inputDeviceId: '',

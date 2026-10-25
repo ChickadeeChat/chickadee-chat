@@ -118,6 +118,8 @@ export interface WindowLayout {
 export type VideoQuality = 'max' | 'high' | 'balanced' | 'saver';
 /** Mic tiers. Screen-share audio is not a user tier: it has one fixed stereo profile. */
 export type AudioQuality = 'high' | 'balanced' | 'saver';
+/** Strong = RNNoise in the mic graph. */
+export type NoiseSuppression = 'off' | 'standard' | 'strong';
 
 export interface PersistedSettings {
   /** Generated once in main if missing. */
@@ -133,7 +135,7 @@ export interface PersistedSettings {
    */
   removedSpaceIdentityTokens: Record<string, string>;
   chatVisible: boolean;
-  noiseSuppression: boolean;
+  noiseSuppression: NoiseSuppression;
   echoCancellation: boolean;
   autoGainControl: boolean;
   /** Listener-side auto-level: compressor + makeup gain on incoming peer audio. */
@@ -503,7 +505,7 @@ export function defaultSettings(): PersistedSettings {
     activeSpaceId: null,
     removedSpaceIdentityTokens: {},
     chatVisible: false,
-    noiseSuppression: true,
+    noiseSuppression: 'standard',
     echoCancellation: true,
     autoGainControl: true,
     normalizeVoices: true,

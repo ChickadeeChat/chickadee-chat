@@ -218,8 +218,13 @@ export function AudioTab(): React.JSX.Element {
       </SettingsCard>
 
       <SettingsCard id="section-processing">
-        <ToggleRow
+        <SegmentedRow
           row={ROWS.noiseSuppression}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'standard', label: 'Standard' },
+            { value: 'strong', label: 'Strong' },
+          ]}
         />
         <ToggleRow
           row={ROWS.echoCancellation}

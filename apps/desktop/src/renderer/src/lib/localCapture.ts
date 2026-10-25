@@ -11,6 +11,7 @@ import {
 import { getSharedAudioContext } from './audioContext';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { setMicAnalyser } from './micLevel';
+import { createRnnoiseNode } from './rnnoise';
 import { onSettingChange, readSetting, writeSetting } from './settings';
 import { showToast } from './toasts';
 import { writeTransmitting } from './transmit';
@@ -100,7 +101,7 @@ async function acquire(kind: 'mic' | 'camera'): Promise<{ stream: MediaStream; d
               id,
               readSetting('echoCancellation'),
               readSetting('autoGainControl'),
-              readSetting('noiseSuppression'),
+              chromiumSuppression(),
             ),
             video: false,
           }
@@ -123,11 +124,46 @@ let micEnabled = true;
 let micRequest = 0;
 let micPending: Promise<void> | null = null;
 let rawMic: MediaStream | null = null;
+let sourceNode: MediaStreamAudioSourceNode | null = null;
+let suppressor: AudioWorkletNode | null = null;
+let suppressorLoad: Promise<void> | null = null;
 let gainNode: GainNode | null = null;
 let analyserNode: AnalyserNode | null = null;
 let stopScan: (() => void) | null = null;
 
 const micWanted = (): boolean => readCurrentRoom() !== null || holds > 0;
+
+// Chromium's suppressor covers until RNNoise is in the path (first load, failed load, no AudioContext).
+const chromiumSuppression = (): boolean => {
+  const mode = readSetting('noiseSuppression');
+  return mode === 'standard' || (mode === 'strong' && !suppressor);
+};
+
+function routeMic(): void {
+  if (!sourceNode || !gainNode) return;
+  sourceNode.disconnect();
+  suppressor?.disconnect();
+  if (readSetting('noiseSuppression') === 'strong' && suppressor) sourceNode.connect(suppressor).connect(gainNode);
+  else sourceNode.connect(gainNode);
+}
+
+function loadSuppressor(): void {
+  if (readSetting('noiseSuppression') !== 'strong' || !micWanted() || suppressorLoad) return;
+  const ctx = getSharedAudioContext();
+  if (!ctx) return;
+  suppressorLoad = createRnnoiseNode(ctx).then(
+    (node) => {
+      suppressor = node;
+      routeMic();
+      applyMicConstraint({ noiseSuppression: chromiumSuppression() });
+    },
+    (err) => {
+      suppressorLoad = null;
+      console.error('noise suppressor failed to load', err);
+      showToast('Strong noise suppression could not start. Using Standard.', { icon: MicOff });
+    },
+  );
+}
 
 /** Resolves once the mic acquisition pending now has landed or failed; at once when none is. */
 export function micSettled(): Promise<void> {
@@ -164,10 +200,13 @@ function installMic(raw: MediaStream): void {
   const oldRaw = rawMic;
   const oldMic = state.mic;
   // The shared AudioContext is never closed here; SFX needs it across join/leave cycles.
+  sourceNode?.disconnect();
   gainNode?.disconnect();
   analyserNode?.disconnect();
+  sourceNode = graph?.source ?? null;
   gainNode = graph?.gainNode ?? null;
   analyserNode = graph?.analyserNode ?? null;
+  routeMic();
   rawMic = raw;
   for (const track of raw.getAudioTracks()) track.onended = () => micEnded(raw);
   for (const track of mic.getAudioTracks()) track.enabled = micEnabled;
@@ -188,9 +227,10 @@ function dropMic(): void {
   for (const track of rawMic?.getTracks() ?? []) track.onended = null;
   stopTracks(rawMic);
   if (state.mic !== rawMic) stopTracks(state.mic);
+  sourceNode?.disconnect();
   gainNode?.disconnect();
   analyserNode?.disconnect();
-  rawMic = gainNode = analyserNode = null;
+  rawMic = sourceNode = gainNode = analyserNode = null;
   setMicAnalyser(null);
   writeTransmitting(false);
   setOutbound({ mic: null });
@@ -214,6 +254,7 @@ function micEnded(raw: MediaStream): void {
 
 function openMic(): void {
   if (rawMic || micPending) return;
+  loadSuppressor();
   const req = (micRequest += 1);
   const pending: Promise<void> = acquire('mic')
     .then(({ stream }) => {
@@ -277,7 +318,11 @@ onSettingChange('inputDeviceId', switchMic);
 onSettingChange('micVolume', (volume) => {
   if (gainNode) gainNode.gain.value = volume;
 });
-onSettingChange('noiseSuppression', (on) => applyMicConstraint({ noiseSuppression: on }));
+onSettingChange('noiseSuppression', () => {
+  loadSuppressor();
+  routeMic();
+  applyMicConstraint({ noiseSuppression: chromiumSuppression() });
+});
 onSettingChange('echoCancellation', (on) => applyMicConstraint({ echoCancellation: on }));
 onSettingChange('autoGainControl', (on) => applyMicConstraint({ autoGainControl: on }));
 
@@ -516,6 +561,7 @@ export function resetLocalCapture(): void {
   stopScan?.();
   stopScan = null;
   micEnabled = true;
+  suppressor = suppressorLoad = sourceNode = null;
   screenWire = null;
   screenStarting = false;
   state = INITIAL;

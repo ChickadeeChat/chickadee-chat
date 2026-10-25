@@ -86,14 +86,14 @@ describe('setting effects', () => {
   });
 
   it('run once per changed key of a batch, after every subscriber has seen it', () => {
-    writeSettings({ inputDeviceId: '', noiseSuppression: true });
+    writeSettings({ inputDeviceId: '', echoCancellation: true });
     saveSettings.mockClear();
     const order: string[] = [];
-    const unsubscribe = subscribeSetting('noiseSuppression', () => order.push(`notify ${readSetting('noiseSuppression')}`));
+    const unsubscribe = subscribeSetting('echoCancellation', () => order.push(`notify ${readSetting('echoCancellation')}`));
     const offDevice = onSettingChange('inputDeviceId', (id) => order.push(`effect ${id}`));
-    const offNoise = onSettingChange('noiseSuppression', (on) => order.push(`effect ${on}`));
+    const offNoise = onSettingChange('echoCancellation', (on) => order.push(`effect ${on}`));
 
-    writeSettings({ inputDeviceId: 'usb', noiseSuppression: false });
+    writeSettings({ inputDeviceId: 'usb', echoCancellation: false });
     unsubscribe();
     offDevice();
     offNoise();

@@ -68,6 +68,7 @@ const MIC_ANALYSER_FFT_SIZE = 256;
 /**
  * Build the local mic processing chain on the shared AudioContext:
  *   source → gain → analyser (tap) → MediaStreamDestination
+ * The caller may insert a suppressor between source and gain.
  * The analyser taps the post-gain signal, feeding voice-activation (VAD) and the
  * settings mic meter. Returns the nodes plus the processed wire stream.
  */
@@ -75,7 +76,12 @@ export function createMicProcessingGraph(
   ctx: AudioContext,
   rawStream: MediaStream,
   volume: number,
-): { gainNode: GainNode; analyserNode: AnalyserNode; processedStream: MediaStream } {
+): {
+  source: MediaStreamAudioSourceNode;
+  gainNode: GainNode;
+  analyserNode: AnalyserNode;
+  processedStream: MediaStream;
+} {
   const source = ctx.createMediaStreamSource(rawStream);
   const gainNode = ctx.createGain();
   gainNode.gain.value = volume;
@@ -87,5 +93,5 @@ export function createMicProcessingGraph(
   gainNode.connect(analyserNode);
   gainNode.connect(destination);
 
-  return { gainNode, analyserNode, processedStream: destination.stream };
+  return { source, gainNode, analyserNode, processedStream: destination.stream };
 }

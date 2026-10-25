@@ -7,8 +7,9 @@ export function getSharedAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   try {
     if (!_ctx) {
+      // RNNoise runs only at 48 kHz, which is also WebRTC's own rate.
       _ctx = new (window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)({ sampleRate: 48000 });
       // Honor an output device chosen before the context existed.
       applySink();
     }

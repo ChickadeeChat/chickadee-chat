@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@chickadee/shared": "*",
+    "@sapphi-red/web-noise-suppressor": "^0.4.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.1",
