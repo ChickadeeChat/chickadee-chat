@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatBody, ChatImageMeta, Peer } from '@chickadee/shared';
+import type { ChatBody, ChatImageMeta, LineReplay, Peer } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
 import { arrivalOf, ownMessage, replayOf, type Arrival, type Scene } from '../lib/chatArrival';
 import { receiveLine, receiveReplay, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
@@ -270,7 +270,8 @@ export function useChat({
         if (!enabledRef.current) return;
         // Silent: no cue, speech, toast or badge, since none of it is new.
         const now = Date.now();
-        for (const [replay, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
+        for (const [entries, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
+          const replay = entries?.filter((r): r is LineReplay => 'box' in r);
           if (!replay) continue;
           receiveReplay(replay, space ? 'space' : 'room', (bodies) => {
             const names = peersOf(space).map((p) => p.displayName).filter(Boolean);

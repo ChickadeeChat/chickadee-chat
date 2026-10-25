@@ -14,5 +14,7 @@ export * from './soundboard';
 export * from './sharedFolder';
 export * from './soundboardIcons';
 export * from './chat';
+export * from './dice';
+export * from './rateLimit';
 export * from './moderation';
 export * from './spaceSwitches';

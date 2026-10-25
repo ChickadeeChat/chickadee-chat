@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatRoll, parseDice, rollDice, secureRandomInt } from './dice';
+import { formatRoll, parseDice, rollDice, sanitizeDiceRoll, sanitizeDiceSpec, secureRandomInt } from './dice';
 
 describe('parseDice', () => {
   it.each([
@@ -30,6 +30,23 @@ describe('parseDice', () => {
       expect(parseDice(input)).toBeNull();
     },
   );
+});
+
+describe('sanitizeDiceSpec and sanitizeDiceRoll', () => {
+  it("hold a spec off the wire to parseDice's bounds, as integers", () => {
+    expect(sanitizeDiceSpec({ count: 20, sides: 1000, modifier: -1000, label: 'x' })).toEqual({ count: 20, sides: 1000, modifier: -1000 });
+    for (const bad of [null, 'd6', { count: 21, sides: 6, modifier: 0 }, { count: 1, sides: 1, modifier: 0 }, { count: 1, sides: 6, modifier: 1001 }, { count: 1.5, sides: 6, modifier: 0 }, { count: 1, sides: 6 }]) {
+      expect(sanitizeDiceSpec(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('keep a roll only with exactly one face of 1..sides per die', () => {
+    const spec = { count: 2, sides: 6, modifier: 0 };
+    expect(sanitizeDiceRoll({ spec, values: [1, 6] })).toEqual({ spec, values: [1, 6] });
+    for (const values of [[1], [1, 6, 2], [0, 6], [1, 7], [1, 2.5], ['1', 6], 'x']) {
+      expect(sanitizeDiceRoll({ spec, values }), JSON.stringify(values)).toBeNull();
+    }
+  });
 });
 
 describe('rollDice', () => {

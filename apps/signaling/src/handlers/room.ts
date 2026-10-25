@@ -249,6 +249,7 @@ function sendWelcome(
     ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
     ...(spaceSwitches.has(spaceId) ? { spaceSwitches: spaceSwitches.get(spaceId)! } : {}),
     recentSpaceChat: replayOf(spaceChat.get(spaceId)),
+    serverRolls: true,
   });
 }
 

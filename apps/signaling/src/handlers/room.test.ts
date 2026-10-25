@@ -157,6 +157,23 @@ describe('chat catch-up', () => {
     expect(switched).not.toHaveProperty('recentSpaceChat');
   });
 
+  it('replays a roll among the lines, and says the server rolls on a fresh join only', () => {
+    const ada = member('ada');
+    deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1' });
+    deliver(ada, { type: 'roll', spec: { count: 1, sides: 20, modifier: 0 } });
+    const [rolled] = ada.fake.of('roll');
+
+    const fresh = socket();
+    join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
+    const w = fresh.first('welcome');
+    expect(w?.serverRolls).toBe(true);
+    expect(w?.recentRoomChat?.map((l) => l.mid)).toEqual(['ua:1', rolled!.mid]);
+    expect(w?.recentRoomChat?.[1]).toMatchObject({ name: 'ada', room: 'general', roll: rolled!.roll });
+
+    handleJoinRoom(ada, 'lounge');
+    expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('serverRolls');
+  });
+
   it("forgets the room's chat when its session ends, but not the Space's", () => {
     const ada = member('ada');
     deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1' });

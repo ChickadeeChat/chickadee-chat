@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
-import { CHAT_REPLAY_MAX, type ChatReplay, type Peer, type PeerId, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
-import { MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
+import { CHAT_REPLAY_MAX, ROLL_POLICY, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
+import { MAX_CONNECTIONS, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 
 export interface Connection {
@@ -85,8 +85,8 @@ export function switchOn(spaceId: string, name: SpaceSwitch): boolean {
   return spaceSwitches.get(spaceId)?.[name] === true;
 }
 
-/** A relayed chat line as a catch-up buffer holds it; `at` is this server's clock. */
-export type ChatEntry = Omit<ChatReplay, 'ago'> & { at: number };
+/** A relayed chat line or roll as a catch-up buffer holds it; `at` is this server's clock. */
+export type ChatEntry = (Omit<LineReplay, 'ago'> | Omit<RollReplay, 'ago'>) & { at: number };
 
 /**
  * space id -> the Space chat's last CHAT_REPLAY_MAX lines. Write through
@@ -161,14 +161,28 @@ export function rememberSpaceChat(spaceId: string, entry: ChatEntry): void {
 
 /**
  * An edit swaps a buffered line's box in place, keeping its place and age; `foreign` means the
- * mid is someone else's line, and `absent` that it has aged out, so the edit is relayed unbuffered.
+ * mid is someone else's line or a roll, which is final, and `absent` that it has aged out, so the
+ * edit is relayed unbuffered.
  */
-export function reviseRecent<K>(map: Map<K, ChatEntry[]>, key: K, edit: Pick<ChatEntry, 'userId' | 'mid' | 'box'>): 'replaced' | 'absent' | 'foreign' {
+export function reviseRecent<K>(map: Map<K, ChatEntry[]>, key: K, edit: Pick<LineReplay, 'userId' | 'mid' | 'box'>): 'replaced' | 'absent' | 'foreign' {
   const line = map.get(key)?.find((l) => l.mid === edit.mid);
   if (!line) return 'absent';
-  if (line.userId !== edit.userId) return 'foreign';
+  if (line.userId !== edit.userId || !('box' in line)) return 'foreign';
   line.box = edit.box;
   return 'replaced';
+}
+
+/** `${spaceId}\n${userId}`: keyed on the user, never the session, which a reconnect would refill. */
+const rollBuckets: Record<string, RateState> = {};
+
+export function spendRollToken(spaceId: string, userId: string, now = Date.now()): boolean {
+  const key = `${spaceId}\n${userId}`;
+  const take = takeToken(rollBuckets[key], now, ROLL_POLICY);
+  if (!take.ok) return false;
+  rollBuckets[key] = take.state;
+  // A bucket refills within seconds, so only a flood of distinct rollers ever reaches this.
+  if (Object.keys(rollBuckets).length > MAX_CONNECTIONS) pruneRateStates(rollBuckets, now, ROLL_POLICY);
+  return true;
 }
 
 export function replayOf(lines: readonly ChatEntry[] | undefined, now = Date.now()): ChatReplay[] {
@@ -416,6 +430,7 @@ export function resetState(): void {
   roomLocks.clear();
   soundboardMutes.clear();
   roomChat.clear();
+  for (const key of Object.keys(rollBuckets)) delete rollBuckets[key];
   roster.clear();
   spaceConnections.clear();
   spaceGraceTimers.clear();

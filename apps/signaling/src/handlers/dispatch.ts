@@ -1,7 +1,7 @@
 import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
 import type { Connection } from '../state';
 import { handleJoinRoom, relay } from './room';
-import { handleChat, handleWhisper } from './chat';
+import { handleChat, handleRoll, handleWhisper } from './chat';
 import { applyPeerMirror } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardStop, handleSoundboardTrigger } from './soundboard';
@@ -76,5 +76,7 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleChat(conn, msg);
   } else if (msg.type === 'whisper') {
     handleWhisper(conn, msg);
+  } else if (msg.type === 'roll') {
+    handleRoll(conn, msg);
   }
 }

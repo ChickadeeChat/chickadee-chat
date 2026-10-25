@@ -1,3 +1,4 @@
+import { sanitizeDiceRoll, sanitizeDiceSpec } from './dice';
 import { PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpacePresence } from './protocol';
 import {
@@ -195,11 +196,16 @@ const edit = (m: Raw) => (m.edit === true ? { edit: true as const } : {});
 /** A line is an opaque box, Space-scoped or not. */
 const boxLine = (m: Raw) => ({ box: need(sanitizeSealedBox(m.box)), ...(m.scope === 'space' ? { scope: 'space' as const } : {}), ...edit(m) });
 
-/** A sealed whisper to deduped recipients: at least one, at most MAX_WHISPER_RECIPIENTS, its `mid` required as for a line. */
+/** Deduped whisper recipients: at least one, at most MAX_WHISPER_RECIPIENTS. */
+const recipients = (value: unknown): string[] => {
+  const to = [...new Set(ids(value))].slice(0, MAX_WHISPER_RECIPIENTS);
+  return need(to.length ? to : null);
+};
+
+/** A sealed whisper, its `mid` required as for a line. */
 function whisperLine(m: Raw) {
-  const to = [...new Set(ids(m.to))].slice(0, MAX_WHISPER_RECIPIENTS);
   return {
-    to: need(to.length ? to : null),
+    to: recipients(m.to),
     mid: need(sanitizeChatId(m.mid)),
     box: need(sanitizeSealedBox(m.box)),
     keys: need(sanitizeWhisperKeys(m.keys)),
@@ -207,16 +213,25 @@ function whisperLine(m: Raw) {
   };
 }
 
+const replyTo = (m: Raw): { replyTo?: string } => {
+  const target = sanitizeChatId(m.replyTo);
+  return target ? { replyTo: target } : {};
+};
+
+/** A present `to` that is unusable drops the roll rather than letting it fall back to an open one. */
+const rollTarget = (m: Raw): { to?: string[]; scope?: 'space' } =>
+  m.to !== undefined ? { to: recipients(m.to) } : m.scope === 'space' ? { scope: 'space' } : {};
+
 function chatReplay(value: unknown): ChatReplay {
   const r = record(value);
-  return {
+  const head = {
     userId: need(id(r.userId)),
     mid: need(sanitizeChatId(r.mid)),
     ...optional(r, 'room', (v) => need(id(v))),
     name: clampString(r.name, MAX_DISPLAY_NAME_LEN),
-    box: need(sanitizeSealedBox(r.box)),
     ago: Number.isSafeInteger(r.ago) && (r.ago as number) > 0 ? (r.ago as number) : 0,
   };
+  return r.roll !== undefined ? { ...head, roll: need(sanitizeDiceRoll(r.roll)), ...replyTo(r) } : { ...head, box: need(sanitizeSealedBox(r.box)) };
 }
 
 const chatReplays = (value: unknown): ChatReplay[] => list(value, chatReplay).slice(-CHAT_REPLAY_MAX);
@@ -266,6 +281,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'spaceSwitches', spaceSwitches),
     ...optional(m, 'recentSpaceChat', chatReplays),
     ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
+    ...(m.serverRolls === true ? { serverRolls: true as const } : {}),
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
   'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)) }),
@@ -357,6 +373,19 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     return { ...head, ...line, ...('scope' in line ? {} : { room: need(id(m.room)) }) };
   },
   whisper: (m) => ({ type: 'whisper', from: sender(m), userId: need(id(m.userId)), ...whisperLine(m) }),
+  roll: (m) => {
+    const target = rollTarget(m);
+    return {
+      type: 'roll',
+      from: sender(m),
+      userId: need(id(m.userId)),
+      mid: need(sanitizeChatId(m.mid)),
+      roll: need(sanitizeDiceRoll(m.roll)),
+      ...target,
+      ...(target.to || target.scope ? {} : { room: need(id(m.room)) }),
+      ...replyTo(m),
+    };
+  },
   pong: () => ({ type: 'pong' }),
 };
 
@@ -451,6 +480,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   // A line needs its mid (it is inside the box's AAD); the server mints a reaction's.
   chat: (m) => (m.reaction === true ? { type: 'chat', ...reaction(m) } : { type: 'chat', mid: need(sanitizeChatId(m.mid)), ...boxLine(m) }),
   whisper: (m) => ({ type: 'whisper', ...whisperLine(m) }),
+  roll: (m) => ({ type: 'roll', spec: need(sanitizeDiceSpec(m.spec)), ...rollTarget(m), ...replyTo(m) }),
   ping: () => ({ type: 'ping' }),
 };
 
