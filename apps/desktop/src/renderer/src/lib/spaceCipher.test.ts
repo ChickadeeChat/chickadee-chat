@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, ServerMessage } from '@chickadee/shared';
+import { formatRoll, type Peer, type RollReplay, type ServerMessage } from '@chickadee/shared';
 import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
@@ -11,6 +11,7 @@ const SPACE = 'space-1';
 const KEY = newSpaceKey();
 const NO_KEY = "This Space's chat is encrypted. Ask the Space owner for a new invite code.";
 const WRONG_KEY = "Some messages couldn't be decrypted: they were sent with a different invite code.";
+const DICE = { spec: { count: 1, sides: 20, modifier: 0 }, values: [7] };
 
 let cipher: typeof import('./spaceCipher');
 let settings: typeof import('./settings');
@@ -150,6 +151,40 @@ describe('receiveReplay', () => {
     const deliver = vi.fn();
     cipher.receiveReplay([await seal('a', 'room-1', { key: newSpaceKey() })], 'room', deliver);
     room.joinRoom('room-2');
+    await flush();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
+  });
+
+  it('nulls a replayed roll named for another room, like a line, without a toast', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const roll = (mid: string, room: string): RollReplay => ({ userId: 'user-ada', mid, room, name: 'Ada', ago: 0, roll: DICE });
+    const deliver = vi.fn();
+    cipher.receiveReplay([await seal('a', 'room-2'), roll('r9', 'room-2'), roll('r1', 'room-1')], 'room', deliver);
+    await flush();
+    expect(deliver).toHaveBeenCalledWith([null, null, { text: formatRoll(DICE.spec, DICE.values) }], false);
+    expect(toasts()).toEqual([]);
+  });
+});
+
+describe('receiveRoll', () => {
+  const roll = (over: Record<string, unknown> = {}) =>
+    ({ type: 'roll', from: 'peer-ada', userId: 'user-ada', mid: 'r1', roll: DICE, room: 'room-1', ...over }) as Extract<ServerMessage, { type: 'roll' }>;
+
+  it('delivers a room roll in its room and drops one named for another room', async () => {
+    const deliver = vi.fn();
+    cipher.receiveRoll(roll(), 'room', deliver);
+    cipher.receiveRoll(roll({ mid: 'r2', room: 'room-2' }), 'room', deliver);
+    await flush();
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(toasts()).toEqual([]);
+  });
+
+  it('drops a roll in a Space without a key, room or Space, without a toast', async () => {
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+    const deliver = vi.fn();
+    cipher.receiveRoll(roll(), 'room', deliver);
+    cipher.receiveRoll(roll({ mid: 's1', scope: 'space', room: undefined }), 'space', deliver);
     await flush();
     expect(deliver).not.toHaveBeenCalled();
     expect(toasts()).toEqual([]);

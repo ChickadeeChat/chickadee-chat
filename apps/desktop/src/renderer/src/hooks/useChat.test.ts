@@ -1129,7 +1129,7 @@ describe('chat: dice rolls', () => {
     await emit({
       type: 'welcome',
       recentSpaceChat: [],
-      recentRoomChat: [{ userId: ADA.userId, mid: 'roll1', name: 'Ada', ago: 5_000, roll: dice }, await roomReplay('r1', { ago: 10_000 }), await roomReplay('r2', { ago: 1_000 })],
+      recentRoomChat: [{ userId: ADA.userId, mid: 'roll1', room: 'room-1', name: 'Ada', ago: 5_000, roll: dice }, await roomReplay('r1', { ago: 10_000 }), await roomReplay('r2', { ago: 1_000 })],
     });
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['r1', 'roll1', 'r2']);
     expect(result.current.room.messages[1]).toMatchObject({ text: ROLL_TEXT, roll: dice });
@@ -1138,7 +1138,7 @@ describe('chat: dice rolls', () => {
   it('drops a replayed roll without a Space key', async () => {
     writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: [] }] });
     const { result } = mount();
-    await emit({ type: 'welcome', recentSpaceChat: [], recentRoomChat: [{ userId: ADA.userId, mid: 'roll1', name: 'Ada', ago: 5_000, roll: dice }] });
+    await emit({ type: 'welcome', recentSpaceChat: [], recentRoomChat: [{ userId: ADA.userId, mid: 'roll1', room: 'room-1', name: 'Ada', ago: 5_000, roll: dice }] });
     expect(result.current.room.messages).toEqual([]);
     expect(readToasts()).toEqual([]);
   });

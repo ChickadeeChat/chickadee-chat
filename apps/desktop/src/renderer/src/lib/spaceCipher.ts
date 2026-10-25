@@ -1,7 +1,7 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
-import { formatRoll, normalizeEndpoint, type ChatBody, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
-import { isBuiltInEndpoint } from './chatArrival';
+import { normalizeEndpoint, type ChatBody, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
+import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
@@ -63,12 +63,19 @@ type Arrival = ReturnType<typeof arrival>;
 const movedOn = (at: Arrival, scope: Scope): boolean =>
   readSetting('activeSpaceId') !== at.spaceId || (scope === 'room' && readCurrentRoom() !== at.room);
 
-async function open(at: Arrival, scope: Scope, line: Line): Promise<ChatBody | Failure> {
-  const channel = scope === 'space' ? SPACE_CHAT_KEY : line.room;
-  if (!at.spaceId || !channel || (scope === 'room' && channel !== at.room)) return 'race';
+/** What an entry, line or roll, live or replayed, joins its log under, or why it may not: no Space, another room than ours on arrival, or no key. */
+function admit(at: Arrival, scope: Scope, room: string | undefined): { spaceId: string; spaceKey: string } | Failure {
+  if (!at.spaceId || (scope === 'room' && (!room || room !== at.room))) return 'race';
   const spaceKey = readSpace(at.spaceId)?.spaceKey;
-  if (!spaceKey) return 'no-key';
-  return (await openLine(await spaceLineKey(spaceKey, at.spaceId), lineAad(at.spaceId, channel, line.mid, line.userId), line.box)) ?? 'wrong-key';
+  return spaceKey ? { spaceId: at.spaceId, spaceKey } : 'no-key';
+}
+
+async function open(at: Arrival, scope: Scope, line: Line): Promise<ChatBody | Failure> {
+  const admitted = admit(at, scope, line.room);
+  if (typeof admitted === 'string') return admitted;
+  const { spaceId, spaceKey } = admitted;
+  const channel = scope === 'space' ? SPACE_CHAT_KEY : line.room!;
+  return (await openLine(await spaceLineKey(spaceKey, spaceId), lineAad(spaceId, channel, line.mid, line.userId), line.box)) ?? 'wrong-key';
 }
 
 /** A line that fails to open, or whose Space or room moved on meanwhile, is dropped; only a real failure toasts. */
@@ -91,14 +98,13 @@ function onBuiltInServer(): boolean {
 }
 
 /**
- * A server roll needs no opening, only the Space's key (a keyless Space shows no chat, so its rolls drop silently)
- * and the ordering and moved-on checks a line gets. A whisper roll checks only the Space.
+ * A server roll needs no opening, only a line's admission (failing silently: a keyless Space shows no chat)
+ * and its ordering and moved-on checks. A whisper roll checks only the Space.
  */
 export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (verified: boolean) => void): void {
   const checked = scope === 'whisper' ? 'space' : scope;
   const at = arrival(checked);
-  if (!at.spaceId || !readSpace(at.spaceId)?.spaceKey) return;
-  if (scope === 'room' && msg.room !== at.room) return;
+  if (typeof admit(at, checked, msg.room) === 'string') return;
   openInOrder(Promise.resolve(onBuiltInServer()), (verified) => {
     if (movedOn(at, checked)) return;
     if (scope === 'whisper' && msg.userId !== store.getUserId()) reveal(msg.userId, msg.to!, msg.from);
@@ -109,12 +115,9 @@ export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (verif
 /** `deliver` gets a null for each entry that failed, and the whole batch is one failure report; a roll entry fails silently. */
 export function receiveReplay(entries: readonly (Line | RollReplay)[], scope: Scope, deliver: (bodies: (ChatBody | null)[], verified: boolean) => void): void {
   const at = arrival(scope);
-  const keyed = !!readSpace(at.spaceId)?.spaceKey;
   const verified = onBuiltInServer();
   const opened = entries.map((entry) =>
-    'box' in entry
-      ? open(at, scope, entry)
-      : Promise.resolve(keyed ? { text: formatRoll(entry.roll.spec, entry.roll.values), ...(entry.replyTo ? { replyTo: entry.replyTo } : {}) } : null),
+    'box' in entry ? open(at, scope, entry) : Promise.resolve(typeof admit(at, scope, entry.room) === 'string' ? null : rollBody(entry)),
   );
   openInOrder(Promise.all(opened), (results) => {
     if (movedOn(at, scope)) return;

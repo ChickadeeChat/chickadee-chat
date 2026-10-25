@@ -1,4 +1,4 @@
-import { formatRoll, type ChatBody, type ChatReplay, type Peer, type ServerMessage } from '@chickadee/shared';
+import { formatRoll, type ChatBody, type ChatReplay, type DiceRoll, type Peer, type ServerMessage } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from './chatTypes';
 import { mentionsSelf } from './chatText';
 import type { NotifyKind } from './notify';
@@ -96,10 +96,15 @@ type Roll = Extract<ServerMessage, { type: 'roll' }>;
 /** True when `endpoint` is one of the app's own servers, the only ones whose dice a roll can be trusted from. */
 export const isBuiltInEndpoint = (endpoint: string, builtIn: readonly string[]): boolean => endpoint !== '' && builtIn.includes(endpoint);
 
+/** A roll's plain-text form, which search, read-aloud and a reply's excerpt read. */
+export const rollBody = (r: { roll: DiceRoll; replyTo?: string }): ChatBody => ({
+  text: formatRoll(r.roll.spec, r.roll.values),
+  ...(r.replyTo ? { replyTo: r.replyTo } : {}),
+});
+
 /** A server roll as it lands: `arrivalOf` over its plain-text form, with the roll attached; our own is silent. */
 export function rollArrival(log: ArrivalLog, msg: Roll, scene: Scene, selfUserId: string, verified: boolean): Arrival {
-  const body: ChatBody = { text: formatRoll(msg.roll.spec, msg.roll.values), ...(msg.replyTo ? { replyTo: msg.replyTo } : {}) };
-  const a = arrivalOf(log, msg, body, scene);
+  const a = arrivalOf(log, msg, rollBody(msg), scene);
   const roll = { ...msg.roll, ...(verified ? { verified: true as const } : {}) };
   if (msg.userId !== selfUserId) return { ...a, message: { ...a.message, roll } };
   return {
