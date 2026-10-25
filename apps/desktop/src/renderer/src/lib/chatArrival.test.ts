@@ -15,6 +15,8 @@ const scene = (over: Partial<Scene> = {}): Scene => ({
   chatVisible: true,
   focused: true,
   inRoom: true,
+  spaceCueInCall: false,
+  taskbarPingsOnly: false,
   ...over,
 });
 

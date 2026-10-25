@@ -17,8 +17,8 @@ export interface Scene {
   focused: boolean;
   inRoom: boolean;
   /** A line's settings, which a whisper ignores: `spaceChatInCall === 'all'`, and `taskbarBadge === 'pings'`. */
-  spaceCueInCall?: boolean;
-  taskbarPingsOnly?: boolean;
+  spaceCueInCall: boolean;
+  taskbarPingsOnly: boolean;
 }
 
 /** One arrival, decided: the hook applies it and decides nothing. */

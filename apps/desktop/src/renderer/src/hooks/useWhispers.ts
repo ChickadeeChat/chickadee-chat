@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, PersistedSettings } from '@chickadee/shared';
 import { arrivalOf, ownMessage, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
-import type { ChatChannel, ChatMessage } from '../lib/chatTypes';
+import type { ChatMessage } from '../lib/chatTypes';
 import { reviseBody } from '../lib/chatLog';
-import { isPanelShown } from '../lib/panelLayout';
-import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';
 import * as cipher from '../lib/spaceCipher';
 import { threadKey, threadMembers, threadPrefKey, whisperLogKey } from '../lib/whisper';
@@ -49,8 +47,8 @@ interface UseWhispersArgs {
   store: ChatLogs;
   /** The log a whisper previews in right now (`previewLog`), or null. */
   previewKey: string | null;
-  /** The channel the panel shows now. */
-  screen: () => ChatChannel;
+  /** What an arrival is judged against, read as it lands. */
+  scene: () => Scene;
   /** Applies a decided arrival (`useChat`): log, cue, badges, toast, images. */
   land: (key: string, arrival: Arrival) => void;
 }
@@ -80,7 +78,7 @@ export function useWhispers({
   enabled,
   store,
   previewKey,
-  screen,
+  scene,
   land,
 }: UseWhispersArgs): Whispers {
   const { subscribe, send } = signaling;
@@ -92,8 +90,8 @@ export function useWhispers({
   const to = toFor.spaceId === spaceId ? toFor.to : NO_RECIPIENTS;
   const setTo = useCallback((next: string[]): void => setToFor({ spaceId: latest.current.spaceId, to: next }), []);
 
-  const latest = useRef({ userId, displayName, spaceId, enabled, previewKey, screen });
-  latest.current = { userId, displayName, spaceId, enabled, previewKey, screen };
+  const latest = useRef({ userId, displayName, spaceId, enabled, previewKey, scene });
+  latest.current = { userId, displayName, spaceId, enabled, previewKey, scene };
   const openRef = useRef(openThread);
   openRef.current = openThread;
   const threadsRef = useRef(store.threads);
@@ -113,15 +111,6 @@ export function useWhispers({
         const key = threadKey([msg.userId, ...msg.to!], now.userId);
         if (threadMembers(key).length === 0) return;
         const spaceId = now.spaceId;
-        const sceneOf = (): Scene => ({
-          now: Date.now(),
-          selfName: latest.current.displayName,
-          peers: readPresence().spacePresence.map((p) => p.peer),
-          channel: latest.current.screen(),
-          chatVisible: isPanelShown('chat'),
-          focused: document.hasFocus(),
-          inRoom: false,
-        });
         const logOf = () => ({
           kind: 'whisper' as const,
           thread: key,
@@ -131,7 +120,7 @@ export function useWhispers({
         });
         if (msg.type === 'roll') {
           cipher.receiveRoll(msg, 'whisper', (verified) => {
-            const arrival = rollArrival(logOf(), msg, sceneOf(), latest.current.userId, verified);
+            const arrival = rollArrival(logOf(), msg, latest.current.scene(), latest.current.userId, verified);
             const unsent = arrival.message.self ? cipher.undelivered(threadMembers(key)) : [];
             land(whisperLogKey(key), unsent.length ? { ...arrival, message: { ...arrival.message, undelivered: unsent } } : arrival);
             if (!arrival.message.self) setLastReceived(key);
@@ -143,7 +132,7 @@ export function useWhispers({
             reviseLog(whisperLogKey(key), msg.mid, msg.userId, body);
             return;
           }
-          land(whisperLogKey(key), arrivalOf(logOf(), msg, body, sceneOf()));
+          land(whisperLogKey(key), arrivalOf(logOf(), msg, body, latest.current.scene()));
           setLastReceived(key);
         });
       }),

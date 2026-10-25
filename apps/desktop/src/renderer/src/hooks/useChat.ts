@@ -77,6 +77,12 @@ export interface Chat {
   loadImage: ChatImages['loadImage'];
 }
 
+/** Who can be named in a channel: the room's peers, or everyone live in the Space. */
+function peersOf(space: boolean): Peer[] {
+  const { peers, spacePresence } = readPresence();
+  return space ? spacePresence.filter((p) => p.leftAt === undefined).map((p) => p.peer) : peers;
+}
+
 /**
  * Chat over the signaling relay: the Space channel (ambient, usable from the
  * lobby) and the room's. Outgoing messages echo optimistically; inbound `chat`
@@ -184,6 +190,20 @@ export function useChat({
     },
     [append, queueFromMessage],
   );
+  const sceneOf = useCallback(
+    (space: boolean): Scene => ({
+      now: Date.now(),
+      selfName: nameRef.current,
+      peers: peersOf(space),
+      channel: channelRef.current,
+      chatVisible: isPanelShown('chat'),
+      focused: document.hasFocus(),
+      inRoom: roomIdRef.current !== null,
+      spaceCueInCall: readSetting('spaceChatInCall') === 'all',
+      taskbarPingsOnly: readSetting('taskbarBadge') === 'pings',
+    }),
+    [],
+  );
   const whispers = useWhispers({
     signaling,
     userId,
@@ -192,7 +212,7 @@ export function useChat({
     enabled: whispersEnabled,
     store,
     previewKey,
-    screen: () => channelRef.current,
+    scene: () => sceneOf(true),
     land,
   });
   const { markOpenSeen, clearReveal, setOpenThread } = whispers;
@@ -260,12 +280,6 @@ export function useChat({
 
   // Inbound chat / reactions from other peers, and the catch-up replay in a welcome.
   useEffect(() => {
-    // Who can be named in a channel: the room's peers, or everyone live in the Space.
-    const peersOf = (space: boolean): Peer[] => {
-      const { peers, spacePresence } = readPresence();
-      return space ? spacePresence.filter((p) => p.leftAt === undefined).map((p) => p.peer) : peers;
-    };
-
     const handle: MessageListener = (msg) => {
       if (msg.type === 'welcome') {
         if (msg.recentSpaceChat) resetUndecryptable();
@@ -292,18 +306,7 @@ export function useChat({
         receiveRoll(msg, space ? 'space' : 'room', (verified) => {
           const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
           if (!key) return;
-          const scene: Scene = {
-            now: Date.now(),
-            selfName: nameRef.current,
-            peers: peersOf(space),
-            channel: channelRef.current,
-            chatVisible: isPanelShown('chat'),
-            focused: document.hasFocus(),
-            inRoom: roomIdRef.current !== null,
-            spaceCueInCall: readSetting('spaceChatInCall') === 'all',
-            taskbarPingsOnly: readSetting('taskbarBadge') === 'pings',
-          };
-          land(key, rollArrival({ kind: space ? 'space' : 'room' }, msg, scene, userIdRef.current, verified));
+          land(key, rollArrival({ kind: space ? 'space' : 'room' }, msg, sceneOf(space), userIdRef.current, verified));
         });
         return;
       }
@@ -325,22 +328,11 @@ export function useChat({
         // The server stamps `userId` from the (identity-bound) connection, so
         // attribution survives a sender's reconnect or departure; the peer
         // lookup is only for the name snapshot.
-        const scene: Scene = {
-          now: Date.now(),
-          selfName: nameRef.current,
-          peers: peersOf(space),
-          channel: channelRef.current,
-          chatVisible: isPanelShown('chat'),
-          focused: document.hasFocus(),
-          inRoom: roomIdRef.current !== null,
-          spaceCueInCall: readSetting('spaceChatInCall') === 'all',
-          taskbarPingsOnly: readSetting('taskbarBadge') === 'pings',
-        };
         if (msg.edit) {
           reviseLog(key, msg.mid, msg.userId, body);
           return;
         }
-        land(key, arrivalOf({ kind: space ? 'space' : 'room' }, msg, body, scene));
+        land(key, arrivalOf({ kind: space ? 'space' : 'room' }, msg, body, sceneOf(space)));
       });
     };
     return subscribe(handle);
