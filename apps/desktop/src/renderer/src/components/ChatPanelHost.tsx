@@ -155,7 +155,8 @@ export function ChatPanelHost({
       : undefined,
     soundboard: composerSoundboard,
     react: canReact ? chat.react : undefined,
-    revise: chat.revise,
+    reviseLine: chat.revise,
+    reviseWhisper: chat.whispers.revise,
     clearLog: chat.clearLog,
     memberNames: chatMemberNames,
   });

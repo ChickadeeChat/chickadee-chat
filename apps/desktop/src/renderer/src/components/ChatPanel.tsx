@@ -27,6 +27,7 @@ import type { ComposerState } from '../lib/composerState';
 import { replyRecipients, threadMembers } from '../lib/whisper';
 import { endEdit, readDraft, startEdit, useChatDraft, writeDraft } from '../lib/chatDrafts';
 import type { ChatTarget } from '../lib/chatTarget';
+import { revisable } from '../lib/chatLog';
 
 /** How long a jumped-to message stays highlighted. */
 const FLASH_MS = 1600;
@@ -217,7 +218,7 @@ export function ChatPanel({
   const replyTarget = replyToId ? messages.find((m) => m.id === replyToId) : undefined;
   const editTarget = editingId ? messages.find((m) => m.id === editingId) : undefined;
   const editLast = (): void => {
-    const last = messages.findLast((m) => m.self && !m.deleted && !m.roll);
+    const last = messages.findLast(revisable);
     if (last) startEdit(draftKey, last);
   };
 

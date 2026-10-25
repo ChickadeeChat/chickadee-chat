@@ -12,6 +12,7 @@ import { RoleStar } from '../RoleStar';
 import { ChatMessageText } from './ChatMessageText';
 import { contextMenuAnchor } from '../ContextMenu';
 import { threadMembers } from '../../lib/whisper';
+import { revisable } from '../../lib/chatLog';
 
 /** Every row's handlers, built once by the panel: each takes the row's message, so none depends on the buffer. */
 export interface ChatRowActions {
@@ -161,8 +162,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   const whisperTitle = msg.self
     ? `Whisper to ${members.map(nameOf).join(', ')}`
     : `Whisper to you${others.length > 0 ? ` and ${otherNames}` : ''}`;
-  // A roll is final: deleting one for everyone would let its player re-roll in secret.
-  const revisable = canRevise && !msg.roll;
+  const editable = !!canRevise && revisable(msg);
   const className = [
     'chat-msg',
     startsGroup ? '' : 'chat-msg--follow',
@@ -360,7 +360,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         >
           <CornerUpLeft size={14} />
         </button>
-        {msg.self && revisable && (
+        {editable && (
           <>
             <button type="button" className="icon-btn" onClick={() => actions.edit(msg)} aria-label="Edit message" title="Edit message">
               <Pencil size={14} />
@@ -368,7 +368,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             <DeleteForAll onConfirm={() => actions.remove(msg)} />
           </>
         )}
-        {msg.self && !revisable && (
+        {msg.self && !editable && (
           <button
             type="button"
             className="icon-btn icon-btn--danger"

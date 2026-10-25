@@ -65,8 +65,8 @@ export interface Chat {
   react: (emoji: string) => void;
   /** Asks the server to roll; false, sending nothing, when the client bucket is empty. The roll comes back as an ordinary message. */
   roll: (spec: DiceSpec, where: { channel: 'space' | 'room' } | { to: string[] }, replyTo?: string) => boolean;
-  /** Edit one of our own lines or whispers for everyone; null text deletes it for everyone. */
-  revise: (msg: ChatMessage, text: string | null) => void;
+  /** Edit one of our own lines on `channel` for everyone; null text deletes it for everyone. */
+  revise: (channel: 'space' | 'room', msg: ChatMessage, text: string | null) => void;
   /** Drop one message from this device's view only. */
   deleteLocal: (id: string) => void;
   /** Empty both logs and their badges: the stored logs they mirror were just erased. */
@@ -369,22 +369,19 @@ export function useChat({
     [send, append],
   );
 
-  const roomLogRef = useRef(roomLog.messages);
-  roomLogRef.current = roomLog.messages;
   const revise = useCallback(
-    (msg: ChatMessage, text: string | null): void => {
-      if (msg.thread) return whispers.revise(msg, text);
+    (channel: 'space' | 'room', msg: ChatMessage, text: string | null): void => {
       const body = reviseBody(msg, text);
       if (!body) return;
-      const space = !roomLogRef.current.some((m) => m.id === msg.id);
+      const space = channel === 'space';
       const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
       if (!key) return;
-      const sealing = sendLine(space ? 'space' : 'room', msg.id, body, (box) =>
+      const sealing = sendLine(channel, msg.id, body, (box) =>
         send({ type: 'chat', mid: msg.id, box, edit: true, ...(space ? { scope: 'space' as const } : {}) }),
       );
       if (sealing) reviseLog(key, msg.id, userIdRef.current, body);
     },
-    [send, reviseLog, whispers.revise],
+    [send, reviseLog],
   );
 
   // Here rather than in a picker, so every way of reacting shares the limit.

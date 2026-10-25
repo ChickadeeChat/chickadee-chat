@@ -17,10 +17,13 @@ const tombstone = (held: ChatMessage, rev: number): ChatMessage => {
   return { ...rest, text: '', rev, deleted: true };
 };
 
+/** Whether we may edit or delete `msg` for everyone. A roll is final: deleting one would let its player re-roll in secret. */
+export const revisable = (msg: ChatMessage): boolean => msg.self && !msg.deleted && !msg.roll && (msg.rev ?? 0) < MAX_CHAT_REV;
+
 /** The sealed body of our own edit (`text`) or deletion (null) of `held`; null when there is nothing to send. */
 export function reviseBody(held: ChatMessage, text: string | null): ChatBody | null {
+  if (!revisable(held)) return null;
   const rev = (held.rev ?? 0) + 1;
-  if (held.deleted || rev > MAX_CHAT_REV) return null;
   if (text === null) return { text: '', rev, deleted: true };
   const trimmed = text.trim();
   if ((!trimmed && !held.image) || trimmed === held.text) return null;

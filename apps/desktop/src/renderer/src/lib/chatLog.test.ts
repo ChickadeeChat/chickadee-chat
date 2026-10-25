@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_MESSAGES, type ChatMessage } from './chatTypes';
 import type { ChatBody } from '@chickadee/shared';
-import { arrive, forget, mergeChatMessages, mergeLog, readLog, reviseBody, reviseLog, reviseMessage, type LogRecord } from './chatLog';
+import { MAX_CHAT_REV } from '@chickadee/shared';
+import { arrive, forget, mergeChatMessages, mergeLog, readLog, revisable, reviseBody, reviseLog, reviseMessage, type LogRecord } from './chatLog';
 import { whisperLogKey } from './whisper';
 
 const msg = (id: string, at: number, fields: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -109,8 +110,26 @@ describe('a roll', () => {
   });
 });
 
+describe('revisable', () => {
+  const mine = msg('m1', 5, { self: true });
+
+  it('is our own message that is not deleted, not a roll and below the edit cap', () => {
+    expect(revisable(mine)).toBe(true);
+    expect(revisable({ ...mine, self: false })).toBe(false);
+    expect(revisable({ ...mine, deleted: true })).toBe(false);
+    expect(revisable({ ...mine, roll: { spec: { count: 1, sides: 20, modifier: 0 }, values: [7] } })).toBe(false);
+    expect(revisable({ ...mine, rev: MAX_CHAT_REV - 1 })).toBe(true);
+    expect(revisable({ ...mine, rev: MAX_CHAT_REV })).toBe(false);
+  });
+});
+
 describe('reviseBody', () => {
-  const held = msg('m1', 5, { text: 'old', replyTo: 'r0', rev: 2 });
+  const held = msg('m1', 5, { text: 'old', replyTo: 'r0', rev: 2, self: true });
+
+  it('refuses a message revisable refuses, a roll and another member\'s line included', () => {
+    expect(reviseBody({ ...held, self: false }, 'x')).toBeNull();
+    expect(reviseBody({ ...held, roll: { spec: { count: 1, sides: 6, modifier: 0 }, values: [3] } }, null)).toBeNull();
+  });
 
   it('bumps the rev and keeps the reply of an edit', () => {
     expect(reviseBody(held, ' new ')).toEqual({ text: 'new', replyTo: 'r0', rev: 3 });

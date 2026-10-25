@@ -2,6 +2,7 @@ import { Copy, CornerUpLeft, Download, ImageIcon, Link2, Pencil, Trash2 } from '
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import type { ChatImageMime } from '@chickadee/shared';
 import type { ChatMessage } from '../../lib/chatTypes';
+import { revisable } from '../../lib/chatLog';
 import { ContextMenu } from '../ContextMenu';
 
 export interface MessageMenuTarget {
@@ -52,7 +53,7 @@ export function MessageContextMenu({
   const { msg } = menu;
   const image = imageReady ? msg.image : undefined;
   const remove = useArmThenConfirm();
-  const revisable = canRevise && !msg.roll;
+  const editable = canRevise && revisable(msg);
   const act = (fn: () => void) => (): void => {
     fn();
     onClose();
@@ -90,7 +91,7 @@ export function MessageContextMenu({
           Reply
         </button>
         {msg.self && <hr className="menu-divider" />}
-        {msg.self && revisable && (
+        {editable && (
           <>
             <button className="menu-item" onClick={act(() => onEdit(msg))}>
               <Pencil size={14} />
@@ -108,7 +109,7 @@ export function MessageContextMenu({
             </button>
           </>
         )}
-        {msg.self && !revisable && (
+        {msg.self && !editable && (
           <button
             className="menu-item menu-item--danger"
             title="Removes it from your view only; other people keep their copy."

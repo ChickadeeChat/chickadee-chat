@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { chatTarget, type ComposerSoundboard } from './chatTarget';
 import type { ChatImageMeta } from '@chickadee/shared';
-import { SPACE_CHAT_KEY } from './chatTypes';
+import { SPACE_CHAT_KEY, type ChatMessage } from './chatTypes';
 import { whisperLogKey } from './whisper';
 
 const THREAD = JSON.stringify(['u-ada', 'u-bo']);
@@ -11,7 +11,7 @@ const board = {} as ComposerSoundboard;
 const candidates: WhisperCandidate[] = [];
 
 function setup(over: Partial<Parameters<typeof chatTarget>[0]> = {}) {
-  const fns = { sendChat: vi.fn(), sendWhisper: vi.fn(), clearLog: vi.fn(), revise: vi.fn(), setTo: vi.fn(), react: vi.fn() };
+  const fns = { sendChat: vi.fn(), sendWhisper: vi.fn(), clearLog: vi.fn(), reviseLine: vi.fn(), reviseWhisper: vi.fn(), setTo: vi.fn(), react: vi.fn() };
   const target = chatTarget({
     spaceId: 'sp',
     channel: 'room',
@@ -22,7 +22,8 @@ function setup(over: Partial<Parameters<typeof chatTarget>[0]> = {}) {
     whisper: { to: [], setTo: fns.setTo, candidates, lastMembers: ['u-ada'] },
     soundboard: board,
     react: fns.react,
-    revise: fns.revise,
+    reviseLine: fns.reviseLine,
+    reviseWhisper: fns.reviseWhisper,
     clearLog: fns.clearLog,
     memberNames: ['Ada'],
     ...over,
@@ -87,6 +88,24 @@ describe('chatTarget', () => {
     expect(roll).toHaveBeenLastCalledWith(spec, { to: ['u-bo'] }, undefined);
     room.roll!(spec);
     expect(roll).toHaveBeenLastCalledWith(spec, { channel: 'room' }, undefined);
+  });
+
+  it('revises a line on its channel, and a whisper or its preview in its thread', () => {
+    const line = { id: 'm1' } as ChatMessage;
+    const whisper = { id: 'w1', thread: THREAD } as ChatMessage;
+    const space = setup({ channel: 'space' });
+    space.target!.revise(line, 'fixed');
+    expect(space.reviseLine).toHaveBeenLastCalledWith('space', line, 'fixed');
+    const room = setup({ channel: 'room' });
+    room.target!.revise(line, null);
+    expect(room.reviseLine).toHaveBeenLastCalledWith('room', line, null);
+    room.target!.revise(whisper, 'x');
+    expect(room.reviseWhisper).toHaveBeenLastCalledWith(whisper, 'x');
+    const thread = setup({ channel: 'whispers', openThread: THREAD });
+    thread.target!.revise(whisper, null);
+    expect(thread.reviseWhisper).toHaveBeenLastCalledWith(whisper, null);
+    expect(thread.reviseLine).not.toHaveBeenCalled();
+    expect(room.reviseLine).toHaveBeenCalledTimes(1);
   });
 
   it('clears the log only when there is one to name', () => {

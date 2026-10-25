@@ -445,7 +445,7 @@ describe('chat: edit and delete', () => {
     act(() => result.current.sendChat('room', 'hello', 'm0'));
     await flush();
     const [echo] = result.current.room.messages;
-    act(() => result.current.revise(echo!, ' fixed '));
+    act(() => result.current.revise('room', echo!, ' fixed '));
     expect(result.current.room.messages[0]).toMatchObject({ id: echo!.id, text: 'fixed', rev: 1, replyTo: 'm0', at: echo!.at });
     await flush();
     const [, edit] = sentChat();
@@ -457,8 +457,8 @@ describe('chat: edit and delete', () => {
     const { result } = mount();
     act(() => result.current.sendChat('room', 'hello'));
     await flush();
-    act(() => result.current.revise(result.current.room.messages[0]!, '  '));
-    act(() => result.current.revise(result.current.room.messages[0]!, 'hello'));
+    act(() => result.current.revise('room', result.current.room.messages[0]!, '  '));
+    act(() => result.current.revise('room', result.current.room.messages[0]!, 'hello'));
     await flush();
     expect(sentChat()).toHaveLength(1);
   });
@@ -467,7 +467,7 @@ describe('chat: edit and delete', () => {
     const { result } = mount();
     act(() => result.current.sendChat('space', 'hello'));
     await flush();
-    act(() => result.current.revise(result.current.space.messages[0]!, null));
+    act(() => result.current.revise('space', result.current.space.messages[0]!, null));
     expect(result.current.space.messages).toEqual([]);
     await flush();
     const [, del] = sentChat();
@@ -854,12 +854,12 @@ describe('chat: whispers', () => {
     act(() => result.current.whispers.send(['user-bob', 'user-gus'], 'plan B'));
     await flush();
     const [mine0] = result.current.whispers.threads[0]!.messages;
-    act(() => result.current.revise(mine0!, 'plan C'));
+    act(() => result.current.whispers.revise(mine0!, 'plan C'));
     expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ id: mine0!.id, text: 'plan C', rev: 1, undelivered: ['user-gus'] });
     await flush();
     const sent = signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'whisper');
     expect(sent[1]).toMatchObject({ type: 'whisper', mid: mine0!.id, to: ['user-bob', 'user-gus'], edit: true });
-    act(() => result.current.revise(result.current.whispers.threads[0]!.messages[0]!, null));
+    act(() => result.current.whispers.revise(result.current.whispers.threads[0]!.messages[0]!, null));
     expect(result.current.whispers.threads).toEqual([]);
     expect(result.current.room.messages).toEqual([]);
   });

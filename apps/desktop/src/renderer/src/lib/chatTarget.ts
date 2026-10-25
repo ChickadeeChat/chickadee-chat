@@ -57,7 +57,8 @@ interface ChatTargetInput {
   whisper?: { to: string[]; setTo: (ids: string[]) => void; candidates: WhisperCandidate[]; lastMembers: string[] };
   soundboard?: ComposerSoundboard;
   react?: (emoji: string) => void;
-  revise: (msg: ChatMessage, text: string | null) => void;
+  reviseLine: (channel: 'space' | 'room', msg: ChatMessage, text: string | null) => void;
+  reviseWhisper: (msg: ChatMessage, text: string | null) => void;
   clearLog: (logKey: string) => void;
   memberNames: string[];
 }
@@ -73,7 +74,6 @@ export function chatTarget(input: ChatTargetInput): ChatTarget | null {
       if (logKey) input.clearLog(logKey);
     },
     memberNames: input.memberNames,
-    revise: input.revise,
   };
   if (channel === 'whispers') {
     const members = threadMembers(openThread ?? '');
@@ -81,6 +81,7 @@ export function chatTarget(input: ChatTargetInput): ChatTarget | null {
     return {
       ...base,
       send: (text, opts) => input.sendWhisper(members, text, opts?.replyTo, opts?.image),
+      revise: input.reviseWhisper,
       roll: roll && ((spec, opts) => roll(spec, { to: members }, opts?.replyTo)),
     };
   }
@@ -90,6 +91,8 @@ export function chatTarget(input: ChatTargetInput): ChatTarget | null {
       opts?.to && opts.to.length > 0
         ? input.sendWhisper(opts.to, text, opts.replyTo, opts.image)
         : input.sendChat(channel, text, opts?.replyTo, opts?.image),
+    // A whisper's preview sits in this channel's log, yet its revision belongs to its thread.
+    revise: (msg, text) => (msg.thread ? input.reviseWhisper(msg, text) : input.reviseLine(channel, msg, text)),
     roll:
       input.roll &&
       ((spec, opts) => input.roll!(spec, opts?.to && opts.to.length > 0 ? { to: opts.to } : { channel }, opts?.replyTo)),
