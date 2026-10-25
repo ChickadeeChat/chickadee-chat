@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatBody, ChatImageMeta, PersistedSettings } from '@chickadee/shared';
 import { arrivalOf, ownMessage, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
 import type { ChatChannel, ChatMessage } from '../lib/chatTypes';
-import { reviseBody } from '../lib/chatMerge';
+import { reviseBody } from '../lib/chatLog';
 import { isPanelShown } from '../lib/panelLayout';
 import { readPresence } from '../lib/presence';
 import { readSetting, writeSetting } from '../lib/settings';

@@ -6,10 +6,10 @@ import { receiveLine, receiveReplay, receiveRoll, resetUndecryptable, sendLine, 
 import { spawn } from '../lib/floatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
-import { EMPTY_LOG, isWhisperKey, useChatLogs } from './useChatLogs';
+import { useChatLogs } from './useChatLogs';
 import { useChatImages, type ChatImages, type OwnChatImage } from './useChatImages';
 import { useWhispers, type Whispers } from './useWhispers';
-import { mergeChatMessages, reviseBody } from '../lib/chatMerge';
+import { EMPTY_LOG, isWhisperKey, mergeChatMessages, reviseBody } from '../lib/chatLog';
 import { previewLog } from '../lib/whisper';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';

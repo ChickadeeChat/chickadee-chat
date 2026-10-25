@@ -302,24 +302,6 @@ describe('chat logs: the keyed store', () => {
     expect(history.save).toHaveBeenLastCalledWith(SPACE, 'room-a', [expect.objectContaining({ id: 'a1', text: 'edited', rev: 1 })]);
   });
 
-  it('revise ignores an edit by another user', async () => {
-    const { result } = await mountIn('room-a');
-    act(() => result.current.append('room-a', msg('a1'), false));
-    const before = result.current.logs['room-a'];
-    act(() => result.current.revise('room-a', 'a1', 'user-eve', { text: 'x', rev: 1 }));
-    expect(result.current.logs['room-a']).toBe(before);
-  });
-
-  it('revise drops an edit of an unknown id, but a delete of one leaves a tombstone a later merge cannot undo', async () => {
-    const { result } = await mountIn('room-a');
-    act(() => result.current.revise('room-a', 'ghost', 'user-ada', { text: 'x', rev: 1 }));
-    expect(result.current.logs['room-a']?.messages ?? []).toEqual([]);
-    act(() => result.current.revise('room-a', 'a1', 'user-ada', { text: '', rev: 1, deleted: true }));
-    expect(result.current.logs['room-a']!.messages).toEqual([expect.objectContaining({ id: 'a1', deleted: true })]);
-    act(() => result.current.merge('room-a', [old('a1')]));
-    expect(result.current.logs['room-a']!.messages).toEqual([expect.objectContaining({ id: 'a1', deleted: true, text: '' })]);
-  });
-
   it('hides tombstones from threads, and a thread of only tombstones is not listed', async () => {
     const { result } = await mountIn('room-a');
     act(() => result.current.append(THREAD, msg('w1', 1), false));

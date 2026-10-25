@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WHISPER_LOG_PREFIX, type ChatBody, type StoredChatMessage } from '@chickadee/shared';
-import { MAX_MESSAGES, SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
-import { mergeChatMessages, reviseMessage } from '../lib/chatMerge';
-import { threadMembers, unreadPreviewedIn, whisperLogKey } from '../lib/whisper';
+import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
+import { arrive, EMPTY_LOG, forget, isWhisperKey, mergeLog, readLog, reviseLog, type ChatLog } from '../lib/chatLog';
+import { threadMembers, whisperLogKey } from '../lib/whisper';
 
 /** Coalescing window before dirty logs are handed to main. */
 export const SAVE_WINDOW_MS = 1500;
@@ -25,20 +25,12 @@ export const toStored = (m: ChatMessage): StoredChatMessage => ({
   ...(m.roll ? { roll: m.roll } : {}),
 });
 
-export interface ChatLog {
-  messages: ChatMessage[];
-  /** Missed while this log was not on screen, plus every mention. */
-  unread: number;
-}
-
 export interface WhisperThread {
   key: string;
   members: string[];
   messages: ChatMessage[];
   unread: number;
 }
-
-export const EMPTY_LOG: ChatLog = { messages: [], unread: 0 };
 
 export type ChatLogs = ReturnType<typeof useChatLogs>;
 
@@ -50,8 +42,6 @@ interface UseChatLogsArgs {
   /** ANDed with `persist` for whisper threads alone. */
   persistWhispers: boolean;
 }
-
-export const isWhisperKey = (key: string): boolean => key.startsWith(WHISPER_LOG_PREFIX);
 
 /**
  * Every log of the live Space in one record keyed by its SAVED key: the Space's
@@ -105,10 +95,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
 
   const append = useCallback(
     (key: string, message: ChatMessage, countUnread: boolean): void => {
-      setLogs((all) => {
-        const log = all[key] ?? EMPTY_LOG;
-        return { ...all, [key]: { messages: [...log.messages, message].slice(-MAX_MESSAGES), unread: log.unread + (countUnread ? 1 : 0) } };
-      });
+      setLogs((all) => arrive(all, key, message, countUnread));
       mark(key);
     },
     [mark],
@@ -118,60 +105,27 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   // true arrival time and the object identity a memoized row is keyed on.
   const merge = useCallback(
     (key: string, incoming: ChatMessage[]): void => {
-      setLogs((all) => {
-        const log = all[key] ?? EMPTY_LOG;
-        return { ...all, [key]: { ...log, messages: mergeChatMessages(log.messages, incoming) } };
-      });
+      setLogs((all) => mergeLog(all, key, incoming));
       mark(key);
     },
     [mark],
   );
 
-  // An edit or delete of a held message. A delete of an unknown id leaves a tombstone, so a
-  // saved log still loading cannot bring the line back; an edit of one is dropped.
   const revise = useCallback(
     (key: string, id: string, userId: string, body: ChatBody, selfName = '', names: readonly string[] = []): void => {
-      setLogs((all) => {
-        const log = all[key] ?? EMPTY_LOG;
-        const held = log.messages.find((m) => m.id === id);
-        if (!held) {
-          if (!body.deleted) return all;
-          const gone: ChatMessage = { id, userId, senderName: '', text: '', at: Date.now(), self: false, rev: body.rev!, deleted: true };
-          return { ...all, [key]: { ...log, messages: mergeChatMessages(log.messages, [gone]) } };
-        }
-        const next = reviseMessage(held, userId, body, selfName, names);
-        return next ? { ...all, [key]: { ...log, messages: log.messages.map((m) => (m === held ? next : m)) } } : all;
-      });
+      setLogs((all) => reviseLog(all, key, id, userId, body, Date.now(), selfName, names));
       mark(key);
     },
     [mark],
   );
 
-  // Reading a log reads the whispers previewed in it.
-  const markRead = useCallback(
-    (key: string): void =>
-      setLogs((all) => {
-        let next = all;
-        for (const [k, log] of Object.entries(all)) {
-          if (!log.unread) continue;
-          if (k !== key && !(isWhisperKey(k) && unreadPreviewedIn(log.messages, log.unread, key))) continue;
-          if (next === all) next = { ...all };
-          next[k] = { ...log, unread: 0 };
-        }
-        return next;
-      }),
-    [],
-  );
+  const markRead = useCallback((key: string): void => setLogs((all) => readLog(all, key)), []);
 
   const deleteMessage = useCallback(
     (id: string): boolean => {
       const keys = Object.keys(p.logs).filter((k) => p.logs[k]!.messages.some((m) => m.id === id));
       if (keys.length === 0) return false;
-      setLogs((all) => {
-        const out = { ...all };
-        for (const k of keys) if (out[k]) out[k] = { ...out[k]!, messages: out[k]!.messages.filter((m) => m.id !== id) };
-        return out;
-      });
+      setLogs((all) => forget(all, id));
       keys.forEach(mark);
       return true;
     },
@@ -212,12 +166,8 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   const land = (inScope: (key: string) => boolean, saved: Record<string, ChatMessage[]>, markLoaded: () => void): void => {
     const live = Object.keys(p.logs).filter((k) => inScope(k) && p.logs[k]!.messages.length > 0);
     setLogs((all) => {
-      const out = { ...all };
-      for (const [key, messages] of Object.entries(saved)) {
-        if (messages.length === 0) continue;
-        const log = all[key] ?? EMPTY_LOG;
-        out[key] = { ...log, messages: mergeChatMessages(log.messages, messages) };
-      }
+      let out = all;
+      for (const [key, messages] of Object.entries(saved)) if (messages.length > 0) out = mergeLog(out, key, messages);
       return out;
     });
     markLoaded();

@@ -486,16 +486,11 @@ describe('chat: edit and delete', () => {
     expect(speakChat).not.toHaveBeenCalled();
   });
 
-  it('ignores an inbound edit naming another user, a stale rev, and an edit of an unknown line', async () => {
+  it('ignores an inbound edit naming another user', async () => {
     const { result } = mount();
     await arrive();
     await arrive({ text: 'forged', rev: 1, edit: true, userId: 'user-eve' });
     expect(result.current.room.messages[0]!.text).toBe('hi');
-    await arrive({ text: 'two', rev: 2, edit: true });
-    await arrive({ text: 'stale', rev: 1, edit: true });
-    expect(result.current.room.messages[0]!.text).toBe('two');
-    await arrive({ mid: 'ghost', text: 'x', rev: 1, edit: true });
-    expect(result.current.room.messages.map((m) => m.id)).toEqual(['m1']);
   });
 
   it('hides an inbound delete, and a replayed tombstone merged after a restored original keeps it hidden', async () => {

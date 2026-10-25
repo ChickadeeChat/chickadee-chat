@@ -1,6 +1,17 @@
-import { MAX_CHAT_REV, type ChatBody } from '@chickadee/shared';
+import { MAX_CHAT_REV, WHISPER_LOG_PREFIX, type ChatBody } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from './chatTypes';
 import { mentionsSelf } from './chatText';
+import { unreadPreviewedIn } from './whisper';
+
+export interface ChatLog {
+  messages: ChatMessage[];
+  /** Missed while this log was not on screen, plus every mention. */
+  unread: number;
+}
+
+export const EMPTY_LOG: ChatLog = { messages: [], unread: 0 };
+
+export const isWhisperKey = (key: string): boolean => key.startsWith(WHISPER_LOG_PREFIX);
 
 const tombstone = (held: ChatMessage, rev: number): ChatMessage => {
   const { replyTo: _r, image: _i, mentioned: _m, ...rest } = held;
@@ -62,4 +73,61 @@ export function mergeChatMessages(a: ChatMessage[], b: ChatMessage[]): ChatMessa
     byId.set(m.id, first ? withContent(first, m) : m);
   }
   return [...byId.values()].sort((x, y) => x.at - y.at).slice(-MAX_MESSAGES);
+}
+
+export type LogRecord = Record<string, ChatLog>;
+
+export function arrive(all: LogRecord, key: string, message: ChatMessage, countUnread: boolean): LogRecord {
+  const log = all[key] ?? EMPTY_LOG;
+  return { ...all, [key]: { messages: [...log.messages, message].slice(-MAX_MESSAGES), unread: log.unread + (countUnread ? 1 : 0) } };
+}
+
+export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[]): LogRecord {
+  const log = all[key] ?? EMPTY_LOG;
+  return { ...all, [key]: { ...log, messages: mergeChatMessages(log.messages, incoming) } };
+}
+
+/** A delete of an unknown id leaves a tombstone, so a saved log still loading cannot bring the line back; an edit of one is dropped. */
+export function reviseLog(
+  all: LogRecord,
+  key: string,
+  id: string,
+  userId: string,
+  body: ChatBody,
+  now: number,
+  selfName = '',
+  names: readonly string[] = [],
+): LogRecord {
+  const log = all[key] ?? EMPTY_LOG;
+  const held = log.messages.find((m) => m.id === id);
+  if (!held) {
+    if (!body.deleted) return all;
+    const gone: ChatMessage = { id, userId, senderName: '', text: '', at: now, self: false, rev: body.rev!, deleted: true };
+    return { ...all, [key]: { ...log, messages: mergeChatMessages(log.messages, [gone]) } };
+  }
+  const next = reviseMessage(held, userId, body, selfName, names);
+  return next ? { ...all, [key]: { ...log, messages: log.messages.map((m) => (m === held ? next : m)) } } : all;
+}
+
+/** Reading a log reads the whispers previewed in it. */
+export function readLog(all: LogRecord, key: string): LogRecord {
+  let next = all;
+  for (const [k, log] of Object.entries(all)) {
+    if (!log.unread) continue;
+    if (k !== key && !(isWhisperKey(k) && unreadPreviewedIn(log.messages, log.unread, key))) continue;
+    if (next === all) next = { ...all };
+    next[k] = { ...log, unread: 0 };
+  }
+  return next;
+}
+
+/** Drops an id from every log holding it. */
+export function forget(all: LogRecord, id: string): LogRecord {
+  let next = all;
+  for (const [k, log] of Object.entries(all)) {
+    if (!log.messages.some((m) => m.id === id)) continue;
+    if (next === all) next = { ...all };
+    next[k] = { ...log, messages: log.messages.filter((m) => m.id !== id) };
+  }
+  return next;
 }

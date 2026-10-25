@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_MESSAGES, type ChatMessage } from './chatTypes';
 import type { ChatBody } from '@chickadee/shared';
-import { mergeChatMessages, reviseBody, reviseMessage } from './chatMerge';
+import { arrive, forget, mergeChatMessages, mergeLog, readLog, reviseBody, reviseLog, reviseMessage, type LogRecord } from './chatLog';
+import { whisperLogKey } from './whisper';
 
 const msg = (id: string, at: number, fields: Partial<ChatMessage> = {}): ChatMessage => ({
   id,
@@ -123,5 +124,56 @@ describe('reviseBody', () => {
 
   it('seals a delete as an empty body', () => {
     expect(reviseBody(held, null)).toEqual({ text: '', rev: 3, deleted: true });
+  });
+});
+
+const THREAD = whisperLogKey('["u-ada"]');
+const log = (messages: ChatMessage[], unread = 0): LogRecord[string] => ({ messages, unread });
+
+describe('arrive', () => {
+  it('appends the line and counts it unread only when asked', () => {
+    const one = arrive({}, 'room', msg('a', 1), true);
+    expect(one['room']).toEqual(log([msg('a', 1)], 1));
+    expect(arrive(one, 'room', msg('b', 2), false)['room']).toEqual(log([msg('a', 1), msg('b', 2)], 1));
+  });
+});
+
+describe('reviseLog', () => {
+  const held = { room: log([msg('a', 1)]) };
+
+  it('ignores an edit by another user and returns the record itself', () => {
+    expect(reviseLog(held, 'room', 'a', 'u-eve', { text: 'x', rev: 1 }, 9)).toBe(held);
+  });
+
+  it('drops an edit of an unknown id, but a delete of one leaves a tombstone a later merge cannot undo', () => {
+    expect(reviseLog({}, 'room', 'ghost', 'u-ada', { text: 'x', rev: 1 }, 9)).toEqual({});
+    const gone = reviseLog({}, 'room', 'a', 'u-ada', { text: '', rev: 1, deleted: true }, 9);
+    expect(gone['room']!.messages).toEqual([expect.objectContaining({ id: 'a', deleted: true, at: 9 })]);
+    expect(mergeLog(gone, 'room', [msg('a', 0)])['room']!.messages).toEqual([expect.objectContaining({ id: 'a', deleted: true, text: '' })]);
+  });
+});
+
+describe('readLog', () => {
+  const shown = (id: string, shownIn: string): ChatMessage => msg(id, 1, { shownIn });
+
+  it('reads the key and a whisper thread whose unread lines all previewed there', () => {
+    const all = { room: log([msg('a', 1)], 1), [THREAD]: log([shown('w', 'room')], 1) };
+    expect(readLog(all, 'room')).toEqual({ room: log([msg('a', 1)], 0), [THREAD]: log([shown('w', 'room')], 0) });
+  });
+
+  it('keeps a thread that previewed elsewhere', () => {
+    const all = { room: log([], 0), [THREAD]: log([shown('w', 'other')], 1) };
+    expect(readLog(all, 'room')).toBe(all);
+  });
+});
+
+describe('forget', () => {
+  it('drops the id from every log holding it, and is a no-op without one', () => {
+    const all = { a: log([msg('x', 1), msg('y', 2)]), b: log([msg('x', 1)]), c: log([msg('y', 2)]) };
+    const out = forget(all, 'x');
+    expect(out['a']!.messages.map((m) => m.id)).toEqual(['y']);
+    expect(out['b']!.messages).toEqual([]);
+    expect(out['c']).toBe(all.c);
+    expect(forget(all, 'nope')).toBe(all);
   });
 });
