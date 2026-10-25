@@ -35,6 +35,15 @@ the room. Reactions belong to the room alone. The signaling server keeps a short
 next: the room's until its session ends, the Space's past an empty Space. Each
 client still keeps its own history.
 
+## Chat log
+
+One channel's messages as this client holds them (the Space's, a room's or a
+whisper thread's), with the ones still unread (`lib/chatLog.ts`). Only a
+message's author can revise it (an edit, or a delete for everyone), each
+revision must go up, and a roll is never revised. A deleted message stays as a
+hidden tombstone, so a restore or a replay cannot bring it back, and a second
+copy of a message never replaces the first.
+
 ## Space key
 
 The secret that seals a Space's chat lines, carried in the invite code as
