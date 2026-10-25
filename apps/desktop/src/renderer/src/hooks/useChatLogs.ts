@@ -263,7 +263,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
         let thread = threadCache.get(log);
         if (!thread) {
           const bare = key.slice(WHISPER_LOG_PREFIX.length);
-          thread = { key: bare, members: threadMembers(bare), messages: log.messages.filter((m) => !m.deleted), unread: log.unread };
+          thread = { key: bare, members: threadMembers(bare), messages: log.messages.filter((m) => !m.deleted), unread: log.unread.length };
           threadCache.set(log, thread);
         }
         return thread;

@@ -43,6 +43,7 @@ const setBadge = vi.fn();
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
 let useChat: typeof import('./useChat').useChat;
+let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
 let presence: typeof import('../lib/presence');
@@ -59,7 +60,7 @@ beforeAll(async () => {
     setBadge,
   } as unknown as typeof window.chickadee;
   ({ useChat } = await import('./useChat'));
-  ({ writeSetting, writeSettings } = await import('../lib/settings'));
+  ({ readSetting, writeSetting, writeSettings } = await import('../lib/settings'));
   presence = await import('../lib/presence');
   room = await import('../lib/currentRoom');
   cipher = await import('../lib/spaceCipher');
@@ -734,6 +735,17 @@ describe('chat: whispers', () => {
     expect(result.current.whispers.unread).toBe(1);
     expect(playCue).not.toHaveBeenCalled();
     expect(notify).not.toHaveBeenCalled();
+    writeSetting('whisperThreadPrefs', {});
+  });
+
+  it("closes a thread at its last shown line, not at a line deleted for everyone", async () => {
+    const { result } = mount();
+    await whisper({ mid: 'w1' });
+    const shownAt = result.current.whispers.threads[0]!.messages[0]!.at;
+    await whisper({ mid: 'w2' });
+    await whisper({ mid: 'w2', text: '', rev: 1, deleted: true, edit: true });
+    act(() => result.current.whispers.closeThread(ADA_KEY));
+    expect(readSetting('whisperThreadPrefs')[`space-1 ${ADA_KEY}`]?.closedAt).toBe(shownAt);
     writeSetting('whisperThreadPrefs', {});
   });
 

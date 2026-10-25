@@ -1,15 +1,14 @@
 import { MAX_CHAT_REV, WHISPER_LOG_PREFIX, type ChatBody } from '@chickadee/shared';
 import { MAX_MESSAGES, type ChatMessage } from './chatTypes';
 import { mentionsSelf } from './chatText';
-import { unreadPreviewedIn } from './whisper';
 
 export interface ChatLog {
   messages: ChatMessage[];
-  /** Missed while this log was not on screen, plus every mention. */
-  unread: number;
+  /** The ids of held, not-deleted messages missed while this log was not on screen, plus every mention. */
+  unread: readonly string[];
 }
 
-export const EMPTY_LOG: ChatLog = { messages: [], unread: 0 };
+export const EMPTY_LOG: ChatLog = { messages: [], unread: [] };
 
 export const isWhisperKey = (key: string): boolean => key.startsWith(WHISPER_LOG_PREFIX);
 
@@ -77,16 +76,25 @@ export function mergeChatMessages(a: ChatMessage[], b: ChatMessage[]): ChatMessa
 
 export type LogRecord = Record<string, ChatLog>;
 
+const without = (unread: readonly string[], id: string): readonly string[] => (unread.includes(id) ? unread.filter((u) => u !== id) : unread);
+
+// The merge's cap slice is the only way a held message leaves besides a delete.
+function merged(log: ChatLog, incoming: ChatMessage[], unread = log.unread): ChatLog {
+  const messages = mergeChatMessages(log.messages, incoming);
+  if (messages.length < MAX_MESSAGES || unread.length === 0) return { messages, unread };
+  const held = new Set(messages.map((m) => m.id));
+  return { messages, unread: unread.filter((id) => held.has(id)) };
+}
+
 /** A second copy of a held id never replaces the first, and counts no unread. */
 export function arrive(all: LogRecord, key: string, message: ChatMessage, countUnread: boolean): LogRecord {
   const log = all[key] ?? EMPTY_LOG;
   const fresh = !log.messages.some((m) => m.id === message.id);
-  return { ...all, [key]: { messages: mergeChatMessages(log.messages, [message]), unread: log.unread + (countUnread && fresh ? 1 : 0) } };
+  return { ...all, [key]: merged(log, [message], countUnread && fresh ? [...log.unread, message.id] : log.unread) };
 }
 
 export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[]): LogRecord {
-  const log = all[key] ?? EMPTY_LOG;
-  return { ...all, [key]: { ...log, messages: mergeChatMessages(log.messages, incoming) } };
+  return { ...all, [key]: merged(all[key] ?? EMPTY_LOG, incoming) };
 }
 
 /** A delete of an unknown id leaves a tombstone, so a saved log still loading cannot bring the line back; an edit of one is dropped. */
@@ -105,20 +113,21 @@ export function reviseLog(
   if (!held) {
     if (!body.deleted) return all;
     const gone: ChatMessage = { id, userId, senderName: '', text: '', at: now, self: false, rev: body.rev!, deleted: true };
-    return { ...all, [key]: { ...log, messages: mergeChatMessages(log.messages, [gone]) } };
+    return { ...all, [key]: merged(log, [gone]) };
   }
   const next = reviseMessage(held, userId, body, selfName, names);
-  return next ? { ...all, [key]: { ...log, messages: log.messages.map((m) => (m === held ? next : m)) } } : all;
+  if (!next) return all;
+  return { ...all, [key]: { messages: log.messages.map((m) => (m === held ? next : m)), unread: next.deleted ? without(log.unread, id) : log.unread } };
 }
 
-/** Reading a log reads the whispers previewed in it. */
+/** Reading a log reads the whispers whose unread lines all previewed in it. */
 export function readLog(all: LogRecord, key: string): LogRecord {
   let next = all;
   for (const [k, log] of Object.entries(all)) {
-    if (!log.unread) continue;
-    if (k !== key && !(isWhisperKey(k) && unreadPreviewedIn(log.messages, log.unread, key))) continue;
+    if (log.unread.length === 0) continue;
+    if (k !== key && !(isWhisperKey(k) && log.unread.every((id) => log.messages.find((m) => m.id === id)?.shownIn === key))) continue;
     if (next === all) next = { ...all };
-    next[k] = { ...log, unread: 0 };
+    next[k] = { ...log, unread: [] };
   }
   return next;
 }
@@ -129,7 +138,7 @@ export function forget(all: LogRecord, id: string): LogRecord {
   for (const [k, log] of Object.entries(all)) {
     if (!log.messages.some((m) => m.id === id)) continue;
     if (next === all) next = { ...all };
-    next[k] = { ...log, messages: log.messages.filter((m) => m.id !== id) };
+    next[k] = { messages: log.messages.filter((m) => m.id !== id), unread: without(log.unread, id) };
   }
   return next;
 }

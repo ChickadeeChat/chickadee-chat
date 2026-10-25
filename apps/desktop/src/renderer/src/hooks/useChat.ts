@@ -445,13 +445,13 @@ export function useChat({
   };
 
   return {
-    space: { messages: spaceMessages, unread: spaceLog.unread },
-    room: { messages: roomMessages, unread: roomLog.unread },
+    space: { messages: spaceMessages, unread: spaceLog.unread.length },
+    room: { messages: roomMessages, unread: roomLog.unread.length },
     whispers,
     channel,
     setChannel: setPicked,
     openThread,
-    unread: (spaceChatOff ? 0 : spaceLog.unread) + roomLog.unread + (whispersEnabled ? whispers.unread : 0),
+    unread: (spaceChatOff ? 0 : spaceLog.unread.length) + roomLog.unread.length + (whispersEnabled ? whispers.unread : 0),
     sendChat,
     revise,
     react,

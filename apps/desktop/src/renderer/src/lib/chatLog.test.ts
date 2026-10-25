@@ -128,25 +128,39 @@ describe('reviseBody', () => {
 });
 
 const THREAD = whisperLogKey('["u-ada"]');
-const log = (messages: ChatMessage[], unread = 0): LogRecord[string] => ({ messages, unread });
+const log = (messages: ChatMessage[], unread: string[] = []): LogRecord[string] => ({ messages, unread });
+const gone = { text: '', rev: 1, deleted: true } as const;
 
 describe('arrive', () => {
-  it('appends the line and counts it unread only when asked', () => {
+  it('appends the line and counts its id unread only when asked', () => {
     const one = arrive({}, 'room', msg('a', 1), true);
-    expect(one['room']).toEqual(log([msg('a', 1)], 1));
-    expect(arrive(one, 'room', msg('b', 2), false)['room']).toEqual(log([msg('a', 1), msg('b', 2)], 1));
+    expect(one['room']).toEqual(log([msg('a', 1)], ['a']));
+    expect(arrive(one, 'room', msg('b', 2), false)['room']).toEqual(log([msg('a', 1), msg('b', 2)], ['a']));
   });
 
   it('drops a second copy of a held id, from another user or the author, and counts nothing', () => {
     const one = arrive({}, 'room', msg('a', 1), true);
     const forged = arrive(one, 'room', msg('a', 2, { userId: 'u-eve', text: 'forged' }), true);
-    expect(forged['room']).toEqual(log([msg('a', 1)], 1));
-    expect(arrive(one, 'room', msg('a', 2, { text: 'again' }), true)['room']).toEqual(log([msg('a', 1)], 1));
+    expect(forged['room']).toEqual(log([msg('a', 1)], ['a']));
+    expect(arrive(one, 'room', msg('a', 2, { text: 'again' }), true)['room']).toEqual(log([msg('a', 1)], ['a']));
   });
 
   it("replaces another user's tombstone with the author's line", () => {
-    const gone = reviseLog({}, 'room', 'a', 'u-eve', { text: '', rev: 1, deleted: true }, 0);
-    expect(arrive(gone, 'room', msg('a', 1), false)['room']!.messages).toEqual([msg('a', 1)]);
+    const tomb = reviseLog({}, 'room', 'a', 'u-eve', gone, 0);
+    expect(arrive(tomb, 'room', msg('a', 1), false)['room']!.messages).toEqual([msg('a', 1)]);
+  });
+
+  it('takes the ids of messages the cap drops out of unread', () => {
+    const full = { room: log(Array.from({ length: MAX_MESSAGES }, (_, i) => msg(`m${i}`, i + 1)), ['m0', 'm1', 'm5']) };
+    expect(arrive(full, 'room', msg('new', MAX_MESSAGES + 1), true)['room']!.unread).toEqual(['m1', 'm5', 'new']);
+  });
+});
+
+describe('mergeLog', () => {
+  it('takes the ids of messages the cap drops out of unread', () => {
+    const full = { room: log(Array.from({ length: MAX_MESSAGES }, (_, i) => msg(`m${i}`, i + 10)), ['m0', 'm9']) };
+    expect(mergeLog(full, 'room', [msg('old', 1)])['room']!.unread).toEqual(['m0', 'm9']);
+    expect(mergeLog(full, 'room', [msg('new', 5000)])['room']!.unread).toEqual(['m9']);
   });
 });
 
@@ -159,32 +173,46 @@ describe('reviseLog', () => {
 
   it('drops an edit of an unknown id, but a delete of one leaves a tombstone a later merge cannot undo', () => {
     expect(reviseLog({}, 'room', 'ghost', 'u-ada', { text: 'x', rev: 1 }, 9)).toEqual({});
-    const gone = reviseLog({}, 'room', 'a', 'u-ada', { text: '', rev: 1, deleted: true }, 9);
-    expect(gone['room']!.messages).toEqual([expect.objectContaining({ id: 'a', deleted: true, at: 9 })]);
-    expect(mergeLog(gone, 'room', [msg('a', 0)])['room']!.messages).toEqual([expect.objectContaining({ id: 'a', deleted: true, text: '' })]);
+    const tomb = reviseLog({}, 'room', 'a', 'u-ada', gone, 9);
+    expect(tomb['room']!.messages).toEqual([expect.objectContaining({ id: 'a', deleted: true, at: 9 })]);
+    expect(mergeLog(tomb, 'room', [msg('a', 0)])['room']!.messages).toEqual([expect.objectContaining({ id: 'a', deleted: true, text: '' })]);
+  });
+
+  it('keeps unread through an edit, and a delete for everyone takes the id out of it', () => {
+    const unread = { room: log([msg('a', 1), msg('b', 2)], ['a', 'b']) };
+    expect(reviseLog(unread, 'room', 'a', 'u-ada', { text: 'x', rev: 1 }, 9)['room']!.unread).toEqual(['a', 'b']);
+    expect(reviseLog(unread, 'room', 'a', 'u-ada', gone, 9)['room']!.unread).toEqual(['b']);
   });
 });
 
 describe('readLog', () => {
-  const shown = (id: string, shownIn: string): ChatMessage => msg(id, 1, { shownIn });
+  const shown = (id: string, shownIn: string, at = 1): ChatMessage => msg(id, at, { shownIn });
 
   it('reads the key and a whisper thread whose unread lines all previewed there', () => {
-    const all = { room: log([msg('a', 1)], 1), [THREAD]: log([shown('w', 'room')], 1) };
-    expect(readLog(all, 'room')).toEqual({ room: log([msg('a', 1)], 0), [THREAD]: log([shown('w', 'room')], 0) });
+    const all = { room: log([msg('a', 1)], ['a']), [THREAD]: log([shown('w', 'room')], ['w']) };
+    expect(readLog(all, 'room')).toEqual({ room: log([msg('a', 1)]), [THREAD]: log([shown('w', 'room')]) });
   });
 
-  it('keeps a thread that previewed elsewhere', () => {
-    const all = { room: log([], 0), [THREAD]: log([shown('w', 'other')], 1) };
+  it('keeps a thread with an unread line previewed elsewhere or nowhere', () => {
+    const all = { room: log([]), [THREAD]: log([shown('w', 'other'), shown('x', 'room', 2)], ['w', 'x']) };
     expect(readLog(all, 'room')).toBe(all);
+    const nowhere = { [THREAD]: log([msg('w', 1)], ['w']) };
+    expect(readLog(nowhere, 'room')).toBe(nowhere);
+  });
+
+  it('is no longer blocked by a line previewed elsewhere once it is deleted', () => {
+    const all = { [THREAD]: log([shown('w', 'other'), shown('x', 'room', 2)], ['w', 'x']) };
+    const tomb = reviseLog(all, THREAD, 'w', 'u-ada', gone, 9);
+    expect(readLog(tomb, 'room')[THREAD]!.unread).toEqual([]);
   });
 });
 
 describe('forget', () => {
-  it('drops the id from every log holding it, and is a no-op without one', () => {
-    const all = { a: log([msg('x', 1), msg('y', 2)]), b: log([msg('x', 1)]), c: log([msg('y', 2)]) };
+  it('drops the id from every log holding it and from unread, and is a no-op without one', () => {
+    const all = { a: log([msg('x', 1), msg('y', 2)], ['x', 'y']), b: log([msg('x', 1)], ['x']), c: log([msg('y', 2)], ['y']) };
     const out = forget(all, 'x');
-    expect(out['a']!.messages.map((m) => m.id)).toEqual(['y']);
-    expect(out['b']!.messages).toEqual([]);
+    expect(out['a']).toEqual(log([msg('y', 2)], ['y']));
+    expect(out['b']).toEqual(log([]));
     expect(out['c']).toBe(all.c);
     expect(forget(all, 'nope')).toBe(all);
   });

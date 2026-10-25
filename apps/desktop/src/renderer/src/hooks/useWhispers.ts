@@ -96,8 +96,8 @@ export function useWhispers({
   latest.current = { userId, displayName, spaceId, enabled, previewKey, screen };
   const openRef = useRef(openThread);
   openRef.current = openThread;
-  const logsRef = useRef(store.logs);
-  logsRef.current = store.logs;
+  const threadsRef = useRef(store.threads);
+  threadsRef.current = store.threads;
 
   useEffect(() => {
     setOpenThreadState(null);
@@ -198,7 +198,7 @@ export function useWhispers({
   }, [markRead]);
 
   const closeThread = useCallback((key: string): void => {
-    const last = logsRef.current[whisperLogKey(key)]?.messages.at(-1);
+    const last = threadsRef.current.find((t) => t.key === key)?.messages.at(-1);
     const { spaceId } = latest.current;
     if (!last || !spaceId) return;
     patchThreadPref(spaceId, key, { closedAt: last.at });

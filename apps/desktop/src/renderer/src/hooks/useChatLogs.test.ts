@@ -129,7 +129,7 @@ describe('chat history: a key is written only once its saved log is back', () =>
 
     await saved.answer({ '["user-ada"]': [old('h1')] });
     expect(result.current.logs[THREAD]!.messages.map((m) => m.id)).toEqual(['h1', 'w1']);
-    expect(result.current.logs[THREAD]!.unread).toBe(1);
+    expect(result.current.logs[THREAD]!.unread).toEqual(['w1']);
     await flush(1500);
     expect(saves()).toEqual([[SPACE, THREAD, [old('h1'), msg('w1')]]]);
   });
@@ -265,7 +265,7 @@ describe('chat logs: the keyed store', () => {
     await flush(1500);
     expect(result.current.logs['room-a']!.messages.map((m) => m.id)).toEqual(['h1', 'a1']);
     expect(result.current.logs[THREAD]!.messages.map((m) => m.id)).toEqual(['hw', 'w1']);
-    expect(result.current.logs[THREAD]!.unread).toBe(1);
+    expect(result.current.logs[THREAD]!.unread).toEqual(['w1']);
     expect(result.current.threads).toHaveLength(1);
     expect(saves().map(([, key]) => key).sort()).toEqual(['room-a', THREAD].sort());
   });
@@ -307,7 +307,14 @@ describe('chat logs: the keyed store', () => {
     act(() => result.current.append('room-a', msg('a1'), false));
     act(() => result.current.append('room-a', { ...msg('a1', 2), userId: 'user-eve', senderName: 'Eve', text: 'forged' }, true));
     expect(result.current.logs['room-a']!.messages).toEqual([expect.objectContaining({ id: 'a1', userId: 'user-ada', text: 'a1' })]);
-    expect(result.current.logs['room-a']!.unread).toBe(0);
+    expect(result.current.logs['room-a']!.unread).toEqual([]);
+  });
+
+  it('a delete for everyone of an unread line takes its unread with it', async () => {
+    const { result } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), true));
+    act(() => result.current.revise('room-a', 'a1', 'user-ada', { text: '', rev: 1, deleted: true }));
+    expect(result.current.logs['room-a']!.unread).toEqual([]);
   });
 
   it('hides tombstones from threads, and a thread of only tombstones is not listed', async () => {
