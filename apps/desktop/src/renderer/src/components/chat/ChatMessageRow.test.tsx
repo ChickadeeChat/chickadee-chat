@@ -240,3 +240,51 @@ describe('ChatMessageRow edit and delete', () => {
     expect(btn(other, 'Delete message')).toBeNull();
   });
 });
+
+describe('ChatMessageRow dice rolls', () => {
+  const rollMsg = (spec: { count: number; sides: number; modifier: number }, values: number[], extra: Partial<ChatMessage['roll'] & object> = {}): ChatMessage => ({
+    ...msg,
+    text: 'rolled',
+    roll: { spec, values, ...extra },
+  });
+  const show = (m: ChatMessage, props: Partial<ChatRowProps> = {}) => render(<ChatMessageRow {...baseProps} msg={m} {...props} />).container;
+  const parts = (c: HTMLElement) => Array.from(c.querySelectorAll('.chat-roll > span'), (e) => e.textContent);
+
+  it('renders the notation, a chip per die, the modifier and the total', () => {
+    const c = show(rollMsg({ count: 2, sides: 6, modifier: 3 }, [4, 6]));
+    expect(c.querySelector('.chat-roll > svg')).not.toBeNull();
+    expect(parts(c)).toEqual(['2d6+3', '4', '6', '+3', '= 13']);
+    expect(c.querySelectorAll('.chat-roll__die')).toHaveLength(2);
+    expect(c.querySelector('.chat-msg__text')).toBeNull();
+  });
+
+  it('shows no total for a single die without a modifier', () => {
+    expect(parts(show(rollMsg({ count: 1, sides: 20, modifier: 0 }, [17])))).toEqual(['1d20', '17']);
+    cleanup();
+    expect(parts(show(rollMsg({ count: 1, sides: 20, modifier: -2 }, [17])))).toEqual(['1d20-2', '17', '-2', '= 15']);
+  });
+
+  it('renders a typed roll line as plain text', () => {
+    const c = show({ ...msg, text: '🎲 rolled 2d6: 6 + 6 = 12' });
+    expect(c.querySelector('.chat-roll')).toBeNull();
+    expect(c.querySelector('.chat-msg__text')?.textContent).toBe('🎲 rolled 2d6: 6 + 6 = 12');
+  });
+
+  it('marks only a verified roll, and the title follows', () => {
+    const spec = { count: 1, sides: 20, modifier: 0 };
+    const plain = show(rollMsg(spec, [5]));
+    expect(plain.querySelectorAll('.chat-roll svg')).toHaveLength(1);
+    expect(plain.querySelector('.chat-roll')?.getAttribute('title')).toBe("Rolled by this Space's signaling server");
+    cleanup();
+    const ok = show(rollMsg(spec, [5], { verified: true }));
+    expect(ok.querySelectorAll('.chat-roll svg')).toHaveLength(2);
+    expect(ok.querySelector('.chat-roll')?.getAttribute('title')).toBe("Rolled by Chickadee's server");
+  });
+
+  it('offers our own roll only Delete for me, even when it could be revised', () => {
+    const c = show({ ...rollMsg({ count: 1, sides: 20, modifier: 0 }, [5]), self: true }, { canRevise: true });
+    expect(c.querySelector('[aria-label="Edit message"]')).toBeNull();
+    expect(c.querySelector('[aria-label="Delete message"]')).toBeNull();
+    expect(c.querySelector('[aria-label="Delete for me"]')).not.toBeNull();
+  });
+});

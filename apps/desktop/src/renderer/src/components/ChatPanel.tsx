@@ -217,7 +217,7 @@ export function ChatPanel({
   const replyTarget = replyToId ? messages.find((m) => m.id === replyToId) : undefined;
   const editTarget = editingId ? messages.find((m) => m.id === editingId) : undefined;
   const editLast = (): void => {
-    const last = messages.findLast((m) => m.self && !m.deleted);
+    const last = messages.findLast((m) => m.self && !m.deleted && !m.roll);
     if (last) startEdit(draftKey, last);
   };
 

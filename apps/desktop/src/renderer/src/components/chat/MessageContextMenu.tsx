@@ -52,6 +52,7 @@ export function MessageContextMenu({
   const { msg } = menu;
   const image = imageReady ? msg.image : undefined;
   const remove = useArmThenConfirm();
+  const revisable = canRevise && !msg.roll;
   const act = (fn: () => void) => (): void => {
     fn();
     onClose();
@@ -89,7 +90,7 @@ export function MessageContextMenu({
           Reply
         </button>
         {msg.self && <hr className="menu-divider" />}
-        {msg.self && canRevise && (
+        {msg.self && revisable && (
           <>
             <button className="menu-item" onClick={act(() => onEdit(msg))}>
               <Pencil size={14} />
@@ -107,7 +108,7 @@ export function MessageContextMenu({
             </button>
           </>
         )}
-        {msg.self && !canRevise && (
+        {msg.self && !revisable && (
           <button
             className="menu-item menu-item--danger"
             title="Removes it from your view only; other people keep their copy."

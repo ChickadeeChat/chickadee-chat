@@ -1,7 +1,7 @@
 import { Fragment, memo } from 'react';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
-import type { TimeFormat } from '@chickadee/shared';
-import { Copy, CornerUpLeft, Download, ImageOff, ImageIcon, MessageCircle, Pencil, Trash2 } from 'lucide-react';
+import type { DiceRoll, TimeFormat } from '@chickadee/shared';
+import { Copy, CornerUpLeft, Dice5, Download, ImageOff, ImageIcon, MessageCircle, Pencil, ShieldCheck, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { Avatar } from '../Avatar';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
@@ -85,6 +85,28 @@ function DeleteForAll({ onConfirm }: { onConfirm: () => void }): React.JSX.Eleme
   );
 }
 
+const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
+
+function RollRow({ roll }: { roll: DiceRoll & { verified?: true } }): React.JSX.Element {
+  const { count, sides, modifier } = roll.spec;
+  const total = roll.values.reduce((a, b) => a + b, 0) + modifier;
+  const mod = modifier === 0 ? '' : signed(modifier);
+  return (
+    <div className="chat-roll" title={roll.verified ? "Rolled by Chickadee's server" : "Rolled by this Space's signaling server"}>
+      <Dice5 aria-hidden="true" />
+      <span className="chat-roll__dim">{`${count}d${sides}${mod}`}</span>
+      {roll.values.map((v, i) => (
+        <span key={i} className="chat-roll__die">
+          {v}
+        </span>
+      ))}
+      {mod && <span className="chat-roll__dim">{mod}</span>}
+      {(count > 1 || modifier !== 0) && <span className="chat-roll__total">= {total}</span>}
+      {roll.verified && <ShieldCheck aria-hidden="true" />}
+    </div>
+  );
+}
+
 /**
  * One message. `memo`'d with the default shallow comparator, which holds because
  * a message is appended once and never mutated, `actions` is built once, and
@@ -139,6 +161,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   const whisperTitle = msg.self
     ? `Whisper to ${members.map(nameOf).join(', ')}`
     : `Whisper to you${others.length > 0 ? ` and ${otherNames}` : ''}`;
+  // A roll is final: deleting one for everyone would let its player re-roll in secret.
+  const revisable = canRevise && !msg.roll;
   const className = [
     'chat-msg',
     startsGroup ? '' : 'chat-msg--follow',
@@ -219,14 +243,18 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           </button>
         )}
 
-        {msg.text && (
-          <ChatMessageText
-            text={msg.text}
-            selfName={selfName}
-            knownNames={knownNames}
-            mentionColor={mentionColor}
-            highlight={highlight}
-          />
+        {msg.roll ? (
+          <RollRow roll={msg.roll} />
+        ) : (
+          msg.text && (
+            <ChatMessageText
+              text={msg.text}
+              selfName={selfName}
+              knownNames={knownNames}
+              mentionColor={mentionColor}
+              highlight={highlight}
+            />
+          )
         )}
         {msg.rev ? <span className="chat-msg__edited">(edited)</span> : null}
 
@@ -332,7 +360,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         >
           <CornerUpLeft size={14} />
         </button>
-        {msg.self && canRevise && (
+        {msg.self && revisable && (
           <>
             <button type="button" className="icon-btn" onClick={() => actions.edit(msg)} aria-label="Edit message" title="Edit message">
               <Pencil size={14} />
@@ -340,7 +368,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             <DeleteForAll onConfirm={() => actions.remove(msg)} />
           </>
         )}
-        {msg.self && !canRevise && (
+        {msg.self && !revisable && (
           <button
             type="button"
             className="icon-btn icon-btn--danger"

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta } from '@chickadee/shared';
 import type { ChatIdentity, ChatMessage } from '../lib/chatTypes';
 import { writeSettings } from '../lib/settings';
-import { clearDraft, writeDraft } from '../lib/chatDrafts';
+import { clearDraft, readDraft, writeDraft } from '../lib/chatDrafts';
 import type { ChatImageState } from '../hooks/useChatImageFetch';
 import type { ChatRowActions } from './chat/ChatMessageRow';
 import type { ChatTarget } from '../lib/chatTarget';
@@ -35,14 +35,16 @@ const composer = vi.hoisted(() => ({
   reply: undefined as { id: string; name: string; text: string } | undefined,
   disabled: undefined as boolean | undefined,
   placeholder: undefined as string | undefined,
+  onEditLast: undefined as (() => void) | undefined,
 }));
 vi.mock('./chat/ChatComposer', () => ({
-  ChatComposer: ({ imagesEnabled, reply, disabled, placeholder }: { imagesEnabled: boolean; reply?: { id: string; name: string; text: string }; disabled: boolean; placeholder?: string }) => {
+  ChatComposer: ({ imagesEnabled, reply, disabled, placeholder, onEditLast }: { onEditLast?: () => void; imagesEnabled: boolean; reply?: { id: string; name: string; text: string }; disabled: boolean; placeholder?: string }) => {
     composer.rendered = true;
     composer.imagesEnabled = imagesEnabled;
     composer.reply = reply;
     composer.disabled = disabled;
     composer.placeholder = placeholder;
+    composer.onEditLast = onEditLast;
     return null;
   },
 }));
@@ -137,6 +139,15 @@ describe('ChatPanel rows', () => {
     act(() => rows.actions!.openMenu(odd, 10, 10, null));
     fireEvent.click(screen.getByText('Copy image'));
     expect(screen.queryByText('Copy image')).toBeNull();
+  });
+});
+
+describe('ChatPanel edit last', () => {
+  it('skips our latest message when it is a roll and edits the one before', () => {
+    const roll = { id: 'r1', userId: 'u-me', senderName: 'Me', text: '🎲 rolled 1d20: 9', at: AT + 5, self: true, roll: { spec: { count: 1, sides: 20, modifier: 0 }, values: [9] } };
+    render(panel([...log, roll], () => 'ready'));
+    act(() => composer.onEditLast!());
+    expect(readDraft('test').editing?.id).toBe('m5');
   });
 });
 

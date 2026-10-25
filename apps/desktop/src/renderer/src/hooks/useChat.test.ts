@@ -825,6 +825,23 @@ describe('chat: whispers', () => {
     expect(Object.keys((sent[0] as { keys: object }).keys)).toEqual(['peer-ada']);
   });
 
+  it("lands a whisper roll in its thread with a whisper's alerts and as the /r target, and our echo silently, undelivered for an offline member", async () => {
+    const { result } = mount();
+    const dice = { spec: { count: 2, sides: 6, modifier: 0 }, values: [3, 4] };
+    await emit({ type: 'roll', from: ADA.id, userId: 'user-ada', mid: 'wr1', roll: dice, to: [ME] });
+    expect(result.current.whispers.threads[0]).toMatchObject({ key: ADA_KEY, unread: 1 });
+    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ id: 'wr1', thread: ADA_KEY, roll: dice, self: false });
+    expect(result.current.whispers.lastReceived).toBe(ADA_KEY);
+    expect(playCue.mock.calls).toEqual([['chat-mention']]);
+    vi.clearAllMocks();
+    await emit({ type: 'roll', from: SELF_SESSION, userId: ME, mid: 'wr2', roll: dice, to: ['user-ada', 'user-gus'] });
+    const key = JSON.stringify(['user-ada', 'user-gus']);
+    const thread = result.current.whispers.threads.find((t) => t.key === key)!;
+    expect(thread.messages[0]).toMatchObject({ id: 'wr2', self: true, roll: dice, undelivered: ['user-gus'] });
+    expect(thread.unread).toBe(0);
+    expect(playCue).not.toHaveBeenCalled();
+  });
+
   it('edits our own whisper under the same mid with edit: true, keeping undelivered, and deletes it for the thread', async () => {
     const { result } = mount();
     act(() => result.current.whispers.send(['user-bob', 'user-gus'], 'plan B'));

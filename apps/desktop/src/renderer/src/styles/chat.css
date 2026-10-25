@@ -131,6 +131,43 @@
   cursor: text;
 }
 
+.chat-roll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--chat-text);
+  line-height: var(--lh-2);
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  cursor: text;
+}
+
+.chat-roll > svg {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--dim);
+}
+
+.chat-roll__dim {
+  color: var(--dim);
+}
+
+.chat-roll__die {
+  min-width: 1.6em;
+  padding: 0 var(--s-1);
+  text-align: center;
+  background: var(--veil-1);
+  border-radius: var(--r-1);
+}
+
+.chat-roll__total {
+  color: var(--text);
+  font-weight: var(--fw-2);
+}
+
 .chat-msg__text--jumbo {
   font-size: calc(30px * var(--chat-font-scale));
   line-height: 1.2;
