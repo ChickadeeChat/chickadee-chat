@@ -6,7 +6,8 @@ The signaling server's deployment, failover endpoints, the embeddable local serv
 
 - **Signaling runs on Bun**: the `oven/bun` image runs `apps/signaling/src/index.ts` directly (no build; Bun resolves shared's `.ts` entry). `apps/signaling/Dockerfile` builds from the **repo root** context and runs `bun install --ignore-scripts`, because the root `prepare` script calls git, which the image lacks.
 - **Render auto-deploys from `main` on every push: merging to `main` IS a production deploy of the signaling server.** The server ships before clients that depend on it. Branches: `main` and `dev`.
-- **The packaged app defaults to `wss://chickadee-signaling.onrender.com`** (chosen via `app.isPackaged` in `buildConfig`), overridable by env or a `.env` beside the exe.
+- **The backup host runs on Northflank** (free Sandbox, Europe West London, service `signaling` in project `default`; a different provider, so one outage cannot take both). Its CI/CD also builds every `main` commit from the same Dockerfile, so both hosts run the same protocol, and both must be live on the needed server code before a release. Keep it at ONE instance: all state is in one process's memory, and two instances would split Spaces between them.
+- **The packaged app defaults to `wss://chickadee-signaling.onrender.com`, with `wss://p01--signaling--mhnjql8bwzmb.code.run` as its app-level backup** (both chosen via `app.isPackaged` in `buildConfig`), overridable by env or a `.env` beside the exe.
 
 ## Failover endpoints
 
@@ -17,9 +18,9 @@ An outage of the one hosted server stops everyone from JOINING (an established c
 - **Rotation happens on EVERY failed attempt**, not after the ~85 s reconnect burst (`reconnectPolicy`), and wraps, so a recovering endpoint is retried next lap.
 - **A client on a backup probes the primary every 60 s (`FAIL_BACK_INTERVAL_MS`) while not in a room, and re-joins it when it answers**: otherwise members who failed over stay on the backup while newcomers land on the recovered primary, and the Space splits. A call in progress finishes on the backup, because switching servers rebuilds the mesh and would drop it, so the probe is skipped in a room and re-checked after the tick's await. The probe is `verifySpaceAt`, the throwaway `check-space` socket, so it never touches the live connection.
 - **`useSpaces`' connection effect depends on the endpoint SIGNATURE, never the array identity** (`signaling.join` rebuilds the mesh), and the Space's backup list falls back to a module-level empty array.
-- **`verifySpace` probes ALL endpoints in parallel**: during an outage an invite-code Space may exist only on a backup, and a sequential probe costs the full 8 s timeout per dead host. A Space's own list arrives only once joined, which is what `CHICKADEE_SIGNALING_URLS` covers.
+- **`verifySpace` probes ALL endpoints in parallel**: during an outage an invite-code Space may exist only on a backup, and a sequential probe costs the full 8 s timeout per dead host. A Space's own list arrives only once joined, which is what the app-level list covers.
 - **`sanitizeSignalingEndpoints` is the real gate, server-side**: these URLs are broadcast to every member and handed to a WebSocket constructor, so the ws:/wss: allowlist (`normalizeEndpoint`) and the `MAX_SPACE_FALLBACKS` (4) cap are enforced there, not in the UI.
-- **Nothing ships a default backup**: a hardcoded second URL that is not running turns a clear "server is down" into a slow walk through dead hosts. `SignalingState.endpoint`/`usingFallback` are surfaced because failover is otherwise invisible.
+- **A shipped backup URL must stay running**: a hardcoded host that is gone turns a clear "server is down" into a slow walk through dead hosts, so retiring the Northflank service means shipping a client without it first. `SignalingState.endpoint`/`usingFallback` are surfaced because failover is otherwise invisible.
 
 ## Two ways out of an outage
 

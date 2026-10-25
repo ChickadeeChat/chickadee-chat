@@ -38,8 +38,8 @@ export function loadDotEnv(): void {
 }
 
 export function buildConfig(): AppConfig {
-  // Packaged builds default to the hosted signaling server; dev defaults to a
-  // local server (npm run dev). Either can be overridden via env / a .env file.
+  // Packaged builds default to the hosted signaling server and its backup; dev
+  // defaults to a local server (npm run dev). Either can be overridden via env / a .env file.
   const signalingUrl =
     process.env.CHICKADEE_SIGNALING_URL ??
     process.env.VITE_SIGNALING_URL ??
@@ -60,7 +60,10 @@ export function buildConfig(): AppConfig {
   // the base64 avatar and argv has a hard length limit (~32 KB on Windows).
   return {
     signalingUrl,
-    fallbackSignalingUrls: parseEndpointList(process.env.CHICKADEE_SIGNALING_URLS),
+    fallbackSignalingUrls: parseEndpointList(
+      process.env.CHICKADEE_SIGNALING_URLS ??
+        (app.isPackaged ? 'wss://p01--signaling--mhnjql8bwzmb.code.run' : undefined),
+    ),
     iceServers,
     appVersion: app.getVersion(),
     joinSecret: process.env.CHICKADEE_JOIN_SECRET ?? '',
