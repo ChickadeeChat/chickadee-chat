@@ -160,14 +160,15 @@ export function rememberSpaceChat(spaceId: string, entry: ChatEntry): void {
 }
 
 /**
- * An edit swaps a buffered line's box in place, keeping its place and age; `foreign` means the
- * mid is someone else's line or a roll, which is final, and `absent` that it has aged out, so the
- * edit is relayed unbuffered.
+ * An edit swaps its sender's buffered line's box in place, keeping its place and age; `final` means
+ * that entry is a roll, and `absent` that the sender holds no line with that mid here, so the edit is
+ * relayed unbuffered. Matched by sender too: a mid is the sender's choice, so another member could
+ * reuse one that aged out and, matched by mid alone, block its author's delete for everyone.
  */
-export function reviseRecent<K>(map: Map<K, ChatEntry[]>, key: K, edit: Pick<LineReplay, 'userId' | 'mid' | 'box'>): 'replaced' | 'absent' | 'foreign' {
-  const line = map.get(key)?.find((l) => l.mid === edit.mid);
+export function reviseRecent<K>(map: Map<K, ChatEntry[]>, key: K, edit: Pick<LineReplay, 'userId' | 'mid' | 'box'>): 'replaced' | 'absent' | 'final' {
+  const line = map.get(key)?.find((l) => l.mid === edit.mid && l.userId === edit.userId);
   if (!line) return 'absent';
-  if (line.userId !== edit.userId || !('box' in line)) return 'foreign';
+  if (!('box' in line)) return 'final';
   line.box = edit.box;
   return 'replaced';
 }

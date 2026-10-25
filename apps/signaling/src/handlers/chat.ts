@@ -31,8 +31,9 @@ import {
  * only the owner's Space switch stops it, and it reaches every room and the lobby.
  *
  * Every line (never a reaction) also lands in its channel's catch-up buffer,
- * which the next joiner's `welcome` replays. An `edit` replaces its line's box
- * there instead, and one naming another user's line is dropped whole.
+ * which the next joiner's `welcome` replays. An `edit` replaces its sender's
+ * line's box there instead, one naming the sender's roll is dropped whole, and
+ * any other is relayed unbuffered: receivers refuse it unless it is the author's.
  */
 export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type: 'chat' }>): void {
   const space = 'box' in msg && msg.scope === 'space';
@@ -52,14 +53,14 @@ export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type:
   const line = { userId: out.userId, mid: out.mid, name: conn.peer.displayName, box: out.box, at: Date.now() };
   if (space) {
     if (!msg.edit) rememberSpaceChat(conn.space, line);
-    else if (reviseRecent(spaceChat, conn.space, line) === 'foreign') return;
+    else if (reviseRecent(spaceChat, conn.space, line) === 'final') return;
     broadcastSpace(conn.space, out, conn);
     return;
   }
   if (!conn.room) return;
   const room = conn.room.slice(conn.space.length + 1);
   if (!msg.edit) rememberRoomChat(conn.room, { ...line, room });
-  else if (reviseRecent(roomChat, conn.room, line) === 'foreign') return;
+  else if (reviseRecent(roomChat, conn.room, line) === 'final') return;
   broadcast(conn.room, { ...out, room }, conn.peer.id);
 }
 

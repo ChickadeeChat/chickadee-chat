@@ -1893,7 +1893,7 @@ check('a late joiner is replayed the Space chat', wChatLate.recentSpaceChat?.map
 check('a replayed line is its box byte-for-byte', wChatLate.recentSpaceChat[0].box === BOX &&
   wChatLate.recentSpaceChat[0].text === undefined && wChatLate.recentRoomChat[0].box === BOX);
 check('a late joiner is replayed its room chat, without reactions', wChatLate.recentRoomChat?.map((l) => l.mid).join() === 'ci:1');
-// An edit re-sends a line's mid: the buffer swaps its box in place, and one naming another user's line is dropped.
+// An edit re-sends a line's mid: the buffer swaps its sender's box in place, and one naming another user's line is relayed unbuffered.
 const EDITED = 'E'.repeat(BOX.length);
 chatIn.ws.send(JSON.stringify({ type: 'chat', box: EDITED, mid: 'ci:1', edit: true }));
 chatLate.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'ci:1', edit: true }));
@@ -1902,13 +1902,13 @@ await wait(200);
 const edits = (cl) => cl.events.filter((ev) => ev.type === 'chat' && ev.edit === true);
 check('an edit is relayed flagged, with its new box', edits(chatLate).some((ev) => ev.mid === 'ci:1' && ev.box === EDITED) &&
   edits(chatOther).some((ev) => ev.mid === 'cl:1' && ev.box === EDITED && ev.scope === 'space'));
-check("an edit of someone else's line is not relayed", !edits(chatIn).some((ev) => ev.mid === 'ci:1'));
+check("an edit of someone else's line is relayed stamped with its sender, for receivers to refuse", edits(chatIn).some((ev) => ev.mid === 'ci:1' && ev.userId === 'uid-chat-late'));
 chatOther.ws.send(JSON.stringify({ type: 'join-room', room: 'chat-a' }));
 await wait(200);
 const switchWelcome = chatOther.events.filter((ev) => ev.type === 'welcome').at(-1);
 check('a room switch replays the new room chat only', switchWelcome?.recentRoomChat?.map((l) => l.mid).join() === 'ci:1' &&
   switchWelcome.recentSpaceChat === undefined);
-check("the replay carries the edited box in the line's place", switchWelcome?.recentRoomChat?.[0]?.box === EDITED);
+check("the replay carries the author's edited box in the line's place, untouched by another user's edit", switchWelcome?.recentRoomChat?.[0]?.box === EDITED);
 
 for (const cl of [chatIn, chatOther, chatLobby, chatLate]) cl.ws.close();
 await wait(100);

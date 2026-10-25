@@ -210,7 +210,7 @@ describe('chat', () => {
     expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'ua:2', room: 'general', name: 'ada', box: BOX, at: expect.any(Number) }]);
   });
 
-  it("swaps an edit into its buffered line in place, drops one naming another user's line, and relays an aged-out one unbuffered", () => {
+  it("swaps an edit into its buffered line in place, and relays one naming another user's line or an aged-out one unbuffered", () => {
     const ada = member('ada');
     const bob = member('bob');
     const edited = 'E'.repeat(BOX.length);
@@ -223,7 +223,18 @@ describe('chat', () => {
     expect(roomChat.get(`${SPACE}:general`)?.map((l) => [l.mid, l.box])).toEqual([['ua:1', edited]]);
     expect(spaceChat.get(SPACE)?.map((l) => [l.mid, l.box])).toEqual([['ua:2', edited]]);
     expect(bob.fake.of('chat').filter((m) => 'edit' in m).map((m) => m.mid)).toEqual(['ua:1', 'ua:2', 'ua:9']);
-    expect(ada.fake.of('chat')).toEqual([]);
+    expect(ada.fake.of('chat').map((m) => [m.mid, m.userId])).toEqual([['ua:1', 'user-bob']]);
+  });
+
+  it("relays an author's edit past another user's buffered line reusing its mid, leaving that line alone", () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    // Ada's own ua:1 has aged out of the buffer; Bob reuses its mid.
+    deliver(bob, { type: 'chat', box: BOX, mid: 'ua:1' });
+    const gone = 'D'.repeat(BOX.length);
+    deliver(ada, { type: 'chat', box: gone, mid: 'ua:1', edit: true });
+    expect(bob.fake.of('chat').filter((m) => 'edit' in m).map((m) => [m.mid, m.userId])).toEqual([['ua:1', 'user-ada']]);
+    expect(roomChat.get(`${SPACE}:general`)?.map((l) => [l.userId, l.mid, 'box' in l && l.box])).toEqual([['user-bob', 'ua:1', BOX]]);
   });
 
   it("drops Space chat while the owner's switch is off, and switching it off drops the catch-up", () => {
