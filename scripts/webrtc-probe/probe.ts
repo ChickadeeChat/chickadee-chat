@@ -150,25 +150,27 @@ async function wire(
   return { pc1, pc2, received };
 }
 
-/** kbps per outbound-rtp of the given kind, ordered by stats id (stable per m-line). */
+/**
+ * kbps per sender of the given kind, in addTrack (m-line) order. Stats ids order
+ * nothing: sorted by id, the two Opus lines swapped between runs (measured).
+ */
 async function rates(pc: RTCPeerConnection, kind: 'audio' | 'video', ms: number): Promise<number[]> {
-  const snap = async (): Promise<{ id: string; bytes: number; ts: number }[]> => {
-    const rows: { id: string; bytes: number; ts: number }[] = [];
-    (await pc.getStats()).forEach((r: any) => {
-      if (r.type === 'outbound-rtp' && r.kind === kind) {
-        rows.push({ id: r.id, bytes: r.bytesSent, ts: r.timestamp });
-      }
-    });
-    return rows.sort((a, b) => a.id.localeCompare(b.id));
-  };
+  const senders = pc.getSenders().filter((s) => s.track?.kind === kind);
+  const snap = (): Promise<{ bytes: number; ts: number }[]> =>
+    Promise.all(
+      senders.map(async (s) => {
+        let row = { bytes: 0, ts: 0 };
+        (await s.getStats()).forEach((r: any) => {
+          if (r.type === 'outbound-rtp') row = { bytes: r.bytesSent, ts: r.timestamp };
+        });
+        return row;
+      }),
+    );
   const a = await snap();
   await sleep(ms);
   const b = await snap();
   // bytes * 8 / milliseconds is already kbps.
-  return b.map((cur) => {
-    const prev = a.find((p) => p.id === cur.id);
-    return prev ? Math.round(((cur.bytes - prev.bytes) * 8) / (cur.ts - prev.ts)) : 0;
-  });
+  return b.map((cur, i) => (cur.ts > a[i].ts ? Math.round(((cur.bytes - a[i].bytes) * 8) / (cur.ts - a[i].ts)) : 0));
 }
 
 async function audioChecks(ctx: AudioContext, checks: Check[]): Promise<void> {
