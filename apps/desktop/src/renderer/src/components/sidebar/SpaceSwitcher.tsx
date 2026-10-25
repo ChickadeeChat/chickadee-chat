@@ -2,22 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { SpaceManagePanel } from './SpaceManagePanel';
 import { SpaceContextMenu } from './SpaceContextMenu';
-import type { SpaceInfo } from '@chickadee/shared';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { useSetting } from '../../hooks/useSetting';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyInviteCode } from '../../lib/spaceKey';
+import { store } from '../../lib/settings';
 import { useOverlay } from '../../lib/overlays';
 import { useOpenModal } from '../../lib/modals';
 
 interface SpaceSwitcherProps {
-  spaces: SpaceInfo[];
-  activeSpaceId: string | null;
-  onSelectSpace: (id: string) => void;
-  onDeleteSpace: (id: string) => void;
-  /** Local stable userId: active-space owner check for ownership actions. */
-  myUserId: string;
-  onToggleSpaceLock?: (locked: boolean) => void;
   /** The mini rail: the header is a bare square, its name in the tooltip, and opening the menu leaves the rail through `onExpand`. */
   mini: boolean;
   onExpand: () => void;
@@ -29,17 +22,13 @@ interface SpaceSwitcherProps {
  * unified dropdown menu (toolbar actions, space switcher).
  */
 export function SpaceSwitcher({
-  spaces,
-  activeSpaceId,
-  onSelectSpace,
-  onDeleteSpace,
-  myUserId,
-  onToggleSpaceLock,
   mini,
   onExpand,
 }: SpaceSwitcherProps): React.JSX.Element {
   // Off shows a shorter, text-only header instead of the banner.
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
+  const [spaces] = useSetting('spaces');
+  const [activeSpaceId] = useSetting('activeSpaceId');
   const [menuOpen, setMenuOpen] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
   const { copied, flash } = useCopiedFlash();
@@ -105,7 +94,7 @@ export function SpaceSwitcher({
     return () => clearInterval(interval);
   }, [hovered, activeSpace]);
 
-  const copyActive = (): Promise<boolean> => (activeSpace ? flash(copyInviteCode(activeSpace, myUserId)) : Promise.resolve(false));
+  const copyActive = (): Promise<boolean> => (activeSpace ? flash(copyInviteCode(activeSpace, store.getUserId())) : Promise.resolve(false));
 
   function toggleMenu(e: React.MouseEvent): void {
     e.stopPropagation();
@@ -170,22 +159,15 @@ export function SpaceSwitcher({
         open={menuOpen}
         activeSpace={activeSpace}
         otherSpaces={otherSpaces}
-        myUserId={myUserId}
-        onDeleteSpace={onDeleteSpace}
-        onSelectSpace={onSelectSpace}
         onClose={() => setMenuOpen(false)}
         onHoverCopyCode={setHovered}
         onCopyCode={copyActive}
-        onToggleLock={onToggleSpaceLock}
       />
 
       {ctxMenu && activeSpace && (
         <SpaceContextMenu
           menu={{ space: activeSpace, x: ctxMenu.x, y: ctxMenu.y }}
-          isOwned={!!myUserId && activeSpace.ownerId === myUserId}
-          isHeader={true}
-          locked={activeSpace.locked ?? false}
-          onToggleLock={onToggleSpaceLock}
+          isHeader
           onCopyCode={copyActive}
           onClose={() => setCtxMenu(null)}
         />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { claimOwnership, deleteSpace, editSpace, saveSpaceFallbacks, setSpaceSwitch, transferOwnership, unbanUser } from '../lib/spaces';
+import { ownsSpace } from '../lib/spaceRecord';
 import { appearsOnline } from '../lib/presence';
 import { useSetting } from '../hooks/useSetting';
 import { usePresence } from '../hooks/usePresence';
@@ -42,7 +43,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
         .filter((p) => appearsOnline(p, currentRoomId) && p.peer.userId !== myUserId)
         .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
     : [];
-  const isOwner = space.ownerId === myUserId;
+  const isOwner = ownsSpace(space);
   const removeSpace = (): void => {
     deleteSpace(spaceId);
     onClose();

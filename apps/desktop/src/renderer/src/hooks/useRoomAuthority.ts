@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { othersInRoom } from '../lib/presence';
 import { store } from '../lib/settings';
+import { ownsSpace } from '../lib/spaceRecord';
 import { roomAuthority, type RoomAuthority } from '../lib/rooms';
 import { useCurrentRoom } from './useCurrentRoom';
 import { usePresence } from './usePresence';
@@ -12,8 +13,7 @@ export function useActiveSpace() {
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const space = spaces.find((s) => s.id === activeSpaceId);
-  const userId = store.getUserId();
-  return { rooms: space?.rooms, userId, ownerId: space?.ownerId, isOwner: !!userId && space?.ownerId === userId };
+  return { space, rooms: space?.rooms, userId: store.getUserId(), ownerId: space?.ownerId, isOwner: ownsSpace(space) };
 }
 
 export function useRoomAuthority(roomId: string): RoomAuthority {

@@ -18,7 +18,7 @@ import {
   toggleCamera,
   useLocalCapture,
 } from './lib/localCapture';
-import { deleteSpace, setSpaceSwitch } from './lib/spaces';
+import { deleteSpace } from './lib/spaces';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useStageHolder, useStageView } from './hooks/useStage';
@@ -150,7 +150,6 @@ export function App(): React.JSX.Element {
     spaces,
     currentSpaceId,
     rooms,
-    switchSpace,
     addSpace,
   } = useSpaces(signaling, userId);
   const [compactMode] = useSetting('compactMode');
@@ -512,11 +511,6 @@ export function App(): React.JSX.Element {
         <Sidebar
           rooms={rooms}
           users={users}
-          spaces={spaces}
-          activeSpaceId={currentSpaceId}
-          onSelectSpace={switchSpace}
-          onDeleteSpace={deleteSpace}
-          onToggleSpaceLock={(on) => setSpaceSwitch('locked', on)}
           arrivedUserIds={arrivedUserIds}
           onSendFile={fileTransfers.sendFileTo}
           onDropFiles={sendFilesTo}

@@ -12,26 +12,20 @@ import type { SpaceInfo } from '@chickadee/shared';
 import { SpaceTiles } from './SpaceTiles';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { openModal } from '../../lib/modals';
-import { copyInviteCode } from '../../lib/spaceKey';
-import { switchSpace } from '../../lib/spaces';
+import { ownsSpace } from '../../lib/spaceRecord';
+import { setSpaceSwitch, switchSpace } from '../../lib/spaces';
 
 interface SpaceManagePanelProps {
   open: boolean;
   activeSpace?: SpaceInfo | null;
   /** Every space except the active one: the switch list. */
   otherSpaces: SpaceInfo[];
-  /** Local stable userId: ownership is derived per space, since the context menu reaches Spaces we aren't in. */
-  myUserId: string;
-  onDeleteSpace: (spaceId: string) => void;
-  onSelectSpace: (spaceId: string) => void;
   /** Every action here closes the panel behind it. */
   onClose: () => void;
   /** Hovering Copy Space Code animates the typewriter on the banner title. */
-  onHoverCopyCode?: (hovered: boolean) => void;
+  onHoverCopyCode: (hovered: boolean) => void;
   /** Copies and flashes the banner title too; resolves whether it copied. */
-  onCopyCode?: () => Promise<boolean>;
-  /** Owner-only; the panel stays open so the state flips in place. */
-  onToggleLock?: (locked: boolean) => void;
+  onCopyCode: () => Promise<boolean>;
 }
 
 /** Unified space dropdown below the banner: action row for the active Space, the switcher grid, then Add Space. */
@@ -39,13 +33,9 @@ export function SpaceManagePanel({
   open,
   activeSpace,
   otherSpaces,
-  myUserId,
-  onDeleteSpace,
-  onSelectSpace,
   onClose,
   onHoverCopyCode,
   onCopyCode,
-  onToggleLock,
 }: SpaceManagePanelProps): React.JSX.Element {
   const { copied, flash } = useCopiedFlash();
   // The panel is always in the DOM (the reveal is a 0fr grid track, not an
@@ -68,7 +58,7 @@ export function SpaceManagePanel({
   function handleCopy(e: React.MouseEvent): void {
     e.stopPropagation();
     if (!activeSpace) return;
-    void flash(onCopyCode ? onCopyCode() : copyInviteCode(activeSpace, myUserId));
+    void flash(onCopyCode());
   }
 
   return (
@@ -89,8 +79,8 @@ export function SpaceManagePanel({
                     type="button"
                     className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
                     onClick={handleCopy}
-                    onMouseEnter={() => onHoverCopyCode?.(true)}
-                    onMouseLeave={() => onHoverCopyCode?.(false)}
+                    onMouseEnter={() => onHoverCopyCode(true)}
+                    onMouseLeave={() => onHoverCopyCode(false)}
                     title={copied ? 'Copied!' : 'Copy invite code'}
                     aria-label="Invite"
                   >
@@ -100,12 +90,12 @@ export function SpaceManagePanel({
                 </div>
 
                 <div className="space-manage-panel__actions-group">
-                  {onToggleLock && activeSpace.ownerId === myUserId && (
+                  {ownsSpace(activeSpace) && (
                     <button
                       type="button"
                       className={`seg-btn space-manage-action-btn space-manage-action-btn--icon${locked ? ' seg-btn--active' : ''}`}
                       aria-pressed={locked}
-                      onClick={() => onToggleLock(!locked)}
+                      onClick={() => setSpaceSwitch('locked', !locked)}
                       title={locked ? 'Unlock space' : 'Lock space'}
                       aria-label={locked ? 'Unlock space' : 'Lock space'}
                     >
@@ -140,12 +130,7 @@ export function SpaceManagePanel({
               <SpaceTiles
                 className="space-manage-panel__grid"
                 spaces={otherSpaces}
-                myUserId={myUserId}
-                onSelectSpace={(id) => {
-                  onSelectSpace(id);
-                  onClose();
-                }}
-                onDeleteSpace={onDeleteSpace}
+                onPick={onClose}
               />
             )}
 

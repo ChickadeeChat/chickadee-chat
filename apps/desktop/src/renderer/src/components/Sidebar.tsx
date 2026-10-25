@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Plus, ChevronDown } from 'lucide-react';
-import { type Room, type SpaceInfo } from '@chickadee/shared';
+import { type Room } from '@chickadee/shared';
 
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSetting } from '../hooks/useSetting';
 import { useSelfUser } from '../hooks/useProfileSync';
-import { store } from '../lib/settings';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { startSidebarDrag, toggleSidebarRail } from '../lib/panelLayout';
 import { SpaceSwitcher } from './sidebar/SpaceSwitcher';
 import { SpaceHome } from './sidebar/SpaceHome';
 import { openModal } from '../lib/modals';
 import { mayCreateRoom, reorderRoom } from '../lib/rooms';
-import { useMayReorderRooms } from '../hooks/useRoomAuthority';
+import { useActiveSpace, useMayReorderRooms } from '../hooks/useRoomAuthority';
 import { RoomRow } from './sidebar/RoomRow';
 import { useRoomDrag } from '../hooks/useRoomDrag';
 import { FriendRow } from './sidebar/FriendRow';
@@ -21,13 +20,6 @@ import { RoomContextMenu } from './sidebar/RoomContextMenu';
 interface SidebarProps {
   rooms: Room[];
   users: SpaceUser[];
-
-  // Space additions
-  spaces: SpaceInfo[];
-  activeSpaceId: string | null;
-  onSelectSpace: (id: string) => void;
-  onDeleteSpace: (id: string) => void;
-  onToggleSpaceLock?: (locked: boolean) => void;
 
   /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
   arrivedUserIds: Set<string>;
@@ -52,12 +44,6 @@ interface SidebarProps {
 export function Sidebar({
   rooms,
   users,
-  spaces,
-  activeSpaceId,
-  onSelectSpace,
-  onDeleteSpace,
-  onToggleSpaceLock,
-
   arrivedUserIds,
   onSendFile,
   onDropFiles,
@@ -80,7 +66,7 @@ export function Sidebar({
   }, [menu, menuRoom]);
   const [usersCollapsed, setUsersCollapsed] = useState(false);
 
-  const activeSpace = spaces.find((s) => s.id === activeSpaceId);
+  const { space: activeSpace } = useActiveSpace();
   const mini = usePanelLayout((layout) => layout.rail);
   // The dock with a side panel draws the sidebar/panel splitter; the plain dock resizes by its window edge alone.
   const compactPanels = usePanelLayout((layout) => layout.compactPanels);
@@ -107,23 +93,9 @@ export function Sidebar({
     <nav className={`sidebar${mini ? ' sidebar--mini' : ''}`}>
       <div className="sidebar__card bento-tile">
         {activeSpace ? (
-          <SpaceSwitcher
-            mini={mini}
-            onExpand={toggleSidebarRail}
-            spaces={spaces}
-            activeSpaceId={activeSpaceId}
-            onSelectSpace={onSelectSpace}
-            onDeleteSpace={onDeleteSpace}
-            myUserId={store.getUserId()}
-            onToggleSpaceLock={onToggleSpaceLock}
-          />
+          <SpaceSwitcher mini={mini} onExpand={toggleSidebarRail} />
         ) : (
-          <SpaceHome
-            spaces={spaces}
-            myUserId={store.getUserId()}
-            onSelectSpace={onSelectSpace}
-            onDeleteSpace={onDeleteSpace}
-          />
+          <SpaceHome />
         )}
 
       {activeSpace && (

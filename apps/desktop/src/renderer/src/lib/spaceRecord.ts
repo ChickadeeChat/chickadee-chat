@@ -14,11 +14,16 @@ export function readSpace(spaceId: string | null): SpaceInfo | undefined {
   return spaceId ? readSetting('spaces').find((s) => s.id === spaceId) : undefined;
 }
 
+/** Whether we own this Space, from the `ownerId` every member mirrors, so it holds for a Space we aren't connected to. */
+export function ownsSpace(space: SpaceInfo | undefined): boolean {
+  const userId = store.getUserId();
+  return !!userId && space?.ownerId === userId;
+}
+
 /** The active Space and who we are in it, read now. */
 export function readActiveSpace() {
   const space = readSpace(readSetting('activeSpaceId'));
-  const userId = store.getUserId();
-  return { space, rooms: space?.rooms ?? [], userId, isOwner: !!userId && space?.ownerId === userId };
+  return { space, rooms: space?.rooms ?? [], userId: store.getUserId(), isOwner: ownsSpace(space) };
 }
 
 const same = (a: unknown, b: unknown): boolean =>

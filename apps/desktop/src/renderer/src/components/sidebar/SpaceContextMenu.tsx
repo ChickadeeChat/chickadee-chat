@@ -4,21 +4,17 @@ import type { SpaceInfo } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
 import { ConfirmButton } from '../ConfirmButton';
 import { openModal } from '../../lib/modals';
+import { ownsSpace } from '../../lib/spaceRecord';
+import { deleteSpace, setSpaceSwitch } from '../../lib/spaces';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 
 interface SpaceContextMenuProps {
   menu: { space: SpaceInfo; x: number; y: number };
-  /** Owner of THIS space, read from the `ownerId` every member mirrors, so it holds for a Space we aren't connected to. */
-  isOwned: boolean;
   /** Resolves whether anything was copied. */
   onCopyCode: (spaceId: string) => Promise<boolean>;
-  onDeleteSpace?: (spaceId: string) => void;
   onClose: () => void;
   /** Whether this menu was opened on the active space header. */
   isHeader?: boolean;
-  /** Whether the active space is locked. */
-  locked?: boolean;
-  onToggleLock?: (locked: boolean) => void;
 }
 
 /**
@@ -28,18 +24,16 @@ interface SpaceContextMenuProps {
  */
 export function SpaceContextMenu({
   menu,
-  isOwned,
   onCopyCode,
-  onDeleteSpace,
   onClose,
   isHeader = false,
-  locked = false,
-  onToggleLock,
 }: SpaceContextMenuProps): React.JSX.Element {
   const [copied, setCopied] = useState(false);
   const { arm: armClose } = useDismissTimeout(onClose);
 
   const { space } = menu;
+  const locked = space.locked ?? false;
+  const isOwned = ownsSpace(space);
 
   const handleCopy = async (): Promise<void> => {
     if (!(await onCopyCode(space.id))) return onClose();
@@ -62,11 +56,11 @@ export function SpaceContextMenu({
             Space Settings
           </button>
 
-          {isOwned && onToggleLock && (
+          {isOwned && (
             <button
               className="menu-item"
               onClick={() => {
-                onToggleLock(!locked);
+                setSpaceSwitch('locked', !locked);
                 onClose();
               }}
             >
@@ -136,15 +130,15 @@ export function SpaceContextMenu({
           )}
         </button>
 
-        {!isOwned && onDeleteSpace && <hr className="menu-divider" />}
-        {!isOwned && onDeleteSpace && (
+        {!isOwned && <hr className="menu-divider" />}
+        {!isOwned && (
           <ConfirmButton
             className="menu-item menu-item--danger"
             icon={LogOut}
             confirmLabel="Confirm leave?"
             onConfirm={() => {
               onClose();
-              onDeleteSpace(space.id);
+              deleteSpace(space.id);
             }}
           >
             Leave Space

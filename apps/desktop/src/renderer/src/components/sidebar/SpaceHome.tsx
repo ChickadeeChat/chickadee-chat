@@ -1,22 +1,11 @@
 import { Plus } from 'lucide-react';
-import type { SpaceInfo } from '@chickadee/shared';
+import { useSetting } from '../../hooks/useSetting';
 import { openModal } from '../../lib/modals';
 import { SpaceTiles } from './SpaceTiles';
 
-interface SpaceHomeProps {
-  spaces: SpaceInfo[];
-  myUserId: string;
-  onSelectSpace: (id: string) => void;
-  onDeleteSpace: (id: string) => void;
-}
-
 /** The sidebar with no active Space: every stored Space to pick from, Add Space right below. */
-export function SpaceHome({
-  spaces,
-  myUserId,
-  onSelectSpace,
-  onDeleteSpace,
-}: SpaceHomeProps): React.JSX.Element {
+export function SpaceHome(): React.JSX.Element {
+  const [spaces] = useSetting('spaces');
   return (
     <div className="space-home">
       <h2 className="space-home__header">
@@ -28,9 +17,6 @@ export function SpaceHome({
           <SpaceTiles
             className="space-home__list"
             spaces={spaces}
-            myUserId={myUserId}
-            onSelectSpace={onSelectSpace}
-            onDeleteSpace={onDeleteSpace}
           />
         </div>
       ) : (

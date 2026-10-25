@@ -18,18 +18,17 @@ beforeAll(async () => {
   ({ writeSetting } = await import('../../lib/settings'));
 });
 
-beforeEach(() => writeSetting('hideSpaceBanner', false));
+beforeEach(() => {
+  writeSetting('hideSpaceBanner', false);
+  writeSetting('spaces', [lounge]);
+  writeSetting('activeSpaceId', 'space-1');
+});
 
 afterEach(cleanup);
 
 const lounge: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [] };
 
 const baseProps = {
-  spaces: [lounge],
-  activeSpaceId: 'space-1' as string | null,
-  onSelectSpace: vi.fn(),
-  onDeleteSpace: vi.fn(),
-  myUserId: 'u-me',
   mini: false,
   onExpand: vi.fn(),
 };
@@ -74,14 +73,15 @@ describe('SpaceSwitcher in the mini rail', () => {
   // The rail's square keeps the header's look: the banner's slice, or the plain bar.
   it('keeps the banner header, and with banners hidden the plain bar', () => {
     const bannered = { ...lounge, bannerDataUrl: 'data:image/webp;base64,AAAA' };
-    const { container, rerender } = render(<SpaceSwitcher {...baseProps} spaces={[bannered]} mini />);
+    writeSetting('spaces', [bannered]);
+    const { container, rerender } = render(<SpaceSwitcher {...baseProps} mini />);
     const header = container.querySelector('.sidebar__space-header')!;
     expect(header.classList.contains('sidebar__space-header--mini')).toBe(true);
     expect(header.classList.contains('sidebar__space-header--banner')).toBe(true);
     expect(container.querySelector('.sidebar__space-header-banner-img')?.getAttribute('src')).toBe(bannered.bannerDataUrl);
 
     act(() => writeSetting('hideSpaceBanner', true));
-    rerender(<SpaceSwitcher {...baseProps} spaces={[bannered]} mini />);
+    rerender(<SpaceSwitcher {...baseProps} mini />);
     expect(header.classList.contains('sidebar__space-header--minimal')).toBe(true);
     expect(container.querySelector('.sidebar__space-header-banner-img')).toBeNull();
   });

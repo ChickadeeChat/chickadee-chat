@@ -7,6 +7,8 @@ import type { SpaceInfo } from '@chickadee/shared';
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
 let SpaceManagePanel: typeof import('./SpaceManagePanel').SpaceManagePanel;
 let writeSetting: typeof import('../../lib/settings').writeSetting;
+let readSetting: typeof import('../../lib/settings').readSetting;
+let outbox: typeof import('../../lib/outbox');
 let modals: typeof import('../../lib/modals');
 
 beforeAll(async () => {
@@ -16,7 +18,8 @@ beforeAll(async () => {
     signalingUrl: 'ws://localhost:8080',
   } as unknown as typeof window.chickadee;
   ({ SpaceManagePanel } = await import('./SpaceManagePanel'));
-  ({ writeSetting } = await import('../../lib/settings'));
+  ({ writeSetting, readSetting } = await import('../../lib/settings'));
+  outbox = await import('../../lib/outbox');
   modals = await import('../../lib/modals');
 });
 
@@ -24,7 +27,11 @@ afterEach(() => {
   cleanup();
   modals.resetModals();
 });
-beforeEach(() => writeSetting('hideSpaceBanner', false));
+beforeEach(() => {
+  writeSetting('hideSpaceBanner', false);
+  writeSetting('spaces', [active, other]);
+  writeSetting('activeSpaceId', 'space-1');
+});
 
 const BANNER = 'data:image/webp;base64,AAAA';
 
@@ -35,10 +42,9 @@ const baseProps = {
   open: true,
   activeSpace: active,
   otherSpaces: [other],
-  myUserId: 'u-me',
-  onDeleteSpace: vi.fn(),
-  onSelectSpace: vi.fn(),
   onClose: vi.fn(),
+  onHoverCopyCode: vi.fn(),
+  onCopyCode: vi.fn().mockResolvedValue(true),
 };
 
 const tiles = (c: HTMLElement): HTMLElement[] =>
@@ -143,34 +149,53 @@ describe('SpaceManagePanel: action row and Add Space', () => {
   });
 
   it('shows Invite, Space Settings and Disconnect to a member', () => {
-    const { container } = render(<SpaceManagePanel {...baseProps} onToggleLock={vi.fn()} />);
+    const { container } = render(<SpaceManagePanel {...baseProps} />);
 
     expect(rowLabels(container)).toEqual(['Invite', 'Space Settings', 'Disconnect']);
   });
 
   it('adds Lock for the owner, between Invite and Space Settings', () => {
     const { container } = render(
-      <SpaceManagePanel {...baseProps} activeSpace={{ ...active, ownerId: 'u-me' }} onToggleLock={vi.fn()} />,
+      <SpaceManagePanel {...baseProps} activeSpace={{ ...active, ownerId: 'u-me' }} />,
     );
 
     expect(rowLabels(container)).toEqual(['Invite', 'Lock space', 'Space Settings', 'Disconnect']);
   });
 
   it('toggles the lock in place without closing the panel', () => {
-    const onToggleLock = vi.fn();
+    const sent: unknown[] = [];
+    const unsubscribe = outbox.subscribeOutbox((m) => sent.push(m));
     const onClose = vi.fn();
     const { container } = render(
       <SpaceManagePanel
         {...baseProps}
         activeSpace={{ ...active, ownerId: 'u-me' }}
-        onToggleLock={onToggleLock}
         onClose={onClose}
       />,
     );
 
     fireEvent.click(container.querySelector('button[aria-label="Lock space"]')!);
-    expect(onToggleLock).toHaveBeenCalledWith(true);
+    unsubscribe();
+    expect(sent).toEqual([{ type: 'set-space-switch', name: 'locked', on: true }]);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('switches to a tile\'s Space and closes the panel', () => {
+    const onClose = vi.fn();
+    const { container } = render(<SpaceManagePanel {...baseProps} onClose={onClose} />);
+
+    fireEvent.click(tiles(container)[0]);
+    expect(readSetting('activeSpaceId')).toBe('space-2');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('disconnects to the no-Space state and closes the panel', () => {
+    const onClose = vi.fn();
+    const { container } = render(<SpaceManagePanel {...baseProps} onClose={onClose} />);
+
+    fireEvent.click(container.querySelector('button[aria-label="Disconnect"]')!);
+    expect(readSetting('activeSpaceId')).toBeNull();
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('shows a locked Space as a pressed Unlock button', () => {
@@ -178,7 +203,6 @@ describe('SpaceManagePanel: action row and Add Space', () => {
       <SpaceManagePanel
         {...baseProps}
         activeSpace={{ ...active, ownerId: 'u-me', locked: true }}
-        onToggleLock={vi.fn()}
       />,
     );
     const btn = container.querySelector('button[aria-label="Unlock space"]')!;

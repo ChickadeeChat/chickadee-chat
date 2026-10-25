@@ -244,10 +244,6 @@ describe('style snapshot surfaces', () => {
     const sidebarProps = {
       rooms,
       users: spaceUsers,
-      spaces: [space, space2],
-      activeSpaceId: 'space-1',
-      onSelectSpace: noop,
-      onDeleteSpace: noop,
       arrivedUserIds: new Set(['u-ada']),
       onSendFile: noop,
       onWhisper: noop,
@@ -256,7 +252,9 @@ describe('style snapshot surfaces', () => {
       onUserContextMenu: noop,
     };
     await shot('sidebar', 280, 800, <Sidebar {...sidebarProps} />);
-    await shot('sidebar-home', 280, 800, <Sidebar {...sidebarProps} activeSpaceId={null} />);
+    writeSettings({ activeSpaceId: null });
+    await shot('sidebar-home', 280, 800, <Sidebar {...sidebarProps} />);
+    writeSettings({ activeSpaceId: 'space-1' });
 
     const { ControlBar } = await import('./components/ControlBar');
     const voice = (muted: boolean) => ({ muted, deafened: false, toggleMute: noop, toggleDeafen: noop });
@@ -369,13 +367,15 @@ describe('style snapshot surfaces', () => {
     const { FriendRow } = await import('./components/sidebar/FriendRow');
     await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={noop} onWhisper={noop} onContextMenu={noop} canBrowse={u.id === 'u-ada'} onDropFiles={noop} />)}</div>);
     const { SpaceHome } = await import('./components/sidebar/SpaceHome');
-    await shot('space-home', 280, 600, <SpaceHome spaces={[space, space2]} myUserId="u-self" onSelectSpace={noop} onDeleteSpace={noop} />);
-    await shot('space-home-empty', 280, 600, <SpaceHome spaces={[]} myUserId="u-self" onSelectSpace={noop} onDeleteSpace={noop} />);
+    await shot('space-home', 280, 600, <SpaceHome />);
+    writeSettings({ spaces: [] });
+    await shot('space-home-empty', 280, 600, <SpaceHome />);
+    writeSettings({ spaces: [space, space2] });
     const { SpaceManagePanel } = await import('./components/sidebar/SpaceManagePanel');
-    await shot('space-manage-panel', 280, 600, <SpaceManagePanel open activeSpace={space} otherSpaces={[space2]} myUserId="u-self" onDeleteSpace={noop} onSelectSpace={noop} onClose={noop} onCopyCode={async () => true} />);
-    await shot('space-manage-panel-guest', 280, 600, <SpaceManagePanel open activeSpace={space2} otherSpaces={[space]} myUserId="u-self" onDeleteSpace={noop} onSelectSpace={noop} onClose={noop} />);
+    await shot('space-manage-panel', 280, 600, <SpaceManagePanel open activeSpace={space} otherSpaces={[space2]} onClose={noop} onHoverCopyCode={noop} onCopyCode={async () => true} />);
+    await shot('space-manage-panel-guest', 280, 600, <SpaceManagePanel open activeSpace={space2} otherSpaces={[space]} onClose={noop} onHoverCopyCode={noop} onCopyCode={async () => true} />);
     const { SpaceContextMenu } = await import('./components/sidebar/SpaceContextMenu');
-    await shot('space-context-menu', 600, 400, <SpaceContextMenu menu={{ space, x: 40, y: 40 }} isOwned onCopyCode={async () => true} onDeleteSpace={noop} onClose={noop} isHeader onToggleLock={noop} />);
+    await shot('space-context-menu', 600, 400, <SpaceContextMenu menu={{ space, x: 40, y: 40 }} onCopyCode={async () => true} onClose={noop} />);
     const { RoomContextMenu } = await import('./components/sidebar/RoomContextMenu');
     await shot('room-context-menu', 600, 400, <RoomContextMenu menu={{ room: gaming, x: 40, y: 40 }} onClose={noop} />);
     const { SelfStatusMenu } = await import('./components/sidebar/SelfStatusMenu');
@@ -560,7 +560,7 @@ describe('style snapshot surfaces', () => {
     toggleSidebarRail();
     const bannered = { ...space, bannerDataUrl: PIXEL } as SpaceInfo;
     writeSettings({ spaces: [bannered, space2] });
-    await shot('sidebar-banner-open', 280, 800, <Sidebar {...sidebarProps} spaces={[bannered, space2]} />, (r) => click(r, '.sidebar__space-header'));
+    await shot('sidebar-banner-open', 280, 800, <Sidebar {...sidebarProps} />, (r) => click(r, '.sidebar__space-header'));
     writeSettings({ spaces: [space, space2] });
 
     // Dialogs and boundaries

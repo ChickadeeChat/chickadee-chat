@@ -18,7 +18,6 @@ export interface UseSpacesResult {
   currentSpaceId: string | null;
   /** The active Space's rooms, read from its record. */
   rooms: Room[];
-  switchSpace: (spaceId: string) => void;
   /** Consolidated create/join handler for the space modals. `bannerDataUrl` is create-only. */
   addSpace: (val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string) => Promise<AddSpaceResult>;
 }
@@ -146,7 +145,6 @@ export function useSpaces(
     spaces,
     currentSpaceId,
     rooms,
-    switchSpace,
     addSpace,
   };
 }

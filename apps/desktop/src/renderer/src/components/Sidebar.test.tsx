@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { Room, SpaceInfo } from '@chickadee/shared';
 import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
@@ -24,10 +24,6 @@ const space: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [general] };
 const props = {
   rooms: [general],
   users: [],
-  spaces: [space],
-  activeSpaceId: 'space-1',
-  onSelectSpace: vi.fn(),
-  onDeleteSpace: vi.fn(),
   arrivedUserIds: new Set<string>(),
 };
 

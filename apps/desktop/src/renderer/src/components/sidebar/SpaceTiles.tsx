@@ -4,31 +4,28 @@ import { useSetting } from '../../hooks/useSetting';
 import { SpaceContextMenu } from './SpaceContextMenu';
 import { contextMenuAnchor } from '../ContextMenu';
 import { copyInviteCode } from '../../lib/spaceKey';
+import { store } from '../../lib/settings';
+import { switchSpace } from '../../lib/spaces';
 
 interface SpaceTilesProps {
   spaces: SpaceInfo[];
-  /** Local stable userId: ownership is derived per space, since the context menu reaches Spaces we aren't in. */
-  myUserId: string;
-  onSelectSpace: (spaceId: string) => void;
-  onDeleteSpace: (spaceId: string) => void;
   /** The list container's class; it is the scroller wherever one is wanted. */
   className: string;
+  /** Runs after a tile switched to its Space. */
+  onPick?: () => void;
 }
 
 /** The Space tile list and its right-click menu, shared by the dropdown grid and the no-Space home. */
 export function SpaceTiles({
   spaces,
-  myUserId,
-  onSelectSpace,
-  onDeleteSpace,
   className,
+  onPick,
 }: SpaceTilesProps): React.JSX.Element {
   const [hideSpaceBanner] = useSetting('hideSpaceBanner');
   // Keyed by id, never by the SpaceInfo itself: an ownership transfer landing
   // while the menu is open would otherwise leave it on a captured record, and
   // its Delete-vs-Leave label with it.
   const [ctxMenu, setCtxMenu] = useState<{ spaceId: string; x: number; y: number } | null>(null);
-  const ownsSpace = (s: SpaceInfo): boolean => !!myUserId && s.ownerId === myUserId;
 
   const openCtxMenu = (space: SpaceInfo) => (e: React.MouseEvent) => {
     e.preventDefault();
@@ -45,7 +42,10 @@ export function SpaceTiles({
             key={s.id}
             space={s}
             hideBanner={hideSpaceBanner}
-            onClick={() => onSelectSpace(s.id)}
+            onClick={() => {
+              switchSpace(s.id);
+              onPick?.();
+            }}
             onContextMenu={openCtxMenu(s)}
           />
         ))}
@@ -57,9 +57,7 @@ export function SpaceTiles({
       {ctxMenu && ctxSpace && (
         <SpaceContextMenu
           menu={{ space: ctxSpace, x: ctxMenu.x, y: ctxMenu.y }}
-          isOwned={ownsSpace(ctxSpace)}
-          onCopyCode={() => copyInviteCode(ctxSpace, myUserId)}
-          onDeleteSpace={onDeleteSpace}
+          onCopyCode={() => copyInviteCode(ctxSpace, store.getUserId())}
           onClose={() => setCtxMenu(null)}
         />
       )}
