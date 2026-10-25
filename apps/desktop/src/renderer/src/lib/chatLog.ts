@@ -78,12 +78,12 @@ export type LogRecord = Record<string, ChatLog>;
 
 const without = (unread: readonly string[], id: string): readonly string[] => (unread.includes(id) ? unread.filter((u) => u !== id) : unread);
 
-// The merge's cap slice is the only way a held message leaves besides a delete.
+// A merge can drop an unread line by the cap slice, or delete it by a replayed or restored tombstone.
 function merged(log: ChatLog, incoming: ChatMessage[], unread = log.unread): ChatLog {
   const messages = mergeChatMessages(log.messages, incoming);
-  if (messages.length < MAX_MESSAGES || unread.length === 0) return { messages, unread };
-  const held = new Set(messages.map((m) => m.id));
-  return { messages, unread: unread.filter((id) => held.has(id)) };
+  if (unread.length === 0) return { messages, unread };
+  const live = new Set(messages.flatMap((m) => (m.deleted ? [] : [m.id])));
+  return { messages, unread: unread.every((id) => live.has(id)) ? unread : unread.filter((id) => live.has(id)) };
 }
 
 /** A second copy of a held id never replaces the first, and counts no unread. */

@@ -162,6 +162,11 @@ describe('mergeLog', () => {
     expect(mergeLog(full, 'room', [msg('old', 1)])['room']!.unread).toEqual(['m0', 'm9']);
     expect(mergeLog(full, 'room', [msg('new', 5000)])['room']!.unread).toEqual(['m9']);
   });
+
+  it('takes the id of an unread line a replayed or restored tombstone deletes out of unread', () => {
+    const all = { room: log([msg('m1', 1), msg('m2', 2)], ['m1', 'm2']) };
+    expect(mergeLog(all, 'room', [msg('m1', 1, { text: '', rev: 1, deleted: true })])['room']!.unread).toEqual(['m2']);
+  });
 });
 
 describe('reviseLog', () => {
