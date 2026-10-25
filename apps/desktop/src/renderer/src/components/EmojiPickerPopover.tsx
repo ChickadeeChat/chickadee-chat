@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, X } from 'lucide-react';
+import { useState, useRef, useMemo } from 'react';
+import { Search } from 'lucide-react';
 import { ChevronMenu } from './ChevronMenu';
+import { EmojiSearchField } from './EmojiSearchField';
 import { GROUPS, searchEmojis } from '../lib/emojiData';
 import { useSetting } from '../hooks/useSetting';
 import { emojiListKey } from '../lib/reactions';
@@ -28,16 +29,8 @@ export function EmojiPickerPopover({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [sharedEmojis] = useSetting('sharedEmojis');
   const [customEmojis] = useSetting(emojiListKey('customEmojis', sharedEmojis));
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const scrollableRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-
-  // Focus the search input automatically when expanded
-  useEffect(() => {
-    if (isSearchOpen) {
-      searchInputRef.current?.focus();
-    }
-  }, [isSearchOpen]);
 
   const searchResults = useMemo(
     () => (searchQuery.trim() ? searchEmojis(searchQuery) : []),
@@ -69,6 +62,18 @@ export function EmojiPickerPopover({
 
   const isSearching = isSearchOpen && Boolean(searchQuery.trim());
 
+  const cell = (emoji: string, idx: number): React.JSX.Element => (
+    <button
+      key={`${emoji}-${idx}`}
+      type="button"
+      className={`emoji-cell${selectedEmojis?.includes(emoji) ? ' emoji-cell--selected' : ''}`}
+      onClick={() => onSelectEmoji(emoji)}
+      title={emoji}
+    >
+      <span className="emoji-cell__glyph">{emoji}</span>
+    </button>
+  );
+
   return (
     <ChevronMenu
       anchorRect={anchorRect}
@@ -85,22 +90,7 @@ export function EmojiPickerPopover({
             <div className="emoji-picker-pop__section">
               <div className="menu-label">Search results</div>
               {searchResults.length > 0 ? (
-                <div className="emoji-picker-pop__grid">
-                  {searchResults.map((emoji, idx) => {
-                    const isSelected = selectedEmojis?.includes(emoji);
-                    return (
-                      <button
-                        key={`${emoji}-${idx}`}
-                        type="button"
-                        className={`emoji-cell${isSelected ? ' emoji-cell--selected' : ''}`}
-                        onClick={() => onSelectEmoji(emoji)}
-                        title={emoji}
-                      >
-                        <span className="emoji-cell__glyph">{emoji}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <div className="emoji-picker-pop__grid">{searchResults.map(cell)}</div>
               ) : (
                 <div className="hint emoji-picker-pop__empty">No emojis found</div>
               )}
@@ -117,22 +107,7 @@ export function EmojiPickerPopover({
                   className="emoji-picker-pop__section"
                 >
                   <div className="menu-label">{cat.name}</div>
-                  <div className="emoji-picker-pop__grid">
-                    {cat.emojis.map((emoji, idx) => {
-                      const isSelected = selectedEmojis?.includes(emoji);
-                      return (
-                        <button
-                          key={`${emoji}-${idx}`}
-                          type="button"
-                          className={`emoji-cell${isSelected ? ' emoji-cell--selected' : ''}`}
-                          onClick={() => onSelectEmoji(emoji)}
-                          title={emoji}
-                        >
-                          <span className="emoji-cell__glyph">{emoji}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <div className="emoji-picker-pop__grid">{cat.emojis.map(cell)}</div>
                 </div>
               ) : null,
             )
@@ -142,33 +117,7 @@ export function EmojiPickerPopover({
 
       <div className="emoji-picker-pop__footer">
         {isSearchOpen ? (
-          <div className="search-field__wrap">
-            <Search size={12} className="search-field__icon" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              className="search-field__input"
-              placeholder="Search emojis…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.stopPropagation();
-                  handleCloseSearch();
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="icon-btn icon-btn--20 search-field__clear"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleCloseSearch}
-              title="Close search"
-              aria-label="Close search"
-            >
-              <X size={12} />
-            </button>
-          </div>
+          <EmojiSearchField query={searchQuery} onQuery={setSearchQuery} onClose={handleCloseSearch} />
         ) : (
           <>
             <button

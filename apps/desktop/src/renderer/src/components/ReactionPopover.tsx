@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, X } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Search } from 'lucide-react';
 import { ChevronMenu } from './ChevronMenu';
+import { EmojiSearchField } from './EmojiSearchField';
 import { emojiListKey, reactionChoices } from '../lib/reactions';
 import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
@@ -24,14 +25,6 @@ export function ReactionPopover({
   const [searchQuery, setSearchQuery] = useState('');
   const [sharedEmojis] = useSetting('sharedEmojis');
   const [quickReactions] = useSetting(emojiListKey('quickReactions', sharedEmojis));
-
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (isSearchOpen) {
-      searchInputRef.current?.focus();
-    }
-  }, [isSearchOpen]);
 
   const query = searchQuery.trim();
   // reactionChoices reads the setting itself; the list is a dep so the row follows an edit.
@@ -63,35 +56,7 @@ export function ReactionPopover({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {isSearchOpen && (
-        <div className="search-field__wrap">
-          <Search size={12} className="search-field__icon" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            className="search-field__input"
-            placeholder="Search emojis…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.stopPropagation();
-                handleCloseSearch();
-              }
-            }}
-          />
-          <button
-            type="button"
-            className="icon-btn icon-btn--20 search-field__clear"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={handleCloseSearch}
-            title="Clear and close search"
-            aria-label="Clear and close search"
-          >
-            <X size={12} />
-          </button>
-        </div>
-      )}
+      {isSearchOpen && <EmojiSearchField query={searchQuery} onQuery={setSearchQuery} onClose={handleCloseSearch} />}
 
       <div className="reaction-pop__row">
         <button
