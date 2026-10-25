@@ -77,9 +77,11 @@ export function mergeChatMessages(a: ChatMessage[], b: ChatMessage[]): ChatMessa
 
 export type LogRecord = Record<string, ChatLog>;
 
+/** A second copy of a held id never replaces the first, and counts no unread. */
 export function arrive(all: LogRecord, key: string, message: ChatMessage, countUnread: boolean): LogRecord {
   const log = all[key] ?? EMPTY_LOG;
-  return { ...all, [key]: { messages: [...log.messages, message].slice(-MAX_MESSAGES), unread: log.unread + (countUnread ? 1 : 0) } };
+  const fresh = !log.messages.some((m) => m.id === message.id);
+  return { ...all, [key]: { messages: mergeChatMessages(log.messages, [message]), unread: log.unread + (countUnread && fresh ? 1 : 0) } };
 }
 
 export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[]): LogRecord {

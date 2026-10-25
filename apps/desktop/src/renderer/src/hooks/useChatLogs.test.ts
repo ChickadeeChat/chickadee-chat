@@ -302,6 +302,14 @@ describe('chat logs: the keyed store', () => {
     expect(history.save).toHaveBeenLastCalledWith(SPACE, 'room-a', [expect.objectContaining({ id: 'a1', text: 'edited', rev: 1 })]);
   });
 
+  it('a second copy of a held id never replaces the first, and counts no unread', async () => {
+    const { result } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), false));
+    act(() => result.current.append('room-a', { ...msg('a1', 2), userId: 'user-eve', senderName: 'Eve', text: 'forged' }, true));
+    expect(result.current.logs['room-a']!.messages).toEqual([expect.objectContaining({ id: 'a1', userId: 'user-ada', text: 'a1' })]);
+    expect(result.current.logs['room-a']!.unread).toBe(0);
+  });
+
   it('hides tombstones from threads, and a thread of only tombstones is not listed', async () => {
     const { result } = await mountIn('room-a');
     act(() => result.current.append(THREAD, msg('w1', 1), false));

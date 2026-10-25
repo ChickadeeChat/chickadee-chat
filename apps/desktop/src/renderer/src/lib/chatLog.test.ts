@@ -136,6 +136,18 @@ describe('arrive', () => {
     expect(one['room']).toEqual(log([msg('a', 1)], 1));
     expect(arrive(one, 'room', msg('b', 2), false)['room']).toEqual(log([msg('a', 1), msg('b', 2)], 1));
   });
+
+  it('drops a second copy of a held id, from another user or the author, and counts nothing', () => {
+    const one = arrive({}, 'room', msg('a', 1), true);
+    const forged = arrive(one, 'room', msg('a', 2, { userId: 'u-eve', text: 'forged' }), true);
+    expect(forged['room']).toEqual(log([msg('a', 1)], 1));
+    expect(arrive(one, 'room', msg('a', 2, { text: 'again' }), true)['room']).toEqual(log([msg('a', 1)], 1));
+  });
+
+  it("replaces another user's tombstone with the author's line", () => {
+    const gone = reviseLog({}, 'room', 'a', 'u-eve', { text: '', rev: 1, deleted: true }, 0);
+    expect(arrive(gone, 'room', msg('a', 1), false)['room']!.messages).toEqual([msg('a', 1)]);
+  });
 });
 
 describe('reviseLog', () => {
