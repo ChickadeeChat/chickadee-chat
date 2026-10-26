@@ -294,20 +294,24 @@ export type ClientMessage =
   | { type: 'roll'; spec: DiceSpec; scope?: 'space'; to?: string[]; replyTo?: string }
   | { type: 'ping' };
 
+// Delta-only counterparts to space-peer-update, which carries the whole Peer:
+// their trigger is frequent and touches one field, so the full presence would
+// re-fan every member's avatar across the Space for it (status flips on an idle
+// timer, a manifest is re-broadcast on every library edit). Each is its
+// mirror's payload plus `userId`, built by `spaceDelta` and named by its row's `delta`.
+export type SpaceDeltaMessage =
+  | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
+  | { type: 'space-peer-soundboard'; userId: string; clips: SoundboardClipMeta[] }
+  | { type: 'space-peer-shared-folder'; userId: string; shared: boolean }
+  | { type: 'space-peer-whispers'; userId: string; off: boolean; key: string };
+
+export type SpaceDeltaType = SpaceDeltaMessage['type'];
+
 export type ServerMessage =
   | { type: 'space-presence'; presence: SpacePresence[] }
   | { type: 'space-peer-update'; presence: SpacePresence }
   | { type: 'space-peer-remove'; userId: string }
-  // Delta-only counterparts to space-peer-update, which carries the whole Peer.
-  // Both exist for the same reason: their trigger is frequent and touches one
-  // field, so the full presence would re-fan every member's avatar across the
-  // Space for it: status flips automatically on an idle timer, and a manifest
-  // is re-broadcast on every library edit. Built from PEER_MIRRORS' `delta`, so
-  // a scope of 'space-delta' cannot exist without one.
-  | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
-  | { type: 'space-peer-soundboard'; userId: string; clips: SoundboardClipMeta[] }
-  | { type: 'space-peer-shared-folder'; userId: string; shared: boolean }
-  | { type: 'space-peer-whispers'; userId: string; off: boolean; key: string }
+  | SpaceDeltaMessage
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/bannedUsers/
   // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/serverRolls) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".

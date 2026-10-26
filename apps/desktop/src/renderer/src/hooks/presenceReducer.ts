@@ -1,6 +1,8 @@
 import {
+  DELTA_MIRROR,
   PEER_MIRRORS,
   isPeerMirror,
+  isSpaceDelta,
   type Peer,
   type ServerMessage,
 } from '@chickadee/shared';
@@ -77,6 +79,11 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       peers: state.peers.map((p) => (p.id === msg.from ? { ...p, ...patch } : p)),
     };
   }
+  if (isSpaceDelta(msg)) {
+    // Cast for the same reason as the mirror arm above.
+    const patch = (PEER_MIRRORS[DELTA_MIRROR[msg.type]].patch as (m: typeof msg) => Partial<Peer>)(msg);
+    return patchSpacePeer(state, msg.userId, patch);
+  }
   switch (msg.type) {
     case 'welcome':
       return {
@@ -108,17 +115,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       }
       return { ...state, spacePresence: [...state.spacePresence, msg.presence] };
     }
-    case 'space-peer-status':
-      return patchSpacePeer(state, msg.userId, {
-        status: msg.status,
-        customStatus: msg.customStatus ?? null,
-      });
-    case 'space-peer-soundboard':
-      return patchSpacePeer(state, msg.userId, { soundboardClips: msg.clips });
-    case 'space-peer-shared-folder':
-      return patchSpacePeer(state, msg.userId, { sharedFolder: msg.shared });
-    case 'space-peer-whispers':
-      return patchSpacePeer(state, msg.userId, { whispersOff: msg.off, whisperKey: msg.key });
     case 'space-peer-remove':
       return {
         ...state,

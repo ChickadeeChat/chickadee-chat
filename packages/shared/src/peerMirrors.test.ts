@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
-import { PEER_MIRRORS, isPeerMirror, type PeerMirrorType } from './peerMirrors';
+import { PEER_MIRRORS, isPeerMirror, isSpaceDelta, spaceDelta, type PeerMirrorType } from './peerMirrors';
+import type { SpaceDeltaType } from './protocol';
 import { MAX_VOICE_PREF_LEN } from './sanitize';
 
 /** The table is consumed through casts on both sides, so exercise it untyped the same way. */
@@ -115,30 +116,29 @@ describe('PEER_MIRRORS', () => {
    * 'space-delta' would have fanned out the first one's fields: typechecking
    * cleanly and passing every test that existed.
    */
-  it('a delta builder exists on exactly the space-delta rows', () => {
+  it('a delta type exists on exactly the space-delta rows', () => {
     for (const type of ALL_TYPES) {
       const spec = PEER_MIRRORS[type];
-      expect(typeof spec.delta === 'function').toBe(spec.scope === 'space-delta');
+      expect(spec.delta !== undefined, type).toBe(spec.scope === 'space-delta');
     }
   });
 
-  it('each delta builder names its OWN message type and reads its OWN fields', () => {
-    const peer = { userId: 'u1', status: 'away', customStatus: null, soundboardClips: [{ hash: 'h' }], sharedFolder: true, whispersOff: true, whisperKey: 'k' };
-    const build = (type: PeerMirrorType): Record<string, unknown> =>
-      (PEER_MIRRORS[type].delta as (id: string, p: unknown) => Record<string, unknown>)('u1', peer);
+  it('every delta message type is named by exactly one row', () => {
+    const named = {
+      'space-peer-status': true,
+      'space-peer-soundboard': true,
+      'space-peer-shared-folder': true,
+      'space-peer-whispers': true,
+    } satisfies Record<SpaceDeltaType, true>;
+    const rows = ALL_TYPES.map((type) => PEER_MIRRORS[type].delta).filter((d) => d !== undefined);
+    expect([...rows].sort()).toEqual(Object.keys(named).sort());
+    for (const type of Object.keys(named)) expect(isSpaceDelta({ type })).toBe(true);
+    expect(isSpaceDelta({ type: 'space-peer-update' })).toBe(false);
+    expect(isSpaceDelta({ type: 'toString' })).toBe(false);
+  });
 
-    expect(build('status-state')).toEqual({
-      type: 'space-peer-status',
-      userId: 'u1',
-      status: 'away',
-      customStatus: null,
-    });
-    expect(build('soundboard-manifest-state')).toEqual({
-      type: 'space-peer-soundboard',
-      userId: 'u1',
-      clips: [{ hash: 'h' }],
-    });
-    expect(build('shared-folder-state')).toEqual({ type: 'space-peer-shared-folder', userId: 'u1', shared: true });
-    expect(build('whisper-state')).toEqual({ type: 'space-peer-whispers', userId: 'u1', off: true, key: 'k' });
+  it('spaceDelta is null for a row that does not fan out as a delta', () => {
+    expect(spaceDelta({ type: 'mic-state', muted: true }, 'u1')).toBeNull();
+    expect(spaceDelta({ type: 'avatar-state', avatarDataUrl: null }, 'u1')).toBeNull();
   });
 });

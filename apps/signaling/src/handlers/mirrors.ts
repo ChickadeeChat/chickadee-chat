@@ -1,4 +1,4 @@
-import { PEER_MIRRORS, type ClientMessage, type Peer, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
+import { PEER_MIRRORS, spaceDelta, type ClientMessage, type Peer, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
 import { broadcast, broadcastSpace, presenceOf, type Connection } from '../state';
 
 type MirrorMessage = Extract<ClientMessage, { type: PeerMirrorType }>;
@@ -31,11 +31,9 @@ export function applyPeerMirror(conn: Connection, msg: MirrorMessage): void {
   }
 
   // conn.peer is the presence record, so the roster stays authoritative for
-  // later full syncs even though this broadcast is a delta. The message comes
-  // from the table rather than being written here: with it inlined, a second row
-  // switched to 'space-delta' would have fanned out the first one's fields and
-  // typechecked cleanly.
-  if (spec.delta) {
-    broadcastSpace(conn.space, spec.delta(conn.peer.userId, conn.peer), conn);
-  }
+  // later full syncs even though this broadcast is a delta. The message is built
+  // from the row's own `delta` type: written here, a second row switched to
+  // 'space-delta' would have fanned out the first one's fields and typechecked cleanly.
+  const delta = spaceDelta(msg, conn.peer.userId);
+  if (delta) broadcastSpace(conn.space, delta, conn);
 }

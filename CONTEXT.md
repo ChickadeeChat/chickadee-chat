@@ -98,7 +98,8 @@ Every mirror is described once, in `packages/shared/src/peerMirrors.ts`:
   join itself, and a server test checks every mirror a row says rides the join
   lands on the Peer it builds.
 
-Adding a mirror means adding a row plus its two protocol union members, and
+Adding a mirror means adding a row plus its two protocol union members (a
+`space-delta` row also names its `SpaceDeltaMessage` member), and
 setting it on the Local Peer from whatever owns the value. It does *not* mean
 writing a handler, a dispatch arm, a reducer case, or anything that re-sends it
 after a reconnect.
@@ -116,8 +117,8 @@ How far a peer mirror travels:
   manifest, the shared-folder flag, the whisper key), because each changes
   often or on its own and touches few fields: status flips on an idle timer
   with no user action, and a manifest is re-sent on every library edit, so a
-  full fan-out would re-send that member's avatar across the Space each time. A delta row carries its own message
-  builder in `PEER_MIRRORS`, so the scope and the wire shape cannot drift apart.
+  full fan-out would re-send that member's avatar across the Space each time. The row names its message type, `spaceDelta`
+  builds it from the mirror's payload and the row's `patch` applies it, so the scope and the wire shape cannot drift apart.
 
 ## Local Peer
 

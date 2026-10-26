@@ -1,5 +1,5 @@
 import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
-import type { ClientMessage, Peer, ServerMessage } from './protocol';
+import type { ClientMessage, Peer, SpaceDeltaMessage, SpaceDeltaType } from './protocol';
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
@@ -58,13 +58,12 @@ interface PeerMirror<P> {
   /** Payload → Peer fields. The one statement of the mapping, used by both sides. */
   readonly patch: (payload: P) => Partial<Peer>;
   /**
-   * The space-wide message a `space-delta` row fans out, built from the peer the
-   * server has already patched. Present on exactly the delta rows: the table's
-   * own test asserts that both ways, because the server used to hold one
-   * hardcoded delta message: a second row switched to 'space-delta' would have
-   * broadcast the FIRST one's fields, typechecked, and passed every test.
+   * The message type a `space-delta` row fans out Space-wide, on exactly the
+   * delta rows (the table's test asserts it both ways). Named per row rather
+   * than shared: a second row switched to 'space-delta' would otherwise have
+   * broadcast the FIRST one's message, typechecked, and passed every test.
    */
-  readonly delta?: (userId: string, peer: Peer) => ServerMessage;
+  readonly delta?: SpaceDeltaType;
   /**
    * Client-only: the join fields that carry this mirror, so the Peer a fresh
    * socket's join builds already holds it. Absent, the client's Local Peer sends
@@ -121,7 +120,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     // An absent customStatus means "none", not "unchanged": the two halves ride
     // one message precisely so they can never be applied out of order.
     patch: (p) => ({ status: p.status, customStatus: p.customStatus ?? null }),
-    delta: (userId, peer) => ({ type: 'space-peer-status', userId, status: peer.status, customStatus: peer.customStatus }),
+    delta: 'space-peer-status',
     join: (p) => ({ status: p.status, customStatus: p.customStatus }),
   },
   'avatar-state': {
@@ -159,7 +158,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     scope: 'space-delta',
     wire: (m) => ({ clips: sanitizeSoundboardClips(m.clips) }),
     patch: (p) => ({ soundboardClips: p.clips }),
-    delta: (userId, peer) => ({ type: 'space-peer-soundboard', userId, clips: peer.soundboardClips }),
+    delta: 'space-peer-soundboard',
     join: (p) => ({ soundboardClips: p.clips }),
   },
   'shared-folder-state': {
@@ -167,7 +166,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     scope: 'space-delta',
     wire: (m) => ({ shared: Boolean(m.shared) }),
     patch: (p) => ({ sharedFolder: p.shared }),
-    delta: (userId, peer) => ({ type: 'space-peer-shared-folder', userId, shared: peer.sharedFolder }),
+    delta: 'space-peer-shared-folder',
     join: (p) => ({ sharedFolder: p.shared }),
   },
   'whisper-state': {
@@ -175,7 +174,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     // The key rides with the flag: both say whether this client can be whispered, and are set by one effect.
     wire: (m) => ({ off: Boolean(m.off), key: sanitizeWhisperKey(m.key) }),
     patch: (p) => ({ whispersOff: p.off, whisperKey: p.key }),
-    delta: (userId, peer) => ({ type: 'space-peer-whispers', userId, off: peer.whispersOff, key: peer.whisperKey }),
+    delta: 'space-peer-whispers',
     join: (p) => ({ whispersOff: p.off, whisperKey: p.key }),
   },
   'sink-state': {
@@ -202,4 +201,23 @@ export function isPeerMirror<M extends { type: string }>(
 ): msg is M & { type: PeerMirrorType } {
   // Never `in`: the type comes off the wire, and an inherited key such as `toString` passes `in`.
   return Object.hasOwn(PEER_MIRRORS, msg.type);
+}
+
+/** The mirror row each delta message type belongs to. */
+export const DELTA_MIRROR = Object.fromEntries(
+  (Object.keys(PEER_MIRRORS) as PeerMirrorType[]).flatMap((type) => {
+    const { delta } = PEER_MIRRORS[type];
+    return delta ? [[delta, type]] : [];
+  }),
+) as Record<SpaceDeltaType, PeerMirrorType>;
+
+/** Narrows a server message to a Space delta, whose reducer arm applies its row's `patch`. */
+export function isSpaceDelta<M extends { type: string }>(msg: M): msg is M & { type: SpaceDeltaType } {
+  return Object.hasOwn(DELTA_MIRROR, msg.type);
+}
+
+/** The Space-wide message for a parsed mirror: its payload plus the sender's `userId`; null for a row that does not fan out as a delta. */
+export function spaceDelta(msg: Extract<ClientMessage, { type: PeerMirrorType }>, userId: string): SpaceDeltaMessage | null {
+  const type = PEER_MIRRORS[msg.type].delta;
+  return type ? ({ ...msg, type, userId } as SpaceDeltaMessage) : null;
 }

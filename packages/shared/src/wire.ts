@@ -1,6 +1,6 @@
 import { sanitizeDiceRoll, sanitizeDiceSpec } from './dice';
-import { PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
-import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpacePresence } from './protocol';
+import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
+import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
   CHAT_MAX_LEN,
   CHAT_REPLAY_MAX,
@@ -253,16 +253,20 @@ const CLIENT_MIRRORS = Object.fromEntries(
   (Object.keys(PEER_MIRRORS) as PeerMirrorType[]).map((type) => [type, (m: Raw) => ({ ...mirrorWire(type, m), type })]),
 ) as unknown as Wire<Extract<ClientMessage, { type: PeerMirrorType }>>;
 
+const SPACE_DELTAS = Object.fromEntries(
+  (Object.entries(DELTA_MIRROR) as [SpaceDeltaType, PeerMirrorType][]).map(([type, row]) => [
+    type,
+    (m: Raw) => ({ type, userId: need(id(m.userId)), ...mirrorWire(row, m) }),
+  ]),
+) as unknown as Wire<SpaceDeltaMessage>;
+
 /**
  * One row per server message type: the message rebuilt as a fresh literal with
  * the rules the server applies to the same fields.
  */
 const SERVER_WIRE: Wire<ServerMessage> = {
   ...MIRRORS,
-  'space-peer-status': (m) => ({ type: 'space-peer-status', userId: need(id(m.userId)), ...mirrorWire('status-state', m) }),
-  'space-peer-soundboard': (m) => ({ type: 'space-peer-soundboard', userId: need(id(m.userId)), ...mirrorWire('soundboard-manifest-state', m) }),
-  'space-peer-shared-folder': (m) => ({ type: 'space-peer-shared-folder', userId: need(id(m.userId)), ...mirrorWire('shared-folder-state', m) }),
-  'space-peer-whispers': (m) => ({ type: 'space-peer-whispers', userId: need(id(m.userId)), ...mirrorWire('whisper-state', m) }),
+  ...SPACE_DELTAS,
   welcome: (m) => ({
     type: 'welcome',
     selfId: need(id(m.selfId)),
