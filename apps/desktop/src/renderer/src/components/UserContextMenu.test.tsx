@@ -53,7 +53,7 @@ const base = {
 const online = (): void =>
   writePresence((s) => ({ ...s, spacePresence: [{ peer: { id: 'p1', userId: 'u1' } as Peer, roomId: 'r1' }] }));
 const asOwner = (): void =>
-  writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: store.getUserId(), rooms: [] }], activeSpaceId: 's' });
+  writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: store.getUserId(), rooms: [{ id: 'r1', label: 'R1', icon: 'i' }] }], activeSpaceId: 's' });
 
 describe('UserContextMenu file group', () => {
   it('shows both trust switches with their state, saves a flip, and stays open', () => {

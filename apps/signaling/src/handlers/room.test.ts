@@ -356,9 +356,35 @@ describe('join-room: the room is clamped before it is stored or fanned out', () 
   });
 
   it('an oversized room id is clamped', () => {
-    const ada = join(socket(), { room: null })!;
+    const ada = join(socket(), { room: null, rooms: [{ id: 'r'.repeat(MAX_ID_LEN), label: 'R', icon: 'i' }] })!;
     deliver(ada, { type: 'join-room', room: 'r'.repeat(10_000) });
     expect(presenceOf('space-1', 'user-ada')?.roomId).toBe('r'.repeat(MAX_ID_LEN));
+  });
+});
+
+describe('a room the Space does not list', () => {
+  it('is refused as deleted to a member who drops, misses its deletion and rejoins it', () => {
+    spaceOwners.set(TEST_SPACE, 'user-ada');
+    const ada = member('ada');
+    const bob = member('bob', 'lounge');
+    handleDisconnect(bob);
+    deliver(ada, { type: 'update-rooms', spaceId: TEST_SPACE, rooms: [TEST_ROOMS[0]] });
+
+    const back = socket();
+    const conn = deliverJoin(asWs(back), {
+      type: 'join', spaceId: TEST_SPACE, room: 'lounge', displayName: 'bob', userId: 'user-bob',
+      rooms: TEST_ROOMS, identityToken: 'token-of-bob-0000000000',
+    });
+    expect(conn?.room).toBeNull();
+    expect(back.first('kicked')).toMatchObject({ scope: 'room', room: 'lounge', reason: 'room-deleted' });
+    expect(presenceOf(TEST_SPACE, 'user-bob')?.roomId).toBeNull();
+  });
+
+  it('is refused as deleted on a switch, landing the member in no room', () => {
+    const ada = member('ada');
+    deliver(ada, { type: 'join-room', room: 'attic' });
+    expect(ada.room).toBeNull();
+    expect(ada.fake.first('kicked')).toMatchObject({ scope: 'room', room: 'attic', reason: 'room-deleted' });
   });
 });
 

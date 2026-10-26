@@ -144,7 +144,11 @@ beforeEach(() => {
   resetPresence();
   resetLocalCapture();
   resetCurrentRoom();
-  writeSettings(STORED);
+  writeSettings({
+    ...STORED,
+    spaces: [{ id: 's', name: 'S', rooms: ['room-1', 'room-2'].map((id) => ({ id, label: id, icon: 'i' })) }],
+    activeSpaceId: 's',
+  });
   restore = installRtcFakes();
   // No mic in jsdom: the hook is designed to fall through to listen-only rather
   // than skip link creation, which is exactly the path under test here.

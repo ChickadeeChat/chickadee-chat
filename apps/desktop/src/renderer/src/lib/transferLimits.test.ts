@@ -16,6 +16,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   room.resetCurrentRoom();
+  writeSetting('spaces', [{ id: 's', name: 'S', rooms: ['general', 'lounge'].map((id) => ({ id, label: id, icon: 'i' })) }]);
+  writeSetting('activeSpaceId', 's');
   writeSetting('transferLimitScope', 'room');
   writeSetting('downloadLimitMbps', 25);
   writeSetting('uploadLimitMbps', 5);

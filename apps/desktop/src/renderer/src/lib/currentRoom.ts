@@ -1,4 +1,4 @@
-import { evaluateRoomEntry, roomCapacity, type RoomEntryDecision } from '@chickadee/shared';
+import { evaluateRoomEntry, type RoomEntryDecision } from '@chickadee/shared';
 import { othersInRoom, readPresence } from './presence';
 import { readSetting } from './settings';
 import { readActiveSpace } from './spaceRecord';
@@ -49,7 +49,7 @@ export function joinRoom(id: string): RoomRefusal | undefined {
     knownToLock: false,
     isOwner,
     memberCount: othersInRoom(spacePresence, userId, id),
-    cap: roomCapacity(rooms.find((r) => r.id === id)),
+    room: rooms.find((r) => r.id === id),
   });
   if (entry !== 'ok') return entry;
   joinedAt = Date.now();

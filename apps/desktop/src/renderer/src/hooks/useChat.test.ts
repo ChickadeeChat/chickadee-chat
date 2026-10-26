@@ -106,6 +106,7 @@ function mount(props: Partial<Args> = {}) {
 }
 
 const SPACE = 'space-1';
+const ROOMS = ['room-1', 'room-2'].map((id) => ({ id, label: id, icon: 'i' }));
 const KEY = newSpaceKey();
 
 /** Lets every open and seal queued so far deliver: they all go through one chain. */
@@ -168,7 +169,7 @@ beforeEach(() => {
     whisperPreviews: true,
     taskbarBadge: 'all',
     activeSpaceId: SPACE,
-    spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }],
+    spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY }],
   });
   stopLayout = startPanelLayout();
   resetToasts();
@@ -789,7 +790,7 @@ describe('chat: whispers', () => {
     await vi.waitFor(() => expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: false, key: mine }));
     cleanup();
     signaling.setMirror.mockClear();
-    writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+    writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
     mount();
     await act(async () => {});
     expect(signaling.setMirror.mock.calls.filter(([type]) => type === 'whisper-state')).toEqual([['whisper-state', { off: false, key: '' }]]);
@@ -1050,7 +1051,7 @@ describe('chat: encryption', () => {
   });
 
   describe('in a Space without a key', () => {
-    beforeEach(() => writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]));
+    beforeEach(() => writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]));
 
     it('shows a line as undecryptable with a way forward, and logs nothing', async () => {
       const { result } = mount();
@@ -1103,12 +1104,12 @@ describe('chat: dice rolls', () => {
   });
 
   it('drops a roll silently when the Space has no key, and while chat is off', async () => {
-    writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: [] }] });
+    writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS }] });
     const { result } = mount();
     await emit(rollMsg());
     expect(result.current.room.messages).toEqual([]);
     expect(readToasts()).toEqual([]);
-    writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }] });
+    writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY }] });
     const off = mount({ enabled: false });
     await emit(rollMsg());
     expect(off.result.current.room.messages).toEqual([]);
@@ -1134,7 +1135,7 @@ describe('chat: dice rolls', () => {
   });
 
   it('drops a replayed roll without a Space key', async () => {
-    writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: [] }] });
+    writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS }] });
     const { result } = mount();
     await emit({ type: 'welcome', recentSpaceChat: [], recentRoomChat: [{ userId: ADA.userId, mid: 'roll1', room: 'room-1', name: 'Ada', ago: 5_000, roll: dice }] });
     expect(result.current.room.messages).toEqual([]);

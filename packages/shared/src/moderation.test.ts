@@ -106,7 +106,7 @@ describe('canManageRoom', () => {
 });
 
 describe('evaluateRoomEntry', () => {
-  const base = { locked: false, knownToLock: false, isOwner: false, memberCount: 0, cap: 8 };
+  const base = { locked: false, knownToLock: false, isOwner: false, memberCount: 0, room: {} };
 
   it('admits into an open, non-full room', () => {
     expect(evaluateRoomEntry(base)).toBe('ok');
@@ -130,7 +130,12 @@ describe('evaluateRoomEntry', () => {
   });
 
   it("a room's own user limit binds the owner too", () => {
-    expect(evaluateRoomEntry({ ...base, cap: 2, memberCount: 1 })).toBe('ok');
-    expect(evaluateRoomEntry({ ...base, cap: 2, memberCount: 2, isOwner: true })).toBe('room-full');
+    expect(evaluateRoomEntry({ ...base, room: { userLimit: 2 }, memberCount: 1 })).toBe('ok');
+    expect(evaluateRoomEntry({ ...base, room: { userLimit: 2 }, memberCount: 2, isOwner: true })).toBe('room-full');
+  });
+
+  it('refuses a room the Space does not list before its lock or cap, the owner and anyone the lock remembers too', () => {
+    expect(evaluateRoomEntry({ ...base, room: undefined })).toBe('room-deleted');
+    expect(evaluateRoomEntry({ ...base, room: undefined, locked: true, isOwner: true, knownToLock: true })).toBe('room-deleted');
   });
 });

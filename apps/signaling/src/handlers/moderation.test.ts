@@ -78,16 +78,16 @@ describe('authority is enforced at the call sites, not just in canModerate', () 
 
   it('a room moderator cannot reach outside its own room', () => {
     const mod = member('a');
-    const elsewhere = member('b', 'other');
+    const elsewhere = member('b', 'lounge');
     handleKickUser(mod, 'user-b', 'room');
     expect(elsewhere.fake.has('kicked')).toBe(false);
   });
 
   it('a room moderator locks their own room, never another', () => {
     const mod = member('a');
-    member('b', 'other');
-    handleSetRoomLock(mod, 'other', true);
-    expect(roomLocks.has('space-1:other')).toBe(false);
+    member('b', 'lounge');
+    handleSetRoomLock(mod, 'lounge', true);
+    expect(roomLocks.has('space-1:lounge')).toBe(false);
     handleSetRoomLock(mod, 'general', true);
     expect(roomLocks.has(ROOM)).toBe(true);
   });
@@ -151,6 +151,22 @@ describe('owner commands take effect', () => {
     expect(back.first('join-denied')?.reason).toBe('space-locked');
   });
 
+  it('kick-space gives up their place in a room lock, so the locked room refuses them back', () => {
+    const owner = asOwner();
+    const victim = member('b');
+    handleSetRoomLock(owner, 'general', true);
+    handleKickUser(owner, 'user-b', 'space');
+    handleDisconnect(victim); // the close the kick causes
+
+    const back = new FakeSocket();
+    const conn = deliverJoin(back as unknown as WebSocket, {
+      type: 'join', spaceId: SPACE, room: 'general', displayName: 'b', userId: 'user-b',
+      rooms: TEST_ROOMS, identityToken: 'token-of-b-0000000000',
+    });
+    expect(conn?.room).toBeNull();
+    expect(back.first('kicked')?.reason).toBe('room-locked');
+  });
+
   it("ban cancels an offline target's pending expiry", () => {
     vi.useFakeTimers();
     const owner = asOwner();
@@ -184,9 +200,9 @@ describe('owner commands take effect', () => {
 
   it('locks any occupied room, never an empty one', () => {
     const owner = asOwner();
-    member('b', 'other');
-    handleSetRoomLock(owner, 'other', true);
-    expect(roomLocks.has('space-1:other')).toBe(true);
+    member('b', 'lounge');
+    handleSetRoomLock(owner, 'lounge', true);
+    expect(roomLocks.has('space-1:lounge')).toBe(true);
     handleSetRoomLock(owner, 'empty', true);
     expect(roomLocks.has('space-1:empty')).toBe(false);
   });

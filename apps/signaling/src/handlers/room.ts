@@ -3,7 +3,6 @@ import type { WebSocket } from 'ws';
 import {
   MAX_PEERS_HYBRID,
   evaluateRoomEntry,
-  roomCapacity,
   type ClientMessage,
   type Peer,
   type PeerId,
@@ -145,7 +144,7 @@ function roomEntryFor(spaceId: string, room: string, userId: string, spaceRooms:
     knownToLock: roomLocks.get(fullRoomId)?.has(userId) ?? false,
     isOwner: spaceOwners.get(spaceId) === userId,
     memberCount: rooms.get(fullRoomId)?.size ?? 0,
-    cap: roomCapacity(spaceRooms.find((r) => r.id === room)),
+    room: spaceRooms.find((r) => r.id === room),
   });
 }
 

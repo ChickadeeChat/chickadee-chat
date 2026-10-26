@@ -3,15 +3,18 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // currentRoom reads the settings store, which reads window.chickadee at module load.
 let room: typeof import('./currentRoom');
+let settings: typeof import('./settings');
 let subs: typeof import('./videoSubscriptions');
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   room = await import('./currentRoom');
+  settings = await import('./settings');
   subs = await import('./videoSubscriptions');
 });
 
 beforeEach(() => {
+  settings.writeSettings({ spaces: [{ id: 's', name: 'S', rooms: ['general', 'lounge'].map((id) => ({ id, label: id, icon: 'i' })) }], activeSpaceId: 's' });
   room.resetCurrentRoom();
   subs.keepWatchable([]);
 });

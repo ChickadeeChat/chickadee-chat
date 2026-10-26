@@ -14,7 +14,7 @@ afterEach(() => resetState());
 describe('the shared-folder relay', () => {
   it('relays a conditional catalog request across rooms, stamped with the sender', () => {
     const host = member('host', 'general');
-    const viewer = member('viewer', 'gaming');
+    const viewer = member('viewer', 'lounge');
     deliver(viewer, request(host.peer.id, { rev: REV }));
     expect(host.fake.sent).toEqual([{ type: 'shared-folder-fetch-request', from: viewer.peer.id, requestId: 'req-1', rev: REV }]);
   });

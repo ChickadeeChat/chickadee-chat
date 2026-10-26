@@ -13,7 +13,7 @@ import { TEST_SPACE, member } from './deliver';
 
 const SPACE = TEST_SPACE;
 const ROOM = 'space-1:general';
-const OTHER_ROOM = 'space-1:gaming';
+const OTHER_ROOM = 'space-1:lounge';
 
 const fire = (conn: Connection): void => handleSoundboardTrigger(conn, 'preset', 'clip-1');
 
@@ -177,7 +177,7 @@ describe('soundboard moderation authority', () => {
 
   it('a moderator cannot reach outside their own room', () => {
     const mod = member('mod');
-    member('outsider', 'gaming');
+    member('outsider', 'lounge');
 
     handleSetSoundboardMute(mod, 'user-outsider', true);
 
@@ -188,7 +188,7 @@ describe('soundboard moderation authority', () => {
   // owner may act across rooms: keying on the actor's would file the mute
   // against a room the target is not in and still report success.
   it('an owner muting across rooms files it against the TARGET room', () => {
-    const owner = member('owner', 'gaming');
+    const owner = member('owner', 'lounge');
     spaceOwners.set(SPACE, 'user-owner');
     member('mod');
     const noisy = member('a');

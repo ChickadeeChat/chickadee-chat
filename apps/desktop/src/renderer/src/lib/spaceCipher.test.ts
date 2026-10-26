@@ -8,6 +8,7 @@ import { threadKey } from './whisper';
 
 const ME = 'user-me';
 const SPACE = 'space-1';
+const ROOMS = ['room-1', 'room-2'].map((id) => ({ id, label: id, icon: 'i' }));
 const KEY = newSpaceKey();
 const NO_KEY = "This Space's chat is encrypted. Ask the Space owner for a new invite code.";
 const WRONG_KEY = "Some messages couldn't be decrypted: they were sent with a different invite code.";
@@ -42,7 +43,7 @@ const seal = async (mid: string, channel: string, over: { key?: string; userId?:
 };
 
 beforeEach(() => {
-  settings.writeSettings({ activeSpaceId: SPACE, spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }] });
+  settings.writeSettings({ activeSpaceId: SPACE, spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY }] });
   room.resetCurrentRoom();
   room.joinRoom('room-1');
   presence.resetPresence();
@@ -71,7 +72,7 @@ describe('receiveLine', () => {
   });
 
   it('toasts a line in a Space without a key as needing a new invite code', async () => {
-    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
     const deliver = vi.fn();
     cipher.receiveLine(await seal('r1', 'room-1'), 'room', deliver);
     await flush();
@@ -181,7 +182,7 @@ describe('receiveRoll', () => {
   });
 
   it('drops a roll in a Space without a key, room or Space, without a toast', async () => {
-    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
     const deliver = vi.fn();
     cipher.receiveRoll(roll(), 'room', deliver);
     cipher.receiveRoll(roll({ mid: 's1', scope: 'space', room: undefined }), 'space', deliver);
@@ -202,9 +203,9 @@ describe('sendLine', () => {
 
   it('refuses, queueing nothing, without a key, a Space or a room for a room line', async () => {
     const send = vi.fn();
-    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
     expect(cipher.sendLine('space', 'm1', { text: 'x' }, send)).toBe(false);
-    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }]);
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY }]);
     room.leaveRoom();
     expect(cipher.sendLine('room', 'm2', { text: 'x' }, send)).toBe(false);
     expect(cipher.sendLine('space', 'm3', { text: 'x' }, send)).toBe(true);
@@ -252,12 +253,12 @@ describe('whispers', () => {
     it('says Whispers are off ahead of a missing key, ours or theirs', async () => {
       seat([await member('user-ada', { whispersOff: true, whisperKey: '' })]);
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Whispers are off'));
-      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Whispers are off'));
     });
 
     it('says You need the current invite code when we hold no Space key, whatever they publish', async () => {
-      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
       seat([await member('user-ada')]);
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('You need the current invite code'));
     });
@@ -324,7 +325,7 @@ describe('whispers', () => {
       const send = vi.fn();
       expect(cipher.sendWhisper(['user-bob'], 'w1', { text: 'x' }, send)).toBeNull();
       expect(cipher.sendWhisper([], 'w2', { text: 'x' }, send)).toBeNull();
-      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
       expect(cipher.sendWhisper(['user-ada'], 'w3', { text: 'x' }, send)).toBeNull();
       await flush();
       expect(send).not.toHaveBeenCalled();
@@ -368,7 +369,7 @@ describe('whispers', () => {
 
     it('toasts a Space without a key as needing a new invite code', async () => {
       const msg = await whisperFrom();
-      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: [] }]);
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
       expect(await receive(msg)).toEqual([]);
       expect(toasts()).toEqual([NO_KEY]);
     });

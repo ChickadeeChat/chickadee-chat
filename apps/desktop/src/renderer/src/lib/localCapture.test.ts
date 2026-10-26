@@ -102,7 +102,11 @@ beforeEach(() => {
   resetToasts();
   resetTransmitting();
   resetMicLevel();
-  writeSettings(resetSettingsPatch());
+  writeSettings({
+    ...resetSettingsPatch(),
+    spaces: [{ id: 's', name: 'S', rooms: ['room-1', 'room-2'].map((id) => ({ id, label: id, icon: 'i' })) }],
+    activeSpaceId: 's',
+  });
   requests = [];
   rnnoise.create.mockReset();
   rnnoise.create.mockReturnValue(new Promise(() => {}));

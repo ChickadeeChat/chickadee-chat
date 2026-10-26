@@ -6,6 +6,7 @@ import { useSignaling, type JoinParams } from './useSignaling';
 import { COOLDOWN_RECONNECT_MS, FAIL_BACK_INTERVAL_MS, MAX_RECONNECT_MS, PING_INTERVAL_MS } from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { writeSettings } from '../lib/settings';
 import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
 import { useVideoOptIn } from './useVideoSubscriptions';
 
@@ -48,6 +49,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   resetPresence();
   resetCurrentRoom();
+  writeSettings({
+    spaces: [{ id: 's', name: 'S', rooms: ['general', 'lounge'].map((id) => ({ id, label: id, icon: 'i' })) }],
+    activeSpaceId: 's',
+  });
 });
 
 afterEach(() => {

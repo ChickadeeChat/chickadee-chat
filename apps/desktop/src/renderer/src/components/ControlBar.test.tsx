@@ -19,8 +19,9 @@ describe('ControlBar', () => {
   beforeEach(() => {
     capture.reset();
     resetTransmitting();
-    joinRoom('general');
     writeSettings({
+      spaces: [{ id: 's', name: 'S', rooms: [{ id: 'general', label: 'General', icon: 'i' }] }],
+      activeSpaceId: 's',
       displayName: 'Alice',
       status: 'online',
       customStatusEmoji: '',
@@ -30,6 +31,7 @@ describe('ControlBar', () => {
       reactionsEnabled: true,
       reactionsButtonEnabled: true,
     });
+    joinRoom('general');
   });
 
   afterEach(() => {

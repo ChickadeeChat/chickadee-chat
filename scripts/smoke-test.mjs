@@ -16,16 +16,23 @@ import { WebSocket } from 'ws';
 const URL = 'ws://localhost:8080';
 const ROOM = 'smoke';
 const SPACE = 'smoke-space';
+// A Space admits only rooms its list holds, seeded by its first join: every room a
+// phase enters is on the list a client sends unless it names its own.
+const SMOKE_ROOMS = [
+  ROOM, 'room-1', 'some-room', 'fb', 'cap-room', 'relink-room', 'chat-a', 'chat-b', 'folder-a', 'folder-b',
+  'ft-room-a', 'ft-room-b', 'ft-room-x', 'r-a', 'w-a', 'w-b', 'mod-room', 'lock-room', 'identity-room',
+  'fallback-room', 'general',
+].map((id) => ({ id, label: id, icon: 'sofa' }));
 
 // Every join carries a token, as the app's does: one per userId by default, so a
 // user's rejoins keep matching the binding their first join made. Pass null to omit it.
-function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms, bannerDataUrl, soundboardClips, identityToken = `smoke-token:${userId}` } = {}) {
+function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms = SMOKE_ROOMS, bannerDataUrl, soundboardClips, identityToken = `smoke-token:${userId}` } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
     ws.on('open', () => {
       const join = { type: 'join', spaceId, room, displayName, userId };
-      if (rooms) join.rooms = rooms;
+      join.rooms = rooms;
       if (bannerDataUrl !== undefined) join.bannerDataUrl = bannerDataUrl;
       if (soundboardClips) join.soundboardClips = soundboardClips;
       if (identityToken !== null) join.identityToken = identityToken;
@@ -659,6 +666,13 @@ await wait(150);
 check('SpaceBravo notified SpaceAlpha left room-1', clientB.events.some((ev) => ev.type === 'peer-left'));
 const welcomeEventsA = clientA.events.filter((ev) => ev.type === 'welcome');
 check('SpaceAlpha receives empty welcome after leaving room', welcomeEventsA.length === 3 && welcomeEventsA[2].peers.length === 0);
+
+clientA.ws.send(JSON.stringify({ type: 'join-room', room: 'not-listed' }));
+await wait(150);
+check(
+  'join-room to a room the Space does not list is refused as deleted',
+  clientA.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === 'not-listed' && ev.reason === 'room-deleted'),
+);
 
 clientA.ws.close();
 clientB.ws.close();

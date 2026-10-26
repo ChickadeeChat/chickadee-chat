@@ -39,7 +39,7 @@ async function joinAs(userId: string, room: string | null = null): Promise<{ ws:
   const inbox: ServerMessage[] = [];
   ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
   await once(ws, 'open');
-  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, displayName: userId, userId, rooms: [], identityToken: `token-${userId}-0000` }));
+  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, displayName: userId, userId, rooms: [{ id: 'general', label: 'General', icon: 'i' }], identityToken: `token-${userId}-0000` }));
   await until(() => inbox.some((m) => m.type === 'welcome') || ws.readyState === WebSocket.CLOSED);
   return { ws, inbox };
 }

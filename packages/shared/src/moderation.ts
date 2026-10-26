@@ -1,3 +1,4 @@
+import { roomCapacity } from './capacity';
 import type { Room } from './protocol';
 
 export type ModAction =
@@ -60,21 +61,24 @@ export function canManageRoom(room: Room, actor: { isOwner: boolean; userId: str
 }
 
 /** The refusals double as the `kicked` reason the refused peer is sent. */
-export type RoomEntryDecision = 'ok' | 'room-locked' | 'room-full';
+export type RoomEntryDecision = 'ok' | 'room-deleted' | 'room-locked' | 'room-full';
 
 /**
- * Lock beats full (the lock is the intended signal). A lock blocks newcomers, not
- * blips: the owner and anyone it remembers get past it. Nobody gets past the cap,
- * whether that is the 8-person mesh bound or the room's own user limit.
+ * A room the Space does not list is refused first: its missing record would
+ * otherwise read as an ordinary room. Lock beats full (the lock is the intended
+ * signal). A lock blocks newcomers, not blips: the owner and anyone it remembers
+ * get past it. Nobody gets past the cap, whether that is the 8-person mesh bound
+ * or the room's own user limit.
  */
 export function evaluateRoomEntry(p: {
   locked: boolean;
   knownToLock: boolean;
   isOwner: boolean;
   memberCount: number;
-  cap: number;
+  room: Pick<Room, 'userLimit'> | undefined;
 }): RoomEntryDecision {
+  if (!p.room) return 'room-deleted';
   if (p.locked && !p.isOwner && !p.knownToLock) return 'room-locked';
-  if (p.memberCount >= p.cap) return 'room-full';
+  if (p.memberCount >= roomCapacity(p.room)) return 'room-full';
   return 'ok';
 }

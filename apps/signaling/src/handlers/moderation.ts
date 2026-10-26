@@ -70,6 +70,8 @@ function banListOf(spaceId: string): BannedUser[] {
 
 /** A normal close: the socket's own 'close' runs handleDisconnect's full cleanup. */
 function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
+  // A deliberate exit like a room kick, which handleDisconnect would read as a blip.
+  if (target.room) roomLocks.get(target.room)?.delete(target.peer.userId);
   send(target.socket, { type: 'kicked', scope: 'space', spaceId: target.space, reason });
   target.socket.close(4000, reason);
 }
