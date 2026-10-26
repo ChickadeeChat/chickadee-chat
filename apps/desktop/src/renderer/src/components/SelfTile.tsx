@@ -12,11 +12,10 @@ interface SelfTileProps {
   deafened: boolean;
   windowVisible: boolean;
   hidden?: boolean;
-  onSpotlight: () => void;
 }
 
 /** Our own tile. It selects our identity, crown, status, camera and stage kind itself; App passes the mic state. */
-export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible, hidden, onSpotlight }: SelfTileProps) {
+export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible, hidden }: SelfTileProps) {
   const cameraStream = useLocalCapture((s) => s.camera);
   const cameraOn = cameraStream != null;
   const { name, color, avatarUrl, status } = useSelfUser();
@@ -42,7 +41,6 @@ export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible,
       windowVisible={windowVisible && !hidden}
       hidden={hidden}
       showSpotlightButton={cameraOn && myStageKind == null}
-      onSpotlight={onSpotlight}
     />
   );
 });

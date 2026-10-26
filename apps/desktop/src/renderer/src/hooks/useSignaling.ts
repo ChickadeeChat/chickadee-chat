@@ -126,9 +126,6 @@ export interface Signaling {
   ) => Promise<SpaceVerifyResult>;
   /** Subscribe to raw inbound server messages; returns an unsubscribe fn. */
   subscribe: (listener: MessageListener) => () => void;
-  /** Claim the room's stage for a screen/camera; `force` takes it over from the current holder. */
-  claimSpotlight: (kind: 'screen' | 'camera', force?: boolean) => void;
-  releaseSpotlight: () => void;
   /** Sets one of this client's own mirrors on its Local Peer (lib/localPeer.ts), which carries it to every socket. */
   setMirror: SetMirror;
 }
@@ -399,17 +396,6 @@ export function useSignaling(): Signaling {
   // A room change travels over the open socket; `send` drops it on any other, whose join reads the room.
   useEffect(() => subscribeCurrentRoom(() => send({ type: 'join-room', room: readCurrentRoom() })), [send]);
 
-  const claimSpotlight = useCallback(
-    (kind: 'screen' | 'camera', force?: boolean) => {
-      send({ type: 'claim-spotlight', kind, force });
-    },
-    [send],
-  );
-
-  const releaseSpotlight = useCallback(() => {
-    send({ type: 'release-spotlight' });
-  }, [send]);
-
   const leave = useCallback(() => {
     shouldReconnectRef.current = false;
     clearTimers();
@@ -474,8 +460,6 @@ export function useSignaling(): Signaling {
     send,
     subscribe,
     verifySpace,
-    claimSpotlight,
-    releaseSpotlight,
     setMirror: localPeer.set,
   };
 }

@@ -15,7 +15,7 @@ vi.mock('./ParticipantTile', () => ({
   ),
 }));
 
-const props = { muted: false, deafened: false, windowVisible: true, onSpotlight: vi.fn() };
+const props = { muted: false, deafened: false, windowVisible: true };
 
 beforeEach(() => {
   capture.reset();

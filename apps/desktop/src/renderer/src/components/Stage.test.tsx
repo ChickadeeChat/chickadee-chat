@@ -36,7 +36,6 @@ const renderStage = (v: StageView) =>
       selfMuted={false}
       selfDeafened={false}
       windowVisible
-      onTakeOffStage={vi.fn()}
       watcherNames={[]}
     />,
   );
@@ -62,7 +61,6 @@ describe('Stage', () => {
         selfMuted={false}
         selfDeafened={false}
         windowVisible
-        onTakeOffStage={vi.fn()}
         watcherNames={[]}
       />,
     );

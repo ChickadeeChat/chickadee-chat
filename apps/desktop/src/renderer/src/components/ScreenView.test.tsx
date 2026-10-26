@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { subscribeOutbox, type OutboxMessage } from '../lib/outbox';
 import { FakeMediaStream } from '../webrtc/rtcFakes';
 import { ScreenView } from './ScreenView';
+
+vi.mock('../lib/localCapture', async () => (await import('../lib/localCaptureFake')).localCaptureFake);
 
 const { createMediaStreamSource, gains } = vi.hoisted(() => ({
   createMediaStreamSource: vi.fn(),
@@ -96,12 +99,11 @@ describe('ScreenView', () => {
     expect(sourced()).toEqual([['a']]);
   });
 
-  it('offers "Take off stage" only when given the callback', () => {
+  it('offers "Take off stage" only when allowed, and releases the stage', () => {
     const stream = new FakeMediaStream([track('video', 'v')]) as unknown as MediaStream;
     const { queryByLabelText, rerender } = render(stage(stream));
     expect(queryByLabelText('Take off stage')).toBeNull();
 
-    const onTakeOffStage = vi.fn();
     rerender(
       <ScreenView
         displayName="Me"
@@ -109,14 +111,17 @@ describe('ScreenView', () => {
         isSelf
         kind="camera"
         stream={stream}
-        onTakeOffStage={onTakeOffStage}
+        canTakeOffStage
         fillScreen={false}
         onToggleFillScreen={() => {}}
         selfMuted={false}
         selfDeafened={false}
       />,
     );
+    const sent: OutboxMessage[] = [];
+    const off = subscribeOutbox((m) => sent.push(m));
     fireEvent.click(queryByLabelText('Take off stage') as HTMLElement);
-    expect(onTakeOffStage).toHaveBeenCalledTimes(1);
+    off();
+    expect(sent).toEqual([{ type: 'release-spotlight' }]);
   });
 });

@@ -18,8 +18,6 @@ interface StageProps {
   selfMuted: boolean;
   selfDeafened: boolean;
   windowVisible: boolean;
-  /** Our camera on stage only. */
-  onTakeOffStage: () => void;
   watcherNames: string[];
 }
 
@@ -33,7 +31,6 @@ export function Stage({
   selfMuted,
   selfDeafened,
   windowVisible,
-  onTakeOffStage,
   watcherNames,
 }: StageProps): React.JSX.Element {
   const screenAudioLevel = usePeerVolume('screen', holder.userId);
@@ -61,7 +58,7 @@ export function Stage({
         onScreenAudioVolumeChange={remoteScreen ? (v) => setVolume('screen', holder.userId, v) : undefined}
         onToggleScreenAudioMute={remoteScreen ? () => toggleMute('screen', holder.userId) : undefined}
         onLeave={!view.self ? () => leaveVideo(holder.userId) : undefined}
-        onTakeOffStage={view.self && view.kind === 'camera' ? onTakeOffStage : undefined}
+        canTakeOffStage={view.self && view.kind === 'camera'}
         fillScreen={fillScreen}
         onToggleFillScreen={onToggleFillScreen}
         selfMuted={selfMuted}

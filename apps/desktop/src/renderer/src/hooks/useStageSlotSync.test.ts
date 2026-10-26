@@ -6,7 +6,11 @@ import type { Peer } from '@chickadee/shared';
 import { resetPresence, writePresence } from '../lib/presence';
 import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readToasts, resetToasts } from '../lib/toasts';
-import { useStageSpotlight, type StageSpotlightArgs } from './useStageSpotlight';
+import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { subscribeOutbox, type OutboxMessage } from '../lib/outbox';
+import { writeSettings } from '../lib/settings';
+import { cancelTakeover, confirmTakeover, readPendingTakeover, resetStageSlot, spotlightCamera } from '../lib/stageSlot';
+import { useStageSlotSync } from './useStageSlotSync';
 import type { MessageListener, SignalingState } from './useSignaling';
 
 vi.mock('../lib/localCapture', async () => (await import('../lib/localCaptureFake')).localCaptureFake);
@@ -16,22 +20,34 @@ const peers = [
   { id: 'peer-c', displayName: 'Cara' },
 ] as unknown as Peer[];
 
-afterEach(cleanup);
+let unsubscribeOutbox = () => {};
+
+afterEach(() => {
+  cleanup();
+  unsubscribeOutbox();
+});
 
 beforeEach(() => {
   capture.reset();
   resetToasts();
   resetPresence();
+  resetStageSlot();
+  resetCurrentRoom();
   writePresence((s) => ({ ...s, peers }));
+  writeSettings({
+    spaces: [{ id: 's', name: 'S', rooms: [{ id: 'room-1', label: 'One', icon: 'i' }, { id: 'room-2', label: 'Two', icon: 'i' }] }],
+    activeSpaceId: 's',
+  });
 });
 
 /** Stage fields that arrive as presence rather than as the hook's arguments. */
 const PRESENCE = new Set(['status', 'selfId', 'spotlightHolderId']);
-const CAPTURE = new Set(['sharingScreen', 'cameraEnabled']);
-type Patch = Partial<StageSpotlightArgs> &
-  Partial<Pick<SignalingState, 'status' | 'selfId' | 'spotlightHolderId'>> & { sharingScreen?: boolean; cameraEnabled?: boolean };
-const pick = (patch: Patch, presence: boolean) =>
-  Object.fromEntries(Object.entries(patch).filter(([key]) => !CAPTURE.has(key) && PRESENCE.has(key) === presence));
+type Patch = Partial<Pick<SignalingState, 'status' | 'selfId' | 'spotlightHolderId'>> & {
+  currentRoomId?: string;
+  sharingScreen?: boolean;
+  cameraEnabled?: boolean;
+};
+const pickPresence = (patch: Patch) => Object.fromEntries(Object.entries(patch).filter(([key]) => PRESENCE.has(key)));
 /** The capture fields a patch carries, as the module holds them. */
 const captureOf = ({ sharingScreen, cameraEnabled }: Patch) => ({
   ...(sharingScreen !== undefined && { screen: sharingScreen ? ({} as MediaStream) : null }),
@@ -39,45 +55,37 @@ const captureOf = ({ sharingScreen, cameraEnabled }: Patch) => ({
 });
 
 function setup(initial: Patch = {}) {
-  writePresence((s) => ({ ...s, status: 'connected', selfId: 'self', spotlightHolderId: null, ...pick(initial, true) }));
+  writePresence((s) => ({ ...s, status: 'connected', selfId: 'self', spotlightHolderId: null, ...pickPresence(initial) }));
+  joinRoom('room-1');
   let listener: MessageListener | null = null;
-  const fns = {
-    claimSpotlight: vi.fn(),
-    releaseSpotlight: vi.fn(),
-    stopScreenShare: capture.stopScreenShare,
-    subscribe: vi.fn((l: MessageListener) => {
-      listener = l;
-      return () => {};
-    }),
+  const sent: OutboxMessage[] = [];
+  const claims = () => sent.filter((m) => m.type === 'claim-spotlight');
+  const releases = () => sent.filter((m) => m.type === 'release-spotlight');
+  unsubscribeOutbox = subscribeOutbox((m) => sent.push(m));
+  const subscribe = (l: MessageListener) => {
+    listener = l;
+    return () => {};
   };
   capture.set(captureOf(initial));
-  let props: StageSpotlightArgs = {
-    currentRoomId: 'room-1',
-    claimSpotlight: fns.claimSpotlight,
-    releaseSpotlight: fns.releaseSpotlight,
-    subscribe: fns.subscribe,
-    ...(pick(initial, false) as Partial<StageSpotlightArgs>),
-  };
-  const hook = renderHook((p: StageSpotlightArgs) => useStageSpotlight(p), { initialProps: props });
+  renderHook(() => useStageSlotSync(subscribe));
   const update = (patch: Patch) =>
     act(() => {
-      writePresence((s) => ({ ...s, ...pick(patch, true) }));
+      writePresence((s) => ({ ...s, ...pickPresence(patch) }));
       capture.set(captureOf(patch));
-      props = { ...props, ...(pick(patch, false) as Partial<StageSpotlightArgs>) };
-      hook.rerender(props);
+      if (patch.currentRoomId) joinRoom(patch.currentRoomId);
     });
   const busy = (holderId: string) => act(() => listener?.({ type: 'spotlight-busy', holderId }));
-  return { ...fns, result: hook.result, update, busy };
+  return { sent, claims, releases, stopScreenShare: capture.stopScreenShare, update, busy };
 }
 
-describe('useStageSpotlight', () => {
+describe('useStageSlotSync', () => {
   it('claims the stage when a share starts and releases it when the share stops', () => {
     const s = setup();
     s.update({ sharingScreen: true });
-    expect(s.claimSpotlight).toHaveBeenCalledWith('screen');
+    expect(s.claims()).toEqual([{ type: 'claim-spotlight', kind: 'screen', force: undefined }]);
     s.update({ spotlightHolderId: 'self' });
     s.update({ sharingScreen: false });
-    expect(s.releaseSpotlight).toHaveBeenCalledTimes(1);
+    expect(s.releases()).toHaveLength(1);
   });
 
   it('stops a taken-over screen share and names who took the stage', () => {
@@ -91,7 +99,7 @@ describe('useStageSpotlight', () => {
 
   it('keeps a taken-over camera running', () => {
     const s = setup({ cameraEnabled: true });
-    act(() => s.result.current.spotlightCamera());
+    act(() => spotlightCamera());
     s.update({ spotlightHolderId: 'self' });
     s.update({ spotlightHolderId: 'peer-b' });
     expect(readToasts()).toEqual([{ text: 'Bob took over the stage', info: true, icon: Presentation }]);
@@ -126,36 +134,36 @@ describe('useStageSpotlight', () => {
   it('keeps the intent of a share started under someone else, so a free stage is re-claimed', () => {
     const s = setup({ spotlightHolderId: 'peer-b' });
     s.update({ sharingScreen: true });
-    s.claimSpotlight.mockClear();
+    s.sent.length = 0;
     s.update({ currentRoomId: 'room-2', spotlightHolderId: null });
-    expect(s.claimSpotlight).toHaveBeenCalledWith('screen');
+    expect(s.claims()).toEqual([{ type: 'claim-spotlight', kind: 'screen', force: undefined }]);
   });
 
   it('offers a take-over when the claim is busy, and confirming forces it', () => {
     const s = setup({ spotlightHolderId: 'peer-b' });
     s.update({ sharingScreen: true });
     s.busy('peer-b');
-    expect(s.result.current.pendingTakeover).toEqual({ kind: 'screen', holderName: 'Bob' });
-    act(() => s.result.current.confirmTakeover());
-    expect(s.claimSpotlight).toHaveBeenLastCalledWith('screen', true);
-    expect(s.result.current.pendingTakeover).toBeNull();
+    expect(readPendingTakeover()).toEqual({ kind: 'screen', holderName: 'Bob' });
+    act(() => confirmTakeover());
+    expect(s.claims().at(-1)).toEqual({ type: 'claim-spotlight', kind: 'screen', force: true });
+    expect(readPendingTakeover()).toBeNull();
   });
 
   it('declining a screen take-over stops the share', () => {
     const s = setup({ spotlightHolderId: 'peer-b' });
     s.update({ sharingScreen: true });
     s.busy('peer-b');
-    act(() => s.result.current.cancelTakeover());
+    act(() => cancelTakeover());
     expect(s.stopScreenShare).toHaveBeenCalledTimes(1);
-    expect(s.result.current.pendingTakeover).toBeNull();
+    expect(readPendingTakeover()).toBeNull();
   });
 
   it('declining a camera take-over leaves the camera alone', () => {
     const s = setup({ spotlightHolderId: 'peer-b', cameraEnabled: true });
-    act(() => s.result.current.spotlightCamera());
+    act(() => spotlightCamera());
     s.busy('peer-b');
-    expect(s.result.current.pendingTakeover?.kind).toBe('camera');
-    act(() => s.result.current.cancelTakeover());
+    expect(readPendingTakeover()?.kind).toBe('camera');
+    act(() => cancelTakeover());
     expect(s.stopScreenShare).not.toHaveBeenCalled();
   });
 });

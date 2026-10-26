@@ -43,7 +43,7 @@ import { sameMembers, samePresenceList, selectMembers } from './lib/presence';
 import { hiddenTileIds } from './lib/roomTiles';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
-import { useStageSpotlight } from './hooks/useStageSpotlight';
+import { useStageSlotSync } from './hooks/useStageSlotSync';
 import { RoomLayout } from './components/RoomLayout';
 import { useFileTransfers } from './hooks/useFileTransfers';
 import { useAppUpdate } from './hooks/useAppUpdate';
@@ -73,7 +73,8 @@ import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
 import { UserContextMenu } from './components/UserContextMenu';
-import { Logo } from './components/Logo';import { Modal } from './components/Modal';
+import { Logo } from './components/Logo';
+import { StageTakeoverPrompt } from './components/StageTakeoverPrompt';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
 import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
 import { playCue } from './lib/sfx';
@@ -268,15 +269,9 @@ export function App(): React.JSX.Element {
 
   const { dragState: bentoDrag, startBentoDrag } = useBentoDrag();
 
-  // Stage (spotlight) slot: claim/release intent, screen-share auto-claim,
-  // take-over prompt and being taken over, and the reconnect re-claim.
-  const { pendingTakeover, cancelTakeover, confirmTakeover, spotlightCamera, unspotlight } =
-    useStageSpotlight({
-      claimSpotlight: signaling.claimSpotlight,
-      releaseSpotlight: signaling.releaseSpotlight,
-      subscribe: signaling.subscribe,
-      currentRoomId,
-    });
+  // Stage (spotlight) slot: screen-share auto-claim, being taken over, and the
+  // reconnect re-claim; the intent and take-over live in lib/stageSlot.ts.
+  useStageSlotSync(signaling.subscribe);
 
   // P2P file transfers to space members (USERS-row send button + drag-drop +
   // accept modal + the floating transfer tray), and the shared folder's pulls.
@@ -404,7 +399,6 @@ export function App(): React.JSX.Element {
         deafened={deafened}
         windowVisible={mediaVisible}
         hidden={hiddenTiles.has('self')}
-        onSpotlight={spotlightCamera}
       />
       {members.map(({ id, userId: peerUserId }) => {
         const media = mesh.remote[id];
@@ -564,7 +558,6 @@ export function App(): React.JSX.Element {
                     selfMuted={!micButtonOn}
                     selfDeafened={deafened}
                     windowVisible={mediaVisible}
-                    onTakeOffStage={unspotlight}
                     watcherNames={stageHolder.watcherNames}
                   />
                 ) : null
@@ -617,7 +610,6 @@ export function App(): React.JSX.Element {
           onReact={chat.react}
           reactionsOff={roomReactionsOff}
           onLeave={leaveRoom}
-          onSpotlightCamera={spotlightCamera}
           fillScreen={fillScreenState.fillScreen}
         />
 
@@ -668,19 +660,7 @@ export function App(): React.JSX.Element {
         />
       )}
 
-      {pendingTakeover && (
-        <Modal title="Stage in use" onClose={cancelTakeover}>
-          <p style={{ marginBottom: 'var(--s-4)' }}>
-            {pendingTakeover.holderName} is streaming on the stage. Take it over?
-          </p>
-          <div style={{ display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end' }}>
-            <button className="btn btn--ghost" onClick={cancelTakeover}>
-              {pendingTakeover.kind === 'screen' && sharingSelf ? 'Stop sharing' : 'Cancel'}
-            </button>
-            <button className="btn btn--primary" onClick={confirmTakeover}>Take over</button>
-          </div>
-        </Modal>
-      )}
+      <StageTakeoverPrompt />
 
       <FolderBrowserHost
         browsable={browsableUserIds}

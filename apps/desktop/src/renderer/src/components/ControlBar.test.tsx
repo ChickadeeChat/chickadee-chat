@@ -7,6 +7,8 @@ import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { closeModal, readOpenModal } from '../lib/modals';
 import { localCaptureFake as capture } from '../lib/localCaptureFake';
+import { subscribeOutbox, type OutboxMessage } from '../lib/outbox';
+import { resetStageSlot } from '../lib/stageSlot';
 import { ControlBar } from './ControlBar';
 
 vi.mock('../lib/localCapture', async () => (await import('../lib/localCaptureFake')).localCaptureFake);
@@ -38,6 +40,7 @@ describe('ControlBar', () => {
     cleanup();
     resetPresence();
     resetCurrentRoom();
+    resetStageSlot();
     closeModal();
     vi.useRealTimers();
   });
@@ -55,7 +58,6 @@ describe('ControlBar', () => {
     onReact: vi.fn(),
     reactionsOff: false,
     onLeave: vi.fn(),
-    onSpotlightCamera: vi.fn(),
     fillScreen: false,
   };
   const setRoom = (id: string | null): void => act(() => void (id ? joinRoom(id) : leaveRoom()));
@@ -66,12 +68,14 @@ describe('ControlBar', () => {
     const openVideoMenu = (): void => void fireEvent.click(screen.getByTitle('Video settings'));
 
     it('while it is on and off the stage, closing as it does', () => {
-      const onSpotlightCamera = vi.fn();
+      const sent: OutboxMessage[] = [];
+      const off = subscribeOutbox((m) => sent.push(m));
       capture.set({ camera: STREAM });
-      render(<ControlBar {...baseProps} onSpotlightCamera={onSpotlightCamera} />);
+      render(<ControlBar {...baseProps} />);
       openVideoMenu();
       fireEvent.click(screen.getByText(SPOTLIGHT));
-      expect(onSpotlightCamera).toHaveBeenCalledTimes(1);
+      off();
+      expect(sent).toEqual([{ type: 'claim-spotlight', kind: 'camera', force: undefined }]);
       expect(screen.queryByText(SPOTLIGHT)).toBeNull();
     });
 

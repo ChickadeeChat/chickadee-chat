@@ -222,6 +222,9 @@ a losing claim is refused to the claimant alone.
 What the room shows of the stage is one value: its holder, its kind, and
 whether we show the stream, offer Watch, or are waiting for it.
 
+This client's intent to hold the slot and a take-over its refused claim offers
+live in `lib/stageSlot.ts`, whose commands are called by whatever offers them.
+
 The layout follows the stage: **Voice Lounge** (no video) → **Gallery** (video,
 none spotlighted) → **Theater** (one stage tile plus a filmstrip).
 

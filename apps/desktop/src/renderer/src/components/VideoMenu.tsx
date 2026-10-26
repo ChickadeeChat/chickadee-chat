@@ -7,6 +7,7 @@ import { useHasCamera } from '../hooks/useMediaDevices';
 import { usePresence } from '../hooks/usePresence';
 import { useLocalCapture } from '../lib/localCapture';
 import { ownStageKind } from '../lib/stage';
+import { spotlightCamera } from '../lib/stageSlot';
 import { showToast } from '../lib/toasts';
 import { computeStageEncoding, resolutionLabel } from '../webrtc/encodingParams';
 import {
@@ -22,13 +23,11 @@ interface VideoMenuProps {
   onClose: () => void;
   anchorRect: DOMRect;
   /** The way on beside our own tile's button, which "Show my own tile" can hide. */
-  onSpotlightCamera: () => void;
 }
 
 export function VideoMenu({
   onClose,
   anchorRect,
-  onSpotlightCamera,
 }: VideoMenuProps): React.JSX.Element {
   const hasCamera = useHasCamera();
   const cameraOn = useLocalCapture((s) => s.camera != null);
@@ -141,7 +140,7 @@ export function VideoMenu({
             style={{ marginTop: 'var(--s-2)' }}
             onClick={() => {
               onClose();
-              onSpotlightCamera();
+              spotlightCamera();
             }}
           >
             <ArrowBigUpDash size={16} />

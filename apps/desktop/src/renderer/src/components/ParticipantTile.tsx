@@ -5,6 +5,7 @@ import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { toggleMute } from '../lib/peerVolumes';
+import { spotlightCamera } from '../lib/stageSlot';
 import { withAlpha } from '../lib/userColors';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { formatStatusLine } from '../lib/customStatus';
@@ -68,7 +69,6 @@ export interface ParticipantTileProps {
   /** Self only: show the "Spotlight" button (promote this camera to the room stage). */
   showSpotlightButton?: boolean;
   /** Self only: claim the stage for this camera. */
-  onSpotlight?: () => void;
   /** Authority badge beside the name: Space Owner (gold) / Room Moderator (silver) / none. */
   role?: 'owner' | 'moderator' | null;
   /** Remote only: open the moderation context menu for this user (tile right-click). */
@@ -124,7 +124,6 @@ function ParticipantTileImpl({
   windowVisible = true,
   subscribed = false,
   showSpotlightButton = false,
-  onSpotlight,
   role = null,
   onUserContextMenu,
   arrived = false,
@@ -321,11 +320,11 @@ function ParticipantTileImpl({
         </button>
       )}
 
-      {showSpotlightButton && onSpotlight && (
+      {showSpotlightButton && (
         <button
           type="button"
           className="media-btn tile__spotlight"
-          onClick={onSpotlight}
+          onClick={spotlightCamera}
           title="Spotlight your camera on the stage"
           aria-label="Spotlight your camera on the stage"
         >
