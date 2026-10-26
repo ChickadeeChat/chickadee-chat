@@ -147,6 +147,7 @@ interface ControlBarProps {
   /** The room's settings switch reactions off: the button stays, disabled, and says why. */
   reactionsOff: boolean;
   onLeave: () => void;
+  onSpotlightCamera: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
   fillScreen: boolean;
 }
@@ -158,6 +159,7 @@ export function ControlBar({
   onReact,
   reactionsOff,
   onLeave,
+  onSpotlightCamera,
   fillScreen,
 }: ControlBarProps): React.JSX.Element {
   // The stage group and Leave exist only in a room; the dock has no stage, so no stage group.
@@ -350,7 +352,7 @@ export function ControlBar({
         <InputModeMenu onClose={menus.close} anchorRect={menus.open.anchor} />
       )}
       {menus.open && menu === 'video' && showStage && (
-        <VideoMenu onClose={menus.close} anchorRect={menus.open.anchor} />
+        <VideoMenu onClose={menus.close} anchorRect={menus.open.anchor} onSpotlightCamera={onSpotlightCamera} />
       )}
       {menus.open && menu === 'reaction' && showReact && (
         <ReactionPopover

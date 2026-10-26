@@ -39,7 +39,7 @@ export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible,
       cameraStream={cameraStream}
       cameraVideoId={cameraStream?.getVideoTracks()[0]?.id ?? null}
       onStage={myStageKind}
-      windowVisible={windowVisible}
+      windowVisible={windowVisible && !hidden}
       hidden={hidden}
       showSpotlightButton={cameraOn && myStageKind == null}
       onSpotlight={onSpotlight}

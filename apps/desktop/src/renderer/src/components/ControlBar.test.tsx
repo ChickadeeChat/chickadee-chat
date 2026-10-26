@@ -53,9 +53,40 @@ describe('ControlBar', () => {
     onReact: vi.fn(),
     reactionsOff: false,
     onLeave: vi.fn(),
+    onSpotlightCamera: vi.fn(),
     fillScreen: false,
   };
   const setRoom = (id: string | null): void => act(() => void (id ? joinRoom(id) : leaveRoom()));
+
+  // Our own tile holds the other way on, and a Layout switch can hide that tile.
+  describe('the video menu spotlights our camera', () => {
+    const SPOTLIGHT = 'Spotlight your camera';
+    const openVideoMenu = (): void => void fireEvent.click(screen.getByTitle('Video settings'));
+
+    it('while it is on and off the stage, closing as it does', () => {
+      const onSpotlightCamera = vi.fn();
+      capture.set({ camera: STREAM });
+      render(<ControlBar {...baseProps} onSpotlightCamera={onSpotlightCamera} />);
+      openVideoMenu();
+      fireEvent.click(screen.getByText(SPOTLIGHT));
+      expect(onSpotlightCamera).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(SPOTLIGHT)).toBeNull();
+    });
+
+    it('never with the camera off', () => {
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      expect(screen.queryByText(SPOTLIGHT)).toBeNull();
+    });
+
+    it('never while it already holds the stage', () => {
+      capture.set({ camera: STREAM });
+      act(() => writePresence((s) => ({ ...s, selfId: 'me-sess', spotlightHolderId: 'me-sess', spotlightKind: 'camera' })));
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      expect(screen.queryByText(SPOTLIGHT)).toBeNull();
+    });
+  });
 
   it('leaves room immediately on click when not broadcasting', () => {
     const onLeave = vi.fn();

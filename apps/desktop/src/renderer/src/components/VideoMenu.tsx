@@ -1,9 +1,12 @@
-import { CameraOff } from 'lucide-react';
+import { ArrowBigUpDash, CameraOff } from 'lucide-react';
 import type { VideoQuality } from '@chickadee/shared';
 import { CustomSelect } from './CustomSelect';
 import { BarMenu } from './BarMenu';
 import { useSetting } from '../hooks/useSetting';
 import { useHasCamera } from '../hooks/useMediaDevices';
+import { usePresence } from '../hooks/usePresence';
+import { useLocalCapture } from '../lib/localCapture';
+import { ownStageKind } from '../lib/stage';
 import { showToast } from '../lib/toasts';
 import { computeStageEncoding, resolutionLabel } from '../webrtc/encodingParams';
 import {
@@ -18,13 +21,18 @@ import {
 interface VideoMenuProps {
   onClose: () => void;
   anchorRect: DOMRect;
+  /** The way on beside our own tile's button, which "Show my own tile" can hide. */
+  onSpotlightCamera: () => void;
 }
 
 export function VideoMenu({
   onClose,
   anchorRect,
+  onSpotlightCamera,
 }: VideoMenuProps): React.JSX.Element {
   const hasCamera = useHasCamera();
+  const cameraOn = useLocalCapture((s) => s.camera != null);
+  const offStage = usePresence((s) => ownStageKind(s.spotlightHolderId, s.spotlightKind, s.selfId) == null);
   const [activeVideoMode, setActiveVideoMode] = useSetting('defaultVideoAction');
   const onSelectVideoMode = (mode: 'camera' | 'screen'): void => {
     if (mode === 'camera' && !hasCamera) {
@@ -125,6 +133,21 @@ export function VideoMenu({
           ]}
           className="settings-device-select"
         />
+
+        {cameraOn && offStage && (
+          <button
+            type="button"
+            className="btn btn--secondary btn--block"
+            style={{ marginTop: 'var(--s-2)' }}
+            onClick={() => {
+              onClose();
+              onSpotlightCamera();
+            }}
+          >
+            <ArrowBigUpDash size={16} />
+            <span>Spotlight your camera</span>
+          </button>
+        )}
     </BarMenu>
   );
 }

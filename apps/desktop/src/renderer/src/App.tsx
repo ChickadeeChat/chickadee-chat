@@ -617,6 +617,7 @@ export function App(): React.JSX.Element {
           onReact={chat.react}
           reactionsOff={roomReactionsOff}
           onLeave={leaveRoom}
+          onSpotlightCamera={spotlightCamera}
           fillScreen={fillScreenState.fillScreen}
         />
 
