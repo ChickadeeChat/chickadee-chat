@@ -42,7 +42,7 @@ Constraints that the parser and the release pipeline depend on:
 
 - **Plain text only**, no bold, italic, links, or inline code. `apps/desktop/src/renderer/src/lib/changelog.ts` reads `## <version> - <date>` headings and `- ` bullets and ignores everything else, so any other markdown silently renders as literal characters in the app.
 - Bullets must be **unique within a section**: they are used as React keys.
-- Keep the em dash in the heading, and use `YYYY-MM-DD`.
+- Keep ` - ` between version and date in the heading, and use `YYYY-MM-DD`.
 
 ## Then report
 

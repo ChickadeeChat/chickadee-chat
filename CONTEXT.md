@@ -23,8 +23,7 @@ A call inside a Space. Capped at 8 people, or at a lower user limit the room
 sets for itself. A room can also switch off its soundboard, chat or reactions;
 like the user limit, that is saved on the room and binds everyone inside, the
 owner included. Every room is audio plus optional
-video; there is no voice/video distinction any more, and a room carries no type
-field at all: `RoomType` and its capacity lookups were deleted outright.
+video, and a room carries no type field.
 
 ## Space chat / room chat
 
