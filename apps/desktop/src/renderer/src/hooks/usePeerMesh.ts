@@ -10,7 +10,7 @@ import {
   deriveHealthUi,
   evaluateHealth,
   initialHealth,
-  rebuiltHealth,
+  receiveRelink,
   reconcileMesh,
   sumInboundAudioPackets,
   type HealthPhase,
@@ -103,6 +103,11 @@ function recordFor(peers: Map<PeerId, RemotePeer>, peerId: PeerId): RemotePeer {
     peers.set(peerId, peer);
   }
   return peer;
+}
+
+// Deterministic, symmetric-opposite politeness so both ends agree.
+function isPolite(selfId: string | null, peerId: PeerId): boolean {
+  return selfId != null ? selfId < peerId : true;
 }
 
 /**
@@ -258,13 +263,9 @@ export function usePeerMesh(
       const peer = recordFor(remotePeersRef.current, peerId);
       if (peer.link) return peer.link;
 
-      // Deterministic, symmetric-opposite politeness so both ends agree.
-      const selfId = selfIdRef.current;
-      const polite = selfId != null ? selfId < peerId : true;
-
       const link = createPeerLink({
         peerId,
-        polite,
+        polite: isPolite(selfIdRef.current, peerId),
         outbound: readOutbound(),
         iceServers: iceServersRef.current,
         send,
@@ -324,24 +325,6 @@ export function usePeerMesh(
     [patchRemote],
   );
 
-  /**
-   * Initiator side of a relink: tear down our link, tell the peer to do the
-   * same (a fresh pc mints a new DTLS certificate, so its offer can never be
-   * accepted by the peer's OLD pc: both sides must rebuild), then recreate.
-   * The relink message goes out before ensureLink so it precedes our fresh
-   * offer in the socket's FIFO order.
-   */
-  const relinkPeer = useCallback(
-    (peerId: PeerId) => {
-      // No health reset here: the tick stored the reducer's relink transition,
-      // which rebuilds the entry, before dispatching this action.
-      dropLinkForRebuild(peerId);
-      send({ type: 'relink', to: peerId });
-      ensureLink(peerId);
-    },
-    [dropLinkForRebuild, send, ensureLink],
-  );
-
   /** Push a health transition into the remote snapshot (only on change; the
    * monitor ticks every 2s and must not re-render tiles per tick). */
   const publishHealth = useCallback(
@@ -353,6 +336,24 @@ export function usePeerMesh(
       onHealthChangeRef.current?.(peerId, ui);
     },
     [patchRemote],
+  );
+
+  /**
+   * One end's step of a relink (a fresh pc mints a new DTLS certificate, so an
+   * offer can never be accepted by the peer's OLD pc: both ends drop their half).
+   * Only the impolite end builds and offers; the polite end waits for that offer,
+   * and the reconcile backstop builds if it never comes. The relink goes out
+   * before ensureLink so it precedes the fresh offer in the socket's FIFO order.
+   */
+  const rebuildPair = useCallback(
+    (peerId: PeerId, tell: boolean) => {
+      // No health reset here: the caller stored the ladder's transition
+      // (evaluateHealth's relink, or receiveRelink's accept) beforehand.
+      dropLinkForRebuild(peerId);
+      if (tell) send({ type: 'relink', to: peerId });
+      if (!isPolite(selfIdRef.current, peerId)) ensureLink(peerId);
+    },
+    [dropLinkForRebuild, send, ensureLink],
   );
 
   /** Every link closed and every peer forgotten: a welcome's fresh roster, or the call's end. */
@@ -401,14 +402,23 @@ export function usePeerMesh(
           void ensureLink(msg.from).handleSignal(msg);
           break;
         case 'relink': {
-          // The peer is rebuilding our pair: drop our side and wait; its fresh
-          // offer follows on this socket (FIFO) and the offer case above
-          // recreates the link. The entry is rebuilt here because this end never
-          // runs the reducer's relink transition. If the offer got lost too, the
-          // reconcile backstop recreates the link from our side.
-          dropLinkForRebuild(msg.from);
+          // The peer is rebuilding our pair: we drop our half and, as the impolite
+          // end, build it; as the polite end we wait for its offer (FIFO on this
+          // socket), with the reconcile backstop if it never arrives.
           const peer = remotePeersRef.current.get(msg.from);
-          if (peer?.health) peer.health = rebuiltHealth(peer.health, Date.now());
+          const now = Date.now();
+          const { next, action } = receiveRelink(
+            peer?.health ?? initialHealth(now),
+            isPolite(selfIdRef.current, msg.from),
+            peer?.link?.pc.connectionState ?? 'new',
+            now,
+          );
+          if (action === 'ignore') break;
+          if (peer) {
+            peer.health = next;
+            publishHealth(msg.from, peer, next.phase);
+          }
+          rebuildPair(msg.from, false);
           break;
         }
         case 'screen-state': {
@@ -434,7 +444,7 @@ export function usePeerMesh(
       }
     };
     return subscribe(handle);
-  }, [subscribe, ensureLink, closeLink, dropLinkForRebuild, forgetPeers, recomputeRemote]);
+  }, [subscribe, ensureLink, closeLink, rebuildPair, publishHealth, forgetPeers, recomputeRemote]);
 
   // Health monitor: the one interval in this hook (setInterval, never rAF; it
   // must keep firing while minimized; backgroundThrottling:false protects it).
@@ -472,7 +482,7 @@ export function usePeerMesh(
           peer.health = next;
           publishHealth(peerId, peer, next.phase);
           if (action === 'restart-ice') link.restartIce();
-          else if (action === 'relink') relinkPeer(peerId);
+          else if (action === 'relink') rebuildPair(peerId, true);
         }
         // Reconciliation backstop: a link whose peer is gone (missed peer-left)
         // closes; a peer left linkless (lost relink offer) gets a fresh link.
@@ -497,7 +507,7 @@ export function usePeerMesh(
       cancelled = true;
       clearInterval(timer);
     };
-  }, [status, publishHealth, relinkPeer, closeLink, ensureLink]);
+  }, [status, publishHealth, rebuildPair, closeLink, ensureLink]);
 
   // Final cleanup on unmount.
   useEffect(() => forgetPeers, [forgetPeers]);

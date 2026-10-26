@@ -78,6 +78,31 @@ export function rebuiltHealth(h: LinkHealth, now: number): LinkHealth {
   return { ...h, packets: 0, lastAdvanceAt: now, degradedAt: null, createdAt: now };
 }
 
+export type RelinkResponse = 'accept' | 'ignore';
+
+/**
+ * A peer's relink arriving. Accepted, the pair is rebuilt from this end too, so
+ * it gets a fresh deadline and no attempt (the peer's ladder counted it; the old
+ * deadline would tear down the pair just handed over). The impolite end builds
+ * every relinked pair, so it ignores the polite end's relink while the link it
+ * built for its own relink is still connecting (the two crossed and that link
+ * already answers it).
+ */
+export function receiveRelink(
+  h: LinkHealth,
+  polite: boolean,
+  connectionState: RTCPeerConnectionState,
+  now: number,
+): { next: LinkHealth; action: RelinkResponse } {
+  if (!polite && h.phase === 'relinking' && (connectionState === 'new' || connectionState === 'connecting')) {
+    return { next: h, action: 'ignore' };
+  }
+  return {
+    next: { ...rebuiltHealth(h, now), phase: 'relinking', deadline: now + RELINK_VERIFY_MS },
+    action: 'accept',
+  };
+}
+
 /** Minimal shape of the RTCStats entries the extractor cares about. */
 export interface StatsEntry {
   type?: string;

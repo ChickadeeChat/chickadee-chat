@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEGRADED_RELINK_MS,
+  HEALTH_TICK_MS,
   ICE_RESTART_VERIFY_MS,
   MAX_RELINK_ATTEMPTS,
   MESH_CONNECT_TIMEOUT_MS,
@@ -11,8 +12,10 @@ import {
   evaluateHealth,
   initialHealth,
   rebuiltHealth,
+  receiveRelink,
   reconcileMesh,
   sumInboundAudioPackets,
+  type HealthPhase,
   type LinkHealth,
 } from './connectionHealthPolicy';
 
@@ -136,6 +139,203 @@ describe('rebuiltHealth', () => {
       degradedAt: null,
       createdAt: T0 + 1_000,
     });
+  });
+});
+
+describe('receiveRelink', () => {
+  const relinking = (): LinkHealth => ({ ...liveHealth(), phase: 'relinking', deadline: T0 + 5_000, relinkAttempts: 1 });
+
+  it('rebuilds the entry with a fresh deadline and spends no attempt', () => {
+    const h: LinkHealth = { ...liveHealth(), phase: 'restarting', deadline: T0 + 5_000, relinkAttempts: 1, degradedAt: T0 - 1_000 };
+    const { next, action } = receiveRelink(h, true, 'connected', T0 + 1_000);
+    expect(action).toBe('accept');
+    expect(next).toEqual({
+      ...rebuiltHealth(h, T0 + 1_000),
+      phase: 'relinking',
+      deadline: T0 + 1_000 + RELINK_VERIFY_MS,
+      relinkAttempts: 1,
+    });
+  });
+
+  it.each<HealthPhase>(['ok', 'restarting', 'relinking', 'failed'])('shows a receiver in %s as recovering', (phase) => {
+    const { next } = receiveRelink({ ...liveHealth(), phase }, true, 'connected', T0);
+    expect(deriveHealthUi(next.phase)).toBe('recovering');
+  });
+
+  it.each<RTCPeerConnectionState>(['new', 'connecting'])(
+    'as the impolite end, ignores a request while the link it built for a relink is %s',
+    (state) => {
+      const h = relinking();
+      expect(receiveRelink(h, false, state, T0 + 1_000)).toEqual({ next: h, action: 'ignore' });
+    },
+  );
+
+  it('as the impolite end, honours a request once its link connected, or outside a relink of its own', () => {
+    expect(receiveRelink(relinking(), false, 'connected', T0).action).toBe('accept');
+    expect(receiveRelink({ ...liveHealth(), phase: 'restarting' }, false, 'connecting', T0).action).toBe('accept');
+    expect(receiveRelink(initialHealth(T0), false, 'new', T0).action).toBe('accept');
+    expect(receiveRelink({ ...relinking(), phase: 'failed' }, false, 'new', T0).action).toBe('accept');
+  });
+
+  it('as the polite end, accepts every relink', () => {
+    expect(receiveRelink(relinking(), true, 'connecting', T0).action).toBe('accept');
+  });
+
+  it('gives up again at the deadline, without a relink, after accepting one it had given up on', () => {
+    const failed: LinkHealth = { ...liveHealth(), phase: 'failed', relinkAttempts: MAX_RELINK_ATTEMPTS };
+    const { next } = receiveRelink(failed, false, 'new', T0);
+    const { next: after, action } = evaluateHealth(next, 'connecting', 0, next.deadline);
+    expect(action).toBe('give-up');
+    expect(after.phase).toBe('failed');
+  });
+});
+
+describe('a relink between two simulated ends', () => {
+  // A small model of the pair, enough to tell a rebuilt pair from a stranded one:
+  // a built link offers, an end with no link answers an offer with a new one, an
+  // impolite link with its own offer out ignores a colliding offer and a polite
+  // one takes it, and two links connect only as each other's counterpart, SETUP
+  // after the later of them learned of the other. The first pair's packets stop
+  // at STALL; any pair that connects carries them.
+  const STALL = 20_000;
+  const SETUP = 1_500;
+  const END = 120_000;
+  const LATENCY = 80;
+
+  interface Link {
+    id: number;
+    partner: number | null;
+    pairedAt: number;
+    built: boolean;
+  }
+  interface End {
+    polite: boolean;
+    stalls: boolean;
+    link: Link | null;
+    packets: number;
+    health: LinkHealth;
+    builds: number;
+    everFailed: boolean;
+  }
+  type Msg = { kind: 'relink' } | { kind: 'offer'; from: number } | { kind: 'answer'; from: number; to: number };
+
+  function simulate(offsets: { impolite: number; polite: number }, stalls: ('impolite' | 'polite')[], stalled: RTCPeerConnectionState) {
+    const end = (polite: boolean, id: number, partner: number): End => ({
+      polite,
+      stalls: stalls.includes(polite ? 'polite' : 'impolite'),
+      link: { id, partner, pairedAt: 0, built: false },
+      packets: 0,
+      health: initialHealth(0),
+      builds: 0,
+      everFailed: false,
+    });
+    const impolite = end(false, 1, 2);
+    const polite = end(true, 2, 1);
+    const other = (e: End): End => (e === impolite ? polite : impolite);
+    let now = 0;
+    let nextId = 3;
+    let seq = 0;
+    const queue: { at: number; seq: number; run: () => void }[] = [];
+    const at = (time: number, run: () => void): void => void queue.push({ at: time, seq: seq++, run });
+    const send = (to: End, msg: Msg): void => at(now + LATENCY, () => receive(to, msg));
+
+    const onFirstPair = (e: End): boolean => e.link !== null && e.link.id <= 2;
+    const connected = (e: End): boolean => {
+      const theirs = other(e).link;
+      return (
+        e.link !== null &&
+        theirs !== null &&
+        e.link.partner === theirs.id &&
+        theirs.partner === e.link.id &&
+        now >= Math.max(e.link.pairedAt, theirs.pairedAt) + SETUP
+      );
+    };
+    const state = (e: End): RTCPeerConnectionState => {
+      if (!e.link) return 'new';
+      if (onFirstPair(e)) return now >= STALL && e.stalls ? stalled : 'connected';
+      return connected(e) ? 'connected' : 'connecting';
+    };
+    const flowing = (e: End): boolean =>
+      onFirstPair(e) ? onFirstPair(other(e)) && !(now >= STALL && e.stalls) : connected(e);
+
+    const newLink = (e: End, partner: number | null): Link => {
+      e.link = { id: nextId++, partner, pairedAt: now, built: partner === null };
+      e.packets = 0;
+      return e.link;
+    };
+    // The mesh's rebuild step: drop our half, tell the peer if we started it, and build only as the impolite end.
+    const rebuild = (e: End, tell: boolean): void => {
+      e.link = null;
+      if (tell) send(other(e), { kind: 'relink' });
+      if (e.polite) return;
+      e.builds += 1;
+      send(other(e), { kind: 'offer', from: newLink(e, null).id });
+    };
+    const receive = (e: End, msg: Msg): void => {
+      if (msg.kind === 'relink') {
+        const { next, action } = receiveRelink(e.health, e.polite, state(e), now);
+        e.health = next;
+        if (action === 'accept') rebuild(e, false);
+      } else if (msg.kind === 'offer') {
+        if (!e.link) send(other(e), { kind: 'answer', from: newLink(e, msg.from).id, to: msg.from });
+        else if (e.link.built && e.link.partner === null && e.polite) {
+          e.link.partner = msg.from;
+          e.link.pairedAt = now;
+          send(other(e), { kind: 'answer', from: e.link.id, to: msg.from });
+        }
+      } else if (e.link?.id === msg.to && e.link.partner === null) {
+        e.link.partner = msg.from;
+        e.link.pairedAt = now;
+      }
+    };
+    const tick = (e: End): void => {
+      at(now + HEALTH_TICK_MS, () => tick(e));
+      if (!e.link) return; // the mesh polls links only
+      if (flowing(e)) e.packets += 25;
+      const { next, action } = evaluateHealth(e.health, state(e), e.packets, now);
+      e.health = next;
+      if (next.phase === 'failed') e.everFailed = true;
+      if (action === 'relink') rebuild(e, true);
+    };
+
+    at(offsets.impolite + HEALTH_TICK_MS, () => tick(impolite));
+    at(offsets.polite + HEALTH_TICK_MS, () => tick(polite));
+    for (;;) {
+      queue.sort((a, b) => a.at - b.at || a.seq - b.seq);
+      const event = queue.shift()!;
+      if (event.at > END) break;
+      now = event.at;
+      event.run();
+    }
+    return { impolite, polite, connected: connected(impolite) };
+  }
+
+  const expectOneRebuild = ({ impolite, polite, connected }: ReturnType<typeof simulate>): void => {
+    expect(connected).toBe(true);
+    expect([impolite.everFailed, polite.everFailed]).toEqual([false, false]);
+    expect([impolite.health.phase, polite.health.phase]).toEqual(['ok', 'ok']);
+    expect([impolite.builds, polite.builds]).toEqual([1, 0]);
+  };
+
+  // Offsets below LATENCY make the two ends' relinks cross on the wire.
+  const OFFSETS = [
+    { impolite: 0, polite: 0 },
+    ...[40, LATENCY, 120, 1_000, 1_990].flatMap((d) => [
+      { impolite: 0, polite: d },
+      { impolite: d, polite: 0 },
+    ]),
+  ];
+
+  it.each(OFFSETS)('rebuilds a two-way stall once, ticks at %o', (offsets) => {
+    expectOneRebuild(simulate(offsets, ['impolite', 'polite'], 'connected'));
+  });
+
+  it.each(OFFSETS)('rebuilds a pair both ends see disconnected once, ticks at %o', (offsets) => {
+    expectOneRebuild(simulate(offsets, ['impolite', 'polite'], 'disconnected'));
+  });
+
+  it.each(['impolite', 'polite'] as const)('rebuilds a stall only the %s end sees once', (side) => {
+    expectOneRebuild(simulate({ impolite: 0, polite: 1_000 }, [side], 'connected'));
   });
 });
 

@@ -175,9 +175,9 @@ export type ClientMessage =
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'ice-candidate'; to: PeerId; candidate: RTCIceCandidateInit }
-  // "Close your media-mesh link to me; my fresh offer follows." A recreated
+  // "Drop your media-mesh link to me; the pair is rebuilt." A recreated
   // RTCPeerConnection mints a new DTLS certificate that the remote's OLD pc can
-  // never accept, so both sides must rebuild.
+  // never accept, so both sides drop it, and the pair's impolite end builds the new one.
   | { type: 'relink'; to: PeerId }
   // Relayed SPACE-wide, unlike the room-scoped offer/answer above, so a push can
   // cross rooms. `files` present = a batch (2..MAX_BATCH_FILES), pulled over ONE

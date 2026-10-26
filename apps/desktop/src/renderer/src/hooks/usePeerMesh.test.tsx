@@ -15,6 +15,7 @@ import {
 } from '../webrtc/rtcFakes';
 import {
   HEALTH_TICK_MS,
+  ICE_RESTART_VERIFY_MS,
   MAX_RELINK_ATTEMPTS,
   MESH_CONNECT_TIMEOUT_MS,
   PRESENCE_GRACE_MS,
@@ -216,18 +217,19 @@ describe('link lifecycle', () => {
     expect(told()).toEqual([]);
   });
 
-  it('drops only its own half on an inbound relink, and waits for the offer', async () => {
+  // 'self-1' sorts before 'y' and 'z', so we are the polite end of both pairs.
+  it('as the polite end, drops only its own half on an inbound relink, and waits for the offer', async () => {
     const { deliver, setPeers } = setup();
-    setPeers([peer('a'), peer('b')]);
-    deliver(welcome([peer('a'), peer('b')]));
+    setPeers([peer('y'), peer('z')]);
+    deliver(welcome([peer('y'), peer('z')]));
     await settle();
-    const [pcA, pcB] = FakePeerConnection.instances;
+    const [pcY, pcZ] = FakePeerConnection.instances;
 
-    deliver({ type: 'relink', from: 'a' } as unknown as ServerMessage);
+    deliver({ type: 'relink', from: 'y' } as unknown as ServerMessage);
     await settle();
 
-    expect(pcA!.closed).toBe(true);
-    expect(pcB!.closed).toBe(false);
+    expect(pcY!.closed).toBe(true);
+    expect(pcZ!.closed).toBe(false);
     // Deliberately NOT rebuilt here: the sender's fresh offer follows on the
     // same socket and recreates it. Building one now would race that offer with
     // a second connection.
@@ -237,11 +239,11 @@ describe('link lifecycle', () => {
   it('rebuilds a relinked peer from its own side if the offer never arrives', async () => {
     vi.useFakeTimers();
     const { deliver, setPeers } = setup();
-    setPeers([peer('a')]);
-    deliver(welcome([peer('a')]));
+    setPeers([peer('z')]);
+    deliver(welcome([peer('z')]));
     await settle();
 
-    deliver({ type: 'relink', from: 'a' } as unknown as ServerMessage);
+    deliver({ type: 'relink', from: 'z' } as unknown as ServerMessage);
     await settle();
     expect(FakePeerConnection.instances).toHaveLength(1);
 
@@ -426,9 +428,10 @@ describe('what each peer is sent', () => {
     expect(sending(lastPeerConnection())).toHaveLength(4);
     expect(sending(lastPeerConnection())).toEqual(expect.arrayContaining(everything));
 
+    const built = FakePeerConnection.instances.length;
     deliver({ type: 'relink', from: 'a' } as unknown as ServerMessage);
-    deliver(offer('a'));
     await flush();
+    expect(FakePeerConnection.instances).toHaveLength(built + 1);
     expect(sending(lastPeerConnection())).toHaveLength(4);
     expect(sending(lastPeerConnection())).toEqual(expect.arrayContaining(everything));
   });
@@ -680,8 +683,8 @@ describe('what the mesh keeps of each peer', () => {
     vi.useFakeTimers();
     const share = theirShare();
     const { view, deliver, sent, setPeers } = setup();
-    setPeers([peer('a')]);
-    deliver(welcome([{ ...peer('a'), screenStreamId: share.id }]));
+    setPeers([peer('z')]);
+    deliver(welcome([{ ...peer('z'), screenStreamId: share.id }]));
     await settle();
     const first = lastPeerConnection();
     arrive(first, share);
@@ -689,14 +692,14 @@ describe('what the mesh keeps of each peer', () => {
     first.inboundAudioPackets = 500;
     await tick(HEALTH_TICK_MS);
 
-    deliver({ type: 'relink', from: 'a' } as unknown as ServerMessage);
-    expect(view.result.current.remote.a).toMatchObject({ cameraStream: null, screenStream: null, connectionState: 'new' });
-    deliver(offer('a'));
+    deliver({ type: 'relink', from: 'z' } as unknown as ServerMessage);
+    expect(view.result.current.remote.z).toMatchObject({ cameraStream: null, screenStream: null, connectionState: 'new' });
+    deliver(offer('z'));
     await settle();
     const rebuilt = lastPeerConnection();
     expect(rebuilt).not.toBe(first);
     arrive(rebuilt, share);
-    expect(view.result.current.remote.a?.screenStream).toBe(share);
+    expect(view.result.current.remote.z?.screenStream).toBe(share);
 
     // Against the old connection's count, a few packets a tick would read as a stall.
     rebuilt.setConnectionState('connected');
@@ -805,5 +808,92 @@ describe('health monitor wiring', () => {
     });
     // Restart and relink both need the relay, so the mesh idles by design.
     expect(pc.restartIceCalls).toBe(0);
+  });
+});
+
+// 'self-1' sorts after 'a' and before 'z': we are the impolite end of a pair with
+// 'a', which builds every relinked pair, and the polite end of one with 'z'.
+describe('a relink between the two ends', () => {
+  const tick = async (ms: number): Promise<void> => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  };
+  const relinkFrom = (from: string): ServerMessage => ({ type: 'relink', from }) as unknown as ServerMessage;
+  const relinks = (sent: ClientMessage[]): number => sent.filter((m) => m.type === 'relink').length;
+
+  /** In a room with `id`, the link built, connected and receiving. */
+  async function linked(id: string) {
+    vi.useFakeTimers();
+    const room = setup();
+    room.setPeers([peer(id)]);
+    room.deliver(welcome([peer(id)]));
+    await settle();
+    const pc = lastPeerConnection();
+    pc.setConnectionState('connected');
+    pc.inboundAudioPackets = 10;
+    await tick(HEALTH_TICK_MS);
+    return { ...room, pc };
+  }
+
+  it('as the impolite end, rebuilds its half when the polite end asks', async () => {
+    const { view, deliver, pc } = await linked('a');
+    deliver(relinkFrom('a'));
+    await settle();
+    // At once, not at the next health tick.
+    expect(view.result.current.remote.a?.health).toBe('recovering');
+    expect(pc.closed).toBe(true);
+    expect(FakePeerConnection.instances).toHaveLength(2);
+    expect(lastPeerConnection().closed).toBe(false);
+  });
+
+  it('as the polite end, asks for a relink and builds nothing until the offer', async () => {
+    vi.useFakeTimers();
+    const { deliver, sent, setPeers } = setup();
+    setPeers([peer('z')]);
+    deliver(welcome([peer('z')]));
+    await settle();
+    const first = lastPeerConnection();
+
+    await tick(MESH_CONNECT_TIMEOUT_MS + HEALTH_TICK_MS);
+    expect(relinks(sent)).toBe(1);
+    expect(first.closed).toBe(true);
+    expect(FakePeerConnection.instances).toHaveLength(1);
+
+    deliver(offer('z'));
+    await settle();
+    expect(FakePeerConnection.instances).toHaveLength(2);
+  });
+
+  it("as the impolite end, keeps the link it built when the polite end's relink crosses it", async () => {
+    vi.useFakeTimers();
+    const { deliver, sent, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    await tick(MESH_CONNECT_TIMEOUT_MS + HEALTH_TICK_MS);
+    expect(relinks(sent)).toBe(1);
+    const rebuilt = lastPeerConnection();
+
+    deliver(relinkFrom('a'));
+    await settle();
+    expect(rebuilt.closed).toBe(false);
+    expect(FakePeerConnection.instances).toHaveLength(2);
+  });
+
+  it('spends no relink of its own on a pair the other end rebuilt mid-restart', async () => {
+    const { deliver, sent, pc } = await linked('z');
+    // Frozen from here, so the ladder restarts ICE...
+    await tick(STALL_AFTER_MS);
+    expect(pc.restartIceCalls).toBe(1);
+    // ...and the far end's relink lands before that restart's deadline.
+    await tick(ICE_RESTART_VERIFY_MS - HEALTH_TICK_MS);
+    deliver(relinkFrom('z'));
+    deliver(offer('z'));
+    await settle();
+
+    // The rebuilt link has carried nothing yet when the restart's deadline passes.
+    await tick(HEALTH_TICK_MS * 2);
+    expect(relinks(sent)).toBe(0);
   });
 });
