@@ -40,6 +40,7 @@ import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { usePresence } from './hooks/usePresence';
 import { sameMembers, samePresenceList, selectMembers } from './lib/presence';
+import { hiddenTileIds } from './lib/roomTiles';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { useStageSpotlight } from './hooks/useStageSpotlight';
@@ -378,6 +379,23 @@ export function App(): React.JSX.Element {
   // to the sidebar. Drives the incoming-video detach so a docked user stops decoding.
   const mediaVisible = windowVisible && !compactMode;
 
+  const cameraPeerIds = usePresence(
+    (s) => s.peers.filter((p) => p.cameraOn).map((p) => p.id),
+    samePresenceList,
+  );
+  const cameraSelf = useLocalCapture((s) => s.camera != null);
+  const [showOwnTile] = useSetting('showOwnTile');
+  const [showNonVideoTiles] = useSetting('showNonVideoTiles');
+  const hiddenTiles = useMemo(
+    () => hiddenTileIds({
+      selfVideo: cameraSelf,
+      peers: members.map(({ id }) => ({ id, video: cameraPeerIds.includes(id) })),
+      showOwnTile,
+      showNonVideoTiles,
+    }),
+    [cameraSelf, members, cameraPeerIds, showOwnTile, showNonVideoTiles],
+  );
+
   // Camera tiles (self + peers), reused in grid and filmstrip layouts.
   const tiles = inRoom && (
     <>
@@ -385,6 +403,7 @@ export function App(): React.JSX.Element {
         muted={!micButtonOn}
         deafened={deafened}
         windowVisible={mediaVisible}
+        hidden={hiddenTiles.has('self')}
         onSpotlight={spotlightCamera}
       />
       {members.map(({ id, userId: peerUserId }) => {
@@ -402,6 +421,7 @@ export function App(): React.JSX.Element {
             windowVisible={mediaVisible}
             onUserContextMenu={openUserMenu}
             arrived={arrivedUserIds.has(peerUserId)}
+            hidden={hiddenTiles.has(id)}
           />
         );
       })}
@@ -549,7 +569,7 @@ export function App(): React.JSX.Element {
                   />
                 ) : null
               }
-              count={members.length + 1}
+              count={members.length + 1 - hiddenTiles.size}
               tiles={tiles}
               toasts={!compactMode && toasts}
             />

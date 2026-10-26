@@ -434,6 +434,10 @@ export interface PersistedSettings {
   sidebarSide: 'left' | 'right';
   /** The control bar's edge of the window; fill screen's pill stays at the bottom. Read as `=== 'top'`. */
   controlBarSide: 'bottom' | 'top';
+  /** Off hides our own room tile while another tile is shown. */
+  showOwnTile: boolean;
+  /** Off hides tiles without a camera while any tile has one. */
+  showNonVideoTiles: boolean;
   soundboardPresetsEnabled: boolean;
   /**
    * Custom clips specifically. Off does NOT delete clips already added: it
@@ -656,6 +660,8 @@ export function defaultSettings(): PersistedSettings {
     panelLayout: DEFAULT_PANEL_LAYOUT,
     sidebarSide: 'left',
     controlBarSide: 'bottom',
+    showOwnTile: true,
+    showNonVideoTiles: true,
     soundboardPresetsEnabled: true,
     soundboardCustomEnabled: true,
     soundboardShowPeerSounds: true,
@@ -850,6 +856,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   panelLayout: 'reset',
   sidebarSide: 'reset',
   controlBarSide: 'reset',
+  showOwnTile: 'reset',
+  showNonVideoTiles: 'reset',
   soundboardPresetsEnabled: 'reset',
   soundboardCustomEnabled: 'reset',
   soundboardShowPeerSounds: 'reset',
@@ -1053,6 +1061,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   panelLayout: 'export',
   sidebarSide: 'export',
   controlBarSide: 'export',
+  showOwnTile: 'export',
+  showNonVideoTiles: 'export',
   soundboardPresetsEnabled: 'export',
   soundboardCustomEnabled: 'export',
   soundboardShowPeerSounds: 'export',

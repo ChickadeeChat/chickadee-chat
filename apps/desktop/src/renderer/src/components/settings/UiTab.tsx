@@ -101,6 +101,10 @@ export function UiTab(): React.JSX.Element {
             { value: 'top', label: 'Top' },
           ]}
         />
+
+        <ToggleRow row={ROWS.showOwnTile} />
+
+        <ToggleRow row={ROWS.showNonVideoTiles} />
       </SettingsCard>
     </>
   );

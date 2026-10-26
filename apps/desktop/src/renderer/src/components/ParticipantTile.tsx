@@ -79,6 +79,8 @@ export interface ParticipantTileProps {
    * animations); usePresenceEvents skips it entirely while minimized.
    */
   arrived?: boolean;
+  /** Hidden by a Layout switch: kept mounted, since a remote tile plays its peer's voice. */
+  hidden?: boolean;
   /**
    * This participant's custom status, as two primitives so the tile's default
    * shallow `memo` keeps working (an object prop would differ every render).
@@ -126,6 +128,7 @@ function ParticipantTileImpl({
   role = null,
   onUserContextMenu,
   arrived = false,
+  hidden = false,
   statusEmoji = '',
   statusText = '',
   presenceStatus,
@@ -205,6 +208,7 @@ function ParticipantTileImpl({
   return (
     <li
       className={`tile bento-tile${isSelf ? ' tile--self' : ''}${showVideo ? ' tile--video' : ''}${arrived ? ' tile--arrived' : ''}`}
+      hidden={hidden}
       /* Identifies whose tile this is, so a reaction can find the avatar anchor
          inside it (see data-reaction-anchor below). */
       data-peer-id={isSelf ? 'self' : peerId}

@@ -44,6 +44,16 @@ describe('the stage marker', () => {
   });
 });
 
+describe('a hidden tile', () => {
+  it('stays mounted, so a remote tile keeps playing its voice', () => {
+    const { container, rerender } = render(<ParticipantTile {...SELF} />);
+    const tile = container.querySelector('li.tile');
+    rerender(<ParticipantTile {...SELF} hidden />);
+    expect(container.querySelector('li.tile')).toBe(tile);
+    expect(tile?.hasAttribute('hidden')).toBe(true);
+  });
+});
+
 describe('the self tile', () => {
   it('rings while we transmit', () => {
     const { container } = render(<ParticipantTile {...SELF} />);

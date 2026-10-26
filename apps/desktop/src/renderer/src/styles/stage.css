@@ -103,6 +103,11 @@
   transition: border var(--dur-2) var(--ease);
 }
 
+/* `.tile`'s display would beat the UA's [hidden] rule. */
+.tile[hidden] {
+  display: none;
+}
+
 /* Grid tiles only: the filmstrip's flex tiles have their own layout. */
 .grid>.tile {
   container: tile / size;
