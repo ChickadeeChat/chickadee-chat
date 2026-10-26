@@ -27,9 +27,9 @@
     "typescript": "^7.0.2"
   },
   "allowScripts": {
-    "electron@44.5.1": true,
     "uiohook-napi@1.5.5": true,
-    "ffmpeg-static@5.3.0": true
+    "ffmpeg-static@5.3.0": true,
+    "electron-winstaller": false
   },
   "overridesNote": {
     "js-yaml": "GHSA-52cp-r559-cp3m (quadratic CPU on YAML merge-key chains; vulnerable range 4.0.0-4.2.0, fixed in 4.3.0; there is no 4.2.1). This is the ONLY advisory that reaches the packaged app: electron-updater parses latest.yml off the Cloudflare R2 update feed with it. Pinned here rather than bumping electron-updater, which is critical, awkward to verify locally, and doesn't otherwise need touching. Held on the 4.x line deliberately: 5.x is a breaking major electron-updater has not adopted. The committed package-lock.json is what actually enforces the version (npm ci honours it exactly); this override is what re-establishes it if the lock is ever regenerated from scratch. Drop both once electron-updater depends on >=4.3.0 itself."
