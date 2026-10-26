@@ -358,6 +358,7 @@ export function App(): React.JSX.Element {
     ttsStopKey: { toggle: cancelSpeech },
     leaveRoomKey: { toggle: leaveRoom },
     compactModeKey: { toggle: toggleCompactMode },
+    dndKey: { toggle: () => writeSetting('status', readSetting('status') === 'dnd' ? 'online' : 'dnd') },
   };
 
   const keybinds = useKeybinds({

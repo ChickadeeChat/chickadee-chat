@@ -55,6 +55,7 @@ const NO_KEYS = {
   ttsStopKey: '',
   leaveRoomKey: '',
   compactModeKey: '',
+  dndKey: '',
 };
 
 /** Every action records what it was asked to do, so one array reads as the whole story. */

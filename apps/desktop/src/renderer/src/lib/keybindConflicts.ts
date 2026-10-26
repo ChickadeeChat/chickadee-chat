@@ -34,7 +34,8 @@ export type KeybindSettingKey =
   | 'ttsToggleKey'
   | 'ttsStopKey'
   | 'leaveRoomKey'
-  | 'compactModeKey';
+  | 'compactModeKey'
+  | 'dndKey';
 
 /** Named once here so every editor reports a collision by the same name. */
 export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {
@@ -51,6 +52,7 @@ export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {
   ttsStopKey: 'TTS stop',
   leaveRoomKey: 'Leave room',
   compactModeKey: 'Compact mode',
+  dndKey: 'Do Not Disturb',
 };
 
 /** Iteration order for anything keyed by action, derived so the two can't drift. */

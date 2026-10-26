@@ -24,6 +24,7 @@ export function KeybindingsTab(): React.JSX.Element {
       <SettingsCardStack>
         <SettingsCard id="section-kb-window">
           <BindingRow row={ROWS.compactModeKey} />
+          <BindingRow row={ROWS.dndKey} />
         </SettingsCard>
 
         <SettingsCard id="section-kb-midi">

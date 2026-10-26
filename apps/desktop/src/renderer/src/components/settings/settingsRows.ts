@@ -88,7 +88,7 @@ export const SECTIONS = {
     { id: 'section-kb-voice', title: 'Voice & audio' },
     { id: 'section-kb-video', title: 'Video' },
     { id: 'section-kb-chat', title: 'Chat' },
-    { id: 'section-kb-window', title: 'Window' },
+    { id: 'section-kb-window', title: 'Window & status' },
     { id: 'section-kb-midi', title: 'MIDI' },
     {
       id: 'section-kb-soundboard',
@@ -257,7 +257,7 @@ export const ROWS = declareRows({
   downloadLimitMbps: { tab: 'files', section: 'section-files-limits', label: 'Download speed limit', hint: 'Files sent to you and downloads from shared folders arrive no faster than this. The sender does the slowing down.', keywords: ['download', 'speed', 'limit', 'bandwidth', 'throttle', 'cap', 'mbps', 'file', 'transfer', 'receive', 'shared folder', 'call', 'lag'] },
   transferLimitScope: { tab: 'files', section: 'section-files-limits', label: 'Apply the limits', hint: 'While in a room keeps transfers from crowding your call, and lets them run at full speed otherwise.', keywords: ['speed limit', 'limit', 'in a room', 'always', 'call'] },
 
-  doNotDisturb: { tab: 'notifications', label: 'Do Not Disturb', hint: 'Managed from your avatar menu. Silences desktop notifications and incoming sounds while active. Mic cues and system alerts still play.', keywords: ['dnd', 'do not disturb', 'busy', 'silence', 'quiet', 'status'] },
+  doNotDisturb: { tab: 'notifications', label: 'Do Not Disturb', hint: 'Managed from your avatar menu or the Do Not Disturb key. Silences desktop notifications and incoming sounds while active. Mic cues and system alerts still play.', keywords: ['dnd', 'do not disturb', 'busy', 'silence', 'quiet', 'status'] },
   notifyMentions: { tab: 'notifications', section: 'section-notify-desktop', label: 'Mentions', hint: 'When someone names you in chat.', keywords: ['mention notifications', 'mention', 'mentions', 'ping', 'notification', 'desktop', 'toast', 'named', 'at', 'chat', 'alert'] },
   notifyWhispers: { tab: 'notifications', section: 'section-notify-desktop', label: 'Whispers', hint: 'When someone whispers you.', keywords: ['whisper notifications', 'whisper', 'whispers', 'private', 'direct', 'dm', 'message', 'notification', 'desktop', 'toast', 'chat', 'alert'] },
   notifyTransfers: { tab: 'notifications', section: 'section-notify-desktop', label: 'File transfers', hint: "An incoming offer, or a Trusted File Sender's transfer starting.", keywords: ['file transfer notifications', 'file', 'files', 'transfer', 'notification', 'desktop', 'toast', 'incoming', 'offer', 'download', 'alert'] },
@@ -281,6 +281,7 @@ export const ROWS = declareRows({
   ttsToggleKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Toggle Key', hint: 'Toggle the "Read messages aloud" setting.', keywords: ['tts', 'keybind', 'hotkey', 'bind'] },
   ttsStopKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Stop Key', hint: 'Immediately stop reading the current message.', keywords: ['tts', 'stop', 'keybind', 'hotkey', 'bind'] },
   compactModeKey: { tab: 'keybindings', section: 'section-kb-window', label: 'Compact Mode Key', hint: 'System-wide hotkey to toggle compact dock mode.', keywords: ['compact', 'dock', 'mini', 'window', 'keybind', 'hotkey', 'bind'] },
+  dndKey: { tab: 'keybindings', section: 'section-kb-window', label: 'Do Not Disturb Key', hint: 'System-wide hotkey. Press for Do Not Disturb, again for Online.', keywords: ['dnd', 'do not disturb', 'busy', 'status', 'quiet', 'silence', 'keybind', 'hotkey', 'bind'] },
   soundboardPanelKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Soundboard Panel Key', hint: 'Toggle the soundboard panel visibility.', keywords: ['soundboard', 'panel', 'keybind', 'hotkey', 'bind'] },
   soundboardStopKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Stop All Sounds Key', hint: 'Stop every soundboard sound playing in the room, for everyone.', keywords: ['soundboard', 'stop', 'silence', 'panic', 'keybind', 'hotkey', 'bind'] },
   soundboardMuteKey: { tab: 'keybindings', section: 'section-kb-soundboard', label: 'Mute Soundboard Key', hint: 'Mute or unmute soundboard sounds on this device only.', keywords: ['soundboard', 'mute', 'unmute', 'silence', 'keybind', 'hotkey', 'bind'] },

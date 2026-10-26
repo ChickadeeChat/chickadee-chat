@@ -32,6 +32,7 @@ export function useKeybindConflicts(): (id: KeybindSettingKey | string) => strin
   const [ttsStopKey] = useSetting('ttsStopKey');
   const [leaveRoomKey] = useSetting('leaveRoomKey');
   const [compactModeKey] = useSetting('compactModeKey');
+  const [dndKey] = useSetting('dndKey');
   const [soundboardHotkeys] = useSetting('soundboardHotkeys');
   const [soundboardGroupHotkeys] = useSetting('soundboardGroupHotkeys');
 
@@ -53,6 +54,7 @@ export function useKeybindConflicts(): (id: KeybindSettingKey | string) => strin
             ttsStopKey,
             leaveRoomKey,
             compactModeKey,
+            dndKey,
           },
           normalizeHotkeys(soundboardHotkeys),
           soundboardGroupHotkeys,
@@ -62,7 +64,7 @@ export function useKeybindConflicts(): (id: KeybindSettingKey | string) => strin
     [
       pushToTalkKey, muteKey, deafenKey, cameraKey, screenShareKey,
       chatPanelKey, soundboardPanelKey, soundboardStopKey, soundboardMuteKey, ttsToggleKey, ttsStopKey,
-      leaveRoomKey, compactModeKey,
+      leaveRoomKey, compactModeKey, dndKey,
       soundboardHotkeys, soundboardGroupHotkeys, groups,
     ],
   );

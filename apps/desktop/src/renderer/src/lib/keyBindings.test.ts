@@ -16,6 +16,7 @@ const NO_KEYS = {
   ttsStopKey: '',
   leaveRoomKey: '',
   compactModeKey: '',
+  dndKey: '',
 };
 
 /** Positions are index-aligned to a fixed-length array; build one from a sparse map. */

@@ -6,7 +6,7 @@ import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
 export function NotificationsTab(): React.JSX.Element {
-  // Read only to say what DND is doing right now; it is set from the profile popover.
+  // Read only to say what DND is doing right now; it is set from the profile popover or its key.
   const [status] = useSetting('status');
   const dnd = status === 'dnd';
 
@@ -47,7 +47,7 @@ export function NotificationsTab(): React.JSX.Element {
             label={dnd ? 'Do Not Disturb is on' : undefined}
             hint={
               dnd
-                ? 'Active. Silences desktop notifications and incoming sounds until turned off in your avatar menu. Mic cues and system alerts still play.'
+                ? 'Active. Silences desktop notifications and incoming sounds until turned off in your avatar menu or with the Do Not Disturb key. Mic cues and system alerts still play.'
                 : undefined
             }
           />

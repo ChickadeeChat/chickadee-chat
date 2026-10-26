@@ -357,6 +357,8 @@ export interface PersistedSettings {
   ttsStopKey: string;
   leaveRoomKey: string;
   compactModeKey: string;
+  /** Toggles `status` between 'dnd' and 'online'. */
+  dndKey: string;
   /** Master switch for MIDI input. Off closes the device and disables every MIDI binding. */
   midiEnabled: boolean;
   /** Keybind setting key -> MIDI note number (0–127); null or absent is unbound. */
@@ -616,6 +618,7 @@ export function defaultSettings(): PersistedSettings {
     ttsStopKey: '',
     leaveRoomKey: '',
     compactModeKey: '',
+    dndKey: '',
     midiEnabled: false,
     keybindMidiNotes: {},
     compactMode: false,
@@ -810,6 +813,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   ttsStopKey: 'reset',
   leaveRoomKey: 'reset',
   compactModeKey: 'reset',
+  dndKey: 'reset',
   midiEnabled: 'reset',
   keybindMidiNotes: 'reset',
   compactMode: 'reset',
@@ -1011,6 +1015,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   ttsStopKey: 'export',
   leaveRoomKey: 'export',
   compactModeKey: 'export',
+  dndKey: 'export',
   midiEnabled: 'export',
   keybindMidiNotes: 'export',
   hideSpaceBanner: 'export',
