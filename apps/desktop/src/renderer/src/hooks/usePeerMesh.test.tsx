@@ -814,7 +814,6 @@ describe('health monitor wiring', () => {
       await vi.advanceTimersByTimeAsync(MESH_CONNECT_TIMEOUT_MS * 2);
     });
     expect(sent.some((m) => m.type === 'relink')).toBe(true);
-    expect(sent.some((m) => m.type === 'relink')).toBe(true);
   });
 
   it('does not poll while the signaling socket is down', async () => {

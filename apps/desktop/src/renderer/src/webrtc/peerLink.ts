@@ -130,7 +130,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
    * Mutates the existing `getParameters()` object IN PLACE (WebRTC forbids
    * changing the encoding count), so it no-ops until the sender has an encoding:
    * hence the re-apply on `connected`. `setParameters` is fire-and-forget;
-   * failures are swallowed and corrected by the next apply.
+   * a failure is logged and corrected by the next apply.
    */
   function applyVideoEncoding(sender: RTCRtpSender | null, enc: VideoEncoding | undefined): void {
     if (!sender || !enc) return;
@@ -146,7 +146,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       // VP8 is set explicitly: clearing the codec keeps the last one, so a demoted stage would stay H.264.
       e.codec = pickCodec(params.codecs, enc.codec ?? 'VP8');
       params.degradationPreference = enc.degradationPreference;
-      void sender.setParameters(params);
+      sender.setParameters(params).catch((err: unknown) => console.error(`[peerLink ${peerId}] setParameters failed`, err));
     } catch (err) {
       console.error(`[peerLink ${peerId}] setParameters failed`, err);
     }
@@ -164,7 +164,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       const params = sender.getParameters();
       if (!params.encodings || params.encodings.length === 0) return; // not tunable yet
       params.encodings[0].maxBitrate = enc.maxAverageBitrate;
-      void sender.setParameters(params);
+      sender.setParameters(params).catch((err: unknown) => console.error(`[peerLink ${peerId}] audio setParameters failed`, err));
     } catch (err) {
       console.error(`[peerLink ${peerId}] audio setParameters failed`, err);
     }

@@ -105,9 +105,6 @@ const RoomSettingsModal = lazy(() =>
 import { AboutModal } from './components/AboutModal';
 import { cancelSpeech } from './lib/tts';
 
-/** Stable empty list, so a Space with no backups configured doesn't remint an
- *  array identity every render and churn the endpoint memo. */
-
 const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
   'split-top': <><PanelTop size={14} />Stack above</>,
   'split-bottom': <><PanelBottom size={14} />Stack below</>,
