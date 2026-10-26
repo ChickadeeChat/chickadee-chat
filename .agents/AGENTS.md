@@ -14,7 +14,7 @@ Guidance for coding agents in this repository. This file is the always-loaded co
   - a unit, bound or invariant the type does not express (`// bps, not Mbps`)
   - a deliberate choice that reads as a mistake
   Keep each to one line where possible; edit narration, restatements, banners and commented-out code belong nowhere. A comment needing a paragraph belongs in a topic doc.
-- **Changing a mechanism includes hunting what still describes the old one**, in comments and docs alike. Grep for the old mechanism's name and for whatever it replaced. The stale descriptions are rarely beside the edit.
+- **Changing a mechanism includes hunting what still describes the old one**, in comments and docs alike. Grep for the old mechanism's name and for whatever it replaced. The stale descriptions are rarely beside the edit. `/doc-sync` runs that hunt, plus a check of every name, path and link the docs cite.
 - **Docs record current behavior and its durable reason**: the rule, then "because". History belongs in commit messages. Put each fact in the ONE topic doc for its area, extending the existing bullet rather than appending a new one, and state measured numbers only after measuring them.
 - **Two tiers: the main session architects, the `executor` subagent builds.** The main session (Opus 5.5, medium effort) plans, decides and reviews; decided multi-file implementation, refactors and gate runs go to `executor` (Sonnet 5.5) as a six-field brief, and the architect verifies the diff before telling the user. Read `delegation.md` before the first brief.
 - **Replies to the user are brief**: what changed and what to check. No em-dashes, no summary tables, no restated diff.
