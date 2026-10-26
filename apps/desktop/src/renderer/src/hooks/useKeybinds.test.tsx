@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyBinding, KeybindEdge } from '../../../ipc/channels';
+import { KEYBIND_SETTING_KEYS, type KeybindSettingKey } from '../lib/keybindConflicts';
 import { writeSettings } from '../lib/settings';
 import { useKeybinds, type KeybindAction, type KeybindsArgs } from './useKeybinds';
 
@@ -41,22 +42,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const NO_KEYS = {
-  pushToTalkKey: '',
-  muteKey: '',
-  deafenKey: '',
-  cameraKey: '',
-  screenShareKey: '',
-  chatPanelKey: '',
-  soundboardPanelKey: '',
-  soundboardStopKey: '',
-  soundboardMuteKey: '',
-  ttsToggleKey: '',
-  ttsStopKey: '',
-  leaveRoomKey: '',
-  compactModeKey: '',
-  dndKey: '',
-};
+const NO_KEYS = Object.fromEntries(KEYBIND_SETTING_KEYS.map((key) => [key, ''])) as Record<KeybindSettingKey, string>;
 
 /** Every action records what it was asked to do, so one array reads as the whole story. */
 function setup() {

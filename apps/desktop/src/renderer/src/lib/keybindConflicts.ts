@@ -1,3 +1,5 @@
+import type { PersistedSettings } from '@chickadee/shared';
+
 /**
  * Which bindings claim the same key as each other.
  *
@@ -20,22 +22,12 @@
  * duplicate past the first is shadowed: see that option.
  */
 
-/** The single-binding settings. Soundboard positions and groups are keyed separately. */
-export type KeybindSettingKey =
-  | 'pushToTalkKey'
-  | 'muteKey'
-  | 'deafenKey'
-  | 'cameraKey'
-  | 'screenShareKey'
-  | 'chatPanelKey'
-  | 'soundboardPanelKey'
-  | 'soundboardStopKey'
-  | 'soundboardMuteKey'
-  | 'ttsToggleKey'
-  | 'ttsStopKey'
-  | 'leaveRoomKey'
-  | 'compactModeKey'
-  | 'dndKey';
+/**
+ * The single-binding settings: every top-level setting named `*Key` is one, so a
+ * new one fails the build below until it has a label. Soundboard positions and
+ * groups are keyed separately.
+ */
+export type KeybindSettingKey = Extract<keyof PersistedSettings, `${string}Key`>;
 
 /** Named once here so every editor reports a collision by the same name. */
 export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {

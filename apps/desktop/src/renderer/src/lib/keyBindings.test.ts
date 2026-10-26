@@ -1,23 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { collectKeyBindings, isBindingLive, keyBindingsSignature, type FeatureGates, type KeyBindingSources } from './keyBindings';
+import { KEYBIND_SETTING_KEYS, type KeybindSettingKey } from './keybindConflicts';
 import { SOUNDBOARD_POSITION_COUNT } from './soundboardPositions';
 
-const NO_KEYS = {
-  pushToTalkKey: '',
-  muteKey: '',
-  deafenKey: '',
-  cameraKey: '',
-  screenShareKey: '',
-  chatPanelKey: '',
-  soundboardPanelKey: '',
-  soundboardStopKey: '',
-  soundboardMuteKey: '',
-  ttsToggleKey: '',
-  ttsStopKey: '',
-  leaveRoomKey: '',
-  compactModeKey: '',
-  dndKey: '',
-};
+const NO_KEYS = Object.fromEntries(KEYBIND_SETTING_KEYS.map((key) => [key, ''])) as Record<KeybindSettingKey, string>;
 
 /** Positions are index-aligned to a fixed-length array; build one from a sparse map. */
 function positions(keys: Record<number, string>): string[] {

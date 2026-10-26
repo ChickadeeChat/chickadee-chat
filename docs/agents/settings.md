@@ -14,7 +14,7 @@ The settings store, adding a setting, Settings rows and search, and the reset, e
 
 Five places; leaving out any of the first four fails the build or the suite:
 
-1. The key and its default in `packages/shared/src/settings.ts`.
+1. The key and its default in `packages/shared/src/settings.ts`. A top-level key named `*Key` is a bindable action (`KeybindSettingKey` is derived from the name), so the build then wants its `KEYBIND_LABELS` entry; name no other setting that way.
 2. A `SETTING_RESET_POLICY` entry, `reset` or `preserve`, in the same file. It is a total `Record<keyof PersistedSettings, …>` and `resetSettingsPatch()` derives Reset-to-defaults from it, so a hand-maintained reset list cannot silently skip keys.
 3. Its Settings row in `components/settings/settingsRows.ts` (below), which makes it findable; or, for a key nothing in Settings changes (view state, per-peer data, window geometry, anything edited outside Settings), an `UNSEARCHABLE_SETTINGS` entry beside the rows. The suite fails a key that is neither, and one that is both.
 4. A `SETTING_EXPORT_POLICY` entry, `export` or `skip`, in the shared file. A third map because export answers a different question than reset (`peerVolumes` is preserved and exports; `userId` is preserved and never travels). `skip` covers identity, anything bound to this machine (device ids, window geometry, the download folder), transient view state and connection hints.

@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 
 import {
+  KEYBIND_SETTING_KEYS,
   type KeybindSettingKey,
   collectKeybindEntries,
   findKeybindConflicts,
 } from '../lib/keybindConflicts';
 import { isBindingLive } from '../lib/keyBindings';
-import { normalizeHotkeys } from '../lib/soundboardPositions';
 import { useSetting } from './useSetting';
+import { useSoundboardBindings } from './useSoundboardBindings';
 import { useSoundboardLibrary } from './useSoundboardLibrary';
 
 /**
@@ -20,22 +21,9 @@ import { useSoundboardLibrary } from './useSoundboardLibrary';
  */
 export function useKeybindConflicts(): (id: KeybindSettingKey | string) => string | undefined {
   const { groups } = useSoundboardLibrary();
-  const [pushToTalkKey] = useSetting('pushToTalkKey');
-  const [muteKey] = useSetting('muteKey');
-  const [deafenKey] = useSetting('deafenKey');
-  const [cameraKey] = useSetting('cameraKey');
-  const [screenShareKey] = useSetting('screenShareKey');
-  const [chatPanelKey] = useSetting('chatPanelKey');
-  const [soundboardPanelKey] = useSetting('soundboardPanelKey');
-  const [soundboardStopKey] = useSetting('soundboardStopKey');
-  const [soundboardMuteKey] = useSetting('soundboardMuteKey');
-  const [ttsToggleKey] = useSetting('ttsToggleKey');
-  const [ttsStopKey] = useSetting('ttsStopKey');
-  const [leaveRoomKey] = useSetting('leaveRoomKey');
-  const [compactModeKey] = useSetting('compactModeKey');
-  const [dndKey] = useSetting('dndKey');
-  const [soundboardHotkeys] = useSetting('soundboardHotkeys');
-  const [soundboardGroupHotkeys] = useSetting('soundboardGroupHotkeys');
+  // A constant list, so these run in the same order every render.
+  const keys = Object.fromEntries(KEYBIND_SETTING_KEYS.map((key) => [key, useSetting(key)[0]])) as Record<KeybindSettingKey, string>;
+  const { hotkeys, groupHotkeys } = useSoundboardBindings();
   const [chatEnabled] = useSetting('chatEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
   const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
@@ -43,34 +31,11 @@ export function useKeybindConflicts(): (id: KeybindSettingKey | string) => strin
   const conflicts = useMemo(
     () =>
       findKeybindConflicts(
-        collectKeybindEntries(
-          {
-            pushToTalkKey,
-            muteKey,
-            deafenKey,
-            cameraKey,
-            screenShareKey,
-            chatPanelKey,
-            soundboardPanelKey,
-            soundboardStopKey,
-            soundboardMuteKey,
-            ttsToggleKey,
-            ttsStopKey,
-            leaveRoomKey,
-            compactModeKey,
-            dndKey,
-          },
-          normalizeHotkeys(soundboardHotkeys),
-          soundboardGroupHotkeys,
-          groups,
-        ).filter((entry) => isBindingLive(entry.id, { chatEnabled, soundboardEnabled, soundboardCustomEnabled })),
+        collectKeybindEntries(keys, hotkeys, groupHotkeys, groups).filter((entry) =>
+          isBindingLive(entry.id, { chatEnabled, soundboardEnabled, soundboardCustomEnabled }),
+        ),
       ),
-    [
-      pushToTalkKey, muteKey, deafenKey, cameraKey, screenShareKey,
-      chatPanelKey, soundboardPanelKey, soundboardStopKey, soundboardMuteKey, ttsToggleKey, ttsStopKey,
-      leaveRoomKey, compactModeKey, dndKey,
-      soundboardHotkeys, soundboardGroupHotkeys, groups, chatEnabled, soundboardEnabled, soundboardCustomEnabled,
-    ],
+    [...Object.values(keys), hotkeys, groupHotkeys, groups, chatEnabled, soundboardEnabled, soundboardCustomEnabled],
   );
 
   return (id) => {

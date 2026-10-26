@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   KEYBIND_LABELS,
+  KEYBIND_SETTING_KEYS,
   type KeybindEntry,
   type KeybindSettingKey,
   collectKeybindEntries,
@@ -11,22 +12,7 @@ import {
   positionId,
 } from './keybindConflicts';
 
-const NO_KEYS: Record<KeybindSettingKey, string> = {
-  pushToTalkKey: '',
-  muteKey: '',
-  deafenKey: '',
-  cameraKey: '',
-  screenShareKey: '',
-  chatPanelKey: '',
-  soundboardPanelKey: '',
-  soundboardStopKey: '',
-  soundboardMuteKey: '',
-  ttsToggleKey: '',
-  ttsStopKey: '',
-  leaveRoomKey: '',
-  compactModeKey: '',
-  dndKey: '',
-};
+const NO_KEYS = Object.fromEntries(KEYBIND_SETTING_KEYS.map((key) => [key, ''])) as Record<KeybindSettingKey, string>;
 
 const entry = (id: string, accelerator: string): KeybindEntry => ({ id, label: id, accelerator });
 
