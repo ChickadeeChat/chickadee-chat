@@ -21,7 +21,7 @@ export interface StageHolder {
 }
 
 export interface StageHolderState {
-  /** Our stream kind on the stage, which picks the mesh's encoding. */
+  /** Our stream kind on the stage. */
   myStageKind: StageKind | null;
   /** Viewers who receive our stage video. */
   watcherNames: string[];

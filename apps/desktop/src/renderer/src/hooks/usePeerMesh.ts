@@ -3,8 +3,8 @@ import type { Peer, PeerId } from '@chickadee/shared';
 import { createPeerLink, type Outbound, type PeerLink } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import { computeMeshEncoding, softwareH264 } from '../webrtc/encodingParams';
-import type { StageKind } from '../lib/stage';
-import { deriveWants, classifyPeerStreams } from '../webrtc/meshLogic';
+import { ownStageKind } from '../lib/stage';
+import { deriveWants, classifyPeerStreams, stageWatcherNames } from '../webrtc/meshLogic';
 import {
   HEALTH_TICK_MS,
   deriveHealthUi,
@@ -48,11 +48,9 @@ export interface PeerMesh {
   remote: Record<PeerId, RemoteMedia>;
 }
 
-/** The stage inputs come from App; the capture and encoding settings the mesh reads itself. */
+/** The stage inputs, the capture and the encoding settings the mesh reads itself. */
 export interface PeerMeshOptions {
   iceServers: RTCIceServer[];
-  stageKind: StageKind | null;
-  stageWatcherCount: number;
   /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
   userId: string;
   onHealthChange?: (peerId: PeerId, health: HealthUi) => void;
@@ -139,8 +137,10 @@ export function usePeerMesh(
   const { subscribe, send, setMirror } = signaling;
   const status = usePresence((s) => s.status);
 
-  const { iceServers, stageKind, stageWatcherCount, userId, onHealthChange } = options;
+  const { iceServers, userId, onHealthChange } = options;
   const roomId = useCurrentRoom();
+  const stageKind = usePresence((s) => ownStageKind(s.spotlightHolderId, s.spotlightKind, s.selfId));
+  const stageWatcherCount = usePresence((s) => stageWatcherNames(s.peers, userId).length);
 
   const onHealthChangeRef = useRef(onHealthChange);
   onHealthChangeRef.current = onHealthChange;

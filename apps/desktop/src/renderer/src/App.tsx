@@ -140,8 +140,6 @@ export function App(): React.JSX.Element {
   const modal = useOpenModal();
   const mesh = usePeerMesh(signaling, {
     iceServers,
-    stageKind: stageHolder.myStageKind,
-    stageWatcherCount: stageHolder.watcherNames.length,
     userId,
     onHealthChange: onLinkHealthChange,
   });

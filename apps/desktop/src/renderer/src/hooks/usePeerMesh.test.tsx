@@ -27,6 +27,7 @@ import { resetPresence, writePresence } from '../lib/presence';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { holdMic, readLocalCapture, resetLocalCapture, startScreenShare, stopScreenShare, toggleCamera } from '../lib/localCapture';
 import { writeSetting, writeSettings } from '../lib/settings';
+import type { StageKind } from '../lib/stage';
 import { usePeerMesh, type PeerMeshOptions } from './usePeerMesh';
 import type { ConnectionStatus } from './useSignaling';
 
@@ -72,9 +73,10 @@ const STORED = {
 /** In a room, the mesh with its transport. */
 function setup(
   status: ConnectionStatus = 'connected',
-  { onHealthChange, stageKind = null }: { onHealthChange?: PeerMeshOptions['onHealthChange']; stageKind?: PeerMeshOptions['stageKind'] } = {},
+  { onHealthChange, stageKind }: { onHealthChange?: PeerMeshOptions['onHealthChange']; stageKind?: StageKind } = {},
 ) {
-  writePresence((s) => ({ ...s, status }));
+  // Our stage, as the room's spotlight names it.
+  writePresence((s) => ({ ...s, status, ...(stageKind && { selfId: 'self-1', spotlightHolderId: 'self-1', spotlightKind: stageKind }) }));
   joinRoom('room-1');
   const listeners = new Set<(msg: ServerMessage) => void>();
   const sent: ClientMessage[] = [];
@@ -97,8 +99,6 @@ function setup(
   const view = renderHook(() =>
     usePeerMesh(base as unknown as Parameters<typeof usePeerMesh>[0], {
       iceServers: [],
-      stageKind,
-      stageWatcherCount: 0,
       userId: 'u-me',
       onHealthChange,
     }),
@@ -320,7 +320,7 @@ describe('our own mirrors', () => {
 });
 
 /** In a room with `peers`, the mic open and one connection per peer, in roster order. */
-async function inRoom(peers: Peer[], { noMic, stageKind }: { noMic?: boolean; stageKind?: PeerMeshOptions['stageKind'] } = {}) {
+async function inRoom(peers: Peer[], { noMic, stageKind }: { noMic?: boolean; stageKind?: StageKind } = {}) {
   const devices = withDevices({ noMic });
   const room = setup('connected', { stageKind });
   room.setPeers(peers);
@@ -511,6 +511,25 @@ describe('what each peer is sent', () => {
 
     expect(caps.every((cap) => typeof cap === 'number')).toBe(true);
     expect(a!.senders.map((s) => s.parameters.encodings[0]!.maxBitrate)).toEqual(caps);
+  });
+
+  it('splits the upload budget among the viewers presence says watch our stage', async () => {
+    writeSetting('uploadBudgetMbps', 2);
+    const { pcs: [a], setPeers, captured } = await inRoom([viewer('a')], { stageKind: 'screen' });
+    await startShare();
+    const stageCap = (watchers: number): number | undefined =>
+      computeMeshEncoding(
+        STORED.cameraResolution, STORED.cameraFramerate, STORED.screenResolution, STORED.screenFramerate,
+        STORED.videoQuality, STORED.audioQuality, 'screen', watchers, 2, true,
+      ).screen.maxBitrate;
+    const screenCap = (): number | undefined =>
+      a!.senders.find((s) => s.track === latest(captured.screen, 'video'))!.parameters.encodings[0]!.maxBitrate;
+    expect(stageCap(2)).not.toBe(stageCap(1));
+
+    expect(screenCap()).toBe(stageCap(1));
+    setPeers([viewer('a'), viewer('b')]);
+    await flush();
+    expect(screenCap()).toBe(stageCap(2));
   });
 });
 
