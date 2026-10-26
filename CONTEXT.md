@@ -137,6 +137,18 @@ settings hold it for the mic test; the camera and the share start only in a
 room and end when we leave it, so a direct switch to another room keeps them.
 Not the Local Peer, which is what the server holds about us.
 
+## Relink
+
+One pair's link rebuilt from scratch: the step after an in-place ICE restart
+fails to bring audio back, and the first one for a link that never connected.
+Both ends drop their half, since a fresh connection carries a certificate the
+old half cannot accept, and only the pair's impolite end (the one perfect
+negotiation names) builds the new link. A relink from the polite end asks for
+one; the impolite end ignores it only while the link it already built for a
+relink is still connecting. Both ends show the other as recovering until the
+new link carries audio, and after three failed relinks the pair shows as failed
+until a room switch or a reconnect rebuilds it.
+
 ## Presence
 
 The Local Peer's counterpart: what this client last heard from the server
