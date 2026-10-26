@@ -37,14 +37,26 @@ export interface EncoderStatsEntry {
 }
 
 /**
+ * H.264 profiles a hardware encoder runs, best first: High (offered only with
+ * one), Main, Baseline. Never Constrained Baseline (42e0), measured on OpenH264
+ * even beside NVENC, so one link negotiating it would end H.264 for the session.
+ */
+const HARDWARE_H264_PROFILES = ['64', '4d', '4200'];
+
+/**
  * The negotiated codec to assign for `codec`. H.264 takes packetization-mode=1
- * only, High profile (64) first: Chromium offers High only with a hardware
- * encoder. `[]` (before negotiation) yields undefined.
+ * only, in profile order rather than negotiated order, and VP8 when no profile
+ * fits. `[]` (before negotiation) yields undefined.
  */
 export function pickCodec(codecs: RTCRtpCodec[], codec: VideoCodec): RTCRtpCodec | undefined {
-  if (codec === 'VP8') return codecs.find((c) => c.mimeType === 'video/VP8');
+  const vp8 = codecs.find((c) => c.mimeType === 'video/VP8');
+  if (codec === 'VP8') return vp8;
   const h264 = codecs.filter((c) => c.mimeType === 'video/H264' && c.sdpFmtpLine?.includes('packetization-mode=1'));
-  return h264.find((c) => c.sdpFmtpLine?.includes('profile-level-id=64')) ?? h264[0];
+  for (const profile of HARDWARE_H264_PROFILES) {
+    const found = h264.find((c) => c.sdpFmtpLine?.includes(`profile-level-id=${profile}`));
+    if (found) return found;
+  }
+  return vp8;
 }
 
 /** True when a video sender reports a software encoder (`powerEfficientEncoder === false`) running H.264. */

@@ -417,6 +417,20 @@ async function codecChecks(checks: Check[]): Promise<void> {
       pass: h264.mimeType === 'video/H264' && h264.powerEfficient === true,
     });
 
+    // A viewer with hardware acceleration off cannot receive High, so its link picks from what is left.
+    const withoutHigh = sender.getParameters();
+    const lowerProfiles = (withoutHigh.codecs as RTCRtpCodec[]).filter((c) => !c.sdpFmtpLine?.includes('profile-level-id=64'));
+    (withoutHigh.encodings[0] as any).codec = pickCodec(lowerProfiles, 'H264');
+    await sender.setParameters(withoutHigh);
+    await sleep(RAMP_MS);
+    const lower = await encoderOf(pc1);
+    checks.push({
+      name: "without High, the stage's H.264 still runs on a hardware encoder",
+      expected: 'video/H264, powerEfficientEncoder true',
+      actual: `${lower.mimeType}, ${lower.impl}, powerEfficientEncoder ${lower.powerEfficient}`,
+      pass: lower.mimeType === 'video/H264' && lower.powerEfficient === true,
+    });
+
     await setCodec(undefined);
     await sleep(1500);
     const kept = await encoderOf(pc1);

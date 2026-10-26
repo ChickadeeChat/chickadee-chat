@@ -19,6 +19,7 @@ import {
 } from '../webrtc/connectionHealthPolicy';
 import { micSettled, readOutbound, subscribeOutbound } from '../lib/localCapture';
 import { useSetting } from './useSetting';
+import { readSetting } from '../lib/settings';
 import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
 import { useCurrentRoom } from './useCurrentRoom';
@@ -151,9 +152,10 @@ export function usePeerMesh(
   const [audioQuality] = useSetting('audioQuality');
   const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
   // Session-only: the first software H.264 encoder seen in stats ends H.264 until restart.
-  const [hardwareH264, setHardwareH264] = useState(true);
+  // Mounted at launch, so this is the Hardware acceleration main applied: off leaves no hardware encoder.
+  const [hardwareH264, setHardwareH264] = useState(() => readSetting('hardwareAcceleration'));
   useEffect(() => {
-    if (!hardwareH264) console.warn('[mesh] H.264 is encoding in software here; the stage stays on VP8 this session');
+    if (!hardwareH264) console.warn('[mesh] no hardware H.264 encoder here; the stage stays on VP8 this session');
   }, [hardwareH264]);
   const encoding = useMemo(
     () =>

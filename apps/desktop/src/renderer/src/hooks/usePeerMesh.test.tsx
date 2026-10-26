@@ -65,6 +65,7 @@ const STORED = {
   videoQuality: 'high',
   audioQuality: 'high',
   uploadBudgetMbps: 0,
+  hardwareAcceleration: true,
 } as const;
 
 /** In a room, the mesh with its transport. */
@@ -615,6 +616,19 @@ describe('what the mesh keeps of each peer', () => {
     ];
     await tick(HEALTH_TICK_MS);
     expect(stage!.parameters.encodings[0]!.codec).toBe(vp8);
+  });
+
+  // Off, Chromium has no hardware H.264 encoder, so waiting for a health tick would mean seconds in software.
+  it('starts the stage on VP8 when the app launched with hardware acceleration off', async () => {
+    writeSetting('hardwareAcceleration', false);
+    const vp8 = { mimeType: 'video/VP8', clockRate: 90000 } as RTCRtpCodec;
+    const h264 = { mimeType: 'video/H264', clockRate: 90000, sdpFmtpLine: 'packetization-mode=1;profile-level-id=42001f' } as RTCRtpCodec;
+    const { pcs: [a] } = await inRoom([viewer('a')], { stageKind: 'screen' });
+    await startShare();
+    for (const sender of a!.senders) (sender.parameters as { codecs: RTCRtpCodec[] }).codecs = [vp8, h264];
+    a!.setConnectionState('connected');
+
+    expect(a!.senders.some((s) => s.parameters.encodings[0]!.codec === h264)).toBe(false);
   });
 
   it('forgets what a peer gone from the roster wanted from us', async () => {

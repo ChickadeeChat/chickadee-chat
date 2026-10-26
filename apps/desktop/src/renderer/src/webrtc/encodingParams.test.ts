@@ -264,17 +264,26 @@ describe('pickCodec', () => {
   const base1 = h264('level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f');
   const high0 = h264('level-asymmetry-allowed=1;packetization-mode=0;profile-level-id=64001f');
   const high1 = h264('level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=64001f');
+  const main1 = h264('level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d001f');
+  const constrained1 = h264('level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f');
 
   it('prefers High profile with packetization-mode=1 over baseline', () => {
     expect(pickCodec([vp8, base0, base1, high0, high1], 'H264')).toBe(high1);
   });
 
-  it('never returns packetization-mode=0', () => {
-    expect(pickCodec([vp8, base0, high0], 'H264')).toBeUndefined();
+  it('never returns packetization-mode=0, sending VP8 instead', () => {
+    expect(pickCodec([vp8, base0, high0], 'H264')).toBe(vp8);
   });
 
-  it('falls back to baseline packetization-mode=1 without High', () => {
-    expect(pickCodec([vp8, base0, base1], 'H264')).toBe(base1);
+  // A viewer with hardware acceleration off cannot receive High, so its link takes what is left.
+  it('takes Main, then Baseline, without High, whatever order they were negotiated in', () => {
+    expect(pickCodec([vp8, base1, constrained1, main1], 'H264')).toBe(main1);
+    expect(pickCodec([vp8, constrained1, base1], 'H264')).toBe(base1);
+  });
+
+  // Measured: Constrained Baseline runs on OpenH264 even beside NVENC, which would end H.264 for the session.
+  it('never picks Constrained Baseline, sending VP8 instead', () => {
+    expect(pickCodec([vp8, constrained1], 'H264')).toBe(vp8);
   });
 
   it('returns the VP8 entry for VP8', () => {
