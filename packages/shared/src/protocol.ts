@@ -415,6 +415,11 @@ export type ServerMessage =
   | { type: 'roll'; from: PeerId; userId: string; mid: string; roll: DiceRoll; scope?: 'space'; room?: string; to?: string[]; replyTo?: string }
   | { type: 'pong' };
 
+/** Only a fresh Space join's welcome carries the Space-scoped fields, and it always holds `ownerId` (null when none is recorded). */
+export function isFreshJoinWelcome(msg: Extract<ServerMessage, { type: 'welcome' }>): boolean {
+  return msg.ownerId !== undefined;
+}
+
 /**
  * One buffered chat line, replayed in `welcome` to whoever arrives after it.
  * `name` is the sender's name when the server relayed it, since the replay lands

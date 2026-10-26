@@ -1006,7 +1006,7 @@ describe('chat: encryption', () => {
     resetToasts();
     await arrive({ mid: 'm2', key: newSpaceKey() });
     expect(toasts()).toEqual([]);
-    await emit({ type: 'welcome', recentSpaceChat: [], recentRoomChat: [] });
+    await emit({ type: 'welcome', ownerId: null, recentSpaceChat: [], recentRoomChat: [] });
     await arrive({ mid: 'm3', key: newSpaceKey() });
     expect(toasts()).toEqual([DIFFERENT]);
   });

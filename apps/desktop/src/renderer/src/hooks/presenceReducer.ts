@@ -1,6 +1,7 @@
 import {
   DELTA_MIRROR,
   PEER_MIRRORS,
+  isFreshJoinWelcome,
   isPeerMirror,
   isSpaceDelta,
   type Peer,
@@ -101,8 +102,8 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         mutedSoundboards: msg.mutedSoundboards ?? [],
         // Space-scoped: omitted on a room-switch welcome, so omit-means-keep.
         lockedRooms: msg.lockedRooms ?? state.lockedRooms,
-        // Only a fresh-join welcome carries recentSpaceChat; `??` would keep the old server's answer across a failover to an older one.
-        serverRolls: msg.recentSpaceChat ? msg.serverRolls === true : state.serverRolls,
+        // `??` would keep the old server's answer across a failover to an older one.
+        serverRolls: isFreshJoinWelcome(msg) ? msg.serverRolls === true : state.serverRolls,
       };
     case 'space-presence':
       return { ...state, spacePresence: msg.presence };

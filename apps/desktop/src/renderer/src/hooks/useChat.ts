@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROLL_POLICY, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type Peer, type RateState } from '@chickadee/shared';
+import { ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type Peer, type RateState } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
 import { arrivalOf, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
 import { receiveLine, receiveReplay, receiveRoll, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
@@ -282,7 +282,7 @@ export function useChat({
   useEffect(() => {
     const handle: MessageListener = (msg) => {
       if (msg.type === 'welcome') {
-        if (msg.recentSpaceChat) resetUndecryptable();
+        if (isFreshJoinWelcome(msg)) resetUndecryptable();
         if (!enabledRef.current) return;
         // Silent: no cue, speech, toast or badge, since none of it is new.
         const now = Date.now();

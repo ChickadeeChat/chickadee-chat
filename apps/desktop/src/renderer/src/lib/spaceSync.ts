@@ -1,4 +1,4 @@
-import type { NonMirrorMessage, ServerMessage, SpaceInfo, SpaceOwnerField } from '@chickadee/shared';
+import { isFreshJoinWelcome, type NonMirrorMessage, type ServerMessage, type SpaceInfo, type SpaceOwnerField } from '@chickadee/shared';
 import type { SfxType } from './sfx';
 import type { SpacePatch } from './spaceRecord';
 
@@ -180,9 +180,8 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // never reached the server, so it PUSHES and that field's re-sync is
       // dropped: emitting both would revert the edit we are about to send.
       const known = ctx.findSpace(spaceId);
-      // `msg.ownerId === undefined` is the fresh-join gate above: a room-switch
-      // welcome carries no Space fields, and must not spend the markers.
-      const pending: SpaceOwnerField[] = (msg.ownerId !== undefined && known?.pending) || [];
+      // A room-switch welcome carries no Space fields, and must not spend the markers.
+      const pending: SpaceOwnerField[] = (isFreshJoinWelcome(msg) && known?.pending) || [];
       // Spent even when dropped: left standing they would suppress every future
       // change by whoever owns the Space now.
       if (pending.length > 0) patch.pending = undefined;

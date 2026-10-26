@@ -5,6 +5,7 @@ import {
   MAX_ID_LEN,
   MAX_VOICE_PREF_LEN,
   PEER_MIRRORS,
+  isFreshJoinWelcome,
   type ClientMessage,
   type MirrorPayload,
   type PeerMirrorType,
@@ -552,6 +553,16 @@ describe('the two room welcomes', () => {
     const ada = member('ada');
     deliver(ada, { type: 'join-room', room: null });
     expect(ada.fake.first('welcome')).toEqual({ type: 'welcome', selfId: ada.peer.id, peers: [], rooms: TEST_ROOMS });
+  });
+
+  it('only a fresh join reads as one, even into a Space with no recorded owner', () => {
+    const s = socket();
+    const ada = join(s)!;
+    deliver(ada, { type: 'join-room', room: null });
+    deliver(ada, { type: 'join-room', room: 'general' });
+    const [fresh, lobby, roomSwitch] = s.of('welcome');
+    expect(fresh?.ownerId).toBeNull();
+    expect([fresh, lobby, roomSwitch].map((w) => isFreshJoinWelcome(w!))).toEqual([true, false, false]);
   });
 });
 

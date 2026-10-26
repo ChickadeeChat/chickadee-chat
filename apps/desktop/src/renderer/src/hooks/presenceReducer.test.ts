@@ -308,11 +308,13 @@ describe('applyPresenceUpdate', () => {
 
   it('serverRolls follows a fresh-join welcome and survives a room-switch welcome', () => {
     const welcome = (extra: object): ServerMessage => ({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ...extra }) as ServerMessage;
-    const fresh = applyPresenceUpdate(BASE_STATE, welcome({ recentSpaceChat: [], serverRolls: true }));
+    const fresh = applyPresenceUpdate(BASE_STATE, welcome({ ownerId: null, recentSpaceChat: [], serverRolls: true }));
     expect(fresh.serverRolls).toBe(true);
     expect(applyPresenceUpdate(fresh, welcome({})).serverRolls).toBe(true);
     // A failover to a server without the flag must read false again.
-    expect(applyPresenceUpdate(fresh, welcome({ recentSpaceChat: [] })).serverRolls).toBe(false);
+    expect(applyPresenceUpdate(fresh, welcome({ ownerId: null, recentSpaceChat: [] })).serverRolls).toBe(false);
+    // A fresh join that holds no Space chat is still a fresh join.
+    expect(applyPresenceUpdate(fresh, welcome({ ownerId: null })).serverRolls).toBe(false);
   });
 
   it('moderator-state sets the holder', () => {
