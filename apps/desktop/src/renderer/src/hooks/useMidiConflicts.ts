@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { collectMidiEntries, findKeybindConflicts } from '../lib/keybindConflicts';
+import { isBindingLive } from '../lib/keyBindings';
 import { normalizeKeybindMidiNotes } from '../lib/midiBindings';
 import { normalizeGroupMidiNotes, normalizeMidiNotes } from '../lib/soundboardPositions';
 import { useSetting } from './useSetting';
@@ -19,6 +20,9 @@ export function useMidiConflicts(): (id: string) => string | undefined {
   const [keybindMidiNotes] = useSetting('keybindMidiNotes');
   const [soundboardMidiNotes] = useSetting('soundboardMidiNotes');
   const [soundboardGroupMidiNotes] = useSetting('soundboardGroupMidiNotes');
+  const [chatEnabled] = useSetting('chatEnabled');
+  const [soundboardEnabled] = useSetting('soundboardEnabled');
+  const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
 
   const conflicts = useMemo(
     () =>
@@ -28,10 +32,10 @@ export function useMidiConflicts(): (id: string) => string | undefined {
           normalizeMidiNotes(soundboardMidiNotes),
           normalizeGroupMidiNotes(soundboardGroupMidiNotes),
           groups,
-        ),
+        ).filter((entry) => isBindingLive(entry.id, { chatEnabled, soundboardEnabled, soundboardCustomEnabled })),
         { singleWinner: true },
       ),
-    [keybindMidiNotes, soundboardMidiNotes, soundboardGroupMidiNotes, groups],
+    [keybindMidiNotes, soundboardMidiNotes, soundboardGroupMidiNotes, groups, chatEnabled, soundboardEnabled, soundboardCustomEnabled],
   );
 
   return (id) => {

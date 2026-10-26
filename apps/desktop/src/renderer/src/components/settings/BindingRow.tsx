@@ -2,7 +2,7 @@ import { useKeybindConflicts } from '../../hooks/useKeybindConflicts';
 import { useMidiConflicts } from '../../hooks/useMidiConflicts';
 import { useSetting } from '../../hooks/useSetting';
 import { KEYBIND_LABELS, type KeybindSettingKey } from '../../lib/keybindConflicts';
-import { gatedBindingIds } from '../../lib/keyBindings';
+import { isBindingLive } from '../../lib/keyBindings';
 import { KeybindRow } from '../KeybindRow';
 import { MidiLearnControl } from './MidiLearnControl';
 import { SettingsRow } from './SettingsRow';
@@ -24,7 +24,8 @@ export function BindingRow({
   const [key, setKey] = useSetting(row.id);
   const [chatEnabled] = useSetting('chatEnabled');
   const [soundboardEnabled] = useSetting('soundboardEnabled');
-  const disabled = disabledByCaller || gatedBindingIds({ chatEnabled, soundboardEnabled }).has(row.id);
+  const [soundboardCustomEnabled] = useSetting('soundboardCustomEnabled');
+  const disabled = disabledByCaller || !isBindingLive(row.id, { chatEnabled, soundboardEnabled, soundboardCustomEnabled });
   const conflictFor = useKeybindConflicts();
   const midiConflictFor = useMidiConflicts();
   const name = KEYBIND_LABELS[row.id];

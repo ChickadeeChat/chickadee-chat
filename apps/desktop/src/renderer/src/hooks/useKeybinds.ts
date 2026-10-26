@@ -58,7 +58,7 @@ export function useKeybinds({ actions, triggerPosition, toggleGroup }: KeybindsA
     groupKeys: groupHotkeys,
     groups,
     soundboardGlobal,
-    soundboardActive: soundboardEnabled && soundboardCustomEnabled,
+    soundboardCustomEnabled,
     chatEnabled,
     soundboardEnabled,
   });

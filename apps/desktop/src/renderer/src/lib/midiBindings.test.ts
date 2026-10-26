@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gateKeybindNotes, normalizeKeybindMidiNotes, resolveNoteBindings } from './midiBindings';
+import { normalizeKeybindMidiNotes, resolveNoteBindings } from './midiBindings';
 import { SOUNDBOARD_POSITION_COUNT } from './soundboardPositions';
 
 /** Positions are index-aligned to a fixed-length array; build one from a sparse map. */
@@ -7,11 +7,13 @@ function positions(notes: Record<number, number>): (number | null)[] {
   return Array.from({ length: SOUNDBOARD_POSITION_COUNT }, (_, i) => notes[i] ?? null);
 }
 
-const empty = { keybindNotes: {}, positionNotes: positions({}), groupNotes: {} };
+const gatesOn = { chatEnabled: true, soundboardEnabled: true, soundboardCustomEnabled: true };
+const empty = { ...gatesOn, keybindNotes: {}, positionNotes: positions({}), groupNotes: {} };
 
 describe('resolveNoteBindings', () => {
   it('maps each family onto its own id shape', () => {
     const map = resolveNoteBindings({
+      ...gatesOn,
       keybindNotes: { muteKey: 36 },
       positionNotes: positions({ 0: 37 }),
       groupNotes: { g1: 38 },
@@ -37,6 +39,7 @@ describe('resolveNoteBindings', () => {
   // positions.
   it('resolves a duplicate note to the action, then the group, then the position', () => {
     const all = resolveNoteBindings({
+      ...gatesOn,
       keybindNotes: { soundboardPanelKey: 50 },
       positionNotes: positions({ 0: 50 }),
       groupNotes: { g1: 50 },
@@ -44,6 +47,7 @@ describe('resolveNoteBindings', () => {
     expect(all.get(50)).toBe('soundboardPanelKey');
 
     const groupOverPosition = resolveNoteBindings({
+      ...gatesOn,
       keybindNotes: {},
       positionNotes: positions({ 0: 50 }),
       groupNotes: { g1: 50 },
@@ -99,41 +103,37 @@ describe('normalizeKeybindMidiNotes', () => {
   });
 });
 
-describe('gateKeybindNotes', () => {
-  const bound = {
-    muteKey: 10,
-    chatPanelKey: 11,
-    ttsToggleKey: 12,
-    ttsStopKey: 13,
-    soundboardPanelKey: 14,
-  };
-
-  it('leaves everything bound when both features are on', () => {
-    expect(gateKeybindNotes(bound, { chatEnabled: true, soundboardEnabled: true })).toEqual(bound);
+describe('resolveNoteBindings gates', () => {
+  it('lets a live action keep a note a switched-off one shares', () => {
+    const map = resolveNoteBindings({
+      ...empty,
+      chatEnabled: false,
+      keybindNotes: { chatPanelKey: 40, leaveRoomKey: 40 },
+    });
+    expect(map.get(40)).toBe('leaveRoomKey');
   });
 
-  it('blanks the chat notes when chat is off, but never the one that stops speech', () => {
-    const gated = gateKeybindNotes(bound, { chatEnabled: false, soundboardEnabled: true });
-
-    expect(gated.chatPanelKey).toBeNull();
-    expect(gated.ttsToggleKey).toBeNull();
+  it('keeps the note that stops speech bound with chat off', () => {
     // Presence announcements still read aloud with chat off, so the pad that
     // cancels them has to keep working.
-    expect(gated.ttsStopKey).toBe(13);
-    expect(gated.soundboardPanelKey).toBe(14);
-    expect(gated.muteKey).toBe(10);
+    const map = resolveNoteBindings({ ...empty, chatEnabled: false, keybindNotes: { ttsStopKey: 13, chatPanelKey: 11 } });
+    expect(map.get(13)).toBe('ttsStopKey');
+    expect(map.has(11)).toBe(false);
   });
 
-  it('blanks the soundboard panel note when the soundboard is off', () => {
-    const gated = gateKeybindNotes(bound, { chatEnabled: true, soundboardEnabled: false });
-
-    expect(gated.soundboardPanelKey).toBeNull();
-    expect(gated.chatPanelKey).toBe(11);
+  it('drops the soundboard panel note when the soundboard is off', () => {
+    const map = resolveNoteBindings({ ...empty, soundboardEnabled: false, keybindNotes: { soundboardPanelKey: 14 } });
+    expect(map.has(14)).toBe(false);
   });
 
-  it('does not mutate its input', () => {
-    gateKeybindNotes(bound, { chatEnabled: false, soundboardEnabled: false });
-    expect(bound.chatPanelKey).toBe(11);
-    expect(bound.soundboardPanelKey).toBe(14);
+  it('drops position and group notes when custom sounds are off', () => {
+    const map = resolveNoteBindings({
+      ...empty,
+      soundboardCustomEnabled: false,
+      keybindNotes: { soundboardPanelKey: 14 },
+      positionNotes: positions({ 0: 37 }),
+      groupNotes: { g1: 38 },
+    });
+    expect([...map.entries()]).toEqual([[14, 'soundboardPanelKey']]);
   });
 });

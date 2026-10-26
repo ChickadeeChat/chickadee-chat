@@ -1,5 +1,5 @@
 import type { KeyBinding } from '../../../ipc/channels';
-import { KEYBIND_SETTING_KEYS, type KeybindSettingKey, groupId, positionId } from './keybindConflicts';
+import { KEYBIND_SETTING_KEYS, type KeybindSettingKey, groupId, parseBindingId, positionId } from './keybindConflicts';
 import { resolveGroupKeyBindings, resolveKeyBindings } from './soundboardPositions';
 
 /**
@@ -11,9 +11,10 @@ import { resolveGroupKeyBindings, resolveKeyBindings } from './soundboardPositio
  */
 
 /**
- * What a switched-off feature stops answering, on BOTH input paths. A key and a
- * pad have to agree about what is bound, or turning chat off leaves a pad that
- * still opens a panel the user cannot see.
+ * What a switched-off feature stops answering, on BOTH input paths and in the
+ * conflict warnings. A key, a pad and a warning have to agree about what is
+ * bound, or turning chat off leaves a pad that still opens a panel the user
+ * cannot see.
  *
  * `ttsStopKey` is deliberately NOT here: it cancels whatever is speaking, and
  * presence announcements still read aloud with chat off.
@@ -29,14 +30,16 @@ const SOUNDBOARD_SCOPED: readonly KeybindSettingKey[] = ['soundboardStopKey', 's
 export interface FeatureGates {
   chatEnabled: boolean;
   soundboardEnabled: boolean;
+  soundboardCustomEnabled: boolean;
 }
 
-/** The binding ids a switched-off feature silences, whichever input path asks. */
-export function gatedBindingIds({ chatEnabled, soundboardEnabled }: FeatureGates): Set<string> {
-  const out = new Set<string>();
-  if (!chatEnabled) for (const key of FEATURE_KEYBINDS.chat) out.add(key);
-  if (!soundboardEnabled) for (const key of FEATURE_KEYBINDS.soundboard) out.add(key);
-  return out;
+/** Whether the gates leave a binding live: the dispatches bind, the warnings name and Settings leaves enabled only these. */
+export function isBindingLive(id: string, { chatEnabled, soundboardEnabled, soundboardCustomEnabled }: FeatureGates): boolean {
+  const binding = parseBindingId(id);
+  if (!binding) return false;
+  if (binding.kind !== 'action') return soundboardEnabled && soundboardCustomEnabled;
+  if (!chatEnabled && FEATURE_KEYBINDS.chat.includes(binding.key)) return false;
+  return soundboardEnabled || !FEATURE_KEYBINDS.soundboard.includes(binding.key);
 }
 
 export interface KeyBindingSources extends FeatureGates {
@@ -50,8 +53,6 @@ export interface KeyBindingSources extends FeatureGates {
   groups?: readonly { id: string }[];
   /** Whether the soundboard's own bindings (SOUNDBOARD_SCOPED included) fire while another app is focused. */
   soundboardGlobal: boolean;
-  /** The soundboard's master and custom switches: off drops every position and group. */
-  soundboardActive: boolean;
 }
 
 /**
@@ -65,24 +66,20 @@ export function collectKeyBindings({
   groupKeys,
   groups,
   soundboardGlobal,
-  soundboardActive,
-  chatEnabled,
-  soundboardEnabled,
+  ...gates
 }: KeyBindingSources): KeyBinding[] {
-  const silenced = gatedBindingIds({ chatEnabled, soundboardEnabled });
   const out: KeyBinding[] = [];
   for (const id of KEYBIND_SETTING_KEYS) {
     const key = keys[id];
-    if (key && !silenced.has(id)) out.push({ id, key, global: SOUNDBOARD_SCOPED.includes(id) ? soundboardGlobal : true });
+    if (key) out.push({ id, key, global: SOUNDBOARD_SCOPED.includes(id) ? soundboardGlobal : true });
   }
-  if (!soundboardActive) return out;
   for (const binding of resolveGroupKeyBindings(groupKeys, groups)) {
     out.push({ id: groupId(binding.id), key: binding.key, global: soundboardGlobal });
   }
   for (const binding of resolveKeyBindings(positionKeys)) {
     out.push({ id: positionId(binding.position), key: binding.key, global: soundboardGlobal });
   }
-  return out;
+  return out.filter((binding) => isBindingLive(binding.id, gates));
 }
 
 /** What the push keys on, never the array identity: `advertisedManifestKey`'s rule. */

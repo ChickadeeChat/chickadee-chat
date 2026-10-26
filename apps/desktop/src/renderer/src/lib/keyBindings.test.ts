@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectKeyBindings, keyBindingsSignature, type KeyBindingSources } from './keyBindings';
+import { collectKeyBindings, isBindingLive, keyBindingsSignature, type FeatureGates, type KeyBindingSources } from './keyBindings';
 import { SOUNDBOARD_POSITION_COUNT } from './soundboardPositions';
 
 const NO_KEYS = {
@@ -29,7 +29,7 @@ const base: KeyBindingSources = {
   positionKeys: positions({}),
   groupKeys: {},
   soundboardGlobal: true,
-  soundboardActive: true,
+  soundboardCustomEnabled: true,
   chatEnabled: true,
   soundboardEnabled: true,
 };
@@ -80,7 +80,7 @@ describe('collectKeyBindings', () => {
       keys: { ...NO_KEYS, muteKey: 'F5' },
       positionKeys: positions({ 0: 'F6' }),
       groupKeys: { g1: 'F7' },
-      soundboardActive: false,
+      soundboardCustomEnabled: false,
     });
     expect(out).toEqual([{ id: 'muteKey', key: 'F5', global: true }]);
   });
@@ -121,5 +121,38 @@ describe('keyBindingsSignature', () => {
     expect(keyBindingsSignature(one)).not.toBe(keyBindingsSignature([{ id: 'muteKey', key: 'F6', global: true }]));
     expect(keyBindingsSignature(one)).not.toBe(keyBindingsSignature([{ id: 'muteKey', key: 'F5', global: false }]));
     expect(keyBindingsSignature(one)).not.toBe(keyBindingsSignature([{ id: 'deafenKey', key: 'F5', global: true }]));
+  });
+});
+
+describe('isBindingLive', () => {
+  const on: FeatureGates = { chatEnabled: true, soundboardEnabled: true, soundboardCustomEnabled: true };
+  const soundboardActions = ['soundboardPanelKey', 'soundboardStopKey', 'soundboardMuteKey'];
+
+  it('kills the chat panel and TTS toggle with chat off, never the stop or an unrelated key', () => {
+    const gates = { ...on, chatEnabled: false };
+    expect(isBindingLive('chatPanelKey', gates)).toBe(false);
+    expect(isBindingLive('ttsToggleKey', gates)).toBe(false);
+    expect(isBindingLive('ttsStopKey', gates)).toBe(true);
+    expect(isBindingLive('muteKey', gates)).toBe(true);
+  });
+
+  it('kills the soundboard actions, positions and groups with the soundboard off', () => {
+    const gates = { ...on, soundboardEnabled: false };
+    for (const id of soundboardActions) expect(isBindingLive(id, gates)).toBe(false);
+    expect(isBindingLive('position:0', gates)).toBe(false);
+    expect(isBindingLive('group:g1', gates)).toBe(false);
+    expect(isBindingLive('chatPanelKey', gates)).toBe(true);
+  });
+
+  it('kills positions and groups, not the soundboard actions, with custom sounds off', () => {
+    const gates = { ...on, soundboardCustomEnabled: false };
+    expect(isBindingLive('position:0', gates)).toBe(false);
+    expect(isBindingLive('group:g1', gates)).toBe(false);
+    for (const id of soundboardActions) expect(isBindingLive(id, gates)).toBe(true);
+  });
+
+  it('never counts an unknown id as live', () => {
+    expect(isBindingLive('nonsense', on)).toBe(false);
+    expect(isBindingLive('position:x', on)).toBe(false);
   });
 });

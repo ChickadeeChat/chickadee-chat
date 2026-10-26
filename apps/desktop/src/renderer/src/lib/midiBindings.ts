@@ -1,5 +1,5 @@
 import { KEYBIND_SETTING_KEYS, groupId, positionId } from './keybindConflicts';
-import { gatedBindingIds, type FeatureGates } from './keyBindings';
+import { isBindingLive, type FeatureGates } from './keyBindings';
 import { normalizeMidiNote } from './soundboardPositions';
 
 /**
@@ -14,7 +14,7 @@ import { normalizeMidiNote } from './soundboardPositions';
  * binding rather than firing several.
  */
 
-export interface NoteBindingSources {
+export interface NoteBindingSources extends FeatureGates {
   keybindNotes: Record<string, number | null>;
   positionNotes: readonly (number | null)[];
   groupNotes: Record<string, number | null>;
@@ -27,10 +27,12 @@ export function resolveNoteBindings({
   positionNotes,
   groupNotes,
   groups,
+  ...gates
 }: NoteBindingSources): Map<number, string> {
   const out = new Map<number, string>();
   const claim = (note: number | null | undefined, id: string): void => {
-    if (note === null || note === undefined) return;
+    // A switched-off binding must not take a note from a live one sharing it.
+    if (note === null || note === undefined || !isBindingLive(id, gates)) return;
     if (!out.has(note)) out.set(note, id);
   };
 
@@ -51,18 +53,5 @@ export function normalizeKeybindMidiNotes(raw: unknown): Record<string, number |
   for (const key of KEYBIND_SETTING_KEYS) {
     if (key in source) out[key] = normalizeMidiNote(source[key]);
   }
-  return out;
-}
-
-/**
- * Blank the notes whose feature is switched off, from the one table the key path
- * reads too: both input paths must agree about what is bound.
- */
-export function gateKeybindNotes(
-  notes: Record<string, number | null>,
-  gates: FeatureGates,
-): Record<string, number | null> {
-  const out = { ...notes };
-  for (const id of gatedBindingIds(gates)) out[id] = null;
   return out;
 }

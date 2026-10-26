@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { parseBindingId } from '../lib/keybindConflicts';
 import { parseMidiMessage } from '../lib/midi';
-import { gateKeybindNotes, normalizeKeybindMidiNotes, resolveNoteBindings } from '../lib/midiBindings';
+import { normalizeKeybindMidiNotes, resolveNoteBindings } from '../lib/midiBindings';
 import { armMidiLearn, readMidiLearn, setMidiStatus } from '../lib/midiLearn';
 import { readSetting, writeSetting } from '../lib/settings';
 import { setGroupNote, setNoteAt, useSoundboardBindings } from './useSoundboardBindings';
@@ -47,20 +47,18 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
   const { midiNotes, groupMidiNotes } = useSoundboardBindings();
   const { groups } = useSoundboardLibrary();
 
-  // Notes are gated exactly as useKeybinds blanks the accelerators, so a
-  // switched-off feature can't be driven from a pad either. The soundboard's
-  // notes must DROP OUT of the map rather than merely no-op, or an inert
-  // position would still shadow an action bound to the same note.
-  const soundboardActive = soundboardEnabled && soundboardCustomEnabled;
   const bindings = useMemo(
     () =>
       resolveNoteBindings({
-        keybindNotes: gateKeybindNotes(normalizeKeybindMidiNotes(rawKeybindNotes), { chatEnabled, soundboardEnabled }),
-        positionNotes: soundboardActive ? midiNotes : [],
-        groupNotes: soundboardActive ? groupMidiNotes : {},
+        keybindNotes: normalizeKeybindMidiNotes(rawKeybindNotes),
+        positionNotes: midiNotes,
+        groupNotes: groupMidiNotes,
         groups,
+        chatEnabled,
+        soundboardEnabled,
+        soundboardCustomEnabled,
       }),
-    [rawKeybindNotes, chatEnabled, soundboardEnabled, soundboardActive, midiNotes, groupMidiNotes, groups],
+    [rawKeybindNotes, chatEnabled, soundboardEnabled, soundboardCustomEnabled, midiNotes, groupMidiNotes, groups],
   );
 
   // Armed on a group that has since been deleted, the learn would swallow the

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import { positionId } from '../lib/keybindConflicts';
+import { writeSetting, writeSettings } from '../lib/settings';
 import { useKeybindConflicts } from './useKeybindConflicts';
 import { useMidiConflicts } from './useMidiConflicts';
 
@@ -43,5 +45,44 @@ describe('binding conflicts read the groups from the library', () => {
 
     expect(result.current('chatPanelKey')).toBe('Also on this note: Group "Party", which never fires');
     expect(result.current('muteKey')).toBeUndefined();
+  });
+});
+
+/** The warnings name only what the dispatch binds, so a switched-off binding collides with nothing. */
+describe('a binding its feature switches off is in no warning', () => {
+  it('drops a chat key while chat is off, and names it again once chat is back', async () => {
+    writeSettings({ chatEnabled: false, chatPanelKey: 'F5', muteKey: 'F5', soundboardGroupHotkeys: {} });
+    const { result } = renderHook(() => useKeybindConflicts());
+    await act(async () => {});
+
+    expect(result.current('muteKey')).toBeUndefined();
+    expect(result.current('chatPanelKey')).toBeUndefined();
+
+    act(() => writeSetting('chatEnabled', true));
+    expect(result.current('muteKey')).toBe('Also bound to Chat panel');
+  });
+
+  it('never calls a live note dead for sharing it with a switched-off action', async () => {
+    writeSettings({ chatEnabled: false, keybindMidiNotes: { chatPanelKey: 40, leaveRoomKey: 40 }, soundboardGroupMidiNotes: {} });
+    const { result } = renderHook(() => useMidiConflicts());
+    await act(async () => {});
+
+    expect(result.current('leaveRoomKey')).toBeUndefined();
+    expect(result.current('chatPanelKey')).toBeUndefined();
+  });
+
+  it('drops every position while custom sounds are off', async () => {
+    writeSettings({
+      chatEnabled: true,
+      soundboardCustomEnabled: false,
+      muteKey: 'F6',
+      soundboardHotkeys: ['F6'],
+      soundboardGroupHotkeys: {},
+    });
+    const { result } = renderHook(() => useKeybindConflicts());
+    await act(async () => {});
+
+    expect(result.current('muteKey')).toBeUndefined();
+    expect(result.current(positionId(0))).toBeUndefined();
   });
 });
