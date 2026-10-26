@@ -39,7 +39,10 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 
 ### Chat
 
-- **Space chat and room chat** side by side. New joiners get a short catch-up of recent Space chat.
+- **Space chat and room chat** side by side. New joiners get a short catch-up of recent messages.
+- **End-to-end encrypted**: chat and whispers are sealed with a key carried in the invite code, so the signaling server relays only ciphertext.
+- **Whispers**: private messages to one or a few people anywhere in the Space.
+- **Edit and delete** your own messages for everyone, slash commands (`/me`, `/status`, `/away`, `/sb`, `/react` and more) and `/roll` dice rolled by the server.
 - **Images** sent P2P (paste, drop or attach; only metadata goes through the server), **replies**, **@-mentions** with autocomplete and an OS notification, **Ctrl+F search**, linkified URLs, and history that survives room switches and restarts.
 - **Text-to-speech read-aloud** with synced per-user voice preferences.
 - **Reactions**: floating emoji sent from the control bar, drawn over the sender's tile.
@@ -58,12 +61,12 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 
 ### Keybinds & MIDI
 
-- **Global hotkeys** for push-to-talk, mute, deafen, camera, screen share, leave room and compact mode, plus panel and text-to-speech keys, with conflict warnings.
+- **Global hotkeys** for push-to-talk, mute, deafen, camera, screen share, leave room, compact mode and Do Not Disturb, plus panel, soundboard stop and mute, and text-to-speech keys, with conflict warnings.
 - **MIDI controllers** can learn any binding, so a foot pedal works as push-to-talk.
 
 ### Identity & shell
 
-- **Avatars** (in-app crop tool, synced Space-wide), **accent colors**, Online / Away / Do Not Disturb with auto-away, and a **custom status** (emoji, text and an expiry).
+- **Avatars** (in-app crop tool, synced Space-wide), **accent colors**, Online / Away / Do Not Disturb / Invisible with auto-away, and a **custom status** (emoji, text and an expiry).
 - **Do Not Disturb** silences other people's sounds, notifications and read-aloud, while your own button cues stay audible.
 - **The "Blaze" UI**: light and dark themes, a personal or Space-wide UI accent, UI scale and reduced motion.
 - **Flexible layout**: a 64px mini sidebar, a compact sidebar-only dock, chat and soundboard panels that resize and dock left or right, custom SVG room icons, and the system tray.
@@ -81,7 +84,7 @@ npm run dev     # signaling server (ws://localhost:8080) + desktop app together
 
 To run a second dev instance against the same server (for a two-person test on one PC), start it with `CHICKADEE_INSTANCE=1`, which gives it its own settings folder (`%TEMP%/chickadee-dev-1`).
 
-> **npm 11 note:** dependency install scripts are allow-listed in `package.json` (`allowScripts`), so `npm install` automatically downloads Electron's binary and sets up `uiohook-napi` and `ffmpeg-static`. If you bump one of them and the app won't launch, re-approve it with `npm approve-scripts <pkg> --allow-scripts-pin`.
+> **npm 11 note:** dependency install scripts are allow-listed in `package.json` (`allowScripts`), so `npm install` automatically sets up `uiohook-napi` and `ffmpeg-static` (Electron downloads its binary on first launch). If you bump one of them, re-approve it with `npm install-scripts approve <pkg>`.
 
 ## Build for Windows
 
@@ -109,7 +112,7 @@ The **installer build** auto-updates in place via [electron-updater](https://www
 
 1. Draft the patch notes. `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**: it is what users see in the update prompt.
 2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a dated section for that version, so a release can't ship with a blank update prompt.
-   - **Merging to `main` redeploys the signaling server on Render.** Server changes must be live before you tag a client that depends on them. If no server code changed since the last deploy, put `[skip render]` in the release commit's body to skip a pointless restart (never `[skip ci]`).
+   - **Merging to `main` redeploys the signaling server on Northflank and Render.** Server changes must be live before you tag a client that depends on them. If no server code changed since the last deploy, put `[skip render]` in the release commit's body to skip a pointless restart (never `[skip ci]`).
 3. Tag that commit `v<version>` (e.g. `v0.7.0`) and push the tag.
 4. `.github/workflows/release.yml` typechecks, runs the tests, builds the Windows installer and runs `scripts/publish-r2.mjs`. That script uploads the installer, its `.blockmap` (which makes a delta update possible) and, last, `latest.yml` (the file electron-updater reads to detect a newer version). It then re-fetches the feed anonymously to prove installed clients can see the release.
 
@@ -163,7 +166,7 @@ The signaling server only brokers the WebRTC handshake and presence; it never se
 - `CHICKADEE_ALLOWED_ORIGINS`: a comma-separated `Origin` allowlist (the desktop client sends none, so an empty value allows all).
 - `PORT`: the listen port (default 8080).
 
-The server also caps inbound frame size, total connections, connections per IP and members per Space. It rate-limits each connection and validates and clamps every client-supplied field (names, avatars, room lists, file-offer metadata and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** end-to-end encryption or authentication, so treat a public signaling deployment accordingly.
+The server also caps inbound frame size, total connections, connections per IP and members per Space. It rate-limits each connection and validates and clamps every client-supplied field (names, avatars, room lists, file-offer metadata and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** authentication. Chat lines and whispers are end-to-end encrypted under the Space key in the invite code, so the server never reads them; everything else it relays (names, avatars, statuses, room lists, file-offer names and sizes, reactions, dice rolls) it can read, so treat a public signaling deployment accordingly.
 
 ### Play over the internet
 

@@ -14,8 +14,8 @@ const ABSENT = new Set([
   'createPrinter', 'createSourceFile', 'removeComments', 'transpileModule',
   'SubagentStop', 'SendMessage', 'baseRef',
   'authorAssociation', 'FIRST_TIME_CONTRIBUTOR',
-  'MediaCapabilities', 'encodingInfo', 'restrictOwnAudio',
-  'oldKey', 'newKey',
+  'MediaCapabilities', 'encodingInfo', 'restrictOwnAudio', 'rmdirSync',
+  'oldKey', 'newKey', 'link',
   'docs/adr/', 'userData/chat-history.json', 'index.mjs',
 ]);
 
@@ -57,7 +57,7 @@ for (const doc of docs) {
     }
     for (const [, target] of line.matchAll(/\]\(([^)\s]+)\)/g)) {
       const file = target.split('#')[0];
-      if (file && !/^[a-z]+:/i.test(file) && !existsSync(join(dirname(doc), file))) links.push(`${where}  ${target}`);
+      if (file && !ABSENT.has(file) && !/^[a-z]+:/i.test(file) && !existsSync(join(dirname(doc), file))) links.push(`${where}  ${target}`);
     }
   });
 }

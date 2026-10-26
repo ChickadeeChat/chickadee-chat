@@ -71,8 +71,8 @@ keeps no copy and delivers only to those online.
 
 One connected participant as the room sees them: session id, stable `userId`,
 and the presence fields everyone mirrors (name, muted, speaking, camera,
-screen, deafened, status, avatar, accent, voice preference, soundboard
-manifest, video subscriptions).
+screen, deafened, status and custom status, avatar, accent, voice preference,
+soundboard manifest, shared-folder flag, whisper key, video subscriptions).
 
 `userId` is stable across reconnects and is what every authority decision keys
 on; the session `id` is reminted on every socket. Diff membership on `userId`,
@@ -112,10 +112,11 @@ How far a peer mirror travels:
 - **`space-full`**: the room, plus the whole `SpacePresence` record to every
   space member. Correct when the whole Peer genuinely changed: avatar, accent.
 - **`space-delta`**: the room, plus only the changed fields space-wide. Used by
-  status and the soundboard manifest, both of which change often and touch one
-  field: status flips on an idle timer with no user action, and a manifest is
-  re-sent on every library edit, so a full fan-out would re-send that member's
-  avatar across the Space for either. A delta row carries its own message
+  every Space-wide mirror but name, avatar and accent (status, the soundboard
+  manifest, the shared-folder flag, the whisper key), because each changes
+  often or on its own and touches few fields: status flips on an idle timer
+  with no user action, and a manifest is re-sent on every library edit, so a
+  full fan-out would re-send that member's avatar across the Space each time. A delta row carries its own message
   builder in `PEER_MIRRORS`, so the scope and the wire shape cannot drift apart.
 
 ## Local Peer
@@ -269,13 +270,13 @@ Every cue belongs to exactly one **slot**: the row in Settings that can replace
 it with a custom sound file, and a slot maps to exactly one on/off setting.
 
 `playCue(cue)` is the whole interface: it resolves the master toggle, the cue's
-slot toggle and the volume itself, so a caller names a cue and nothing else. It
+slot toggle, Do Not Disturb and the volume itself, so a caller names a cue and nothing else. It
 reports whether the cue was actually heard, which callers that space cues apart
 in time need.
 
 Distinct from `playSfx(cue, volume)`, the unconditional primitive beneath it.
-That exists for auditioning a sound while its group is switched off, and has
-no other legitimate caller.
+That exists for auditioning a sound while its group is switched off and for the
+speaker test, and has no other legitimate caller.
 
 Deciding WHICH cue an edge implies is separate again, and pure
 (`lib/sfxTriggers.ts`). Those decisions never see the toggles.

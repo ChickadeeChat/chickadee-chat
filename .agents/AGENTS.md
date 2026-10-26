@@ -40,7 +40,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 - `packages/process-loopback/`: first-party native N-API module, WASAPI per-process loopback for window-share audio. Its prebuilt `.node` and `dist/` are committed.
 - `apps/signaling/` (`@chickadee/signaling`): the Bun + ws server; in-memory, single process. `src/server.ts` exports `startSignalingServer()`; `src/embed.ts` is the subpath the desktop app imports to host one locally. Pure decisions live in `logic.ts`.
 - `apps/desktop/` (`@chickadee/desktop`): Electron + React. `src/main/` (CommonJS), `src/preload/`, `src/ipc/` (the typed invoke-channel table), `src/renderer/src/` (ESM).
-- `scripts/`: the smoke test, the WebRTC probe, R2 publishing, release-notes extraction, icon generation, `free-port.mjs`.
+- `scripts/`: the smoke test, the WebRTC probe, the style snapshot, R2 publishing, release-notes extraction, icon generation, `free-port.mjs`.
 
 ## Architecture
 

@@ -1385,8 +1385,8 @@ body.room-dragging * {
   }
 }
 
-/* Three near the panel's 1120px cap (a group is ~860px there), where a column
-   still leaves a name the room two columns leave at the default window. */
+/* Three in a wide window, where a column still leaves a name the room two
+   columns leave at the default window. */
 @container sound-group (min-width: 820px) {
   .soundboard-manager__clips {
     columns: 3;
