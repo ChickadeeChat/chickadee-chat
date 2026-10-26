@@ -262,6 +262,8 @@ export interface PersistedSettings {
   startMinimized: boolean;
   closeBehavior: 'quit' | 'tray';
   alwaysOnTop: boolean;
+  /** Read by main before `ready`, so a change applies at the next launch. */
+  hardwareAcceleration: boolean;
   /** Off also clears `windowBounds`/`windowMaximized`, so re-enabling starts from the current window, not a stale rect. */
   rememberWindowBounds: boolean;
   /**
@@ -570,6 +572,7 @@ export function defaultSettings(): PersistedSettings {
     startMinimized: false,
     closeBehavior: 'quit',
     alwaysOnTop: false,
+    hardwareAcceleration: true,
     rememberWindowBounds: true,
     windowBounds: null,
     windowMaximized: false,
@@ -767,6 +770,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   startMinimized: 'reset',
   closeBehavior: 'reset',
   alwaysOnTop: 'reset',
+  hardwareAcceleration: 'reset',
   rememberWindowBounds: 'reset',
   theme: 'reset',
   motionPreference: 'reset',
@@ -964,6 +968,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   startMinimized: 'export',
   closeBehavior: 'export',
   alwaysOnTop: 'export',
+  // A GPU driver problem belongs to one machine.
+  hardwareAcceleration: 'skip',
   rememberWindowBounds: 'export',
   theme: 'export',
   motionPreference: 'export',

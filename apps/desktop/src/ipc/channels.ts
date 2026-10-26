@@ -112,6 +112,7 @@ export interface InvokeChannels {
   'chickadee:write-clipboard': (text: string) => Promise<void>;
   /** Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard. */
   'chickadee:edit': (action: 'cut' | 'copy' | 'paste') => Promise<void>;
+  'chickadee:relaunch': () => Promise<void>;
 
   'chickadee:get-screen-sources': () => Promise<ScreenSource[]>;
   'chickadee:set-share-source': (

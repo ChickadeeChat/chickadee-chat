@@ -78,6 +78,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
 
+// Loaded before ready because the switch below must precede app.whenReady().
+loadSettings();
+if (!getSettings().hardwareAcceleration) app.disableHardwareAcceleration();
+
 // Deny-by-default: anything not listed is refused, so a new renderer API that
 // needs permission fails SILENTLY until it is added here. 'notifications' backs
 // the transfer toasts. Web MIDI asks for 'midiSysex' even at { sysex: false },
@@ -246,8 +250,6 @@ app.on('render-process-gone', (_e, _wc, details) => {
 app.on('second-instance', revealMainWindow);
 
 app.whenReady().then(() => {
-  loadSettings();
-
   // Required on Windows for toast notifications + taskbar overlay badges in
   // packaged builds; Electron does not set it automatically. Must match the
   // electron-builder appId.
@@ -281,6 +283,10 @@ app.whenReady().then(() => {
   });
   handleInvoke('chickadee:edit', (e, action: 'cut' | 'copy' | 'paste') => {
     if (action === 'cut' || action === 'copy' || action === 'paste') e.sender[action]();
+  });
+  handleInvoke('chickadee:relaunch', () => {
+    app.relaunch();
+    app.quit();
   });
   handleInvoke('chickadee:set-badge', (_e, count: number, dataUrl: string | null) => {
     if (process.platform === 'darwin') {

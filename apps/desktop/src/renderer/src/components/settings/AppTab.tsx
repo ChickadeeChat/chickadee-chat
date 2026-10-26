@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
-import { writeSettings } from '../../lib/settings';
+import { readSetting, writeSettings } from '../../lib/settings';
 import { exportSettings, importSettings } from '../../lib/settingsBackup';
 import { resetLayout } from '../../lib/panelLayout';
 import { resetVolumes } from '../../lib/peerVolumes';
@@ -13,7 +13,11 @@ import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { ToggleRow } from './ToggleRow';
 import { SegmentedRow } from './SegmentedRow';
+import { Toggle } from './Toggle';
 import { ROWS } from './settingsRows';
+
+// What main applied at this launch: it reads the same file before the renderer exists.
+const LAUNCH_HW_ACCEL = readSetting('hardwareAcceleration');
 
 function resetAppSettings(): void {
   // Derived from SETTING_RESET_POLICY rather than listed by hand: the list
@@ -40,6 +44,7 @@ export function AppTab(): React.JSX.Element {
   };
   // A LIST would render raw userIds: unlike the trusted senders, these maps
   // snapshot no display name, so the honest control is a count plus one reset.
+  const [hardwareAcceleration, setHardwareAcceleration] = useSetting('hardwareAcceleration');
   const [peerVolumes] = useSetting('peerVolumes');
   const [peerScreenVolumes] = useSetting('peerScreenVolumes');
   const savedVolumeCount = new Set([...Object.keys(peerVolumes), ...Object.keys(peerScreenVolumes)]).size;
@@ -73,6 +78,17 @@ export function AppTab(): React.JSX.Element {
         <ToggleRow
           row={ROWS.alwaysOnTop}
         />
+
+        <SettingsRow row={ROWS.hardwareAcceleration}>
+          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+            {hardwareAcceleration !== LAUNCH_HW_ACCEL && (
+              <button className="seg-btn" onClick={() => void window.chickadee?.relaunch?.()}>
+                Restart now
+              </button>
+            )}
+            <Toggle on={hardwareAcceleration} onClick={() => setHardwareAcceleration(!hardwareAcceleration)} />
+          </div>
+        </SettingsRow>
 
         <ToggleRow
           row={ROWS.rememberWindowBounds}
