@@ -1,9 +1,10 @@
+import { useSyncExternalStore } from 'react';
 import { ArrowDown, ArrowUp, FolderOpen, RotateCw, X } from 'lucide-react';
 import { formatBytes, formatRate, isTerminalStatus } from '../webrtc/fileTransferPolicy';
-import type { TransferCard } from '../hooks/useFileTransfers';
+import type { TransferCard, TransferList } from '../hooks/useTransferCards';
 
 interface TransferTrayProps {
-  transfers: TransferCard[];
+  cards: TransferList;
   onCancel: (id: string) => void;
   onDismiss: (id: string) => void;
   onShowInFolder: (id: string) => void;
@@ -57,12 +58,13 @@ function footText(t: TransferCard, terminal: boolean, label: string | null): str
  * Renders nothing while no transfers exist.
  */
 export function TransferTray({
-  transfers,
+  cards,
   onCancel,
   onDismiss,
   onShowInFolder,
   onRetry,
 }: TransferTrayProps): React.JSX.Element | null {
+  const transfers = useSyncExternalStore(cards.subscribe, cards.read);
   if (transfers.length === 0) return null;
   return (
     <div className="transfer-tray scroll-host">

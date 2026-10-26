@@ -498,7 +498,7 @@ export function App(): React.JSX.Element {
   const toasts = <Toasts onReconnect={signaling.reconnect} />;
   const transferTray = (
     <TransferTray
-      transfers={fileTransfers.transfers}
+      cards={fileTransfers.cards}
       onCancel={fileTransfers.cancel}
       onDismiss={fileTransfers.dismiss}
       onShowInFolder={fileTransfers.showInFolder}

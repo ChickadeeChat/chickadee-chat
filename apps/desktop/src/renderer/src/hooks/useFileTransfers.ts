@@ -16,7 +16,7 @@ import {
   SERVE_CONCURRENCY,
 } from '../lib/sharedFolderPolicy';
 import type { SetMirror } from '../lib/localPeer';
-import { useTransferCards, type TransferCard } from './useTransferCards';
+import { useTransferCards, type TransferList } from './useTransferCards';
 import { useFileSend, type FileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
 import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch';
@@ -54,7 +54,7 @@ export interface FileTransfersArgs {
 }
 
 export interface FileTransfers {
-  transfers: TransferCard[];
+  cards: TransferList;
   /** Head of the incoming-offer queue (one prompt at a time), or null. */
   incomingOffer: IncomingOffer | null;
   /** Send file(s) to a space member; more than one file becomes a batch. */
@@ -96,7 +96,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   windowFocusedRef.current = args.windowFocused;
 
   const cards = useTransferCards({ onSettled });
-  const { transfers, has, dismiss, settle, clearTimers } = cards;
+  const { has, dismiss, settle, clearTimers } = cards;
 
   // Each pull carries both directions. Its requests are answered by the half
   // that serves, which needs the pull itself, so it is bound once that half exists.
@@ -258,7 +258,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   );
 
   return {
-    transfers,
+    cards,
     incomingOffer,
     sendFilesTo,
     sendFileTo,

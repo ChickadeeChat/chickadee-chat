@@ -213,7 +213,7 @@ describe('shared folder host: limits', () => {
     deliver('peer-5', { type: 'shared-folder-fetch-cancel', requestId: 'r0', reason: 'cancelled' });
     await flush();
     expect(pc.remoteDescription).toBeNull();
-    expect(hook.result.current.transfers[0].status).not.toBe('cancelled');
+    expect(hook.result.current.cards.read()[0].status).not.toBe('cancelled');
 
     deliver('peer-0', { type: 'shared-folder-fetch-signal', requestId: 'r0', sdp: { type: 'answer', sdp: 'real' } });
     await flush();
@@ -236,7 +236,7 @@ describe('shared folder host: revocation', () => {
     expect(FakePeerConnection.instances[1].closed).toBe(false);
     // The withdrawn queue entry must not take the freed slot.
     expect(FakePeerConnection.instances).toHaveLength(2);
-    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('cancelled');
+    expect(hook.result.current.cards.read().find((t) => t.id === 'r0')?.status).toBe('cancelled');
   });
 
   it("ends everything when the owner switches the Space's shared folders off", () => {
@@ -425,7 +425,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: busy.requestId, reason: 'busy' });
     deliver('peer-2', { type: 'shared-folder-fetch-cancel', requestId: denied.requestId, reason: 'denied' });
     deliver('peer-3', { type: 'shared-folder-fetch-cancel', requestId: unavailable.requestId, reason: 'unavailable' });
-    const card = (peerName: string) => hook.result.current.transfers.find((t) => t.peerName === peerName);
+    const card = (peerName: string) => hook.result.current.cards.read().find((t) => t.peerName === peerName);
     expect(card('P1')).toMatchObject({ status: 'error', error: "P1's folder is busy", canRetry: true });
     expect(card('P2')).toMatchObject({ status: 'error', error: 'No longer shared with you' });
     expect(card('P2')?.canRetry).toBeUndefined();
@@ -435,9 +435,9 @@ describe('shared folder: what the pull lifecycle must keep', () => {
   it("settles the host's upload card cancelled when its requester cancels", () => {
     const { hook, deliver } = mount();
     deliver('peer-0', download('r0'));
-    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('connecting');
+    expect(hook.result.current.cards.read().find((t) => t.id === 'r0')?.status).toBe('connecting');
     deliver('peer-0', { type: 'shared-folder-fetch-cancel', requestId: 'r0', reason: 'cancelled' });
-    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('cancelled');
+    expect(hook.result.current.cards.read().find((t) => t.id === 'r0')?.status).toBe('cancelled');
   });
 
   it('ends the upload, not just its card, when the card is settled from anywhere', async () => {
@@ -445,7 +445,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     deliver('peer-0', download('r0'));
     await flush();
     act(() => hook.result.current.cancel('r0'));
-    expect(hook.result.current.transfers.find((t) => t.id === 'r0')).toBeUndefined();
+    expect(hook.result.current.cards.read().find((t) => t.id === 'r0')).toBeUndefined();
     expect(FakePeerConnection.instances[0].closed).toBe(true);
   });
 
@@ -471,13 +471,13 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     await flush();
     const busy = sent.filter((m) => m.type === 'shared-folder-fetch-cancel' && m.requestId === 'r1' && m.reason === 'busy');
     expect(busy).toHaveLength(1);
-    expect(hook.result.current.transfers.filter((t) => t.id === 'r1')).toHaveLength(1);
+    expect(hook.result.current.cards.read().filter((t) => t.id === 'r1')).toHaveLength(1);
     expect(FakePeerConnection.instances).toHaveLength(1);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(8_000);
     });
-    expect(hook.result.current.transfers).toEqual([]);
+    expect(hook.result.current.cards.read()).toEqual([]);
   });
 
   it("never lets a push's cancel end a shared-folder card", async () => {
@@ -485,7 +485,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     deliver('peer-0', download('r0'));
     await flush();
     deliver('peer-0', { type: 'file-cancel', transferId: 'r0' });
-    expect(hook.result.current.transfers.find((t) => t.id === 'r0')?.status).toBe('connecting');
+    expect(hook.result.current.cards.read().find((t) => t.id === 'r0')?.status).toBe('connecting');
     expect(FakePeerConnection.instances[0].closed).toBe(false);
   });
 
@@ -511,7 +511,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     dc2.deliver(new ArrayBuffer(1));
     dc2.deliverControl({ t: 'done' });
     await flush();
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', skipped: 1 });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'done', skipped: 1 });
   });
 
   it('retries only what did not arrive, into the same folder', async () => {
@@ -524,7 +524,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     dc.deliverControl({ t: 'done' });
     await flush();
     deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: first.requestId, reason: 'unavailable' });
-    const job = hook.result.current.transfers[0];
+    const job = hook.result.current.cards.read()[0];
     expect(job).toMatchObject({ status: 'error', canRetry: true });
 
     act(() => hook.result.current.retry(job.id));
@@ -542,7 +542,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     const { hook, sent } = mount();
     act(() => hook.result.current.download('user-1', 'P1', [file('a.txt', 3)], 'a.txt'));
     await flush();
-    const job = hook.result.current.transfers[0];
+    const job = hook.result.current.cards.read()[0];
     expect(job).toMatchObject({ status: 'error', error: 'Not enough disk space (3 B needed)' });
     expect(job.canRetry).toBeUndefined();
     expect(ft().abortSave).toHaveBeenCalledWith(job.id);
@@ -559,7 +559,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     );
     const { hook, sent } = mount();
     act(() => hook.result.current.download('user-1', 'P1', [file('a.txt', 3)], 'a.txt'));
-    const id = hook.result.current.transfers[0].id;
+    const id = hook.result.current.cards.read()[0].id;
     act(() => hook.result.current.cancel(id));
     grant('D:/in/a.txt');
     await flush();
@@ -574,13 +574,13 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     const [first] = downloads(sent);
     deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: first.requestId, reason: 'busy' });
     await flush();
-    const job = hook.result.current.transfers[0];
+    const job = hook.result.current.cards.read()[0];
     expect(job).toMatchObject({ status: 'error', canRetry: true });
 
     act(() => hook.result.current.retry(job.id));
     await flush();
     expect(downloads(sent)).toHaveLength(2);
-    expect(hook.result.current.transfers[0].status).toBe('connecting');
+    expect(hook.result.current.cards.read()[0].status).toBe('connecting');
   });
 
   it('gives up on a host that stops sending mid-file, retryably, after 45 s without progress', async () => {
@@ -596,10 +596,10 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     dc.deliver(new ArrayBuffer(4));
     await flush();
     await advance(44_000);
-    expect(hook.result.current.transfers[0].status).toBe('transferring');
+    expect(hook.result.current.cards.read()[0].status).toBe('transferring');
 
     await advance(2_000);
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'P1 did not respond', canRetry: true });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'error', error: 'P1 did not respond', canRetry: true });
     expect(sent).toContainEqual({ type: 'shared-folder-fetch-cancel', to: 'peer-1', requestId: first.requestId, reason: 'cancelled' });
   });
 
@@ -638,10 +638,10 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     await flush();
     const [first] = downloads(sent);
     const dc = await connect(deliver, 'peer-1', first.requestId);
-    act(() => hook.result.current.cancel(hook.result.current.transfers[0].id));
+    act(() => hook.result.current.cancel(hook.result.current.cards.read()[0].id));
     expect(dc.controls()).toContainEqual({ t: 'cancel' });
     expect(sent).toContainEqual({ type: 'shared-folder-fetch-cancel', to: 'peer-1', requestId: first.requestId, reason: 'cancelled' });
-    expect(hook.result.current.transfers).toHaveLength(0);
+    expect(hook.result.current.cards.read()).toHaveLength(0);
   });
 
   it('keeps its catalog when the host says the folder has not changed', async () => {

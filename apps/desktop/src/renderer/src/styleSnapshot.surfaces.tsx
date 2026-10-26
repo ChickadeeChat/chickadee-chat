@@ -394,13 +394,14 @@ describe('style snapshot surfaces', () => {
     // Floating cards
     const { TransferTray } = await import('./components/TransferTray');
     const card = (id: string, over: Partial<TransferCard>): TransferCard => ({ id, direction: 'send', peerName: 'Ada', fileName: 'clip.mp4', size: 48_000_000, bytesDone: 0, rateBps: 0, status: 'transferring', ...over });
-    await shot('transfer-tray', 420, 700, <TransferTray transfers={[
+    const trayCards = [
       card('t1', { bytesDone: 18_000_000, rateBps: 6_000_000 }),
       card('t2', { direction: 'receive', fileName: 'photos', fileCount: 5, fileIndex: 2, bytesDone: 9_000_000, rateBps: 2_000_000 }),
       card('t3', { direction: 'receive', status: 'done', canReveal: true, bytesDone: 48_000_000 }),
       card('t4', { status: 'error', error: 'Connection lost', canRetry: true }),
       card('t5', { status: 'awaiting-accept' }),
-    ]} onCancel={noop} onDismiss={noop} onShowInFolder={noop} onRetry={noop} />);
+    ];
+    await shot('transfer-tray', 420, 700, <TransferTray cards={{ subscribe: () => () => {}, read: () => trayCards }} onCancel={noop} onDismiss={noop} onShowInFolder={noop} onRetry={noop} />);
     const { UpdateCard } = await import('./components/UpdateCard');
     for (const status of ['available', 'downloading', 'downloaded'] as const) {
       await shot(`update-card-${status}`, 420, 300, <UpdateCard status={status} version="0.8.0" percent={42} error={null} releaseNotes={'## [0.8.0]\n\n- New soundboard bar\n- Faster joins'} onDownload={noop} onInstall={noop} onDismiss={noop} />);

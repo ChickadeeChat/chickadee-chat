@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { TransferTray } from '../components/TransferTray';
 import { useTransferCards, type TransferCard } from './useTransferCards';
 
 beforeEach(() => vi.useFakeTimers());
@@ -24,7 +26,7 @@ function mount() {
   const onSettled = vi.fn();
   const hook = renderHook(() => useTransferCards({ onSettled }));
   const store = () => hook.result.current;
-  const status = (id: string) => store().transfers.find((t) => t.id === id)?.status;
+  const status = (id: string) => store().read().find((t) => t.id === id)?.status;
   return { store, status, onSettled };
 }
 
@@ -38,7 +40,7 @@ describe('useTransferCards', () => {
     expect(store().has('a')).toBe(true);
     act(() => store().dismiss('a'));
     expect(store().has('a')).toBe(false);
-    expect(store().transfers).toEqual([]);
+    expect(store().read()).toEqual([]);
     expect(dismissed).toHaveBeenCalledTimes(1);
   });
 
@@ -57,7 +59,7 @@ describe('useTransferCards', () => {
       h.patch({ status: 'transferring' });
       h.progress(50);
     });
-    expect(store().transfers[0]).toMatchObject({ status: 'error', error: 'x', bytesDone: 100 });
+    expect(store().read()[0]).toMatchObject({ status: 'error', error: 'x', bytesDone: 100 });
   });
 
   it('settles once, clears its timer, and dismisses after the delay for its outcome', async () => {
@@ -84,7 +86,7 @@ describe('useTransferCards', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
     });
-    expect(store().transfers).toEqual([]);
+    expect(store().read()).toEqual([]);
   });
 
   it('keeps a retryable error until dismissed, and revives it with its timer cleared', async () => {
@@ -115,5 +117,25 @@ describe('useTransferCards', () => {
     const { store, onSettled } = mount();
     act(() => store().settle('ghost', 'cancelled'));
     expect(onSettled).not.toHaveBeenCalled();
+  });
+
+  it('renders its owner once, however many progress patches land, while the tray sees every one', () => {
+    let renders = 0;
+    const hook = renderHook(() => {
+      renders++;
+      return useTransferCards({});
+    });
+    const noop = () => {};
+    const tray = render(
+      createElement(TransferTray, { cards: hook.result.current, onCancel: noop, onDismiss: noop, onShowInFolder: noop, onRetry: noop }),
+    );
+    let h!: ReturnType<ReturnType<typeof useTransferCards>['open']>;
+    act(() => {
+      h = hook.result.current.open(card('a'));
+    });
+    const before = renders;
+    for (const bytes of [10, 20, 30]) act(() => h.progress(bytes));
+    expect(renders).toBe(before);
+    expect(tray.container.textContent).toContain('30 B / 100 B');
   });
 });

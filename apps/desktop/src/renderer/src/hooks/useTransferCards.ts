@@ -1,4 +1,4 @@
-import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import {
   dismissDelayMs,
   isTerminalStatus,
@@ -58,7 +58,10 @@ export interface TransferCardHandle {
 }
 
 export interface TransferCardStore {
-  transfers: TransferCard[];
+  /** useSyncExternalStore pair: the tray subscribes, so a progress patch renders it and not the hook's owner. */
+  subscribe: (listener: () => void) => () => void;
+  /** Replaced on every change, so a stable snapshot between them. */
+  read: () => TransferCard[];
   /** Adds a card under an id no card in the tray holds (check `has` for an id someone else chose). */
   open: (card: TransferCard, hooks?: TransferHooks) => TransferCardHandle;
   has: (id: string) => boolean;
@@ -68,6 +71,8 @@ export interface TransferCardStore {
   /** Cancels every armed timer (unmount). */
   clearTimers: () => void;
 }
+
+export type TransferList = Pick<TransferCardStore, 'subscribe' | 'read'>;
 
 export interface TransferCardStoreArgs {
   onSettled?: (status: TransferStatus) => void;
@@ -82,18 +87,15 @@ export interface TransferCardStoreArgs {
 export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore {
   const onSettledRef = useRef(args.onSettled);
   onSettledRef.current = args.onSettled;
-  const [transfers, setTransfers] = useState<TransferCard[]>([]);
-  const [store] = useState(() => createTransferCards(setTransfers, onSettledRef));
-  return { ...store, transfers };
+  const [store] = useState(() => createTransferCards(onSettledRef));
+  return store;
 }
 
-function createTransferCards(
-  setTransfers: Dispatch<SetStateAction<TransferCard[]>>,
-  onSettledRef: RefObject<TransferCardStoreArgs['onSettled']>,
-): Omit<TransferCardStore, 'transfers'> {
-  // The live list: every change lands here before React renders it, so a second
-  // settle in the same tick sees the first.
+function createTransferCards(onSettledRef: RefObject<TransferCardStoreArgs['onSettled']>): TransferCardStore {
+  // The live list: every change lands here before a subscriber renders it, so a
+  // second settle in the same tick sees the first.
   let live: TransferCard[] = [];
+  const listeners = new Set<() => void>();
   // Kept until the card is dismissed, not just settled: `dismissed` fires then.
   const hooks = new Map<string, TransferHooks>();
   const rates = new Map<string, RateSample>();
@@ -101,7 +103,14 @@ function createTransferCards(
 
   const commit = (update: (list: TransferCard[]) => TransferCard[]): void => {
     live = update(live);
-    setTransfers(live);
+    for (const l of listeners) l();
+  };
+
+  const subscribe = (listener: () => void): (() => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   };
 
   const has = (id: string): boolean => live.some((t) => t.id === id);
@@ -172,5 +181,5 @@ function createTransferCards(
     timers.clear();
   };
 
-  return { open, has, settle, dismiss, clearTimers };
+  return { subscribe, read: () => live, open, has, settle, dismiss, clearTimers };
 }

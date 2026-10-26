@@ -183,14 +183,14 @@ describe('useFileTransfers: a batch rides one link', () => {
     dc.open();
     for (let i = 0; i < files.length; i += 1) {
       await flush();
-      expect(hook.result.current.transfers[0].fileIndex).toBe(i);
+      expect(hook.result.current.cards.read()[0].fileIndex).toBe(i);
       dc.deliverControl({ t: 'ack-done' });
     }
     await flush();
 
     expect(FakePeerConnection.instances).toHaveLength(1);
     expect(dc.controls().filter((c) => c.t === 'done')).toHaveLength(3);
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', bytesDone: 9 });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'done', bytesDone: 9 });
     expect(wire.signals(sent, id)).toContainEqual(expect.objectContaining({ sdp: { type: 'offer', sdp: 'fake-offer' } }));
   });
 
@@ -222,7 +222,7 @@ describe('useFileTransfers: a batch rides one link', () => {
       ['batch-1', 'batch-1:2', 'c.txt', undefined],
     ]);
     expect(dc.controls().filter((c) => c.t === 'ack-done')).toHaveLength(3);
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', canReveal: true });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'done', canReveal: true });
     expect(bridge.releaseBatch).toHaveBeenCalledWith('batch-1');
   });
 
@@ -279,7 +279,7 @@ describe('useFileTransfers: receiving a push', () => {
     expect(FakePeerConnection.instances).toHaveLength(1);
     expect(bridge.endSave).toHaveBeenCalledWith('t1');
     expect(dc.controls()).toContainEqual({ t: 'ack-done' });
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'done', canReveal: true });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'done', canReveal: true });
   });
 
   it('reports the accepted offer only once its receive starts, never for a cancelled Save As', async () => {
@@ -316,7 +316,7 @@ describe('useFileTransfers: receiving a push', () => {
     expect(hook.result.current.incomingOffer).toBeNull();
     expect(wire.declined(sent, 't3')).toBe(true);
 
-    expect(hook.result.current.transfers).toEqual([]);
+    expect(hook.result.current.cards.read()).toEqual([]);
     expect(FakePeerConnection.instances).toHaveLength(0);
   });
 
@@ -340,7 +340,7 @@ describe('useFileTransfers: receiving a push', () => {
     expect(bridge.abortSave).toHaveBeenCalledWith('t1');
     expect(wire.accepted(sent, 't1')).toBe(false);
     expect(hook.result.current.incomingOffer).toBeNull();
-    expect(hook.result.current.transfers).toEqual([]);
+    expect(hook.result.current.cards.read()).toEqual([]);
   });
 
   it('lets a trusted sender skip every dialog, and says so while unfocused', async () => {
@@ -371,7 +371,7 @@ describe('useFileTransfers: receiving a push', () => {
 
     expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
     expect(wire.declined(sent, 't1')).toBe(false);
-    expect(hook.result.current.transfers).toEqual([]);
+    expect(hook.result.current.cards.read()).toEqual([]);
   });
 
   it('declines a push the picked destination has no room for, on a card that says so', async () => {
@@ -381,7 +381,7 @@ describe('useFileTransfers: receiving a push', () => {
     act(() => hook.result.current.acceptIncoming());
     await flush();
 
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'Not enough disk space (3 B needed)' });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'error', error: 'Not enough disk space (3 B needed)' });
     expect(wire.declined(sent, 't1')).toBe(true);
     expect(wire.accepted(sent, 't1')).toBe(false);
     expect(bridge.abortSave).toHaveBeenCalledWith('t1');
@@ -417,7 +417,7 @@ describe('useFileTransfers: receiving a push', () => {
     dc.deliver(new Uint8Array(2).buffer);
     await flush();
 
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'Write failed' });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'error', error: 'Write failed' });
     expect(bridge.beginBatchFileSave.mock.calls.map((call) => call[1])).toEqual(['b1:0', 'b1:1']);
     expect(dc.controls()).toContainEqual({ t: 'error', reason: 'Write failed' });
   });
@@ -438,7 +438,7 @@ describe('useFileTransfers: receiving a push', () => {
     expect(wire.stopped(sent, 't1')).toBe(true);
     expect(bridge.abortSave).toHaveBeenCalledWith('t1');
     expect(lastPeerConnection().closed).toBe(true);
-    expect(hook.result.current.transfers).toHaveLength(0);
+    expect(hook.result.current.cards.read()).toHaveLength(0);
   });
 });
 
@@ -446,21 +446,21 @@ describe('useFileTransfers: sending a push', () => {
   it('gives up after 60 s without an answer, and tells the receiver', async () => {
     const { hook, sent } = mount();
     act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
-    const id = hook.result.current.transfers[0].id;
+    const id = hook.result.current.cards.read()[0].id;
     await advance(59_000);
-    expect(hook.result.current.transfers[0].status).toBe('awaiting-accept');
+    expect(hook.result.current.cards.read()[0].status).toBe('awaiting-accept');
 
     await advance(1_000);
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'No response' });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'error', error: 'No response' });
     expect(wire.withdrew(sent, id)).toBe(true);
   });
 
   it('settles declined when the receiver says no, and says nothing back', () => {
     const { hook, sent, deliver } = mount();
     act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
-    const id = hook.result.current.transfers[0].id;
+    const id = hook.result.current.cards.read()[0].id;
     deliver(wire.decline(id));
-    expect(hook.result.current.transfers[0].status).toBe('declined');
+    expect(hook.result.current.cards.read()[0].status).toBe('declined');
     expect(wire.withdrew(sent, id)).toBe(false);
     expect(FakePeerConnection.instances).toHaveLength(0);
   });
@@ -468,19 +468,19 @@ describe('useFileTransfers: sending a push', () => {
   it('stops the answer clock once the receiver pulls, however late', async () => {
     const { hook, deliver } = mount();
     act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
-    const id = hook.result.current.transfers[0].id;
+    const id = hook.result.current.cards.read()[0].id;
     await advance(50_000);
     deliver(wire.accept(id));
     await flush();
     act(() => lastPeerConnection().channels[0].open());
     await advance(10_000);
-    expect(hook.result.current.transfers[0].status).toBe('finishing');
+    expect(hook.result.current.cards.read()[0].status).toBe('finishing');
   });
 
   it('ignores an offer naming a card already in the tray', () => {
     const { hook, deliver } = mount();
     act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
-    const id = hook.result.current.transfers[0].id;
+    const id = hook.result.current.cards.read()[0].id;
     deliver({ type: 'file-offer', transferId: id, name: 'b.txt', size: 1 });
     expect(hook.result.current.incomingOffer).toBeNull();
   });
@@ -491,21 +491,21 @@ describe('useFileTransfers: sending a push', () => {
     act(() => dc.open());
     await flush();
     expect(dc.controls()).toContainEqual({ t: 'done' });
-    expect(mounted.hook.result.current.transfers[0].status).toBe('finishing');
+    expect(mounted.hook.result.current.cards.read()[0].status).toBe('finishing');
 
     act(() => dc.deliverControl({ t: 'ack-done' }));
     await flush();
-    expect(mounted.hook.result.current.transfers[0]).toMatchObject({ status: 'done', bytesDone: 3 });
+    expect(mounted.hook.result.current.cards.read()[0]).toMatchObject({ status: 'done', bytesDone: 3 });
   });
 
   it('cancels over signaling before an answer, and over its link once sending', async () => {
     const mounted = mount();
     const { hook, sent } = mounted;
     act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
-    const waiting = hook.result.current.transfers[0].id;
+    const waiting = hook.result.current.cards.read()[0].id;
     act(() => hook.result.current.cancel(waiting));
     expect(wire.withdrew(sent, waiting)).toBe(true);
-    expect(hook.result.current.transfers).toHaveLength(0);
+    expect(hook.result.current.cards.read()).toHaveLength(0);
 
     const { id, dc } = await acceptedSend(mounted, [file('b.txt')]);
     act(() => dc.open());
@@ -514,7 +514,7 @@ describe('useFileTransfers: sending a push', () => {
     expect(dc.controls()).toContainEqual({ t: 'cancel' });
     expect(wire.stopped(sent, id)).toBe(true);
     expect(lastPeerConnection().closed).toBe(true);
-    expect(hook.result.current.transfers.find((t) => t.id === id)).toBeUndefined();
+    expect(hook.result.current.cards.read().find((t) => t.id === id)).toBeUndefined();
   });
 
   it('settles once however many ends reach it before a render', async () => {
@@ -541,7 +541,7 @@ describe('useFileTransfers: sending a push', () => {
     const overSignaling = await acceptedSend(mounted, [file('b.txt')]);
     deliver(wire.stop(sent, overSignaling.id));
 
-    const status = (id: string) => hook.result.current.transfers.find((t) => t.id === id)?.status;
+    const status = (id: string) => hook.result.current.cards.read().find((t) => t.id === id)?.status;
     expect(status(overLink.id)).toBe('cancelled');
     expect(status(overSignaling.id)).toBe('cancelled');
   });
@@ -558,10 +558,10 @@ describe('useFileTransfers: a push answers only to its own peer', () => {
     dc.deliver(new Uint8Array(4).buffer);
     await flush();
     await advance(44_000);
-    expect(hook.result.current.transfers[0].status).toBe('transferring');
+    expect(hook.result.current.cards.read()[0].status).toBe('transferring');
 
     await advance(2_000);
-    expect(hook.result.current.transfers[0]).toMatchObject({ status: 'error', error: 'Alice did not respond' });
+    expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'error', error: 'Alice did not respond' });
     expect(bridge.abortSave).toHaveBeenCalledWith('t1');
     expect(wire.stopped(sent, 't1')).toBe(true);
   });
@@ -580,11 +580,11 @@ describe('useFileTransfers: a push answers only to its own peer', () => {
   it('serves an offer only to the one it was offered to', async () => {
     const { hook, deliver } = mount();
     act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
-    const id = hook.result.current.transfers[0].id;
+    const id = hook.result.current.cards.read()[0].id;
     deliver({ ...wire.accept(id), from: 'peer-x' });
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(0);
-    expect(hook.result.current.transfers[0].status).toBe('awaiting-accept');
+    expect(hook.result.current.cards.read()[0].status).toBe('awaiting-accept');
   });
 
   it("ends nothing on a cancel from anyone but the push's own peer", async () => {
@@ -606,7 +606,7 @@ describe('useFileTransfers: a push answers only to its own peer', () => {
     stranger(wire.stop(sent, 'running'));
 
     act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
-    const waiting = hook.result.current.transfers.at(-1)?.id as string;
+    const waiting = hook.result.current.cards.read().at(-1)?.id as string;
     stranger(wire.decline(waiting));
     stranger(wire.withdraw(waiting));
 
@@ -615,7 +615,7 @@ describe('useFileTransfers: a push answers only to its own peer', () => {
     await flush();
     stranger(wire.stop(sent, sending.id));
 
-    const status = (id: string) => hook.result.current.transfers.find((t) => t.id === id)?.status;
+    const status = (id: string) => hook.result.current.cards.read().find((t) => t.id === id)?.status;
     expect({ queued, running: status('running'), waiting: status(waiting), sending: status(sending.id) }).toEqual({
       queued: 'queued',
       running: 'transferring',
