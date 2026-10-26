@@ -17,17 +17,77 @@ Reasons to run your own instead:
   down or is retired, your Spaces stop working until you point them elsewhere.
 - **You can lock it down.** A private server can require a shared password (a "join secret") so
   only people you've told can connect: the default public server has no such gate.
-- **It's free**, at least to start (see the note on Render's free tier below).
+- **It's free**: both cloud hosts below have a free plan.
 
 You'll end up with two pieces of information: a **server address** (something like
 `wss://my-server.onrender.com`) and, optionally, a **join secret** (a password you make up).
 Both get typed into the app: no files to edit unless you choose the advanced route later in
 this guide.
 
-## Option A: Free hosting on Render.com (recommended)
+## Option A: Free, always-on hosting on Northflank (recommended)
+
+[Northflank](https://northflank.com) is a cloud hosting service whose free **Sandbox** plan stays
+on around the clock, so nobody waits for a sleeping server. Chickadee Chat's own default server
+runs there.
+
+### Step 1: Create a Northflank account
+
+Sign up at [northflank.com](https://northflank.com) and choose the free **Sandbox** plan.
+Northflank may ask for a payment card to verify you're a real person; the Sandbox plan itself
+costs nothing. You do **not** need to link GitHub or fork the Chickadee Chat code.
+
+### Step 2: Create a project
+
+Create a new **project** and pick the **region** closest to you and your friends.
+
+### Step 3: Create the service
+
+Inside the project, click **Create new** → **Service**, choose **Combined service**, and fill it in
+like this:
+
+| Field | Value |
+|---|---|
+| **Service name** | anything you like, e.g. `my-signaling` |
+| **Repository** | paste `https://github.com/AshesX/chickadee-chat` |
+| **Branch** | `main` |
+| **Build type** | **Dockerfile** |
+| **Dockerfile location** | `/apps/signaling/Dockerfile` |
+| **Build context** | `/` (the default) |
+
+Under **Networking**, Northflank lists port **8080** (HTTP) by itself, read from the Dockerfile.
+Make sure that port is **publicly exposed**: that's what gives your server an internet address.
+
+Leave the compute plan as it is (the server uses under 100 MB of memory), and keep it at **one
+instance**: the server holds everything in memory, so two instances would split your friends
+between them.
+
+### Step 4: (Recommended) lock your server with a password
+
+Under **Environment variables**, add:
+
+| Key | Value |
+|---|---|
+| `CHICKADEE_JOIN_SECRET` | any password you make up, e.g. `friends-only-2026` |
+
+Without this, anyone who somehow learns your server's address and a Space's invite code could
+join, an unlikely but real exposure. Setting this closes it: the app will refuse anyone who
+doesn't also supply the matching secret.
+
+### Step 5: Create it and grab your server address
+
+Click **Create service**. The first build takes a few minutes. Once the service is running, its
+overview page shows its public address, ending in `code.run`. **Change `https://` to `wss://`**:
+that's the address the app needs:
+
+```
+wss://p01--my-signaling--abc123xyz.code.run
+```
+
+## Option B: Free hosting on Render.com
 
 [Render](https://render.com) is a cloud hosting service with a free tier and a web dashboard:
-this is also what powers Chickadee Chat's own default server, so it's a well-trodden path.
+Chickadee Chat's own backup server runs there too. Its free tier sleeps when idle (see the note
+below), which is why Northflank comes first.
 
 ### Step 1: Create a Render account
 
@@ -73,9 +133,7 @@ Still on the configuration page, find the **Environment Variables** section and 
 |---|---|
 | `CHICKADEE_JOIN_SECRET` | any password you make up, e.g. `friends-only-2026` |
 
-Without this, anyone who somehow learns your server's address and a Space's invite code could
-join, an unlikely but real exposure. Setting this closes it: the app will refuse anyone who
-doesn't also supply the matching secret.
+(Why this matters: see Step 4 of the Northflank option above.)
 
 ### Step 5: Deploy and grab your server address
 
@@ -107,6 +165,35 @@ first friend to join a call will see a delay of up to a minute before it connect
 annoying, upgrading the service to Render's cheapest paid instance type removes the spin-down
 entirely (check Render's current pricing; it changes over time).
 
+## Option C: Run it yourself with Docker (advanced)
+
+If you'd rather host on your own always-on PC or home server instead of a cloud provider, and
+you're already comfortable with a terminal:
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. Download the Chickadee Chat source as a ZIP from GitHub (green **Code** button → **Download
+   ZIP**, no Git required) and extract it.
+3. Open a terminal in the extracted folder and run:
+
+   ```bash
+   docker build -f apps/signaling/Dockerfile -t chickadee-signaling .
+   docker run -d -p 8080:8080 --restart unless-stopped --name chickadee-signaling -e CHICKADEE_JOIN_SECRET=friends-only-2026 chickadee-signaling
+   ```
+
+   (drop `-e CHICKADEE_JOIN_SECRET=friends-only-2026` if you don't want a password.)
+
+4. On the same machine or your local network, the server address is `ws://<this-PC's-LAN-IP>:8080`.
+5. For friends outside your network to reach it, you'd need to either forward port 8080 on your
+   router to this PC, or use a tunneling service (e.g. Cloudflare Tunnel, ngrok): both are
+   beyond the scope of this guide, and a cloud host (Option A or B) sidesteps them entirely.
+
+## Option D: Host from inside the app (temporary)
+
+For a quick server (say, while the default one is down), you don't need any of the above:
+**Settings → Connection → Host a signaling server** runs one inside the app on your PC and shows
+the addresses to share, with a **Use for this Space** button. It has no join secret, has the same
+port-forward limits as Option C, and stops when you quit the app.
+
 ## Connecting the app to your server
 
 You have two ways to do this. **Use the first one** unless you specifically want your server to
@@ -117,16 +204,19 @@ be the app's default for every Space.
 This needs no files, and is what most people want: your own Space uses your own server, while
 everything else about the app is unchanged.
 
-1. Open the sidebar's space dropdown (click the Space name row at the bottom of the banner, or use
-   **Create Space** / **Join Space** from the first-run welcome screen).
-2. Click **Create Space** (or **Join Space** if a friend already set one up, see below).
+1. Click the Space banner at the top of the sidebar to open the Space menu, then **Add Space**
+   (on first run, the welcome screen opens this step for you).
+2. Choose **Create Space** (or **Join Space** if a friend already set one up, see below).
 3. Expand **Show Advanced Connection Settings**.
 4. Paste your `wss://…` address into **Signaling Server URL**.
-5. If you set a join secret in Step 4 above, paste the same value into **Join Secret / Password**.
+5. If you set a join secret on your server, paste the same value into **Join Secret / Password**.
 6. Finish creating the Space as normal.
 
-You can change these later too: open **Space Settings** for that Space (gear icon in the dropdown's
-action row): the same two fields are there.
+You can change these later too: open **Space Settings** for that Space (gear icon in the Space
+menu) → **Connection**: the same two fields are there, as **Signaling server** and **Join secret**.
+
+Rather keep the default server and use yours only when it is down? The Space Owner can list your
+address under **Backup servers** on that same tab instead.
 
 ### The global way: make it the app's default everywhere
 
@@ -139,7 +229,7 @@ CHICKADEE_SIGNALING_URL=wss://my-chickadee-signaling.onrender.com
 CHICKADEE_JOIN_SECRET=friends-only-2026
 ```
 
-`CHICKADEE_JOIN_SECRET` here must be set on **both** the server (Step 4) and every client's
+`CHICKADEE_JOIN_SECRET` here must be set on **both** the server and every client's
 `.env`/environment for the same reason as above.
 
 ## Inviting friends to your private server
@@ -148,35 +238,36 @@ A Space's invite code on its own is **not enough** if it's using a custom server
 code only identifies the Space, not where to find it. Share **all** of the following with
 whoever you want to invite:
 
-1. The **invite code** (copy it from the Space's action row).
+1. The **invite code** (the **Invite** button in the Space menu copies it).
 2. Your **signaling server address** (`wss://…`).
 3. Your **join secret**, if you set one.
 
 Each friend enters all three when they use **Join Space**: invite code in the main field, the
 other two under **Show Advanced Connection Settings**.
 
-## Option B: Run it yourself with Docker (advanced)
+## Keeping your server up to date
 
-If you'd rather host on your own always-on PC or home server instead of a cloud provider, and
-you're already comfortable with a terminal:
+Your server doesn't update itself: neither cloud option above rebuilds when new Chickadee Chat
+code comes out, and nothing in the app checks your server's version. Most app updates work fine
+with an older server, but some need the newer one. Those say so in their release notes (the
+update prompt in the app shows them), with a line like *"If you run your own signaling server,
+update it before updating the app."*
 
-1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
-2. Download the Chickadee Chat source as a ZIP from GitHub (green **Code** button → **Download
-   ZIP**, no Git required) and extract it.
-3. Open a terminal in the extracted folder and run:
+When you see that line, update the **server first**, then the app:
 
-   ```bash
-   docker build -f apps/signaling/Dockerfile -t chickadee-signaling .
-   docker run -d -p 8080:8080 --name chickadee-signaling ^
-     -e CHICKADEE_JOIN_SECRET=friends-only-2026 chickadee-signaling
-   ```
+- **Northflank:** open your service and start a new build of the latest commit on `main` (from
+  the build button in the service header, or the **Builds** page). It deploys by itself once the
+  build finishes.
+- **Render:** open your service and choose **Manual Deploy** → **Deploy latest commit**.
+- **Docker:** download a fresh ZIP, then in the new folder run
+  `docker rm -f chickadee-signaling` followed by the same `docker build` and `docker run`
+  commands as before.
+- **Hosted inside the app:** nothing to do; it updates along with the app.
 
-   (drop the `-e CHICKADEE_JOIN_SECRET=…` line if you don't want a password.)
-
-4. On the same machine or your local network, the server address is `ws://<this-PC's-LAN-IP>:8080`.
-5. For friends outside your network to reach it, you'd need to either forward port 8080 on your
-   router to this PC, or use a tunneling service (e.g. Cloudflare Tunnel, ngrok): both are
-   beyond the scope of this guide, and a cloud host (Option A) sidesteps them entirely.
+While the server restarts, your friends' apps reconnect on their own; a call in progress may cut
+out for a few seconds meanwhile. The server keeps nothing on disk: the Space's owner, bans, rooms and name
+come back from your friends' apps as they reconnect, but the recent chat shown to people joining
+starts over empty.
 
 ## Troubleshooting
 
@@ -186,15 +277,22 @@ you're already comfortable with a terminal:
 - **A friend can't join even with the right invite code**: did they also enter your custom
   server address (and join secret, if any) under Advanced Connection Settings? The invite code
   alone isn't enough for a non-default server.
-- **Signaling connects but voice/video never does**; that's a separate, rarer issue: WebRTC
-  itself failing to establish a peer-to-peer path, usually when both sides are behind strict
-  ("symmetric") NATs. See "Play over the internet" in the main [README](../README.md) for
+- **Something broke right after an app update** (chat, status or file sending misbehaving
+  between friends): your server is probably older than the app. Update it as described above.
+- **Signaling connects but voice/video never does**: a separate, rarer issue, where WebRTC itself
+  fails to find a peer-to-peer path, usually because both sides are behind strict ("symmetric")
+  NATs. See "Play over the internet" in the main [README](../README.md) for
   running your own TURN relay to cover that case.
 
 ## Security notes
 
 Your signaling server is **open by default**: anyone who knows a Space's invite code can join
-it, since invite codes are generated locally and aren't secret. `CHICKADEE_JOIN_SECRET` (Step 4)
-is the fix. The server also validates and rate-limits everything it receives, and moderation
-actions (kicks, bans, locks) are enforced server-side, but none of this amounts to end-to-end
-authentication. Treat a server you've shared widely accordingly.
+it, since invite codes are generated locally and aren't secret. `CHICKADEE_JOIN_SECRET` (Step 4
+of either cloud option) is the fix. The server also validates and rate-limits everything it
+receives, and moderation actions (kicks, bans, locks) are enforced server-side, but none of this
+amounts to end-to-end authentication. Treat a server you've shared widely accordingly.
+
+What the server can and can't see: chat messages and whispers are end-to-end encrypted with a key
+carried in the invite code, so whoever runs the server can't read them. Display names, who is
+online and in which room, room names, reactions and dice rolls do pass through it in the clear.
+Voice, video, screen share, soundboard clips and the contents of files you send never touch it.
