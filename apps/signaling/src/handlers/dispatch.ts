@@ -19,12 +19,11 @@ import {
   handleUnbanUser,
 } from './moderation';
 
-/**
- * Routes one message from a JOINED connection to its handler. The pre-join
- * cases (ping, check-space, join) stay in server.ts: they answer without a
- * Connection, which is exactly what this function requires.
- */
-export function dispatchClientMessage(conn: Connection, msg: ClientMessage): void {
+/** What a joined socket may send: the pre-join cases (ping, check-space, join) stay in server.ts, answered without a Connection. */
+export type JoinedMessage = Exclude<ClientMessage, { type: 'ping' | 'check-space' | 'join' }>;
+
+/** Routes one message from a JOINED connection to its handler; a type with no arm fails the build. */
+export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): void {
   if (msg.type === 'join-room') {
     handleJoinRoom(conn, msg.room);
     return;
@@ -78,5 +77,7 @@ export function dispatchClientMessage(conn: Connection, msg: ClientMessage): voi
     handleWhisper(conn, msg);
   } else if (msg.type === 'roll') {
     handleRoll(conn, msg);
+  } else {
+    msg satisfies never;
   }
 }

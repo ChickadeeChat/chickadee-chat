@@ -10,7 +10,7 @@ import { handleJoin } from './room';
  */
 export function deliver(conn: Connection, raw: object): void {
   const msg = parseClientMessage(JSON.stringify(raw));
-  if (msg) dispatchClientMessage(conn, msg);
+  if (msg && msg.type !== 'ping' && msg.type !== 'check-space' && msg.type !== 'join') dispatchClientMessage(conn, msg);
 }
 
 export function deliverJoin(socket: WebSocket, raw: object): Connection | null {
