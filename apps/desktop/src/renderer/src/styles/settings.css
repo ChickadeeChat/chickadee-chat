@@ -757,6 +757,10 @@
   object-fit: cover;
 }
 
+:root[data-mirror-camera] .camera-preview__video {
+  transform: scaleX(-1);
+}
+
 /* Its own line, so a long collision message can't squeeze the buttons. */
 .keybind-row__conflict {
   flex-basis: 100%;

@@ -242,6 +242,8 @@ export interface PersistedSettings {
   cameraFramerate: string;
   screenResolution: string;
   screenFramerate: string;
+  /** Our own views of our camera only; what peers receive is never mirrored. */
+  mirrorCamera: boolean;
   /** Whether the screen-share picker starts with "share system / game audio" ticked. */
   screenShareAudio: boolean;
   videoQuality: VideoQuality;
@@ -563,6 +565,7 @@ export function defaultSettings(): PersistedSettings {
 
     cameraResolution: '720p',
     cameraFramerate: '30',
+    mirrorCamera: true,
     screenResolution: '1080p',
     screenFramerate: '30',
     screenShareAudio: true,
@@ -762,6 +765,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   startDeafened: 'reset',
   cameraResolution: 'reset',
   cameraFramerate: 'reset',
+  mirrorCamera: 'reset',
   screenResolution: 'reset',
   screenFramerate: 'reset',
   screenShareAudio: 'reset',
@@ -961,6 +965,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   startDeafened: 'export',
   cameraResolution: 'export',
   cameraFramerate: 'export',
+  mirrorCamera: 'export',
   screenResolution: 'export',
   screenFramerate: 'export',
   screenShareAudio: 'export',

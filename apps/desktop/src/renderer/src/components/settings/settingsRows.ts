@@ -180,6 +180,7 @@ export const ROWS = declareRows({
   screenShareAudio: { tab: 'video', section: 'section-screen-share', label: 'Share system / game audio', hint: 'Default picker selection. Full screens capture all system audio; windows capture only their own sound.', keywords: ['screen share audio', 'screen share', 'audio', 'sound', 'system audio', 'game audio', 'loopback', 'echo', 'default'] },
   cameraDeviceId: { tab: 'video', section: 'section-camera', label: 'Camera', hint: 'Which camera to send. System Default is whatever Windows picks.', keywords: ['camera device', 'webcam', 'device', 'capture card', 'select', 'choose', 'which camera', 'input'] },
   cameraPreview: { tab: 'video', section: 'section-camera', label: 'Preview', hint: 'Preview your camera locally to check framing before sharing.', keywords: ['test camera', 'camera', 'webcam', 'test', 'check', 'framing', 'see myself', 'mirror'] },
+  mirrorCamera: { tab: 'video', section: 'section-camera', label: 'Mirror my camera', hint: 'Only your own view. Others always see you unmirrored.', keywords: ['mirror', 'flip', 'reverse', 'selfie', 'camera', 'webcam', 'preview', 'self view'] },
   cameraResolution: { tab: 'video', section: 'section-camera', label: 'Resolution', keywords: ['camera resolution', 'camera', '720p', '1080p', '4k', 'quality'] },
   cameraFramerate: { tab: 'video', section: 'section-camera', label: 'Framerate', keywords: ['camera', 'fps'] },
 

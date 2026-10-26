@@ -131,8 +131,7 @@
   background: var(--media);
 }
 
-.tile--self .tile__video,
-.tile__video--self {
+:root[data-mirror-camera] .tile--self .tile__video {
   transform: scaleX(-1);
 }
 
@@ -844,7 +843,7 @@
 }
 
 /* A spotlighted self camera mirrors like the tile self-preview. */
-.screen__video--mirror {
+:root[data-mirror-camera] .screen__video--mirror {
   transform: scaleX(-1);
 }
 

@@ -219,6 +219,8 @@ export function VideoTab(): React.JSX.Element {
           </div>
         </SettingsRow>
 
+        <ToggleRow row={ROWS.mirrorCamera} disabled={!cameraControlsEnabled} />
+
         <SelectRow
           row={ROWS.cameraResolution}
           disabled={!cameraControlsEnabled}
