@@ -88,11 +88,11 @@ export interface JoinParams {
   identityToken: string;
   /**
    * Ordered endpoints to walk (see shared/signalingEndpoints). The first is the
-   * primary; the rest are tried on failure. An empty/absent list keeps the
-   * previous endpoints, so a caller that only means to refresh other params
-   * can't accidentally strand the connection.
+   * primary; the rest are tried on failure. Read at each connect, rotation and
+   * fail-back probe, never at join(), so the owner's backup edit reaches the
+   * walk without a reconnect, which would rebuild every member's mesh.
    */
-  signalingUrls?: string[];
+  signalingUrls: () => readonly string[];
   /**
    * The Space record's rooms, owner, banner and UI accent, read as each socket
    * opens rather than at join(): a restarted server seeds itself from the
@@ -155,7 +155,7 @@ export function useSignaling(): Signaling {
   const identityTokenRef = useRef<string>('');
   const spaceFieldsRef = useRef<JoinParams['spaceFields']>(() => ({ rooms: [] }));
   /** Ordered endpoints to walk; index of the one the next connect() will use. */
-  const endpointsRef = useRef<string[]>(['ws://localhost:8080']);
+  const endpointsRef = useRef<JoinParams['signalingUrls']>(() => []);
   const endpointIndexRef = useRef(0);
   const shouldReconnectRef = useRef(false);
   const attemptsRef = useRef(0);
@@ -214,19 +214,20 @@ export function useSignaling(): Signaling {
     // that burst runs ~85s, and waiting it out before trying the second host
     // would defeat the point of configuring one. Wrapping means the burst keeps
     // cycling the list, so an endpoint that recovers mid-outage gets picked up.
-    endpointIndexRef.current = nextEndpointIndex(endpointIndexRef.current, endpointsRef.current.length);
+    const endpoints = endpointsRef.current();
+    endpointIndexRef.current = nextEndpointIndex(endpointIndexRef.current, endpoints.length);
     if (reconnectExhausted(attemptsRef.current)) {
       // Fast burst exhausted: keep retrying forever at a slow cadence rather
       // than giving up permanently (shouldReconnectRef stays true, so every
       // later onclose re-enters this same branch for an indefinite loop).
       // A retry can land hours later, so it lands in the Space with no room.
-      const trying = endpointsRef.current[endpointIndexRef.current] ?? '';
+      const trying = endpoints[endpointIndexRef.current] ?? '';
       leaveRoom();
       writePresence({
         ...INITIAL,
         status: 'error',
         error:
-          endpointsRef.current.length > 1
+          endpoints.length > 1
             ? `No signaling server reachable. Retrying ${endpointLabel(trying)}…`
             : 'Lost connection to the signaling server. Retrying…',
         endpoint: trying,
@@ -251,7 +252,9 @@ export function useSignaling(): Signaling {
       if (endpointIndexRef.current === 0) return;
       failBackTimerRef.current = setInterval(async () => {
         if (readCurrentRoom() !== null) return;
-        const result = await verifySpaceAt(spaceIdRef.current, endpointsRef.current[0], joinSecretRef.current);
+        const primary = endpointsRef.current()[0];
+        if (!primary) return;
+        const result = await verifySpaceAt(spaceIdRef.current, primary, joinSecretRef.current);
         if (result === 'unreachable' || socketRef.current !== socket || readCurrentRoom() !== null) return;
         closeSocket();
         clearTimers();
@@ -265,7 +268,10 @@ export function useSignaling(): Signaling {
   );
 
   const connect = useCallback(() => {
-    const url = endpointsRef.current[endpointIndexRef.current] ?? endpointsRef.current[0];
+    const endpoints = endpointsRef.current();
+    // The list can shrink between attempts.
+    if (endpointIndexRef.current >= endpoints.length) endpointIndexRef.current = 0;
+    const url = endpoints[endpointIndexRef.current];
     if (!url) {
       writePresence((prev) => ({
         ...prev,
@@ -382,10 +388,8 @@ export function useSignaling(): Signaling {
       joinSecretRef.current = params.joinSecret ?? '';
       identityTokenRef.current = params.identityToken;
       spaceFieldsRef.current = params.spaceFields;
-      if (params.signalingUrls?.length) {
-        endpointsRef.current = params.signalingUrls;
-        endpointIndexRef.current = 0;
-      }
+      endpointsRef.current = params.signalingUrls;
+      endpointIndexRef.current = 0;
       writePresence({ ...INITIAL, status: 'connecting' });
       connect();
     },

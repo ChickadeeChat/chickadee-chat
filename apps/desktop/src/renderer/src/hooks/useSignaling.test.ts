@@ -72,7 +72,7 @@ function driveToExhaustion(): void {
 describe('useSignaling reconnect-exhaustion recovery', () => {
   it('never gives up permanently: retries at COOLDOWN_RECONNECT_MS after the fast burst is exhausted', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join(JOIN));
     expect(MockWebSocket.instances.length).toBe(1);
 
     driveToExhaustion();
@@ -110,7 +110,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() no-ops after leave()', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join(JOIN));
     act(() => result.current.leave());
     const countAfterLeave = MockWebSocket.instances.length;
     act(() => result.current.reconnect());
@@ -119,7 +119,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
 
   it('reconnect() skips the cooldown wait and retries immediately', () => {
     const { result } = renderHook(() => useSignaling());
-    act(() => result.current.join({ spaceId: 'space1', userId: 'user1', identityToken: 'token-user1-00000000', spaceFields: () => SPACE_FIELDS }));
+    act(() => result.current.join(JOIN));
     driveToExhaustion();
     expect(readPresence().status).toBe('error');
     const countAtExhaustion = MockWebSocket.instances.length;
@@ -143,6 +143,7 @@ const JOIN: JoinParams = {
   spaceId: 'space1',
   userId: 'user1',
   identityToken: 'token-user1-00000000',
+  signalingUrls: () => ['ws://localhost:8080'],
   spaceFields: () => SPACE_FIELDS,
 };
 
@@ -258,7 +259,7 @@ describe('useSignaling inbound messages', () => {
 describe('useSignaling join payload', () => {
   it('opens every socket with a join carrying the connection it was given, in the current room', () => {
     connected();
-    const { spaceFields: _fields, ...connection } = JOIN;
+    const { spaceFields: _fields, signalingUrls: _urls, ...connection } = JOIN;
     expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general' });
 
     const next = reconnect();
@@ -417,7 +418,7 @@ describe('useSignaling fail-back to the primary', () => {
   /** Primary down, so the session lands on the backup (index 1) and is welcomed there. */
   function onBackup(): void {
     const view = renderHook(() => useSignaling());
-    act(() => view.result.current.join({ ...JOIN, signalingUrls: [PRIMARY, BACKUP] }));
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
     act(() => latest().close());
     act(() => {
       vi.advanceTimersByTime(MAX_RECONNECT_MS);
@@ -478,9 +479,25 @@ describe('useSignaling fail-back to the primary', () => {
     expect(readPresence().endpoint).toBe(BACKUP);
   });
 
+  it('walks the backup list as it stands when the primary fails, not as it was at join', () => {
+    let urls = [PRIMARY];
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => urls }));
+    act(() => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    urls = [PRIMARY, BACKUP];
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+
+    expect(latest().url).toBe(BACKUP);
+  });
+
   it('starts no timer or probe when connected on the primary', () => {
     const view = renderHook(() => useSignaling());
-    act(() => view.result.current.join({ ...JOIN, signalingUrls: [PRIMARY, BACKUP] }));
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
     act(() => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
     const count = MockWebSocket.instances.length;

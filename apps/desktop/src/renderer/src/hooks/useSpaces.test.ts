@@ -172,8 +172,8 @@ describe('useSpaces: the active Space stays joined', () => {
       userId: 'u-test',
       joinSecret: '',
       identityToken: ensureSpaceIdentityToken('space-1'),
-      signalingUrls: ['ws://localhost:8080'],
     });
+    expect(join.mock.calls[0][0].signalingUrls()).toEqual(['ws://localhost:8080']);
   });
 
   it('joins nothing for an edit to another Space, a room list, or a room change', () => {
@@ -186,19 +186,24 @@ describe('useSpaces: the active Space stays joined', () => {
     expect(join).toHaveBeenCalledTimes(1);
   });
 
-  it('rejoins when its server, backups or secret change', () => {
+  // The owner's edit reaches every member at once, so a rejoin would drop the whole Space's calls.
+  it('joins nothing for a change to its backup servers, which the walk reads as it goes', () => {
+    joined();
+
+    act(() => patchSpace('space-1', { fallbackSignalingUrls: ['ws://backup'] }));
+
+    expect(join).toHaveBeenCalledTimes(1);
+    expect(join.mock.calls[0][0].signalingUrls()).toEqual(['ws://localhost:8080', 'ws://backup']);
+  });
+
+  it('rejoins when its server or secret change', () => {
     joined();
 
     act(() => patchSpace('space-1', { customSignalingUrl: 'ws://own' }));
-    act(() => patchSpace('space-1', { fallbackSignalingUrls: ['ws://backup'] }));
     act(() => patchSpace('space-1', { joinSecret: 'hunter2' }));
 
-    expect(join.mock.calls.map(([p]) => [p.signalingUrls, p.joinSecret])).toEqual([
-      [['ws://localhost:8080'], ''],
-      [['ws://own'], ''],
-      [['ws://own', 'ws://backup'], ''],
-      [['ws://own', 'ws://backup'], 'hunter2'],
-    ]);
+    expect(join.mock.calls.map(([p]) => p.joinSecret)).toEqual(['', '', 'hunter2']);
+    expect(join.mock.calls[1][0].signalingUrls()).toEqual(['ws://own']);
   });
 
   it('joins nothing for a rename: the name travels as a mirror', () => {

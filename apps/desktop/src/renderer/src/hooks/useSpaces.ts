@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
 import { readSetting, writeSetting } from '../lib/settings';
 import { newSpaceKey } from '../lib/chatCrypto';
@@ -23,25 +23,26 @@ export interface UseSpacesResult {
 }
 
 const NO_ROOMS: Room[] = [];
-const NO_FALLBACKS: string[] = [];
+
+/**
+ * The ordered walk (see shared/resolveEndpoints). A not-yet-known Space has no
+ * backups of its own: they arrive once joined.
+ */
+function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readonly string[]): string[] {
+  return resolveEndpoints({
+    spaceUrl,
+    defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
+    fallbackUrls,
+    // Backs the app default only: a pinned private Space must never fail over to it.
+    defaultFallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
+  });
+}
 
 /** Also keeps the active Space's socket joined. */
 export function useSpaces(
   signaling: Pick<Signaling, 'verifySpace' | 'send' | 'join' | 'leave'>,
   userId: string,
 ): UseSpacesResult {
-  /**
-   * Endpoints to probe for a not-yet-known Space: the live ordering (see
-   * shared/resolveEndpoints) minus the Space's own backups, which only arrive once joined.
-   */
-  function resolveVerifyEndpoints(customSignalingUrl?: string): string[] {
-    return resolveEndpoints({
-      spaceUrl: customSignalingUrl,
-      defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
-      defaultFallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
-    });
-  }
-
   const [spaces] = useSetting('spaces');
   const [currentSpaceId] = useSetting('activeSpaceId');
   // The name reaches the server as a mirror (useProfileSync); a join needs only that there is one.
@@ -52,27 +53,11 @@ export function useSpaces(
   // signaling.join is not idempotent: every call opens a new socket and rebuilds
   // the whole mesh. So the connection keys on the active Space's connection
   // params, never on `spaces`, which every write replaces (room edits and other
-  // Spaces' edits included).
+  // Spaces' edits included). Its backup servers are no such param: the walk
+  // reads them from the record as it goes, so the owner's edit, synced to every
+  // member, reconnects nobody.
   const spaceUrl = activeSpace?.customSignalingUrl || '';
   const joinSecret = activeSpace?.joinSecret || '';
-  // The Space's own backup servers, owner-managed and synced to every member, so
-  // the whole group walks the same list. Keyed by signature: the array is new on
-  // every record write.
-  const fallbacks = activeSpace?.fallbackSignalingUrls ?? NO_FALLBACKS;
-  const fallbacksKey = fallbacks.join('|');
-  const endpoints = useMemo(
-    () =>
-      resolveEndpoints({
-        spaceUrl,
-        defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
-        fallbackUrls: fallbacks,
-        // Backs the app default only: a pinned private Space must never fail over to it.
-        defaultFallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spaceUrl, fallbacksKey],
-  );
-  const endpointsKey = endpoints.join('|');
 
   useEffect(() => {
     if (currentSpaceId && hasName && userId) {
@@ -83,14 +68,17 @@ export function useSpaces(
         // Minted here on first join to this Space and persisted, so it's
         // available before the socket opens and on every later reconnect.
         identityToken: ensureSpaceIdentityToken(currentSpaceId),
-        signalingUrls: endpoints,
+        signalingUrls: () => {
+          const space = readSpace(currentSpaceId);
+          return endpointsFor(space?.customSignalingUrl, space?.fallbackSignalingUrls);
+        },
         spaceFields: () => spaceJoinFields(currentSpaceId),
       });
     } else {
       signaling.leave();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSpaceId, userId, hasName, endpointsKey, joinSecret]);
+  }, [currentSpaceId, userId, hasName, spaceUrl, joinSecret]);
 
   async function addSpace(val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
     let spaceId: string;
@@ -117,7 +105,7 @@ export function useSpaces(
       }
       // Brand-new id: confirm someone is actually in this space before joining,
       // so a typo'd code doesn't silently spin up a new empty space.
-      const result = await signaling.verifySpace(spaceId, resolveVerifyEndpoints(customSignalingUrl), joinSecret);
+      const result = await signaling.verifySpace(spaceId, endpointsFor(customSignalingUrl), joinSecret);
       if (result !== 'exists') return { ok: false, reason: result };
       spaceName = parseSpaceName(spaceId);
     }
