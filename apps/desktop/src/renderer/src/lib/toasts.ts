@@ -4,7 +4,8 @@ export interface Toast {
   text: string;
   info: boolean;
   icon?: LucideIcon;
-  action?: { label: string; run: () => void };
+  /** The icon stands in for the label in the mini rail. */
+  action?: { label: string; icon: LucideIcon; run: () => void };
 }
 
 const MAX_TOASTS = 3;

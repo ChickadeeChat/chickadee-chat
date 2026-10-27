@@ -157,7 +157,7 @@
 
 .sidebar--mini .toast__text,
 .sidebar--mini .toast__action span,
-.sidebar--mini .toast--conn:has(.toast__action) .toast__icon {
+.sidebar--mini .toast:has(.toast__action) .toast__icon {
   display: none;
 }
 

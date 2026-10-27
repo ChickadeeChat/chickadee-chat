@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Info } from 'lucide-react';
 import { readToasts, resetToasts, showToast, subscribeToasts } from './toasts';
 
 const texts = () => readToasts().map((t) => t.text);
@@ -69,7 +70,7 @@ describe('toasts', () => {
 
   it('keeps an action, and run is callable', () => {
     const run = vi.fn();
-    showToast('a', { action: { label: 'Go', run } });
+    showToast('a', { action: { label: 'Go', icon: Info, run } });
     const toast = readToasts()[0]!;
     expect(toast.action?.label).toBe('Go');
     toast.action!.run();

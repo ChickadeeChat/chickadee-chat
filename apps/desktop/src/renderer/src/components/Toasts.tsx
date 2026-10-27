@@ -43,7 +43,8 @@ export function Toasts({ onReconnect }: { onReconnect: () => void }) {
         <div key={t.text} className={t.info ? 'toast overlay-card toast--info' : 'toast overlay-card'} title={t.text}>
           <ToastBody text={t.text} Icon={t.icon ?? (t.info ? Info : TriangleAlert)} />
           {t.action && (
-            <button type="button" className="btn toast__action" onClick={t.action.run}>
+            <button type="button" className="btn toast__action" onClick={t.action.run} aria-label={t.action.label}>
+              <t.action.icon size={20} />
               <span>{t.action.label}</span>
             </button>
           )}

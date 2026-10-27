@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
 } from 'react';
-import { Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
+import { Bug, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
 import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
@@ -139,7 +139,7 @@ export function App(): React.JSX.Element {
       if (!unseen) return;
       showToast('Chickadee closed unexpectedly', {
         ms: 15_000,
-        action: { label: 'Report', run: () => openModal({ kind: 'report' }) },
+        action: { label: 'Report', icon: Bug, run: () => openModal({ kind: 'report' }) },
       });
       void window.chickadee.report.crashSeen();
     });
