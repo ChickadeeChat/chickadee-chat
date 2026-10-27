@@ -1,0 +1,19 @@
+{
+  "name": "@chickadee/report-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx wrangler@4.149.0 dev",
+    "deploy": "npx wrangler@4.149.0 deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@chickadee/shared": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261012.1",
+    "vitest": "^5.0.3"
+  }
+}

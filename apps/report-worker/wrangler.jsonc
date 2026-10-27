@@ -1,0 +1,11 @@
+{
+  "name": "chickadee-report-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-25",
+  "workers_dev": true,
+  "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "chickadee-reports" }],
+  "ratelimits": [
+    { "name": "REPORT_LIMITER", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }
+  ],
+  "vars": { "REPORTS_REPO": "AshesX/chickadee-reports" }
+}

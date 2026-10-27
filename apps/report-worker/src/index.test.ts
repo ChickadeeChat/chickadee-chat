@@ -1,0 +1,134 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { REPORT_FORMAT, REPORT_LIMITS, type ReportManifest } from '@chickadee/shared/report';
+import worker, { type Env } from './index';
+import { issueBody, issueTitle, mintReportId } from './report';
+
+const manifest: ReportManifest = {
+  format: REPORT_FORMAT,
+  appVersion: '0.7.1',
+  electron: '45.0.0',
+  os: 'Windows 11',
+  gpu: 'GPU',
+  description: 'It broke\nsecond line',
+  contact: '',
+  hasLog: false,
+  hasCrash: false,
+  crashAt: null,
+  createdAt: '2026-10-27T10:00:00.000Z',
+};
+
+function makeEnv(over: Partial<Env> = {}, allow = true) {
+  const puts = new Map<string, unknown>();
+  const env = {
+    REPORTS: { put: async (key: string, value: unknown) => void puts.set(key, value) } as unknown as R2Bucket,
+    REPORT_LIMITER: { limit: async () => ({ success: allow }) },
+    REPORTS_REPO: 'o/r',
+    ...over,
+  } satisfies Env;
+  return { env, puts };
+}
+
+function post(parts: Record<string, string | Blob>, headers: Record<string, string> = {}) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(parts)) form.set(k, v);
+  return new Request('https://x/', { method: 'POST', body: form, headers });
+}
+
+const base = (m: Partial<ReportManifest> = {}) => ({
+  manifest: JSON.stringify({ ...manifest, ...m }),
+  settings: '{}',
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('handler', () => {
+  it('405 on non-POST', async () => {
+    const res = await worker.fetch(new Request('https://x/'), makeEnv().env);
+    expect(res.status).toBe(405);
+  });
+
+  it('411 without Content-Length', async () => {
+    const req = new Request('https://x/', { method: 'POST', body: 'x' });
+    req.headers.delete('Content-Length');
+    expect((await worker.fetch(req, makeEnv().env)).status).toBe(411);
+  });
+
+  it('413 by Content-Length', async () => {
+    const req = new Request('https://x/', {
+      method: 'POST',
+      headers: { 'Content-Length': String(REPORT_LIMITS.totalBytes + 1) },
+    });
+    expect((await worker.fetch(req, makeEnv().env)).status).toBe(413);
+  });
+
+  it('429 when limited', async () => {
+    const res = await worker.fetch(post(base(), { 'Content-Length': '100' }), makeEnv({}, false).env);
+    expect(res.status).toBe(429);
+  });
+
+  it('400 on a malformed manifest', async () => {
+    const res = await worker.fetch(post({ manifest: '{nope', settings: '{}' }, { 'Content-Length': '100' }), makeEnv().env);
+    expect(res.status).toBe(400);
+  });
+
+  it('400 when hasLog has no log part', async () => {
+    const res = await worker.fetch(post(base({ hasLog: true }), { 'Content-Length': '100' }), makeEnv().env);
+    expect(res.status).toBe(400);
+  });
+
+  it('413 on an oversize dump', async () => {
+    const dump = new Blob([new Uint8Array(REPORT_LIMITS.dumpBytes + 1)]);
+    const res = await worker.fetch(post({ ...base({ hasCrash: true }), dump }, { 'Content-Length': '100' }), makeEnv().env);
+    expect(res.status).toBe(413);
+  });
+
+  it('stores the bundle and returns an 8-char id', async () => {
+    const { env, puts } = makeEnv();
+    const res = await worker.fetch(
+      post({ ...base({ hasLog: true, hasCrash: true }), log: 'line', dump: new Blob([new Uint8Array(4)]) }, { 'Content-Length': '100' }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const { id } = (await res.json()) as { id: string };
+    expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
+    expect([...puts.keys()].sort()).toEqual(
+      ['manifest.json', 'settings.json', 'chickadee.log', 'crash.dmp'].map((f) => `reports/${id}/${f}`).sort(),
+    );
+  });
+
+  it('files an issue, and a GitHub failure still returns 200', async () => {
+    const fetchStub = vi.fn(async () => new Response('no', { status: 500 }));
+    vi.stubGlobal('fetch', fetchStub);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { env } = makeEnv({ GITHUB_TOKEN: 'tok' });
+    const res = await worker.fetch(post({ ...base({ hasCrash: true }), dump: new Blob([new Uint8Array(4)]) }, { 'Content-Length': '100' }), env);
+    expect(res.status).toBe(200);
+    const { id } = (await res.json()) as { id: string };
+    const [url, init] = fetchStub.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.github.com/repos/o/r/issues');
+    const headers = init.headers as Record<string, string>;
+    expect(headers.Authorization).toBe('Bearer tok');
+    expect(headers['User-Agent']).toBe('chickadee-report-worker');
+    const sent = JSON.parse(init.body as string);
+    expect(sent.labels).toEqual(['needs-triage', 'crash']);
+    expect(sent.title.startsWith(`[${id}] It broke`)).toBe(true);
+  });
+});
+
+describe('helpers', () => {
+  it('mintReportId maps bytes onto the Crockford alphabet', () => {
+    expect(mintReportId(() => new Uint8Array([0, 1, 10, 31, 32, 33, 18, 19]))).toBe('01AZ01JK');
+  });
+
+  it('issueTitle collapses whitespace and cuts at 60', () => {
+    expect(issueTitle({ ...manifest, description: 'a   b\nc' }, 'ID')).toBe('[ID] a b');
+    expect(issueTitle({ ...manifest, description: 'x'.repeat(70) }, 'ID')).toBe(`[ID] ${'x'.repeat(60)}…`);
+  });
+
+  it('issueBody fences user text past any backtick run', () => {
+    const body = issueBody({ ...manifest, description: 'a ```` b', contact: 'me' }, 'ID');
+    expect(body).toContain('`````\na ```` b\n`````');
+    expect(body).toContain('### Contact');
+    expect(issueBody(manifest, 'ID')).not.toContain('### Contact');
+  });
+});
