@@ -172,10 +172,10 @@ describe('the change flash', () => {
     expect(flashes(container).dot?.classList.contains('presence-dot--away')).toBe(true);
   });
 
-  it('reads Invisible as Online, so online to invisible flashes nothing', () => {
+  it('flashes the Invisible dot, since only room-mates see a tile', () => {
     const { container, rerender } = render(<ParticipantTile {...SELF} presenceStatus="online" />);
     rerender(<ParticipantTile {...SELF} presenceStatus="invisible" />);
-    expect(flashes(container).dot).toBeNull();
+    expect(flashes(container).dot?.classList.contains('presence-dot--invisible')).toBe(true);
   });
 
   it('flashes a changed status line and not a cleared one', () => {

@@ -87,7 +87,7 @@ export interface ParticipantTileProps {
    */
   statusEmoji?: string;
   statusText?: string;
-  /** This participant's presence status, flashed as the sidebar's dot when it changes (Invisible reads as Online to room-mates). */
+  /** This participant's presence status, flashed as the sidebar's dot when it changes. */
   presenceStatus?: PresenceStatus;
 }
 
@@ -133,8 +133,7 @@ function ParticipantTileImpl({
   presenceStatus,
 }: ParticipantTileProps): React.JSX.Element {
   const statusLine = formatStatusLine(statusEmoji, statusText);
-  const shownPresence = presenceStatus === 'invisible' ? 'online' : (presenceStatus ?? '');
-  const presenceFlash = useChangeFlash(shownPresence);
+  const presenceFlash = useChangeFlash(presenceStatus ?? '');
   const statusFlash = useChangeFlash(statusLine);
 
   // Incoming-audio plumbing (remote only): <video> binding, per-peer Web Audio
@@ -198,8 +197,8 @@ function ParticipantTileImpl({
       data-reaction-anchor=""
     >
       {extraOverlay}
-      {presenceFlash && shownPresence && (
-        <span key={shownPresence} className={`presence-dot presence-dot--${shownPresence} tile__presence-flash`} aria-hidden />
+      {presenceFlash && presenceStatus && (
+        <span key={presenceStatus} className={`presence-dot presence-dot--${presenceStatus} tile__presence-flash`} aria-hidden />
       )}
     </Avatar>
   );
