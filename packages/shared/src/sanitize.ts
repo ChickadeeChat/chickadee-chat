@@ -223,7 +223,7 @@ export function sanitizeAccentColor(value: unknown): string {
   return ACCENT_COLOR_RE.test(value) ? value.toLowerCase() : '';
 }
 
-/** null = unset (default blaze orange) and is also what anything invalid collapses to. */
+/** null = unset (default Deep Amber) and is also what anything invalid collapses to. */
 export function sanitizeUiAccentColor(value: unknown): string | null {
   const safe = sanitizeAccentColor(value);
   return safe || null;

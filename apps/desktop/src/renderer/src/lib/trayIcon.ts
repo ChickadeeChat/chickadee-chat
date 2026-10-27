@@ -1,4 +1,5 @@
 import logoUrl from '../assets/chickadee-logo.svg';
+import { DEFAULT_UI_ACCENT } from './userColors';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -40,7 +41,7 @@ export async function generateTrayIcon(size = 32): Promise<string> {
 }
 
 /**
- * Generate a small blaze circle badge with a near-black number count inside.
+ * Generate a small Deep Amber circle badge with a near-black number count inside.
  * Returns a PNG data URL suitable for a Windows taskbar overlay icon.
  */
 export function generateBadgeOverlay(count: number, size = 16): string {
@@ -50,13 +51,13 @@ export function generateBadgeOverlay(count: number, size = 16): string {
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  // Blaze circle badge: orange owns "attention/live"; a red badge reads "error"
+  // The brand orange, not the UI accent: orange owns "attention/live"; a red badge reads "error"
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
-  ctx.fillStyle = '#ff6700';
+  ctx.fillStyle = DEFAULT_UI_ACCENT;
   ctx.fill();
 
-  // Near-black count (poster black-on-orange; white on #FF6700 fails contrast)
+  // Near-black count (poster black-on-orange; white on Deep Amber fails contrast)
   ctx.fillStyle = '#070d0d';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

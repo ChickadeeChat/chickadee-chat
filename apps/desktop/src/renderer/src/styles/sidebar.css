@@ -65,7 +65,7 @@
   letter-spacing: -0.01em;
 }
 
-/* Solid accent ink (blaze on dark, burnt orange on paper), no gradient. */
+/* Solid accent ink, no gradient. */
 .sidebar__wordmark-accent {
   color: var(--accent-ink);
 }

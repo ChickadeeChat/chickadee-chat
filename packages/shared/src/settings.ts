@@ -51,7 +51,7 @@ export interface SpaceInfo {
   ownerId?: string | null;
   /** WebP/JPEG, authored for the sidebar's widest resizable state. */
   bannerDataUrl?: string | null;
-  /** Custom UI accent color for the Space (#rrggbb). null/undefined = default (blaze orange). */
+  /** Custom UI accent color for the Space (#rrggbb). null/undefined = default (Deep Amber). */
   uiAccentColor?: string | null;
   /**
    * Mirrored by EVERY member so that after a server restart wipes the in-memory
@@ -341,7 +341,7 @@ export interface PersistedSettings {
   avatarDataUrl: string | null;
   /** '#rrggbb', or '' to fall back to the auto-assigned color. */
   accentColor: string;
-  /** Custom UI accent color ('#rrggbb') or '' for default (Blaze Orange). */
+  /** Custom UI accent color ('#rrggbb') or '' for default (Deep Amber). */
   uiAccentColor: string;
   /** Remembered custom '#rrggbb' picks, shared by every color picker in the app. */
   /** When true, follows the active Space's UI accent color if set. Default true. */

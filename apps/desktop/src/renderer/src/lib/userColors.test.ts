@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { USER_COLORS, contrastInk, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
+import { DEFAULT_UI_ACCENT, UI_ACCENT_COLORS, USER_COLORS, contrastInk, resolveAccentColor, resolveOnAccent, userColor, withAlpha } from './userColors';
 
 describe('withAlpha', () => {
   it('wraps a hex color in a color-mix with the given opacity percent', () => {
@@ -20,6 +20,22 @@ describe('userColor', () => {
     for (const seed of ['user-abc', 'user-xyz', '', 'a', 'f3a9c2e1-7b44-4d0e-9a51-0c8e2b6d1f37']) {
       expect(USER_COLORS).toContain(userColor(seed));
     }
+  });
+
+  it('keeps the auto colors it gave before red and yellow joined the palette', () => {
+    expect(userColor('user-abc')).toBe('#8a63e8');
+    expect(userColor('user-xyz')).toBe('#3fa65c');
+    expect(userColor('f3a9c2e1-7b44-4d0e-9a51-0c8e2b6d1f37')).toBe('#8fb02a');
+  });
+});
+
+describe('UI_ACCENT_COLORS', () => {
+  it('leads with the brand orange and offers no second orange and no red', () => {
+    expect(UI_ACCENT_COLORS[0]).toBe(DEFAULT_UI_ACCENT);
+    expect(UI_ACCENT_COLORS).not.toContain('#ff6700');
+    expect(UI_ACCENT_COLORS).not.toContain('#e94f55');
+    expect(USER_COLORS).toContain('#ff6700');
+    expect(USER_COLORS).toContain('#e94f55');
   });
 });
 

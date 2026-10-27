@@ -209,7 +209,7 @@
    Color tokens only; the Ultra-Lean primitives above (radius/spacing/type/
    weight/motion/z-index) are theme-agnostic and stay shared. The whole
    surface family is a midnight-blue ladder (OKLCH hue ~245, lifted off
-   near-black so it reads as night); Blaze Orange stays the identity accent in both
+   near-black so it reads as night); Deep Amber stays the identity accent in both
    themes (--accent-ink lifts it for 4.5:1 text on these
    surfaces). Accent/active/on-accent are shared (:root): poster
    black-on-orange works on both themes by design. */
