@@ -203,7 +203,7 @@ describe('style snapshot surfaces', () => {
     const bob = peer('u-bob', 'Bob', { accentColor: '#ff6700', muted: true, cameraOn: true });
     const cy = peer('u-cy', 'Cy', { accentColor: '#9b59ff', status: 'dnd', customStatus: { emoji: '🎮', text: 'In a match' } as Peer['customStatus'] });
     const spaceUsers: SpaceUser[] = [
-      { id: 'u-self', name: 'Alex', initial: 'A', color: '#d9480f', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
+      { id: 'u-self', name: 'Alex', initial: 'A', color: '#e04f1a', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
       { id: 'u-ada', name: 'Ada', initial: 'A', color: '#33ccff', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
       { id: 'u-bob', name: 'Bob', initial: 'B', color: '#ff6700', status: 'away', where: 'in Gaming', roomId: 'gaming', statusEmoji: '', statusText: '' },
       { id: 'u-cy', name: 'Cy', initial: 'C', color: '#9b59ff', status: 'dnd', where: '', statusEmoji: '🎮', statusText: 'In a match' },
@@ -213,7 +213,7 @@ describe('style snapshot surfaces', () => {
     writeSettings({
       displayName: 'Alex',
       status: 'online',
-      accentColor: '#d9480f',
+      accentColor: '#e04f1a',
       spaces: [space, space2],
       activeSpaceId: 'space-1',
       compactMode: false,
@@ -268,7 +268,7 @@ describe('style snapshot surfaces', () => {
       960,
       300,
       <div style={{ display: 'flex', gap: 8, height: 240 }}>
-        <ParticipantTile displayName="Alex" isSelf muted={false} cameraOn={false} cameraStream={null} color="#d9480f" />
+        <ParticipantTile displayName="Alex" isSelf muted={false} cameraOn={false} cameraStream={null} color="#e04f1a" />
         <ParticipantTile displayName="Ada" isSelf={false} muted={false} cameraOn={false} cameraStream={null} color="#33ccff" speaking peerId="sess-u-ada" userId="u-ada" role="owner" screenSharing volume={1} peerVolume={1} />
         <ParticipantTile displayName="Bob" isSelf={false} muted cameraOn cameraStream={stream} color="#ff6700" peerId="sess-u-bob" userId="u-bob" subscribed volume={1} peerVolume={0.4} deafened statusEmoji="🎮" statusText="In a match" />
         <ParticipantTile displayName="Cy" isSelf={false} muted={false} cameraOn={false} cameraStream={null} color="#9b59ff" connectionState="disconnected" health="recovering" peerId="sess-u-cy" userId="u-cy" role="moderator" onStage="screen" />
@@ -306,7 +306,7 @@ describe('style snapshot surfaces', () => {
     ] as ChatMessage[];
     const identities = new Map<string, ChatIdentity>([
       ['u-ada', { name: 'Ada', color: '#33ccff', avatarUrl: null, role: 'owner' }],
-      ['u-self', { name: 'Alex', color: '#d9480f', avatarUrl: null, role: null }],
+      ['u-self', { name: 'Alex', color: '#e04f1a', avatarUrl: null, role: null }],
       ['u-bob', { name: 'Bob', color: '#ff6700', avatarUrl: null, role: 'moderator' }],
     ]);
     const candidates = [
@@ -348,7 +348,7 @@ describe('style snapshot surfaces', () => {
     // Soundboard
     const { SoundboardPanel } = await import('./components/SoundboardPanel');
     const soundboardProps = {
-      selfAccent: '#d9480f',
+      selfAccent: '#e04f1a',
       soundboard: {
         triggerClip: noop,
         stopAll: noop,
@@ -440,7 +440,7 @@ describe('style snapshot surfaces', () => {
 
     // Small controls
     const { ColorPicker } = await import('./components/ColorPicker');
-    await shot('color-picker', 400, 200, <ColorPicker value="#d9480f" onPick={noop} label="accent color" onReset={noop} />);
+    await shot('color-picker', 400, 200, <ColorPicker value="#e04f1a" onPick={noop} label="accent color" onReset={noop} />);
     const { CustomSelect } = await import('./components/CustomSelect');
     await shot('custom-select', 400, 300, <CustomSelect value="b" onChange={noop} options={[{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta' }]} />, (r) => click(r, 'button'));
     const { CustomStatusEditor } = await import('./components/CustomStatusEditor');
@@ -537,7 +537,7 @@ describe('style snapshot surfaces', () => {
       <>
         {['Alex', 'Ada', 'Bob', 'Cy'].map((n, i) => (
           <li key={n}>
-            <ParticipantTile displayName={n} isSelf={i === 0} muted={i === 2} cameraOn={i === 2} cameraStream={i === 2 ? new MediaStream() : null} color={['#d9480f', '#33ccff', '#ff6700', '#9b59ff'][i]!} speaking={i === 1} peerId={`sess-${i}`} userId={`u-${i}`} />
+            <ParticipantTile displayName={n} isSelf={i === 0} muted={i === 2} cameraOn={i === 2} cameraStream={i === 2 ? new MediaStream() : null} color={['#e04f1a', '#33ccff', '#ff6700', '#9b59ff'][i]!} speaking={i === 1} peerId={`sess-${i}`} userId={`u-${i}`} />
           </li>
         ))}
       </>

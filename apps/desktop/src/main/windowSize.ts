@@ -17,8 +17,8 @@ import {
 // What the frame paints before the renderer's first frame: theme.css's `--bg` per
 // theme (windowSize.test.ts holds them equal), or the dark default flashes on launch.
 export const WINDOW_BACKGROUND: Record<PersistedSettings['theme'], string> = {
-  light: '#c7d6d6',
-  dark: '#070c0d',
+  light: '#cad4dd',
+  dark: '#09141c',
 };
 
 export const NORMAL_MIN_HEIGHT = 520;

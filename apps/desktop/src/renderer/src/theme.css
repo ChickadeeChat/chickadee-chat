@@ -9,9 +9,9 @@
 }
 
 :root {
-  /* Surfaces, Day: cream tiles on a teal-grey canvas (the Night ink's hue, #070D0D, brought into daylight);
+  /* Surfaces, Day: cream tiles on a blue-grey canvas (Night's midnight hue brought into daylight);
      canvas < panel (recessed controls) < card (tiles, cards, dialogs) < float (overlays), separated by shade only. */
-  --bg: #c7d6d6;
+  --bg: #cad4dd;
   --panel: #e7e2d7;
   --card: #f3f0e8;
   --float: #ffffff;
@@ -20,15 +20,15 @@
   --border: #c4baa6;
 
   /* Text: the poster black IS the ink (#070D0D family; AAA on every level) */
-  --dim: #3f4a48;
+  --dim: #41484f;
   --text: #070d0d;
   --text-sub: #262f2e;
-  --fade: #6a716c;
+  --fade: #6a7075;
 
   /* Semantic accent colors: Deep Amber is THE accent, both themes */
   /* Day's marks (green, away, offline, crown gold) sit at 3:1 on --card, where the dots and the crown rest. */
   --green: #479c00;
-  --orange: #d9480f;
+  --orange: #e04f1a;
   --red: #b91f12;
 
   --accent-ink: color(from color(from oklch(from var(--orange) max(l, var(--ink-l-min)) c h) xyz-d65 calc(x * min(1, var(--ink-y-max) / y)) calc(y * min(1, var(--ink-y-max) / y)) calc(z * min(1, var(--ink-y-max) / y))) xyz-d65 calc(x + (0.9505 - x) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(y + (1 - y) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(z + (1.0891 - z) * max(0, (var(--ink-y-min) - y) / (1 - y))));
@@ -49,7 +49,7 @@
   /* Authority badges: Space Owner gold / Room Moderator silver */
   /* Matching --away (#b67f00) is a coincidence: different meanings and shapes (crown vs diamond), so they stay separate. */
   --crown-gold: #b87f00;
-  --crown-silver: #707e7b;
+  --crown-silver: #727c84;
 
   /* Actions / active: solid blaze labels with near-black ink (poster style),
      shared by both themes. Orange owns "active". */
@@ -57,14 +57,14 @@
   --active-text: var(--on-accent);
 
   /* Supporting */
-  --placeholder: #515c58;
+  --placeholder: #525a61;
   /* Logo */
   --logo-fill: var(--text);
 
   /* Structural tokens */
   --tint: #070d0d;
-  /* Ink on accent fills: near-black in BOTH themes (white on Deep Amber is 4.30:1,
-     near-black 4.55:1). */
+  /* Ink on accent fills: near-black in BOTH themes (white on Deep Amber is 3.96:1,
+     near-black 4.94:1). */
   --on-accent: #070d0d;
   --badge-fg: #f4efe9;
   /* Tuned to carry modal focus on opacity alone: the backdrop deliberately
@@ -165,7 +165,7 @@
   --mute-bg: color-mix(in srgb, var(--red) 16%, var(--card));
   /* Every destructive hover and a muted control's hover; 22% is the most that holds a dark red glyph at 3:1. */
   --danger-bg-hover: color-mix(in srgb, var(--red) 22%, var(--card));
-  /* Solid red under --badge-fg in both themes: the dark --red is a glyph colour and carries light ink at only 4.04:1. */
+  /* Solid red under --badge-fg in both themes: the dark --red is a glyph colour and carries light ink at only 3.57:1. */
   --red-fill: #b91f12;
 
   /* Motion */
@@ -208,42 +208,43 @@
 /* ── Dark theme: "Blaze" ────────────────────────────────────
    Color tokens only; the Ultra-Lean primitives above (radius/spacing/type/
    weight/motion/z-index) are theme-agnostic and stay shared. The whole
-   surface family is a teal-tinted near-black ladder derived from the Almost
-   Black canvas (#070D0D); Blaze Orange stays the identity accent in both
+   surface family is a midnight-blue ladder (OKLCH hue ~245, lifted off
+   near-black so it reads as night); Blaze Orange stays the identity accent in both
    themes (--accent-ink lifts it for 4.5:1 text on these
    surfaces). Accent/active/on-accent are shared (:root): poster
    black-on-orange works on both themes by design. */
 :root[data-theme="dark"] {
-  --bg: #070c0d;
-  --panel: #0c1616;
-  --card: #162020;
-  --float: #232e2e;
-  --border: #2d3838;
+  --bg: #09141c;
+  --panel: #111d27;
+  --card: #1b2833;
+  --float: #283642;
+  --border: #32404d;
 
-  --dim: #95a1a1;
+  --dim: #9fabb5;
   --text: #f2ede8;
-  --text-sub: #b8c0bd;
-  --fade: #6b7777;
+  --text-sub: #bfcbd6;
+  --fade: #75808a;
 
   --green: #5fb81f;
   --away: #ffc400;
   --offline: #b5b0a8;
 
-  /* Danger lifts vs light: #b91f12 sits at 3.1:1 on near-black chrome, and this keeps a glyph at 3:1 on
-     --danger-bg-hover. Ember (hue ~4°, no blue) so it reads as kin to the orange (hue ~17°) instead of a pink
+  /* Danger lifts vs light: #b91f12 sits at 2.3:1 on --card, and this is the darkest that keeps a glyph at 3:1 on
+     --float and --danger-bg-hover. Ember (hue ~4°, no blue) so it reads as kin to the orange (hue ~16°) instead of a pink
      crimson beside it; red is a mark (glyph, tint, border), never text ink. */
-  --red: #de3021;
+  --red: #e93c2c;
 
-  /* 0.2879 holds 4.5:1 on Night's lightest text ground (--float); lifting OKLCH lightness to 0.68 first keeps a
-     saturated accent from washing out as it lightens toward white. */
-  --ink-l-min: 0.68;
-  --ink-y-min: 0.2879;
+  /* 0.3317 holds 4.5:1 on Night's lightest text ground (--float); lifting OKLCH lightness to 0.70 first keeps a
+     saturated accent from washing out as it lightens toward white. 0.70 is the most Deep Amber takes in sRGB:
+     higher, the clipped colour falls under 4.5:1. */
+  --ink-l-min: 0.70;
+  --ink-y-min: 0.3317;
   --ink-y-max: 1;
 
   --crown-gold: var(--crown-gold-media);
   --crown-silver: #d4dedb;
 
-  --placeholder: #778383;
+  --placeholder: #818c96;
 
   --logo-fill: #f2ede8;
 
