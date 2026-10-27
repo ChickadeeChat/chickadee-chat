@@ -3,7 +3,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-25",
   "workers_dev": true,
-  "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "chickadee-reports" }],
+  "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "chickadee-reports", "jurisdiction": "eu" }],
   "ratelimits": [
     { "name": "REPORT_LIMITER", "namespace_id": "1001", "simple": { "limit": 3, "period": 60 } }
   ],
