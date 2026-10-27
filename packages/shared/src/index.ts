@@ -18,3 +18,4 @@ export * from './dice';
 export * from './rateLimit';
 export * from './moderation';
 export * from './spaceSwitches';
+export * from './report';

@@ -1115,6 +1115,51 @@ export function exportableSettings(s: PersistedSettings): Partial<PersistedSetti
   return out;
 }
 
+/** Exported values that name other users or carry user content: a report holds only how many. */
+const COUNTED_IN_DIAGNOSTICS = [
+  'peerVolumes',
+  'peerScreenVolumes',
+  'soundboardMutedUsers',
+  'autoAcceptUsers',
+  'trustedFolderViewers',
+  'customEmojis',
+  'soundboardGroupHotkeys',
+  'soundboardGroupMidiNotes',
+] as const satisfies readonly (keyof PersistedSettings)[];
+
+/** Identity and content a report must not carry (`spaces` becomes a summary). */
+const DROPPED_IN_DIAGNOSTICS = ['displayName', 'avatarDataUrl', 'customStatusText', 'customStatusEmoji'] as const;
+
+/** The settings a problem report may carry: the export minus identity, with people and content reduced to counts. */
+export function diagnosticSettings(s: PersistedSettings): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...exportableSettings(s), hardwareAcceleration: s.hardwareAcceleration };
+  out.spaces = {
+    count: s.spaces.length,
+    customServer: s.spaces.filter((sp) => sp.customSignalingUrl).length,
+    withFallbacks: s.spaces.filter((sp) => sp.fallbackSignalingUrls?.some(Boolean)).length,
+  };
+  for (const key of DROPPED_IN_DIAGNOSTICS) delete out[key];
+  for (const key of COUNTED_IN_DIAGNOSTICS) {
+    const value = s[key] as unknown[] | Record<string, unknown>;
+    out[key] = Array.isArray(value) ? value.length : Object.keys(value).length;
+  }
+  return out;
+}
+
+/** Every string in the settings that identifies the user or reaches a server as a credential, for scrubbing free text. */
+export function settingsSecrets(s: PersistedSettings): string[] {
+  const secrets: (string | undefined)[] = [
+    s.userId,
+    s.displayName,
+    s.customStatusText,
+    ...Object.values(s.removedSpaceIdentityTokens),
+  ];
+  for (const sp of s.spaces) {
+    secrets.push(sp.name, sp.spaceKey, sp.joinSecret, sp.identityToken, sp.customSignalingUrl, ...(sp.fallbackSignalingUrls ?? []));
+  }
+  return secrets.filter((v): v is string => typeof v === 'string' && v !== '');
+}
+
 export function buildSettingsBackup(s: PersistedSettings, now: Date = new Date()): SettingsBackup {
   return { kind: SETTINGS_BACKUP_KIND, version: 1, exportedAt: now.toISOString(), settings: exportableSettings(s) };
 }

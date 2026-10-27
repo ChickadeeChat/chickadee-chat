@@ -4,9 +4,11 @@ import {
   SETTING_EXPORT_POLICY,
   buildSettingsBackup,
   defaultSettings,
+  diagnosticSettings,
   exportableSettings,
   mergeImportedSpaces,
   readSettingsBackup,
+  settingsSecrets,
   type SpaceInfo,
 } from './settings';
 import { MAX_DISPLAY_NAME_LEN } from './sanitize';
@@ -246,5 +248,77 @@ describe('mergeImportedSpaces', () => {
     mergeImportedSpaces(local, imported);
     expect(local[0].identityToken).toBe('tok-a');
     expect(imported[0].identityToken).toBe('x');
+  });
+});
+
+function sensitive() {
+  const s = sample();
+  s.avatarDataUrl = 'data:image/webp;base64,AVATARBYTES';
+  s.customStatusText = 'Out hiking';
+  s.customStatusEmoji = 'MOUNTAIN';
+  s.removedSpaceIdentityTokens = { old: 'removed-token-1' };
+  s.spaces = [
+    { ...space('a', 'tok-a'), spaceKey: 'key-a-secret', joinSecret: 'join-a-secret', customSignalingUrl: 'wss://my.example', fallbackSignalingUrls: ['wss://fb1.example', 'wss://fb2.example'] },
+    space('b', 'tok-b'),
+  ];
+  s.peerVolumes = { 'bob-user-id': 0.5, 'carol-user-id': 1 };
+  s.peerScreenVolumes = { 'bob-user-id': 0.5 };
+  s.soundboardMutedUsers = ['dave-user-id'];
+  s.autoAcceptUsers = [{ userId: 'erin-user-id', displayName: 'Erin' }];
+  s.trustedFolderViewers = [{ userId: 'frank-user-id', displayName: 'Frank' }];
+  s.customEmojis = ['data:image/png;base64,EMOJIBYTES'];
+  s.soundboardGroupHotkeys = { 'Secret Group': 'F1' };
+  s.hardwareAcceleration = false;
+  return s;
+}
+
+describe('diagnosticSettings', () => {
+  it('carries none of the identity, secrets or other users', () => {
+    const json = JSON.stringify(diagnosticSettings(sensitive()));
+    for (const leak of [
+      'Alice', 'AVATARBYTES', 'Out hiking', 'MOUNTAIN', 'Space a', 'key-a-secret', 'join-a-secret', 'tok-a', 'tok-b',
+      'my.example', 'fb1.example', 'bob-user-id', 'carol-user-id', 'dave-user-id', 'erin-user-id', 'Erin', 'frank-user-id',
+      'EMOJIBYTES', 'Secret Group', 'user-1', 'removed-token-1',
+    ]) {
+      expect(json, leak).not.toContain(leak);
+    }
+  });
+
+  it('summarises Spaces and reduces people and content to counts', () => {
+    const out = diagnosticSettings(sensitive());
+    expect(out.spaces).toEqual({ count: 2, customServer: 1, withFallbacks: 1 });
+    expect(out.peerVolumes).toBe(2);
+    expect(out.peerScreenVolumes).toBe(1);
+    expect(out.soundboardMutedUsers).toBe(1);
+    expect(out.autoAcceptUsers).toBe(1);
+    expect(out.trustedFolderViewers).toBe(1);
+    expect(out.customEmojis).toBe(1);
+    expect(out.soundboardGroupHotkeys).toBe(1);
+  });
+
+  it('keeps ordinary settings and adds hardwareAcceleration back', () => {
+    const out = diagnosticSettings(sensitive());
+    expect(out.hardwareAcceleration).toBe(false);
+    expect(out.theme).toBe(defaultSettings().theme);
+    expect(out).not.toHaveProperty('displayName');
+  });
+});
+
+describe('settingsSecrets', () => {
+  it('lists every identifying and credential value', () => {
+    const secrets = settingsSecrets(sensitive());
+    for (const v of [
+      'user-1', 'Alice', 'Out hiking', 'removed-token-1', 'Space a', 'key-a-secret', 'join-a-secret', 'tok-a', 'tok-b',
+      'wss://my.example', 'wss://fb1.example', 'wss://fb2.example',
+    ]) {
+      expect(secrets, v).toContain(v);
+    }
+  });
+
+  it('has no empty entries', () => {
+    const s = defaultSettings();
+    s.displayName = '';
+    s.spaces = [space('a')];
+    expect(settingsSecrets(s).every((v) => v !== '')).toBe(true);
   });
 });
