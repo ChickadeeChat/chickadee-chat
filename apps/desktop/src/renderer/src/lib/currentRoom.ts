@@ -1,4 +1,5 @@
 import { evaluateRoomEntry, type RoomEntryDecision } from '@chickadee/shared';
+import { fnv1aHash } from './hash';
 import { othersInRoom, readPresence } from './presence';
 import { readSetting } from './settings';
 import { readActiveSpace } from './spaceRecord';
@@ -30,9 +31,14 @@ export function subscribeCurrentRoom(listener: () => void): () => void {
   };
 }
 
+/** A room's id is its name's slug, so the log gets a hash: two peers' reports of one call still share it. */
+function callMarker(room: string | null): string {
+  return fnv1aHash(`${readSetting('activeSpaceId')}:${room}`);
+}
+
 function write(next: string | null): void {
   if (next === current) return;
-  console.info(next ? `[room] joined ${next}` : `[room] left ${current}`);
+  console.info(next ? `[room] joined ${callMarker(next)}` : `[room] left ${callMarker(current)}`);
   current = next;
   for (const listener of listeners) listener();
 }
