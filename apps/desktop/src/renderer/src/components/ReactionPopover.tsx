@@ -50,7 +50,7 @@ export function ReactionPopover({
     <ChevronMenu
       anchorRect={anchorRect}
       onClose={onClose}
-      width={272}
+      width={276}
       className="reaction-pop menu-surface"
       snapToControlBar={true}
       onMouseEnter={onMouseEnter}
