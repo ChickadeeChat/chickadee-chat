@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ImagePlus } from 'lucide-react';
 import {
   MAX_BANNER_DATA_URL_LEN,
   MAX_DISPLAY_NAME_LEN,
@@ -9,7 +10,7 @@ import { ColorPicker } from '../ColorPicker';
 import { useDraft } from '../../hooks/useDraft';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
-import { DEFAULT_UI_ACCENT, UI_ACCENT_COLORS, resolveAccentColor } from '../../lib/userColors';
+import { DEFAULT_UI_ACCENT, UI_ACCENT_COLORS } from '../../lib/userColors';
 import type { SpaceEdit } from '../../lib/spaceSync';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../../lib/spaceHeader';
 
@@ -82,27 +83,27 @@ export function SpaceGeneralTab({
               <strong>{BANNER_OUTPUT_WIDTH}×{BANNER_OUTPUT_HEIGHT}px</strong>. Pick a source at least that large.
             </span>
           </span>
-          <div
-            className="space-banner-preview"
-            style={bannerDataUrl ? undefined : { background: resolveAccentColor(space.uiAccentColor, space.id) }}
-          >
-            {bannerDataUrl && (
+          {bannerDataUrl ? (
+            <div className="space-banner-preview">
               <img src={bannerDataUrl} alt="" className="space-banner-preview__img" />
-            )}
-          </div>
-          {isOwner && (
+            </div>
+          ) : isOwner && (
+            <button type="button" className="space-banner-preview" onClick={() => setBannerCropOpen(true)}>
+              <ImagePlus size={18} />
+              <span>Add a banner</span>
+            </button>
+          )}
+          {isOwner && bannerDataUrl && (
             <div className="avatar-settings-actions avatar-settings-actions--row">
               <button className="seg-btn" onClick={() => setBannerCropOpen(true)}>
-                {bannerDataUrl ? 'Change Banner' : 'Set Banner'}
+                Change Banner
               </button>
-              {bannerDataUrl && (
-                <button
-                  className="seg-btn avatar-settings-remove"
-                  onClick={() => onEdit({ bannerDataUrl: null })}
-                >
-                  Remove
-                </button>
-              )}
+              <button
+                className="seg-btn avatar-settings-remove"
+                onClick={() => onEdit({ bannerDataUrl: null })}
+              >
+                Remove
+              </button>
             </div>
           )}
         </div>
