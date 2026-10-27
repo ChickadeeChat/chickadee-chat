@@ -80,6 +80,13 @@ const api = {
   edit: invoker('chickadee:edit'),
   relaunch: invoker('chickadee:relaunch'),
   log: sender('chickadee:log'),
+  /** Problem reports: main builds, scrubs and uploads the bundle; nothing leaves without `send`. */
+  report: {
+    status: invoker('chickadee:report-status'),
+    crashSeen: invoker('chickadee:report-crash-seen'),
+    preview: invoker('chickadee:report-preview'),
+    send: invoker('chickadee:report-send'),
+  },
   platform: process.platform,
   /** Sandbox-safe replacement for the deprecated File.path: resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),

@@ -6,8 +6,11 @@ import {
   dumpsToPrune,
   formatLogLine,
   parseRendererLines,
+  gpuSummary,
   scrubText,
+  sendErrorFor,
   shouldRotate,
+  tailLines,
 } from './diagnosticsLogic';
 
 describe('formatLogLine', () => {
@@ -112,5 +115,47 @@ describe('scrubText', () => {
   it('leaves timestamps, hex ids and scope operators alone', () => {
     const stamp = '2026-10-27T12:34:56.789Z info [room] joined deadbeef12 std::string 12:34:56';
     expect(scrubText(stamp, none, '')).toBe(stamp);
+  });
+});
+
+describe('tailLines', () => {
+  it('returns short text whole', () => {
+    expect(tailLines('a\nb', 100)).toBe('a\nb');
+  });
+
+  it('keeps the last whole lines within the budget', () => {
+    expect(tailLines('aaaa\nbbbb\ncccc', 9)).toBe('cccc');
+    expect(tailLines('aaaa\nbbbb\ncccc', 10)).toBe('bbbb\ncccc');
+  });
+
+  it('is empty when no line start fits', () => {
+    expect(tailLines('x'.repeat(50), 10)).toBe('');
+  });
+});
+
+describe('gpuSummary', () => {
+  it('reads the active device as hex plus driver', () => {
+    const info = {
+      gpuDevice: [
+        { active: false, vendorId: 32902, deviceId: 1 },
+        { active: true, vendorId: 4318, deviceId: 8710, driverVendor: 'NVIDIA', driverVersion: '31.0.15.3623' },
+      ],
+    };
+    expect(gpuSummary(info)).toBe('vendor 10de device 2206 NVIDIA 31.0.15.3623');
+  });
+
+  it('is empty for an unexpected shape', () => {
+    expect(gpuSummary(null)).toBe('');
+    expect(gpuSummary({})).toBe('');
+    expect(gpuSummary({ gpuDevice: [{ vendorId: 'x' }] })).toBe('');
+  });
+});
+
+describe('sendErrorFor', () => {
+  it('maps the Worker statuses', () => {
+    expect(sendErrorFor(413)).toBe('too-large');
+    expect(sendErrorFor(429)).toBe('rate-limited');
+    expect(sendErrorFor(400)).toBe('failed');
+    expect(sendErrorFor(500)).toBe('failed');
   });
 });

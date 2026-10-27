@@ -37,6 +37,11 @@ export function loadDotEnv(): void {
   }
 }
 
+/** Main-only. Empty means problem reports are not configured. */
+export function reportUrl(): string {
+  return process.env.CHICKADEE_REPORT_URL ?? '';
+}
+
 export function buildConfig(): AppConfig {
   // Packaged builds default to the hosted signaling server and its backup; dev
   // defaults to a local server (npm run dev). Either can be overridden via env / a .env file.

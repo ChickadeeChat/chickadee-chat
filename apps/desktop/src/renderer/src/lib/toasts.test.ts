@@ -67,6 +67,15 @@ describe('toasts', () => {
     ]);
   });
 
+  it('keeps an action, and run is callable', () => {
+    const run = vi.fn();
+    showToast('a', { action: { label: 'Go', run } });
+    const toast = readToasts()[0]!;
+    expect(toast.action?.label).toBe('Go');
+    toast.action!.run();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('notifies listeners once per change', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeToasts(listener);

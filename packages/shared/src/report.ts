@@ -21,6 +21,14 @@ export interface ReportDraft {
   includeCrash: boolean;
 }
 
+/** `unseen`: the newest dump is newer than the last one the crash toast announced. */
+export interface ReportStatus {
+  crashAt: string | null;
+  unseen: boolean;
+}
+
+export type ReportSendError = 'not-configured' | 'offline' | 'rate-limited' | 'too-large' | 'failed';
+
 export interface ReportManifest {
   format: number;
   appVersion: string;

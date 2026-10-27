@@ -81,6 +81,7 @@ import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
 import { playCue } from './lib/sfx';
 import { toggleLocalSoundboardMute } from './lib/soundboardPlayer';
 import { overlayOpen } from './lib/overlays';
+import { showToast } from './lib/toasts';
 import { closeModal, openModal, readOpenModal, useOpenModal } from './lib/modals';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
@@ -94,6 +95,9 @@ const SpaceSetupModal = lazy(() =>
   import('./components/SpaceSetupModal').then((m) => ({ default: m.SpaceSetupModal })),
 );
 const RoomModal = lazy(() => import('./components/RoomModal').then((m) => ({ default: m.RoomModal })));
+const ReportProblemModal = lazy(() =>
+  import('./components/ReportProblemModal').then((m) => ({ default: m.ReportProblemModal })),
+);
 const SettingsModal = lazy(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
 );
@@ -130,6 +134,16 @@ export function App(): React.JSX.Element {
   const stageHolder = useStageHolder();
   // Custom cue sounds play whether or not Settings ever opens.
   useEffect(loadCustomSfx, []);
+  useEffect(() => {
+    void window.chickadee.report.status().then(({ unseen }) => {
+      if (!unseen) return;
+      showToast('Chickadee closed unexpectedly', {
+        ms: 15_000,
+        action: { label: 'Report', run: () => openModal({ kind: 'report' }) },
+      });
+      void window.chickadee.report.crashSeen();
+    });
+  }, []);
   const onLinkHealthChange = useCallback((_peerId: string, health: 'ok' | 'recovering' | 'failed') => {
     if (health === 'recovering') playCue('connection-warn');
     else if (health === 'failed') playCue('connection-lost');
@@ -710,6 +724,12 @@ export function App(): React.JSX.Element {
       {modal?.kind === 'createRoom' && (
         <Suspense fallback={null}>
           <RoomModal onClose={closeModal} />
+        </Suspense>
+      )}
+
+      {modal?.kind === 'report' && (
+        <Suspense fallback={null}>
+          <ReportProblemModal onClose={closeModal} />
         </Suspense>
       )}
 

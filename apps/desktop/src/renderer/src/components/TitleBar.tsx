@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw } from 'lucide-react';
+import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw, Bug } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
 import { panelScreenOrder, panelState, type PanelState } from '../lib/bentoLayout';
 import { togglePanel } from '../lib/panelLayout';
@@ -146,6 +146,10 @@ export function TitleBar({
           <button className="menu-item" onClick={pick(() => openModal({ kind: 'about', tab: 'help' }))}>
             <CircleHelp size={14} />
             Help
+          </button>
+          <button className="menu-item" onClick={pick(() => openModal({ kind: 'report' }))}>
+            <Bug size={14} />
+            Report a problem…
           </button>
           <button
             className="menu-item"

@@ -73,3 +73,31 @@ export function scrubText(text: string, secrets: readonly string[], homeDir: str
   for (const secret of usable) out = out.split(secret).join(REDACTED);
   return out.replace(IPV6_CANDIDATE_RE, ipv6Replacement).replace(IPV4_RE, '<ip>');
 }
+
+/** The last `maxBytes` bytes of `text`, cut at a line start so no half line leads. */
+export function tailLines(text: string, maxBytes: number): string {
+  const buf = Buffer.from(text, 'utf8');
+  if (buf.length <= maxBytes) return text;
+  const tail = buf.subarray(buf.length - maxBytes).toString('utf8');
+  const nl = tail.indexOf('\n');
+  // The cut may land mid-line (or mid-character): drop through the first newline.
+  return nl === -1 ? '' : tail.slice(nl + 1);
+}
+
+/** The active GPU from `app.getGPUInfo('basic')`, or '' when the shape is unexpected. */
+export function gpuSummary(info: unknown): string {
+  const devices = (info as { gpuDevice?: unknown } | null)?.gpuDevice;
+  if (!Array.isArray(devices)) return '';
+  const gpu = (devices.find((d) => d && typeof d === 'object' && (d as { active?: unknown }).active === true) ??
+    devices[0]) as Record<string, unknown> | undefined;
+  if (!gpu || typeof gpu.vendorId !== 'number' || typeof gpu.deviceId !== 'number') return '';
+  const hex = (n: number): string => n.toString(16).padStart(4, '0');
+  const parts = [`vendor ${hex(gpu.vendorId)} device ${hex(gpu.deviceId)}`];
+  if (typeof gpu.driverVendor === 'string' && gpu.driverVendor) parts.push(gpu.driverVendor);
+  if (typeof gpu.driverVersion === 'string' && gpu.driverVersion) parts.push(gpu.driverVersion);
+  return parts.join(' ');
+}
+
+export function sendErrorFor(status: number): 'too-large' | 'rate-limited' | 'failed' {
+  return status === 413 ? 'too-large' : status === 429 ? 'rate-limited' : 'failed';
+}

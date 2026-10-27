@@ -11,7 +11,7 @@ import {
   shell,
 } from 'electron';
 import { type PersistedSettings } from '@chickadee/shared';
-import { startDiagnostics, stopDiagnostics, writeRendererLines } from './diagnostics';
+import { configureReports, startDiagnostics, stopDiagnostics, writeRendererLines } from './diagnostics';
 import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings } from './settings';
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
@@ -317,6 +317,7 @@ app.whenReady().then(() => {
   configureAutoUpdate();
   configureIdle();
   configureSettingsIo();
+  configureReports();
   registerWindowControls();
   registerLocalSignalingIpc();
   registerHotkeys();

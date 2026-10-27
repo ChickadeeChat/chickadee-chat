@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Info, CircleHelp, RefreshCw, Scale, Settings } from 'lucide-react';
+import { Info, Bug, CircleHelp, RefreshCw, Scale, Settings } from 'lucide-react';
 import { Logo } from './Logo';
 import { HelpTab } from './HelpTab';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
@@ -111,6 +111,10 @@ export function AboutModal({
                 <RefreshCw size={16} />
                 Check for Updates
               </button>
+              <button className="btn btn--secondary btn--compact" onClick={() => openModal({ kind: 'report' })}>
+                <Bug size={16} />
+                Report a problem
+              </button>
               {statusLabel && <p className="about-modal__update-status">{statusLabel}</p>}
             </div>
           </SettingsCard>
@@ -141,6 +145,9 @@ export function AboutModal({
 
       {activeTab === 'legal' && (
         <SettingsCard wide>
+          <p className="legal-modal__intro">
+            Problem reports are sent only when you click Send. A report holds your description, the contact you give, app and system versions, recent app events and your settings with names, keys and server addresses removed, and, if you include it, the last crash report. Chat messages are never included.
+          </p>
           <p className="legal-modal__intro">
             Chickadee Chat is built with the following open-source software and assets.
           </p>

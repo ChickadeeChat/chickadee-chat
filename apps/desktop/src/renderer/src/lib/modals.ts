@@ -9,6 +9,7 @@ export type OpenModal =
   | { kind: 'spaceSettings'; spaceId: string }
   | { kind: 'roomSettings'; roomId: string }
   | { kind: 'createRoom' }
+  | { kind: 'report' }
   | { kind: 'spaceSetup'; action: 'create' | 'join' }
   | { kind: 'screenPicker' };
 

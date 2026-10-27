@@ -2,6 +2,9 @@ import type {
   ChatImageMime,
   CustomSfxSlot,
   PersistedSettings,
+  ReportDraft,
+  ReportSendError,
+  ReportStatus,
   ScreenSource,
   SoundboardEditResult,
   SoundboardExportRequest,
@@ -113,6 +116,12 @@ export interface InvokeChannels {
   /** Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard. */
   'chickadee:edit': (action: 'cut' | 'copy' | 'paste') => Promise<void>;
   'chickadee:relaunch': () => Promise<void>;
+
+  'chickadee:report-status': () => Promise<ReportStatus>;
+  'chickadee:report-crash-seen': () => Promise<void>;
+  /** Writes the scrubbed bundle to a temp folder and opens it in Explorer; null when it could not. */
+  'chickadee:report-preview': (draft: ReportDraft) => Promise<string | null>;
+  'chickadee:report-send': (draft: ReportDraft) => Promise<{ id: string } | { error: ReportSendError }>;
 
   'chickadee:get-screen-sources': () => Promise<ScreenSource[]>;
   'chickadee:set-share-source': (
