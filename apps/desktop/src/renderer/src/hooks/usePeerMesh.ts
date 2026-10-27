@@ -481,6 +481,7 @@ export function usePeerMesh(
           const { next, action } = evaluateHealth(h, link.pc.connectionState, packetsNow, now);
           peer.health = next;
           publishHealth(peerId, peer, next.phase);
+          if (action !== 'none') console.info(`[mesh] ${peerId} ${action}`);
           if (action === 'restart-ice') link.restartIce();
           else if (action === 'relink') rebuildPair(peerId, true);
         }

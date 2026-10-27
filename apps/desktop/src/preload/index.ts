@@ -79,6 +79,7 @@ const api = {
   writeClipboard: invoker('chickadee:write-clipboard'),
   edit: invoker('chickadee:edit'),
   relaunch: invoker('chickadee:relaunch'),
+  log: sender('chickadee:log'),
   platform: process.platform,
   /** Sandbox-safe replacement for the deprecated File.path: resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */
   getPathForFile: (file: File): string => webUtils.getPathForFile(file),

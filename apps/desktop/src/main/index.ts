@@ -11,6 +11,7 @@ import {
   shell,
 } from 'electron';
 import { type PersistedSettings } from '@chickadee/shared';
+import { startDiagnostics, stopDiagnostics, writeRendererLines } from './diagnostics';
 import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings } from './settings';
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
@@ -80,6 +81,7 @@ if (!app.requestSingleInstanceLock()) {
 
 // Loaded before ready because the switch below must precede app.whenReady().
 loadSettings();
+startDiagnostics();
 if (!getSettings().hardwareAcceleration) app.disableHardwareAcceleration();
 
 // Deny-by-default: anything not listed is refused, so a new renderer API that
@@ -268,6 +270,7 @@ app.whenReady().then(() => {
   handleSend('chickadee:get-settings', (e) => {
     e.returnValue = getSettings();
   });
+  handleSend('chickadee:log', (_e, lines) => writeRendererLines(lines));
   handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) => {
     saveSettings(partial);
     const win = getMainWindow();
@@ -339,6 +342,7 @@ app.on('will-quit', () => {
   // rather than dying with their coalescing timers.
   flushSettings();
   flushChatHistory();
+  stopDiagnostics();
   // Fire-and-forget: will-quit can't await, and the OS reclaims the port on
   // exit regardless. This just closes peers cleanly when there's time.
   void stopLocalSignaling();

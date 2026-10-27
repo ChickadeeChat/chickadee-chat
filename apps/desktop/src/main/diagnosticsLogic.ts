@@ -1,0 +1,75 @@
+export type LogLevel = 'info' | 'warn' | 'error';
+export type LogSource = 'main' | 'renderer';
+
+export const LOG_LINE_MAX = 4096;
+export const LOG_FILE_MAX_BYTES = 1024 * 1024;
+export const RENDERER_BATCH_MAX = 200;
+export const DUMPS_KEPT = 3;
+
+const LEVELS: readonly string[] = ['info', 'warn', 'error'];
+
+export function formatLogLine(time: Date, level: LogLevel, source: LogSource, text: string): string {
+  const line = `${time.toISOString()} ${level} [${source}] ${text}`;
+  return line.length > LOG_LINE_MAX ? `${line.slice(0, LOG_LINE_MAX - 1)}…` : line;
+}
+
+/** Strict `>`: a line that exactly fills the file fits. An empty file never rotates, so one oversized line cannot loop. */
+export function shouldRotate(bytes: number, nextLineBytes: number, max: number = LOG_FILE_MAX_BYTES): boolean {
+  return bytes > 0 && bytes + nextLineBytes > max;
+}
+
+/** The renderer sends `${level} ${text}` per line; a renderer may send anything. */
+export function parseRendererLines(value: unknown): { level: LogLevel; text: string }[] {
+  if (!Array.isArray(value)) return [];
+  const out: { level: LogLevel; text: string }[] = [];
+  for (const raw of value.slice(0, RENDERER_BATCH_MAX)) {
+    if (typeof raw !== 'string') continue;
+    const space = raw.indexOf(' ');
+    const head = space === -1 ? raw : raw.slice(0, space);
+    const known = space !== -1 && LEVELS.includes(head);
+    out.push({
+      level: known ? (head as LogLevel) : 'info',
+      text: (known ? raw.slice(space + 1) : raw).slice(0, LOG_LINE_MAX),
+    });
+  }
+  return out;
+}
+
+export function dumpsToPrune(entries: { path: string; mtimeMs: number }[], keep: number): string[] {
+  return [...entries]
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .slice(keep)
+    .map((e) => e.path);
+}
+
+const MIN_SECRET_LEN = 6;
+const REDACTED = '<redacted>';
+const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+// A candidate only; ipv6Replacement decides, so timestamps (12:34:56) and `std::string` survive.
+const IPV6_CANDIDATE_RE = /(?<![0-9a-z:])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![0-9a-z:])/gi;
+const SEPARATORS = '[' + String.fromCharCode(92, 92) + '/]+';
+
+function ipv6Replacement(match: string): string {
+  if (!/[0-9a-f]/i.test(match)) return match;
+  if (match.includes('::')) {
+    return match.indexOf('::') !== match.lastIndexOf('::') || match.includes(':::') ? match : '<ip>';
+  }
+  return match.split(':').length === 8 ? '<ip>' : match;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Redacts text bound for a report: home dir first (a secret may sit inside it), then exact secrets longest first, then IP literals. */
+export function scrubText(text: string, secrets: readonly string[], homeDir: string): string {
+  let out = text;
+  const segments = homeDir.split(/[\\/]+/).filter(Boolean).map(escapeRegExp);
+  if (segments.length > 0) {
+    const lead = /^[\\/]/.test(homeDir) ? SEPARATORS : '';
+    out = out.replace(new RegExp(lead + segments.join(SEPARATORS), 'gi'), '~');
+  }
+  const usable = [...new Set(secrets)].filter((s) => s.length >= MIN_SECRET_LEN).sort((a, b) => b.length - a.length);
+  for (const secret of usable) out = out.split(secret).join(REDACTED);
+  return out.replace(IPV6_CANDIDATE_RE, ipv6Replacement).replace(IPV4_RE, '<ip>');
+}

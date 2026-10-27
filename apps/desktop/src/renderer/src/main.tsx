@@ -11,6 +11,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { TextInputMenuHost } from './components/TextInputMenuHost';
 import './theme.css';
 import './styles.css';
+import './lib/logForward';
 import './lib/appearance';
 import './lib/focusModality';
 

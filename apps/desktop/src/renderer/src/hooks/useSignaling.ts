@@ -213,6 +213,7 @@ export function useSignaling(): Signaling {
     // cycling the list, so an endpoint that recovers mid-outage gets picked up.
     const endpoints = endpointsRef.current();
     endpointIndexRef.current = nextEndpointIndex(endpointIndexRef.current, endpoints.length);
+    if (endpoints.length > 1) console.info(`[signaling] failover to endpoint ${endpointIndexRef.current}/${endpoints.length}`);
     if (reconnectExhausted(attemptsRef.current)) {
       // Fast burst exhausted: keep retrying forever at a slow cadence rather
       // than giving up permanently (shouldReconnectRef stays true, so every
@@ -257,6 +258,7 @@ export function useSignaling(): Signaling {
         clearTimers();
         attemptsRef.current = 0;
         endpointIndexRef.current = 0;
+        console.info('[signaling] fail-back to primary');
         writePresence({ ...INITIAL, status: 'connecting' });
         connectRef.current();
       }, FAIL_BACK_INTERVAL_MS);

@@ -32,6 +32,7 @@ export function subscribeCurrentRoom(listener: () => void): () => void {
 
 function write(next: string | null): void {
   if (next === current) return;
+  console.info(next ? `[room] joined ${next}` : `[room] left ${current}`);
   current = next;
   for (const listener of listeners) listener();
 }

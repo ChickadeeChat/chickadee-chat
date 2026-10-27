@@ -262,6 +262,8 @@ export type EventArgs<C extends EventChannel> = Parameters<EventChannels[C]>;
 export interface SendChannels {
   'chickadee:get-settings': () => PersistedSettings;
   'chickadee:chat-history-save': (spaceId: string, roomId: string, messages: StoredChatMessage[]) => void;
+  /** Renderer console lines, already formatted, batched by lib/logForward.ts. */
+  'chickadee:log': (lines: string[]) => void;
 
   'chickadee:window-minimize': () => void;
   'chickadee:window-maximize-toggle': () => void;
