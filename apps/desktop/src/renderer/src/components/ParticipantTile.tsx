@@ -306,19 +306,6 @@ function ParticipantTileImpl({
         </button>
       )}
 
-      {showWatch && userId != null && (
-        <button
-          type="button"
-          className="tile__watch"
-          onClick={() => joinVideo(userId)}
-          title={`Watch ${displayName}`}
-          aria-label={`Watch ${displayName}`}
-        >
-          <Eye size={16} strokeWidth={2.5} />
-          <span className="tile__watch-label">Watch</span>
-        </button>
-      )}
-
       {showSpotlightButton && (
         <button
           type="button"
@@ -331,8 +318,19 @@ function ParticipantTileImpl({
         </button>
       )}
 
-      {/* The conn note takes this corner: no video arrives while the link is down,
-          and the subscription is kept so it resumes after a relink. */}
+      {/* Watch and Stop watching share one corner, which the conn note takes: no video
+          arrives while the link is down, and a subscription is kept so it resumes after a relink. */}
+      {showWatch && !connNote && userId != null && (
+        <button
+          type="button"
+          className="media-btn tile__watch"
+          onClick={() => joinVideo(userId)}
+          title={`Watch ${displayName}`}
+          aria-label={`Watch ${displayName}`}
+        >
+          <Eye size={16} strokeWidth={2.5} />
+        </button>
+      )}
       {!isSelf && subscribed && (cameraOn || screenSharing) && !connNote && userId != null && (
         <button
           type="button"

@@ -515,32 +515,9 @@
 }
 
 
-.tile__watch {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-2) var(--s-4);
-  font-size: var(--fs-1);
-  font-weight: var(--fw-2);
-  color: var(--on-media);
-  background: var(--scrim-media);
-  border: none;
-  border-radius: var(--r-1);
-  cursor: pointer;
-}
-
-.tile__watch:hover {
-  background: var(--scrim-media-2);
-}
-
 
 /* Self-only: promote this camera to the room stage. Bottom-left, the corner of the (mutually exclusive,
-   remote-only) mute button; bottom-right is .tile__leave's. */
+   remote-only) mute button; bottom-right is Watch's and Stop watching's. */
 .tile__spotlight {
   position: absolute;
   bottom: var(--inset);
@@ -557,23 +534,25 @@
   opacity: 1;
 }
 
+/* Always shown, unlike the hover controls: whether we watch someone is state, not an action on offer. */
+.tile__watch,
 .tile__leave {
   position: absolute;
   bottom: var(--inset);
   right: var(--inset);
   z-index: 3;
-  background: var(--red-fill);
-  color: var(--badge-fg);
-  opacity: 0;
 }
 
+.tile__watch,
+.tile__watch:hover {
+  background: var(--orange);
+  color: var(--on-accent);
+}
+
+.tile__leave,
 .tile__leave:hover {
   background: var(--red-fill);
-}
-
-.tile:hover .tile__leave,
-.tile__leave:focus-visible {
-  opacity: 1;
+  color: var(--badge-fg);
 }
 
 
@@ -633,17 +612,12 @@
     font-size: var(--fs-1);
   }
 
-    .tile .tile__status,
-  .tile__watch-label {
+  .tile .tile__status {
     display: none;
   }
 
   .tile:not(.tile--video) .tile__status-emoji {
     display: inline-block;
-  }
-
-  .tile__watch {
-    padding: var(--s-2);
   }
 }
 
@@ -683,7 +657,7 @@
     --row-conn: 1;
   }
 
-  .grid:not([data-count='1']) > .tile:not(.tile--video):has(.tile__watch) {
+  .grid:not([data-count='1']) > .tile:not(.tile--video):has(.tile__watch, .tile__leave) {
     --row-watch: 1;
   }
 
@@ -766,20 +740,11 @@
     transform: translateY(-50%);
   }
 
-  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__watch {
+  .grid:not([data-count='1']) > .tile:not(.tile--video) :is(.tile__watch, .tile__leave) {
     top: 50%;
+    bottom: auto;
     right: calc(var(--inset) + (var(--row-mute) + var(--row-conn)) * var(--row-slot));
-    left: auto;
     transform: translateY(-50%);
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-  }
-
-  /* Icon-only at every row height (a tall row misses the small tier), so the slots stay 32px. */
-  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__watch-label {
-    display: none;
   }
 
   /* 8 rows in the minimum window's ~396px room are ~42px, under the 64px a 48px avatar needs: take the
@@ -1113,8 +1078,8 @@
   height: 100%;
 }
 
-/* Filmstrip compacts (124px-tall tiles): tighter padding for the smaller top-left name pill; the centered
-   .tile__watch and mute button share no corner with the badge. */
+/* Filmstrip compacts (124px-tall tiles): tighter padding for the smaller top-left name pill; Watch and the
+   mute button share no corner with the badge. */
 .filmstrip .tile--video .tile__badge {
   padding: 2px var(--s-2);
 }
