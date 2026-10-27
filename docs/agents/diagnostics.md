@@ -22,7 +22,7 @@ The local log, crash dumps, problem reports and the report Worker, plus the sign
 - **Every secret in settings is scrubbed from the log and the settings snapshot** (`scrubText` over `settingsSecrets` plus the env join secret and TURN credentials): exact matches longest first, the home dir to `~`, IP literals to `<ip>`. Secrets under 6 chars are skipped, since they would hit ordinary words. The GPU field and the user's own description and contact are not scrubbed: the user reviewed them, and the IPv4 rule would eat a 4-part driver version.
 - **The settings snapshot is `diagnosticSettings()`**: the export minus identity, Spaces reduced to counts, and anything naming other users or holding user content (`COUNTED_IN_DIAGNOSTICS`) reduced to its size. A new setting that names people or carries content belongs in that list.
 - **Chat text and `chat-history.json` are never read into a report.**
-- **The report URL is main-only** (`reportUrl()` in `main/config.ts`, `CHICKADEE_REPORT_URL` overrides); empty means not configured and Send says so.
+- **The report URL is main-only** (`reportUrl()` in `main/config.ts`, `CHICKADEE_REPORT_URL` overrides): packaged builds default to `https://chickadee-report-worker.chickadee-chat.workers.dev`, dev to empty (Send says it is not configured), so a test report never lands in the real inbox by accident. Renaming the Worker or the account's workers.dev subdomain strands every installed version on the old URL.
 
 ## Report Worker (`apps/report-worker`)
 

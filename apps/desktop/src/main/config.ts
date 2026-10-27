@@ -37,9 +37,12 @@ export function loadDotEnv(): void {
   }
 }
 
-/** Main-only. Empty means problem reports are not configured. */
+/** Main-only. Empty means problem reports are not configured; dev stays empty so test reports never reach the real inbox. */
 export function reportUrl(): string {
-  return process.env.CHICKADEE_REPORT_URL ?? '';
+  return (
+    process.env.CHICKADEE_REPORT_URL ??
+    (app.isPackaged ? 'https://chickadee-report-worker.chickadee-chat.workers.dev' : '')
+  );
 }
 
 export function buildConfig(): AppConfig {
