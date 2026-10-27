@@ -333,7 +333,7 @@ function ParticipantTileImpl({
 
       {/* The conn note takes this corner: no video arrives while the link is down,
           and the subscription is kept so it resumes after a relink. */}
-      {!isSelf && subscribed && showVideo && !connNote && userId != null && (
+      {!isSelf && subscribed && (cameraOn || screenSharing) && !connNote && userId != null && (
         <button
           type="button"
           className="media-btn tile__leave"

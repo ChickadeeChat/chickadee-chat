@@ -19,6 +19,7 @@ export interface ScreenViewProps {
   windowVisible?: boolean;
   /** Remote only: leave this peer's stream (stop watching). */
   onLeave?: () => void;
+  onContextMenu?: React.MouseEventHandler;
   /** Self camera only: take our camera off the stage. */
   canTakeOffStage?: boolean;
   /** Self only: display names of peers currently watching our stream. */
@@ -56,6 +57,7 @@ export function ScreenView({
   stream,
   windowVisible = true,
   onLeave,
+  onContextMenu,
   canTakeOffStage,
   watcherNames,
   screenAudioLevel,
@@ -111,7 +113,7 @@ export function ScreenView({
     : (isSelf ? 'Your screen' : `${displayName}'s screen`);
 
   return (
-    <div className="screen" style={{ '--accent': color } as React.CSSProperties}>
+    <div className="screen" style={{ '--accent': color } as React.CSSProperties} onContextMenu={onContextMenu}>
       <video
         ref={videoRef}
         className={`screen__video${isSelf && kind === 'camera' ? ' screen__video--mirror' : ''}`}
@@ -153,17 +155,6 @@ export function ScreenView({
           />
         )}
       </div>
-      {!isSelf && onLeave && (
-        <button
-          type="button"
-          className="media-btn screen__leave"
-          onClick={onLeave}
-          title="Stop watching"
-          aria-label="Stop watching"
-        >
-          <EyeOff size={20} strokeWidth={2.5} />
-        </button>
-      )}
       <div className="screen__actions">
         {canTakeOffStage && (
           <button
@@ -185,6 +176,17 @@ export function ScreenView({
         >
           {fillScreen ? <Shrink size={20} strokeWidth={2.5} /> : <Expand size={20} strokeWidth={2.5} />}
         </button>
+        {!isSelf && onLeave && (
+          <button
+            type="button"
+            className="media-btn screen__leave"
+            onClick={onLeave}
+            title="Stop watching"
+            aria-label="Stop watching"
+          >
+            <EyeOff size={20} strokeWidth={2.5} />
+          </button>
+        )}
       </div>
     </div>
   );

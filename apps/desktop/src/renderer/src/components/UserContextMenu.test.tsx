@@ -6,6 +6,7 @@ import { closeFolderBrowser, readFolderBrowser } from '../lib/folderBrowser';
 import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, store, writeSettings } from '../lib/settings';
+import { keepWatchable, readVideoSubscriptions } from '../lib/videoSubscriptions';
 import { UserContextMenu } from './UserContextMenu';
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
@@ -170,6 +171,36 @@ describe('UserContextMenu mute rows', () => {
     inMyRoomAsOwner();
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Kick from room' }).classList.contains('menu-item--danger')).toBe(true);
+  });
+});
+
+describe('UserContextMenu watch', () => {
+  afterEach(() => keepWatchable([]));
+  const sharing = (screenStreamId: string | null): void =>
+    writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1', cameraOn: false, screenStreamId } as Peer] }));
+
+  it('flips Watch and Stop watching for a room-mate with something to watch, and closes on it', () => {
+    sharing('s1');
+    const onClose = vi.fn();
+    const { rerender } = render(<UserContextMenu {...base} inRoom onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Watch' }));
+    expect(readVideoSubscriptions()).toEqual(['u1']);
+    expect(onClose).toHaveBeenCalled();
+
+    rerender(<UserContextMenu {...base} inRoom onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop watching' }));
+    expect(readVideoSubscriptions()).toEqual([]);
+  });
+
+  it('is absent with nothing to watch, or outside the room', () => {
+    sharing(null);
+    render(<UserContextMenu {...base} inRoom onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+    cleanup();
+
+    sharing('s1');
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
   });
 });
 

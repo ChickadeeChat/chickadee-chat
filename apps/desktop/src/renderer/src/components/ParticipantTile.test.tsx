@@ -131,6 +131,11 @@ describe('watching', () => {
     fireEvent.click(container.querySelector('.tile__leave')!);
     expect(readVideoSubscriptions()).toEqual([]);
   });
+
+  it('offers stop watching on a screen-only sharer, whose tile shows no video', () => {
+    const { container } = render(<ParticipantTile {...PEER} screenSharing subscribed />);
+    expect(container.querySelector('.tile__leave')).not.toBeNull();
+  });
 });
 
 describe('the memo', () => {

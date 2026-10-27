@@ -36,6 +36,7 @@ export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {
   deafenKey: 'Deafen',
   cameraKey: 'Camera',
   screenShareKey: 'Screen share',
+  watchStageKey: 'Watch stage',
   chatPanelKey: 'Chat panel',
   soundboardPanelKey: 'Soundboard panel',
   soundboardStopKey: 'Stop all sounds',

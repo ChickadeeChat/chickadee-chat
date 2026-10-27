@@ -562,8 +562,13 @@
   bottom: var(--inset);
   right: var(--inset);
   z-index: 3;
-  color: var(--red);
+  background: var(--red-fill);
+  color: var(--badge-fg);
   opacity: 0;
+}
+
+.tile__leave:hover {
+  background: var(--red-fill);
 }
 
 .tile:hover .tile__leave,
@@ -985,12 +990,10 @@
   opacity: 0;
 }
 
-.screen__leave {
-  position: absolute;
-  bottom: var(--inset);
-  right: var(--inset);
-  z-index: 3;
-  color: var(--red);
+.screen__leave,
+.screen__leave:hover {
+  background: var(--red-fill);
+  color: var(--badge-fg);
 }
 
 .screen__unstage {
@@ -1009,8 +1012,8 @@
   opacity: 1;
 }
 
-/* Screen-audio volume: reuses .tile__volume, shown with stage hover. Bottom-left; Stop watching holds
-   bottom-right, other stage actions top-right. */
+/* Screen-audio volume: reuses .tile__volume, shown with stage hover. Bottom-left; the stage actions sit
+   top-right. */
 .screen .tile__volume {
   opacity: 0;
 }

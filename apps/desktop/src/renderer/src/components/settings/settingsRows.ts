@@ -278,6 +278,7 @@ export const ROWS = declareRows({
   leaveRoomKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Leave Room Key', hint: 'System-wide hotkey to disconnect from the active room.', keywords: ['disconnect', 'leave', 'hang up', 'leave room', 'keybind', 'hotkey', 'bind'] },
   cameraKey: { tab: 'keybindings', section: 'section-kb-video', label: 'Camera Toggle Key', hint: 'System-wide hotkey to toggle camera.', keywords: ['camera key', 'camera', 'keybind', 'hotkey', 'video', 'bind'] },
   screenShareKey: { tab: 'keybindings', section: 'section-kb-video', label: 'Screen Share Toggle Key', hint: 'System-wide hotkey to toggle screen share.', keywords: ['screen share key', 'screen share', 'keybind', 'hotkey', 'bind'] },
+  watchStageKey: { tab: 'keybindings', section: 'section-kb-video', label: 'Watch Stage Key', hint: 'System-wide hotkey to watch or stop watching the stream on stage.', keywords: ['watch', 'stop watching', 'stage', 'stream', 'keybind', 'hotkey', 'bind'] },
   chatPanelKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'Chat Panel Key', hint: 'Toggle the chat panel visibility.', keywords: ['chat', 'keybind', 'hotkey', 'bind'] },
   ttsToggleKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Toggle Key', hint: 'Toggle the "Read messages aloud" setting.', keywords: ['tts', 'keybind', 'hotkey', 'bind'] },
   ttsStopKey: { tab: 'keybindings', section: 'section-kb-chat', label: 'TTS Stop Key', hint: 'Immediately stop reading the current message.', keywords: ['tts', 'stop', 'keybind', 'hotkey', 'bind'] },

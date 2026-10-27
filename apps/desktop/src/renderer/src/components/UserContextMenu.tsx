@@ -1,11 +1,13 @@
-import { Ban, DoorOpen, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, UserX, Volume2, VolumeX } from 'lucide-react';
+import { Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, UserX, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
+import { useWatching } from '../hooks/useVideoSubscriptions';
 import { openFolderBrowser } from '../lib/folderBrowser';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import { toggleLocalSoundboardMute, trustedSenders, trustedViewers } from '../lib/personLists';
+import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
 import { BeamedNote, BeamedNoteOff } from './featureIcons';
@@ -62,7 +64,10 @@ export function UserContextMenu({
   const senderTrusted = trustedSenders.useHas(menu.userId);
   const viewerTrusted = trustedViewers.useHas(menu.userId);
   const sbMuted = mutedUsers.includes(menu.userId);
-  const hasGeneral = can.localMute || can.modMute || can.kickRoom || can.whisper;
+  const watching = useWatching(menu.userId);
+  const watchable =
+    usePresence((s) => s.peers.some((p) => p.userId === menu.userId && (p.cameraOn || !!p.screenStreamId))) && inRoom;
+  const hasGeneral = watchable || can.localMute || can.modMute || can.kickRoom || can.whisper;
   const hasFileItems = can.sendFile || can.browseFolder || can.trustSender || can.trustViewer;
 
   return (
@@ -80,6 +85,19 @@ export function UserContextMenu({
         )}
         {inRoom && (hasGeneral || hasFileItems || can.kickSpace || can.ban) && (
           <hr className="menu-divider" />
+        )}
+        {watchable && (
+          <button
+            className={`menu-item${watching ? ' menu-item--danger' : ''}`}
+            onClick={() => {
+              if (watching) leaveVideo(menu.userId);
+              else joinVideo(menu.userId);
+              onClose();
+            }}
+          >
+            {watching ? <EyeOff size={14} /> : <Eye size={14} />}
+            {watching ? 'Stop watching' : 'Watch'}
+          </button>
         )}
         {can.whisper && (
           <button

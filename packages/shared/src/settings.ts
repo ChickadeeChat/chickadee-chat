@@ -351,6 +351,7 @@ export interface PersistedSettings {
   deafenMode: 'hold' | 'toggle';
   cameraKey: string;
   screenShareKey: string;
+  watchStageKey: string;
   chatPanelKey: string;
   soundboardPanelKey: string;
   soundboardStopKey: string;
@@ -617,6 +618,7 @@ export function defaultSettings(): PersistedSettings {
     deafenMode: 'toggle',
     cameraKey: '',
     screenShareKey: '',
+    watchStageKey: '',
     chatPanelKey: '',
     soundboardPanelKey: '',
     soundboardStopKey: '',
@@ -815,6 +817,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   deafenMode: 'reset',
   cameraKey: 'reset',
   screenShareKey: 'reset',
+  watchStageKey: 'reset',
   chatPanelKey: 'reset',
   soundboardPanelKey: 'reset',
   soundboardStopKey: 'reset',
@@ -1020,6 +1023,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   deafenMode: 'export',
   cameraKey: 'export',
   screenShareKey: 'export',
+  watchStageKey: 'export',
   chatPanelKey: 'export',
   soundboardPanelKey: 'export',
   soundboardStopKey: 'export',

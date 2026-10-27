@@ -1,6 +1,7 @@
 import { Eye } from 'lucide-react';
 import type { StageHolder } from '../hooks/useStage';
 import { Avatar } from './Avatar';
+import { contextMenuAnchor } from './ContextMenu';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { usePresence } from '../hooks/usePresence';
 import { formatStatusLine } from '../lib/customStatus';
@@ -19,6 +20,8 @@ interface StageProps {
   selfDeafened: boolean;
   windowVisible: boolean;
   watcherNames: string[];
+  /** Opens the holder's user menu on a right-click of the stage. */
+  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
 }
 
 /** The stage slot: the holder's stream, a Watch offer, or the wait for a subscribed stream. */
@@ -32,6 +35,7 @@ export function Stage({
   selfDeafened,
   windowVisible,
   watcherNames,
+  onUserContextMenu,
 }: StageProps): React.JSX.Element {
   const screenAudioLevel = usePeerVolume('screen', holder.userId);
   const peerStatusLine = usePresence((s) => {
@@ -40,6 +44,14 @@ export function Stage({
   });
   const { customStatus: ownStatus } = useOwnCustomStatus();
   const statusLine = holder.self ? formatStatusLine(ownStatus?.emoji ?? '', ownStatus?.text ?? '') : peerStatusLine;
+  const onContextMenu =
+    !holder.self && onUserContextMenu
+      ? (e: React.MouseEvent) => {
+          e.preventDefault();
+          const p = contextMenuAnchor(e);
+          onUserContextMenu(holder.userId, holder.name, p.x, p.y);
+        }
+      : undefined;
   if (view.show === 'stream') {
     // Screen-share audio is independent of voice volume; a camera has no separate audio track.
     const remoteScreen = !view.self && view.kind === 'screen';
@@ -58,6 +70,7 @@ export function Stage({
         onScreenAudioVolumeChange={remoteScreen ? (v) => setVolume('screen', holder.userId, v) : undefined}
         onToggleScreenAudioMute={remoteScreen ? () => toggleMute('screen', holder.userId) : undefined}
         onLeave={!view.self ? () => leaveVideo(holder.userId) : undefined}
+        onContextMenu={onContextMenu}
         canTakeOffStage={view.self && view.kind === 'camera'}
         fillScreen={fillScreen}
         onToggleFillScreen={onToggleFillScreen}
@@ -68,7 +81,7 @@ export function Stage({
   }
 
   return (
-    <div className="screen stage__placeholder">
+    <div className="screen stage__placeholder" onContextMenu={onContextMenu}>
       <div className="stage__placeholder-body">
         <Avatar name={holder.name} color={holder.color} avatarUrl={holder.avatarUrl} size="lg" alt={holder.name} />
         {view.show === 'watch' ? (

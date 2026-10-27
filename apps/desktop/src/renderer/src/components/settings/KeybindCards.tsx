@@ -33,6 +33,7 @@ export function VideoKeybindsCard({ id, wide }: CardProps): React.JSX.Element {
     <SettingsCard id={id} wide={wide}>
       <BindingRow row={ROWS.cameraKey} />
       <BindingRow row={ROWS.screenShareKey} />
+      <BindingRow row={ROWS.watchStageKey} />
     </SettingsCard>
   );
 }
