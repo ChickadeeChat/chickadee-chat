@@ -4,8 +4,10 @@
 // ./config, and pure (unit-tested) decisions in ./logic.
 import { loadConfigFromEnv } from './config';
 import { startSignalingServer } from './server';
+import { startStatsLog } from './stats';
 
 const server = startSignalingServer(loadConfigFromEnv());
+startStatsLog();
 
 // A bind failure surfaces as a clean exit rather than an unhandled rejection.
 server.ready.catch((err: Error) => {

@@ -12,6 +12,7 @@ import {
   type ServerMessage,
 } from '@chickadee/shared';
 import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS } from '../config';
+import { countStat } from '../stats';
 import {
   arrive,
   broadcast,
@@ -360,6 +361,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     send(conn.socket, roomWelcome(conn, fullRoomId, existingPeers, spaceRooms));
 
     broadcast(fullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
+    countStat('roomJoins');
     console.log(`[join-room] ${conn.peer.displayName} (${conn.peer.id}) -> room "${fullRoomId}" (${members.size}/${MAX_PEERS_HYBRID})`);
   } else {
     if (newRoom && entry !== 'ok') send(conn.socket, { type: 'kicked', scope: 'room', room: newRoom, reason: entry });
@@ -391,6 +393,7 @@ export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): vo
       send(target.socket, { type: 'ice-candidate', from: conn.peer.id, candidate: msg.candidate });
       break;
     case 'relink':
+      countStat('relinks');
       send(target.socket, { type: 'relink', from: conn.peer.id });
       break;
   }

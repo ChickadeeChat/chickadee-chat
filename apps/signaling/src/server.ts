@@ -11,6 +11,7 @@ import { resolveClientIp } from './logic';
 import { createConnectionGuards } from './guards';
 import { handleDisconnect, handleJoin } from './handlers/room';
 import { dispatchClientMessage } from './handlers/dispatch';
+import { countStat, observeConnections } from './stats';
 
 export interface RunningSignalingServer {
   port: number;
@@ -52,6 +53,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     // Refuse rather than degrade: everyone already connected keeps working
     // instead of the whole process sliding into swap/OOM.
     if (wss.clients.size > MAX_CONNECTIONS) {
+      countStat('rejectCapacity');
       console.warn(`[connection] rejected: server at capacity (${MAX_CONNECTIONS})`);
       socket.close(1013, 'server at capacity');
       return;
@@ -60,11 +62,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     const ip = resolveClientIp(req.headers['x-forwarded-for'] as string | undefined, req.socket.remoteAddress);
     const slot = guards.admitIp(ip);
     if (!slot.admitted) {
+      countStat('rejectPerIp');
       console.warn(`[connection] rejected: ${MAX_CONNECTIONS_PER_IP} concurrent connections already from one address`);
       socket.close(1013, 'too many connections');
       return;
     }
     const releaseIp = slot.release;
+    observeConnections(wss.clients.size);
 
     // A connection has no identity until it sends a valid `join`.
     let conn: Connection | null = null;
@@ -74,6 +78,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     socket.on('message', (data) => {
       // Before any parsing work.
       if (guards.isRateLimited(socket)) {
+        if (socket.readyState === socket.OPEN) countStat('rejectRateLimit');
         socket.close(1008, 'rate limit exceeded');
         return;
       }
@@ -104,11 +109,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
           if (conn) return; // already joined; ignore duplicate joins
           // Silent reject on mismatch: a legitimate client always carries the secret.
           if (joinSecret && msg.secret !== joinSecret) {
+            countStat('rejectSecret');
             console.warn('[join] rejected: missing/incorrect join secret');
             socket.close(1008, 'unauthorized');
             return;
           }
           conn = handleJoin(socket, msg);
+          if (conn) countStat('joins');
           return;
         }
 
@@ -156,6 +163,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
   // in 10-20s) is safe because protocol pongs are auto-replied by the client's
   // network stack, never its (possibly busy/minimized) JS thread.
   const heartbeat = setInterval(() => {
+    observeConnections(wss.clients.size);
     for (const client of wss.clients) {
       if (alive.get(client) === false) {
         client.terminate();
