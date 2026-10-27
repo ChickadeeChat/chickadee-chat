@@ -359,3 +359,12 @@ rows.
 Settings search reads the same declarations, so a result is a Settings row under
 the label the page shows, or a section standing for a composite control no single
 row covers (the sound catalog, the trigger positions).
+
+## Problem report
+
+What a user sends about a bug: their description, an optional contact, app and
+system versions, and, if they keep them included, the scrubbed local log, a
+settings snapshot with people and secrets removed, and the last crash dump. It
+leaves the machine only when the user clicks Send, and lands in a private
+tracker, never the public repo. Nothing is sent automatically: a crash only
+offers a report on the next launch.

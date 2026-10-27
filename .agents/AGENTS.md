@@ -29,7 +29,7 @@ npm run dev:desktop    # app only
 npm run build          # build all workspaces
 npm run dist           # Windows installer → apps/desktop/release/
 npm run typecheck      # type-check all workspaces
-npm test               # vitest in apps/desktop, packages/shared, apps/signaling
+npm test               # vitest in apps/desktop, packages/shared, apps/signaling, apps/report-worker
 node scripts/smoke-test.mjs   # signaling protocol test; start a fresh server first
 npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for ~1 min)
 ```
@@ -39,6 +39,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 - `packages/shared/` (`@chickadee/shared`): protocol, settings schema and policies, sanitizers, ICE, endpoints; split by domain and flat-re-exported from `src/index.ts`. Import from `@chickadee/shared`.
 - `packages/process-loopback/`: first-party native N-API module, WASAPI per-process loopback for window-share audio. Its prebuilt `.node` and `dist/` are committed.
 - `apps/signaling/` (`@chickadee/signaling`): the Bun + ws server; in-memory, single process. `src/server.ts` exports `startSignalingServer()`; `src/embed.ts` is the subpath the desktop app imports to host one locally. Pure decisions live in `logic.ts`.
+- `apps/report-worker/` (`@chickadee/report-worker`): the Cloudflare Worker that receives problem reports; deployed by hand, never by CI.
 - `apps/desktop/` (`@chickadee/desktop`): Electron + React. `src/main/` (CommonJS), `src/preload/`, `src/ipc/` (the typed invoke-channel table), `src/renderer/src/` (ESM).
 - `scripts/`: the smoke test, the WebRTC probe, the style snapshot, R2 publishing, release-notes extraction, icon generation, `free-port.mjs`.
 
@@ -98,6 +99,7 @@ Read the matching doc before planning or editing in its area. Claude Code also l
 | components, CSS and tokens, menus, color pickers, motion, particles, cues and toasts | [docs/agents/ui.md](../docs/agents/ui.md) |
 | main process, preload, IPC, window size and side panels, packaging, auto-update, releases | [docs/agents/electron-shell.md](../docs/agents/electron-shell.md) |
 | signaling deployment, failover, the embedded server, ICE, server hardening and bounds | [docs/agents/deployment.md](../docs/agents/deployment.md) |
+| the local log, crash dumps, problem reports, the report Worker, the server's stats line | [docs/agents/diagnostics.md](../docs/agents/diagnostics.md) |
 | tests, vitest config, the smoke test, CI, the pre-commit hook | [docs/agents/testing.md](../docs/agents/testing.md) |
 | briefing the executor subagent, the architect/executor split, the session model and effort | [docs/agents/delegation.md](../docs/agents/delegation.md) |
 
