@@ -1,11 +1,35 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { resetNatCheck } from '../../lib/natCheck';
 import { resetPresence, writePresence } from '../../lib/presence';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { ConnectionTab } from './ConnectionTab';
 
-afterEach(cleanup);
+// jsdom has no RTCPeerConnection: gathering yields one reflexive candidate, so the check reads open.
+vi.mock('../../lib/natCheck', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/natCheck')>();
+  class FakePc {
+    onicecandidate: ((e: { candidate: object | null }) => void) | null = null;
+    createDataChannel(): void {}
+    async createOffer(): Promise<object> {
+      return {};
+    }
+    async setLocalDescription(): Promise<void> {
+      queueMicrotask(() => {
+        this.onicecandidate?.({ candidate: { type: 'srflx', protocol: 'udp', port: 50000, relatedPort: 50000 } });
+        this.onicecandidate?.({ candidate: null });
+      });
+    }
+    close(): void {}
+  }
+  return { ...real, checkNetwork: (servers: RTCIceServer[]) => real.checkNetwork(servers, FakePc as unknown as typeof RTCPeerConnection) };
+});
+
+afterEach(() => {
+  cleanup();
+  resetNatCheck();
+});
 
 beforeEach(() => {
   resetPresence();
@@ -34,5 +58,12 @@ describe('ConnectionTab', () => {
     const spaces = readSetting('spaces');
     expect(spaces[0].customSignalingUrl).toBe('ws://192.168.1.50:8080');
     expect(spaces[1].customSignalingUrl).toBeUndefined();
+  });
+
+  it('runs the network check on Check and shows its answer', async () => {
+    render(<ConnectionTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText('Direct connections should work on this network.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy();
   });
 });

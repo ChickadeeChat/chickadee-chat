@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
-import { endpointLabel, signalingUrlError } from '@chickadee/shared';
+import { DEFAULT_ICE_SERVERS, endpointLabel, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
 import { Toggle } from './Toggle';
@@ -8,8 +8,15 @@ import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { copyText } from '../../lib/clipboard';
+import { checkNetwork, useNatVerdict, type NatVerdict } from '../../lib/natCheck';
 import { patchSpace } from '../../lib/spaceRecord';
 import { ROWS } from './settingsRows';
+
+const NAT_TEXT: Record<NatVerdict, string> = {
+  open: 'Direct connections should work on this network.',
+  strict: 'Strict network · calls with some people may fail. Another network usually helps.',
+  blocked: 'Direct connections are blocked on this network.',
+};
 
 interface HostStatus {
   running: boolean;
@@ -64,6 +71,13 @@ export function ConnectionTab(): React.JSX.Element {
   const [host, setHost] = useState<HostStatus>(HOST_IDLE);
   const [hostBusy, setHostBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  // Also filled by a check the app ran itself, at report time or after a link could not connect.
+  const natVerdict = useNatVerdict();
+  const [natChecking, setNatChecking] = useState(false);
+  const runNatCheck = (): void => {
+    setNatChecking(true);
+    void checkNetwork(window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS).finally(() => setNatChecking(false));
+  };
 
   // The server lives in the main process and outlives this modal, so its state
   // is read on open rather than assumed: reopening Settings, or a reload,
@@ -129,6 +143,12 @@ export function ConnectionTab(): React.JSX.Element {
           <span className="hint">
             {spaceFallbackCount > 0 ? `${spaceFallbackCount} configured` : 'None configured'}
           </span>
+        </SettingsRow>
+
+        <SettingsRow row={ROWS.networkCheck} hint={natVerdict ? NAT_TEXT[natVerdict] : undefined}>
+          <button className="seg-btn" onClick={runNatCheck} disabled={natChecking}>
+            {natChecking ? 'Checking…' : 'Check'}
+          </button>
         </SettingsRow>
       </SettingsCard>
 
