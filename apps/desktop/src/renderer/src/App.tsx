@@ -63,7 +63,8 @@ import { ControlBar } from './components/ControlBar';
 import { SelfTile } from './components/SelfTile';
 import { PeerTile } from './components/PeerTile';
 import { InviteCodeField } from './components/InviteCodeField';
-import { linkVerdict, useLacksSpaceKey, useWhisperReachVersion } from './lib/spaceCipher';
+import { directLinkSummary, useWhisperReachVersion } from './lib/spaceCipher';
+import { useLacksSpaceKey } from './lib/spaceKey';
 import { Stage } from './components/Stage';
 import { ChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
@@ -305,15 +306,8 @@ export function App(): React.JSX.Element {
   // Verdicts land apart from presence, so this re-renders on them; the selectors then hand back strings that only differ when a gate does.
   useWhisperReachVersion();
   const lacksKey = useLacksSpaceKey();
-  const linkableKey = usePresence((s) =>
-    [...new Set(s.spacePresence.filter((p) => p.leftAt === undefined && linkVerdict(p.peer) === 'allow').map((p) => p.peer.userId))].sort().join('\n'),
-  );
-  const keyGateKey = usePresence((s) =>
-    s.spacePresence.flatMap(({ peer }) => {
-      const v = linkVerdict(peer);
-      return v === 'we-lack-key' ? [`${peer.id}\tours`] : v === 'they-lack-key' ? [`${peer.id}\ttheirs`] : [];
-    }).join('\n'),
-  );
+  const linkableKey = usePresence((s) => directLinkSummary(s.spacePresence).linkable);
+  const keyGateKey = usePresence((s) => directLinkSummary(s.spacePresence).gates);
   const linkableUserIds = useMemo(() => new Set(linkableKey ? linkableKey.split('\n') : []), [linkableKey]);
   const keyGates = useMemo(() => new Map(keyGateKey ? keyGateKey.split('\n').map((l) => l.split('\t') as [string, 'ours' | 'theirs']) : []), [keyGateKey]);
   const browsableUserIds = useMemo(() => new Set([...browsable].filter((id) => linkableUserIds.has(id))), [browsable, linkableUserIds]);

@@ -1,5 +1,7 @@
 import { KeyRound } from 'lucide-react';
-import { isSpaceKey, type SpaceInfo } from '@chickadee/shared';
+import { isSpaceKey, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
+import { usePresence } from '../hooks/usePresence';
+import { useSetting } from '../hooks/useSetting';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
 import { readPresence, subscribePresence } from './presence';
@@ -14,6 +16,22 @@ let adoptedAt = -Infinity;
 /** How long the composer that replaced the key field still says the code was accepted (ms). */
 export function keyAcceptedLeft(): number {
   return Math.max(0, adoptedAt + KEY_ACCEPTED_MS - Date.now());
+}
+
+/** Whether a member other than `userId` publishes a whisper key, i.e. already holds this Space's key. */
+const othersKeyed = (spacePresence: readonly SpacePresence[], userId: string): boolean =>
+  spacePresence.some(({ peer }) => peer.userId !== userId && !!peer.whisperKey);
+
+/** We hold no key for the active Space while another member publishes one: a room of them would never link to us. */
+export function lacksSpaceKey(): boolean {
+  return !readSpace(readSetting('activeSpaceId'))?.spaceKey && othersKeyed(readPresence().spacePresence, store.getUserId());
+}
+
+export function useLacksSpaceKey(): boolean {
+  const keyed = usePresence((s) => othersKeyed(s.spacePresence, store.getUserId()));
+  useSetting('spaces');
+  useSetting('activeSpaceId');
+  return keyed && !readSpace(readSetting('activeSpaceId'))?.spaceKey;
 }
 
 /** An invite code is `<spaceId>#<spaceKey>`; a bare id (an older code) has no key. */
@@ -50,7 +68,7 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
       showToast('Open this Space to make its full invite code', { icon: KeyRound });
       return null;
     }
-    if (spacePresence.some(({ peer }) => peer.userId !== userId && peer.whisperKey)) {
+    if (othersKeyed(spacePresence, userId)) {
       showToast("Members already hold this Space's key. Ask one for the full invite code and paste it into chat", { icon: KeyRound });
       return null;
     }

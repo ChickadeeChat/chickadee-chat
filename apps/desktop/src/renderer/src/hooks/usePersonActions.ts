@@ -24,7 +24,7 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
   const [whispersEnabled] = useSetting('whispersEnabled');
   const [incomingFiles] = useSetting('incomingFiles');
   const [sharing] = useSetting('sharedFolderEnabled');
-  const self =userId === store.getUserId();
+  const self = userId === store.getUserId();
   return useMemo(
     () =>
       personActions({

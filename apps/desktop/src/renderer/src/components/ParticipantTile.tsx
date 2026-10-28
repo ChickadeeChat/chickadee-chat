@@ -294,7 +294,7 @@ function ParticipantTileImpl({
 
       {connNote && (
         <div
-          className={`tile__conn${keyGate ? ' tile__conn--key' : ''}${connNote ==='connection lost' || connNote === "can't connect" || connNote === 'disconnected' ? ' tile__conn--lost' : ''}`}
+          className={`tile__conn${keyGate ? ' tile__conn--key' : ''}${connNote === 'connection lost' || connNote === "can't connect" || connNote === 'disconnected' ? ' tile__conn--lost' : ''}`}
           title={connTitle}
           aria-label={connTitle}
           role="status"

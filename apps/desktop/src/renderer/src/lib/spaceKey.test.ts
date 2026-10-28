@@ -10,6 +10,7 @@ import { readToasts, resetToasts } from './toasts';
 let enterInviteCode: typeof import('./spaceKey').enterInviteCode;
 let adoptSpaceKey: typeof import('./spaceKey').adoptSpaceKey;
 let awaitingVouch: typeof import('./spaceKey').awaitingVouch;
+let lacksSpaceKey: typeof import('./spaceKey').lacksSpaceKey;
 let parseInviteCode: typeof import('./spaceKey').parseInviteCode;
 let inviteCode: typeof import('./spaceKey').inviteCode;
 let readSetting: typeof import('./settings').readSetting;
@@ -18,7 +19,7 @@ const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
-  ({ enterInviteCode, adoptSpaceKey, awaitingVouch, parseInviteCode, inviteCode } = await import('./spaceKey'));
+  ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));
 });
 
@@ -189,5 +190,25 @@ describe('a pasted key nobody online can vouch for', () => {
     writeSettings({ activeSpaceId: 'space-2' });
     present();
     expect(awaitingVouch('space-1')).toBe(false);
+  });
+});
+
+describe('lacksSpaceKey', () => {
+  it('is true with no key while another member publishes one', () => {
+    present(member('u-ada', 'pk.mac'));
+    expect(lacksSpaceKey()).toBe(true);
+  });
+
+  it('is false when we hold the key', () => {
+    writeSettings({ spaces: [{ ...stored(), spaceKey: KEY }] });
+    present(member('u-ada', 'pk.mac'));
+    expect(lacksSpaceKey()).toBe(false);
+  });
+
+  it('is false when nobody publishes a key, or only our own entry does', () => {
+    present(member('u-ada', ''));
+    expect(lacksSpaceKey()).toBe(false);
+    present(member('u-test', 'pk.mac'));
+    expect(lacksSpaceKey()).toBe(false);
   });
 });

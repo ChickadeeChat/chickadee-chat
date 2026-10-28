@@ -11,7 +11,7 @@ import { Avatar } from '../Avatar';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
 import { openModal } from '../../lib/modals';
-import { useLacksSpaceKey } from '../../lib/spaceCipher';
+import { useLacksSpaceKey } from '../../lib/spaceKey';
 import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import type { SelfUser } from '../../hooks/useProfileSync';

@@ -2,7 +2,7 @@ import { evaluateRoomEntry, type RoomEntryDecision } from '@chickadee/shared';
 import { fnv1aHash } from './hash';
 import { othersInRoom, readPresence } from './presence';
 import { readSetting } from './settings';
-import { lacksSpaceKey } from './spaceCipher';
+import { lacksSpaceKey } from './spaceKey';
 import { readActiveSpace } from './spaceRecord';
 
 /** Why a room was not entered. */

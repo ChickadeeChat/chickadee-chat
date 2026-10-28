@@ -3,8 +3,6 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { normalizeEndpoint, type ChatBody, type Peer, type PeerId, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
 import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
-import { usePresence } from '../hooks/usePresence';
-import { useSetting } from '../hooks/useSetting';
 import type { Signaling } from '../hooks/useSignaling';
 import {
   lineAad,
@@ -305,21 +303,26 @@ export function linkVerdictFor(peerId: PeerId): LinkVerdict | null {
 
 export const allowsDirectLink = (peerId: PeerId): boolean => linkVerdictFor(peerId) === 'allow';
 
-const othersKeyed = (spacePresence: readonly SpacePresence[]): boolean => {
-  const self = store.getUserId();
-  return spacePresence.some(({ peer }) => peer.userId !== self && !!peer.whisperKey);
-};
+type LinkSummary = { linkable: string; gates: string };
+let summary: LinkSummary & { spacePresence: unknown; version: number } = { spacePresence: null, version: -1, linkable: '', gates: '' };
 
-/** We hold no key for the active Space while another member publishes one: a room of them would never link to us. */
-export function lacksSpaceKey(): boolean {
-  return !readSpace(readSetting('activeSpaceId'))?.spaceKey && othersKeyed(readPresence().spacePresence);
-}
-
-export function useLacksSpaceKey(): boolean {
-  const keyed = usePresence((s) => othersKeyed(s.spacePresence));
-  useSetting('spaces');
-  useSetting('activeSpaceId');
-  return keyed && !readSpace(readSetting('activeSpaceId'))?.spaceKey;
+/**
+ * The userIds with a live session we may link with, and each peer a key gates (`<peerId>\t<ours|theirs>`),
+ * newline-joined so a selector re-renders only on a change. Cached per roster and verdict version, because
+ * presence is written on every speaking edge and the roster survives those by identity.
+ */
+export function directLinkSummary(spacePresence: readonly SpacePresence[]): LinkSummary {
+  if (summary.spacePresence === spacePresence && summary.version === version) return summary;
+  const linkable = new Set<string>();
+  const gates: string[] = [];
+  for (const { peer, leftAt } of spacePresence) {
+    const verdict = linkVerdict(peer);
+    if (verdict === 'allow' && leftAt === undefined) linkable.add(peer.userId);
+    else if (verdict === 'we-lack-key') gates.push(`${peer.id}\tours`);
+    else if (verdict === 'they-lack-key') gates.push(`${peer.id}\ttheirs`);
+  }
+  summary = { spacePresence, version, linkable: [...linkable].sort().join('\n'), gates: gates.join('\n') };
+  return summary;
 }
 
 /**
