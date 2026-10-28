@@ -3,7 +3,6 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { REPORT_LIMITS } from '@chickadee/shared';
 import {
-  LOG_FILE_MAX_BYTES,
   LOG_LINE_MAX,
   RENDERER_BATCH_MAX,
   compressDump,
@@ -14,7 +13,6 @@ import {
   reportLog,
   scrubText,
   sendErrorFor,
-  shouldRotate,
   tailLines,
 } from './diagnosticsLogic';
 
@@ -36,17 +34,6 @@ describe('formatLogLine', () => {
     const line = formatLogLine(t, 'info', 'main', 'x'.repeat(LOG_LINE_MAX - prefix));
     expect(line.length).toBe(LOG_LINE_MAX);
     expect(line.endsWith('…')).toBe(false);
-  });
-});
-
-describe('shouldRotate', () => {
-  it('rotates only when the next line would pass the limit', () => {
-    expect(shouldRotate(LOG_FILE_MAX_BYTES - 10, 10)).toBe(false);
-    expect(shouldRotate(LOG_FILE_MAX_BYTES - 10, 11)).toBe(true);
-  });
-
-  it('never rotates an empty file', () => {
-    expect(shouldRotate(0, LOG_FILE_MAX_BYTES * 2)).toBe(false);
   });
 });
 

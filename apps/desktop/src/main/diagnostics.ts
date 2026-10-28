@@ -1,4 +1,4 @@
-import { createWriteStream, mkdirSync, readdirSync, renameSync, rmSync, statSync, type WriteStream } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, release } from 'node:os';
 import { join } from 'node:path';
@@ -27,57 +27,15 @@ import {
   reportLog,
   scrubText,
   sendErrorFor,
-  shouldRotate,
   type LogLevel,
   type LogSource,
 } from './diagnosticsLogic';
+import { openRotatingLog, type RotatingLog } from './rotatingLog';
 
-let stream: WriteStream | null = null;
-let size = 0;
-let rotating = false;
-let held: string[] = [];
-let logPath = '';
-let rotatedPath = '';
-
-function open(): void {
-  stream = createWriteStream(logPath, { flags: 'a' });
-  // Logging must never throw into the app, and a log error cannot be logged.
-  stream.on('error', () => {});
-}
-
-function write(line: string): void {
-  if (!stream) return;
-  if (rotating) {
-    held.push(line);
-    return;
-  }
-  const bytes = Buffer.byteLength(line) + 1;
-  if (shouldRotate(size, bytes)) {
-    rotating = true;
-    held.push(line);
-    // Windows cannot rename an open file, so the rename waits for the stream to close.
-    stream.end(() => {
-      try {
-        rmSync(rotatedPath, { force: true });
-        renameSync(logPath, rotatedPath);
-      } catch {
-        // The append continues in the old file.
-      }
-      size = 0;
-      open();
-      rotating = false;
-      const pending = held;
-      held = [];
-      for (const l of pending) write(l);
-    });
-    return;
-  }
-  stream.write(`${line}\n`);
-  size += bytes;
-}
+let log: RotatingLog | null = null;
 
 function record(level: LogLevel, source: LogSource, text: string): void {
-  write(formatLogLine(new Date(), level, source, text));
+  log?.write(formatLogLine(new Date(), level, source, text));
 }
 
 export function writeRendererLines(lines: unknown): void {
@@ -85,8 +43,7 @@ export function writeRendererLines(lines: unknown): void {
 }
 
 export function stopDiagnostics(): void {
-  stream?.end();
-  stream = null;
+  log?.end();
 }
 
 function findDumps(dir: string): { path: string; mtimeMs: number }[] {
@@ -119,14 +76,7 @@ export function startDiagnostics(): void {
   try {
     const dir = join(app.getPath('userData'), 'logs');
     mkdirSync(dir, { recursive: true });
-    logPath = join(dir, 'chickadee.log');
-    rotatedPath = join(dir, 'chickadee.1.log');
-    try {
-      size = statSync(logPath).size;
-    } catch {
-      size = 0;
-    }
-    open();
+    log = openRotatingLog(join(dir, 'chickadee.log'), join(dir, 'chickadee.1.log'));
   } catch {
     return;
   }

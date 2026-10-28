@@ -6,7 +6,6 @@ export type LogLevel = 'info' | 'warn' | 'error';
 export type LogSource = 'main' | 'renderer';
 
 export const LOG_LINE_MAX = 4096;
-export const LOG_FILE_MAX_BYTES = 1024 * 1024;
 export const RENDERER_BATCH_MAX = 200;
 export const DUMPS_KEPT = 3;
 
@@ -15,11 +14,6 @@ const LEVELS: readonly string[] = ['info', 'warn', 'error'];
 export function formatLogLine(time: Date, level: LogLevel, source: LogSource, text: string): string {
   const line = `${time.toISOString()} ${level} [${source}] ${text}`;
   return line.length > LOG_LINE_MAX ? `${line.slice(0, LOG_LINE_MAX - 1)}…` : line;
-}
-
-/** Strict `>`: a line that exactly fills the file fits. An empty file never rotates, so one oversized line cannot loop. */
-export function shouldRotate(bytes: number, nextLineBytes: number, max: number = LOG_FILE_MAX_BYTES): boolean {
-  return bytes > 0 && bytes + nextLineBytes > max;
 }
 
 /** The renderer sends `${level} ${text}` per line; a renderer may send anything. */
