@@ -76,8 +76,10 @@ export function decideRoomClick(p: {
   current: string | null;
   sinceJoinMs: number;
   hasSpace: boolean;
+  /** The server refused the connection, so nothing could carry the join. */
+  refused: boolean;
 }): RoomClick {
-  if (!p.hasSpace) return 'ignore';
+  if (!p.hasSpace || p.refused) return 'ignore';
   if (p.id !== p.current) return 'join';
   if (p.sinceJoinMs < DOUBLE_CLICK_MS) return 'ignore';
   return 'leave';
@@ -89,6 +91,7 @@ export function clickRoom(id: string): RoomRefusal | undefined {
     current,
     sinceJoinMs: Date.now() - joinedAt,
     hasSpace: readSetting('activeSpaceId') !== null,
+    refused: readPresence().status === 'kicked',
   });
   if (click === 'leave') leaveRoom();
   return click === 'join' ? joinRoom(id) : undefined;

@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
 } from 'react';
-import { Bug, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
+import { Bug, CircleAlert, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
 import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
@@ -124,6 +124,8 @@ export function App(): React.JSX.Element {
   const signaling = useSignaling();
   // Presence by slice: none of these moves on a speaking edge.
   const status = usePresence((s) => s.status);
+  const connError = usePresence((s) => (s.status === 'kicked' || s.status === 'error' ? s.error : null));
+  const updateRequired = usePresence((s) => s.updateRequired);
   const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const spotlightKind = usePresence((s) => s.spotlightKind);
   const members = usePresence(selectMembers, sameMembers);
@@ -513,15 +515,13 @@ export function App(): React.JSX.Element {
     }
   };
 
-  const toasts = (
-    <Toasts
-      onReconnect={signaling.reconnect}
-      onUpdate={() => {
-        openModal({ kind: 'about', tab: 'about' });
-        appUpdate.check();
-      }}
-    />
-  );
+  const update = (): void => {
+    openModal({ kind: 'about', tab: 'about' });
+    appUpdate.check();
+  };
+  // The lounge card says why we are not connected, so the connection toast steps aside for it.
+  const loungeExplains = !!connError && !!currentSpaceId && !inRoom && !compactMode && columns.length === 0;
+  const toasts = <Toasts onReconnect={signaling.reconnect} onUpdate={update} hideConnection={loungeExplains} />;
   const transferTray = (
     <TransferTray
       cards={fileTransfers.cards}
@@ -596,7 +596,19 @@ export function App(): React.JSX.Element {
               <div className="empty-lounge">
                 <div className="empty-lounge__card">
                   <Logo size={72} className="empty-lounge__bird" />
-                  {currentSpaceId ? (
+                  {currentSpaceId && connError ? (
+                    <>
+                      <h2>Can't connect to this Space</h2>
+                      <p className="empty-lounge__error"><CircleAlert size={14} className="danger-mark" aria-hidden />{connError}</p>
+                      {(updateRequired || status === 'error') && (
+                        <div className="empty-lounge__actions">
+                          <button className="btn btn--primary" onClick={updateRequired ? update : signaling.reconnect}>
+                            {updateRequired ? 'Update' : 'Reconnect'}
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  ) : currentSpaceId ? (
                     <>
                       <h2>Pick a room to start a call</h2>
                       {chatEnabled && <p>Or press <kbd className="kbd">/</kbd> to chat with the Space.</p>}

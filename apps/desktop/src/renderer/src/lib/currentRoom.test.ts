@@ -101,6 +101,13 @@ describe('clickRoom', () => {
     expect(room.readCurrentRoom()).toBeNull();
   });
 
+  // A room entered after the server refused us opens the mic with nobody to hear it.
+  it('does nothing once the server has refused the connection', () => {
+    act(() => writePresence((s) => ({ ...s, status: 'kicked' })));
+    room.clickRoom('general');
+    expect(room.readCurrentRoom()).toBeNull();
+  });
+
   it('reports the refusal for the row to flash', () => {
     act(() => writePresence((s) => ({ ...s, lockedRooms: ['gaming'] })));
     expect(room.clickRoom('gaming')).toBe('room-locked');

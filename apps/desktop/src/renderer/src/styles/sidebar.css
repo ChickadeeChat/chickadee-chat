@@ -175,6 +175,19 @@
   opacity: 0.4;
 }
 
+/* aria-disabled, not disabled: a disabled button drops right-click and the tooltip naming the refusal. */
+.room-row__main[aria-disabled='true'] {
+  opacity: var(--disabled);
+}
+
+.room-row__main[aria-disabled='true']:hover {
+  background: none;
+}
+
+.room-row__main[aria-disabled='true']:hover::before {
+  opacity: 0;
+}
+
 /* In the 4px gap between rows, not on the pill, where it would read as the active row's nub. */
 .room-row--drop-before::after,
 .room-row--drop-after::after {

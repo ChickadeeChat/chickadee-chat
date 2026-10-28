@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { composerState } from './composerState';
 
-const base = { channel: 'room' as const, inThread: false, hasKey: true, spaceChatOff: false, roomChatOff: false, thread: [] };
+const base = { channel: 'room' as const, inThread: false, hasKey: true, spaceChatOff: false, roomChatOff: false, thread: [], status: 'connected' as const };
 const ada = { name: 'Ada' };
 const bo = { name: 'Bo' };
 
@@ -25,6 +25,18 @@ describe('composerState', () => {
       });
       expect(state).toEqual({ kind: 'needs-key' });
     }
+  });
+
+  // A line sent without a live connection is dropped, so it must not look sent.
+  it('is off on every channel while not connected, ahead of any switch or thread reason', () => {
+    for (const channel of ['space', 'room', 'whispers'] as const) {
+      const state = (status: Parameters<typeof composerState>[0]['status']) =>
+        composerState({ ...base, channel, status, spaceChatOff: true, roomChatOff: true, inThread: true, thread: [ada] });
+      expect(state('connecting')).toEqual({ kind: 'off', placeholder: 'Connecting…' });
+      expect(state('reconnecting')).toEqual({ kind: 'off', placeholder: 'Connecting…' });
+      for (const status of ['kicked', 'error', 'closed', 'idle'] as const) expect(state(status), status).toEqual({ kind: 'off', placeholder: 'Not connected' });
+    }
+    expect(composerState({ ...base, hasKey: false, status: 'kicked' })).toEqual({ kind: 'needs-key' });
   });
 
   it('turns each channel off by its own switch alone', () => {

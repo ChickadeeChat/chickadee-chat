@@ -34,7 +34,11 @@
   line-height: var(--lh-2);
 }
 
-/* Only rendered with no Space: the copy above asks for an action, so it offers one. */
+.empty-lounge__card .empty-lounge__error {
+  color: var(--text-sub);
+}
+
+/* Rendered with no Space, or under a refused connection: the copy above asks for an action, so it offers one. */
 .empty-lounge__actions {
   display: flex;
   flex-wrap: wrap;

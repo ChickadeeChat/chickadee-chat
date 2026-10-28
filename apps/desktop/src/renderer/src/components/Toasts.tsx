@@ -12,13 +12,13 @@ function ToastBody({ text, Icon }: { text: string; Icon: LucideIcon }) {
   );
 }
 
-export function Toasts({ onReconnect, onUpdate }: { onReconnect: () => void; onUpdate: () => void }) {
+export function Toasts({ onReconnect, onUpdate, hideConnection = false }: { onReconnect: () => void; onUpdate: () => void; hideConnection?: boolean }) {
   const toasts = useSyncExternalStore(subscribeToasts, readToasts);
   const status = usePresence((s) => s.status);
   const error = usePresence((s) => s.error);
   const updateRequired = usePresence((s) => s.updateRequired);
   const showReconnecting = status === 'reconnecting';
-  const showConnError = (status === 'error' || status === 'kicked') && !!error;
+  const showConnError = !hideConnection && (status === 'error' || status === 'kicked') && !!error;
   if (toasts.length === 0 && !showReconnecting && !showConnError) return null;
 
   // title carries the text in the mini rail, where a toast is only its icon.

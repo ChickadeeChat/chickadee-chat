@@ -1,5 +1,6 @@
 import type { ChatChannel } from './chatTypes';
 import type { WhisperUnreachable } from './spaceCipher';
+import type { ConnectionStatus } from '../hooks/useSignaling';
 
 /** What the chat composer is: typeable, a refusal that keeps the log readable, or the field for the missing key. */
 export type ComposerState =
@@ -15,6 +16,7 @@ interface ComposerInput {
   roomChatOff: boolean;
   /** The open thread's members, each with why they cannot be whispered (none when they can). */
   thread: { name: string; reason?: WhisperUnreachable }[];
+  status: ConnectionStatus;
 }
 
 const WHY: Record<WhisperUnreachable, (name: string) => string> = {
@@ -26,8 +28,10 @@ const WHY: Record<WhisperUnreachable, (name: string) => string> = {
 };
 
 /** A missing key outranks every switch: nothing can be sealed or opened without it. */
-export function composerState({ channel, inThread, hasKey, spaceChatOff, roomChatOff, thread }: ComposerInput): ComposerState {
+export function composerState({ channel, inThread, hasKey, spaceChatOff, roomChatOff, thread, status }: ComposerInput): ComposerState {
   if (!hasKey) return { kind: 'needs-key' };
+  // A line sent without a live connection is dropped, so it must not look sent.
+  if (status !== 'connected') return { kind: 'off', placeholder: status === 'connecting' || status === 'reconnecting' ? 'Connecting…' : 'Not connected' };
   if (channel === 'whispers' && inThread) {
     const reachable = thread.filter((m) => !m.reason);
     if (reachable.length > 0) return { kind: 'open', placeholder: `Whisper to ${thread.map((m) => m.name).join(', ')}…` };

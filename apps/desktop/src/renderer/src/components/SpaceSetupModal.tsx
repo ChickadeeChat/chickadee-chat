@@ -99,7 +99,7 @@ export function SpaceSetupModal({
     setError(
       result.reason === 'unreachable'
         ? "Couldn't reach the signaling server. Check your connection."
-        : 'That Space does not exist (or no one is currently in it).',
+        : 'That Space does not exist, no one is in it, or the join secret is wrong.',
     );
   }
 

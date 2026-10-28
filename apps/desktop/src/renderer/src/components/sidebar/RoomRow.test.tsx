@@ -214,6 +214,30 @@ describe('RoomRow in the mini rail', () => {
   });
 });
 
+describe('RoomRow after the server refused the connection', () => {
+  const refuse = (): void => act(() => writePresence((s) => ({ ...s, status: 'kicked', error: 'Signaling server: Wrong or missing join secret.' })));
+
+  it('reads as disabled and names the refusal, and a click enters nothing', () => {
+    refuse();
+    const main = render(<RoomRow {...baseProps} />).container.querySelector('.room-row__main')!;
+    expect(main.getAttribute('aria-disabled')).toBe('true');
+    expect(main.getAttribute('title')).toBe('Signaling server: Wrong or missing join secret.');
+
+    fireEvent.click(main);
+    expect(document.querySelector('.room-row__refused')).toBeNull();
+  });
+
+  it('names the room beside the refusal on the mini rail', () => {
+    refuse();
+    const main = render(<RoomRow {...baseProps} mini />).container.querySelector('.room-row__main')!;
+    expect(main.getAttribute('title')).toBe('Duo · Signaling server: Wrong or missing join secret.');
+  });
+
+  it('is a plain row while connected', () => {
+    expect(render(<RoomRow {...baseProps} />).container.querySelector('.room-row__main')!.hasAttribute('aria-disabled')).toBe(false);
+  });
+});
+
 describe('RoomRow leave tooltip', () => {
   it('names the leave only on the current room', () => {
     const main = (): Element => render(<RoomRow {...baseProps} />).container.querySelector('.room-row__main')!;
