@@ -163,6 +163,7 @@ export async function serveFromCache(
 interface OpenRequest<F extends PullFamily> extends PullRequest<F> {
   id: string;
   sent: boolean;
+  denied?: true;
   settled: Set<number>;
   link?: FileLink;
   timer?: ReturnType<typeof setTimeout>;
@@ -229,9 +230,11 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
     const busy = new Set<PeerId>();
     for (const r of requests.values()) if (r.sent) busy.add(r.to);
     for (const r of requests.values()) {
-      if (r.sent) continue;
+      if (r.sent || r.denied) continue;
       if (!opts.mayLink(r.to)) {
-        end(r, { kind: 'declined', reason: 'denied' }, false);
+        // A microtask later, like every other end: inside `request()` the caller would not have its id yet.
+        r.denied = true;
+        queueMicrotask(() => end(r, { kind: 'declined', reason: 'denied' }, false));
         continue;
       }
       if (cap !== undefined) {

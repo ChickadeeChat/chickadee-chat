@@ -100,10 +100,12 @@ describe('pull: the link gate', () => {
     expect(onRequest).toHaveBeenCalledTimes(1);
   });
 
-  it('never sends a request to a rejected peer, and ends it declined denied', () => {
+  it('never sends a request to a rejected peer, and ends it declined denied once the caller has its id', async () => {
     const { pull, sent } = setup({ mayLink: (id) => id !== 'rogue' });
     const { on, ios } = ask(pull, 'rogue');
     expect(sent).toEqual([]);
+    expect(on.fail).not.toHaveBeenCalled();
+    await Promise.resolve();
     expect(on.fail).toHaveBeenCalledWith({ kind: 'declined', reason: 'denied' }, [0, 1]);
     for (const io of ios) expect(io.abort).toHaveBeenCalled();
   });
