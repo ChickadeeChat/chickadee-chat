@@ -28,14 +28,12 @@ import {
   roomModeratorId,
   rooms,
   rosterKnows,
-  scheduleSpaceCleanup,
   send,
   spaceBanners,
   spaceChat,
   spaceUiAccents,
   spaceBans,
   spaceConnections,
-  spaceGraceTimers,
   spaceIdentities,
   spaceFallbacks,
   spaceNames,
@@ -292,13 +290,6 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   spaceConns.set(peer.id, conn);
   spaceConnections.set(spaceId, spaceConns);
 
-  // Someone is here again: cancel any pending grace teardown for this space.
-  const grace = spaceGraceTimers.get(spaceId);
-  if (grace) {
-    clearTimeout(grace);
-    spaceGraceTimers.delete(spaceId);
-  }
-
   seedStickySpaceState(spaceId, msg, peer.userId);
   sendWelcome(conn, spaceId, fullRoomId, existingPeers, spaceRooms);
 
@@ -404,17 +395,9 @@ export function handleDisconnect(conn: Connection): void {
   if (spaceConnections.get(conn.space)?.get(conn.peer.id) !== conn) return;
   if (conn.room) exitRoom(conn, conn.room, 'leave');
 
-  // Keep the (possibly now-empty) map in place; teardown is deferred below so a
-  // sole member reconnecting doesn't make the Space report as non-existent.
   const spaceConns = spaceConnections.get(conn.space);
-  if (spaceConns) {
-    spaceConns.delete(conn.peer.id);
-  }
+  spaceConns?.delete(conn.peer.id);
+  if (spaceConns?.size === 0) spaceConnections.delete(conn.space);
 
   depart(conn);
-
-  // Deferred rather than immediate: a rejoin within the window cancels it.
-  if (spaceConns && spaceConns.size === 0) {
-    scheduleSpaceCleanup(conn.space);
-  }
 }

@@ -8,6 +8,13 @@ import { DOCK_MODAL, useOverlay } from '../lib/overlays';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../lib/spaceHeader';
 import type { AddSpaceResult } from '../hooks/useSpaces';
 
+const JOIN_ERRORS: Record<Extract<AddSpaceResult, { ok: false }>['reason'], string> = {
+  'not-found': 'No Space uses this invite code. Check you copied all of it.',
+  'wrong-secret': 'This signaling server needs a join secret, and that one does not match.',
+  refused: 'That Space does not exist, no one is in it, or the join secret is wrong.',
+  unreachable: "Couldn't reach the signaling server. Check your connection.",
+};
+
 interface SpaceSetupModalProps {
   /** First run: collect a display name before the Space step. */
   needsName?: boolean;
@@ -96,11 +103,7 @@ export function SpaceSetupModal({
       return;
     }
     setChecking(false);
-    setError(
-      result.reason === 'unreachable'
-        ? "Couldn't reach the signaling server. Check your connection."
-        : 'That Space does not exist, no one is in it, or the join secret is wrong.',
-    );
+    setError(JOIN_ERRORS[result.reason]);
   }
 
   return (

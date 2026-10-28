@@ -328,7 +328,8 @@ export type ServerMessage =
   | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; serverRolls?: true }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
-  | { type: 'space-status'; spaceId: string; exists: boolean }
+  // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
+  | { type: 'space-status'; spaceId: string; exists: boolean; reason?: 'not-found' | 'wrong-secret' }
   // Relayed WebRTC signaling, with `from` stamped by the server.
   | { type: 'offer'; from: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; from: PeerId; sdp: RTCSessionDescriptionInit }

@@ -4,8 +4,8 @@ import type { Peer, PeerId } from '@chickadee/shared';
 import { CHAT_REPLAY_MAX } from '@chickadee/shared';
 import { MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
 import {
-  SPACE_EXISTENCE_GRACE_MS,
   endRoomSession,
+  isKnownSpace,
   resetState,
   rememberBanner,
   rememberRoomChat,
@@ -15,11 +15,9 @@ import {
   spaceChat,
   roomModeratorId,
   rooms,
-  scheduleSpaceCleanup,
   spaceBans,
   spaceConnections,
   spaceFallbacks,
-  spaceGraceTimers,
   spaceIdentities,
   spaceSwitches,
   spaceNames,
@@ -111,53 +109,11 @@ describe('syncRoomModerator', () => {
   });
 });
 
-describe('scheduleSpaceCleanup', () => {
-  it('drops an empty Space once the grace window closes', () => {
-    vi.useFakeTimers();
-    spaceConnections.set('space-1', new Map());
-
-    scheduleSpaceCleanup('space-1');
-    expect(spaceConnections.has('space-1')).toBe(true); // still inside the grace window
-
-    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
-    expect(spaceConnections.has('space-1')).toBe(false);
-  });
-
-  it('keeps a Space someone rejoined during the grace window', () => {
-    vi.useFakeTimers();
-    spaceConnections.set('space-1', new Map());
-
-    scheduleSpaceCleanup('space-1');
-    spaceConnections.get('space-1')!.set('a', conn('a')); // the rejoin
-
-    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
-    expect(spaceConnections.has('space-1')).toBe(true);
-  });
-
-  it('a second call does not re-arm the timer', () => {
-    vi.useFakeTimers();
-    spaceConnections.set('space-1', new Map());
-    scheduleSpaceCleanup('space-1');
-    const first = spaceGraceTimers.get('space-1');
-    scheduleSpaceCleanup('space-1');
-    expect(spaceGraceTimers.get('space-1')).toBe(first);
-  });
-
-  it('sticky state survives the cleanup: that is what sticky means', () => {
-    vi.useFakeTimers();
-    spaceConnections.set('space-1', new Map());
-    spaceOwners.set('space-1', 'user-a');
-    spaceBans.set('space-1', new Map([['user-b', 'Bob']]));
-    // The room list too: it carries each room's saved settings, which a stale
-    // local copy would otherwise re-seed over the next time the Space fills.
-    spaces.set('space-1', [{ id: 'quiet', label: 'Quiet', icon: 'i', featuresOff: ['chat'] }]);
-
-    scheduleSpaceCleanup('space-1');
-    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
-
-    expect(spaceOwners.get('space-1')).toBe('user-a');
-    expect(spaceBans.get('space-1')?.has('user-b')).toBe(true);
-    expect(spaces.get('space-1')?.[0]?.featuresOff).toEqual(['chat']);
+describe('isKnownSpace', () => {
+  it('knows a Space once a join touches it, connected or not', () => {
+    expect(isKnownSpace('space-1')).toBe(false);
+    touchStickySpace('space-1');
+    expect(isKnownSpace('space-1')).toBe(true);
   });
 });
 
@@ -189,6 +145,7 @@ describe('touchStickySpace', () => {
       ['names', spaceNames.has('old')],
       ['rooms', spaces.has('old')],
       ['chat', spaceChat.has('old')],
+      ['known', isKnownSpace('old')],
     ] as const) {
       expect(present, `${label} should have been evicted`).toBe(false);
     }
@@ -243,7 +200,7 @@ describe('chat catch-up buffers', () => {
 });
 
 describe('resetState', () => {
-  it('clears sticky state, which scheduleSpaceCleanup deliberately does not', () => {
+  it('clears sticky state, which an emptied Space keeps', () => {
     spaceOwners.set('space-1', 'user-a');
     spaceIdentities.set('space-1', new Map([['user-a', 'token']]));
     spaceBans.set('space-1', new Map());
@@ -255,8 +212,11 @@ describe('resetState', () => {
     rememberBanner('space-1', { dataUrl: null, setBy: 'user-a' });
     rememberSpaceChat('space-1', line('m1'));
     rememberRoomChat('space-1:general', line('m2'));
+    touchStickySpace('space-1');
 
     resetState();
+
+    expect(isKnownSpace('space-1')).toBe(false);
 
     expect(spaceChat.size).toBe(0);
     expect(roomChat.size).toBe(0);
@@ -269,20 +229,5 @@ describe('resetState', () => {
     expect(spaceNames.size).toBe(0);
     expect(spaceUiAccents.size).toBe(0);
     expect(spaces.size).toBe(0);
-  });
-
-  it('cancels armed grace timers, so one cannot fire against the next run', () => {
-    vi.useFakeTimers();
-    spaceConnections.set('space-1', new Map());
-    scheduleSpaceCleanup('space-1');
-    expect(spaceGraceTimers.size).toBe(1);
-
-    resetState();
-    expect(spaceGraceTimers.size).toBe(0);
-
-    // The next run's Space shares the id; the old timer must not tear it down.
-    spaceConnections.set('space-1', new Map());
-    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
-    expect(spaceConnections.has('space-1')).toBe(true);
   });
 });

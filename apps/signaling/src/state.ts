@@ -31,8 +31,8 @@ export const rooms = new Map<RoomId, Map<PeerId, Connection>>();
 export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | 'camera' }>();
 
 /**
- * The SPACE maps below are sticky: deliberately NOT cleared by
- * scheduleSpaceCleanup, since a Space emptying overnight is routine and must not
+ * The SPACE maps below are sticky: deliberately NOT cleared when the last
+ * connection leaves, since a Space emptying overnight is routine and must not
  * reset ownership, bans or identity bindings. Only a full server restart clears
  * them, which leaves a first-claim-wins window right afterwards. Each map's own
  * comment records only what is specific to it.
@@ -301,27 +301,8 @@ export function evict(spaceId: string, userId: string): void {
   broadcastSpace(spaceId, { type: 'space-peer-remove', userId });
 }
 
-/** space id -> (peer id -> connection). Cleared when no users remain in the space. */
+/** space id -> (peer id -> connection). Deleted when the last connection leaves. */
 export const spaceConnections = new Map<string, Map<PeerId, Connection>>();
-
-/** So a sole member reconnecting (heartbeat blip, dev same-userId handoff) doesn't make the Space briefly report as non-existent. */
-export const SPACE_EXISTENCE_GRACE_MS = 5_000;
-
-export const spaceGraceTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
-/** A (re)join cancels this via `spaceGraceTimers`, keeping the Space continuously live for `check-space` probes. */
-export function scheduleSpaceCleanup(spaceId: string): void {
-  if (spaceGraceTimers.has(spaceId)) return;
-  const timer = setTimeout(() => {
-    spaceGraceTimers.delete(spaceId);
-    const conns = spaceConnections.get(spaceId);
-    if (conns && conns.size === 0) {
-      spaceConnections.delete(spaceId);
-      console.log(`[space-cleanup] space "${spaceId}" empty after grace; removed from server memory`);
-    }
-  }, SPACE_EXISTENCE_GRACE_MS);
-  spaceGraceTimers.set(spaceId, timer);
-}
 
 // Stickiness has no natural end: on a server strangers can reach, every distinct
 // spaceId ever seen would stay resident until the process restarts. The two LRUs
@@ -333,6 +314,11 @@ const stickyRecency = new Map<string, true>();
 /** Module-private, so resetState can drop it with the rest. */
 function clearStickyRecency(): void {
   stickyRecency.clear();
+}
+
+/** Whether `check-space` admits this id: every join touches it, eviction and a restart forget it. */
+export function isKnownSpace(spaceId: string): boolean {
+  return stickyRecency.has(spaceId);
 }
 
 function isSpaceIdle(spaceId: string): boolean {
@@ -415,13 +401,12 @@ function sendRaw(socket: WebSocket, payload: string): void {
 
 /**
  * Only for an EMBEDDED server being stopped: the deployed process just exits.
- * Clearing the maps alone is not enough: the roster's expiries and `spaceGraceTimers`
+ * Clearing the maps alone is not enough: the roster's expiries
  * hold live setTimeout handles, and a handle left armed across a stop/start
  * fires against the NEXT run's state, tearing down a Space that merely shares an
  * id. Cancel first, then clear.
  */
 export function resetState(): void {
-  for (const timer of spaceGraceTimers.values()) clearTimeout(timer);
   for (const members of roster.values()) {
     for (const entry of members.values()) clearTimeout(entry.expiry);
   }
@@ -434,7 +419,6 @@ export function resetState(): void {
   for (const key of Object.keys(rollBuckets)) delete rollBuckets[key];
   roster.clear();
   spaceConnections.clear();
-  spaceGraceTimers.clear();
 
   // Sticky state survives a Space emptying, but not the server itself stopping:
   // exactly the restart boundary these maps are already documented as clearing at.

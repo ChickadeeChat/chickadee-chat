@@ -293,7 +293,10 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   'space-presence': (m) => ({ type: 'space-presence', presence: list(m.presence, spacePresence) }),
   'space-peer-update': (m) => ({ type: 'space-peer-update', presence: spacePresence(m.presence) }),
   'space-peer-remove': (m) => ({ type: 'space-peer-remove', userId: need(id(m.userId)) }),
-  'space-status': (m) => ({ type: 'space-status', spaceId: id(m.spaceId), exists: flag(m.exists) }),
+  'space-status': (m) => {
+    const reason = oneOf(m.reason, ['not-found', 'wrong-secret'] as const);
+    return { type: 'space-status', spaceId: id(m.spaceId), exists: flag(m.exists), ...(reason ? { reason } : {}) };
+  },
   offer: (m) => ({ type: 'offer', from: sender(m), sdp: description(m.sdp) }),
   answer: (m) => ({ type: 'answer', from: sender(m), sdp: description(m.sdp) }),
   'ice-candidate': (m) => ({ type: 'ice-candidate', from: sender(m), candidate: candidate(m.candidate) }),

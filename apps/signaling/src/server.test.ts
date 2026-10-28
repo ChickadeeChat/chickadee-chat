@@ -106,9 +106,25 @@ describe('the socket listener', () => {
     await until(() => inbox.length === 2);
 
     expect(inbox).toEqual([
-      { type: 'space-status', spaceId: '', exists: false },
-      { type: 'space-status', spaceId: 'x'.repeat(MAX_ID_LEN), exists: false },
+      { type: 'space-status', spaceId: '', exists: false, reason: 'not-found' },
+      { type: 'space-status', spaceId: 'x'.repeat(MAX_ID_LEN), exists: false, reason: 'not-found' },
     ]);
+    ws.close();
+  });
+
+  it('tells a check-space with the wrong join secret so, without saying whether the Space exists', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: 'pw', allowedOrigins: [] });
+    await server.ready;
+
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
+    const inbox: ServerMessage[] = [];
+    ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
+    await once(ws, 'open');
+    ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1', secret: 'nope' }));
+    await until(() => inbox.length === 1);
+
+    expect(inbox).toEqual([{ type: 'space-status', spaceId: 'space-1', exists: false, reason: 'wrong-secret' }]);
     ws.close();
   });
 });

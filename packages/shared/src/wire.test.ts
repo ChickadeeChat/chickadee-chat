@@ -172,7 +172,7 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'peer-joined': [{ type: 'peer-joined', peer: PEER }, { type: 'peer-joined', peer: QUIET_PEER }],
   'peer-left': [{ type: 'peer-left', peerId: ADA }],
-  'space-status': [{ type: 'space-status', spaceId: 'friday', exists: true }, { type: 'space-status', spaceId: 'nope', exists: false }],
+  'space-status': [{ type: 'space-status', spaceId: 'nope', exists: false, reason: 'wrong-secret' }, { type: 'space-status', spaceId: 'friday', exists: true }, { type: 'space-status', spaceId: 'nope', exists: false }],
   offer: [{ type: 'offer', from: ADA, sdp: SDP }],
   answer: [{ type: 'answer', from: ADA, sdp: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' } }],
   'ice-candidate': [{ type: 'ice-candidate', from: ADA, candidate: CANDIDATE }],

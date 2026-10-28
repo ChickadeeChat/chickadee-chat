@@ -6,7 +6,7 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { resetState, send, spaceConnections, type Connection } from './state';
+import { isKnownSpace, resetState, send, type Connection } from './state';
 import { resolveClientIp } from './logic';
 import { createConnectionGuards } from './guards';
 import { handleDisconnect, handleJoin } from './handlers/room';
@@ -97,10 +97,12 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         // rather than leaking existence to an unauthorized prober.
         if (msg.type === 'check-space') {
           const authorized = !joinSecret || msg.secret === joinSecret;
+          const exists = authorized && !!msg.spaceId && isKnownSpace(msg.spaceId);
           send(socket, {
             type: 'space-status',
             spaceId: msg.spaceId,
-            exists: authorized && !!msg.spaceId && spaceConnections.has(msg.spaceId),
+            exists,
+            ...(exists ? {} : { reason: authorized ? 'not-found' : 'wrong-secret' }),
           });
           return;
         }

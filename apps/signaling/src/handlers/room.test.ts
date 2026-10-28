@@ -12,7 +12,7 @@ import {
   type ServerMessage,
 } from '@chickadee/shared';
 import {
-  SPACE_EXISTENCE_GRACE_MS,
+  isKnownSpace,
   resetState,
   spaceBanners,
   spaceBans,
@@ -625,11 +625,19 @@ describe('the Space roster', () => {
     expect(rejoin('bob').fake.first('join-denied')?.reason).toBe('space-locked');
   });
 
+  it('an emptied Space drops its connections but stays known, sticky state and all', () => {
+    const ada = member('ada');
+    spaceSwitches.set(TEST_SPACE, { locked: true });
+    handleDisconnect(ada);
+    expect(spaceConnections.has(TEST_SPACE)).toBe(false);
+    expect(isKnownSpace(TEST_SPACE)).toBe(true);
+    expect(spaceSwitches.get(TEST_SPACE)).toEqual({ locked: true });
+  });
+
   it('outlives an emptied Space, so its last member gets back into a locked one', () => {
     const ada = member('ada');
     spaceSwitches.set(TEST_SPACE, { locked: true });
     handleDisconnect(ada);
-    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
     expect(rejoin('ada').conn).not.toBeNull();
   });
 
@@ -637,7 +645,6 @@ describe('the Space roster', () => {
     const ada = member('ada');
     handleDisconnect(member('bob'));
     handleDisconnect(ada);
-    vi.advanceTimersByTime(SPACE_EXISTENCE_GRACE_MS + 1);
     const ids = rejoin('ada').fake.first('space-presence')?.presence.map((p) => p.peer.userId);
     expect(ids?.sort()).toEqual(['user-ada', 'user-bob']);
   });

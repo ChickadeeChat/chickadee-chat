@@ -7,11 +7,12 @@ import { subscribeOutbox } from '../lib/outbox';
 import { switchSpace } from '../lib/spaces';
 import { adoptSpaceKey, parseInviteCode } from '../lib/spaceKey';
 import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
+import type { SpaceVerifyResult } from '../lib/verifySpace';
 import { useSetting } from './useSetting';
 import type { Signaling } from './useSignaling';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
-export type AddSpaceResult = { ok: true } | { ok: false; reason: 'not-found' | 'unreachable' };
+export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> };
 
 export interface UseSpacesResult {
   spaces: SpaceInfo[];
@@ -103,7 +104,7 @@ export function useSpaces(
         switchSpace(spaceId);
         return { ok: true };
       }
-      // Brand-new id: confirm someone is actually in this space before joining,
+      // Brand-new id: confirm the server knows this space before joining,
       // so a typo'd code doesn't silently spin up a new empty space.
       const result = await signaling.verifySpace(spaceId, endpointsFor(customSignalingUrl), joinSecret);
       if (result !== 'exists') return { ok: false, reason: result };

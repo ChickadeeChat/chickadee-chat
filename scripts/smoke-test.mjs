@@ -56,7 +56,7 @@ function checkSpace(spaceId) {
       const msg = JSON.parse(d.toString());
       if (msg.type === 'space-status' && msg.spaceId === spaceId) {
         ws.close();
-        resolve(msg.exists);
+        resolve(msg);
       }
     });
   });
@@ -69,15 +69,23 @@ const check = (label, cond) => {
   if (!cond) failures++;
 };
 
-// check-space: an unknown space reports not-existing (no member is connected).
-check('check-space on unknown space -> exists:false', (await checkSpace('no-such-space-xyz')) === false);
+// check-space: a space the server has never seen reports not-found.
+const unknown = await checkSpace('no-such-space-xyz');
+check('check-space on unknown space -> exists:false, reason not-found', unknown.exists === false && unknown.reason === 'not-found');
 
 const a = client('Alpha');
 const wa = await a.ready;
 check('A joins empty room -> welcome with 0 peers', wa.type === 'welcome' && wa.peers.length === 0);
 
 // check-space: with A connected, the space now reports existing.
-check('check-space on live space -> exists:true', (await checkSpace(SPACE)) === true);
+check('check-space on live space -> exists:true', (await checkSpace(SPACE)).exists === true);
+
+// check-space: a space whose last member left is still joinable by invite code.
+const lone = client('Lone', { spaceId: 'smoke-emptied-space' });
+await lone.ready;
+lone.ws.close();
+await wait(150);
+check('check-space on emptied space -> exists:true', (await checkSpace('smoke-emptied-space')).exists === true);
 
 // Phase 5: heartbeat ping -> pong.
 a.ws.send(JSON.stringify({ type: 'ping' }));
@@ -1582,12 +1590,7 @@ govUser.ws.close();
 
 // The room list is sticky like the name: it carries saved room settings, so a
 // joiner's stale local copy must not re-seed it once the Space has emptied.
-let govGone = false;
-for (let i = 0; i < 40 && !govGone; i++) {
-  await wait(250);
-  govGone = !(await checkSpace(GOV_SPACE));
-}
-check('an emptied Space stops reporting as existing once its grace window closes', govGone);
+await wait(150);
 const govBack = client('GovBack', { room: null, spaceId: GOV_SPACE, userId: 'uid-gov-back', rooms: GOV_ROOMS });
 const wGovBack = await govBack.ready;
 check("the server keeps an emptied Space's room list over a joiner's stale copy",

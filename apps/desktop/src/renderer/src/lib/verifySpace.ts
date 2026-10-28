@@ -1,6 +1,15 @@
 import { parseServerMessage } from '@chickadee/shared';
 
-export type SpaceVerifyResult = 'exists' | 'not-found' | 'unreachable';
+/** `refused` is an older server's bare `exists: false`, which cannot say whether the Space is unknown, empty or behind a secret. */
+export type SpaceVerifyResult = 'exists' | 'not-found' | 'wrong-secret' | 'refused' | 'unreachable';
+
+// A wrong secret or an older server's refusal may hide the Space on that server, so either outranks another's not-found.
+const PRECEDENCE: readonly SpaceVerifyResult[] = ['exists', 'wrong-secret', 'refused', 'not-found', 'unreachable'];
+
+/** One answer from several endpoints' answers: the most telling one. */
+export function combineVerifyResults(results: readonly SpaceVerifyResult[]): SpaceVerifyResult {
+  return PRECEDENCE.find((result) => results.includes(result)) ?? 'unreachable';
+}
 
 const VERIFY_TIMEOUT_MS = 8_000;
 
@@ -9,10 +18,7 @@ const VERIFY_TIMEOUT_MS = 8_000;
  *
  * All of them, not just the primary: during a signaling outage a group fails
  * over to a backup, so a Space joined by invite code may only exist there. Any
- * endpoint reporting it wins; 'not-found' means at least one server answered
- * and none of them had it; 'unreachable' means none answered at all, which is
- * the distinction that decides whether the user sees "no such Space" or "can't
- * reach the server".
+ * endpoint reporting it wins; 'unreachable' means none answered at all.
  *
  * Probes run in parallel rather than in sequence: each is a throwaway socket
  * with its own timeout, and walking them one at a time would cost the full
@@ -25,19 +31,15 @@ export async function verifySpace(
   secret?: string,
 ): Promise<SpaceVerifyResult> {
   if (signalingUrls.length === 0) return 'unreachable';
-  const results = await Promise.all(
-    signalingUrls.map((url) => verifySpaceAt(spaceId, url, secret)),
-  );
-  if (results.includes('exists')) return 'exists';
-  return results.includes('not-found') ? 'not-found' : 'unreachable';
+  return combineVerifyResults(await Promise.all(signalingUrls.map((url) => verifySpaceAt(spaceId, url, secret))));
 }
 
 /**
  * Non-mutating Space existence probe over a throwaway socket: deliberately
  * independent of useSignaling's persistent connection (its own WebSocket, never
- * socketRef) so probing can't disturb an active call. Resolves
- * 'exists'/'not-found' from the server's `space-status` reply, or 'unreachable'
- * if the server can't be reached within the timeout.
+ * socketRef) so probing can't disturb an active call. Resolves from the
+ * server's `space-status` reply, or 'unreachable' if the server can't be
+ * reached within the timeout.
  */
 export function verifySpaceAt(
   spaceId: string,
@@ -80,7 +82,7 @@ export function verifySpaceAt(
     probe.onmessage = (event) => {
       const msg = parseServerMessage(String(event.data));
       if (msg && msg.type === 'space-status' && msg.spaceId === spaceId) {
-        finish(msg.exists ? 'exists' : 'not-found');
+        finish(msg.exists ? 'exists' : (msg.reason ?? 'refused'));
       }
     };
     probe.onerror = () => finish('unreachable');
