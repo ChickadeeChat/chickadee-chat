@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { PEER_MIRRORS, parseServerMessage, spaceDelta, type ClientMessage, type Peer, type PeerId, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
-import { applyPresenceUpdate } from './presenceReducer';
+import { applyPresenceUpdate, closeRefusal } from './presenceReducer';
 import type { SignalingState } from './useSignaling';
 
 const BASE_STATE: SignalingState = {
@@ -17,6 +17,7 @@ const BASE_STATE: SignalingState = {
   endpoint: '',
   usingFallback: false,
   serverRolls: false,
+  updateRequired: false,
 };
 
 function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
@@ -462,5 +463,21 @@ describe('applyPresenceUpdate: space presence deltas', () => {
     ]) {
       expect(applyPresenceUpdate(start, msg as ServerMessage)).toBe(start);
     }
+  });
+});
+
+describe('closeRefusal', () => {
+  it('reads only a close in the final range as a refusal', () => {
+    for (const code of [1000, 1005, 1006, 1008, 1013, 3999, 5000]) expect(closeRefusal(code, 'server at capacity'), String(code)).toBeNull();
+  });
+
+  it('tells an outdated build it needs an update, in its own words', () => {
+    expect(closeRefusal(4001, 'anything the server says')).toEqual({ error: 'This signaling server needs a newer version of Chickadee.', updateRequired: true });
+  });
+
+  it("shows any other final close in the server's words, labelled and clamped", () => {
+    expect(closeRefusal(4002, 'Wrong or missing join secret.')).toEqual({ error: 'Signaling server: Wrong or missing join secret.', updateRequired: false });
+    expect(closeRefusal(4999, '  ')).toEqual({ error: 'The signaling server refused the connection.', updateRequired: false });
+    expect(closeRefusal(4100, 'x'.repeat(500))?.error).toBe(`Signaling server: ${'x'.repeat(123)}`);
   });
 });

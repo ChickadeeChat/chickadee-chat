@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { INITIAL, applyPresenceUpdate } from './presenceReducer';
+import { INITIAL, applyPresenceUpdate, closeRefusal } from './presenceReducer';
 import { writePresence } from '../lib/presence';
 import {
   endpointLabel,
   nextEndpointIndex,
   parseServerMessage,
+  PROTOCOL_VERSION,
   type ClientMessage,
   type NonMirrorMessage,
   type Peer,
@@ -34,9 +35,10 @@ export type ConnectionStatus =
   | 'connecting'
   | 'connected'
   | 'reconnecting'
-  // Terminal: kicked/banned from the Space, or a join was denied by a Space gate
-  // (banned / space-locked / identity / space-full). A refused ROOM is not
-  // terminal: it arrives as a room-scope `kicked` and the connection survives.
+  // Terminal: kicked/banned from the Space, a join denied by a Space gate
+  // (banned / space-locked / identity / space-full), or a final close (4000-4999).
+  // A refused ROOM is not terminal: it arrives as a room-scope `kicked` and the
+  // connection survives.
   | 'kicked'
   | 'error'
   | 'closed';
@@ -68,6 +70,8 @@ export interface SignalingState {
   usingFallback: boolean;
   /** The server rolls dice, so `/roll` goes to it; read off a fresh-join welcome. */
   serverRolls: boolean;
+  /** The server closed us as outdated, so the refusal offers an update. */
+  updateRequired: boolean;
 }
 
 /**
@@ -296,6 +300,7 @@ export function useSignaling(): Signaling {
           // Use space-specific secret if provided, else fallback to global.
           secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
           identityToken: identityTokenRef.current,
+          protocol: PROTOCOL_VERSION,
           ...spaceFieldsRef.current(),
           ...joinFields,
         }),
@@ -350,7 +355,7 @@ export function useSignaling(): Signaling {
       // The close handler decides whether to reconnect.
     };
 
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       if (pingTimerRef.current) {
         clearInterval(pingTimerRef.current);
         pingTimerRef.current = null;
@@ -359,7 +364,15 @@ export function useSignaling(): Signaling {
         clearInterval(failBackTimerRef.current);
         failBackTimerRef.current = null;
       }
-      if (shouldReconnectRef.current) {
+      // A final close skips failover too: the backup runs the same code, and moving there alone splits the Space.
+      const refusal = closeRefusal(event.code, event.reason);
+      if (refusal) {
+        shouldReconnectRef.current = false;
+        clearTimers();
+        closeSocket();
+        leaveRoom();
+        writePresence({ ...INITIAL, status: 'kicked', ...refusal });
+      } else if (shouldReconnectRef.current) {
         scheduleReconnect();
       } else {
         writePresence((prev) =>

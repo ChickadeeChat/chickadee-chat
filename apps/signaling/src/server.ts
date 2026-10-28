@@ -1,5 +1,5 @@
 import { WebSocketServer, type WebSocket } from 'ws';
-import { parseClientMessage } from '@chickadee/shared';
+import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, parseClientMessage } from '@chickadee/shared';
 import {
   MAX_CONNECTIONS,
   MAX_CONNECTIONS_PER_IP,
@@ -107,11 +107,16 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
         if (msg.type === 'join') {
           if (conn) return; // already joined; ignore duplicate joins
-          // Silent reject on mismatch: a legitimate client always carries the secret.
           if (joinSecret && msg.secret !== joinSecret) {
             countStat('rejectSecret');
             console.warn('[join] rejected: missing/incorrect join secret');
-            socket.close(1008, 'unauthorized');
+            socket.close(SERVER_CLOSE_CODES.joinSecret, 'Wrong or missing join secret.');
+            return;
+          }
+          if (msg.protocol < MIN_PROTOCOL_VERSION) {
+            countStat('rejectOutdated');
+            console.warn(`[join] rejected: protocol ${msg.protocol} below ${MIN_PROTOCOL_VERSION}`);
+            socket.close(SERVER_CLOSE_CODES.outdated, 'This server needs a newer Chickadee.');
             return;
           }
           conn = handleJoin(socket, msg);

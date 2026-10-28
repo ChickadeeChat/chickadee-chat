@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Info, TriangleAlert, WifiOff, WifiSync, type LucideIcon } from 'lucide-react';
+import { Download, Info, TriangleAlert, WifiOff, WifiSync, type LucideIcon } from 'lucide-react';
 import { usePresence } from '../hooks/usePresence';
 import { readToasts, subscribeToasts } from '../lib/toasts';
 
@@ -12,10 +12,11 @@ function ToastBody({ text, Icon }: { text: string; Icon: LucideIcon }) {
   );
 }
 
-export function Toasts({ onReconnect }: { onReconnect: () => void }) {
+export function Toasts({ onReconnect, onUpdate }: { onReconnect: () => void; onUpdate: () => void }) {
   const toasts = useSyncExternalStore(subscribeToasts, readToasts);
   const status = usePresence((s) => s.status);
   const error = usePresence((s) => s.error);
+  const updateRequired = usePresence((s) => s.updateRequired);
   const showReconnecting = status === 'reconnecting';
   const showConnError = (status === 'error' || status === 'kicked') && !!error;
   if (toasts.length === 0 && !showReconnecting && !showConnError) return null;
@@ -30,6 +31,12 @@ export function Toasts({ onReconnect }: { onReconnect: () => void }) {
             <button type="button" className="btn toast__action" onClick={onReconnect} aria-label="Reconnect" title="Reconnect">
               <WifiSync size={20} />
               <span>Reconnect</span>
+            </button>
+          )}
+          {updateRequired && (
+            <button type="button" className="btn toast__action" onClick={onUpdate} aria-label="Update" title="Update">
+              <Download size={20} />
+              <span>Update</span>
             </button>
           )}
         </div>

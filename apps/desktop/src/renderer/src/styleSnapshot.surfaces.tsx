@@ -410,7 +410,7 @@ describe('style snapshot surfaces', () => {
     const { showToast } = await import('./lib/toasts');
     showToast('Copied invite code');
     showToast('Ada joined General');
-    await shot('toasts', 420, 300, <Toasts onReconnect={noop} />);
+    await shot('toasts', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} />);
 
     // Modals
     const { Modal } = await import('./components/Modal');
@@ -515,9 +515,9 @@ describe('style snapshot surfaces', () => {
 
     // Toasts
     writePresence((st) => ({ ...st, status: 'error', error: 'Could not reach the signaling server' }));
-    await shot('toasts-connection-error', 420, 300, <Toasts onReconnect={noop} />);
+    await shot('toasts-connection-error', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} />);
     writePresence((st) => ({ ...st, status: 'reconnecting', error: '' }));
-    await shot('toasts-reconnecting', 420, 300, <Toasts onReconnect={noop} />);
+    await shot('toasts-reconnecting', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} />);
     writePresence((st) => ({ ...st, status: 'connected', error: '' }));
 
     // Live capture: control bar, sidebar strip, tiles

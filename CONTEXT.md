@@ -372,3 +372,14 @@ settings snapshot with people and secrets removed, and the last crash dump. It
 leaves the machine only when the user clicks Send, and lands in a private
 tracker, never the public repo. Nothing is sent automatically: a crash only
 offers a report on the next launch.
+
+## Protocol version
+
+The number every join carries, raised only when servers must turn older builds
+away: a breaking wire change, or retiring a build that harms other peers. A
+server admits a join at or above its floor and closes anything below as
+outdated; a build from before the handshake sends none and counts as 0. An
+additive server feature never raises it: the welcome carries a flag for it
+instead. A server close from 4000 to 4999 is a **final close**: the client stops
+reconnecting and shows why, in its own words for a code it knows and in the
+server's for one it does not.

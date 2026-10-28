@@ -37,4 +37,4 @@ The local log, crash dumps, problem reports and the report Worker, plus the sign
 
 ## Signaling stats
 
-- **One `[stats] 1h …` stdout line per hour** (`apps/signaling/src/stats.ts`): joins, room joins, relinks relayed, rejects by reason, connections now and peak. Read it in the Northflank and Render logs; there is no HTTP route, so it adds no surface. `startStatsLog()` is called only from `src/index.ts`, so the desktop app's embedded server never prints.
+- **One `[stats] 1h …` stdout line per hour** (`apps/signaling/src/stats.ts`): joins, room joins, relinks relayed, rejects by reason (`outdated` is a join below the protocol floor), connections now and peak. It loses what it counted since the last print on every restart (a Render sleep, a deploy: nothing handles SIGTERM), so the protocol floor's gate reads the per-join lines instead: each `[join]` line names the join's protocol (`p0`, `p1`) and prints at once. Read it in the Northflank and Render logs; there is no HTTP route, so it adds no surface. `startStatsLog()` is called only from `src/index.ts`, so the desktop app's embedded server never prints.

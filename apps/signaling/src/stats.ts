@@ -8,11 +8,12 @@ export interface StatsSnapshot {
   rejectPerIp: number;
   rejectRateLimit: number;
   rejectSecret: number;
+  rejectOutdated: number;
   peakConnections: number;
   lastConnections: number;
 }
 
-const zero = { joins: 0, roomJoins: 0, relinks: 0, rejectCapacity: 0, rejectPerIp: 0, rejectRateLimit: 0, rejectSecret: 0 };
+const zero = { joins: 0, roomJoins: 0, relinks: 0, rejectCapacity: 0, rejectPerIp: 0, rejectRateLimit: 0, rejectSecret: 0, rejectOutdated: 0 };
 const stats: StatsSnapshot = { ...zero, peakConnections: 0, lastConnections: 0 };
 
 export function countStat(key: keyof typeof zero): void {
@@ -27,7 +28,7 @@ export function observeConnections(n: number): void {
 export function formatStats(s: StatsSnapshot): string {
   return (
     `[stats] 1h joins=${s.joins} roomJoins=${s.roomJoins} relinks=${s.relinks} ` +
-    `rejected capacity=${s.rejectCapacity} perIp=${s.rejectPerIp} rateLimit=${s.rejectRateLimit} secret=${s.rejectSecret} ` +
+    `rejected capacity=${s.rejectCapacity} perIp=${s.rejectPerIp} rateLimit=${s.rejectRateLimit} secret=${s.rejectSecret} outdated=${s.rejectOutdated} ` +
     `connections now=${s.lastConnections} peak=${s.peakConnections}`
   );
 }

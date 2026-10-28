@@ -1,9 +1,12 @@
 import {
   DELTA_MIRROR,
   PEER_MIRRORS,
+  clampString,
+  isFinalClose,
   isFreshJoinWelcome,
   isPeerMirror,
   isSpaceDelta,
+  SERVER_CLOSE_CODES,
   type Peer,
   type ServerMessage,
 } from '@chickadee/shared';
@@ -33,6 +36,7 @@ export const INITIAL: SignalingState = {
   endpoint: '',
   usingFallback: false,
   serverRolls: false,
+  updateRequired: false,
 };
 
 function joinDeniedMessage(
@@ -51,6 +55,15 @@ function joinDeniedMessage(
       // record. Nothing in the app can clear that binding; a server restart does.
       return 'This Space has your identity on record under a different key, so its signaling server refused the connection. You can rejoin once that server restarts.';
   }
+}
+
+/** What a socket closed with a final code tells the user, or null for a close to retry. */
+export function closeRefusal(code: number, reason: string): Pick<SignalingState, 'error' | 'updateRequired'> | null {
+  if (!isFinalClose(code)) return null;
+  if (code === SERVER_CLOSE_CODES.outdated) return { error: 'This signaling server needs a newer version of Chickadee.', updateRequired: true };
+  // A close reason is at most 123 bytes on the wire.
+  const said = clampString(reason, 123);
+  return { error: said ? `Signaling server: ${said}` : 'The signaling server refused the connection.', updateRequired: false };
 }
 
 /**

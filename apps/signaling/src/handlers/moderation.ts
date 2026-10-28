@@ -1,4 +1,4 @@
-import { SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
+import { SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
@@ -73,7 +73,7 @@ function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
   // A deliberate exit like a room kick, which handleDisconnect would read as a blip.
   if (target.room) roomLocks.get(target.room)?.delete(target.peer.userId);
   send(target.socket, { type: 'kicked', scope: 'space', spaceId: target.space, reason });
-  target.socket.close(4000, reason);
+  target.socket.close(SERVER_CLOSE_CODES.moderated, reason);
 }
 
 export function handleKickUser(conn: Connection, userId: string, scope: 'room' | 'space'): void {

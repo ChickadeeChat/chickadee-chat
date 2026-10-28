@@ -306,9 +306,9 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   if (fullRoomId) {
     broadcast(fullRoomId, { type: 'peer-joined', peer }, peer.id);
-    console.log(`[join] ${peer.displayName} (${peer.id}) -> room "${fullRoomId}" (${members!.size}/${MAX_PEERS_HYBRID})`);
+    console.log(`[join] ${peer.displayName} (${peer.id}) p${msg.protocol} -> room "${fullRoomId}" (${members!.size}/${MAX_PEERS_HYBRID})`);
   } else {
-    console.log(`[join] ${peer.displayName} (${peer.id}) -> Space "${spaceId}" (no room)`);
+    console.log(`[join] ${peer.displayName} (${peer.id}) p${msg.protocol} -> Space "${spaceId}" (no room)`);
   }
   if (room && entry !== 'ok') send(socket, { type: 'kicked', scope: 'room', room, reason: entry });
 

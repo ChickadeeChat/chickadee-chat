@@ -31,7 +31,7 @@ function client(displayName, { room = ROOM, userId = `uid-${displayName}`, space
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
     ws.on('open', () => {
-      const join = { type: 'join', spaceId, room, displayName, userId };
+      const join = { type: 'join', spaceId, room, displayName, userId, protocol: 1 };
       join.rooms = rooms;
       if (bannerDataUrl !== undefined) join.bannerDataUrl = bannerDataUrl;
       if (soundboardClips) join.soundboardClips = soundboardClips;

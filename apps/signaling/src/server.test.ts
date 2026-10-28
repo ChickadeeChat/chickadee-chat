@@ -2,9 +2,15 @@ import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { MAX_ID_LEN, type ServerMessage } from '@chickadee/shared';
+import { MAX_ID_LEN, SERVER_CLOSE_CODES, type ServerMessage } from '@chickadee/shared';
 import { MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
+
+// Phase B's floor, so a join without a protocol version is the outdated build.
+vi.mock('@chickadee/shared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@chickadee/shared')>()),
+  MIN_PROTOCOL_VERSION: 1,
+}));
 
 vi.mock('./handlers/dispatch', () => ({
   dispatchClientMessage: () => {
@@ -39,9 +45,23 @@ async function joinAs(userId: string, room: string | null = null): Promise<{ ws:
   const inbox: ServerMessage[] = [];
   ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
   await once(ws, 'open');
-  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, displayName: userId, userId, rooms: [{ id: 'general', label: 'General', icon: 'i' }], identityToken: `token-${userId}-0000` }));
+  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, displayName: userId, userId, rooms: [{ id: 'general', label: 'General', icon: 'i' }], identityToken: `token-${userId}-0000`, protocol: 1 }));
   await until(() => inbox.some((m) => m.type === 'welcome') || ws.readyState === WebSocket.CLOSED);
   return { ws, inbox };
+}
+
+/** A join the server may refuse: how its socket closed (null if it was welcomed instead), and what it was sent first. */
+async function refusable(fields: Record<string, unknown>): Promise<{ close: { code: number; reason: string } | null; inbox: ServerMessage[] }> {
+  const ws = new WebSocket(`ws://127.0.0.1:${server!.port}`);
+  const inbox: ServerMessage[] = [];
+  let close: { code: number; reason: string } | null = null;
+  ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
+  ws.on('close', (code, reason) => (close = { code, reason: String(reason) }));
+  await once(ws, 'open');
+  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, displayName: 'Ada', userId: 'user-ada', rooms: [], identityToken: 'token-user-ada-0000', ...fields }));
+  await until(() => close !== null || inbox.some((m) => m.type === 'welcome'));
+  ws.close();
+  return { close, inbox };
 }
 
 afterEach(async () => {
@@ -61,7 +81,7 @@ describe('the socket listener', () => {
     const inbox: ServerMessage[] = [];
     ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
     await once(ws, 'open');
-    ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, displayName: 'Ada', userId: 'user-ada', rooms: [], identityToken: 'token-user-ada-0000' }));
+    ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, displayName: 'Ada', userId: 'user-ada', rooms: [], identityToken: 'token-user-ada-0000', protocol: 1 }));
     await until(() => inbox.some((m) => m.type === 'welcome'));
 
     ws.send(JSON.stringify({ type: 'release-spotlight' }));
@@ -124,5 +144,34 @@ describe('a connection ending', () => {
 
     expect(bob.inbox.filter((m) => m.type === 'peer-left')).toHaveLength(1);
     bob.ws.close();
+  });
+});
+
+describe('a refused join', () => {
+  it('closes a build below the protocol floor as outdated, before any welcome', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+
+    for (const protocol of [undefined, 0]) {
+      const { close, inbox } = await refusable({ protocol });
+      expect(close?.code, String(protocol)).toBe(SERVER_CLOSE_CODES.outdated);
+      expect(inbox).toEqual([]);
+    }
+    expect((await refusable({ protocol: 1 })).close).toBeNull();
+  });
+
+  it('closes a wrong or missing join secret as final, with a reason the client shows', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: 'hunter2', allowedOrigins: [] });
+    await server.ready;
+
+    for (const secret of [undefined, 'wrong']) {
+      const { close } = await refusable({ secret, protocol: 1 });
+      expect(close, String(secret)).toEqual({ code: SERVER_CLOSE_CODES.joinSecret, reason: 'Wrong or missing join secret.' });
+    }
+    expect((await refusable({ secret: 'hunter2', protocol: 1 })).close).toBeNull();
   });
 });

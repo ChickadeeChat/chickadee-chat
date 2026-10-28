@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
-import type { ServerMessage } from '@chickadee/shared';
+import { PROTOCOL_VERSION, type ServerMessage } from '@chickadee/shared';
 import { useSignaling, type JoinParams } from './useSignaling';
 import { COOLDOWN_RECONNECT_MS, FAIL_BACK_INTERVAL_MS, MAX_RECONNECT_MS, PING_INTERVAL_MS } from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
@@ -18,7 +18,7 @@ class MockWebSocket {
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
   onerror: (() => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((ev: { code: number; reason: string }) => void) | null = null;
   readyState = 0;
   sent: Record<string, unknown>[] = [];
 
@@ -35,11 +35,12 @@ class MockWebSocket {
     this.onopen?.();
   }
 
-  close(): void {
+  /** Defaults to an abnormal drop; a test passes the code a server closes with. */
+  close(code = 1006, reason = ''): void {
     this.readyState = 3;
     const cb = this.onclose;
     this.onclose = null;
-    cb?.();
+    cb?.({ code, reason });
   }
 }
 
@@ -265,7 +266,7 @@ describe('useSignaling join payload', () => {
   it('opens every socket with a join carrying the connection it was given, in the current room', () => {
     connected();
     const { spaceFields: _fields, signalingUrls: _urls, ...connection } = JOIN;
-    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general' });
+    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general', protocol: PROTOCOL_VERSION });
 
     const next = reconnect();
     expect(next.sent[0]).toMatchObject({ type: 'join', spaceId: 'space1', room: 'general', userId: 'user1', identityToken: JOIN.identityToken });
@@ -384,6 +385,49 @@ describe('useSignaling join payload', () => {
       { type: 'shared-folder-state', shared: true },
       { type: 'shared-folder-state', shared: false },
     ]);
+  });
+});
+
+describe('useSignaling final closes', () => {
+  /** Long enough for the fast burst and the slow retry both to have fired. */
+  const waitOut = () =>
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS + COOLDOWN_RECONNECT_MS);
+    });
+
+  it('stops at an outdated close, leaves the room and says an update is needed', () => {
+    connected();
+    const count = MockWebSocket.instances.length;
+    act(() => latest().close(4001, 'This server needs a newer Chickadee.'));
+    waitOut();
+
+    expect(MockWebSocket.instances.length).toBe(count);
+    expect(readCurrentRoom()).toBeNull();
+    expect(readPresence()).toMatchObject({ status: 'kicked', updateRequired: true, error: 'This signaling server needs a newer version of Chickadee.' });
+  });
+
+  // The backup runs the same code, and moving there alone would split the Space.
+  it("shows any other final close in the server's words and walks no backup", () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => ['ws://primary:1', 'ws://backup:2'] }));
+    act(() => latest().open());
+    act(() => latest().close(4002, 'Wrong or missing join secret.'));
+    waitOut();
+
+    expect(MockWebSocket.instances.map((s) => s.url)).toEqual(['ws://primary:1']);
+    expect(readPresence()).toMatchObject({ status: 'kicked', updateRequired: false, error: 'Signaling server: Wrong or missing join secret.' });
+  });
+
+  it('keeps retrying a refusal outside the final range', () => {
+    connected();
+    const count = MockWebSocket.instances.length;
+    act(() => latest().close(1013, 'server at capacity'));
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+
+    expect(MockWebSocket.instances.length).toBe(count + 1);
+    expect(readPresence().updateRequired).toBe(false);
   });
 });
 

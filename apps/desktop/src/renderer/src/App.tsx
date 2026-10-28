@@ -513,7 +513,15 @@ export function App(): React.JSX.Element {
     }
   };
 
-  const toasts = <Toasts onReconnect={signaling.reconnect} />;
+  const toasts = (
+    <Toasts
+      onReconnect={signaling.reconnect}
+      onUpdate={() => {
+        openModal({ kind: 'about', tab: 'about' });
+        appUpdate.check();
+      }}
+    />
+  );
   const transferTray = (
     <TransferTray
       cards={fileTransfers.cards}

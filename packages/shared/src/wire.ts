@@ -426,6 +426,8 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     sharedFolder: flag(m.sharedFolder),
     whispersOff: flag(m.whispersOff),
     whisperKey: sanitizeWhisperKey(m.whisperKey),
+    // A build from before the handshake sends none.
+    protocol: Number.isSafeInteger(m.protocol) && (m.protocol as number) > 0 ? (m.protocol as number) : 0,
   }),
   'join-room': (m) => ({ type: 'join-room', room: sanitizeSpaceOrRoomId(m.room) || null }),
   offer: (m) => ({ type: 'offer', to: target(m), sdp: description(m.sdp) }),

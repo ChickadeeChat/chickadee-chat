@@ -350,6 +350,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       sharedFolder: true,
       whispersOff: true,
       whisperKey: WKEY,
+      protocol: 1,
     },
     {
       type: 'join',
@@ -370,6 +371,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       sharedFolder: false,
       whispersOff: false,
       whisperKey: '',
+      protocol: 0,
     },
   ],
   'join-room': [{ type: 'join-room', room: 'lounge' }, { type: 'join-room', room: null }],
@@ -920,7 +922,14 @@ describe('parseClientMessage rebuilds each message field by field', () => {
       sharedFolder: false,
       whispersOff: false,
       whisperKey: '',
+      protocol: 0,
     });
+  });
+
+  it('reads a join without a usable protocol version as 0, the builds from before the handshake', () => {
+    const join = { type: 'join', spaceId: 'friday', userId: 'user-ada' };
+    expect(parseClient({ ...join, protocol: 3 })).toMatchObject({ protocol: 3 });
+    for (const protocol of [undefined, -1, 1.5, '2', Number.NaN, null]) expect(parseClient({ ...join, protocol }), String(protocol)).toMatchObject({ protocol: 0 });
   });
 
   it("carries a join's banner and UI accent only when non-null, a junk one as null", () => {

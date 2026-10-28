@@ -164,13 +164,22 @@ export interface SoundboardClipMeta {
   color?: string;
 }
 
+/**
+ * What this build speaks, sent in every `join`. Raised only when servers must
+ * refuse older builds (a wire break, or retiring a build that harms other peers);
+ * an additive server feature is a welcome flag like `serverRolls` instead.
+ */
+export const PROTOCOL_VERSION = 1;
+/** The lowest `protocol` a server admits; a join without one reads as 0. */
+export const MIN_PROTOCOL_VERSION = 0;
+
 export type ClientMessage =
   // `identityToken` binds the client-asserted `userId` to whoever first claimed
   // it in this space. The whole authority model keys on userId, so unbound,
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
   // Parse fills every Peer field by its rule, and an unusable token is null.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status: PresenceStatus; customStatus: CustomStatus | null; avatarDataUrl: string | null; voicePreference: string; accentColor: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean; whispersOff: boolean; whisperKey: string }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status: PresenceStatus; customStatus: CustomStatus | null; avatarDataUrl: string | null; voicePreference: string; accentColor: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -414,6 +423,17 @@ export type ServerMessage =
   // Plaintext and server-minted, and it reaches its sender too, since nothing echoes it locally. Stamped like chat.
   | { type: 'roll'; from: PeerId; userId: string; mid: string; roll: DiceRoll; scope?: 'space'; room?: string; to?: string[]; replyTo?: string }
   | { type: 'pong' };
+
+/**
+ * A server close in 4000-4999 is final: the client stops reconnecting and shows
+ * why, the server's own reason for a code it does not know, so a new refusal
+ * needs no client update.
+ */
+export const SERVER_CLOSE_CODES = { moderated: 4000, outdated: 4001, joinSecret: 4002 } as const;
+
+export function isFinalClose(code: number): boolean {
+  return code >= 4000 && code <= 4999;
+}
 
 /** Only a fresh Space join's welcome carries the Space-scoped fields, and it always holds `ownerId` (null when none is recorded). */
 export function isFreshJoinWelcome(msg: Extract<ServerMessage, { type: 'welcome' }>): boolean {
