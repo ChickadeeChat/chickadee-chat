@@ -155,7 +155,7 @@
 .chat-roll > .chat-roll__mark {
   width: 1em;
   height: 1em;
-  opacity: 0.3;
+  opacity: 0;
   transition: opacity var(--dur-1) var(--ease);
 }
 
