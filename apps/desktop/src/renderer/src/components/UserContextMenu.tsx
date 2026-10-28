@@ -7,7 +7,7 @@ import { useWatching } from '../hooks/useVideoSubscriptions';
 import { openFolderBrowser } from '../lib/folderBrowser';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import { toggleLocalSoundboardMute, trustedSenders, trustedViewers } from '../lib/personLists';
-import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
+import { isWatchable, toggleWatch } from '../lib/videoSubscriptions';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
 import { BeamedNote, BeamedNoteOff } from './featureIcons';
@@ -66,7 +66,7 @@ export function UserContextMenu({
   const sbMuted = mutedUsers.includes(menu.userId);
   const watching = useWatching(menu.userId);
   const watchable =
-    usePresence((s) => s.peers.some((p) => p.userId === menu.userId && (p.cameraOn || !!p.screenStreamId))) && inRoom;
+    usePresence((s) => s.peers.some((p) => p.userId === menu.userId && isWatchable(p))) && inRoom;
   const hasGeneral = watchable || can.localMute || can.modMute || can.kickRoom || can.whisper;
   const hasFileItems = can.sendFile || can.browseFolder || can.trustSender || can.trustViewer;
 
@@ -90,8 +90,7 @@ export function UserContextMenu({
           <button
             className={`menu-item${watching ? ' menu-item--danger' : ''}`}
             onClick={() => {
-              if (watching) leaveVideo(menu.userId);
-              else joinVideo(menu.userId);
+              toggleWatch(menu.userId);
               onClose();
             }}
           >

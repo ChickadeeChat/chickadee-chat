@@ -3,6 +3,7 @@ import { samePresenceList } from '../lib/presence';
 import type { SetMirror } from '../lib/localPeer';
 import { onSettingChange, readSetting } from '../lib/settings';
 import {
+  isWatchable,
   keepWatchable,
   readVideoSubscriptions,
   subscribeVideoSubscriptions,
@@ -36,7 +37,7 @@ export function useVideoOptIn(setMirror: SetMirror): void {
 
   // So `subscribed` flips false and Watch reappears when they share again, and the sender's track is released.
   const watchable = usePresence(
-    (s) => s.peers.filter((p) => p.screenStreamId || p.cameraOn).map((p) => p.userId),
+    (s) => s.peers.filter(isWatchable).map((p) => p.userId),
     samePresenceList,
   );
   useEffect(() => keepWatchable(watchable), [watchable]);

@@ -269,7 +269,7 @@ describe('style snapshot surfaces', () => {
       300,
       <div style={{ display: 'flex', gap: 8, height: 240 }}>
         <ParticipantTile displayName="Alex" isSelf muted={false} cameraOn={false} cameraStream={null} color="#e04f1a" />
-        <ParticipantTile displayName="Ada" isSelf={false} muted={false} cameraOn={false} cameraStream={null} color="#33ccff" speaking peerId="sess-u-ada" userId="u-ada" role="owner" screenSharing volume={1} peerVolume={1} />
+        <ParticipantTile displayName="Ada" isSelf={false} muted={false} cameraOn={false} cameraStream={null} color="#33ccff" speaking peerId="sess-u-ada" userId="u-ada" role="owner" watchable volume={1} peerVolume={1} />
         <ParticipantTile displayName="Bob" isSelf={false} muted cameraOn cameraStream={stream} color="#ff6700" peerId="sess-u-bob" userId="u-bob" subscribed volume={1} peerVolume={0.4} deafened statusEmoji="🎮" statusText="In a match" />
         <ParticipantTile displayName="Cy" isSelf={false} muted={false} cameraOn={false} cameraStream={null} color="#9b59ff" connectionState="disconnected" health="recovering" peerId="sess-u-cy" userId="u-cy" role="moderator" onStage="screen" />
       </div>,

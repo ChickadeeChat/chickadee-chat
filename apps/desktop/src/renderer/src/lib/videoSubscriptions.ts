@@ -1,3 +1,4 @@
+import type { Peer } from '@chickadee/shared';
 import { subscribeCurrentRoom } from './currentRoom';
 
 /** The userIds whose video/screen we've joined ("Watch"): session-only and room-scoped. */
@@ -27,6 +28,16 @@ export function joinVideo(uid: string): void {
 
 export function leaveVideo(uid: string): void {
   write(subscriptions.filter((u) => u !== uid));
+}
+
+export function toggleWatch(uid: string): void {
+  if (subscriptions.includes(uid)) leaveVideo(uid);
+  else joinVideo(uid);
+}
+
+/** Whether a peer has anything to watch: a camera on or a screen shared. */
+export function isWatchable(peer: Pick<Peer, 'cameraOn' | 'screenStreamId'>): boolean {
+  return peer.cameraOn || !!peer.screenStreamId;
 }
 
 /** Drops every subscription whose userId is not in `uids`. */

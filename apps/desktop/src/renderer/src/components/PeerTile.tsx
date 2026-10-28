@@ -4,6 +4,7 @@ import { useSetting } from '../hooks/useSetting';
 import { useWatching } from '../hooks/useVideoSubscriptions';
 import { useRole } from '../lib/roles';
 import { usePeerVolume } from '../lib/peerVolumes';
+import { isWatchable } from '../lib/videoSubscriptions';
 import { resolveAccentColor } from '../lib/userColors';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
@@ -18,7 +19,7 @@ type PeerTileProps = Omit<
   | 'color'
   | 'avatarUrl'
   | 'deafened'
-  | 'screenSharing'
+  | 'watchable'
   | 'userId'
   | 'statusEmoji'
   | 'statusText'
@@ -67,7 +68,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       color={resolveAccentColor(peer.accentColor, peer.userId)}
       avatarUrl={peer.avatarDataUrl ?? null}
       deafened={peer.deafened}
-      screenSharing={!!peer.screenStreamId}
+      watchable={isWatchable(peer)}
       userId={peer.userId}
       statusEmoji={peer.customStatus?.emoji ?? ''}
       statusText={peer.customStatus?.text ?? ''}

@@ -123,17 +123,17 @@ describe('watching', () => {
   afterEach(() => keepWatchable([]));
 
   it('Watch subscribes to the peer, and stop watching drops them', () => {
-    const { container, rerender } = render(<ParticipantTile {...PEER} cameraOn />);
+    const { container, rerender } = render(<ParticipantTile {...PEER} cameraOn watchable />);
     fireEvent.click(container.querySelector('.tile__watch')!);
     expect(readVideoSubscriptions()).toEqual(['u1']);
 
-    rerender(<ParticipantTile {...PEER} cameraOn subscribed />);
+    rerender(<ParticipantTile {...PEER} cameraOn watchable subscribed />);
     fireEvent.click(container.querySelector('.tile__leave')!);
     expect(readVideoSubscriptions()).toEqual([]);
   });
 
   it('offers stop watching on a screen-only sharer, whose tile shows no video', () => {
-    const { container } = render(<ParticipantTile {...PEER} screenSharing subscribed />);
+    const { container } = render(<ParticipantTile {...PEER} watchable subscribed />);
     expect(container.querySelector('.tile__leave')).not.toBeNull();
   });
 });

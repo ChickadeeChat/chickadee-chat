@@ -58,8 +58,8 @@ export interface ParticipantTileProps {
   normalize?: boolean;
   /** Custom avatar data URL; shown instead of the letter initial when set. */
   avatarUrl?: string | null;
-  /** Whether this participant is currently sharing their screen (only feeds the Watch button). */
-  screenSharing?: boolean;
+  /** Whether this participant has anything to watch (`isWatchable`): feeds Watch and Stop watching. */
+  watchable?: boolean;
   /** What this participant has on the room stage, if anything: a live chip in the tile's top-right corner. */
   onStage?: 'screen' | 'camera' | null;
   /** False while the window is minimized/hidden; detaches video to stop decode. */
@@ -119,7 +119,7 @@ function ParticipantTileImpl({
   deafened,
   avatarUrl,
   normalize,
-  screenSharing = false,
+  watchable = false,
   onStage = null,
   windowVisible = true,
   subscribed = false,
@@ -164,7 +164,7 @@ function ParticipantTileImpl({
   const showCornerAvatarRing = showSpeaking && showVideo;
 
   // Watch (join) appears when this peer has video available but we haven't joined.
-  const showWatch = !isSelf && !subscribed && (cameraOn || screenSharing);
+  const showWatch = !isSelf && !subscribed && watchable;
 
   // Health (stats-derived) outranks the raw connectionState label: a silently
   // stalled pc still reads 'connected', so only the monitor knows it's healing.
@@ -331,7 +331,7 @@ function ParticipantTileImpl({
           <Eye size={16} strokeWidth={2.5} />
         </button>
       )}
-      {!isSelf && subscribed && (cameraOn || screenSharing) && !connNote && userId != null && (
+      {!isSelf && subscribed && watchable && !connNote && userId != null && (
         <button
           type="button"
           className="media-btn tile__leave"

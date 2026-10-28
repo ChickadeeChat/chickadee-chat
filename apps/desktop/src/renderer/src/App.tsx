@@ -73,7 +73,7 @@ import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
 import { UserContextMenu } from './components/UserContextMenu';
-import { joinVideo, leaveVideo, readVideoSubscriptions } from './lib/videoSubscriptions';
+import { toggleWatch } from './lib/videoSubscriptions';
 import { Logo } from './components/Logo';
 import { StageTakeoverPrompt } from './components/StageTakeoverPrompt';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
@@ -359,9 +359,7 @@ export function App(): React.JSX.Element {
     watchStageKey: {
       toggle: () => {
         const h = stageHolder.holder;
-        if (!h || h.self) return;
-        if (readVideoSubscriptions().includes(h.userId)) leaveVideo(h.userId);
-        else joinVideo(h.userId);
+        if (h && !h.self) toggleWatch(h.userId);
       },
     },
     chatPanelKey: { toggle: () => togglePanel('chat') },
