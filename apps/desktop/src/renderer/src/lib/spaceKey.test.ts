@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Peer } from '@chickadee/shared';
-import { newSpaceKey } from './chatCrypto';
+import { newSpaceKey, publishedWhisperKey } from './chatCrypto';
 import { readPresence, resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
 
@@ -9,6 +9,7 @@ import { readToasts, resetToasts } from './toasts';
 // stubbed before the dynamic import.
 let enterInviteCode: typeof import('./spaceKey').enterInviteCode;
 let adoptSpaceKey: typeof import('./spaceKey').adoptSpaceKey;
+let awaitingVouch: typeof import('./spaceKey').awaitingVouch;
 let parseInviteCode: typeof import('./spaceKey').parseInviteCode;
 let inviteCode: typeof import('./spaceKey').inviteCode;
 let readSetting: typeof import('./settings').readSetting;
@@ -17,7 +18,7 @@ const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
-  ({ enterInviteCode, adoptSpaceKey, parseInviteCode, inviteCode } = await import('./spaceKey'));
+  ({ enterInviteCode, adoptSpaceKey, awaitingVouch, parseInviteCode, inviteCode } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));
 });
 
@@ -157,5 +158,36 @@ describe('adoptSpaceKey', () => {
     const first = adoptSpaceKey('space-1', KEY, 'u-test', true);
     void adoptSpaceKey('space-1', KEY, 'u-test', true);
     expect(await first).toBe(false);
+  });
+});
+
+describe('a pasted key nobody online can vouch for', () => {
+  it('waits, then adopts it once a member publishes a key it verifies', async () => {
+    const key = newSpaceKey();
+    expect(await adoptSpaceKey('space-1', key, 'u-test')).toBe(false);
+    expect(awaitingVouch('space-1')).toBe(true);
+    expect(stored().spaceKey).toBeUndefined();
+
+    present(member('u-friend', await publishedWhisperKey(key, 'space-1', 'u-friend')));
+    await vi.waitFor(() => expect(stored().spaceKey).toBe(key));
+    expect(awaitingVouch('space-1')).toBe(false);
+  });
+
+  it('drops it with a toast when the first member to publish holds another key', async () => {
+    const key = newSpaceKey();
+    await adoptSpaceKey('space-1', key, 'u-test');
+    resetToasts();
+
+    present(member('u-friend', await publishedWhisperKey(newSpaceKey(), 'space-1', 'u-friend')));
+    await vi.waitFor(() => expect(awaitingVouch('space-1')).toBe(false));
+    expect(stored().spaceKey).toBeUndefined();
+    expect(readToasts()).toHaveLength(1);
+  });
+
+  it('stops waiting once another Space is active', async () => {
+    await adoptSpaceKey('space-1', newSpaceKey(), 'u-test');
+    writeSettings({ activeSpaceId: 'space-2' });
+    present();
+    expect(awaitingVouch('space-1')).toBe(false);
   });
 });

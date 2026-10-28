@@ -101,15 +101,65 @@ function rosterArrived(spaceId: string): Promise<boolean> {
  */
 export async function adoptSpaceKey(spaceId: string, spaceKey: string, userId: string, afterJoin = false): Promise<boolean> {
   if (readSpace(spaceId)?.spaceKey === spaceKey) return true;
+  stopVouchWait();
   if (afterJoin && !(await rosterArrived(spaceId))) return false;
-  const members = readPresence().spacePresence.map((p) => p.peer).filter((p) => p.userId !== userId);
-  const match = await keyMatchesMembers(spaceKey, spaceId, members);
-  if (match) {
-    adoptedAt = Date.now();
-    playCue('chat-unlocked');
-    patchSpace(spaceId, { spaceKey });
-  } else showToast(match === null ? 'Try again when an approved member is online' : "That key doesn't match this Space. Ask the Space owner for the current code", { icon: KeyRound });
+  const match = await keyMatchesMembers(spaceKey, spaceId, vouchers(userId));
+  if (match) adopt(spaceId, spaceKey);
+  else if (match === false) showToast(KEY_MISMATCH, { icon: KeyRound });
+  else {
+    showToast('Chat unlocks once a member with this invite code is online', { icon: KeyRound });
+    vouchLater(spaceId, spaceKey, userId);
+  }
   return !!match;
+}
+
+const KEY_MISMATCH = "That key doesn't match this Space. Ask the Space owner for the current code";
+
+const vouchers = (userId: string) => readPresence().spacePresence.map((p) => p.peer).filter((p) => p.userId !== userId && p.whisperKey);
+
+function adopt(spaceId: string, spaceKey: string): void {
+  adoptedAt = Date.now();
+  playCue('chat-unlocked');
+  patchSpace(spaceId, { spaceKey });
+}
+
+// A pasted key nobody online could vouch for, re-checked as members publish keys; memory only, for this app run.
+let vouchWait: { spaceId: string; stop: () => void } | null = null;
+
+/** Whether `spaceId`'s locked chat is waiting for a member to vouch for a pasted key. */
+export function awaitingVouch(spaceId: string): boolean {
+  return vouchWait?.spaceId === spaceId;
+}
+
+function stopVouchWait(): void {
+  vouchWait?.stop();
+  vouchWait = null;
+}
+
+function vouchLater(spaceId: string, spaceKey: string, userId: string): void {
+  let seen = readPresence().spacePresence;
+  let checking = false;
+  const wait = {
+    spaceId,
+    // Presence changes on every speaking edge; only a new Space roster can bring a new voucher.
+    stop: subscribePresence(() => {
+      const { spacePresence } = readPresence();
+      if (readSetting('activeSpaceId') !== spaceId) return stopVouchWait();
+      if (checking || spacePresence === seen) return;
+      seen = spacePresence;
+      const members = vouchers(userId);
+      if (members.length === 0) return;
+      checking = true;
+      void keyMatchesMembers(spaceKey, spaceId, members).then((match) => {
+        checking = false;
+        if (vouchWait !== wait) return;
+        stopVouchWait();
+        if (match) adopt(spaceId, spaceKey);
+        else showToast(KEY_MISMATCH, { icon: KeyRound });
+      });
+    }),
+  };
+  vouchWait = wait;
 }
 
 /** The key field's submit: resolves whether the active Space took the pasted invite code, toasting why not. */

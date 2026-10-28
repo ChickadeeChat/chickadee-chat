@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { KeyRound } from 'lucide-react';
-import { enterInviteCode } from '../../lib/spaceKey';
+import { readSetting } from '../../lib/settings';
+import { awaitingVouch, enterInviteCode } from '../../lib/spaceKey';
 
 /** The composer of a Space whose key we lack: the key button opens the field for the full invite code. */
 export function ChatKeyEntry(): React.JSX.Element {
@@ -44,7 +45,14 @@ export function ChatKeyEntry(): React.JSX.Element {
             placeholder="Paste the full invite code and press Enter"
           />
         ) : (
-          <textarea disabled placeholder="Ask the Space owner for a new invite code" />
+          <textarea
+            disabled
+            placeholder={
+              awaitingVouch(readSetting('activeSpaceId') ?? '')
+                ? 'Chat unlocks once a member with this invite code is online'
+                : 'Ask the Space owner for a new invite code'
+            }
+          />
         )}
       </div>
     </div>

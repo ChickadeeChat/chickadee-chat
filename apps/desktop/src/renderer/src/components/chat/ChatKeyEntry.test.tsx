@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ChatKeyEntry } from './ChatKeyEntry';
 
-vi.mock('../../lib/spaceKey', () => ({ enterInviteCode: vi.fn() }));
+vi.mock('../../lib/spaceKey', () => ({ enterInviteCode: vi.fn(), awaitingVouch: () => false }));
 
 afterEach(cleanup);
 
