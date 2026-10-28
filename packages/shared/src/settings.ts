@@ -1330,7 +1330,7 @@ export function settingsSecrets(s: PersistedSettings): string[] {
     ...Object.values(s.removedSpaceIdentityTokens),
   ];
   for (const sp of s.spaces) {
-    secrets.push(sp.name, sp.spaceKey, sp.joinSecret, sp.identityToken, sp.customSignalingUrl, ...(sp.fallbackSignalingUrls ?? []));
+    secrets.push(sp.id, sp.name, sp.spaceKey, sp.joinSecret, sp.identityToken, sp.customSignalingUrl, ...(sp.fallbackSignalingUrls ?? []));
   }
   return secrets.filter((v): v is string => typeof v === 'string' && v !== '');
 }

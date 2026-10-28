@@ -315,7 +315,7 @@ describe('settingsSecrets', () => {
     const secrets = settingsSecrets(sensitive());
     for (const v of [
       'user-1', 'Alice', 'Out hiking', 'removed-token-1', 'Space a', 'key-a-secret', 'join-a-secret', 'tok-a', 'tok-b',
-      'wss://my.example', 'wss://fb1.example', 'wss://fb2.example',
+      'wss://my.example', 'wss://fb1.example', 'wss://fb2.example', 'friends-x7k2a',
     ]) {
       expect(secrets, v).toContain(v);
     }
