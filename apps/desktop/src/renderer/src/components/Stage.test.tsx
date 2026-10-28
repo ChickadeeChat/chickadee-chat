@@ -7,7 +7,8 @@ import type { StageView } from '../lib/stage';
 import { Stage } from './Stage';
 
 const joinVideo = vi.hoisted(() => vi.fn());
-vi.mock('../lib/videoSubscriptions', () => ({ joinVideo, leaveVideo: vi.fn() }));
+const leaveVideo = vi.hoisted(() => vi.fn());
+vi.mock('../lib/videoSubscriptions', () => ({ joinVideo, leaveVideo }));
 const screenViewProps = vi.hoisted(() => ({}) as { screenAudioLevel?: number; onScreenAudioVolumeChange: (v: number) => void });
 vi.mock('./ScreenView', () => ({
   ScreenView: (props: { displayName: string; kind: string } & typeof screenViewProps) => {
@@ -43,13 +44,17 @@ const renderStage = (v: StageView) =>
 afterEach(() => {
   cleanup();
   joinVideo.mockClear();
+  leaveVideo.mockClear();
 });
 
 describe('Stage', () => {
-  it('waiting names what it waits for and offers no button', () => {
+  it('waiting names what it waits for and offers Stop watching, which leaves the holder', () => {
     const { container, rerender } = renderStage(view('waiting'));
     expect(container.textContent).toContain("Connecting to Ada's screen…");
-    expect(container.querySelector('button')).toBeNull();
+    const stop = container.querySelector('button');
+    expect(stop?.textContent).toContain('Stop watching');
+    stop?.click();
+    expect(leaveVideo).toHaveBeenCalledWith('u1');
 
     rerender(
       <Stage

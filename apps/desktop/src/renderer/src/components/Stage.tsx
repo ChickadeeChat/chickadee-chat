@@ -1,4 +1,4 @@
-import { Eye } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import type { StageHolder } from '../hooks/useStage';
 import { Avatar } from './Avatar';
 import { contextMenuAnchor } from './ContextMenu';
@@ -24,7 +24,7 @@ interface StageProps {
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
 }
 
-/** The stage slot: the holder's stream, a Watch offer, or the wait for a subscribed stream. */
+/** The stage slot: the holder's stream, a Watch offer, or the wait for a subscribed stream with Stop watching. */
 export function Stage({
   view,
   stream,
@@ -92,7 +92,12 @@ export function Stage({
             </button>
           </>
         ) : (
-          <p>Connecting to {holder.name}&apos;s {view.kind}…</p>
+          <>
+            <p>Connecting to {holder.name}&apos;s {view.kind}…</p>
+            <button className="btn btn--danger-soft" onClick={() => leaveVideo(holder.userId)}>
+              <EyeOff size={16} /> Stop watching
+            </button>
+          </>
         )}
       </div>
     </div>
