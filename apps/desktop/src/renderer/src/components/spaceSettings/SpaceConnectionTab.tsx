@@ -52,7 +52,7 @@ export function SpaceConnectionTab({
 
         <SettingsRow
           label="Join secret"
-          hint="Required only if the signaling server has a CHICKADEE_JOIN_SECRET configured."
+          hint="Only needed if whoever runs this signaling server set one."
         >
           <input
             className="input"

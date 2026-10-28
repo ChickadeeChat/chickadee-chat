@@ -92,7 +92,7 @@ export function AdvancedConnectionSettings({
               }}
             />
             <span className="hint" style={{ opacity: 0.85 }}>
-              Required only if the signaling server has a CHICKADEE_JOIN_SECRET configured.
+              Only needed if whoever runs this signaling server set one.
             </span>
           </div>
         </div>
