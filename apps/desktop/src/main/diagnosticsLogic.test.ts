@@ -1,8 +1,12 @@
+import { randomBytes } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { REPORT_LIMITS } from '@chickadee/shared';
 import {
   LOG_FILE_MAX_BYTES,
   LOG_LINE_MAX,
   RENDERER_BATCH_MAX,
+  compressDump,
   dumpsToPrune,
   formatLogLine,
   parseRendererLines,
@@ -130,6 +134,21 @@ describe('tailLines', () => {
 
   it('is empty when no line start fits', () => {
     expect(tailLines('x'.repeat(50), 10)).toBe('');
+  });
+});
+
+describe('compressDump', () => {
+  it('fits a mostly-empty dump far over the cap, and gunzips back to it', async () => {
+    const raw = Buffer.alloc(REPORT_LIMITS.dumpBytes + 2 * 1024 * 1024);
+    raw.write('MDMP header and a few frames', 0);
+    const packed = await compressDump(raw);
+    expect(packed).not.toBeNull();
+    expect(packed!.length).toBeLessThanOrEqual(REPORT_LIMITS.dumpBytes);
+    expect(gunzipSync(packed!).equals(raw)).toBe(true);
+  });
+
+  it('drops a dump that is over the cap even gzipped', async () => {
+    expect(await compressDump(randomBytes(REPORT_LIMITS.dumpBytes + 1024))).toBeNull();
   });
 });
 

@@ -85,8 +85,8 @@ export default {
       await env.REPORTS.put(`${prefix}chickadee.log`, log, { httpMetadata: { contentType: 'text/plain; charset=utf-8' } });
     }
     if (dump !== null && typeof dump !== 'string') {
-      await env.REPORTS.put(`${prefix}crash.dmp`, await dump.arrayBuffer(), {
-        httpMetadata: { contentType: 'application/octet-stream' },
+      await env.REPORTS.put(`${prefix}crash.dmp.gz`, await dump.arrayBuffer(), {
+        httpMetadata: { contentType: 'application/gzip' },
       });
     }
 

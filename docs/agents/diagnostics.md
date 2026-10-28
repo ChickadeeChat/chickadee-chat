@@ -14,6 +14,7 @@ The local log, crash dumps, problem reports and the report Worker, plus the sign
 
 - **`crashReporter.start({ uploadToServer: false })`**: Crashpad writes minidumps under `app.getPath('crashDumps')` and nothing uploads them. Each launch prunes them to the newest 3 (`DUMPS_KEPT`).
 - **The crash toast fires once per new dump**: `<userData>/logs/crash-seen` holds the mtime of the dump last announced; a newer dump shows "Chickadee closed unexpectedly · Report" on launch. Ignoring it keeps the dump for a later manual report.
+- **A report carries the newest dump gzipped, as `crash.dmp.gz`** (`compressDump`, async on the thread pool): a minidump is mostly empty memory: the two main-process dumps measured were 33.18 MiB raw, far over the dump cap, and 0.18 MiB gzipped (116 ms). A dump still over the cap once gzipped is left out. `gzip -d` (Git Bash) restores it.
 - **Symbolicating**: Electron's symbols are on its symbol server (`https://symbols.electronjs.org`); `packages/process-loopback` ships no PDB, so frames inside it show as offsets only.
 
 ## Problem reports
@@ -30,7 +31,7 @@ The local log, crash dumps, problem reports and the report Worker, plus the sign
 - **Abuse control is proportionate, not authenticated**: any key built into a public client is public. Content-Length is capped before reading (`REPORT_LIMITS.totalBytes`), a Rate Limiting binding allows 3 per IP per 60 s (the binding's periods are 10 or 60 s only), each part is size-capped, and `parseReportManifest` rebuilds the manifest from known fields. If it is flooded, rotate the URL.
 - **Reports land somewhere private**: bundles in the R2 bucket `chickadee-reports`, EU jurisdiction (so the binding carries `"jurisdiction": "eu"`; without it the Worker addresses a default-namespace bucket of the same name, which does not exist) (never `chickadee-chat-updater`, which is public through r2.dev), with a 90-day lifecycle rule; an issue in the private repo `AshesX/chickadee-reports` labelled `needs-triage` (+ `crash`). Every user string in the issue sits in a fenced block one backtick longer than any run inside it, so nothing renders as markdown, a link or a mention. A failed issue still returns the id: the bundle is stored.
 - **`GITHUB_TOKEN` is a Worker secret** (fine-grained, Issues read/write on the reports repo only); unset, the Worker stores bundles and files nothing, which is how `wrangler dev` runs.
-- **Pulling a bundle**: `npx wrangler@<pinned> r2 object get chickadee-reports/reports/<id>/chickadee.log --remote --jurisdiction eu --file <out>` (same for `manifest.json`, `settings.json`, `crash.dmp`).
+- **Pulling a bundle**: `npx wrangler@<pinned> r2 object get chickadee-reports/reports/<id>/chickadee.log --remote --jurisdiction eu --file <out>` (same for `manifest.json`, `settings.json`, `crash.dmp.gz`).
 
 ## Signaling stats
 

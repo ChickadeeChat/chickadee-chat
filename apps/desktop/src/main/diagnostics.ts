@@ -19,6 +19,7 @@ import { handleInvoke } from './ipcHandle';
 import { getSettings } from './settings';
 import {
   DUMPS_KEPT,
+  compressDump,
   dumpsToPrune,
   formatLogLine,
   gpuSummary,
@@ -226,11 +227,7 @@ async function buildBundle(draft: ReportDraft): Promise<Bundle> {
   }
 
   const newest = newestDump();
-  let dump: Buffer | null = null;
-  if (draft.includeCrash && newest) {
-    const bytes = await readFile(newest.path);
-    if (bytes.length <= REPORT_LIMITS.dumpBytes) dump = bytes;
-  }
+  const dump = draft.includeCrash && newest ? await compressDump(await readFile(newest.path)) : null;
 
   const manifest: ReportManifest = {
     format: REPORT_FORMAT,
@@ -258,7 +255,7 @@ async function previewReport(draft: ReportDraft): Promise<string | null> {
     await writeFile(join(dir, 'manifest.json'), JSON.stringify(bundle.manifest, null, 2));
     await writeFile(join(dir, 'settings.json'), bundle.settings);
     if (bundle.log) await writeFile(join(dir, 'chickadee.log'), bundle.log);
-    if (bundle.dump) await writeFile(join(dir, 'crash.dmp'), bundle.dump);
+    if (bundle.dump) await writeFile(join(dir, 'crash.dmp.gz'), bundle.dump);
     await shell.openPath(dir);
     return dir;
   } catch (err) {
@@ -276,7 +273,7 @@ async function sendReport(draft: ReportDraft): Promise<{ id: string } | { error:
     form.append('manifest', JSON.stringify(bundle.manifest));
     form.append('settings', bundle.settings);
     if (bundle.log) form.append('log', bundle.log);
-    if (bundle.dump) form.append('dump', new Blob([new Uint8Array(bundle.dump)]), 'crash.dmp');
+    if (bundle.dump) form.append('dump', new Blob([new Uint8Array(bundle.dump)]), 'crash.dmp.gz');
     const res = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
     if (!res.ok) return { error: sendErrorFor(res.status) };
     const body = (await res.json()) as { id?: unknown };

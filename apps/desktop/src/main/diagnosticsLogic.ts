@@ -1,3 +1,7 @@
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
+import { REPORT_LIMITS } from '@chickadee/shared';
+
 export type LogLevel = 'info' | 'warn' | 'error';
 export type LogSource = 'main' | 'renderer';
 
@@ -40,6 +44,14 @@ export function dumpsToPrune(entries: { path: string; mtimeMs: number }[], keep:
     .sort((a, b) => b.mtimeMs - a.mtimeMs)
     .slice(keep)
     .map((e) => e.path);
+}
+
+const gzipAsync = promisify(gzip);
+
+/** A dump gzipped for a report (a minidump is mostly empty memory), or null when it is still over the cap. */
+export async function compressDump(raw: Uint8Array): Promise<Buffer | null> {
+  const packed = await gzipAsync(raw);
+  return packed.length <= REPORT_LIMITS.dumpBytes ? packed : null;
 }
 
 const MIN_SECRET_LEN = 6;

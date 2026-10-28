@@ -92,7 +92,7 @@ describe('handler', () => {
     const { id } = (await res.json()) as { id: string };
     expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
     expect([...puts.keys()].sort()).toEqual(
-      ['manifest.json', 'settings.json', 'chickadee.log', 'crash.dmp'].map((f) => `reports/${id}/${f}`).sort(),
+      ['manifest.json', 'settings.json', 'chickadee.log', 'crash.dmp.gz'].map((f) => `reports/${id}/${f}`).sort(),
     );
   });
 
