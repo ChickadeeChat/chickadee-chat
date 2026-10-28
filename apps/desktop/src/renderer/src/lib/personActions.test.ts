@@ -11,6 +11,7 @@ const base: PersonContext = {
   targetIsOwner: false,
   whisperable: true,
   browsable: false,
+  linkable: true,
   acceptsFiles: true,
   sharing: true,
 };
@@ -33,6 +34,12 @@ const actions = (over: Partial<PersonContext>): PersonActions => personActions({
 describe('personActions', () => {
   it('offers nothing for yourself', () => {
     expect(actions({ self: true, isOwner: true, browsable: true })).toEqual(none);
+  });
+
+  it('offers neither files nor a folder to someone we cannot link to', () => {
+    const got = actions({ linkable: false, browsable: true });
+    expect(got.sendFile).toBe(false);
+    expect(got.browseFolder).toBe(false);
   });
 
   it('offers a plain member the personal items only', () => {

@@ -2,6 +2,7 @@ import { evaluateRoomEntry, type RoomEntryDecision } from '@chickadee/shared';
 import { fnv1aHash } from './hash';
 import { othersInRoom, readPresence } from './presence';
 import { readSetting } from './settings';
+import { lacksSpaceKey } from './spaceCipher';
 import { readActiveSpace } from './spaceRecord';
 
 /** Why a room was not entered. */
@@ -78,9 +79,11 @@ export function decideRoomClick(p: {
   hasSpace: boolean;
   /** The server refused the connection, so nothing could carry the join. */
   refused: boolean;
+  /** Keyed members are here and we hold no Space key, so a room of them would never link to us. */
+  needsKey: boolean;
 }): RoomClick {
   if (!p.hasSpace || p.refused) return 'ignore';
-  if (p.id !== p.current) return 'join';
+  if (p.id !== p.current) return p.needsKey ? 'ignore' : 'join';
   if (p.sinceJoinMs < DOUBLE_CLICK_MS) return 'ignore';
   return 'leave';
 }
@@ -92,6 +95,7 @@ export function clickRoom(id: string): RoomRefusal | undefined {
     sinceJoinMs: Date.now() - joinedAt,
     hasSpace: readSetting('activeSpaceId') !== null,
     refused: readPresence().status === 'kicked',
+    needsKey: lacksSpaceKey(),
   });
   if (click === 'leave') leaveRoom();
   return click === 'join' ? joinRoom(id) : undefined;

@@ -54,6 +54,19 @@ describe('the connection note', () => {
     expect(note?.getAttribute('title')).toMatch(/^Can't connect to Sam directly\. .*another network/);
   });
 
+  it.each([
+    ['theirs', "Sam needs the current invite code, so you aren't connected"],
+    ['ours', 'You need the full invite code to connect to Sam'],
+  ] as const)('names who lacks the invite code (%s) with a neutral key marker', (keyGate, title) => {
+    const { container } = render(<ParticipantTile {...REMOTE} keyGate={keyGate} health="failed" userId="u1" watchable />);
+    const note = container.querySelector('.tile__conn');
+    expect(note?.getAttribute('title')).toBe(title);
+    expect(note?.getAttribute('aria-label')).toBe(title);
+    expect(note?.classList.contains('tile__conn--lost')).toBe(false);
+    expect(note?.querySelector('svg.lucide-key-round')).not.toBeNull();
+    expect(container.querySelector('.tile__watch')).toBeNull();
+  });
+
   it('keeps the short label as the tooltip for a lost connection', () => {
     const { container } = render(<ParticipantTile {...REMOTE} health="failed" />);
     expect(container.querySelector('.tile__conn')?.getAttribute('title')).toBe('connection lost');

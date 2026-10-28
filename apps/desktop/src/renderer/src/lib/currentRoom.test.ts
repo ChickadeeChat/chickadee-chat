@@ -108,6 +108,13 @@ describe('clickRoom', () => {
     expect(room.readCurrentRoom()).toBeNull();
   });
 
+  it('ignores a join that would never link, but still lets us leave our own room', () => {
+    const base = { id: 'general', current: null, sinceJoinMs: 1000, hasSpace: true, refused: false };
+    expect(room.decideRoomClick({ ...base, needsKey: true })).toBe('ignore');
+    expect(room.decideRoomClick({ ...base, needsKey: false })).toBe('join');
+    expect(room.decideRoomClick({ ...base, current: 'general', needsKey: true })).toBe('leave');
+  });
+
   it('reports the refusal for the row to flash', () => {
     act(() => writePresence((s) => ({ ...s, lockedRooms: ['gaming'] })));
     expect(room.clickRoom('gaming')).toBe('room-locked');

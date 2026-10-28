@@ -11,9 +11,12 @@ import { Avatar } from '../Avatar';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
 import { openModal } from '../../lib/modals';
+import { useLacksSpaceKey } from '../../lib/spaceCipher';
 import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import type { SelfUser } from '../../hooks/useProfileSync';
+
+const NEEDS_KEY = 'Calls here need the full invite code';
 
 interface RoomRowProps {
   room: Room;
@@ -47,6 +50,7 @@ export function RoomRow({
   // The server refused the connection, so every room is out of reach until a fix rejoins.
   const offline = usePresence((s) => (s.status === 'kicked' ? s.error : null));
 
+  const needsKey = useLacksSpaceKey() && !active;
   const roomUsers = users.filter((u) => u.roomId === r.id);
   if (active) {
     roomUsers.unshift({
@@ -76,9 +80,9 @@ export function RoomRow({
     >
       <button
         className="list-row room-row__main"
-        aria-disabled={offline ? true : undefined}
-        title={offline
-          ? (mini ? `${r.label} · ${offline}` : offline)
+        aria-disabled={offline || needsKey ? true : undefined}
+        title={offline || needsKey
+          ? (mini ? `${r.label} · ${offline || NEEDS_KEY}` : offline || NEEDS_KEY)
           : mini
             ? `${r.label} (${occupancy}/${cap})${locked ? ', locked' : ''}${active ? ' · Leave room' : ''}`
             : active ? 'Leave room' : undefined}

@@ -424,6 +424,34 @@ describe('whispers', () => {
   });
 });
 
+describe('lacksSpaceKey', () => {
+  const seatOthers = (...who: [string, string][]): void =>
+    presence.writePresence((p) => ({
+      ...p,
+      spacePresence: who.map(([userId, whisperKey]) => ({ peer: { id: `peer-${userId}`, userId, displayName: userId, whisperKey } as Peer, roomId: null })),
+    }));
+  const keyless = (): void => settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
+
+  it('is true with no key while another member publishes one', () => {
+    keyless();
+    seatOthers(['user-ada', 'pk.mac']);
+    expect(cipher.lacksSpaceKey()).toBe(true);
+  });
+
+  it('is false when we hold the key', () => {
+    seatOthers(['user-ada', 'pk.mac']);
+    expect(cipher.lacksSpaceKey()).toBe(false);
+  });
+
+  it('is false when nobody publishes a key, or only our own entry does', () => {
+    keyless();
+    seatOthers(['user-ada', '']);
+    expect(cipher.lacksSpaceKey()).toBe(false);
+    seatOthers([ME, 'pk.mac']);
+    expect(cipher.lacksSpaceKey()).toBe(false);
+  });
+});
+
 describe('linkVerdict', () => {
   const proof = (userId: string, key = KEY) => others.publishedWhisperKey(key, SPACE, userId);
   const seat = (whisperKey: string): void =>

@@ -107,7 +107,7 @@ export async function adoptSpaceKey(spaceId: string, spaceKey: string, userId: s
   if (match) adopt(spaceId, spaceKey);
   else if (match === false) showToast(KEY_MISMATCH, { icon: KeyRound });
   else {
-    showToast('Chat unlocks once a member with this invite code is online', { icon: KeyRound });
+    showToast('Chat and calls unlock once a member with this invite code is online', { icon: KeyRound });
     vouchLater(spaceId, spaceKey, userId);
   }
   return !!match;

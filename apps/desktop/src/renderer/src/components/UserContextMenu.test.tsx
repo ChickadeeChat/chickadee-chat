@@ -13,6 +13,7 @@ vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
 const reach = vi.hoisted(() => ({ reachable: true }));
 vi.mock('../lib/spaceCipher', () => ({
   useWhisperReachVersion: () => 0,
+  linkVerdict: () => 'allow',
   whisperReach: () => (reach.reachable ? { reachable: true } : { reachable: false, reason: 'Offline' }),
 }));
 
@@ -85,10 +86,11 @@ describe('UserContextMenu file group', () => {
 
   it('sets the file group apart from the rest with a divider', () => {
     writeSettings({ incomingFiles: 'everyone' });
+    online();
     const onClose = vi.fn();
     render(<UserContextMenu {...base} browsable onClose={onClose} />);
     const browse = screen.getByRole('button', { name: 'Browse shared folder' });
-    const divider = browse.previousElementSibling;
+    const divider = screen.getByRole('button', { name: 'Send a file' }).previousElementSibling;
     expect(divider?.tagName).toBe('HR');
     expect(screen.getByRole('button', { name: 'Mute soundboard' }).nextElementSibling).toBe(divider);
 

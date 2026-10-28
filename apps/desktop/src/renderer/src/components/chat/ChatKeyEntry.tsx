@@ -49,7 +49,7 @@ export function ChatKeyEntry(): React.JSX.Element {
             disabled
             placeholder={
               awaitingVouch(readSetting('activeSpaceId') ?? '')
-                ? 'Chat unlocks once a member with this invite code is online'
+                ? 'Chat and calls unlock once a member with this invite code is online'
                 : 'Ask the Space owner for a new invite code'
             }
           />

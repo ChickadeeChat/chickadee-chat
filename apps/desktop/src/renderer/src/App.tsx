@@ -62,6 +62,8 @@ import { TitleBar } from './components/TitleBar';
 import { ControlBar } from './components/ControlBar';
 import { SelfTile } from './components/SelfTile';
 import { PeerTile } from './components/PeerTile';
+import { InviteCodeField } from './components/InviteCodeField';
+import { linkVerdict, useLacksSpaceKey, useWhisperReachVersion } from './lib/spaceCipher';
 import { Stage } from './components/Stage';
 import { ChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
@@ -299,7 +301,22 @@ export function App(): React.JSX.Element {
     },
     setMirror: signaling.setMirror,
   });
-  const { sendFilesTo, browsable: browsableUserIds } = fileTransfers;
+  const { sendFilesTo, browsable } = fileTransfers;
+  // Verdicts land apart from presence, so this re-renders on them; the selectors then hand back strings that only differ when a gate does.
+  useWhisperReachVersion();
+  const lacksKey = useLacksSpaceKey();
+  const linkableKey = usePresence((s) =>
+    [...new Set(s.spacePresence.filter((p) => p.leftAt === undefined && linkVerdict(p.peer) === 'allow').map((p) => p.peer.userId))].sort().join('\n'),
+  );
+  const keyGateKey = usePresence((s) =>
+    s.spacePresence.flatMap(({ peer }) => {
+      const v = linkVerdict(peer);
+      return v === 'we-lack-key' ? [`${peer.id}\tours`] : v === 'they-lack-key' ? [`${peer.id}\ttheirs`] : [];
+    }).join('\n'),
+  );
+  const linkableUserIds = useMemo(() => new Set(linkableKey ? linkableKey.split('\n') : []), [linkableKey]);
+  const keyGates = useMemo(() => new Map(keyGateKey ? keyGateKey.split('\n').map((l) => l.split('\t') as [string, 'ours' | 'theirs']) : []), [keyGateKey]);
+  const browsableUserIds = useMemo(() => new Set([...browsable].filter((id) => linkableUserIds.has(id))), [browsable, linkableUserIds]);
   const incomingOffer = fileTransfers.incomingOffer;
 
   // electron-updater bridge (NSIS-installed builds only, no-op on portable/dev).
@@ -430,6 +447,7 @@ export function App(): React.JSX.Element {
             cameraAudioId={media?.cameraAudioId ?? null}
             connectionState={media?.connectionState ?? 'new'}
             health={media?.health ?? 'ok'}
+            keyGate={keyGates.get(id)}
             selfDeafened={deafened}
             windowVisible={mediaVisible}
             onUserContextMenu={openUserMenu}
@@ -555,6 +573,7 @@ export function App(): React.JSX.Element {
           onSendFile={fileTransfers.sendFileTo}
           onDropFiles={sendFilesTo}
           browsableUserIds={browsableUserIds}
+          linkableUserIds={linkableUserIds}
           whisperableUserIds={whisperableUserIds}
           onWhisper={whisperTo}
           onUserContextMenu={openUserMenu}
@@ -608,6 +627,12 @@ export function App(): React.JSX.Element {
                           </button>
                         </div>
                       )}
+                    </>
+                  ) : currentSpaceId && lacksKey ? (
+                    <>
+                      <h2>Calls here need the full invite code</h2>
+                      <p>Paste the invite code a friend sent you.</p>
+                      <InviteCodeField />
                     </>
                   ) : currentSpaceId ? (
                     <>

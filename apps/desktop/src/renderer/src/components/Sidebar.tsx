@@ -29,6 +29,8 @@ interface SidebarProps {
   onDropFiles?: (userId: string, files: File[]) => void;
   /** Stable userIds whose shared folder this client may browse. */
   browsableUserIds?: ReadonlySet<string>;
+  /** Stable userIds a direct link may open to; the file buttons and drops are offered to these alone. */
+  linkableUserIds?: ReadonlySet<string>;
   /** Stable userIds this client can whisper; clicking their USERS row opens the thread. */
   whisperableUserIds?: ReadonlySet<string>;
   onWhisper?: (userId: string) => void;
@@ -48,6 +50,7 @@ export function Sidebar({
   onSendFile,
   onDropFiles,
   browsableUserIds,
+  linkableUserIds,
   whisperableUserIds,
   onWhisper,
   onUserContextMenu,
@@ -149,9 +152,9 @@ export function Sidebar({
                   key={u.id}
                   user={u}
                   arrived={arrivedUserIds.has(u.id)}
-                  onSendFile={onSendFile}
-                  onDropFiles={onDropFiles}
-                  canBrowse={browsableUserIds?.has(u.id) ?? false}
+                  onSendFile={linkableUserIds?.has(u.id) ? onSendFile : undefined}
+                  onDropFiles={linkableUserIds?.has(u.id) ? onDropFiles : undefined}
+                  canBrowse={(browsableUserIds?.has(u.id) && linkableUserIds?.has(u.id)) ?? false}
                   onWhisper={whisperableUserIds?.has(u.id) ? onWhisper : undefined}
                   onContextMenu={onUserContextMenu}
                 />

@@ -13,6 +13,8 @@ export interface PersonContext {
   /** `chatEnabled` and a reachable whisper key. */
   whisperable: boolean;
   browsable: boolean;
+  /** A live session of theirs may open a direct link to us (`linkVerdict`); files and folders travel over one. */
+  linkable: boolean;
   /** `incomingFiles !== 'nobody'`. */
   acceptsFiles: boolean;
   /** `sharedFolderEnabled`. */
@@ -51,8 +53,8 @@ export function personActions(ctx: PersonContext): PersonActions {
     modMute: mod('mute-soundboard') && inMyRoom,
     // The server refuses a kick of someone offline or in no room.
     kickRoom: mod('kick-room') && ctx.shown && ctx.roomId != null,
-    sendFile: !ctx.self && ctx.shown,
-    browseFolder: !ctx.self && ctx.browsable,
+    sendFile: !ctx.self && ctx.shown && ctx.linkable,
+    browseFolder: !ctx.self && ctx.browsable && ctx.linkable,
     // Trust is a personal preference, never offered for yourself and only while it could matter.
     trustSender: !ctx.self && ctx.acceptsFiles,
     trustViewer: !ctx.self && ctx.sharing,

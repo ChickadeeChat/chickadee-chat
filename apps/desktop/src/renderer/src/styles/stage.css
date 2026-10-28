@@ -381,6 +381,10 @@
   color: var(--red);
 }
 
+.tile__conn--key {
+  color: var(--text-sub);
+}
+
 
 /* No backdrop-filter: the pill sits over live video, where a blur re-rasterizes every frame; a
    near-opaque card surface reads as an overlay without it. */

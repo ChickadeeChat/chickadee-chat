@@ -3,6 +3,8 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { normalizeEndpoint, type ChatBody, type Peer, type PeerId, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
 import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
+import { usePresence } from '../hooks/usePresence';
+import { useSetting } from '../hooks/useSetting';
 import type { Signaling } from '../hooks/useSignaling';
 import {
   lineAad,
@@ -302,6 +304,23 @@ export function linkVerdictFor(peerId: PeerId): LinkVerdict | null {
 }
 
 export const allowsDirectLink = (peerId: PeerId): boolean => linkVerdictFor(peerId) === 'allow';
+
+const othersKeyed = (spacePresence: readonly SpacePresence[]): boolean => {
+  const self = store.getUserId();
+  return spacePresence.some(({ peer }) => peer.userId !== self && !!peer.whisperKey);
+};
+
+/** We hold no key for the active Space while another member publishes one: a room of them would never link to us. */
+export function lacksSpaceKey(): boolean {
+  return !readSpace(readSetting('activeSpaceId'))?.spaceKey && othersKeyed(readPresence().spacePresence);
+}
+
+export function useLacksSpaceKey(): boolean {
+  const keyed = usePresence((s) => othersKeyed(s.spacePresence));
+  useSetting('spaces');
+  useSetting('activeSpaceId');
+  return keyed && !readSpace(readSetting('activeSpaceId'))?.spaceKey;
+}
 
 /**
  * A whisper reaches a member who is online with whispers on and a whisper key that verifies under our Space key; one still being checked is not yet reachable.
