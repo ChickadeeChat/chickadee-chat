@@ -3,15 +3,15 @@ import { generateSpaceId, moveRoom, parseSpaceName } from './spaceOps';
 
 describe('generateSpaceId', () => {
   it('slugifies the name and appends a 5-char suffix', () => {
-    expect(generateSpaceId('Midnight Lounge!!')).toMatch(/^midnight-lounge-[a-z0-9]{1,5}$/);
+    expect(generateSpaceId('Midnight Lounge!!')).toMatch(/^midnight-lounge-[a-z0-9]{5}$/);
   });
 
   it('falls back to "space" for names with no usable characters', () => {
-    expect(generateSpaceId('!!!')).toMatch(/^space-[a-z0-9]{1,5}$/);
+    expect(generateSpaceId('!!!')).toMatch(/^space-[a-z0-9]{5}$/);
   });
 
   it('strips leading/trailing separators (whitespace included)', () => {
-    expect(generateSpaceId('  My Space  ')).toMatch(/^my-space-[a-z0-9]{1,5}$/);
+    expect(generateSpaceId('  My Space  ')).toMatch(/^my-space-[a-z0-9]{5}$/);
   });
 });
 

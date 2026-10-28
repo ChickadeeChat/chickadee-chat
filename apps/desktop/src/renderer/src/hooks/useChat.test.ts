@@ -755,11 +755,23 @@ describe('chat: whispers', () => {
     expect(notify).toHaveBeenCalledWith('whisper', 'Ada whispered you', 'psst');
   });
 
-  it('drops whispers while chat is off, and tells peers it cannot be whispered', async () => {
+  it('drops whispers while chat is off, and tells peers it cannot be whispered while still proving its key', async () => {
     const { result } = mount({ enabled: false });
     await whisper();
     expect(result.current.whispers.threads).toEqual([]);
-    expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: true, key: '' });
+    await vi.waitFor(() => expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: true, key: mine }));
+  });
+
+  it('turning whispers off and on keeps the key published throughout', async () => {
+    mount();
+    await vi.waitFor(() => expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: false, key: mine }));
+    signaling.setMirror.mockClear();
+    act(() => writeSetting('whispersEnabled', false));
+    act(() => writeSetting('whispersEnabled', true));
+    expect(signaling.setMirror.mock.calls.filter(([type]) => type === 'whisper-state')).toEqual([
+      ['whisper-state', { off: true, key: mine }],
+      ['whisper-state', { off: false, key: mine }],
+    ]);
   });
 
   it('drops whispers with only whispers off, keeps chat, and leaves the Whispers tab', async () => {
@@ -769,7 +781,7 @@ describe('chat: whispers', () => {
     await whisper();
     expect(result.current.whispers.threads).toEqual([]);
     expect(result.current.channel).toBe('room');
-    expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: true, key: '' });
+    await vi.waitFor(() => expect(signaling.setMirror).toHaveBeenLastCalledWith('whisper-state', { off: true, key: mine }));
     act(() => result.current.sendChat('room', 'still here'));
     expect(result.current.room.messages.map((m) => m.text)).toEqual(['still here']);
   });

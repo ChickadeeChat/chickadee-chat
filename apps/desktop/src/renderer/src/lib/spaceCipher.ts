@@ -1,5 +1,5 @@
 import { KeyRound } from 'lucide-react';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { normalizeEndpoint, type ChatBody, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
 import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
@@ -140,28 +140,38 @@ export function sendLine(scope: Scope, mid: string, body: ChatBody, send: (box: 
 }
 
 /**
- * Publishes our whisper key on the `whisper-state` mirror: peers read whispers off, or no key, as
- * "cannot be whispered". The key is MAC'd under the Space key, so it waits for it, and a
- * settings write that leaves the active Space's (id, key) alone republishes nothing.
+ * Publishes our whisper key on the `whisper-state` mirror whenever we hold the Space key, whatever
+ * `enabled` says: the key is also the proof of holding it, and `off` alone tells peers we cannot be
+ * whispered. The key is MAC'd under the Space key, so it waits for it, and a settings write that
+ * leaves the active Space's (id, key) alone republishes nothing.
  */
 export function useWhisperKeyMirror(setMirror: Signaling['setMirror'], enabled: boolean): void {
+  // Apart, because a toggle that briefly cleared the key would read to every peer as losing it.
+  const keyRef = useRef('');
+  const offRef = useRef(!enabled);
   useEffect(() => {
-    setMirror('whisper-state', { off: !enabled, key: '' });
-    if (!enabled) return;
+    offRef.current = !enabled;
+    setMirror('whisper-state', { off: !enabled, key: keyRef.current });
+  }, [setMirror, enabled]);
+  useEffect(() => {
     let published = '';
     let latest = 0;
+    const publish = (key: string): void => {
+      keyRef.current = key;
+      setMirror('whisper-state', { off: offRef.current, key });
+    };
     const sync = (): void => {
       const spaceId = readSetting('activeSpaceId');
       const spaceKey = readSpace(spaceId)?.spaceKey;
       const userId = store.getUserId();
       const id = spaceId && spaceKey && userId ? `${spaceId}\n${spaceKey}` : '';
       if (id === published) return;
-      if (published) setMirror('whisper-state', { off: false, key: '' });
+      if (published) publish('');
       published = id;
       const mine = ++latest;
       if (!id) return;
       void publishedWhisperKey(spaceKey!, spaceId!, userId).then((key) => {
-        if (mine === latest) setMirror('whisper-state', { off: false, key });
+        if (mine === latest) publish(key);
       });
     };
     sync();
@@ -170,7 +180,7 @@ export function useWhisperKeyMirror(setMirror: Signaling['setMirror'], enabled: 
       latest++;
       for (const stop of stops) stop();
     };
-  }, [setMirror, enabled]);
+  }, [setMirror]);
 }
 
 type Whisper = Extract<ServerMessage, { type: 'whisper' }>;

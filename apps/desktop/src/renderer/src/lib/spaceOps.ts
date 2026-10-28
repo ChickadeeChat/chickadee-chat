@@ -2,10 +2,13 @@
 
 import type { Room } from '@chickadee/shared';
 
-/** Slugify a Space name + random suffix into a shareable, collision-resistant id. */
+const SUFFIX_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+/** Slugify a Space name + a 5-char unpredictable suffix into a shareable, collision-resistant id. */
 export function generateSpaceId(name: string): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'space';
-  const suffix = Math.random().toString(36).substring(2, 7);
+  // 32-bit draws, so the modulo's bias toward the first characters is negligible.
+  const suffix = Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => SUFFIX_CHARS[n % SUFFIX_CHARS.length]).join('');
   return `${slug}-${suffix}`;
 }
 
