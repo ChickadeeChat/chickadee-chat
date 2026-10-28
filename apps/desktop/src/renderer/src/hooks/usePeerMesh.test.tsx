@@ -31,6 +31,20 @@ import type { StageKind } from '../lib/stage';
 import { usePeerMesh, type PeerMeshOptions } from './usePeerMesh';
 import type { ConnectionStatus } from './useSignaling';
 
+// The verdict itself is proved in spaceCipher.test.ts; here it is whatever each test says.
+const gate = vi.hoisted(() => ({
+  verdicts: {} as Record<string, string>,
+  listeners: new Set<() => void>(),
+}));
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/spaceCipher')>()),
+  linkVerdict: (p: { userId: string }) => gate.verdicts[p.userId] ?? 'allow',
+  onLinkVerdicts: (listener: () => void) => {
+    gate.listeners.add(listener);
+    return () => gate.listeners.delete(listener);
+  },
+}));
+
 /**
  * Hook-level tests for the mesh's link lifecycle.
  *
@@ -141,6 +155,7 @@ const flush = async (): Promise<void> => {
 let restore: () => void;
 
 beforeEach(() => {
+  gate.verdicts = {};
   resetPresence();
   resetLocalCapture();
   resetCurrentRoom();
@@ -256,6 +271,64 @@ describe('link lifecycle', () => {
       await vi.advanceTimersByTimeAsync(MESH_CONNECT_TIMEOUT_MS * 2);
     });
     expect(FakePeerConnection.instances.length).toBeGreaterThan(1);
+  });
+});
+
+describe('the link gate', () => {
+  const verdictLands = (userId: string, verdict: string): void => {
+    gate.verdicts[`u-${userId}`] = verdict;
+    act(() => {
+      for (const listener of gate.listeners) listener();
+    });
+  };
+
+  it('opens no connection to a peer that lacks the key, at join or in the welcome', async () => {
+    gate.verdicts['u-a'] = 'they-lack-key';
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([]));
+    deliver({ type: 'peer-joined', peer: peer('a') } as unknown as ServerMessage);
+    deliver(welcome([peer('a')], 'self-2'));
+    await settle();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+  });
+
+  it("queues a pending peer's offer and replays it once the verdict allows", async () => {
+    gate.verdicts['u-a'] = 'pending';
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(offer('a'));
+    await settle();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+
+    verdictLands('a', 'allow');
+    await settle();
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(FakePeerConnection.instances[0]!.remoteDescription).toBeTruthy();
+  });
+
+  it("drops a denied peer's offer for good", async () => {
+    gate.verdicts['u-a'] = 'we-lack-key';
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(offer('a'));
+    verdictLands('a', 'allow');
+    await settle();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+  });
+
+  it('closes the link of a peer that becomes denied, and leaves a pending one alone', async () => {
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a'), peer('b')]);
+    deliver(welcome([peer('a'), peer('b')]));
+    await settle();
+    const [a, b] = FakePeerConnection.instances;
+
+    verdictLands('b', 'pending');
+    expect(b!.closed).toBe(false);
+    verdictLands('a', 'they-lack-key');
+    expect(a!.closed).toBe(true);
+    expect(b!.closed).toBe(false);
   });
 });
 
@@ -666,6 +739,8 @@ describe('what the mesh keeps of each peer', () => {
     setPeers([]);
     await tick(PRESENCE_GRACE_MS + HEALTH_TICK_MS * 2);
     expect(a!.closed).toBe(true);
+    // Back in the roster, so the offer is admitted: nothing of what it wanted survives.
+    setPeers([peer('a')]);
     deliver(offer('a'));
     await flush();
     expect(sending(lastPeerConnection())).not.toContain(latest(captured.camera, 'video'));

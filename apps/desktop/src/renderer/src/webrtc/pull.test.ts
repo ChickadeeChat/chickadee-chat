@@ -28,6 +28,7 @@ function setup(overrides: Partial<PullOptions<'chat-image'>> = {}) {
     iceServers: () => [],
     idleTimeoutMs: IDLE_MS,
     pools: { default: { concurrency: 1, maxQueued: 1 } },
+    mayLink: () => true,
     onRequest: () => ({ start: served }),
     ...overrides,
   });
@@ -86,6 +87,27 @@ async function connect(deliver: ReturnType<typeof setup>['deliver'], from: strin
   dc.readyState = 'open';
   return { pc, dc };
 }
+
+describe('pull: the link gate', () => {
+  it('declines a request from a rejected peer without asking the family', () => {
+    const onRequest = vi.fn(() => ({ start: served }));
+    const { deliver, cancels } = setup({ mayLink: (id) => id !== 'rogue', onRequest });
+    deliver('rogue', requestMsg('r1'));
+    expect(onRequest).not.toHaveBeenCalled();
+    expect(cancels('r1')).toEqual([{ type: 'chat-image-fetch-cancel', to: 'rogue', requestId: 'r1', reason: 'denied' }]);
+
+    deliver('friend', requestMsg('r2'));
+    expect(onRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('never sends a request to a rejected peer, and ends it declined denied', () => {
+    const { pull, sent } = setup({ mayLink: (id) => id !== 'rogue' });
+    const { on, ios } = ask(pull, 'rogue');
+    expect(sent).toEqual([]);
+    expect(on.fail).toHaveBeenCalledWith({ kind: 'declined', reason: 'denied' }, [0, 1]);
+    for (const io of ios) expect(io.abort).toHaveBeenCalled();
+  });
+});
 
 describe('pull: the requester', () => {
   it('asks once, and opens one link on the first signal from the peer it asked', async () => {

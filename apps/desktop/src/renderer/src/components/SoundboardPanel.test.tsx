@@ -13,6 +13,7 @@ import { SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy
 import { resolveSoundboardIcon } from '../lib/soundboardIcons';
 import { readOpenModal, resetModals } from '../lib/modals';
 import { SoundboardPanel } from './SoundboardPanel';
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceCipher')>()), allowsDirectLink: () => true }));
 
 // A tile resolves its glyph on every render, so these calls are the render probe.
 vi.mock('../lib/soundboardIcons', async (importOriginal) => {

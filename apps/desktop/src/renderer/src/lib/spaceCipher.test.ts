@@ -423,3 +423,49 @@ describe('whispers', () => {
     });
   });
 });
+
+describe('linkVerdict', () => {
+  const proof = (userId: string, key = KEY) => others.publishedWhisperKey(key, SPACE, userId);
+  const seat = (whisperKey: string): void =>
+    presence.writePresence((p) => ({
+      ...p,
+      selfId: 'peer-me',
+      spacePresence: [{ peer: { id: 'peer-ada', userId: 'user-ada', displayName: 'ada', whisperKey } as Peer, roomId: null }],
+    }));
+  const ada = (whisperKey: string) => ({ userId: 'user-ada', whisperKey });
+
+  it('lets two clients with no Space key link, and refuses a keyless one a peer that holds it', () => {
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
+    expect(cipher.linkVerdict(ada(''))).toBe('allow');
+    expect(cipher.linkVerdict(ada('pk.mac'))).toBe('we-lack-key');
+  });
+
+  it('refuses a peer with no proof once we hold a key', () => {
+    expect(cipher.linkVerdict(ada(''))).toBe('they-lack-key');
+  });
+
+  it('waits for the check, then allows a proof under our key', async () => {
+    const key = await proof('user-ada');
+    seat(key);
+    expect(cipher.linkVerdict(ada(key))).toBe('pending');
+    expect(cipher.linkVerdictFor('peer-ada')).toBe('pending');
+    await vi.waitFor(() => expect(cipher.linkVerdict(ada(key))).toBe('allow'));
+    expect(cipher.allowsDirectLink('peer-ada')).toBe(true);
+  });
+
+  it('refuses a proof under another key', async () => {
+    const key = await proof('user-ada', newSpaceKey());
+    seat(key);
+    await vi.waitFor(() => expect(cipher.linkVerdict(ada(key))).toBe('they-lack-key'));
+    expect(cipher.allowsDirectLink('peer-ada')).toBe(false);
+  });
+
+  it('notifies listeners when a verdict lands, and knows no one it has not seen', async () => {
+    expect(cipher.linkVerdictFor('peer-ada')).toBeNull();
+    const listener = vi.fn();
+    const stop = cipher.onLinkVerdicts(listener);
+    seat(await proof('user-ada'));
+    await vi.waitFor(() => expect(listener).toHaveBeenCalled());
+    stop();
+  });
+});

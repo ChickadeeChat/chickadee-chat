@@ -18,7 +18,7 @@ Space Owner and Room Moderator authority, identity binding, sticky Space state a
 - **A join must carry both halves.** The `join` row (`CLIENT_WIRE`) drops a join with no `userId` (like one with no `spaceId`) unanswered, and turns an unusable token into `null`, which is denied even for an unclaimed `userId`, since admitting it would leave that `userId` unbound for someone else to claim.
 - **The token outlives the Space's local record**: removing a Space moves it to `removedSpaceIdentityTokens` and `ensureSpaceIdentityToken` restores it on re-add, because the server keeps the binding and a re-minted token would lock the user out until the server restarts.
 - **The cap `MAX_IDENTITIES_PER_SPACE` never evicts the owner's binding or a connected member's**: an evicted binding is a claimable `userId`, so throwaway joins could otherwise push the owner out and take the Space.
-- Accepted limit: the map is in-memory, so right after a server restart binding is first-claim-wins. No client can honestly re-seed it (any client can assert any binding).
+- Accepted limit: the map is in-memory, so right after a server restart binding is first-claim-wins. No client can honestly re-seed it (any client can assert any binding). In that window someone who claims a member's userId can also replay that member's published whisper key and so pass the direct-link gate (they still cannot read chat or whispers).
 
 ## Ownership
 

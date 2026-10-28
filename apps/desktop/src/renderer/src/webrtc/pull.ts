@@ -107,6 +107,8 @@ export interface PullOptions<F extends PullFamily, M = unknown> {
   requestConcurrency?: number;
   /** Send links open at once per pool, and how many more serves may wait for one. A decision's pool defaults to `default`. */
   pools: Record<string, { concurrency: number; maxQueued: number }>;
+  /** Whether a direct link to this peer may open; a request from or to one that fails is declined `denied`. */
+  mayLink: (peerId: PeerId) => boolean;
   /** Synchronous, so every inbound request is answered exactly once. */
   onRequest: (msg: RequestMessage<F>) => ServeDecision<M>;
 }
@@ -228,6 +230,10 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
     for (const r of requests.values()) if (r.sent) busy.add(r.to);
     for (const r of requests.values()) {
       if (r.sent) continue;
+      if (!opts.mayLink(r.to)) {
+        end(r, { kind: 'declined', reason: 'denied' }, false);
+        continue;
+      }
       if (cap !== undefined) {
         if (busy.size >= cap) return;
         if (busy.has(r.to)) continue;
@@ -345,6 +351,10 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
     if (serves.has(requestId)) return;
     if (requests.has(requestId)) {
       sendCancel(from, requestId, 'busy');
+      return;
+    }
+    if (!opts.mayLink(from)) {
+      sendCancel(from, requestId, 'denied');
       return;
     }
     let decision: ServeDecision<M>;

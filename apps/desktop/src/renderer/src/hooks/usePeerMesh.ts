@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Peer, PeerId } from '@chickadee/shared';
+import type { Peer, PeerId, ServerMessage } from '@chickadee/shared';
+import { linkVerdict, onLinkVerdicts, type LinkVerdict } from '../lib/spaceCipher';
 import { createPeerLink, type Outbound, type PeerLink } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import { computeMeshEncoding, softwareH264 } from '../webrtc/encodingParams';
@@ -123,6 +124,16 @@ function seedPeer(peers: Map<PeerId, RemotePeer>, peer: Peer, userId: string): v
   record.wants = deriveWants(peer.videoSubscriptions, peer.wantsVideo, userId);
 }
 
+type SignalMessage = Extract<ServerMessage, { type: 'offer' | 'answer' | 'ice-candidate' }>;
+const MAX_QUEUED_SIGNALS = 64;
+
+/** The verdict on a peer in the roster (`known` first), null when nobody by that id is listed. */
+function verdictOf(peerId: PeerId, known?: Peer): LinkVerdict | null {
+  const { peers, spacePresence } = readPresence();
+  const peer = known ?? peers.find((p) => p.id === peerId) ?? spacePresence.find((p) => p.peer.id === peerId)?.peer;
+  return peer ? linkVerdict(peer) : null;
+}
+
 /** The records holding a link, as [peerId, link]. */
 function linksOf(peers: Map<PeerId, RemotePeer>): [PeerId, PeerLink][] {
   return [...peers].flatMap(([peerId, { link }]): [PeerId, PeerLink][] => (link ? [[peerId, link]] : []));
@@ -184,6 +195,10 @@ export function usePeerMesh(
   const selfIdRef = useRef<PeerId | null>(null);
   /** Pending link↔presence mismatches for reconcileMesh (first-seen stamps). */
   const reconcilePendingRef = useRef<Record<string, number>>({});
+  /** Signals from peers not yet allowed a link, replayed in arrival order once they are. */
+  const queuedRef = useRef<Map<PeerId, SignalMessage[]>>(new Map());
+  /** Peers to admit again on the next verdict or health tick. */
+  const waitingRef = useRef<Set<PeerId>>(new Set());
 
   // Every change to what we send reaches the live links, and cam-state and
   // screen-state are set from the same value, so what we announce is what we send.
@@ -338,6 +353,42 @@ export function usePeerMesh(
   );
 
   /**
+   * The one way a link is built for a peer. Never optimistic: the first RTCPeerConnection already
+   * hands over our ICE candidates, and so our IP, so a peer gets none before 'allow'.
+   */
+  const admit = useCallback(
+    (peerId: PeerId, known?: Peer) => {
+      const verdict = verdictOf(peerId, known);
+      if (verdict === 'allow') {
+        waitingRef.current.delete(peerId);
+        const link = ensureLink(peerId);
+        const queued = queuedRef.current.get(peerId);
+        queuedRef.current.delete(peerId);
+        for (const msg of queued ?? []) void link.handleSignal(msg);
+      } else if (verdict === null || verdict === 'pending') {
+        waitingRef.current.add(peerId);
+      } else {
+        queuedRef.current.delete(peerId);
+        waitingRef.current.delete(peerId);
+        if (remotePeersRef.current.get(peerId)?.link) closeLink(peerId);
+      }
+    },
+    [ensureLink, closeLink],
+  );
+
+  /** Admits every waiting peer, and closes a link whose peer now lacks the key (or we do); a pending verdict leaves a link alone. */
+  const reevaluate = useCallback(() => {
+    for (const peerId of [...waitingRef.current]) admit(peerId);
+    for (const [peerId, { link }] of [...remotePeersRef.current]) {
+      if (!link) continue;
+      const verdict = verdictOf(peerId);
+      if (verdict === 'we-lack-key' || verdict === 'they-lack-key') closeLink(peerId);
+    }
+  }, [admit, closeLink]);
+
+  useEffect(() => onLinkVerdicts(reevaluate), [reevaluate]);
+
+  /**
    * One end's step of a relink (a fresh pc mints a new DTLS certificate, so an
    * offer can never be accepted by the peer's OLD pc: both ends drop their half).
    * Only the impolite end builds and offers; the polite end waits for that offer,
@@ -350,15 +401,17 @@ export function usePeerMesh(
       // (evaluateHealth's relink, or receiveRelink's accept) beforehand.
       dropLinkForRebuild(peerId);
       if (tell) send({ type: 'relink', to: peerId });
-      if (!isPolite(selfIdRef.current, peerId)) ensureLink(peerId);
+      if (!isPolite(selfIdRef.current, peerId)) admit(peerId);
     },
-    [dropLinkForRebuild, send, ensureLink],
+    [dropLinkForRebuild, send, admit],
   );
 
   /** Every link closed and every peer forgotten: a welcome's fresh roster, or the call's end. */
   const forgetPeers = useCallback(() => {
     for (const peer of remotePeersRef.current.values()) peer.link?.close();
     remotePeersRef.current.clear();
+    queuedRef.current.clear();
+    waitingRef.current.clear();
     reconcilePendingRef.current = {};
     setRemote({});
   }, []);
@@ -384,23 +437,39 @@ export function usePeerMesh(
           for (const peer of msg.peers) seedPeer(remotePeersRef.current, peer, userIdRef.current);
           void (async () => {
             await micSettled();
-            for (const peer of msg.peers) ensureLink(peer.id);
+            for (const peer of msg.peers) admit(peer.id, peer);
           })();
           break;
         }
         case 'peer-joined':
           seedPeer(remotePeersRef.current, msg.peer, userIdRef.current);
-          ensureLink(msg.peer.id);
+          admit(msg.peer.id, msg.peer);
           break;
         case 'peer-left':
+          queuedRef.current.delete(msg.peerId);
+          waitingRef.current.delete(msg.peerId);
           closeLink(msg.peerId);
           break;
         case 'offer':
         case 'answer':
-        case 'ice-candidate':
-          void ensureLink(msg.from).handleSignal(msg);
+        case 'ice-candidate': {
+          const existing = remotePeersRef.current.get(msg.from)?.link;
+          if (existing) {
+            void existing.handleSignal(msg);
+            break;
+          }
+          const verdict = verdictOf(msg.from);
+          if (verdict === 'we-lack-key' || verdict === 'they-lack-key') break;
+          const queue = queuedRef.current.get(msg.from) ?? [];
+          queue.push(msg);
+          // Capped so a flood from a peer still being checked cannot grow memory.
+          if (queue.length > MAX_QUEUED_SIGNALS) queue.shift();
+          queuedRef.current.set(msg.from, queue);
+          admit(msg.from);
           break;
+        }
         case 'relink': {
+          if (verdictOf(msg.from) !== 'allow') break;
           // The peer is rebuilding our pair: we drop our half and, as the impolite
           // end, build it; as the polite end we wait for its offer (FIFO on this
           // socket), with the reconcile backstop if it never arrives.
@@ -443,7 +512,7 @@ export function usePeerMesh(
       }
     };
     return subscribe(handle);
-  }, [subscribe, ensureLink, closeLink, rebuildPair, publishHealth, forgetPeers, recomputeRemote]);
+  }, [subscribe, admit, closeLink, rebuildPair, publishHealth, forgetPeers, recomputeRemote]);
 
   // Health monitor: the one interval in this hook (setInterval, never rAF; it
   // must keep firing while minimized; backgroundThrottling:false protects it).
@@ -457,6 +526,7 @@ export function usePeerMesh(
     if (status !== 'connected') return;
     let cancelled = false;
     const timer = setInterval(() => {
+      reevaluate();
       void (async () => {
         const sampled = await Promise.all(
           linksOf(remotePeersRef.current).map(async ([peerId, link]) => {
@@ -499,7 +569,7 @@ export function usePeerMesh(
           const peer = peers.find((p) => p.id === id);
           if (!peer) continue;
           seedPeer(remotePeersRef.current, peer, userIdRef.current);
-          ensureLink(id);
+          admit(id, peer);
         }
       })();
     }, HEALTH_TICK_MS);
@@ -507,7 +577,7 @@ export function usePeerMesh(
       cancelled = true;
       clearInterval(timer);
     };
-  }, [status, publishHealth, rebuildPair, closeLink, ensureLink]);
+  }, [status, publishHealth, rebuildPair, closeLink, admit, reevaluate]);
 
   // Final cleanup on unmount.
   useEffect(() => forgetPeers, [forgetPeers]);

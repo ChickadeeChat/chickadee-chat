@@ -6,6 +6,7 @@ import { declinesOffer } from '../lib/filePolicy';
 import { trustedSenders } from '../lib/personLists';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
+import { allowsDirectLink } from '../lib/spaceCipher';
 import { downloadLimit } from '../lib/transferLimits';
 import type { TransferCardStore, TransferHooks } from './useTransferCards';
 import type { IncomingOffer } from './useFileTransfers';
@@ -213,6 +214,10 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
 
   const receiveOffer = useCallback(
     (offer: IncomingOffer) => {
+      if (!allowsDirectLink(offer.fromPeerId)) {
+        decline(offer);
+        return;
+      }
       const trusted = offer.fromUserId !== '' && trustedSenders.has(offer.fromUserId);
       if (declinesOffer(readSetting('incomingFiles'), trusted)) {
         decline(offer);

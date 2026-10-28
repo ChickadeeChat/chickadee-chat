@@ -299,6 +299,15 @@ describe('useFileTransfers: receiving a push', () => {
     expect(receiving.mock.calls[0][0]).toMatchObject({ transferId: 't2' });
   });
 
+  it('declines an offer from a sender whose Space key we do not share, with no prompt', () => {
+    const { hook, sent, deliver } = mount();
+    // We hold no key, and they publish proof of one.
+    writePresence((s) => ({ ...s, spacePresence: [{ peer: { ...PEER, whisperKey: 'pk.mac' }, roomId: null } as SpacePresence] }));
+    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    expect(hook.result.current.incomingOffer).toBeNull();
+    expect(wire.declined(sent, 't1')).toBe(true);
+  });
+
   it('tells the sender no, with no card or link, when declined, when the dialog closes, or when nobody may send', async () => {
     const { hook, sent, deliver } = mount();
     deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });

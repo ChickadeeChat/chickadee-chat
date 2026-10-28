@@ -1,6 +1,6 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { normalizeEndpoint, type ChatBody, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
+import { normalizeEndpoint, type ChatBody, type Peer, type PeerId, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
 import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
@@ -269,16 +269,39 @@ subscribePresence(scanKeys);
 onSettingChange('spaces', scanKeys);
 onSettingChange('activeSpaceId', scanKeys);
 
+/** Calls `listener` when a verification lands or the Space key changes. */
+export function onLinkVerdicts(listener: () => void): () => void {
+  versionListeners.add(listener);
+  return () => versionListeners.delete(listener);
+}
+
 /** Re-renders when a verification lands or the Space key changes, which `whisperReach` reads. */
 export function useWhisperReachVersion(): number {
-  return useSyncExternalStore(
-    (listener) => {
-      versionListeners.add(listener);
-      return () => versionListeners.delete(listener);
-    },
-    () => version,
-  );
+  return useSyncExternalStore(onLinkVerdicts, () => version);
 }
+
+export type LinkVerdict = 'allow' | 'pending' | 'we-lack-key' | 'they-lack-key';
+
+/**
+ * Whether a direct connection to `peer` may open: its published whisper key is the proof it holds our
+ * Space key. Neither holding a key keeps a Space that never got one working as before.
+ */
+export function linkVerdict(peer: Pick<Peer, 'userId' | 'whisperKey'>): LinkVerdict {
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceKey) return peer.whisperKey ? 'we-lack-key' : 'allow';
+  if (!peer.whisperKey) return 'they-lack-key';
+  const verdict = verdicts.get(verdictKey(`${spaceId}\n${spaceKey}`, peer.userId, peer.whisperKey));
+  return verdict === true ? 'allow' : verdict === false ? 'they-lack-key' : 'pending';
+}
+
+/** Null when no Space member has this session id. */
+export function linkVerdictFor(peerId: PeerId): LinkVerdict | null {
+  const found = readPresence().spacePresence.find((p) => p.peer.id === peerId);
+  return found ? linkVerdict(found.peer) : null;
+}
+
+export const allowsDirectLink = (peerId: PeerId): boolean => linkVerdictFor(peerId) === 'allow';
 
 /**
  * A whisper reaches a member who is online with whispers on and a whisper key that verifies under our Space key; one still being checked is not yet reachable.

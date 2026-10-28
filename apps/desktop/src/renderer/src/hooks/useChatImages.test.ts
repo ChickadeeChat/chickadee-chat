@@ -5,6 +5,7 @@ import type { ChatImageMeta, ClientMessage, Peer, ServerMessage } from '@chickad
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { useChatImages, type ChatImagesArgs, type OwnChatImage } from './useChatImages';
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceCipher')>()), allowsDirectLink: () => true }));
 
 const chatImages = {
   hasMany: vi.fn(),

@@ -7,6 +7,7 @@ import { resetPresence, writePresence } from '../lib/presence';
 import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
 import { useShareActivity } from './useShareActivity';
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceCipher')>()), allowsDirectLink: () => true }));
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
 const { throttleUpload } = vi.hoisted(() => ({ throttleUpload: vi.fn(async () => {}) }));

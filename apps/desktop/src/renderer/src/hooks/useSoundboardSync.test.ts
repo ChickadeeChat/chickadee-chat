@@ -7,6 +7,7 @@ import { FETCH_RETRY_DELAY_MS, SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrt
 import { resetPresence, writePresence } from '../lib/presence';
 import { applyPresenceUpdate } from './presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceCipher')>()), allowsDirectLink: () => true }));
 
 const soundboard = {
   cache: {

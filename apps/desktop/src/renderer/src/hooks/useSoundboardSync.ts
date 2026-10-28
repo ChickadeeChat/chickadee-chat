@@ -7,6 +7,7 @@ import {
   SOUNDBOARD_REQUEST_CONCURRENCY,
   SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
 } from '../webrtc/soundboardSyncPolicy';
+import { allowsDirectLink } from '../lib/spaceCipher';
 import { useSoundboardFetch, type SoundboardAvailability } from './useSoundboardFetch';
 
 export interface SoundboardSync {
@@ -47,6 +48,7 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
       iceServers: () => argsRef.current.iceServers,
       idleTimeoutMs: SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
       requestConcurrency: SOUNDBOARD_REQUEST_CONCURRENCY,
+      mayLink: allowsDirectLink,
       pools: { default: { concurrency: SOUNDBOARD_FETCH_CONCURRENCY, maxQueued: SOUNDBOARD_MAX_QUEUED_SERVES } },
       // Asked again at start: a clip deactivated while its request waited is
       // no longer this device's to hand out.

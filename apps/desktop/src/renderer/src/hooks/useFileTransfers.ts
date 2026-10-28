@@ -6,6 +6,7 @@ import {
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
+import { allowsDirectLink } from '../lib/spaceCipher';
 import { PUSH_IDLE_TIMEOUT_MS, type TransferStatus } from '../webrtc/fileTransferPolicy';
 import { createPull } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
@@ -109,6 +110,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
       send: (message) => pullArgsRef.current.send(message),
       iceServers: () => pullArgsRef.current.iceServers,
       idleTimeoutMs: PUSH_IDLE_TIMEOUT_MS,
+      mayLink: allowsDirectLink,
       // Every serve is a push this user started, and a queued one would sit silent past the receiver's watchdog.
       pools: { default: { concurrency: Infinity, maxQueued: 0 } },
       onRequest: (msg) => (sendHalfRef.current as FileSend).decide(msg),
@@ -155,6 +157,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
       send: (message) => pullArgsRef.current.send(message),
       iceServers: () => pullArgsRef.current.iceServers,
       idleTimeoutMs: REQUEST_IDLE_TIMEOUT_MS,
+      mayLink: allowsDirectLink,
       pools: {
         default: { concurrency: SERVE_CONCURRENCY, maxQueued: MAX_QUEUED_SERVES },
         catalog: { concurrency: CATALOG_CONCURRENCY, maxQueued: 0 },

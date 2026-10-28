@@ -9,6 +9,7 @@ import {
 } from '../webrtc/chatImagePolicy';
 import { createChatImageFetch, type ChatImageMode, type ChatImageState } from './useChatImageFetch';
 import { readPresence } from '../lib/presence';
+import { allowsDirectLink } from '../lib/spaceCipher';
 
 export interface ChatImagesArgs {
   send: (message: NonMirrorMessage) => void;
@@ -63,6 +64,7 @@ function createChatImages(argsRef: RefObject<ChatImagesArgs>, changed: () => voi
     iceServers: () => argsRef.current.iceServers,
     idleTimeoutMs: CHAT_IMAGE_REQUEST_IDLE_TIMEOUT_MS,
     requestConcurrency: CHAT_IMAGE_REQUEST_CONCURRENCY,
+    mayLink: allowsDirectLink,
     pools: { default: { concurrency: CHAT_IMAGE_FETCH_CONCURRENCY, maxQueued: CHAT_IMAGE_MAX_QUEUED_SERVES } },
     // Possession is not authorization: the cache also holds images pulled from
     // other people, in other rooms and other Spaces. Asked again at start, since
