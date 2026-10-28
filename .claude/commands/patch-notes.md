@@ -24,7 +24,6 @@ Read the bodies, not just the subjects. A one-line subject like `feat: implement
 - **Drop entirely:** refactors, tests, docs, CI, dependency bumps, and internal renames, unless they changed behaviour. `refactor(sfx): resolve the cue gate in one module` is invisible to users.
 - **Name the thing, not the file.** "Chat panel gained search, replies and a right-click menu", never "added ChatPanel search component".
 - **A fix bullet says what was broken**, in the user's terms: *"Fixed renaming a Space discarding its owner, banner and accent color."*
-- **A release whose client needs newer signaling-server code leads with:** *"If you run your own signaling server, update it before updating the app."* (the "server deploys first" releases). Self-hosters have no other signal: nothing checks the server's version, and a public-repo deploy never rebuilds on its own. `docs/self-hosting-signaling-server.md` tells them to watch for this line.
 - **Target 6 bullets, hard-stop at 10.** If a release genuinely has more, the list is not condensed enough.
 - One sentence per bullet, ending in a period. No trailing "!", no marketing voice.
 

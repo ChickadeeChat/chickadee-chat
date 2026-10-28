@@ -248,12 +248,8 @@ other two under **Show Advanced Connection Settings**.
 ## Keeping your server up to date
 
 Your server doesn't update itself: neither cloud option above rebuilds when new Chickadee Chat
-code comes out, and nothing in the app checks your server's version. Most app updates work fine
-with an older server, but some need the newer one. Those say so in their release notes (the
-update prompt in the app shows them), with a line like *"If you run your own signaling server,
-update it before updating the app."*
-
-When you see that line, update the **server first**, then the app:
+code comes out. Keep it on the same code as the app: whenever a new version of the app comes
+out, update the **server first**, then the app:
 
 - **Northflank:** open your service and start a new build of the latest commit on `main` (from
   the build button in the service header, or the **Builds** page). It deploys by itself once the
@@ -278,7 +274,7 @@ starts over empty.
   server address (and join secret, if any) under Advanced Connection Settings? The invite code
   alone isn't enough for a non-default server.
 - **Something broke right after an app update** (chat, status or file sending misbehaving
-  between friends): your server is probably older than the app. Update it as described above.
+  between friends): your server probably isn't on the app's code yet. Update it as described above.
 - **Signaling connects but voice/video never does**: a separate, rarer issue, where WebRTC itself
   fails to find a peer-to-peer path, usually because both sides are behind strict ("symmetric")
   NATs. See "Play over the internet" in the main [README](../README.md) for
