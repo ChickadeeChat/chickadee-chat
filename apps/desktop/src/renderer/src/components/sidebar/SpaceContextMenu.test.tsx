@@ -53,7 +53,7 @@ const itemNamed = (c: HTMLElement, text: string): HTMLButtonElement =>
 describe('SpaceContextMenu', () => {
   it('omits Delete Space for owners, offering Settings and Copy', () => {
     const { container } = render(<SpaceContextMenu {...propsFor(mine)} />);
-    expect(labels(container)).toEqual(['Space Settings', 'Copy Space Code']);
+    expect(labels(container)).toEqual(['Space Settings', 'Copy Invite Code']);
   });
 
   it('offers Leave Space when we do not own the Space', () => {
@@ -78,7 +78,7 @@ describe('SpaceContextMenu', () => {
   it('confirms the copy in place, since the menu outlives the click', async () => {
     const { container } = render(<SpaceContextMenu {...propsFor(theirs)} />);
 
-    fireEvent.click(itemNamed(container, 'Copy Space Code'));
+    fireEvent.click(itemNamed(container, 'Copy Invite Code'));
     await waitFor(() => expect(labels(container)).toContain('Copied!'));
     expect(writeClipboard).toHaveBeenCalledWith('space-2');
   });
@@ -87,7 +87,7 @@ describe('SpaceContextMenu', () => {
     const onClose = vi.fn();
     const { container } = render(<SpaceContextMenu {...propsFor(mine)} onClose={onClose} />);
 
-    fireEvent.click(itemNamed(container, 'Copy Space Code'));
+    fireEvent.click(itemNamed(container, 'Copy Invite Code'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(labels(container)).not.toContain('Copied!');
     expect(writeClipboard).not.toHaveBeenCalled();

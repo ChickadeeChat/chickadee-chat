@@ -71,7 +71,7 @@ export function SpaceSwitcher({
     if (mini || modal) setMenuOpen(false);
   }, [mini, modal]);
 
-  // Typewriter effect for the Copy Space Code hover.
+  // Typewriter effect for the Invite button hover.
   useEffect(() => {
     if (!hovered || !activeSpace) {
       setTypedCode('');

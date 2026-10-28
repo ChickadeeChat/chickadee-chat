@@ -22,7 +22,7 @@ interface SpaceManagePanelProps {
   otherSpaces: SpaceInfo[];
   /** Every action here closes the panel behind it. */
   onClose: () => void;
-  /** Hovering Copy Space Code animates the typewriter on the banner title. */
+  /** Hovering Invite animates the typewriter on the banner title. */
   onHoverCopyCode: (hovered: boolean) => void;
   /** Copies and flashes the banner title too; resolves whether it copied. */
   onCopyCode: () => Promise<boolean>;

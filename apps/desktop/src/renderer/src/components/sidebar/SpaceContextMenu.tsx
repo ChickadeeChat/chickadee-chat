@@ -15,7 +15,7 @@ interface SpaceContextMenuProps {
   onClose: () => void;
 }
 
-/** Right-click menu for a Space tile: Space Settings, Copy Space Code, and Leave Space for non-owners. */
+/** Right-click menu for a Space tile: Space Settings, Copy Invite Code, and Leave Space for non-owners. */
 export function SpaceContextMenu({
   menu,
   onClose,
@@ -55,7 +55,7 @@ export function SpaceContextMenu({
           ) : (
             <>
               <Copy size={14} />
-              Copy Space Code
+              Copy Invite Code
             </>
           )}
         </button>

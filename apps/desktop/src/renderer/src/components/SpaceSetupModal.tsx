@@ -172,7 +172,7 @@ export function SpaceSetupModal({
 
               <div className="field welcome__field">
                 <label className="field-label">
-                  {action === 'create' ? 'Space Name' : 'Invite Code / Space ID'}
+                  {action === 'create' ? 'Space Name' : 'Invite Code'}
                 </label>
                 <input
                   ref={inputRef}
@@ -185,7 +185,7 @@ export function SpaceSetupModal({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void finish();
                   }}
-                  placeholder={action === 'create' ? 'e.g. Midnight Lounge' : 'e.g. midnight-lounge-7f8a3'}
+                  placeholder={action === 'create' ? 'e.g. Midnight Lounge' : 'Paste the invite code a friend sent you'}
                   maxLength={action === 'create' ? 32 : undefined}
                   disabled={checking}
                 />

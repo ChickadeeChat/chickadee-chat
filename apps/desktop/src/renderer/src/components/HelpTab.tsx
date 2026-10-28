@@ -6,7 +6,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     title: 'Getting started',
     items: [
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
-      ['Invite friends', 'Click the Space banner and use the copy button, or right-click the banner → Copy Space Code.'],
+      ['Invite friends', 'Click the Space banner and choose Invite to copy the invite code, then send it to your friends.'],
       ['Make a room', 'Use the + beside Rooms. Every member can make one room; the Space Owner manages them all.'],
       ['Find a setting', `Open Settings from the logo menu in the title bar (or ${ROWS.shortcutSettings.shortcut}) and type in its search box.`],
     ],
