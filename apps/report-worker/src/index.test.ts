@@ -82,6 +82,30 @@ describe('handler', () => {
     expect(res.status).toBe(413);
   });
 
+  it('admits a bundle with every part at its cap, measured by its real Content-Length', async () => {
+    // A control character is the costliest in JSON: six bytes each.
+    const costly = String.fromCharCode(1);
+    const form = new FormData();
+    form.set('manifest', JSON.stringify({
+      ...manifest,
+      description: costly.repeat(REPORT_LIMITS.descriptionChars),
+      contact: costly.repeat(REPORT_LIMITS.contactChars),
+      hasLog: true,
+      hasCrash: true,
+    }));
+    form.set('settings', `"${'x'.repeat(REPORT_LIMITS.settingsBytes - 2)}"`);
+    form.set('log', 'x'.repeat(REPORT_LIMITS.logBytes));
+    form.set('dump', new Blob([new Uint8Array(REPORT_LIMITS.dumpBytes)]), 'crash.dmp.gz');
+    const encoded = new Response(form);
+    const body = await encoded.arrayBuffer();
+    const req = new Request('https://x/', {
+      method: 'POST',
+      body,
+      headers: { 'Content-Type': encoded.headers.get('Content-Type')!, 'Content-Length': String(body.byteLength) },
+    });
+    expect((await worker.fetch(req, makeEnv().env)).status).toBe(200);
+  });
+
   it('stores the bundle and returns an 8-char id', async () => {
     const { env, puts } = makeEnv();
     const res = await worker.fetch(

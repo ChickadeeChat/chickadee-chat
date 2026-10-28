@@ -11,6 +11,7 @@ import {
   formatLogLine,
   parseRendererLines,
   gpuSummary,
+  reportLog,
   scrubText,
   sendErrorFor,
   shouldRotate,
@@ -134,6 +135,18 @@ describe('tailLines', () => {
 
   it('is empty when no line start fits', () => {
     expect(tailLines('x'.repeat(50), 10)).toBe('');
+  });
+});
+
+describe('reportLog', () => {
+  it('scrubs before it cuts, so a redaction cannot push a full log past the cap', () => {
+    // A 7-char name becomes the 10-char redaction: each line grows by 3 bytes.
+    const line = 'peer joined as Robbie1\n';
+    const text = line.repeat(Math.ceil(REPORT_LIMITS.logBytes / line.length) + 10);
+    const out = reportLog(text, ['Robbie1'], '/home/nobody');
+    expect(Buffer.byteLength(out)).toBeLessThanOrEqual(REPORT_LIMITS.logBytes);
+    expect(out).not.toContain('Robbie1');
+    expect(out.endsWith('peer joined as <redacted>\n')).toBe(true);
   });
 });
 

@@ -2,14 +2,19 @@ import { clampString } from './sanitize';
 
 export const REPORT_FORMAT = 1;
 
-// chars for text fields, bytes for sizes.
+const logBytes = 2 * 1024 * 1024;
+const settingsBytes = 64 * 1024;
+const totalBytes = 8 * 1024 * 1024;
+
+// chars for text fields, bytes for sizes. The dump gets what the total leaves after the other parts and
+// 64 KiB for the manifest and multipart framing, so a bundle with every part at its cap is never refused.
 export const REPORT_LIMITS = {
   descriptionChars: 4000,
   contactChars: 200,
-  logBytes: 2 * 1024 * 1024,
-  settingsBytes: 64 * 1024,
-  dumpBytes: 6 * 1024 * 1024,
-  totalBytes: 8 * 1024 * 1024,
+  logBytes,
+  settingsBytes,
+  dumpBytes: totalBytes - logBytes - settingsBytes - 64 * 1024,
+  totalBytes,
 } as const;
 
 const MAX_META_LEN = 200;

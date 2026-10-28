@@ -96,6 +96,11 @@ export function tailLines(text: string, maxBytes: number): string {
   return nl === -1 ? '' : tail.slice(nl + 1);
 }
 
+/** The log a report carries: scrubbed before the cut, since a redaction can lengthen it past the cap the Worker enforces. */
+export function reportLog(text: string, secrets: readonly string[], homeDir: string): string {
+  return tailLines(scrubText(text, secrets, homeDir), REPORT_LIMITS.logBytes);
+}
+
 /** The active GPU from `app.getGPUInfo('basic')`, or '' when the shape is unexpected. */
 export function gpuSummary(info: unknown): string {
   const devices = (info as { gpuDevice?: unknown } | null)?.gpuDevice;

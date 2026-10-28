@@ -24,10 +24,10 @@ import {
   formatLogLine,
   gpuSummary,
   parseRendererLines,
+  reportLog,
   scrubText,
   sendErrorFor,
   shouldRotate,
-  tailLines,
   type LogLevel,
   type LogSource,
 } from './diagnosticsLogic';
@@ -223,7 +223,7 @@ async function buildBundle(draft: ReportDraft): Promise<Bundle> {
   let log = '';
   if (draft.includeLogs) {
     const joined = (await readIfPresent(join(logsDir(), 'chickadee.1.log'))) + (await readIfPresent(join(logsDir(), 'chickadee.log')));
-    log = scrubText(tailLines(joined, REPORT_LIMITS.logBytes), secrets, home);
+    log = reportLog(joined, secrets, home);
   }
 
   const newest = newestDump();
