@@ -40,6 +40,12 @@ export function SpaceGeneralTab({
   return (
     <>
       <SettingsCard title="Identity" wide>
+        {isOwner && (
+          <SettingsRow
+            label="You own this Space"
+            hint="Ownership lives on this PC, with no account to restore it. Before you reinstall or switch PCs, hand it on with Transfer ownership in Moderation."
+          />
+        )}
         {!isOwner && (
           <SettingsRow
             label="Managed by the Space Owner"

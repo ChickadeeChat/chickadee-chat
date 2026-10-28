@@ -71,7 +71,7 @@
     ${NSD_CreateCheckbox} 0 40u 100% 12u "Also delete my personal data"
     Pop $UnDataCheckbox
 
-    ${NSD_CreateLabel} 8u 54u 92% 32u "Permanently removes your settings, spaces and all soundboard sounds, including clips synced from other people. This cannot be undone."
+    ${NSD_CreateLabel} 8u 54u 92% 40u "Permanently removes your settings, spaces and all soundboard sounds, including clips synced from other people. Any Space you own loses its owner for good. This cannot be undone."
     Pop $0
 
     nsDialogs::Show
