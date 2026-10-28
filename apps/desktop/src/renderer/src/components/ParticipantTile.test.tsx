@@ -44,6 +44,22 @@ describe('the stage marker', () => {
   });
 });
 
+describe('the connection note', () => {
+  const REMOTE = { ...SELF, displayName: 'Sam', isSelf: false };
+
+  it('names a pair that never connected as unreachable and says why in its tooltip', () => {
+    const { container } = render(<ParticipantTile {...REMOTE} health="unreachable" />);
+    const note = container.querySelector('.tile__conn');
+    expect(note?.classList.contains('tile__conn--lost')).toBe(true);
+    expect(note?.getAttribute('title')).toMatch(/^Can't connect to Sam directly\. .*another network/);
+  });
+
+  it('keeps the short label as the tooltip for a lost connection', () => {
+    const { container } = render(<ParticipantTile {...REMOTE} health="failed" />);
+    expect(container.querySelector('.tile__conn')?.getAttribute('title')).toBe('connection lost');
+  });
+});
+
 describe('a hidden tile', () => {
   it('stays mounted, so a remote tile keeps playing its voice', () => {
     const { container, rerender } = render(<ParticipantTile {...SELF} />);

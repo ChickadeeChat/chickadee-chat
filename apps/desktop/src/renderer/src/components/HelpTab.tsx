@@ -3,6 +3,17 @@ import { ROWS } from './settings/settingsRows';
 
 const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = [
   {
+    title: 'How Chickadee works',
+    items: [
+      ['Direct', 'Voice, video and files go straight between your PC and your friends’ PCs. A small signaling server introduces you and never carries them.'],
+      ['Encrypted', 'Messages, whispers and chat images are end-to-end encrypted with the Space’s invite code, so the server can’t read them. It does see names, statuses, reactions and who whispers whom.'],
+      ['Your address', 'Like most peer-to-peer games, people you call or swap files with can see your IP address.'],
+      ['No accounts', 'Your identity lives on this PC. If you own a Space, hand ownership to someone before you switch PCs.'],
+      ['Strict networks', 'Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network.'],
+      ['Windows only', 'Friends need a Windows PC to join.'],
+    ],
+  },
+  {
     title: 'Getting started',
     items: [
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
@@ -36,7 +47,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ['Space and room chat', 'Space chat reaches the whole Space, room chat only your room. Toggle the panel from the title bar.'],
       ['Images', 'Paste an image, drop it on the chat, or use the + button by the message box.'],
       ['Replies and mentions', `Hover a message to reply to it; type @ to mention someone. ${ROWS.shortcutChatSearch.shortcut} searches the chat.`],
-      ['Whispers', 'Message one or a few people privately: click or right-click someone in Users, use + → Whisper to, open the Whispers tab, or type /w to pick someone (on the Room tab, someone in your room). /r answers the last whisper. Messages and whispers are end-to-end encrypted, so the server relaying them can’t read them; reactions, names, statuses and who talks to whom are not encrypted.'],
+      ['Whispers', 'Message one or a few people privately: click or right-click someone in Users, use + → Whisper to, open the Whispers tab, or type /w to pick someone (on the Room tab, someone in your room). /r answers the last whisper.'],
       ['Reactions', 'The React button in the control bar floats an emoji over your tile.'],
       ['Read aloud', 'Have messages spoken in Settings → Chat → Text-to-Speech.'],
     ],

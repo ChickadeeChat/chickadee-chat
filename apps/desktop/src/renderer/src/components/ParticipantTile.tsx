@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiOff, Monitor, Video, Volume2, VolumeX } from 'lucide-react';
 import type { PresenceStatus } from '@chickadee/shared';
+import type { HealthUi } from '../webrtc/connectionHealthPolicy';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
@@ -40,7 +41,7 @@ export interface ParticipantTileProps {
    * raw connectionState note: the pc can claim 'connected' while its media is
    * dead ('recovering' = an automatic restart/relink is in flight).
    */
-  health?: 'ok' | 'recovering' | 'failed';
+  health?: HealthUi;
   /** A remote peer's, synced from the wire; the self tile reads whether we transmit instead. */
   speaking?: boolean;
   /** Remote only: output volume 0–2 (default 1, where 2 = 200% boost). */
@@ -170,13 +171,20 @@ function ParticipantTileImpl({
   // stalled pc still reads 'connected', so only the monitor knows it's healing.
   const connNote = isSelf
     ? undefined
-    : health === 'failed'
-      ? 'connection lost'
-      : health === 'recovering'
-        ? 'reconnecting…'
-        : connectionState
-          ? CONN_LABEL[connectionState]
-          : undefined;
+    : health === 'unreachable'
+      ? "can't connect"
+      : health === 'failed'
+        ? 'connection lost'
+        : health === 'recovering'
+          ? 'reconnecting…'
+          : connectionState
+            ? CONN_LABEL[connectionState]
+            : undefined;
+  // Never connected: the likely cause is a network that blocks direct connections, and there is no relay to fall back on.
+  const connTitle =
+    health === 'unreachable'
+      ? `Can't connect to ${displayName} directly. A network on either side may block direct connections (some mobile hotspots and internet providers do). Trying another network usually helps.`
+      : connNote;
 
   const pvMuted = (peerVolume ?? 1) <= 0;
   const pvBoosted = (peerVolume ?? 1) > 1;
@@ -278,9 +286,9 @@ function ParticipantTileImpl({
 
       {connNote && (
         <div
-          className={`tile__conn${connNote === 'connection lost' || connNote === 'disconnected' ? ' tile__conn--lost' : ''}`}
-          title={connNote}
-          aria-label={connNote}
+          className={`tile__conn${connNote === 'connection lost' || connNote === "can't connect" || connNote === 'disconnected' ? ' tile__conn--lost' : ''}`}
+          title={connTitle}
+          aria-label={connTitle}
           role="status"
         >
           <WifiOff size={16} />

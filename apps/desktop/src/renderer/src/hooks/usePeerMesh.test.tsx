@@ -768,7 +768,7 @@ describe('what the mesh keeps of each peer', () => {
     // The attempt count outlives each rebuilt connection.
     await tick(RELINK_VERIFY_MS * MAX_RELINK_ATTEMPTS);
     expect(relinks()).toBe(MAX_RELINK_ATTEMPTS);
-    expect(view.result.current.remote.a?.health).toBe('failed');
+    expect(view.result.current.remote.a?.health).toBe('unreachable');
   });
 
   it('closes every link and forgets every peer when we leave the room', async () => {

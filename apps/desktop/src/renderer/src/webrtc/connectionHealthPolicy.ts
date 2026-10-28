@@ -34,8 +34,9 @@ export const PRESENCE_GRACE_MS = 10_000;
 
 export type HealthPhase = 'ok' | 'restarting' | 'relinking' | 'failed';
 export type HealthAction = 'none' | 'restart-ice' | 'relink' | 'give-up';
-/** Coarse per-peer signal for the UI (the tile's connection pill). */
-export type HealthUi = 'ok' | 'recovering' | 'failed';
+/** Coarse per-peer signal for the UI (the tile's connection pill). `unreachable`
+ * is a give-up on a pair that never connected: no direct path, not a lost one. */
+export type HealthUi = 'ok' | 'recovering' | 'failed' | 'unreachable';
 
 export interface LinkHealth {
   phase: HealthPhase;
@@ -49,6 +50,9 @@ export interface LinkHealth {
   /** True once any inbound audio ever arrived on this link (sticky across
    * relinks so stall recovery keeps demanding real packets, not just ICE). */
   hasReceived: boolean;
+  /** True once the pc was ever seen 'connected' (sticky across relinks, like
+   * `hasReceived`, which a peer with no mic never sets). */
+  everConnected: boolean;
   /** First tick the pc was observed disconnected/failed/closed; null while
    * healthy. Times the degraded grace (lastAdvanceAt can't; a never-received
    * link would look "stalled since creation" and relink on the first blip). */
@@ -64,6 +68,7 @@ export function initialHealth(now: number): LinkHealth {
     packets: 0,
     lastAdvanceAt: now,
     hasReceived: false,
+    everConnected: false,
     degradedAt: null,
     createdAt: now,
   };
@@ -144,12 +149,14 @@ export function evaluateHealth(
     connectionState === 'failed' ||
     connectionState === 'closed';
   const degradedAt = degraded ? (h.degradedAt ?? now) : null;
+  const connectedNow = connectionState === 'connected' && !h.everConnected;
   const tracked: LinkHealth =
-    advanced || degradedAt !== h.degradedAt
+    advanced || connectedNow || degradedAt !== h.degradedAt
       ? {
           ...h,
           degradedAt,
           ...(advanced ? { packets: packetsNow, lastAdvanceAt: now, hasReceived: true } : {}),
+          ...(connectedNow ? { everConnected: true } : {}),
         }
       : h;
 
@@ -252,9 +259,10 @@ export function reconcileMesh(
   return { close, create, nextPending };
 }
 
-/** Collapse the phase to what the tile pill needs. */
-export function deriveHealthUi(phase: HealthPhase): HealthUi {
-  if (phase === 'restarting' || phase === 'relinking') return 'recovering';
-  if (phase === 'failed') return 'failed';
+/** Collapse the phase to what the tile pill needs. A pair that never connected
+ * is still connecting while it relinks, so it shows (and cues) no recovery. */
+export function deriveHealthUi({ phase, everConnected }: Pick<LinkHealth, 'phase' | 'everConnected'>): HealthUi {
+  if (phase === 'failed') return everConnected ? 'failed' : 'unreachable';
+  if (everConnected && (phase === 'restarting' || phase === 'relinking')) return 'recovering';
   return 'ok';
 }

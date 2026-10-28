@@ -23,7 +23,7 @@ const T0 = 1_000_000;
 
 /** A healthy, receiving link at T0: packets seen, phase ok. */
 function liveHealth(): LinkHealth {
-  return { ...initialHealth(T0), packets: 500, lastAdvanceAt: T0, hasReceived: true };
+  return { ...initialHealth(T0), packets: 500, lastAdvanceAt: T0, hasReceived: true, everConnected: true };
 }
 
 describe('sumInboundAudioPackets', () => {
@@ -159,7 +159,7 @@ describe('receiveRelink', () => {
 
   it.each<HealthPhase>(['ok', 'restarting', 'relinking', 'failed'])('shows a receiver in %s as recovering', (phase) => {
     const { next } = receiveRelink({ ...liveHealth(), phase }, true, 'connected', T0);
-    expect(deriveHealthUi(next.phase)).toBe('recovering');
+    expect(deriveHealthUi(next)).toBe('recovering');
   });
 
   it.each<RTCPeerConnectionState>(['new', 'connecting'])(
@@ -457,10 +457,34 @@ describe('reconcileMesh', () => {
 });
 
 describe('deriveHealthUi', () => {
-  it('maps phases to the tile pill signal', () => {
-    expect(deriveHealthUi('ok')).toBe('ok');
-    expect(deriveHealthUi('restarting')).toBe('recovering');
-    expect(deriveHealthUi('relinking')).toBe('recovering');
-    expect(deriveHealthUi('failed')).toBe('failed');
+  it('maps phases to the tile pill signal for a pair that has connected', () => {
+    expect(deriveHealthUi({ phase: 'ok', everConnected: true })).toBe('ok');
+    expect(deriveHealthUi({ phase: 'restarting', everConnected: true })).toBe('recovering');
+    expect(deriveHealthUi({ phase: 'relinking', everConnected: true })).toBe('recovering');
+    expect(deriveHealthUi({ phase: 'failed', everConnected: true })).toBe('failed');
+  });
+
+  it('keeps a pair that never connected out of recovery, and gives it up as unreachable', () => {
+    expect(deriveHealthUi({ phase: 'relinking', everConnected: false })).toBe('ok');
+    expect(deriveHealthUi({ phase: 'failed', everConnected: false })).toBe('unreachable');
+  });
+});
+
+describe('evaluateHealth: a pair that never connects', () => {
+  it('reaching connected once is remembered across relinks', () => {
+    const { next } = evaluateHealth(initialHealth(T0), 'connected', 0, T0 + HEALTH_TICK_MS);
+    expect(next.everConnected).toBe(true);
+    expect(rebuiltHealth(next, T0 + 10_000).everConnected).toBe(true);
+  });
+
+  it('ends unreachable once every relink has timed out without a connection', () => {
+    let h = initialHealth(T0);
+    let t = T0;
+    for (let i = 0; i < 100 && h.phase !== 'failed'; i++) {
+      t += HEALTH_TICK_MS;
+      h = evaluateHealth(h, 'connecting', 0, t).next;
+    }
+    expect(h.phase).toBe('failed');
+    expect(deriveHealthUi(h)).toBe('unreachable');
   });
 });

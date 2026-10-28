@@ -13,7 +13,6 @@ import {
   receiveRelink,
   reconcileMesh,
   sumInboundAudioPackets,
-  type HealthPhase,
   type HealthUi,
   type LinkHealth,
 } from '../webrtc/connectionHealthPolicy';
@@ -328,8 +327,8 @@ export function usePeerMesh(
   /** Push a health transition into the remote snapshot (only on change; the
    * monitor ticks every 2s and must not re-render tiles per tick). */
   const publishHealth = useCallback(
-    (peerId: PeerId, peer: RemotePeer, phase: HealthPhase) => {
-      const ui = deriveHealthUi(phase);
+    (peerId: PeerId, peer: RemotePeer, health: LinkHealth) => {
+      const ui = deriveHealthUi(health);
       if (peer.lastUi === ui) return;
       peer.lastUi = ui;
       patchRemote(peerId, { health: ui });
@@ -416,7 +415,7 @@ export function usePeerMesh(
           if (action === 'ignore') break;
           if (peer) {
             peer.health = next;
-            publishHealth(msg.from, peer, next.phase);
+            publishHealth(msg.from, peer, next);
           }
           rebuildPair(msg.from, false);
           break;
@@ -480,7 +479,7 @@ export function usePeerMesh(
           const h = peer.health ?? initialHealth(now);
           const { next, action } = evaluateHealth(h, link.pc.connectionState, packetsNow, now);
           peer.health = next;
-          publishHealth(peerId, peer, next.phase);
+          publishHealth(peerId, peer, next);
           if (action !== 'none') console.info(`[mesh] ${peerId} ${action}`);
           if (action === 'restart-ice') link.restartIce();
           else if (action === 'relink') rebuildPair(peerId, true);

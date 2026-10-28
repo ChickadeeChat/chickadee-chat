@@ -21,6 +21,7 @@ import {
 import { deleteSpace } from './lib/spaces';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
+import type { HealthUi } from './webrtc/connectionHealthPolicy';
 import { useStageHolder, useStageView } from './hooks/useStage';
 import { useChat } from './hooks/useChat';
 import { Toasts } from './components/Toasts';
@@ -146,9 +147,9 @@ export function App(): React.JSX.Element {
       });
     });
   }, []);
-  const onLinkHealthChange = useCallback((_peerId: string, health: 'ok' | 'recovering' | 'failed') => {
+  const onLinkHealthChange = useCallback((_peerId: string, health: HealthUi) => {
     if (health === 'recovering') playCue('connection-warn');
-    else if (health === 'failed') playCue('connection-lost');
+    else if (health === 'failed' || health === 'unreachable') playCue('connection-lost');
     else playCue('connection-restored');
   }, []);
   const modal = useOpenModal();
