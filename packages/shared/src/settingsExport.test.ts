@@ -258,9 +258,14 @@ function sensitive() {
   s.customStatusEmoji = 'MOUNTAIN';
   s.removedSpaceIdentityTokens = { old: 'removed-token-1' };
   s.spaces = [
-    { ...space('a', 'tok-a'), spaceKey: 'key-a-secret', joinSecret: 'join-a-secret', customSignalingUrl: 'wss://my.example', fallbackSignalingUrls: ['wss://fb1.example', 'wss://fb2.example'] },
+    { ...space('a', 'tok-a'), id: 'friends-x7k2a', spaceKey: 'key-a-secret', joinSecret: 'join-a-secret', customSignalingUrl: 'wss://my.example', fallbackSignalingUrls: ['wss://fb1.example', 'wss://fb2.example'] },
     space('b', 'tok-b'),
   ];
+  s.activeSpaceId = 'friends-x7k2a';
+  s.sharedFolderSpaces = { 'friends-x7k2a': 'everyone' };
+  s.sharedFolderPath = 'D:/Shared/Holiday photos';
+  s.whisperThreadPrefs = { 'gina-user-id': { name: 'Gina and me' } };
+  s.soundboardCollapsedGroups = ['Secret Group'];
   s.peerVolumes = { 'bob-user-id': 0.5, 'carol-user-id': 1 };
   s.peerScreenVolumes = { 'bob-user-id': 0.5 };
   s.soundboardMutedUsers = ['dave-user-id'];
@@ -273,12 +278,13 @@ function sensitive() {
 }
 
 describe('diagnosticSettings', () => {
-  it('carries none of the identity, secrets or other users', () => {
+  it('carries none of the identity, secrets, paths or other users', () => {
     const json = JSON.stringify(diagnosticSettings(sensitive()));
     for (const leak of [
       'Alice', 'AVATARBYTES', 'Out hiking', 'MOUNTAIN', 'Space a', 'key-a-secret', 'join-a-secret', 'tok-a', 'tok-b',
       'my.example', 'fb1.example', 'bob-user-id', 'carol-user-id', 'dave-user-id', 'erin-user-id', 'Erin', 'frank-user-id',
-      'EMOJIBYTES', 'Secret Group', 'user-1', 'removed-token-1',
+      'EMOJIBYTES', 'Secret Group', 'user-1', 'removed-token-1', 'friends-x7k2a', 'mic-9', 'D:/drops', 'Holiday photos',
+      'gina-user-id', 'Gina and me',
     ]) {
       expect(json, leak).not.toContain(leak);
     }
@@ -296,7 +302,7 @@ describe('diagnosticSettings', () => {
     expect(out.soundboardGroupHotkeys).toBe(1);
   });
 
-  it('keeps ordinary settings and adds hardwareAcceleration back', () => {
+  it('keeps ordinary settings, and hardwareAcceleration though a backup skips it', () => {
     const out = diagnosticSettings(sensitive());
     expect(out.hardwareAcceleration).toBe(false);
     expect(out.theme).toBe(defaultSettings().theme);

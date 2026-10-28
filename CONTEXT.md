@@ -316,8 +316,8 @@ One persisted user preference. The schema is `PersistedSettings` in
 `packages/shared/src/settings.ts` and is the single source of truth for what
 exists and what its default is.
 
-Two total maps hang off that schema, each typed `Record<keyof PersistedSettings, …>`
-so a new key cannot skip either:
+Three total maps hang off that schema, each typed over every `PersistedSettings` key
+so a new key cannot skip any:
 
 - **Reset policy** (`SETTING_RESET_POLICY`, beside the schema): whether "Reset to
   defaults" touches the key. `preserve` is for what a reset must not destroy:
@@ -325,8 +325,12 @@ so a new key cannot skip either:
 - **Export policy** (`SETTING_EXPORT_POLICY`, beside the schema): whether a settings
   backup carries the key. `skip` is identity and anything bound to this machine,
   such as device ids, window geometry and the download folder.
+- **Report policy** (`SETTING_REPORT_POLICY`, beside the schema): what a Problem
+  report's settings snapshot carries of the key. `count` is for anything naming
+  other users or holding authored content, which a report holds only as how many;
+  `omit` is identity, paths, and machine or session state.
 
-**Search coverage** follows from the Settings rows instead of being a third map:
+**Search coverage** follows from the Settings rows instead of being a fourth map:
 a key is findable when a Settings row (or a section standing for a composite
 control) changes it, and a key nothing in Settings changes is listed as
 deliberately unsearchable.

@@ -1115,33 +1115,208 @@ export function exportableSettings(s: PersistedSettings): Partial<PersistedSetti
   return out;
 }
 
-/** Exported values that name other users or carry user content: a report holds only how many. */
-const COUNTED_IN_DIAGNOSTICS = [
-  'peerVolumes',
-  'peerScreenVolumes',
-  'soundboardMutedUsers',
-  'autoAcceptUsers',
-  'trustedFolderViewers',
-  'customEmojis',
-  'soundboardGroupHotkeys',
-  'soundboardGroupMidiNotes',
-] as const satisfies readonly (keyof PersistedSettings)[];
+/**
+ * What a problem report's settings snapshot carries of a key. A FOURTH total
+ * map, because a report answers a different question than a backup:
+ * `hardwareAcceleration` stays out of an export, yet it explains a GPU crash.
+ * `count` is for anything naming other users or holding authored content (the
+ * report holds only how many); `omit` is identity, paths, and machine or
+ * session state; a function reports a summary of the value.
+ */
+export type SettingReportPolicy = 'include' | 'count' | 'omit';
 
-/** Identity and content a report must not carry (`spaces` becomes a summary). */
-const DROPPED_IN_DIAGNOSTICS = ['displayName', 'avatarDataUrl', 'customStatusText', 'customStatusEmoji'] as const;
+const summarizeSpaces = (spaces: SpaceInfo[]) => ({
+  count: spaces.length,
+  customServer: spaces.filter((sp) => sp.customSignalingUrl).length,
+  withFallbacks: spaces.filter((sp) => sp.fallbackSignalingUrls?.some(Boolean)).length,
+});
 
-/** The settings a problem report may carry: the export minus identity, with people and content reduced to counts. */
+export const SETTING_REPORT_POLICY: {
+  [K in keyof PersistedSettings]: SettingReportPolicy | ((value: PersistedSettings[K]) => unknown);
+} = {
+  userId: 'omit',
+  activeSpaceId: 'omit',
+  removedSpaceIdentityTokens: 'omit',
+  inputDeviceId: 'omit',
+  outputDeviceId: 'omit',
+  cameraDeviceId: 'omit',
+  windowBounds: 'omit',
+  windowMaximized: 'omit',
+  windowLayouts: 'omit',
+  downloadDirectory: 'omit',
+  chatVisible: 'omit',
+  compactMode: 'omit',
+  soundboardPanelVisible: 'omit',
+  roomsSectionCollapsed: 'omit',
+  customStatusExpiresAt: 'omit',
+  soundboardHiddenSections: 'omit',
+  status: 'omit',
+  displayName: 'omit',
+  spaces: summarizeSpaces,
+  noiseSuppression: 'include',
+  echoCancellation: 'include',
+  autoGainControl: 'include',
+  normalizeVoices: 'include',
+  peerVolumes: 'count',
+  peerScreenVolumes: 'count',
+  soundboardMutedUsers: 'count',
+  inputMode: 'include',
+  vadThreshold: 'include',
+  vadReleaseMs: 'include',
+  pushToTalkKey: 'include',
+  pttMode: 'include',
+  pttReleaseMs: 'include',
+  sfxEnabled: 'include',
+  sfxVolume: 'include',
+  sfxJoinLeaveEnabled: 'include',
+  sfxLeaveEnabled: 'include',
+  sfxSpaceJoinEnabled: 'include',
+  sfxSpaceLeaveEnabled: 'include',
+  sfxMuteEnabled: 'include',
+  sfxMuteOtherEnabled: 'include',
+  sfxTransmitEnabled: 'include',
+  sfxChatEnabled: 'include',
+  sfxMentionEnabled: 'include',
+  sfxDeafenEnabled: 'include',
+  sfxModerationEnabled: 'include',
+  sfxSpotlightEnabled: 'include',
+  sfxScreenShareEnabled: 'include',
+  sfxTransferEnabled: 'include',
+  sfxSharedFolderEnabled: 'include',
+  sfxConnectionEnabled: 'include',
+  taskbarBadge: 'include',
+  presenceTtsEnabled: 'include',
+  presencePulseEnabled: 'include',
+  presenceNotifyEnabled: 'include',
+  notifyMentions: 'include',
+  notifyWhispers: 'include',
+  notifyTransfers: 'include',
+  customStatusEmoji: 'omit',
+  customStatusText: 'omit',
+  autoAwayMinutes: 'include',
+  micVolume: 'include',
+  outputVolume: 'include',
+  muteKey: 'include',
+  muteMode: 'include',
+  startMuted: 'include',
+  startDeafened: 'include',
+  cameraResolution: 'include',
+  cameraFramerate: 'include',
+  mirrorCamera: 'include',
+  screenResolution: 'include',
+  screenFramerate: 'include',
+  screenShareAudio: 'include',
+  videoQuality: 'include',
+  audioQuality: 'include',
+  uploadBudgetMbps: 'include',
+  uiScale: 'include',
+  launchOnStartup: 'include',
+  startMinimized: 'include',
+  closeBehavior: 'include',
+  alwaysOnTop: 'include',
+  hardwareAcceleration: 'include',
+  rememberWindowBounds: 'include',
+  theme: 'include',
+  motionPreference: 'include',
+  timeFormat: 'include',
+  chatEnabled: 'include',
+  chatFontSize: 'include',
+  chatPanelWidth: 'include',
+  chatShowAvatars: 'include',
+  chatImageDownload: 'include',
+  chatHistoryPersist: 'include',
+  whisperHistoryPersist: 'include',
+  whispersEnabled: 'include',
+  whisperPreviews: 'include',
+  spaceChatInCall: 'include',
+  whisperThreadPrefs: 'omit',
+  chatSpellCheck: 'include',
+  sidebarWidthScale: 'include',
+  sidebarMini: 'include',
+  chatTtsEnabled: 'include',
+  chatTtsSpeakName: 'include',
+  chatTtsSpeakOwnMessages: 'include',
+  chatTtsSpeakWhenFocused: 'include',
+  voicePreference: 'include',
+  avatarDataUrl: 'omit',
+  accentColor: 'include',
+  uiAccentColor: 'include',
+  useSpaceUiAccentColor: 'include',
+  defaultVideoAction: 'include',
+  deafenKey: 'include',
+  deafenMode: 'include',
+  cameraKey: 'include',
+  screenShareKey: 'include',
+  watchStageKey: 'include',
+  chatPanelKey: 'include',
+  soundboardPanelKey: 'include',
+  soundboardStopKey: 'include',
+  soundboardMuteKey: 'include',
+  ttsToggleKey: 'include',
+  ttsStopKey: 'include',
+  leaveRoomKey: 'include',
+  compactModeKey: 'include',
+  dndKey: 'include',
+  midiEnabled: 'include',
+  keybindMidiNotes: 'include',
+  hideSpaceBanner: 'include',
+  alwaysShowSharedFolderButton: 'include',
+  customEmojis: 'count',
+  quickReactions: 'include',
+  sharedEmojis: 'include',
+  reactionsEnabled: 'include',
+  reactionsButtonEnabled: 'include',
+  autoAcceptEnabled: 'include',
+  autoAcceptUsers: 'count',
+  incomingFiles: 'include',
+  uploadLimitMbps: 'include',
+  downloadLimitMbps: 'include',
+  transferLimitScope: 'include',
+  askWhereToSave: 'include',
+  sharedFolderEnabled: 'omit',
+  sharedFolderPath: 'omit',
+  sharedFolderIncludeHidden: 'include',
+  sharedFolderSpaces: 'omit',
+  trustedFolderViewers: 'count',
+  notifySharedFolder: 'include',
+  soundboardEnabled: 'include',
+  soundboardVolume: 'include',
+  soundboardMuted: 'include',
+  soundboardButtonEnabled: 'include',
+  soundboardPanelWidth: 'include',
+  panelLayout: 'include',
+  sidebarSide: 'include',
+  controlBarSide: 'include',
+  showOwnTile: 'include',
+  showNonVideoTiles: 'include',
+  soundboardPresetsEnabled: 'include',
+  soundboardCustomEnabled: 'include',
+  soundboardShowPeerSounds: 'include',
+  soundboardShowPeerColors: 'include',
+  soundboardShowPeerIcons: 'include',
+  soundboardShowPeerLabels: 'include',
+  soundboardIconsEnabled: 'include',
+  soundboardLabelsEnabled: 'include',
+  soundboardKeybindDisplay: 'include',
+  soundboardColorSource: 'include',
+  soundboardHotkeys: 'include',
+  soundboardMidiNotes: 'include',
+  soundboardGroupHotkeys: 'count',
+  soundboardGroupMidiNotes: 'count',
+  soundboardPositionColors: 'include',
+  soundboardHotkeysGlobal: 'include',
+  soundboardCollapsedGroups: 'omit',
+};
+
+/** The settings a problem report may carry, each key as `SETTING_REPORT_POLICY` says. */
 export function diagnosticSettings(s: PersistedSettings): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...exportableSettings(s), hardwareAcceleration: s.hardwareAcceleration };
-  out.spaces = {
-    count: s.spaces.length,
-    customServer: s.spaces.filter((sp) => sp.customSignalingUrl).length,
-    withFallbacks: s.spaces.filter((sp) => sp.fallbackSignalingUrls?.some(Boolean)).length,
-  };
-  for (const key of DROPPED_IN_DIAGNOSTICS) delete out[key];
-  for (const key of COUNTED_IN_DIAGNOSTICS) {
-    const value = s[key] as unknown[] | Record<string, unknown>;
-    out[key] = Array.isArray(value) ? value.length : Object.keys(value).length;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(s) as (keyof PersistedSettings)[]) {
+    const policy: unknown = SETTING_REPORT_POLICY[key];
+    const value: unknown = s[key];
+    if (policy === 'include') out[key] = value;
+    else if (policy === 'count') out[key] = Array.isArray(value) ? value.length : Object.keys(value as object).length;
+    else if (typeof policy === 'function') out[key] = policy(value);
   }
   return out;
 }
