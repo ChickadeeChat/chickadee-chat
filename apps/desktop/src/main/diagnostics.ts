@@ -121,21 +121,20 @@ async function seenMarker(): Promise<number> {
 
 async function reportStatus(): Promise<ReportStatus> {
   const newest = newestDump();
-  return {
-    crashAt: newest ? new Date(newest.mtimeMs).toISOString() : null,
-    unseen: newest !== undefined && newest.mtimeMs > (await seenMarker()),
-  };
+  return { crashAt: newest ? new Date(newest.mtimeMs).toISOString() : null };
 }
 
-async function markCrashSeen(): Promise<void> {
+/** Whether the newest dump is one no toast has announced; it is marked announced in the same step, so none slips between. */
+async function takeCrash(): Promise<boolean> {
   const newest = newestDump();
-  if (!newest) return;
+  if (!newest || newest.mtimeMs <= (await seenMarker())) return false;
   try {
     await mkdir(logsDir(), { recursive: true });
     await writeFile(join(logsDir(), 'crash-seen'), String(newest.mtimeMs));
   } catch (err) {
     console.error('[report] crash marker', err);
   }
+  return true;
 }
 
 async function readIfPresent(path: string): Promise<string> {
@@ -237,7 +236,7 @@ async function sendReport(draft: ReportDraft): Promise<{ id: string } | { error:
 
 export function configureReports(): void {
   handleInvoke('chickadee:report-status', () => reportStatus());
-  handleInvoke('chickadee:report-crash-seen', () => markCrashSeen());
+  handleInvoke('chickadee:report-take-crash', () => takeCrash());
   handleInvoke('chickadee:report-preview', (_e, draft: ReportDraft) => previewReport(parseDraft(draft)));
   handleInvoke('chickadee:report-send', (_e, draft: ReportDraft) => sendReport(parseDraft(draft)));
 }

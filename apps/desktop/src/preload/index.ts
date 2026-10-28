@@ -83,7 +83,7 @@ const api = {
   /** Problem reports: main builds, scrubs and uploads the bundle; nothing leaves without `send`. */
   report: {
     status: invoker('chickadee:report-status'),
-    crashSeen: invoker('chickadee:report-crash-seen'),
+    takeCrash: invoker('chickadee:report-take-crash'),
     preview: invoker('chickadee:report-preview'),
     send: invoker('chickadee:report-send'),
   },

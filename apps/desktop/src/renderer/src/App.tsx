@@ -135,13 +135,13 @@ export function App(): React.JSX.Element {
   // Custom cue sounds play whether or not Settings ever opens.
   useEffect(loadCustomSfx, []);
   useEffect(() => {
-    void window.chickadee.report.status().then(({ unseen }) => {
-      if (!unseen) return;
-      showToast('Chickadee closed unexpectedly', {
+    void window.chickadee.report.takeCrash().then((crashed) => {
+      if (!crashed) return;
+      // Not "closed": a GPU or renderer crash leaves a dump too, and the app survives a GPU one.
+      showToast('Chickadee recorded a crash', {
         ms: 15_000,
         action: { label: 'Report', icon: Bug, run: () => openModal({ kind: 'report' }) },
       });
-      void window.chickadee.report.crashSeen();
     });
   }, []);
   const onLinkHealthChange = useCallback((_peerId: string, health: 'ok' | 'recovering' | 'failed') => {

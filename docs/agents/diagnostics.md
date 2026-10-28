@@ -13,7 +13,8 @@ The local log, crash dumps, problem reports and the report Worker, plus the sign
 ## Crash dumps
 
 - **`crashReporter.start({ uploadToServer: false })`**: Crashpad writes minidumps under `app.getPath('crashDumps')` and nothing uploads them. Each launch prunes them to the newest 3 (`DUMPS_KEPT`).
-- **The crash toast fires once per new dump**: `<userData>/logs/crash-seen` holds the mtime of the dump last announced; a newer dump shows "Chickadee closed unexpectedly · Report" on launch. Ignoring it keeps the dump for a later manual report.
+- **The crash toast fires once per new dump**: `<userData>/logs/crash-seen` holds the mtime of the dump last announced, and `report-take-crash` reads the newest dump, compares and marks it in one call, so no dump is marked announced without its toast. A newer dump shows "Chickadee recorded a crash · Report" on launch. Ignoring it keeps the dump for a later manual report.
+- **Child processes leave dumps too** (measured on Electron 45 with hidden windows): a renderer crash wrote a 0.4 MiB `renderer` dump, a GPU crash a 1.3 MiB `gpu-process` one while the app kept running, since Chromium restarts the GPU process. That is why the toast says "recorded a crash", not "closed unexpectedly", and why a report's dump may be a child's.
 - **A report carries the newest dump gzipped, as `crash.dmp.gz`** (`compressDump`, async on the thread pool): a minidump is mostly empty memory: the two main-process dumps measured were 33.18 MiB raw, far over the dump cap, and 0.18 MiB gzipped (116 ms). A dump still over the cap once gzipped is left out. `gzip -d` (Git Bash) restores it.
 - **Symbolicating**: Electron's symbols are on its symbol server (`https://symbols.electronjs.org`); `packages/process-loopback` ships no PDB, so frames inside it show as offsets only.
 

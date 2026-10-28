@@ -118,7 +118,8 @@ export interface InvokeChannels {
   'chickadee:relaunch': () => Promise<void>;
 
   'chickadee:report-status': () => Promise<ReportStatus>;
-  'chickadee:report-crash-seen': () => Promise<void>;
+  /** True once per new crash dump: the call marks it announced. */
+  'chickadee:report-take-crash': () => Promise<boolean>;
   /** Writes the scrubbed bundle to a temp folder and opens it in Explorer; null when it could not. */
   'chickadee:report-preview': (draft: ReportDraft) => Promise<string | null>;
   'chickadee:report-send': (draft: ReportDraft) => Promise<{ id: string } | { error: ReportSendError }>;

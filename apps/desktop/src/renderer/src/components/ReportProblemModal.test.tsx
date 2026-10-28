@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReportSendError, ReportStatus } from '@chickadee/shared';
 import { ReportProblemModal } from './ReportProblemModal';
 
-const report = { status: vi.fn(), crashSeen: vi.fn(), preview: vi.fn(), send: vi.fn() };
+const report = { status: vi.fn(), takeCrash: vi.fn(), preview: vi.fn(), send: vi.fn() };
 const writeClipboard = vi.fn().mockResolvedValue(undefined);
 
-function mount(status: ReportStatus = { crashAt: null, unseen: false }) {
+function mount(status: ReportStatus = { crashAt: null }) {
   report.status.mockResolvedValue(status);
   render(<ReportProblemModal onClose={vi.fn()} />);
 }
@@ -37,7 +37,7 @@ describe('ReportProblemModal', () => {
     await waitFor(() => expect(report.status).toHaveBeenCalled());
     expect(screen.queryByText('Include crash report')).toBeNull();
     cleanup();
-    mount({ crashAt: '2026-10-27T12:00:00.000Z', unseen: true });
+    mount({ crashAt: '2026-10-27T12:00:00.000Z' });
     expect(await screen.findByText('Include crash report')).toBeTruthy();
   });
 
