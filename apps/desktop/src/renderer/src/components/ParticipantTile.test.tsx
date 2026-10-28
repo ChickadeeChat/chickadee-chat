@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Peer } from '@chickadee/shared';
 import { formatStatusLine } from '../lib/customStatus';
 import { resetPresence, writePresence } from '../lib/presence';
+import * as natCheck from '../lib/natCheck';
 import { readSetting, writeSettings } from '../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { keepWatchable, readVideoSubscriptions } from '../lib/videoSubscriptions';
@@ -52,6 +53,19 @@ describe('the connection note', () => {
     const note = container.querySelector('.tile__conn');
     expect(note?.classList.contains('tile__conn--lost')).toBe(true);
     expect(note?.getAttribute('title')).toMatch(/^Can't connect to Sam directly\. .*another network/);
+  });
+
+  it('blames our own network in the unreachable tooltip when the check says strict or blocked', () => {
+    const spy = vi.spyOn(natCheck, 'useNatVerdict');
+    for (const verdict of ['strict', 'blocked'] as const) {
+      spy.mockReturnValue(verdict);
+      const { container } = render(<ParticipantTile {...REMOTE} health="unreachable" />);
+      expect(container.querySelector('.tile__conn')?.getAttribute('title')).toMatch(/^Your network blocks direct connections/);
+      cleanup();
+    }
+    spy.mockReturnValue('open');
+    const { container } = render(<ParticipantTile {...REMOTE} health="unreachable" />);
+    expect(container.querySelector('.tile__conn')?.getAttribute('title')).toMatch(/^Can't connect to Sam directly/);
   });
 
   it.each([

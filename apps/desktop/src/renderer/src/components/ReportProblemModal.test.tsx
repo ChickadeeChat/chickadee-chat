@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReportSendError, ReportStatus } from '@chickadee/shared';
 import { ReportProblemModal } from './ReportProblemModal';
 
+const natCheck = vi.hoisted(() => ({ checkNetwork: vi.fn().mockResolvedValue('open') }));
+vi.mock('../lib/natCheck', () => natCheck);
+
 const report = { status: vi.fn(), takeCrash: vi.fn(), preview: vi.fn(), send: vi.fn() };
 const writeClipboard = vi.fn().mockResolvedValue(undefined);
 
@@ -23,6 +26,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ReportProblemModal', () => {
+  it('checks the network once when it opens', () => {
+    mount();
+    expect(natCheck.checkNetwork).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps Send disabled until there is a description', () => {
     mount();
     expect(sendButton().disabled).toBe(true);

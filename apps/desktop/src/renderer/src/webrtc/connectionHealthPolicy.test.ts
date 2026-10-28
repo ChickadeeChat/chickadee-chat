@@ -14,6 +14,7 @@ import {
   rebuiltHealth,
   receiveRelink,
   reconcileMesh,
+  selectedPairTypes,
   sumInboundAudioPackets,
   type HealthPhase,
   type LinkHealth,
@@ -42,6 +43,35 @@ describe('sumInboundAudioPackets', () => {
   it('returns 0 for an empty or irrelevant report', () => {
     expect(sumInboundAudioPackets([])).toBe(0);
     expect(sumInboundAudioPackets([{ type: 'transport' }])).toBe(0);
+  });
+});
+
+describe('selectedPairTypes', () => {
+  const candidates = [
+    ['l', { type: 'local-candidate', candidateType: 'srflx' }],
+    ['r', { type: 'remote-candidate', candidateType: 'prflx' }],
+  ] as const;
+
+  it('reads the pair the transport selected', () => {
+    const report = new Map<string, unknown>([
+      ...candidates,
+      ['p', { type: 'candidate-pair', localCandidateId: 'l', remoteCandidateId: 'r' }],
+      ['t', { type: 'transport', selectedCandidatePairId: 'p' }],
+    ]);
+    expect(selectedPairTypes(report)).toBe('srflx/prflx');
+  });
+
+  it('falls back to a nominated succeeded pair', () => {
+    const report = new Map<string, unknown>([
+      ...candidates,
+      ['x', { type: 'candidate-pair', nominated: false, state: 'succeeded', localCandidateId: 'r', remoteCandidateId: 'r' }],
+      ['p', { type: 'candidate-pair', nominated: true, state: 'succeeded', localCandidateId: 'l', remoteCandidateId: 'r' }],
+    ]);
+    expect(selectedPairTypes(report)).toBe('srflx/prflx');
+  });
+
+  it('is null with no selected pair', () => {
+    expect(selectedPairTypes(new Map<string, unknown>(candidates))).toBeNull();
   });
 });
 

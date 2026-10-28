@@ -13,6 +13,7 @@ import {
   initialHealth,
   receiveRelink,
   reconcileMesh,
+  selectedPairTypes,
   sumInboundAudioPackets,
   type HealthUi,
   type LinkHealth,
@@ -346,6 +347,8 @@ export function usePeerMesh(
       const ui = deriveHealthUi(health);
       if (peer.lastUi === ui) return;
       peer.lastUi = ui;
+      if (ui === 'unreachable') console.info(`[mesh] ${peerId} unreachable`);
+      else if (ui === 'failed') console.info(`[mesh] ${peerId} lost`);
       patchRemote(peerId, { health: ui });
       onHealthChangeRef.current?.(peerId, ui);
     },
@@ -531,24 +534,28 @@ export function usePeerMesh(
         const sampled = await Promise.all(
           linksOf(remotePeersRef.current).map(async ([peerId, link]) => {
             try {
-              const entries = [...(await link.pc.getStats()).values()];
-              return [peerId, link, sumInboundAudioPackets(entries), softwareH264(entries)] as const;
+              const report = await link.pc.getStats();
+              const entries = [...report.values()];
+              // Only a link not yet connected pays for the pair lookup.
+              const pair = remotePeersRef.current.get(peerId)?.health?.everConnected ? null : selectedPairTypes(report);
+              return [peerId, link, sumInboundAudioPackets(entries), softwareH264(entries), pair] as const;
             } catch {
               // Stats unavailable (pc closing): report the old count = "frozen".
-              return [peerId, link, remotePeersRef.current.get(peerId)?.health?.packets ?? 0, false] as const;
+              return [peerId, link, remotePeersRef.current.get(peerId)?.health?.packets ?? 0, false, null] as const;
             }
           }),
         );
         if (cancelled) return;
         if (sampled.some(([, , , software]) => software)) setHardwareH264(false);
         const now = Date.now();
-        for (const [peerId, link, packetsNow] of sampled) {
+        for (const [peerId, link, packetsNow, , pair] of sampled) {
           const peer = remotePeersRef.current.get(peerId);
           // The link may have been torn down while getStats was in flight.
           if (!peer || peer.link !== link) continue;
           const h = peer.health ?? initialHealth(now);
           const { next, action } = evaluateHealth(h, link.pc.connectionState, packetsNow, now);
           peer.health = next;
+          if (!h.everConnected && next.everConnected) console.info(`[mesh] ${peerId} connected ${pair ?? 'unknown'}`);
           publishHealth(peerId, peer, next);
           if (action !== 'none') console.info(`[mesh] ${peerId} ${action}`);
           if (action === 'restart-ice') link.restartIce();

@@ -129,6 +129,24 @@ export function sumInboundAudioPackets(entries: StatsEntry[]): number {
 }
 
 /**
+ * The selected candidate pair's types as `<local>/<remote>` (`host/host`,
+ * `srflx/prflx`), or null before one is selected. Types only: the stats entries
+ * also hold addresses, which a log must never carry.
+ */
+export function selectedPairTypes(report: { get(id: string): unknown; values(): Iterable<unknown> }): string | null {
+  type Entry = { type?: string; id?: string; selectedCandidatePairId?: string; nominated?: boolean; state?: string; localCandidateId?: string; remoteCandidateId?: string; candidateType?: string };
+  const entries = [...report.values()] as Entry[];
+  const transport = entries.find((e) => e.type === 'transport' && e.selectedCandidatePairId);
+  const pair = transport
+    ? (report.get(transport.selectedCandidatePairId!) as Entry | undefined)
+    : entries.find((e) => e.type === 'candidate-pair' && e.nominated && e.state === 'succeeded');
+  if (!pair) return null;
+  const local = (report.get(pair.localCandidateId ?? '') as Entry | undefined)?.candidateType;
+  const remote = (report.get(pair.remoteCandidateId ?? '') as Entry | undefined)?.candidateType;
+  return local && remote ? `${local}/${remote}` : null;
+}
+
+/**
  * Run once per link per tick. Returns the next state plus the action to
  * dispatch: 'restart-ice' (in-place, cheapest), 'relink' (rebuild the one link,
  * fresh pc both sides), or 'give-up'.

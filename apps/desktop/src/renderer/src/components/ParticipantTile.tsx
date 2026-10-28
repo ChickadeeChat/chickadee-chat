@@ -5,6 +5,7 @@ import type { HealthUi } from '../webrtc/connectionHealthPolicy';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
+import { useNatVerdict } from '../lib/natCheck';
 import { toggleMute } from '../lib/peerVolumes';
 import { spotlightCamera } from '../lib/stageSlot';
 import { withAlpha } from '../lib/userColors';
@@ -136,6 +137,7 @@ function ParticipantTileImpl({
   statusText = '',
   presenceStatus,
 }: ParticipantTileProps): React.JSX.Element {
+  const natVerdict = useNatVerdict();
   const statusLine = formatStatusLine(statusEmoji, statusText);
   const presenceFlash = useChangeFlash(presenceStatus ?? '');
   const statusFlash = useChangeFlash(statusLine);
@@ -191,7 +193,9 @@ function ParticipantTileImpl({
       ? `${displayName} needs the current invite code, so you aren't connected`
       : `You need the full invite code to connect to ${displayName}`
     : health === 'unreachable'
-      ? `Can't connect to ${displayName} directly. A network on either side may block direct connections (some mobile hotspots and internet providers do). Trying another network usually helps.`
+      ? natVerdict === 'strict' || natVerdict === 'blocked'
+        ? "Your network blocks direct connections, so some people can't reach you. Another network usually helps."
+        : `Can't connect to ${displayName} directly. A network on either side may block direct connections (some mobile hotspots and internet providers do). Trying another network usually helps.`
       : connNote;
 
   const pvMuted = (peerVolume ?? 1) <= 0;

@@ -47,6 +47,7 @@ They differ in whether the server has to be up, so keep both, and keep the copy 
 ## ICE
 
 - **STUN-only by default, TURN opt-in.** `STUN_SERVERS` lists three independent providers (Google, Cloudflare, Nextcloud on :443) so one outage cannot sink candidate gathering; TURN comes only from `CHICKADEE_TURN_*` env. There is no public TURN default: free public relays are unreliable and each doomed allocation costs every negotiation. Symmetric NAT on both sides needs a self-hosted TURN.
+- **Measured 2026-10-28 (Electron 45, hidden window)**: one `RTCPeerConnection` gathering against all three `STUN_SERVERS` produced exactly ONE udp `srflx` candidate (Chromium merges identical address:port) at 18 ms, with `event.url` null; end-of-candidates never fired within 10 s, so `lib/natCheck.ts` cuts gathering off at 3 s. Host candidates carried real LAN IPv4 and global IPv6 addresses, not mDNS. The `strict` verdict (one local port mapped to several `srflx` ports) is inferred from how a symmetric NAT behaves, not measured.
 
 ## Hardening and access
 

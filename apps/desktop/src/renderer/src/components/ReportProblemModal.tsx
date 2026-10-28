@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
-import { REPORT_LIMITS, type ReportSendError, type ReportStatus } from '@chickadee/shared';
+import { DEFAULT_ICE_SERVERS, REPORT_LIMITS, type ReportSendError, type ReportStatus } from '@chickadee/shared';
 import { copyText } from '../lib/clipboard';
+import { checkNetwork } from '../lib/natCheck';
 import { Modal } from './Modal';
 import { SettingsRow } from './settings/SettingsRow';
 import { Toggle } from './settings/Toggle';
@@ -27,6 +28,8 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }): React.
 
   useEffect(() => {
     void window.chickadee.report.status().then(setStatus);
+    // Puts the `[net]` line in the log this report carries.
+    void checkNetwork(window.chickadee.iceServers ?? DEFAULT_ICE_SERVERS);
   }, []);
 
   const sending = phase === 'sending';

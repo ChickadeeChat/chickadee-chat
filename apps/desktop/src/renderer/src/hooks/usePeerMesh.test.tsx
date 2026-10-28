@@ -891,6 +891,40 @@ describe('health monitor wiring', () => {
     expect(sent.some((m) => m.type === 'relink')).toBe(true);
   });
 
+  it('logs the candidate types once when a link first connects', async () => {
+    vi.useFakeTimers();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const pc = FakePeerConnection.instances[0]!;
+    pc.extraStats = [
+      { id: 'l', type: 'local-candidate', candidateType: 'host' },
+      { id: 'r', type: 'remote-candidate', candidateType: 'host' },
+      { id: 'p', type: 'candidate-pair', localCandidateId: 'l', remoteCandidateId: 'r' },
+      { id: 't', type: 'transport', selectedCandidatePairId: 'p' },
+    ];
+    pc.setConnectionState('connected');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HEALTH_TICK_MS * 3);
+    });
+    expect(info.mock.calls.filter(([line]) => line === '[mesh] a connected host/host')).toHaveLength(1);
+  });
+
+  it('logs a pair that never connects as unreachable', async () => {
+    vi.useFakeTimers();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MESH_CONNECT_TIMEOUT_MS + HEALTH_TICK_MS + RELINK_VERIFY_MS * MAX_RELINK_ATTEMPTS);
+    });
+    expect(info.mock.calls.filter(([line]) => line === '[mesh] a unreachable')).toHaveLength(1);
+  });
+
   it('does not poll while the signaling socket is down', async () => {
     vi.useFakeTimers();
     const { deliver, setPeers } = setup('reconnecting');
