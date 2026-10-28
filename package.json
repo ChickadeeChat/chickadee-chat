@@ -1,6 +1,6 @@
 {
   "name": "chickadee-chat",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
   "description": "A lightweight peer-to-peer chat app for friends.",
   "workspaces": [

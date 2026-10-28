@@ -8,6 +8,18 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.8.0 - 2026-10-28
+
+- The app now connects to a new always-on signaling server first, keeping the old one as a backup which it will automatically switch to in case of downtime.
+- Edit or delete your own chat messages and whispers for everyone, and /roll dice that the server rolls so nobody can fake a result.
+- Report a problem from the logo menu or About, with an optional log and crash report you can review before sending.
+- A signaling server can now tell the app it needs updating, and a refused connection shows why in the lounge, the room list and chat instead of retrying forever.
+- Screen sharing on the stage uses hardware H.264 where your GPU supports it, and a new Strong noise suppression option cleans up the mic at the cost of some CPU.
+- New options: hide your own tile or people without video, choose whether your camera preview is mirrored, a Do Not Disturb key, and a hardware acceleration switch.
+- Updated the default themes of Chickadee Chat.
+- Stop watching a stream is easier to find, including while the stage is still connecting.
+- Fixed calls that could fail to recover after a connection drop, and editing a Space's backup servers no longer drops everyone's call.
+
 ## 0.7.1 - 2026-10-24
 
 - This version changes how chat and status travel between apps, so everyone should update together.
