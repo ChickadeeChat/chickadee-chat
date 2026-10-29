@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { SpaceManagePanel } from './SpaceManagePanel';
-import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { useSetting } from '../../hooks/useSetting';
 import { copyInviteCode } from '../../lib/spaceKey';
 import { store } from '../../lib/settings';
@@ -28,9 +27,6 @@ export function SpaceSwitcher({
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const [menuOpen, setMenuOpen] = useState(false);
-  const { copied, flash } = useCopiedFlash();
-  const [hovered, setHovered] = useState(false);
-  const [typedCode, setTypedCode] = useState('');
   const activeSpace = spaces.find((s) => s.id === activeSpaceId);
   const otherSpaces = spaces.filter((s) => s.id !== activeSpaceId);
   const banner = !hideSpaceBanner && activeSpace ? activeSpace.bannerDataUrl ?? null : null;
@@ -59,39 +55,13 @@ export function SpaceSwitcher({
     };
   }, [menuOpen]);
 
-  useEffect(() => {
-    if (!menuOpen) {
-      setHovered(false);
-    }
-  }, [menuOpen]);
-
   // The rail has no room for the menu, and a modal opened from it (Create, Join, a tile's Space Settings) replaces it.
   const modal = useOpenModal();
   useEffect(() => {
     if (mini || modal) setMenuOpen(false);
   }, [mini, modal]);
 
-  // Typewriter effect for the Invite button hover.
-  useEffect(() => {
-    if (!hovered || !activeSpace) {
-      setTypedCode('');
-      return;
-    }
-
-    const fullText = activeSpace.id;
-    let index = 1;
-    setTypedCode(fullText.substring(0, index));
-    const interval = setInterval(() => {
-      index++;
-      setTypedCode(fullText.substring(0, index));
-      if (index >= fullText.length) {
-        clearInterval(interval);
-      }
-    }, 15);
-    return () => clearInterval(interval);
-  }, [hovered, activeSpace]);
-
-  const copyActive = (): Promise<boolean> => (activeSpace ? flash(copyInviteCode(activeSpace, store.getUserId())) : Promise.resolve(false));
+  const copyActive = (): Promise<boolean> => (activeSpace ? copyInviteCode(activeSpace, store.getUserId()) : Promise.resolve(false));
 
   function toggleMenu(e: React.MouseEvent): void {
     e.stopPropagation();
@@ -136,13 +106,7 @@ export function SpaceSwitcher({
                 className="space-header__name"
                 title={activeSpace?.name}
               >
-                {copied ? (
-                  <span className="space-header__name--code space-header__name--copied"><Check size={16} className="ok-mark" aria-hidden />copied</span>
-                ) : hovered && typedCode ? (
-                  <span className="space-header__name--code">{typedCode}</span>
-                ) : (
-                  activeSpace?.name
-                )}
+                {activeSpace?.name}
               </span>
               <span className="space-header__chevron-wrap">
                 <ChevronDown className="space-header__chevron" size={16} />
@@ -157,7 +121,6 @@ export function SpaceSwitcher({
         activeSpace={activeSpace}
         otherSpaces={otherSpaces}
         onClose={() => setMenuOpen(false)}
-        onHoverCopyCode={setHovered}
         onCopyCode={copyActive}
       />
     </div>

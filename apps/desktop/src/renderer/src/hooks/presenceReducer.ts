@@ -53,7 +53,7 @@ function joinDeniedMessage(
       // Our userId is bound to a token this device doesn't hold: one it lost, or
       // one presented by someone who claimed our userId while the server had no
       // record. Nothing in the app can clear that binding; a server restart does.
-      return 'This Space has your identity on record under a different key, so its signaling server refused the connection. You can rejoin once that server restarts.';
+      return 'This server knows you by a different key. Ask whoever runs it to restart it.';
   }
 }
 

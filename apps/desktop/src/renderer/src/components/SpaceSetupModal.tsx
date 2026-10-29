@@ -148,7 +148,7 @@ export function SpaceSetupModal({
             </>
           ) : (
             <>
-              <p className="welcome__sub">Create your own private space or join an existing one.</p>
+              <p className="welcome__sub">Create your own Space or join an existing one.</p>
 
               <div className="seg-group welcome__seg">
                 <button

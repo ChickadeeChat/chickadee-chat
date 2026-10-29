@@ -184,21 +184,6 @@
   text-shadow: 0 1px 3px var(--scrim-legibility);
 }
 
-/* Truncates itself: the parent's ellipsis would be drawn in the name's larger font. */
-.space-header__name--code {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--fs-4);
-  color: var(--accent-ink);
-  font-weight: var(--fw-2);
-  letter-spacing: 0.02em;
-}
-
-.space-header__name--copied {
-  color: var(--text);
-}
-
 /* Manage Spaces: revealed in normal flow (pushes ROOMS/USERS down). A single-track grid row animates 0fr
    -> 1fr with no JS measuring; `overflow: hidden` + `min-height: 0` on the inner wrapper let it collapse
    to zero. Intermediate values stay linear only because css-grid clamps the flex-factor SUM to 1

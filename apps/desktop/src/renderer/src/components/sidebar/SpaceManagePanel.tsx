@@ -22,9 +22,7 @@ interface SpaceManagePanelProps {
   otherSpaces: SpaceInfo[];
   /** Every action here closes the panel behind it. */
   onClose: () => void;
-  /** Hovering Invite animates the typewriter on the banner title. */
-  onHoverCopyCode: (hovered: boolean) => void;
-  /** Copies and flashes the banner title too; resolves whether it copied. */
+  /** Copies the invite code; resolves whether it copied. */
   onCopyCode: () => Promise<boolean>;
 }
 
@@ -34,7 +32,6 @@ export function SpaceManagePanel({
   activeSpace,
   otherSpaces,
   onClose,
-  onHoverCopyCode,
   onCopyCode,
 }: SpaceManagePanelProps): React.JSX.Element {
   const { copied, flash } = useCopiedFlash();
@@ -79,13 +76,11 @@ export function SpaceManagePanel({
                     type="button"
                     className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
                     onClick={handleCopy}
-                    onMouseEnter={() => onHoverCopyCode(true)}
-                    onMouseLeave={() => onHoverCopyCode(false)}
                     title={copied ? 'Copied!' : 'Copy invite code'}
-                    aria-label="Invite"
+                    aria-label="Invite Code"
                   >
                     {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <UserPlus size={16} />}
-                    <span>{copied ? 'Copied' : 'Invite'}</span>
+                    <span>{copied ? 'Copied' : 'Invite Code'}</span>
                   </button>
                 </div>
 

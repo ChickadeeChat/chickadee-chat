@@ -43,7 +43,6 @@ const baseProps = {
   activeSpace: active,
   otherSpaces: [other],
   onClose: vi.fn(),
-  onHoverCopyCode: vi.fn(),
   onCopyCode: vi.fn().mockResolvedValue(true),
 };
 
@@ -151,7 +150,7 @@ describe('SpaceManagePanel: action row and Add Space', () => {
   it('shows Invite, Space Settings and Disconnect to a member', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} />);
 
-    expect(rowLabels(container)).toEqual(['Invite', 'Space Settings', 'Disconnect']);
+    expect(rowLabels(container)).toEqual(['Invite Code', 'Space Settings', 'Disconnect']);
   });
 
   it('adds Lock for the owner, between Invite and Space Settings', () => {
@@ -159,7 +158,7 @@ describe('SpaceManagePanel: action row and Add Space', () => {
       <SpaceManagePanel {...baseProps} activeSpace={{ ...active, ownerId: 'u-me' }} />,
     );
 
-    expect(rowLabels(container)).toEqual(['Invite', 'Lock space', 'Space Settings', 'Disconnect']);
+    expect(rowLabels(container)).toEqual(['Invite Code', 'Lock space', 'Space Settings', 'Disconnect']);
   });
 
   it('toggles the lock in place without closing the panel', () => {
