@@ -3,6 +3,7 @@ import { leaveRoom } from './currentRoom';
 import { emit } from './outbox';
 import { readPresence } from './presence';
 import { readSetting, writeSetting } from './settings';
+import { moveById } from './spaceOps';
 import { patchSpace, readSpace } from './spaceRecord';
 import { decideSpaceEdit, type SpaceEdit } from './spaceSync';
 
@@ -52,6 +53,11 @@ export function deleteSpace(spaceId: string): void {
 export function switchSpace(spaceId: string | null, { keepRoom = false } = {}): void {
   if (!keepRoom) leaveRoom();
   writeSetting('activeSpaceId', spaceId);
+}
+
+/** Local only: the stored order is this client's own, so it reaches no server or peer. */
+export function reorderSpace(id: string, beforeId: string | null): void {
+  writeSetting('spaces', moveById(readSetting('spaces'), id, beforeId));
 }
 
 export function setSpaceSwitch(name: SpaceSwitch, on: boolean): void {

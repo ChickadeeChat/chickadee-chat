@@ -3,7 +3,7 @@ import { canManageRoom, canModerate, withRoomFeature, type Room, type RoomFeatur
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { emit } from './outbox';
 import { othersInRoom, readPresence } from './presence';
-import { moveRoom } from './spaceOps';
+import { moveById } from './spaceOps';
 import { patchSpace, readActiveSpace } from './spaceRecord';
 import { showToast } from './toasts';
 
@@ -146,7 +146,7 @@ export function setRoomFeature(id: string, feature: RoomFeature, enabled: boolea
 
 export function reorderRoom(id: string, beforeId: string | null): void {
   if (!mayReorderRooms()) return;
-  writeRooms((current) => moveRoom(current, id, beforeId));
+  writeRooms((current) => moveById(current, id, beforeId));
 }
 
 export function deleteRoom(id: string): void {

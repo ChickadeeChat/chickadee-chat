@@ -126,6 +126,7 @@ export function SpaceManagePanel({
                 className="space-manage-panel__grid"
                 spaces={otherSpaces}
                 onPick={onClose}
+                dropAxis="x"
               />
             </div>
           )}

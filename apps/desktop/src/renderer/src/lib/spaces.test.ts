@@ -106,6 +106,16 @@ describe('claimOwnership', () => {
   });
 });
 
+describe('reorderSpace', () => {
+  it('moves a Space in the stored order without sending anything or switching', () => {
+    spaces.reorderSpace(OTHER.id, 'space-1');
+
+    expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-2', 'space-1']);
+    expect(readSetting('activeSpaceId')).toBe('space-1');
+    expect(sent).toEqual([]);
+  });
+});
+
 describe('the owner\'s Space commands', () => {
   it('reach an outbox subscriber', () => {
     spaces.setSpaceSwitch('locked', true);

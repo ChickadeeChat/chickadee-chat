@@ -13,7 +13,7 @@ import { openModal } from '../lib/modals';
 import { mayCreateRoom, reorderRoom } from '../lib/rooms';
 import { useActiveSpace, useMayReorderRooms } from '../hooks/useRoomAuthority';
 import { RoomRow } from './sidebar/RoomRow';
-import { useRoomDrag } from '../hooks/useRoomDrag';
+import { useRowDrag } from '../hooks/useRowDrag';
 import { FriendRow } from './sidebar/FriendRow';
 import { RoomContextMenu } from './sidebar/RoomContextMenu';
 
@@ -74,7 +74,7 @@ export function Sidebar({
   // The dock with a side panel draws the sidebar/panel splitter; the plain dock resizes by its window edge alone.
   const compactPanels = usePanelLayout((layout) => layout.compactPanels);
 
-  const { draggingId, over, onPointerDown } = useRoomDrag(useMayReorderRooms() ? reorderRoom : undefined);
+  const { draggingId, over, onPointerDown } = useRowDrag('data-room-id', useMayReorderRooms() ? reorderRoom : undefined);
 
   const renderRoomRow = (r: Room): React.JSX.Element => (
     <RoomRow

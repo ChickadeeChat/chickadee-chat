@@ -1,6 +1,4 @@
-// Pure Space/room-list helpers shared by useSpaces, the space-rename flow and room reordering.
-
-import type { Room } from '@chickadee/shared';
+// Pure Space/room-list helpers shared by useSpaces, the space-rename flow and room and Space reordering.
 
 const SUFFIX_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -25,12 +23,12 @@ export function parseSpaceName(code: string): string {
   return parsed || 'Joined Space';
 }
 
-/** Moves room `id` before `beforeId` (null = end); the SAME array when nothing would change. */
-export function moveRoom(rooms: Room[], id: string, beforeId: string | null): Room[] {
-  const moving = rooms.find((r) => r.id === id);
-  if (!moving || beforeId === id) return rooms;
-  const rest = rooms.filter((r) => r.id !== id);
+/** Moves item `id` before `beforeId` (null = end); the SAME array when nothing would change. */
+export function moveById<T extends { id: string }>(items: T[], id: string, beforeId: string | null): T[] {
+  const moving = items.find((r) => r.id === id);
+  if (!moving || beforeId === id) return items;
+  const rest = items.filter((r) => r.id !== id);
   const at = beforeId === null ? -1 : rest.findIndex((r) => r.id === beforeId);
   const next = at < 0 ? [...rest, moving] : [...rest.slice(0, at), moving, ...rest.slice(at)];
-  return next.every((r, i) => r === rooms[i]) ? rooms : next;
+  return next.every((r, i) => r === items[i]) ? items : next;
 }

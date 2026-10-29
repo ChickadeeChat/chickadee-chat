@@ -303,6 +303,31 @@
   filter: brightness(1.08);
 }
 
+.space-manage-grid-card--dragging {
+  opacity: 0.4;
+}
+
+/* Inside the tile's edge, since its clip-path hides anything in the gap; z-index lifts it over the image. */
+.space-manage-grid-card--drop-before::before,
+.space-manage-grid-card--drop-after::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--orange);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.space-manage-grid-card--drop-before::before {
+  left: 0;
+}
+
+.space-manage-grid-card--drop-after::before {
+  right: 0;
+}
+
 /* NOT scaled to the tile: painted at the header's size and clipped, so a tile is a crop of the banner,
    never a miniature. The header renders the 864x288 source into its 144px strip at exactly 0.5, which is
    what these two numbers are; a 1:1 `object-fit: none` crop reads 2x zoomed (source authored at 2x). Keep
@@ -414,6 +439,23 @@
 
 .space-home__list .space-manage-grid-card--compact {
   height: 40px;
+}
+
+/* One column: the drop bar runs along the top or bottom edge. */
+.space-home__list .space-manage-grid-card--drop-before::before,
+.space-home__list .space-manage-grid-card--drop-after::before {
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 2px;
+}
+
+.space-home__list .space-manage-grid-card--drop-before::before {
+  bottom: auto;
+}
+
+.space-home__list .space-manage-grid-card--drop-after::before {
+  top: auto;
 }
 
 .space-home__empty {

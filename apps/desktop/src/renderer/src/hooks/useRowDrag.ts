@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
-const SLOP = 4; // px of travel before a press on a row's join button becomes a drag
+const SLOP = 4; // px of travel before a press on a row's button becomes a drag
 
 interface DragStart { id: string; x: number; y: number }
 interface DropOver { id: string; after: boolean }
 
-/** Pointer-events drag over `[data-room-id]` rows (not native DnD: see SoundboardManager). */
-export function useRoomDrag(onReorder?: (id: string, beforeId: string | null) => void): {
+/**
+ * Pointer-events drag over the rows carrying `attr` (not native DnD: see SoundboardManager).
+ * `axis` is the direction the list runs: 'x' splits a grid's tiles left/right.
+ */
+export function useRowDrag(attr: string, onReorder?: (id: string, beforeId: string | null) => void, axis: 'x' | 'y' = 'y'): {
   draggingId: string | null;
   over: DropOver | null;
   onPointerDown: ((id: string, e: React.PointerEvent) => void) | undefined;
@@ -25,17 +28,17 @@ export function useRoomDrag(onReorder?: (id: string, beforeId: string | null) =>
     let pending: { x: number; y: number } | null = null;
 
     function apply(x: number, y: number): void {
-      const row = document.elementFromPoint(x, y)?.closest('[data-room-id]');
-      if (!row || row.getAttribute('data-room-id') === start!.id) {
+      const row = document.elementFromPoint(x, y)?.closest(`[${attr}]`);
+      if (!row || row.getAttribute(attr) === start!.id) {
         target = null;
         setOver(null);
         return;
       }
       const rect = row.getBoundingClientRect();
       // Midpoint split: otherwise the last row's "after" slot is unreachable.
-      const after = y >= rect.top + rect.height / 2;
+      const after = axis === 'x' ? x >= rect.left + rect.width / 2 : y >= rect.top + rect.height / 2;
       target = { row, after };
-      const id = row.getAttribute('data-room-id')!;
+      const id = row.getAttribute(attr)!;
       setOver((o) => (o && o.id === id && o.after === after ? o : { id, after }));
     }
 
@@ -44,7 +47,7 @@ export function useRoomDrag(onReorder?: (id: string, beforeId: string | null) =>
         if (Math.hypot(e.clientX - start!.x, e.clientY - start!.y) <= SLOP) return;
         dragging = true;
         setDraggingId(start!.id);
-        document.body.classList.add('room-dragging');
+        document.body.classList.add('row-dragging');
       }
       pending = { x: e.clientX, y: e.clientY };
       if (rafId !== null) return;
@@ -57,10 +60,10 @@ export function useRoomDrag(onReorder?: (id: string, beforeId: string | null) =>
     function finish(e: PointerEvent): void {
       if (dragging) {
         if (e.type === 'pointerup' && target) {
-          const next = target.after ? target.row.nextElementSibling?.closest('[data-room-id]') : target.row;
-          reorderRef.current?.(start!.id, next?.getAttribute('data-room-id') ?? null);
+          const next = target.after ? target.row.nextElementSibling?.closest(`[${attr}]`) : target.row;
+          reorderRef.current?.(start!.id, next?.getAttribute(attr) ?? null);
         }
-        // The release lands on a row's join button, whose click would join the room.
+        // The release lands on a row's button, whose click would join the room or switch the Space.
         const stop = (ev: MouseEvent): void => {
           ev.stopPropagation();
           ev.preventDefault();
@@ -80,9 +83,10 @@ export function useRoomDrag(onReorder?: (id: string, beforeId: string | null) =>
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
-      document.body.classList.remove('room-dragging');
+      document.body.classList.remove('row-dragging');
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start]);
 
   return {
