@@ -136,7 +136,12 @@ function mount(overrides: Partial<FileTransfersArgs> = {}) {
   const deliver = (msg: Msg): void => {
     act(() => listener?.({ from: PEER.id, ...msg } as unknown as ServerMessage));
   };
-  return { hook, sent, deliver };
+  // An offer opens before it prompts, even a plain one.
+  const offer = (msg: Msg): Promise<void> =>
+    act(async () => {
+      listener?.({ from: PEER.id, type: 'file-offer', ...msg } as unknown as ServerMessage);
+    });
+  return { hook, sent, deliver, offer };
 }
 
 type Mounted = ReturnType<typeof mount>;
@@ -196,8 +201,8 @@ describe('useFileTransfers: a batch rides one link', () => {
 
   it('a receiver saves each file of a batch into one picked folder, over one link', async () => {
     const mounted = mount();
-    const { hook, sent, deliver } = mounted;
-    deliver({ type: 'file-offer', transferId: 'batch-1', name: 'a.txt', size: 9, files: FILES });
+    const { hook, sent, offer } = mounted;
+    await offer({ transferId: 'batch-1', name: 'a.txt', size: 9, files: FILES });
     expect(hook.result.current.incomingOffer?.files).toHaveLength(3);
 
     act(() => hook.result.current.acceptIncoming());
@@ -229,7 +234,7 @@ describe('useFileTransfers: a batch rides one link', () => {
   it('a receiver asks the sender to keep under its download limit', async () => {
     writeSetting('transferLimitScope', 'always');
     const mounted = mount();
-    mounted.deliver({ type: 'file-offer', transferId: 'batch-2', name: 'a.txt', size: 9, files: FILES });
+    await mounted.offer({ transferId: 'batch-2', name: 'a.txt', size: 9, files: FILES });
     act(() => mounted.hook.result.current.acceptIncoming());
     await flush();
     const dc = await openReceive(mounted, 'batch-2');
@@ -246,9 +251,9 @@ describe('useFileTransfers: receiving a push', () => {
           choose = resolve;
         }),
     );
-    const { hook, deliver } = mount();
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
-    deliver({ type: 'file-offer', transferId: 't2', name: 'b.txt', size: 3 });
+    const { hook, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    await offer({ transferId: 't2', name: 'b.txt', size: 3 });
     expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
 
     act(() => hook.result.current.acceptIncoming());
@@ -263,8 +268,8 @@ describe('useFileTransfers: receiving a push', () => {
 
   it('saves one file under the name it will be saved as, over one link', async () => {
     const mounted = mount();
-    const { hook, sent, deliver } = mounted;
-    deliver({ type: 'file-offer', transferId: 't1', name: 'photo\u202Egpj.exe', size: 3 });
+    const { hook, sent, offer } = mounted;
+    await offer({ transferId: 't1', name: 'photo\u202Egpj.exe', size: 3 });
     expect(hook.result.current.incomingOffer?.name).toBe('photo_gpj.exe');
 
     act(() => hook.result.current.acceptIncoming());
@@ -283,45 +288,45 @@ describe('useFileTransfers: receiving a push', () => {
   });
 
   it('reports the accepted offer only once its receive starts, never for a cancelled Save As', async () => {
-    const { hook, deliver } = mount();
+    const { hook, offer } = mount();
     const receiving = vi.fn();
     bridge.beginSave.mockResolvedValue(null);
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     act(() => hook.result.current.acceptIncoming(receiving));
     await flush();
     expect(receiving).not.toHaveBeenCalled();
 
     bridge.beginSave.mockResolvedValue('D:/in/b.txt');
-    deliver({ type: 'file-offer', transferId: 't2', name: 'b.txt', size: 3 });
+    await offer({ transferId: 't2', name: 'b.txt', size: 3 });
     act(() => hook.result.current.acceptIncoming(receiving));
     await flush();
     expect(receiving).toHaveBeenCalledTimes(1);
     expect(receiving.mock.calls[0][0]).toMatchObject({ transferId: 't2' });
   });
 
-  it('declines an offer from a sender whose Space key we do not share, with no prompt', () => {
-    const { hook, sent, deliver } = mount();
+  it('declines an offer from a sender whose Space key we do not share, with no prompt', async () => {
+    const { hook, sent, offer } = mount();
     // We hold no key, and they publish proof of one.
     writePresence((s) => ({ ...s, spacePresence: [{ peer: { ...PEER, whisperKey: 'pk.mac' }, roomId: null } as SpacePresence] }));
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     expect(hook.result.current.incomingOffer).toBeNull();
     expect(wire.declined(sent, 't1')).toBe(true);
   });
 
   it('tells the sender no, with no card or link, when declined, when the dialog closes, or when nobody may send', async () => {
-    const { hook, sent, deliver } = mount();
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    const { hook, sent, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     act(() => hook.result.current.declineIncoming());
     expect(wire.declined(sent, 't1')).toBe(true);
 
     bridge.beginSave.mockResolvedValue(null);
-    deliver({ type: 'file-offer', transferId: 't2', name: 'b.txt', size: 3 });
+    await offer({ transferId: 't2', name: 'b.txt', size: 3 });
     act(() => hook.result.current.acceptIncoming());
     await flush();
     expect(wire.declined(sent, 't2')).toBe(true);
 
     writeSetting('incomingFiles', 'nobody');
-    deliver({ type: 'file-offer', transferId: 't3', name: 'c.txt', size: 3 });
+    await offer({ transferId: 't3', name: 'c.txt', size: 3 });
     expect(hook.result.current.incomingOffer).toBeNull();
     expect(wire.declined(sent, 't3')).toBe(true);
 
@@ -337,9 +342,9 @@ describe('useFileTransfers: receiving a push', () => {
           choose = resolve;
         }),
     );
-    const { hook, sent, deliver } = mount();
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
-    deliver({ type: 'file-offer', transferId: 't2', name: 'b.txt', size: 3 });
+    const { hook, sent, deliver, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    await offer({ transferId: 't2', name: 'b.txt', size: 3 });
     deliver(wire.withdraw('t2'));
     act(() => hook.result.current.acceptIncoming());
     deliver(wire.withdraw('t1'));
@@ -355,9 +360,9 @@ describe('useFileTransfers: receiving a push', () => {
   it('lets a trusted sender skip every dialog, and says so while unfocused', async () => {
     writeSetting('autoAcceptEnabled', true);
     writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
-    const { hook, sent, deliver } = mount({ windowFocused: false });
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
-    deliver({ type: 'file-offer', transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
+    const { hook, sent, offer } = mount({ windowFocused: false });
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    await offer({ transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
     await flush();
 
     expect(bridge.beginAutoSave).toHaveBeenCalledWith('t1', 'a.txt');
@@ -374,8 +379,8 @@ describe('useFileTransfers: receiving a push', () => {
     writeSetting('autoAcceptEnabled', true);
     writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
     bridge.beginAutoSave.mockResolvedValue(null);
-    const { hook, sent, deliver } = mount();
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    const { hook, sent, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     await flush();
 
     expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
@@ -385,8 +390,8 @@ describe('useFileTransfers: receiving a push', () => {
 
   it('declines a push the picked destination has no room for, on a card that says so', async () => {
     bridge.freeSpace.mockResolvedValue(2);
-    const { hook, sent, deliver } = mount();
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    const { hook, sent, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     act(() => hook.result.current.acceptIncoming());
     await flush();
 
@@ -400,8 +405,8 @@ describe('useFileTransfers: receiving a push', () => {
     writeSetting('autoAcceptEnabled', true);
     writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
     bridge.freeSpace.mockResolvedValue(2);
-    const { hook, sent, deliver } = mount();
-    deliver({ type: 'file-offer', transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
+    const { hook, sent, offer } = mount();
+    await offer({ transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
     await flush();
 
     expect(hook.result.current.incomingOffer?.transferId).toBe('b1');
@@ -415,8 +420,8 @@ describe('useFileTransfers: receiving a push', () => {
       if (id === 'b1:1') throw new Error('disk full');
     });
     const mounted = mount();
-    const { hook, deliver } = mounted;
-    deliver({ type: 'file-offer', transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
+    const { hook, offer } = mounted;
+    await offer({ transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
     act(() => hook.result.current.acceptIncoming());
     await flush();
     const dc = await openReceive(mounted, 'b1');
@@ -433,8 +438,8 @@ describe('useFileTransfers: receiving a push', () => {
 
   it('cancels a receive mid-file over its link and to its sender, dropping the partial file', async () => {
     const mounted = mount();
-    const { hook, sent, deliver } = mounted;
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 8 });
+    const { hook, sent, offer } = mounted;
+    await offer({ transferId: 't1', name: 'a.txt', size: 8 });
     act(() => hook.result.current.acceptIncoming());
     await flush();
     const dc = await openReceive(mounted, 't1');
@@ -486,11 +491,11 @@ describe('useFileTransfers: sending a push', () => {
     expect(hook.result.current.cards.read()[0].status).toBe('finishing');
   });
 
-  it('ignores an offer naming a card already in the tray', () => {
-    const { hook, deliver } = mount();
+  it('ignores an offer naming a card already in the tray', async () => {
+    const { hook, offer } = mount();
     act(() => hook.result.current.sendFilesTo(PEER.userId, [file('a.txt')]));
     const id = hook.result.current.cards.read()[0].id;
-    deliver({ type: 'file-offer', transferId: id, name: 'b.txt', size: 1 });
+    await offer({ transferId: id, name: 'b.txt', size: 1 });
     expect(hook.result.current.incomingOffer).toBeNull();
   });
 
@@ -559,8 +564,8 @@ describe('useFileTransfers: sending a push', () => {
 describe('useFileTransfers: a push answers only to its own peer', () => {
   it('gives up on a sender that goes quiet mid-file, after 45 s without progress', async () => {
     const mounted = mount();
-    const { hook, sent, deliver } = mounted;
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 8 });
+    const { hook, sent, offer } = mounted;
+    await offer({ transferId: 't1', name: 'a.txt', size: 8 });
     act(() => hook.result.current.acceptIncoming());
     await flush();
     const dc = await openReceive(mounted, 't1');
@@ -576,8 +581,8 @@ describe('useFileTransfers: a push answers only to its own peer', () => {
   });
 
   it("lets only the offer's sender signal its link", async () => {
-    const { hook, sent, deliver } = mount();
-    deliver({ type: 'file-offer', transferId: 't1', name: 'a.txt', size: 3 });
+    const { hook, sent, deliver, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     act(() => hook.result.current.acceptIncoming());
     await flush();
     deliver({ ...wire.signal(sent, 't1', { type: 'offer', sdp: 'spoof' }), from: 'peer-x' });
@@ -598,15 +603,15 @@ describe('useFileTransfers: a push answers only to its own peer', () => {
 
   it("ends nothing on a cancel from anyone but the push's own peer", async () => {
     const mounted = mount();
-    const { hook, sent, deliver } = mounted;
+    const { hook, sent, deliver, offer } = mounted;
     const stranger = (msg: Msg): void => deliver({ ...msg, from: 'peer-x' });
 
-    deliver({ type: 'file-offer', transferId: 'queued', name: 'a.txt', size: 3 });
+    await offer({ transferId: 'queued', name: 'a.txt', size: 3 });
     stranger(wire.withdraw('queued'));
     const queued = hook.result.current.incomingOffer?.transferId;
     act(() => hook.result.current.declineIncoming());
 
-    deliver({ type: 'file-offer', transferId: 'running', name: 'a.txt', size: 8 });
+    await offer({ transferId: 'running', name: 'a.txt', size: 8 });
     act(() => hook.result.current.acceptIncoming());
     await flush();
     const dc = await openReceive(mounted, 'running');

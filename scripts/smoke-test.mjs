@@ -936,6 +936,18 @@ check(
   ftB.events.filter((ev) => ev.type === 'file-offer').length === ftBBatchesBefore,
 );
 
+// A keyed Space's offer is a sealed box: relayed as it is, with no name or size
+// beside it, and dropped past its bound.
+const OFFER_BOX = 'QUJD'.repeat(20);
+ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'sealed-1', box: OFFER_BOX, name: 'leak.mp4', size: 1 }));
+ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'sealed-2', box: 'A'.repeat(43704) }));
+await wait(200);
+const sealedOffers = ftB.events.filter((ev) => ev.type === 'file-offer' && ev.transferId.startsWith('sealed-'));
+check(
+  'sealed file-offer relays its box alone; an oversized box is dropped',
+  sealedOffers.length === 1 && sealedOffers[0].box === OFFER_BOX && !('name' in sealedOffers[0]) && !('size' in sealedOffers[0]),
+);
+
 // An accepted push is a pull: the receiver's request names the offer, and
 // every message after it is addressed by the request's own id.
 ftB.ws.send(JSON.stringify({ type: 'file-fetch-request', to: wFtA.selfId, requestId: 'pull-1', transferId: 'tr-1' }));

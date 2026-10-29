@@ -2,11 +2,13 @@ import { useCallback, useRef } from 'react';
 import {
   MAX_BATCH_FILES,
   sanitizeFileOfferMeta,
+  type FileOffer,
   type NonMirrorMessage,
   type PeerId,
   type ServerMessage,
 } from '@chickadee/shared';
 import { readPresence } from '../lib/presence';
+import { sealOffer } from '../lib/spaceCipher';
 import { OFFER_TIMEOUT_MS } from '../webrtc/fileTransferPolicy';
 import type { Pull, ServeDecision } from '../webrtc/pull';
 import { throttleUpload } from '../lib/transferLimits';
@@ -83,20 +85,19 @@ export function useFileSend(args: FileSendArgs): FileSend {
         card.settle('error', { error: 'User is offline' });
         return;
       }
-      if (files.length > MAX_BATCH_FILES || files.some((f) => !sanitizeFileOfferMeta(f.name, f.size))) {
+      // Clamped as the receiver will read them, which also keeps a sealed batch inside its box bound.
+      const metas = files.map((f) => sanitizeFileOfferMeta(f.name, f.size));
+      if (files.length > MAX_BATCH_FILES || metas.some((m) => !m)) {
         card.settle('error', {
           error: isBatch ? `Cannot send these files (max ${MAX_BATCH_FILES})` : 'Cannot send this file',
         });
         return;
       }
       offersRef.current.set(transferId, { files, total, to, card });
-      send({
-        type: 'file-offer',
-        to,
-        transferId,
-        name: files[0].name,
-        size: total,
-        ...(isBatch ? { files: files.map((f) => ({ name: f.name, size: f.size })) } : {}),
+      const offer = { name: metas[0]!.name, size: total, ...(isBatch ? { files: metas as FileOffer['files'] } : {}) };
+      sealOffer(userId, transferId, offer, (sealed) => {
+        // Taken back while it sealed: its cancel has already gone.
+        if (offersRef.current.has(transferId)) send({ type: 'file-offer', to, transferId, ...sealed });
       });
       card.timer(OFFER_TIMEOUT_MS, () => card.settle('error', { error: 'No response' }));
     },

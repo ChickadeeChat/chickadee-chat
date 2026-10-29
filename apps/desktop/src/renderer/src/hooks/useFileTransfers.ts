@@ -6,7 +6,7 @@ import {
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
-import { allowsDirectLink } from '../lib/spaceCipher';
+import { allowsDirectLink, openOffer } from '../lib/spaceCipher';
 import { PUSH_IDLE_TIMEOUT_MS, type TransferStatus } from '../webrtc/fileTransferPolicy';
 import { createPull } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
@@ -205,22 +205,25 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     return subscribe((msg) => {
       switch (msg.type) {
         case 'file-offer': {
-          const files = msg.files?.map((f) => ({ ...f, name: sanitizeSaveFileName(f.name) }));
           const id = msg.transferId;
-          if (isKnownOffer(id) || has(id)) return;
           const presence = readPresence().spacePresence.find((p) => p.peer.id === msg.from);
-          const offer: IncomingOffer = {
-            transferId: id,
-            fromPeerId: msg.from,
-            fromUserId: presence?.peer.userId ?? '',
-            fromName: presence?.peer.displayName ?? 'Someone',
-            // Shown as it will be saved, so an invisible character can't dress
-            // up an .exe as something else in the prompt.
-            name: sanitizeSaveFileName(msg.name),
-            size: files ? files.reduce((sum, f) => sum + f.size, 0) : msg.size,
-            files,
-          };
-          receiveOffer(offer);
+          const fromUserId = presence?.peer.userId ?? '';
+          void openOffer(msg, fromUserId).then((opened) => {
+            if (!opened) return console.warn('file offer dropped: not sealed under our Space key');
+            if (isKnownOffer(id) || has(id)) return;
+            const files = opened.files?.map((f) => ({ ...f, name: sanitizeSaveFileName(f.name) }));
+            receiveOffer({
+              transferId: id,
+              fromPeerId: msg.from,
+              fromUserId,
+              fromName: presence?.peer.displayName ?? 'Someone',
+              // Shown as it will be saved, so an invisible character can't dress
+              // up an .exe as something else in the prompt.
+              name: sanitizeSaveFileName(opened.name),
+              size: files ? files.reduce((sum, f) => sum + f.size, 0) : opened.size,
+              files,
+            });
+          });
           break;
         }
         case 'file-cancel':

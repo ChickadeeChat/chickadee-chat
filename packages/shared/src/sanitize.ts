@@ -5,7 +5,7 @@ import { normalizeEndpoint } from './signalingEndpoints';
 // protocol.ts imports only TYPES from here, so this cycle has no runtime half.
 // Reusing the real wire type keeps the clip-meta field list in ONE place, so
 // adding a wire field can't silently miss a sanitizer return literal.
-import { ROOM_FEATURES, type ChatBody, type Room, type RoomFeature, type SoundboardClipMeta } from './protocol';
+import { ROOM_FEATURES, type ChatBody, type FileOffer, type Room, type RoomFeature, type SoundboardClipMeta } from './protocol';
 import {
   MAX_SOUNDBOARD_ICON_NAME_LEN,
   SOUNDBOARD_ICON_NAME_SET,
@@ -150,11 +150,18 @@ export function sanitizeChatBody(raw: unknown): ChatBody | null {
  */
 export const SEALED_MAX_LEN = 4800;
 
+/**
+ * Base64 characters of a sealed worst-case FileOffer: MAX_BATCH_FILES entries plus the
+ * offer's own name, each MAX_FILE_NAME_LEN control characters, every size at
+ * MAX_FILE_SIZE_BYTES, rounded up. chatCrypto.test.ts seals that offer against it.
+ */
+export const SEALED_OFFER_MAX_LEN = 43700;
+
 const SEALED_BOX_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /** An opaque box only in shape: the server never opens one. */
-export function sanitizeSealedBox(value: unknown): string | null {
-  return typeof value === 'string' && value.length >= 40 && value.length <= SEALED_MAX_LEN && SEALED_BOX_RE.test(value) ? value : null;
+export function sanitizeSealedBox(value: unknown, max = SEALED_MAX_LEN): string | null {
+  return typeof value === 'string' && value.length >= 40 && value.length <= max && SEALED_BOX_RE.test(value) ? value : null;
 }
 
 const WHISPER_KEY_RE = /^[A-Za-z0-9+/]{43}=\.[A-Za-z0-9+/]{43}=$/;
@@ -263,6 +270,14 @@ export function sanitizeFileOfferFiles(value: unknown): { name: string; size: nu
     out.push(meta);
   }
   return out;
+}
+
+/** An offer's names and sizes, plain on the wire or opened from a box; null rejects the whole offer. */
+export function sanitizeFileOffer(m: { name?: unknown; size?: unknown; files?: unknown }): FileOffer | null {
+  const meta = sanitizeFileOfferMeta(m.name, m.size);
+  if (!meta || m.files === undefined) return meta;
+  const files = sanitizeFileOfferFiles(m.files);
+  return files && { ...meta, files };
 }
 
 /**

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRoll, type Peer, type RollReplay, type ServerMessage } from '@chickadee/shared';
-import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey, whisperAad } from './chatCrypto';
+import { lineAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, publishedWhisperKey, sealLine, sealOfferBox, spaceLineKey, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import { threadKey } from './whisper';
@@ -213,6 +213,35 @@ describe('sendLine', () => {
     expect(cipher.sendLine('space', 'm4', { text: 'x' }, send)).toBe(false);
     await flush();
     expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('push offers', () => {
+  const OFFER = { name: 'a.txt', size: 3 };
+  const fromAda = (body: object) => ({ type: 'file-offer', from: 'peer-ada', transferId: 't1', ...body }) as Extract<ServerMessage, { type: 'file-offer' }>;
+
+  it('seals an offer its recipient opens, naming no file on the wire', async () => {
+    const send = vi.fn();
+    cipher.sealOffer('user-bob', 't1', OFFER, send);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    const sealed = send.mock.calls[0]![0] as { box: string };
+    expect(Object.keys(sealed)).toEqual(['box']);
+    expect(await openOfferBox(await spaceLineKey(KEY, SPACE), offerAad(SPACE, 't1', ME, 'user-bob'), sealed.box)).toStrictEqual(OFFER);
+  });
+
+  it('opens a sealed offer only as from its sender, and drops a plain one while we hold the key', async () => {
+    const box = await sealOfferBox(await spaceLineKey(KEY, SPACE), offerAad(SPACE, 't1', 'user-ada', ME), OFFER);
+    expect(await cipher.openOffer(fromAda({ box }), 'user-ada')).toStrictEqual(OFFER);
+    expect(await cipher.openOffer(fromAda({ box }), 'user-cid')).toBeNull();
+    expect(await cipher.openOffer(fromAda(OFFER), 'user-ada')).toBeNull();
+  });
+
+  it('sends and takes offers plain in a Space without a key', async () => {
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
+    const send = vi.fn();
+    cipher.sealOffer('user-bob', 't1', OFFER, send);
+    expect(send).toHaveBeenCalledWith(OFFER);
+    expect(await cipher.openOffer(fromAda(OFFER), 'user-ada')).toMatchObject(OFFER);
   });
 });
 

@@ -166,7 +166,7 @@ The signaling server only brokers the WebRTC handshake and presence; it never se
 - `CHICKADEE_ALLOWED_ORIGINS`: a comma-separated `Origin` allowlist (the desktop client sends none, so an empty value allows all).
 - `PORT`: the listen port (default 8080).
 
-The server also caps inbound frame size, total connections, connections per IP and members per Space. It rate-limits each connection and validates and clamps every client-supplied field (names, avatars, room lists, file-offer metadata and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** authentication. Chat lines and whispers are end-to-end encrypted under the Space key in the invite code, so the server never reads them; everything else it relays (names, avatars, statuses, room lists, file-offer names and sizes, reactions, dice rolls) it can read, so treat a public signaling deployment accordingly.
+The server also caps inbound frame size, total connections, connections per IP and members per Space. It rate-limits each connection and validates and clamps every client-supplied field (names, avatars, room lists, file-offer metadata and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** authentication. Chat lines and whispers are end-to-end encrypted under the Space key in the invite code, so the server never reads them; so are the names and sizes in a file offer; everything else it relays (names, avatars, statuses, room lists, reactions, dice rolls) it can read, so treat a public signaling deployment accordingly.
 
 ### Play over the internet
 

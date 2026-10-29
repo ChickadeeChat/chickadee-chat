@@ -10,6 +10,7 @@ import {
   MAX_ID_LEN,
   MAX_VOICE_PREF_LEN,
   MAX_WHISPER_RECIPIENTS,
+  SEALED_OFFER_MAX_LEN,
   clampString,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
@@ -18,8 +19,7 @@ import {
   sanitizeChatId,
   sanitizeContentHashes,
   sanitizeCustomStatus,
-  sanitizeFileOfferFiles,
-  sanitizeFileOfferMeta,
+  sanitizeFileOffer,
   sanitizeIdentityToken,
   sanitizeRoomList,
   sanitizeSealedBox,
@@ -170,11 +170,10 @@ const hashes = (value: unknown, max?: number): string[] => {
   return need(out.length ? out : null);
 };
 
-// One bad entry drops the whole offer rather than shrinking it.
+// A box is the whole offer, sealed; one bad entry drops a plain offer rather than shrinking it.
 const fileOffer = (m: Raw) => ({
   transferId: need(id(m.transferId)),
-  ...need(sanitizeFileOfferMeta(m.name, m.size)),
-  ...(m.files === undefined ? {} : { files: need(sanitizeFileOfferFiles(m.files)) }),
+  ...(m.box === undefined ? need(sanitizeFileOffer(m)) : { box: need(sanitizeSealedBox(m.box, SEALED_OFFER_MAX_LEN)) }),
 });
 
 const soundboardTrigger = (m: Raw) => ({

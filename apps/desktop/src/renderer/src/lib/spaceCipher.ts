@@ -1,16 +1,19 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { normalizeEndpoint, type ChatBody, type Peer, type PeerId, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
+import { normalizeEndpoint, type ChatBody, type FileOffer, type Peer, type PeerId, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
 import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
   lineAad,
+  offerAad,
   openInOrder,
   openLine,
+  openOfferBox,
   openWhisper,
   publishedWhisperKey,
   sealLine,
+  sealOfferBox,
   sealWhisper,
   spaceLineKey,
   verifiedWhisperKey,
@@ -25,7 +28,7 @@ import { threadKey } from './whisper';
 import { showToast } from './toasts';
 
 /**
- * The Space cipher: what opens and seals a Space's chat lines and whispers. It
+ * The Space cipher: what opens and seals a Space's chat lines, whispers and push offers. It
  * reads the active Space, the current room, the Space key and presence itself,
  * so a caller hands it a wire message or a body and gets one back.
  */
@@ -137,6 +140,26 @@ export function sendLine(scope: Scope, mid: string, body: ChatBody, send: (box: 
   // Through the inbound chain, so two quick lines leave in the order they were typed.
   openInOrder(spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, lineAad(spaceId, channel, mid, userId), body)), send);
   return true;
+}
+
+/** Hands `send` the offer sealed under the active Space's key, so the server relays no file name or size; plain in a Space without one. */
+export function sealOffer(toUserId: string, transferId: string, offer: FileOffer, send: (sealed: FileOffer | { box: string }) => void): void {
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceId || !spaceKey) return send(offer);
+  const aad = offerAad(spaceId, transferId, store.getUserId(), toUserId);
+  void spaceLineKey(spaceKey, spaceId)
+    .then((key) => sealOfferBox(key, aad, offer))
+    .then((box) => send({ box }));
+}
+
+/** Null for a box that does not open under our Space key, and for a plain offer while we hold one, since the server could have written it. */
+export async function openOffer(msg: Extract<ServerMessage, { type: 'file-offer' }>, fromUserId: string): Promise<FileOffer | null> {
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!('box' in msg)) return spaceKey ? null : msg;
+  if (!spaceId || !spaceKey) return null;
+  return openOfferBox(await spaceLineKey(spaceKey, spaceId), offerAad(spaceId, msg.transferId, fromUserId, store.getUserId()), msg.box);
 }
 
 /**

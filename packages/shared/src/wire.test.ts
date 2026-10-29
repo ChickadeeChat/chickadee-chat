@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, SEALED_MAX_LEN, type ChatImageMeta } from './sanitize';
+import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, SEALED_MAX_LEN, SEALED_OFFER_MAX_LEN, type ChatImageMeta } from './sanitize';
 
 // An opaque box in shape alone: the wire never opens one.
 const BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';
@@ -180,6 +180,7 @@ const SERVER_SAMPLES: Corpus = {
   'file-offer': [
     { type: 'file-offer', from: ADA, transferId: 'batch-1', name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] },
     { type: 'file-offer', from: ADA, transferId: 'tr-1', name: 'video.mp4', size: 1048576 },
+    { type: 'file-offer', from: ADA, transferId: 'tr-2', box: 'A'.repeat(SEALED_OFFER_MAX_LEN) },
   ],
   'file-cancel': [
     { type: 'file-cancel', from: ADA, transferId: 'tr-1', reason: 'declined' },
@@ -382,6 +383,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'file-offer': [
     { type: 'file-offer', to: BOB, transferId: 'batch-1', name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] },
     { type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'video.mp4', size: 1048576 },
+    { type: 'file-offer', to: BOB, transferId: 'tr-2', box: 'A'.repeat(SEALED_OFFER_MAX_LEN) },
   ],
   'file-cancel': [
     { type: 'file-cancel', to: BOB, transferId: 'tr-1', reason: 'declined' },
@@ -739,6 +741,9 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     const files = [{ name: 'a.mp4', size: 10 }, { name: '', size: 20 }];
     expect(parse({ type: 'file-offer', from: ADA, transferId: 'batch-1', name: 'a.mp4', size: 30, files })).toBeNull();
     expect(parse({ type: 'file-offer', from: ADA, transferId: 'tr-1', name: 'a.mp4', size: -1 })).toBeNull();
+    expect(parse({ type: 'file-offer', from: ADA, transferId: 'tr-1', box: 'A'.repeat(SEALED_OFFER_MAX_LEN + 4) })).toBeNull();
+    // A box is the whole offer: plain fields beside it are not relayed.
+    expect(parse({ type: 'file-offer', from: ADA, transferId: 'tr-1', box: 'A'.repeat(40), name: 'a.mp4', size: 1 })).toStrictEqual({ type: 'file-offer', from: ADA, transferId: 'tr-1', box: 'A'.repeat(40) });
     expect(parse({ type: 'file-cancel', from: ADA, transferId: 'tr-1', reason: '   ' })).toStrictEqual({ type: 'file-cancel', from: ADA, transferId: 'tr-1' });
     expect(parse({ type: 'soundboard-fetch-request', from: ADA, requestId: 'req-1', hashes: ['nope'] })).toBeNull();
     expect(parse({ type: 'chat-image-fetch-request', from: ADA, requestId: 'req-1', hashes: [IMAGE.hash, 'nope'] })).toStrictEqual({
@@ -812,6 +817,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'offer', to: BOB, sdp: 'v=0' })).toBeNull();
     expect(parseClient({ type: 'ice-candidate', to: BOB, candidate: { sdpMid: '0' } })).toBeNull();
     expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'a.mp4', size: -1 })).toBeNull();
+    expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', box: 'not base64!' })).toBeNull();
     expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'a.mp4', size: 3, files: [{ name: 'a.mp4', size: 1 }, { name: '', size: 2 }] })).toBeNull();
     expect(parseClient({ type: 'soundboard-fetch-request', to: BOB, requestId: 'req-1', hashes: ['nope'] })).toBeNull();
     expect(parseClient({ type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', files: [{ path: '../secret', size: 3 }] })).toBeNull();

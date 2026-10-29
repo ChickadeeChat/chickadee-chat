@@ -189,10 +189,10 @@ export type ClientMessage =
   // never accept, so both sides drop it, and the pair's impolite end builds the new one.
   | { type: 'relink'; to: PeerId }
   // Relayed SPACE-wide, unlike the room-scoped offer/answer above, so a push can
-  // cross rooms. `files` present = a batch (2..MAX_BATCH_FILES), pulled over ONE
-  // link in that order, so the batch goes by one id. Either end cancels an offer
-  // nobody has pulled yet: the sender taking it back, or the receiver declining.
-  | { type: 'file-offer'; to: PeerId; transferId: string; name: string; size: number; files?: { name: string; size: number }[] }
+  // cross rooms. In a Space with a key the offer is a `box` sealing its FileOffer,
+  // so the server sees no file name or size; a keyless Space's goes plain. Either end
+  // cancels an offer nobody has pulled yet: the sender taking it back, or the receiver declining.
+  | ({ type: 'file-offer'; to: PeerId; transferId: string } & (FileOffer | { box: string }))
   | { type: 'file-cancel'; to: PeerId; transferId: string; reason?: string }
   // A push's pull: the receiver accepts an offer by requesting the transferId it
   // names, and the sender serves it from the files it holds. Like the pulls
@@ -336,7 +336,7 @@ export type ServerMessage =
   | { type: 'ice-candidate'; from: PeerId; candidate: RTCIceCandidateInit }
   | { type: 'relink'; from: PeerId }
   // Relayed file-transfer handshake (space-wide, directed), `from` stamped.
-  | { type: 'file-offer'; from: PeerId; transferId: string; name: string; size: number; files?: { name: string; size: number }[] }
+  | ({ type: 'file-offer'; from: PeerId; transferId: string } & (FileOffer | { box: string }))
   | { type: 'file-cancel'; from: PeerId; transferId: string; reason?: string }
   | { type: 'file-fetch-request'; from: PeerId; requestId: string; transferId: string }
   | { type: 'file-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
@@ -466,6 +466,13 @@ export interface RollReplay extends ReplayHead {
 }
 
 export type ChatReplay = LineReplay | RollReplay;
+
+/** What a push offers: `files` present = a batch (2..MAX_BATCH_FILES), pulled over ONE link in that order, so the batch goes by one id. */
+export type FileOffer = {
+  name: string;
+  size: number;
+  files?: { name: string; size: number }[];
+};
 
 /** What a chat line's box seals: everything a reader sees of it. */
 export interface ChatBody {

@@ -1,6 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CHAT_MAX_LEN, MAX_CHAT_ID_LEN, MAX_CHAT_REV, SEALED_MAX_LEN, isSpaceKey, sanitizeSealedBox, sanitizeWhisperKey, type ChatBody } from '@chickadee/shared';
-import { fromBase64, lineAad, newSpaceKey, openInOrder, openLine, sealLine, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
+import {
+  CHAT_MAX_LEN,
+  MAX_BATCH_FILES,
+  MAX_CHAT_ID_LEN,
+  MAX_CHAT_REV,
+  MAX_FILE_NAME_LEN,
+  MAX_FILE_SIZE_BYTES,
+  SEALED_MAX_LEN,
+  SEALED_OFFER_MAX_LEN,
+  isSpaceKey,
+  sanitizeSealedBox,
+  sanitizeWhisperKey,
+  type ChatBody,
+} from '@chickadee/shared';
+import { fromBase64, lineAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, sealLine, sealOfferBox, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
 
 const SPACE = 'friday-night-x7k2p';
 const aad = lineAad(SPACE, '__space__', 'ua:1', 'user-ada');
@@ -94,6 +107,38 @@ describe('the sealed size bound', () => {
     expect(box.length).toBeLessThanOrEqual(SEALED_MAX_LEN);
     expect(box.length).toBeGreaterThan(SEALED_MAX_LEN - 100);
     expect(sanitizeSealedBox(box)).toBe(box);
+  });
+});
+
+describe('push offers', () => {
+  const OFFER = { name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] };
+  const offerKey = () => spaceLineKey(newSpaceKey(), SPACE);
+
+  it('opens only for its own Space, transfer, sender and recipient', async () => {
+    const key = await offerKey();
+    const box = await sealOfferBox(key, offerAad(SPACE, 't1', 'user-ada', 'user-bob'), OFFER);
+    expect(await openOfferBox(key, offerAad(SPACE, 't1', 'user-ada', 'user-bob'), box)).toStrictEqual(OFFER);
+    expect(await openOfferBox(key, offerAad('other-space', 't1', 'user-ada', 'user-bob'), box)).toBeNull();
+    expect(await openOfferBox(key, offerAad(SPACE, 't2', 'user-ada', 'user-bob'), box)).toBeNull();
+    expect(await openOfferBox(key, offerAad(SPACE, 't1', 'user-cid', 'user-bob'), box)).toBeNull();
+    expect(await openOfferBox(key, offerAad(SPACE, 't1', 'user-ada', 'user-cid'), box)).toBeNull();
+  });
+
+  it('opens to null for a sealed offer that fails the plain rules, and for junk', async () => {
+    const key = await offerKey();
+    const at = offerAad(SPACE, 't1', 'user-ada', 'user-bob');
+    expect(await openOfferBox(key, at, await sealOfferBox(key, at, { name: 'a.mp4', size: -1 }))).toBeNull();
+    expect(await openOfferBox(key, at, await sealOfferBox(key, at, null as unknown as typeof OFFER))).toBeNull();
+    expect(await openOfferBox(key, at, 'A'.repeat(60))).toBeNull();
+  });
+
+  it('holds the worst offer a batch may carry inside its bound', async () => {
+    const name = '\u0001'.repeat(MAX_FILE_NAME_LEN);
+    const files = Array.from({ length: MAX_BATCH_FILES }, () => ({ name, size: MAX_FILE_SIZE_BYTES }));
+    const box = await sealOfferBox(await offerKey(), offerAad(SPACE, 't1', 'user-ada', 'user-bob'), { name, size: MAX_FILE_SIZE_BYTES, files });
+    expect(box.length).toBeLessThanOrEqual(SEALED_OFFER_MAX_LEN);
+    expect(box.length).toBeGreaterThan(SEALED_OFFER_MAX_LEN - 100);
+    expect(sanitizeSealedBox(box, SEALED_OFFER_MAX_LEN)).toBe(box);
   });
 });
 

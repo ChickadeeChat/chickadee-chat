@@ -1,7 +1,7 @@
-import { sanitizeChatBody, type ChatBody } from '@chickadee/shared';
+import { sanitizeChatBody, sanitizeFileOffer, type ChatBody, type FileOffer } from '@chickadee/shared';
 
 /**
- * End-to-end sealing of chat lines. A Space key rides the invite code and never
+ * End-to-end sealing of chat lines and push offers. A Space key rides the invite code and never
  * reaches a server, which relays and buffers only the `box` this makes.
  */
 
@@ -74,6 +74,22 @@ const bodyOf = (plain: Uint8Array): ChatBody | null => sanitizeChatBody(JSON.par
 export async function openLine(key: CryptoKey, aad: string, box: string): Promise<ChatBody | null> {
   try {
     return bodyOf(await decryptBytes(key, aad, box));
+  } catch {
+    return null;
+  }
+}
+
+/** A push offer's box is bound to its two ends, so the server can neither re-attribute it nor hand it to someone else. */
+export function offerAad(spaceId: string, transferId: string, fromUserId: string, toUserId: string): string {
+  return JSON.stringify(['file-offer', spaceId, transferId, fromUserId, toUserId]);
+}
+
+export const sealOfferBox = (key: CryptoKey, aad: string, offer: FileOffer): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(offer)));
+
+/** Null for anything that is not a box this key sealed for this AAD; what opens passes the plain offer's rules. */
+export async function openOfferBox(key: CryptoKey, aad: string, box: string): Promise<FileOffer | null> {
+  try {
+    return sanitizeFileOffer(JSON.parse(decoder.decode(await decryptBytes(key, aad, box))));
   } catch {
     return null;
   }
