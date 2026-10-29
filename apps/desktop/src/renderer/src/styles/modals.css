@@ -470,9 +470,11 @@
 }
 
 
+/* s-2 columns, not s-3: the key button needs that 4px to fit "CapsLock" on one line. */
 .kb-control {
   display: flex;
-  gap: var(--s-3);
+  flex-wrap: wrap;
+  gap: var(--s-2);
   align-items: flex-start;
   margin-top: var(--s-2);
 }
@@ -491,11 +493,28 @@
   text-align: right;
 }
 
-/* The capture prompt and blocked reasons outgrow a 236px menu's key column: wrap, don't overflow.
-   KeybindRow hides the X while capturing, else the wrapping row would drop it to its own line. */
+/* The mode leaves the key column little of a 236px menu, so padding and gap stay tight. What outgrows it wraps
+   inside the key button (after a "+", inside a word only as a last resort); the X keeps its place. */
+.kb-control .keybind-row {
+  flex-wrap: nowrap;
+  gap: var(--s-1);
+}
+
 .kb-control .rebind {
   flex-shrink: 1;
   min-width: 0;
+  padding: 2px var(--s-2);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.kb-control .unbind-btn {
+  flex-shrink: 0;
+}
+
+/* The warning names the key being replaced: hidden while capturing, as KeybindRow does. */
+.kb-control:has(.rebind--active) .keybind-row__conflict {
+  display: none;
 }
 
 

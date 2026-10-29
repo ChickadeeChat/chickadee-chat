@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { CircleAlert, X } from 'lucide-react';
 import { toAccelerator } from '../lib/accelerator';
@@ -77,7 +77,10 @@ export function KeybindRow({
         onBlur={stopCapturing}
         onKeyDown={capturing ? handleKeyDown : undefined}
       >
-        {blocked ?? (capturing ? 'Press keys…' : value || 'Unbound')}
+        {blocked ?? (capturing ? 'Press keys…' : value ? (
+          // One span: a flex button would make each text run and <wbr> its own unwrappable item.
+          <span>{value.split('+').map((part, i) => <Fragment key={i}>{i > 0 && <>+<wbr /></>}{part}</Fragment>)}</span>
+        ) : 'Unbound')}
       </button>
       {value && !capturing && (
         <button

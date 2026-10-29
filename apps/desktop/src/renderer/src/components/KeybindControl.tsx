@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import { KeybindRow } from './KeybindRow';
 import { SegmentedGroup } from './SegmentedGroup';
 
@@ -37,8 +38,9 @@ export function KeybindControl({
       </div>
       <div className="kb-control__col kb-control__col--key">
         <div className="label">Keybinding</div>
-        <KeybindRow value={value} onChange={onChange} clearLabel={clearLabel} conflict={conflict} />
+        <KeybindRow value={value} onChange={onChange} clearLabel={clearLabel} />
       </div>
+      {conflict && <span className="keybind-row__conflict"><CircleAlert size={12} className="danger-mark" aria-hidden />{conflict}</span>}
     </div>
   );
 }
