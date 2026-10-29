@@ -269,10 +269,11 @@
 }
 
 /* Tiles hold a FIXED height and gain width as the sidebar widens (the soundboard grid's shape), hence
-   auto-fill; the min() floor guarantees two columns at the narrowest sidebar. */
+   auto-fill. 104px: the grid is the sidebar minus 32, so 3 x 104 + 2 x 8 turns three columns on at a
+   360px sidebar, halfway from SIDEBAR_BASE_WIDTH to SIDEBAR_MAX_WIDTH (272 holds two, 448 never four). */
 .space-manage-panel__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(128px, calc(50% - var(--s-2) / 2)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: var(--s-2);
   padding: 0;
   overflow: hidden auto;
