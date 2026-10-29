@@ -119,6 +119,12 @@ describe('join-denied', () => {
     });
   });
 
+  it('removes a Space that has moved, saying to ask for the new code', () => {
+    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'space-moved' }, ctx())).toEqual({
+      removal: { spaceId: SPACE, notice: 'Lounge moved · Ask the owner for the new code' },
+    });
+  });
+
   it('keeps a Space refused for a reason that can pass', () => {
     for (const reason of ['space-locked', 'space-full', 'identity-conflict'] as const) {
       expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason }, ctx())).toEqual({});

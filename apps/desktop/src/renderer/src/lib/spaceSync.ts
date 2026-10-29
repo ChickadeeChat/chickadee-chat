@@ -66,9 +66,9 @@ function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): 
  * copy that no longer connects. Coming back takes an invite code, and the
  * removal keeps the identity token, so a ban still holds on the re-add.
  */
-function removedFrom(ctx: SpaceSyncContext, spaceId: string, notice: string): SpaceSyncResult {
+function removedFrom(ctx: SpaceSyncContext, spaceId: string, notice: (name: string) => string): SpaceSyncResult {
   const space = spaceId === ctx.currentSpaceId ? ctx.findSpace(spaceId) : undefined;
-  return space ? { removal: { spaceId, notice: `${notice} ${space.name}.` } } : EMPTY;
+  return space ? { removal: { spaceId, notice: notice(space.name) } } : EMPTY;
 }
 
 /** How each owner field reaches the server: sent at once while live, otherwise pushed on the next fresh join. */
@@ -119,7 +119,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       if (msg.scope === 'space') {
         return {
           cue: 'kicked',
-          ...removedFrom(ctx, msg.spaceId, msg.reason === 'banned' ? 'You were banned from' : 'You were removed from'),
+          ...removedFrom(ctx, msg.spaceId, (name) => `${msg.reason === 'banned' ? 'You were banned from' : 'You were removed from'} ${name}.`),
         };
       }
       if (msg.reason === 'room-full') return { roomKickNotice: 'That room is full.' };
@@ -130,8 +130,10 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       };
 
     case 'join-denied':
-      // A lock, a full Space or an identity clash can pass; a ban holds until lifted.
-      return msg.reason === 'banned' ? removedFrom(ctx, msg.spaceId, 'You are banned from') : EMPTY;
+      // A lock, a full Space or an identity clash can pass; a ban holds until lifted, and a moved Space never comes back.
+      if (msg.reason === 'banned') return removedFrom(ctx, msg.spaceId, (name) => `You are banned from ${name}.`);
+      if (msg.reason === 'space-moved') return removedFrom(ctx, msg.spaceId, (name) => `${name} moved · Ask the owner for the new code`);
+      return EMPTY;
 
     case 'ban-state':
       return forCurrent(ctx, msg.spaceId, { bannedUsers: msg.bannedUsers });

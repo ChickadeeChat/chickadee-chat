@@ -163,4 +163,15 @@ describe('deleteSpace', () => {
     expect(readCurrentRoom()).toBeNull();
     expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-1', 'space-2']);
   });
+
+  it('a switch that keeps the room sends nothing on the old socket and lands the next join in it', () => {
+    joinRoom('general');
+    sent.length = 0;
+
+    spaces.switchSpace('space-2', { keepRoom: true });
+
+    expect(readSetting('activeSpaceId')).toBe('space-2');
+    expect(readCurrentRoom()).toBe('general');
+    expect(sent).toEqual([]);
+  });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WHISPER_LOG_PREFIX, type ChatBody, type StoredChatMessage } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
 import { arrive, EMPTY_LOG, forget, isWhisperKey, mergeLog, readLog, reviseLog, type ChatLog } from '../lib/chatLog';
+import { spaceMovedFrom } from '../lib/spaceMove';
 import { threadMembers, whisperLogKey } from '../lib/whisper';
 
 /** Coalescing window before dirty logs are handed to main. */
@@ -177,6 +178,9 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   // A Space, or the master switch, starts the record over. The cleanup runs
   // before the body and before the logs are replaced, so it writes the old Space's.
   useEffect(() => {
+    // A moved Space's saved logs follow it: after the cleanup's last save under the old id, before the loads below.
+    const from = spaceId && spaceMovedFrom(spaceId);
+    if (from && spaceId) window.chickadee?.chatHistory?.move(from, spaceId);
     setLogs({});
     p.loaded = { spaceId, keys: new Set(), whispers: false };
     return () => {

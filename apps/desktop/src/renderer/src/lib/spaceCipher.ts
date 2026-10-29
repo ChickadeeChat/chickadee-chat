@@ -6,11 +6,13 @@ import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
   lineAad,
+  moveAad,
   offerAad,
   openInOrder,
   openLine,
   openOfferBox,
   openWhisper,
+  openWrapped,
   publishedWhisperKey,
   sealLine,
   sealOfferBox,
@@ -28,7 +30,7 @@ import { threadKey } from './whisper';
 import { showToast } from './toasts';
 
 /**
- * The Space cipher: what opens and seals a Space's chat lines, whispers and push offers. It
+ * The Space cipher: what opens and seals a Space's chat lines, whispers, push offers and its move. It
  * reads the active Space, the current room, the Space key and presence itself,
  * so a caller hands it a wire message or a body and gets one back.
  */
@@ -390,11 +392,7 @@ export function sendWhisper(
   const sessions = readPresence().spacePresence.filter((p) => p.leftAt === undefined && !p.peer.whispersOff && to.includes(p.peer.userId));
   openInOrder(
     (async () => {
-      const recipients: (WhisperPeer & { sessionId: string })[] = [];
-      for (const { peer } of sessions) {
-        const key = await verifiedWhisperKey(spaceKey, spaceId, peer.userId, peer.whisperKey);
-        if (key) recipients.push({ sessionId: peer.id, key, published: peer.whisperKey });
-      }
+      const recipients = await wrapTargets(spaceKey, spaceId, sessions);
       return recipients.length ? sealWhisper(spaceId, mid, whisperAad(spaceId, mid, userId, to), body, recipients) : null;
     })(),
     (sealed) => {
@@ -402,6 +400,41 @@ export function sendWhisper(
     },
   );
   return undelivered(to);
+}
+
+/** The sessions whose published whisper key verifies under the Space key, each ready to have a message key wrapped for it. */
+async function wrapTargets(spaceKey: string, spaceId: string, sessions: readonly SpacePresence[]): Promise<(WhisperPeer & { sessionId: string })[]> {
+  const recipients: (WhisperPeer & { sessionId: string })[] = [];
+  for (const { peer } of sessions) {
+    const key = await verifiedWhisperKey(spaceKey, spaceId, peer.userId, peer.whisperKey);
+    if (key) recipients.push({ sessionId: peer.id, key, published: peer.whisperKey });
+  }
+  return recipients;
+}
+
+/**
+ * Seals the active Space's move for every other live session whose key verifies, whatever its
+ * status or whisper switch; null without a Space key. With nobody to seal for, `keys` is empty.
+ */
+export async function sealSpaceMove(mid: string, body: object): Promise<{ box: string; keys: Record<string, string> } | null> {
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceId || !spaceKey) return null;
+  const { spacePresence, selfId } = readPresence();
+  const sessions = spacePresence.filter((p) => p.leftAt === undefined && p.peer.id !== selfId);
+  return sealWhisper(spaceId, mid, moveAad(spaceId, mid, store.getUserId()), body, await wrapTargets(spaceKey, spaceId, sessions));
+}
+
+/** What a move the active Space's owner sealed for this session holds, still unchecked; null for any other. */
+export async function openSpaceMove(msg: Extract<ServerMessage, { type: 'space-moved' }>): Promise<unknown> {
+  const spaceId = readSetting('activeSpaceId');
+  const space = readSpace(spaceId);
+  if (!spaceId || !space?.spaceKey || !space.ownerId || msg.userId !== space.ownerId) return null;
+  const { spacePresence, selfId } = readPresence();
+  const sender = spacePresence.find((p) => p.peer.id === msg.from)?.peer;
+  if (!sender || !selfId) return null;
+  const key = await verifiedWhisperKey(space.spaceKey, spaceId, msg.userId, sender.whisperKey);
+  return key ? openWrapped(spaceId, msg.mid, moveAad(spaceId, msg.mid, msg.userId), msg.box, msg.keys, selfId, { key, published: sender.whisperKey }) : null;
 }
 
 /** The members of `to` with no live session that can be whispered. */

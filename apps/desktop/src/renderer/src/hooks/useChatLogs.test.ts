@@ -7,7 +7,8 @@ import { useChatLogs } from './useChatLogs';
 
 const SPACE = 'space-1';
 const THREAD = whisperLogKey('["user-ada"]');
-const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), clear: vi.fn() };
+const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), move: vi.fn(), clear: vi.fn() };
+vi.mock('../lib/spaceMove', () => ({ spaceMovedFrom: (id: string) => (id === 'moved-space' ? 'space-1' : undefined) }));
 
 beforeAll(() => {
   window.chickadee = { chatHistory: history } as unknown as typeof window.chickadee;
@@ -203,6 +204,21 @@ describe('chat history: a key is written only once its saved log is back', () =>
     await flush(5000);
     expect(saves()).toHaveLength(3);
     expect(result.current.logs).toEqual({});
+    expect(history.move).not.toHaveBeenCalled();
+  });
+
+  it("hands main a moved Space's logs between the old id's last save and the new id's first load", async () => {
+    const { result, rerender } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), false));
+    history.load.mockClear();
+    history.loadWhispers.mockClear();
+    rerender({ roomId: 'room-a', spaceId: 'moved-space' });
+    expect(history.move).toHaveBeenCalledWith(SPACE, 'moved-space');
+    const moved = history.move.mock.invocationCallOrder[0]!;
+    expect(saves()).toHaveLength(1);
+    expect(history.save.mock.invocationCallOrder[0]).toBeLessThan(moved);
+    expect(history.load).toHaveBeenCalledWith('moved-space', 'room-a');
+    expect(Math.min(...history.load.mock.invocationCallOrder, ...history.loadWhispers.mock.invocationCallOrder)).toBeGreaterThan(moved);
   });
 });
 

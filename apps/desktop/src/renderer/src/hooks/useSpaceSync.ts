@@ -4,6 +4,7 @@ import { SPACE_SWITCH_NAMES, type NonMirrorMessage, type ServerMessage } from '@
 import { leaveRoom } from '../lib/currentRoom';
 import { playCue } from '../lib/sfx';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
+import { receiveSpaceMove } from '../lib/spaceMove';
 import { decideSpaceSync } from '../lib/spaceSync';
 import { showToast } from '../lib/toasts';
 
@@ -22,7 +23,7 @@ interface UseSpaceSyncOpts {
  * Keeps the local Space record in step with the server: renames, ownership,
  * banner, UI accent, the room list and the moderation mirror every member
  * persists, one record write per message. A Space kick or ban removes the
- * record instead.
+ * record instead, and the owner's move replaces it (`lib/spaceMove.ts`).
  *
  * Every decision is in the pure `lib/spaceSync.ts`; this owns only the
  * subscription, the seed's once-per-connection ref, and the calls out.
@@ -41,6 +42,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
 
   useEffect(() => {
     return o.subscribe((msg) => {
+      if (msg.type === 'space-moved') return receiveSpaceMove(msg);
       const opts = optsRef.current;
       const r = decideSpaceSync(msg, {
         currentSpaceId: opts.currentSpaceId,

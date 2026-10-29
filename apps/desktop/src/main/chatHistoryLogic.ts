@@ -123,6 +123,13 @@ export function whisperLogs(store: ChatLogStore, spaceId: string): Record<string
   return out;
 }
 
+/** Every log of Space `from` (Space, rooms and whisper threads) under Space `to`, each keeping its place in the LRU order. */
+export function moveSpaceLogs(store: ChatLogStore, from: string, to: string): ChatLogStore {
+  const prefix = chatLogKey(from, '');
+  const rekey = (key: string): string => (key.startsWith(prefix) ? chatLogKey(to, key.slice(prefix.length)) : key);
+  return { rooms: Object.fromEntries(Object.entries(store.rooms).map(([key, messages]) => [rekey(key), messages])), order: store.order.map(rekey) };
+}
+
 /** Every Space's whisper threads, leaving Space and room logs. */
 export function clearWhisperLogs(store: ChatLogStore): ChatLogStore {
   const keep = (key: string): boolean => !key.slice(key.indexOf('\0') + 1).startsWith(WHISPER_LOG_PREFIX);

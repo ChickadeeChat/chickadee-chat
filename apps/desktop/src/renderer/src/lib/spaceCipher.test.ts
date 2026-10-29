@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRoll, type Peer, type RollReplay, type ServerMessage } from '@chickadee/shared';
-import { lineAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, publishedWhisperKey, sealLine, sealOfferBox, spaceLineKey, whisperAad } from './chatCrypto';
+import { lineAad, moveAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, publishedWhisperKey, sealLine, sealOfferBox, spaceLineKey, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import { threadKey } from './whisper';
@@ -449,6 +449,50 @@ describe('whispers', () => {
       await flush();
       expect(got).toEqual([]);
       expect(toasts()).toEqual([]);
+    });
+  });
+
+  describe('Space move', () => {
+    const BODY = { spaceId: 'new-abcde', spaceKey: newSpaceKey(), name: 'New' };
+    const owned = (ownerId: string): void => settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY, ownerId }]);
+    const moveFrom = async (over: { userId?: string; from?: string; wrapFor?: string } = {}) => {
+      const { userId = 'user-ada', from = 'peer-user-ada', wrapFor = SELF_SESSION } = over;
+      const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
+      const sealed = await others.sealWhisper(SPACE, 'm1', moveAad(SPACE, 'm1', userId), BODY, [{ sessionId: wrapFor, key: me!, published: mine }]);
+      return { type: 'space-moved' as const, from, userId, mid: 'm1', ...sealed };
+    };
+
+    it('seals for every other live session whose key verifies, whispers off and invisible included', async () => {
+      const failing = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-cy');
+      seat(
+        [await member(ME, { id: SELF_SESSION }), await member('user-ada', { whispersOff: true }), await member('user-bob', { status: 'invisible' }), await member('user-gus'), await member('user-cy', {}, failing)],
+        'user-gus',
+      );
+      const sealed = await cipher.sealSpaceMove('m1', BODY);
+      expect(Object.keys(sealed!.keys).sort()).toEqual(['peer-user-ada', 'peer-user-bob']);
+      const sender = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
+      expect(await others.openWrapped(SPACE, 'm1', moveAad(SPACE, 'm1', ME), sealed!.box, sealed!.keys, 'peer-user-ada', { key: sender!, published: mine })).toEqual(BODY);
+    });
+
+    it('seals with no keys when nobody else is online, and refuses without a Space key', async () => {
+      seat([]);
+      expect((await cipher.sealSpaceMove('m1', BODY))?.keys).toEqual({});
+      settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
+      expect(await cipher.sealSpaceMove('m1', BODY)).toBeNull();
+    });
+
+    it("opens the owner's move wrapped for this session", async () => {
+      owned('user-ada');
+      seat([await member('user-ada')]);
+      expect(await cipher.openSpaceMove(await moveFrom())).toEqual(BODY);
+    });
+
+    it('opens nothing from a non-owner, a sender absent from presence, or a box not wrapped for us', async () => {
+      owned('user-ada');
+      seat([await member('user-ada'), await member('user-bob')]);
+      expect(await cipher.openSpaceMove(await moveFrom({ userId: 'user-bob', from: 'peer-user-bob' }))).toBeNull();
+      expect(await cipher.openSpaceMove(await moveFrom({ from: 'peer-unknown' }))).toBeNull();
+      expect(await cipher.openSpaceMove(await moveFrom({ wrapFor: 'peer-other' }))).toBeNull();
     });
   });
 });

@@ -10,6 +10,7 @@ import {
   clearRoomLog,
   clearWhisperLogs,
   emptyStore,
+  moveSpaceLogs,
   normalizeStore,
   normalizeStoredMessage,
   putRoomLog,
@@ -107,6 +108,13 @@ export function configureChatHistory(): void {
       scheduleFlush();
     },
   );
+
+  handleSend('chickadee:chat-history-move', (_e, from: unknown, to: unknown) => {
+    if (typeof from !== 'string' || typeof to !== 'string' || from === to) return;
+    load();
+    store = moveSpaceLogs(store, from, to);
+    scheduleFlush();
+  });
 
   handleInvoke(
     'chickadee:chat-history-clear',

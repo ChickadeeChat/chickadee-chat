@@ -8,6 +8,7 @@ import {
   clearRoomLog,
   clearWhisperLogs,
   emptyStore,
+  moveSpaceLogs,
   normalizeStore,
   normalizeStoredMessage,
   pruneStore,
@@ -299,5 +300,20 @@ describe('clearRoomLog', () => {
   it('is a no-op for an unknown key', () => {
     const s = putRoomLog(emptyStore(), 'a', [msg('1')]);
     expect(clearRoomLog(s, 'nope')).toEqual(s);
+  });
+});
+
+describe('moveSpaceLogs', () => {
+  it("re-keys every log of the moved Space in place, and no other Space's, even one sharing its id as a prefix", () => {
+    let s = putRoomLog(emptyStore(), chatLogKey('old', '__space__'), [msg('1')]);
+    s = putRoomLog(s, chatLogKey('old-2', 'general'), [msg('2')]);
+    s = putRoomLog(s, chatLogKey('old', 'general'), [msg('3')]);
+    s = putRoomLog(s, chatLogKey('old', '~w:a|b'), [msg('4')]);
+    const out = moveSpaceLogs(s, 'old', 'new');
+    expect(out.order).toEqual([chatLogKey('new', '__space__'), chatLogKey('old-2', 'general'), chatLogKey('new', 'general'), chatLogKey('new', '~w:a|b')]);
+    expect(out.rooms[chatLogKey('new', 'general')]).toEqual([msg('3')]);
+    expect(out.rooms[chatLogKey('old-2', 'general')]).toEqual([msg('2')]);
+    expect(Object.keys(out.rooms).some((k) => k.startsWith(chatLogKey('old', '')))).toBe(false);
+    expect(whisperLogs(out, 'new')).toEqual({ 'a|b': [msg('4')] });
   });
 });

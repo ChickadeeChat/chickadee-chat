@@ -45,9 +45,12 @@ export function deleteSpace(spaceId: string): void {
   if (spaceId === readSetting('activeSpaceId')) switchSpace(null);
 }
 
-/** `null` is the no-Space state (Disconnect): connected nowhere, the Space kept, the sidebar showing SpaceHome. */
-export function switchSpace(spaceId: string | null): void {
-  leaveRoom();
+/**
+ * `null` is the no-Space state (Disconnect): connected nowhere, the Space kept, the sidebar showing SpaceHome.
+ * `keepRoom` lands the next Space's join in the current room, as a move does, and sends nothing on the old socket.
+ */
+export function switchSpace(spaceId: string | null, { keepRoom = false } = {}): void {
+  if (!keepRoom) leaveRoom();
   writeSetting('activeSpaceId', spaceId);
 }
 

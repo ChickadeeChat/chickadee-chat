@@ -193,6 +193,11 @@ export function whisperAad(spaceId: string, mid: string, senderUserId: string, t
   return JSON.stringify(['whisper', spaceId, mid, senderUserId, [...to].sort()]);
 }
 
+/** A Space move is bound to the Space it leaves and the owner who sealed it. */
+export function moveAad(spaceId: string, mid: string, ownerUserId: string): string {
+  return JSON.stringify(['space-move', spaceId, mid, ownerUserId]);
+}
+
 /** What a wrapped key is bound to: one session, so a key cannot be moved to another connection's slot. */
 export function wrapAad(spaceId: string, mid: string, recipientSessionId: string): string {
   return JSON.stringify(['wrap', spaceId, mid, recipientSessionId]);
@@ -209,7 +214,7 @@ export async function sealWhisper(
   spaceId: string,
   mid: string,
   aad: string,
-  body: ChatBody,
+  body: object,
   recipients: readonly (WhisperPeer & { sessionId: string })[],
 ): Promise<{ box: string; keys: Record<string, string> }> {
   const raw = crypto.getRandomValues(new Uint8Array(32));
@@ -219,8 +224,8 @@ export async function sealWhisper(
   return { box, keys };
 }
 
-/** Null for a whisper not wrapped for this session, or sealed by anyone but `sender` to this `aad`. */
-export async function openWhisper(
+/** What `sealWhisper` sealed, still unchecked peer input; null for a box not wrapped for this session, or sealed by anyone but `sender` to this `aad`. */
+export async function openWrapped(
   spaceId: string,
   mid: string,
   aad: string,
@@ -228,16 +233,21 @@ export async function openWhisper(
   keys: Record<string, string>,
   selfSessionId: string,
   sender: WhisperPeer,
-): Promise<ChatBody | null> {
+): Promise<unknown> {
   try {
     if (!Object.hasOwn(keys, selfSessionId)) return null;
     const raw = await decryptBytes(await pairKey(spaceId, sender.key, sender.published), wrapAad(spaceId, mid, selfSessionId), keys[selfSessionId]!);
     if (raw.length !== 32) return null;
-    return bodyOf(await decryptBytes(await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), aad, box));
+    return JSON.parse(decoder.decode(await decryptBytes(await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), aad, box)));
   } catch {
     return null;
   }
 }
+
+export const openWhisper = async (...args: Parameters<typeof openWrapped>): Promise<ChatBody | null> => {
+  const opened = await openWrapped(...args);
+  return opened === null ? null : sanitizeChatBody(opened);
+};
 
 let delivered: Promise<void> = Promise.resolve();
 

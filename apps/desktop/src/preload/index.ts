@@ -111,6 +111,8 @@ const api = {
     loadWhispers: invoker('chickadee:chat-history-load-whispers'),
     /** Replace a room's saved log. Fire-and-forget: the next save corrects a dropped one. */
     save: sender('chickadee:chat-history-save'),
+    /** Re-key every log of a moved Space to its new id. */
+    move: sender('chickadee:chat-history-move'),
     /** Erase one room's log, or every room when called with no arguments. */
     clear: invoker('chickadee:chat-history-clear'),
     stats: invoker('chickadee:chat-history-stats'),

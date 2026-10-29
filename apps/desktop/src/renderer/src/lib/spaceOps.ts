@@ -12,6 +12,9 @@ export function generateSpaceId(name: string): string {
   return `${slug}-${suffix}`;
 }
 
+/** Whether `value` has the shape `generateSpaceId` makes. */
+export const isGeneratedSpaceId = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9-]{1,64}-[a-z0-9]{5}$/.test(value);
+
 /** Reconstruct a display name from an invite code (drops the random suffix). */
 export function parseSpaceName(code: string): string {
   const parsed = code
