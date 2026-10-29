@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { AudioQuality } from '@chickadee/shared';
 import {
   computeVideoEncoding,
   computeAudioEncoding,
@@ -339,6 +340,10 @@ describe('computeAudioEncoding', () => {
     for (const tier of ['high', 'balanced', 'saver'] as const) {
       expect(computeAudioEncoding(tier).maxAverageBitrate).toBeGreaterThan(0);
     }
+  });
+
+  it('caps a stored tier no longer offered at the default High', () => {
+    expect(computeAudioEncoding('max' as AudioQuality)).toEqual(computeAudioEncoding('high'));
   });
 });
 

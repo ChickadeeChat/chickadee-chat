@@ -300,7 +300,8 @@ export function resolutionLabel(resolution: string, scale?: number): string {
 
 /** The mic's Opus target: always mono (the capture is), always explicitly capped. */
 export function computeAudioEncoding(quality: AudioQuality): AudioEncoding {
-  return { maxAverageBitrate: AUDIO_BPS[quality], stereo: false, dtx: true };
+  // A tier since removed (`max`) can still be on disk; High is the default.
+  return { maxAverageBitrate: AUDIO_BPS[quality] ?? AUDIO_BPS.high, stereo: false, dtx: true };
 }
 
 /** The screen-share audio target: fixed stereo, no DTX (it chops music). */
