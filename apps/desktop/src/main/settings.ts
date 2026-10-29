@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { app, dialog } from 'electron';
-import { defaultSettings, type PersistedSettings } from '@chickadee/shared';
+import { defaultSettings, sameShape, type PersistedSettings } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime } from './mainWindow';
@@ -34,9 +34,13 @@ export function loadSettings(): void {
 
   if (typeof rawStored !== 'object' || rawStored === null) rawStored = {};
 
-  // Keys no longer in defaultSettings() are dropped, or a retired setting would be re-saved forever.
+  // Keys no longer in defaultSettings() are dropped, or a retired setting would be re-saved forever;
+  // a value saved under a setting's older type reads as the default, since no reader matches it to an option.
   const defaults = defaultSettings();
-  const known = Object.entries(rawStored as object).filter(([k]) => k in defaults);
+  const known = Object.entries(rawStored as object).filter(([k, v]) => {
+    const fallback: unknown = defaults[k as keyof PersistedSettings];
+    return k in defaults && (fallback === null || sameShape(v, fallback));
+  });
   currentSettings = { ...defaults, ...(Object.fromEntries(known) as Partial<PersistedSettings>) };
 
   if (!currentSettings.userId) saveSettings({ userId: randomUUID() });

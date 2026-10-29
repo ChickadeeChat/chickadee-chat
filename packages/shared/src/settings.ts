@@ -1379,7 +1379,8 @@ export function readIdentityBackup(raw: unknown): IdentityBackup | null {
   return { userId: id, tokens: out };
 }
 
-function sameShape(value: unknown, reference: unknown): boolean {
+/** Whether `value` has the type of its schema default `reference`; a null default allows null or a string. */
+export function sameShape(value: unknown, reference: unknown): boolean {
   if (reference === null) return value === null || typeof value === 'string';
   if (Array.isArray(reference)) return Array.isArray(value);
   return value !== null && typeof value === typeof reference;

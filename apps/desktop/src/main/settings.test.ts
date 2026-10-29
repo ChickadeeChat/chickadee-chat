@@ -87,4 +87,12 @@ describe('the settings writer', () => {
     expect(onDisk()).not.toHaveProperty('retiredSetting');
     expect(onDisk().chatPanelWidth).toBe(400);
   });
+
+  it('reads a value saved under an older type as the default, and keeps what a null default allows', async () => {
+    const windowBounds = { x: 10, y: 20, width: 1280, height: 800 };
+    const { getSettings } = await setup({ userId: 'me', noiseSuppression: true, windowBounds, customStatusExpiresAt: 5 });
+    expect(getSettings().noiseSuppression).toBe('standard');
+    expect(getSettings().windowBounds).toEqual(windowBounds);
+    expect(getSettings().customStatusExpiresAt).toBe(5);
+  });
 });
