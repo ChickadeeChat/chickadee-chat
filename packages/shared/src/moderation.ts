@@ -12,7 +12,8 @@ export type ModAction =
   | 'set-fallbacks'
   | 'shared-folders'
   | 'space-chat'
-  | 'mute-soundboard';
+  | 'mute-soundboard'
+  | 'move-space';
 
 const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   'kick-space',
@@ -25,6 +26,7 @@ const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   'set-fallbacks',
   'shared-folders',
   'space-chat',
+  'move-space',
 ]);
 /** Aimed at a specific user, vs. a room/space toggle. */
 const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-space', 'ban', 'mute-soundboard']);

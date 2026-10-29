@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, SEALED_MAX_LEN, SEALED_OFFER_MAX_LEN, type ChatImageMeta } from './sanitize';
+import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, MAX_SPACE_MOVE_SESSIONS, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, SEALED_MAX_LEN, SEALED_OFFER_MAX_LEN, type ChatImageMeta } from './sanitize';
 
 // An opaque box in shape alone: the wire never opens one.
 const BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';
@@ -147,6 +147,7 @@ const SERVER_SAMPLES: Corpus = {
         { userId: 'user-ada', mid: RMID, room: 'general', name: 'Ada', roll: ROLL, replyTo: 'ub:9', ago: 4_000 },
       ],
       serverRolls: true,
+      spaceMove: true,
     },
     {
       type: 'welcome',
@@ -290,6 +291,7 @@ const SERVER_SAMPLES: Corpus = {
   'join-denied': [
     { type: 'join-denied', spaceId: 'friday', reason: 'identity-conflict' },
     { type: 'join-denied', spaceId: 'friday', reason: 'space-full' },
+    { type: 'join-denied', spaceId: 'friday', reason: 'space-moved' },
   ],
   chat: [
     { type: 'chat', from: ADA, userId: 'user-ada', mid: 'ua:2', box: BOX, room: 'general' },
@@ -301,6 +303,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'ua:5', box: BOX, keys: KEYS, edit: true },
     { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob'], mid: 'ua:6', box: BOX, keys: { 'session-bob': WRAP } },
   ],
+  'space-moved': [{ type: 'space-moved', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, keys: { 'session-bob': WRAP } }],
   roll: [
     { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, roll: ROLL, room: 'general', replyTo: 'ub:9' },
     { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, roll: ROLL, scope: 'space' },
@@ -473,6 +476,10 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'set-space-switch': [
     { type: 'set-space-switch', name: 'sharedFoldersOff', on: true },
     { type: 'set-space-switch', name: 'locked', on: false },
+  ],
+  'move-space': [
+    { type: 'move-space', mid: RMID, box: BOX, keys: KEYS },
+    { type: 'move-space', mid: RMID, box: BOX, keys: {} },
   ],
   'seed-moderation': [
     { type: 'seed-moderation', bannedUsers: BANS, switches: { locked: true, sharedFoldersOff: true, spaceChatOff: true }, fallbackUrls: URLS, spaceName: 'Friday Night' },
@@ -874,6 +881,14 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'whisper', to: ['user-bob'], mid: 'm1', box: BOX })).toBeNull();
     expect(parseClient({ type: 'whisper', to: ['user-bob'], mid: 'm1', box: BOX, keys: { 'session-bob': 'short', '': WRAP } })).toBeNull();
     expect(parseClient({ type: 'whisper', to: ['user-bob'], mid: 'm1', box: BOX, keys: { 'session-bob': WRAP, 'session-cy': 7 } })).toMatchObject({ keys: { 'session-bob': WRAP } });
+  });
+
+  it("rebuilds a Space move with a whole Space's keys, and an empty key map for an owner alone", () => {
+    const sessions = Object.fromEntries(Array.from({ length: MAX_SPACE_MOVE_SESSIONS + 5 }, (_, i) => [`session-${i}`, WRAP]));
+    expect(Object.keys((parseClient({ type: 'move-space', mid: 'm1', box: BOX, keys: sessions }) as { keys: object }).keys)).toHaveLength(MAX_SPACE_MOVE_SESSIONS);
+    expect(parseClient({ type: 'move-space', mid: 'm1', box: BOX, keys: 'all', spaceId: 'leak' })).toStrictEqual({ type: 'move-space', mid: 'm1', box: BOX, keys: {} });
+    expect(parseClient({ type: 'move-space', box: BOX, keys: KEYS })).toBeNull();
+    expect(parseClient({ type: 'move-space', mid: 'm1', keys: KEYS })).toBeNull();
   });
 
   it('rebuilds a roll request by its bounds, and never lets a bad `to` fall back to an open roll', () => {

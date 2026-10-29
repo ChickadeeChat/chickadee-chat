@@ -40,9 +40,11 @@ export const INITIAL: SignalingState = {
 };
 
 function joinDeniedMessage(
-  reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full',
+  reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved',
 ): string {
   switch (reason) {
+    case 'space-moved':
+      return 'This Space moved. Ask the owner for the new code.';
     case 'banned':
       return 'You are banned from this Space.';
     case 'space-locked':

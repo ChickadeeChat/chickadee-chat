@@ -62,20 +62,23 @@ export function evaluateIdentityClaim(p: {
   return p.stored === p.presented ? { verdict: 'ok' } : { verdict: 'deny' };
 }
 
-export type JoinGateDecision = 'ok' | 'banned' | 'space-locked';
+export type JoinGateDecision = 'ok' | 'space-moved' | 'banned' | 'space-locked';
 
 /**
+ * A moved Space refuses everyone, the owner included, since nobody is left in it.
  * Ban beats lock, so a banned user gets the honest reason even when the space is
  * also locked. A locked space still admits the owner and anyone the presence
  * roster knows (members and <10-min-offline reconnects): Lock Space blocks
  * newcomers, not blips.
  */
 export function evaluateJoinGate(p: {
+  moved: boolean;
   isBanned: boolean;
   spaceLocked: boolean;
   isOwner: boolean;
   knownToPresence: boolean;
 }): JoinGateDecision {
+  if (p.moved) return 'space-moved';
   if (p.isBanned) return 'banned';
   if (p.spaceLocked && !p.isOwner && !p.knownToPresence) return 'space-locked';
   return 'ok';

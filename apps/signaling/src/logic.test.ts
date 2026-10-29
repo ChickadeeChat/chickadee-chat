@@ -59,10 +59,16 @@ describe('bumpRateWindow', () => {
 });
 
 describe('evaluateJoinGate', () => {
-  const base = { isBanned: false, spaceLocked: false, isOwner: false, knownToPresence: false };
+  const base = { moved: false, isBanned: false, spaceLocked: false, isOwner: false, knownToPresence: false };
 
   it('admits by default', () => {
     expect(evaluateJoinGate(base)).toBe('ok');
+  });
+
+  it('a moved Space refuses everyone, the owner and roster included, before any ban', () => {
+    expect(evaluateJoinGate({ ...base, moved: true })).toBe('space-moved');
+    expect(evaluateJoinGate({ ...base, moved: true, isOwner: true, knownToPresence: true })).toBe('space-moved');
+    expect(evaluateJoinGate({ ...base, moved: true, isBanned: true })).toBe('space-moved');
   });
 
   it('rejects banned users, and ban beats lock', () => {

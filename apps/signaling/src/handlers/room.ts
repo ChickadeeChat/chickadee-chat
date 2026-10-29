@@ -37,6 +37,7 @@ import {
   spaceIdentities,
   spaceFallbacks,
   spaceNames,
+  spaceMoved,
   spaceSwitches,
   switchOn,
   spaceOwners,
@@ -50,11 +51,12 @@ import { evaluateIdentityClaim, evaluateJoinGate, evaluateSpaceCapacity, planLru
 import { clearSpotlightIfHeld } from './spotlight';
 
 /**
- * Ban list + space lock. A locked space still admits the owner and anyone the
- * presence roster knows (members and <10-min-offline reconnects).
+ * The moved mark, ban list + space lock. A locked space still admits the owner
+ * and anyone the presence roster knows (members and <10-min-offline reconnects).
  */
 function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean): boolean {
   const gate = evaluateJoinGate({
+    moved: spaceMoved.has(spaceId),
     isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
     spaceLocked: switchOn(spaceId, 'locked'),
     isOwner,
@@ -248,6 +250,7 @@ function sendWelcome(
     ...(spaceSwitches.has(spaceId) ? { spaceSwitches: spaceSwitches.get(spaceId)! } : {}),
     recentSpaceChat: replayOf(spaceChat.get(spaceId)),
     serverRolls: true,
+    spaceMove: true,
   });
 }
 

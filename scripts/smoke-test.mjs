@@ -1,7 +1,7 @@
 // Signaling smoke test: verifies presence (welcome/peer-joined/peer-left), the
 // unified hybrid room cap (8), the stage spotlight (claim/busy/take-over/release/
 // leave-frees), the per-peer state broadcasts, the moderation layer (room
-// moderator derivation, kick/ban, room/space locks, ownership transfer, seed),
+// moderator derivation, kick/ban, room/space locks, ownership transfer, seed, Space move),
 // identity binding (a claimed userId can only be re-claimed with its token), the
 // sticky Space name (a rename reaches members who were offline for it), and the
 // shared-folder relay and switch, against a running signaling server on
@@ -2021,6 +2021,37 @@ await wait(200);
 check('a roll past the burst is dropped', rolls(rCy).filter((ev) => ev.scope === 'space').length === 2);
 
 for (const cl of [rAda, rBob, rCy, rLate]) cl.ws.close();
+await wait(100);
+
+// Space move: the owner's sealed move reaches each other session with its own key alone,
+// and the old Space then refuses every join, the owner's included.
+const MOVE_SPACE = 'move-space-smoke';
+const mvOwner = client('MvOwner', { room: null, spaceId: MOVE_SPACE, userId: 'uid-mv-owner' });
+const wMvOwner = await mvOwner.ready;
+mvOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
+await wait(100);
+const mvBob = client('MvBob', { room: null, spaceId: MOVE_SPACE, userId: 'uid-mv-bob' });
+const wMvBob = await mvBob.ready;
+const mvCy = client('MvCy', { room: null, spaceId: MOVE_SPACE, userId: 'uid-mv-cy' });
+await mvCy.ready;
+check('a fresh-join welcome advertises the Space move', wMvOwner.spaceMove === true);
+const MV_WRAP = Buffer.alloc(60, 9).toString('base64');
+mvBob.ws.send(JSON.stringify({ type: 'move-space', mid: 'mv:0', box: BOX, keys: { [wMvBob.selfId]: MV_WRAP } }));
+await wait(100);
+check("a member's move is ignored", !mvCy.events.some((ev) => ev.type === 'space-moved') && !mvOwner.events.some((ev) => ev.type === 'space-moved'));
+mvOwner.ws.send(JSON.stringify({ type: 'move-space', mid: 'mv:1', box: BOX, keys: { [wMvBob.selfId]: MV_WRAP } }));
+await wait(200);
+const bobMoved = mvBob.events.find((ev) => ev.type === 'space-moved');
+check("the owner's move reaches a keyed session, stamped, with only its own key",
+  bobMoved?.userId === 'uid-mv-owner' && bobMoved.from === wMvOwner.selfId && bobMoved.mid === 'mv:1' &&
+  JSON.stringify(bobMoved.keys) === JSON.stringify({ [wMvBob.selfId]: MV_WRAP }));
+check('a session with no wrapped key is not told', !mvCy.events.some((ev) => ev.type === 'space-moved'));
+for (const cl of [mvOwner, mvBob, mvCy]) cl.ws.close();
+await wait(100);
+const mvBack = client('MvOwner', { room: null, spaceId: MOVE_SPACE, userId: 'uid-mv-owner' });
+const wMvBack = await mvBack.ready;
+check('the moved Space refuses even its owner -> join-denied space-moved', wMvBack.type === 'join-denied' && wMvBack.reason === 'space-moved');
+mvBack.ws.close();
 await wait(100);
 
 for (const cl of [a, c, d, e]) cl.ws.close();

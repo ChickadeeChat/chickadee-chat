@@ -8,6 +8,7 @@ import {
   MAX_DISPLAY_NAME_LEN,
   MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
+  MAX_SPACE_MOVE_SESSIONS,
   MAX_VOICE_PREF_LEN,
   MAX_WHISPER_RECIPIENTS,
   SEALED_OFFER_MAX_LEN,
@@ -213,6 +214,13 @@ function whisperLine(m: Raw) {
   };
 }
 
+/** A sealed Space move; `keys` may be empty, since an owner alone still closes the old Space. */
+const moveLine = (m: Raw) => ({
+  mid: need(sanitizeChatId(m.mid)),
+  box: need(sanitizeSealedBox(m.box)),
+  keys: sanitizeWhisperKeys(m.keys, MAX_SPACE_MOVE_SESSIONS) ?? {},
+});
+
 const replyTo = (m: Raw): { replyTo?: string } => {
   const target = sanitizeChatId(m.replyTo);
   return target ? { replyTo: target } : {};
@@ -286,6 +294,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'recentSpaceChat', chatReplays),
     ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
     ...(m.serverRolls === true ? { serverRolls: true as const } : {}),
+    ...(m.spaceMove === true ? { spaceMove: true as const } : {}),
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
   'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)) }),
@@ -370,7 +379,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   'join-denied': (m) => ({
     type: 'join-denied',
     spaceId: need(id(m.spaceId)),
-    reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full'] as const)),
+    reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full', 'space-moved'] as const)),
   }),
   // A reaction's mid is the server's, and a line's is inside its box's AAD, so neither may be missing.
   chat: (m) => {
@@ -380,6 +389,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     return { ...head, ...line, ...('scope' in line ? {} : { room: need(id(m.room)) }) };
   },
   whisper: (m) => ({ type: 'whisper', from: sender(m), userId: need(id(m.userId)), ...whisperLine(m) }),
+  'space-moved': (m) => ({ type: 'space-moved', from: sender(m), userId: need(id(m.userId)), ...moveLine(m) }),
   roll: (m) => {
     const target = rollTarget(m);
     return {
@@ -478,6 +488,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'transfer-ownership': (m) => ({ type: 'transfer-ownership', toUserId: need(id(m.toUserId)) }),
   'set-space-fallbacks': (m) => ({ type: 'set-space-fallbacks', urls: sanitizeSignalingEndpoints(m.urls) }),
   'set-space-switch': (m) => ({ type: 'set-space-switch', name: spaceSwitch(m.name), on: flag(m.on) }),
+  'move-space': (m) => ({ type: 'move-space', ...moveLine(m) }),
   'seed-moderation': (m) => ({
     type: 'seed-moderation',
     bannedUsers: sanitizePersonList(m.bannedUsers),

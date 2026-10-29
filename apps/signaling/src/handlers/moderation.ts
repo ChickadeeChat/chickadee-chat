@@ -12,6 +12,7 @@ import {
   spaceBans,
   spaceConnections,
   spaceFallbacks,
+  spaceMoved,
   spaceNames,
   spaceOwners,
   spaceChat,
@@ -213,6 +214,24 @@ export function handleTransferOwnership(conn: Connection, userId: string): void 
   spaceOwners.set(conn.space, userId);
   broadcastSpace(conn.space, { type: 'owner-state', spaceId: conn.space, ownerId: userId });
   console.log(`[transfer-ownership] space "${conn.space}" owner -> userId ${userId}`);
+}
+
+/**
+ * Each other session gets its own wrapped key alone, as on a whisper. The Space
+ * then refuses every join: whoever was offline needs the new code from a member.
+ */
+export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { type: 'move-space' }>): void {
+  if (spaceMoved.has(conn.space) || !allowed(conn, 'move-space', '')) return;
+  const out = { type: 'space-moved' as const, from: conn.peer.id, userId: conn.peer.userId, mid: msg.mid, box: msg.box };
+  let told = 0;
+  for (const target of spaceConnections.get(conn.space)?.values() ?? []) {
+    const key = msg.keys[target.peer.id];
+    if (target === conn || key === undefined) continue;
+    send(target.socket, { ...out, keys: { [target.peer.id]: key } });
+    told++;
+  }
+  spaceMoved.add(conn.space);
+  console.log(`[move-space] space "${conn.space}" moved by its owner, ${told} session(s) told`);
 }
 
 /**

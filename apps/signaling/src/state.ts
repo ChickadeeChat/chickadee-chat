@@ -109,6 +109,9 @@ export const spaceFallbacks = new Map<string, string[]>();
  */
 export const spaces = new Map<string, Room[]>();
 
+/** Space ids whose owner moved everyone to a new Space, refused to every join. Nothing re-seeds it after a restart. */
+export const spaceMoved = new Set<string>();
+
 /**
  * Every sticky space map, in one place. Eviction and reset both walk this rather
  * than repeating the list, so a new sticky map cannot be dropped from one of
@@ -125,6 +128,7 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceChat,
   spaceFallbacks,
   spaces,
+  spaceMoved,
 ];
 
 /**

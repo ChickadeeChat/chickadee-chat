@@ -21,6 +21,8 @@ export const MAX_CHAT_REV = 9999;
 export const CHAT_REPLAY_MAX = 50;
 /** You plus seven: a full room. */
 export const MAX_WHISPER_RECIPIENTS = 7;
+/** Sessions one Space move wraps its key for: above the server's default 100-member Space cap. */
+export const MAX_SPACE_MOVE_SESSIONS = 200;
 export const MAX_DISPLAY_NAME_LEN = 32;
 export const MAX_VOICE_PREF_LEN = 32;
 /** userId / spaceId / roomId. */
@@ -175,16 +177,16 @@ export function sanitizeWhisperKey(value: unknown): string {
 const WRAPPED_KEY_RE = /^[A-Za-z0-9+/]{40,128}={0,2}$/;
 
 /**
- * Session id -> wrapped key, at most two per recipient (a member may be in the
- * Space twice) and an entry that does not fit is dropped alone. null when
- * nothing is left, since a whisper nobody can open is unusable.
+ * Session id -> wrapped key, at most `max` (a whisper's: two per recipient, as
+ * a member may be in the Space twice) and an entry that does not fit is dropped
+ * alone. null when nothing is left, since a whisper nobody can open is unusable.
  */
-export function sanitizeWhisperKeys(value: unknown): Record<string, string> | null {
+export function sanitizeWhisperKeys(value: unknown, max = 2 * MAX_WHISPER_RECIPIENTS): Record<string, string> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const out: Record<string, string> = {};
   let count = 0;
   for (const [sessionId, wrapped] of Object.entries(value)) {
-    if (count >= 2 * MAX_WHISPER_RECIPIENTS) break;
+    if (count >= max) break;
     const id = clampString(sessionId, MAX_ID_LEN);
     if (!id || typeof wrapped !== 'string' || !WRAPPED_KEY_RE.test(wrapped)) continue;
     out[id] = wrapped;

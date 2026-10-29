@@ -253,7 +253,7 @@ export type ClientMessage =
   | { type: 'claim-spotlight'; kind: 'screen' | 'camera'; force?: boolean }
   | { type: 'release-spotlight' }
   | { type: 'update-rooms'; spaceId: string; rooms: Room[] }
-  // The Space id (invite code) never changes; the name is sticky server-side so
+  // A rename keeps the Space id (invite code); the name is sticky server-side so
   // members offline at the rename still get it from their next `welcome`.
   | { type: 'rename-space'; spaceId: string; newSpaceName: string }
   // First-claim-wins; no force/take-over.
@@ -280,6 +280,9 @@ export type ClientMessage =
   // owner; with shared folders off the server relays no shared-folder message;
   // with Space chat off it relays and buffers no Space chat.
   | { type: 'set-space-switch'; name: SpaceSwitch; on: boolean }
+  // Owner only, once per Space. `box` seals the new Space's id, key and name and `keys` wraps its key per
+  // session, as on a whisper; `keys` may be empty. The server relays, then refuses every later join here.
+  | { type: 'move-space'; mid: string; box: string; keys: Record<string, string> }
   // Post-restart restore from the owner's persisted copy. The server adopts each
   // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
   // is absent when the seeder has no local record to restore from.
@@ -322,10 +325,10 @@ export type ServerMessage =
   | { type: 'space-peer-remove'; userId: string }
   | SpaceDeltaMessage
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/bannedUsers/
-  // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/serverRolls) are populated only on a fresh Space join:
+  // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/serverRolls/spaceMove) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; serverRolls?: true }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; serverRolls?: true; spaceMove?: true }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
@@ -408,7 +411,7 @@ export type ServerMessage =
   | { type: 'kicked'; scope: 'room'; room?: RoomId; reason: 'kicked' | 'room-deleted' | 'room-full' | 'room-locked' }
   | { type: 'kicked'; scope: 'space'; spaceId: string; reason: 'kicked' | 'banned' }
   // Terminal client-side: every reason here refuses the Space itself.
-  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' }
+  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved' }
   // `userId` is SERVER-stamped from the identity-bound connection, never taken
   // from the client. It is what makes a message attributable at all: `from` is a
   // session id reminted on every reconnect, so resolving the sender through the
@@ -421,6 +424,8 @@ export type ServerMessage =
   | { type: 'chat'; from: PeerId; userId: string; mid: string; box: string; scope?: 'space'; room?: string; edit?: true }
   // `userId` and `mid` as on chat. `to` is every named recipient, so a receiver's thread is the sender plus `to`.
   | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; box: string; keys: Record<string, string>; edit?: true }
+  // Stamped like chat; `keys` holds the receiver's own session alone, as on a whisper.
+  | { type: 'space-moved'; from: PeerId; userId: string; mid: string; box: string; keys: Record<string, string> }
   // Plaintext and server-minted, and it reaches its sender too, since nothing echoes it locally. Stamped like chat.
   | { type: 'roll'; from: PeerId; userId: string; mid: string; roll: DiceRoll; scope?: 'space'; room?: string; to?: string[]; replyTo?: string }
   | { type: 'pong' };

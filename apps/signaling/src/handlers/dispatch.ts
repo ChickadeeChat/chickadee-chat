@@ -10,6 +10,7 @@ import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpac
 import {
   handleBanUser,
   handleKickUser,
+  handleMoveSpace,
   handleSeedModeration,
   handleSetRoomLock,
   handleSetSoundboardMute,
@@ -71,6 +72,8 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
     handleTransferOwnership(conn, msg.toUserId);
   } else if (msg.type === 'seed-moderation') {
     handleSeedModeration(conn, msg);
+  } else if (msg.type === 'move-space') {
+    handleMoveSpace(conn, msg);
   } else if (msg.type === 'chat') {
     handleChat(conn, msg);
   } else if (msg.type === 'whisper') {
