@@ -8,6 +8,7 @@ import {
   isStoredTrim,
   normalizeClipTrim,
   sanitizeContentHash,
+  sanitizeSaveFileName,
   type SoundboardEditResult,
   type SoundboardExportResult,
   type SoundboardLibrary,
@@ -308,6 +309,23 @@ export function configureSoundboard(): Promise<void> {
     const request = parseExportRequest(raw);
     const win = getMainWindow();
     if (!request || !win) return null;
+    if (request.kind === 'clip') {
+      const clip = library.clips.find((c) => c.hash === request.hash);
+      if (!clip) return null;
+      const { canceled, filePath } = await oneDialogAtATime(() => dialog.showSaveDialog(win, {
+        title: 'Export sound',
+        defaultPath: join(autoSaveDir(), `${sanitizeSaveFileName(clip.name)}${CACHE_EXT}`),
+        filters: [{ name: 'MP3', extensions: ['mp3'] }],
+      }));
+      if (canceled || !filePath) return null;
+      try {
+        await copyFile(clips.path(clip.hash), filePath);
+      } catch {
+        return { exported: 0, skipped: 1 };
+      }
+      shell.showItemInFolder(filePath);
+      return { exported: 1, skipped: 0 };
+    }
     const { root, files } = planClipExport(library, request);
     if (files.length === 0) return null;
     const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {

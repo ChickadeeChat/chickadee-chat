@@ -750,6 +750,10 @@ export function parseExportRequest(value: unknown): SoundboardExportRequest | nu
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
   if (v.kind === 'own') return { kind: 'own' };
+  if (v.kind === 'clip') {
+    const hash = sanitizeContentHash(v.hash);
+    return hash ? { kind: 'clip', hash } : null;
+  }
   if (v.kind === 'group') return typeof v.groupId === 'string' ? { kind: 'group', groupId: v.groupId } : null;
   if (v.kind !== 'synced' || !Array.isArray(v.owners)) return null;
   const owners = v.owners.slice(0, MAX_PERSON_LIST).map((raw: unknown) => {
@@ -778,7 +782,7 @@ interface ExportDir {
  */
 export function planClipExport(
   library: SoundboardLibrary,
-  request: SoundboardExportRequest,
+  request: Exclude<SoundboardExportRequest, { kind: 'clip' }>,
 ): { root: string; files: { relPath: string[]; hash: string }[] } {
   let root: string;
   let entries: { dirs: ExportDir[]; name: string; hash: string }[];

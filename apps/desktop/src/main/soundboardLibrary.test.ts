@@ -26,6 +26,8 @@ const env = vi.hoisted(() => ({
   sizes: new Map<string, number>(),
   /** The dialog's pick, or null for a cancelled one. */
   picked: null as string[] | null,
+  /** The save dialog's chosen path, or null for a cancelled one. */
+  saved: null as string | null,
   /** Holds every transcode until released, so a test can edit the library mid-batch. */
   gate: null as Promise<void> | null,
   /** Every folder an export revealed. */
@@ -41,6 +43,7 @@ vi.mock('electron', () => ({
   },
   dialog: {
     showOpenDialog: async () => (env.picked ? { canceled: false, filePaths: env.picked } : { canceled: true, filePaths: [] }),
+    showSaveDialog: async () => (env.saved ? { canceled: false, filePath: env.saved } : { canceled: true, filePath: undefined }),
   },
   shell: { showItemInFolder: (path: string) => env.revealed.push(path) },
 }));
@@ -145,6 +148,7 @@ async function setup(seed?: Library | string, prepare?: () => void) {
   env.quit = [];
   env.sizes.clear();
   env.picked = null;
+  env.saved = null;
   env.gate = null;
   env.revealed = [];
   pushes.length = 0;
@@ -732,6 +736,25 @@ describe('export', () => {
 
     expect(await exportClips(synced)).toEqual({ exported: 0, skipped: 1 });
     expect(readdirSync(out)).toEqual([]);
+    expect(env.revealed).toEqual([]);
+  });
+
+  it('saves one clip to the chosen path and reveals it', async () => {
+    await setup({ clips: [clip(A, 'g1', false, 'Horn')], groups: [group('g1')] });
+    const dest = join(env.userData, 'Horn.mp3');
+    env.saved = dest;
+
+    expect(await exportClips({ kind: 'clip', hash: A })).toEqual({ exported: 1, skipped: 0 });
+    expect(readFileSync(dest, 'utf8')).toBe('audio');
+    expect(env.revealed).toEqual([dest]);
+  });
+
+  it('returns null for a cancelled save or an unknown clip, writing nothing', async () => {
+    await setup({ clips: [clip(A, 'g1')], groups: [group('g1')] });
+    expect(await exportClips({ kind: 'clip', hash: A })).toBeNull();
+    env.saved = join(env.userData, 'out.mp3');
+    expect(await exportClips({ kind: 'clip', hash: B })).toBeNull();
+    expect(existsSync(env.saved)).toBe(false);
     expect(env.revealed).toEqual([]);
   });
 

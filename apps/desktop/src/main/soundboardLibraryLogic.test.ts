@@ -1324,6 +1324,13 @@ describe('parseExportRequest', () => {
     expect(parseExportRequest(null)).toBeNull();
   });
 
+  it('accepts a clip by a valid hash and rejects a bad one', () => {
+    const hash = 'a'.repeat(64);
+    expect(parseExportRequest({ kind: 'clip', hash, extra: 1 })).toEqual({ kind: 'clip', hash });
+    expect(parseExportRequest({ kind: 'clip', hash: 'nope' })).toBeNull();
+    expect(parseExportRequest({ kind: 'clip' })).toBeNull();
+  });
+
   it('drops synced clips with a bad hash and caps both lists', () => {
     const good = { hash: 'a'.repeat(64), name: 'Horn', group: 'Party', icon: 'bell' };
     const parsed = parseExportRequest({

@@ -346,6 +346,16 @@ export function SoundboardManager({
             <Palette size={14} />
             Icon and color…
           </button>
+          <button
+            className="menu-item"
+            onClick={() => {
+              void window.chickadee?.soundboard.exportClips({ kind: 'clip', hash: menuClip.hash });
+              setMenu(null);
+            }}
+          >
+            <FolderOutput size={14} />
+            Export…
+          </button>
           <hr className="menu-divider" />
           <button
             className="menu-item menu-item--danger"

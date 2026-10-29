@@ -91,6 +91,7 @@ export interface SoundboardEditResult {
 /** What to copy out as MP3s. `synced` carries the live manifests of the peers online now: a synced clip stores no name, owner or group of its own. */
 export type SoundboardExportRequest =
   | { kind: 'own' }
+  | { kind: 'clip'; hash: string }
   | { kind: 'group'; groupId: string }
   | { kind: 'synced'; owners: { name: string; clips: { hash: string; name: string; group: string }[] }[] };
 
