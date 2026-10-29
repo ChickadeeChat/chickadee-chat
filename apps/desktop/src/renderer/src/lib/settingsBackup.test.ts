@@ -6,13 +6,16 @@ import { resetSettingsPatch, SETTINGS_BACKUP_KIND, type SpaceInfo } from '@chick
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
 let exportSettings: typeof import('./settingsBackup').exportSettings;
 let importSettings: typeof import('./settingsBackup').importSettings;
+let identityIn: typeof import('./settingsBackup').identityIn;
+let adoptIdentity: typeof import('./settingsBackup').adoptIdentity;
+let ownedSpaceNames: typeof import('./settingsBackup').ownedSpaceNames;
 let readSetting: typeof import('./settings').readSetting;
 let writeSettings: typeof import('./settings').writeSettings;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
-  ({ exportSettings, importSettings } = await import('./settingsBackup'));
+  ({ exportSettings, importSettings, identityIn, adoptIdentity, ownedSpaceNames } = await import('./settingsBackup'));
   ({ readSetting, writeSettings } = await import('./settings'));
 });
 
@@ -22,7 +25,7 @@ const backup = (settings: object): string =>
   JSON.stringify({ kind: SETTINGS_BACKUP_KIND, version: 1, exportedAt: '2026-10-18T00:00:00.000Z', settings });
 
 beforeEach(() => {
-  writeSettings({ ...resetSettingsPatch(), spaces: [LOUNGE] });
+  writeSettings({ ...resetSettingsPatch(), userId: 'u-test', spaces: [LOUNGE], removedSpaceIdentityTokens: {} });
   saveSettings.mockClear();
 });
 
@@ -51,6 +54,44 @@ describe('importSettings', () => {
     importSettings(backup({ spaces: [{ id: 'space-1', name: 'Renamed', rooms: [] }, { id: 'space-3', name: 'Cellar', rooms: [] }] }));
 
     expect(readSetting('spaces')).toEqual([LOUNGE, { id: 'space-3', name: 'Cellar', rooms: [] }]);
+  });
+});
+
+describe('moving an identity', () => {
+  const OLD_TOKEN = 'o'.repeat(36);
+  const GONE_TOKEN = 'g'.repeat(36);
+  const NEW_PC_TOKEN = 'n'.repeat(36);
+
+  // This PC as the one moving away: u-test, a token for the Lounge and one for a Space it left.
+  const moveFile = (): string => {
+    writeSettings({ spaces: [{ ...LOUNGE, identityToken: OLD_TOKEN }], removedSpaceIdentityTokens: { 'space-gone': GONE_TOKEN } });
+    return exportSettings(true);
+  };
+
+  it('is not offered by an ordinary backup, nor by a move file of this same identity', () => {
+    expect(identityIn(exportSettings())).toBeNull();
+    expect(identityIn(moveFile())).toBeNull();
+    expect(identityIn('{ not json')).toBeNull();
+  });
+
+  it("makes the new PC the old one: its userId, and its tokens winning over the new PC's own", () => {
+    const text = moveFile();
+    // The new PC, which already joined the Lounge as someone else.
+    writeSettings({ userId: 'u-new', spaces: [{ ...LOUNGE, identityToken: NEW_PC_TOKEN }], removedSpaceIdentityTokens: {} });
+
+    const identity = identityIn(text);
+    expect(identity?.userId).toBe('u-test');
+    importSettings(text);
+    adoptIdentity(identity!);
+
+    expect(readSetting('userId')).toBe('u-test');
+    expect(readSetting('spaces').map((sp) => sp.identityToken)).toEqual([OLD_TOKEN]);
+    expect(readSetting('removedSpaceIdentityTokens')).toEqual({ 'space-gone': GONE_TOKEN });
+  });
+
+  it('names the Spaces this PC owns, which the move gives up', () => {
+    writeSettings({ spaces: [{ ...LOUNGE, ownerId: 'u-test' }, { id: 'space-2', name: 'Cellar', rooms: [], ownerId: 'u-other' }] });
+    expect(ownedSpaceNames()).toEqual(['Lounge']);
   });
 });
 

@@ -67,11 +67,11 @@ export function saveSettings(partial: Partial<PersistedSettings>): void {
  * pair of pickers that never interprets the bytes.
  */
 export function configureSettingsIo(): void {
-  handleInvoke('chickadee:export-settings', async (_e, json: string): Promise<string | null> => {
+  handleInvoke('chickadee:export-settings', async (_e, json: string, identity: boolean): Promise<string | null> => {
     const win = getMainWindow();
     if (!win) return null;
     const { canceled, filePath } = await oneDialogAtATime(() => dialog.showSaveDialog(win, {
-      defaultPath: join(app.getPath('downloads'), 'chickadee-settings.json'),
+      defaultPath: join(app.getPath('downloads'), identity ? 'chickadee-identity.json' : 'chickadee-settings.json'),
       filters: [{ name: 'JSON', extensions: ['json'] }],
     }));
     if (canceled || !filePath) return null;

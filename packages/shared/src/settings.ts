@@ -8,8 +8,10 @@ import {
   sanitizeAvatarDataUrl,
   sanitizePersonList,
   sanitizeBannerDataUrl,
+  sanitizeIdentityToken,
   sanitizeRoomList,
   sanitizeSignalingEndpoints,
+  sanitizeSpaceOrRoomId,
   sanitizeUiAccentColor,
   type PresenceStatus,
 } from './sanitize';
@@ -1087,12 +1089,22 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
 };
 
 export const SETTINGS_BACKUP_KIND = 'chickadee-settings-backup';
+/** A backup that also carries its identity: Move to another PC's file. */
+export const IDENTITY_BACKUP_KIND = 'chickadee-identity';
+
+/** Who this PC is: its userId, and its identity token for every Space it ever joined, removed ones included. */
+export interface IdentityBackup {
+  userId: string;
+  tokens: Record<string, string>;
+}
 
 export interface SettingsBackup {
-  kind: typeof SETTINGS_BACKUP_KIND;
+  kind: typeof SETTINGS_BACKUP_KIND | typeof IDENTITY_BACKUP_KIND;
   version: 1;
   exportedAt: string;
   settings: Partial<PersistedSettings>;
+  /** Only in an IDENTITY_BACKUP_KIND file. */
+  identity?: IdentityBackup;
 }
 
 /**
@@ -1339,6 +1351,34 @@ export function buildSettingsBackup(s: PersistedSettings, now: Date = new Date()
   return { kind: SETTINGS_BACKUP_KIND, version: 1, exportedAt: now.toISOString(), settings: exportableSettings(s) };
 }
 
+/** The backup plus the identity that `exportableSettings` strips, so another PC can be this one. */
+export function buildIdentityBackup(s: PersistedSettings, now: Date = new Date()): SettingsBackup {
+  const tokens = { ...s.removedSpaceIdentityTokens };
+  for (const sp of s.spaces) if (sp.identityToken) tokens[sp.id] = sp.identityToken;
+  return { ...buildSettingsBackup(s, now), kind: IDENTITY_BACKUP_KIND, identity: { userId: s.userId, tokens } };
+}
+
+/**
+ * The identity a move file carries, or null for any other file. Held to the
+ * rules a server holds a join to, and all or nothing: half an identity would
+ * claim some Spaces as the user and re-mint tokens against the rest.
+ */
+export function readIdentityBackup(raw: unknown): IdentityBackup | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { kind, identity } = raw as Record<string, unknown>;
+  if (kind !== IDENTITY_BACKUP_KIND || typeof identity !== 'object' || identity === null) return null;
+  const { userId, tokens } = identity as Record<string, unknown>;
+  const id = clampString(userId, MAX_ID_LEN);
+  if (!id || id !== userId || typeof tokens !== 'object' || tokens === null) return null;
+  const out: Record<string, string> = {};
+  for (const [spaceId, token] of Object.entries(tokens)) {
+    const safe = sanitizeIdentityToken(token);
+    if (!safe || sanitizeSpaceOrRoomId(spaceId) !== spaceId) return null;
+    out[spaceId] = safe;
+  }
+  return { userId: id, tokens: out };
+}
+
 function sameShape(value: unknown, reference: unknown): boolean {
   if (reference === null) return value === null || typeof value === 'string';
   if (Array.isArray(reference)) return Array.isArray(value);
@@ -1382,7 +1422,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
 export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const envelope = raw as Record<string, unknown>;
-  if (envelope.kind !== SETTINGS_BACKUP_KIND) return null;
+  if (envelope.kind !== SETTINGS_BACKUP_KIND && envelope.kind !== IDENTITY_BACKUP_KIND) return null;
   if (typeof envelope.settings !== 'object' || envelope.settings === null) return null;
   const source = envelope.settings as Record<string, unknown>;
   const defaults = defaultSettings();

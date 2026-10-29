@@ -249,7 +249,7 @@ const api = {
     onEdge: subscription('chickadee:keybind-edge'),
   },
   settingsBackup: {
-    /** Save dialog + write; resolves the path, or null when dismissed. The renderer serialises. */
+    /** Save dialog + write; resolves the path, or null when dismissed. The renderer serialises; `identity` names a move file. */
     exportJson: invoker('chickadee:export-settings'),
     /** Open dialog + read; resolves the raw text, or null. Parsing and validation stay in the renderer. */
     importJson: invoker('chickadee:import-settings'),

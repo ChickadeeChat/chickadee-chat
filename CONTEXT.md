@@ -14,9 +14,9 @@ What Chickadee tells its users, each with what it costs. Every claim the app,
 Help or a release note makes traces to a line here, and a change that breaks one
 amends it here on purpose.
 
-- **No accounts.** Your identity is this PC: settings backups leave it out. So
-  a new PC is a new person, and an owner who switches PCs without handing the
-  Space on leaves it ownerless.
+- **No accounts.** Your identity lives on this PC, and only Move to another
+  PC's file carries it elsewhere. Lose the PC without that file and you are a
+  new person, and the Spaces you own lose their owner.
 - **Calls never pass through a server.** Voice, video, screen share and files
   go PC to PC; the signaling server only introduces people. So there is no
   relay: a pair on two strict networks cannot connect.

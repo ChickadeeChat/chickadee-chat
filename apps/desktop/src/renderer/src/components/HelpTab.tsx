@@ -8,7 +8,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ['Direct', 'Voice, video and files go straight between your PC and your friends’ PCs. A small signaling server introduces you and never carries them.'],
       ['Encrypted', 'Messages, whispers and chat images are end-to-end encrypted with the Space’s invite code, so the server can’t read them. It does see names, statuses, reactions and who whispers whom.'],
       ['Your address', 'Like most peer-to-peer games, people you call or swap files with can see your IP address.'],
-      ['No accounts', 'Your identity lives on this PC. If you own a Space, hand ownership to someone before you switch PCs.'],
+      ['No accounts', 'Your identity lives on this PC. To switch PCs, use Move to another PC in Settings → App.'],
       ['Strict networks', 'Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network.'],
       ['Windows only', 'Friends need a Windows PC to join.'],
     ],

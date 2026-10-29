@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  IDENTITY_BACKUP_KIND,
   SETTINGS_BACKUP_KIND,
   SETTING_EXPORT_POLICY,
+  buildIdentityBackup,
   buildSettingsBackup,
   defaultSettings,
   diagnosticSettings,
   exportableSettings,
   mergeImportedSpaces,
+  readIdentityBackup,
   readSettingsBackup,
   settingsSecrets,
   type SpaceInfo,
@@ -227,6 +230,40 @@ describe('a Space key in a backup', () => {
       settings: { spaces: [{ ...space('a'), spaceKey: 'short' }, { ...space('b'), spaceKey: 42 }] },
     });
     expect(back?.spaces).toStrictEqual([space('a'), space('b')]);
+  });
+});
+
+describe('an identity backup', () => {
+  const TOKEN_A = 'a'.repeat(36);
+  const TOKEN_GONE = 'g'.repeat(36);
+  function mover() {
+    const s = sample();
+    s.spaces = [space('a', TOKEN_A), space('b')];
+    s.removedSpaceIdentityTokens = { gone: TOKEN_GONE };
+    return s;
+  }
+
+  it('carries the userId and every token, removed Spaces included, beside the ordinary backup', () => {
+    const file = JSON.parse(JSON.stringify(buildIdentityBackup(mover(), new Date(0))));
+    expect(file.kind).toBe(IDENTITY_BACKUP_KIND);
+    expect(readIdentityBackup(file)).toEqual({ userId: 'user-1', tokens: { a: TOKEN_A, gone: TOKEN_GONE } });
+    expect(readSettingsBackup(file)?.displayName).toBe('Alice');
+    expect(readSettingsBackup(file)?.spaces?.every((sp) => sp.identityToken === undefined)).toBe(true);
+  });
+
+  it('is never read from an ordinary backup', () => {
+    const file = { ...JSON.parse(JSON.stringify(buildSettingsBackup(mover()))), identity: { userId: 'user-1', tokens: {} } };
+    expect(readIdentityBackup(file)).toBeNull();
+  });
+
+  it('is refused whole when any part fails the rules a join is held to', () => {
+    const file = (identity: unknown) => ({ kind: IDENTITY_BACKUP_KIND, settings: {}, identity });
+    expect(readIdentityBackup(file({ userId: 'user-1', tokens: { a: TOKEN_A } }))).not.toBeNull();
+    expect(readIdentityBackup(file({ userId: '', tokens: {} }))).toBeNull();
+    expect(readIdentityBackup(file({ userId: ' user-1', tokens: {} }))).toBeNull();
+    expect(readIdentityBackup(file({ userId: 'user-1', tokens: { a: TOKEN_A, b: 'short' } }))).toBeNull();
+    expect(readIdentityBackup(file({ userId: 'user-1', tokens: { 'a:room': TOKEN_A } }))).toBeNull();
+    expect(readIdentityBackup(file({ userId: 'user-1' }))).toBeNull();
   });
 });
 

@@ -162,7 +162,7 @@ export interface InvokeChannels {
   'chickadee:begin-batch-save': (batchId: string) => Promise<string | null>;
   'chickadee:choose-download-directory': () => Promise<DownloadFolderChoice | null>;
   'chickadee:download-directory': () => Promise<string>;
-  'chickadee:export-settings': (json: string) => Promise<string | null>;
+  'chickadee:export-settings': (json: string, identity: boolean) => Promise<string | null>;
   'chickadee:import-settings': () => Promise<string | null>;
   'chickadee:authorize-auto-batch': (batchId: string) => Promise<string | null>;
   'chickadee:begin-auto-save': (transferId: string, suggestedName: string) => Promise<string | null>;

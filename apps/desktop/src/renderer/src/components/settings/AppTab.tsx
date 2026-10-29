@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
 import { readSetting, writeSettings } from '../../lib/settings';
-import { exportSettings, importSettings } from '../../lib/settingsBackup';
+import { adoptIdentity, exportSettings, identityIn, importSettings, ownedSpaceNames } from '../../lib/settingsBackup';
 import { resetLayout } from '../../lib/panelLayout';
 import { resetVolumes } from '../../lib/peerVolumes';
 import { resetSettingsPatch } from '@chickadee/shared';
@@ -26,21 +26,32 @@ function resetAppSettings(): void {
 }
 
 export function AppTab(): React.JSX.Element {
-  const [backupNotice, setBackupNotice] = useState<string | null>(null);
-  const clearBackupNotice = useDismissTimeout(() => setBackupNotice(null));
-  const showNotice = (text: string): void => {
-    setBackupNotice(text);
-    clearBackupNotice.arm(4000);
+  const [notice, setNotice] = useState<{ row: 'backup' | 'move' | 'import'; text: string } | null>(null);
+  const clearNotice = useDismissTimeout(() => setNotice(null));
+  const showNotice = (row: 'backup' | 'move' | 'import', text: string): void => {
+    setNotice({ row, text });
+    clearNotice.arm(4000);
   };
-  const runExport = (): void => {
-    void window.chickadee?.settingsBackup?.exportJson?.(exportSettings()).then((path) => {
-      if (path) showNotice('Exported.');
+  const runExport = (identity: boolean) => (): void => {
+    void window.chickadee?.settingsBackup?.exportJson?.(exportSettings(identity), identity).then((path) => {
+      if (path) showNotice(identity ? 'move' : 'backup', 'Exported.');
     });
   };
+  // A move file would make this PC someone else, so it asks once more before anything is written.
+  const [moving, setMoving] = useState<{ text: string; owned: string[] } | null>(null);
   const runImport = (): void => {
     void window.chickadee?.settingsBackup?.importJson?.().then((text) => {
-      if (text != null) showNotice(importSettings(text));
+      if (text == null) return;
+      if (identityIn(text)) setMoving({ text, owned: ownedSpaceNames() });
+      else showNotice('import', importSettings(text));
     });
+  };
+  const replaceIdentity = (): void => {
+    if (!moving) return;
+    const identity = identityIn(moving.text);
+    importSettings(moving.text);
+    if (identity) adoptIdentity(identity);
+    void window.chickadee?.relaunch?.();
   };
   // A LIST would render raw userIds: unlike the trusted senders, these maps
   // snapshot no display name, so the honest control is a count plus one reset.
@@ -97,11 +108,36 @@ export function AppTab(): React.JSX.Element {
 
       <SettingsCardStack>
         <SettingsCard id="section-app-backup">
-          <SettingsRow row={ROWS.backupSettings} hint={backupNotice}>
-            <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-              <button className="seg-btn" onClick={runExport}>
-                Export…
-              </button>
+          <SettingsRow row={ROWS.backupSettings} hint={notice?.row === 'backup' ? notice.text : undefined}>
+            <button className="seg-btn" onClick={runExport(false)}>
+              Export…
+            </button>
+          </SettingsRow>
+
+          <SettingsRow row={ROWS.moveIdentity} hint={notice?.row === 'move' ? notice.text : undefined}>
+            <button className="seg-btn" onClick={runExport(true)}>
+              Export…
+            </button>
+          </SettingsRow>
+
+          <SettingsRow
+            row={ROWS.importBackup}
+            hint={
+              moving
+                ? `Replace this PC's identity with the one in this file?${moving.owned.length ? ` You stop owning ${moving.owned.join(', ')}.` : ''}`
+                : notice?.row === 'import' ? notice.text : undefined
+            }
+          >
+            {moving ? (
+              <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+                <button className="seg-btn" onClick={() => setMoving(null)}>
+                  Cancel
+                </button>
+                <button className="seg-btn" onClick={replaceIdentity}>
+                  Replace and restart
+                </button>
+              </div>
+            ) : (
               <ConfirmButton
                 className="seg-btn"
                 confirmLabel="Confirm import?"
@@ -110,7 +146,7 @@ export function AppTab(): React.JSX.Element {
               >
                 Import…
               </ConfirmButton>
-            </div>
+            )}
           </SettingsRow>
         </SettingsCard>
 
