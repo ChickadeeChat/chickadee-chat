@@ -8,14 +8,46 @@ Architecture vocabulary (module, interface, depth, seam, adapter, leverage,
 locality) is defined in the `codebase-design` skill and is deliberately not
 repeated here: this file is the *domain*, not the method.
 
+## Promises
+
+What Chickadee tells its users, each with what it costs. Every claim the app,
+Help or a release note makes traces to a line here, and a change that breaks one
+amends it here on purpose.
+
+- **No accounts.** Your identity is this PC: settings backups leave it out. So
+  a new PC is a new person, and an owner who switches PCs without handing the
+  Space on leaves it ownerless.
+- **Calls never pass through a server.** Voice, video, screen share and files
+  go PC to PC; the signaling server only introduces people. So there is no
+  relay: a pair on two strict networks cannot connect.
+- **The server can't read your text or file names.** Chat lines, whispers,
+  chat image details and file offers are sealed with the Space key, which rides
+  the invite code and never reaches a server. It still sees everything else it
+  relays: names, avatars, statuses, the room list, reactions, rolls, soundboard
+  clip names, and who whispers whom.
+- **Only people with the invite code connect to you.** A direct link opens only
+  between holders of the same Space key, or between two members of a Space
+  without one. Each of them sees your public IP address, and your local network
+  addresses (LAN IPv4 and global IPv6).
+- **History lives on your PC.** The server keeps a short catch-up of each
+  channel, and none of whispers.
+
+Not promised:
+
+- A Space without a key (one made before keys) has no chat, and its bare Space
+  ID is enough to join its calls.
+- A banned member keeps the Space key.
+- The server is trusted with who may join and moderate. Right after it
+  restarts, whoever claims a userId first holds it until the next restart.
+
 ## Space
 
 A group of people. Holds rooms, membership, an owner, and its own connection
 settings (signaling URL, backup endpoints, join secret). Shareable by invite
-code. A Space "exists" only while at least one member is connected: the
-signaling server is in-memory and resurrects a Space when someone joins, keeping
-the room list it already holds and taking the joiner's local copy only when it
-holds none.
+code. A Space exists while its signaling server remembers it, not only while
+someone is connected, so an invite code opened hours later still joins it; the
+server is in-memory, so a restart (or its eviction of long-idle Spaces) forgets
+it, and the next joiner resurrects it from their local copy.
 
 ## Room
 
@@ -49,15 +81,17 @@ The secret that seals a Space's chat lines, carried in the invite code as
 `<spaceId>#<spaceKey>` and stored on the Space record. It never reaches a
 signaling server, which is why it is separate from the join secret. A Space
 created here gets one at creation; an older Space gets it from the owner's first
-Copy Code. A member without it cannot read or send Space and room chat.
+Copy Code. A member without it cannot read or send Space and room chat, nor
+link with the members who hold it.
 
 ## Space cipher
 
-What opens and seals a Space's chat lines and whispers (`lib/spaceCipher.ts`),
-under the Space key. It reads the Space record, the current room and presence
-itself, so the chat hooks hand it a wire message or a body and keep only their
-state. It also says who a whisper can reach: only a member whose published
-whisper key verifies under our Space key.
+What opens and seals a Space's chat lines, whispers and file offers
+(`lib/spaceCipher.ts`), under the Space key. It reads the Space record, the
+current room and presence itself, so its callers hand it a wire message or a
+body and keep only their state. It also says who a whisper can reach and who
+we may link with directly: only a member whose published whisper key verifies
+under our Space key.
 
 ## Whisper
 
