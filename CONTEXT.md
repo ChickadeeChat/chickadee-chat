@@ -36,7 +36,7 @@ Not promised:
 
 - A Space without a key (one made before keys) has no chat, and its bare Space
   ID is enough to join its calls.
-- A banned member keeps the Space key.
+- A banned member keeps the Space key until the owner moves the Space.
 - The server is trusted with who may join and moderate. Right after it
   restarts, whoever claims a userId first holds it until the next restart.
 
@@ -84,9 +84,17 @@ created here gets one at creation; an older Space gets it from the owner's first
 Copy Code. A member without it cannot read or send Space and room chat, nor
 link with the members who hold it.
 
+## Space move
+
+The owner's Move to a new Space (`lib/spaceMove.ts`): a new id, key and name,
+sealed for everyone online, who all switch to it at once, each back in their
+room, with the record, bans and chat history carried over and the lock left
+behind. The old Space then refuses every join, so whoever was offline needs the
+new invite code. The only way a Space's id changes.
+
 ## Space cipher
 
-What opens and seals a Space's chat lines, whispers and file offers
+What opens and seals a Space's chat lines, whispers, file offers and its move
 (`lib/spaceCipher.ts`), under the Space key. It reads the Space record, the
 current room and presence itself, so its callers hand it a wire message or a
 body and keep only their state. It also says who a whisper can reach and who

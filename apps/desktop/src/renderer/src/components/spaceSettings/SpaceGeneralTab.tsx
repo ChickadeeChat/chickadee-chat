@@ -68,7 +68,7 @@ export function SpaceGeneralTab({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
           <label className="settings-row__label">
             <span>Space Name</span>
-            <span className="hint">Renaming propagates to every member. The invite code never changes.</span>
+            <span className="hint">Renaming propagates to every member and keeps the invite code.</span>
           </label>
           <input
             className="input"

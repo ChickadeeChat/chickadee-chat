@@ -37,9 +37,9 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[]): void {
 }
 
 /**
- * Owner-gated, silent no-op on deny. The Space id (invite code) never changes,
- * so a rename can't strand offline members or shared invite codes on a diverged
- * copy. An unowned space stays un-renamable until someone claims it.
+ * Owner-gated, silent no-op on deny. A rename keeps the Space id (invite code),
+ * so it can't strand offline members or shared invite codes on a diverged copy;
+ * only a move changes the id. An unowned space stays un-renamable until someone claims it.
  *
  * Stored before broadcasting: the broadcast reaches only the sockets open right
  * now, so the record is what lets `welcome` re-sync everyone else on their next
