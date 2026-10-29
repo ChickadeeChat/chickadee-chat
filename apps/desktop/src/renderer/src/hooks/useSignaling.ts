@@ -70,6 +70,8 @@ export interface SignalingState {
   usingFallback: boolean;
   /** The server rolls dice, so `/roll` goes to it; read off a fresh-join welcome. */
   serverRolls: boolean;
+  /** The server relays a Space move and closes the old Space, so the owner may move; read like `serverRolls`. */
+  spaceMove: boolean;
   /** The server closed us as outdated, so the refusal offers an update. */
   updateRequired: boolean;
 }

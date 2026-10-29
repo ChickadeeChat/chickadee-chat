@@ -3,6 +3,7 @@ import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { claimOwnership, deleteSpace, editSpace, saveSpaceFallbacks, setSpaceSwitch, transferOwnership, unbanUser } from '../lib/spaces';
 import { ownsSpace } from '../lib/spaceRecord';
+import { moveSpace } from '../lib/spaceMove';
 import { appearsOnline } from '../lib/presence';
 import { useSetting } from '../hooks/useSetting';
 import { usePresence } from '../hooks/usePresence';
@@ -33,6 +34,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
   const [activeSpaceId] = useSetting('activeSpaceId');
   // Moderation actions ride the live socket, so they're only actionable for the space we're connected to.
   const isLive = usePresence((s) => s.status === 'connected') && activeSpaceId === spaceId;
+  const canMove = usePresence((s) => s.spaceMove);
   const spacePresence = usePresence((s) => s.spacePresence);
   const currentRoomId = useCurrentRoom();
   const space = spaces.find((s) => s.id === spaceId);
@@ -101,6 +103,8 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
           onlineMembers={onlineMembers}
           onTransferOwnership={transferOwnership}
           onUnban={unbanUser}
+          canMove={canMove}
+          onMove={(name) => void moveSpace(name)}
         />
       )}
       {activeTab === 'connection' && (

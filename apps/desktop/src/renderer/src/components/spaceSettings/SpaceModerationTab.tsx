@@ -5,6 +5,7 @@ import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
 import { Toggle } from '../settings/Toggle';
+import { MoveSpaceDialog } from './MoveSpaceDialog';
 import type { TransferCandidate } from './types';
 
 interface SpaceModerationTabProps {
@@ -15,6 +16,9 @@ interface SpaceModerationTabProps {
   onlineMembers: TransferCandidate[];
   onTransferOwnership: (toUserId: string) => void;
   onUnban: (userId: string) => void;
+  /** The live server relays a Space move; unknown while not live. */
+  canMove: boolean;
+  onMove: (name: string) => void;
 }
 
 interface SwitchRow {
@@ -54,7 +58,7 @@ const SWITCH_ROWS = {
 
 /**
  * Space Settings → Moderation, owner-only: the space lock, the shared-folder
- * and Space chat switches, ownership transfer and the ban list. A disabled SettingsRow is `pointer-events: none`, so every
+ * and Space chat switches, ownership transfer, the move and the ban list. A disabled SettingsRow is `pointer-events: none`, so every
  * row here states the offline reason in its own hint rather than a tooltip.
  */
 export function SpaceModerationTab({
@@ -64,8 +68,11 @@ export function SpaceModerationTab({
   onlineMembers,
   onTransferOwnership,
   onUnban,
+  canMove,
+  onMove,
 }: SpaceModerationTabProps): React.JSX.Element {
   const [transferTarget, setTransferTarget] = useState('');
+  const [moving, setMoving] = useState(false);
 
   const target = onlineMembers.find((m) => m.userId === transferTarget);
   const bannedUsers = space.bannedUsers ?? [];
@@ -123,7 +130,29 @@ export function SpaceModerationTab({
             </ConfirmButton>
           </div>
         </SettingsRow>
+        {/* The move is sealed with the Space key, and an older server would drop it while we moved alone. */}
+        {space.spaceKey && (!isLive || canMove) && (
+          <SettingsRow
+            label="Move to a new Space"
+            hint={!isLive ? 'Connect to this Space to move it.' : 'Everyone online moves with you to a new invite code.'}
+            disabled={!isLive}
+          >
+            <button className="seg-btn" onClick={() => setMoving(true)}>
+              Move
+            </button>
+          </SettingsRow>
+        )}
       </SettingsCard>
+      {moving && (
+        <MoveSpaceDialog
+          spaceName={space.name}
+          onMove={(name) => {
+            setMoving(false);
+            onMove(name);
+          }}
+          onClose={() => setMoving(false)}
+        />
+      )}
 
       <SettingsCard title="Banned users" wide>
         {bannedUsers.length === 0 ? (

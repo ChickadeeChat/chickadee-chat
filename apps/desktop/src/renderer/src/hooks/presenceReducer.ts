@@ -36,6 +36,7 @@ export const INITIAL: SignalingState = {
   endpoint: '',
   usingFallback: false,
   serverRolls: false,
+  spaceMove: false,
   updateRequired: false,
 };
 
@@ -119,6 +120,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         lockedRooms: msg.lockedRooms ?? state.lockedRooms,
         // `??` would keep the old server's answer across a failover to an older one.
         serverRolls: isFreshJoinWelcome(msg) ? msg.serverRolls === true : state.serverRolls,
+        spaceMove: isFreshJoinWelcome(msg) ? msg.spaceMove === true : state.spaceMove,
       };
     case 'space-presence':
       return { ...state, spacePresence: msg.presence };

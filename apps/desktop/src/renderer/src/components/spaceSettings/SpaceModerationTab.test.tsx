@@ -6,22 +6,25 @@ import { SpaceModerationTab } from './SpaceModerationTab';
 
 afterEach(cleanup);
 
-const SPACE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [], locked: false, sharedFoldersOff: true, spaceChatOff: false };
+const SPACE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [], spaceKey: 'K'.repeat(43), locked: false, sharedFoldersOff: true, spaceChatOff: false };
 
-function renderTab(isLive = true) {
+function renderTab({ isLive = true, canMove = true, space = SPACE } = {}) {
   const onSetSwitch = vi.fn();
+  const onMove = vi.fn();
   render(
     <SpaceModerationTab
-      space={SPACE}
+      space={space}
       isLive={isLive}
       onSetSwitch={onSetSwitch}
       onlineMembers={[]}
       onTransferOwnership={vi.fn()}
       onUnban={vi.fn()}
+      canMove={canMove}
+      onMove={onMove}
     />,
   );
   const toggle = (name: string): HTMLElement => screen.getByRole('switch', { name });
-  return { onSetSwitch, toggle };
+  return { onSetSwitch, onMove, toggle };
 }
 
 describe('the Space switches', () => {
@@ -46,8 +49,37 @@ describe('the Space switches', () => {
   });
 
   it('says why each switch is out of reach while the Space is not connected', () => {
-    renderTab(false);
+    renderTab({ isLive: false });
     expect(screen.getByText('Connect to this Space to lock or unlock it.')).toBeTruthy();
     expect(screen.getAllByText('Connect to this Space to change this.')).toHaveLength(2);
+  });
+});
+
+describe('Move to a new Space', () => {
+  const MOVE_ROW = 'Move to a new Space';
+
+  it('is offered only with the Space key, and not on a live server that cannot relay it', () => {
+    renderTab({ canMove: false });
+    expect(screen.queryByText(MOVE_ROW)).toBeNull();
+    cleanup();
+    renderTab({ space: { ...SPACE, spaceKey: undefined } });
+    expect(screen.queryByText(MOVE_ROW)).toBeNull();
+    cleanup();
+    renderTab({ isLive: false, canMove: false });
+    expect(screen.getByText('Connect to this Space to move it.')).toBeTruthy();
+  });
+
+  it('moves under the name the dialog holds, which starts as the current one', () => {
+    const { onMove } = renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    const name = screen.getByRole('textbox');
+    expect((name as HTMLInputElement).value).toBe('Lounge');
+    const confirm = (): HTMLButtonElement => screen.getAllByRole('button', { name: 'Move' }).at(-1) as HTMLButtonElement;
+    fireEvent.change(name, { target: { value: '  ' } });
+    expect(confirm().disabled).toBe(true);
+    fireEvent.change(name, { target: { value: 'Fresh Start' } });
+    fireEvent.click(confirm());
+    expect(onMove).toHaveBeenCalledWith('Fresh Start');
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });

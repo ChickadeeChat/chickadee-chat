@@ -17,6 +17,7 @@ const BASE_STATE: SignalingState = {
   endpoint: '',
   usingFallback: false,
   serverRolls: false,
+  spaceMove: false,
   updateRequired: false,
 };
 
@@ -307,15 +308,15 @@ describe('applyPresenceUpdate', () => {
     expect(switched.lockedRooms).toEqual(['gaming']);
   });
 
-  it('serverRolls follows a fresh-join welcome and survives a room-switch welcome', () => {
+  it.each(['serverRolls', 'spaceMove'] as const)('%s follows a fresh-join welcome and survives a room-switch welcome', (flag) => {
     const welcome = (extra: object): ServerMessage => ({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ...extra }) as ServerMessage;
-    const fresh = applyPresenceUpdate(BASE_STATE, welcome({ ownerId: null, recentSpaceChat: [], serverRolls: true }));
-    expect(fresh.serverRolls).toBe(true);
-    expect(applyPresenceUpdate(fresh, welcome({})).serverRolls).toBe(true);
+    const fresh = applyPresenceUpdate(BASE_STATE, welcome({ ownerId: null, recentSpaceChat: [], [flag]: true }));
+    expect(fresh[flag]).toBe(true);
+    expect(applyPresenceUpdate(fresh, welcome({}))[flag]).toBe(true);
     // A failover to a server without the flag must read false again.
-    expect(applyPresenceUpdate(fresh, welcome({ ownerId: null, recentSpaceChat: [] })).serverRolls).toBe(false);
+    expect(applyPresenceUpdate(fresh, welcome({ ownerId: null, recentSpaceChat: [] }))[flag]).toBe(false);
     // A fresh join that holds no Space chat is still a fresh join.
-    expect(applyPresenceUpdate(fresh, welcome({ ownerId: null })).serverRolls).toBe(false);
+    expect(applyPresenceUpdate(fresh, welcome({ ownerId: null }))[flag]).toBe(false);
   });
 
   it('moderator-state sets the holder', () => {
