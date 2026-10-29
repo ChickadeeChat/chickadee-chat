@@ -18,6 +18,13 @@
   max-width: 360px;
 }
 
+/* --chat-text is set on .chat-panel; the bar's 48px height is computed from it. */
+.empty-lounge__card .invite-code-field {
+  --chat-text: var(--fs-2);
+  margin: var(--s-4) 0 0;
+  text-align: left;
+}
+
 .empty-lounge__bird {
   margin-bottom: var(--s-3);
 }

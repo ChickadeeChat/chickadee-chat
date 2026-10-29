@@ -48,7 +48,7 @@ vi.mock('./chat/ChatComposer', () => ({
     return null;
   },
 }));
-vi.mock('./chat/ChatKeyEntry', () => ({ ChatKeyEntry: () => <div data-testid="key-entry" /> }));
+vi.mock('./InviteCodeField', () => ({ InviteCodeField: () => <div data-testid="key-entry" /> }));
 
 const OPEN = { kind: 'open' } as const;
 const AT = Date.now() - 60_000;

@@ -15,7 +15,7 @@ import { Logo } from './Logo';
 import { SidePanel } from './SidePanel';
 import { ChatMessageRow, type ChatRowActions } from './chat/ChatMessageRow';
 import { ChatComposer } from './chat/ChatComposer';
-import { ChatKeyEntry } from './chat/ChatKeyEntry';
+import { InviteCodeField } from './InviteCodeField';
 import { MessageContextMenu, type MessageMenuTarget } from './chat/MessageContextMenu';
 import { PanelHead } from './PanelHead';
 import { PanelSearch } from './PanelSearch';
@@ -500,7 +500,7 @@ export function ChatPanel({
           </div>
 
           {composer.kind === 'needs-key' ? (
-            <ChatKeyEntry />
+            <div className="chat-composer"><InviteCodeField /></div>
           ) : (
             target && (
               <ChatComposer

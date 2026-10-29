@@ -73,6 +73,20 @@ describe('enterInviteCode', () => {
     expect(stored().spaceKey).toBeUndefined();
   });
 
+  it('holds the unlock for a second after the code is taken, so the field can show its check', async () => {
+    const key = newSpaceKey();
+    present(member('u-friend', await publishedWhisperKey(key, 'space-1', 'u-friend')));
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      expect(await enterInviteCode(`space-1#${key}`)).toBe(true);
+      expect(stored().spaceKey).toBeUndefined();
+      vi.advanceTimersByTime(1000);
+      expect(stored().spaceKey).toBe(key);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does nothing with no active Space', async () => {
     writeSettings({ activeSpaceId: null });
     expect(await enterInviteCode(`space-1#${newSpaceKey()}`)).toBe(false);

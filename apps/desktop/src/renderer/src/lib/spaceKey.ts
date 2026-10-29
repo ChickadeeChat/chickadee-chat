@@ -117,12 +117,12 @@ function rosterArrived(spaceId: string): Promise<boolean> {
  * record already holds is taken as it is.
  * `afterJoin` waits for the roster of the join that the paste started.
  */
-export async function adoptSpaceKey(spaceId: string, spaceKey: string, userId: string, afterJoin = false): Promise<boolean> {
+export async function adoptSpaceKey(spaceId: string, spaceKey: string, userId: string, afterJoin = false, holdMs = 0): Promise<boolean> {
   if (readSpace(spaceId)?.spaceKey === spaceKey) return true;
   stopVouchWait();
   if (afterJoin && !(await rosterArrived(spaceId))) return false;
   const match = await keyMatchesMembers(spaceKey, spaceId, vouchers(userId));
-  if (match) adopt(spaceId, spaceKey);
+  if (match) adopt(spaceId, spaceKey, holdMs);
   else if (match === false) showToast(KEY_MISMATCH, { icon: KeyRound });
   else {
     showToast('Chat and calls unlock once a member with this invite code is online', { icon: KeyRound });
@@ -135,10 +135,14 @@ const KEY_MISMATCH = "That key doesn't match this Space. Ask the Space owner for
 
 const vouchers = (userId: string) => readPresence().spacePresence.map((p) => p.peer).filter((p) => p.userId !== userId && p.whisperKey);
 
-function adopt(spaceId: string, spaceKey: string): void {
-  adoptedAt = Date.now();
+function adopt(spaceId: string, spaceKey: string, holdMs = 0): void {
   playCue('chat-unlocked');
-  patchSpace(spaceId, { spaceKey });
+  const unlock = () => {
+    adoptedAt = Date.now();
+    patchSpace(spaceId, { spaceKey });
+  };
+  if (holdMs > 0) setTimeout(unlock, holdMs);
+  else unlock();
 }
 
 // A pasted key nobody online could vouch for, re-checked as members publish keys; memory only, for this app run.
@@ -180,12 +184,15 @@ function vouchLater(spaceId: string, spaceKey: string, userId: string): void {
   vouchWait = wait;
 }
 
+// The key field shows its check before the record unlocks and swaps it away.
+const UNLOCK_HOLD_MS = 1000;
+
 /** The key field's submit: resolves whether the active Space took the pasted invite code, toasting why not. */
 export function enterInviteCode(code: string): Promise<boolean> {
   const spaceId = readSetting('activeSpaceId');
   if (!spaceId) return Promise.resolve(false);
   const result = spaceKeyFromCode(code, spaceId);
-  if ('spaceKey' in result) return adoptSpaceKey(spaceId, result.spaceKey, store.getUserId());
+  if ('spaceKey' in result) return adoptSpaceKey(spaceId, result.spaceKey, store.getUserId(), false, UNLOCK_HOLD_MS);
   showToast(result.error, { icon: KeyRound });
   return Promise.resolve(false);
 }
