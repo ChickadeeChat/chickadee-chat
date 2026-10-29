@@ -68,78 +68,78 @@ export function SpaceManagePanel({
     >
       <div className="scroll-host scroll-host--fill">
         <div className="space-manage-panel__inner">
-          <div className="space-manage-panel__card">
-            {activeSpace && (
-              <div className="space-manage-panel__actions">
-                <div className="space-manage-panel__actions-group">
-                  <button
-                    type="button"
-                    className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
-                    onClick={handleCopy}
-                    title={copied ? 'Copied!' : 'Copy invite code'}
-                    aria-label="Invite Code"
-                  >
-                    {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <UserPlus size={16} />}
-                    <span>{copied ? 'Copied' : 'Invite Code'}</span>
-                  </button>
-                </div>
-
-                <div className="space-manage-panel__actions-group">
-                  {ownsSpace(activeSpace) && (
-                    <button
-                      type="button"
-                      className={`seg-btn space-manage-action-btn space-manage-action-btn--icon${locked ? ' seg-btn--active' : ''}`}
-                      aria-pressed={locked}
-                      onClick={() => setSpaceSwitch('locked', !locked)}
-                      title={locked ? 'Unlock space' : 'Lock space'}
-                      aria-label={locked ? 'Unlock space' : 'Lock space'}
-                    >
-                      {locked ? <Lock size={16} /> : <LockOpen size={16} />}
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
-                    onClick={pick(() => openModal({ kind: 'spaceSettings', spaceId: activeSpace.id }))}
-                    title="Space Settings"
-                    aria-label="Space Settings"
-                  >
-                    <Settings size={16} />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
-                    onClick={pick(() => switchSpace(null))}
-                    title="Disconnect"
-                    aria-label="Disconnect"
-                  >
-                    <Unplug size={16} />
-                  </button>
-                </div>
+          {activeSpace && (
+            <div className="space-manage-panel__actions">
+              <div className="space-manage-panel__actions-group">
+                <button
+                  type="button"
+                  className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
+                  onClick={handleCopy}
+                  title={copied ? 'Copied!' : 'Copy invite code'}
+                  aria-label="Invite Code"
+                >
+                  {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <UserPlus size={16} />}
+                  <span>{copied ? 'Copied' : 'Invite Code'}</span>
+                </button>
               </div>
-            )}
 
-            {gridMounted && otherSpaces.length > 0 && (
+              <div className="space-manage-panel__actions-group">
+                {ownsSpace(activeSpace) && (
+                  <button
+                    type="button"
+                    className={`seg-btn space-manage-action-btn space-manage-action-btn--icon${locked ? ' seg-btn--active' : ''}`}
+                    aria-pressed={locked}
+                    onClick={() => setSpaceSwitch('locked', !locked)}
+                    title={locked ? 'Unlock space' : 'Lock space'}
+                    aria-label={locked ? 'Unlock space' : 'Lock space'}
+                  >
+                    {locked ? <Lock size={16} /> : <LockOpen size={16} />}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
+                  onClick={pick(() => openModal({ kind: 'spaceSettings', spaceId: activeSpace.id }))}
+                  title="Space Settings"
+                  aria-label="Space Settings"
+                >
+                  <Settings size={16} />
+                </button>
+
+                <button
+                  type="button"
+                  className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
+                  onClick={pick(() => switchSpace(null))}
+                  title="Disconnect"
+                  aria-label="Disconnect"
+                >
+                  <Unplug size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {gridMounted && otherSpaces.length > 0 && (
+            <div className="scroll-host scroll-host--fill space-manage-panel__grid-host">
               <SpaceTiles
                 className="space-manage-panel__grid"
                 spaces={otherSpaces}
                 onPick={onClose}
               />
-            )}
+            </div>
+          )}
 
-            <button
-              type="button"
-              className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-manage-panel__add"
-              onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'create' }))}
-              title="Add Space"
-              aria-label="Add Space"
-            >
-              <Plus size={16} />
-              <span>Add Space</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-manage-panel__add"
+            onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'create' }))}
+            title="Add Space"
+            aria-label="Add Space"
+          >
+            <Plus size={16} />
+            <span>Add Space</span>
+          </button>
         </div>
       </div>
     </div>

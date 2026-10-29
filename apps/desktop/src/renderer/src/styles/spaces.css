@@ -8,8 +8,8 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  /* Many Spaces would otherwise squeeze the room list to nothing. */
-  max-height: 60%;
+  /* The 8px top margin plus the same gap above the sidebar card's foot. */
+  max-height: calc(100% - 2 * var(--s-2));
   margin: var(--s-2) var(--s-2) 0;
   border-radius: var(--r-1);
   overflow: hidden;
@@ -202,22 +202,29 @@
   grid-template-rows: 1fr;
 }
 
-/* The ONE scroll container: action row and footer scroll with the grid, since at COMPACT_MIN_HEIGHT
-   pinned chrome would clip Create/Join. */
+/* The grid scrolls between the pinned action row and Add Space; this scrolls the whole menu only once the
+   grid is down to its one-row floor (COMPACT_MIN_HEIGHT). Padding here, not on a child, because a scroll
+   container's own end padding is part of its scrollable overflow. */
 .space-manage-panel__inner {
   min-height: 0;
   overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-2);
   /* Only the menu: --float behind the banner would show through its rounded corners. */
   background: var(--float);
 }
 
-.space-manage-panel__card {
-  border: none;
-  border-radius: 0;
-  padding: var(--s-2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
+/* Content-sized, so Add Space follows the last tile; it shrinks to one 64px tile row, never below. */
+.space-manage-panel__grid-host {
+  flex-grow: 0;
+  min-height: 64px;
+}
+
+/* hideSpaceBanner's 40px chips: a 64px floor would pad a single chip row. */
+.space-manage-panel__grid-host:has(.space-manage-grid-card--compact) {
+  min-height: 40px;
 }
 
 .space-manage-panel__actions {
@@ -268,8 +275,10 @@
   grid-template-columns: repeat(auto-fill, minmax(min(128px, calc(50% - var(--s-2) / 2)), 1fr));
   gap: var(--s-2);
   padding: 0;
+  overflow: hidden auto;
+  min-height: 0;
+  flex: 1 1 auto;
 }
-
 
 .space-manage-grid-card {
   position: relative;
