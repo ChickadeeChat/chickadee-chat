@@ -180,12 +180,12 @@ describe('chat', () => {
     expect(bob.fake.of('chat')[0].mid).toBe('m'.repeat(MAX_CHAT_ID_LEN));
   });
 
-  it('relays a reaction as plaintext under a minted mid, without a reply, image or box', () => {
+  it("relays a reaction's box under its sender's mid, room-only and without text, reply or image", () => {
     const ada = member('ada');
     const bob = member('bob');
     deliver(ada, { type: 'chat', text: '🔥', reaction: true, mid: 'm1', replyTo: 'm0', image: IMAGE, box: BOX, scope: 'space' });
     const [reaction] = bob.fake.of('chat');
-    expect(reaction).toEqual({ type: 'chat', from: ada.peer.id, userId: 'user-ada', text: '🔥', reaction: true, mid: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(reaction).toEqual({ type: 'chat', from: ada.peer.id, userId: 'user-ada', reaction: true, mid: 'm1', box: BOX });
   });
 
   it('fans a Space line out to every room and the lobby, and a room line only to its room', () => {
@@ -205,7 +205,7 @@ describe('chat', () => {
   it('buffers lines, never reactions, under the name the server knew', () => {
     const ada = member('ada');
     member('bob');
-    deliver(ada, { type: 'chat', text: '🔥', reaction: true });
+    deliver(ada, { type: 'chat', reaction: true, mid: 'ua:1', box: BOX });
     deliver(ada, { type: 'chat', box: BOX, mid: 'ua:2' });
     expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'ua:2', room: 'general', name: 'ada', box: BOX, at: expect.any(Number) }]);
   });

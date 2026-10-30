@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta, NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
-import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, sealLine, spaceLineKey, whisperAad } from '../lib/chatCrypto';
+import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, reactionAad, sealLine, spaceLineKey, whisperAad } from '../lib/chatCrypto';
 import { resetToasts, readToasts } from '../lib/toasts';
 import type { ChatImagesArgs } from './useChatImages';
 
@@ -153,9 +153,19 @@ const replay = async (mid: string, fields: Record<string, unknown> = {}) => {
 };
 const roomReplay = (mid: string, fields: Record<string, unknown> = {}) => replay(mid, { channel: 'room-1', ...fields });
 
-/** A reaction is plaintext, so it needs no sealing and lands at once. */
-const react = (fields: Record<string, unknown> = {}): void =>
-  act(() => deliver({ type: 'chat', from: ADA.id, userId: ADA.userId, mid: 'r0', reaction: true, text: '🎉', ...fields } as ServerMessage));
+/** A reaction as the server relays it, sealed for `room` (the current one unless named). */
+async function react(room = 'room-1'): Promise<void> {
+  const box = await sealLine(await spaceLineKey(KEY, SPACE), reactionAad(SPACE, room, 'r0', ADA.userId), { text: '🎉' });
+  act(() => deliver({ type: 'chat', from: ADA.id, userId: ADA.userId, mid: 'r0', reaction: true, box }));
+  await flush();
+}
+
+/** The reaction the hook sent, opened as a receiver in `room-1` would open it. */
+async function sentReaction(): Promise<string | undefined> {
+  const [sent] = signaling.send.mock.calls.at(-1)!;
+  if (sent.type !== 'chat' || !('reaction' in sent)) return undefined;
+  return (await openLine(await spaceLineKey(KEY, SPACE), reactionAad(SPACE, 'room-1', sent.mid, ME), sent.box))?.text;
+}
 
 /** Whether the window has focus as an arrival lands (read then, not rendered). */
 const setFocused = (focused: boolean): void => void vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
@@ -229,18 +239,25 @@ describe('chat: arrivals', () => {
     expect(setBadge).not.toHaveBeenCalledWith(1, expect.anything());
   });
 
-  it('floats a reaction even with chat off, and never logs it', () => {
+  it('floats a reaction even with chat off, and never logs it', async () => {
     const { result } = mount({ enabled: false });
-    react();
+    await react();
     expect(spawnFloat).toHaveBeenCalledWith('🎉', ADA.id, 'reaction');
     expect(result.current.room.messages).toEqual([]);
   });
 
-  it('drops a reaction while reactions are switched off here', () => {
+  it('drops a reaction while reactions are switched off here', async () => {
     writeSetting('reactionsEnabled', false);
     mount();
-    react();
+    await react();
     expect(spawnFloat).not.toHaveBeenCalled();
+  });
+
+  it('drops a reaction sealed for another room, silently', async () => {
+    mount();
+    await react('room-2');
+    expect(spawnFloat).not.toHaveBeenCalled();
+    expect(readToasts()).toEqual([]);
   });
 
   it('empties the room log on a room change', async () => {
@@ -403,15 +420,16 @@ describe('chat: our own messages', () => {
     expect(signaling.send).toHaveBeenCalledTimes(1);
   });
 
-  it('floats our own reaction and sends it, outside the log', () => {
+  it('floats our own reaction and sends it sealed for the room, outside the log', async () => {
     const { result } = mount();
     act(() => result.current.react('🎉'));
+    await flush();
     expect(spawnFloat).toHaveBeenCalledWith('🎉', 'self', 'reaction');
-    expect(signaling.send).toHaveBeenCalledWith({ type: 'chat', text: '🎉', reaction: true });
+    expect(await sentReaction()).toBe('🎉');
     expect(result.current.room.messages).toEqual([]);
   });
 
-  it('drops a reaction sent within 600 ms of the last one', () => {
+  it('drops a reaction sent within 600 ms of the last one', async () => {
     const { result } = mount();
     const now = vi.spyOn(Date, 'now').mockReturnValue(10_000);
     act(() => result.current.react('🎉'));
@@ -420,8 +438,9 @@ describe('chat: our own messages', () => {
     now.mockReturnValue(10_600);
     act(() => result.current.react('👍'));
     now.mockRestore();
+    await flush();
     expect(signaling.send).toHaveBeenCalledTimes(2);
-    expect(signaling.send).toHaveBeenLastCalledWith({ type: 'chat', text: '👍', reaction: true });
+    expect(await sentReaction()).toBe('👍');
     expect(spawnFloat).toHaveBeenCalledTimes(2);
   });
 
@@ -1080,10 +1099,13 @@ describe('chat: encryption', () => {
       expect(signaling.send).not.toHaveBeenCalled();
     });
 
-    it('still floats a reaction, which is plaintext', () => {
-      mount();
-      react();
-      expect(spawnFloat).toHaveBeenCalledWith('🎉', ADA.id, 'reaction');
+    it('neither floats a reaction nor sends one', async () => {
+      const { result } = mount();
+      await react();
+      act(() => result.current.react('🎉'));
+      await flush();
+      expect(spawnFloat).not.toHaveBeenCalled();
+      expect(signaling.send).not.toHaveBeenCalled();
     });
   });
 });

@@ -2,7 +2,6 @@ import { sanitizeDiceRoll, sanitizeDiceSpec } from './dice';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
-  CHAT_MAX_LEN,
   CHAT_REPLAY_MAX,
   MAX_CHAT_IMAGE_FETCH_HASHES,
   MAX_DISPLAY_NAME_LEN,
@@ -189,8 +188,8 @@ function sharedFolderRequest(m: Raw) {
   return { requestId: requestId(m), ...(rev ? { rev } : {}) };
 }
 
-/** A reaction is plaintext, room-only and never empty. */
-const reaction = (m: Raw) => ({ reaction: true as const, text: need(clampString(m.text, CHAT_MAX_LEN)) });
+/** A reaction is an opaque box like a line, room-only. */
+const reaction = (m: Raw) => ({ reaction: true as const, box: need(sanitizeSealedBox(m.box)) });
 
 const edit = (m: Raw) => (m.edit === true ? { edit: true as const } : {});
 
@@ -381,7 +380,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     spaceId: need(id(m.spaceId)),
     reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full', 'space-moved'] as const)),
   }),
-  // A reaction's mid is the server's, and a line's is inside its box's AAD, so neither may be missing.
+  // A line's and a reaction's mid are inside the box's AAD, so neither may be missing.
   chat: (m) => {
     const head = { type: 'chat' as const, from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)) };
     if (m.reaction === true) return { ...head, ...reaction(m) };
@@ -497,8 +496,8 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     ...spaceName(m.spaceName),
   }),
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
-  // A line needs its mid (it is inside the box's AAD); the server mints a reaction's.
-  chat: (m) => (m.reaction === true ? { type: 'chat', ...reaction(m) } : { type: 'chat', mid: need(sanitizeChatId(m.mid)), ...boxLine(m) }),
+  // A line and a reaction need their mid: it is inside the box's AAD.
+  chat: (m) => ({ type: 'chat', mid: need(sanitizeChatId(m.mid)), ...(m.reaction === true ? reaction(m) : boxLine(m)) }),
   whisper: (m) => ({ type: 'whisper', ...whisperLine(m) }),
   roll: (m) => ({ type: 'roll', spec: need(sanitizeDiceSpec(m.spec)), ...rollTarget(m), ...replyTo(m) }),
   ping: () => ({ type: 'ping' }),

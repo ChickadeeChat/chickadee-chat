@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type Peer, type RateState } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
 import { arrivalOf, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
-import { receiveLine, receiveReplay, receiveRoll, resetUndecryptable, sendLine, useWhisperKeyMirror } from '../lib/spaceCipher';
+import { receiveLine, receiveReaction, receiveReplay, receiveRoll, resetUndecryptable, sendLine, sendReaction, useWhisperKeyMirror } from '../lib/spaceCipher';
 import { spawn } from '../lib/floatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
@@ -314,7 +314,7 @@ export function useChat({
 
       if ('reaction' in msg) {
         // Honor the local "disable reactions" setting: drop incoming floats.
-        if (readSetting('reactionsEnabled')) spawn(msg.text, msg.from, 'reaction');
+        if (readSetting('reactionsEnabled')) receiveReaction(msg, (text) => spawn(text, msg.from, 'reaction'));
         return;
       }
       // Read through a ref rather than resubscribing: the listener is stable and
@@ -380,9 +380,10 @@ export function useChat({
     (emoji: string) => {
       const now = Date.now();
       if (now - lastReactAt.current < REACT_COOLDOWN_MS) return;
+      const mid = crypto.randomUUID();
+      if (!sendReaction(mid, emoji, (box) => send({ type: 'chat', reaction: true, mid, box }))) return;
       lastReactAt.current = now;
       spawn(emoji, 'self', 'reaction');
-      send({ type: 'chat', text: emoji, reaction: true });
     },
     [send],
   );

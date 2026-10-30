@@ -31,7 +31,7 @@ function client(displayName, { room = ROOM, userId = `uid-${displayName}`, space
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
     ws.on('open', () => {
-      const join = { type: 'join', spaceId, room, displayName, userId, protocol: 1 };
+      const join = { type: 'join', spaceId, room, displayName, userId, protocol: 2 };
       join.rooms = rooms;
       if (bannerDataUrl !== undefined) join.bannerDataUrl = bannerDataUrl;
       if (soundboardClips) join.soundboardClips = soundboardClips;
@@ -266,11 +266,11 @@ check('a room line names its room', c.events.some((ev) => aChat(ev) && ev.room =
 check('D receives A chat', d.events.some(aChat));
 check('A does not receive its own chat', !a.events.some((ev) => ev.type === 'chat'));
 
-a.ws.send(JSON.stringify({ type: 'chat', text: '🔥', reaction: true }));
+a.ws.send(JSON.stringify({ type: 'chat', mid: 'ur:1', box: BOX, reaction: true }));
 await wait(200);
 check(
-  'C receives A reaction (reaction:true), plaintext, under a server-minted mid',
-  c.events.some((ev) => ev.type === 'chat' && ev.reaction === true && ev.text === '🔥' && typeof ev.mid === 'string' && ev.mid.length > 0),
+  "C receives A reaction (reaction:true), box intact, under A's mid",
+  c.events.some((ev) => ev.type === 'chat' && ev.reaction === true && ev.box === BOX && ev.mid === 'ur:1'),
 );
 
 // Chat attribution. `userId` is server-stamped from the connection (never read
@@ -297,13 +297,13 @@ a.ws.send(JSON.stringify({ type: 'chat', mid: 'm'.repeat(200), box: BOX }));
 await wait(200);
 check('over-long mid is clamped to MAX_CHAT_ID_LEN', c.events.some((ev) => ev.type === 'chat' && ev.mid === 'm'.repeat(64)));
 
-// A reaction is a floating particle, not a log entry: it carries no reply, image or box.
-a.ws.send(JSON.stringify({ type: 'chat', text: '🎉', reaction: true, replyTo: 'ub:7', image: { hash: 'e'.repeat(64) }, box: BOX }));
+// A reaction is a floating particle, not a log entry: it carries no text, reply, image or scope.
+a.ws.send(JSON.stringify({ type: 'chat', mid: 'ur:2', box: BOX, text: '🎉', reaction: true, replyTo: 'ub:7', image: { hash: 'e'.repeat(64) }, scope: 'space' }));
 await wait(200);
 check(
-  'a reaction never carries a reply, image or box',
-  c.events.some((ev) => ev.type === 'chat' && ev.text === '🎉' && ev.reaction === true &&
-    ev.replyTo === undefined && ev.image === undefined && ev.box === undefined),
+  'a reaction never carries text, a reply, an image or a scope',
+  c.events.some((ev) => ev.type === 'chat' && ev.mid === 'ur:2' && ev.reaction === true &&
+    ev.text === undefined && ev.replyTo === undefined && ev.image === undefined && ev.scope === undefined),
 );
 
 // TTS voice preference mirror: C sets a voice, A/D told, C not echoed.
@@ -1551,7 +1551,7 @@ const LIMITED = { ...GOV_ROOMS[0], userLimit: 2 };
 const chatCount = (c, reaction) => c.events.filter((ev) => ev.type === 'chat' && Boolean(ev.reaction) === reaction).length;
 const sendAll = (c) => {
   c.ws.send(JSON.stringify({ type: 'chat', mid: 'sa:1', box: BOX }));
-  c.ws.send(JSON.stringify({ type: 'chat', text: '👍', reaction: true }));
+  c.ws.send(JSON.stringify({ type: 'chat', mid: 'sa:2', box: BOX, reaction: true }));
   c.ws.send(sbTrigger());
 };
 
@@ -1909,7 +1909,7 @@ const chatLobby = client('ChatLobby', { room: null, spaceId: CHAT_SPACE, userId:
 await chatLobby.ready;
 chatLobby.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'cl:1', scope: 'space' }));
 chatIn.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'ci:1' }));
-chatIn.ws.send(JSON.stringify({ type: 'chat', text: '🎉', reaction: true }));
+chatIn.ws.send(JSON.stringify({ type: 'chat', mid: 'ci:r', box: BOX, reaction: true }));
 await wait(200);
 const sawSpaceLine = (cl) => cl.events.some((ev) => ev.type === 'chat' && ev.mid === 'cl:1' && ev.box === BOX && ev.scope === 'space');
 check('a Space line from the lobby reaches members in every room', sawSpaceLine(chatIn) && sawSpaceLine(chatOther));

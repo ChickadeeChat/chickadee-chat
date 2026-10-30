@@ -14,6 +14,7 @@ import {
   openWhisper,
   openWrapped,
   publishedWhisperKey,
+  reactionAad,
   sealLine,
   sealOfferBox,
   sealWhisper,
@@ -30,7 +31,7 @@ import { threadKey } from './whisper';
 import { showToast } from './toasts';
 
 /**
- * The Space cipher: what opens and seals a Space's chat lines, whispers, push offers and its move. It
+ * The Space cipher: what opens and seals a Space's chat lines, reactions, whispers, push offers and its move. It
  * reads the active Space, the current room, the Space key and presence itself,
  * so a caller hands it a wire message or a body and gets one back.
  */
@@ -141,6 +142,30 @@ export function sendLine(scope: Scope, mid: string, body: ChatBody, send: (box: 
   const userId = store.getUserId();
   // Through the inbound chain, so two quick lines leave in the order they were typed.
   openInOrder(spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, lineAad(spaceId, channel, mid, userId), body)), send);
+  return true;
+}
+
+type Reaction = Extract<ServerMessage, { type: 'chat'; reaction: true }>;
+
+/** A reaction opens under the room we are in; one that does not drops silently, since it is a passing particle and a line already reports a bad key. */
+export function receiveReaction(msg: Reaction, deliver: (text: string) => void): void {
+  const at = arrival('room');
+  const admitted = admit(at, 'room', at.room ?? undefined);
+  if (typeof admitted === 'string') return;
+  const { spaceId, spaceKey } = admitted;
+  const opened = spaceLineKey(spaceKey, spaceId).then((key) => openLine(key, reactionAad(spaceId, at.room!, msg.mid, msg.userId), msg.box));
+  openInOrder(opened, (body) => {
+    if (body?.text && !movedOn(at, 'room')) deliver(body.text);
+  });
+}
+
+/** False, sending nothing, outside a room or without the Space key. */
+export function sendReaction(mid: string, text: string, send: (box: string) => void): boolean {
+  const spaceId = readSetting('activeSpaceId');
+  const room = readCurrentRoom();
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceId || !room || !spaceKey) return false;
+  openInOrder(spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, reactionAad(spaceId, room, mid, store.getUserId()), { text })), send);
   return true;
 }
 

@@ -1,7 +1,7 @@
 import { sanitizeChatBody, sanitizeFileOffer, type ChatBody, type FileOffer } from '@chickadee/shared';
 
 /**
- * End-to-end sealing of chat lines and push offers. A Space key rides the invite code and never
+ * End-to-end sealing of chat lines, reactions and push offers. A Space key rides the invite code and never
  * reaches a server, which relays and buffers only the `box` this makes.
  */
 
@@ -45,6 +45,11 @@ export function spaceLineKey(spaceKey: string, spaceId: string): Promise<CryptoK
 /** What the box is bound to, so the server can neither move a line to another channel nor give it another sender. `channel` is SPACE_CHAT_KEY or the room slug. */
 export function lineAad(spaceId: string, channel: string, mid: string, userId: string): string {
   return JSON.stringify(['line', spaceId, channel, mid, userId]);
+}
+
+/** Its own tag, so the server cannot relay a reaction's box as a line of the same `mid`. */
+export function reactionAad(spaceId: string, room: string, mid: string, userId: string): string {
+  return JSON.stringify(['reaction', spaceId, room, mid, userId]);
 }
 
 /** Standard base64 of iv || ciphertext || tag. */

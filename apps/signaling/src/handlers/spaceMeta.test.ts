@@ -42,15 +42,15 @@ describe('handleUpdateRooms: deleting a room empties its session', () => {
 describe('chat: the reaction flag relays as true or not at all', () => {
   const chatsTo = (c: { fake: FakeSocket }) => c.fake.sent.filter((m) => m.type === 'chat');
 
-  it('relays a reaction as true, and a line-less message with any other flag not at all', () => {
+  it('relays a reaction as true, and a box with any other flag as a line, without the key', () => {
     spaces.set(SPACE, [GENERAL]);
     const ada = member('ada', 'general');
     const bob = member('bob', 'general');
 
-    deliver(ada, { type: 'chat', text: '🎉', reaction: { padding: 'x'.repeat(1000) } });
-    deliver(ada, { type: 'chat', text: '🎉', reaction: true });
+    deliver(ada, { type: 'chat', mid: 'm1', box: BOX, reaction: { padding: 'x'.repeat(1000) } });
+    deliver(ada, { type: 'chat', mid: 'm2', box: BOX, reaction: true });
 
-    expect(chatsTo(bob).map((m) => m.type === 'chat' && 'reaction' in m && m.reaction)).toEqual([true]);
+    expect(chatsTo(bob).map((m) => m.type === 'chat' && 'reaction' in m && m.reaction)).toEqual([false, true]);
   });
 
   it('a text line carries no reaction key', () => {
@@ -68,7 +68,7 @@ describe('handleUpdateRooms: saved room features', () => {
   const chats = (c: { fake: FakeSocket }, reaction: boolean) =>
     c.fake.sent.filter((m) => m.type === 'chat' && 'reaction' in m === reaction);
   const say = (c: Connection) => deliver(c, { type: 'chat', box: BOX, mid: 'm1' });
-  const react = (c: Connection) => deliver(c, { type: 'chat', text: '🎉', reaction: true });
+  const react = (c: Connection) => deliver(c, { type: 'chat', mid: 'r1', box: BOX, reaction: true });
 
   it('chat off drops messages and keeps reactions, reactions off the reverse, the owner bound too', () => {
     spaces.set(SPACE, [GENERAL]);

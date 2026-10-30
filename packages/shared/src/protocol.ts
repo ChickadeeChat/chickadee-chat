@@ -169,7 +169,7 @@ export interface SoundboardClipMeta {
  * refuse older builds (a wire break, or retiring a build that harms other peers);
  * an additive server feature is a welcome flag like `serverRolls` instead.
  */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** The lowest `protocol` a server admits; a join without one reads as 0. */
 export const MIN_PROTOCOL_VERSION = 0;
 
@@ -293,10 +293,11 @@ export type ClientMessage =
   // its ChatBody, which the server relays and buffers without reading (see
   // ChatReplay), and each client persists its own log. `mid` is chosen by the
   // sender because it is inside the box's AAD. A reaction is a floating particle
-  // rather than a log entry, stays plaintext (the server reads `reaction` for the
-  // room switch) and is always room-scoped. `scope` absent is room chat. `edit`
-  // re-sends an earlier line's `mid` with a newer revision (ChatBody.rev).
-  | { type: 'chat'; reaction: true; text: string }
+  // rather than a log entry, sealed the same way under its own AAD (the server
+  // reads only `reaction`, for the room switch) and always room-scoped. `scope`
+  // absent is room chat. `edit` re-sends an earlier line's `mid` with a newer
+  // revision (ChatBody.rev).
+  | { type: 'chat'; reaction: true; mid: string; box: string }
   | { type: 'chat'; mid: string; box: string; scope?: 'space'; edit?: true }
   // `to` names userIds anywhere in the Space; the server delivers to those members alone and buffers nothing.
   // `box` is the body sealed under a one-off key, and `keys` wraps that key for each recipient SESSION (session id -> wrapped key).
@@ -417,10 +418,9 @@ export type ServerMessage =
   // session id reminted on every reconnect, so resolving the sender through the
   // peer list yields "Someone" for anyone who blipped or has left.
   //
-  // A line's `mid` is the sender's, since it is inside the box's AAD; a reaction
-  // has none of its own, so the server mints one. A room line names its room (the slug), so a
+  // A line's or reaction's `mid` is the sender's, since it is inside the box's AAD. A room line names its room (the slug), so a
   // receiver that has moved on drops it instead of opening it under the room it is in now.
-  | { type: 'chat'; from: PeerId; userId: string; reaction: true; text: string; mid: string }
+  | { type: 'chat'; from: PeerId; userId: string; reaction: true; mid: string; box: string }
   | { type: 'chat'; from: PeerId; userId: string; mid: string; box: string; scope?: 'space'; room?: string; edit?: true }
   // `userId` and `mid` as on chat. `to` is every named recipient, so a receiver's thread is the sender plus `to`.
   | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; box: string; keys: Record<string, string>; edit?: true }

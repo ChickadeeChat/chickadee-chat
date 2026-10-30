@@ -22,9 +22,9 @@ import {
  * rule as `from`, and the only trustworthy way for a receiver to attribute a
  * message, since session ids are reminted on every reconnect.
  *
- * A line's `box` is opaque: the server relays and buffers it unread, and its
- * `mid` is the sender's (parse drops a line without one), since the box is
- * bound to it. A reaction is plaintext and gets a server-minted `mid`.
+ * A line's or reaction's `box` is opaque: the server relays it (and buffers a
+ * line) unread, and its `mid` is the sender's (parse drops one without), since
+ * the box is bound to it.
  *
  * Chat and reactions share this message but are separate room features, so a
  * room can have either switched off without the other. Space chat is neither:
@@ -36,11 +36,11 @@ import {
  * any other is relayed unbuffered: receivers refuse it unless it is the author's.
  */
 export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type: 'chat' }>): void {
-  const space = 'box' in msg && msg.scope === 'space';
+  const space = !('reaction' in msg) && msg.scope === 'space';
   if (space ? switchOn(conn.space, 'spaceChatOff') : isRoomFeatureOff(conn, 'reaction' in msg ? 'reactions' : 'chat')) return;
   const stamp = { type: 'chat' as const, from: conn.peer.id, userId: conn.peer.userId };
   if ('reaction' in msg) {
-    broadcast(conn.room, { ...stamp, reaction: true, text: msg.text, mid: randomUUID() }, conn.peer.id);
+    broadcast(conn.room, { ...stamp, reaction: true, mid: msg.mid, box: msg.box }, conn.peer.id);
     return;
   }
   const out: Extract<ServerMessage, { type: 'chat'; box: string }> = {
