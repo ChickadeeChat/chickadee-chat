@@ -154,7 +154,6 @@ const JOIN: JoinParams = {
 };
 
 const CLIP_BOX = 'QUJF'.repeat(12);
-const AVATAR = 'data:image/webp;base64,AAAA';
 const AVATAR_BOX = 'QUJD'.repeat(12);
 const STATUS_BOX = 'QUJD'.repeat(12);
 
@@ -283,10 +282,10 @@ describe('useSignaling join payload', () => {
     act(() => view.result.current.join({ ...JOIN, spaceFields: () => fields }));
     act(() => latest().open());
 
-    const rooms = [{ id: 'general', label: 'General', icon: 'hash' }];
-    fields = { rooms, ownerId: 'owner2', bannerDataUrl: AVATAR, uiAccentColor: '#00ff00' };
+    const rooms = [{ id: 'general', box: AVATAR_BOX }];
+    fields = { rooms, ownerId: 'owner2', bannerBox: AVATAR_BOX, uiAccentBox: STATUS_BOX };
 
-    expect(reconnect().sent[0]).toMatchObject({ type: 'join', rooms, ownerId: 'owner2', bannerDataUrl: AVATAR, uiAccentColor: '#00ff00' });
+    expect(reconnect().sent[0]).toMatchObject({ type: 'join', rooms, ownerId: 'owner2', bannerBox: AVATAR_BOX, uiAccentBox: STATUS_BOX });
   });
 
   it('carries the soundboard manifest and the shared-folder flag as they are when the socket opens', () => {

@@ -41,10 +41,10 @@ export interface Peer {
   whisperKey: string;
 }
 
+/** A room as the wire carries it: its label and icon only sealed in `box` (`spaceAad('room')`), which the server never reads. */
 export interface Room {
   id: string;
-  label: string;
-  icon: string;
+  box: string;
   /**
    * Stable userId of the creator; drives the one-room-per-member quota. Stamped
    * server-side on create. undefined = an unstamped room (DEFAULT_ROOMS, or one
@@ -53,7 +53,7 @@ export interface Room {
   createdBy?: string;
   /**
    * Fewer people than the mesh cap, 2..7 (`roomCapacity` reads it). Room policy,
-   * so it is governed like the label and icon, and binds the owner too.
+   * so it is governed like the label and icon (the box), and binds the owner too.
    */
   userLimit?: number;
   /**
@@ -179,7 +179,7 @@ export type ClientMessage =
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
   // Parse fills every Peer field by its rule, and an unusable token is null.
-  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
+  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -255,11 +255,11 @@ export type ClientMessage =
   | { type: 'update-rooms'; spaceId: string; rooms: Room[] }
   // A rename keeps the Space id (invite code); the name is sticky server-side so
   // members offline at the rename still get it from their next `welcome`.
-  | { type: 'rename-space'; spaceId: string; newSpaceName: string }
+  | { type: 'rename-space'; spaceId: string; box: string }
   // First-claim-wins; no force/take-over.
   | { type: 'claim-ownership' }
-  | { type: 'set-banner'; bannerDataUrl: string | null }
-  | { type: 'set-space-ui-accent'; uiAccentColor: string | null }
+  | { type: 'set-banner'; box: string | null }
+  | { type: 'set-space-ui-accent'; box: string | null }
   // Moderation commands are server-authorized: a denied one is a silent no-op.
   // Room kick = owner, or the room's own moderator; space kick = owner only.
   | { type: 'kick-user'; userId: string; scope: 'room' | 'space' }
@@ -286,7 +286,7 @@ export type ClientMessage =
   // Post-restart restore from the owner's persisted copy. The server adopts each
   // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
   // is absent when the seeder has no local record to restore from.
-  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; switches: SpaceSwitches; fallbackUrls: string[]; spaceName?: string }
+  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; switches: SpaceSwitches; fallbackUrls: string[]; spaceNameBox?: string }
   // A Space "exists" only while >=1 member is connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
   // A line is sealed on the sender's client: `box` is the opaque ciphertext of
@@ -329,7 +329,7 @@ export type ServerMessage =
   // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/serverRolls/spaceMove) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceName?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; serverRolls?: true; spaceMove?: true }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; serverRolls?: true; spaceMove?: true }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
@@ -383,10 +383,10 @@ export type ServerMessage =
   // Lost to the current holder (no `force`): drives the take-over prompt.
   | { type: 'spotlight-busy'; holderId: PeerId }
   | { type: 'rooms-updated'; spaceId: string; rooms: Room[] }
-  | { type: 'space-renamed'; spaceId: string; newSpaceName: string }
+  | { type: 'space-renamed'; spaceId: string; box: string }
   | { type: 'owner-state'; spaceId: string; ownerId: string | null }
-  | { type: 'banner-state'; spaceId: string; bannerDataUrl: string | null; updatedBy: string }
-  | { type: 'space-ui-accent-state'; spaceId: string; uiAccentColor: string | null; updatedBy: string }
+  | { type: 'banner-state'; spaceId: string; box: string | null; updatedBy: string }
+  | { type: 'space-ui-accent-state'; spaceId: string; box: string | null; updatedBy: string }
   // null only transiently: a room that empties is deleted.
   | { type: 'moderator-state'; holderId: PeerId | null }
   // Space-wide: sidebar lock icons must reach members outside the room.

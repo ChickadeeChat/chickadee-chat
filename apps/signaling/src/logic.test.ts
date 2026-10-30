@@ -86,12 +86,12 @@ describe('evaluateJoinGate', () => {
 });
 
 describe('evaluateRoomsUpdate', () => {
-  const unstamped = { id: 'general', label: 'General', icon: 'chat' };
-  const mine = { id: 'my-room', label: 'My Room', icon: 'sofa', createdBy: 'me' };
-  const theirs = { id: 'their-room', label: 'Their Room', icon: 'dice', createdBy: 'them' };
+  const unstamped = { id: 'general', box: 'General' };
+  const mine = { id: 'my-room', box: 'My Room', createdBy: 'me' };
+  const theirs = { id: 'their-room', box: 'QUJF'.repeat(12), createdBy: 'them' };
 
   it('owner may add/rename/remove anything', () => {
-    const d = evaluateRoomsUpdate([unstamped, theirs], [{ ...unstamped, label: 'Renamed' }, { id: 'new', label: 'New', icon: 'i' }], true, 'owner');
+    const d = evaluateRoomsUpdate([unstamped, theirs], [{ ...unstamped, box: 'Renamed' }, { id: 'new', box: 'New' }], true, 'owner');
     expect(d.ok).toBe(true);
     if (d.ok) {
       expect(d.rooms.map((r) => r.id)).toEqual(['general', 'new']);
@@ -100,24 +100,24 @@ describe('evaluateRoomsUpdate', () => {
   });
 
   it('non-owner may add one room, stamped with THEIR id (anti-tamper)', () => {
-    const d = evaluateRoomsUpdate([unstamped], [unstamped, { id: 'new', label: 'New', icon: 'i', createdBy: 'spoofed' }], false, 'me');
+    const d = evaluateRoomsUpdate([unstamped], [unstamped, { id: 'new', box: 'New', createdBy: 'spoofed' }], false, 'me');
     expect(d.ok).toBe(true);
     if (d.ok) expect(d.rooms.find((r) => r.id === 'new')!.createdBy).toBe('me');
   });
 
   it('non-owner may not hold a second created room, but delete-then-create in one update is fine', () => {
-    expect(evaluateRoomsUpdate([unstamped, mine], [unstamped, mine, { id: 'second', label: 'S', icon: 'i' }], false, 'me').ok).toBe(false);
-    const swap = evaluateRoomsUpdate([unstamped, mine], [unstamped, { id: 'second', label: 'S', icon: 'i' }], false, 'me');
+    expect(evaluateRoomsUpdate([unstamped, mine], [unstamped, mine, { id: 'second', box: 'S' }], false, 'me').ok).toBe(false);
+    const swap = evaluateRoomsUpdate([unstamped, mine], [unstamped, { id: 'second', box: 'S' }], false, 'me');
     expect(swap.ok).toBe(true);
   });
 
-  it('non-owner may rename/remove only their own room', () => {
-    expect(evaluateRoomsUpdate([unstamped, mine], [unstamped, { ...mine, label: 'Renamed' }], false, 'me').ok).toBe(true);
+  it('non-owner may re-seal (rename) or remove only their own room', () => {
+    expect(evaluateRoomsUpdate([unstamped, mine], [unstamped, { ...mine, box: 'Renamed' }], false, 'me').ok).toBe(true);
     expect(evaluateRoomsUpdate([unstamped, mine], [unstamped], false, 'me').ok).toBe(true);
     // Legacy (unstamped) and other-created rooms are untouchable.
-    expect(evaluateRoomsUpdate([unstamped, mine], [{ ...unstamped, label: 'Hax' }, mine], false, 'me').ok).toBe(false);
+    expect(evaluateRoomsUpdate([unstamped, mine], [{ ...unstamped, box: 'Hax' }, mine], false, 'me').ok).toBe(false);
     expect(evaluateRoomsUpdate([unstamped, mine], [mine], false, 'me').ok).toBe(false);
-    expect(evaluateRoomsUpdate([theirs], [{ ...theirs, icon: 'other' }], false, 'me').ok).toBe(false);
+    expect(evaluateRoomsUpdate([theirs], [{ ...theirs, box: 'other' }], false, 'me').ok).toBe(false);
     expect(evaluateRoomsUpdate([theirs], [], false, 'me').ok).toBe(false);
   });
 
@@ -136,12 +136,12 @@ describe('evaluateRoomsUpdate', () => {
     expect(evaluateRoomsUpdate([unstamped, mine], [mine, unstamped], false, 'me').ok).toBe(false);
     const d = evaluateRoomsUpdate([unstamped, mine], [mine, unstamped], true, 'owner');
     expect(d.ok && d.rooms.map((r) => r.id)).toEqual(['my-room', 'general']);
-    const swap = evaluateRoomsUpdate([unstamped, mine], [unstamped, { id: 'second', label: 'S', icon: 'i' }], false, 'me');
+    const swap = evaluateRoomsUpdate([unstamped, mine], [unstamped, { id: 'second', box: 'S' }], false, 'me');
     expect(swap.ok).toBe(true);
   });
 
   it('an anonymous (empty-userId) non-owner can change nothing', () => {
-    expect(evaluateRoomsUpdate([unstamped], [unstamped, { id: 'new', label: 'N', icon: 'i' }], false, '').ok).toBe(false);
+    expect(evaluateRoomsUpdate([unstamped], [unstamped, { id: 'new', box: 'N' }], false, '').ok).toBe(false);
     expect(evaluateRoomsUpdate([unstamped], [], false, '').ok).toBe(false);
   });
 

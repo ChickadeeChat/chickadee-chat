@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import type { Room } from '@chickadee/shared';
+import type { SpaceRoom } from '@chickadee/shared';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { useSetting } from '../hooks/useSetting';
 import type { Chat } from '../hooks/useChat';
@@ -20,7 +20,7 @@ import { readChatClips, type ChatClip } from '../lib/soundboardChatClips';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './chat/WhispersHome';
 
 const NO_MESSAGES: ChatMessage[] = [];
-const NO_ROOMS: Room[] = [];
+const NO_ROOMS: SpaceRoom[] = [];
 
 interface ChatPanelHostProps {
   chat: Chat;

@@ -260,12 +260,11 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
     if (msg.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: msg.fallbackUrls });
     adopted.push('fallbacks');
   }
-  // Owner-only, unlike the banner's any-joiner reseed: a non-owner's local copy
-  // may be a parseSpaceName guess off the invite-code slug, which would outrank
-  // a real name the seeder simply never saw.
-  if (!spaceNames.has(spaceId) && msg.spaceName) {
-    spaceNames.set(spaceId, msg.spaceName);
-    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName: msg.spaceName });
+  // Owner-only, unlike the banner's any-joiner reseed: the owner set the name,
+  // so the owner's copy is the one that cannot be a joiner's placeholder.
+  if (!spaceNames.has(spaceId) && msg.spaceNameBox) {
+    spaceNames.set(spaceId, msg.spaceNameBox);
+    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box: msg.spaceNameBox });
     adopted.push('name');
   }
   if (adopted.length > 0) {

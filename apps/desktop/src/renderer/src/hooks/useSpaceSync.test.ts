@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { DoorOpen } from 'lucide-react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readToasts, resetToasts } from '../lib/toasts';
-import type { BannedUser, NonMirrorMessage, Room, ServerMessage, SpaceInfo } from '@chickadee/shared';
+import type { BannedUser, NonMirrorMessage, Room, SpaceRoom, ServerMessage, SpaceInfo } from '@chickadee/shared';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
 vi.mock('../lib/sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
@@ -12,11 +12,16 @@ const ME = 'user-me';
 const SPACE = 'space-1';
 const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
 const BANNER = 'data:image/webp;base64,AAAA';
+/** Boxes stand in for what they seal: nothing here holds a key, so none opens. */
+const BANNER_BOX = 'box-banner';
+const ACCENT_BOX = 'box-accent';
+const NAME_BOX = 'box-name';
 const BANNED: BannedUser[] = [{ userId: 'u-x', nameBox: 'QUJD'.repeat(12) }];
-const ROOMS: Room[] = [
-  { id: 'general', label: 'General', icon: 'hash' },
-  { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
+const ROOMS: SpaceRoom[] = [
+  { id: 'general', label: 'General', icon: 'hash', box: 'box-general' },
+  { id: 'gaming', label: 'Gaming', icon: 'gamepad', box: 'box-gaming' },
 ];
+const WIRE_ROOMS: Room[] = ROOMS.map(({ id, box }) => ({ id, box: box! }));
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
@@ -90,14 +95,14 @@ const welcome = (fields: Record<string, unknown> = {}): ServerMessage =>
   ({ type: 'welcome', selfId: 's1', peers: [], rooms: [], ...fields }) as unknown as ServerMessage;
 
 describe('the Space record, as the wire reaches it', () => {
-  it('takes every Space field a fresh welcome carries, together', () => {
+  it('takes every Space field a fresh welcome carries, together, the sealed ones as boxes to open', () => {
     mount();
     emit(
       welcome({
         ownerId: 'them',
-        bannerDataUrl: BANNER,
-        uiAccentColor: '#00ff00',
-        spaceName: 'Den',
+        bannerBox: BANNER_BOX,
+        uiAccentBox: ACCENT_BOX,
+        spaceNameBox: NAME_BOX,
         spaceSwitches: { locked: true },
         bannedUsers: BANNED,
         fallbackSignalingUrls: ['wss://b'],
@@ -105,10 +110,10 @@ describe('the Space record, as the wire reaches it', () => {
     );
 
     expect(stored()).toMatchObject({
-      name: 'Den',
+      name: 'Lounge',
+      boxes: { name: NAME_BOX, bannerDataUrl: BANNER_BOX, uiAccentColor: ACCENT_BOX },
+      sealed: ['name', 'bannerDataUrl', 'uiAccentColor'],
       ownerId: 'them',
-      bannerDataUrl: BANNER,
-      uiAccentColor: '#00ff00',
       locked: true,
       bannedUsers: BANNED,
       fallbackSignalingUrls: ['wss://b'],
@@ -118,22 +123,31 @@ describe('the Space record, as the wire reaches it', () => {
   // Each save sends every Space's banner to main, which rewrites the file.
   it('saves a welcome that changes several fields once', () => {
     mount();
-    emit(welcome({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', spaceSwitches: { locked: true }, rooms: ROOMS }));
+    emit(welcome({ ownerId: 'them', bannerBox: BANNER_BOX, uiAccentBox: ACCENT_BOX, spaceSwitches: { locked: true }, rooms: WIRE_ROOMS }));
     expect(saveSettings).toHaveBeenCalledTimes(1);
   });
 
   it('saves nothing for a rejoin that repeats what the record holds', () => {
-    mount({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: null, locked: false, bannedUsers: [], fallbackSignalingUrls: [], rooms: ROOMS });
+    mount({
+      ownerId: 'them',
+      bannerDataUrl: BANNER,
+      uiAccentColor: null,
+      boxes: { name: NAME_BOX, bannerDataUrl: BANNER_BOX, uiAccentColor: null },
+      locked: false,
+      bannedUsers: [],
+      fallbackSignalingUrls: [],
+      rooms: ROOMS,
+    });
     emit(
       welcome({
         ownerId: 'them',
-        spaceName: 'Lounge',
-        bannerDataUrl: BANNER,
-        uiAccentColor: null,
+        spaceNameBox: NAME_BOX,
+        bannerBox: BANNER_BOX,
+        uiAccentBox: null,
         spaceSwitches: { locked: false },
         bannedUsers: [],
         fallbackSignalingUrls: [],
-        rooms: ROOMS.map((r) => ({ ...r })),
+        rooms: WIRE_ROOMS.map((r) => ({ ...r })),
       }),
     );
     expect(saveSettings).not.toHaveBeenCalled();
@@ -142,25 +156,25 @@ describe('the Space record, as the wire reaches it', () => {
   it('takes the room list the server holds, from either welcome and from rooms-updated', () => {
     mount();
 
-    emit(welcome({ ownerId: 'them', rooms: [ROOMS[0]] }));
-    expect(stored().rooms).toEqual([ROOMS[0]]);
+    emit(welcome({ ownerId: 'them', rooms: [WIRE_ROOMS[0]] }));
+    expect(stored().rooms).toEqual([{ ...WIRE_ROOMS[0], label: 'Room 1', icon: expect.any(String), sealed: true }]);
 
-    emit(welcome({ rooms: ROOMS }));
-    expect(stored().rooms).toEqual(ROOMS);
+    emit(welcome({ rooms: WIRE_ROOMS }));
+    expect(stored().rooms.map((r) => [r.id, r.box])).toEqual(WIRE_ROOMS.map((r) => [r.id, r.box]));
 
-    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: [ROOMS[1]] });
-    expect(stored().rooms).toEqual([ROOMS[1]]);
+    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: [WIRE_ROOMS[1]] });
+    expect(stored().rooms.map((r) => r.id)).toEqual(['gaming']);
   });
 
   it('leaves another Space\'s room list alone', () => {
     mount();
-    emit({ type: 'rooms-updated', spaceId: OTHER.id, rooms: ROOMS });
+    emit({ type: 'rooms-updated', spaceId: OTHER.id, rooms: WIRE_ROOMS });
     expect(stored(OTHER.id)).toEqual(OTHER);
     expect(stored().rooms).toEqual([]);
   });
 
   it('leaves the Space fields alone on a room switch', () => {
-    mount({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', locked: true });
+    mount({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', boxes: { bannerDataUrl: BANNER_BOX }, locked: true });
     const before = stored();
 
     emit(welcome());
@@ -169,19 +183,19 @@ describe('the Space record, as the wire reaches it', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('renames only the name, keeping the connection this machine set', () => {
+  it('holds a rename as a box to open, keeping the connection this machine set', () => {
     mount({ customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
 
-    emit({ type: 'space-renamed', spaceId: SPACE, newSpaceName: 'Den' });
+    emit({ type: 'space-renamed', spaceId: SPACE, box: NAME_BOX });
 
-    expect(stored()).toMatchObject({ name: 'Den', customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
+    expect(stored()).toMatchObject({ name: 'Lounge', boxes: { name: NAME_BOX }, sealed: ['name'], customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
   });
 
   it('ignores a rename for a Space this client has no record of', () => {
     mount();
     const before = readSetting('spaces');
 
-    emit({ type: 'space-renamed', spaceId: 'nowhere', newSpaceName: 'Den' });
+    emit({ type: 'space-renamed', spaceId: 'nowhere', box: NAME_BOX });
 
     expect(readSetting('spaces')).toEqual(before);
   });
@@ -213,10 +227,10 @@ describe('the Space record, as the wire reaches it', () => {
     mount({ ownerId: 'them' });
 
     emit({ type: 'owner-state', spaceId: SPACE, ownerId: ME });
-    emit({ type: 'banner-state', spaceId: SPACE, bannerDataUrl: BANNER, updatedBy: ME });
-    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: ROOMS });
+    emit({ type: 'banner-state', spaceId: SPACE, box: BANNER_BOX, updatedBy: ME });
+    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS });
 
-    expect(spaceJoinFields(SPACE)).toEqual({ rooms: ROOMS, ownerId: ME, bannerDataUrl: BANNER, uiAccentColor: null });
+    expect(spaceJoinFields(SPACE)).toEqual({ rooms: WIRE_ROOMS, ownerId: ME, bannerBox: BANNER_BOX });
   });
 
   it('returns to the lobby with a notice on a room kick', () => {
@@ -240,25 +254,25 @@ describe('the Space record, as the wire reaches it', () => {
 });
 
 describe('an owner edit made away from the Space', () => {
-  const PENDING: Partial<SpaceInfo> = { name: 'Attic', pending: ['name'], ownerId: ME };
+  const PENDING: Partial<SpaceInfo> = { name: 'Attic', boxes: { name: 'box-attic' }, pending: ['name'], ownerId: ME };
 
   it('is pushed on a fresh welcome that names us owner, and the marker spent', () => {
     mount(PENDING);
 
-    emit(welcome({ ownerId: ME, spaceName: 'Lounge' }));
+    emit(welcome({ ownerId: ME, spaceNameBox: 'box-lounge' }));
 
-    expect(sent('rename-space')).toEqual([{ type: 'rename-space', spaceId: SPACE, newSpaceName: 'Attic' }]);
+    expect(sent('rename-space')).toEqual([{ type: 'rename-space', spaceId: SPACE, box: 'box-attic' }]);
     expect(stored().name).toBe('Attic');
     expect(stored()).not.toHaveProperty('pending');
   });
 
-  it('is dropped unsent when the welcome names somebody else, taking their name', () => {
+  it('is dropped unsent when the welcome names somebody else, taking their name to open', () => {
     mount(PENDING);
 
-    emit(welcome({ ownerId: 'them', spaceName: 'Basement' }));
+    emit(welcome({ ownerId: 'them', spaceNameBox: 'box-basement' }));
 
     expect(sent('rename-space')).toEqual([]);
-    expect(stored().name).toBe('Basement');
+    expect(stored()).toMatchObject({ boxes: { name: 'box-basement' }, sealed: ['name'] });
     expect(stored()).not.toHaveProperty('pending');
   });
 
@@ -272,11 +286,11 @@ describe('an owner edit made away from the Space', () => {
   });
 
   it('pushes a banner on the next fresh welcome, and keeps it', () => {
-    mount({ ownerId: ME, bannerDataUrl: BANNER, pending: ['bannerDataUrl'] });
+    mount({ ownerId: ME, bannerDataUrl: BANNER, boxes: { bannerDataUrl: BANNER_BOX }, pending: ['bannerDataUrl'] });
 
-    emit(welcome({ ownerId: ME, bannerDataUrl: 'data:image/webp;base64,OLD' }));
+    emit(welcome({ ownerId: ME, bannerBox: 'box-old' }));
 
-    expect(sent('set-banner')).toEqual([{ type: 'set-banner', bannerDataUrl: BANNER }]);
+    expect(sent('set-banner')).toEqual([{ type: 'set-banner', box: BANNER_BOX }]);
     expect(stored().bannerDataUrl).toBe(BANNER);
     expect(stored()).not.toHaveProperty('pending');
   });
@@ -284,7 +298,7 @@ describe('an owner edit made away from the Space', () => {
 
 describe('the moderation seed', () => {
   it('goes out once per connection, from the record, and again after a reconnect', () => {
-    const view = mount({ ownerId: ME, bannedUsers: BANNED, locked: true, fallbackSignalingUrls: ['wss://b'] });
+    const view = mount({ ownerId: ME, boxes: { name: NAME_BOX }, bannedUsers: BANNED, locked: true, fallbackSignalingUrls: ['wss://b'] });
 
     emit(welcome({ ownerId: ME }));
     emit({ type: 'owner-state', spaceId: SPACE, ownerId: ME });
@@ -295,7 +309,7 @@ describe('the moderation seed', () => {
         bannedUsers: BANNED,
         switches: { locked: true, sharedFoldersOff: false, spaceChatOff: false },
         fallbackUrls: ['wss://b'],
-        spaceName: 'Lounge',
+        spaceNameBox: NAME_BOX,
       },
     ]);
 

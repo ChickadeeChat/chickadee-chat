@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room } from '@chickadee/shared';
+import type { SpaceRoom } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { resetPresence, writePresence } from '../lib/presence';
@@ -10,12 +10,12 @@ import { RoomSettingsModal } from './RoomSettingsModal';
 
 afterEach(cleanup);
 
-const room: Room = { id: 'gaming', label: 'Gaming', icon: 'sofa' };
+const room: SpaceRoom = { id: 'gaming', label: 'Gaming', icon: 'sofa' };
 
-const seed = (rooms: Room[], owner = true): void =>
+const seed = (rooms: SpaceRoom[], owner = true): void =>
   writeSettings({ spaces: [{ id: 's', name: 'S', ...(owner ? { ownerId: store.getUserId() } : {}), rooms }], activeSpaceId: 's' });
-const stored = (): Room[] => readSetting('spaces')[0]!.rooms;
-const mount = (r: Room = room, extra: { onClearChat?: () => void; onClose?: () => void } = {}) => {
+const stored = (): SpaceRoom[] => readSetting('spaces')[0]!.rooms;
+const mount = (r: SpaceRoom = room, extra: { onClearChat?: () => void; onClose?: () => void } = {}) => {
   const onClose = extra.onClose ?? vi.fn();
   render(<RoomSettingsModal room={r} onClearChat={extra.onClearChat ?? vi.fn()} onClose={onClose} />);
   return { onClose };
@@ -115,7 +115,7 @@ describe('RoomSettingsModal', () => {
   });
 
   it('switches each saved feature on its own, empty room or not, showing the ones already off as off', () => {
-    const quiet: Room = { ...room, featuresOff: ['reactions'] };
+    const quiet: SpaceRoom = { ...room, featuresOff: ['reactions'] };
     seed([quiet]);
     mount(quiet);
     const switches = screen.getAllByRole('switch');

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { CircleAlert } from 'lucide-react';
 import { ROOM_FEATURES, clampRoomUserLimit, withRoomFeature, type RoomFeature } from '@chickadee/shared';
 import { ROOM_FEATURE_INFO } from '../lib/roomFeatures';
 import { DOCK_ROOM_MODAL } from '../lib/overlays';
@@ -24,14 +23,13 @@ export function RoomModal({ onClose }: RoomModalProps): React.JSX.Element {
   const [icon, setIcon] = useState(ROOM_ICONS[0]);
   const [userLimit, setUserLimit] = useState<number | undefined>(undefined);
   const [featuresOff, setFeaturesOff] = useState<RoomFeature[] | undefined>(undefined);
-  const [refusal, setRefusal] = useState<string | null>(null);
 
   function submit(): void {
     const trimmed = label.trim();
     if (!trimmed) return;
-    // A taken name keeps the dialog open with the reason; a quota refusal has already toasted.
-    if (createRoom({ label: trimmed, icon, userLimit, featuresOff }) === 'taken') setRefusal('A room with that name already exists.');
-    else onClose();
+    // A quota refusal has already toasted.
+    createRoom({ label: trimmed, icon, userLimit, featuresOff });
+    onClose();
   }
 
   return (
@@ -41,16 +39,12 @@ export function RoomModal({ onClose }: RoomModalProps): React.JSX.Element {
           <span>Room name</span>
           <input
             value={label}
-            onChange={(e) => {
-              setLabel(e.target.value);
-              setRefusal(null);
-            }}
+            onChange={(e) => setLabel(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && submit()}
             placeholder="e.g. Raid Night"
             autoFocus
             maxLength={MAX_ROOM_LABEL_LEN}
           />
-          {refusal && <span className="field-error"><CircleAlert size={12} className="danger-mark" aria-hidden />{refusal}</span>}
         </label>
 
         <RoomIconPicker label={<span>Icon</span>} value={icon} onPick={setIcon} />

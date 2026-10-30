@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { PresenceStatus, Room } from '@chickadee/shared';
+import type { PresenceStatus, SpaceRoom } from '@chickadee/shared';
 import type { SeenSpacePresence } from '../lib/peerBoxes';
 import { usePresence } from './usePresence';
 import { resolveAccentColor } from '../lib/userColors';
@@ -30,13 +30,13 @@ export interface SpaceUser {
   statusText: string;
 }
 
-export function useSpacePresence(rooms: Room[]): SpaceUser[] {
+export function useSpacePresence(rooms: SpaceRoom[]): SpaceUser[] {
   const spacePresence = usePresence((s) => s.spacePresence);
   const currentRoomId = useCurrentRoom();
   return useMemo(() => spaceUsers(spacePresence, rooms, currentRoomId), [spacePresence, rooms, currentRoomId]);
 }
 
-export function spaceUsers(spacePresence: readonly SeenSpacePresence[], rooms: Room[], currentRoomId: string | null): SpaceUser[] {
+export function spaceUsers(spacePresence: readonly SeenSpacePresence[], rooms: SpaceRoom[], currentRoomId: string | null): SpaceUser[] {
   const selfId = store.getUserId();
   const users = spacePresence.map((p): SpaceUser => {
     const isOffline = p.leftAt !== undefined;

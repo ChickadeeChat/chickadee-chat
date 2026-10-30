@@ -16,27 +16,30 @@ import { WebSocket } from 'ws';
 const URL = 'ws://localhost:8080';
 const ROOM = 'smoke';
 const SPACE = 'smoke-space';
+/** A sealed room, Space name, banner or accent in shape alone: the server stores and relays it, never reads it. */
+const boxOf = (text) => Buffer.from(`box:${text}`.padEnd(30, '.').slice(0, 30)).toString('base64');
 // A Space admits only rooms its list holds, seeded by its first join: every room a
 // phase enters is on the list a client sends unless it names its own.
 const SMOKE_ROOMS = [
   ROOM, 'room-1', 'some-room', 'fb', 'cap-room', 'relink-room', 'chat-a', 'chat-b', 'folder-a', 'folder-b',
   'ft-room-a', 'ft-room-b', 'ft-room-x', 'r-a', 'w-a', 'w-b', 'mod-room', 'lock-room', 'identity-room',
   'fallback-room', 'general',
-].map((id) => ({ id, label: id, icon: 'sofa' }));
+].map((id) => ({ id, box: boxOf(id) }));
 
 // Every join carries a token, as the app's does: one per userId by default, so a
 // user's rejoins keep matching the binding their first join made. Pass null to omit it.
 /** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
 const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
 
-function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms = SMOKE_ROOMS, bannerDataUrl, soundboardBox, identityToken = `smoke-token:${userId}` } = {}) {
+function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, identityToken = `smoke-token:${userId}` } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
     ws.on('open', () => {
       const join = { type: 'join', spaceId, room, nameBox: nameBoxOf(displayName), userId, protocol: 2 };
       join.rooms = rooms;
-      if (bannerDataUrl !== undefined) join.bannerDataUrl = bannerDataUrl;
+      if (bannerBox !== undefined) join.bannerBox = bannerBox;
+      if (uiAccentBox !== undefined) join.uiAccentBox = uiAccentBox;
       if (soundboardBox) join.soundboardBox = soundboardBox;
       if (identityToken !== null) join.identityToken = identityToken;
       ws.send(JSON.stringify(join));
@@ -185,7 +188,7 @@ await wait(150);
 check('relink to unknown target is a silent no-op', !a.events.some((ev) => ev.type === 'relink'));
 
 // Room-scoped: a peer in another room of the same space is unreachable.
-const rlRooms = [{ id: 'relink-room', label: 'R', icon: 'sofa' }];
+const rlRooms = [{ id: 'relink-room', box: boxOf('R') }];
 const rl = client('RelinkFar', { room: 'relink-room', userId: 'uid-relinkfar', rooms: rlRooms });
 const wrl = await rl.ready;
 a.ws.send(JSON.stringify({ type: 'relink', to: wrl.selfId }));
@@ -243,7 +246,7 @@ await wait(200);
 check('A receives spotlight-state(null) after D releases', a.events.some((ev) => ev.type === 'spotlight-state' && ev.holderId === null));
 
 // Spotlight frees when the holder disconnects (in a separate room).
-const STAGE_ROOMS = [{ id: 'stage-room', label: 'S', icon: 'sofa' }];
+const STAGE_ROOMS = [{ id: 'stage-room', box: boxOf('S') }];
 const sg1 = client('StageG1', { room: 'stage-room', spaceId: 'stage-space', userId: 'uid-sg1', rooms: STAGE_ROOMS });
 const wsg1 = await sg1.ready;
 const sg2 = client('StageG2', { room: 'stage-room', spaceId: 'stage-space', userId: 'uid-sg2', rooms: STAGE_ROOMS });
@@ -590,13 +593,14 @@ noSpace.close();
 // see apps/signaling/src/index.ts), so this assumes a freshly-started server, same
 // as the rest of this file.
 const OWNER_SPACE = 'owner-banner-space';
-const VALID_BANNER = 'data:image/webp;base64,aGVsbG8=';
+const VALID_BANNER = boxOf('banner');
+const SPACE_ACCENT_BOX = boxOf('accent');
 
-const ownerA = client('OwnerA', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-a', bannerDataUrl: null, uiAccentColor: null });
+const ownerA = client('OwnerA', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-a', bannerBox: null, uiAccentBox: null });
 const wOwnerA = await ownerA.ready;
 check('fresh space -> welcome ownerId is null', wOwnerA.ownerId === null);
-check('fresh space -> welcome bannerDataUrl is null', wOwnerA.bannerDataUrl === null);
-check('fresh space -> welcome uiAccentColor is null', wOwnerA.uiAccentColor === null);
+check('fresh space -> welcome bannerBox is null', wOwnerA.bannerBox === null);
+check('fresh space -> welcome uiAccentBox is null', wOwnerA.uiAccentBox === null);
 
 const ownerB = client('OwnerB', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-b' });
 await ownerB.ready;
@@ -617,7 +621,7 @@ check(
 
 // Non-owner set-banner is silently ignored, no banner-state broadcast at all.
 const beforeBBanner = ownerA.events.length;
-ownerB.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: VALID_BANNER }));
+ownerB.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 await wait(150);
 check(
   'non-owner set-banner is silently ignored (no banner-state broadcast)',
@@ -626,7 +630,7 @@ check(
 
 // Non-owner set-space-ui-accent is silently ignored, no space-ui-accent-state broadcast at all.
 const beforeBAccent = ownerA.events.length;
-ownerB.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }));
+ownerB.ws.send(JSON.stringify({ type: 'set-space-ui-accent', box: SPACE_ACCENT_BOX }));
 await wait(150);
 check(
   'non-owner set-space-ui-accent is silently ignored (no space-ui-accent-state broadcast)',
@@ -634,48 +638,48 @@ check(
 );
 
 // Owner's set-banner broadcasts to everyone, including self (self-confirm).
-ownerA.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: VALID_BANNER }));
+ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 await wait(150);
 const bannerSet = (ev) =>
-  ev.type === 'banner-state' && ev.spaceId === OWNER_SPACE && ev.bannerDataUrl === VALID_BANNER && ev.updatedBy === 'uid-owner-a';
+  ev.type === 'banner-state' && ev.spaceId === OWNER_SPACE && ev.box === VALID_BANNER && ev.updatedBy === 'uid-owner-a';
 check('OwnerA (self) receives banner-state after setting', ownerA.events.some(bannerSet));
 check('OwnerB receives banner-state after the owner sets it', ownerB.events.some(bannerSet));
 
 // Owner's set-space-ui-accent broadcasts to everyone, including self (self-confirm).
-ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }));
+ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', box: SPACE_ACCENT_BOX }));
 await wait(150);
 const accentSet = (ev) =>
-  ev.type === 'space-ui-accent-state' && ev.spaceId === OWNER_SPACE && ev.uiAccentColor === '#00ffff' && ev.updatedBy === 'uid-owner-a';
+  ev.type === 'space-ui-accent-state' && ev.spaceId === OWNER_SPACE && ev.box === SPACE_ACCENT_BOX && ev.updatedBy === 'uid-owner-a';
 check('OwnerA (self) receives space-ui-accent-state after setting', ownerA.events.some(accentSet));
 check('OwnerB receives space-ui-accent-state after the owner sets it', ownerB.events.some(accentSet));
 
-// Invalid banner (bad scheme) sanitizes to null.
-ownerA.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: 'javascript:alert(1)' }));
+// A banner that is not a sealed box sanitizes to null.
+ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: 'javascript:alert(1)' }));
 await wait(150);
 check(
   'invalid banner is sanitized to null',
-  ownerB.events.some((ev) => ev.type === 'banner-state' && ev.bannerDataUrl === null),
+  ownerB.events.some((ev) => ev.type === 'banner-state' && ev.box === null),
 );
 
-// Invalid accent color (bad format) sanitizes to null.
-ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: 'not-a-color' }));
+// An accent that is not a sealed box sanitizes to null.
+ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', box: 'not-a-color' }));
 await wait(150);
 check(
   'invalid space UI accent is sanitized to null',
-  ownerB.events.some((ev) => ev.type === 'space-ui-accent-state' && ev.uiAccentColor === null),
+  ownerB.events.some((ev) => ev.type === 'space-ui-accent-state' && ev.box === null),
 );
 
 // Restore a known banner and UI accent, then confirm a mid-joiner's welcome reflects owner + banner + uiAccent.
-ownerA.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: VALID_BANNER }));
-ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }));
+ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
+ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', box: SPACE_ACCENT_BOX }));
 await wait(150);
 const ownerC = client('OwnerC', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-c' });
 const wOwnerC = await ownerC.ready;
 check('mid-joiner welcome reflects the claimed owner', wOwnerC.ownerId === 'uid-owner-a');
-check('mid-joiner welcome reflects the current banner', wOwnerC.bannerDataUrl === VALID_BANNER);
-check('mid-joiner welcome reflects the current uiAccentColor', wOwnerC.uiAccentColor === '#00ffff');
+check('mid-joiner welcome reflects the current banner', wOwnerC.bannerBox === VALID_BANNER);
+check('mid-joiner welcome reflects the current uiAccentBox', wOwnerC.uiAccentBox === SPACE_ACCENT_BOX);
 
-// Regression guard: a same-space room-switch welcome must OMIT ownerId/bannerDataUrl/uiAccentColor
+// Regression guard: a same-space room-switch welcome must OMIT ownerId/bannerBox/uiAccentBox
 // entirely (not send them as null): absence means "no update," since these fields
 // are Space-scoped and must survive a room switch (unlike the room-scoped spotlight).
 ownerC.ws.send(JSON.stringify({ type: 'join-room', room: 'some-room' }));
@@ -683,8 +687,8 @@ await wait(150);
 const ownerCWelcomes = ownerC.events.filter((ev) => ev.type === 'welcome');
 const roomSwitchWelcome = ownerCWelcomes[ownerCWelcomes.length - 1];
 check(
-  'room-switch welcome omits ownerId/bannerDataUrl/uiAccentColor entirely (not just null)',
-  !('ownerId' in roomSwitchWelcome) && !('bannerDataUrl' in roomSwitchWelcome) && !('uiAccentColor' in roomSwitchWelcome),
+  'room-switch welcome omits ownerId/bannerBox/uiAccentBox entirely (not just null)',
+  !('ownerId' in roomSwitchWelcome) && !('bannerBox' in roomSwitchWelcome) && !('uiAccentBox' in roomSwitchWelcome),
 );
 
 ownerA.ws.close();
@@ -692,18 +696,18 @@ ownerB.ws.close();
 ownerC.ws.close();
 await wait(100);
 
-// Regression guard: a joiner with no locally-cached banner (bannerDataUrl: null)
+// Regression guard: a joiner with no locally-cached banner (bannerBox: null)
 // must not lock the Space's banner to "none" ahead of the real owner's own
 // rejoin: this is exactly what happens after a signaling-server restart when
 // a second client reconnects before the owner does.
 const RACE_SPACE = 'banner-seed-race-space';
-const bystander = client('Bystander', { room: null, spaceId: RACE_SPACE, userId: 'uid-bystander', bannerDataUrl: null });
+const bystander = client('Bystander', { room: null, spaceId: RACE_SPACE, userId: 'uid-bystander', bannerBox: null });
 await bystander.ready;
-const raceOwner = client('RaceOwner', { room: null, spaceId: RACE_SPACE, userId: 'uid-race-owner', bannerDataUrl: VALID_BANNER });
+const raceOwner = client('RaceOwner', { room: null, spaceId: RACE_SPACE, userId: 'uid-race-owner', bannerBox: VALID_BANNER });
 const wRaceOwner = await raceOwner.ready;
 check(
   "a banner-less joiner does not lock out a later joiner's real banner",
-  wRaceOwner.bannerDataUrl === VALID_BANNER,
+  wRaceOwner.bannerBox === VALID_BANNER,
 );
 bystander.ws.close();
 raceOwner.ws.close();
@@ -1236,12 +1240,12 @@ check('transfer broadcasts owner-state naming the new owner (both ends)',
   modOwner.events.some(m2IsOwner) && m2.events.some(m2IsOwner));
 
 const beforeOldOwnerBanner = m2.events.length;
-modOwner.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: VALID_BANNER }));
+modOwner.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 await wait(150);
 check('old owner set-banner is a no-op after the transfer',
   !m2.events.slice(beforeOldOwnerBanner).some((ev) => ev.type === 'banner-state'));
 
-m2.ws.send(JSON.stringify({ type: 'set-banner', bannerDataUrl: VALID_BANNER }));
+m2.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 await wait(150);
 check('new owner set-banner broadcasts banner-state',
   modOwner.events.some((ev) => ev.type === 'banner-state' && ev.updatedBy === 'uid-m2'));
@@ -1302,7 +1306,7 @@ await wait(100);
 // (owner manages everything; a member holds ONE self-created room), the wire
 // spaceId is ignored, and rename-space is owner-gated. Fresh space ids again.
 const GOV_SPACE = 'gov-space';
-const GOV_ROOMS = [{ id: 'general', label: 'General', icon: 'chat-bubble' }];
+const GOV_ROOMS = [{ id: 'general', box: boxOf('General') }];
 
 const govOwner = client('GovOwner', { room: null, spaceId: GOV_SPACE, userId: 'uid-gov-owner', rooms: GOV_ROOMS });
 await govOwner.ready;
@@ -1311,33 +1315,33 @@ await govUser.ready;
 
 // Unowned space is strict: a member can't touch the seeded room list yet.
 const beforeUnowned = govOwner.events.length;
-govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], label: 'Hax' }] }));
+govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], box: boxOf('Hax') }] }));
 await wait(150);
 check('unowned space: member rename of a seeded room is denied (strict until claimed)',
   !govOwner.events.slice(beforeUnowned).some((ev) => ev.type === 'rooms-updated'));
 check('denied update-rooms resyncs the sender with the authoritative list',
-  govUser.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.length === 1 && ev.rooms[0].label === 'General'));
+  govUser.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.length === 1 && ev.rooms[0].box === boxOf('General')));
 
 govOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 
 // Non-owner rename-space is a silent no-op; the owner's goes through. The Space
 // id (invite code) never changes; only the name, which Phase 12 covers sticking.
-govUser.ws.send(JSON.stringify({ type: 'rename-space', spaceId: GOV_SPACE, newSpaceName: 'Hax' }));
+govUser.ws.send(JSON.stringify({ type: 'rename-space', spaceId: GOV_SPACE, box: boxOf('Hax') }));
 await wait(150);
 check('non-owner rename-space is silently ignored',
   !govOwner.events.some((ev) => ev.type === 'space-renamed'));
-govOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: GOV_SPACE, newSpaceName: 'Gov 2' }));
+govOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: GOV_SPACE, box: boxOf('Gov 2') }));
 await wait(150);
 check('owner rename-space broadcasts space-renamed with the SAME space id',
-  govUser.events.some((ev) => ev.type === 'space-renamed' && ev.spaceId === GOV_SPACE && ev.newSpaceName === 'Gov 2'));
+  govUser.events.some((ev) => ev.type === 'space-renamed' && ev.spaceId === GOV_SPACE && ev.box === boxOf('Gov 2')));
 
 // Member creates their one room; server stamps createdBy (spoof ignored), and
 // the wire spaceId is ignored in favor of the connection's space.
 govUser.ws.send(JSON.stringify({
   type: 'update-rooms',
   spaceId: 'some-other-space',
-  rooms: [...GOV_ROOMS, { id: 'my-room', label: 'My Room', icon: 'sofa', createdBy: 'uid-spoofed' }],
+  rooms: [...GOV_ROOMS, { id: 'my-room', box: boxOf('My Room'), createdBy: 'uid-spoofed' }],
 }));
 await wait(150);
 const myRoomAdded = (ev) =>
@@ -1351,7 +1355,7 @@ check('member add of one room broadcasts, keyed to the CONNECTION space, creator
 const beforeSecond = govOwner.events.length;
 govUser.ws.send(JSON.stringify({
   type: 'update-rooms', spaceId: GOV_SPACE,
-  rooms: [...GOV_ROOMS, { id: 'my-room', label: 'My Room', icon: 'sofa' }, { id: 'second', label: 'Second', icon: 'sofa' }],
+  rooms: [...GOV_ROOMS, { id: 'my-room', box: boxOf('My Room') }, { id: 'second', box: boxOf('Second') }],
 }));
 await wait(150);
 check('member is limited to ONE created room (second add denied)',
@@ -1359,11 +1363,11 @@ check('member is limited to ONE created room (second add denied)',
 
 govUser.ws.send(JSON.stringify({
   type: 'update-rooms', spaceId: GOV_SPACE,
-  rooms: [...GOV_ROOMS, { id: 'my-room', label: 'Renamed Mine', icon: 'sofa' }],
+  rooms: [...GOV_ROOMS, { id: 'my-room', box: boxOf('Renamed Mine') }],
 }));
 await wait(150);
 check('member may rename their own created room',
-  govOwner.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'my-room' && r.label === 'Renamed Mine')));
+  govOwner.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'my-room' && r.box === boxOf('Renamed Mine'))));
 
 const beforeWipe = govOwner.events.length;
 govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [] }));
@@ -1378,14 +1382,14 @@ check('owner may remove a member-created room',
   govUser.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.length === 1 && ev.rooms[0].id === 'general'));
 govUser.ws.send(JSON.stringify({
   type: 'update-rooms', spaceId: GOV_SPACE,
-  rooms: [...GOV_ROOMS, { id: 'my-room-2', label: 'Mine Again', icon: 'sofa' }],
+  rooms: [...GOV_ROOMS, { id: 'my-room-2', box: boxOf('Mine Again') }],
 }));
 await wait(150);
 check('quota frees after removal: member may create again',
   govOwner.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'my-room-2' && r.createdBy === 'uid-gov-user')));
 
 // User limit: saved on the room, governed like its name, enforced for everyone.
-const MINE_AGAIN = { id: 'my-room-2', label: 'Mine Again', icon: 'sofa' };
+const MINE_AGAIN = { id: 'my-room-2', box: boxOf('Mine Again') };
 govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], userLimit: 2 }, MINE_AGAIN] }));
 await wait(150);
 check('owner sets a user limit and rooms-updated carries it',
@@ -1631,8 +1635,8 @@ const NAME_ROOM = 'general';
 
 const nameOwner = client('NameOwner', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-owner' });
 const wNameOwner = await nameOwner.ready;
-check('a space with no name record omits spaceName entirely (omit means keep)',
-  !('spaceName' in wNameOwner));
+check('a space with no name record omits spaceNameBox entirely (omit means keep)',
+  !('spaceNameBox' in wNameOwner));
 nameOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 
@@ -1644,28 +1648,28 @@ await wait(100);
 nameMember.ws.close();
 await wait(200);
 
-nameOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: NAME_SPACE, newSpaceName: 'Renamed While Away' }));
+nameOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: NAME_SPACE, box: boxOf('Renamed While Away') }));
 await wait(150);
 
 const nameMemberBack = client('NameMember', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-member' });
 const wNameBack = await nameMemberBack.ready;
 check('a member offline at the rename gets the new name from their next welcome',
-  wNameBack.spaceName === 'Renamed While Away');
+  wNameBack.spaceNameBox === boxOf('Renamed While Away'));
 
 const nameNewcomer = client('NameNewcomer', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-newcomer' });
 const wNameNewcomer = await nameNewcomer.ready;
 check('a newcomer joining by invite code gets the current name, not the code slug',
-  wNameNewcomer.spaceName === 'Renamed While Away');
+  wNameNewcomer.spaceNameBox === boxOf('Renamed While Away'));
 
 // A non-owner rename is already known to broadcast nothing; it must not reach
 // the record either, or the next joiner would pick it up anyway.
-nameNewcomer.ws.send(JSON.stringify({ type: 'rename-space', spaceId: NAME_SPACE, newSpaceName: 'Hax' }));
+nameNewcomer.ws.send(JSON.stringify({ type: 'rename-space', spaceId: NAME_SPACE, box: boxOf('Hax') }));
 await wait(150);
 const nameProbe = client('NameProbe', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-probe' });
 const wNameProbe = await nameProbe.ready;
-check('a non-owner rename never reaches the stored name', wNameProbe.spaceName === 'Renamed While Away');
+check('a non-owner rename never reaches the stored name', wNameProbe.spaceNameBox === boxOf('Renamed While Away'));
 
-check('the name is scoped per space', !('spaceName' in (await client('NameOther', {
+check('the name is scoped per space', !('spaceNameBox' in (await client('NameOther', {
   room: NAME_ROOM, spaceId: 'name-other-space', userId: 'uid-name-other',
 }).ready)));
 
@@ -1675,22 +1679,24 @@ const nameSeedOwner = client('NameSeedOwner', { room: NAME_ROOM, spaceId: nameSe
 await nameSeedOwner.ready;
 nameSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceName: 'Seeded Name' }));
+nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceNameBox: boxOf('Seeded Name') }));
 await wait(150);
 const nameSeedWatcher = client('NameSeedWatcher', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed-watch' });
 const wNameSeedWatcher = await nameSeedWatcher.ready;
 check("the owner's seed restores a name the server had no record of",
-  wNameSeedWatcher.spaceName === 'Seeded Name');
+  wNameSeedWatcher.spaceNameBox === boxOf('Seeded Name'));
+check('the seed announces the name it restored as space-renamed',
+  nameSeedOwner.events.some((ev) => ev.type === 'space-renamed' && ev.box === boxOf('Seeded Name')));
 
 // Apply-if-absent: a later seed carrying a stale name must not undo a rename.
-nameSeedOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: nameSeedSpace, newSpaceName: 'Renamed After Seed' }));
+nameSeedOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: nameSeedSpace, box: boxOf('Renamed After Seed') }));
 await wait(150);
-nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceName: 'Seeded Name' }));
+nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceNameBox: boxOf('Seeded Name') }));
 await wait(150);
 const nameSeedLate = client('NameSeedLate', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed-late' });
 const wNameSeedLate = await nameSeedLate.ready;
 check('a stale seed cannot undo a rename the server already recorded',
-  wNameSeedLate.spaceName === 'Renamed After Seed');
+  wNameSeedLate.spaceNameBox === boxOf('Renamed After Seed'));
 
 for (const cl of [nameOwner, nameMemberBack, nameNewcomer, nameProbe, nameSeedOwner, nameSeedWatcher, nameSeedLate]) cl.ws.close();
 await wait(100);

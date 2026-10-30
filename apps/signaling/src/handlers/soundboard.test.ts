@@ -69,7 +69,7 @@ describe('handleSoundboardTrigger', () => {
     spaceOwners.set(SPACE, 'user-owner');
     const owner = member('owner');
     const listener = member('b');
-    spaces.set(SPACE, [{ id: 'general', label: 'General', icon: 'i', featuresOff: ['soundboard'] }]);
+    spaces.set(SPACE, [{ id: 'general', box: 'box', featuresOff: ['soundboard'] }]);
 
     fire(owner);
     fire(listener);
@@ -82,8 +82,8 @@ describe('handleSoundboardTrigger', () => {
     const noisy = member('a');
     const listener = member('b');
     spaces.set(SPACE, [
-      { id: 'general', label: 'General', icon: 'i' },
-      { id: 'gaming', label: 'Gaming', icon: 'i', featuresOff: ['soundboard'] },
+      { id: 'general', box: 'box' },
+      { id: 'gaming', box: 'box', featuresOff: ['soundboard'] },
     ]);
 
     fire(noisy);
@@ -144,7 +144,7 @@ describe('handleSoundboardStop', () => {
     const a = member('a');
     const lobby = member('c', null);
     const listener = member('b');
-    spaces.set(SPACE, [{ id: 'general', label: 'General', icon: 'i', featuresOff: ['soundboard'] }]);
+    spaces.set(SPACE, [{ id: 'general', box: 'box', featuresOff: ['soundboard'] }]);
 
     handleSoundboardStop(a);
     handleSoundboardStop(lobby);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatRoll, type Peer, type RollReplay, type ServerMessage, type StatusBody } from '@chickadee/shared';
-import { PEER_BOXES, see, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer } from './peerBoxes';
+import { formatRoll, type Peer, type RollReplay, type ServerMessage, type SpaceInfo, type SpaceOwnerField, type StatusBody } from '@chickadee/shared';
+import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, see, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer } from './peerBoxes';
 import { lineAad, moveAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, publishedWhisperKey, sealLine, sealOfferBox, spaceLineKey, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
@@ -306,6 +306,74 @@ describe('member boxes', () => {
     presence.resetPresence();
     seat(see(ada));
     await vi.waitFor(() => expect(held('user-ada').displayName).toBe('Ada'));
+  });
+});
+
+describe('the Space record', () => {
+  const lineKey = (key = KEY) => others.spaceLineKey(key, SPACE);
+  const sealField = async (field: SpaceOwnerField, value: string, key = KEY) =>
+    others.sealBytes(await lineKey(key), others.spaceAad(SPACE_BOXES[field].kind, SPACE), SPACE_BOXES[field].encode(value)!);
+  const sealRoom = async (id: string, label: string, key = KEY) =>
+    others.sealBytes(await lineKey(key), others.spaceAad('room', SPACE, id), roomBytes({ label, icon: 'sword' }));
+  const openField = async (field: SpaceOwnerField, box: string) =>
+    SPACE_BOXES[field].decode((await others.openBytes(await lineKey(), others.spaceAad(SPACE_BOXES[field].kind, SPACE), box))!);
+  const record = (): SpaceInfo => settings.readSetting('spaces')[0]!;
+  const write = (patch: Partial<SpaceInfo>): void => settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY, ...patch }]);
+
+  it('seals our name, accent and every room into boxes another member opens, each bound to its room', async () => {
+    write({ name: 'Den', uiAccentColor: '#00ff00' });
+    await cipher.sealSpaceRecord(SPACE);
+
+    const { boxes, rooms } = record();
+    expect(boxes?.bannerDataUrl).toBeNull();
+    expect([await openField('name', boxes!.name!), await openField('uiAccentColor', boxes!.uiAccentColor!)]).toEqual(['Den', '#00ff00']);
+    const key = await lineKey();
+    const opened = await Promise.all(rooms.map(async (r) => openedRoom((await others.openBytes(key, others.spaceAad('room', SPACE, r.id), r.box!))!)));
+    expect(opened).toEqual(ROOMS.map(({ label, icon }) => ({ label, icon })));
+    expect(await others.openBytes(key, others.spaceAad('room', SPACE, 'room-2'), rooms[0]!.box!)).toBeNull();
+  });
+
+  it('ends with a box of the value an edit made while it sealed', async () => {
+    write({ name: 'Den' });
+    await Promise.resolve();
+    await Promise.resolve();
+    write({ name: 'Attic' });
+    await vi.waitFor(() => expect(record().boxes?.name).toBeTruthy());
+    await cipher.sealSpaceRecord(SPACE);
+    expect(await openField('name', record().boxes!.name!)).toBe('Attic');
+  });
+
+  it('opens a box from the server onto the record and spends its marker, the room keeping its id and policy', async () => {
+    const name = await sealField('name', 'Den');
+    const raid = await sealRoom('raid', 'Raid');
+    write({ boxes: { name }, sealed: ['name'], rooms: [{ id: 'raid', label: 'Room 1', icon: 'hash', box: raid, sealed: true, userLimit: 4 }] });
+
+    await vi.waitFor(() => expect(record()).toMatchObject({ name: 'Den', boxes: { name }, rooms: [{ id: 'raid', label: 'Raid', icon: 'sword', box: raid, userLimit: 4 }] }));
+    expect(record().sealed).toBeUndefined();
+    expect(record().rooms[0]).not.toHaveProperty('sealed');
+  });
+
+  it('opens nothing without a key, then opens what it can once the key is ours, a placeholder for the rest', async () => {
+    const name = await sealField('name', 'Den');
+    const den = await sealRoom('den', 'Den Room');
+    const foreign = await sealRoom('raid', 'Raid', newSpaceKey());
+    const keyless: Partial<SpaceInfo> = {
+      spaceKey: undefined,
+      boxes: { name },
+      sealed: ['name'],
+      rooms: [
+        { id: 'raid', label: 'Mine', icon: 'hash', box: foreign, sealed: true },
+        { id: 'den', label: 'Room 2', icon: 'hash', box: den, sealed: true },
+      ],
+    };
+    write(keyless);
+    await cipher.sealSpaceRecord(SPACE);
+    expect(record()).toEqual({ id: SPACE, name: 'Space', ...keyless });
+
+    write({ ...keyless, spaceKey: KEY });
+    await vi.waitFor(() => expect(record().rooms[1]).toEqual({ id: 'den', label: 'Den Room', icon: 'sword', box: den }));
+    await vi.waitFor(() => expect(record().name).toBe('Den'));
+    expect(record().rooms[0]).toEqual({ id: 'raid', label: 'Room 1', icon: expect.any(String), box: foreign, sealed: true });
   });
 });
 

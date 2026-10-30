@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NonMirrorMessage, Room, SpaceInfo } from '@chickadee/shared';
+import type { NonMirrorMessage, SpaceRoom, SpaceInfo } from '@chickadee/shared';
+import { newSpaceKey } from '../lib/chatCrypto';
 import { resetPresence, writePresence } from '../lib/presence';
 import type { ConnectionStatus, JoinParams } from './useSignaling';
 
@@ -32,12 +33,13 @@ beforeAll(async () => {
   ({ deleteSpace } = await import('../lib/spaces'));
 });
 
-const ROOMS: Room[] = [
+const ROOMS: SpaceRoom[] = [
   { id: 'general', label: 'General', icon: 'hash' },
   { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
 ];
 const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
 const BANNER = 'data:image/webp;base64,AAA';
+const KEY = newSpaceKey();
 
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
 const join = vi.fn<(params: JoinParams) => void>();
@@ -58,7 +60,7 @@ const stored = (id = 'space-1'): SpaceInfo => readSetting('spaces').find((s) => 
 beforeEach(() => {
   resetPresence();
   writePresence((s) => ({ ...s, status: 'connected' }));
-  writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [] }, OTHER]);
+  writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: [], spaceKey: KEY }, OTHER]);
   writeSetting('activeSpaceId', 'space-1');
   saveSettings.mockClear();
   send.mockClear();
@@ -69,14 +71,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('useSpaces: room sends', () => {
-  it('forwards what lib/rooms emits to signaling.send, and stops when unmounted', () => {
+  it('forwards what lib/rooms emits to signaling.send, and stops when unmounted', async () => {
     const { unmount } = mount();
     act(() => void createRoom({ label: 'Raid', icon: 'hash' }));
-    expect(send).toHaveBeenCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: stored().rooms });
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    const [room] = stored().rooms;
+    expect(send).toHaveBeenCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: [{ id: room!.id, box: room!.box, createdBy: 'u-test' }] });
 
     send.mockClear();
     unmount();
     createRoom({ label: 'Other', icon: 'hash' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(send).not.toHaveBeenCalled();
   });
 });
@@ -112,7 +117,7 @@ describe('useSpaces: the record has one copy', () => {
     act(() => void patchSpace('space-1', { rooms: ROOMS }));
     act(() => deleteSpace(OTHER.id));
 
-    expect(readSetting('spaces')).toEqual([{ id: 'space-1', name: 'Space One', rooms: ROOMS }]);
+    expect(readSetting('spaces')).toEqual([{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY }]);
   });
 
   it('keeps a change made while addSpace awaits verifySpace', async () => {
@@ -132,6 +137,32 @@ describe('useSpaces: the record has one copy', () => {
 
     expect(stored().bannerDataUrl).toBe(BANNER);
     expect(result.current.currentSpaceId).toBe('space-new');
+  });
+});
+
+describe('useSpaces: adding a Space', () => {
+  it('creates under a random id with every field sealed before it joins', async () => {
+    const { result } = mount();
+    await act(async () => {
+      await result.current.addSpace('Den', 'create');
+    });
+
+    const id = readSetting('activeSpaceId')!;
+    expect(id).toMatch(/^[a-z0-9]{16}$/);
+    const space = stored(id);
+    expect(space).toMatchObject({ name: 'Den', ownerId: 'u-test' });
+    expect(space.boxes?.name).toBeTruthy();
+    expect(space.rooms.length).toBeGreaterThan(0);
+    expect(space.rooms.every((r) => r.box)).toBe(true);
+  });
+
+  it('joins as a placeholder Space with no rooms, its name waiting in the welcome', async () => {
+    const { result } = mount();
+    await act(async () => {
+      await result.current.addSpace('space-new', 'join');
+    });
+
+    expect(stored('space-new')).toEqual({ id: 'space-new', name: 'Space', rooms: [], sealed: ['name'], customSignalingUrl: undefined, joinSecret: undefined });
   });
 });
 

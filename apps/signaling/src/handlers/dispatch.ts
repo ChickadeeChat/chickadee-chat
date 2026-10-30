@@ -47,13 +47,13 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
   } else if (msg.type === 'update-rooms') {
     handleUpdateRooms(conn, msg.rooms);
   } else if (msg.type === 'rename-space') {
-    handleRenameSpace(conn, msg.newSpaceName);
+    handleRenameSpace(conn, msg.box);
   } else if (msg.type === 'claim-ownership') {
     handleClaimOwnership(conn);
   } else if (msg.type === 'set-banner') {
-    handleSetBanner(conn, msg.bannerDataUrl);
+    handleSetBanner(conn, msg.box);
   } else if (msg.type === 'set-space-ui-accent') {
-    handleSetSpaceUiAccent(conn, msg.uiAccentColor);
+    handleSetSpaceUiAccent(conn, msg.box);
   } else if (msg.type === 'kick-user') {
     handleKickUser(conn, msg.userId, msg.scope);
   } else if (msg.type === 'ban-user') {

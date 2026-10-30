@@ -1,15 +1,16 @@
 import { DoorOpen } from 'lucide-react';
-import { canManageRoom, canModerate, withRoomFeature, type Room, type RoomFeature } from '@chickadee/shared';
+import { canManageRoom, canModerate, withRoomFeature, type RoomFeature, type SpaceRoom } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { emit } from './outbox';
 import { othersInRoom, readPresence } from './presence';
-import { moveById } from './spaceOps';
-import { patchSpace, readActiveSpace } from './spaceRecord';
+import { sealSpaceRecord } from './spaceCipher';
+import { moveById, randomId } from './spaceOps';
+import { patchSpace, readActiveSpace, readSpace, wireRooms } from './spaceRecord';
+import { isSpaceLive } from './spaces';
 import { showToast } from './toasts';
 
-export type RoomDraft = Pick<Room, 'label' | 'icon' | 'userLimit' | 'featuresOff'>;
-export type RoomPatch = Partial<Pick<Room, 'label' | 'icon' | 'userLimit'>>;
-export type RoomCreateRefusal = 'quota' | 'taken';
+export type RoomDraft = Pick<SpaceRoom, 'label' | 'icon' | 'userLimit' | 'featuresOff'>;
+export type RoomPatch = Partial<Pick<SpaceRoom, 'label' | 'icon' | 'userLimit'>>;
 
 export const ROOM_QUOTA_NOTICE = 'You already manage a room. Delete it to create another.';
 
@@ -25,7 +26,7 @@ export interface RoomAuthority {
 }
 
 export interface RoomAuthorityContext {
-  room: Room | undefined;
+  room: SpaceRoom | undefined;
   userId: string;
   isOwner: boolean;
   isModerator: boolean;
@@ -76,17 +77,16 @@ export function mayReorderRooms(): boolean {
 }
 
 /**
- * Saves a change to the active Space's room list, and sends it while connected.
- * Offline it is only saved, and the server's list wins on the next join; it is
- * never held for later, since a whole list pushed then would undo other members' edits.
+ * Saves a change to the active Space's room list, and sends it while connected, once every room is
+ * sealed. Offline, or without the key to seal it, it is only saved, and the server's list wins on the
+ * next join; it is never held for later, since a whole list pushed then would undo other members' edits.
  */
-function writeRooms(change: (rooms: Room[]) => Room[]): void {
+async function writeRooms(change: (rooms: SpaceRoom[]) => SpaceRoom[]): Promise<void> {
   const { space } = readActiveSpace();
-  if (!space) return;
-  const next = change(space.rooms);
-  if (patchSpace(space.id, { rooms: next }) && connected()) {
-    emit({ type: 'update-rooms', spaceId: space.id, rooms: next });
-  }
+  if (!space || !patchSpace(space.id, { rooms: change(space.rooms) }) || !connected()) return;
+  await sealSpaceRecord(space.id);
+  const rooms = wireRooms(readSpace(space.id)?.rooms ?? []);
+  if (rooms && isSpaceLive(space.id)) emit({ type: 'update-rooms', spaceId: space.id, rooms });
 }
 
 /** A member manages one room at most, which the server holds them to; the owner any number. */
@@ -102,18 +102,13 @@ export function mayCreateRoom(): boolean {
   return false;
 }
 
-function slugify(label: string): string {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'room';
-}
-
-/** Adds a room from `draft` and enters it. Its id is its slug, so a name slugging to a room's id is taken. */
-export function createRoom(draft: RoomDraft): RoomCreateRefusal | undefined {
-  if (!mayCreateRoom()) return 'quota';
-  const { rooms, userId } = readActiveSpace();
+/** Adds a room from `draft` and enters it once the server has it, since it refuses a room its list lacks. False at the quota. */
+export function createRoom(draft: RoomDraft): boolean {
+  if (!mayCreateRoom()) return false;
+  const { userId } = readActiveSpace();
   const { label, icon, userLimit, featuresOff } = draft;
-  const id = slugify(label);
-  if (rooms.some((r) => r.id === id)) return 'taken';
-  writeRooms((current) => [
+  const id = randomId(10);
+  void writeRooms((current) => [
     ...current,
     {
       id,
@@ -123,14 +118,21 @@ export function createRoom(draft: RoomDraft): RoomCreateRefusal | undefined {
       ...(featuresOff ? { featuresOff } : {}),
       ...(userId ? { createdBy: userId } : {}),
     },
-  ]);
-  joinRoom(id);
-  return undefined;
+  ]).then(() => joinRoom(id));
+  return true;
 }
 
 // Edits never move anyone: the room `id` is the signaling room, and it stays put.
-function patchRoom(id: string, patch: Partial<Room>): void {
-  writeRooms((current) => current.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+function patchRoom(id: string, patch: Partial<SpaceRoom>): void {
+  void writeRooms((current) =>
+    current.map((r) => {
+      if (r.id !== id) return r;
+      if (patch.label === undefined && patch.icon === undefined) return { ...r, ...patch };
+      // Sealed again from the new label and icon.
+      const { box: _box, sealed: _sealed, ...plain } = r;
+      return { ...plain, ...patch };
+    }),
+  );
 }
 
 export function editRoom(id: string, patch: RoomPatch): void {
@@ -146,12 +148,12 @@ export function setRoomFeature(id: string, feature: RoomFeature, enabled: boolea
 
 export function reorderRoom(id: string, beforeId: string | null): void {
   if (!mayReorderRooms()) return;
-  writeRooms((current) => moveById(current, id, beforeId));
+  void writeRooms((current) => moveById(current, id, beforeId));
 }
 
 export function deleteRoom(id: string): void {
   if (!readRoomAuthority(id).canManage) return;
-  writeRooms((current) => current.filter((r) => r.id !== id));
+  void writeRooms((current) => current.filter((r) => r.id !== id));
   if (id === readCurrentRoom()) leaveRoom();
 }
 

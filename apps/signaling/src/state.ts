@@ -55,17 +55,17 @@ export const spaceOwners = new Map<string, string>();
 export const spaceIdentities = new Map<string, Map<string, string>>();
 
 /**
- * space id -> the Space's current banner + who set it. Write through
+ * space id -> the Space's current sealed banner + who set it. Write through
  * `rememberBanner`, never `.set`: a banner is up to 400 KB and this map outlives
  * the Space's occupancy, so it carries its own tighter LRU cap.
  */
-export const spaceBanners = new Map<string, { dataUrl: string | null; setBy: string }>();
+export const spaceBanners = new Map<string, { box: string | null; setBy: string }>();
 
-/** space id -> the Space's custom UI accent color (#rrggbb or null). */
+/** space id -> the Space's sealed custom UI accent color, or null. */
 export const spaceUiAccents = new Map<string, string | null>();
 
 /**
- * space id -> the Space's display name. Sticky because a rename reaches only the
+ * space id -> the Space's sealed display name. Sticky because a rename reaches only the
  * sockets open at that instant: without a record here, a member offline at the
  * time has nothing to re-sync from and keeps the old name forever.
  */
@@ -363,11 +363,11 @@ export function touchStickySpace(spaceId: string): void {
   trimSpaceChats();
 }
 
-export function rememberUiAccent(spaceId: string, color: string | null): void {
-  spaceUiAccents.set(spaceId, color);
+export function rememberUiAccent(spaceId: string, box: string | null): void {
+  spaceUiAccents.set(spaceId, box);
 }
 
-export function rememberBanner(spaceId: string, entry: { dataUrl: string | null; setBy: string }): void {
+export function rememberBanner(spaceId: string, entry: { box: string | null; setBy: string }): void {
   spaceBanners.delete(spaceId);
   spaceBanners.set(spaceId, entry);
   trimBanners();

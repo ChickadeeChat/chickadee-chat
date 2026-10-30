@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, ChevronDown } from 'lucide-react';
-import { type Room } from '@chickadee/shared';
+import { type SpaceRoom } from '@chickadee/shared';
 
 import type { SpaceUser } from '../hooks/useSpacePresence';
 import { useSetting } from '../hooks/useSetting';
@@ -18,7 +18,7 @@ import { FriendRow } from './sidebar/FriendRow';
 import { RoomContextMenu } from './sidebar/RoomContextMenu';
 
 interface SidebarProps {
-  rooms: Room[];
+  rooms: SpaceRoom[];
   users: SpaceUser[];
 
   /** Stable userIds of peers who just arrived (drives the transient USERS-row highlight). */
@@ -60,7 +60,7 @@ export function Sidebar({
   const self = useSelfUser();
   const [compact] = useSetting('compactMode');
   const [roomsCollapsed, setRoomsCollapsed] = useSetting('roomsSectionCollapsed');
-  const [menu, setMenu] = useState<{ room: Room; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ room: SpaceRoom; x: number; y: number } | null>(null);
   // The live room, not the copy taken at right-click: the menu's switches flip while it stays open.
   const menuRoom = menu && rooms.find((r) => r.id === menu.room.id);
   // A room deleted under an open menu closes it.
@@ -76,14 +76,14 @@ export function Sidebar({
 
   const { draggingId, over, onPointerDown } = useRowDrag('data-room-id', useMayReorderRooms() ? reorderRoom : undefined);
 
-  const renderRoomRow = (r: Room): React.JSX.Element => (
+  const renderRoomRow = (r: SpaceRoom): React.JSX.Element => (
     <RoomRow
       key={r.id}
       room={r}
       users={users}
       self={self}
       onUserContextMenu={onUserContextMenu}
-      // Always opens: Room Settings is there for everyone.
+      // Always opens: SpaceRoom Settings is there for everyone.
       onContextMenu={(room, x, y) => setMenu({ room, x, y })}
       mini={mini}
       onDragStart={onPointerDown}

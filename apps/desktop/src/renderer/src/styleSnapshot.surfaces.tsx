@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react';
 import { describe, it, vi } from 'vitest';
-import type { Room, SpaceInfo } from '@chickadee/shared';
+import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
 import type { SeenPeer } from './lib/peerBoxes';
 import type { SpaceUser } from './hooks/useSpacePresence';
 import type { TransferCard } from './hooks/useTransferCards';
@@ -164,9 +164,9 @@ describe('style snapshot surfaces', () => {
     const { joinRoom } = await import('./lib/currentRoom');
     const { localCaptureFake: capture } = await import('./lib/localCaptureFake');
 
-    const general: Room = { id: 'general', label: 'General', icon: 'hash' } as Room;
-    const gaming: Room = { id: 'gaming', label: 'Gaming', icon: 'gamepad-2', userLimit: 4 } as Room;
-    const quiet: Room = { id: 'quiet', label: 'Quiet', icon: 'moon' } as Room;
+    const general: SpaceRoom = { id: 'general', label: 'General', icon: 'hash' } as SpaceRoom;
+    const gaming: SpaceRoom = { id: 'gaming', label: 'Gaming', icon: 'gamepad-2', userLimit: 4 } as SpaceRoom;
+    const quiet: SpaceRoom = { id: 'quiet', label: 'Quiet', icon: 'moon' } as SpaceRoom;
     const rooms = [general, gaming, quiet];
     const space: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms, ownerId: 'u-self' } as SpaceInfo;
     const space2: SpaceInfo = { id: 'space-2', name: 'Raid Night', rooms: [general], ownerId: 'u-ada' } as SpaceInfo;

@@ -8,6 +8,8 @@ import {
   type Peer,
   type PeerId,
   type ServerMessage,
+  type SpaceInfo,
+  type SpaceOwnerField,
 } from '@chickadee/shared';
 import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
@@ -29,6 +31,7 @@ import {
   sealLine,
   sealOfferBox,
   sealWhisper,
+  spaceAad,
   spaceLineKey,
   verifiedWhisperKey,
   whisperAad,
@@ -36,11 +39,20 @@ import {
 } from './chatCrypto';
 import { readCurrentRoom } from './currentRoom';
 import { appearsOnline, readPresence, subscribePresence, writePresence } from './presence';
-import { PEER_BOXES, PEER_BOX_KINDS, SOMEONE, type Opened, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer, type SeenSpacePresence } from './peerBoxes';
+import {
+  PEER_BOXES,
+  PEER_BOX_KINDS,
+  SOMEONE,
+  SPACE_BOXES,
+  SPACE_UNOPENED,
+  openedRoom,
+  roomBytes,
+  unopenedRoom,
+  type Opened, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer, type SeenSpacePresence } from './peerBoxes';
 import type { SetMirror } from './localPeer';
 import type { SignalingState } from '../hooks/useSignaling';
 import { onSettingChange, readSetting, store } from './settings';
-import { readSpace } from './spaceRecord';
+import { patchSpace, readSpace, type SpacePatch } from './spaceRecord';
 import { threadKey } from './whisper';
 import { showToast } from './toasts';
 
@@ -419,6 +431,112 @@ function withOpened(state: SignalingState, results: readonly Opening[]): Signali
 subscribePresence(openPeerBoxes);
 onSettingChange('spaces', openPeerBoxes);
 onSettingChange('activeSpaceId', openPeerBoxes);
+
+const OWNER_FIELDS = Object.keys(SPACE_BOXES) as SpaceOwnerField[];
+
+// Boxes that did not open under a Space key: a later write to the record tries them again only under another key.
+const unopenable = new Set<string>();
+
+/** Whether a Space's record holds something to seal (our own value, no box yet) or to open (a box from the server). */
+function recordWork(space: SpaceInfo): boolean {
+  const key = space.spaceKey;
+  if (!key) return false;
+  const openable = (box: string | null | undefined): boolean => !!box && !unopenable.has(`${key}\n${box}`);
+  return (
+    OWNER_FIELDS.some((f) => (space.sealed?.includes(f) ? openable(space.boxes?.[f]) : space.boxes?.[f] === undefined)) ||
+    space.rooms.some((r) => (r.sealed ? openable(r.box) : r.box === undefined))
+  );
+}
+
+const recordRuns = new Map<string, Promise<void>>();
+
+/** Seals what a Space's record holds unsealed and opens what it holds unopened, one run at a time per Space; a send waits on it for its boxes. */
+export function sealSpaceRecord(spaceId: string): Promise<void> {
+  const run = (recordRuns.get(spaceId) ?? Promise.resolve()).then(() => reconcileRecord(spaceId));
+  recordRuns.set(spaceId, run.catch(() => {}));
+  return run;
+}
+
+async function reconcileRecord(spaceId: string): Promise<void> {
+  const space = readSpace(spaceId);
+  const spaceKey = space?.spaceKey;
+  if (!space || !spaceKey || !recordWork(space)) return;
+  const key = await spaceLineKey(spaceKey, spaceId);
+  const open = async <T>(box: string, aad: string, decode: (bytes: Uint8Array) => T | null): Promise<T | null> => {
+    const bytes = await openBytes(key, aad, box);
+    try {
+      const value = bytes && decode(bytes);
+      if (value) return value;
+    } catch {
+      // Not a body of this kind: as unopenable as a box under another key.
+    }
+    unopenable.add(`${spaceKey}\n${box}`);
+    return null;
+  };
+
+  const fields = await Promise.all(
+    OWNER_FIELDS.map(async (field) => {
+      const { kind, encode, decode } = SPACE_BOXES[field];
+      const box = space.boxes?.[field];
+      const aad = spaceAad(kind, spaceId);
+      if (space.sealed?.includes(field)) return box ? { field, box, opened: await open(box, aad, decode) } : null;
+      if (box !== undefined) return null;
+      const value = space[field] ?? null;
+      const plain = encode(value);
+      return { field, value, sealed: plain ? await sealBytes(key, aad, plain) : null };
+    }),
+  );
+  const rooms = await Promise.all(
+    space.rooms.map(async (room) => {
+      const aad = spaceAad('room', spaceId, room.id);
+      if (room.sealed) return room.box ? { id: room.id, box: room.box, opened: await open(room.box, aad, openedRoom) } : null;
+      if (room.box !== undefined) return null;
+      return { id: room.id, label: room.label, icon: room.icon, sealed: await sealBytes(key, aad, roomBytes(room)) };
+    }),
+  );
+
+  // Onto the record as it is now: what changed while this ran is newer than what it read.
+  const current = readSpace(spaceId);
+  if (!current || current.spaceKey !== spaceKey) return;
+  const values: SpacePatch = {};
+  const boxes = { ...current.boxes };
+  let sealed = current.sealed ?? [];
+  for (const r of fields) {
+    if (!r) continue;
+    if ('opened' in r) {
+      if (current.boxes?.[r.field] !== r.box || !sealed.includes(r.field)) continue;
+      Object.assign(values, { [r.field]: r.opened ?? SPACE_UNOPENED[r.field] });
+      if (r.opened !== null) sealed = sealed.filter((f) => f !== r.field);
+    } else if ((current[r.field] ?? null) === r.value && current.boxes?.[r.field] === undefined && !sealed.includes(r.field)) {
+      boxes[r.field] = r.sealed;
+    }
+  }
+  const nextRooms = current.rooms.map((room, i) => {
+    const r = rooms.find((x) => x?.id === room.id);
+    if (!r) return room;
+    if ('opened' in r) {
+      if (room.box !== r.box || !room.sealed) return room;
+      if (!r.opened) return { ...room, ...unopenedRoom(i) };
+      const { sealed: _sealed, ...opened } = room;
+      return { ...opened, ...r.opened };
+    }
+    return room.box === undefined && !room.sealed && room.label === r.label && room.icon === r.icon ? { ...room, box: r.sealed } : room;
+  });
+  patchSpace(spaceId, {
+    ...values,
+    boxes: Object.keys(boxes).length ? boxes : undefined,
+    sealed: sealed.length ? sealed : undefined,
+    rooms: nextRooms,
+  });
+}
+
+function sealRecords(): void {
+  for (const space of readSetting('spaces')) if (recordWork(space)) void sealSpaceRecord(space.id);
+}
+
+// Registered at import like the member-box opener: an adopted key, a new box from the server and a local edit all reach the record this way.
+onSettingChange('spaces', sealRecords);
+sealRecords();
 
 type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
 

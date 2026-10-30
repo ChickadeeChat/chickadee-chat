@@ -43,7 +43,7 @@ function joinMsg(over: Partial<Extract<ClientMessage, { type: 'join' }>> = {}): 
     userId,
     // One per user, so each user's rejoins keep matching the binding their first join made.
     identityToken: `token-of-${userId}-0000000000`,
-    rooms: [{ id: 'general', name: 'General', type: 'hybrid' }],
+    rooms: [{ id: 'general', box: BOX }],
     ...over,
   } as Extract<ClientMessage, { type: 'join' }>;
 }
@@ -237,7 +237,7 @@ describe('handleJoin: admission gates', () => {
   });
 
   it("refuses a room at its own user limit, which binds the owner too", () => {
-    const limited = { rooms: [{ id: 'general', label: 'General', icon: 'i', userLimit: 2 }] };
+    const limited = { rooms: [{ id: 'general', box: BOX, userLimit: 2 }] };
     spaceOwners.set('space-1', 'user-owner');
     expect(join(socket(), { userId: 'user-1', ...limited })?.room).toBe('space-1:general');
     expect(join(socket(), { userId: 'user-2', ...limited })?.room).toBe('space-1:general');
@@ -247,11 +247,11 @@ describe('handleJoin: admission gates', () => {
   });
 
   it("seeds the room list only when the server has none, so a joiner's stale copy cannot undo a saved setting", () => {
-    const saved = [{ id: 'general', label: 'General', icon: 'i', featuresOff: ['soundboard' as const] }];
+    const saved = [{ id: 'general', box: BOX, featuresOff: ['soundboard' as const] }];
     spaces.set('space-1', saved);
 
     const s = socket();
-    join(s, { rooms: [{ id: 'general', label: 'Stale', icon: 'i' }] });
+    join(s, { rooms: [{ id: 'general', box: BOX }] });
 
     expect(spaces.get('space-1')).toBe(saved);
     expect(s.first('welcome')).toMatchObject({ rooms: saved });
@@ -279,9 +279,9 @@ describe('handleJoin: admission gates', () => {
 
 describe('handleJoin: every field the join carries is clamped', () => {
   it('clamps an oversized spaceId and takes the room list through sanitizeRoomList', () => {
-    const conn = join(socket(), { spaceId: 'x'.repeat(500), rooms: [{ id: 'general', label: 'General', icon: 'i' }, 'junk' as never] });
+    const conn = join(socket(), { spaceId: 'x'.repeat(500), rooms: [{ id: 'general', box: BOX }, 'junk' as never] });
     expect(conn?.space).toBe('x'.repeat(MAX_ID_LEN));
-    expect(spaces.get('x'.repeat(MAX_ID_LEN))).toEqual([{ id: 'general', label: 'General', icon: 'i' }]);
+    expect(spaces.get('x'.repeat(MAX_ID_LEN))).toEqual([{ id: 'general', box: BOX }]);
   });
 
   it('treats an empty or junk room as no room, and a missing room list as none', () => {
@@ -313,12 +313,12 @@ describe('handleJoin: every field the join carries is clamped', () => {
   });
 
   it('seeds a banner and UI accent only from a non-null value, and a junk one seeds none', () => {
-    join(socket(), { userId: 'user-a', bannerDataUrl: null, uiAccentColor: null });
+    join(socket(), { userId: 'user-a', bannerBox: null, uiAccentBox: null });
     expect(spaceBanners.has('space-1')).toBe(false);
     expect(spaceUiAccents.has('space-1')).toBe(false);
 
-    join(socket(), { userId: 'user-b', bannerDataUrl: 'https://tracker.example/b.png', uiAccentColor: 'red' });
-    expect(spaceBanners.get('space-1')?.dataUrl).toBeNull();
+    join(socket(), { userId: 'user-b', bannerBox: 'https://tracker.example/b.png', uiAccentBox: 'red' });
+    expect(spaceBanners.get('space-1')?.box).toBeNull();
     expect(spaceUiAccents.get('space-1')).toBeNull();
   });
 
@@ -341,7 +341,7 @@ describe('join-room: the room is clamped before it is stored or fanned out', () 
   });
 
   it("an array-shaped copy of a full room's id gets no second member in", () => {
-    const limited = { rooms: [{ id: 'general', label: 'General', icon: 'i', userLimit: 1 }] };
+    const limited = { rooms: [{ id: 'general', box: BOX, userLimit: 1 }] };
     join(socket(), { userId: 'user-ada', ...limited });
     const bob = join(socket(), { userId: 'user-bob', room: null, ...limited })!;
 
@@ -352,7 +352,7 @@ describe('join-room: the room is clamped before it is stored or fanned out', () 
   });
 
   it('an oversized room id is clamped', () => {
-    const ada = join(socket(), { room: null, rooms: [{ id: 'r'.repeat(MAX_ID_LEN), label: 'R', icon: 'i' }] })!;
+    const ada = join(socket(), { room: null, rooms: [{ id: 'r'.repeat(MAX_ID_LEN), box: BOX }] })!;
     deliver(ada, { type: 'join-room', room: 'r'.repeat(10_000) });
     expect(presenceOf('space-1', 'user-ada')?.roomId).toBe('r'.repeat(MAX_ID_LEN));
   });

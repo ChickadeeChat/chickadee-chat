@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MAX_CHAT_ID_LEN,
   MAX_CHAT_IMAGE_FETCH_HASHES,
-  MAX_DISPLAY_NAME_LEN,
+  SEALED_TEXT_MAX_LEN,
   MAX_FILE_NAME_LEN,
   MAX_FILE_REASON_LEN,
   type ServerMessage,
@@ -352,7 +352,7 @@ describe('roll', () => {
     const ada = owner();
     const bob = member('bob');
     const lobby = member('cy', null);
-    spaces.set(SPACE, [{ id: 'general', label: 'General', icon: 'i', featuresOff: ['chat'] }]);
+    spaces.set(SPACE, [{ id: 'general', box: BOX, featuresOff: ['chat'] }]);
     deliver(bob, { type: 'roll', spec: SPEC });
     deliver(ada, { type: 'set-space-switch', name: 'spaceChatOff', on: true });
     deliver(bob, { type: 'roll', spec: SPEC, scope: 'space' });
@@ -394,25 +394,26 @@ describe('roll', () => {
 describe('Space commands', () => {
   it('takes an update-rooms list through sanitizeRoomList', () => {
     const ada = owner();
-    deliver(ada, { type: 'update-rooms', spaceId: 'elsewhere', rooms: [{ id: 'general', label: 7, icon: 'i' }, 'junk'] });
-    expect(spaces.get(SPACE)).toEqual([{ id: 'general', label: 'general', icon: 'i' }]);
+    deliver(ada, { type: 'update-rooms', spaceId: 'elsewhere', rooms: [{ id: 'general', box: BOX, label: 'plain' }, { id: 'nobox' }, 'junk'] });
+    expect(spaces.get(SPACE)).toEqual([{ id: 'general', box: BOX }]);
   });
 
   it('clamps a rename and drops a blank one', () => {
     const ada = owner();
     const bob = member('bob');
-    deliver(ada, { type: 'rename-space', spaceId: SPACE, newSpaceName: '   ' });
+    deliver(ada, { type: 'rename-space', spaceId: SPACE, newSpaceName: 'Plain' });
+    deliver(ada, { type: 'rename-space', spaceId: SPACE, box: 'A'.repeat(SEALED_TEXT_MAX_LEN + 4) });
     expect(spaceNames.has(SPACE)).toBe(false);
-    deliver(ada, { type: 'rename-space', spaceId: SPACE, newSpaceName: 'n'.repeat(99) });
-    expect(bob.fake.of('space-renamed')).toEqual([{ type: 'space-renamed', spaceId: SPACE, newSpaceName: 'n'.repeat(MAX_DISPLAY_NAME_LEN) }]);
+    deliver(ada, { type: 'rename-space', spaceId: SPACE, box: BOX });
+    expect(bob.fake.of('space-renamed')).toEqual([{ type: 'space-renamed', spaceId: SPACE, box: BOX }]);
   });
 
   it('broadcasts a junk banner or UI accent as none', () => {
     const ada = owner();
-    deliver(ada, { type: 'set-banner', bannerDataUrl: 'https://tracker.example/b.png' });
-    deliver(ada, { type: 'set-space-ui-accent', uiAccentColor: 'red' });
-    expect(ada.fake.of('banner-state')[0].bannerDataUrl).toBeNull();
-    expect(ada.fake.of('space-ui-accent-state')[0].uiAccentColor).toBeNull();
+    deliver(ada, { type: 'set-banner', box: 'https://tracker.example/b.png' });
+    deliver(ada, { type: 'set-space-ui-accent', box: 'red' });
+    expect(ada.fake.of('banner-state')[0].box).toBeNull();
+    expect(ada.fake.of('space-ui-accent-state')[0].box).toBeNull();
   });
 });
 
@@ -459,7 +460,8 @@ describe('moderation commands', () => {
       bannedUsers: [{ userId: 'user-eve', nameBox: BOX }, { userId: 7 }],
       switches: { locked: 'yes', sharedFoldersOff: 1, spaceChatOff: true },
       fallbackUrls: ['wss://ok.example', 'javascript:alert(1)'],
-      spaceName: '   ',
+      spaceNameBox: '   ',
+      spaceName: 'Plain',
     });
     expect([...spaceBans.get(SPACE)!]).toEqual([['user-eve', BOX]]);
     expect(spaceSwitches.get(SPACE)).toEqual({ locked: false, sharedFoldersOff: false, spaceChatOff: true });

@@ -128,7 +128,7 @@ describe('touchStickySpace', () => {
     spaceFallbacks.set('old', ['ws://backup']);
     spaceUiAccents.set('old', '#ff6700');
     spaceNames.set('old', 'Old Space');
-    spaces.set('old', [{ id: 'general', label: 'General', icon: 'i' }]);
+    spaces.set('old', [{ id: 'general', box: 'box' }]);
     rememberBanner('old', { dataUrl: 'data:image/webp;base64,AA', setBy: 'user-a' });
     rememberSpaceChat('old', line('m1'));
     touchStickySpace('old');

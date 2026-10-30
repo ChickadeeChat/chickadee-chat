@@ -1,4 +1,13 @@
-import { isFreshJoinWelcome, type NonMirrorMessage, type ServerMessage, type SpaceInfo, type SpaceOwnerField } from '@chickadee/shared';
+import {
+  isFreshJoinWelcome,
+  type NonMirrorMessage,
+  type Room,
+  type ServerMessage,
+  type SpaceInfo,
+  type SpaceOwnerField,
+  type SpaceRoom,
+} from '@chickadee/shared';
+import { unopenedRoom } from './peerBoxes';
 import type { SfxType } from './sfx';
 import type { SpacePatch } from './spaceRecord';
 
@@ -71,13 +80,60 @@ function removedFrom(ctx: SpaceSyncContext, spaceId: string, notice: (name: stri
   return space ? { removal: { spaceId, notice: notice(space.name) } } : EMPTY;
 }
 
-/** How each owner field reaches the server: sent at once while live, otherwise pushed on the next fresh join. */
-const OWNER_SEND: Record<SpaceOwnerField, (space: SpaceInfo) => NonMirrorMessage> = {
-  name: (s) => ({ type: 'rename-space', spaceId: s.id, newSpaceName: s.name }),
-  bannerDataUrl: (s) => ({ type: 'set-banner', bannerDataUrl: s.bannerDataUrl ?? null }),
-  uiAccentColor: (s) => ({ type: 'set-space-ui-accent', uiAccentColor: s.uiAccentColor ?? null }),
-};
-const OWNER_FIELDS = Object.keys(OWNER_SEND) as SpaceOwnerField[];
+/**
+ * How an owner field reaches the server, sent at once while live, otherwise pushed on the next fresh
+ * join: its box, so null while the box is not sealed yet.
+ */
+export function ownerSend(space: SpaceInfo, field: SpaceOwnerField): NonMirrorMessage | null {
+  const box = space.boxes?.[field];
+  if (box === undefined) return null;
+  if (field === 'name') return box ? { type: 'rename-space', spaceId: space.id, box } : null;
+  return field === 'bannerDataUrl' ? { type: 'set-banner', box } : { type: 'set-space-ui-accent', box };
+}
+const OWNER_FIELDS: SpaceOwnerField[] = ['name', 'bannerDataUrl', 'uiAccentColor'];
+
+/**
+ * A box for an owner field from the server, onto the record: one we already hold changes nothing, a new
+ * one is held and marked for opening while the field keeps showing what it did, and null clears it.
+ */
+function receiveOwnerBox(space: SpaceInfo, field: SpaceOwnerField, box: string | null): SpacePatch {
+  const held = space.boxes?.[field];
+  if (box === held) return {};
+  // Our own value, not sealed yet: a server holding no copy of it answers null, which must not clear it.
+  if (box === null && held === undefined && space[field] != null) return {};
+  const others = (space.sealed ?? []).filter((f) => f !== field);
+  const sealed = box === null ? others : [...others, field];
+  return { boxes: { ...space.boxes, [field]: box }, sealed: sealed.length ? sealed : undefined, ...(box === null ? { [field]: null } : {}) };
+}
+
+/** Each owner field's box from the server onto the record, in turn. */
+function receiveOwnerBoxes(space: SpaceInfo, boxes: [SpaceOwnerField, string | null][]): SpacePatch {
+  let next = space;
+  const patch: SpacePatch = {};
+  for (const [field, box] of boxes) {
+    const step = receiveOwnerBox(next, field, box);
+    next = { ...next, ...step };
+    Object.assign(patch, step);
+  }
+  return patch;
+}
+
+/**
+ * The server's room list onto ours. A room keeps what it opened to while its box is the one we hold;
+ * a new box is marked for opening and shows our label meanwhile, or its place in the list.
+ */
+export function mergeRooms(held: readonly SpaceRoom[], wire: readonly Room[]): SpaceRoom[] {
+  return wire.map((room, i) => {
+    const mine = held.find((r) => r.id === room.id);
+    if (mine && mine.box === room.box) {
+      // The held object itself when nothing changed: the record compares by JSON, so a rebuilt room in another key order would save again.
+      const same = mine.createdBy === room.createdBy && mine.userLimit === room.userLimit && String(mine.featuresOff) === String(room.featuresOff);
+      return same ? mine : { ...room, label: mine.label, icon: mine.icon, ...(mine.sealed ? { sealed: true as const } : {}) };
+    }
+    const shown = mine ?? unopenedRoom(i);
+    return { ...room, label: shown.label, icon: shown.icon, sealed: true as const };
+  });
+}
 
 /**
  * An owner field as the server compares it. The name is case-SENSITIVE, like
@@ -90,10 +146,10 @@ function ownerValue(space: SpaceInfo, field: SpaceOwnerField): string | null {
 
 export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): SpaceSyncResult {
   switch (msg.type) {
-    case 'space-renamed':
-      return ctx.findSpace(msg.spaceId)
-        ? { record: { spaceId: msg.spaceId, patch: { name: msg.newSpaceName } } }
-        : EMPTY;
+    case 'space-renamed': {
+      const space = ctx.findSpace(msg.spaceId);
+      return space ? { record: { spaceId: msg.spaceId, patch: receiveOwnerBox(space, 'name', msg.box) } } : EMPTY;
+    }
 
     case 'owner-state': {
       const out: SpaceSyncResult = { record: { spaceId: msg.spaceId, patch: { ownerId: msg.ownerId } } };
@@ -105,13 +161,16 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     }
 
     case 'banner-state':
-      return { record: { spaceId: msg.spaceId, patch: { bannerDataUrl: msg.bannerDataUrl } } };
+    case 'space-ui-accent-state': {
+      const space = ctx.findSpace(msg.spaceId);
+      const field = msg.type === 'banner-state' ? 'bannerDataUrl' : 'uiAccentColor';
+      return space ? { record: { spaceId: msg.spaceId, patch: receiveOwnerBox(space, field, msg.box) } } : EMPTY;
+    }
 
-    case 'space-ui-accent-state':
-      return { record: { spaceId: msg.spaceId, patch: { uiAccentColor: msg.uiAccentColor } } };
-
-    case 'rooms-updated':
-      return forCurrent(ctx, msg.spaceId, { rooms: msg.rooms });
+    case 'rooms-updated': {
+      const space = ctx.findSpace(msg.spaceId);
+      return space ? forCurrent(ctx, msg.spaceId, { rooms: mergeRooms(space.rooms, msg.rooms) }) : EMPTY;
+    }
 
     case 'kicked':
       // Room scope only returns us to the lobby. A refused entry is not
@@ -158,8 +217,9 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       const spaceId = ctx.currentSpaceId;
       if (!spaceId) return EMPTY;
       const out: SpaceSyncResult = {};
+      const known = ctx.findSpace(spaceId);
       // Both welcomes carry the room list; only a fresh Space join carries the rest.
-      const patch: SpacePatch = msg.rooms ? { rooms: msg.rooms } : {};
+      const patch: SpacePatch = msg.rooms && known ? { rooms: mergeRooms(known.rooms, msg.rooms) } : {};
 
       // Fresh space-join only: a same-space room-switch welcome omits these
       // fields entirely, so `!== undefined` (not `?? null`) is what keeps an
@@ -175,13 +235,14 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // offline for reaches us, since the broadcast went to the sockets open at
       // the time. Omit-means-keep, so a field the server holds no record of
       // keeps ours.
-      if (msg.spaceName !== undefined) patch.name = msg.spaceName;
-      if (msg.bannerDataUrl !== undefined) patch.bannerDataUrl = msg.bannerDataUrl;
-      if (msg.uiAccentColor !== undefined) patch.uiAccentColor = msg.uiAccentColor;
+      const sent: [SpaceOwnerField, string | null | undefined][] = [
+        ['name', msg.spaceNameBox],
+        ['bannerDataUrl', msg.bannerBox],
+        ['uiAccentColor', msg.uiAccentBox],
+      ];
       // Unless ours is newer: an edit made while this Space was not the live one
       // never reached the server, so it PUSHES and that field's re-sync is
       // dropped: emitting both would revert the edit we are about to send.
-      const known = ctx.findSpace(spaceId);
       // A room-switch welcome carries no Space fields, and must not spend the markers.
       const pending: SpaceOwnerField[] = (isFreshJoinWelcome(msg) && known?.pending) || [];
       // Spent even when dropped: left standing they would suppress every future
@@ -189,12 +250,26 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       if (pending.length > 0) patch.pending = undefined;
       // The server's own answer this connection, not our possibly-stale copy:
       // an edit it would refuse leaves us on a value nobody else has.
-      if (known && msg.ownerId === ctx.userId) {
-        for (const field of pending) {
-          // Not what the server already holds, as it does after our join seeded it.
-          if ((patch[field] ?? null) !== ownerValue(known, field)) (out.send ??= []).push(OWNER_SEND[field](known));
-          delete patch[field];
-        }
+      const pushing = known && msg.ownerId === ctx.userId ? pending : [];
+      const unsealed: SpaceOwnerField[] = [];
+      for (const field of pushing) {
+        const server = sent.find(([f]) => f === field)![1];
+        // Not what the server already holds, as it does after our join seeded it.
+        if ((server ?? null) === (known!.boxes?.[field] ?? null)) continue;
+        const message = ownerSend(known!, field);
+        if (message) (out.send ??= []).push(message);
+        // Not sealed yet, so it waits for the next fresh join.
+        else unsealed.push(field);
+      }
+      if (unsealed.length > 0) patch.pending = unsealed;
+      if (known) {
+        Object.assign(
+          patch,
+          receiveOwnerBoxes(
+            { ...known, ...patch },
+            sent.filter((e): e is [SpaceOwnerField, string | null] => e[1] !== undefined && !pushing.includes(e[0])),
+          ),
+        );
       }
 
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
@@ -214,17 +289,22 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAccentColor' | 'customSignalingUrl' | 'joinSecret'>>;
 
 /**
- * The other direction: what a local edit makes of the record, and what must
- * reach the server for it. `live` means connected to THIS Space, since the
+ * The other direction: what a local edit makes of the record, and which owner
+ * fields must reach the server for it, once sealed (`ownerSend`). `live` means connected to THIS Space, since the
  * server applies an owner command to the Space of the connection that sent it.
  */
-export function decideSpaceEdit(space: SpaceInfo, edit: SpaceEdit, live: boolean): { patch: SpacePatch; send: NonMirrorMessage[] } {
+export function decideSpaceEdit(space: SpaceInfo, edit: SpaceEdit, live: boolean): { patch: SpacePatch; send: SpaceOwnerField[] } {
   const patch: SpacePatch = edit.name === undefined ? { ...edit } : { ...edit, name: edit.name.trim() };
   const next = { ...space, ...patch };
   const changed = OWNER_FIELDS.filter((f) => edit[f] !== undefined && ownerValue(next, f) !== ownerValue(space, f));
-  if (live) return { patch, send: changed.map((f) => OWNER_SEND[f](next)) };
+  if (changed.length === 0) return { patch, send: [] };
+  // Sealed again from the new value, which also outranks a box from the server not opened yet.
+  const boxes = Object.fromEntries(Object.entries(space.boxes ?? {}).filter(([f]) => !changed.includes(f as SpaceOwnerField)));
+  const sealed = (space.sealed ?? []).filter((f) => !changed.includes(f));
+  Object.assign(patch, { boxes: Object.keys(boxes).length ? boxes : undefined, sealed: sealed.length ? sealed : undefined });
+  if (live) return { patch, send: changed };
   // Held for the next fresh join. Never on the live path too: that would
   // re-push on every later reconnect.
-  if (changed.length > 0) patch.pending = [...new Set([...(space.pending ?? []), ...changed])];
+  patch.pending = [...new Set([...(space.pending ?? []), ...changed])];
   return { patch, send: [] };
 }

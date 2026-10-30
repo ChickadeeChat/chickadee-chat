@@ -2,6 +2,7 @@ import type { BannedUser, Room } from './protocol';
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
+  MAX_ROOMS,
   clampString,
   isSpaceKey,
   sanitizeAccentColor,
@@ -10,7 +11,7 @@ import {
   sanitizePersonList,
   sanitizeBannerDataUrl,
   sanitizeIdentityToken,
-  sanitizeRoomList,
+  sanitizeRoomPolicy,
   sanitizeSignalingEndpoints,
   sanitizeSpaceOrRoomId,
   sanitizeUiAccentColor,
@@ -22,10 +23,24 @@ import type { SharedFolderAudience } from './sharedFolder';
 /** The Space fields only its owner may change. */
 export type SpaceOwnerField = 'name' | 'bannerDataUrl' | 'uiAccentColor';
 
+/**
+ * A room as the Space record holds it: what its box opened to, beside the box.
+ * `box` undefined = our own label and icon, not sealed yet; `sealed` = a box
+ * from the server not opened yet, so the label and icon are a placeholder or stale.
+ */
+export type SpaceRoom = Omit<Room, 'box'> & { label: string; icon: string; box?: string; sealed?: true };
+
 export interface SpaceInfo {
   id: string;
   name: string;
-  rooms: Room[];
+  rooms: SpaceRoom[];
+  /**
+   * Each owner field sealed, as it rides the wire (null = no banner or accent).
+   * undefined = our own value, not sealed yet. Kept so a join can seed it at once.
+   */
+  boxes?: Partial<Record<SpaceOwnerField, string | null>>;
+  /** Owner fields whose box came from the server and has not opened yet: their values are stale or a placeholder. */
+  sealed?: SpaceOwnerField[];
   customSignalingUrl?: string;
   joinSecret?: string;
   /**
@@ -490,7 +505,7 @@ export interface PersistedSettings {
   soundboardCollapsedGroups: string[];
 }
 
-export const DEFAULT_ROOMS: Room[] = [
+export const DEFAULT_ROOMS: SpaceRoom[] = [
   { id: 'general', label: 'General', icon: 'chat-bubble' },
   { id: 'gaming', label: 'Gaming', icon: 'dice-twenty-faces-twenty' },
   { id: 'lounge', label: 'Lounge', icon: 'sofa' },
@@ -1392,12 +1407,27 @@ export function sameShape(value: unknown, reference: unknown): boolean {
  * field a server also holds passes the rule a server's copy passes at parse.
  * Built fresh, so no token or unsent edit rides along.
  */
+/** A backup's rooms, plain: their boxes are left behind and sealed again from these. */
+function importedRooms(value: unknown): SpaceRoom[] {
+  if (!Array.isArray(value)) return [];
+  const out: SpaceRoom[] = [];
+  for (const entry of value) {
+    if (out.length >= MAX_ROOMS) break;
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Partial<SpaceRoom>;
+    const id = sanitizeSpaceOrRoomId(e.id);
+    if (!id || out.some((r) => r.id === id)) continue;
+    out.push({ id, label: clampString(e.label, MAX_DISPLAY_NAME_LEN) || id, icon: clampString(e.icon, MAX_ID_LEN), ...sanitizeRoomPolicy(e) });
+  }
+  return out;
+}
+
 function importedSpace(sp: SpaceInfo): SpaceInfo {
   const ownerId = clampString(sp.ownerId, MAX_ID_LEN);
   return {
     id: sp.id,
     name: sp.name,
-    rooms: sanitizeRoomList(sp.rooms),
+    rooms: importedRooms(sp.rooms),
     ...(typeof sp.customSignalingUrl === 'string' ? { customSignalingUrl: sp.customSignalingUrl } : {}),
     ...(typeof sp.joinSecret === 'string' ? { joinSecret: sp.joinSecret } : {}),
     ...(isSpaceKey(sp.spaceKey) ? { spaceKey: sp.spaceKey } : {}),

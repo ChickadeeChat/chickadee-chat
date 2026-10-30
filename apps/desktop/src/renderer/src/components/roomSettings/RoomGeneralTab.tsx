@@ -4,7 +4,7 @@ import {
   MIN_ROOM_USER_LIMIT,
   ROOM_FEATURES,
   clampRoomUserLimit,
-  type Room,
+  type SpaceRoom,
   type RoomFeature,
 } from '@chickadee/shared';
 import { useDraft } from '../../hooks/useDraft';
@@ -28,7 +28,7 @@ export function userLimitOptions(occupancy: number, userLimit: number | undefine
 }
 
 interface RoomGeneralTabProps {
-  room: Room;
+  room: SpaceRoom;
   /** People inside right now, self included. */
   occupancy: number;
   canManage: boolean;

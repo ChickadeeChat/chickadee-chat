@@ -61,7 +61,7 @@ function wireOf(peer: SeenPeer): Peer {
 describe('applyPresenceUpdate', () => {
   it('welcome sets connected status, selfId and peers', () => {
     const peers = [makePeer({ id: 'a' })];
-    const rooms = [{ id: 'gaming', label: 'Gaming', icon: 'sofa' }];
+    const rooms = [{ id: 'gaming', box: BOX }];
     const next = applyPresenceUpdate(BASE_STATE, {
       type: 'welcome',
       selfId: 'me',

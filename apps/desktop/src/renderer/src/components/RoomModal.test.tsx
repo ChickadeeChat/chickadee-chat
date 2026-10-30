@@ -24,24 +24,13 @@ const create = (name: string): void => {
 const rooms = () => readSetting('spaces')[0]!.rooms;
 
 describe('RoomModal', () => {
-  it('shows why a name was refused, and stays open for another', () => {
-    const onClose = vi.fn();
-    render(<RoomModal onClose={onClose} />);
-
-    create('General');
-
-    expect(screen.getByText('A room with that name already exists.')).toBeTruthy();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(rooms()).toHaveLength(1);
-  });
-
   it('creates with no limit and every feature on unless told otherwise, then closes', () => {
     const onClose = vi.fn();
     render(<RoomModal onClose={onClose} />);
 
     create('Raid Night');
 
-    const made = rooms().find((r) => r.id === 'raid-night')!;
+    const made = rooms().find((r) => r.label === 'Raid Night')!;
     expect(made.userLimit).toBeUndefined();
     expect(made.featuresOff).toBeUndefined();
     expect(onClose).toHaveBeenCalled();
@@ -53,6 +42,6 @@ describe('RoomModal', () => {
     fireEvent.click(screen.getAllByRole('switch')[1]!);
     create('Quiet');
 
-    expect(rooms().find((r) => r.id === 'quiet')!.featuresOff).toEqual(['chat']);
+    expect(rooms().find((r) => r.label === 'Quiet')!.featuresOff).toEqual(['chat']);
   });
 });

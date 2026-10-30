@@ -1,5 +1,5 @@
 import { Lock, LockOpen, Settings, Trash2 } from 'lucide-react';
-import { ROOM_FEATURES, type Room } from '@chickadee/shared';
+import { ROOM_FEATURES, type SpaceRoom } from '@chickadee/shared';
 import { ContextMenu, MenuSwitchItem } from '../ContextMenu';
 import { ConfirmButton } from '../ConfirmButton';
 import { openModal } from '../../lib/modals';
@@ -8,11 +8,11 @@ import { deleteRoom, lockRoom, setRoomFeature } from '../../lib/rooms';
 import { useRoomAuthority } from '../../hooks/useRoomAuthority';
 
 interface RoomContextMenuProps {
-  menu: { room: Room; x: number; y: number };
+  menu: { room: SpaceRoom; x: number; y: number };
   onClose: () => void;
 }
 
-/** Right-click context menu for a room row: Room Settings for everyone, then Lock–Unlock / feature switches / Delete, each shown only when authorized. */
+/** Right-click context menu for a room row: SpaceRoom Settings for everyone, then Lock–Unlock / feature switches / Delete, each shown only when authorized. */
 export function RoomContextMenu({
   menu,
   onClose,

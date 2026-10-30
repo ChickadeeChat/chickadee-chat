@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { VolumeX, Lock, Settings } from 'lucide-react';
-import { roomCapacity, type Room } from '@chickadee/shared';
+import { roomCapacity, type SpaceRoom } from '@chickadee/shared';
 import { clickRoom, type RoomRefusal } from '../../lib/currentRoom';
 import { useCurrentRoom } from '../../hooks/useCurrentRoom';
 import { useRoomAuthority } from '../../hooks/useRoomAuthority';
@@ -19,12 +19,12 @@ import type { SelfUser } from '../../hooks/useProfileSync';
 const NEEDS_KEY = 'Calls here need the full invite code';
 
 interface RoomRowProps {
-  room: Room;
+  room: SpaceRoom;
   users: SpaceUser[];
   self: SelfUser;
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
-  onContextMenu: (room: Room, x: number, y: number) => void;
+  onContextMenu: (room: SpaceRoom, x: number, y: number) => void;
   /** The mini rail: an icon tile, its name and count in the tooltip. */
   mini?: boolean;
   onDragStart?: (id: string, e: React.PointerEvent) => void;

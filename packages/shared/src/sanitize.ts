@@ -385,21 +385,21 @@ export function sanitizeRoomList(value: unknown): Room[] {
     if (!entry || typeof entry !== 'object') continue;
     const e = entry as Partial<Room>;
     const id = sanitizeSpaceOrRoomId(e.id);
-    if (!id || seen.has(id)) continue;
+    // A room says nothing without its box, so one without is no room at all.
+    const box = sanitizeSealedBox(e.box, SEALED_ROOM_MAX_LEN);
+    if (!id || !box || seen.has(id)) continue;
     seen.add(id);
-    const createdBy = clampString(e.createdBy, MAX_ID_LEN);
-    const userLimit = clampRoomUserLimit(e.userLimit);
-    const featuresOff = sanitizeRoomFeatures(e.featuresOff);
-    out.push({
-      id,
-      label: clampString(e.label, MAX_DISPLAY_NAME_LEN) || id,
-      icon: clampString(e.icon, MAX_ID_LEN),
-      ...(createdBy ? { createdBy } : {}),
-      ...(userLimit ? { userLimit } : {}),
-      ...(featuresOff.length ? { featuresOff } : {}),
-    });
+    out.push({ id, box, ...sanitizeRoomPolicy(e) });
   }
   return out;
+}
+
+/** A room's governed fields, by one rule on the wire and in a backup alike. */
+export function sanitizeRoomPolicy(e: Partial<Room>): Pick<Room, 'createdBy' | 'userLimit' | 'featuresOff'> {
+  const createdBy = clampString(e.createdBy, MAX_ID_LEN);
+  const userLimit = clampRoomUserLimit(e.userLimit);
+  const featuresOff = sanitizeRoomFeatures(e.featuresOff);
+  return { ...(createdBy ? { createdBy } : {}), ...(userLimit ? { userLimit } : {}), ...(featuresOff.length ? { featuresOff } : {}) };
 }
 
 /**
@@ -644,6 +644,18 @@ export const SEALED_AVATAR_MAX_LEN = MAX_AVATAR_DATA_URL_LEN + 64;
  * up. chatCrypto.test.ts seals that manifest against it.
  */
 export const SEALED_SOUNDBOARD_MAX_LEN = 22000;
+
+/** Like the avatar's: a mime byte and the image's bytes. */
+export const SEALED_BANNER_MAX_LEN = MAX_BANNER_DATA_URL_LEN + 64;
+
+/**
+ * Every room box seals exactly this many bytes, zero-padded: the JSON of a
+ * MAX_DISPLAY_NAME_LEN label and a MAX_ID_LEN icon, every label unit a lone surrogate.
+ */
+export const ROOM_BOX_BYTES = 352;
+
+/** Base64 of iv + ROOM_BOX_BYTES + tag: every room box is exactly this long. */
+export const SEALED_ROOM_MAX_LEN = 508;
 
 /**
  * null when nothing survives, which is also how a client clears its status.

@@ -58,7 +58,7 @@ export function canModerate(
 }
 
 /** The owner manages every room; a member only rooms they created, so an unstamped room is the owner's alone. */
-export function canManageRoom(room: Room, actor: { isOwner: boolean; userId: string }): boolean {
+export function canManageRoom(room: Pick<Room, 'createdBy'>, actor: { isOwner: boolean; userId: string }): boolean {
   return actor.isOwner || (!!actor.userId && room.createdBy === actor.userId);
 }
 

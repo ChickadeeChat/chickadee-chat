@@ -8,14 +8,19 @@ import {
   MAX_CUSTOM_STATUS_UNITS,
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_AVATAR_DATA_URL_LEN,
+  MAX_BANNER_DATA_URL_LEN,
+  MAX_DISPLAY_NAME_LEN,
+  MAX_ID_LEN,
   MAX_FILE_SIZE_BYTES,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_SIZE_BYTES,
   MAX_SOUNDBOARD_DURATION_MS,
   MAX_SOUNDBOARD_GROUP_NAME_LEN,
   SEALED_AVATAR_MAX_LEN,
+  SEALED_BANNER_MAX_LEN,
   SEALED_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
+  SEALED_ROOM_MAX_LEN,
   SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
@@ -38,11 +43,12 @@ import {
   sealBytes,
   sealLine,
   sealOfferBox,
+  spaceAad,
   spaceLineKey,
   toBase64,
   whisperAad,
 } from './chatCrypto';
-import { PEER_BOXES, type PeerBox, type PeerBoxKind, type PeerBoxValue } from './peerBoxes';
+import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, type PeerBox, type PeerBoxKind, type PeerBoxValue } from './peerBoxes';
 
 const SPACE = 'friday-night-x7k2p';
 const aad = lineAad(SPACE, '__space__', 'ua:1', 'user-ada');
@@ -225,6 +231,42 @@ describe('member boxes', () => {
   it('round-trips a banner-sized buffer through base64', () => {
     const bytes = new Uint8Array(300 * 1024).map((_, i) => (i * 131) & 255);
     expect(fromBase64(toBase64(bytes))).toEqual(bytes);
+  });
+});
+
+describe('Space boxes', () => {
+  const lone = String.fromCharCode(0xd800);
+  const sealRoom = async (label: string, icon: string, spaceKey: string, roomId = 'raid') =>
+    sealBytes(await spaceLineKey(spaceKey, SPACE), spaceAad('room', SPACE, roomId), roomBytes({ label, icon }));
+
+  it('opens each owner field and a room only for its own Space and room', async () => {
+    const spaceKey = newSpaceKey();
+    const key = await spaceLineKey(spaceKey, SPACE);
+    const name = await sealBytes(key, spaceAad('space-name', SPACE), SPACE_BOXES.name.encode('Den')!);
+    expect(SPACE_BOXES.name.decode((await openBytes(key, spaceAad('space-name', SPACE), name))!)).toBe('Den');
+    expect(await openBytes(key, spaceAad('space-accent', SPACE), name)).toBeNull();
+    expect(await openBytes(key, spaceAad('space-name', 'other-space'), name)).toBeNull();
+
+    const room = await sealRoom('Raid', 'sword', spaceKey);
+    expect(openedRoom((await openBytes(key, spaceAad('room', SPACE, 'raid'), room))!)).toEqual({ label: 'Raid', icon: 'sword' });
+    expect(await openBytes(key, spaceAad('room', SPACE, 'general'), room)).toBeNull();
+  });
+
+  it('pads every room box to SEALED_ROOM_MAX_LEN, the worst label and icon whole inside it', async () => {
+    const spaceKey = newSpaceKey();
+    const worst = await sealRoom(lone.repeat(MAX_DISPLAY_NAME_LEN), 'a'.repeat(MAX_ID_LEN), spaceKey);
+    expect([(await sealRoom('R', 'hash', spaceKey)).length, worst.length]).toEqual([SEALED_ROOM_MAX_LEN, SEALED_ROOM_MAX_LEN]);
+    expect(sanitizeSealedBox(worst, SEALED_ROOM_MAX_LEN)).toBe(worst);
+    const opened = openedRoom((await openBytes(await spaceLineKey(spaceKey, SPACE), spaceAad('room', SPACE, 'raid'), worst))!);
+    expect(opened?.icon).toBe('a'.repeat(MAX_ID_LEN));
+  });
+
+  it('fits a worst-case banner in SEALED_BANNER_MAX_LEN', async () => {
+    const prefix = 'data:image/png;base64,';
+    const worst = prefix + 'A'.repeat(Math.floor((MAX_BANNER_DATA_URL_LEN - prefix.length) / 4) * 4);
+    const box = await sealBytes(await spaceLineKey(newSpaceKey(), SPACE), spaceAad('space-banner', SPACE), SPACE_BOXES.bannerDataUrl.encode(worst)!);
+    expect(box.length).toBeLessThanOrEqual(SEALED_BANNER_MAX_LEN);
+    expect(box.length).toBeGreaterThan(SEALED_BANNER_MAX_LEN - 100);
   });
 });
 

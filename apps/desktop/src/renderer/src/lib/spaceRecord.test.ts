@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room, SpaceInfo } from '@chickadee/shared';
+import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
@@ -17,7 +17,7 @@ beforeAll(async () => {
   ({ readSetting, writeSetting } = await import('./settings'));
 });
 
-const ROOMS: Room[] = [
+const ROOMS: SpaceRoom[] = [
   { id: 'general', label: 'General', icon: 'hash' },
   { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
 ];

@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
-import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type Room } from '@chickadee/shared';
+import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type SpaceRoom } from '@chickadee/shared';
 import { readSetting, writeSetting } from '../lib/settings';
 import { newSpaceKey } from '../lib/chatCrypto';
+import { SPACE_UNOPENED } from '../lib/peerBoxes';
+import { sealSpaceRecord } from '../lib/spaceCipher';
 import { ensureSpaceIdentityToken, readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { subscribeOutbox } from '../lib/outbox';
 import { switchSpace } from '../lib/spaces';
 import { adoptSpaceKey, parseInviteCode } from '../lib/spaceKey';
-import { generateSpaceId, parseSpaceName } from '../lib/spaceOps';
+import { generateSpaceId } from '../lib/spaceOps';
 import type { SpaceVerifyResult } from '../lib/verifySpace';
 import { useSetting } from './useSetting';
 import type { Signaling } from './useSignaling';
@@ -18,12 +20,12 @@ export interface UseSpacesResult {
   spaces: SpaceInfo[];
   currentSpaceId: string | null;
   /** The active Space's rooms, read from its record. */
-  rooms: Room[];
+  rooms: SpaceRoom[];
   /** Consolidated create/join handler for the space modals. `bannerDataUrl` is create-only. */
   addSpace: (val: string, type: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, bannerDataUrl?: string) => Promise<AddSpaceResult>;
 }
 
-const NO_ROOMS: Room[] = [];
+const NO_ROOMS: SpaceRoom[] = [];
 
 /**
  * The ordered walk (see shared/resolveEndpoints). A not-yet-known Space has no
@@ -89,7 +91,7 @@ export function useSpaces(
     if (type === 'create') {
       const name = val.trim();
       if (!name) return { ok: true };
-      spaceId = generateSpaceId(name);
+      spaceId = generateSpaceId();
       spaceName = name;
       spaceKey = newSpaceKey();
     } else {
@@ -108,22 +110,25 @@ export function useSpaces(
       // so a typo'd code doesn't silently spin up a new empty space.
       const result = await signaling.verifySpace(spaceId, endpointsFor(customSignalingUrl), joinSecret);
       if (result !== 'exists') return { ok: false, reason: result };
-      spaceName = parseSpaceName(spaceId);
+      // Nothing in the code names the Space: its name and rooms come sealed in the welcome.
+      spaceName = SPACE_UNOPENED.name!;
     }
 
     const newSpace: SpaceInfo = {
       id: spaceId,
       name: spaceName,
-      rooms: DEFAULT_ROOMS,
+      rooms: type === 'create' ? DEFAULT_ROOMS : [],
       customSignalingUrl,
       joinSecret,
       // No `set-banner` or `claim-ownership` send: the join payload carries the
       // record's banner and owner, and handleJoin seeds both into an empty Space.
       // A joiner's key is not here: it waits for a member to vouch for it, like any pasted key.
-      ...(type === 'create' ? { spaceKey, ownerId: userId, ...(bannerDataUrl ? { bannerDataUrl } : {}) } : {}),
+      ...(type === 'create' ? { spaceKey, ownerId: userId, ...(bannerDataUrl ? { bannerDataUrl } : {}) } : { sealed: ['name' as const] }),
     };
     writeSetting('spaces', [...readSetting('spaces'), newSpace]);
     if (type === 'join' && spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, true);
+    // Sealed before the join, which seeds a new Space's server from these boxes.
+    else await sealSpaceRecord(spaceId);
     switchSpace(spaceId);
     return { ok: true };
   }

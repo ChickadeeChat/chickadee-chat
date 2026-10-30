@@ -6,7 +6,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     title: 'How Chickadee works',
     items: [
       ['Direct', 'Voice, video and files go straight between your PC and your friends’ PCs. A small signaling server introduces you and never carries them.'],
-      ['Encrypted', 'Messages, whispers, chat images, reactions and everyone’s name, avatar and status are end-to-end encrypted with the Space’s invite code, so the server can’t read them. It still sees Space and room names and who whispers whom.'],
+      ['Encrypted', 'Messages, whispers, chat images, reactions, everyone’s name, avatar and status, and Space and room names are end-to-end encrypted with the Space’s invite code, so the server can’t read them. It still sees who whispers whom.'],
       ['Your address', 'Like most peer-to-peer games, people you call or swap files with can see your IP address.'],
       ['No accounts', 'Your identity lives on this PC. To switch PCs, use Move to another PC in Settings → App.'],
       ['Strict networks', 'Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network.'],

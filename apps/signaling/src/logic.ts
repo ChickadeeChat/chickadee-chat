@@ -121,8 +121,8 @@ export function evaluateRoomsUpdate(
       if (!next) {
         if (!canManageRoom(cur, { isOwner, userId })) return { ok: false };
       } else if (
-        next.label !== cur.label ||
-        next.icon !== cur.icon ||
+        // A client re-sends a room's box byte for byte unless it edits the room, so a new box is an edit.
+        next.box !== cur.box ||
         next.userLimit !== cur.userLimit ||
         // Both sides are sanitized into one canonical order, so the joined form compares.
         String(next.featuresOff) !== String(cur.featuresOff)

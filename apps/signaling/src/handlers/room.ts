@@ -190,11 +190,11 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
  */
 function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
   if (!spaceOwners.has(spaceId) && msg.ownerId) spaceOwners.set(spaceId, msg.ownerId);
-  if (!spaceBanners.has(spaceId) && msg.bannerDataUrl !== undefined) {
-    rememberBanner(spaceId, { dataUrl: msg.bannerDataUrl, setBy: userId });
+  if (!spaceBanners.has(spaceId) && msg.bannerBox !== undefined) {
+    rememberBanner(spaceId, { box: msg.bannerBox, setBy: userId });
   }
-  if (!spaceUiAccents.has(spaceId) && msg.uiAccentColor !== undefined) {
-    rememberUiAccent(spaceId, msg.uiAccentColor);
+  if (!spaceUiAccents.has(spaceId) && msg.uiAccentBox !== undefined) {
+    rememberUiAccent(spaceId, msg.uiAccentBox);
   }
   // Demonstrably in use: refresh recency and evict whatever idle Space is now
   // the oldest thing still held.
@@ -237,15 +237,15 @@ function sendWelcome(
   send(conn.socket, {
     ...roomWelcome(conn, fullRoomId, existingPeers, spaceRooms),
     ownerId: spaceOwners.get(spaceId) ?? null,
-    bannerDataUrl: spaceBanners.get(spaceId)?.dataUrl ?? null,
-    uiAccentColor: spaceUiAccents.get(spaceId) ?? null,
+    bannerBox: spaceBanners.get(spaceId)?.box ?? null,
+    uiAccentBox: spaceUiAccents.get(spaceId) ?? null,
     lockedRooms: [...roomLocks.keys()].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
     // From here on each field is omitted when the server holds no record: the
     // client saves a welcome before seeding from its record, so a post-restart
     // default would overwrite the very value the owner's seed has to restore.
     ...(spaceBanList ? { bannedUsers: [...spaceBanList.entries()].map(([uid, nameBox]) => ({ userId: uid, nameBox })) } : {}),
     ...(spaceFallbacks.has(spaceId) ? { fallbackSignalingUrls: spaceFallbacks.get(spaceId)! } : {}),
-    ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
+    ...(spaceNames.has(spaceId) ? { spaceNameBox: spaceNames.get(spaceId)! } : {}),
     ...(spaceSwitches.has(spaceId) ? { spaceSwitches: spaceSwitches.get(spaceId)! } : {}),
     recentSpaceChat: replayOf(spaceChat.get(spaceId)),
     serverRolls: true,

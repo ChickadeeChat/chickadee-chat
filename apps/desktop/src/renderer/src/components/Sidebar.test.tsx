@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import type { Room, SpaceInfo } from '@chickadee/shared';
+import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
 import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { resetPresence } from '../lib/presence';
 import { deleteRoom } from '../lib/rooms';
@@ -18,7 +18,7 @@ beforeEach(() => {
   joinRoom('general');
 });
 
-const general: Room = { id: 'general', label: 'General', icon: 'hash' } as Room;
+const general: SpaceRoom = { id: 'general', label: 'General', icon: 'hash' } as SpaceRoom;
 const space: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [general] };
 
 const props = {

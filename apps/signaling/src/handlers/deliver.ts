@@ -51,8 +51,8 @@ export const TEST_BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9
 /** A sealed name in shape alone, distinct per member, so a test can tell whose box the server stamped. */
 export const nameBoxOf = (name: string): string => btoa(`name:${name}`.padEnd(30, '.'));
 export const TEST_ROOMS: Room[] = [
-  { id: 'general', label: 'General', icon: 'i' },
-  { id: 'lounge', label: 'Lounge', icon: 'i' },
+  { id: 'general', box: TEST_BOX },
+  { id: 'lounge', box: TEST_BOX },
 ];
 
 export type Member = Connection & { fake: FakeSocket };

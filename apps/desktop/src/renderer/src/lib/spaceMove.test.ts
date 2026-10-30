@@ -7,6 +7,7 @@ const cipher = vi.hoisted(() => ({
   openSpaceMove: vi.fn(),
   sealSpaceMove: vi.fn(),
   resealNames: vi.fn(async (people: { userId: string; nameBox: string }[]) => people.map((p) => ({ ...p, nameBox: `resealed:${p.userId}` }))),
+  sealSpaceRecord: vi.fn(async () => {}),
 }));
 vi.mock('./spaceCipher', () => cipher);
 
@@ -145,7 +146,8 @@ describe('moveSpace', () => {
 
     const [mid, body] = cipher.sealSpaceMove.mock.calls[0]! as [string, typeof BODY];
     expect(body.name).toBe('Fresh Start');
-    expect(body.spaceId).toMatch(/^fresh-start-[a-z0-9]{5}$/);
+    expect(body.spaceId).toMatch(/^[a-z0-9]{16}$/);
+    expect(cipher.sealSpaceRecord).toHaveBeenCalledWith(body.spaceId);
     expect(sent).toEqual([{ type: 'move-space', mid, box: 'box', keys: { 'peer-bob': 'wrapped' } }]);
     expect(settings.readSetting('activeSpaceId')).toBe(body.spaceId);
     expect(settings.readSetting('spaces')[1]).toMatchObject({ id: body.spaceId, name: 'Fresh Start', spaceKey: body.spaceKey, ownerId: ME });

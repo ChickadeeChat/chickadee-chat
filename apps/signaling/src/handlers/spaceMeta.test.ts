@@ -5,8 +5,8 @@ import { TEST_BOX as BOX, TEST_SPACE, deliver, member, type FakeSocket } from '.
 import { handleUpdateRooms } from './spaceMeta';
 
 const SPACE = TEST_SPACE;
-const GENERAL: Room = { id: 'general', label: 'General', icon: 'i' };
-const GAMING: Room = { id: 'gaming', label: 'Gaming', icon: 'i' };
+const GENERAL: Room = { id: 'general', box: 'box' };
+const GAMING: Room = { id: 'gaming', box: 'box' };
 
 afterEach(() => resetState());
 

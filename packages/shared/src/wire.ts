@@ -4,15 +4,15 @@ import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage,
 import {
   CHAT_REPLAY_MAX,
   MAX_CHAT_IMAGE_FETCH_HASHES,
-  MAX_DISPLAY_NAME_LEN,
   MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
   MAX_SPACE_MOVE_SESSIONS,
   MAX_WHISPER_RECIPIENTS,
+  SEALED_BANNER_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
+  SEALED_TEXT_MAX_LEN,
   clampString,
   sanitizeBanList,
-  sanitizeBannerDataUrl,
   sanitizeChatId,
   sanitizeContentHashes,
   sanitizeFileOffer,
@@ -22,7 +22,6 @@ import {
   sanitizeSignalingEndpoints,
   sanitizeSoundboardTriggerSource,
   sanitizeSpaceOrRoomId,
-  sanitizeUiAccentColor,
   sanitizeWhisperKey,
   sanitizeWhisperKeys,
 } from './sanitize';
@@ -236,11 +235,13 @@ function chatReplay(value: unknown): ChatReplay {
 
 const chatReplays = (value: unknown): ChatReplay[] => list(value, chatReplay).slice(-CHAT_REPLAY_MAX);
 
-/** Kept only when non-empty, so a blank cannot overwrite a name someone holds. */
-const spaceName = (value: unknown): { spaceName?: string } => {
-  const name = clampString(value, MAX_DISPLAY_NAME_LEN);
-  return name ? { spaceName: name } : {};
+/** The Space's sealed name; kept only when it is one, so a blank cannot overwrite a name someone holds. */
+const spaceNameBox = (value: unknown): { spaceNameBox?: string } => {
+  const box = sanitizeSealedBox(value, SEALED_TEXT_MAX_LEN);
+  return box ? { spaceNameBox: box } : {};
 };
+const bannerBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_BANNER_MAX_LEN);
+const uiAccentBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_TEXT_MAX_LEN);
 
 const secret = (m: Raw): { secret?: string } => (typeof m.secret === 'string' ? { secret: m.secret } : {});
 
@@ -274,14 +275,14 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'spotlightHolderId', idOrNull),
     ...optional(m, 'spotlightKind', (kind) => stageKind(idOrNull(m.spotlightHolderId), kind)),
     ...optional(m, 'ownerId', idOrNull),
-    ...optional(m, 'bannerDataUrl', sanitizeBannerDataUrl),
-    ...optional(m, 'uiAccentColor', sanitizeUiAccentColor),
+    ...optional(m, 'bannerBox', bannerBox),
+    ...optional(m, 'uiAccentBox', uiAccentBox),
     ...optional(m, 'moderatorId', idOrNull),
     ...optional(m, 'mutedSoundboards', ids),
     ...optional(m, 'lockedRooms', ids),
     ...optional(m, 'bannedUsers', sanitizeBanList),
     ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
-    ...spaceName(m.spaceName),
+    ...spaceNameBox(m.spaceNameBox),
     ...optional(m, 'spaceSwitches', spaceSwitches),
     ...optional(m, 'recentSpaceChat', chatReplays),
     ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
@@ -329,22 +330,18 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   },
   'spotlight-busy': (m) => ({ type: 'spotlight-busy', holderId: need(id(m.holderId)) }),
   'rooms-updated': (m) => ({ type: 'rooms-updated', spaceId: need(id(m.spaceId)), rooms: sanitizeRoomList(m.rooms) }),
-  'space-renamed': (m) => ({
-    type: 'space-renamed',
-    spaceId: need(id(m.spaceId)),
-    newSpaceName: need(clampString(m.newSpaceName, MAX_DISPLAY_NAME_LEN)),
-  }),
+  'space-renamed': (m) => ({ type: 'space-renamed', spaceId: need(id(m.spaceId)), box: need(sanitizeSealedBox(m.box, SEALED_TEXT_MAX_LEN)) }),
   'owner-state': (m) => ({ type: 'owner-state', spaceId: need(id(m.spaceId)), ownerId: idOrNull(m.ownerId) }),
   'banner-state': (m) => ({
     type: 'banner-state',
     spaceId: need(id(m.spaceId)),
-    bannerDataUrl: sanitizeBannerDataUrl(m.bannerDataUrl),
+    box: bannerBox(m.box),
     updatedBy: id(m.updatedBy),
   }),
   'space-ui-accent-state': (m) => ({
     type: 'space-ui-accent-state',
     spaceId: need(id(m.spaceId)),
-    uiAccentColor: sanitizeUiAccentColor(m.uiAccentColor),
+    box: uiAccentBox(m.box),
     updatedBy: id(m.updatedBy),
   }),
   'moderator-state': (m) => ({ type: 'moderator-state', holderId: idOrNull(m.holderId) }),
@@ -422,8 +419,8 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     ...secret(m),
     identityToken: sanitizeIdentityToken(m.identityToken),
     ...optional(m, 'ownerId', idOrNull),
-    ...(m.bannerDataUrl == null ? {} : { bannerDataUrl: sanitizeBannerDataUrl(m.bannerDataUrl) }),
-    ...(m.uiAccentColor == null ? {} : { uiAccentColor: sanitizeUiAccentColor(m.uiAccentColor) }),
+    ...(m.bannerBox == null ? {} : { bannerBox: bannerBox(m.bannerBox) }),
+    ...(m.uiAccentBox == null ? {} : { uiAccentBox: uiAccentBox(m.uiAccentBox) }),
     soundboardBox: mirrorWire('soundboard-manifest-state', { box: m.soundboardBox }).box,
     // Strict, unlike the shared-folder-state mirror's Boolean.
     sharedFolder: flag(m.sharedFolder),
@@ -463,14 +460,10 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'claim-spotlight': (m) => ({ type: 'claim-spotlight', kind: m.kind === 'camera' ? 'camera' : 'screen', ...optional(m, 'force', Boolean) }),
   'release-spotlight': () => ({ type: 'release-spotlight' }),
   'update-rooms': (m) => ({ type: 'update-rooms', spaceId: id(m.spaceId), rooms: sanitizeRoomList(m.rooms) }),
-  'rename-space': (m) => ({
-    type: 'rename-space',
-    spaceId: id(m.spaceId),
-    newSpaceName: need(clampString(m.newSpaceName, MAX_DISPLAY_NAME_LEN)),
-  }),
+  'rename-space': (m) => ({ type: 'rename-space', spaceId: id(m.spaceId), box: need(sanitizeSealedBox(m.box, SEALED_TEXT_MAX_LEN)) }),
   'claim-ownership': () => ({ type: 'claim-ownership' }),
-  'set-banner': (m) => ({ type: 'set-banner', bannerDataUrl: sanitizeBannerDataUrl(m.bannerDataUrl) }),
-  'set-space-ui-accent': (m) => ({ type: 'set-space-ui-accent', uiAccentColor: sanitizeUiAccentColor(m.uiAccentColor) }),
+  'set-banner': (m) => ({ type: 'set-banner', box: bannerBox(m.box) }),
+  'set-space-ui-accent': (m) => ({ type: 'set-space-ui-accent', box: uiAccentBox(m.box) }),
   'kick-user': (m) => ({ type: 'kick-user', userId: need(id(m.userId)), scope: m.scope === 'space' ? 'space' : 'room' }),
   'ban-user': (m) => ({ type: 'ban-user', userId: need(id(m.userId)) }),
   'unban-user': (m) => ({ type: 'unban-user', userId: need(id(m.userId)) }),
@@ -485,7 +478,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     bannedUsers: sanitizeBanList(m.bannedUsers),
     switches: spaceSwitches(m.switches),
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
-    ...spaceName(m.spaceName),
+    ...spaceNameBox(m.spaceNameBox),
   }),
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
   // A line and a reaction need their mid: it is inside the box's AAD.

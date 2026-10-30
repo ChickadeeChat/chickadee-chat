@@ -4,21 +4,30 @@ import { emit } from './outbox';
 import { readPresence } from './presence';
 import { readSetting, writeSetting } from './settings';
 import { moveById } from './spaceOps';
+import { sealSpaceRecord } from './spaceCipher';
 import { patchSpace, readSpace } from './spaceRecord';
-import { decideSpaceEdit, type SpaceEdit } from './spaceSync';
+import { decideSpaceEdit, ownerSend, type SpaceEdit } from './spaceSync';
 
 /** Connected, and to this Space: an owner command acts on the Space of the connection that sends it. */
 export function isSpaceLive(spaceId: string): boolean {
   return readPresence().status === 'connected' && readSetting('activeSpaceId') === spaceId;
 }
 
-/** Saves an edit to a Space's record; `decideSpaceEdit` says what reaches the server, and when. */
+/** Saves an edit to a Space's record; `decideSpaceEdit` says what reaches the server, and when: here, once sealed. */
 export function editSpace(spaceId: string, edit: SpaceEdit): void {
   const space = readSpace(spaceId);
   if (!space) return;
   const { patch, send } = decideSpaceEdit(space, edit, isSpaceLive(spaceId));
   patchSpace(spaceId, patch);
-  for (const message of send) emit(message);
+  if (send.length === 0) return;
+  void sealSpaceRecord(spaceId).then(() => {
+    const sealed = readSpace(spaceId);
+    if (!sealed || !isSpaceLive(spaceId)) return;
+    for (const field of send) {
+      const message = ownerSend(sealed, field);
+      if (message) emit(message);
+    }
+  });
 }
 
 export function claimOwnership(spaceId: string): void {

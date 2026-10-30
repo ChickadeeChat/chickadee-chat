@@ -1,27 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { generateSpaceId, moveById, parseSpaceName } from './spaceOps';
+import { generateSpaceId, isGeneratedSpaceId, moveById, randomId } from './spaceOps';
 
 describe('generateSpaceId', () => {
-  it('slugifies the name and appends a 5-char suffix', () => {
-    expect(generateSpaceId('Midnight Lounge!!')).toMatch(/^midnight-lounge-[a-z0-9]{5}$/);
+  it('is 16 random characters, naming nothing', () => {
+    expect(generateSpaceId()).toMatch(/^[a-z0-9]{16}$/);
+    expect(generateSpaceId()).not.toBe(generateSpaceId());
   });
 
-  it('falls back to "space" for names with no usable characters', () => {
-    expect(generateSpaceId('!!!')).toMatch(/^space-[a-z0-9]{5}$/);
-  });
-
-  it('strips leading/trailing separators (whitespace included)', () => {
-    expect(generateSpaceId('  My Space  ')).toMatch(/^my-space-[a-z0-9]{5}$/);
+  it('draws only from lowercase letters and digits, at any length', () => {
+    expect(randomId(40)).toMatch(/^[a-z0-9]{40}$/);
   });
 });
 
-describe('parseSpaceName', () => {
-  it('title-cases the code words, dropping the random suffix', () => {
-    expect(parseSpaceName('midnight-lounge-7f8a3')).toBe('Midnight Lounge');
-  });
-
-  it('falls back for codes without a name part', () => {
-    expect(parseSpaceName('7f8a3')).toBe('Joined Space');
+describe('isGeneratedSpaceId', () => {
+  it('takes a new id and the name-slug shape older Spaces keep, and nothing else', () => {
+    expect(isGeneratedSpaceId(generateSpaceId())).toBe(true);
+    expect(isGeneratedSpaceId('midnight-lounge-7f8a3')).toBe(true);
+    expect(isGeneratedSpaceId('Midnight')).toBe(false);
+    expect(isGeneratedSpaceId(42)).toBe(false);
   });
 });
 

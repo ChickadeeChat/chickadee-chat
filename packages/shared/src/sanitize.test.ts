@@ -62,6 +62,7 @@ import {
   sanitizeStatus,
   sanitizeStatusBody,
   suffixedFileName,
+  SEALED_ROOM_MAX_LEN,
 } from './sanitize';
 import { graphemes } from './text';
 import { MAX_SOUNDBOARD_ICON_NAME_LEN } from './soundboardIcons';
@@ -1081,44 +1082,45 @@ describe('sanitizeSignalingEndpoints', () => {
 });
 
 describe('sanitizeRoomList', () => {
-  it('passes a normal list through', () => {
-    expect(sanitizeRoomList([{ id: 'lounge', label: 'Lounge', icon: 'sofa' }])).toEqual([
-      { id: 'lounge', label: 'Lounge', icon: 'sofa' },
-    ]);
+  const BOX = 'QUJD'.repeat(12);
+
+  it('passes a normal list through, its label and icon only in the box', () => {
+    expect(sanitizeRoomList([{ id: 'lounge', box: BOX, label: 'Lounge', icon: 'sofa' }])).toEqual([{ id: 'lounge', box: BOX }]);
   });
 
   it('returns [] for non-arrays and drops malformed entries', () => {
     expect(sanitizeRoomList(undefined)).toEqual([]);
     expect(sanitizeRoomList('rooms')).toEqual([]);
-    expect(sanitizeRoomList([null, 42, {}, { id: '' }])).toEqual([]);
+    expect(sanitizeRoomList([null, 42, {}, { id: '' }, { id: 'a' }])).toEqual([]);
   });
 
-  it('falls back label to id, clamps fields, de-dupes by id, keeps createdBy', () => {
+  it('drops a room without a box or with one past the cap, clamps the id, de-dupes by id, keeps createdBy', () => {
     const [a, b] = sanitizeRoomList([
-      { id: 'a', label: '', icon: 7, createdBy: 'uid-1' },
-      { id: 'x'.repeat(500), label: 'y'.repeat(500), icon: 'sofa' },
-      { id: 'a', label: 'dup' },
+      { id: 'a', box: BOX, createdBy: 'uid-1' },
+      { id: 'x'.repeat(500), box: BOX },
+      { id: 'a', box: BOX },
+      { id: 'c', box: 'not base64!' },
+      { id: 'd', box: 'A'.repeat(SEALED_ROOM_MAX_LEN + 4) },
     ]);
-    expect(a).toEqual({ id: 'a', label: 'a', icon: '', createdBy: 'uid-1' });
+    expect(a).toEqual({ id: 'a', box: BOX, createdBy: 'uid-1' });
     expect(b!.id).toHaveLength(128);
-    expect(b!.label).toHaveLength(32);
-    expect(sanitizeRoomList([{ id: 'a' }, { id: 'a' }])).toHaveLength(1);
+    expect(sanitizeRoomList([{ id: 'a', box: BOX }, { id: 'a', box: BOX }, { id: 'c', box: 'not base64!' }])).toHaveLength(1);
   });
 
   it("drops a room whose id holds the server's room-key separator", () => {
-    expect(sanitizeRoomList([{ id: 'b' }, { id: 'b:c' }]).map((r) => r.id)).toEqual(['b']);
+    expect(sanitizeRoomList([{ id: 'b', box: BOX }, { id: 'b:c', box: BOX }]).map((r) => r.id)).toEqual(['b']);
   });
 
   it('caps the list at MAX_ROOMS', () => {
-    const flood = Array.from({ length: MAX_ROOMS + 10 }, (_, i) => ({ id: `r${i}`, label: 'R', icon: 'i' }));
+    const flood = Array.from({ length: MAX_ROOMS + 10 }, (_, i) => ({ id: `r${i}`, box: BOX }));
     expect(sanitizeRoomList(flood)).toHaveLength(MAX_ROOMS);
   });
 
   it('keeps a valid user limit and strips a malformed one without dropping the room', () => {
     const rooms = sanitizeRoomList([
-      { id: 'duo', label: 'Duo', icon: 'i', userLimit: 2 },
-      { id: 'big', label: 'Big', icon: 'i', userLimit: 99 },
-      { id: 'odd', label: 'Odd', icon: 'i', userLimit: '3' },
+      { id: 'duo', box: BOX, userLimit: 2 },
+      { id: 'big', box: BOX, userLimit: 99 },
+      { id: 'odd', box: BOX, userLimit: '3' },
     ]);
     expect(rooms.map((r) => r.userLimit)).toEqual([2, undefined, undefined]);
     expect(rooms[1]).not.toHaveProperty('userLimit');
@@ -1126,10 +1128,11 @@ describe('sanitizeRoomList', () => {
 
   it('keeps switched-off features in canonical order, and omits the key when none remain', () => {
     const [quiet, loud] = sanitizeRoomList([
-      { id: 'quiet', label: 'Quiet', icon: 'i', featuresOff: ['reactions', 'bogus', 'chat'] },
-      { id: 'loud', label: 'Loud', icon: 'i', featuresOff: ['bogus'] },
+      { id: 'quiet', box: BOX, featuresOff: ['reactions', 'bogus', 'chat'] },
+      { id: 'loud', box: BOX, featuresOff: ['bogus'] },
     ]);
     expect(quiet!.featuresOff).toEqual(['chat', 'reactions']);
     expect(loud).not.toHaveProperty('featuresOff');
   });
 });
+

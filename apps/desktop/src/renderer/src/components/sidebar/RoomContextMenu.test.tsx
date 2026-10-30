@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room } from '@chickadee/shared';
+import type { SpaceRoom } from '@chickadee/shared';
 import type { SeenPeer } from '../../lib/peerBoxes';
 import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
 import { resetPresence, writePresence } from '../../lib/presence';
@@ -12,11 +12,11 @@ import { RoomContextMenu } from './RoomContextMenu';
 
 afterEach(cleanup);
 
-const room: Room = { id: 'gaming', label: 'Gaming', icon: 'sofa' };
+const room: SpaceRoom = { id: 'gaming', label: 'Gaming', icon: 'sofa' };
 const sends: OutboxMessage[] = [];
 let stop: () => void;
 
-const asOwner = (rooms: Room[] = [room]): void =>
+const asOwner = (rooms: SpaceRoom[] = [room]): void =>
   writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: store.getUserId(), rooms }], activeSpaceId: 's' });
 const connect = (): void => act(() => writePresence((s) => ({ ...s, status: 'connected' })));
 const someoneIn = (): void =>
@@ -36,7 +36,7 @@ afterEach(() => {
   resetModals();
 });
 
-const props = (r: Room = room) => ({ menu: { room: r, x: 10, y: 20 }, onClose: vi.fn() });
+const props = (r: SpaceRoom = room) => ({ menu: { room: r, x: 10, y: 20 }, onClose: vi.fn() });
 
 const labels = (c: HTMLElement): string[] =>
   Array.from(c.querySelectorAll('.menu-item')).map((b) => b.textContent?.trim() ?? '');
@@ -75,7 +75,7 @@ describe('RoomContextMenu', () => {
   });
 
   it('gives managers, not moderators, a switch per saved feature that flips it and leaves the menu open', () => {
-    const quiet: Room = { ...room, featuresOff: ['reactions'] };
+    const quiet: SpaceRoom = { ...room, featuresOff: ['reactions'] };
     const p = props(quiet);
 
     // A moderator: silver in the room they are in, but not the owner or the room's creator.

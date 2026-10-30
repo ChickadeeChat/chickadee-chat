@@ -46,12 +46,12 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[]): void {
  * connect. Sticky like the owner and banner: a Space emptying overnight must
  * not revert its name.
  */
-export function handleRenameSpace(conn: Connection, newSpaceName: string): void {
+export function handleRenameSpace(conn: Connection, box: string): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  spaceNames.set(spaceId, newSpaceName);
-  broadcastSpace(spaceId, { type: 'space-renamed', spaceId, newSpaceName }, conn);
-  console.log(`[space-rename] space "${spaceId}" renamed to "${newSpaceName}"`);
+  spaceNames.set(spaceId, box);
+  broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box }, conn);
+  console.log(`[space-rename] space "${spaceId}" renamed by ${conn.peer.userId}`);
 }
 
 /**
@@ -70,17 +70,17 @@ export function handleClaimOwnership(conn: Connection): void {
 }
 
 /** Owner-gated, silent no-op on deny: a deterrent, not a security boundary. */
-export function handleSetBanner(conn: Connection, bannerDataUrl: string | null): void {
+export function handleSetBanner(conn: Connection, box: string | null): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  rememberBanner(spaceId, { dataUrl: bannerDataUrl, setBy: conn.peer.userId });
-  broadcastSpace(spaceId, { type: 'banner-state', spaceId, bannerDataUrl, updatedBy: conn.peer.userId });
+  rememberBanner(spaceId, { box, setBy: conn.peer.userId });
+  broadcastSpace(spaceId, { type: 'banner-state', spaceId, box, updatedBy: conn.peer.userId });
 }
 
 /** Owner-gated, silent no-op on deny. */
-export function handleSetSpaceUiAccent(conn: Connection, uiAccentColor: string | null): void {
+export function handleSetSpaceUiAccent(conn: Connection, box: string | null): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
-  rememberUiAccent(spaceId, uiAccentColor);
-  broadcastSpace(spaceId, { type: 'space-ui-accent-state', spaceId, uiAccentColor, updatedBy: conn.peer.userId });
+  rememberUiAccent(spaceId, box);
+  broadcastSpace(spaceId, { type: 'space-ui-accent-state', spaceId, box, updatedBy: conn.peer.userId });
 }

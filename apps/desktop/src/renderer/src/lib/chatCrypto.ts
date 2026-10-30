@@ -88,6 +88,11 @@ export function peerAad(kind: string, spaceId: string, userId: string): string {
   return JSON.stringify([kind, spaceId, userId]);
 }
 
+/** A Space field's box is bound to its kind and Space, and a room's to its room, so the server can move none to another. */
+export function spaceAad(kind: string, spaceId: string, roomId?: string): string {
+  return JSON.stringify(roomId === undefined ? [kind, spaceId] : [kind, spaceId, roomId]);
+}
+
 export const sealBytes = encryptBytes;
 
 /** Null for anything that is not a box this key sealed for this AAD; what opens is still peer input. */

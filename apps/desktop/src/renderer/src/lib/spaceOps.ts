@@ -1,27 +1,18 @@
 // Pure Space/room-list helpers shared by useSpaces, the space-rename flow and room and Space reordering.
 
-const SUFFIX_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-/** Slugify a Space name + a 5-char unpredictable suffix into a shareable, collision-resistant id. */
-export function generateSpaceId(name: string): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'space';
+/** `length` unpredictable characters, the whole of a new id: a name in an id would be readable by any server. */
+export function randomId(length: number): string {
   // 32-bit draws, so the modulo's bias toward the first characters is negligible.
-  const suffix = Array.from(crypto.getRandomValues(new Uint32Array(5)), (n) => SUFFIX_CHARS[n % SUFFIX_CHARS.length]).join('');
-  return `${slug}-${suffix}`;
+  return Array.from(crypto.getRandomValues(new Uint32Array(length)), (n) => ID_CHARS[n % ID_CHARS.length]).join('');
 }
 
-/** Whether `value` has the shape `generateSpaceId` makes. */
-export const isGeneratedSpaceId = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9-]{1,64}-[a-z0-9]{5}$/.test(value);
+export const generateSpaceId = (): string => randomId(16);
 
-/** Reconstruct a display name from an invite code (drops the random suffix). */
-export function parseSpaceName(code: string): string {
-  const parsed = code
-    .split('-')
-    .slice(0, -1)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ');
-  return parsed || 'Joined Space';
-}
+/** Whether `value` has the shape `generateSpaceId` makes, or the name-slug shape Spaces made before it keep. */
+export const isGeneratedSpaceId = (value: unknown): value is string =>
+  typeof value === 'string' && /^(?:[a-z0-9]{16}|[a-z0-9-]{1,64}-[a-z0-9]{5})$/.test(value);
 
 /** Moves item `id` before `beforeId` (null = end); the SAME array when nothing would change. */
 export function moveById<T extends { id: string }>(items: T[], id: string, beforeId: string | null): T[] {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room, SpaceInfo } from '@chickadee/shared';
+import { newSpaceKey } from './chatCrypto';
+import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
 import { resetPresence, writePresence } from './presence';
 import type { ConnectionStatus } from '../hooks/useSignaling';
 import type { OutboxMessage } from './outbox';
@@ -27,12 +28,13 @@ beforeAll(async () => {
   ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('./currentRoom'));
 });
 
-const ROOMS: Room[] = [
+const ROOMS: SpaceRoom[] = [
   { id: 'general', label: 'General', icon: 'hash' },
   { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
 ];
 const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
 const BANNER = 'data:image/webp;base64,AAA';
+const KEY = newSpaceKey();
 
 const sent: OutboxMessage[] = [];
 let stop: () => void;
@@ -44,7 +46,7 @@ beforeEach(() => {
   resetPresence();
   connect();
   resetCurrentRoom();
-  writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS }, OTHER]);
+  writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY }, OTHER]);
   writeSetting('activeSpaceId', 'space-1');
   sent.length = 0;
   stop = subscribeOutbox((m) => sent.push(m));
@@ -62,9 +64,9 @@ describe('isSpaceLive', () => {
 });
 
 describe('editSpace: the record decides what is sent', () => {
-  it('sends a rename to the Space it is connected to, and holds one for any other', () => {
+  it('sends a rename to the Space it is connected to once sealed, and holds one for any other', async () => {
     spaces.editSpace('space-1', { name: 'Den' });
-    expect(sent).toEqual([{ type: 'rename-space', spaceId: 'space-1', newSpaceName: 'Den' }]);
+    await vi.waitFor(() => expect(sent).toEqual([{ type: 'rename-space', spaceId: 'space-1', box: stored().boxes!.name }]));
     expect(stored()).not.toHaveProperty('pending');
 
     sent.length = 0;

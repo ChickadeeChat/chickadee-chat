@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Room, SpaceInfo } from '@chickadee/shared';
+import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
 import type { SeenPeer, SeenSpacePresence } from './peerBoxes';
 import { resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
 import { subscribeOutbox, type OutboxMessage } from './outbox';
+import { newSpaceKey } from './chatCrypto';
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
@@ -24,6 +25,7 @@ beforeAll(async () => {
 const SPACE: SpaceInfo = {
   id: 'space-1',
   name: 'Lounge',
+  spaceKey: newSpaceKey(),
   rooms: [
     { id: 'general', label: 'General', icon: 'hash' },
     { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
@@ -32,7 +34,9 @@ const SPACE: SpaceInfo = {
 
 const inRoom = (userId: string, roomId: string | null): SeenSpacePresence => ({ peer: { id: `s-${userId}`, userId } as SeenPeer, roomId });
 
-const stored =(): Room[] => readSetting('spaces')[0]!.rooms;
+const stored = (): SpaceRoom[] => readSetting('spaces')[0]!.rooms;
+/** The list a send carries: every room's id and box, its label and icon only inside the box. */
+const wire = (list: SpaceRoom[]) => list.map(({ id, box, userLimit, featuresOff, createdBy }) => ({ id, box, ...(createdBy ? { createdBy } : {}), ...(userLimit ? { userLimit } : {}), ...(featuresOff ? { featuresOff } : {}) }));
 const sends: OutboxMessage[] = [];
 let stop: () => void;
 
@@ -50,42 +54,48 @@ beforeEach(() => {
 afterEach(() => stop());
 
 describe('createRoom', () => {
-  it('adds a room named after its label, stamped as ours, and enters it', () => {
-    expect(rooms.createRoom({ label: 'Raid Night', icon: 'sword' })).toBeUndefined();
+  it('adds a room under a random id, stamped as ours, and enters it once the server has it', async () => {
+    expect(rooms.createRoom({ label: 'Raid Night', icon: 'sword' })).toBe(true);
 
-    expect(Object.keys(stored().at(-1)!)).toEqual(['id', 'label', 'icon', 'createdBy']);
-    expect(stored().at(-1)).toEqual({ id: 'raid-night', label: 'Raid Night', icon: 'sword', createdBy: 'me' });
-    expect(current.readCurrentRoom()).toBe('raid-night');
+    const room = stored().at(-1)!;
+    expect(room).toMatchObject({ label: 'Raid Night', icon: 'sword', createdBy: 'me' });
+    expect(room.id).toMatch(/^[a-z0-9]{10}$/);
+    expect(current.readCurrentRoom()).toBeNull();
+    await vi.waitFor(() => expect(current.readCurrentRoom()).toBe(room.id));
+    expect(sends).toEqual([{ type: 'update-rooms', spaceId: 'space-1', rooms: wire(stored()) }]);
+    expect(stored().every((r) => r.box)).toBe(true);
   });
 
-  it('keeps a chosen limit and switched-off features on the room', () => {
+  it('keeps a chosen limit and switched-off features on the room', async () => {
     rooms.createRoom({ label: 'Quiet', icon: 'hash', userLimit: 4, featuresOff: ['chat'] });
 
-    expect(stored().at(-1)).toEqual({ id: 'quiet', label: 'Quiet', icon: 'hash', userLimit: 4, featuresOff: ['chat'], createdBy: 'me' });
+    expect(stored().at(-1)).toMatchObject({ label: 'Quiet', icon: 'hash', userLimit: 4, featuresOff: ['chat'], createdBy: 'me' });
+    await vi.waitFor(() => expect(sends).toHaveLength(1));
   });
 
-  it("refuses a name that is a room's already, so creating the room we are in cannot leave it", () => {
+  it("gives a room named like another its own id, so creating the room we are in cannot leave it", async () => {
     current.joinRoom('general');
 
-    expect(rooms.createRoom({ label: 'General!', icon: 'hash' })).toBe('taken');
-    expect(stored()).toEqual(SPACE.rooms);
-    expect(sends).toEqual([]);
-    expect(current.readCurrentRoom()).toBe('general');
+    rooms.createRoom({ label: 'General', icon: 'hash' });
+    await vi.waitFor(() => expect(sends).toHaveLength(1));
+    expect(stored().map((r) => r.label)).toEqual(['General', 'Gaming', 'General']);
+    expect(new Set(stored().map((r) => r.id)).size).toBe(3);
   });
 
-  it('refuses a member a second room of their own, as the server would, with a toast, but never the owner', () => {
-    const mine: Room = { id: 'mine', label: 'Mine', icon: 'hash', createdBy: 'me' };
+  it('refuses a member a second room of their own, as the server would, with a toast, but never the owner', async () => {
+    const mine: SpaceRoom = { id: 'mine', label: 'Mine', icon: 'hash', createdBy: 'me' };
     writeSetting('spaces', [{ ...SPACE, rooms: [...SPACE.rooms, mine] }]);
     expect(rooms.atRoomQuota()).toBe(true);
 
-    expect(rooms.createRoom({ label: 'Another', icon: 'hash' })).toBe('quota');
+    expect(rooms.createRoom({ label: 'Another', icon: 'hash' })).toBe(false);
     expect(stored()).toHaveLength(3);
     expect(sends).toEqual([]);
     expect(readToasts().map((t) => t.text)).toEqual([rooms.ROOM_QUOTA_NOTICE]);
 
     writeSetting('spaces', [{ ...SPACE, ownerId: 'me', rooms: [...SPACE.rooms, mine] }]);
     expect(rooms.atRoomQuota()).toBe(false);
-    expect(rooms.createRoom({ label: 'Another', icon: 'hash' })).toBeUndefined();
+    expect(rooms.createRoom({ label: 'Another', icon: 'hash' })).toBe(true);
+    await vi.waitFor(() => expect(sends).toHaveLength(1));
   });
 
   it('asks before the dialog opens: mayCreateRoom toasts at the quota', () => {
@@ -99,11 +109,29 @@ describe('createRoom', () => {
 describe('room list writes', () => {
   beforeEach(() => writeSetting('spaces', [{ ...SPACE, ownerId: 'me' }]));
 
-  it('saves an edit and sends exactly one update-rooms while connected', () => {
+  it('saves an edit and sends exactly one update-rooms while connected, once sealed again', async () => {
     rooms.editRoom('general', { label: 'Lobby' });
 
     expect(stored()[0]).toEqual({ id: 'general', label: 'Lobby', icon: 'hash' });
-    expect(sends).toEqual([{ type: 'update-rooms', spaceId: 'space-1', rooms: stored() }]);
+    await vi.waitFor(() => expect(sends).toHaveLength(1));
+    expect(sends).toEqual([{ type: 'update-rooms', spaceId: 'space-1', rooms: wire(stored()) }]);
+    expect(stored()[0]!.box).toBeTruthy();
+  });
+
+  it("keeps every other room's box byte for byte, so the server reads no edit of a room not ours", async () => {
+    await vi.waitFor(() => expect(stored().every((r) => r.box)).toBe(true));
+    const gaming = stored()[1]!.box;
+    rooms.editRoom('general', { label: 'Lobby' });
+    await vi.waitFor(() => expect(sends).toHaveLength(1));
+    expect(stored()[1]!.box).toBe(gaming);
+  });
+
+  it('sends nothing for a room list it cannot seal, without the key', async () => {
+    writeSetting('spaces', [{ ...SPACE, ownerId: 'me', spaceKey: undefined }]);
+    rooms.editRoom('general', { label: 'Lobby' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(stored()[0]!.label).toBe('Lobby');
+    expect(sends).toEqual([]);
   });
 
   it('only saves an edit made while not connected: the server\'s list wins on the next join', () => {
@@ -127,16 +155,16 @@ describe('room list writes', () => {
     expect(sends).toEqual([]);
   });
 
-  it('turns a feature off and back on', () => {
+  it('turns a feature off and back on, its box untouched', async () => {
     rooms.setRoomFeature('general', 'chat', false);
     expect(stored()[0]!.featuresOff).toEqual(['chat']);
 
     rooms.setRoomFeature('general', 'chat', true);
     expect(stored()[0]!.featuresOff ?? []).toEqual([]);
-    expect(sends).toHaveLength(2);
+    await vi.waitFor(() => expect(sends).toHaveLength(2));
   });
 
-  it('deleting the current room leaves it; deleting another does not', () => {
+  it('deleting the current room leaves it; deleting another does not', async () => {
     current.joinRoom('general');
     rooms.deleteRoom('gaming');
     expect(current.readCurrentRoom()).toBe('general');
@@ -145,7 +173,7 @@ describe('room list writes', () => {
     rooms.deleteRoom('general');
     expect(current.readCurrentRoom()).toBeNull();
     expect(stored()).toEqual([]);
-    expect(sends.at(-1)).toEqual({ type: 'update-rooms', spaceId: 'space-1', rooms: [] });
+    await vi.waitFor(() => expect(sends.at(-1)).toEqual({ type: 'update-rooms', spaceId: 'space-1', rooms: [] }));
   });
 
   it('reorders a room before another, or to the end', () => {
@@ -158,7 +186,7 @@ describe('room list writes', () => {
 });
 
 describe('authority gates', () => {
-  const theirs: Room = { id: 'theirs', label: 'Theirs', icon: 'hash', createdBy: 'them' };
+  const theirs: SpaceRoom = { id: 'theirs', label: 'Theirs', icon: 'hash', createdBy: 'them' };
   beforeEach(() => writeSetting('spaces', [{ ...SPACE, rooms: [...SPACE.rooms, theirs] }]));
 
   it("writes and emits nothing for a member's edit, feature switch or delete of another's room", () => {
@@ -208,7 +236,7 @@ describe('lockRoom', () => {
 });
 
 describe('roomAuthority', () => {
-  const room: Room = { id: 'r', label: 'R', icon: 'hash', createdBy: 'them' };
+  const room: SpaceRoom = { id: 'r', label: 'R', icon: 'hash', createdBy: 'them' };
   const ctx: import('./rooms').RoomAuthorityContext = {
     room,
     userId: 'me',

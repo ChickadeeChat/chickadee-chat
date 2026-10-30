@@ -2,7 +2,7 @@
 import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import type { Room, ServerMessage } from '@chickadee/shared';
+import type { SpaceRoom, ServerMessage } from '@chickadee/shared';
 import type { SeenPeer } from '../../lib/peerBoxes';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { applyPresenceUpdate } from '../../hooks/presenceReducer';
@@ -29,7 +29,7 @@ const speak = (userId: string): void =>
     ),
   );
 
-const room: Room = { id: 'duo', label: 'Duo', icon: 'sofa', userLimit: 2 };
+const room: SpaceRoom = { id: 'duo', label: 'Duo', icon: 'sofa', userLimit: 2 };
 
 beforeEach(() => {
   resetPresence();
@@ -177,7 +177,7 @@ describe('RoomRow capacity count', () => {
   });
 
   it('renders default capacity of 8 when room has no userLimit', () => {
-    const defaultRoom: Room = { id: 'lounge', label: 'Lounge', icon: 'sofa' };
+    const defaultRoom: SpaceRoom = { id: 'lounge', label: 'Lounge', icon: 'sofa' };
     const { container } = render(<RoomRow {...baseProps} room={defaultRoom} users={[]} />);
     const count = container.querySelector('.room-row__count');
     expect(count?.textContent).toBe('0/8');
@@ -186,7 +186,7 @@ describe('RoomRow capacity count', () => {
 });
 
 describe('RoomRow switched-off features', () => {
-  const quiet: Room = { ...room, featuresOff: ['chat', 'reactions'] };
+  const quiet: SpaceRoom = { ...room, featuresOff: ['chat', 'reactions'] };
 
   it('shows one icon per switched-off feature, named in the title', () => {
     const { container } = render(<RoomRow {...baseProps} room={quiet} />);

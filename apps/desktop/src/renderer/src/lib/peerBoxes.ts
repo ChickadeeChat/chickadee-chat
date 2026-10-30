@@ -1,24 +1,31 @@
 import {
+  DEFAULT_ROOMS,
   MAX_DISPLAY_NAME_LEN,
+  MAX_ID_LEN,
   MAX_VOICE_PREF_LEN,
+  ROOM_BOX_BYTES,
   TEXT_BOX_BYTES,
   clampString,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
+  sanitizeBannerDataUrl,
   sanitizeSoundboardClips,
   sanitizeStatusBody,
+  sanitizeUiAccentColor,
   type CustomStatus,
   type Peer,
   type PeerMirrorType,
   type PresenceStatus,
   type SoundboardClipMeta,
+  type SpaceOwnerField,
   type SpacePresence,
+  type SpaceRoom,
   type StatusBody,
 } from '@chickadee/shared';
 
 /**
- * A member's sealed fields: what each box holds, how it is encoded, and what it opens to on the
- * member's object in presence. Pure, so the presence reducer can carry opened values across updates.
+ * A member's and a Space's sealed fields: what each box holds, how it is encoded, and what it opens
+ * to. Pure, so the presence reducer can carry a member's opened values across updates.
  */
 
 /** The name of a member whose name box has not opened. */
@@ -78,8 +85,8 @@ function imageBytes(dataUrl: string | null): Uint8Array<ArrayBuffer> | null {
   return out;
 }
 
-const imageDataUrl = (bytes: Uint8Array): string | null =>
-  IMAGE_MIMES[bytes[0]!] ? sanitizeAvatarDataUrl(`data:${IMAGE_MIMES[bytes[0]!]}${BASE64_MARK}${bytes.subarray(1).toBase64()}`) : null;
+const imageDataUrl = (bytes: Uint8Array, sanitize = sanitizeAvatarDataUrl): string | null =>
+  IMAGE_MIMES[bytes[0]!] ? sanitize(`data:${IMAGE_MIMES[bytes[0]!]}${BASE64_MARK}${bytes.subarray(1).toBase64()}`) : null;
 
 export interface PeerBox<V> {
   /** The Peer field that carries the box. */
@@ -190,3 +197,38 @@ export function knownPeers(peers: readonly SeenPeer[], spacePresence: readonly S
   for (const p of peers) known.set(p.userId, p);
   return known;
 }
+
+/** What each owner field of a Space seals, under `spaceAad(kind)`. */
+export const SPACE_BOXES: Record<
+  SpaceOwnerField,
+  { kind: string; encode: (value: string | null) => Uint8Array<ArrayBuffer> | null; decode: (bytes: Uint8Array) => string | null }
+> = {
+  name: {
+    kind: 'space-name',
+    encode: (name) => padText(clampString(name, MAX_DISPLAY_NAME_LEN)),
+    decode: (bytes) => clampString(unpadText(bytes), MAX_DISPLAY_NAME_LEN) || null,
+  },
+  bannerDataUrl: { kind: 'space-banner', encode: imageBytes, decode: (bytes) => imageDataUrl(bytes, sanitizeBannerDataUrl) },
+  uiAccentColor: { kind: 'space-accent', encode: (accent) => padText(sanitizeAccentColor(accent)), decode: (bytes) => sanitizeUiAccentColor(unpadText(bytes)) },
+};
+
+/** What an owner field shows while its box has not opened. */
+export const SPACE_UNOPENED: Record<SpaceOwnerField, string | null> = { name: 'Space', bannerDataUrl: null, uiAccentColor: null };
+
+/** A room's label and icon, zero-padded to one length so a box says nothing of either. */
+export function roomBytes(room: Pick<SpaceRoom, 'label' | 'icon'>): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(ROOM_BOX_BYTES);
+  const json = JSON.stringify({ label: clampString(room.label, MAX_DISPLAY_NAME_LEN), icon: clampString(room.icon, MAX_ID_LEN) });
+  out.set(encoder.encode(json).subarray(0, ROOM_BOX_BYTES));
+  return out;
+}
+
+/** Still peer input: null, or a throw, for a body that is not a room's. */
+export function openedRoom(bytes: Uint8Array): Pick<SpaceRoom, 'label' | 'icon'> | null {
+  const room = JSON.parse(unpadText(bytes)) as { label?: unknown; icon?: unknown };
+  const label = clampString(room.label, MAX_DISPLAY_NAME_LEN);
+  return label ? { label, icon: clampString(room.icon, MAX_ID_LEN) } : null;
+}
+
+/** What a room shows while its box has not opened: its place in the list. */
+export const unopenedRoom = (index: number): Pick<SpaceRoom, 'label' | 'icon'> => ({ label: `Room ${index + 1}`, icon: DEFAULT_ROOMS[0]!.icon });

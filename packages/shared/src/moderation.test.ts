@@ -84,9 +84,9 @@ describe('canModerate', () => {
 });
 
 describe('canManageRoom', () => {
-  const unstamped: Room = { id: 'general', label: 'General', icon: 'chat' };
-  const mine: Room = { id: 'my-room', label: 'My Room', icon: 'sofa', createdBy: 'me' };
-  const theirs: Room = { id: 'their-room', label: 'Their Room', icon: 'dice', createdBy: 'them' };
+  const unstamped: Room = { id: 'general', box: 'box' };
+  const mine: Room = { id: 'my-room', box: 'box', createdBy: 'me' };
+  const theirs: Room = { id: 'their-room', box: 'box', createdBy: 'them' };
 
   it('lets the owner manage every room, stamped or not', () => {
     for (const room of [unstamped, mine, theirs]) {

@@ -3,11 +3,11 @@ import { createServer, type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import {
-  MAX_BANNER_DATA_URL_LEN,
-  MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   MAX_ROOMS,
   SEALED_AVATAR_MAX_LEN,
+  SEALED_BANNER_MAX_LEN,
+  SEALED_ROOM_MAX_LEN,
   SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
@@ -56,7 +56,7 @@ async function joinAs(userId: string, room: string | null = null): Promise<{ ws:
   const inbox: ServerMessage[] = [];
   ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
   await once(ws, 'open');
-  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, displayName: userId, userId, rooms: [{ id: 'general', label: 'General', icon: 'i' }], identityToken: `token-${userId}-0000`, protocol: 1 }));
+  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, displayName: userId, userId, rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }], identityToken: `token-${userId}-0000`, protocol: 1 }));
   await until(() => inbox.some((m) => m.type === 'welcome') || ws.readyState === WebSocket.CLOSED);
   return { ws, inbox };
 }
@@ -209,8 +209,6 @@ describe('the frame cap', () => {
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await server.ready;
     const box = (length: number): string => 'A'.repeat(length);
-    const prefix = 'data:image/png;base64,';
-    const wide = (n: number): string => String.fromCharCode(0x4e2d).repeat(n);
     const join = {
       protocol: 2,
       nameBox: box(SEALED_TEXT_MAX_LEN),
@@ -218,12 +216,11 @@ describe('the frame cap', () => {
       avatarBox: box(SEALED_AVATAR_MAX_LEN),
       voiceBox: box(SEALED_TEXT_MAX_LEN),
       accentBox: box(SEALED_TEXT_MAX_LEN),
-      bannerDataUrl: prefix + box(Math.floor((MAX_BANNER_DATA_URL_LEN - prefix.length) / 4) * 4),
-      uiAccentColor: '#ffffff',
+      bannerBox: box(SEALED_BANNER_MAX_LEN),
+      uiAccentBox: box(SEALED_TEXT_MAX_LEN),
       rooms: Array.from({ length: MAX_ROOMS }, (_, i) => ({
         id: `${i}`.padStart(MAX_ID_LEN, 'r'),
-        label: wide(MAX_DISPLAY_NAME_LEN),
-        icon: 'i'.repeat(128),
+        box: box(SEALED_ROOM_MAX_LEN),
         userLimit: 8,
         featuresOff: ['soundboard', 'chat', 'reactions'],
       })),

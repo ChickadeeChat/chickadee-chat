@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Shield, Sliders, Trash2 } from 'lucide-react';
-import type { Room } from '@chickadee/shared';
+import type { SpaceRoom } from '@chickadee/shared';
 import { ConfirmButton } from './ConfirmButton';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { RoomGeneralTab } from './roomSettings/RoomGeneralTab';
@@ -17,7 +17,7 @@ const TAB_LABELS: Record<RoomTabId, string> = {
 };
 
 interface RoomSettingsModalProps {
-  room: Room;
+  room: SpaceRoom;
   onClearChat: () => void;
   onClose: () => void;
 }

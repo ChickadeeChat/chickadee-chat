@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { Room, ServerMessage, SpaceInfo, SpaceSwitch } from '@chickadee/shared';
-import { decideSpaceEdit, decideSpaceSync, type SpaceSyncContext } from './spaceSync';
+import type { Room, ServerMessage, SpaceInfo, SpaceRoom, SpaceSwitch } from '@chickadee/shared';
+import { decideSpaceEdit, decideSpaceSync, mergeRooms, type SpaceSyncContext } from './spaceSync';
 
 const ME = 'user-me';
 const SPACE = 'space-1';
-const ROOMS: Room[] = [{ id: 'general', label: 'General', icon: 'hash' }];
+/** Boxes stand in for what they seal: these tests never open one. */
+const BOX = 'box-a';
+const NEW_BOX = 'box-b';
+const WIRE_ROOMS: Room[] = [{ id: 'general', box: BOX }];
+const ROOMS: SpaceRoom[] = [{ id: 'general', box: BOX, label: 'General', icon: 'hash' }];
 
 const space = (over: Partial<SpaceInfo> = {}): SpaceInfo => ({
   id: SPACE,
@@ -26,14 +30,56 @@ const welcome = (fields: Record<string, unknown>): ServerMessage =>
   ({ type: 'welcome', selfId: 's1', peers: [], rooms: [], ...fields }) as unknown as ServerMessage;
 
 describe('space-renamed', () => {
-  it('renames a Space we know about', () => {
-    const r = decideSpaceSync({ type: 'space-renamed', spaceId: SPACE, newSpaceName: 'Den' }, ctx());
-    expect(r.record).toEqual({ spaceId: SPACE, patch: { name: 'Den' } });
+  it("holds a new name box and marks it for opening, still showing the name it had", () => {
+    const r = decideSpaceSync({ type: 'space-renamed', spaceId: SPACE, box: NEW_BOX }, ctx());
+    expect(r.record).toEqual({ spaceId: SPACE, patch: { boxes: { name: NEW_BOX }, sealed: ['name'] } });
+  });
+
+  it('changes nothing for the box it already holds', () => {
+    const held = ctx({ findSpace: () => space({ boxes: { name: BOX } }) });
+    expect(decideSpaceSync({ type: 'space-renamed', spaceId: SPACE, box: BOX }, held).record).toEqual({ spaceId: SPACE, patch: {} });
   });
 
   it('ignores a rename for a Space this client has no record of', () => {
-    const r = decideSpaceSync({ type: 'space-renamed', spaceId: 'other', newSpaceName: 'Den' }, ctx());
+    const r = decideSpaceSync({ type: 'space-renamed', spaceId: 'other', box: NEW_BOX }, ctx());
     expect(r.record).toBeUndefined();
+  });
+});
+
+describe('banner-state and space-ui-accent-state', () => {
+  it('hold a new box and mark it, the picture unchanged until it opens', () => {
+    const r = decideSpaceSync({ type: 'banner-state', spaceId: SPACE, box: NEW_BOX, updatedBy: 'them' }, ctx());
+    expect(r.record?.patch).toEqual({ boxes: { bannerDataUrl: NEW_BOX }, sealed: ['bannerDataUrl'] });
+  });
+
+  it('clear at once on none, dropping any marker', () => {
+    const marked = ctx({ findSpace: () => space({ uiAccentColor: '#00ff00', boxes: { uiAccentColor: BOX }, sealed: ['uiAccentColor'] }) });
+    const r = decideSpaceSync({ type: 'space-ui-accent-state', spaceId: SPACE, box: null, updatedBy: 'them' }, marked);
+    expect(r.record?.patch).toEqual({ boxes: { uiAccentColor: null }, sealed: undefined, uiAccentColor: null });
+  });
+});
+
+describe('mergeRooms', () => {
+  it("keeps what a room opened to while its box is ours, and marks a changed box, showing our label meanwhile", () => {
+    const held: SpaceRoom[] = [
+      { id: 'general', box: BOX, label: 'General', icon: 'hash' },
+      { id: 'gaming', box: BOX, label: 'Gaming', icon: 'dice' },
+    ];
+    expect(mergeRooms(held, [{ id: 'general', box: BOX, userLimit: 4 }, { id: 'gaming', box: NEW_BOX }])).toEqual([
+      { id: 'general', box: BOX, userLimit: 4, label: 'General', icon: 'hash' },
+      { id: 'gaming', box: NEW_BOX, label: 'Gaming', icon: 'dice', sealed: true },
+    ]);
+  });
+
+  it('shows a room new to us as its place in the list until it opens', () => {
+    expect(mergeRooms([], [{ id: 'a', box: BOX }, { id: 'b', box: BOX }])).toEqual([
+      { id: 'a', box: BOX, label: 'Room 1', icon: expect.any(String), sealed: true },
+      { id: 'b', box: BOX, label: 'Room 2', icon: expect.any(String), sealed: true },
+    ]);
+  });
+
+  it('keeps a room marked while the box it holds has not opened yet', () => {
+    expect(mergeRooms([{ id: 'a', box: BOX, label: 'Room 1', icon: 'i', sealed: true }], [{ id: 'a', box: BOX }])[0]).toMatchObject({ sealed: true });
   });
 });
 
@@ -142,7 +188,7 @@ describe('scoping', () => {
     expect(
       decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://a'] }, other).record,
     ).toBeUndefined();
-    expect(decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: ROOMS }, other).record).toBeUndefined();
+    expect(decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS }, other).record).toBeUndefined();
   });
 
   it('cues a room lock only for the room we are actually in', () => {
@@ -164,15 +210,15 @@ describe('scoping', () => {
     expect(r.record).toEqual({ spaceId: SPACE, patch: { fallbackSignalingUrls: ['wss://b'] } });
   });
 
-  it('takes the room list the server holds for the Space we are connected to', () => {
-    const r = decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: ROOMS }, ctx());
+  it('takes the room list the server holds for the Space we are connected to, merged onto ours', () => {
+    const r = decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS }, ctx({ findSpace: () => space({ rooms: ROOMS }) }));
     expect(r).toEqual({ record: { spaceId: SPACE, patch: { rooms: ROOMS } } });
   });
 });
 
 describe('welcome', () => {
   it('changes only the room list on an ordinary room switch, which omits every Space field', () => {
-    expect(decideSpaceSync(welcome({ rooms: ROOMS }), ctx())).toStrictEqual({
+    expect(decideSpaceSync(welcome({ rooms: WIRE_ROOMS }), ctx({ findSpace: () => space({ rooms: ROOMS }) }))).toStrictEqual({
       record: { spaceId: SPACE, patch: { rooms: ROOMS } },
     });
   });
@@ -188,13 +234,13 @@ describe('welcome', () => {
     expect(r.seed).toBeUndefined();
   });
 
-  it('picks up a rename we were offline for', () => {
-    const r = decideSpaceSync(welcome({ spaceName: 'Den' }), ctx());
-    expect(r.record?.patch.name).toBe('Den');
+  it('picks up a rename we were offline for, as a box to open', () => {
+    const r = decideSpaceSync(welcome({ spaceNameBox: NEW_BOX }), ctx());
+    expect(r.record?.patch).toMatchObject({ boxes: { name: NEW_BOX }, sealed: ['name'] });
   });
 
   it('keeps our name when the server has no record of one', () => {
-    expect(decideSpaceSync(welcome({}), ctx()).record?.patch).not.toHaveProperty('name');
+    expect(decideSpaceSync(welcome({}), ctx()).record?.patch).not.toHaveProperty('boxes');
   });
 
   it('patches only the Space switches the welcome carries a record of', () => {
@@ -205,16 +251,14 @@ describe('welcome', () => {
     });
   });
 
-  it('patches no moderation field when the welcome carries none', () => {
-    expect(decideSpaceSync(welcome({ bannerDataUrl: null }), ctx()).record?.patch).toStrictEqual({
-      rooms: [],
-      bannerDataUrl: null,
-    });
+  it('carries a banner box and an accent clear through together', () => {
+    const r = decideSpaceSync(welcome({ bannerBox: NEW_BOX, uiAccentBox: null }), ctx({ findSpace: () => space({ uiAccentColor: '#ff6700', boxes: { uiAccentColor: BOX } }) }));
+    expect(r.record?.patch).toMatchObject({ boxes: { bannerDataUrl: NEW_BOX, uiAccentColor: null }, sealed: ['bannerDataUrl'], uiAccentColor: null });
   });
 
-  it('carries banner and accent through, including an explicit clear', () => {
-    const r = decideSpaceSync(welcome({ bannerDataUrl: null, uiAccentColor: '#ff6700' }), ctx());
-    expect(r.record?.patch).toMatchObject({ bannerDataUrl: null, uiAccentColor: '#ff6700' });
+  it("does not let a server with no copy of our banner clear one we have not sealed yet", () => {
+    const unsealed = ctx({ findSpace: () => space({ bannerDataUrl: 'data:image/webp;base64,AAAA' }) });
+    expect(decideSpaceSync(welcome({ bannerBox: null }), unsealed).record?.patch).toStrictEqual({ rooms: [] });
   });
 
   it('seeds moderation when the welcome confirms us as owner', () => {
@@ -227,22 +271,26 @@ describe('welcome', () => {
 });
 
 describe('welcome: owner edits made while away', () => {
-  const OLD = 'data:image/webp;base64,OLD';
-  const BANNER = 'data:image/webp;base64,AAAA';
   const pending = (over: Partial<SpaceInfo> = {}): SpaceSyncContext =>
-    ctx({ findSpace: () => space({ name: 'Attic', pending: ['name'], ownerId: ME, ...over }) });
+    ctx({ findSpace: () => space({ name: 'Attic', boxes: { name: BOX }, pending: ['name'], ownerId: ME, ...over }) });
 
-  it('pushes it instead of taking the server name, and spends the marker', () => {
-    const r = decideSpaceSync(welcome({ ownerId: ME, spaceName: 'Lounge' }), pending());
-    expect(r.send).toEqual([{ type: 'rename-space', spaceId: SPACE, newSpaceName: 'Attic' }]);
+  it("pushes its box instead of taking the server's, and spends the marker", () => {
+    const r = decideSpaceSync(welcome({ ownerId: ME, spaceNameBox: 'box-server' }), pending());
+    expect(r.send).toEqual([{ type: 'rename-space', spaceId: SPACE, box: BOX }]);
     // The whole bug: taking the server name too would revert the rename we are sending.
     expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: undefined });
   });
 
-  it('drops it unsent when the server says somebody else owns the Space now', () => {
-    const r = decideSpaceSync(welcome({ ownerId: 'them', spaceName: 'Basement' }), pending());
+  it('holds the marker for the next fresh join while the edit is not sealed yet', () => {
+    const r = decideSpaceSync(welcome({ ownerId: ME, spaceNameBox: 'box-server' }), pending({ boxes: undefined }));
     expect(r.send).toBeUndefined();
-    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: 'them', pending: undefined, name: 'Basement' });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: ['name'] });
+  });
+
+  it('drops it unsent when the server says somebody else owns the Space now', () => {
+    const r = decideSpaceSync(welcome({ ownerId: 'them', spaceNameBox: 'box-server' }), pending());
+    expect(r.send).toBeUndefined();
+    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: 'them', pending: undefined, boxes: { name: 'box-server' }, sealed: ['name'] });
   });
 
   it('leaves it alone on an ordinary room switch', () => {
@@ -251,88 +299,59 @@ describe('welcome: owner edits made while away', () => {
     expect(decideSpaceSync(welcome({}), pending())).toStrictEqual({ record: { spaceId: SPACE, patch: { rooms: [] } } });
   });
 
-  it('still takes the server name for a Space with nothing pending', () => {
-    const r = decideSpaceSync(welcome({ ownerId: ME, spaceName: 'Den' }), ctx());
-    expect(r.record?.patch.name).toBe('Den');
-    expect(r.record?.patch).not.toHaveProperty('pending');
-    expect(r.send).toBeUndefined();
-  });
-
-  it("pushes a banner and accent set while away instead of taking the server's", () => {
-    const away = pending({ bannerDataUrl: BANNER, uiAccentColor: '#00ff00', pending: ['bannerDataUrl', 'uiAccentColor'] });
-    const r = decideSpaceSync(welcome({ ownerId: ME, spaceName: 'Attic', bannerDataUrl: OLD, uiAccentColor: null }), away);
+  it("pushes a banner and accent set while away instead of taking the server's, a clear included", () => {
+    const away = pending({ boxes: { name: BOX, bannerDataUrl: 'box-banner', uiAccentColor: null }, pending: ['bannerDataUrl', 'uiAccentColor'] });
+    const r = decideSpaceSync(welcome({ ownerId: ME, spaceNameBox: BOX, bannerBox: 'box-old', uiAccentBox: 'box-old-accent' }), away);
     expect(r.send).toEqual([
-      { type: 'set-banner', bannerDataUrl: BANNER },
-      { type: 'set-space-ui-accent', uiAccentColor: '#00ff00' },
+      { type: 'set-banner', box: 'box-banner' },
+      { type: 'set-space-ui-accent', box: null },
     ]);
-    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: undefined, name: 'Attic' });
-  });
-
-  it('pushes a banner removed while away', () => {
-    const r = decideSpaceSync(welcome({ ownerId: ME, bannerDataUrl: OLD }), pending({ bannerDataUrl: null, pending: ['bannerDataUrl'] }));
-    expect(r.send).toEqual([{ type: 'set-banner', bannerDataUrl: null }]);
-  });
-
-  it('pushes nothing the server already holds, as it does after our join seeded it', () => {
-    const r = decideSpaceSync(welcome({ ownerId: ME, bannerDataUrl: BANNER }), pending({ bannerDataUrl: BANNER, pending: ['bannerDataUrl'] }));
-    expect(r.send).toBeUndefined();
     expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: undefined });
   });
 
-  it('drops a held banner when the server names somebody else, taking theirs', () => {
-    const r = decideSpaceSync(welcome({ ownerId: 'them', bannerDataUrl: OLD }), pending({ bannerDataUrl: BANNER, pending: ['bannerDataUrl'] }));
+  it('pushes nothing the server already holds, as it does after our join seeded it', () => {
+    const r = decideSpaceSync(welcome({ ownerId: ME, bannerBox: 'box-banner' }), pending({ boxes: { bannerDataUrl: 'box-banner' }, pending: ['bannerDataUrl'] }));
     expect(r.send).toBeUndefined();
-    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: 'them', pending: undefined, bannerDataUrl: OLD });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: undefined });
   });
 });
 
 describe('decideSpaceEdit', () => {
-  const lounge = space({ ownerId: ME });
+  const lounge = space({ ownerId: ME, boxes: { name: BOX } });
   const BANNER = 'data:image/webp;base64,AAAA';
 
-  it('sends a rename made while live, and leaves nothing pending', () => {
-    expect(decideSpaceEdit(lounge, { name: 'Den' }, true)).toEqual({
-      patch: { name: 'Den' },
-      send: [{ type: 'rename-space', spaceId: SPACE, newSpaceName: 'Den' }],
-    });
+  it('names a rename made while live to send once sealed, dropping the stale box, and leaves nothing pending', () => {
+    expect(decideSpaceEdit(lounge, { name: 'Den' }, true)).toEqual({ patch: { name: 'Den', boxes: undefined, sealed: undefined }, send: ['name'] });
   });
 
   it('holds a rename made away from the Space for the next join, sending nothing', () => {
     expect(decideSpaceEdit(lounge, { name: 'Den' }, false)).toEqual({
-      patch: { name: 'Den', pending: ['name'] },
+      patch: { name: 'Den', boxes: undefined, sealed: undefined, pending: ['name'] },
       send: [],
     });
   });
 
   it('trims the name and compares it case-sensitively, so a capitalisation-only change is a rename', () => {
-    expect(decideSpaceEdit(lounge, { name: '  lounge ' }, true).send).toEqual([
-      { type: 'rename-space', spaceId: SPACE, newSpaceName: 'lounge' },
-    ]);
+    expect(decideSpaceEdit(lounge, { name: '  lounge ' }, true).send).toEqual(['name']);
   });
 
-  it('neither sends nor holds a name that did not change', () => {
+  it('neither sends nor holds a name that did not change, and keeps its box', () => {
     expect(decideSpaceEdit(lounge, { name: ' Lounge ' }, false)).toEqual({ patch: { name: 'Lounge' }, send: [] });
     expect(decideSpaceEdit(lounge, { name: 'Lounge' }, true)).toEqual({ patch: { name: 'Lounge' }, send: [] });
   });
 
-  it('saves this machine\'s connection settings and never sends them', () => {
+  it("saves this machine's connection settings and never sends them", () => {
     expect(decideSpaceEdit(lounge, { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' }, true)).toEqual({
       patch: { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' },
       send: [],
     });
   });
 
-  it('sends a banner and accent set while live, a clear included', () => {
-    expect(decideSpaceEdit(space({ bannerDataUrl: BANNER }), { bannerDataUrl: null, uiAccentColor: '#00ff00' }, true).send).toEqual([
-      { type: 'set-banner', bannerDataUrl: null },
-      { type: 'set-space-ui-accent', uiAccentColor: '#00ff00' },
-    ]);
-  });
-
-  it('holds a banner and accent set away from the Space for the next join', () => {
-    expect(decideSpaceEdit(lounge, { bannerDataUrl: BANNER, uiAccentColor: '#00ff00' }, false)).toEqual({
-      patch: { bannerDataUrl: BANNER, uiAccentColor: '#00ff00', pending: ['bannerDataUrl', 'uiAccentColor'] },
-      send: [],
+  it('sends a banner and accent set while live, a clear included, an unopened box of either outranked', () => {
+    const marked = space({ bannerDataUrl: BANNER, boxes: { bannerDataUrl: BOX, name: BOX }, sealed: ['bannerDataUrl'] });
+    expect(decideSpaceEdit(marked, { bannerDataUrl: null, uiAccentColor: '#00ff00' }, true)).toEqual({
+      patch: { bannerDataUrl: null, uiAccentColor: '#00ff00', boxes: { name: BOX }, sealed: undefined },
+      send: ['bannerDataUrl', 'uiAccentColor'],
     });
   });
 

@@ -61,7 +61,6 @@ const CANDIDATE: RTCIceCandidateInit = {
   sdpMLineIndex: 0,
   usernameFragment: 'Wk2x',
 };
-const BANNER = 'data:image/webp;base64,aGVsbG8=';
 const CLIPS: SoundboardClipMeta[] = [
   { hash: 'a'.repeat(64), name: 'Air Horn', durationMs: 2000, sizeBytes: 40000, group: 'Party', icon: 'bell', color: '#ff6700' },
   { hash: 'b'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12000, group: 'Party' },
@@ -109,8 +108,8 @@ const QUIET_PEER: Peer = {
 const ONLINE: SpacePresence = { peer: PEER, roomId: 'general' };
 const OFFLINE: SpacePresence = { peer: QUIET_PEER, roomId: null, leftAt: 1790515973076 };
 const ROOMS: Room[] = [
-  { id: 'general', label: 'General', icon: 'chat-bubble', createdBy: 'user-ada', userLimit: 4, featuresOff: ['soundboard', 'chat'] },
-  { id: 'lounge', label: 'Lounge', icon: 'sofa' },
+  { id: 'general', box: BOX, createdBy: 'user-ada', userLimit: 4, featuresOff: ['soundboard', 'chat'] },
+  { id: 'lounge', box: BOX },
 ];
 const URLS = ['wss://backup-one.example.com', 'ws://lan.example.com:8080'];
 const BANS = [{ userId: 'user-eve', nameBox: BOX }];
@@ -136,14 +135,14 @@ const SERVER_SAMPLES: Corpus = {
       spotlightHolderId: ADA,
       spotlightKind: 'screen',
       ownerId: 'user-ada',
-      bannerDataUrl: BANNER,
-      uiAccentColor: '#00ffff',
+      bannerBox: BOX,
+      uiAccentBox: BOX,
       moderatorId: ADA,
       mutedSoundboards: ['user-bob'],
       lockedRooms: ['lounge'],
       bannedUsers: BANS,
       fallbackSignalingUrls: URLS,
-      spaceName: 'Friday Night',
+      spaceNameBox: BOX,
       spaceSwitches: { locked: true, sharedFoldersOff: true, spaceChatOff: false },
       recentSpaceChat: [
         { userId: 'user-ada', mid: 'ua:1', nameBox: BOX, box: BOX, ago: 120_000 },
@@ -164,8 +163,8 @@ const SERVER_SAMPLES: Corpus = {
       spotlightHolderId: null,
       spotlightKind: null,
       ownerId: null,
-      bannerDataUrl: null,
-      uiAccentColor: null,
+      bannerBox: null,
+      uiAccentBox: null,
       moderatorId: 'session-me',
       mutedSoundboards: [],
       lockedRooms: [],
@@ -271,15 +270,15 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'spotlight-busy': [{ type: 'spotlight-busy', holderId: ADA }],
   'rooms-updated': [{ type: 'rooms-updated', spaceId: 'friday', rooms: ROOMS }],
-  'space-renamed': [{ type: 'space-renamed', spaceId: 'friday', newSpaceName: 'Friday Night' }],
+  'space-renamed': [{ type: 'space-renamed', spaceId: 'friday', box: BOX }],
   'owner-state': [{ type: 'owner-state', spaceId: 'friday', ownerId: 'user-ada' }, { type: 'owner-state', spaceId: 'friday', ownerId: null }],
   'banner-state': [
-    { type: 'banner-state', spaceId: 'friday', bannerDataUrl: BANNER, updatedBy: 'user-ada' },
-    { type: 'banner-state', spaceId: 'friday', bannerDataUrl: null, updatedBy: 'user-ada' },
+    { type: 'banner-state', spaceId: 'friday', box: BOX, updatedBy: 'user-ada' },
+    { type: 'banner-state', spaceId: 'friday', box: null, updatedBy: 'user-ada' },
   ],
   'space-ui-accent-state': [
-    { type: 'space-ui-accent-state', spaceId: 'friday', uiAccentColor: '#00ffff', updatedBy: 'user-ada' },
-    { type: 'space-ui-accent-state', spaceId: 'friday', uiAccentColor: null, updatedBy: 'user-ada' },
+    { type: 'space-ui-accent-state', spaceId: 'friday', box: BOX, updatedBy: 'user-ada' },
+    { type: 'space-ui-accent-state', spaceId: 'friday', box: null, updatedBy: 'user-ada' },
   ],
   'moderator-state': [{ type: 'moderator-state', holderId: ADA }, { type: 'moderator-state', holderId: null }],
   'room-lock-state': [{ type: 'room-lock-state', spaceId: 'friday', room: 'lounge', locked: true }],
@@ -354,8 +353,8 @@ const CLIENT_SAMPLES: ClientCorpus = {
       secret: '',
       identityToken: '11111111-2222-3333-4444-555555555555',
       ownerId: 'user-ada',
-      bannerDataUrl: BANNER,
-      uiAccentColor: '#00ffff',
+      bannerBox: BOX,
+      uiAccentBox: BOX,
       soundboardBox: BOX,
       sharedFolder: true,
       whispersOff: true,
@@ -467,10 +466,10 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'claim-spotlight': [{ type: 'claim-spotlight', kind: 'camera', force: true }, { type: 'claim-spotlight', kind: 'screen' }],
   'release-spotlight': [{ type: 'release-spotlight' }],
   'update-rooms': [{ type: 'update-rooms', spaceId: 'friday', rooms: ROOMS }],
-  'rename-space': [{ type: 'rename-space', spaceId: 'friday', newSpaceName: 'Friday Night' }],
+  'rename-space': [{ type: 'rename-space', spaceId: 'friday', box: BOX }],
   'claim-ownership': [{ type: 'claim-ownership' }],
-  'set-banner': [{ type: 'set-banner', bannerDataUrl: BANNER }, { type: 'set-banner', bannerDataUrl: null }],
-  'set-space-ui-accent': [{ type: 'set-space-ui-accent', uiAccentColor: '#00ffff' }, { type: 'set-space-ui-accent', uiAccentColor: null }],
+  'set-banner': [{ type: 'set-banner', box: BOX }, { type: 'set-banner', box: null }],
+  'set-space-ui-accent': [{ type: 'set-space-ui-accent', box: BOX }, { type: 'set-space-ui-accent', box: null }],
   'kick-user': [{ type: 'kick-user', userId: 'user-bob', scope: 'room' }, { type: 'kick-user', userId: 'user-bob', scope: 'space' }],
   'ban-user': [{ type: 'ban-user', userId: 'user-eve' }],
   'unban-user': [{ type: 'unban-user', userId: 'user-eve' }],
@@ -487,7 +486,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'move-space', mid: RMID, box: BOX, keys: {} },
   ],
   'seed-moderation': [
-    { type: 'seed-moderation', bannedUsers: BANS, switches: { locked: true, sharedFoldersOff: true, spaceChatOff: true }, fallbackUrls: URLS, spaceName: 'Friday Night' },
+    { type: 'seed-moderation', bannedUsers: BANS, switches: { locked: true, sharedFoldersOff: true, spaceChatOff: true }, fallbackUrls: URLS, spaceNameBox: BOX },
     { type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: [] },
   ],
   'check-space': [{ type: 'check-space', spaceId: 'friday', secret: '' }],
@@ -593,8 +592,8 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'mic-state', muted: true })).toBeNull();
     expect(parse({ type: 'space-fallbacks-state', urls: [] })).toBeNull();
     expect(parse({ type: 'room-lock-state', spaceId: 'friday', locked: true })).toBeNull();
-    expect(parse({ type: 'space-renamed', spaceId: 'friday', newSpaceName: '  ' })).toBeNull();
-    expect(parse({ type: 'space-renamed', spaceId: 'friday', newSpaceName: 42 })).toBeNull();
+    expect(parse({ type: 'space-renamed', spaceId: 'friday', box: '  ' })).toBeNull();
+    expect(parse({ type: 'space-renamed', spaceId: 'friday', newSpaceName: 'Friday' })).toBeNull();
   });
 
   it("clamps a welcome's Space fields and leaves an absent one absent", () => {
@@ -602,15 +601,15 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       type: 'welcome',
       selfId: 'session-me',
       peers: 'everyone',
-      rooms: [{ id: 'a', label: {}, icon: 7 }, 'junk'],
+      rooms: [{ id: 'a', box: BOX, label: 'plain' }, { id: 'b', label: 'no box' }, 'junk'],
       ownerId: 42,
-      bannerDataUrl: 'https://tracker.example/b.png',
-      uiAccentColor: 'red',
+      bannerBox: 'https://tracker.example/b.png',
+      uiAccentBox: 'red',
       mutedSoundboards: 'all',
       lockedRooms: [1, 'lounge'],
       bannedUsers: [{ userId: 'user-eve', nameBox: BOX }, { userId: 'user-mal', nameBox: 'x'.repeat(SEALED_TEXT_MAX_LEN + 4) }, { userId: 7 }],
       fallbackSignalingUrls: [1, 'wss://ok.example', 'javascript:alert(1)'],
-      spaceName: '',
+      spaceNameBox: '',
       spaceSwitches: { locked: 'yes', sharedFoldersOff: 1, spaceChatOff: true, everythingOff: true },
       recentSpaceChat: [
         { userId: 'user-ada', mid: 'm1', nameBox: 'Ada', name: 'Ada', box: BOX, text: 'plain', ago: -5, reaction: true, scope: 'space', from: ADA },
@@ -624,10 +623,10 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       type: 'welcome',
       selfId: 'session-me',
       peers: [],
-      rooms: [{ id: 'a', label: 'a', icon: '' }],
+      rooms: [{ id: 'a', box: BOX }],
       ownerId: null,
-      bannerDataUrl: null,
-      uiAccentColor: null,
+      bannerBox: null,
+      uiAccentBox: null,
       mutedSoundboards: [],
       lockedRooms: ['lounge'],
       bannedUsers: [{ userId: 'user-eve', nameBox: BOX }, { userId: 'user-mal', nameBox: '' }],
@@ -658,23 +657,24 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       spaceId: 'friday',
       urls: ['wss://ok.example'],
     });
-    expect(parse({ type: 'rooms-updated', spaceId: 'friday', rooms: [{ id: 'a', label: ['x'] }, null] })).toStrictEqual({
+    expect(parse({ type: 'rooms-updated', spaceId: 'friday', rooms: [{ id: 'a', box: BOX, label: ['x'] }, null] })).toStrictEqual({
       type: 'rooms-updated',
       spaceId: 'friday',
-      rooms: [{ id: 'a', label: 'a', icon: '' }],
+      rooms: [{ id: 'a', box: BOX }],
     });
-    expect(parse({ type: 'space-renamed', spaceId: 'friday', newSpaceName: '  Friday  ' })).toStrictEqual({ type: 'space-renamed', spaceId: 'friday', newSpaceName: 'Friday' });
+    expect(parse({ type: 'space-renamed', spaceId: 'friday', box: BOX, newSpaceName: 'Friday' })).toStrictEqual({ type: 'space-renamed', spaceId: 'friday', box: BOX });
+    expect(parse({ type: 'space-renamed', spaceId: 'friday', box: 'A'.repeat(SEALED_TEXT_MAX_LEN + 4) })).toBeNull();
     expect(parse({ type: 'owner-state', spaceId: 'friday', ownerId: { id: 'x' } })).toStrictEqual({ type: 'owner-state', spaceId: 'friday', ownerId: null });
-    expect(parse({ type: 'banner-state', spaceId: 'friday', bannerDataUrl: 'https://x.example/b.png', updatedBy: 7 })).toStrictEqual({
+    expect(parse({ type: 'banner-state', spaceId: 'friday', box: 'https://x.example/b.png', updatedBy: 7 })).toStrictEqual({
       type: 'banner-state',
       spaceId: 'friday',
-      bannerDataUrl: null,
+      box: null,
       updatedBy: '',
     });
-    expect(parse({ type: 'space-ui-accent-state', spaceId: 'friday', uiAccentColor: 'red', updatedBy: 'user-ada' })).toStrictEqual({
+    expect(parse({ type: 'space-ui-accent-state', spaceId: 'friday', box: 'A'.repeat(SEALED_TEXT_MAX_LEN + 4), updatedBy: 'user-ada' })).toStrictEqual({
       type: 'space-ui-accent-state',
       spaceId: 'friday',
-      uiAccentColor: null,
+      box: null,
       updatedBy: 'user-ada',
     });
     expect(parse({ type: 'ban-state', spaceId: 'friday', bannedUsers: 'everyone' })).toStrictEqual({ type: 'ban-state', spaceId: 'friday', bannedUsers: [] });
@@ -814,7 +814,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'set-room-lock', room: ['general'], locked: true })).toBeNull();
     expect(parseClient({ type: 'set-soundboard-mute', userId: 7, muted: true })).toBeNull();
     expect(parseClient({ type: 'transfer-ownership', toUserId: null })).toBeNull();
-    expect(parseClient({ type: 'rename-space', spaceId: 'friday', newSpaceName: '   ' })).toBeNull();
+    expect(parseClient({ type: 'rename-space', spaceId: 'friday', newSpaceName: 'Friday' })).toBeNull();
   });
 
   // The server keys a room as `${spaceId}:${room}`, so one more `:` would let two ids share a key prefix.
@@ -850,21 +850,21 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'set-room-lock', room: 'general', locked: 'yes' })).toStrictEqual({ type: 'set-room-lock', room: 'general', locked: false });
     expect(parseClient({ type: 'set-space-switch', name: 'sharedFoldersOff', on: 1 })).toStrictEqual({ type: 'set-space-switch', name: 'sharedFoldersOff', on: false });
     expect(parseClient({ type: 'set-space-switch', name: 'toString', on: true })).toBeNull();
-    expect(parseClient({ type: 'set-banner', bannerDataUrl: 'https://tracker.example/b.png' })).toStrictEqual({ type: 'set-banner', bannerDataUrl: null });
-    expect(parseClient({ type: 'set-space-ui-accent', uiAccentColor: 'red' })).toStrictEqual({ type: 'set-space-ui-accent', uiAccentColor: null });
+    expect(parseClient({ type: 'set-banner', box: 'data:image/png;base64,AAAA' })).toStrictEqual({ type: 'set-banner', box: null });
+    expect(parseClient({ type: 'set-space-ui-accent', box: 'red', uiAccentColor: '#ff0000' })).toStrictEqual({ type: 'set-space-ui-accent', box: null });
     expect(parseClient({ type: 'set-space-fallbacks', urls: [1, 'wss://ok.example', 'javascript:alert(1)'] })).toStrictEqual({
       type: 'set-space-fallbacks',
       urls: ['wss://ok.example'],
     });
-    expect(parseClient({ type: 'update-rooms', spaceId: 7, rooms: [{ id: 'a', label: ['x'] }, null] })).toStrictEqual({
+    expect(parseClient({ type: 'update-rooms', spaceId: 7, rooms: [{ id: 'a', box: BOX, label: ['x'] }, { id: 'b', label: 'plain' }, null] })).toStrictEqual({
       type: 'update-rooms',
       spaceId: '',
-      rooms: [{ id: 'a', label: 'a', icon: '' }],
+      rooms: [{ id: 'a', box: BOX }],
     });
     expect(parseClient({ type: 'join-room', room: { id: 'general' } })).toStrictEqual({ type: 'join-room', room: null });
     expect(parseClient({ type: 'check-space', spaceId: { id: 'friday' }, secret: 7 })).toStrictEqual({ type: 'check-space', spaceId: '' });
     expect(
-      parseClient({ type: 'seed-moderation', bannedUsers: 'everyone', switches: { locked: 'yes', spaceChatOff: false }, fallbackUrls: 42, spaceName: '   ' }),
+      parseClient({ type: 'seed-moderation', bannedUsers: 'everyone', switches: { locked: 'yes', spaceChatOff: false }, fallbackUrls: 42, spaceNameBox: '   ', spaceName: 'Plain' }),
     ).toStrictEqual({ type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: false }, fallbackUrls: [] });
   });
 
@@ -960,12 +960,12 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     for (const protocol of [undefined, -1, 1.5, '2', Number.NaN, null]) expect(parseClient({ ...join, protocol }), String(protocol)).toMatchObject({ protocol: 0 });
   });
 
-  it("carries a join's banner and UI accent only when non-null, a junk one as null", () => {
+  it("carries a join's banner and UI accent boxes only when non-null, a junk one as null", () => {
     const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', identityToken: '11111111-2222-3333-4444-555555555555' };
-    const none = parseClient({ ...join, bannerDataUrl: null, uiAccentColor: null });
-    expect(none).not.toHaveProperty('bannerDataUrl');
-    expect(none).not.toHaveProperty('uiAccentColor');
-    expect(parseClient({ ...join, bannerDataUrl: 'https://tracker.example/b.png', uiAccentColor: 'red' })).toMatchObject({ bannerDataUrl: null, uiAccentColor: null });
+    const none = parseClient({ ...join, bannerBox: null, uiAccentBox: null });
+    expect(none).not.toHaveProperty('bannerBox');
+    expect(none).not.toHaveProperty('uiAccentBox');
+    expect(parseClient({ ...join, bannerBox: 'https://tracker.example/b.png', uiAccentBox: 'red' })).toMatchObject({ bannerBox: null, uiAccentBox: null });
     expect(parseClient({ ...join, sharedFolder: 'yes' })).toMatchObject({ sharedFolder: false });
   });
 

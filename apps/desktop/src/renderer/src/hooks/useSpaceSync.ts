@@ -62,7 +62,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
           bannedUsers: known?.bannedUsers ?? [],
           switches: Object.fromEntries(SPACE_SWITCH_NAMES.map((name) => [name, known?.[name] ?? false])),
           fallbackUrls: known?.fallbackSignalingUrls ?? [],
-          spaceName: known?.name,
+          ...(known?.boxes?.name ? { spaceNameBox: known.boxes.name } : {}),
         });
         seededRef.current = true;
       }

@@ -2,11 +2,11 @@ import {
   DEFAULT_ROOMS,
   defaultSettings,
   type PersistedSettings,
-  type Room,
+  type SpaceRoom,
   type SpaceInfo,
 } from '@chickadee/shared';
 
-export type { Room, SpaceInfo };
+export type { SpaceRoom, SpaceInfo };
 export { DEFAULT_ROOMS };
 
 /**
