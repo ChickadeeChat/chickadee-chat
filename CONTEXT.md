@@ -22,10 +22,9 @@ amends it here on purpose.
   relay: a pair on two strict networks cannot connect.
 - **The server can't read your text, names or file names.** Chat lines,
   whispers, reactions, chat image details, file offers and each member's name,
-  avatar, accent, voice and status are sealed with the Space key, which rides
+  avatar, accent, voice, status and soundboard clips are sealed with the Space key, which rides
   the invite code and never reaches a server. It still sees everything else it
-  relays: the Space and room names, the banner, rolls, soundboard clip names,
-  and who whispers whom.
+  relays: the Space and room names, the banner, rolls, and who whispers whom.
 - **Only people with the invite code connect to you.** A direct link opens only
   between holders of the same Space key, or between two members of a Space
   without one. Each of them sees your public IP address, and your local network

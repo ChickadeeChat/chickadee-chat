@@ -153,7 +153,7 @@ const JOIN: JoinParams = {
   spaceFields: () => SPACE_FIELDS,
 };
 
-const CLIP = { hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' };
+const CLIP_BOX = 'QUJF'.repeat(12);
 const AVATAR = 'data:image/webp;base64,AAAA';
 const AVATAR_BOX = 'QUJD'.repeat(12);
 const STATUS_BOX = 'QUJD'.repeat(12);
@@ -291,10 +291,10 @@ describe('useSignaling join payload', () => {
 
   it('carries the soundboard manifest and the shared-folder flag as they are when the socket opens', () => {
     const signaling = connected();
-    act(() => signaling.current.setMirror('soundboard-manifest-state', { clips: [CLIP] }));
+    act(() => signaling.current.setMirror('soundboard-manifest-state', { box: CLIP_BOX }));
     act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
 
-    expect(reconnect().sent[0]).toMatchObject({ type: 'join', soundboardClips: [CLIP], sharedFolder: true });
+    expect(reconnect().sent[0]).toMatchObject({ type: 'join', soundboardBox: CLIP_BOX, sharedFolder: true });
   });
 
   // The join used to carry what the last join() call was given, so a profile

@@ -6,13 +6,20 @@ import {
   MAX_CHAT_REV,
   MAX_FILE_NAME_LEN,
   MAX_CUSTOM_STATUS_UNITS,
+  MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_AVATAR_DATA_URL_LEN,
   MAX_FILE_SIZE_BYTES,
+  MAX_SOUNDBOARD_CLIP_NAME_LEN,
+  MAX_SOUNDBOARD_CLIP_SIZE_BYTES,
+  MAX_SOUNDBOARD_DURATION_MS,
+  MAX_SOUNDBOARD_GROUP_NAME_LEN,
   SEALED_AVATAR_MAX_LEN,
   SEALED_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
+  SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
+  SOUNDBOARD_ICON_NAMES,
   isSpaceKey,
   sanitizeSealedBox,
   sanitizeWhisperKey,
@@ -189,6 +196,30 @@ describe('member boxes', () => {
     expect(box.length).toBeLessThanOrEqual(SEALED_STATUS_MAX_LEN);
     expect(box.length).toBeGreaterThan(SEALED_STATUS_MAX_LEN - 100);
     expect(sanitizeSealedBox(box, SEALED_STATUS_MAX_LEN)).toBe(box);
+  });
+
+  it('opens a clip manifest to its clips, and seals nothing for none', async () => {
+    const key = newSpaceKey();
+    const clips = [{ hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party', icon: 'bell' as const, color: '#3366ff' }];
+    expect(await open('soundboard', await seal('soundboard', clips, key), key)).toEqual({ soundboardClips: clips });
+    expect(PEER_BOXES.soundboard.encode([])).toBeNull();
+  });
+
+  it('fits a worst-case clip manifest in SEALED_SOUNDBOARD_MAX_LEN', async () => {
+    const lone = String.fromCharCode(0xd800);
+    const icon = SOUNDBOARD_ICON_NAMES.reduce((a, b) => (b.length > a.length ? b : a));
+    const clips = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => ({
+      hash: i.toString(16).padStart(64, '0'),
+      name: lone.repeat(MAX_SOUNDBOARD_CLIP_NAME_LEN),
+      durationMs: MAX_SOUNDBOARD_DURATION_MS - Number.EPSILON * 4096,
+      sizeBytes: MAX_SOUNDBOARD_CLIP_SIZE_BYTES,
+      group: lone.repeat(MAX_SOUNDBOARD_GROUP_NAME_LEN),
+      icon,
+      color: '#ffffff',
+    }));
+    const box = await seal('soundboard', clips, newSpaceKey());
+    expect(box.length).toBeLessThanOrEqual(SEALED_SOUNDBOARD_MAX_LEN);
+    expect(box.length).toBeGreaterThan(SEALED_SOUNDBOARD_MAX_LEN - 2000);
   });
 
   it('round-trips a banner-sized buffer through base64', () => {

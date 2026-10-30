@@ -29,7 +29,7 @@ const SMOKE_ROOMS = [
 /** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
 const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
 
-function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms = SMOKE_ROOMS, bannerDataUrl, soundboardClips, identityToken = `smoke-token:${userId}` } = {}) {
+function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms = SMOKE_ROOMS, bannerDataUrl, soundboardBox, identityToken = `smoke-token:${userId}` } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
@@ -37,7 +37,7 @@ function client(displayName, { room = ROOM, userId = `uid-${displayName}`, space
       const join = { type: 'join', spaceId, room, nameBox: nameBoxOf(displayName), userId, protocol: 2 };
       join.rooms = rooms;
       if (bannerDataUrl !== undefined) join.bannerDataUrl = bannerDataUrl;
-      if (soundboardClips) join.soundboardClips = soundboardClips;
+      if (soundboardBox) join.soundboardBox = soundboardBox;
       if (identityToken !== null) join.identityToken = identityToken;
       ws.send(JSON.stringify(join));
     });
@@ -421,10 +421,9 @@ c.ws.send(JSON.stringify({ type: 'name-state', box: nameBoxOf('Charlie') }));
 await wait(200);
 
 // Soundboard manifest mirror: C advertises a custom-clip library, A/D told
-// (room broadcast, like avatar/accent), C not echoed. One malformed entry
-// (bad hash) and one missing/empty `group` are dropped while the
-// well-formed one survives.
-const CLIP_HASH = '1'.repeat(64);
+// (room broadcast, like avatar/accent), C not echoed. It is one sealed box the
+// server relays unread, so its entries are sanitized where it opens, not here.
+const MANIFEST_BOX = Buffer.alloc(600, 6).toString('base64');
 // Counted rather than asserted absent: unlike the status section, by this point
 // A has legitimately seen full updates from the avatar/accent mirrors and from
 // joins, so only the delta since this send says anything.
@@ -432,18 +431,15 @@ const preManifestFullUpdates = a.events.filter((ev) => ev.type === 'space-peer-u
 c.ws.send(
   JSON.stringify({
     type: 'soundboard-manifest-state',
-    clips: [
-      { hash: CLIP_HASH, name: 'Air Horn', durationMs: 2000, sizeBytes: 40_000, group: 'Party' },
-      { hash: 'not-a-real-hash', name: 'Bad', durationMs: 100, sizeBytes: 100, group: 'Party' },
-      { hash: '9'.repeat(64), name: 'No Group', durationMs: 100, sizeBytes: 100, group: '' },
-    ],
+    box: MANIFEST_BOX,
+    clips: [{ hash: '1'.repeat(64), name: 'Air Horn', durationMs: 2000, sizeBytes: 40_000, group: 'Party' }],
   }),
 );
 await wait(200);
 const cManifest = (ev) => ev.type === 'soundboard-manifest-state' && ev.from === wc.selfId;
 check(
-  'A receives C soundboard-manifest-state with the malformed/ungrouped entries dropped',
-  a.events.some((ev) => cManifest(ev) && ev.clips.length === 1 && ev.clips[0].hash === CLIP_HASH && ev.clips[0].group === 'Party'),
+  'A receives C soundboard-manifest-state as its box alone, no plain clips',
+  a.events.some((ev) => cManifest(ev) && ev.box === MANIFEST_BOX && ev.clips === undefined),
 );
 check('D receives C soundboard-manifest-state', d.events.some(cManifest));
 check('C does not receive its own soundboard-manifest-state', !c.events.some((ev) => ev.type === 'soundboard-manifest-state'));
@@ -455,8 +451,8 @@ check('C does not receive its own soundboard-manifest-state', !c.events.some((ev
 // delta rather than as a whole SpacePresence with the sender's avatar in it.
 const cSbDelta = (ev) => ev.type === 'space-peer-soundboard' && ev.userId === 'uid-Charlie';
 check(
-  'A receives C space-peer-soundboard delta carrying the sanitized clips',
-  a.events.some((ev) => cSbDelta(ev) && ev.clips.length === 1 && ev.clips[0].hash === CLIP_HASH),
+  'A receives C space-peer-soundboard delta carrying the box',
+  a.events.some((ev) => cSbDelta(ev) && ev.box === MANIFEST_BOX),
 );
 check('D receives C space-peer-soundboard delta', d.events.some(cSbDelta));
 check(
@@ -465,95 +461,10 @@ check(
 );
 check('C does not receive its own space-peer-soundboard delta', !c.events.some(cSbDelta));
 
-// Clip ICONS ride the same manifest. An allowlisted name survives the relay
-// intact; an unrecognized one is STRIPPED while the clip itself survives:
-// dropping a peer's sound over a cosmetic field would be absurd, and this is
-// exactly what a newer peer picking an icon we don't know looks like.
-const ICON_OK_HASH = '2'.repeat(64);
-const ICON_BAD_HASH = '3'.repeat(64);
-c.ws.send(
-  JSON.stringify({
-    type: 'soundboard-manifest-state',
-    clips: [
-      { hash: ICON_OK_HASH, name: 'Bell', durationMs: 500, sizeBytes: 20_000, group: 'Party', icon: 'bell' },
-      { hash: ICON_BAD_HASH, name: 'Mystery', durationMs: 500, sizeBytes: 20_000, group: 'Party', icon: 'drop-table' },
-    ],
-  }),
-);
+// The cap on a manifest is the box's length: one past it relays as none.
+c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', box: 'A'.repeat(30_000) }));
 await wait(200);
-const iconManifest = a.events.filter((ev) => cManifest(ev) && ev.clips.some((cl) => cl.hash === ICON_OK_HASH)).pop();
-check(
-  'an allowlisted clip icon is relayed intact',
-  iconManifest?.clips.find((cl) => cl.hash === ICON_OK_HASH)?.icon === 'bell',
-);
-const mystery = iconManifest?.clips.find((cl) => cl.hash === ICON_BAD_HASH);
-check(
-  'an unrecognized clip icon is stripped but the clip survives',
-  mystery !== undefined && mystery.name === 'Mystery' && mystery.icon === undefined,
-);
-
-// Clip COLOURS ride the manifest exactly like icons, with one extra property
-// icons don't have: a canonical form, so the relay lowercases. A malformed
-// value is stripped while the clip survives.
-const COLOR_OK_HASH = '4'.repeat(64);
-const COLOR_BAD_HASH = '5'.repeat(64);
-c.ws.send(
-  JSON.stringify({
-    type: 'soundboard-manifest-state',
-    clips: [
-      { hash: COLOR_OK_HASH, name: 'Violet', durationMs: 500, sizeBytes: 20_000, group: 'Party', color: '#FF6700' },
-      { hash: COLOR_BAD_HASH, name: 'Mystery', durationMs: 500, sizeBytes: 20_000, group: 'Party', color: 'red; drop table' },
-    ],
-  }),
-);
-await wait(200);
-const colorManifest = a.events.filter((ev) => cManifest(ev) && ev.clips.some((cl) => cl.hash === COLOR_OK_HASH)).pop();
-check(
-  'a valid clip colour is relayed, normalized to lowercase',
-  colorManifest?.clips.find((cl) => cl.hash === COLOR_OK_HASH)?.color === '#ff6700',
-);
-const badColor = colorManifest?.clips.find((cl) => cl.hash === COLOR_BAD_HASH);
-check(
-  'a malformed clip colour is stripped but the clip survives',
-  badColor !== undefined && badColor.name === 'Mystery' && badColor.color === undefined,
-);
-
-// The active-clip cap is enforced live by the server, not just the unit-level
-// sanitizer: a compliant client never exceeds it, so this defends a
-// stale/malicious sender.
-//
-// Mirrors MAX_ACTIVE_SOUNDBOARD_CLIPS from @chickadee/shared. It can't be
-// imported: shared ships a TypeScript entry and this script runs on bare node.
-// Kept as ONE local so bumping the cap is a one-line change here rather than
-// four scattered literals (it was, and they drifted).
-const MAX_ACTIVE = 25;
-const manyClips = Array.from({ length: MAX_ACTIVE + 1 }, (_, i) => ({
-  hash: i.toString().padStart(64, '0'),
-  name: `clip-${i}`,
-  durationMs: 100,
-  sizeBytes: 100,
-  group: 'A',
-}));
-c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: manyClips }));
-await wait(200);
-check(
-  `server truncates an over-cap manifest to MAX_ACTIVE_SOUNDBOARD_CLIPS (${MAX_ACTIVE})`,
-  a.events.some((ev) => cManifest(ev) && ev.clips.length === MAX_ACTIVE),
-);
-
-// Groups are local organization now: peers render one flat list per owner,
-// so the server must NOT truncate by group. (It used to keep only 2.)
-const threeGroupClips = [
-  { hash: 'a'.repeat(64), name: 'A1', durationMs: 100, sizeBytes: 100, group: 'A' },
-  { hash: 'b'.repeat(64), name: 'B1', durationMs: 100, sizeBytes: 100, group: 'B' },
-  { hash: 'c'.repeat(64), name: 'C1', durationMs: 100, sizeBytes: 100, group: 'C' },
-];
-c.ws.send(JSON.stringify({ type: 'soundboard-manifest-state', clips: threeGroupClips }));
-await wait(200);
-check(
-  'server relays a manifest spanning 3 groups intact, no group axis',
-  a.events.some((ev) => cManifest(ev) && ev.clips.length === 3 && new Set(ev.clips.map((cl) => cl.group)).size === 3),
-);
+check('an over-long manifest box relays as ""', a.events.some((ev) => cManifest(ev) && ev.box === ''));
 
 // Soundboard trigger relay: C triggers a preset, A/D told (room-only, like
 // chat), C not echoed. An invalid source is silently dropped (no broadcast).
@@ -583,25 +494,25 @@ check('A receives C soundboard-stop', a.events.some(cStop));
 check('D receives C soundboard-stop', d.events.some(cStop));
 check('C does not receive its own soundboard-stop', !c.events.some((ev) => ev.type === 'soundboard-stop'));
 
-// The join message itself seeds soundboardClips (like the avatar box): a peer
+// The join message itself seeds the manifest box (like the avatar box): a peer
 // who already had a library before connecting shows it correctly to the next joiner.
 const foxtrot = client('Foxtrot', {
   userId: 'uid-foxtrot',
-  soundboardClips: [{ hash: '2'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12_000, group: 'Party' }],
+  soundboardBox: MANIFEST_BOX,
 });
 await foxtrot.ready;
 const golf = client('Golf', { userId: 'uid-golf' });
 const wg = await golf.ready;
 const foxtrotInWelcome = wg.peers.find((p) => p.nameBox === nameBoxOf('Foxtrot'));
 check(
-  'welcome seeds a join-time soundboardClips library for an existing peer',
-  !!foxtrotInWelcome && foxtrotInWelcome.soundboardClips?.length === 1 && foxtrotInWelcome.soundboardClips[0].hash === '2'.repeat(64),
+  'welcome seeds a join-time manifest box for an existing peer',
+  foxtrotInWelcome?.soundboardBox === MANIFEST_BOX,
 );
 check(
   // Alpha never sent soundboard-manifest-state (unlike Charlie, used by the
-  // manifest-mirror test above) and joined without soundboardClips.
-  'a peer with no soundboardClips shows an empty library in welcome',
-  wg.peers.find((p) => p.nameBox === nameBoxOf('Alpha'))?.soundboardClips?.length === 0,
+  // manifest-mirror test above) and joined without a manifest.
+  'a peer with no manifest shows no box in welcome',
+  wg.peers.find((p) => p.nameBox === nameBoxOf('Alpha'))?.soundboardBox === '',
 );
 foxtrot.ws.close();
 golf.ws.close();

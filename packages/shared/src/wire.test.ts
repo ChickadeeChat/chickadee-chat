@@ -8,6 +8,7 @@ import {
   SEALED_AVATAR_MAX_LEN,
   SEALED_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
+  SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
   type ChatImageMeta,
@@ -80,7 +81,7 @@ const PEER: Peer = {
   accentBox: BOX,
   wantsVideo: false,
   videoSubscriptions: ['user-bob'],
-  soundboardClips: CLIPS,
+  soundboardBox: BOX,
   sharedFolder: true,
   whispersOff: true,
   whisperKey: WKEY,
@@ -100,7 +101,7 @@ const QUIET_PEER: Peer = {
   accentBox: '',
   wantsVideo: true,
   videoSubscriptions: [],
-  soundboardClips: [],
+  soundboardBox: '',
   sharedFolder: false,
   whispersOff: false,
   whisperKey: '',
@@ -123,7 +124,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'space-peer-status', userId: 'user-ada', box: BOX },
     { type: 'space-peer-status', userId: 'user-ada', box: '' },
   ],
-  'space-peer-soundboard': [{ type: 'space-peer-soundboard', userId: 'user-ada', clips: CLIPS }],
+  'space-peer-soundboard': [{ type: 'space-peer-soundboard', userId: 'user-ada', box: BOX }],
   'space-peer-shared-folder': [{ type: 'space-peer-shared-folder', userId: 'user-ada', shared: true }],
   'space-peer-whispers': [{ type: 'space-peer-whispers', userId: 'user-ada', off: true, key: WKEY }, { type: 'space-peer-whispers', userId: 'user-ada', off: false, key: '' }],
   welcome: [
@@ -216,7 +217,7 @@ const SERVER_SAMPLES: Corpus = {
   'voice-state': [{ type: 'voice-state', from: ADA, box: BOX }],
   'accent-state': [{ type: 'accent-state', from: ADA, box: BOX }, { type: 'accent-state', from: ADA, box: '' }],
   'name-state': [{ type: 'name-state', from: ADA, box: BOX }],
-  'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', from: ADA, clips: CLIPS }],
+  'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', from: ADA, box: BOX }],
   'soundboard-trigger': [
     { type: 'soundboard-trigger', from: ADA, source: 'preset', clipId: 'air-horn' },
     { type: 'soundboard-trigger', from: ADA, source: 'custom', clipId: 'a'.repeat(64) },
@@ -355,7 +356,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       ownerId: 'user-ada',
       bannerDataUrl: BANNER,
       uiAccentColor: '#00ffff',
-      soundboardClips: CLIPS,
+      soundboardBox: BOX,
       sharedFolder: true,
       whispersOff: true,
       whisperKey: WKEY,
@@ -375,7 +376,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       secret: 'hunter2-join-secret',
       identityToken: '99999999-8888-7777-6666-555555555555',
       ownerId: null,
-      soundboardClips: [],
+      soundboardBox: '',
       sharedFolder: false,
       whispersOff: false,
       whisperKey: '',
@@ -419,7 +420,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'voice-state': [{ type: 'voice-state', box: BOX }],
   'accent-state': [{ type: 'accent-state', box: BOX }, { type: 'accent-state', box: '' }],
   'name-state': [{ type: 'name-state', box: BOX }],
-  'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', clips: CLIPS }],
+  'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', box: BOX }],
   'soundboard-trigger': [
     { type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' },
     { type: 'soundboard-trigger', source: 'custom', clipId: 'a'.repeat(64) },
@@ -545,7 +546,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       accentBox: 'red',
       wantsVideo: 0,
       videoSubscriptions: 'everyone',
-      soundboardClips: [{ hash: 'nope' }, CLIPS[0]],
+      soundboardBox: CLIPS,
       sharedFolder: 'yes',
       whispersOff: 1,
       whisperKey: 'bad',
@@ -567,7 +568,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
         accentBox: '',
         wantsVideo: false,
         videoSubscriptions: [],
-        soundboardClips: [CLIPS[0]],
+        soundboardBox: '',
         sharedFolder: true,
         whispersOff: true,
         whisperKey: '',
@@ -647,7 +648,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'status-state', from: ADA, status: 'online', customStatus: { emoji: '', text: 'brb' }, box: BOX })).toStrictEqual({ type: 'status-state', from: ADA, box: BOX });
     expect(parse({ type: 'status-state', from: ADA, box: 'A'.repeat(SEALED_STATUS_MAX_LEN + 4) })).toStrictEqual({ type: 'status-state', from: ADA, box: '' });
     expect(parse({ type: 'space-peer-status', userId: 'user-ada', box: 'not base64!' })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', box: '' });
-    expect(parse({ type: 'space-peer-soundboard', userId: 'user-ada', clips: 'all' })).toStrictEqual({ type: 'space-peer-soundboard', userId: 'user-ada', clips: [] });
+    expect(parse({ type: 'space-peer-soundboard', userId: 'user-ada', box: 'A'.repeat(SEALED_SOUNDBOARD_MAX_LEN + 4), clips: CLIPS })).toStrictEqual({ type: 'space-peer-soundboard', userId: 'user-ada', box: '' });
   });
 
   it('clamps the Space state it would otherwise persist', () => {
@@ -945,7 +946,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
       accentBox: '',
       identityToken: null,
       ownerId: null,
-      soundboardClips: [],
+      soundboardBox: '',
       sharedFolder: false,
       whispersOff: false,
       whisperKey: '',

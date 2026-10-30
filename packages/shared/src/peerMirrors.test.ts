@@ -80,7 +80,7 @@ describe('PEER_MIRRORS', () => {
   it('patch renames the fields whose wire and Peer names differ', () => {
     expect(patch('cam-state', { on: true })).toEqual({ cameraOn: true });
     expect(patch('screen-state', { streamId: 'abc' })).toEqual({ screenStreamId: 'abc' });
-    expect(patch('soundboard-manifest-state', { clips: [] })).toEqual({ soundboardClips: [] });
+    expect(patch('soundboard-manifest-state', { box: '' })).toEqual({ soundboardBox: '' });
     expect(patch('shared-folder-state', { shared: true })).toEqual({ sharedFolder: true });
     expect(patch('whisper-state', { off: true, key: 'k' })).toEqual({ whispersOff: true, whisperKey: 'k' });
     expect(patch('sink-state', { wantsVideo: false, subscriptions: ['u1'] })).toEqual({

@@ -639,6 +639,13 @@ export const SEALED_TEXT_MAX_LEN = 168;
 export const SEALED_AVATAR_MAX_LEN = MAX_AVATAR_DATA_URL_LEN + 64;
 
 /**
+ * Base64 of a sealed worst-case clip manifest: MAX_ACTIVE_SOUNDBOARD_CLIPS entries whose name and
+ * group are lone surrogates (6 bytes escaped), the longest icon name and the largest numbers, rounded
+ * up. chatCrypto.test.ts seals that manifest against it.
+ */
+export const SEALED_SOUNDBOARD_MAX_LEN = 22000;
+
+/**
  * null when nothing survives, which is also how a client clears its status.
  *
  * `emoji` is STRIPPED rather than rejected on, the same rule as

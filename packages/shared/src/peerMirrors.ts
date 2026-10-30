@@ -3,11 +3,11 @@ import type { ClientMessage, Peer, SpaceDeltaMessage, SpaceDeltaType } from './p
 import {
   MAX_ID_LEN,
   SEALED_AVATAR_MAX_LEN,
+  SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
   clampString,
   sanitizeSealedBox,
-  sanitizeSoundboardClips,
   sanitizeWhisperKey,
 } from './sanitize';
 
@@ -155,10 +155,10 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     // edit, and a full presence fan-out would re-send the sender's avatar to
     // every member of the Space for a clip rename.
     scope: 'space-delta',
-    wire: (m) => ({ clips: sanitizeSoundboardClips(m.clips) }),
-    patch: (p) => ({ soundboardClips: p.clips }),
+    wire: (m) => ({ box: sanitizeSealedBox(m.box, SEALED_SOUNDBOARD_MAX_LEN) ?? '' }),
+    patch: (p) => ({ soundboardBox: p.box }),
     delta: 'space-peer-soundboard',
-    join: (p) => ({ soundboardClips: p.clips }),
+    join: (p) => ({ soundboardBox: p.box }),
   },
   'shared-folder-state': {
     // A delta for the same reason: an audience change must not re-fan the avatar.

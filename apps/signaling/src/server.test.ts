@@ -3,14 +3,12 @@ import { createServer, type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import {
-  MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_BANNER_DATA_URL_LEN,
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   MAX_ROOMS,
-  MAX_SOUNDBOARD_CLIP_NAME_LEN,
-  MAX_SOUNDBOARD_GROUP_NAME_LEN,
   SEALED_AVATAR_MAX_LEN,
+  SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
   SERVER_CLOSE_CODES,
@@ -206,7 +204,7 @@ describe('a refused join', () => {
 });
 
 describe('the frame cap', () => {
-  it('welcomes the largest legal join: a full avatar and banner, every room and clip', async () => {
+  it('welcomes the largest legal join: a full avatar, banner and clip manifest, and every room', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await server.ready;
@@ -229,15 +227,7 @@ describe('the frame cap', () => {
         userLimit: 8,
         featuresOff: ['soundboard', 'chat', 'reactions'],
       })),
-      soundboardClips: Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => ({
-        hash: i.toString(16).padStart(64, '0'),
-        name: wide(MAX_SOUNDBOARD_CLIP_NAME_LEN),
-        durationMs: 10_000,
-        sizeBytes: 256 * 1024,
-        group: wide(MAX_SOUNDBOARD_GROUP_NAME_LEN),
-        icon: 'bell',
-        color: '#ffffff',
-      })),
+      soundboardBox: box(SEALED_SOUNDBOARD_MAX_LEN),
       whisperKey: `${'A'.repeat(43)}=.${'B'.repeat(43)}=`,
     };
     expect(Buffer.byteLength(JSON.stringify({ type: 'join', spaceId: 'space-1', ...join }))).toBeLessThanOrEqual(MAX_WS_PAYLOAD);

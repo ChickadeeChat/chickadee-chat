@@ -31,8 +31,8 @@ export interface Peer {
   wantsVideo: boolean;
   /** Stable userIds this peer has opted into watching; empty = nobody (the opt-in default). */
   videoSubscriptions: string[];
-  /** Custom clips only: presets are bundled identically in every build and need no sync. */
-  soundboardClips: SoundboardClipMeta[];
+  /** The custom-clip manifest (presets are bundled identically in every build and need no sync). */
+  soundboardBox: string;
   /** Shares a folder with everyone in this Space. A share for Trusted Folder Viewers never shows here (see shared-folder-notice). */
   sharedFolder: boolean;
   /** Chat is off on that client, so nobody can whisper them. */
@@ -179,7 +179,7 @@ export type ClientMessage =
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
   // Parse fills every Peer field by its rule, and an unusable token is null.
-  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
+  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -214,7 +214,7 @@ export type ClientMessage =
   | { type: 'accent-state'; box: string }
   | { type: 'name-state'; box: string }
   // Space-wide (like avatar/accent): a library is identity-level, not room-level.
-  | { type: 'soundboard-manifest-state'; clips: SoundboardClipMeta[] }
+  | { type: 'soundboard-manifest-state'; box: string }
   // ROOM-only, unlike the manifest: playback should only reach the current room.
   | { type: 'soundboard-trigger'; source: 'preset' | 'custom'; clipId: string }
   // Room-only: silences every clip playing in the room, whoever fired it.
@@ -314,7 +314,7 @@ export type ClientMessage =
 // mirror's payload plus `userId`, built by `spaceDelta` and named by its row's `delta`.
 export type SpaceDeltaMessage =
   | { type: 'space-peer-status'; userId: string; box: string }
-  | { type: 'space-peer-soundboard'; userId: string; clips: SoundboardClipMeta[] }
+  | { type: 'space-peer-soundboard'; userId: string; box: string }
   | { type: 'space-peer-shared-folder'; userId: string; shared: boolean }
   | { type: 'space-peer-whispers'; userId: string; off: boolean; key: string };
 
@@ -359,7 +359,7 @@ export type ServerMessage =
   | { type: 'accent-state'; from: PeerId; box: string }
   | { type: 'name-state'; from: PeerId; box: string }
   // Space-wide.
-  | { type: 'soundboard-manifest-state'; from: PeerId; clips: SoundboardClipMeta[] }
+  | { type: 'soundboard-manifest-state'; from: PeerId; box: string }
   // Room-only.
   | { type: 'soundboard-trigger'; from: PeerId; source: 'preset' | 'custom'; clipId: string }
   | { type: 'soundboard-stop'; from: PeerId }

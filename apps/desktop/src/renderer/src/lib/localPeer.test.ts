@@ -19,7 +19,8 @@ function setup() {
   return { peer, taken, wait };
 }
 
-const manifest = (...clips: SoundboardClipMeta[]) => ({ clips });
+/** A manifest's box stands for its clips: the Local Peer compares the box it is given. */
+const manifest = (...clips: SoundboardClipMeta[]) => ({ box: clips.map((c) => c.hash).join('') });
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -42,7 +43,7 @@ describe('createLocalPeer', () => {
     peer.set('shared-folder-state', { shared: true });
     peer.set('soundboard-manifest-state', manifest(clip('a')));
     peer.set('mic-state', { muted: true });
-    expect(peer.open().joinFields).toEqual({ sharedFolder: true, soundboardClips: [clip('a')] });
+    expect(peer.open().joinFields).toEqual({ sharedFolder: true, soundboardBox: manifest(clip('a')).box });
   });
 
   // The server builds a fresh socket's Peer with defaults for everything its
@@ -68,7 +69,7 @@ describe('createLocalPeer', () => {
     peer.set('soundboard-manifest-state', manifest(clip('a'), clip('b')));
     expect(taken()).toEqual([]);
     wait(300);
-    expect(taken()).toEqual([{ type: 'soundboard-manifest-state', clips: [clip('a'), clip('b')] }]);
+    expect(taken()).toEqual([{ type: 'soundboard-manifest-state', ...manifest(clip('a'), clip('b')) }]);
   });
 
   it('sends nothing for a manifest change undone before it went out', () => {
@@ -108,7 +109,7 @@ describe('createLocalPeer', () => {
   it('sends nothing held back once a join has carried it', () => {
     const { peer, taken, wait } = setup();
     peer.set('soundboard-manifest-state', manifest(clip('a')));
-    expect(peer.open().joinFields).toEqual({ soundboardClips: [clip('a')] });
+    expect(peer.open().joinFields).toEqual({ soundboardBox: manifest(clip('a')).box });
     wait(300);
     expect(taken()).toEqual([]);
   });

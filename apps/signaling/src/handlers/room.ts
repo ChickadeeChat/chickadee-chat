@@ -165,7 +165,7 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
     accentBox: msg.accentBox,
     wantsVideo: true,
     videoSubscriptions: [],
-    soundboardClips: msg.soundboardClips,
+    soundboardBox: msg.soundboardBox,
     sharedFolder: msg.sharedFolder,
     whispersOff: msg.whispersOff,
     whisperKey: msg.whisperKey,

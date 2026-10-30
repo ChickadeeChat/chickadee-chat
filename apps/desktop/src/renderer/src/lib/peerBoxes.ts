@@ -5,11 +5,13 @@ import {
   clampString,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
+  sanitizeSoundboardClips,
   sanitizeStatusBody,
   type CustomStatus,
   type Peer,
   type PeerMirrorType,
   type PresenceStatus,
+  type SoundboardClipMeta,
   type SpacePresence,
   type StatusBody,
 } from '@chickadee/shared';
@@ -31,6 +33,8 @@ export interface Opened {
   /** null until it opens, which reads as Invisible outside our room. */
   status: PresenceStatus | null;
   customStatus: CustomStatus | null;
+  /** Their shared custom clips. */
+  soundboardClips: SoundboardClipMeta[];
 }
 
 const encoder = new TextEncoder();
@@ -79,8 +83,8 @@ const imageDataUrl = (bytes: Uint8Array): string | null =>
 
 export interface PeerBox<V> {
   /** The Peer field that carries the box. */
-  field: 'nameBox' | 'avatarBox' | 'accentBox' | 'voiceBox' | 'statusBox';
-  mirror: Extract<PeerMirrorType, 'name-state' | 'avatar-state' | 'accent-state' | 'voice-state' | 'status-state'>;
+  field: 'nameBox' | 'avatarBox' | 'accentBox' | 'voiceBox' | 'statusBox' | 'soundboardBox';
+  mirror: Extract<PeerMirrorType, 'name-state' | 'avatar-state' | 'accent-state' | 'voice-state' | 'status-state' | 'soundboard-manifest-state'>;
   /** What the box seals; null seals nothing (box ''). */
   encode: (value: V) => Uint8Array<ArrayBuffer> | null;
   /** Still peer input: null, or a throw, for a body that is not one. */
@@ -138,6 +142,13 @@ export const PEER_BOXES = {
     encode: (body) => encoder.encode(JSON.stringify(body)),
     decode: (bytes) => sanitizeStatusBody(JSON.parse(decoder.decode(bytes))),
     unopened: { status: null, customStatus: null },
+  }),
+  soundboard: peerBox<SoundboardClipMeta[]>({
+    field: 'soundboardBox',
+    mirror: 'soundboard-manifest-state',
+    encode: (clips) => (clips.length ? encoder.encode(JSON.stringify(clips)) : null),
+    decode: (bytes) => ({ soundboardClips: sanitizeSoundboardClips(JSON.parse(decoder.decode(bytes))) }),
+    unopened: { soundboardClips: [] },
   }),
 };
 

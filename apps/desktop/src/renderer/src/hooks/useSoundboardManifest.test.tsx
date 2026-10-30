@@ -2,9 +2,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
-import { createLocalPeer } from '../lib/localPeer';
+import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { writeSettings } from '../lib/settings';
 import { useSoundboardManifest } from './useSoundboardManifest';
+
+// The seal has its own suites; a transparent stand-in keeps the manifest readable and the send synchronous.
+vi.mock('../lib/spaceCipher', async () => {
+  const { useEffect } = await import('react');
+  return {
+    useSealedMirror: (setMirror: SetMirror, _kind: string, value: unknown) =>
+      useEffect(() => setMirror('soundboard-manifest-state', { box: JSON.stringify(value) }), [setMirror, value]),
+  };
+});
+
+/** The clips a manifest send, or a join, carried. */
+const clipsOf = (box: string | undefined): { hash: string; color?: string }[] => JSON.parse(box ?? '[]');
 
 /**
  * Pins the NEGATIVE invariant the broadcast debounce exists for, through the
@@ -82,7 +94,7 @@ describe('useSoundboardManifest', () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0].clips.map((c: { hash: string }) => c.hash)).toEqual(['a', 'b', 'c']);
+    expect(clipsOf(send.mock.calls[0][0].box).map((c) => c.hash)).toEqual(['a', 'b', 'c']);
   });
 
   it('sends NOTHING when a toggle is undone inside the window', async () => {
@@ -103,7 +115,7 @@ describe('useSoundboardManifest', () => {
     const { send, peer } = await setup();
 
     change([clip('a', true)]);
-    expect(peer.open().joinFields.soundboardClips?.map((c) => c.hash)).toEqual(['a']);
+    expect(clipsOf(peer.open().joinFields.soundboardBox).map((c) => c.hash)).toEqual(['a']);
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -150,7 +162,7 @@ describe('useSoundboardManifest', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(send.mock.calls[0][0].clips[0]).not.toHaveProperty('color');
+    expect(clipsOf(send.mock.calls[0][0].box)[0]).not.toHaveProperty('color');
     send.mockClear();
 
     act(() => writeSettings({ soundboardColorSource: 'position', soundboardPositionColors: ['#8b5cf6'] }));
@@ -158,6 +170,6 @@ describe('useSoundboardManifest', () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0].clips[0]).toMatchObject({ color: '#8b5cf6' });
+    expect(clipsOf(send.mock.calls[0][0].box)[0]).toMatchObject({ color: '#8b5cf6' });
   });
 });

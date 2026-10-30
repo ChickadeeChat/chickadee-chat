@@ -65,9 +65,7 @@ const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
   'voice-state': { box: BOX },
   'accent-state': { box: BOX },
   'name-state': { box: BOX },
-  'soundboard-manifest-state': {
-    clips: [{ hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' }],
-  },
+  'soundboard-manifest-state': { box: BOX },
   'shared-folder-state': { shared: true },
   'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=` },
   'sink-state': { subscriptions: ['user-b'], wantsVideo: false },
@@ -301,7 +299,7 @@ describe('handleJoin: every field the join carries is clamped', () => {
       avatarBox: 'https://tracker.example/a.png',
       voiceBox: 'v'.repeat(SEALED_TEXT_MAX_LEN + 4),
       accentBox: 'red',
-      soundboardClips: 'all' as never,
+      soundboardBox: 'all' as never,
     });
     expect(conn?.peer).toMatchObject({
       nameBox: '',
@@ -309,7 +307,7 @@ describe('handleJoin: every field the join carries is clamped', () => {
       avatarBox: '',
       voiceBox: '',
       accentBox: '',
-      soundboardClips: [],
+      soundboardBox: '',
     });
     expect(join(socket(), { userId: 'user-b', nameBox: BOX })?.peer.nameBox).toBe(BOX);
   });

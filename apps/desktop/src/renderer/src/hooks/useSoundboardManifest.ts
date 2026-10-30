@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { SoundboardClipMeta } from '@chickadee/shared';
 import { deriveSharedClipMeta } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
+import { useSealedMirror } from '../lib/spaceCipher';
 import { useSoundboardLibrary } from './useSoundboardLibrary';
 import { usePositionColors } from './useSoundboardTileSlots';
 
@@ -14,7 +15,7 @@ export interface SoundboardManifestArgs {
 
 /**
  * Keeps the SHARED subset of the user's library advertised to peers through the
- * manifest mirror, set on the Local Peer, which holds the wire back to coalesce a
+ * manifest mirror, sealed and set on the Local Peer, which holds the wire back to coalesce a
  * burst of toggles and carries the latest value in every join. Custom-clip BYTES
  * are synced separately (useSoundboardSync); this hook only ever moves small
  * metadata.
@@ -40,9 +41,7 @@ export function useSoundboardManifest({
   );
 
   // Most library edits leave the advertised manifest as it was (renaming or
-  // reordering an inactive group, adding a clip to one); the Local Peer compares
-  // the whole payload, so those reach nobody.
-  useEffect(() => {
-    setMirror('soundboard-manifest-state', { clips: meta });
-  }, [meta, setMirror]);
+  // reordering an inactive group, adding a clip to one); the seal compares the
+  // whole value, so those reach nobody.
+  useSealedMirror(setMirror, 'soundboard', meta);
 }

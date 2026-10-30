@@ -42,7 +42,7 @@ function makePeer(over: Partial<SeenPeer> & { id: PeerId }): SeenPeer {
       accentBox: BOX,
       wantsVideo: true,
       videoSubscriptions: [],
-      soundboardClips: [],
+      soundboardBox: BOX,
       sharedFolder: false,
       whispersOff: false,
       whisperKey: '',
@@ -98,17 +98,6 @@ describe('applyPresenceUpdate', () => {
     expect(b?.cameraOn).toBe(false); // other fields untouched
   });
 
-  it('soundboard-manifest-state updates only the addressed peer\'s clip library', () => {
-    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
-    const clips = [{ hash: 'a'.repeat(64), name: 'Air Horn', durationMs: 2000, sizeBytes: 40_000 }];
-    const next = applyPresenceUpdate(start, {
-      type: 'soundboard-manifest-state',
-      from: 'b',
-      clips,
-    } as ServerMessage);
-    expect(next.peers.find((p) => p.id === 'a')?.soundboardClips).toEqual([]);
-    expect(next.peers.find((p) => p.id === 'b')?.soundboardClips).toEqual(clips);
-  });
 
   it('speaking-state updates only the addressed peer and only its speaking flag', () => {
     const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
@@ -159,6 +148,7 @@ describe('applyPresenceUpdate', () => {
     ['voice-state', 'voiceBox'],
     ['accent-state', 'accentBox'],
     ['name-state', 'nameBox'],
+    ['soundboard-manifest-state', 'soundboardBox'],
   ] as const)("%s replaces only the addressed peer's %s", (type, field) => {
     const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
     const next = applyPresenceUpdate(start, { type, from: 'b', box: NEW_BOX } as ServerMessage);
@@ -433,7 +423,7 @@ describe('applyPresenceUpdate: space presence deltas', () => {
 
   const SAMPLES: { [T in PeerMirrorType]?: Omit<Extract<ClientMessage, { type: T }>, 'type'> } = {
     'status-state': { box: BOX },
-    'soundboard-manifest-state': { clips: [{ hash: 'a'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12_000, group: 'Party' }] },
+    'soundboard-manifest-state': { box: NEW_BOX },
     'shared-folder-state': { shared: true },
     'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=` },
   };
@@ -459,7 +449,7 @@ describe('applyPresenceUpdate: space presence deltas', () => {
     const start = stateWith(makePeer({ id: 'a' }));
     for (const msg of [
       { type: 'space-peer-status', userId: 'uid-ghost', box: BOX },
-      { type: 'space-peer-soundboard', userId: 'uid-ghost', clips: [] },
+      { type: 'space-peer-soundboard', userId: 'uid-ghost', box: BOX },
       { type: 'space-peer-shared-folder', userId: 'uid-ghost', shared: true },
       { type: 'space-peer-whispers', userId: 'uid-ghost', off: true, key: '' },
     ]) {
