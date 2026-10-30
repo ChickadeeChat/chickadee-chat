@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { usePresence } from '../hooks/usePresence';
+import { statusOf } from '../lib/presence';
 import { useSetting } from '../hooks/useSetting';
 import { useWatching } from '../hooks/useVideoSubscriptions';
 import { useRole } from '../lib/roles';
@@ -43,6 +44,7 @@ type PeerTileProps = Omit<
  */
 export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerTileProps) {
   const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId));
+  const opened = usePresence((s) => (peer ? statusOf(s.statuses, peer) : null));
   const [normalize] = useSetting('normalizeVoices');
   const [soundboardMutedUsers] = useSetting('soundboardMutedUsers');
   const level = usePeerVolume('voice', peer?.userId ?? '');
@@ -70,9 +72,9 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       deafened={peer.deafened}
       watchable={isWatchable(peer)}
       userId={peer.userId}
-      statusEmoji={peer.customStatus?.emoji ?? ''}
-      statusText={peer.customStatus?.text ?? ''}
-      presenceStatus={peer.status}
+      statusEmoji={opened?.customStatus?.emoji ?? ''}
+      statusText={opened?.customStatus?.text ?? ''}
+      presenceStatus={opened?.status ?? 'online'}
     />
   );
 });

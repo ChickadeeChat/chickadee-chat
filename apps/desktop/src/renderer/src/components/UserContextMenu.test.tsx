@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { Peer } from '@chickadee/shared';
 import { closeFolderBrowser, readFolderBrowser } from '../lib/folderBrowser';
 import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
-import { resetPresence, writePresence } from '../lib/presence';
+import { resetPresence, statusKey, writePresence } from '../lib/presence';
 import { readSetting, store, writeSettings } from '../lib/settings';
 import { keepWatchable, readVideoSubscriptions } from '../lib/videoSubscriptions';
 import { UserContextMenu } from './UserContextMenu';
@@ -52,8 +52,10 @@ const base = {
 };
 
 /** u1 is online in room r1. */
-const online = (): void =>
-  writePresence((s) => ({ ...s, spacePresence: [{ peer: { id: 'p1', userId: 'u1' } as Peer, roomId: 'r1' }] }));
+const online = (): void => {
+  const peer = { id: 'p1', userId: 'u1', statusBox: 'box-u1' } as Peer;
+  writePresence((s) => ({ ...s, spacePresence: [{ peer, roomId: 'r1' }], statuses: new Map([[statusKey(peer), { status: 'online', customStatus: null }]]) }));
+};
 const asOwner = (): void =>
   writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: store.getUserId(), rooms: [{ id: 'r1', label: 'R1', icon: 'i' }] }], activeSpaceId: 's' });
 

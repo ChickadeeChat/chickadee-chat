@@ -1,5 +1,6 @@
 import type { PersistedSettings, SharedFolderAudience, SpacePresence } from '@chickadee/shared';
 import { appearsOnline } from './presence';
+import type { SignalingState } from '../hooks/useSignaling';
 
 /** File jobs uploading at once, across every requester. */
 export const SERVE_CONCURRENCY = 2;
@@ -117,6 +118,7 @@ export function noticeTargets(
  */
 export function browsableUserIds(
   presence: SpacePresence[],
+  statuses: SignalingState['statuses'],
   selfUserId: string,
   granted: ReadonlySet<string>,
   spaceOff: boolean,
@@ -125,7 +127,7 @@ export function browsableUserIds(
   const ids = new Set<string>();
   if (spaceOff) return ids;
   for (const p of presence) {
-    if (!appearsOnline(p, currentRoomId) || p.peer.userId === selfUserId) continue;
+    if (!appearsOnline(p, currentRoomId, statuses) || p.peer.userId === selfUserId) continue;
     if (p.peer.sharedFolder || granted.has(p.peer.id)) ids.add(p.peer.userId);
   }
   return ids;

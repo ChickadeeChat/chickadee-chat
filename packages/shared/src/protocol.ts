@@ -18,9 +18,8 @@ export interface Peer {
   /** null = not sharing. Receivers match incoming stream ids against this to tell screen from camera. */
   screenStreamId: string | null;
   deafened: boolean;
-  status: PresenceStatus;
-  /** Expiry is deliberately NOT on the wire: a local timestamp only the setting client can act on. */
-  customStatus: CustomStatus | null;
+  /** The StatusBody sealed under the Space key (`statusAad`); '' = none. The server never reads it. */
+  statusBox: string;
   /** base64 data URL (128×128 WebP/JPEG). */
   avatarDataUrl: string | null;
   /** TTS voice-category id (e.g. 'uk-female'); '' = system default. */
@@ -179,7 +178,7 @@ export type ClientMessage =
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
   // Parse fills every Peer field by its rule, and an unusable token is null.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; status: PresenceStatus; customStatus: CustomStatus | null; avatarDataUrl: string | null; voicePreference: string; accentColor: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
+  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; statusBox: string; avatarDataUrl: string | null; voicePreference: string; accentColor: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -208,7 +207,7 @@ export type ClientMessage =
   | { type: 'deafen-state'; deafened: boolean }
   // Both halves ride one message and are set from one editor, so they can never
   // arrive out of order. The client's Local Peer holds them as one entry for that reason.
-  | { type: 'status-state'; status: PresenceStatus; customStatus: CustomStatus | null }
+  | { type: 'status-state'; box: string }
   | { type: 'avatar-state'; avatarDataUrl: string | null }
   | { type: 'voice-state'; voicePreference: string }
   | { type: 'accent-state'; accentColor: string }
@@ -313,7 +312,7 @@ export type ClientMessage =
 // timer, a manifest is re-broadcast on every library edit). Each is its
 // mirror's payload plus `userId`, built by `spaceDelta` and named by its row's `delta`.
 export type SpaceDeltaMessage =
-  | { type: 'space-peer-status'; userId: string; status: PresenceStatus; customStatus: CustomStatus | null }
+  | { type: 'space-peer-status'; userId: string; box: string }
   | { type: 'space-peer-soundboard'; userId: string; clips: SoundboardClipMeta[] }
   | { type: 'space-peer-shared-folder'; userId: string; shared: boolean }
   | { type: 'space-peer-whispers'; userId: string; off: boolean; key: string };
@@ -351,7 +350,7 @@ export type ServerMessage =
   // streamId null = stopped sharing.
   | { type: 'screen-state'; from: PeerId; streamId: string | null }
   | { type: 'deafen-state'; from: PeerId; deafened: boolean }
-  | { type: 'status-state'; from: PeerId; status: PresenceStatus; customStatus: CustomStatus | null }
+  | { type: 'status-state'; from: PeerId; box: string }
   // Space-wide.
   | { type: 'avatar-state'; from: PeerId; avatarDataUrl: string | null }
   | { type: 'voice-state'; from: PeerId; voicePreference: string }
@@ -488,6 +487,16 @@ export interface ChatBody {
   rev?: number;
   /** Deleted by its sender: text empty, no reply or image, and no revision follows. */
   deleted?: true;
+}
+
+/**
+ * What a status box seals: the presence dot and the line under the name, one
+ * entry so the two are never applied apart. Expiry is deliberately NOT in it:
+ * a local timestamp only the setting client can act on.
+ */
+export interface StatusBody {
+  status: PresenceStatus;
+  customStatus: CustomStatus | null;
 }
 
 export type SignalMessage = ClientMessage | ServerMessage;

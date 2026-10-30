@@ -21,6 +21,7 @@ import {
   MAX_SOUNDBOARD_DURATION_MS,
   MAX_SOUNDBOARD_FETCH_HASHES,
   MAX_CUSTOM_STATUS_LEN,
+  MAX_CUSTOM_STATUS_UNITS,
   MAX_CHAT_IMAGE_BYTES,
   MAX_CHAT_IMAGE_DIM,
   MAX_CHAT_IMAGE_FETCH_HASHES,
@@ -59,6 +60,7 @@ import {
   sanitizeContentHash,
   sanitizeSoundboardTriggerSource,
   sanitizeStatus,
+  sanitizeStatusBody,
   suffixedFileName,
 } from './sanitize';
 import { graphemes } from './text';
@@ -281,6 +283,21 @@ describe('sanitizeCustomStatus', () => {
     const withFamily = sanitizeCustomStatus({ emoji: '', text: `hi ${FAMILY}` });
     expect(withFamily!.text).toBe(`hi ${FAMILY}`);
     expect(graphemes(withFamily!.text)).toHaveLength(4);
+  });
+
+  it('cuts text past MAX_CUSTOM_STATUS_UNITS at a grapheme boundary', () => {
+    // One grapheme can be any length: here each is a base letter and 30 combining marks.
+    const heavy = 'a' + '\u0301'.repeat(30);
+    const result = sanitizeCustomStatus({ emoji: '', text: heavy.repeat(40) });
+    expect(result!.text).toBe(heavy.repeat(Math.floor(MAX_CUSTOM_STATUS_UNITS / heavy.length)));
+  });
+});
+
+describe('sanitizeStatusBody', () => {
+  it('defaults each half by its own rule', () => {
+    expect(sanitizeStatusBody({ status: 'dnd', customStatus: { emoji: '', text: 'brb' } })).toEqual({ status: 'dnd', customStatus: { emoji: '', text: 'brb' } });
+    expect(sanitizeStatusBody({ status: 'busy', customStatus: 'brb' })).toEqual({ status: 'online', customStatus: null });
+    expect(sanitizeStatusBody(null)).toEqual({ status: 'online', customStatus: null });
   });
 });
 

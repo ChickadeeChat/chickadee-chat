@@ -35,7 +35,8 @@ beforeEach(() => {
 });
 
 const seatBob = async (over: Partial<Peer> = {}): Promise<void> => {
-  const peer = { id: 'peer-user-bob', userId: 'user-bob', displayName: 'Bob', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, SPACE, 'user-bob'), ...over } as Peer;
+  const statusBox = await others.sealStatusBox(await others.spaceLineKey(KEY, SPACE), others.statusAad(SPACE, 'user-bob'), { status: 'online', customStatus: null });
+  const peer = { id: 'peer-user-bob', userId: 'user-bob', displayName: 'Bob', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, SPACE, 'user-bob'), statusBox, ...over } as Peer;
   presence.writePresence((p) => ({ ...p, selfId: 'peer-me', spacePresence: [{ peer, roomId: 'room-1' }] }));
 };
 

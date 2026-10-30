@@ -3,6 +3,7 @@ import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 import { isStatusExpired } from '../lib/customStatus';
 import { clearCustomStatus } from '../lib/customStatusWriter';
+import { useStatusMirror } from '../lib/spaceCipher';
 import { useSetting } from './useSetting';
 
 /** This client's custom status, and its local deadline, for render. */
@@ -37,13 +38,11 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): v
   const { customStatus, customStatusExpiresAt } = useOwnCustomStatus();
 
   /**
-   * The ONE place `status-state` is set. Keyed on the stored values rather than
+   * The ONE place `status-state` is set, sealed. Keyed on the stored values rather than
    * set by each writer, so a change goes out once however it was made, and
    * every join carries it as it is then.
    */
-  useEffect(() => {
-    setMirror('status-state', { status: selfStatus, customStatus });
-  }, [setMirror, selfStatus, customStatus]);
+  useStatusMirror(setMirror, selfStatus, customStatus);
 
   /**
    * Auto-clear an expired custom status. Purely local: the deadline never goes

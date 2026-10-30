@@ -65,7 +65,7 @@ export function useSharedFolderViewer(): SharedFolderViewer {
     if (spaceOff) setGranted(new Set());
   }, [spaceOff]);
   const currentRoomId = useCurrentRoom();
-  const browsable = usePresence((s) => browsableUserIds(s.spacePresence, store.getUserId(), granted, spaceOff, currentRoomId), sameSet);
+  const browsable = usePresence((s) => browsableUserIds(s.spacePresence, s.statuses, store.getUserId(), granted, spaceOff, currentRoomId), sameSet);
 
   return { browsable, handleNotice, handleWelcome, revoke };
 }

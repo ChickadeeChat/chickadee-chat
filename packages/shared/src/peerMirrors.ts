@@ -4,12 +4,12 @@ import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   MAX_VOICE_PREF_LEN,
+  SEALED_STATUS_MAX_LEN,
   clampString,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
-  sanitizeCustomStatus,
+  sanitizeSealedBox,
   sanitizeSoundboardClips,
-  sanitizeStatus,
   sanitizeWhisperKey,
 } from './sanitize';
 
@@ -116,12 +116,11 @@ export const PEER_MIRRORS: PeerMirrorTable = {
   },
   'status-state': {
     scope: 'space-delta',
-    wire: (m) => ({ status: sanitizeStatus(m.status), customStatus: sanitizeCustomStatus(m.customStatus) }),
-    // An absent customStatus means "none", not "unchanged": the two halves ride
-    // one message precisely so they can never be applied out of order.
-    patch: (p) => ({ status: p.status, customStatus: p.customStatus ?? null }),
+    // One sealed StatusBody, the dot and the line together, so they can never be applied apart; '' = none.
+    wire: (m) => ({ box: sanitizeSealedBox(m.box, SEALED_STATUS_MAX_LEN) ?? '' }),
+    patch: (p) => ({ statusBox: p.box }),
     delta: 'space-peer-status',
-    join: (p) => ({ status: p.status, customStatus: p.customStatus }),
+    join: (p) => ({ statusBox: p.box }),
   },
   'avatar-state': {
     scope: 'space-full',

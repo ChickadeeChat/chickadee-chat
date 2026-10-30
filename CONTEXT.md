@@ -197,7 +197,8 @@ until a room switch or a reconnect rebuilds it.
 The Local Peer's counterpart: what this client last heard from the server
 about everyone else, from the room's peers and the Space's members to the
 stage holder, the room moderator, locks and the connection status
-(`lib/presence.ts`). `useSignaling` is its only writer. `usePresence(select)`
+(`lib/presence.ts`). `useSignaling` is its only writer, but for the statuses
+the Space cipher opens from it. `usePresence(select)`
 reads a slice and re-renders its reader only when that slice changes;
 `readPresence()` reads the latest from a handler or a timer.
 
@@ -207,7 +208,7 @@ A presence status. The member's room-mates see them as they are; everyone
 else sees an Offline USERS row and cannot reach in: no new whisper, file
 send, folder browse, @mention or kick from the Space (a ban still works).
 Each viewer's client renders it (`appearsOnline`), so a modified client can
-tell, and some things still show by choice: their room's row and count
+tell (the server cannot: the status is sealed), and some things still show by choice: their room's row and count
 include them, their Offline row keeps a live status line, avatar and name and
 never expires, and a group whisper someone visible can receive reaches them
 too, with the sender's "didn't get this" note leaving them out. A reply in a

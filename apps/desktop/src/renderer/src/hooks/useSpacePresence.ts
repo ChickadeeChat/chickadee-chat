@@ -4,7 +4,8 @@ import { usePresence } from './usePresence';
 import { resolveAccentColor } from '../lib/userColors';
 import { initialOf } from '../lib/initialOf';
 import { store } from '../lib/settings';
-import { appearsOnline } from '../lib/presence';
+import { appearsOnline, statusOf } from '../lib/presence';
+import type { SignalingState } from './useSignaling';
 import { useCurrentRoom } from './useCurrentRoom';
 
 export interface SpaceUser {
@@ -31,16 +32,23 @@ export interface SpaceUser {
 
 export function useSpacePresence(rooms: Room[]): SpaceUser[] {
   const spacePresence = usePresence((s) => s.spacePresence);
+  const statuses = usePresence((s) => s.statuses);
   const currentRoomId = useCurrentRoom();
-  return useMemo(() => spaceUsers(spacePresence, rooms, currentRoomId), [spacePresence, rooms, currentRoomId]);
+  return useMemo(() => spaceUsers(spacePresence, statuses, rooms, currentRoomId), [spacePresence, statuses, rooms, currentRoomId]);
 }
 
-export function spaceUsers(spacePresence: readonly SpacePresence[], rooms: Room[], currentRoomId: string | null): SpaceUser[] {
+export function spaceUsers(
+  spacePresence: readonly SpacePresence[],
+  statuses: SignalingState['statuses'],
+  rooms: Room[],
+  currentRoomId: string | null,
+): SpaceUser[] {
   const selfId = store.getUserId();
   const users = spacePresence.map((p): SpaceUser => {
     const isOffline = p.leftAt !== undefined;
     // roomId stays: the room still counts and shows them, only the USERS row reads Offline
-    const hidden = !isOffline && p.peer.userId !== selfId && !appearsOnline(p, currentRoomId);
+    const hidden = !isOffline && p.peer.userId !== selfId && !appearsOnline(p, currentRoomId, statuses);
+    const opened = statusOf(statuses, p.peer);
     let where = '';
     if (p.roomId && !hidden) {
       const room = rooms.find((r) => r.id === p.roomId);
@@ -52,12 +60,12 @@ export function spaceUsers(spacePresence: readonly SpacePresence[], rooms: Room[
       name: p.peer.displayName,
       initial: initialOf(p.peer.displayName),
       color: resolveAccentColor(p.peer.accentColor, p.peer.userId),
-      status: isOffline || hidden ? 'offline' : p.peer.status,
+      status: isOffline || hidden ? 'offline' : (opened?.status ?? 'online'),
       where,
       roomId: p.roomId ?? undefined,
       avatarUrl: p.peer.avatarDataUrl ?? undefined,
-      statusEmoji: p.peer.customStatus?.emoji ?? '',
-      statusText: p.peer.customStatus?.text ?? '',
+      statusEmoji: opened?.customStatus?.emoji ?? '',
+      statusText: opened?.customStatus?.text ?? '',
     };
   });
 

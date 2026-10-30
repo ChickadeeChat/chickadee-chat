@@ -692,16 +692,20 @@ describe('chat: whispers', () => {
   beforeEach(async () => {
     published = {};
     for (const u of ['user-ada', 'user-bob', 'user-gus']) published[u] = await others.publishedWhisperKey(KEY, SPACE, u);
+    // Each member's status as their own client seals it, for the module under test to open.
+    const statusBox = async (userId: string) =>
+      others.sealStatusBox(await others.spaceLineKey(KEY, SPACE), others.statusAad(SPACE, userId), { status: 'online', customStatus: null });
+    const [adaStatus, bobStatus, gusStatus] = await Promise.all(['user-ada', 'user-bob', 'user-gus'].map(statusBox));
     presence.writePresence((s) => ({
       ...s,
       selfId: SELF_SESSION,
       spacePresence: [
-        { peer: { ...ADA, whispersOff: false, whisperKey: published['user-ada']! }, roomId: 'room-1' },
-        { peer: { ...BOB, whisperKey: published['user-bob']! }, roomId: 'room-2' },
-        { peer: { ...GUS, whisperKey: published['user-gus']! }, roomId: null, leftAt: 1 },
+        { peer: { ...ADA, whispersOff: false, whisperKey: published['user-ada']!, statusBox: adaStatus! }, roomId: 'room-1' },
+        { peer: { ...BOB, whisperKey: published['user-bob']!, statusBox: bobStatus! }, roomId: 'room-2' },
+        { peer: { ...GUS, whisperKey: published['user-gus']!, statusBox: gusStatus! }, roomId: null, leftAt: 1 },
       ],
     }));
-    // Reach waits on the keys' verification, which lands asynchronously.
+    // Reach waits on the keys' verification and the statuses' opening, which land asynchronously.
     await vi.waitFor(() => expect([cipher.whisperReach('user-ada').reachable, cipher.whisperReach('user-bob').reachable]).toEqual([true, true]));
   });
 

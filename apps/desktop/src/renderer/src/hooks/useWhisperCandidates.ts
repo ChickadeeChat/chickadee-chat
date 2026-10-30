@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { resolveAccentColor } from '../lib/userColors';
 import { useWhisperReachVersion, whisperReach, type WhisperUnreachable } from '../lib/spaceCipher';
+import { statusOf } from '../lib/presence';
 import { usePresence } from './usePresence';
 import type { SignalingState } from './useSignaling';
 
@@ -25,7 +26,7 @@ const selectKey = (s: SignalingState): string =>
       p.peer.displayName,
       resolveAccentColor(p.peer.accentColor, p.peer.userId),
       p.roomId ?? null,
-      p.leftAt !== undefined || p.peer.status === 'invisible',
+      p.leftAt !== undefined || (statusOf(s.statuses, p.peer)?.status ?? 'invisible') === 'invisible',
       !!p.peer.whispersOff,
       p.peer.whisperKey,
     ]),

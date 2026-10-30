@@ -1,7 +1,7 @@
-import { sanitizeChatBody, sanitizeFileOffer, type ChatBody, type FileOffer } from '@chickadee/shared';
+import { sanitizeChatBody, sanitizeFileOffer, sanitizeStatusBody, type ChatBody, type FileOffer, type StatusBody } from '@chickadee/shared';
 
 /**
- * End-to-end sealing of chat lines, reactions and push offers. A Space key rides the invite code and never
+ * End-to-end sealing of chat lines, reactions, statuses and push offers. A Space key rides the invite code and never
  * reaches a server, which relays and buffers only the `box` this makes.
  */
 
@@ -79,6 +79,22 @@ const bodyOf = (plain: Uint8Array): ChatBody | null => sanitizeChatBody(JSON.par
 export async function openLine(key: CryptoKey, aad: string, box: string): Promise<ChatBody | null> {
   try {
     return bodyOf(await decryptBytes(key, aad, box));
+  } catch {
+    return null;
+  }
+}
+
+/** A status is bound to its Space and its member, so the server cannot hand one member's status to another. */
+export function statusAad(spaceId: string, userId: string): string {
+  return JSON.stringify(['status', spaceId, userId]);
+}
+
+export const sealStatusBox = (key: CryptoKey, aad: string, body: StatusBody): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(body)));
+
+/** Null for anything that is not a box this key sealed for this AAD; what opens passes the status rules. */
+export async function openStatusBox(key: CryptoKey, aad: string, box: string): Promise<StatusBody | null> {
+  try {
+    return sanitizeStatusBody(JSON.parse(decoder.decode(await decryptBytes(key, aad, box))));
   } catch {
     return null;
   }

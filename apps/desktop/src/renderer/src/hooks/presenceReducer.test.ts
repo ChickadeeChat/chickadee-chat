@@ -19,7 +19,9 @@ const BASE_STATE: SignalingState = {
   serverRolls: false,
   spaceMove: false,
   updateRequired: false,
+  statuses: new Map(),
 };
+const BOX = 'QUJD'.repeat(12);
 
 function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
   return {
@@ -30,8 +32,7 @@ function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
     cameraOn: false,
     screenStreamId: null,
     deafened: false,
-    status: 'online',
-    customStatus: null,
+    statusBox: '',
     avatarDataUrl: null,
     voicePreference: '',
     accentColor: '',
@@ -134,29 +135,11 @@ describe('applyPresenceUpdate', () => {
     expect(b?.muted).toBe(false);
   });
 
-  it('status-state applies both halves together', () => {
+  it("status-state replaces only the addressed peer's box", () => {
     const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
-    const custom = { emoji: '🎮', text: 'in a raid' };
-    const next = applyPresenceUpdate(start, {
-      type: 'status-state',
-      from: 'b',
-      status: 'dnd',
-      customStatus: custom,
-    } as ServerMessage);
-    expect(next.peers.find((p) => p.id === 'a')?.status).toBe('online');
-    const b = next.peers.find((p) => p.id === 'b');
-    expect(b?.status).toBe('dnd');
-    expect(b?.customStatus).toEqual(custom);
-  });
-
-  it('status-state with an absent customStatus means none, not unchanged', () => {
-    const start: SignalingState = {
-      ...BASE_STATE,
-      peers: [makePeer({ id: 'b', customStatus: { emoji: '', text: 'brb' } })],
-    };
-    const next = applyPresenceUpdate(start, { type: 'status-state', from: 'b', status: 'away' } as ServerMessage);
-    expect(next.peers[0].customStatus).toBeNull();
-    expect(next.peers[0].status).toBe('away');
+    const next = applyPresenceUpdate(start, { type: 'status-state', from: 'b', box: BOX });
+    expect(next.peers.find((p) => p.id === 'a')).toBe(start.peers[0]);
+    expect(next.peers.find((p) => p.id === 'b')?.statusBox).toBe(BOX);
   });
 
   it('avatar-state updates only the addressed peer and only its avatar', () => {
@@ -431,7 +414,7 @@ describe('applyPresenceUpdate: space presence deltas', () => {
   });
 
   const SAMPLES: { [T in PeerMirrorType]?: Omit<Extract<ClientMessage, { type: T }>, 'type'> } = {
-    'status-state': { status: 'away', customStatus: { emoji: '', text: 'brb' } },
+    'status-state': { box: BOX },
     'soundboard-manifest-state': { clips: [{ hash: 'a'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12_000, group: 'Party' }] },
     'shared-folder-state': { shared: true },
     'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=` },
@@ -457,7 +440,7 @@ describe('applyPresenceUpdate: space presence deltas', () => {
   it('a delta for an unknown user is a no-op, not an insert', () => {
     const start = stateWith(makePeer({ id: 'a' }));
     for (const msg of [
-      { type: 'space-peer-status', userId: 'uid-ghost', status: 'away', customStatus: null },
+      { type: 'space-peer-status', userId: 'uid-ghost', box: BOX },
       { type: 'space-peer-soundboard', userId: 'uid-ghost', clips: [] },
       { type: 'space-peer-shared-folder', userId: 'uid-ghost', shared: true },
       { type: 'space-peer-whispers', userId: 'uid-ghost', off: true, key: '' },

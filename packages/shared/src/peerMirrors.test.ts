@@ -31,7 +31,7 @@ describe('PEER_MIRRORS', () => {
     // onto the parsed object must not survive into the broadcast.
     const smuggled = { evil: 'x'.repeat(5000), __proto__: { polluted: true } };
     for (const type of ALL_TYPES) {
-      const out = wire(type, { ...smuggled, muted: true, speaking: true, on: true, streamId: 's', deafened: true, status: 'online', customStatus: null, avatarDataUrl: null, voicePreference: 'uk-female', accentColor: '#ff6700', clips: [], shared: true, off: true, wantsVideo: true, subscriptions: [] });
+      const out = wire(type, { ...smuggled, muted: true, speaking: true, on: true, streamId: 's', deafened: true, box: '', avatarDataUrl: null, voicePreference: 'uk-female', accentColor: '#ff6700', clips: [], shared: true, off: true, wantsVideo: true, subscriptions: [] });
       expect(Object.keys(out)).not.toContain('evil');
       expect(Object.keys(out)).not.toContain('polluted');
     }

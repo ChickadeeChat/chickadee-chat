@@ -1,6 +1,18 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { normalizeEndpoint, type ChatBody, type FileOffer, type Peer, type PeerId, type RollReplay, type ServerMessage, type SpacePresence } from '@chickadee/shared';
+import {
+  normalizeEndpoint,
+  type ChatBody,
+  type CustomStatus,
+  type FileOffer,
+  type Peer,
+  type PeerId,
+  type PresenceStatus,
+  type RollReplay,
+  type ServerMessage,
+  type SpacePresence,
+  type StatusBody,
+} from '@chickadee/shared';
 import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
@@ -11,27 +23,32 @@ import {
   openInOrder,
   openLine,
   openOfferBox,
+  openStatusBox,
   openWhisper,
   openWrapped,
   publishedWhisperKey,
   reactionAad,
   sealLine,
   sealOfferBox,
+  sealStatusBox,
   sealWhisper,
   spaceLineKey,
+  statusAad,
   verifiedWhisperKey,
   whisperAad,
   type WhisperPeer,
 } from './chatCrypto';
 import { readCurrentRoom } from './currentRoom';
-import { appearsOnline, readPresence, subscribePresence } from './presence';
+import { appearsOnline, readPresence, statusKey, subscribePresence, writePresence } from './presence';
+import type { SetMirror } from './localPeer';
+import type { SignalingState } from '../hooks/useSignaling';
 import { onSettingChange, readSetting, store } from './settings';
 import { readSpace } from './spaceRecord';
 import { threadKey } from './whisper';
 import { showToast } from './toasts';
 
 /**
- * The Space cipher: what opens and seals a Space's chat lines, reactions, whispers, push offers and its move. It
+ * The Space cipher: what opens and seals a Space's chat lines, reactions, statuses, whispers, push offers and its move. It
  * reads the active Space, the current room, the Space key and presence itself,
  * so a caller hands it a wire message or a body and gets one back.
  */
@@ -233,6 +250,85 @@ export function useWhisperKeyMirror(setMirror: Signaling['setMirror'], enabled: 
   }, [setMirror]);
 }
 
+/**
+ * Seals our status for the active Space and sets it on the Local Peer, again whenever the Space or
+ * its key changes, so a key adopted later reaches peers too; '' without a key.
+ */
+export function useStatusMirror(setMirror: SetMirror, status: PresenceStatus, customStatus: CustomStatus | null): void {
+  useEffect(() => {
+    let sealedFor: string | null = null;
+    let latest = 0;
+    const sync = (): void => {
+      const spaceId = readSetting('activeSpaceId');
+      const spaceKey = readSpace(spaceId)?.spaceKey;
+      const userId = store.getUserId();
+      const id = spaceId && spaceKey && userId ? `${spaceId}\n${spaceKey}` : '';
+      if (id === sealedFor) return;
+      sealedFor = id;
+      const mine = ++latest;
+      if (!id) return setMirror('status-state', { box: '' });
+      void spaceLineKey(spaceKey!, spaceId!)
+        .then((key) => sealStatusBox(key, statusAad(spaceId!, userId), { status, customStatus }))
+        .then((box) => {
+          if (mine === latest) setMirror('status-state', { box });
+        });
+    };
+    sync();
+    const stops = [onSettingChange('spaces', sync), onSettingChange('activeSpaceId', sync)];
+    return () => {
+      latest++;
+      for (const stop of stops) stop();
+    };
+  }, [setMirror, status, customStatus]);
+}
+
+// Status boxes opening, or that did not open, under the current Space key; one that opens lands in
+// presence `statuses` and leaves this set, so a presence reset that empties `statuses` reopens it.
+const statusTried = new Set<string>();
+let statusScan: { peers: unknown; spacePresence: unknown; pair: string } = { peers: null, spacePresence: null, pair: '' };
+
+const statusPeers = (s: SignalingState): Peer[] => [...s.peers, ...s.spacePresence.map((p) => p.peer)];
+
+function openStatuses(): void {
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  const state = readPresence();
+  const pair = spaceId && spaceKey ? `${spaceId}\n${spaceKey}` : '';
+  if (statusScan.peers === state.peers && statusScan.spacePresence === state.spacePresence && statusScan.pair === pair) return;
+  if (statusScan.pair !== pair) statusTried.clear();
+  statusScan = { peers: state.peers, spacePresence: state.spacePresence, pair };
+  if (!spaceId || !spaceKey) return;
+  const peers = statusPeers(state);
+  const live = new Set(peers.map(statusKey));
+  for (const key of statusTried) if (!live.has(key)) statusTried.delete(key);
+  for (const peer of peers) {
+    const key = statusKey(peer);
+    if (!peer.statusBox || state.statuses.has(key) || statusTried.has(key)) continue;
+    statusTried.add(key);
+    void spaceLineKey(spaceKey, spaceId)
+      .then((k) => openStatusBox(k, statusAad(spaceId, peer.userId), peer.statusBox))
+      .then((body) => {
+        if (!body || statusScan.pair !== pair) return;
+        statusTried.delete(key);
+        writePresence((prev) => withStatus(prev, key, body));
+      });
+  }
+}
+
+/** `statuses` with `key` added and every entry no member carries any more dropped; the same state when `key` left meanwhile. */
+function withStatus(state: SignalingState, key: string, body: StatusBody): SignalingState {
+  const live = new Set(statusPeers(state).map(statusKey));
+  if (!live.has(key)) return state;
+  const statuses = new Map([...state.statuses].filter(([k]) => live.has(k)));
+  statuses.set(key, body);
+  return { ...state, statuses };
+}
+
+// Registered at import like scanKeys below, so a status opens before anyone asks who is online.
+subscribePresence(openStatuses);
+onSettingChange('spaces', openStatuses);
+onSettingChange('activeSpaceId', openStatuses);
+
 type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
 
 async function openIncoming(msg: Whisper, spaceId: string | null): Promise<ChatBody | Failure> {
@@ -380,7 +476,7 @@ export function directLinkSummary(spacePresence: readonly SpacePresence[]): Link
  * Inside `thread`, an invisible member counts as online once their current session has whispered there.
  */
 export function whisperReach(userId: string, thread?: string | null): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
-  return reachAmong(userId, (p) => appearsOnline(p, readCurrentRoom()) || (p.leftAt === undefined && !!thread && revealed.has(`${thread}\n${p.peer.id}`)));
+  return reachAmong(userId, (p) => appearsOnline(p, readCurrentRoom(), readPresence().statuses) || (p.leftAt === undefined && !!thread && revealed.has(`${thread}\n${p.peer.id}`)));
 }
 
 function reachAmong(userId: string, live: (p: SpacePresence) => boolean): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {

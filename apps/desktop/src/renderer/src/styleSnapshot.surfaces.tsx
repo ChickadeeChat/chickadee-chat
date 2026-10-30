@@ -159,7 +159,7 @@ describe('style snapshot surfaces', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const { writeSettings } = await import('./lib/settings');
-    const { writePresence } = await import('./lib/presence');
+    const { statusKey, writePresence } = await import('./lib/presence');
     const { joinRoom } = await import('./lib/currentRoom');
     const { localCaptureFake: capture } = await import('./lib/localCaptureFake');
 
@@ -180,8 +180,7 @@ describe('style snapshot surfaces', () => {
         cameraOn: false,
         screenStreamId: null,
         deafened: false,
-        status: 'online',
-        customStatus: null,
+        statusBox: `box-${userId}`,
         avatarDataUrl: null,
         voicePreference: '',
         accentColor: '',
@@ -201,7 +200,7 @@ describe('style snapshot surfaces', () => {
       ],
     });
     const bob = peer('u-bob', 'Bob', { accentColor: '#ff6700', muted: true, cameraOn: true });
-    const cy = peer('u-cy', 'Cy', { accentColor: '#9b59ff', status: 'dnd', customStatus: { emoji: '🎮', text: 'In a match' } as Peer['customStatus'] });
+    const cy = peer('u-cy', 'Cy', { accentColor: '#9b59ff' });
     const spaceUsers: SpaceUser[] = [
       { id: 'u-self', name: 'Alex', initial: 'A', color: '#e04f1a', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
       { id: 'u-ada', name: 'Ada', initial: 'A', color: '#33ccff', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
@@ -230,6 +229,11 @@ describe('style snapshot surfaces', () => {
         { peer: bob, roomId: 'gaming' },
         { peer: cy, roomId: null },
       ],
+      statuses: new Map([
+        [statusKey(ada), { status: 'online', customStatus: null }],
+        [statusKey(bob), { status: 'online', customStatus: null }],
+        [statusKey(cy), { status: 'dnd', customStatus: { emoji: '🎮', text: 'In a match' } }],
+      ]),
     }));
     joinRoom('general');
 

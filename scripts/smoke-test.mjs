@@ -317,86 +317,44 @@ check('C does not receive its own voice-state', !c.events.some((ev) => ev.type =
 // Presence status: the one space-wide mirror that broadcasts a DELTA
 // (space-peer-status) rather than the whole Peer via space-peer-update. Status
 // flips automatically when away, so carrying the full presence for it re-fanned
-// every member's avatar across the Space on a timer.
+// every member's avatar across the Space on a timer. It is one sealed box, the
+// dot and the line together, which the server relays unread.
 c.events.length = 0;
 a.events.length = 0;
 d.events.length = 0;
-c.ws.send(JSON.stringify({ type: 'status-state', status: 'away' }));
+const STATUS_BOX = Buffer.alloc(90, 9).toString('base64');
+c.ws.send(JSON.stringify({ type: 'status-state', box: STATUS_BOX, status: 'away', customStatus: { emoji: '', text: 'leak' } }));
 await wait(200);
-const cStatus = (ev) => ev.type === 'space-peer-status' && ev.userId === 'uid-Charlie' && ev.status === 'away';
-check('A receives C space-peer-status delta', a.events.some(cStatus));
-check('D receives C space-peer-status delta', d.events.some(cStatus));
+const cStatus = (ev) => ev.type === 'space-peer-status' && ev.userId === 'uid-Charlie' && ev.box === STATUS_BOX;
+check('A receives C space-peer-status delta, box intact', a.events.some(cStatus));
+check('D receives C space-peer-status delta, box intact', d.events.some(cStatus));
 check(
   'a status change does NOT fan out a full space-peer-update',
   !a.events.some((ev) => ev.type === 'space-peer-update'),
 );
 check(
   'room members still receive the room-scoped status-state mirror',
-  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.status === 'away'),
+  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.box === STATUS_BOX),
+);
+check(
+  'a status relays nothing but its box: no plaintext status or line',
+  [...a.events, ...d.events].every((ev) => ev.status === undefined && ev.customStatus === undefined),
 );
 
-// Custom status rides the SAME status-state / space-peer-status pair as the
-// presence enum, so the two can never arrive out of order or drift apart.
-const GAMEPAD = String.fromCodePoint(0x1f3ae);
-c.events.length = 0;
+// A box that is not one in shape relays as none.
 a.events.length = 0;
-d.events.length = 0;
-c.ws.send(
-  JSON.stringify({
-    type: 'status-state',
-    status: 'dnd',
-    customStatus: { emoji: GAMEPAD, text: 'grinding ranked' },
-  }),
-);
+c.ws.send(JSON.stringify({ type: 'status-state', box: 'not base64!' }));
 await wait(200);
-const cCustom = (ev) =>
-  ev.customStatus && ev.customStatus.emoji === GAMEPAD && ev.customStatus.text === 'grinding ranked';
-check(
-  'A receives the custom status on the room-scoped status-state',
-  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.status === 'dnd' && cCustom(ev)),
-);
-check(
-  'D receives the custom status on the space-peer-status delta',
-  d.events.some((ev) => ev.type === 'space-peer-status' && ev.userId === 'uid-Charlie' && cCustom(ev)),
-);
-check(
-  'a custom status still does NOT fan out a full space-peer-update',
-  !a.events.some((ev) => ev.type === 'space-peer-update'),
-);
-
-// An over-long text is clamped, and a bogus emoji is STRIPPED rather than
-// rejecting the whole status (a newer peer's odd glyph must not cost them
-// their line).
-a.events.length = 0;
-c.ws.send(
-  JSON.stringify({
-    type: 'status-state',
-    status: 'dnd',
-    customStatus: { emoji: 'not-an-emoji', text: 'x'.repeat(200) },
-  }),
-);
-await wait(200);
-const clamped = a.events.find((ev) => ev.type === 'status-state' && ev.from === wc.selfId);
-check('an invalid status emoji is stripped, not fatal', clamped?.customStatus?.emoji === '');
-check('an over-long status text is clamped to 60', clamped?.customStatus?.text.length === 60);
+check('a malformed status box relays as none', a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.box === ''));
 
 // A mid-joiner learns it from `welcome`, not just from the live mirror.
+c.ws.send(JSON.stringify({ type: 'status-state', box: STATUS_BOX }));
+await wait(200);
 const statusJoiner = client('StatusJoiner', { userId: 'uid-status-joiner' });
 const wStatusJoiner = await statusJoiner.ready;
 check(
-  'a mid-joiner sees an existing peer custom status in welcome',
-  wStatusJoiner.type === 'welcome' &&
-    wStatusJoiner.peers.some((p) => p.userId === 'uid-Charlie' && p.customStatus?.text.length === 60),
-);
-
-// Absent customStatus means "none", not "unchanged": a stale line must never
-// outlive the message that would have cleared it.
-a.events.length = 0;
-c.ws.send(JSON.stringify({ type: 'status-state', status: 'online' }));
-await wait(200);
-check(
-  'omitting customStatus clears it',
-  a.events.some((ev) => ev.type === 'status-state' && ev.from === wc.selfId && ev.customStatus === null),
+  'a mid-joiner sees an existing peer status box in welcome',
+  wStatusJoiner.type === 'welcome' && wStatusJoiner.peers.some((p) => p.userId === 'uid-Charlie' && p.statusBox === STATUS_BOX),
 );
 statusJoiner.ws.close();
 await wait(100);

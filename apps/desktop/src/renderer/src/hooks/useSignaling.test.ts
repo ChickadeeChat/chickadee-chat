@@ -155,6 +155,7 @@ const JOIN: JoinParams = {
 
 const CLIP = { hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' };
 const AVATAR = 'data:image/webp;base64,AAAA';
+const STATUS_BOX = 'QUJD'.repeat(12);
 
 const latest = (): MockWebSocket => MockWebSocket.instances[MockWebSocket.instances.length - 1];
 
@@ -303,7 +304,7 @@ describe('useSignaling join payload', () => {
     act(() => signaling.current.setMirror('accent-state', { accentColor: '#00ff00' }));
     act(() => signaling.current.setMirror('voice-state', { voicePreference: 'uk-male' }));
     act(() => signaling.current.setMirror('name-state', { displayName: 'Ada Lovelace' }));
-    act(() => signaling.current.setMirror('status-state', { status: 'dnd', customStatus: { emoji: '', text: 'Heads down' } }));
+    act(() => signaling.current.setMirror('status-state', { box: STATUS_BOX }));
 
     expect(reconnect().sent[0]).toMatchObject({
       type: 'join',
@@ -311,8 +312,7 @@ describe('useSignaling join payload', () => {
       accentColor: '#00ff00',
       voicePreference: 'uk-male',
       displayName: 'Ada Lovelace',
-      status: 'dnd',
-      customStatus: { emoji: '', text: 'Heads down' },
+      statusBox: STATUS_BOX,
     });
   });
 

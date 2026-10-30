@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import { CHAT_REPLAY_MAX, MAX_SPACE_MOVE_SESSIONS, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, SEALED_MAX_LEN, SEALED_OFFER_MAX_LEN, type ChatImageMeta } from './sanitize';
+import { CHAT_REPLAY_MAX, MAX_SPACE_MOVE_SESSIONS, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, SEALED_MAX_LEN, SEALED_OFFER_MAX_LEN, SEALED_STATUS_MAX_LEN, type ChatImageMeta } from './sanitize';
 
 // An opaque box in shape alone: the wire never opens one.
 const BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';
@@ -52,7 +52,6 @@ const CANDIDATE: RTCIceCandidateInit = {
 };
 const AVATAR = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
 const BANNER = 'data:image/webp;base64,aGVsbG8=';
-const STATUS = { emoji: '🎮', text: 'grinding ranked' };
 const CLIPS: SoundboardClipMeta[] = [
   { hash: 'a'.repeat(64), name: 'Air Horn', durationMs: 2000, sizeBytes: 40000, group: 'Party', icon: 'bell', color: '#ff6700' },
   { hash: 'b'.repeat(64), name: 'Ding', durationMs: 500, sizeBytes: 12000, group: 'Party' },
@@ -66,8 +65,7 @@ const PEER: Peer = {
   cameraOn: true,
   screenStreamId: 'stream-123',
   deafened: true,
-  status: 'dnd',
-  customStatus: STATUS,
+  statusBox: BOX,
   avatarDataUrl: AVATAR,
   voicePreference: 'uk-female',
   accentColor: '#3366ff',
@@ -87,8 +85,7 @@ const QUIET_PEER: Peer = {
   cameraOn: false,
   screenStreamId: null,
   deafened: false,
-  status: 'online',
-  customStatus: null,
+  statusBox: '',
   avatarDataUrl: null,
   voicePreference: '',
   accentColor: '',
@@ -114,8 +111,8 @@ const SERVER_SAMPLES: Corpus = {
   'space-peer-update': [{ type: 'space-peer-update', presence: ONLINE }, { type: 'space-peer-update', presence: OFFLINE }],
   'space-peer-remove': [{ type: 'space-peer-remove', userId: 'user-bob' }],
   'space-peer-status': [
-    { type: 'space-peer-status', userId: 'user-ada', status: 'dnd', customStatus: STATUS },
-    { type: 'space-peer-status', userId: 'user-ada', status: 'away', customStatus: null },
+    { type: 'space-peer-status', userId: 'user-ada', box: BOX },
+    { type: 'space-peer-status', userId: 'user-ada', box: '' },
   ],
   'space-peer-soundboard': [{ type: 'space-peer-soundboard', userId: 'user-ada', clips: CLIPS }],
   'space-peer-shared-folder': [{ type: 'space-peer-shared-folder', userId: 'user-ada', shared: true }],
@@ -203,8 +200,8 @@ const SERVER_SAMPLES: Corpus = {
   'screen-state': [{ type: 'screen-state', from: ADA, streamId: 'stream-123' }, { type: 'screen-state', from: ADA, streamId: null }],
   'deafen-state': [{ type: 'deafen-state', from: ADA, deafened: true }],
   'status-state': [
-    { type: 'status-state', from: ADA, status: 'dnd', customStatus: STATUS },
-    { type: 'status-state', from: ADA, status: 'online', customStatus: null },
+    { type: 'status-state', from: ADA, box: BOX },
+    { type: 'status-state', from: ADA, box: '' },
   ],
   'avatar-state': [{ type: 'avatar-state', from: ADA, avatarDataUrl: AVATAR }, { type: 'avatar-state', from: ADA, avatarDataUrl: null }],
   'voice-state': [{ type: 'voice-state', from: ADA, voicePreference: 'uk-female' }],
@@ -340,8 +337,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       displayName: 'Ada',
       userId: 'user-ada',
       rooms: ROOMS,
-      status: 'dnd',
-      customStatus: STATUS,
+      statusBox: BOX,
       avatarDataUrl: AVATAR,
       voicePreference: 'uk-female',
       accentColor: '#3366ff',
@@ -363,8 +359,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       displayName: 'Bob',
       userId: 'user-bob',
       rooms: [],
-      status: 'online',
-      customStatus: null,
+      statusBox: '',
       avatarDataUrl: null,
       voicePreference: '',
       accentColor: '',
@@ -408,8 +403,8 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'screen-state': [{ type: 'screen-state', streamId: 'stream-123' }, { type: 'screen-state', streamId: null }],
   'deafen-state': [{ type: 'deafen-state', deafened: true }],
   'status-state': [
-    { type: 'status-state', status: 'dnd', customStatus: STATUS },
-    { type: 'status-state', status: 'online', customStatus: null },
+    { type: 'status-state', box: BOX },
+    { type: 'status-state', box: '' },
   ],
   'avatar-state': [{ type: 'avatar-state', avatarDataUrl: AVATAR }, { type: 'avatar-state', avatarDataUrl: null }],
   'voice-state': [{ type: 'voice-state', voicePreference: 'uk-female' }],
@@ -535,8 +530,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       cameraOn: 0,
       screenStreamId: 7,
       deafened: null,
-      status: 'busy',
-      customStatus: { emoji: 'x', text: 5 },
+      statusBox: 'not base64!',
       avatarDataUrl: 'https://tracker.example/a.png',
       voicePreference: 'v'.repeat(99),
       accentColor: 'red',
@@ -558,8 +552,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
         cameraOn: false,
         screenStreamId: null,
         deafened: false,
-        status: 'online',
-        customStatus: null,
+        statusBox: '',
         avatarDataUrl: null,
         voicePreference: 'v'.repeat(MAX_VOICE_PREF_LEN),
         accentColor: '',
@@ -586,7 +579,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'peer-left', peerId: 42 })).toBeNull();
     expect(parse({ type: 'space-peer-update', presence: { peer: {} } })).toBeNull();
     expect(parse({ type: 'space-peer-remove', userId: '' })).toBeNull();
-    expect(parse({ type: 'space-peer-status', status: 'away', customStatus: null })).toBeNull();
+    expect(parse({ type: 'space-peer-status', box: BOX })).toBeNull();
     expect(parse({ type: 'mic-state', muted: true })).toBeNull();
     expect(parse({ type: 'space-fallbacks-state', urls: [] })).toBeNull();
     expect(parse({ type: 'room-lock-state', spaceId: 'friday', locked: true })).toBeNull();
@@ -641,8 +634,9 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'name-state', from: ADA, displayName: 'x'.repeat(50) })).toStrictEqual({ type: 'name-state', from: ADA, displayName: 'x'.repeat(32) });
     expect(parse({ type: 'name-state', from: ADA, displayName: { first: 'Ada' } })).toStrictEqual({ type: 'name-state', from: ADA, displayName: 'Anonymous' });
     expect(parse({ type: 'avatar-state', from: ADA, avatarDataUrl: 'javascript:x' })).toStrictEqual({ type: 'avatar-state', from: ADA, avatarDataUrl: null });
-    expect(parse({ type: 'status-state', from: ADA, status: 'busy', customStatus: 'brb' })).toStrictEqual({ type: 'status-state', from: ADA, status: 'online', customStatus: null });
-    expect(parse({ type: 'space-peer-status', userId: 'user-ada', status: 'busy', customStatus: STATUS })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', status: 'online', customStatus: STATUS });
+    expect(parse({ type: 'status-state', from: ADA, status: 'online', customStatus: { emoji: '', text: 'brb' }, box: BOX })).toStrictEqual({ type: 'status-state', from: ADA, box: BOX });
+    expect(parse({ type: 'status-state', from: ADA, box: 'A'.repeat(SEALED_STATUS_MAX_LEN + 4) })).toStrictEqual({ type: 'status-state', from: ADA, box: '' });
+    expect(parse({ type: 'space-peer-status', userId: 'user-ada', box: 'not base64!' })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', box: '' });
     expect(parse({ type: 'space-peer-soundboard', userId: 'user-ada', clips: 'all' })).toStrictEqual({ type: 'space-peer-soundboard', userId: 'user-ada', clips: [] });
   });
 
@@ -935,8 +929,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
       displayName: 'Anonymous',
       userId: 'user-ada',
       rooms: [],
-      status: 'online',
-      customStatus: null,
+      statusBox: '',
       avatarDataUrl: null,
       voicePreference: '',
       accentColor: '',

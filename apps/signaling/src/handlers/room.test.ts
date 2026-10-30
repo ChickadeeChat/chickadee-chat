@@ -61,7 +61,7 @@ const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
   'cam-state': { on: true },
   'screen-state': { streamId: 'stream-1' },
   'deafen-state': { deafened: true },
-  'status-state': { status: 'away', customStatus: { emoji: '\u{1F3AE}', text: 'In a match' } },
+  'status-state': { box: BOX },
   'avatar-state': { avatarDataUrl: 'data:image/webp;base64,AAAA' },
   'voice-state': { voicePreference: 'uk-female' },
   'accent-state': { accentColor: '#00ff00' },
@@ -298,8 +298,7 @@ describe('handleJoin: every field the join carries is clamped', () => {
   it('builds the Peer by each field rule', () => {
     const conn = join(socket(), {
       displayName: { name: 'Ada' } as never,
-      status: 'busy' as never,
-      customStatus: 'brb' as never,
+      statusBox: 'not base64!',
       avatarDataUrl: 'https://tracker.example/a.png',
       voicePreference: 'v'.repeat(99),
       accentColor: 'red',
@@ -307,8 +306,7 @@ describe('handleJoin: every field the join carries is clamped', () => {
     });
     expect(conn?.peer).toMatchObject({
       displayName: 'Anonymous',
-      status: 'online',
-      customStatus: null,
+      statusBox: '',
       avatarDataUrl: null,
       voicePreference: 'v'.repeat(MAX_VOICE_PREF_LEN),
       accentColor: '',

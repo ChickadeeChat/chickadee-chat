@@ -12,6 +12,7 @@ import {
   type PeerId,
   type ServerMessage,
   type SpacePresence,
+  type StatusBody,
 } from '@chickadee/shared';
 import {
   COOLDOWN_RECONNECT_MS,
@@ -74,6 +75,8 @@ export interface SignalingState {
   spaceMove: boolean;
   /** The server closed us as outdated, so the refusal offers an update. */
   updateRequired: boolean;
+  /** What each member's status box opened to, keyed by `statusKey`; written by lib/spaceCipher.ts, the one write here useSignaling does not make. */
+  statuses: ReadonlyMap<string, StatusBody>;
 }
 
 /**

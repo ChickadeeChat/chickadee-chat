@@ -36,13 +36,14 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
   const isLive = usePresence((s) => s.status === 'connected') && activeSpaceId === spaceId;
   const canMove = usePresence((s) => s.spaceMove);
   const spacePresence = usePresence((s) => s.spacePresence);
+  const statuses = usePresence((s) => s.statuses);
   const currentRoomId = useCurrentRoom();
   const space = spaces.find((s) => s.id === spaceId);
   if (!space) return null;
 
   const onlineMembers = isLive
     ? spacePresence
-        .filter((p) => appearsOnline(p, currentRoomId) && p.peer.userId !== myUserId)
+        .filter((p) => appearsOnline(p, currentRoomId, statuses) && p.peer.userId !== myUserId)
         .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
     : [];
   const isOwner = ownsSpace(space);

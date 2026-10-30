@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Peer, ServerMessage, SpacePresence } from '@chickadee/shared';
-import { resetPresence, writePresence } from '../lib/presence';
+import { resetPresence, statusKey, writePresence } from '../lib/presence';
 import { resetShareHost, writeShareHost } from '../lib/sharedFolderHost';
 import { shareHost } from '../lib/sharedFolderPolicy';
 import { store } from '../lib/settings';
@@ -11,7 +11,7 @@ import { useSharedFolderViewer } from './useSharedFolderViewer';
 type Notice = Extract<ServerMessage, { type: 'shared-folder-notice' }>;
 
 const member = (id: string, userId: string, extra: Partial<Peer> = {}, leftAt?: number): SpacePresence =>
-  ({ peer: { id, userId, displayName: userId, ...extra } as Peer, roomId: null, ...(leftAt ? { leftAt } : {}) }) as SpacePresence;
+  ({ peer: { id, userId, displayName: userId, statusBox: `box-${userId}`, ...extra } as Peer, roomId: null, ...(leftAt ? { leftAt } : {}) }) as SpacePresence;
 
 beforeEach(() => {
   resetShareHost();
@@ -19,6 +19,7 @@ beforeEach(() => {
   writePresence((s) => ({
     ...s,
     spacePresence: [member('h1', 'host-1'), member('h2', 'host-2', { sharedFolder: true }), member('me-s', store.getUserId(), { sharedFolder: true })],
+    statuses: new Map(['host-1', 'host-2', store.getUserId()].map((u) => [statusKey({ userId: u, statusBox: `box-${u}` }), { status: 'online', customStatus: null }])),
   }));
 });
 afterEach(cleanup);

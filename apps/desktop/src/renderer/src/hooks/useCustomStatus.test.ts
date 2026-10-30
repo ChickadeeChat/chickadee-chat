@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
-import { resetSettingsPatch, SETTINGS_BACKUP_KIND, type CustomStatus } from '@chickadee/shared';
+import { resetSettingsPatch, SETTINGS_BACKUP_KIND, type CustomStatus, type StatusBody } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
+import { newSpaceKey, openStatusBox, spaceLineKey, statusAad } from '../lib/chatCrypto';
 
 // The settings store reads window.chickadee at module load, so the bridge has to
 // be stubbed BEFORE the dynamic import (jsdom's localStorage is unusable here).
@@ -26,10 +27,20 @@ beforeAll(async () => {
 
 const GAMEPAD = String.fromCodePoint(0x1f3ae);
 const STATUS: CustomStatus = { emoji: GAMEPAD, text: 'ranked' };
+const SPACE = 'space-1';
+const KEY = newSpaceKey();
+const SPACES = [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }];
 
 /** A stored status with an exact deadline, which no preset can express. */
 const storeStatus = (status: CustomStatus, expiresAt: number | null): void =>
   writeSettings({ customStatusEmoji: status.emoji, customStatusText: status.text, customStatusExpiresAt: expiresAt });
+
+/** Waits until the last status-state set opens, as a member of the Space opens it, to `body`. */
+const expectSent = (send: Mock, body: StatusBody): Promise<void> =>
+  vi.waitFor(async () => {
+    const box = (send.mock.lastCall?.[0] as { box?: string } | undefined)?.box ?? '';
+    expect(await openStatusBox(await spaceLineKey(KEY, SPACE), statusAad(SPACE, 'u-test'), box)).toEqual(body);
+  });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -39,6 +50,8 @@ beforeEach(() => {
     customStatusEmoji: '',
     customStatusText: '',
     customStatusExpiresAt: null,
+    spaces: SPACES,
+    activeSpaceId: SPACE,
   });
   saveSettings.mockClear();
 });
@@ -71,41 +84,40 @@ function setup(focused = true) {
   return { send, result, rerender };
 }
 
-describe('useCustomStatus: sending both halves together', () => {
-  it('sends the enum AND the custom status on a presence change', () => {
+describe('useCustomStatus: sealing both halves together', () => {
+  it('seals the enum AND the custom status on a presence change', async () => {
     const { send, result } = setup();
     act(() => storeStatus(STATUS, null));
-    send.mockClear();
     act(() => result.current.applyStatus('dnd'));
-    expect(send).toHaveBeenCalledWith({
-      type: 'status-state',
-      status: 'dnd',
-      customStatus: STATUS,
-    });
+    await expectSent(send, { status: 'dnd', customStatus: STATUS });
   });
 
-  it('sends the current enum alongside a new custom status', () => {
+  it('seals the current enum alongside a new custom status', async () => {
     const { send, result } = setup();
     act(() => result.current.applyStatus('away'));
-    send.mockClear();
     act(() => storeStatus(STATUS, null));
-    expect(send).toHaveBeenCalledWith({
-      type: 'status-state',
-      status: 'away',
-      customStatus: STATUS,
-    });
+    await expectSent(send, { status: 'away', customStatus: STATUS });
   });
 
-  it('announces a change once, and nothing for a render that changed nothing', () => {
+  it('announces a change once, and nothing for a render that changed nothing', async () => {
     const { send, result, rerender } = setup();
     act(() => storeStatus(STATUS, null));
+    await expectSent(send, { status: 'online', customStatus: STATUS });
     send.mockClear();
 
     act(() => result.current.applyStatus('dnd'));
-    expect(send).toHaveBeenCalledTimes(1);
+    await expectSent(send, { status: 'dnd', customStatus: STATUS });
     // App re-renders often; each must not re-send presence.
     rerender({ f: true });
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends no box without the Space key, and seals once the key arrives', async () => {
+    writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: [] }] });
+    const { send } = setup();
+    expect(send).toHaveBeenLastCalledWith({ type: 'status-state', box: '' });
+    act(() => writeSettings({ spaces: SPACES }));
+    await expectSent(send, { status: 'online', customStatus: null });
   });
 });
 
@@ -117,61 +129,55 @@ const backup = (settings: object): unknown => ({
 });
 
 describe('useCustomStatus: writes from outside the hook', () => {
-  it('Reset reaches the live status and the room, keeping the custom status it preserves', () => {
+  it('Reset reaches the live status and the room, keeping the custom status it preserves', async () => {
     const { send, result } = setup();
     act(() => storeStatus(STATUS, null));
     act(() => result.current.applyStatus('dnd'));
+    await expectSent(send, { status: 'dnd', customStatus: STATUS });
     send.mockClear();
 
     act(() => writeSettings(resetSettingsPatch()));
     expect(result.current.selfStatus).toBe('online');
+    await expectSent(send, { status: 'online', customStatus: STATUS });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({ type: 'status-state', status: 'online', customStatus: STATUS });
   });
 
-  it('Import reaches the live custom status and the room', () => {
+  it('Import reaches the live custom status and the room', async () => {
     const { send, result } = setup();
     act(() => result.current.applyStatus('away'));
+    await expectSent(send, { status: 'away', customStatus: null });
     send.mockClear();
 
     act(() => {
       importSettings(JSON.stringify(backup({ customStatusEmoji: GAMEPAD, customStatusText: 'ranked' })));
     });
     expect(result.current.customStatus).toEqual(STATUS);
+    await expectSent(send, { status: 'away', customStatus: STATUS });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({ type: 'status-state', status: 'away', customStatus: STATUS });
   });
 });
 
 describe('useCustomStatus: expiry auto-clear', () => {
-  it('clears immediately when the persisted deadline is already past', () => {
+  it('clears immediately when the persisted deadline is already past', async () => {
     const { send, result } = setup();
     act(() => storeStatus(STATUS, Date.now() - 1));
     // The apply itself writes the status; the effect then finds it expired.
     expect(result.current.customStatus).toBeNull();
     expect(result.current.customStatusExpiresAt).toBeNull();
-    expect(send).toHaveBeenLastCalledWith({
-      type: 'status-state',
-      status: 'online',
-      customStatus: null,
-    });
+    await expectSent(send, { status: 'online', customStatus: null });
   });
 
-  it('clears when the timer fires, and re-announces the cleared state', () => {
+  it('clears when the timer fires, and re-announces the cleared state', async () => {
     const { send, result } = setup();
     act(() => storeStatus(STATUS, Date.now() + 30_000));
     expect(result.current.customStatus).toEqual(STATUS);
-    send.mockClear();
+    await expectSent(send, { status: 'online', customStatus: STATUS });
 
     act(() => {
       vi.advanceTimersByTime(30_001);
     });
     expect(result.current.customStatus).toBeNull();
-    expect(send).toHaveBeenCalledWith({
-      type: 'status-state',
-      status: 'online',
-      customStatus: null,
-    });
+    await expectSent(send, { status: 'online', customStatus: null });
   });
 
   it('never clears a status with no deadline', () => {

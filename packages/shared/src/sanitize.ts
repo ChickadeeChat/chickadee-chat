@@ -5,13 +5,13 @@ import { normalizeEndpoint } from './signalingEndpoints';
 // protocol.ts imports only TYPES from here, so this cycle has no runtime half.
 // Reusing the real wire type keeps the clip-meta field list in ONE place, so
 // adding a wire field can't silently miss a sanitizer return literal.
-import { ROOM_FEATURES, type ChatBody, type FileOffer, type Room, type RoomFeature, type SoundboardClipMeta } from './protocol';
+import { ROOM_FEATURES, type ChatBody, type FileOffer, type Room, type RoomFeature, type SoundboardClipMeta, type StatusBody } from './protocol';
 import {
   MAX_SOUNDBOARD_ICON_NAME_LEN,
   SOUNDBOARD_ICON_NAME_SET,
   type SoundboardIconName,
 } from './soundboardIcons';
-import { clampGraphemes, isSingleEmoji } from './text';
+import { clampGraphemes, graphemes, isSingleEmoji } from './text';
 
 export const CHAT_MAX_LEN = 500;
 export const MAX_CHAT_ID_LEN = 64;
@@ -600,6 +600,16 @@ export interface CustomStatus {
  */
 export const MAX_CUSTOM_STATUS_LEN = 60;
 
+/** Code units: a grapheme has no length bound of its own, and the sealed status box needs a worst case. */
+export const MAX_CUSTOM_STATUS_UNITS = 640;
+
+/**
+ * Base64 characters of a sealed worst-case StatusBody: 12-byte iv + 16-byte tag +
+ * the UTF-8 JSON of a 64-unit emoji and MAX_CUSTOM_STATUS_UNITS of text, every
+ * unit a lone surrogate (6 bytes escaped), rounded up. chatCrypto.test.ts seals that body against it.
+ */
+export const SEALED_STATUS_MAX_LEN = 5800;
+
 /**
  * null when nothing survives, which is also how a client clears its status.
  *
@@ -609,7 +619,14 @@ export const MAX_CUSTOM_STATUS_LEN = 60;
  */
 export function sanitizeCustomStatus(value: unknown): CustomStatus | null {
   if (!value || typeof value !== 'object') return null;
-  const text = clampGraphemes((value as { text?: unknown }).text, MAX_CUSTOM_STATUS_LEN);
+  let text = clampGraphemes((value as { text?: unknown }).text, MAX_CUSTOM_STATUS_LEN);
+  if (text.length > MAX_CUSTOM_STATUS_UNITS) {
+    let units = 0;
+    text = graphemes(text)
+      .filter((g) => (units += g.length) <= MAX_CUSTOM_STATUS_UNITS)
+      .join('')
+      .trim();
+  }
   const rawEmoji = (value as { emoji?: unknown }).emoji;
   // Length-guard before segmenting so a megabyte string is refused, not parsed.
   const emoji =
@@ -618,4 +635,10 @@ export function sanitizeCustomStatus(value: unknown): CustomStatus | null {
       : '';
   if (!text && !emoji) return null;
   return { emoji, text };
+}
+
+/** A status box's rules once opened: it is still peer input. */
+export function sanitizeStatusBody(raw: unknown): StatusBody {
+  const m = (raw && typeof raw === 'object' ? raw : {}) as { status?: unknown; customStatus?: unknown };
+  return { status: sanitizeStatus(m.status), customStatus: sanitizeCustomStatus(m.customStatus) };
 }

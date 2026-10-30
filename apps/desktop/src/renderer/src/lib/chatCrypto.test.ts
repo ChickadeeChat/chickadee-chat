@@ -5,15 +5,33 @@ import {
   MAX_CHAT_ID_LEN,
   MAX_CHAT_REV,
   MAX_FILE_NAME_LEN,
+  MAX_CUSTOM_STATUS_UNITS,
   MAX_FILE_SIZE_BYTES,
   SEALED_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
+  SEALED_STATUS_MAX_LEN,
   isSpaceKey,
   sanitizeSealedBox,
   sanitizeWhisperKey,
   type ChatBody,
 } from '@chickadee/shared';
-import { fromBase64, lineAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, sealLine, sealOfferBox, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
+import {
+  fromBase64,
+  lineAad,
+  newSpaceKey,
+  offerAad,
+  openInOrder,
+  openLine,
+  openOfferBox,
+  openStatusBox,
+  sealLine,
+  sealOfferBox,
+  sealStatusBox,
+  spaceLineKey,
+  statusAad,
+  toBase64,
+  whisperAad,
+} from './chatCrypto';
 
 const SPACE = 'friday-night-x7k2p';
 const aad = lineAad(SPACE, '__space__', 'ua:1', 'user-ada');
@@ -107,6 +125,31 @@ describe('the sealed size bound', () => {
     expect(box.length).toBeLessThanOrEqual(SEALED_MAX_LEN);
     expect(box.length).toBeGreaterThan(SEALED_MAX_LEN - 100);
     expect(sanitizeSealedBox(box)).toBe(box);
+  });
+});
+
+describe('statuses', () => {
+  const DND = { status: 'dnd' as const, customStatus: { emoji: '', text: 'raid' } };
+
+  it('opens only for its own Space and member, under the key it was sealed with', async () => {
+    const key = await spaceLineKey(newSpaceKey(), SPACE);
+    const box = await sealStatusBox(key, statusAad(SPACE, 'user-ada'), DND);
+    expect(await openStatusBox(key, statusAad(SPACE, 'user-ada'), box)).toStrictEqual(DND);
+    expect(await openStatusBox(key, statusAad(SPACE, 'user-bob'), box)).toBeNull();
+    expect(await openStatusBox(key, statusAad('other-space', 'user-ada'), box)).toBeNull();
+    expect(await openStatusBox(await spaceLineKey(newSpaceKey(), SPACE), statusAad(SPACE, 'user-ada'), box)).toBeNull();
+  });
+
+  it('fits a worst-case status in SEALED_STATUS_MAX_LEN', async () => {
+    // A lone surrogate escapes to six bytes of JSON, the most any code unit costs.
+    const lone = String.fromCharCode(0xd800);
+    const box = await sealStatusBox(await spaceLineKey(newSpaceKey(), SPACE), statusAad(SPACE, 'user-ada'), {
+      status: 'invisible',
+      customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) },
+    });
+    expect(box.length).toBeLessThanOrEqual(SEALED_STATUS_MAX_LEN);
+    expect(box.length).toBeGreaterThan(SEALED_STATUS_MAX_LEN - 100);
+    expect(sanitizeSealedBox(box, SEALED_STATUS_MAX_LEN)).toBe(box);
   });
 });
 

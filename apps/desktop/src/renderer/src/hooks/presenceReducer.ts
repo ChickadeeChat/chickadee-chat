@@ -38,6 +38,7 @@ export const INITIAL: SignalingState = {
   serverRolls: false,
   spaceMove: false,
   updateRequired: false,
+  statuses: new Map(),
 };
 
 function joinDeniedMessage(
