@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer } from '@chickadee/shared';
+import type { SeenPeer } from './peerBoxes';
 import { newSpaceKey, publishedWhisperKey } from './chatCrypto';
 import { readPresence, resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
@@ -26,7 +26,7 @@ beforeAll(async () => {
 const KEY = 'k'.repeat(43);
 const stored = () => readSetting('spaces')[0]!;
 const member = (userId: string, whisperKey: string, leftAt?: number) => ({
-  peer: { id: `p-${userId}`, userId, whisperKey } as Peer,
+  peer: { id: `p-${userId}`, userId, whisperKey } as SeenPeer,
   roomId: null,
   ...(leftAt ? { leftAt } : {}),
 });

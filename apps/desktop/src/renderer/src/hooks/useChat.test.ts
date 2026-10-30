@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatImageMeta, NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { ChatImageMeta, NonMirrorMessage, ServerMessage } from '@chickadee/shared';
+import { PEER_BOXES, type SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
-import { lineAad, newSpaceKey, openInOrder, openLine, publishedWhisperKey, reactionAad, sealLine, spaceLineKey, whisperAad } from '../lib/chatCrypto';
+import { lineAad, newSpaceKey, openInOrder, openLine, peerAad, publishedWhisperKey, reactionAad, sealBytes, sealLine, spaceLineKey, whisperAad } from '../lib/chatCrypto';
 import { resetToasts, readToasts } from '../lib/toasts';
 import type { ChatImagesArgs } from './useChatImages';
 
@@ -35,7 +36,7 @@ vi.mock('./useChatImages', () => ({
 }));
 
 const ME = 'user-me';
-const ADA = { id: 'peer-ada', userId: 'user-ada', displayName: 'Ada', voicePreference: 'female' } as Peer;
+const ADA = { id: 'peer-ada', userId: 'user-ada', displayName: 'Ada', voicePreference: 'female' } as SeenPeer;
 const IMAGE: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 10, height: 10, sizeBytes: 4 };
 const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), clear: vi.fn() };
 const setBadge = vi.fn();
@@ -146,10 +147,11 @@ const emit = async (msg: Record<string, unknown>): Promise<void> => {
 
 /** A buffered line as a welcome carries it: a Space line unless `channel` names the room. */
 const replay = async (mid: string, fields: Record<string, unknown> = {}) => {
-  const { text = mid, image, channel = SPACE_CHAT_KEY, userId = ADA.userId, key = KEY, ...rest } = fields as Record<string, never>;
+  const { text = mid, image, channel = SPACE_CHAT_KEY, userId = ADA.userId, key = KEY, name = 'Ada', ...rest } = fields as Record<string, never>;
   const aad = lineAad(SPACE, channel, mid, userId);
   const box = await sealLine(await spaceLineKey(key, SPACE), aad, { text, ...(image ? { image } : {}) });
-  return { userId, mid, name: 'Ada', box, ago: 10_000, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }), ...rest };
+  const nameBox = await sealBytes(await spaceLineKey(key, SPACE), peerAad('name', SPACE, userId), PEER_BOXES.name.encode(name)!);
+  return { userId, mid, nameBox, box, ago: 10_000, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }), ...rest };
 };
 const roomReplay = (mid: string, fields: Record<string, unknown> = {}) => replay(mid, { channel: 'room-1', ...fields });
 
@@ -525,7 +527,7 @@ describe('chat: edit and delete', () => {
 });
 
 describe('chat: the Space channel', () => {
-  const inSpace = (...peers: Peer[]): void =>
+  const inSpace = (...peers: SeenPeer[]): void =>
     presence.writePresence((s) => ({ ...s, spacePresence: peers.map((peer) => ({ peer, roomId: 'room-2' })) }));
 
   beforeEach(() => inSpace(ADA));
@@ -664,8 +666,8 @@ describe('chat: the Space channel', () => {
 });
 
 describe('chat: whispers', () => {
-  const BOB = { id: 'peer-bob', userId: 'user-bob', displayName: 'Bob', whispersOff: false } as Peer;
-  const GUS = { id: 'peer-gus', userId: 'user-gus', displayName: 'Gus', whispersOff: false } as Peer;
+  const BOB = { id: 'peer-bob', userId: 'user-bob', displayName: 'Bob', whispersOff: false } as SeenPeer;
+  const GUS = { id: 'peer-gus', userId: 'user-gus', displayName: 'Gus', whispersOff: false } as SeenPeer;
   const ADA_KEY = JSON.stringify(['user-ada']);
   const SELF_SESSION = 'peer-me';
   /** The others' clients: their own copy of the module, so their own identity, apart from the one under test. */
@@ -692,20 +694,16 @@ describe('chat: whispers', () => {
   beforeEach(async () => {
     published = {};
     for (const u of ['user-ada', 'user-bob', 'user-gus']) published[u] = await others.publishedWhisperKey(KEY, SPACE, u);
-    // Each member's status as their own client seals it, for the module under test to open.
-    const statusBox = async (userId: string) =>
-      others.sealStatusBox(await others.spaceLineKey(KEY, SPACE), others.statusAad(SPACE, userId), { status: 'online', customStatus: null });
-    const [adaStatus, bobStatus, gusStatus] = await Promise.all(['user-ada', 'user-bob', 'user-gus'].map(statusBox));
     presence.writePresence((s) => ({
       ...s,
       selfId: SELF_SESSION,
       spacePresence: [
-        { peer: { ...ADA, whispersOff: false, whisperKey: published['user-ada']!, statusBox: adaStatus! }, roomId: 'room-1' },
-        { peer: { ...BOB, whisperKey: published['user-bob']!, statusBox: bobStatus! }, roomId: 'room-2' },
-        { peer: { ...GUS, whisperKey: published['user-gus']!, statusBox: gusStatus! }, roomId: null, leftAt: 1 },
+        { peer: { ...ADA, whispersOff: false, whisperKey: published['user-ada']!, status: 'online' }, roomId: 'room-1' },
+        { peer: { ...BOB, whisperKey: published['user-bob']!, status: 'online' }, roomId: 'room-2' },
+        { peer: { ...GUS, whisperKey: published['user-gus']!, status: 'online' }, roomId: null, leftAt: 1 },
       ],
     }));
-    // Reach waits on the keys' verification and the statuses' opening, which land asynchronously.
+    // Reach waits on the keys' verification, which lands asynchronously.
     await vi.waitFor(() => expect([cipher.whisperReach('user-ada').reachable, cipher.whisperReach('user-bob').reachable]).toEqual([true, true]));
   });
 

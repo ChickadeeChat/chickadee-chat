@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, SpaceInfo, SpacePresence } from '@chickadee/shared';
+import type { SpaceInfo } from '@chickadee/shared';
+import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import { resetPresence, writePresence } from '../lib/presence';
 
 let useRoomAuthority: typeof import('./useRoomAuthority').useRoomAuthority;
@@ -26,8 +27,8 @@ const SPACE: SpaceInfo = {
   ],
 };
 
-const inRoom = (userId: string, roomId: string | null, speaking = false): SpacePresence => ({
-  peer: { id: `s-${userId}`, userId, speaking } as unknown as Peer,
+const inRoom = (userId: string, roomId: string | null, speaking = false): SeenSpacePresence => ({
+  peer: { id: `s-${userId}`, userId, speaking } as unknown as SeenPeer,
   roomId,
 });
 

@@ -15,7 +15,7 @@ export function usePersonActions(userId: string, browsable: boolean): PersonActi
   const currentRoomId = useCurrentRoom();
   const entry = usePresence((s) => {
     const p = s.spacePresence.find((q) => q.peer.userId === userId && q.leftAt === undefined);
-    return p ? { shown: appearsOnline(p, currentRoomId, s.statuses), roomId: p.roomId, whispersOff: !!p.peer.whispersOff } : null;
+    return p ? { shown: appearsOnline(p, currentRoomId), roomId: p.roomId, whispersOff: !!p.peer.whispersOff } : null;
   }, sameFields);
   const reachVersion = useWhisperReachVersion();
   // Re-read on `reachVersion` and when presence changes; the boolean keeps a speaking edge from re-rendering.

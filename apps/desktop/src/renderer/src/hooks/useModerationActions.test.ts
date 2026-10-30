@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import type { Peer } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { useModerationActions, type ModerationActionsArgs } from './useModerationActions';
 
@@ -13,7 +13,7 @@ const base: ModerationActionsArgs = {
 
 beforeEach(() => {
   resetPresence();
-  writePresence((s) => ({ ...s, selfId: 'my-session', peers: [{ id: 'their-session', userId: 'them' } as Peer] }));
+  writePresence((s) => ({ ...s, selfId: 'my-session', peers: [{ id: 'their-session', userId: 'them' } as SeenPeer] }));
 });
 
 /** `moderatorId` is the room's moderator session as presence reports it. */

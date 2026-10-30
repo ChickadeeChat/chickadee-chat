@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
+import { newSpaceKey, openBytes, peerAad, spaceLineKey } from '../lib/chatCrypto';
+import { PEER_BOXES, type PeerBoxKind } from '../lib/peerBoxes';
 
 // The store reads window.chickadee at module load, so stub the bridge BEFORE the
 // dynamic import. Same pattern as lib/settings.test.ts.
@@ -21,7 +23,19 @@ beforeAll(async () => {
   ({ importSettings } = await import('../lib/settingsBackup'));
 });
 
-beforeEach(() => writeSettings({ avatarDataUrl: null, accentColor: '', voicePreference: '', displayName: '' }));
+const SPACE = 'space-1';
+const KEY = newSpaceKey();
+
+beforeEach(() =>
+  writeSettings({
+    avatarDataUrl: null,
+    accentColor: '',
+    voicePreference: '',
+    displayName: '',
+    spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }],
+    activeSpaceId: SPACE,
+  }),
+);
 // Unmounted, or a hook left behind would keep setting mirrors from the next test's writes.
 afterEach(() => cleanup());
 
@@ -35,6 +49,16 @@ function setup() {
   return { send, result };
 }
 
+const setsOf = (send: Mock, kind: PeerBoxKind) => send.mock.calls.filter(([m]) => m.type === PEER_BOXES[kind].mirror);
+
+/** Waits until the last box set for `kind` opens, as a member of the Space opens it, to `fields`. */
+const expectSealed = (send: Mock, kind: PeerBoxKind, fields: object): Promise<void> =>
+  vi.waitFor(async () => {
+    const box = (setsOf(send, kind).at(-1)?.[0] as { box?: string } | undefined)?.box ?? '';
+    const bytes = await openBytes(await spaceLineKey(KEY, SPACE), peerAad(kind, SPACE, 'u-test'), box);
+    expect(bytes && PEER_BOXES[kind].decode(bytes)).toEqual(fields);
+  });
+
 const backup = (settings: object): unknown => ({
   kind: SETTINGS_BACKUP_KIND,
   version: 1,
@@ -45,46 +69,54 @@ const backup = (settings: object): unknown => ({
 describe('useProfileSync', () => {
   // The join is built from what is set, so the stored profile has to be set
   // before any socket opens, not only when it is next written.
-  it('sets every attribute from what is stored, on mount', () => {
+  it('sets every attribute from what is stored, on mount, an unset one as no box', () => {
     const { send } = setup();
     expect(send.mock.calls.map(([m]) => m)).toEqual([
-      { type: 'avatar-state', avatarDataUrl: null },
-      { type: 'voice-state', voicePreference: '' },
-      { type: 'accent-state', accentColor: '' },
-      { type: 'name-state', displayName: '' },
+      { type: 'avatar-state', box: '' },
+      { type: 'voice-state', box: '' },
+      { type: 'accent-state', box: '' },
+      { type: 'name-state', box: '' },
     ]);
   });
 
-  it('sets a written attribute once, and not again for the same value', () => {
+  it('seals a written attribute once, and not again for the same value', async () => {
     const { send, result } = setup();
     send.mockClear();
     act(() => writeSetting('accentColor', '#ff6700'));
     act(() => writeSetting('accentColor', '#ff6700'));
+    await expectSealed(send, 'accent', { accentColor: '#ff6700' });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({ type: 'accent-state', accentColor: '#ff6700' });
     expect(result.current.localAccentColor).toBe('#ff6700');
   });
 
-  it('Import reaches the Space: every attribute a backup carries is set', () => {
+  it('Import reaches the Space: every attribute a backup carries is sealed', async () => {
     const { send, result } = setup();
     send.mockClear();
     act(() => {
       importSettings(JSON.stringify(backup({ avatarDataUrl: AVATAR, accentColor: '#00ff00', voicePreference: 'uk-male' })));
     });
+    await expectSealed(send, 'avatar', { avatarDataUrl: AVATAR });
+    await expectSealed(send, 'accent', { accentColor: '#00ff00' });
+    await expectSealed(send, 'voice', { voicePreference: 'uk-male' });
     expect(send).toHaveBeenCalledTimes(3);
-    expect(send).toHaveBeenCalledWith({ type: 'avatar-state', avatarDataUrl: AVATAR });
-    expect(send).toHaveBeenCalledWith({ type: 'accent-state', accentColor: '#00ff00' });
-    expect(send).toHaveBeenCalledWith({ type: 'voice-state', voicePreference: 'uk-male' });
     expect(result.current.localAvatarUrl).toBe(AVATAR);
   });
 
-  it('Reset sets the voice it resets and leaves the avatar and accent it preserves', () => {
+  it('Reset sets the voice it resets and leaves the avatar and accent it preserves', async () => {
     const { send } = setup();
     act(() => writeSettings({ avatarDataUrl: AVATAR, accentColor: '#00ff00', voicePreference: 'uk-male' }));
+    await expectSealed(send, 'voice', { voicePreference: 'uk-male' });
     send.mockClear();
 
     act(() => writeSettings(resetSettingsPatch()));
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledWith({ type: 'voice-state', voicePreference: '' });
+    expect(send.mock.calls.map(([m]) => m)).toEqual([{ type: 'voice-state', box: '' }]);
+  });
+
+  it('seals nothing with no Space, and seals for the Space once one is active', async () => {
+    writeSettings({ activeSpaceId: null, displayName: 'Ada' });
+    const { send } = setup();
+    expect(send).not.toHaveBeenCalled();
+    act(() => writeSetting('activeSpaceId', SPACE));
+    await expectSealed(send, 'name', { displayName: 'Ada' });
   });
 });

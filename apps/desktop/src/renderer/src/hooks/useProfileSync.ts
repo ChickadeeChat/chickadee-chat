@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
 import type { PresenceStatus } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 import { store } from '../lib/settings';
 import { initialOf } from '../lib/initialOf';
+import { useSealedMirror } from '../lib/spaceCipher';
 import { resolveAccentColor } from '../lib/userColors';
 import { useSetting } from './useSetting';
 
@@ -16,8 +16,8 @@ export interface ProfileSync {
 }
 
 /**
- * This client's own profile attributes, each set on the Local Peer from its
- * stored value, so every writer reaches the Space: the Profile and Chat tabs,
+ * This client's own profile attributes, each sealed and set on the Local Peer
+ * from its stored value, so every writer reaches the Space: the Profile and Chat tabs,
  * Reset and Import. The name among them, so a rename needs no new socket. Keyed on the value, which is safe only because the Local
  * Peer never sends again what a join carried: avatar and accent re-fan the whole
  * Peer across the Space.
@@ -53,10 +53,10 @@ export function useProfileSync({ setMirror }: ProfileSyncArgs): ProfileSync {
   const [localAccentColor] = useSetting('accentColor');
   const [displayName] = useSetting('displayName');
 
-  useEffect(() => setMirror('avatar-state', { avatarDataUrl: localAvatarUrl }), [localAvatarUrl, setMirror]);
-  useEffect(() => setMirror('voice-state', { voicePreference: localVoicePreference }), [localVoicePreference, setMirror]);
-  useEffect(() => setMirror('accent-state', { accentColor: localAccentColor }), [localAccentColor, setMirror]);
-  useEffect(() => setMirror('name-state', { displayName }), [displayName, setMirror]);
+  useSealedMirror(setMirror, 'avatar', localAvatarUrl);
+  useSealedMirror(setMirror, 'voice', localVoicePreference);
+  useSealedMirror(setMirror, 'accent', localAccentColor);
+  useSealedMirror(setMirror, 'name', displayName);
 
   return { localAvatarUrl, localAccentColor };
 }

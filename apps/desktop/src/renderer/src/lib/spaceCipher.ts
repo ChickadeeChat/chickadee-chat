@@ -1,17 +1,13 @@
 import { KeyRound } from 'lucide-react';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   normalizeEndpoint,
   type ChatBody,
-  type CustomStatus,
+  type ChatReplay,
   type FileOffer,
   type Peer,
   type PeerId,
-  type PresenceStatus,
-  type RollReplay,
   type ServerMessage,
-  type SpacePresence,
-  type StatusBody,
 } from '@chickadee/shared';
 import { isBuiltInEndpoint, rollBody } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
@@ -22,24 +18,25 @@ import {
   offerAad,
   openInOrder,
   openLine,
+  openBytes,
   openOfferBox,
-  openStatusBox,
   openWhisper,
   openWrapped,
+  peerAad,
   publishedWhisperKey,
   reactionAad,
+  sealBytes,
   sealLine,
   sealOfferBox,
-  sealStatusBox,
   sealWhisper,
   spaceLineKey,
-  statusAad,
   verifiedWhisperKey,
   whisperAad,
   type WhisperPeer,
 } from './chatCrypto';
 import { readCurrentRoom } from './currentRoom';
-import { appearsOnline, readPresence, statusKey, subscribePresence, writePresence } from './presence';
+import { appearsOnline, readPresence, subscribePresence, writePresence } from './presence';
+import { PEER_BOXES, PEER_BOX_KINDS, SOMEONE, type Opened, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer, type SeenSpacePresence } from './peerBoxes';
 import type { SetMirror } from './localPeer';
 import type { SignalingState } from '../hooks/useSignaling';
 import { onSettingChange, readSetting, store } from './settings';
@@ -48,7 +45,7 @@ import { threadKey } from './whisper';
 import { showToast } from './toasts';
 
 /**
- * The Space cipher: what opens and seals a Space's chat lines, reactions, statuses, whispers, push offers and its move. It
+ * The Space cipher: what opens and seals a Space's chat lines, reactions, members' fields, whispers, push offers and its move. It
  * reads the active Space, the current room, the Space key and presence itself,
  * so a caller hands it a wire message or a body and gets one back.
  */
@@ -135,19 +132,78 @@ export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (verif
   });
 }
 
-/** `deliver` gets a null for each entry that failed, and the whole batch is one failure report; a roll entry fails silently. */
-export function receiveReplay(entries: readonly (Line | RollReplay)[], scope: Scope, deliver: (bodies: (ChatBody | null)[], verified: boolean) => void): void {
+/** What a member's sealed name opens to under the Space key, else the placeholder. */
+async function openName(spaceKey: string | undefined, spaceId: string | null, userId: string, box: string): Promise<string> {
+  if (!spaceKey || !spaceId || !box) return SOMEONE;
+  const bytes = await openBytes(await spaceLineKey(spaceKey, spaceId), peerAad('name', spaceId, userId), box);
+  try {
+    return (bytes && PEER_BOXES.name.decode(bytes)?.displayName) || SOMEONE;
+  } catch {
+    return SOMEONE;
+  }
+}
+
+/** `deliver` gets a null for each entry that failed, and the whole batch is one failure report; a roll entry fails silently. Each sender's name opens once per batch. */
+export function receiveReplay(
+  entries: readonly ChatReplay[],
+  scope: Scope,
+  deliver: (bodies: (ChatBody | null)[], names: string[], verified: boolean) => void,
+): void {
   const at = arrival(scope);
   const verified = onBuiltInServer();
+  const spaceKey = readSpace(at.spaceId)?.spaceKey;
+  const names = new Map<string, Promise<string>>();
+  const nameOf = (entry: ChatReplay): Promise<string> => {
+    const id = `${entry.userId}\n${entry.nameBox}`;
+    let name = names.get(id);
+    if (!name) names.set(id, (name = openName(spaceKey, at.spaceId, entry.userId, entry.nameBox)));
+    return name;
+  };
   const opened = entries.map((entry) =>
     'box' in entry ? open(at, scope, entry) : Promise.resolve(typeof admit(at, scope, entry.room) === 'string' ? null : rollBody(entry)),
   );
-  openInOrder(Promise.all(opened), (results) => {
+  openInOrder(Promise.all([Promise.all(opened), Promise.all(entries.map(nameOf))]), ([results, senders]) => {
     if (movedOn(at, scope)) return;
     const failure = results.find((r) => typeof r === 'string');
     if (failure) report(at.spaceId, failure);
-    deliver(results.map((r) => (typeof r === 'string' ? null : r)), verified);
+    deliver(
+      results.map((r) => (typeof r === 'string' ? null : r)),
+      senders,
+      verified,
+    );
   });
+}
+
+/** `people`'s sealed names opened under one Space and sealed again for another, so a moved ban list stays readable; '' for one that does not open. */
+export async function resealNames<T extends { userId: string; nameBox: string }>(
+  people: readonly T[],
+  from: { spaceId: string; spaceKey: string },
+  to: { spaceId: string; spaceKey: string },
+): Promise<T[]> {
+  const key = await spaceLineKey(to.spaceKey, to.spaceId);
+  return Promise.all(
+    people.map(async (p) => {
+      const name = await openName(from.spaceKey, from.spaceId, p.userId, p.nameBox);
+      const plain = name === SOMEONE ? null : PEER_BOXES.name.encode(name);
+      return { ...p, nameBox: plain ? await sealBytes(key, peerAad('name', to.spaceId, p.userId), plain) : '' };
+    }),
+  );
+}
+
+/** The ban list's sealed names, opened when shown and kept nowhere; a name still opening, or that does not, reads as the placeholder. */
+export function useOpenedNames(spaceId: string, people: readonly { userId: string; nameBox: string }[]): ReadonlyMap<string, string> {
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(() => new Map());
+  useEffect(() => {
+    let live = true;
+    const spaceKey = readSpace(spaceId)?.spaceKey;
+    void Promise.all(people.map(async (p) => [p.userId, await openName(spaceKey, spaceId, p.userId, p.nameBox)] as const)).then((pairs) => {
+      if (live) setNames(new Map(pairs));
+    });
+    return () => {
+      live = false;
+    };
+  }, [spaceId, people]);
+  return names;
 }
 
 /** False, with nothing queued, when there is no Space, channel or key: there is no plaintext fallback. */
@@ -251,83 +307,118 @@ export function useWhisperKeyMirror(setMirror: Signaling['setMirror'], enabled: 
 }
 
 /**
- * Seals our status for the active Space and sets it on the Local Peer, again whenever the Space or
- * its key changes, so a key adopted later reaches peers too; '' without a key.
+ * Seals one of our fields for the active Space and sets it on the Local Peer, again whenever the Space
+ * or its key changes, so a key adopted later reaches peers too; '' without a key. An equal value is not
+ * sealed again, since a fresh IV would make its box differ and re-send it to the whole Space.
  */
-export function useStatusMirror(setMirror: SetMirror, status: PresenceStatus, customStatus: CustomStatus | null): void {
+export function useSealedMirror<K extends PeerBoxKind>(setMirror: SetMirror, kind: K, value: PeerBoxValue<K>): void {
+  // Outlives a rerun: an equal value's rerun must not cancel the seal still in flight.
+  const last = useRef({ pair: '', value: '', seq: 0 });
   useEffect(() => {
-    let sealedFor: string | null = null;
-    let latest = 0;
+    const { mirror, encode } = PEER_BOXES[kind] as PeerBox<PeerBoxValue<K>>;
+    const plain = encode(value);
+    const valueKey = typeof value === 'string' ? value : JSON.stringify(value);
     const sync = (): void => {
       const spaceId = readSetting('activeSpaceId');
+      if (!spaceId) return;
       const spaceKey = readSpace(spaceId)?.spaceKey;
       const userId = store.getUserId();
-      const id = spaceId && spaceKey && userId ? `${spaceId}\n${spaceKey}` : '';
-      if (id === sealedFor) return;
-      sealedFor = id;
-      const mine = ++latest;
-      if (!id) return setMirror('status-state', { box: '' });
-      void spaceLineKey(spaceKey!, spaceId!)
-        .then((key) => sealStatusBox(key, statusAad(spaceId!, userId), { status, customStatus }))
+      const pair = `${spaceId}\n${spaceKey ?? ''}`;
+      if (last.current.pair === pair && last.current.value === valueKey) return;
+      const seq = ++last.current.seq;
+      last.current = { pair, value: valueKey, seq };
+      if (!spaceKey || !userId || !plain) return setMirror(mirror, { box: '' });
+      void spaceLineKey(spaceKey, spaceId)
+        .then((key) => sealBytes(key, peerAad(kind, spaceId, userId), plain))
         .then((box) => {
-          if (mine === latest) setMirror('status-state', { box });
+          if (seq === last.current.seq) setMirror(mirror, { box });
         });
     };
     sync();
     const stops = [onSettingChange('spaces', sync), onSettingChange('activeSpaceId', sync)];
     return () => {
-      latest++;
       for (const stop of stops) stop();
     };
-  }, [setMirror, status, customStatus]);
+  }, [setMirror, kind, value]);
 }
 
-// Status boxes opening, or that did not open, under the current Space key; one that opens lands in
-// presence `statuses` and leaves this set, so a presence reset that empties `statuses` reopens it.
-const statusTried = new Set<string>();
-let statusScan: { peers: unknown; spacePresence: unknown; pair: string } = { peers: null, spacePresence: null, pair: '' };
+/** One box opened, or not, for one session: `fields` null writes the kind's placeholder. */
+type Opening = { kind: PeerBoxKind; sessionId: string; box: string; fields: Partial<Opened> | null };
 
-const statusPeers = (s: SignalingState): Peer[] => [...s.peers, ...s.spacePresence.map((p) => p.peer)];
+// Each session's box per kind that is opening, or did not open, under the current Space key; one that
+// opens leaves it, so a presence reset that drops the opened values opens it again.
+const tried = new Map<string, string>();
+let boxScan: { peers: unknown; spacePresence: unknown; pair: string } = { peers: null, spacePresence: null, pair: '' };
 
-function openStatuses(): void {
+const allPeers = (s: SignalingState): SeenPeer[] => [...s.peers, ...s.spacePresence.map((p) => p.peer)];
+
+async function openPeerBox(spaceKey: string, spaceId: string, kind: PeerBoxKind, peer: SeenPeer, box: string): Promise<Opening> {
+  const bytes = await openBytes(await spaceLineKey(spaceKey, spaceId), peerAad(kind, spaceId, peer.userId), box);
+  let fields: Partial<Opened> | null = null;
+  try {
+    fields = bytes && PEER_BOXES[kind].decode(bytes);
+  } catch {
+    fields = null;
+  }
+  return { kind, sessionId: peer.id, box, fields };
+}
+
+/** Opens every member box not yet opened, then writes them all onto presence at once. */
+function openPeerBoxes(): void {
   const spaceId = readSetting('activeSpaceId');
   const spaceKey = readSpace(spaceId)?.spaceKey;
   const state = readPresence();
   const pair = spaceId && spaceKey ? `${spaceId}\n${spaceKey}` : '';
-  if (statusScan.peers === state.peers && statusScan.spacePresence === state.spacePresence && statusScan.pair === pair) return;
-  if (statusScan.pair !== pair) statusTried.clear();
-  statusScan = { peers: state.peers, spacePresence: state.spacePresence, pair };
+  if (boxScan.peers === state.peers && boxScan.spacePresence === state.spacePresence && boxScan.pair === pair) return;
+  if (boxScan.pair !== pair) tried.clear();
+  boxScan = { peers: state.peers, spacePresence: state.spacePresence, pair };
   if (!spaceId || !spaceKey) return;
-  const peers = statusPeers(state);
-  const live = new Set(peers.map(statusKey));
-  for (const key of statusTried) if (!live.has(key)) statusTried.delete(key);
-  for (const peer of peers) {
-    const key = statusKey(peer);
-    if (!peer.statusBox || state.statuses.has(key) || statusTried.has(key)) continue;
-    statusTried.add(key);
-    void spaceLineKey(spaceKey, spaceId)
-      .then((k) => openStatusBox(k, statusAad(spaceId, peer.userId), peer.statusBox))
-      .then((body) => {
-        if (!body || statusScan.pair !== pair) return;
-        statusTried.delete(key);
-        writePresence((prev) => withStatus(prev, key, body));
-      });
+  const live = new Set<string>();
+  const opening: Promise<Opening>[] = [];
+  for (const peer of allPeers(state)) {
+    for (const kind of PEER_BOX_KINDS) {
+      const id = `${kind}\n${peer.id}`;
+      live.add(id);
+      const box = peer[PEER_BOXES[kind].field];
+      if (!box || peer.opened[kind] || tried.get(id) === box) continue;
+      tried.set(id, box);
+      opening.push(openPeerBox(spaceKey, spaceId, kind, peer, box));
+    }
   }
+  for (const id of tried.keys()) if (!live.has(id)) tried.delete(id);
+  if (opening.length === 0) return;
+  void Promise.all(opening).then((results) => {
+    if (boxScan.pair !== pair) return;
+    for (const r of results) if (r.fields) tried.delete(`${r.kind}\n${r.sessionId}`);
+    writePresence((prev) => withOpened(prev, results));
+  });
 }
 
-/** `statuses` with `key` added and every entry no member carries any more dropped; the same state when `key` left meanwhile. */
-function withStatus(state: SignalingState, key: string, body: StatusBody): SignalingState {
-  const live = new Set(statusPeers(state).map(statusKey));
-  if (!live.has(key)) return state;
-  const statuses = new Map([...state.statuses].filter(([k]) => live.has(k)));
-  statuses.set(key, body);
-  return { ...state, statuses };
+/** Each result onto every entry of its session still carrying that box; the same state when none is. */
+function withOpened(state: SignalingState, results: readonly Opening[]): SignalingState {
+  const bySession = Map.groupBy(results, (r) => r.sessionId);
+  const apply = (peer: SeenPeer): SeenPeer => {
+    let next = peer;
+    for (const r of bySession.get(peer.id) ?? []) {
+      const { field, unopened } = PEER_BOXES[r.kind];
+      if (peer[field] !== r.box) continue;
+      next = { ...next, ...(r.fields ?? unopened), opened: r.fields ? { ...next.opened, [r.kind]: true } : next.opened };
+    }
+    return next;
+  };
+  const peers = state.peers.map(apply);
+  const spacePresence = state.spacePresence.map((p) => {
+    const peer = apply(p.peer);
+    return peer === p.peer ? p : { ...p, peer };
+  });
+  const changed = peers.some((p, i) => p !== state.peers[i]) || spacePresence.some((p, i) => p !== state.spacePresence[i]);
+  return changed ? { ...state, peers, spacePresence } : state;
 }
 
-// Registered at import like scanKeys below, so a status opens before anyone asks who is online.
-subscribePresence(openStatuses);
-onSettingChange('spaces', openStatuses);
-onSettingChange('activeSpaceId', openStatuses);
+// Registered at import like scanKeys below, so a box opens before anyone asks who is online.
+subscribePresence(openPeerBoxes);
+onSettingChange('spaces', openPeerBoxes);
+onSettingChange('activeSpaceId', openPeerBoxes);
 
 type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
 
@@ -457,7 +548,7 @@ let summary: LinkSummary & { spacePresence: unknown; version: number } = { space
  * newline-joined so a selector re-renders only on a change. Cached per roster and verdict version, because
  * presence is written on every speaking edge and the roster survives those by identity.
  */
-export function directLinkSummary(spacePresence: readonly SpacePresence[]): LinkSummary {
+export function directLinkSummary(spacePresence: readonly SeenSpacePresence[]): LinkSummary {
   if (summary.spacePresence === spacePresence && summary.version === version) return summary;
   const linkable = new Set<string>();
   const gates: string[] = [];
@@ -476,10 +567,10 @@ export function directLinkSummary(spacePresence: readonly SpacePresence[]): Link
  * Inside `thread`, an invisible member counts as online once their current session has whispered there.
  */
 export function whisperReach(userId: string, thread?: string | null): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
-  return reachAmong(userId, (p) => appearsOnline(p, readCurrentRoom(), readPresence().statuses) || (p.leftAt === undefined && !!thread && revealed.has(`${thread}\n${p.peer.id}`)));
+  return reachAmong(userId, (p) => appearsOnline(p, readCurrentRoom()) || (p.leftAt === undefined && !!thread && revealed.has(`${thread}\n${p.peer.id}`)));
 }
 
-function reachAmong(userId: string, live: (p: SpacePresence) => boolean): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
+function reachAmong(userId: string, live: (p: SeenSpacePresence) => boolean): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
   const online = readPresence().spacePresence.filter((p) => p.peer.userId === userId && live(p));
   if (online.length === 0) return { reachable: false, reason: 'Offline' };
   const listening = online.filter((p) => !p.peer.whispersOff);
@@ -524,7 +615,7 @@ export function sendWhisper(
 }
 
 /** The sessions whose published whisper key verifies under the Space key, each ready to have a message key wrapped for it. */
-async function wrapTargets(spaceKey: string, spaceId: string, sessions: readonly SpacePresence[]): Promise<(WhisperPeer & { sessionId: string })[]> {
+async function wrapTargets(spaceKey: string, spaceId: string, sessions: readonly SeenSpacePresence[]): Promise<(WhisperPeer & { sessionId: string })[]> {
   const recipients: (WhisperPeer & { sessionId: string })[] = [];
   for (const { peer } of sessions) {
     const key = await verifiedWhisperKey(spaceKey, spaceId, peer.userId, peer.whisperKey);

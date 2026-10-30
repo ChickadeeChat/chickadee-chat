@@ -155,6 +155,7 @@ const JOIN: JoinParams = {
 
 const CLIP = { hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' };
 const AVATAR = 'data:image/webp;base64,AAAA';
+const AVATAR_BOX = 'QUJD'.repeat(12);
 const STATUS_BOX = 'QUJD'.repeat(12);
 
 const latest = (): MockWebSocket => MockWebSocket.instances[MockWebSocket.instances.length - 1];
@@ -253,13 +254,13 @@ describe('useSignaling inbound messages', () => {
     expect(seen).toEqual(['welcome']);
   });
 
-  it('stores a peer whose name is not a string as Anonymous', () => {
+  it('stores a peer whose name box is not one as having none, shown as Someone', () => {
     connected();
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
 
-    deliver({ type: 'space-peer-update', presence: { peer: { ...PEER_A, displayName: 42 }, roomId: null } });
+    deliver({ type: 'space-peer-update', presence: { peer: { ...PEER_A, nameBox: 42 }, roomId: null } });
 
-    expect(readPresence().spacePresence[0]?.peer.displayName).toBe('Anonymous');
+    expect(readPresence().spacePresence[0]?.peer).toMatchObject({ nameBox: '', displayName: 'Someone' });
   });
 });
 
@@ -300,18 +301,18 @@ describe('useSignaling join payload', () => {
   // changed since reached a reconnected socket stale, and was fanned out stale.
   it('carries the profile and status as they are when the socket opens, not as they were at join()', () => {
     const signaling = connected();
-    act(() => signaling.current.setMirror('avatar-state', { avatarDataUrl: AVATAR }));
-    act(() => signaling.current.setMirror('accent-state', { accentColor: '#00ff00' }));
-    act(() => signaling.current.setMirror('voice-state', { voicePreference: 'uk-male' }));
-    act(() => signaling.current.setMirror('name-state', { displayName: 'Ada Lovelace' }));
+    act(() => signaling.current.setMirror('avatar-state', { box: AVATAR_BOX }));
+    act(() => signaling.current.setMirror('accent-state', { box: 'accent-box' }));
+    act(() => signaling.current.setMirror('voice-state', { box: 'voice-box' }));
+    act(() => signaling.current.setMirror('name-state', { box: 'name-box' }));
     act(() => signaling.current.setMirror('status-state', { box: STATUS_BOX }));
 
     expect(reconnect().sent[0]).toMatchObject({
       type: 'join',
-      avatarDataUrl: AVATAR,
-      accentColor: '#00ff00',
-      voicePreference: 'uk-male',
-      displayName: 'Ada Lovelace',
+      avatarBox: AVATAR_BOX,
+      accentBox: 'accent-box',
+      voiceBox: 'voice-box',
+      nameBox: 'name-box',
       statusBox: STATUS_BOX,
     });
   });
@@ -322,7 +323,7 @@ describe('useSignaling join payload', () => {
     const signaling = connected();
     act(() => signaling.current.setMirror('mic-state', { muted: true }));
     act(() => signaling.current.setMirror('deafen-state', { deafened: true }));
-    act(() => signaling.current.setMirror('avatar-state', { avatarDataUrl: AVATAR }));
+    act(() => signaling.current.setMirror('avatar-state', { box: AVATAR_BOX }));
 
     const next = reconnect();
     expect(next.sent.map((m) => m.type)).toEqual(['join', 'mic-state', 'deafen-state']);

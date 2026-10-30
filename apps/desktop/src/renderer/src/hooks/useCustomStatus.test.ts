@@ -3,7 +3,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock }
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { resetSettingsPatch, SETTINGS_BACKUP_KIND, type CustomStatus, type StatusBody } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
-import { newSpaceKey, openStatusBox, spaceLineKey, statusAad } from '../lib/chatCrypto';
+import { newSpaceKey, openBytes, peerAad, spaceLineKey } from '../lib/chatCrypto';
+import { PEER_BOXES } from '../lib/peerBoxes';
 
 // The settings store reads window.chickadee at module load, so the bridge has to
 // be stubbed BEFORE the dynamic import (jsdom's localStorage is unusable here).
@@ -39,7 +40,8 @@ const storeStatus = (status: CustomStatus, expiresAt: number | null): void =>
 const expectSent = (send: Mock, body: StatusBody): Promise<void> =>
   vi.waitFor(async () => {
     const box = (send.mock.lastCall?.[0] as { box?: string } | undefined)?.box ?? '';
-    expect(await openStatusBox(await spaceLineKey(KEY, SPACE), statusAad(SPACE, 'u-test'), box)).toEqual(body);
+    const bytes = await openBytes(await spaceLineKey(KEY, SPACE), peerAad('status', SPACE, 'u-test'), box);
+    expect(bytes && PEER_BOXES.status.decode(bytes)).toEqual(body);
   });
 
 beforeEach(() => {

@@ -2,7 +2,20 @@ import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { MAX_ID_LEN, SERVER_CLOSE_CODES, type ServerMessage } from '@chickadee/shared';
+import {
+  MAX_ACTIVE_SOUNDBOARD_CLIPS,
+  MAX_BANNER_DATA_URL_LEN,
+  MAX_DISPLAY_NAME_LEN,
+  MAX_ID_LEN,
+  MAX_ROOMS,
+  MAX_SOUNDBOARD_CLIP_NAME_LEN,
+  MAX_SOUNDBOARD_GROUP_NAME_LEN,
+  SEALED_AVATAR_MAX_LEN,
+  SEALED_STATUS_MAX_LEN,
+  SEALED_TEXT_MAX_LEN,
+  SERVER_CLOSE_CODES,
+  type ServerMessage,
+} from '@chickadee/shared';
 import { MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
 
@@ -189,5 +202,45 @@ describe('a refused join', () => {
       expect(close, String(secret)).toEqual({ code: SERVER_CLOSE_CODES.joinSecret, reason: 'Wrong or missing join secret.' });
     }
     expect((await refusable({ secret: 'hunter2', protocol: 1 })).close).toBeNull();
+  });
+});
+
+describe('the frame cap', () => {
+  it('welcomes the largest legal join: a full avatar and banner, every room and clip', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+    const box = (length: number): string => 'A'.repeat(length);
+    const prefix = 'data:image/png;base64,';
+    const wide = (n: number): string => String.fromCharCode(0x4e2d).repeat(n);
+    const join = {
+      protocol: 2,
+      nameBox: box(SEALED_TEXT_MAX_LEN),
+      statusBox: box(SEALED_STATUS_MAX_LEN),
+      avatarBox: box(SEALED_AVATAR_MAX_LEN),
+      voiceBox: box(SEALED_TEXT_MAX_LEN),
+      accentBox: box(SEALED_TEXT_MAX_LEN),
+      bannerDataUrl: prefix + box(Math.floor((MAX_BANNER_DATA_URL_LEN - prefix.length) / 4) * 4),
+      uiAccentColor: '#ffffff',
+      rooms: Array.from({ length: MAX_ROOMS }, (_, i) => ({
+        id: `${i}`.padStart(MAX_ID_LEN, 'r'),
+        label: wide(MAX_DISPLAY_NAME_LEN),
+        icon: 'i'.repeat(128),
+        userLimit: 8,
+        featuresOff: ['soundboard', 'chat', 'reactions'],
+      })),
+      soundboardClips: Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => ({
+        hash: i.toString(16).padStart(64, '0'),
+        name: wide(MAX_SOUNDBOARD_CLIP_NAME_LEN),
+        durationMs: 10_000,
+        sizeBytes: 256 * 1024,
+        group: wide(MAX_SOUNDBOARD_GROUP_NAME_LEN),
+        icon: 'bell',
+        color: '#ffffff',
+      })),
+      whisperKey: `${'A'.repeat(43)}=.${'B'.repeat(43)}=`,
+    };
+    expect(Buffer.byteLength(JSON.stringify({ type: 'join', spaceId: 'space-1', ...join }))).toBeLessThanOrEqual(MAX_WS_PAYLOAD);
+    expect((await refusable(join)).close).toBeNull();
   });
 });

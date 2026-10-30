@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, SpaceInfo, SpacePresence } from '@chickadee/shared';
+import type { SpaceInfo } from '@chickadee/shared';
+import type { SeenPeer, SeenSpacePresence } from './peerBoxes';
 import { resetPresence, writePresence } from './presence';
 
 // The settings store reads window.chickadee at module load, so the bridge is
@@ -25,7 +26,7 @@ const SPACE: SpaceInfo = {
   ],
 };
 
-const inRoom = (userId: string, roomId: string | null): SpacePresence => ({ peer: { id: `s-${userId}`, userId } as Peer, roomId });
+const inRoom = (userId: string, roomId: string | null): SeenSpacePresence => ({ peer: { id: `s-${userId}`, userId } as SeenPeer, roomId });
 
 beforeEach(() => {
   resetPresence();

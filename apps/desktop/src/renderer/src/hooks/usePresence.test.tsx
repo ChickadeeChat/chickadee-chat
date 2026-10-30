@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Peer, ServerMessage } from '@chickadee/shared';
+import type { ServerMessage } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { applyPresenceUpdate } from './presenceReducer';
 import { usePresence } from './usePresence';
 import type { SignalingState } from './useSignaling';
 
-const peer = (id: string): Peer => ({ id, userId: `user-${id}`, displayName: id, speaking: false }) as Peer;
+const peer = (id: string): SeenPeer => ({ id, userId: `user-${id}`, displayName: id, speaking: false }) as SeenPeer;
 const apply = (message: object): void =>
   act(() => writePresence((s) => applyPresenceUpdate(s, message as ServerMessage)));
 

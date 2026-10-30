@@ -153,16 +153,16 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
   return {
     id,
     userId: msg.userId,
-    displayName: msg.displayName,
+    nameBox: msg.nameBox,
     muted: false,
     speaking: false,
     cameraOn: false,
     screenStreamId: null,
     deafened: false,
     statusBox: msg.statusBox,
-    avatarDataUrl: msg.avatarDataUrl,
-    voicePreference: msg.voicePreference,
-    accentColor: msg.accentColor,
+    avatarBox: msg.avatarBox,
+    voiceBox: msg.voiceBox,
+    accentBox: msg.accentBox,
     wantsVideo: true,
     videoSubscriptions: [],
     soundboardClips: msg.soundboardClips,
@@ -243,7 +243,7 @@ function sendWelcome(
     // From here on each field is omitted when the server holds no record: the
     // client saves a welcome before seeding from its record, so a post-restart
     // default would overwrite the very value the owner's seed has to restore.
-    ...(spaceBanList ? { bannedUsers: [...spaceBanList.entries()].map(([uid, displayName]) => ({ userId: uid, displayName })) } : {}),
+    ...(spaceBanList ? { bannedUsers: [...spaceBanList.entries()].map(([uid, nameBox]) => ({ userId: uid, nameBox })) } : {}),
     ...(spaceFallbacks.has(spaceId) ? { fallbackSignalingUrls: spaceFallbacks.get(spaceId)! } : {}),
     ...(spaceNames.has(spaceId) ? { spaceName: spaceNames.get(spaceId)! } : {}),
     ...(spaceSwitches.has(spaceId) ? { spaceSwitches: spaceSwitches.get(spaceId)! } : {}),
@@ -299,9 +299,9 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   if (fullRoomId) {
     broadcast(fullRoomId, { type: 'peer-joined', peer }, peer.id);
-    console.log(`[join] ${peer.displayName} (${peer.id}) p${msg.protocol} -> room "${fullRoomId}" (${members!.size}/${MAX_PEERS_HYBRID})`);
+    console.log(`[join] ${peer.userId} (${peer.id}) p${msg.protocol} -> room "${fullRoomId}" (${members!.size}/${MAX_PEERS_HYBRID})`);
   } else {
-    console.log(`[join] ${peer.displayName} (${peer.id}) p${msg.protocol} -> Space "${spaceId}" (no room)`);
+    console.log(`[join] ${peer.userId} (${peer.id}) p${msg.protocol} -> Space "${spaceId}" (no room)`);
   }
   if (room && entry !== 'ok') send(socket, { type: 'kicked', scope: 'room', room, reason: entry });
 
@@ -320,7 +320,7 @@ function exitRoom(conn: Connection, fullRoomId: RoomId, tag: string): void {
   const prevMod = roomModeratorId(fullRoomId);
   members.delete(conn.peer.id);
   broadcast(fullRoomId, { type: 'peer-left', peerId: conn.peer.id });
-  console.log(`[${tag}] ${conn.peer.displayName} (${conn.peer.id}) <- room "${fullRoomId}" (${members.size})`);
+  console.log(`[${tag}] ${conn.peer.userId} (${conn.peer.id}) <- room "${fullRoomId}" (${members.size})`);
   if (members.size === 0) endRoomSession(conn.space, fullRoomId);
   else syncRoomModerator(fullRoomId, prevMod);
 }
@@ -355,7 +355,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
 
     broadcast(fullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
     countStat('roomJoins');
-    console.log(`[join-room] ${conn.peer.displayName} (${conn.peer.id}) -> room "${fullRoomId}" (${members.size}/${MAX_PEERS_HYBRID})`);
+    console.log(`[join-room] ${conn.peer.userId} (${conn.peer.id}) -> room "${fullRoomId}" (${members.size}/${MAX_PEERS_HYBRID})`);
   } else {
     if (newRoom && entry !== 'ok') send(conn.socket, { type: 'kicked', scope: 'room', room: newRoom, reason: entry });
     conn.room = null;
@@ -363,7 +363,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     conn.peer.screenStreamId = null;
     // Empty peers, so the client tears its mesh down.
     send(conn.socket, { type: 'welcome', selfId: conn.peer.id, peers: [], rooms: spaceRooms });
-    console.log(`[leave-room-complete] ${conn.peer.displayName} (${conn.peer.id}) -> no room`);
+    console.log(`[leave-room-complete] ${conn.peer.userId} (${conn.peer.id}) -> no room`);
   }
 
   move(conn, admittedRoom);

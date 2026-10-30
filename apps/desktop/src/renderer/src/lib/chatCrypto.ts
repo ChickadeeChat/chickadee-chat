@@ -1,7 +1,7 @@
-import { sanitizeChatBody, sanitizeFileOffer, sanitizeStatusBody, type ChatBody, type FileOffer, type StatusBody } from '@chickadee/shared';
+import { sanitizeChatBody, sanitizeFileOffer, type ChatBody, type FileOffer } from '@chickadee/shared';
 
 /**
- * End-to-end sealing of chat lines, reactions, statuses and push offers. A Space key rides the invite code and never
+ * End-to-end sealing of chat lines, reactions, members' fields and push offers. A Space key rides the invite code and never
  * reaches a server, which relays and buffers only the `box` this makes.
  */
 
@@ -11,9 +11,8 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
-// The TypeScript lib has no Uint8Array.toBase64/fromBase64 yet.
-export const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
-export const fromBase64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+export const toBase64 = (bytes: Uint8Array): string => bytes.toBase64();
+export const fromBase64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.fromBase64(text);
 
 export function newSpaceKey(): string {
   return toBase64(crypto.getRandomValues(new Uint8Array(32))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -84,17 +83,17 @@ export async function openLine(key: CryptoKey, aad: string, box: string): Promis
   }
 }
 
-/** A status is bound to its Space and its member, so the server cannot hand one member's status to another. */
-export function statusAad(spaceId: string, userId: string): string {
-  return JSON.stringify(['status', spaceId, userId]);
+/** A member's box is bound to its kind, Space and member, so the server can neither hand one member's box to another nor pass one kind off as another. */
+export function peerAad(kind: string, spaceId: string, userId: string): string {
+  return JSON.stringify([kind, spaceId, userId]);
 }
 
-export const sealStatusBox = (key: CryptoKey, aad: string, body: StatusBody): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(body)));
+export const sealBytes = encryptBytes;
 
-/** Null for anything that is not a box this key sealed for this AAD; what opens passes the status rules. */
-export async function openStatusBox(key: CryptoKey, aad: string, box: string): Promise<StatusBody | null> {
+/** Null for anything that is not a box this key sealed for this AAD; what opens is still peer input. */
+export async function openBytes(key: CryptoKey, aad: string, box: string): Promise<Uint8Array<ArrayBuffer> | null> {
   try {
-    return sanitizeStatusBody(JSON.parse(decoder.decode(await decryptBytes(key, aad, box))));
+    return await decryptBytes(key, aad, box);
   } catch {
     return null;
   }

@@ -2,7 +2,7 @@
 import { Profiler } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { formatStatusLine } from '../lib/customStatus';
 import { resetPresence, writePresence } from '../lib/presence';
 import * as natCheck from '../lib/natCheck';
@@ -186,7 +186,7 @@ describe('the memo', () => {
 
   it('skips a PeerTile render that changes nothing the tile shows', () => {
     resetPresence();
-    writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1', displayName: 'Them', muted: false, speaking: false, cameraOn: false, screenStreamId: null, deafened: false } as Peer] }));
+    writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1', displayName: 'Them', muted: false, speaking: false, cameraOn: false, screenStreamId: null, deafened: false } as SeenPeer] }));
     render(<PeerTile peerId="p1" cameraStream={null} windowVisible selfDeafened={false} />);
     vi.mocked(formatStatusLine).mockClear();
 

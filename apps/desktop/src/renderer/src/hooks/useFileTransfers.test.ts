@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientMessage, Peer, ServerMessage, SpacePresence } from '@chickadee/shared';
+import type { ClientMessage, ServerMessage } from '@chickadee/shared';
+import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { resetPresence, writePresence } from '../lib/presence';
 import type { FileTransfersArgs } from './useFileTransfers';
@@ -66,7 +67,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const PEER = { id: 'peer-a', userId: 'user-a', displayName: 'Alice' } as Peer;
+const PEER = { id: 'peer-a', userId: 'user-a', displayName: 'Alice' } as SeenPeer;
 const FILES = [
   { name: 'a.txt', size: 3 },
   { name: 'b.txt', size: 2 },
@@ -115,7 +116,7 @@ const wire = {
 
 function mount(overrides: Partial<FileTransfersArgs> = {}) {
   resetPresence();
-  writePresence((s) => ({ ...s, spacePresence: [{ peer: PEER, roomId: null } as SpacePresence] }));
+  writePresence((s) => ({ ...s, spacePresence: [{ peer: PEER, roomId: null } as SeenSpacePresence] }));
   let listener: MessageListener | null = null;
   const sent: Sent = [];
   const hook = renderHook(() =>
@@ -307,7 +308,7 @@ describe('useFileTransfers: receiving a push', () => {
   it('declines an offer from a sender whose Space key we do not share, with no prompt', async () => {
     const { hook, sent, offer } = mount();
     // We hold no key, and they publish proof of one.
-    writePresence((s) => ({ ...s, spacePresence: [{ peer: { ...PEER, whisperKey: 'pk.mac' }, roomId: null } as SpacePresence] }));
+    writePresence((s) => ({ ...s, spacePresence: [{ peer: { ...PEER, whisperKey: 'pk.mac' }, roomId: null } as SeenSpacePresence] }));
     await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     expect(hook.result.current.incomingOffer).toBeNull();
     expect(wire.declined(sent, 't1')).toBe(true);

@@ -50,7 +50,7 @@ export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type:
     ...(space ? { scope: 'space' as const } : {}),
     ...(msg.edit ? { edit: true as const } : {}),
   };
-  const line = { userId: out.userId, mid: out.mid, name: conn.peer.displayName, box: out.box, at: Date.now() };
+  const line = { userId: out.userId, mid: out.mid, nameBox: conn.peer.nameBox, box: out.box, at: Date.now() };
   if (space) {
     if (!msg.edit) rememberSpaceChat(conn.space, line);
     else if (reviseRecent(spaceChat, conn.space, line) === 'final') return;
@@ -114,7 +114,7 @@ export function handleRoll(conn: Connection, msg: Extract<ClientMessage, { type:
     send(conn.socket, whisper);
     return;
   }
-  const entry = { userId: out.userId, mid: out.mid, name: conn.peer.displayName, roll: out.roll, ...reply, at: Date.now() };
+  const entry = { userId: out.userId, mid: out.mid, nameBox: conn.peer.nameBox, roll: out.roll, ...reply, at: Date.now() };
   if (space || !roomId) {
     rememberSpaceChat(conn.space, entry);
     broadcastSpace(conn.space, { ...out, scope: 'space' });

@@ -20,11 +20,12 @@ amends it here on purpose.
 - **Calls never pass through a server.** Voice, video, screen share and files
   go PC to PC; the signaling server only introduces people. So there is no
   relay: a pair on two strict networks cannot connect.
-- **The server can't read your text or file names.** Chat lines, whispers,
-  chat image details and file offers are sealed with the Space key, which rides
+- **The server can't read your text, names or file names.** Chat lines,
+  whispers, reactions, chat image details, file offers and each member's name,
+  avatar, accent, voice and status are sealed with the Space key, which rides
   the invite code and never reaches a server. It still sees everything else it
-  relays: names, avatars, statuses, the room list, reactions, rolls, soundboard
-  clip names, and who whispers whom.
+  relays: the Space and room names, the banner, rolls, soundboard clip names,
+  and who whispers whom.
 - **Only people with the invite code connect to you.** A direct link opens only
   between holders of the same Space key, or between two members of a Space
   without one. Each of them sees your public IP address, and your local network
@@ -197,8 +198,8 @@ until a room switch or a reconnect rebuilds it.
 The Local Peer's counterpart: what this client last heard from the server
 about everyone else, from the room's peers and the Space's members to the
 stage holder, the room moderator, locks and the connection status
-(`lib/presence.ts`). `useSignaling` is its only writer, but for the statuses
-the Space cipher opens from it. `usePresence(select)`
+(`lib/presence.ts`). `useSignaling` is its only writer, but for what members'
+sealed boxes open to, which the Space cipher writes onto them. `usePresence(select)`
 reads a slice and re-renders its reader only when that slice changes;
 `readPresence()` reads the latest from a handler or a timer.
 

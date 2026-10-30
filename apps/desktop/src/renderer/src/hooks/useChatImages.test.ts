@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatImageMeta, ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { ChatImageMeta, ClientMessage, ServerMessage } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { useChatImages, type ChatImagesArgs, type OwnChatImage } from './useChatImages';
@@ -48,7 +49,7 @@ afterEach(() => {
 const PEERS = [
   { id: 'peer-a', userId: 'user-a' },
   { id: 'peer-b', userId: 'user-b' },
-] as Peer[];
+] as SeenPeer[];
 const MINE = new Map<string, OwnChatImage>([['mine', { mime: 'image/webp' }]]);
 
 const image = (hash: string): ChatImageMeta => ({ hash, mime: 'image/webp', width: 10, height: 10, sizeBytes: 4 });

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { PEER_MIRRORS, parseServerMessage, spaceDelta, type ClientMessage, type Peer, type PeerId, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
 import { applyPresenceUpdate, closeRefusal } from './presenceReducer';
+import { see, type SeenPeer } from '../lib/peerBoxes';
 import type { SignalingState } from './useSignaling';
 
 const BASE_STATE: SignalingState = {
@@ -19,31 +20,42 @@ const BASE_STATE: SignalingState = {
   serverRolls: false,
   spaceMove: false,
   updateRequired: false,
-  statuses: new Map(),
 };
 const BOX = 'QUJD'.repeat(12);
+const NEW_BOX = 'QUJE'.repeat(12);
 
-function makePeer(over: Partial<Peer> & { id: PeerId }): Peer {
+/** A member as presence holds them, whose boxes have not opened; `over` may set what they opened to. */
+function makePeer(over: Partial<SeenPeer> & { id: PeerId }): SeenPeer {
   return {
-    userId: `uid-${over.id}`,
+    ...see({
+      id: over.id,
+      userId: `uid-${over.id}`,
+      nameBox: BOX,
+      muted: false,
+      speaking: false,
+      cameraOn: false,
+      screenStreamId: null,
+      deafened: false,
+      statusBox: BOX,
+      avatarBox: BOX,
+      voiceBox: BOX,
+      accentBox: BOX,
+      wantsVideo: true,
+      videoSubscriptions: [],
+      soundboardClips: [],
+      sharedFolder: false,
+      whispersOff: false,
+      whisperKey: '',
+    }),
     displayName: String(over.id),
-    muted: false,
-    speaking: false,
-    cameraOn: false,
-    screenStreamId: null,
-    deafened: false,
-    statusBox: '',
-    avatarDataUrl: null,
-    voicePreference: '',
-    accentColor: '',
-    wantsVideo: true,
-    videoSubscriptions: [],
-    soundboardClips: [],
-    sharedFolder: false,
-    whispersOff: false,
-    whisperKey: '',
     ...over,
   };
+}
+
+/** What the server sends of a member: their boxes, none of what they opened to. */
+function wireOf(peer: SeenPeer): Peer {
+  const { displayName: _n, avatarDataUrl: _a, accentColor: _c, voicePreference: _v, status: _s, customStatus: _cs, opened: _o, ...wire } = peer;
+  return wire;
 }
 
 describe('applyPresenceUpdate', () => {
@@ -142,32 +154,38 @@ describe('applyPresenceUpdate', () => {
     expect(next.peers.find((p) => p.id === 'b')?.statusBox).toBe(BOX);
   });
 
-  it('avatar-state updates only the addressed peer and only its avatar', () => {
+  it.each([
+    ['avatar-state', 'avatarBox'],
+    ['voice-state', 'voiceBox'],
+    ['accent-state', 'accentBox'],
+    ['name-state', 'nameBox'],
+  ] as const)("%s replaces only the addressed peer's %s", (type, field) => {
     const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
-    const url = 'data:image/webp;base64,AAAA';
-    const next = applyPresenceUpdate(start, { type: 'avatar-state', from: 'b', avatarDataUrl: url } as ServerMessage);
-    expect(next.peers.find((p) => p.id === 'a')?.avatarDataUrl).toBeNull();
-    const b = next.peers.find((p) => p.id === 'b');
-    expect(b?.avatarDataUrl).toBe(url);
-    expect(b?.accentColor).toBe('');
+    const next = applyPresenceUpdate(start, { type, from: 'b', box: NEW_BOX } as ServerMessage);
+    expect(next.peers[0]).toBe(start.peers[0]);
+    expect(next.peers[1]?.[field]).toBe(NEW_BOX);
   });
 
-  it('voice-state updates only the addressed peer and only its voice preference', () => {
-    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
-    const next = applyPresenceUpdate(start, { type: 'voice-state', from: 'b', voicePreference: 'uk-female' } as ServerMessage);
-    expect(next.peers.find((p) => p.id === 'a')?.voicePreference).toBe('');
-    const b = next.peers.find((p) => p.id === 'b');
-    expect(b?.voicePreference).toBe('uk-female');
-    expect(b?.accentColor).toBe('');
+  it('keeps what a box opened to until the new box opens, and marks it unopened meanwhile', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'b', displayName: 'Ada', opened: { name: true } })] };
+    const renamed = applyPresenceUpdate(start, { type: 'name-state', from: 'b', box: NEW_BOX });
+    expect(renamed.peers[0]).toMatchObject({ displayName: 'Ada', opened: {} });
+    const muted = applyPresenceUpdate(start, { type: 'mic-state', from: 'b', muted: true });
+    expect(muted.peers[0]?.opened).toEqual({ name: true });
   });
 
-  it('accent-state updates only the addressed peer and only its accent color', () => {
-    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'a' }), makePeer({ id: 'b' })] };
-    const next = applyPresenceUpdate(start, { type: 'accent-state', from: 'b', accentColor: '#ff6700' } as ServerMessage);
-    expect(next.peers.find((p) => p.id === 'a')?.accentColor).toBe('');
-    const b = next.peers.find((p) => p.id === 'b');
-    expect(b?.accentColor).toBe('#ff6700');
-    expect(b?.voicePreference).toBe('');
+  it('shows the placeholder at once for an emptied box', () => {
+    const start: SignalingState = { ...BASE_STATE, peers: [makePeer({ id: 'b', displayName: 'Ada', opened: { name: true } })] };
+    expect(applyPresenceUpdate(start, { type: 'name-state', from: 'b', box: '' }).peers[0]?.displayName).toBe('Someone');
+  });
+
+  it('keeps what a member opened to across a fresh copy from the server whose boxes match', () => {
+    const known = makePeer({ id: 'b', displayName: 'Ada', opened: { name: true } });
+    const start: SignalingState = { ...BASE_STATE, spacePresence: [{ peer: known, roomId: null }] };
+    const joined = applyPresenceUpdate(start, { type: 'peer-joined', peer: wireOf(known) });
+    expect(joined.peers[0]).toMatchObject({ displayName: 'Ada', opened: { name: true } });
+    const fresh = applyPresenceUpdate(BASE_STATE, { type: 'peer-joined', peer: wireOf(known) });
+    expect(fresh.peers[0]).toMatchObject({ displayName: 'Someone', opened: {} });
   });
 
   it('sink-state writes both subscription fields onto the addressed peer', () => {
@@ -346,7 +364,7 @@ describe('applyPresenceUpdate', () => {
     const banned = applyPresenceUpdate(BASE_STATE, {
       type: 'ban-state',
       spaceId: 's',
-      bannedUsers: [{ userId: 'u1', displayName: 'Troll' }],
+      bannedUsers: [{ userId: 'u1', nameBox: BOX }],
     } as ServerMessage);
     expect(banned).toBe(BASE_STATE);
   });
@@ -396,8 +414,8 @@ describe('applyPresenceUpdate', () => {
  * Peer would re-send that member's avatar across the Space for either.
  */
 describe('applyPresenceUpdate: space presence deltas', () => {
-  const presenceFor = (peer: Peer) => ({ peer, roomId: null });
-  const stateWith = (peer: Peer): SignalingState => ({
+  const presenceFor = (peer: SeenPeer) => ({ peer, roomId: null });
+  const stateWith = (peer: SeenPeer): SignalingState => ({
     ...BASE_STATE,
     spacePresence: [presenceFor(peer)],
   });

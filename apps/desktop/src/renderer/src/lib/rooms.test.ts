@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, Room, SpaceInfo, SpacePresence } from '@chickadee/shared';
+import type { Room, SpaceInfo } from '@chickadee/shared';
+import type { SeenPeer, SeenSpacePresence } from './peerBoxes';
 import { resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
 import { subscribeOutbox, type OutboxMessage } from './outbox';
@@ -29,7 +30,7 @@ const SPACE: SpaceInfo = {
   ],
 };
 
-const inRoom = (userId: string, roomId: string | null): SpacePresence => ({ peer: { id: `s-${userId}`, userId } as Peer, roomId });
+const inRoom = (userId: string, roomId: string | null): SeenSpacePresence => ({ peer: { id: `s-${userId}`, userId } as SeenPeer, roomId });
 
 const stored =(): Room[] => readSetting('spaces')[0]!.rooms;
 const sends: OutboxMessage[] = [];

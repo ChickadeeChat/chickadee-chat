@@ -2,7 +2,7 @@
 import { Presentation } from 'lucide-react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, renderHook, act } from '@testing-library/react';
-import type { Peer } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readToasts, resetToasts } from '../lib/toasts';
@@ -18,7 +18,7 @@ vi.mock('../lib/localCapture', async () => (await import('../lib/localCaptureFak
 const peers = [
   { id: 'peer-b', displayName: 'Bob' },
   { id: 'peer-c', displayName: 'Cara' },
-] as unknown as Peer[];
+] as unknown as SeenPeer[];
 
 let unsubscribeOutbox = () => {};
 

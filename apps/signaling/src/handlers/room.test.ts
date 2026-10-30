@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import {
-  MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
-  MAX_VOICE_PREF_LEN,
+  SEALED_TEXT_MAX_LEN,
   PEER_MIRRORS,
   isFreshJoinWelcome,
   type ClientMessage,
@@ -28,7 +27,7 @@ import {
   spotlights,
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE } from '../config';
-import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, type Member } from './deliver';
+import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, type Member } from './deliver';
 import { handleDisconnect, handleJoinRoom } from './room';
 
 const socket = (): FakeSocket => new FakeSocket();
@@ -40,7 +39,7 @@ function joinMsg(over: Partial<Extract<ClientMessage, { type: 'join' }>> = {}): 
     type: 'join',
     spaceId: 'space-1',
     room: 'general',
-    displayName: 'Ada',
+    nameBox: BOX,
     userId,
     // One per user, so each user's rejoins keep matching the binding their first join made.
     identityToken: `token-of-${userId}-0000000000`,
@@ -62,10 +61,10 @@ const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
   'screen-state': { streamId: 'stream-1' },
   'deafen-state': { deafened: true },
   'status-state': { box: BOX },
-  'avatar-state': { avatarDataUrl: 'data:image/webp;base64,AAAA' },
-  'voice-state': { voicePreference: 'uk-female' },
-  'accent-state': { accentColor: '#00ff00' },
-  'name-state': { displayName: 'Ada Lovelace' },
+  'avatar-state': { box: BOX },
+  'voice-state': { box: BOX },
+  'accent-state': { box: BOX },
+  'name-state': { box: BOX },
   'soundboard-manifest-state': {
     clips: [{ hash: 'a'.repeat(64), name: 'Horn', durationMs: 1000, sizeBytes: 1000, group: 'Party' }],
   },
@@ -148,8 +147,8 @@ describe('chat catch-up', () => {
     const fresh = socket();
     join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
     const w = fresh.first('welcome');
-    expect(w?.recentSpaceChat?.map((l) => [l.mid, l.name])).toEqual([['uc:1', 'cy']]);
-    expect(w?.recentRoomChat?.map((l) => [l.mid, l.name, l.box])).toEqual([['ua:1', 'ada', BOX]]);
+    expect(w?.recentSpaceChat?.map((l) => [l.mid, l.nameBox])).toEqual([['uc:1', nameBoxOf('cy')]]);
+    expect(w?.recentRoomChat?.map((l) => [l.mid, l.nameBox, l.box])).toEqual([['ua:1', nameBoxOf('ada'), BOX]]);
     expect(w?.recentRoomChat?.[0]?.ago).toBeGreaterThanOrEqual(0);
 
     handleJoinRoom(cy, 'general');
@@ -169,7 +168,7 @@ describe('chat catch-up', () => {
     const w = fresh.first('welcome');
     expect(w?.serverRolls).toBe(true);
     expect(w?.recentRoomChat?.map((l) => l.mid)).toEqual(['ua:1', rolled!.mid]);
-    expect(w?.recentRoomChat?.[1]).toMatchObject({ name: 'ada', room: 'general', roll: rolled!.roll });
+    expect(w?.recentRoomChat?.[1]).toMatchObject({ nameBox: nameBoxOf('ada'), room: 'general', roll: rolled!.roll });
 
     handleJoinRoom(ada, 'lounge');
     expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('serverRolls');
@@ -297,22 +296,22 @@ describe('handleJoin: every field the join carries is clamped', () => {
 
   it('builds the Peer by each field rule', () => {
     const conn = join(socket(), {
-      displayName: { name: 'Ada' } as never,
+      nameBox: { name: 'Ada' } as never,
       statusBox: 'not base64!',
-      avatarDataUrl: 'https://tracker.example/a.png',
-      voicePreference: 'v'.repeat(99),
-      accentColor: 'red',
+      avatarBox: 'https://tracker.example/a.png',
+      voiceBox: 'v'.repeat(SEALED_TEXT_MAX_LEN + 4),
+      accentBox: 'red',
       soundboardClips: 'all' as never,
     });
     expect(conn?.peer).toMatchObject({
-      displayName: 'Anonymous',
+      nameBox: '',
       statusBox: '',
-      avatarDataUrl: null,
-      voicePreference: 'v'.repeat(MAX_VOICE_PREF_LEN),
-      accentColor: '',
+      avatarBox: '',
+      voiceBox: '',
+      accentBox: '',
       soundboardClips: [],
     });
-    expect(join(socket(), { userId: 'user-b', displayName: `  ${'n'.repeat(99)}` })?.peer.displayName).toBe('n'.repeat(MAX_DISPLAY_NAME_LEN));
+    expect(join(socket(), { userId: 'user-b', nameBox: BOX })?.peer.nameBox).toBe(BOX);
   });
 
   it('seeds a banner and UI accent only from a non-null value, and a junk one seeds none', () => {

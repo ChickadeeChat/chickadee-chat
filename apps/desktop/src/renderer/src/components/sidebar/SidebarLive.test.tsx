@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
-import type { Peer } from '@chickadee/shared';
+import type { SeenPeer } from '../../lib/peerBoxes';
 import { resetPresence, writePresence } from '../../lib/presence';
 import { contrastInk } from '../../lib/userColors';
 import { readSetting, writeSetting } from '../../lib/settings';
@@ -22,7 +22,7 @@ const alice = {
   cameraOn: false,
   screenStreamId: null,
   deafened: false,
-} as Peer;
+} as SeenPeer;
 
 function holdStage(holderId: string | null): void {
   act(() =>

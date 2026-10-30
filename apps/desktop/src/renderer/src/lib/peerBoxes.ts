@@ -1,0 +1,181 @@
+import {
+  MAX_DISPLAY_NAME_LEN,
+  MAX_VOICE_PREF_LEN,
+  TEXT_BOX_BYTES,
+  clampString,
+  sanitizeAccentColor,
+  sanitizeAvatarDataUrl,
+  sanitizeStatusBody,
+  type CustomStatus,
+  type Peer,
+  type PeerMirrorType,
+  type PresenceStatus,
+  type SpacePresence,
+  type StatusBody,
+} from '@chickadee/shared';
+
+/**
+ * A member's sealed fields: what each box holds, how it is encoded, and what it opens to on the
+ * member's object in presence. Pure, so the presence reducer can carry opened values across updates.
+ */
+
+/** The name of a member whose name box has not opened. */
+export const SOMEONE = 'Someone';
+
+/** What a member's boxes opened to, written onto their object in presence. */
+export interface Opened {
+  displayName: string;
+  avatarDataUrl: string | null;
+  accentColor: string;
+  voicePreference: string;
+  /** null until it opens, which reads as Invisible outside our room. */
+  status: PresenceStatus | null;
+  customStatus: CustomStatus | null;
+}
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder('utf-8', { fatal: true });
+
+/** Zero-padded to one length, so a box says nothing of its text; null for '' (box ''). Callers clamp to 32 code units, at most 96 bytes. */
+function padText(text: string): Uint8Array<ArrayBuffer> | null {
+  const bytes = encoder.encode(text);
+  if (bytes.length === 0) return null;
+  const out = new Uint8Array(TEXT_BOX_BYTES);
+  out.set(bytes.subarray(0, TEXT_BOX_BYTES));
+  return out;
+}
+
+function unpadText(bytes: Uint8Array): string {
+  let end = bytes.length;
+  while (end > 0 && bytes[end - 1] === 0) end--;
+  return decoder.decode(bytes.subarray(0, end));
+}
+
+/** Indexed by the image box's first byte. */
+const IMAGE_MIMES = ['image/webp', 'image/png', 'image/jpeg', 'image/jpg'];
+const BASE64_MARK = ';base64,';
+
+/** A mime byte and the image's own bytes, so the box is no larger than the data URL. */
+function imageBytes(dataUrl: string | null): Uint8Array<ArrayBuffer> | null {
+  if (!dataUrl?.startsWith('data:')) return null;
+  const mark = dataUrl.indexOf(BASE64_MARK);
+  const mime = IMAGE_MIMES.indexOf(dataUrl.slice(5, mark));
+  if (mark < 0 || mime < 0) return null;
+  let raw: Uint8Array;
+  try {
+    raw = Uint8Array.fromBase64(dataUrl.slice(mark + BASE64_MARK.length));
+  } catch {
+    // Stricter than the data-URL check: a stored avatar with bad padding seals as none.
+    return null;
+  }
+  const out = new Uint8Array(raw.length + 1);
+  out[0] = mime;
+  out.set(raw, 1);
+  return out;
+}
+
+const imageDataUrl = (bytes: Uint8Array): string | null =>
+  IMAGE_MIMES[bytes[0]!] ? sanitizeAvatarDataUrl(`data:${IMAGE_MIMES[bytes[0]!]}${BASE64_MARK}${bytes.subarray(1).toBase64()}`) : null;
+
+export interface PeerBox<V> {
+  /** The Peer field that carries the box. */
+  field: 'nameBox' | 'avatarBox' | 'accentBox' | 'voiceBox' | 'statusBox';
+  mirror: Extract<PeerMirrorType, 'name-state' | 'avatar-state' | 'accent-state' | 'voice-state' | 'status-state'>;
+  /** What the box seals; null seals nothing (box ''). */
+  encode: (value: V) => Uint8Array<ArrayBuffer> | null;
+  /** Still peer input: null, or a throw, for a body that is not one. */
+  decode: (bytes: Uint8Array) => Partial<Opened> | null;
+  /** What shows while it has not opened, and when it does not. */
+  unopened: Partial<Opened>;
+}
+
+const peerBox = <V>(box: PeerBox<V>): PeerBox<V> => box;
+
+export const PEER_BOXES = {
+  name: peerBox<string>({
+    field: 'nameBox',
+    mirror: 'name-state',
+    encode: (name) => padText(clampString(name, MAX_DISPLAY_NAME_LEN)),
+    decode: (bytes) => {
+      const displayName = clampString(unpadText(bytes), MAX_DISPLAY_NAME_LEN);
+      return displayName ? { displayName } : null;
+    },
+    unopened: { displayName: SOMEONE },
+  }),
+  avatar: peerBox<string | null>({
+    field: 'avatarBox',
+    mirror: 'avatar-state',
+    encode: imageBytes,
+    decode: (bytes) => {
+      const avatarDataUrl = imageDataUrl(bytes);
+      return avatarDataUrl ? { avatarDataUrl } : null;
+    },
+    unopened: { avatarDataUrl: null },
+  }),
+  accent: peerBox<string>({
+    field: 'accentBox',
+    mirror: 'accent-state',
+    encode: (accent) => padText(sanitizeAccentColor(accent)),
+    decode: (bytes) => {
+      const accentColor = sanitizeAccentColor(unpadText(bytes));
+      return accentColor ? { accentColor } : null;
+    },
+    unopened: { accentColor: '' },
+  }),
+  voice: peerBox<string>({
+    field: 'voiceBox',
+    mirror: 'voice-state',
+    encode: (voice) => padText(clampString(voice, MAX_VOICE_PREF_LEN)),
+    decode: (bytes) => {
+      const voicePreference = clampString(unpadText(bytes), MAX_VOICE_PREF_LEN);
+      return voicePreference ? { voicePreference } : null;
+    },
+    unopened: { voicePreference: '' },
+  }),
+  status: peerBox<StatusBody>({
+    field: 'statusBox',
+    mirror: 'status-state',
+    encode: (body) => encoder.encode(JSON.stringify(body)),
+    decode: (bytes) => sanitizeStatusBody(JSON.parse(decoder.decode(bytes))),
+    unopened: { status: null, customStatus: null },
+  }),
+};
+
+export type PeerBoxKind = keyof typeof PEER_BOXES;
+export type PeerBoxValue<K extends PeerBoxKind> = Parameters<(typeof PEER_BOXES)[K]['encode']>[0];
+export const PEER_BOX_KINDS = Object.keys(PEER_BOXES) as PeerBoxKind[];
+
+/** The mirrors whose patch replaces a box, so the reducer re-checks what has opened. */
+export const BOX_MIRRORS: ReadonlySet<PeerMirrorType> = new Set(PEER_BOX_KINDS.map((kind) => PEER_BOXES[kind].mirror));
+
+/** A member as presence holds them: the wire Peer, what its boxes opened to, and which of them did. */
+export type SeenPeer = Peer & Opened & { readonly opened: Readonly<Partial<Record<PeerBoxKind, true>>> };
+export type SeenSpacePresence = Omit<SpacePresence, 'peer'> & { peer: SeenPeer };
+
+const UNOPENED: Opened = PEER_BOX_KINDS.reduce((all, kind) => ({ ...all, ...PEER_BOXES[kind].unopened }), {} as Opened);
+const NONE_OPENED: SeenPeer['opened'] = {};
+
+/**
+ * `next` as presence holds it. Each value stays what `prev` showed until the new box opens, so a
+ * rename or a status change never flashes the placeholder; a kind counts as opened only while its
+ * box is the one that opened, and an emptied box shows the placeholder at once.
+ */
+export function see(next: Peer, prev?: SeenPeer): SeenPeer {
+  if (!prev) return { ...UNOPENED, ...next, opened: NONE_OPENED };
+  const seen: SeenPeer = { ...prev, ...next, opened: NONE_OPENED };
+  const opened: Partial<Record<PeerBoxKind, true>> = {};
+  for (const kind of PEER_BOX_KINDS) {
+    const { field, unopened } = PEER_BOXES[kind];
+    if (!next[field]) Object.assign(seen, unopened);
+    else if (prev.opened[kind] && prev[field] === next[field]) opened[kind] = true;
+  }
+  return { ...seen, opened };
+}
+
+/** The members presence already holds, by userId, so a fresh copy from the server keeps what has opened. */
+export function knownPeers(peers: readonly SeenPeer[], spacePresence: readonly SeenSpacePresence[]): Map<string, SeenPeer> {
+  const known = new Map<string, SeenPeer>();
+  for (const p of spacePresence) known.set(p.peer.userId, p.peer);
+  for (const p of peers) known.set(p.userId, p);
+  return known;
+}

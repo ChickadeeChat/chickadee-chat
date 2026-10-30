@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientMessage, Peer, ServerMessage, SoundboardClipMeta } from '@chickadee/shared';
+import type { ClientMessage, ServerMessage, SoundboardClipMeta } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { FETCH_RETRY_DELAY_MS, SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
 import { resetPresence, writePresence } from '../lib/presence';
@@ -47,11 +48,11 @@ afterEach(() => {
 
 const clip = (hash: string): SoundboardClipMeta => ({ hash, name: hash, durationMs: 100, sizeBytes: 4, group: 'g' });
 const peer = (id: string, userId: string, hashes: string[]) =>
-  ({ id, userId, soundboardClips: hashes.map(clip) }) as unknown as Peer;
+  ({ id, userId, soundboardClips: hashes.map(clip) }) as unknown as SeenPeer;
 const MINE = new Set(['mine']);
 
 /** `peers` is the room as presence reports it; the rest are the hook's own arguments. */
-function mount({ peers = [], ...initial }: Partial<SoundboardSyncArgs> & { peers?: Peer[] } = {}) {
+function mount({ peers = [], ...initial }: Partial<SoundboardSyncArgs> & { peers?: SeenPeer[] } = {}) {
   writePresence((s) => ({ ...s, peers }));
   let listener: ((message: ServerMessage) => void) | null = null;
   const sent: ClientMessage[] = [];

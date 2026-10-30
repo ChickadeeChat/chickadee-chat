@@ -8,12 +8,10 @@ import {
   PROTOCOL_VERSION,
   type ClientMessage,
   type NonMirrorMessage,
-  type Peer,
   type PeerId,
   type ServerMessage,
-  type SpacePresence,
-  type StatusBody,
 } from '@chickadee/shared';
+import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import {
   COOLDOWN_RECONNECT_MS,
   FAIL_BACK_INTERVAL_MS,
@@ -26,6 +24,7 @@ import {
 import { verifySpace, verifySpaceAt, type SpaceVerifyResult } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
+import { onSettingChange, readSetting } from '../lib/settings';
 import type { SpaceJoinFields } from '../lib/spaceRecord';
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */
@@ -47,9 +46,9 @@ export type ConnectionStatus =
 export interface SignalingState {
   status: ConnectionStatus;
   selfId: PeerId | null;
-  peers: Peer[];
+  peers: SeenPeer[];
   error: string | null;
-  spacePresence: SpacePresence[];
+  spacePresence: SeenSpacePresence[];
   /** The peer id currently holding the room's single "stage" slot, or null if free. */
   spotlightHolderId: PeerId | null;
   spotlightKind: 'screen' | 'camera' | null;
@@ -75,8 +74,6 @@ export interface SignalingState {
   spaceMove: boolean;
   /** The server closed us as outdated, so the refusal offers an update. */
   updateRequired: boolean;
-  /** What each member's status box opened to, keyed by `statusKey`; written by lib/spaceCipher.ts, the one write here useSignaling does not make. */
-  statuses: ReadonlyMap<string, StatusBody>;
 }
 
 /**
@@ -415,6 +412,15 @@ export function useSignaling(): Signaling {
 
   // A room change travels over the open socket; `send` drops it on any other, whose join reads the room.
   useEffect(() => subscribeCurrentRoom(() => send({ type: 'join-room', room: readCurrentRoom() })), [send]);
+
+  // Closed in the write itself: what is sealed for the next Space must never reach the old Space's socket.
+  useEffect(
+    () =>
+      onSettingChange('activeSpaceId', () => {
+        if (readSetting('activeSpaceId') !== spaceIdRef.current) closeSocket();
+      }),
+    [closeSocket],
+  );
 
   const leave = useCallback(() => {
     shouldReconnectRef.current = false;

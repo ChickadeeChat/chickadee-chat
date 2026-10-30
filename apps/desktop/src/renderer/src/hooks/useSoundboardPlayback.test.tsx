@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NonMirrorMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { writeSettings } from '../lib/settings';
 import { clearDecodedCache, stopAllClips, type SoundboardClipSource } from '../lib/soundboardPlayer';
@@ -101,14 +102,14 @@ const peer = (id: string, userId: string, hashes: string[] = [], accentColor = '
     userId,
     accentColor,
     soundboardClips: hashes.map((hash) => ({ hash, name: hash, durationMs: 100, sizeBytes: 4, group: 'g', ...(hash === 'h-bell' ? { icon: 'bell' } : {}) })),
-  }) as unknown as Peer;
+  }) as unknown as SeenPeer;
 
 const ada = peer('peer-ada', 'user-ada', ['h1']);
 
 type Props = Partial<SoundboardPlaybackArgs>;
 
 /** `peers` is the room as presence reports it; the rest are the hook's own arguments. */
-function mount({ peers = [ada], ...initial }: Props & { peers?: Peer[] } = {}) {
+function mount({ peers = [ada], ...initial }: Props & { peers?: SeenPeer[] } = {}) {
   writePresence((s) => ({ ...s, peers }));
   let listener: ((message: ServerMessage) => void) | null = null;
   const sent: NonMirrorMessage[] = [];
@@ -379,7 +380,7 @@ describe('a refused peer press', () => {
 
 describe('a press that found no bytes', () => {
   /** Ada fires h1 before this device holds it; returns once the press is held. */
-  async function held(props: Props & { peers?: Peer[] } = {}) {
+  async function held(props: Props & { peers?: SeenPeer[] } = {}) {
     const mounted = mount(props);
     player.missing.add('h1');
     mounted.deliver('peer-ada', 'custom', 'h1');

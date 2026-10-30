@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientMessage, Peer, ServerMessage, SpacePresence } from '@chickadee/shared';
+import type { ClientMessage, ServerMessage } from '@chickadee/shared';
+import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
-import { resetPresence, statusKey, writePresence } from '../lib/presence';
+import { resetPresence, writePresence } from '../lib/presence';
 import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
 import { useShareActivity } from './useShareActivity';
@@ -74,13 +75,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const PEERS = Array.from({ length: 11 }, (_, i) => ({ id: `peer-${i}`, userId: `user-${i}`, displayName: `P${i}`, statusBox: `box-${i}` }) as Peer);
-const PRESENCE = PEERS.map((peer) => ({ peer, roomId: null }) as SpacePresence);
-const STATUSES = new Map(PEERS.map((peer) => [statusKey(peer), { status: 'online' as const, customStatus: null }]));
+const PEERS = Array.from({ length: 11 }, (_, i) => ({ id: `peer-${i}`, userId: `user-${i}`, displayName: `P${i}`, status: 'online' }) as SeenPeer);
+const PRESENCE = PEERS.map((peer) => ({ peer, roomId: null }) as SeenSpacePresence);
 
 function mount(initial: Partial<FileTransfersArgs> = {}) {
   resetPresence();
-  writePresence((s) => ({ ...s, status: 'connected', selfId: 'self-session', spacePresence: PRESENCE, statuses: STATUSES }));
+  writePresence((s) => ({ ...s, status: 'connected', selfId: 'self-session', spacePresence: PRESENCE }));
   let listener: MessageListener | null = null;
   const sent: ClientMessage[] = [];
   const hook = renderHook(

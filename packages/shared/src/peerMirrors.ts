@@ -1,17 +1,17 @@
 import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
 import type { ClientMessage, Peer, SpaceDeltaMessage, SpaceDeltaType } from './protocol';
 import {
-  MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
-  MAX_VOICE_PREF_LEN,
+  SEALED_AVATAR_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
+  SEALED_TEXT_MAX_LEN,
   clampString,
-  sanitizeAccentColor,
-  sanitizeAvatarDataUrl,
   sanitizeSealedBox,
   sanitizeSoundboardClips,
   sanitizeWhisperKey,
 } from './sanitize';
+
+const textBox = (m: { box?: unknown }) => ({ box: sanitizeSealedBox(m.box, SEALED_TEXT_MAX_LEN) ?? '' });
 
 /**
  * How far a mirror fans out. `space-full` ships the whole `SpacePresence`;
@@ -124,31 +124,31 @@ export const PEER_MIRRORS: PeerMirrorTable = {
   },
   'avatar-state': {
     scope: 'space-full',
-    // Clamped before storing or relaying: this one fans out space-wide, so it is
+    // Capped before storing or relaying: this one fans out space-wide, so it is
     // the primary amplification-DoS guard.
-    wire: (m) => ({ avatarDataUrl: sanitizeAvatarDataUrl(m.avatarDataUrl) }),
-    patch: (p) => ({ avatarDataUrl: p.avatarDataUrl }),
-    join: (p) => ({ avatarDataUrl: p.avatarDataUrl }),
+    wire: (m) => ({ box: sanitizeSealedBox(m.box, SEALED_AVATAR_MAX_LEN) ?? '' }),
+    patch: (p) => ({ avatarBox: p.box }),
+    join: (p) => ({ avatarBox: p.box }),
   },
   'voice-state': {
     scope: 'room',
-    wire: (m) => ({ voicePreference: clampString(m.voicePreference, MAX_VOICE_PREF_LEN) }),
-    patch: (p) => ({ voicePreference: p.voicePreference }),
-    join: (p) => ({ voicePreference: p.voicePreference }),
+    wire: textBox,
+    patch: (p) => ({ voiceBox: p.box }),
+    join: (p) => ({ voiceBox: p.box }),
   },
   'accent-state': {
     scope: 'space-full',
-    wire: (m) => ({ accentColor: sanitizeAccentColor(m.accentColor) }),
-    patch: (p) => ({ accentColor: p.accentColor }),
-    join: (p) => ({ accentColor: p.accentColor }),
+    wire: textBox,
+    patch: (p) => ({ accentBox: p.box }),
+    join: (p) => ({ accentBox: p.box }),
   },
   'name-state': {
     // Space-full like the avatar: a rename is rare and made by hand, and it
     // reaches every Space member's list without a new socket.
     scope: 'space-full',
-    wire: (m) => ({ displayName: clampString(m.displayName, MAX_DISPLAY_NAME_LEN) || 'Anonymous' }),
-    patch: (p) => ({ displayName: p.displayName }),
-    join: (p) => ({ displayName: p.displayName }),
+    wire: textBox,
+    patch: (p) => ({ nameBox: p.box }),
+    join: (p) => ({ nameBox: p.box }),
   },
   'soundboard-manifest-state': {
     // A delta like status, and for the same reason: this fires on every library

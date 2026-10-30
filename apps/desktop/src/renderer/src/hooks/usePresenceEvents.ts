@@ -80,7 +80,14 @@ export function usePresenceEvents(opts: UsePresenceEventsOpts): PresenceEventsSt
     if (events.length === 0) return;
 
     const o = optsRef.current;
-    const summary = summarizePresenceBurst(events);
+    // Named now, not at the roster change: a newcomer's sealed name opens just after they arrive, and a
+    // leaver's entry in the Space keeps the name it last opened to.
+    const { peers, spacePresence } = readPresence();
+    const named = events.map((e) => {
+      const p = peers.find((q) => q.userId === e.member.userId) ?? spacePresence.find((q) => q.peer.userId === e.member.userId)?.peer;
+      return p ? { ...e, member: { ...e.member, displayName: p.displayName, voicePreference: p.voicePreference } } : e;
+    });
+    const summary = summarizePresenceBurst(named);
     if (summary.speech) speakPresence(summary.speech, summary.voicePreference);
     // Only worth interrupting the desktop for someone who showed up, and only
     // when the in-app pulse can't be seen anyway; the setting is notify()'s.

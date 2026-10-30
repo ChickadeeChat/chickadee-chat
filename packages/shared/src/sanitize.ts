@@ -339,6 +339,22 @@ export function sanitizePersonList(value: unknown): { userId: string; displayNam
   return out;
 }
 
+/** The ban list's rule: like `sanitizePersonList`, but each entry carries the member's sealed name. */
+export function sanitizeBanList(value: unknown): { userId: string; nameBox: string }[] {
+  if (!Array.isArray(value)) return [];
+  const out: { userId: string; nameBox: string }[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (out.length >= MAX_PERSON_LIST) break;
+    if (!entry || typeof entry !== 'object') continue;
+    const userId = clampString((entry as { userId?: unknown }).userId, MAX_ID_LEN);
+    if (!userId || seen.has(userId)) continue;
+    seen.add(userId);
+    out.push({ userId, nameBox: sanitizeSealedBox((entry as { nameBox?: unknown }).nameBox, SEALED_TEXT_MAX_LEN) ?? '' });
+  }
+  return out;
+}
+
 /** Always in `ROOM_FEATURES` order, so two lists meaning the same thing compare equal. */
 export function sanitizeRoomFeatures(value: unknown): RoomFeature[] {
   return Array.isArray(value) ? ROOM_FEATURES.filter((f) => value.includes(f)) : [];
@@ -609,6 +625,18 @@ export const MAX_CUSTOM_STATUS_UNITS = 640;
  * unit a lone surrogate (6 bytes escaped), rounded up. chatCrypto.test.ts seals that body against it.
  */
 export const SEALED_STATUS_MAX_LEN = 5800;
+
+/**
+ * Every short text box (a name, voice, accent) seals exactly this many bytes, zero-padded, so a box's
+ * length says nothing of what it holds: MAX_DISPLAY_NAME_LEN code units at 3 UTF-8 bytes each.
+ */
+export const TEXT_BOX_BYTES = 96;
+
+/** Base64 of iv + TEXT_BOX_BYTES + tag: every text box is exactly this long. */
+export const SEALED_TEXT_MAX_LEN = 168;
+
+/** A mime byte and the image's bytes seal to about the data URL's own length. chatCrypto.test.ts seals the worst. */
+export const SEALED_AVATAR_MAX_LEN = MAX_AVATAR_DATA_URL_LEN + 64;
 
 /**
  * null when nothing survives, which is also how a client clears its status.

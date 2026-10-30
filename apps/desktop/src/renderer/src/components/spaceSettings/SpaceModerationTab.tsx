@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { SPACE_SWITCH_NAMES, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { SPACE_SWITCH_NAMES, type BannedUser, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { useOpenedNames } from '../../lib/spaceCipher';
 import { ConfirmButton } from '../ConfirmButton';
 import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from '../settings/SettingsRow';
@@ -61,6 +62,8 @@ const SWITCH_ROWS = {
  * and Space chat switches, ownership transfer, the move and the ban list. A disabled SettingsRow is `pointer-events: none`, so every
  * row here states the offline reason in its own hint rather than a tooltip.
  */
+const NO_BANS: BannedUser[] = [];
+
 export function SpaceModerationTab({
   space,
   isLive,
@@ -75,7 +78,8 @@ export function SpaceModerationTab({
   const [moving, setMoving] = useState(false);
 
   const target = onlineMembers.find((m) => m.userId === transferTarget);
-  const bannedUsers = space.bannedUsers ?? [];
+  const bannedUsers = space.bannedUsers ?? NO_BANS;
+  const banNames = useOpenedNames(space.id, bannedUsers);
 
   return (
     <>
@@ -166,7 +170,7 @@ export function SpaceModerationTab({
               {bannedUsers.map((b) => (
                 <SettingsRow
                   key={b.userId}
-                  label={b.displayName || b.userId}
+                  label={banNames.get(b.userId) ?? b.userId}
                   hint={!isLive ? 'Connect to this Space to lift bans.' : b.userId}
                   disabled={!isLive}
                 >

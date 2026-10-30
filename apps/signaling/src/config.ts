@@ -1,4 +1,4 @@
-import { MAX_AVATAR_DATA_URL_LEN, MAX_BANNER_DATA_URL_LEN } from '@chickadee/shared';
+import { MAX_BANNER_DATA_URL_LEN, SEALED_AVATAR_MAX_LEN } from '@chickadee/shared';
 
 export const PORT = Number(process.env.PORT ?? 8080);
 
@@ -15,8 +15,8 @@ export interface SignalingConfig {
 }
 
 
-/** The largest legitimate message is a banner or avatar data URL; everything else is tiny. */
-export const MAX_WS_PAYLOAD = Math.max(MAX_AVATAR_DATA_URL_LEN, MAX_BANNER_DATA_URL_LEN) + 8 * 1024;
+/** The largest legitimate message is a join carrying both a full avatar and a full banner; server.test.ts sends the worst one. */
+export const MAX_WS_PAYLOAD = SEALED_AVATAR_MAX_LEN + MAX_BANNER_DATA_URL_LEN + 64 * 1024;
 
 /** Generous: well above WebRTC ICE trickle bursts. */
 export const MSG_RATE_LIMIT = 200;

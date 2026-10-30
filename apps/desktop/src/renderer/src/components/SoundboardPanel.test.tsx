@@ -2,7 +2,8 @@
 import { Profiler } from 'react';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, act, screen } from '@testing-library/react';
-import { defaultSettings, type ClientMessage, type Peer, type ServerMessage, type SoundboardLibrary, type SoundboardLibraryClip } from '@chickadee/shared';
+import { defaultSettings, type ClientMessage, type ServerMessage, type SoundboardLibrary, type SoundboardLibraryClip } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { subscribeSoundboardLibrary } from '../lib/soundboardLibrary';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, writeSettings } from '../lib/settings';
@@ -107,7 +108,7 @@ const bob = {
   displayName: 'Bob',
   accentColor: '#33ccff',
   soundboardClips: [{ hash: HASH, name: 'Bob Clip', durationMs: 1000, sizeBytes: 4, group: 'g' }],
-} as unknown as Peer;
+} as unknown as SeenPeer;
 const bobInTheRoom = (): void => writePresence((s) => ({ ...s, peers: [bob] }));
 
 const bobTile = (container: HTMLElement): HTMLButtonElement =>

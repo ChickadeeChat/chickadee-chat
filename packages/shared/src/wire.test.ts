@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
-import { CHAT_REPLAY_MAX, MAX_SPACE_MOVE_SESSIONS, MAX_VOICE_PREF_LEN, MAX_WHISPER_RECIPIENTS, SEALED_MAX_LEN, SEALED_OFFER_MAX_LEN, SEALED_STATUS_MAX_LEN, type ChatImageMeta } from './sanitize';
+import {
+  CHAT_REPLAY_MAX,
+  MAX_SPACE_MOVE_SESSIONS,
+  MAX_WHISPER_RECIPIENTS,
+  SEALED_AVATAR_MAX_LEN,
+  SEALED_MAX_LEN,
+  SEALED_OFFER_MAX_LEN,
+  SEALED_STATUS_MAX_LEN,
+  SEALED_TEXT_MAX_LEN,
+  type ChatImageMeta,
+} from './sanitize';
 
 // An opaque box in shape alone: the wire never opens one.
 const BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';
@@ -50,7 +60,6 @@ const CANDIDATE: RTCIceCandidateInit = {
   sdpMLineIndex: 0,
   usernameFragment: 'Wk2x',
 };
-const AVATAR = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
 const BANNER = 'data:image/webp;base64,aGVsbG8=';
 const CLIPS: SoundboardClipMeta[] = [
   { hash: 'a'.repeat(64), name: 'Air Horn', durationMs: 2000, sizeBytes: 40000, group: 'Party', icon: 'bell', color: '#ff6700' },
@@ -59,16 +68,16 @@ const CLIPS: SoundboardClipMeta[] = [
 const PEER: Peer = {
   id: ADA,
   userId: 'user-ada',
-  displayName: 'Ada',
+  nameBox: BOX,
   muted: true,
   speaking: true,
   cameraOn: true,
   screenStreamId: 'stream-123',
   deafened: true,
   statusBox: BOX,
-  avatarDataUrl: AVATAR,
-  voicePreference: 'uk-female',
-  accentColor: '#3366ff',
+  avatarBox: BOX,
+  voiceBox: BOX,
+  accentBox: BOX,
   wantsVideo: false,
   videoSubscriptions: ['user-bob'],
   soundboardClips: CLIPS,
@@ -79,16 +88,16 @@ const PEER: Peer = {
 const QUIET_PEER: Peer = {
   id: 'session-bob',
   userId: 'user-bob',
-  displayName: 'Bob',
+  nameBox: '',
   muted: false,
   speaking: false,
   cameraOn: false,
   screenStreamId: null,
   deafened: false,
   statusBox: '',
-  avatarDataUrl: null,
-  voicePreference: '',
-  accentColor: '',
+  avatarBox: '',
+  voiceBox: '',
+  accentBox: '',
   wantsVideo: true,
   videoSubscriptions: [],
   soundboardClips: [],
@@ -103,7 +112,7 @@ const ROOMS: Room[] = [
   { id: 'lounge', label: 'Lounge', icon: 'sofa' },
 ];
 const URLS = ['wss://backup-one.example.com', 'ws://lan.example.com:8080'];
-const BANS = [{ userId: 'user-eve', displayName: 'Eve' }];
+const BANS = [{ userId: 'user-eve', nameBox: BOX }];
 const IMAGE: ChatImageMeta = { hash: 'e'.repeat(64), mime: 'image/webp', width: 800, height: 600, sizeBytes: 40000 };
 
 const SERVER_SAMPLES: Corpus = {
@@ -136,12 +145,12 @@ const SERVER_SAMPLES: Corpus = {
       spaceName: 'Friday Night',
       spaceSwitches: { locked: true, sharedFoldersOff: true, spaceChatOff: false },
       recentSpaceChat: [
-        { userId: 'user-ada', mid: 'ua:1', name: 'Ada', box: BOX, ago: 120_000 },
-        { userId: 'user-bob', mid: 'ub:8', name: 'Bob', box: BOX, ago: 0 },
+        { userId: 'user-ada', mid: 'ua:1', nameBox: BOX, box: BOX, ago: 120_000 },
+        { userId: 'user-bob', mid: 'ub:8', nameBox: '', box: BOX, ago: 0 },
       ],
       recentRoomChat: [
-        { userId: 'user-bob', mid: 'ub:9', room: 'general', name: 'Bob', box: BOX, ago: 5_000 },
-        { userId: 'user-ada', mid: RMID, room: 'general', name: 'Ada', roll: ROLL, replyTo: 'ub:9', ago: 4_000 },
+        { userId: 'user-bob', mid: 'ub:9', room: 'general', nameBox: BOX, box: BOX, ago: 5_000 },
+        { userId: 'user-ada', mid: RMID, room: 'general', nameBox: BOX, roll: ROLL, replyTo: 'ub:9', ago: 4_000 },
       ],
       serverRolls: true,
       spaceMove: true,
@@ -203,10 +212,10 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'status-state', from: ADA, box: BOX },
     { type: 'status-state', from: ADA, box: '' },
   ],
-  'avatar-state': [{ type: 'avatar-state', from: ADA, avatarDataUrl: AVATAR }, { type: 'avatar-state', from: ADA, avatarDataUrl: null }],
-  'voice-state': [{ type: 'voice-state', from: ADA, voicePreference: 'uk-female' }],
-  'accent-state': [{ type: 'accent-state', from: ADA, accentColor: '#3366ff' }, { type: 'accent-state', from: ADA, accentColor: '' }],
-  'name-state': [{ type: 'name-state', from: ADA, displayName: 'Ada Lovelace' }],
+  'avatar-state': [{ type: 'avatar-state', from: ADA, box: BOX }, { type: 'avatar-state', from: ADA, box: '' }],
+  'voice-state': [{ type: 'voice-state', from: ADA, box: BOX }],
+  'accent-state': [{ type: 'accent-state', from: ADA, box: BOX }, { type: 'accent-state', from: ADA, box: '' }],
+  'name-state': [{ type: 'name-state', from: ADA, box: BOX }],
   'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', from: ADA, clips: CLIPS }],
   'soundboard-trigger': [
     { type: 'soundboard-trigger', from: ADA, source: 'preset', clipId: 'air-horn' },
@@ -334,13 +343,13 @@ const CLIENT_SAMPLES: ClientCorpus = {
       type: 'join',
       spaceId: 'friday',
       room: 'general',
-      displayName: 'Ada',
+      nameBox: BOX,
       userId: 'user-ada',
       rooms: ROOMS,
       statusBox: BOX,
-      avatarDataUrl: AVATAR,
-      voicePreference: 'uk-female',
-      accentColor: '#3366ff',
+      avatarBox: BOX,
+      voiceBox: BOX,
+      accentBox: BOX,
       secret: '',
       identityToken: '11111111-2222-3333-4444-555555555555',
       ownerId: 'user-ada',
@@ -356,13 +365,13 @@ const CLIENT_SAMPLES: ClientCorpus = {
       type: 'join',
       spaceId: 'friday',
       room: null,
-      displayName: 'Bob',
+      nameBox: '',
       userId: 'user-bob',
       rooms: [],
       statusBox: '',
-      avatarDataUrl: null,
-      voicePreference: '',
-      accentColor: '',
+      avatarBox: '',
+      voiceBox: '',
+      accentBox: '',
       secret: 'hunter2-join-secret',
       identityToken: '99999999-8888-7777-6666-555555555555',
       ownerId: null,
@@ -406,10 +415,10 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'status-state', box: BOX },
     { type: 'status-state', box: '' },
   ],
-  'avatar-state': [{ type: 'avatar-state', avatarDataUrl: AVATAR }, { type: 'avatar-state', avatarDataUrl: null }],
-  'voice-state': [{ type: 'voice-state', voicePreference: 'uk-female' }],
-  'accent-state': [{ type: 'accent-state', accentColor: '#3366ff' }, { type: 'accent-state', accentColor: '' }],
-  'name-state': [{ type: 'name-state', displayName: 'Ada Lovelace' }],
+  'avatar-state': [{ type: 'avatar-state', box: BOX }, { type: 'avatar-state', box: '' }],
+  'voice-state': [{ type: 'voice-state', box: BOX }],
+  'accent-state': [{ type: 'accent-state', box: BOX }, { type: 'accent-state', box: '' }],
+  'name-state': [{ type: 'name-state', box: BOX }],
   'soundboard-manifest-state': [{ type: 'soundboard-manifest-state', clips: CLIPS }],
   'soundboard-trigger': [
     { type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' },
@@ -524,16 +533,16 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     const junk = {
       id: ADA,
       userId: 'user-ada',
-      displayName: 42,
+      nameBox: 42,
       muted: 'yes',
       speaking: 1,
       cameraOn: 0,
       screenStreamId: 7,
       deafened: null,
       statusBox: 'not base64!',
-      avatarDataUrl: 'https://tracker.example/a.png',
-      voicePreference: 'v'.repeat(99),
-      accentColor: 'red',
+      avatarBox: 'data:image/png;base64,AAAA',
+      voiceBox: 'v'.repeat(SEALED_TEXT_MAX_LEN + 4),
+      accentBox: 'red',
       wantsVideo: 0,
       videoSubscriptions: 'everyone',
       soundboardClips: [{ hash: 'nope' }, CLIPS[0]],
@@ -546,16 +555,16 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       peer: {
         id: ADA,
         userId: 'user-ada',
-        displayName: 'Anonymous',
+        nameBox: '',
         muted: true,
         speaking: true,
         cameraOn: false,
         screenStreamId: null,
         deafened: false,
         statusBox: '',
-        avatarDataUrl: null,
-        voicePreference: 'v'.repeat(MAX_VOICE_PREF_LEN),
-        accentColor: '',
+        avatarBox: '',
+        voiceBox: '',
+        accentBox: '',
         wantsVideo: false,
         videoSubscriptions: [],
         soundboardClips: [CLIPS[0]],
@@ -598,17 +607,17 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       uiAccentColor: 'red',
       mutedSoundboards: 'all',
       lockedRooms: [1, 'lounge'],
-      bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }, { userId: 7 }],
+      bannedUsers: [{ userId: 'user-eve', nameBox: BOX }, { userId: 'user-mal', nameBox: 'x'.repeat(SEALED_TEXT_MAX_LEN + 4) }, { userId: 7 }],
       fallbackSignalingUrls: [1, 'wss://ok.example', 'javascript:alert(1)'],
       spaceName: '',
       spaceSwitches: { locked: 'yes', sharedFoldersOff: 1, spaceChatOff: true, everythingOff: true },
       recentSpaceChat: [
-        { userId: 'user-ada', mid: 'm1', name: 'x'.repeat(50), box: BOX, text: 'plain', ago: -5, reaction: true, scope: 'space', from: ADA },
+        { userId: 'user-ada', mid: 'm1', nameBox: 'Ada', name: 'Ada', box: BOX, text: 'plain', ago: -5, reaction: true, scope: 'space', from: ADA },
         { userId: 'user-ada', box: BOX, ago: 1 },
-        { userId: 'user-ada', mid: 'm2', name: 'Ada', text: 'no box', ago: 1.5 },
-        { userId: 'user-ada', mid: 'm3', name: 'Ada', box: 'not base64!', ago: 1.5 },
+        { userId: 'user-ada', mid: 'm2', nameBox: BOX, text: 'no box', ago: 1.5 },
+        { userId: 'user-ada', mid: 'm3', nameBox: BOX, box: 'not base64!', ago: 1.5 },
       ],
-      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX + 5 }, (_, i) => ({ userId: 'user-bob', mid: `m${i}`, room: 'general', name: 'Bob', box: BOX, ago: i })),
+      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX + 5 }, (_, i) => ({ userId: 'user-bob', mid: `m${i}`, room: 'general', nameBox: BOX, box: BOX, ago: i })),
     });
     expect(msg).toStrictEqual({
       type: 'welcome',
@@ -620,20 +629,21 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       uiAccentColor: null,
       mutedSoundboards: [],
       lockedRooms: ['lounge'],
-      bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }],
+      bannedUsers: [{ userId: 'user-eve', nameBox: BOX }, { userId: 'user-mal', nameBox: '' }],
       fallbackSignalingUrls: ['wss://ok.example'],
       // A switch with a value that is not a boolean is no record, never off.
       spaceSwitches: { spaceChatOff: true },
-      recentSpaceChat: [{ userId: 'user-ada', mid: 'm1', name: 'x'.repeat(32), box: BOX, ago: 0 }],
-      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX }, (_, i) => ({ userId: 'user-bob', mid: `m${i + 5}`, room: 'general', name: 'Bob', box: BOX, ago: i + 5 })),
+      recentSpaceChat: [{ userId: 'user-ada', mid: 'm1', nameBox: '', box: BOX, ago: 0 }],
+      recentRoomChat: Array.from({ length: CHAT_REPLAY_MAX }, (_, i) => ({ userId: 'user-bob', mid: `m${i + 5}`, room: 'general', nameBox: BOX, box: BOX, ago: i + 5 })),
     });
   });
 
   it('clamps each mirror by its PEER_MIRRORS rule', () => {
-    expect(parse({ type: 'accent-state', from: ADA, accentColor: 'red' })).toStrictEqual({ type: 'accent-state', from: ADA, accentColor: '' });
-    expect(parse({ type: 'name-state', from: ADA, displayName: 'x'.repeat(50) })).toStrictEqual({ type: 'name-state', from: ADA, displayName: 'x'.repeat(32) });
-    expect(parse({ type: 'name-state', from: ADA, displayName: { first: 'Ada' } })).toStrictEqual({ type: 'name-state', from: ADA, displayName: 'Anonymous' });
-    expect(parse({ type: 'avatar-state', from: ADA, avatarDataUrl: 'javascript:x' })).toStrictEqual({ type: 'avatar-state', from: ADA, avatarDataUrl: null });
+    expect(parse({ type: 'accent-state', from: ADA, box: BOX, accentColor: 'red' })).toStrictEqual({ type: 'accent-state', from: ADA, box: BOX });
+    expect(parse({ type: 'name-state', from: ADA, box: 'A'.repeat(SEALED_TEXT_MAX_LEN + 4), displayName: 'Ada' })).toStrictEqual({ type: 'name-state', from: ADA, box: '' });
+    expect(parse({ type: 'name-state', from: ADA, box: { first: 'Ada' } })).toStrictEqual({ type: 'name-state', from: ADA, box: '' });
+    expect(parse({ type: 'avatar-state', from: ADA, box: 'A'.repeat(SEALED_AVATAR_MAX_LEN + 4) })).toStrictEqual({ type: 'avatar-state', from: ADA, box: '' });
+    expect(parse({ type: 'avatar-state', from: ADA, box: 'javascript:x' })).toStrictEqual({ type: 'avatar-state', from: ADA, box: '' });
     expect(parse({ type: 'status-state', from: ADA, status: 'online', customStatus: { emoji: '', text: 'brb' }, box: BOX })).toStrictEqual({ type: 'status-state', from: ADA, box: BOX });
     expect(parse({ type: 'status-state', from: ADA, box: 'A'.repeat(SEALED_STATUS_MAX_LEN + 4) })).toStrictEqual({ type: 'status-state', from: ADA, box: '' });
     expect(parse({ type: 'space-peer-status', userId: 'user-ada', box: 'not base64!' })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', box: '' });
@@ -922,17 +932,17 @@ describe('parseClientMessage rebuilds each message field by field', () => {
   it('keeps a join it can still answer, filling each Peer field by its rule', () => {
     expect(parseClient({ type: 'join', userId: 'user-ada' })).toBeNull();
     expect(parseClient({ type: 'join', spaceId: 'friday', userId: '  ' })).toBeNull();
-    expect(parseClient({ type: 'join', spaceId: 'friday', userId: 'user-ada', identityToken: 'short', displayName: 42, secret: 7, room: '', ownerId: 42 })).toStrictEqual({
+    expect(parseClient({ type: 'join', spaceId: 'friday', userId: 'user-ada', identityToken: 'short', nameBox: 42, secret: 7, room: '', ownerId: 42 })).toStrictEqual({
       type: 'join',
       spaceId: 'friday',
       room: null,
-      displayName: 'Anonymous',
+      nameBox: '',
       userId: 'user-ada',
       rooms: [],
       statusBox: '',
-      avatarDataUrl: null,
-      voicePreference: '',
-      accentColor: '',
+      avatarBox: '',
+      voiceBox: '',
+      accentBox: '',
       identityToken: null,
       ownerId: null,
       soundboardClips: [],

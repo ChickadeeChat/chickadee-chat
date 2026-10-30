@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatImageMeta, ChatReplay, Peer, ServerMessage } from '@chickadee/shared';
+import type { ChatImageMeta, ChatReplay, ServerMessage } from '@chickadee/shared';
+import type { SeenPeer } from './peerBoxes';
 import { arrivalOf, isBuiltInEndpoint, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 
 const image: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
-const ADA = { id: 'p-ada', displayName: 'Ada', voicePreference: 'voice-x' } as Peer;
+const ADA = { id: 'p-ada', displayName: 'Ada', voicePreference: 'voice-x' } as SeenPeer;
 const wire = { mid: 'm1', userId: 'u-ada', from: 'p-ada' };
 
 const scene = (over: Partial<Scene> = {}): Scene => ({
@@ -134,10 +135,10 @@ describe('arrivalOf: a whisper', () => {
 });
 
 describe('replayOf', () => {
-  const replay: ChatReplay = { userId: 'u-ada', mid: 'm1', name: 'Ada', box: 'sealed', ago: 4000 };
+  const replay: ChatReplay = { userId: 'u-ada', mid: 'm1', nameBox: 'sealed', box: 'sealed', ago: 4000 };
 
-  it('stamps the arrival time from its age and omits absent optionals', () => {
-    expect(replayOf(replay, { text: 'hi' }, 'u-me', 10_000)).toEqual({
+  it('stamps the arrival time from its age, names the sender by its opened name box, and omits absent optionals', () => {
+    expect(replayOf(replay, { text: 'hi' }, 'Ada', 'u-me', 10_000)).toEqual({
       id: 'm1',
       userId: 'u-ada',
       senderName: 'Ada',
@@ -148,7 +149,7 @@ describe('replayOf', () => {
   });
 
   it('carries a reply target and an image, and flags our own', () => {
-    const m = replayOf({ ...replay, userId: 'u-me' }, { text: 'hi', replyTo: 'm0', image }, 'u-me', 10_000);
+    const m = replayOf({ ...replay, userId: 'u-me' }, { text: 'hi', replyTo: 'm0', image }, 'Me', 'u-me', 10_000);
     expect(m).toMatchObject({ self: true, replyTo: 'm0', image });
   });
 });
@@ -183,9 +184,9 @@ describe('rollArrival', () => {
   });
 
   it('replayOf attaches a replayed roll, verified or not', () => {
-    const entry: ChatReplay = { userId: 'u-ada', mid: 'm1', name: 'Ada', ago: 1000, roll };
-    expect(replayOf(entry, { text }, 'u-me', 5000, true).roll).toEqual({ ...roll, verified: true });
-    expect(replayOf(entry, { text }, 'u-me', 5000).roll).toEqual(roll);
+    const entry: ChatReplay = { userId: 'u-ada', mid: 'm1', nameBox: '', ago: 1000, roll };
+    expect(replayOf(entry, { text }, 'Ada', 'u-me', 5000, true).roll).toEqual({ ...roll, verified: true });
+    expect(replayOf(entry, { text }, 'Ada', 'u-me', 5000).roll).toEqual(roll);
   });
 });
 

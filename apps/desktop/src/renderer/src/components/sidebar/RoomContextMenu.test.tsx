@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, Room } from '@chickadee/shared';
+import type { Room } from '@chickadee/shared';
+import type { SeenPeer } from '../../lib/peerBoxes';
 import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
 import { resetPresence, writePresence } from '../../lib/presence';
 import { subscribeOutbox, type OutboxMessage } from '../../lib/outbox';
@@ -20,7 +21,7 @@ const asOwner = (rooms: Room[] = [room]): void =>
 const connect = (): void => act(() => writePresence((s) => ({ ...s, status: 'connected' })));
 const someoneIn = (): void =>
   act(() =>
-    writePresence((s) => ({ ...s, spacePresence: [{ peer: { id: 'sess-a', userId: 'a' } as Peer, roomId: 'gaming' }] })),
+    writePresence((s) => ({ ...s, spacePresence: [{ peer: { id: 'sess-a', userId: 'a' } as SeenPeer, roomId: 'gaming' }] })),
   );
 
 beforeEach(() => {

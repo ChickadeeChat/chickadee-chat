@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, SpacePresence } from '@chickadee/shared';
+import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import type { ChatIdentity } from '../lib/chatTypes';
 import type { Chat } from '../hooks/useChat';
 import type { Soundboard } from '../hooks/useSoundboard';
@@ -26,11 +26,11 @@ const chat = {
 } as unknown as Chat;
 const soundboard = { availability: {}, triggerClip: vi.fn(), subscribeRests: vi.fn(), block: null } as unknown as Soundboard;
 
-const member = (over: Partial<Peer> = {}): SpacePresence => ({
-  peer: { id: 'sess-a', userId: 'a', displayName: 'Ada', speaking: false, status: 'online', ...over } as Peer,
+const member = (over: Partial<SeenPeer> = {}): SeenSpacePresence => ({
+  peer: { id: 'sess-a', userId: 'a', displayName: 'Ada', speaking: false, status: 'online', ...over } as SeenPeer,
   roomId: null,
 });
-const show = (...m: SpacePresence[]): void => act(() => writePresence((s) => ({ ...s, spacePresence: m })));
+const show = (...m: SeenSpacePresence[]): void => act(() => writePresence((s) => ({ ...s, spacePresence: m })));
 
 beforeEach(() => {
   seen = null;

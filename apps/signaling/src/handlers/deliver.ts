@@ -48,6 +48,8 @@ export class FakeSocket {
 export const TEST_SPACE = 'space-1';
 /** A chat box in shape alone: the server never opens one. */
 export const TEST_BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';
+/** A sealed name in shape alone, distinct per member, so a test can tell whose box the server stamped. */
+export const nameBoxOf = (name: string): string => btoa(`name:${name}`.padEnd(30, '.'));
 export const TEST_ROOMS: Room[] = [
   { id: 'general', label: 'General', icon: 'i' },
   { id: 'lounge', label: 'Lounge', icon: 'i' },
@@ -66,7 +68,7 @@ export function member(name: string, room: string | null = 'general', space = TE
     type: 'join',
     spaceId: space,
     room,
-    displayName: name,
+    nameBox: nameBoxOf(name),
     userId: `user-${name}`,
     rooms: TEST_ROOMS,
     identityToken: `token-of-${name}-0000000000`,

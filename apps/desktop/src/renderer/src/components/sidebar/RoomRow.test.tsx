@@ -2,7 +2,8 @@
 import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import type { Peer, Room, ServerMessage } from '@chickadee/shared';
+import type { Room, ServerMessage } from '@chickadee/shared';
+import type { SeenPeer } from '../../lib/peerBoxes';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { applyPresenceUpdate } from '../../hooks/presenceReducer';
 import { resetPresence, writePresence } from '../../lib/presence';
@@ -20,7 +21,7 @@ vi.hoisted(() => {
 
 afterEach(cleanup);
 
-const member = (userId: string): Peer => ({ id: `sess-${userId}`, userId, speaking: false }) as Peer;
+const member = (userId: string): SeenPeer => ({ id: `sess-${userId}`, userId, speaking: false }) as SeenPeer;
 const speak = (userId: string): void =>
   act(() =>
     writePresence((s) =>

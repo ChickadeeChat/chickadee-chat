@@ -23,7 +23,7 @@ import {
   handleTransferOwnership,
   handleUnbanUser,
 } from './moderation';
-import { FakeSocket, TEST_BOX, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, type Member } from './deliver';
+import { FakeSocket, TEST_BOX, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, type Member } from './deliver';
 import { handleDisconnect } from './room';
 
 const SPACE = TEST_SPACE;
@@ -127,12 +127,12 @@ describe('owner commands take effect', () => {
     const victim = member('b');
     handleBanUser(owner, 'user-b');
 
-    expect(spaceBans.get(SPACE)?.get('user-b')).toBe('b');
+    expect(spaceBans.get(SPACE)?.get('user-b')).toBe(nameBoxOf('b'));
     // Evicted before the close, so the disconnect can't re-announce them.
     expect(rosterKnows(SPACE, 'user-b')).toBe(false);
     expect(victim.fake.closedWith).toBe(4000);
     expect(owner.fake.first('ban-state')?.bannedUsers).toEqual([
-      { userId: 'user-b', displayName: 'b' },
+      { userId: 'user-b', nameBox: nameBoxOf('b') },
     ]);
   });
 

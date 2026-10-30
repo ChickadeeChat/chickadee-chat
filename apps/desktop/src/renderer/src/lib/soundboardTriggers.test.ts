@@ -20,7 +20,8 @@ import {
   type PendingTrigger,
   type TriggerConditions,
 } from './soundboardTriggers';
-import { takeToken, type Peer, type RateState } from '@chickadee/shared';
+import { takeToken, type RateState } from '@chickadee/shared';
+import type { SeenPeer } from './peerBoxes';
 import { buildSoundboardSections, collectPeerGroups } from './soundboardSections';
 
 describe('canPlayTrigger', () => {
@@ -211,7 +212,7 @@ describe('popover tiles agree with the inbound gate', () => {
   const peerHash = 'b'.repeat(64);
   const clip = (hash: string) => ({ hash, name: 'clip', durationMs: 1000, sizeBytes: 1000, group: 'Fun' });
   const asPeer = (id: string, clips: ReturnType<typeof clip>[]) =>
-    ({ id, userId: `user-${id}`, displayName: id, accentColor: '', soundboardClips: clips }) as unknown as Peer;
+    ({ id, userId: `user-${id}`, displayName: id, accentColor: '', soundboardClips: clips }) as unknown as SeenPeer;
 
   const cara = asPeer('cara', [clip(peerHash)]);
   const dev = asPeer('dev', []);

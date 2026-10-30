@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 
 const playCue = vi.fn((..._a: unknown[]) => true);
 const notify = vi.fn();
@@ -16,8 +16,8 @@ const { PRESENCE_LEAVE_GRACE_MS, PRESENCE_BURST_WINDOW_MS } = await import('../l
 const { resetPresence, writePresence } = await import('../lib/presence');
 const { writeSetting } = await import('../lib/settings');
 
-const peer = (userId: string, id = `sess-${userId}`): Peer =>
-  ({ id, userId, displayName: userId }) as Peer;
+const peer = (userId: string, id = `sess-${userId}`): SeenPeer =>
+  ({ id, userId, displayName: userId }) as SeenPeer;
 
 const OPTS = {
   currentRoomId: 'general',
@@ -27,10 +27,10 @@ const OPTS = {
 };
 
 /** The room as presence reports it. */
-const setRoster = (peers: Peer[]): void => act(() => writePresence((s) => ({ ...s, status: 'connected', peers })));
+const setRoster = (peers: SeenPeer[]): void => act(() => writePresence((s) => ({ ...s, status: 'connected', peers })));
 
 /** Render with a roster, then let the effect settle past the roster-settle guard. */
-function mountWith(peers: Peer[]) {
+function mountWith(peers: SeenPeer[]) {
   setRoster(peers);
   const view = renderHook(() => usePresenceEvents(OPTS));
   vi.advanceTimersByTime(5_000); // past ROSTER_SETTLE_MS
@@ -95,6 +95,17 @@ describe('leave grace window', () => {
     vi.advanceTimersByTime(PRESENCE_BURST_WINDOW_MS + 100);
 
     expect(playCue.mock.calls.some(([cue]) => cue === 'join')).toBe(true);
+  });
+
+  it('names a newcomer by what their name box opened to by the time it speaks', () => {
+    const alice = peer('alice');
+    mountWith([alice]);
+
+    setRoster([alice, { ...peer('carol'), displayName: 'Someone' }]);
+    setRoster([alice, peer('carol')]);
+    vi.advanceTimersByTime(PRESENCE_BURST_WINDOW_MS + 100);
+
+    expect(speakPresence.mock.calls[0]?.[0]).toBe('carol joined the room.');
   });
 
   it('marks an arrival for the pulse and clears it again', () => {

@@ -1,6 +1,7 @@
-import { clipTileColor, type Peer, type SoundboardGroup, type SoundboardIconName, type SoundboardLibraryClip } from '@chickadee/shared';
+import { clipTileColor, type SoundboardGroup, type SoundboardIconName, type SoundboardLibraryClip } from '@chickadee/shared';
 import { clipRef, type SoundboardClipSource } from './soundboardRefs';
 import { resolveAccentColor } from './userColors';
+import type { SeenPeer } from './peerBoxes';
 
 /**
  * The trigger panel's content model, kept pure and out of the component.
@@ -103,7 +104,7 @@ export interface PeerGroup {
 }
 
 /** Equal in everything `collectPeerGroups` reads, so a speaking edge leaves the peer groups alone. */
-export const samePeerGroupInputs = (a: readonly Peer[], b: readonly Peer[]): boolean =>
+export const samePeerGroupInputs = (a: readonly SeenPeer[], b: readonly SeenPeer[]): boolean =>
   a.length === b.length &&
   a.every((p, i) => {
     const q = b[i];
@@ -125,7 +126,7 @@ export const samePeerGroupInputs = (a: readonly Peer[], b: readonly Peer[]): boo
  * concern, not this one): two peers sharing byte-identical audio each get their
  * own attributed group.
  */
-export function collectPeerGroups(peers: readonly Peer[]): PeerGroup[] {
+export function collectPeerGroups(peers: readonly SeenPeer[]): PeerGroup[] {
   const groups: PeerGroup[] = [];
   const byKey = new Map<string, PeerGroup>();
   for (const peer of peers) {

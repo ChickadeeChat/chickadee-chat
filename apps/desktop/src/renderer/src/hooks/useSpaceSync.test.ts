@@ -12,7 +12,7 @@ const ME = 'user-me';
 const SPACE = 'space-1';
 const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
 const BANNER = 'data:image/webp;base64,AAAA';
-const BANNED: BannedUser[] = [{ userId: 'u-x', displayName: 'X' }];
+const BANNED: BannedUser[] = [{ userId: 'u-x', nameBox: 'QUJD'.repeat(12) }];
 const ROOMS: Room[] = [
   { id: 'general', label: 'General', icon: 'hash' },
   { id: 'gaming', label: 'Gaming', icon: 'gamepad' },

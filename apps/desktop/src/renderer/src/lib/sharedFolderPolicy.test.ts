@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Peer, SpacePresence } from '@chickadee/shared';
-import { statusKey } from './presence';
+import type { SeenPeer, SeenSpacePresence } from './peerBoxes';
 import {
   CATALOG_REQUESTS_PER_MINUTE,
   audienceFor,
@@ -44,8 +43,8 @@ describe('authorizeRequester', () => {
   });
 });
 
-const presence = (id: string, userId: string, leftAt?: number): SpacePresence =>
-  ({ peer: { id, userId } as Peer, roomId: null, ...(leftAt === undefined ? {} : { leftAt }) }) as SpacePresence;
+const presence = (id: string, userId: string, leftAt?: number): SeenSpacePresence =>
+  ({ peer: { id, userId } as SeenPeer, roomId: null, ...(leftAt === undefined ? {} : { leftAt }) }) as SeenSpacePresence;
 
 describe('shareHost', () => {
   const host = (over: Partial<Parameters<typeof shareHost>[0]> = {}) =>
@@ -114,14 +113,10 @@ describe('noticeTargets', () => {
 
 describe('browsableUserIds', () => {
   it('leaves out an invisible host outside our room, who appears offline', () => {
-    const invisible = { peer: { id: 's2', userId: 'u2', statusBox: 'box-2', sharedFolder: true } as Peer, roomId: 'r1' } as SpacePresence;
-    const shown = { peer: { id: 's1', userId: 'u1', statusBox: 'box-1', sharedFolder: true } as Peer, roomId: null } as SpacePresence;
-    const statuses = new Map([
-      [statusKey(invisible.peer), { status: 'invisible' as const, customStatus: null }],
-      [statusKey(shown.peer), { status: 'online' as const, customStatus: null }],
-    ]);
-    expect([...browsableUserIds([shown, invisible], statuses, 'me', new Set(['s2']), false, null)]).toEqual(['u1']);
-    expect([...browsableUserIds([shown, invisible], statuses, 'me', new Set(['s2']), false, 'r1')]).toEqual(['u1', 'u2']);
+    const invisible = { peer: { id: 's2', userId: 'u2', status: 'invisible', sharedFolder: true } as SeenPeer, roomId: 'r1' } as SeenSpacePresence;
+    const shown = { peer: { id: 's1', userId: 'u1', status: 'online', sharedFolder: true } as SeenPeer, roomId: null } as SeenSpacePresence;
+    expect([...browsableUserIds([shown, invisible], 'me', new Set(['s2']), false, null)]).toEqual(['u1']);
+    expect([...browsableUserIds([shown, invisible], 'me', new Set(['s2']), false, 'r1')]).toEqual(['u1', 'u2']);
   });
 });
 

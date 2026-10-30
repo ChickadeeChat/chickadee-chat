@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import type { Peer } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { newSpaceKey } from '../lib/chatCrypto';
 
 const ME = 'user-me';
@@ -34,9 +34,8 @@ beforeEach(() => {
   presence.resetPresence();
 });
 
-const seatBob = async (over: Partial<Peer> = {}): Promise<void> => {
-  const statusBox = await others.sealStatusBox(await others.spaceLineKey(KEY, SPACE), others.statusAad(SPACE, 'user-bob'), { status: 'online', customStatus: null });
-  const peer = { id: 'peer-user-bob', userId: 'user-bob', displayName: 'Bob', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, SPACE, 'user-bob'), statusBox, ...over } as Peer;
+const seatBob = async (over: Partial<SeenPeer> = {}): Promise<void> => {
+  const peer = { id: 'peer-user-bob', userId: 'user-bob', displayName: 'Bob', status: 'online', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, SPACE, 'user-bob'), ...over } as SeenPeer;
   presence.writePresence((p) => ({ ...p, selfId: 'peer-me', spacePresence: [{ peer, roomId: 'room-1' }] }));
 };
 

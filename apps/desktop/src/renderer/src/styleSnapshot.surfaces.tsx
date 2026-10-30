@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react';
 import { describe, it, vi } from 'vitest';
-import type { Peer, Room, SpaceInfo } from '@chickadee/shared';
+import type { Room, SpaceInfo } from '@chickadee/shared';
+import type { SeenPeer } from './lib/peerBoxes';
 import type { SpaceUser } from './hooks/useSpacePresence';
 import type { TransferCard } from './hooks/useTransferCards';
 import type { ChatIdentity, ChatMessage } from './lib/chatTypes';
@@ -159,7 +160,7 @@ describe('style snapshot surfaces', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const { writeSettings } = await import('./lib/settings');
-    const { statusKey, writePresence } = await import('./lib/presence');
+    const { writePresence } = await import('./lib/presence');
     const { joinRoom } = await import('./lib/currentRoom');
     const { localCaptureFake: capture } = await import('./lib/localCaptureFake');
 
@@ -170,7 +171,7 @@ describe('style snapshot surfaces', () => {
     const space: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms, ownerId: 'u-self' } as SpaceInfo;
     const space2: SpaceInfo = { id: 'space-2', name: 'Raid Night', rooms: [general], ownerId: 'u-ada' } as SpaceInfo;
 
-    const peer = (userId: string, displayName: string, over: Partial<Peer> = {}): Peer =>
+    const peer = (userId: string, displayName: string, over: Partial<SeenPeer> = {}): SeenPeer =>
       ({
         id: `sess-${userId}`,
         userId,
@@ -180,7 +181,8 @@ describe('style snapshot surfaces', () => {
         cameraOn: false,
         screenStreamId: null,
         deafened: false,
-        statusBox: `box-${userId}`,
+        status: 'online',
+        customStatus: null,
         avatarDataUrl: null,
         voicePreference: '',
         accentColor: '',
@@ -190,7 +192,7 @@ describe('style snapshot surfaces', () => {
         sharedFolder: false,
         whispersOff: false,
         ...over,
-      }) as Peer;
+      }) as SeenPeer;
     const ada = peer('u-ada', 'Ada', {
       accentColor: '#33ccff',
       speaking: true,
@@ -200,7 +202,7 @@ describe('style snapshot surfaces', () => {
       ],
     });
     const bob = peer('u-bob', 'Bob', { accentColor: '#ff6700', muted: true, cameraOn: true });
-    const cy = peer('u-cy', 'Cy', { accentColor: '#9b59ff' });
+    const cy = peer('u-cy', 'Cy', { accentColor: '#9b59ff', status: 'dnd', customStatus: { emoji: '🎮', text: 'In a match' } });
     const spaceUsers: SpaceUser[] = [
       { id: 'u-self', name: 'Alex', initial: 'A', color: '#e04f1a', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
       { id: 'u-ada', name: 'Ada', initial: 'A', color: '#33ccff', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
@@ -229,11 +231,6 @@ describe('style snapshot surfaces', () => {
         { peer: bob, roomId: 'gaming' },
         { peer: cy, roomId: null },
       ],
-      statuses: new Map([
-        [statusKey(ada), { status: 'online', customStatus: null }],
-        [statusKey(bob), { status: 'online', customStatus: null }],
-        [statusKey(cy), { status: 'dnd', customStatus: { emoji: '🎮', text: 'In a match' } }],
-      ]),
     }));
     joinRoom('general');
 

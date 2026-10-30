@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Peer, SoundboardGroup, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
+import type { SoundboardGroup, SoundboardIconName, SoundboardLibraryClip } from '@chickadee/shared';
+import type { SeenPeer } from './peerBoxes';
 import {
   buildSoundboardSections,
   collectPeerGroups,
@@ -38,7 +39,7 @@ const peer = (
     accentColor,
     displayName,
     soundboardClips: clips.map((c) => ({ ...c, hash: hash(c.hash), durationMs: 1000, sizeBytes: 66_000 })),
-  }) as unknown as Peer;
+  }) as unknown as SeenPeer;
 
 const base = (over: Partial<BuildSectionsInput> = {}): BuildSectionsInput => ({
   presets: [{ id: 'air-horn', name: 'Air Horn' }],

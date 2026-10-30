@@ -1,6 +1,6 @@
-import type { PersistedSettings, SharedFolderAudience, SpacePresence } from '@chickadee/shared';
+import type { PersistedSettings, SharedFolderAudience } from '@chickadee/shared';
+import type { SeenSpacePresence } from './peerBoxes';
 import { appearsOnline } from './presence';
-import type { SignalingState } from '../hooks/useSignaling';
 
 /** File jobs uploading at once, across every requester. */
 export const SERVE_CONCURRENCY = 2;
@@ -101,7 +101,7 @@ export function authorizeGrant(host: ShareHost, grant: { userId: string; spaceId
  * status flip, which must not re-send anything.
  */
 export function noticeTargets(
-  presence: SpacePresence[],
+  presence: SeenSpacePresence[],
   selfUserId: string,
   trustedViewers: ReadonlySet<string>,
 ): { sessionIds: string[]; key: string } {
@@ -117,8 +117,7 @@ export function noticeTargets(
  * (presence) plus the hosts whose notice granted it, by their current session.
  */
 export function browsableUserIds(
-  presence: SpacePresence[],
-  statuses: SignalingState['statuses'],
+  presence: SeenSpacePresence[],
   selfUserId: string,
   granted: ReadonlySet<string>,
   spaceOff: boolean,
@@ -127,7 +126,7 @@ export function browsableUserIds(
   const ids = new Set<string>();
   if (spaceOff) return ids;
   for (const p of presence) {
-    if (!appearsOnline(p, currentRoomId, statuses) || p.peer.userId === selfUserId) continue;
+    if (!appearsOnline(p, currentRoomId) || p.peer.userId === selfUserId) continue;
     if (p.peer.sharedFolder || granted.has(p.peer.id)) ids.add(p.peer.userId);
   }
   return ids;

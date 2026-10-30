@@ -3,7 +3,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { ServerMessage, SpaceInfo } from '@chickadee/shared';
 import type { OutboxMessage } from './outbox';
 
-const cipher = vi.hoisted(() => ({ openSpaceMove: vi.fn(), sealSpaceMove: vi.fn() }));
+const cipher = vi.hoisted(() => ({
+  openSpaceMove: vi.fn(),
+  sealSpaceMove: vi.fn(),
+  resealNames: vi.fn(async (people: { userId: string; nameBox: string }[]) => people.map((p) => ({ ...p, nameBox: `resealed:${p.userId}` }))),
+}));
 vi.mock('./spaceCipher', () => cipher);
 
 // The settings store reads window.chickadee at module load, so the bridge is stubbed before the dynamic imports.
@@ -31,7 +35,7 @@ const OLD_SPACE: SpaceInfo = {
   pending: ['name'],
   locked: true,
   sharedFoldersOff: true,
-  bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }],
+  bannedUsers: [{ userId: 'user-eve', nameBox: '' }],
   bannerDataUrl: 'data:image/webp;base64,AAA',
 };
 const BEFORE: SpaceInfo = { id: 'before-aaaaa', name: 'Before', rooms: [] };
@@ -81,7 +85,8 @@ const receive = async (body: unknown): Promise<void> => {
   cipher.openSpaceMove.mockResolvedValue(body);
   move.receiveSpaceMove(MOVED);
   await vi.waitFor(() => expect(cipher.openSpaceMove).toHaveBeenCalled());
-  await Promise.resolve();
+  // The move re-seals the ban list before it switches.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 };
 
 describe('receiveSpaceMove', () => {
@@ -90,7 +95,12 @@ describe('receiveSpaceMove', () => {
     await receive(BODY);
 
     const { identityToken: _t, pending: _p, locked: _l, ...carried } = OLD_SPACE;
-    expect(settings.readSetting('spaces')).toEqual([BEFORE, { ...carried, id: BODY.spaceId, name: BODY.name, spaceKey: NEW_KEY }, AFTER]);
+    expect(settings.readSetting('spaces')).toEqual([
+      BEFORE,
+      { ...carried, id: BODY.spaceId, name: BODY.name, spaceKey: NEW_KEY, bannedUsers: [{ userId: 'user-eve', nameBox: 'resealed:user-eve' }] },
+      AFTER,
+    ]);
+    expect(cipher.resealNames).toHaveBeenCalledWith(OLD_SPACE.bannedUsers, { spaceId: OLD, spaceKey: KEY }, BODY);
     expect(settings.readSetting('activeSpaceId')).toBe(BODY.spaceId);
     expect(room.readCurrentRoom()).toBe('general');
     expect(settings.readSetting('removedSpaceIdentityTokens')).toEqual({ [OLD]: 'token-old' });

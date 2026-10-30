@@ -6,10 +6,13 @@ import {
   MAX_CHAT_REV,
   MAX_FILE_NAME_LEN,
   MAX_CUSTOM_STATUS_UNITS,
+  MAX_AVATAR_DATA_URL_LEN,
   MAX_FILE_SIZE_BYTES,
+  SEALED_AVATAR_MAX_LEN,
   SEALED_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
+  SEALED_TEXT_MAX_LEN,
   isSpaceKey,
   sanitizeSealedBox,
   sanitizeWhisperKey,
@@ -22,16 +25,17 @@ import {
   offerAad,
   openInOrder,
   openLine,
+  openBytes,
   openOfferBox,
-  openStatusBox,
+  peerAad,
+  sealBytes,
   sealLine,
   sealOfferBox,
-  sealStatusBox,
   spaceLineKey,
-  statusAad,
   toBase64,
   whisperAad,
 } from './chatCrypto';
+import { PEER_BOXES, type PeerBox, type PeerBoxKind, type PeerBoxValue } from './peerBoxes';
 
 const SPACE = 'friday-night-x7k2p';
 const aad = lineAad(SPACE, '__space__', 'ua:1', 'user-ada');
@@ -128,28 +132,68 @@ describe('the sealed size bound', () => {
   });
 });
 
-describe('statuses', () => {
+describe('member boxes', () => {
   const DND = { status: 'dnd' as const, customStatus: { emoji: '', text: 'raid' } };
+  const AVATAR = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
+  const seal = async <K extends PeerBoxKind>(kind: K, value: PeerBoxValue<K>, spaceKey: string, userId = 'user-ada') =>
+    sealBytes(await spaceLineKey(spaceKey, SPACE), peerAad(kind, SPACE, userId), (PEER_BOXES[kind] as PeerBox<PeerBoxValue<K>>).encode(value)!);
+  const open = async (kind: PeerBoxKind, box: string, spaceKey: string, userId = 'user-ada', spaceId = SPACE) => {
+    const bytes = await openBytes(await spaceLineKey(spaceKey, spaceId), peerAad(kind, spaceId, userId), box);
+    return bytes && PEER_BOXES[kind].decode(bytes);
+  };
 
-  it('opens only for its own Space and member, under the key it was sealed with', async () => {
-    const key = await spaceLineKey(newSpaceKey(), SPACE);
-    const box = await sealStatusBox(key, statusAad(SPACE, 'user-ada'), DND);
-    expect(await openStatusBox(key, statusAad(SPACE, 'user-ada'), box)).toStrictEqual(DND);
-    expect(await openStatusBox(key, statusAad(SPACE, 'user-bob'), box)).toBeNull();
-    expect(await openStatusBox(key, statusAad('other-space', 'user-ada'), box)).toBeNull();
-    expect(await openStatusBox(await spaceLineKey(newSpaceKey(), SPACE), statusAad(SPACE, 'user-ada'), box)).toBeNull();
+  it('opens each kind to its field', async () => {
+    const key = newSpaceKey();
+    expect(await open('name', await seal('name', 'Ada', key), key)).toEqual({ displayName: 'Ada' });
+    expect(await open('avatar', await seal('avatar', AVATAR, key), key)).toEqual({ avatarDataUrl: AVATAR });
+    expect(await open('accent', await seal('accent', '#3366ff', key), key)).toEqual({ accentColor: '#3366ff' });
+    expect(await open('voice', await seal('voice', 'uk-female', key), key)).toEqual({ voicePreference: 'uk-female' });
+    expect(await open('status', await seal('status', DND, key), key)).toEqual(DND);
+  });
+
+  it('opens only as its own kind, for its own member and Space, under its own key', async () => {
+    const key = newSpaceKey();
+    const box = await seal('name', 'Ada', key);
+    expect(await open('voice', box, key)).toBeNull();
+    expect(await open('name', box, key, 'user-bob')).toBeNull();
+    expect(await open('name', box, key, 'user-ada', 'other-space')).toBeNull();
+    expect(await open('name', box, newSpaceKey())).toBeNull();
+  });
+
+  it('seals nothing for an empty text field', () => {
+    expect(PEER_BOXES.name.encode('')).toBeNull();
+    expect(PEER_BOXES.accent.encode('')).toBeNull();
+    expect(PEER_BOXES.avatar.encode(null)).toBeNull();
+  });
+
+  it('pads every text box to one length, so a box says nothing of its text', async () => {
+    const key = newSpaceKey();
+    const lone = String.fromCharCode(0xd800);
+    const lengths = await Promise.all(['A', 'Ada Lovelace', lone.repeat(64)].map(async (name) => (await seal('name', name, key)).length));
+    expect(lengths).toEqual([SEALED_TEXT_MAX_LEN, SEALED_TEXT_MAX_LEN, SEALED_TEXT_MAX_LEN]);
+    expect(sanitizeSealedBox(await seal('name', 'Ada', key), SEALED_TEXT_MAX_LEN)).not.toBeNull();
+  });
+
+  it('fits a worst-case avatar in SEALED_AVATAR_MAX_LEN', async () => {
+    const prefix = 'data:image/png;base64,';
+    const worst = prefix + 'A'.repeat(Math.floor((MAX_AVATAR_DATA_URL_LEN - prefix.length) / 4) * 4);
+    const box = await seal('avatar', worst, newSpaceKey());
+    expect(box.length).toBeLessThanOrEqual(SEALED_AVATAR_MAX_LEN);
+    expect(box.length).toBeGreaterThan(SEALED_AVATAR_MAX_LEN - 100);
   });
 
   it('fits a worst-case status in SEALED_STATUS_MAX_LEN', async () => {
     // A lone surrogate escapes to six bytes of JSON, the most any code unit costs.
     const lone = String.fromCharCode(0xd800);
-    const box = await sealStatusBox(await spaceLineKey(newSpaceKey(), SPACE), statusAad(SPACE, 'user-ada'), {
-      status: 'invisible',
-      customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) },
-    });
+    const box = await seal('status', { status: 'invisible', customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) } }, newSpaceKey());
     expect(box.length).toBeLessThanOrEqual(SEALED_STATUS_MAX_LEN);
     expect(box.length).toBeGreaterThan(SEALED_STATUS_MAX_LEN - 100);
     expect(sanitizeSealedBox(box, SEALED_STATUS_MAX_LEN)).toBe(box);
+  });
+
+  it('round-trips a banner-sized buffer through base64', () => {
+    const bytes = new Uint8Array(300 * 1024).map((_, i) => (i * 131) & 255);
+    expect(fromBase64(toBase64(bytes))).toEqual(bytes);
   });
 });
 

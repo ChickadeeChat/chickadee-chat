@@ -1,10 +1,10 @@
-import type { Peer, SpacePresence, StatusBody } from '@chickadee/shared';
 import { INITIAL } from '../hooks/presenceReducer';
+import type { SeenSpacePresence } from './peerBoxes';
 import type { SignalingState } from '../hooks/useSignaling';
 
 /**
  * Presence: what this client last heard from the server about everyone else.
- * useSignaling is the only writer, but for `statuses`, which lib/spaceCipher.ts opens from it. Render code reads a slice through
+ * useSignaling is the only writer but for what members' boxes open to, which lib/spaceCipher.ts writes onto them. Render code reads a slice through
  * `usePresence`; handlers and timers read the latest through `readPresence`.
  */
 let state: SignalingState = INITIAL;
@@ -34,23 +34,16 @@ export function resetPresence(): void {
   writePresence(INITIAL);
 }
 
-/** Bound to the userId as the box's AAD is, so a box the server copied onto another member never reads as theirs. */
-export const statusKey = (peer: Pick<Peer, 'userId' | 'statusBox'>): string => `${peer.userId}\n${peer.statusBox}`;
-
-/** What a member's status box opened to; null while it opens, and when it does not open under our Space key. */
-export const statusOf = (statuses: SignalingState['statuses'], peer: Pick<Peer, 'userId' | 'statusBox'>): StatusBody | null =>
-  (peer.statusBox && statuses.get(statusKey(peer))) || null;
-
 /**
  * Reach-in and display only; delivery, serving and in-room moderation test `leftAt` alone, since an invisible member still takes part.
  * An invisible member still shows to their own room, which the mesh shows them to anyway. A status we cannot read
  * counts as Invisible, so one still opening never shows an Invisible member online.
  */
-export const appearsOnline = (p: SpacePresence, currentRoomId: string | null, statuses: SignalingState['statuses']): boolean =>
-  p.leftAt === undefined && ((statusOf(statuses, p.peer)?.status ?? 'invisible') !== 'invisible' || (currentRoomId !== null && p.roomId === currentRoomId));
+export const appearsOnline = (p: SeenSpacePresence, currentRoomId: string | null): boolean =>
+  p.leftAt === undefined && ((p.peer.status ?? 'invisible') !== 'invisible' || (currentRoomId !== null && p.roomId === currentRoomId));
 
 /** Room occupancy without us: the other members whose presence names the room, Invisible ones included. */
-export const othersInRoom = (spacePresence: readonly SpacePresence[], selfUserId: string | undefined, roomId: string): number =>
+export const othersInRoom = (spacePresence: readonly SeenSpacePresence[], selfUserId: string | undefined, roomId: string): number =>
   spacePresence.filter((p) => p.peer.userId !== selfUserId && p.roomId === roomId).length;
 
 export interface PresenceMember {

@@ -24,6 +24,7 @@ import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch
 import { useSharedFolderHost } from './useSharedFolderHost';
 import { useSharedFolderViewer } from './useSharedFolderViewer';
 import { useSharedFolderServe, type SharedFolderGrant, type SharedFolderServe } from './useSharedFolderServe';
+import { SOMEONE } from '../lib/peerBoxes';
 
 export type { TransferCard } from './useTransferCards';
 
@@ -216,7 +217,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
               transferId: id,
               fromPeerId: msg.from,
               fromUserId,
-              fromName: presence?.peer.displayName ?? 'Someone',
+              fromName: presence?.peer.displayName ?? SOMEONE,
               // Shown as it will be saved, so an invisible character can't dress
               // up an .exe as something else in the prompt.
               name: sanitizeSaveFileName(opened.name),

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook, act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientMessage, Peer, ServerMessage } from '@chickadee/shared';
+import type { ClientMessage, ServerMessage } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import {
   FakeMediaStream,
   FakePeerConnection,
@@ -57,15 +58,15 @@ vi.mock('../lib/spaceCipher', async (importOriginal) => ({
  * usePeerMesh takes three methods off `signaling` and reads the status and the
  * roster from the presence store, so the transport fake is small;
  * RTCPeerConnection comes from the shared rtcFakes, the same way
- * useSignaling.test.ts stubs WebSocket. A mirror set on the Local Peer is logged
+ * useSignaling.test.ts stubs WebSocket. A mirror set on the Local SeenPeer is logged
  * as the message it goes out as, beside everything sent directly.
  */
 
-const peer = (id: string): Peer =>
-  ({ id, userId: `u-${id}`, displayName: id, videoSubscriptions: [], wantsVideo: false }) as unknown as Peer;
+const peer = (id: string): SeenPeer =>
+  ({ id, userId: `u-${id}`, displayName: id, videoSubscriptions: [], wantsVideo: false }) as unknown as SeenPeer;
 
 /** A peer subscribed to us; a docked one hears our share's audio but renders no video. */
-const viewer = (id: string, docked = false): Peer => ({ ...peer(id), videoSubscriptions: ['u-me'], wantsVideo: !docked });
+const viewer = (id: string, docked = false): SeenPeer => ({ ...peer(id), videoSubscriptions: ['u-me'], wantsVideo: !docked });
 
 /** The settings the mesh reads from the store. */
 const STORED = {
@@ -97,7 +98,7 @@ function setup(
   const told = new Map<string, string>();
   const base = {
     send: (msg: ClientMessage) => void sent.push(msg),
-    // The Local Peer sends a mirror only when its value changed.
+    // The Local SeenPeer sends a mirror only when its value changed.
     setMirror: (type: string, payload: object) => {
       const key = JSON.stringify(payload);
       if (told.get(type) === key) return;
@@ -129,13 +130,13 @@ function setup(
    * closes any link whose peer is absent from it, so a test that only delivers
    * a welcome without setting this has its links swept ~10s later.
    */
-  const setPeers = (peers: Peer[]): void => {
+  const setPeers = (peers: SeenPeer[]): void => {
     act(() => writePresence((s) => ({ ...s, peers })));
   };
   return { view, deliver, sent, setPeers };
 }
 
-const welcome = (peers: Peer[], selfId = 'self-1'): ServerMessage =>
+const welcome = (peers: SeenPeer[], selfId = 'self-1'): ServerMessage =>
   ({ type: 'welcome', selfId, peers, rooms: [] }) as unknown as ServerMessage;
 
 /** Let the awaited micSettled() settle so links are actually built. */
@@ -212,7 +213,7 @@ describe('link lifecycle', () => {
     expect(FakePeerConnection.instances).toHaveLength(4);
   });
 
-  // A room change keeps our id and the Peer behind it, which the new room learns
+  // A room change keeps our id and the SeenPeer behind it, which the new room learns
   // from peer-joined; a reconnect's join carries the profile as it is now.
   it('never tells the room our profile, after a room change or a reconnect', async () => {
     const { deliver, setPeers, sent } = setup();
@@ -349,7 +350,7 @@ describe('our own mirrors', () => {
   });
 
   // Leaving stops the camera without going through its stop, and whatever the
-  // Local Peer last recorded is what the next socket is told.
+  // Local SeenPeer last recorded is what the next socket is told.
   it('records the camera off when we leave the room', async () => {
     const { captured } = withDevices();
     const { sent } = setup();
@@ -377,7 +378,7 @@ describe('our own mirrors', () => {
     expect(announced()).toEqual([id, null, id]);
   });
 
-  it('leaves telling a new socket about the camera to the Local Peer', async () => {
+  it('leaves telling a new socket about the camera to the Local SeenPeer', async () => {
     withDevices();
     const { deliver, sent } = setup();
     deliver(welcome([]));
@@ -393,7 +394,7 @@ describe('our own mirrors', () => {
 });
 
 /** In a room with `peers`, the mic open and one connection per peer, in roster order. */
-async function inRoom(peers: Peer[], { noMic, stageKind }: { noMic?: boolean; stageKind?: StageKind } = {}) {
+async function inRoom(peers: SeenPeer[], { noMic, stageKind }: { noMic?: boolean; stageKind?: StageKind } = {}) {
   const devices = withDevices({ noMic });
   const room = setup('connected', { stageKind });
   room.setPeers(peers);
@@ -635,7 +636,7 @@ describe('what we receive', () => {
     await settle();
     const voice = new FakeMediaStream([track('audio')]) as unknown as MediaStream;
     const screen = new FakeMediaStream([track('audio'), track('video')]) as unknown as MediaStream;
-    const sharer = { ...peer('a'), screenStreamId: screen.id } as Peer;
+    const sharer = { ...peer('a'), screenStreamId: screen.id } as SeenPeer;
     setPeers([sharer]);
     deliver({ type: 'peer-joined', peer: sharer } as unknown as ServerMessage);
     await settle();

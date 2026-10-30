@@ -66,7 +66,7 @@ function bareRoomId(spaceId: string, fullRoomId: string): string {
 function banListOf(spaceId: string): BannedUser[] {
   const bans = spaceBans.get(spaceId);
   if (!bans) return [];
-  return [...bans.entries()].map(([userId, displayName]) => ({ userId, displayName }));
+  return [...bans.entries()].map(([userId, nameBox]) => ({ userId, nameBox }));
 }
 
 /** A normal close: the socket's own 'close' runs handleDisconnect's full cleanup. */
@@ -88,12 +88,12 @@ export function handleKickUser(conn: Connection, userId: string, scope: 'room' |
     // The existing lobby-return path, so the leave re-derives the moderator like
     // any other departure.
     handleJoinRoom(target, null);
-    console.log(`[kick-room] ${conn.peer.displayName} kicked ${target.peer.displayName} from their room`);
+    console.log(`[kick-room] ${conn.peer.userId} kicked ${target.peer.userId} from their room`);
   } else {
     // Off the roster like a ban, so a locked Space treats them as the newcomer it blocks.
     evict(conn.space, userId);
     closeModerated(target, 'kicked');
-    console.log(`[kick-space] ${conn.peer.displayName} kicked ${target.peer.displayName} from space "${conn.space}"`);
+    console.log(`[kick-space] ${conn.peer.userId} kicked ${target.peer.userId} from space "${conn.space}"`);
   }
 }
 
@@ -102,12 +102,11 @@ export function handleBanUser(conn: Connection, userId: string): void {
   if (!grant) return;
   const spaceId = conn.space;
 
-  // Capture the best display name we have before the target vanishes.
-  const displayName =
-    grant.target?.peer.displayName ?? presenceOf(spaceId, userId)?.peer.displayName ?? '';
+  // Capture the best sealed name we have before the target vanishes.
+  const nameBox = grant.target?.peer.nameBox ?? presenceOf(spaceId, userId)?.peer.nameBox ?? '';
 
   const bans = spaceBans.get(spaceId) ?? new Map<string, string>();
-  bans.set(userId, displayName);
+  bans.set(userId, nameBox);
   spaceBans.set(spaceId, bans);
 
   // Evicted BEFORE closing the socket so handleDisconnect (fired by the close)
@@ -116,7 +115,7 @@ export function handleBanUser(conn: Connection, userId: string): void {
   if (grant.target) closeModerated(grant.target, 'banned');
 
   broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: banListOf(spaceId) });
-  console.log(`[ban] ${conn.peer.displayName} banned userId ${userId} from space "${spaceId}"`);
+  console.log(`[ban] ${conn.peer.userId} banned userId ${userId} from space "${spaceId}"`);
 }
 
 export function handleUnbanUser(conn: Connection, userId: string): void {
@@ -124,7 +123,7 @@ export function handleUnbanUser(conn: Connection, userId: string): void {
   const bans = spaceBans.get(conn.space);
   if (!bans?.delete(userId)) return;
   broadcastSpace(conn.space, { type: 'ban-state', spaceId: conn.space, bannedUsers: banListOf(conn.space) });
-  console.log(`[unban] ${conn.peer.displayName} unbanned userId ${userId} in space "${conn.space}"`);
+  console.log(`[unban] ${conn.peer.userId} unbanned userId ${userId} in space "${conn.space}"`);
 }
 
 export function handleSetRoomLock(conn: Connection, bare: RoomId, locked: boolean): void {
@@ -140,7 +139,7 @@ export function handleSetRoomLock(conn: Connection, bare: RoomId, locked: boolea
   // Only on the change: re-snapshotting on a repeated lock would drop anyone mid-reconnect.
   if (locked) roomLocks.set(fullRoomId, new Set([...members.values()].map((c) => c.peer.userId)));
   broadcastSpace(conn.space, { type: 'room-lock-state', spaceId: conn.space, room: bare, locked });
-  console.log(`[room-lock] ${conn.peer.displayName} ${locked ? 'locked' : 'unlocked'} room "${fullRoomId}"`);
+  console.log(`[room-lock] ${conn.peer.userId} ${locked ? 'locked' : 'unlocked'} room "${fullRoomId}"`);
 }
 
 /**
@@ -165,7 +164,7 @@ export function handleSetSoundboardMute(conn: Connection, targetUserId: string, 
   if (muted) soundboardMutes.add(key);
   if (!changed) return;
   broadcast(room, { type: 'soundboard-mute-state', room: bareRoomId(conn.space, room), userId: targetUserId, muted });
-  console.log(`[soundboard-mute] ${conn.peer.displayName} ${muted ? 'muted' : 'unmuted'} userId ${targetUserId} in room "${room}"`);
+  console.log(`[soundboard-mute] ${conn.peer.userId} ${muted ? 'muted' : 'unmuted'} userId ${targetUserId} in room "${room}"`);
 }
 
 /** What a Space switch does beyond being recorded. */
@@ -187,7 +186,7 @@ export function handleSetSpaceSwitch(conn: Connection, name: SpaceSwitch, on: bo
   if (spaceSwitches.get(conn.space)?.[name] === on) return;
   recordSwitch(conn.space, name, on);
   broadcastSpace(conn.space, { type: 'space-switch-state', spaceId: conn.space, name, on });
-  console.log(`[space-switch] ${conn.peer.displayName} set ${name} ${on ? 'on' : 'off'} in space "${conn.space}"`);
+  console.log(`[space-switch] ${conn.peer.userId} set ${name} ${on ? 'on' : 'off'} in space "${conn.space}"`);
 }
 
 /**
@@ -203,7 +202,7 @@ export function handleSetSpaceFallbacks(conn: Connection, next: string[]): void 
   if (current && current.length === next.length && current.every((u, i) => u === next[i])) return;
   spaceFallbacks.set(conn.space, next);
   broadcastSpace(conn.space, { type: 'space-fallbacks-state', spaceId: conn.space, urls: next });
-  console.log(`[space-fallbacks] ${conn.peer.displayName} set ${next.length} backup server(s) for space "${conn.space}"`);
+  console.log(`[space-fallbacks] ${conn.peer.userId} set ${next.length} backup server(s) for space "${conn.space}"`);
 }
 
 export function handleTransferOwnership(conn: Connection, userId: string): void {
@@ -245,7 +244,7 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
   const adopted: string[] = [];
   if (!spaceBans.has(spaceId)) {
-    spaceBans.set(spaceId, new Map(msg.bannedUsers.map((b) => [b.userId, b.displayName])));
+    spaceBans.set(spaceId, new Map(msg.bannedUsers.map((b) => [b.userId, b.nameBox])));
     if (msg.bannedUsers.length > 0) broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: msg.bannedUsers });
     adopted.push('bans');
   }

@@ -11,21 +11,22 @@ export interface Peer {
   id: PeerId;
   /** Stable across reconnects, unlike `id`: client-minted and persisted. */
   userId: string;
-  displayName: string;
+  /** The display name sealed under the Space key (`peerAad('name')`), as are the other `*Box` fields; '' = none. The server never reads one. */
+  nameBox: string;
   muted: boolean;
   speaking: boolean;
   cameraOn: boolean;
   /** null = not sharing. Receivers match incoming stream ids against this to tell screen from camera. */
   screenStreamId: string | null;
   deafened: boolean;
-  /** The StatusBody sealed under the Space key (`statusAad`); '' = none. The server never reads it. */
+  /** The StatusBody. */
   statusBox: string;
-  /** base64 data URL (128×128 WebP/JPEG). */
-  avatarDataUrl: string | null;
-  /** TTS voice-category id (e.g. 'uk-female'); '' = system default. */
-  voicePreference: string;
-  /** '#rrggbb', or '' to fall back to the auto-assigned color. */
-  accentColor: string;
+  /** The avatar image's bytes (128×128 WebP/JPEG). */
+  avatarBox: string;
+  /** The TTS voice-category id (e.g. 'uk-female'). */
+  voiceBox: string;
+  /** The '#rrggbb' accent. */
+  accentBox: string;
   /** false = docked/compact: senders pause this peer's subscribed VIDEO but keep its audio flowing. */
   wantsVideo: boolean;
   /** Stable userIds this peer has opted into watching; empty = nobody (the opt-in default). */
@@ -73,12 +74,12 @@ export interface SpacePresence {
 
 /**
  * Keyed on the client-asserted userId: an honor-system deterrent, not a
- * security boundary. `displayName` is captured at ban time so the unban UI
- * stays readable after the banned user's presence record is gone.
+ * security boundary. The banned member's sealed `nameBox` is captured at ban
+ * time so the unban UI stays readable after their presence record is gone.
  */
 export interface BannedUser {
   userId: string;
-  displayName: string;
+  nameBox: string;
 }
 
 export interface ScreenSource {
@@ -178,7 +179,7 @@ export type ClientMessage =
   // asserting someone else's IS claiming their authority. Adopt-if-absent,
   // enforce-if-present; it only ever travels client -> server.
   // Parse fills every Peer field by its rule, and an unusable token is null.
-  | { type: 'join'; spaceId: string; room: RoomId | null; displayName: string; userId: string; rooms: Room[]; statusBox: string; avatarDataUrl: string | null; voicePreference: string; accentColor: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
+  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerDataUrl?: string | null; uiAccentColor?: string | null; soundboardClips: SoundboardClipMeta[]; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
   | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
@@ -208,10 +209,10 @@ export type ClientMessage =
   // Both halves ride one message and are set from one editor, so they can never
   // arrive out of order. The client's Local Peer holds them as one entry for that reason.
   | { type: 'status-state'; box: string }
-  | { type: 'avatar-state'; avatarDataUrl: string | null }
-  | { type: 'voice-state'; voicePreference: string }
-  | { type: 'accent-state'; accentColor: string }
-  | { type: 'name-state'; displayName: string }
+  | { type: 'avatar-state'; box: string }
+  | { type: 'voice-state'; box: string }
+  | { type: 'accent-state'; box: string }
+  | { type: 'name-state'; box: string }
   // Space-wide (like avatar/accent): a library is identity-level, not room-level.
   | { type: 'soundboard-manifest-state'; clips: SoundboardClipMeta[] }
   // ROOM-only, unlike the manifest: playback should only reach the current room.
@@ -352,11 +353,11 @@ export type ServerMessage =
   | { type: 'deafen-state'; from: PeerId; deafened: boolean }
   | { type: 'status-state'; from: PeerId; box: string }
   // Space-wide.
-  | { type: 'avatar-state'; from: PeerId; avatarDataUrl: string | null }
-  | { type: 'voice-state'; from: PeerId; voicePreference: string }
+  | { type: 'avatar-state'; from: PeerId; box: string }
+  | { type: 'voice-state'; from: PeerId; box: string }
   // Space-wide.
-  | { type: 'accent-state'; from: PeerId; accentColor: string }
-  | { type: 'name-state'; from: PeerId; displayName: string }
+  | { type: 'accent-state'; from: PeerId; box: string }
+  | { type: 'name-state'; from: PeerId; box: string }
   // Space-wide.
   | { type: 'soundboard-manifest-state'; from: PeerId; clips: SoundboardClipMeta[] }
   // Room-only.
@@ -447,8 +448,8 @@ export function isFreshJoinWelcome(msg: Extract<ServerMessage, { type: 'welcome'
 
 /**
  * One buffered chat line, replayed in `welcome` to whoever arrives after it.
- * `name` is the sender's name when the server relayed it, since the replay lands
- * before the joiner's presence does. `ago` is ms since the server relayed it
+ * `nameBox` is the sender's sealed name when the server relayed it, since the
+ * replay lands before the joiner's presence does. `ago` is ms since the server relayed it
  * rather than a timestamp, so a receiver's log stays on its own clock.
  */
 interface ReplayHead {
@@ -456,7 +457,7 @@ interface ReplayHead {
   mid: string;
   /** On a room line, as on its live relay. */
   room?: string;
-  name: string;
+  nameBox: string;
   ago: number;
 }
 

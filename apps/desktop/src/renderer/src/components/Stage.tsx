@@ -4,7 +4,6 @@ import { Avatar } from './Avatar';
 import { contextMenuAnchor } from './ContextMenu';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { usePresence } from '../hooks/usePresence';
-import { statusOf } from '../lib/presence';
 import { formatStatusLine } from '../lib/customStatus';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { StageView } from '../lib/stage';
@@ -40,8 +39,7 @@ export function Stage({
 }: StageProps): React.JSX.Element {
   const screenAudioLevel = usePeerVolume('screen', holder.userId);
   const peerStatusLine = usePresence((s) => {
-    const peer = s.peers.find((p) => p.id === holder.peerId);
-    const c = peer && statusOf(s.statuses, peer)?.customStatus;
+    const c = s.peers.find((p) => p.id === holder.peerId)?.customStatus;
     return formatStatusLine(c?.emoji ?? '', c?.text ?? '');
   });
   const { customStatus: ownStatus } = useOwnCustomStatus();

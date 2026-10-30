@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type Peer, type RateState } from '@chickadee/shared';
+import { ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type RateState } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
 import { arrivalOf, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
 import { receiveLine, receiveReaction, receiveReplay, receiveRoll, resetUndecryptable, sendLine, sendReaction, useWhisperKeyMirror } from '../lib/spaceCipher';
@@ -78,7 +79,7 @@ export interface Chat {
 }
 
 /** Who can be named in a channel: the room's peers, or everyone live in the Space. */
-function peersOf(space: boolean): Peer[] {
+function peersOf(space: boolean): SeenPeer[] {
   const { peers, spacePresence } = readPresence();
   return space ? spacePresence.filter((p) => p.leftAt === undefined).map((p) => p.peer) : peers;
 }
@@ -288,10 +289,10 @@ export function useChat({
         const now = Date.now();
         for (const [entries, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
           if (!entries) continue;
-          receiveReplay(entries, space ? 'space' : 'room', (bodies, verified) => {
+          receiveReplay(entries, space ? 'space' : 'room', (bodies, names, verified) => {
             const replayed = entries.flatMap((r, i): ChatMessage[] => {
               const body = bodies[i];
-              return body ? [replayOf(r, body, userIdRef.current, now, verified)] : [];
+              return body ? [replayOf(r, body, names[i]!, userIdRef.current, now, verified)] : [];
             });
             const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
             if (key) merge(key, replayed);

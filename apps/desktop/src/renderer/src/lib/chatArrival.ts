@@ -1,4 +1,5 @@
-import { formatRoll, type ChatBody, type ChatReplay, type DiceRoll, type Peer, type ServerMessage } from '@chickadee/shared';
+import { formatRoll, type ChatBody, type ChatReplay, type DiceRoll, type ServerMessage } from '@chickadee/shared';
+import { SOMEONE, type SeenPeer } from './peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from './chatTypes';
 import { mentionsSelf } from './chatText';
 import type { NotifyKind } from './notify';
@@ -11,7 +12,7 @@ export type ArrivalLog =
 export interface Scene {
   now: number;
   selfName: string;
-  peers: readonly Peer[];
+  peers: readonly SeenPeer[];
   channel: ChatChannel;
   chatVisible: boolean;
   focused: boolean;
@@ -38,7 +39,7 @@ export function arrivalOf(
   scene: Scene,
 ): Arrival {
   const sender = scene.peers.find((p) => p.id === wire.from);
-  const senderName = sender?.displayName ?? 'Someone';
+  const senderName = sender?.displayName ?? SOMEONE;
   const base = {
     id: wire.mid,
     userId: wire.userId,
@@ -121,6 +122,8 @@ export function rollArrival(log: ArrivalLog, msg: Roll, scene: Scene, selfUserId
 export function replayOf(
   r: ChatReplay,
   body: ChatBody,
+  /** What the entry's `nameBox` opened to. */
+  name: string,
   selfUserId: string,
   now: number,
   verified = false,
@@ -129,7 +132,7 @@ export function replayOf(
   return {
     id: r.mid,
     userId: r.userId,
-    senderName: r.name,
+    senderName: name,
     text: body.text,
     at: now - r.ago,
     self,

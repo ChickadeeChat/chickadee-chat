@@ -7,6 +7,7 @@ import { claimStage, dropStageIntent, offerTakeover, readStageIntent, unspotligh
 import { showToast } from '../lib/toasts';
 import { useCurrentRoom } from './useCurrentRoom';
 import { usePresence } from './usePresence';
+import { SOMEONE } from '../lib/peerBoxes';
 
 // Client side of the server-arbitrated single stage slot: auto-claim on screen
 // share, being taken over, the take-over offer on a busy claim, and the
@@ -21,7 +22,7 @@ export function useStageSlotSync(subscribe: (listener: MessageListener) => () =>
   const cameraEnabled = useLocalCapture((s) => s.camera != null);
 
   const holderName = (holderId: string): string =>
-    readPresence().peers.find((p) => p.id === holderId)?.displayName ?? 'Someone';
+    readPresence().peers.find((p) => p.id === holderId)?.displayName ?? SOMEONE;
 
   // Auto-claim the single room stage when a screen share starts (a thumbnail-sized
   // screen is unreadable); release it when the share stops if we still held it.

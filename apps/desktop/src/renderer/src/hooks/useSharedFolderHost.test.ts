@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientMessage, Peer, SpacePresence } from '@chickadee/shared';
+import type { ClientMessage } from '@chickadee/shared';
+import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readShareHost, resetShareHost } from '../lib/sharedFolderHost';
 import { shareLabel } from '../lib/sharedFolderPolicy';
@@ -11,7 +12,7 @@ import { useShareHost, useSharedFolderHost } from './useSharedFolderHost';
 const folder = vi.hoisted(() => ({ status: { state: 'ready' } as { state: string } | null }));
 vi.mock('./useSharedFolderStatus', () => ({ useSharedFolderStatus: () => folder.status }));
 
-const member = (id: string, userId: string): SpacePresence => ({ peer: { id, userId, displayName: userId } as Peer, roomId: null }) as SpacePresence;
+const member = (id: string, userId: string): SeenSpacePresence => ({ peer: { id, userId, displayName: userId } as SeenPeer, roomId: null }) as SeenSpacePresence;
 
 beforeEach(() => {
   folder.status = { state: 'ready' };

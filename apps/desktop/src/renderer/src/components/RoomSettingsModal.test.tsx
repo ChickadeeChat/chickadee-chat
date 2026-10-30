@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, Room } from '@chickadee/shared';
+import type { Room } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, store, writeSettings } from '../lib/settings';
@@ -71,7 +72,7 @@ describe('RoomSettingsModal', () => {
     act(() =>
       writePresence((s) => ({
         ...s,
-        spacePresence: ['a', 'b', 'c', 'd'].map((id) => ({ peer: { id: `s-${id}`, userId: id } as Peer, roomId: 'gaming' })),
+        spacePresence: ['a', 'b', 'c', 'd'].map((id) => ({ peer: { id: `s-${id}`, userId: id } as SeenPeer, roomId: 'gaming' })),
       })),
     );
     const { baseElement } = render(<RoomSettingsModal room={room} onClearChat={vi.fn()} onClose={vi.fn()} />);
@@ -84,7 +85,7 @@ describe('RoomSettingsModal', () => {
     act(() =>
       writePresence((s) => ({
         ...s,
-        spacePresence: ['a', 'b'].map((id) => ({ peer: { id: `s-${id}`, userId: id } as Peer, roomId: 'gaming' })),
+        spacePresence: ['a', 'b'].map((id) => ({ peer: { id: `s-${id}`, userId: id } as SeenPeer, roomId: 'gaming' })),
       })),
     );
     act(() => void joinRoom('gaming'));

@@ -51,7 +51,7 @@ describe('createLocalPeer', () => {
     const { peer, taken } = setup();
     peer.set('mic-state', { muted: true });
     peer.set('cam-state', { on: false });
-    peer.set('avatar-state', { avatarDataUrl: null });
+    peer.set('avatar-state', { box: '' });
     taken();
 
     const first = peer.open();

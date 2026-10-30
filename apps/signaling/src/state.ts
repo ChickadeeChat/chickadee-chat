@@ -71,7 +71,7 @@ export const spaceUiAccents = new Map<string, string | null>();
  */
 export const spaceNames = new Map<string, string>();
 
-/** space id -> banned userId -> displayName at ban time. The owner's client re-seeds it after a restart. */
+/** space id -> banned userId -> their sealed name box at ban time. The owner's client re-seeds it after a restart. */
 export const spaceBans = new Map<string, Map<string, string>>();
 
 /**

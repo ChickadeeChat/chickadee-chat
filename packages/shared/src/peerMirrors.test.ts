@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
 import { PEER_MIRRORS, isPeerMirror, isSpaceDelta, spaceDelta, type PeerMirrorType } from './peerMirrors';
 import type { SpaceDeltaType } from './protocol';
-import { MAX_VOICE_PREF_LEN } from './sanitize';
+import { SEALED_AVATAR_MAX_LEN, SEALED_TEXT_MAX_LEN } from './sanitize';
 
 /** The table is consumed through casts on both sides, so exercise it untyped the same way. */
 function wire(type: PeerMirrorType, msg: Record<string, unknown>): Record<string, unknown> {
@@ -50,9 +50,9 @@ describe('PEER_MIRRORS', () => {
     }
   });
 
-  it('clamps a voice preference past the length cap', () => {
-    const out = wire('voice-state', { voicePreference: 'v'.repeat(MAX_VOICE_PREF_LEN + 50) });
-    expect((out.voicePreference as string).length).toBe(MAX_VOICE_PREF_LEN);
+  it('relays a sealed box past its cap as none', () => {
+    expect(wire('voice-state', { box: 'v'.repeat(SEALED_TEXT_MAX_LEN + 4) }).box).toBe('');
+    expect(wire('avatar-state', { box: 'v'.repeat(SEALED_AVATAR_MAX_LEN + 4) }).box).toBe('');
   });
 
   it('coerces non-boolean flags rather than relaying them', () => {
@@ -139,6 +139,6 @@ describe('PEER_MIRRORS', () => {
 
   it('spaceDelta is null for a row that does not fan out as a delta', () => {
     expect(spaceDelta({ type: 'mic-state', muted: true }, 'u1')).toBeNull();
-    expect(spaceDelta({ type: 'avatar-state', avatarDataUrl: null }, 'u1')).toBeNull();
+    expect(spaceDelta({ type: 'avatar-state', box: '' }, 'u1')).toBeNull();
   });
 });

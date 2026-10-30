@@ -4,7 +4,7 @@ import { newSpaceKey } from './chatCrypto';
 import { openModal, readOpenModal } from './modals';
 import { emit } from './outbox';
 import { readSetting, writeSetting } from './settings';
-import { openSpaceMove, sealSpaceMove } from './spaceCipher';
+import { openSpaceMove, resealNames, sealSpaceMove } from './spaceCipher';
 import { generateSpaceId, isGeneratedSpaceId } from './spaceOps';
 import { ownsSpace, readSpace } from './spaceRecord';
 import { deleteSpace, isSpaceLive, switchSpace } from './spaces';
@@ -50,7 +50,7 @@ export async function moveSpace(name: string): Promise<void> {
   const sealed = await sealSpaceMove(mid, move);
   if (!sealed || !isSpaceLive(oldId)) return;
   emit({ type: 'move-space', mid, ...sealed });
-  applyMove(oldId, move);
+  await applyMove(oldId, move);
 }
 
 export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-moved' }>): void {
@@ -58,18 +58,21 @@ export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-move
   if (!oldId) return;
   void openSpaceMove(msg).then((opened) => {
     const move = readSetting('activeSpaceId') === oldId ? parseMove(opened, oldId) : null;
-    if (move) applyMove(oldId, move);
+    if (move) void applyMove(oldId, move);
     else console.warn("space move dropped: not the owner's, not ours to open, or the Space moved on");
   });
 }
 
-function applyMove(oldId: string, move: SpaceMove): void {
+async function applyMove(oldId: string, move: SpaceMove): Promise<void> {
+  // Before the switch: the owner seeds the new server's ban list from this record on joining.
+  const from = readSpace(oldId);
+  const bans = from?.bannedUsers && from.spaceKey ? await resealNames(from.bannedUsers, { spaceId: oldId, spaceKey: from.spaceKey }, move) : undefined;
   const spaces = readSetting('spaces');
   const old = spaces.find((s) => s.id === oldId);
   if (!old || spaces.some((s) => s.id === move.spaceId)) return;
   // The lock stays behind: the new Space's roster starts empty, so it would refuse every member arriving after the owner's seed.
   const { identityToken: _token, pending: _pending, locked: _locked, ...kept } = old;
-  writeSetting('spaces', spaces.flatMap((s) => (s === old ? [{ ...kept, id: move.spaceId, name: move.name, spaceKey: move.spaceKey }, s] : [s])));
+  writeSetting('spaces', spaces.flatMap((s) => (s === old ? [{ ...kept, id: move.spaceId, name: move.name, spaceKey: move.spaceKey, ...(bans ? { bannedUsers: bans } : {}) }, s] : [s])));
 
   const shared = readSetting('sharedFolderSpaces')[oldId];
   if (shared) writeSetting('sharedFolderSpaces', { ...readSetting('sharedFolderSpaces'), [move.spaceId]: shared });

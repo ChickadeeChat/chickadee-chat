@@ -21,7 +21,7 @@ import {
   spaces,
   spotlights,
 } from '../state';
-import { TEST_BOX as BOX, deliver, member, type Member } from './deliver';
+import { TEST_BOX as BOX, deliver, member, nameBoxOf, type Member } from './deliver';
 
 const SPACE = 'space-1';
 const SDP = { type: 'offer', sdp: 'v=0\r\ns=-\r\n' };
@@ -124,11 +124,11 @@ describe('mirrors', () => {
     const bob = member('bob');
     const lobby = member('cy', null);
     deliver(ada, { type: 'mic-state', muted: 'yes', evil: 'x' });
-    deliver(ada, { type: 'accent-state', accentColor: 'red' });
+    deliver(ada, { type: 'accent-state', box: BOX, accentColor: 'red' });
     expect(ada.peer.muted).toBe(true);
     expect(bob.fake.of('mic-state')).toEqual([{ type: 'mic-state', muted: true, from: ada.peer.id }]);
-    expect(bob.fake.of('accent-state')).toEqual([{ type: 'accent-state', accentColor: '', from: ada.peer.id }]);
-    expect(lobby.fake.of('space-peer-update').at(-1)?.presence.peer.accentColor).toBe('');
+    expect(bob.fake.of('accent-state')).toEqual([{ type: 'accent-state', box: BOX, from: ada.peer.id }]);
+    expect(lobby.fake.of('space-peer-update').at(-1)?.presence.peer.accentBox).toBe(BOX);
   });
 });
 
@@ -207,7 +207,7 @@ describe('chat', () => {
     member('bob');
     deliver(ada, { type: 'chat', reaction: true, mid: 'ua:1', box: BOX });
     deliver(ada, { type: 'chat', box: BOX, mid: 'ua:2' });
-    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'ua:2', room: 'general', name: 'ada', box: BOX, at: expect.any(Number) }]);
+    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'ua:2', room: 'general', nameBox: nameBoxOf('ada'), box: BOX, at: expect.any(Number) }]);
   });
 
   it("swaps an edit into its buffered line in place, and relays one naming another user's line or an aged-out one unbuffered", () => {
@@ -315,7 +315,7 @@ describe('roll', () => {
     expect(rolled!.roll.values.every((v) => v >= 1 && v <= 6)).toBe(true);
     expect(bob.fake.of('roll')).toEqual([rolled]);
     expect(cy.fake.of('roll')).toEqual([]);
-    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: rolled!.mid, name: 'ada', roll: rolled!.roll, replyTo: 'ub:1', room: 'general', at: expect.any(Number) }]);
+    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: rolled!.mid, nameBox: nameBoxOf('ada'), roll: rolled!.roll, replyTo: 'ub:1', room: 'general', at: expect.any(Number) }]);
   });
 
   it('fans a Space roll to every room and the lobby, sender included, into the Space buffer', () => {
@@ -456,12 +456,12 @@ describe('moderation commands', () => {
     const ada = owner();
     deliver(ada, {
       type: 'seed-moderation',
-      bannedUsers: [{ userId: 'user-eve', displayName: 'Eve' }, { userId: 7 }],
+      bannedUsers: [{ userId: 'user-eve', nameBox: BOX }, { userId: 7 }],
       switches: { locked: 'yes', sharedFoldersOff: 1, spaceChatOff: true },
       fallbackUrls: ['wss://ok.example', 'javascript:alert(1)'],
       spaceName: '   ',
     });
-    expect([...spaceBans.get(SPACE)!]).toEqual([['user-eve', 'Eve']]);
+    expect([...spaceBans.get(SPACE)!]).toEqual([['user-eve', BOX]]);
     expect(spaceSwitches.get(SPACE)).toEqual({ locked: false, sharedFoldersOff: false, spaceChatOff: true });
     expect(spaceFallbacks.get(SPACE)).toEqual(['wss://ok.example']);
     expect(spaceNames.has(SPACE)).toBe(false);

@@ -2,7 +2,8 @@
 import { Profiler } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Peer, ServerMessage } from '@chickadee/shared';
+import type { ServerMessage } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { setVolume } from '../lib/peerVolumes';
 import { writeSettings } from '../lib/settings';
@@ -20,8 +21,8 @@ vi.mock('./ParticipantTile', () => ({
   },
 }));
 
-const peer = (id: string): Peer =>
-  ({ id, userId: `user-${id}`, displayName: id, muted: false, speaking: false, cameraOn: false, screenStreamId: null, deafened: false }) as Peer;
+const peer = (id: string): SeenPeer =>
+  ({ id, userId: `user-${id}`, displayName: id, muted: false, speaking: false, cameraOn: false, screenStreamId: null, deafened: false }) as SeenPeer;
 
 beforeEach(() => {
   // jsdom has no AudioContext: the shared one logs and the tile plays nothing.

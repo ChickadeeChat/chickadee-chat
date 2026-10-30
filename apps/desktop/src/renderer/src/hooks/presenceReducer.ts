@@ -10,6 +10,7 @@ import {
   type Peer,
   type ServerMessage,
 } from '@chickadee/shared';
+import { BOX_MIRRORS, knownPeers, see } from '../lib/peerBoxes';
 import type { SignalingState } from './useSignaling';
 
 /**
@@ -38,7 +39,6 @@ export const INITIAL: SignalingState = {
   serverRolls: false,
   spaceMove: false,
   updateRequired: false,
-  statuses: new Map(),
 };
 
 function joinDeniedMessage(
@@ -81,8 +81,14 @@ function patchSpacePeer(state: SignalingState, userId: string, fields: Partial<P
   if (idx < 0) return state;
   const next = [...state.spacePresence];
   const entry = next[idx];
-  next[idx] = { ...entry, peer: { ...entry.peer, ...fields } };
+  next[idx] = { ...entry, peer: see({ ...entry.peer, ...fields }, entry.peer) };
   return { ...state, spacePresence: next };
+}
+
+/** Fresh copies from the server, keeping what the members' boxes already opened to. */
+function seeAll(state: SignalingState, peers: readonly Peer[]) {
+  const known = knownPeers(state.peers, state.spacePresence);
+  return peers.map((p) => see(p, known.get(p.userId)));
 }
 
 /** Pure reducer: maps an inbound server message to a new SignalingState. Exported for unit tests. */
@@ -94,7 +100,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
     const patch = (PEER_MIRRORS[msg.type].patch as (m: typeof msg) => Partial<Peer>)(msg);
     return {
       ...state,
-      peers: state.peers.map((p) => (p.id === msg.from ? { ...p, ...patch } : p)),
+      peers: state.peers.map((p) => (p.id !== msg.from ? p : BOX_MIRRORS.has(msg.type) ? see({ ...p, ...patch }, p) : { ...p, ...patch })),
     };
   }
   if (isSpaceDelta(msg)) {
@@ -109,7 +115,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         status: 'connected',
         error: null,
         selfId: msg.selfId,
-        peers: msg.peers,
+        peers: seeAll(state, msg.peers),
         spotlightHolderId: msg.spotlightHolderId ?? null,
         spotlightKind: msg.spotlightKind ?? null,
         // Room-scoped like the spotlight: absent (lobby welcome) = no moderator.
@@ -123,16 +129,20 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         serverRolls: isFreshJoinWelcome(msg) ? msg.serverRolls === true : state.serverRolls,
         spaceMove: isFreshJoinWelcome(msg) ? msg.spaceMove === true : state.spaceMove,
       };
-    case 'space-presence':
-      return { ...state, spacePresence: msg.presence };
+    case 'space-presence': {
+      const known = knownPeers(state.peers, state.spacePresence);
+      return { ...state, spacePresence: msg.presence.map((p) => ({ ...p, peer: see(p.peer, known.get(p.peer.userId)) })) };
+    }
     case 'space-peer-update': {
-      const idx = state.spacePresence.findIndex((p) => p.peer.userId === msg.presence.peer.userId);
+      const [peer] = seeAll(state, [msg.presence.peer]);
+      const presence = { ...msg.presence, peer: peer! };
+      const idx = state.spacePresence.findIndex((p) => p.peer.userId === peer!.userId);
       if (idx >= 0) {
         const next = [...state.spacePresence];
-        next[idx] = msg.presence;
+        next[idx] = presence;
         return { ...state, spacePresence: next };
       }
-      return { ...state, spacePresence: [...state.spacePresence, msg.presence] };
+      return { ...state, spacePresence: [...state.spacePresence, presence] };
     }
     case 'space-peer-remove':
       return {
@@ -142,7 +152,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
     case 'peer-joined':
       return state.peers.some((p) => p.id === msg.peer.id)
         ? state
-        : { ...state, peers: [...state.peers, msg.peer] };
+        : { ...state, peers: [...state.peers, ...seeAll(state, [msg.peer])] };
     case 'peer-left': {
       // If the leaver held the stage, free it locally too (the server also
       // broadcasts spotlight-state null, but clearing here avoids a stuck theater

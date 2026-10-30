@@ -26,12 +26,15 @@ const SMOKE_ROOMS = [
 
 // Every join carries a token, as the app's does: one per userId by default, so a
 // user's rejoins keep matching the binding their first join made. Pass null to omit it.
+/** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
+const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
+
 function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms = SMOKE_ROOMS, bannerDataUrl, soundboardClips, identityToken = `smoke-token:${userId}` } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
     ws.on('open', () => {
-      const join = { type: 'join', spaceId, room, displayName, userId, protocol: 2 };
+      const join = { type: 'join', spaceId, room, nameBox: nameBoxOf(displayName), userId, protocol: 2 };
       join.rooms = rooms;
       if (bannerDataUrl !== undefined) join.bannerDataUrl = bannerDataUrl;
       if (soundboardClips) join.soundboardClips = soundboardClips;
@@ -102,12 +105,12 @@ check('the server survives message types named after Object keys', a.events.filt
 
 const b = client('Bravo');
 const wb = await b.ready;
-check('B joins -> welcome lists A', wb.type === 'welcome' && wb.peers.length === 1 && wb.peers[0].displayName === 'Alpha');
+check('B joins -> welcome lists A', wb.type === 'welcome' && wb.peers.length === 1 && wb.peers[0].nameBox === nameBoxOf('Alpha'));
 check('welcome carries muted=false for existing peers', wb.peers[0].muted === false);
 check('welcome carries cameraOn=false for existing peers', wb.peers[0].cameraOn === false);
 check('welcome carries screenStreamId=null for existing peers', wb.peers[0].screenStreamId === null);
-check('welcome carries voicePreference="" for existing peers', wb.peers[0].voicePreference === '');
-check('welcome carries accentColor="" for existing peers', wb.peers[0].accentColor === '');
+check('welcome carries voiceBox="" for existing peers', wb.peers[0].voiceBox === '');
+check('welcome carries accentBox="" for existing peers', wb.peers[0].accentBox === '');
 check('welcome carries wantsVideo=true for existing peers', wb.peers[0].wantsVideo === true);
 check(
   'welcome carries empty videoSubscriptions for existing peers',
@@ -116,7 +119,7 @@ check(
 check('welcome carries userId for existing peers', wb.peers[0].userId === 'uid-Alpha');
 
 await wait(150);
-check('A is notified B joined', a.events.some((e) => e.type === 'peer-joined' && e.peer.displayName === 'Bravo'));
+check('A is notified B joined', a.events.some((e) => e.type === 'peer-joined' && e.peer.nameBox === nameBoxOf('Bravo')));
 
 const c = client('Charlie');
 const wc = await c.ready;
@@ -307,9 +310,10 @@ check(
 );
 
 // TTS voice preference mirror: C sets a voice, A/D told, C not echoed.
-c.ws.send(JSON.stringify({ type: 'voice-state', voicePreference: 'uk-female' }));
+const VOICE_BOX = Buffer.alloc(30, 3).toString('base64');
+c.ws.send(JSON.stringify({ type: 'voice-state', box: VOICE_BOX, voicePreference: 'uk-female' }));
 await wait(200);
-const cVoice = (ev) => ev.type === 'voice-state' && ev.from === wc.selfId && ev.voicePreference === 'uk-female';
+const cVoice = (ev) => ev.type === 'voice-state' && ev.from === wc.selfId && ev.box === VOICE_BOX && ev.voicePreference === undefined;
 check('A receives C voice-state', a.events.some(cVoice));
 check('D receives C voice-state', d.events.some(cVoice));
 check('C does not receive its own voice-state', !c.events.some((ev) => ev.type === 'voice-state'));
@@ -375,43 +379,45 @@ check('D receives C sink-state(subscriptions:[uid-Alpha], wantsVideo:true)', d.e
 check('C does not receive its own sink-state', !c.events.some((ev) => ev.type === 'sink-state'));
 
 // Accent color mirror: C sets a color, A/D told (space-wide), C not echoed.
-c.ws.send(JSON.stringify({ type: 'accent-state', accentColor: '#8B5CF6' }));
+const ACCENT_BOX = Buffer.alloc(30, 4).toString('base64');
+c.ws.send(JSON.stringify({ type: 'accent-state', box: ACCENT_BOX }));
 await wait(200);
-const cAccent = (ev) => ev.type === 'accent-state' && ev.from === wc.selfId && ev.accentColor === '#8b5cf6';
-check('A receives C accent-state (lowercased)', a.events.some(cAccent));
+const cAccent = (ev) => ev.type === 'accent-state' && ev.from === wc.selfId && ev.box === ACCENT_BOX;
+check('A receives C accent-state, box intact', a.events.some(cAccent));
 check('D receives C accent-state', d.events.some(cAccent));
 check('C does not receive its own accent-state', !c.events.some((ev) => ev.type === 'accent-state'));
 
-// Invalid accent colors are sanitized to '' by the server.
-c.ws.send(JSON.stringify({ type: 'accent-state', accentColor: 'red; drop table' }));
+// A box that is not one in shape, or past the short-text cap, relays as none.
+c.ws.send(JSON.stringify({ type: 'accent-state', box: 'red; drop table' }));
+c.ws.send(JSON.stringify({ type: 'accent-state', box: 'A'.repeat(200) }));
 await wait(200);
 check(
-  'invalid accent-state is sanitized to ""',
-  a.events.some((ev) => ev.type === 'accent-state' && ev.from === wc.selfId && ev.accentColor === ''),
+  'a junk or over-long accent box relays as ""',
+  a.events.filter((ev) => ev.type === 'accent-state' && ev.from === wc.selfId && ev.box === '').length === 2,
 );
 
 // Name mirror: a rename rides the open socket, so the room and the Space see it
 // with no new welcome. C renames, then back, for the checks below.
 a.events.length = 0;
 const cWelcomes = c.events.filter((ev) => ev.type === 'welcome').length;
-c.ws.send(JSON.stringify({ type: 'name-state', displayName: 'Charlotte' }));
+c.ws.send(JSON.stringify({ type: 'name-state', box: nameBoxOf('Charlotte') }));
 await wait(200);
-check('A receives C name-state', a.events.some((ev) => ev.type === 'name-state' && ev.from === wc.selfId && ev.displayName === 'Charlotte'));
+check('A receives C name-state', a.events.some((ev) => ev.type === 'name-state' && ev.from === wc.selfId && ev.box === nameBoxOf('Charlotte')));
 check(
-  "A sees C's new name in Space presence",
-  a.events.some((ev) => ev.type === 'space-peer-update' && ev.presence.peer.id === wc.selfId && ev.presence.peer.displayName === 'Charlotte'),
+  "A sees C's new name box in Space presence",
+  a.events.some((ev) => ev.type === 'space-peer-update' && ev.presence.peer.id === wc.selfId && ev.presence.peer.nameBox === nameBoxOf('Charlotte')),
 );
 check(
   'C gets neither its own name-state nor a new welcome',
   !c.events.some((ev) => ev.type === 'name-state') && c.events.filter((ev) => ev.type === 'welcome').length === cWelcomes,
 );
-c.ws.send(JSON.stringify({ type: 'name-state', displayName: { first: 'x' } }));
+c.ws.send(JSON.stringify({ type: 'name-state', box: { first: 'x' }, displayName: 'Plain' }));
 await wait(200);
 check(
-  'a junk name-state is sanitized to "Anonymous"',
-  a.events.some((ev) => ev.type === 'name-state' && ev.from === wc.selfId && ev.displayName === 'Anonymous'),
+  'a junk name-state relays no box and no plain name',
+  a.events.some((ev) => ev.type === 'name-state' && ev.from === wc.selfId && ev.box === '' && ev.displayName === undefined),
 );
-c.ws.send(JSON.stringify({ type: 'name-state', displayName: 'Charlie' }));
+c.ws.send(JSON.stringify({ type: 'name-state', box: nameBoxOf('Charlie') }));
 await wait(200);
 
 // Soundboard manifest mirror: C advertises a custom-clip library, A/D told
@@ -577,7 +583,7 @@ check('A receives C soundboard-stop', a.events.some(cStop));
 check('D receives C soundboard-stop', d.events.some(cStop));
 check('C does not receive its own soundboard-stop', !c.events.some((ev) => ev.type === 'soundboard-stop'));
 
-// The join message itself seeds soundboardClips (like avatarDataUrl): a peer
+// The join message itself seeds soundboardClips (like the avatar box): a peer
 // who already had a library before connecting shows it correctly to the next joiner.
 const foxtrot = client('Foxtrot', {
   userId: 'uid-foxtrot',
@@ -586,7 +592,7 @@ const foxtrot = client('Foxtrot', {
 await foxtrot.ready;
 const golf = client('Golf', { userId: 'uid-golf' });
 const wg = await golf.ready;
-const foxtrotInWelcome = wg.peers.find((p) => p.displayName === 'Foxtrot');
+const foxtrotInWelcome = wg.peers.find((p) => p.nameBox === nameBoxOf('Foxtrot'));
 check(
   'welcome seeds a join-time soundboardClips library for an existing peer',
   !!foxtrotInWelcome && foxtrotInWelcome.soundboardClips?.length === 1 && foxtrotInWelcome.soundboardClips[0].hash === '2'.repeat(64),
@@ -595,7 +601,7 @@ check(
   // Alpha never sent soundboard-manifest-state (unlike Charlie, used by the
   // manifest-mirror test above) and joined without soundboardClips.
   'a peer with no soundboardClips shows an empty library in welcome',
-  wg.peers.find((p) => p.displayName === 'Alpha')?.soundboardClips?.length === 0,
+  wg.peers.find((p) => p.nameBox === nameBoxOf('Alpha'))?.soundboardClips?.length === 0,
 );
 foxtrot.ws.close();
 golf.ws.close();
@@ -622,10 +628,10 @@ check('SpaceAlpha receives welcome for room-1 after join-room', welcomeEvents.le
 
 const clientB = client('SpaceBravo', { room: 'room-1', userId: 'uid-s-bravo' });
 const wb_space = await clientB.ready;
-check('SpaceBravo joins room-1 directly -> welcome lists SpaceAlpha', wb_space.type === 'welcome' && wb_space.peers.length === 1 && wb_space.peers[0].displayName === 'SpaceAlpha');
+check('SpaceBravo joins room-1 directly -> welcome lists SpaceAlpha', wb_space.type === 'welcome' && wb_space.peers.length === 1 && wb_space.peers[0].nameBox === nameBoxOf('SpaceAlpha'));
 
 await wait(150);
-check('SpaceAlpha notified SpaceBravo joined room-1', clientA.events.some((ev) => ev.type === 'peer-joined' && ev.peer.displayName === 'SpaceBravo'));
+check('SpaceAlpha notified SpaceBravo joined room-1', clientA.events.some((ev) => ev.type === 'peer-joined' && ev.peer.nameBox === nameBoxOf('SpaceBravo')));
 
 clientA.ws.send(JSON.stringify({ type: 'join-room', room: null }));
 await wait(150);
@@ -643,30 +649,21 @@ check(
 clientA.ws.close();
 clientB.ws.close();
 
-// Input validation: a valid avatar passes through; an invalid one is nulled.
-const VALID_AVATAR = 'data:image/png;base64,iVBORw0KGgo=';
-c.ws.send(JSON.stringify({ type: 'avatar-state', avatarDataUrl: VALID_AVATAR }));
+// Input validation: an avatar box relays intact; a plain data URL is not one.
+const AVATAR_BOX = Buffer.alloc(3000, 5).toString('base64');
+c.ws.send(JSON.stringify({ type: 'avatar-state', box: AVATAR_BOX }));
 await wait(150);
 check(
-  'A receives C valid avatar unchanged',
-  a.events.some((ev) => ev.type === 'avatar-state' && ev.from === wc.selfId && ev.avatarDataUrl === VALID_AVATAR),
+  'A receives C avatar box unchanged',
+  a.events.some((ev) => ev.type === 'avatar-state' && ev.from === wc.selfId && ev.box === AVATAR_BOX),
 );
 
-c.ws.send(JSON.stringify({ type: 'avatar-state', avatarDataUrl: 'javascript:alert(1)' }));
+c.ws.send(JSON.stringify({ type: 'avatar-state', box: 'data:image/png;base64,iVBORw0KGgo=' }));
 await wait(150);
 check(
-  'A receives C invalid avatar sanitized to null',
-  a.events.some((ev) => ev.type === 'avatar-state' && ev.from === wc.selfId && ev.avatarDataUrl === null),
+  'A receives a plain avatar data URL as no box',
+  a.events.some((ev) => ev.type === 'avatar-state' && ev.from === wc.selfId && ev.box === ''),
 );
-
-// Input validation: an over-long display name is capped (<= 32 chars).
-const longName = client('X'.repeat(100), { room: 'cap-room', spaceId: 'cap-space' });
-await longName.ready;
-const capPeer = client('CapPeer', { room: 'cap-room', spaceId: 'cap-space' });
-const wCap = await capPeer.ready;
-check('over-long displayName capped to 32 chars', wCap.peers[0].displayName.length <= 32);
-longName.ws.close();
-capPeer.ws.close();
 
 // Input validation: a join without spaceId is rejected (no reply of any kind).
 const noSpace = new WebSocket(URL);
@@ -1279,7 +1276,7 @@ check('ban target receives kicked scope:space reason:banned, naming the Space',
   m3.events.some((ev) => ev.type === 'kicked' && ev.scope === 'space' && ev.spaceId === MOD_SPACE && ev.reason === 'banned'));
 check('ban target socket is closed by the server', m3.ws.readyState === WebSocket.CLOSED || m3.ws.readyState === WebSocket.CLOSING);
 check('bystanders receive ban-state listing the banned user',
-  m2.events.some((ev) => ev.type === 'ban-state' && ev.bannedUsers?.some((b) => b.userId === 'uid-m3' && b.displayName === 'ModThree')));
+  m2.events.some((ev) => ev.type === 'ban-state' && ev.bannedUsers?.some((b) => b.userId === 'uid-m3' && b.nameBox === nameBoxOf('ModThree'))));
 check('bystanders receive space-peer-remove for the banned user',
   m2.events.some((ev) => ev.type === 'space-peer-remove' && ev.userId === 'uid-m3'));
 
@@ -1352,7 +1349,7 @@ seedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 seedOwner.ws.send(JSON.stringify({
   type: 'seed-moderation',
-  bannedUsers: [{ userId: 'uid-seed-banned', displayName: 'Banned Guy' }],
+  bannedUsers: [{ userId: 'uid-seed-banned', nameBox: nameBoxOf('Banned Guy') }],
   switches: { locked: true },
 }));
 await wait(150);
@@ -1378,7 +1375,7 @@ const s2NonOwner = client('Seed2NonOwner', { room: null, spaceId: SEED2_SPACE, u
 await s2NonOwner.ready;
 s2NonOwner.ws.send(JSON.stringify({
   type: 'seed-moderation',
-  bannedUsers: [{ userId: 'uid-s2-victim', displayName: 'Victim' }],
+  bannedUsers: [{ userId: 'uid-s2-victim', nameBox: nameBoxOf('Victim') }],
   switches: { locked: true },
 }));
 await wait(150);
@@ -1876,7 +1873,7 @@ check('a room line stays in its room', !chatOther.events.some((ev) => ev.type ==
 const chatLate = client('ChatLate', { room: 'chat-a', spaceId: CHAT_SPACE, userId: 'uid-chat-late' });
 const wChatLate = await chatLate.ready;
 check('a late joiner is replayed the Space chat', wChatLate.recentSpaceChat?.map((l) => l.mid).join() === 'cl:1' &&
-  wChatLate.recentSpaceChat[0].name === 'ChatLobby');
+  wChatLate.recentSpaceChat[0].nameBox === nameBoxOf('ChatLobby'));
 check('a replayed line is its box byte-for-byte', wChatLate.recentSpaceChat[0].box === BOX &&
   wChatLate.recentSpaceChat[0].text === undefined && wChatLate.recentRoomChat[0].box === BOX);
 check('a late joiner is replayed its room chat, without reactions', wChatLate.recentRoomChat?.map((l) => l.mid).join() === 'ci:1');
