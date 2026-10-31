@@ -108,7 +108,7 @@ export function SpaceSetupModal({
   }
 
   return (
-    <div className="backdrop backdrop--scrim backdrop--modal" onClick={onClose}>
+    <div className="backdrop backdrop--scrim backdrop--modal backdrop--welcome" onClick={onClose}>
       <div className="modal-panel dialog-surface modal-panel--welcome scroll-host" onClick={(e) => e.stopPropagation()}>
         {onClose && (
           <button className="icon-btn welcome__close" onClick={onClose} aria-label="Close">

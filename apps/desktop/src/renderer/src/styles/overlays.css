@@ -41,9 +41,18 @@
 
 /* Scrolls itself, not via .modal-panel__body: no head/body split here, and expanding Advanced
    Connection Settings outgrew the 80vh cap, pushing the submit button past the bottom edge. */
+/* Pinned to the top, not centred: a taller step or an opened card grows the dialog downward
+   instead of moving everything above it. */
+.backdrop--welcome {
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+  padding-top: 10vh;
+}
+
 .modal-panel--welcome {
   position: relative;
   max-width: 380px;
+  max-height: 100%;
   gap: 0;
 }
 

@@ -31,16 +31,16 @@ export const HOW_IT_WORKS: { icon: LucideIcon; title: string; line: string; deta
 ];
 
 export function HowItWorksCards(): React.JSX.Element {
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<readonly boolean[]>([]);
   return (
     <div className="how-cards">
       {HOW_IT_WORKS.map(({ icon: Icon, title, line, detail }, i) => (
         <button
           key={title}
           type="button"
-          className={`how-card${open === i ? ' how-card--open' : ''}`}
-          aria-expanded={open === i}
-          onClick={() => setOpen(open === i ? null : i)}
+          className={`how-card${open[i] ? ' how-card--open' : ''}`}
+          aria-expanded={!!open[i]}
+          onClick={() => setOpen((o) => HOW_IT_WORKS.map((_, j) => (j === i ? !o[j] : !!o[j])))}
         >
           <span className="how-card__icon">
             <Icon size={18} />
@@ -48,7 +48,7 @@ export function HowItWorksCards(): React.JSX.Element {
           <span className="how-card__body">
             <span className="how-card__title">{title}</span>
             <span className="how-card__line">{line}</span>
-            {open === i && <span className="how-card__detail">{detail}</span>}
+            {open[i] && <span className="how-card__detail">{detail}</span>}
           </span>
           <ChevronRight size={14} className="how-card__chevron" />
         </button>

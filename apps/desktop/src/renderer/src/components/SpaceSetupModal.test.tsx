@@ -29,7 +29,7 @@ describe('SpaceSetupModal', () => {
     expect(screen.getByPlaceholderText('e.g. Birby')).toBeDefined();
   });
 
-  it('opening a second card closes the first', () => {
+  it('cards open independently', () => {
     render(<SpaceSetupModal needsName onSubmit={vi.fn()} />);
     fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: 'Birby' } });
     clickNext();
@@ -39,8 +39,10 @@ describe('SpaceSetupModal', () => {
     expect(a.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText(HOW_IT_WORKS[0].detail)).toBeDefined();
     fireEvent.click(b);
-    expect(a.getAttribute('aria-expanded')).toBe('false');
+    expect(a.getAttribute('aria-expanded')).toBe('true');
     expect(b.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(a);
+    expect(a.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText(HOW_IT_WORKS[0].detail)).toBeNull();
   });
 
