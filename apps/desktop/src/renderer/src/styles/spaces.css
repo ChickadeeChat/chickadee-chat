@@ -263,8 +263,8 @@
   padding: 0;
 }
 
-/* --labeled's flex: 1 would size it by basis 0 in the card's column, not by its height. */
-.space-manage-panel__add {
+/* --labeled's flex: 1 would size it by basis 0 in a column, and stretch it across the stage's action row. */
+.space-add-btn {
   flex: none;
 }
 
@@ -399,27 +399,18 @@
   flex-grow: 0;
 }
 
-/* The bannerless Space header's band and type, so the title sits where a Space's name would (x = 20). */
+/* The bannerless Space header's band and type; the title starts on the tiles' left edge (x = 8). */
 .space-home__header {
   display: flex;
-  align-items: baseline;
-  gap: var(--s-2);
   flex: none;
   height: 40px;
   margin: var(--s-2) var(--s-2) 0;
-  padding: 0 var(--s-3);
   line-height: 40px;
 }
 
 .space-home__header .space-header__name {
   font-size: var(--fs-3);
   line-height: inherit;
-}
-
-.space-home__count {
-  color: var(--dim);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-2);
 }
 
 .space-home__list {
@@ -459,15 +450,7 @@
   top: auto;
 }
 
-.space-home__empty {
-  padding: 0 var(--s-2);
-  color: var(--dim);
-  font-size: var(--fs-2);
-}
-
-/* flex: none, as .space-manage-panel__add: --labeled's flex: 1 would size it by basis 0 in this column. */
 .space-home__add {
-  flex: none;
   margin: var(--s-2);
 }
 

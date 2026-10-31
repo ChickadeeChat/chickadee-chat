@@ -89,6 +89,7 @@ import { toggleLocalSoundboardMute } from './lib/soundboardPlayer';
 import { overlayOpen } from './lib/overlays';
 import { showToast } from './lib/toasts';
 import { closeModal, openModal, readOpenModal, useOpenModal } from './lib/modals';
+import { AddSpaceButton } from './components/sidebar/AddSpaceButton';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
 // cold start: each chunk loads the first time the modal opens. Named exports are
@@ -641,15 +642,10 @@ export function App(): React.JSX.Element {
                     <h2>Pick a space to continue</h2>
                   ) : (
                     <>
-                      <h2>Chirp...? Aren't you forgetting something?</h2>
-                      <p>Create or join a space to get started.</p>
+                      <h2>No Spaces yet</h2>
+                      <p>Create a Space or join one with an invite code.</p>
                       <div className="empty-lounge__actions">
-                        <button className="btn btn--primary" onClick={() => openModal({ kind: 'spaceSetup', action: 'create' })}>
-                          Create Space
-                        </button>
-                        <button className="btn btn--ghost" onClick={() => openModal({ kind: 'spaceSetup', action: 'join' })}>
-                          Join Space
-                        </button>
+                        <AddSpaceButton />
                       </div>
                     </>
                   )}

@@ -43,12 +43,11 @@ describe('SpaceHome', () => {
     expect(readSetting('activeSpaceId')).toBe('space-2');
   });
 
-  it('shows the empty copy and no tiles when no Space is stored', () => {
+  it('shows no tiles when no Space is stored', () => {
     writeSetting('spaces', []);
     const { container } = render(<SpaceHome />);
 
     expect(tiles(container)).toHaveLength(0);
-    expect(container.querySelector('.space-home__empty')).not.toBeNull();
   });
 
   it('opens Space setup on Add Space, with or without stored Spaces', () => {

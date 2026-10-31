@@ -3,7 +3,6 @@ import {
   Check,
   Lock,
   LockOpen,
-  Plus,
   Settings,
   Unplug,
   UserPlus,
@@ -12,6 +11,7 @@ import type { SpaceInfo } from '@chickadee/shared';
 import { SpaceTiles } from './SpaceTiles';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { openModal } from '../../lib/modals';
+import { AddSpaceButton } from './AddSpaceButton';
 import { ownsSpace } from '../../lib/spaceRecord';
 import { setSpaceSwitch, switchSpace } from '../../lib/spaces';
 
@@ -131,16 +131,7 @@ export function SpaceManagePanel({
             </div>
           )}
 
-          <button
-            type="button"
-            className="seg-btn space-manage-action-btn space-manage-action-btn--labeled space-manage-panel__add"
-            onClick={pick(() => openModal({ kind: 'spaceSetup', action: 'create' }))}
-            title="Add Space"
-            aria-label="Add Space"
-          >
-            <Plus size={16} />
-            <span>Add Space</span>
-          </button>
+          <AddSpaceButton onPick={onClose} />
         </div>
       </div>
     </div>
