@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { rollDice, type ClientMessage, type ServerMessage } from '@chickadee/shared';
+import { randomBytes } from 'node:crypto';
+import { ROLL_NONCE_BYTES, type ClientMessage, type ServerMessage } from '@chickadee/shared';
 import { whisperRecipients } from '../logic';
 import {
   broadcast,
@@ -87,11 +87,11 @@ export function handleWhisper(conn: Connection, msg: Extract<ClientMessage, { ty
 }
 
 /**
- * The server rolls, so no client chooses a result or re-rolls one quietly, and it
- * mints the `mid`, so no earlier line can share it. Gated like a line, plus a
- * per-user token bucket. The sender gets its own roll back, since nothing echoes
- * it locally. With `to` it is a whisper roll: delivered like a whisper, to the
- * asking connection too, and buffered nowhere.
+ * The client seals the seed and dice in `box` and the server only adds a random `nonce` that every
+ * receiver rolls from, so neither side chooses the result and the server never reads it. The `mid` is
+ * the client's (inside the box's AAD). Gated like a line, plus a per-user token bucket. The sender gets
+ * its own roll back, since nothing echoes it locally. With `to` it is a whisper roll: delivered like a
+ * whisper (each session its own key), to the asking connection too with no keys, and buffered nowhere.
  */
 export function handleRoll(conn: Connection, msg: Extract<ClientMessage, { type: 'roll' }>): void {
   const to = msg.to?.filter((userId) => userId !== conn.peer.userId);
@@ -99,22 +99,24 @@ export function handleRoll(conn: Connection, msg: Extract<ClientMessage, { type:
   const roomId = to || space ? null : conn.room;
   if (to ? to.length === 0 : space ? switchOn(conn.space, 'spaceChatOff') : !roomId || isRoomFeatureOff(conn, 'chat')) return;
   if (!spendRollToken(conn.space, conn.peer.userId)) return;
-  const reply = msg.replyTo ? { replyTo: msg.replyTo } : {};
   const out = {
     type: 'roll' as const,
     from: conn.peer.id,
     userId: conn.peer.userId,
-    mid: randomUUID(),
-    roll: { spec: msg.spec, values: rollDice(msg.spec) },
-    ...reply,
+    mid: msg.mid,
+    box: msg.box,
+    nonce: randomBytes(ROLL_NONCE_BYTES).toString('base64'),
   };
   if (to) {
-    const whisper = { ...out, to };
-    for (const target of whisperRecipients(spaceConnections.get(conn.space)?.values() ?? [], to, conn.peer.userId)) send(target.socket, whisper);
-    send(conn.socket, whisper);
+    const keys = msg.keys ?? {};
+    for (const target of whisperRecipients(spaceConnections.get(conn.space)?.values() ?? [], to, conn.peer.userId)) {
+      const key = keys[target.peer.id];
+      if (key !== undefined) send(target.socket, { ...out, to, keys: { [target.peer.id]: key } });
+    }
+    send(conn.socket, { ...out, to, keys: {} });
     return;
   }
-  const entry = { userId: out.userId, mid: out.mid, nameBox: conn.peer.nameBox, roll: out.roll, ...reply, at: Date.now() };
+  const entry = { userId: out.userId, mid: out.mid, nameBox: conn.peer.nameBox, box: out.box, nonce: out.nonce, at: Date.now() };
   if (space || !roomId) {
     rememberSpaceChat(conn.space, entry);
     broadcastSpace(conn.space, { ...out, scope: 'space' });

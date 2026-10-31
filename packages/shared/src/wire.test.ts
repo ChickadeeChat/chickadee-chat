@@ -21,7 +21,7 @@ const WKEY = `${'A'.repeat(43)}=.${'B'.repeat(43)}=`;
 const WRAP = 'C'.repeat(80);
 const KEYS = { 'session-bob': WRAP, 'session-cy': WRAP };
 const SPEC = { count: 2, sides: 6, modifier: 3 };
-const ROLL = { spec: SPEC, values: [4, 6] };
+const NONCE = 'AAAAAAAAAAAAAAAAAAAAAA==';
 const RMID = 'f4db15cc-bb94-442b-9f11-3851dcc39fb3';
 
 describe('parseClientMessage / parseServerMessage', () => {
@@ -150,9 +150,9 @@ const SERVER_SAMPLES: Corpus = {
       ],
       recentRoomChat: [
         { userId: 'user-bob', mid: 'ub:9', room: 'general', nameBox: BOX, box: BOX, ago: 5_000 },
-        { userId: 'user-ada', mid: RMID, room: 'general', nameBox: BOX, roll: ROLL, replyTo: 'ub:9', ago: 4_000 },
+        { userId: 'user-ada', mid: RMID, room: 'general', nameBox: BOX, box: BOX, nonce: NONCE, ago: 4_000 },
       ],
-      serverRolls: true,
+      sealedRolls: true,
       spaceMove: true,
     },
     {
@@ -311,9 +311,10 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'space-moved': [{ type: 'space-moved', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, keys: { 'session-bob': WRAP } }],
   roll: [
-    { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, roll: ROLL, room: 'general', replyTo: 'ub:9' },
-    { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, roll: ROLL, scope: 'space' },
-    { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, roll: { spec: { count: 1, sides: 20, modifier: -2 }, values: [20] }, to: ['user-bob', 'user-cy'] },
+    { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, room: 'general' },
+    { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, scope: 'space' },
+    { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, to: ['user-bob', 'user-cy'], keys: { 'session-bob': WRAP } },
+    { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, to: ['user-bob'], keys: {} },
   ],
   pong: [{ type: 'pong' }],
 };
@@ -501,9 +502,9 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'whisper', to: ['user-bob'], mid: 'ua:7', box: BOX, keys: { 'session-bob': WRAP } },
   ],
   roll: [
-    { type: 'roll', spec: SPEC, replyTo: 'ub:9' },
-    { type: 'roll', spec: SPEC, scope: 'space' },
-    { type: 'roll', spec: { count: 1, sides: 20, modifier: 0 }, to: ['user-bob', 'user-cy'], replyTo: 'ub:9' },
+    { type: 'roll', mid: RMID, box: BOX },
+    { type: 'roll', mid: RMID, box: BOX, scope: 'space' },
+    { type: 'roll', mid: RMID, box: BOX, to: ['user-bob', 'user-cy'], keys: KEYS },
   ],
   ping: [{ type: 'ping' }],
 };
@@ -682,18 +683,17 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'space-switch-state', spaceId: 'friday', name: 'everythingOff', on: true })).toBeNull();
   });
 
-  it('keeps a roll only whose values are its own dice, and its room unless it has a scope or recipients', () => {
-    const roll = { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, room: 'general' };
-    expect(parse({ ...roll, roll: { spec: SPEC, values: [4] } })).toBeNull();
-    expect(parse({ ...roll, roll: { spec: SPEC, values: [4, 7] } })).toBeNull();
-    expect(parse({ ...roll, roll: { spec: SPEC, values: [0, 6] } })).toBeNull();
-    expect(parse({ ...roll, roll: { spec: SPEC, values: [4.5, 6] } })).toBeNull();
-    expect(parse({ ...roll, roll: { spec: { ...SPEC, count: 21 }, values: Array(21).fill(1) } })).toBeNull();
-    expect(parse({ ...roll, room: undefined, roll: ROLL })).toBeNull();
-    expect(parse({ ...roll, mid: undefined, roll: ROLL })).toBeNull();
-    expect(parse({ ...roll, room: undefined, roll: ROLL, to: [] })).toBeNull();
-    expect(parse({ ...roll, roll: { ...ROLL, extra: 1 }, replyTo: 42, box: BOX, text: 'x' })).toStrictEqual({ ...roll, roll: ROLL });
-    expect(parse({ type: 'welcome', selfId: 'session-me', peers: [], rooms: [], serverRolls: 'yes', recentRoomChat: [{ userId: 'u', mid: 'm', room: 'general', name: 'U', roll: { spec: SPEC, values: [9, 9] }, ago: 1 }] }))
+  it('keeps a roll only with a sealed box and a full-length nonce, and its room unless it has a scope or recipients', () => {
+    const roll = { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, room: 'general', box: BOX, nonce: NONCE };
+    expect(parse({ ...roll, nonce: undefined })).toBeNull();
+    expect(parse({ ...roll, nonce: 'AAAA' })).toBeNull();
+    expect(parse({ ...roll, box: undefined })).toBeNull();
+    expect(parse({ ...roll, room: undefined })).toBeNull();
+    expect(parse({ ...roll, mid: undefined })).toBeNull();
+    expect(parse({ ...roll, room: undefined, to: [] })).toBeNull();
+    expect(parse({ ...roll, roll: { spec: SPEC, values: [4, 5] }, replyTo: 'ub:9', text: 'x' })).toStrictEqual(roll);
+    expect(parse({ ...roll, room: undefined, to: ['user-bob'], keys: 'all' })).toStrictEqual({ type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, to: ['user-bob'], keys: {} });
+    expect(parse({ type: 'welcome', selfId: 'session-me', peers: [], rooms: [], sealedRolls: 'yes', recentRoomChat: [{ userId: 'u', mid: 'm', room: 'general', nameBox: BOX, box: BOX, nonce: 'short', ago: 1 }] }))
       .toStrictEqual({ type: 'welcome', selfId: 'session-me', peers: [], rooms: [], recentRoomChat: [] });
   });
 
@@ -897,15 +897,16 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'move-space', mid: 'm1', keys: KEYS })).toBeNull();
   });
 
-  it('rebuilds a roll request by its bounds, and never lets a bad `to` fall back to an open roll', () => {
-    expect(parseClient({ type: 'roll', spec: SPEC, mid: 'mine', values: [6, 6], to: ['user-bob', 'user-bob'], scope: 'space' })).toStrictEqual({ type: 'roll', spec: SPEC, to: ['user-bob'] });
-    expect(parseClient({ type: 'roll', spec: SPEC, to: [] })).toBeNull();
-    expect(parseClient({ type: 'roll', spec: SPEC, to: 'user-bob' })).toBeNull();
-    expect(parseClient({ type: 'roll' })).toBeNull();
-    for (const spec of [{ ...SPEC, count: 0 }, { ...SPEC, sides: 1001 }, { ...SPEC, modifier: -1001 }, { ...SPEC, sides: 6.5 }, { count: '2', sides: 6, modifier: 0 }]) {
-      expect(parseClient({ type: 'roll', spec }), JSON.stringify(spec)).toBeNull();
-    }
-    expect(parseClient({ type: 'roll', spec: { ...SPEC, label: 'x' }, scope: 'room', replyTo: '' })).toStrictEqual({ type: 'roll', spec: SPEC });
+  it('rebuilds a roll request as a sealed box, and never lets a bad `to` fall back to an open roll', () => {
+    const sealed = { type: 'roll', mid: 'mine', box: BOX };
+    expect(parseClient({ ...sealed, spec: SPEC, values: [6, 6], to: ['user-bob', 'user-bob'], keys: KEYS, scope: 'space' })).toStrictEqual({ ...sealed, to: ['user-bob'], keys: KEYS });
+    expect(parseClient({ ...sealed, to: ['user-bob'] })).toBeNull();
+    expect(parseClient({ ...sealed, to: [], keys: KEYS })).toBeNull();
+    expect(parseClient({ ...sealed, to: 'user-bob', keys: KEYS })).toBeNull();
+    expect(parseClient({ ...sealed, mid: undefined })).toBeNull();
+    expect(parseClient({ ...sealed, box: undefined })).toBeNull();
+    expect(parseClient({ type: 'roll', spec: SPEC })).toBeNull();
+    expect(parseClient({ ...sealed, scope: 'room', keys: KEYS, replyTo: 'ub:9' })).toStrictEqual(sealed);
   });
 
   it('keeps a whisper key only in the shape the client publishes', () => {

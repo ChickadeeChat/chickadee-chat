@@ -68,9 +68,9 @@ export interface SignalingState {
   endpoint: string;
   /** Whether `endpoint` is something other than the first choice, i.e. failover is active. */
   usingFallback: boolean;
-  /** The server rolls dice, so `/roll` goes to it; read off a fresh-join welcome. */
-  serverRolls: boolean;
-  /** The server relays a Space move and closes the old Space, so the owner may move; read like `serverRolls`. */
+  /** The server relays sealed rolls, so `/roll` goes to it; read off a fresh-join welcome. */
+  sealedRolls: boolean;
+  /** The server relays a Space move and closes the old Space, so the owner may move; read like `sealedRolls`. */
   spaceMove: boolean;
   /** The server closed us as outdated, so the refusal offers an update. */
   updateRequired: boolean;

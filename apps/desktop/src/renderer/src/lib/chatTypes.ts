@@ -59,7 +59,7 @@ export interface ChatMessage {
   rev?: number;
   /** Deleted by its sender for everyone: kept as a hidden tombstone so a restore or replay cannot bring it back. */
   deleted?: true;
-  /** A server roll, immutable; `text` is its plain-text form. `verified`: it arrived over a built-in server. */
+  /** A roll, immutable; `text` is its plain-text form. `verified`: it arrived over a built-in server. */
   roll?: DiceRoll & { verified?: true };
 }
 

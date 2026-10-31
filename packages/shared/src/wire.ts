@@ -1,4 +1,4 @@
-import { sanitizeDiceRoll, sanitizeDiceSpec } from './dice';
+import { sanitizeRollNonce } from './dice';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
@@ -212,11 +212,6 @@ const moveLine = (m: Raw) => ({
   keys: sanitizeWhisperKeys(m.keys, MAX_SPACE_MOVE_SESSIONS) ?? {},
 });
 
-const replyTo = (m: Raw): { replyTo?: string } => {
-  const target = sanitizeChatId(m.replyTo);
-  return target ? { replyTo: target } : {};
-};
-
 /** A present `to` that is unusable drops the roll rather than letting it fall back to an open one. */
 const rollTarget = (m: Raw): { to?: string[]; scope?: 'space' } =>
   m.to !== undefined ? { to: recipients(m.to) } : m.scope === 'space' ? { scope: 'space' } : {};
@@ -230,7 +225,8 @@ function chatReplay(value: unknown): ChatReplay {
     nameBox: mirrorWire('name-state', { box: r.nameBox }).box,
     ago: Number.isSafeInteger(r.ago) && (r.ago as number) > 0 ? (r.ago as number) : 0,
   };
-  return r.roll !== undefined ? { ...head, roll: need(sanitizeDiceRoll(r.roll)), ...replyTo(r) } : { ...head, box: need(sanitizeSealedBox(r.box)) };
+  const box = need(sanitizeSealedBox(r.box));
+  return r.nonce !== undefined ? { ...head, box, nonce: need(sanitizeRollNonce(r.nonce)) } : { ...head, box };
 }
 
 const chatReplays = (value: unknown): ChatReplay[] => list(value, chatReplay).slice(-CHAT_REPLAY_MAX);
@@ -286,7 +282,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'spaceSwitches', spaceSwitches),
     ...optional(m, 'recentSpaceChat', chatReplays),
     ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
-    ...(m.serverRolls === true ? { serverRolls: true as const } : {}),
+    ...(m.sealedRolls === true ? { sealedRolls: true as const } : {}),
     ...(m.spaceMove === true ? { spaceMove: true as const } : {}),
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
@@ -386,10 +382,10 @@ const SERVER_WIRE: Wire<ServerMessage> = {
       from: sender(m),
       userId: need(id(m.userId)),
       mid: need(sanitizeChatId(m.mid)),
-      roll: need(sanitizeDiceRoll(m.roll)),
+      box: need(sanitizeSealedBox(m.box)),
+      nonce: need(sanitizeRollNonce(m.nonce)),
       ...target,
-      ...(target.to || target.scope ? {} : { room: need(id(m.room)) }),
-      ...replyTo(m),
+      ...(target.to ? { keys: sanitizeWhisperKeys(m.keys) ?? {} } : target.scope ? {} : { room: need(id(m.room)) }),
     };
   },
   pong: () => ({ type: 'pong' }),
@@ -484,7 +480,16 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   // A line and a reaction need their mid: it is inside the box's AAD.
   chat: (m) => ({ type: 'chat', mid: need(sanitizeChatId(m.mid)), ...(m.reaction === true ? reaction(m) : boxLine(m)) }),
   whisper: (m) => ({ type: 'whisper', ...whisperLine(m) }),
-  roll: (m) => ({ type: 'roll', spec: need(sanitizeDiceSpec(m.spec)), ...rollTarget(m), ...replyTo(m) }),
+  roll: (m) => {
+    const target = rollTarget(m);
+    return {
+      type: 'roll',
+      mid: need(sanitizeChatId(m.mid)),
+      box: need(sanitizeSealedBox(m.box)),
+      ...target,
+      ...(target.to ? { keys: need(sanitizeWhisperKeys(m.keys)) } : {}),
+    };
+  },
   ping: () => ({ type: 'ping' }),
 };
 

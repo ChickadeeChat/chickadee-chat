@@ -3,7 +3,7 @@ import { CHAT_REPLAY_MAX, ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatB
 import type { SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
 import { arrivalOf, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
-import { receiveLine, receiveReaction, receiveReplay, receiveRoll, resetUndecryptable, sendLine, sendReaction, useWhisperKeyMirror } from '../lib/spaceCipher';
+import { receiveLine, receiveReaction, receiveReplay, receiveRoll, resetUndecryptable, sendLine, sendReaction, sendRoll, useWhisperKeyMirror } from '../lib/spaceCipher';
 import { spawn } from '../lib/floatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
 import { useSetting } from './useSetting';
@@ -69,7 +69,7 @@ export interface Chat {
   /** Sends on the channel on screen. */
   sendChat: (channel: 'space' | 'room', text: string, replyTo?: string, image?: ChatImageMeta) => void;
   react: (emoji: string) => void;
-  /** Asks the server to roll; false, sending nothing, when the client bucket is empty. The roll comes back as an ordinary message. */
+  /** Seals a roll for the server to add its nonce to; false, sending nothing, when the client bucket is empty or the roll cannot be sealed. It comes back as an ordinary message. */
   roll: (spec: DiceSpec, where: { channel: 'space' | 'room' } | { to: string[] }, replyTo?: string) => boolean;
   /** Edit one of our own lines on `channel` for everyone; null text deletes it for everyone. */
   revise: (channel: 'space' | 'room', msg: ChatMessage, text: string | null) => void;
@@ -321,10 +321,10 @@ export function useChat({
       if (msg.type === 'roll' && !msg.to) {
         if (!enabledRef.current) return;
         const space = msg.scope === 'space';
-        receiveRoll(msg, space ? 'space' : 'room', (verified) => {
+        receiveRoll(msg, space ? 'space' : 'room', (opened, verified) => {
           const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
           if (!key) return;
-          land(key, rollArrival({ kind: space ? 'space' : 'room' }, msg, sceneOf(space), userIdRef.current, verified));
+          land(key, rollArrival({ kind: space ? 'space' : 'room' }, msg, opened, sceneOf(space), userIdRef.current, verified));
         });
         return;
       }
@@ -412,13 +412,7 @@ export function useChat({
       const taken = takeToken(rollBucket.current, Date.now(), ROLL_POLICY);
       if (!taken.ok) return false;
       rollBucket.current = taken.state;
-      send({
-        type: 'roll',
-        spec,
-        ...('to' in where ? { to: where.to } : where.channel === 'space' ? { scope: 'space' as const } : {}),
-        ...(replyTo ? { replyTo } : {}),
-      });
-      return true;
+      return sendRoll(spec, where, replyTo, send);
     },
     [send],
   );

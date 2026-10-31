@@ -9,7 +9,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
       ...HOW_IT_WORKS.map(({ title, line, detail }): [string, string] => [title, `${line} ${detail}`]),
       ['Your address', 'Like most peer-to-peer games, people you call or swap files with can see your IP address.'],
       ['Strict networks', 'Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network.'],
-      ['What the server sees', 'Who whispers whom, and dice rolls.'],
+      ['What the server sees', 'Who whispers whom.'],
       ['Windows only', 'Friends need a Windows PC to join.'],
     ],
   },

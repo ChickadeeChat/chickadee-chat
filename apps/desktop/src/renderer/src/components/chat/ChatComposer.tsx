@@ -92,7 +92,7 @@ export function ChatComposer({
   const resting = useSoundboardRests(soundboard?.subscribeRests);
   const ctx: CommandContext = {
     images: attachments.length > 0,
-    serverRolls: !!target.roll,
+    sealedRolls: !!target.roll,
     clearLog: target.clearLog,
     whisper: w && { to, candidates: w.candidates, roomOnly: w.roomOnly, lastMembers: w.lastMembers, setTo: w.setTo },
     soundboard: soundboard && { clips: soundboard.clips, play: soundboard.play, isResting: resting },

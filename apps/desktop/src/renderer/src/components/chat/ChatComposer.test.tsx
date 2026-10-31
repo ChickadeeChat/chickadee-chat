@@ -287,7 +287,7 @@ describe('ChatComposer images', () => {
   });
 });
 
-describe('ChatComposer server rolls', () => {
+describe('ChatComposer sealed rolls', () => {
   const d6 = { count: 1, sides: 6, modifier: 0 };
 
   it('an accepted roll clears the text and reply but keeps staged images', async () => {

@@ -155,21 +155,21 @@ describe('chat catch-up', () => {
     expect(switched).not.toHaveProperty('recentSpaceChat');
   });
 
-  it('replays a roll among the lines, and says the server rolls on a fresh join only', () => {
+  it('replays a roll among the lines, and says rolls are sealed on a fresh join only', () => {
     const ada = member('ada');
     deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1' });
-    deliver(ada, { type: 'roll', spec: { count: 1, sides: 20, modifier: 0 } });
+    deliver(ada, { type: 'roll', mid: 'ua:2', box: BOX });
     const [rolled] = ada.fake.of('roll');
 
     const fresh = socket();
     join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
     const w = fresh.first('welcome');
-    expect(w?.serverRolls).toBe(true);
-    expect(w?.recentRoomChat?.map((l) => l.mid)).toEqual(['ua:1', rolled!.mid]);
-    expect(w?.recentRoomChat?.[1]).toMatchObject({ nameBox: nameBoxOf('ada'), room: 'general', roll: rolled!.roll });
+    expect(w?.sealedRolls).toBe(true);
+    expect(w?.recentRoomChat?.map((l) => l.mid)).toEqual(['ua:1', 'ua:2']);
+    expect(w?.recentRoomChat?.[1]).toMatchObject({ nameBox: nameBoxOf('ada'), room: 'general', box: BOX, nonce: rolled!.nonce });
 
     handleJoinRoom(ada, 'lounge');
-    expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('serverRolls');
+    expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('sealedRolls');
   });
 
   it("forgets the room's chat when its session ends, but not the Space's", () => {

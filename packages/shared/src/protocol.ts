@@ -1,4 +1,3 @@
-import type { DiceRoll, DiceSpec } from './dice';
 import type { SoundboardIconName } from './soundboardIcons';
 import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
 import type { SharedFolderFileRef } from './sharedFolder';
@@ -167,7 +166,7 @@ export interface SoundboardClipMeta {
 /**
  * What this build speaks, sent in every `join`. Raised only when servers must
  * refuse older builds (a wire break, or retiring a build that harms other peers);
- * an additive server feature is a welcome flag like `serverRolls` instead.
+ * an additive server feature is a welcome flag like `sealedRolls` instead.
  */
 export const PROTOCOL_VERSION = 2;
 /** The lowest `protocol` a server admits; a join without one reads as 0. */
@@ -302,9 +301,10 @@ export type ClientMessage =
   // `to` names userIds anywhere in the Space; the server delivers to those members alone and buffers nothing.
   // `box` is the body sealed under a one-off key, and `keys` wraps that key for each recipient SESSION (session id -> wrapped key).
   | { type: 'whisper'; to: string[]; mid: string; box: string; keys: Record<string, string>; edit?: true }
-  // The server rolls `spec` and mints the mid, so no client chooses a result or an id. `to` makes it a whisper
-  // roll, delivered like a whisper; without it, `scope` picks Space or room chat as on a line.
-  | { type: 'roll'; spec: DiceSpec; scope?: 'space'; to?: string[]; replyTo?: string }
+  // The client seals the seed and dice (a RollBody) in `box` under a `mid` it chose, since the mid is inside the AAD, and the
+  // server adds a nonce, so neither the roller nor the server chooses the result and the server never reads it. `to` makes it a
+  // whisper roll, delivered like a whisper (`keys` present iff `to`); without it, `scope` picks Space or room chat as on a line.
+  | { type: 'roll'; mid: string; box: string; scope?: 'space'; to?: string[]; keys?: Record<string, string> }
   | { type: 'ping' };
 
 // Delta-only counterparts to space-peer-update, which carries the whole Peer:
@@ -326,10 +326,10 @@ export type ServerMessage =
   | { type: 'space-peer-remove'; userId: string }
   | SpaceDeltaMessage
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/bannedUsers/
-  // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/serverRolls/spaceMove) are populated only on a fresh Space join:
+  // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/sealedRolls/spaceMove) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; serverRolls?: true; spaceMove?: true }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
@@ -426,8 +426,9 @@ export type ServerMessage =
   | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; box: string; keys: Record<string, string>; edit?: true }
   // Stamped like chat; `keys` holds the receiver's own session alone, as on a whisper.
   | { type: 'space-moved'; from: PeerId; userId: string; mid: string; box: string; keys: Record<string, string> }
-  // Plaintext and server-minted, and it reaches its sender too, since nothing echoes it locally. Stamped like chat.
-  | { type: 'roll'; from: PeerId; userId: string; mid: string; roll: DiceRoll; scope?: 'space'; room?: string; to?: string[]; replyTo?: string }
+  // The sealed roll plus the server's `nonce`, which every receiver rolls the dice from; it reaches its sender too, since
+  // nothing echoes it locally. Stamped like chat; `keys` as on a whisper (the sender's own copy holds none).
+  | { type: 'roll'; from: PeerId; userId: string; mid: string; box: string; nonce: string; scope?: 'space'; room?: string; to?: string[]; keys?: Record<string, string> }
   | { type: 'pong' };
 
 /**
@@ -465,10 +466,8 @@ export interface LineReplay extends ReplayHead {
   box: string;
 }
 
-export interface RollReplay extends ReplayHead {
-  roll: DiceRoll;
-  replyTo?: string;
-}
+/** A sealed roll: told from a line by its `nonce`. */
+export type RollReplay = ReplayHead & { box: string; nonce: string };
 
 export type ChatReplay = LineReplay | RollReplay;
 

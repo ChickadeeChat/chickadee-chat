@@ -290,5 +290,5 @@ amounts to end-to-end authentication. Treat a server you've shared widely accord
 
 What the server can and can't see: chat messages and whispers are end-to-end encrypted with a key
 carried in the invite code, so whoever runs the server can't read them. Display names, who is
-online and in which room, room names, reactions and dice rolls do pass through it in the clear.
+online and in which room, room names and reactions do pass through it in the clear.
 Voice, video, screen share, soundboard clips and the contents of files you send never touch it.

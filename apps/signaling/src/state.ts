@@ -172,7 +172,7 @@ export function rememberSpaceChat(spaceId: string, entry: ChatEntry): void {
 export function reviseRecent<K>(map: Map<K, ChatEntry[]>, key: K, edit: Pick<LineReplay, 'userId' | 'mid' | 'box'>): 'replaced' | 'absent' | 'final' {
   const line = map.get(key)?.find((l) => l.mid === edit.mid && l.userId === edit.userId);
   if (!line) return 'absent';
-  if (!('box' in line)) return 'final';
+  if ('nonce' in line) return 'final';
   line.box = edit.box;
   return 'replaced';
 }

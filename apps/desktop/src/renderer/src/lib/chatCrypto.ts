@@ -1,4 +1,4 @@
-import { sanitizeChatBody, sanitizeFileOffer, type ChatBody, type FileOffer } from '@chickadee/shared';
+import { sanitizeChatBody, sanitizeFileOffer, sanitizeRollBody, type ChatBody, type FileOffer, type RollBody } from '@chickadee/shared';
 
 /**
  * End-to-end sealing of chat lines, reactions, members' fields and push offers. A Space key rides the invite code and never
@@ -41,9 +41,9 @@ export function spaceLineKey(spaceKey: string, spaceId: string): Promise<CryptoK
   return key;
 }
 
-/** What the box is bound to, so the server can neither move a line to another channel nor give it another sender. `channel` is SPACE_CHAT_KEY or the room slug. */
-export function lineAad(spaceId: string, channel: string, mid: string, userId: string): string {
-  return JSON.stringify(['line', spaceId, channel, mid, userId]);
+/** What the box is bound to, so the server can neither move a line to another channel nor give it another sender. `channel` is SPACE_CHAT_KEY or the room slug; `kind` keeps a roll's box from passing as a line. */
+export function lineAad(spaceId: string, channel: string, mid: string, userId: string, kind: 'line' | 'roll' = 'line'): string {
+  return JSON.stringify([kind, spaceId, channel, mid, userId]);
 }
 
 /** Its own tag, so the server cannot relay a reaction's box as a line of the same `mid`. */
@@ -69,7 +69,7 @@ async function decryptBytes(key: CryptoKey, aad: string, box: string): Promise<U
   return new Uint8Array(plain);
 }
 
-export const sealLine = (key: CryptoKey, aad: string, body: ChatBody): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(body)));
+export const sealLine = (key: CryptoKey, aad: string, body: ChatBody | RollBody): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(body)));
 
 /** What a box holds is still peer input, so it passes the line rules again. */
 const bodyOf = (plain: Uint8Array): ChatBody | null => sanitizeChatBody(JSON.parse(decoder.decode(plain)));
@@ -78,6 +78,15 @@ const bodyOf = (plain: Uint8Array): ChatBody | null => sanitizeChatBody(JSON.par
 export async function openLine(key: CryptoKey, aad: string, box: string): Promise<ChatBody | null> {
   try {
     return bodyOf(await decryptBytes(key, aad, box));
+  } catch {
+    return null;
+  }
+}
+
+/** Null for anything that is not a roll box this key sealed for this AAD; what opens passes the roll rules. */
+export async function openRollBox(key: CryptoKey, aad: string, box: string): Promise<RollBody | null> {
+  try {
+    return sanitizeRollBody(JSON.parse(decoder.decode(await decryptBytes(key, aad, box))));
   } catch {
     return null;
   }
@@ -214,8 +223,8 @@ function pairKey(spaceId: string, theirPublic: CryptoKey, theirPublished: string
 }
 
 /** What the box is bound to: the sorted `to` means the server cannot fork a thread by changing who a whisper names. */
-export function whisperAad(spaceId: string, mid: string, senderUserId: string, to: readonly string[]): string {
-  return JSON.stringify(['whisper', spaceId, mid, senderUserId, [...to].sort()]);
+export function whisperAad(spaceId: string, mid: string, senderUserId: string, to: readonly string[], kind: 'whisper' | 'whisper-roll' = 'whisper'): string {
+  return JSON.stringify([kind, spaceId, mid, senderUserId, [...to].sort()]);
 }
 
 /** A Space move is bound to the Space it leaves and the owner who sealed it. */

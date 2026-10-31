@@ -1855,40 +1855,48 @@ check('switching whispers off reaches the Space as a delta',
 for (const cl of [wSender, wTarget, wLobby, wBystander]) cl.ws.close();
 await wait(100);
 
-// Rolls: the server rolls and mints the mid, the sender gets its own roll back,
-// a late joiner is replayed it, a whisper roll reaches its thread alone, a roll
-// cannot be edited, and a burst past three is dropped.
+// Rolls: the client seals the seed and dice under its own mid, the server only adds a
+// nonce, the sender gets its own roll back, a late joiner is replayed it, a whisper roll
+// reaches its recipients with their own key alone, a roll cannot be edited, and a burst
+// past three is dropped.
 const ROLL_SPACE = 'roll-space';
 const SPEC = { count: 2, sides: 6, modifier: 3 };
+const ROLL_WRAP = Buffer.alloc(60, 7).toString('base64');
+const NONCE_RE = /^[A-Za-z0-9+/]{22}==$/;
 const rAda = client('RAda', { room: 'r-a', spaceId: ROLL_SPACE, userId: 'uid-r-ada' });
 const wRAda = await rAda.ready;
 const rBob = client('RBob', { room: 'r-a', spaceId: ROLL_SPACE, userId: 'uid-r-bob' });
 await rBob.ready;
 const rCy = client('RCy', { room: null, spaceId: ROLL_SPACE, userId: 'uid-r-cy' });
-await rCy.ready;
-check('a fresh-join welcome says the server rolls', wRAda.serverRolls === true);
+const wRCy = await rCy.ready;
+check('a fresh-join welcome says rolls are sealed', wRAda.sealedRolls === true);
 const rolls = (cl) => cl.events.filter((ev) => ev.type === 'roll');
-rAda.ws.send(JSON.stringify({ type: 'roll', spec: SPEC, mid: 'chosen', values: [6, 6], replyTo: 'x:1' }));
+rAda.ws.send(JSON.stringify({ type: 'roll', mid: 'roll:1', box: BOX, spec: SPEC, values: [6, 6], replyTo: 'x:1' }));
 await wait(200);
 const [adaRoll] = rolls(rAda);
-check('the room and the sender get the same server roll under a minted mid',
-  adaRoll?.mid !== 'chosen' && /^[0-9a-f-]{36}$/.test(adaRoll?.mid ?? '') && adaRoll.room === 'r-a' && adaRoll.replyTo === 'x:1' &&
-  adaRoll.roll.values.length === 2 && adaRoll.roll.values.every((v) => v >= 1 && v <= 6) &&
+check('the room and the sender get the same sealed roll, with a server nonce and no dice',
+  adaRoll?.mid === 'roll:1' && adaRoll.box === BOX && NONCE_RE.test(adaRoll.nonce ?? '') && adaRoll.room === 'r-a' &&
+  adaRoll.roll === undefined && adaRoll.values === undefined && adaRoll.spec === undefined && adaRoll.replyTo === undefined &&
   JSON.stringify(rolls(rBob)) === JSON.stringify([adaRoll]) && rolls(rCy).length === 0);
 const rLate = client('RLate', { room: 'r-a', spaceId: ROLL_SPACE, userId: 'uid-r-late' });
 const wRLate = await rLate.ready;
-check('a late joiner is replayed the roll with its values',
-  wRLate.recentRoomChat?.length === 1 && wRLate.recentRoomChat[0].mid === adaRoll?.mid &&
-  JSON.stringify(wRLate.recentRoomChat[0].roll) === JSON.stringify(adaRoll?.roll) && wRLate.recentRoomChat[0].box === undefined);
-rAda.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: adaRoll?.mid, edit: true }));
-rBob.ws.send(JSON.stringify({ type: 'roll', spec: SPEC, to: ['uid-r-cy'] }));
+check('a late joiner is replayed the roll as a box and a nonce',
+  wRLate.recentRoomChat?.length === 1 && wRLate.recentRoomChat[0].mid === 'roll:1' &&
+  wRLate.recentRoomChat[0].box === BOX && wRLate.recentRoomChat[0].nonce === adaRoll?.nonce && wRLate.recentRoomChat[0].roll === undefined);
+rAda.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'roll:1', edit: true }));
+rBob.ws.send(JSON.stringify({ type: 'roll', spec: SPEC }));
+rBob.ws.send(JSON.stringify({ type: 'roll', mid: 'roll:2', box: BOX, to: ['uid-r-cy'], keys: { [wRCy.selfId]: ROLL_WRAP, [wRLate.selfId]: ROLL_WRAP } }));
 await wait(200);
 check('an edit naming a roll is not relayed', !rBob.events.some((ev) => ev.type === 'chat' && ev.edit === true));
+check('the old plaintext roll shape is dropped', rolls(rBob).every((ev) => ev.mid === 'roll:1' || ev.mid === 'roll:2'));
 const [bobWhisper] = rolls(rCy);
-check('a whisper roll reaches the named member and the sender alone',
-  bobWhisper?.to?.join() === 'uid-r-cy' && rolls(rBob).some((ev) => ev.mid === bobWhisper.mid) &&
-  !rolls(rAda).some((ev) => ev.mid === bobWhisper.mid) && !rolls(rLate).some((ev) => ev.mid === bobWhisper.mid));
-for (let i = 0; i < 3; i++) rAda.ws.send(JSON.stringify({ type: 'roll', spec: SPEC, scope: 'space' }));
+const bobEcho = rolls(rBob).find((ev) => ev.mid === 'roll:2');
+check('a whisper roll reaches the named member with its own key and the sender with none, and nobody else',
+  bobWhisper?.to?.join() === 'uid-r-cy' && bobWhisper.box === BOX && NONCE_RE.test(bobWhisper.nonce ?? '') &&
+  JSON.stringify(bobWhisper.keys) === JSON.stringify({ [wRCy.selfId]: ROLL_WRAP }) &&
+  JSON.stringify(bobEcho?.keys) === '{}' && bobEcho.nonce === bobWhisper.nonce &&
+  !rolls(rAda).some((ev) => ev.mid === 'roll:2') && !rolls(rLate).some((ev) => ev.mid === 'roll:2'));
+for (let i = 0; i < 3; i++) rAda.ws.send(JSON.stringify({ type: 'roll', mid: `roll:s${i}`, box: BOX, scope: 'space' }));
 await wait(200);
 check('a roll past the burst is dropped', rolls(rCy).filter((ev) => ev.scope === 'space').length === 2);
 

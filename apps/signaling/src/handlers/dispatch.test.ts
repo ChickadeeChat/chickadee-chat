@@ -300,51 +300,62 @@ describe('whisper', () => {
 });
 
 describe('roll', () => {
-  const SPEC = { count: 2, sides: 6, modifier: 3 };
-  const MINTED = /^[0-9a-f-]{36}$/;
+  const NONCE = /^[A-Za-z0-9+/]{22}==$/;
+  const WRAP = 'C'.repeat(80);
+  const roll = { type: 'roll', mid: 'r1', box: BOX };
 
   afterEach(() => vi.useRealTimers());
 
-  it('rolls on the server under a minted mid, to the whole room sender included, and buffers it', () => {
+  it('adds a nonce to the sealed roll, relays it to the whole room sender included, and buffers it unread', () => {
     const ada = member('ada');
     const bob = member('bob');
     const cy = member('cy', 'lounge');
-    deliver(ada, { type: 'roll', spec: SPEC, mid: 'mine', values: [6, 6], replyTo: 'ub:1' });
+    deliver(ada, { ...roll, spec: { count: 2, sides: 6, modifier: 0 }, values: [6, 6], replyTo: 'ub:1' });
     const [rolled] = ada.fake.of('roll');
-    expect(rolled).toEqual({ type: 'roll', from: ada.peer.id, userId: 'user-ada', mid: expect.stringMatching(MINTED), roll: { spec: SPEC, values: [expect.any(Number), expect.any(Number)] }, room: 'general', replyTo: 'ub:1' });
-    expect(rolled!.roll.values.every((v) => v >= 1 && v <= 6)).toBe(true);
+    expect(rolled).toEqual({ type: 'roll', from: ada.peer.id, userId: 'user-ada', mid: 'r1', box: BOX, nonce: expect.stringMatching(NONCE), room: 'general' });
     expect(bob.fake.of('roll')).toEqual([rolled]);
     expect(cy.fake.of('roll')).toEqual([]);
-    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: rolled!.mid, nameBox: nameBoxOf('ada'), roll: rolled!.roll, replyTo: 'ub:1', room: 'general', at: expect.any(Number) }]);
+    expect(roomChat.get(`${SPACE}:general`)).toEqual([{ userId: 'user-ada', mid: 'r1', nameBox: nameBoxOf('ada'), box: BOX, nonce: rolled!.nonce, room: 'general', at: expect.any(Number) }]);
+  });
+
+  it('mints a fresh nonce for every roll, even of the same box', () => {
+    const ada = member('ada');
+    deliver(ada, roll);
+    deliver(ada, roll);
+    const [a, b] = ada.fake.of('roll');
+    expect(a!.nonce).not.toBe(b!.nonce);
   });
 
   it('fans a Space roll to every room and the lobby, sender included, into the Space buffer', () => {
     const ada = member('ada');
     const bob = member('bob', 'lounge');
     const cy = member('cy', null);
-    deliver(cy, { type: 'roll', spec: SPEC, scope: 'space' });
+    deliver(cy, { ...roll, scope: 'space' });
     const [rolled] = cy.fake.of('roll');
     expect(rolled).toMatchObject({ userId: 'user-cy', scope: 'space' });
     expect(rolled).not.toHaveProperty('room');
     expect(ada.fake.of('roll')).toEqual([rolled]);
     expect(bob.fake.of('roll')).toEqual([rolled]);
-    expect(spaceChat.get(SPACE)?.map((l) => l.mid)).toEqual([rolled!.mid]);
+    expect(spaceChat.get(SPACE)?.map((l) => l.mid)).toEqual(['r1']);
   });
 
-  it('delivers a whisper roll to the named members and the asking connection alone, and buffers it nowhere', () => {
+  it('delivers a whisper roll to the named sessions with their own key alone, the asking connection none, and buffers it nowhere', () => {
     const ada = member('ada');
     const bob = member('bob', 'lounge');
     const cy = member('cy', null);
     const dee = member('dee');
-    deliver(ada, { type: 'roll', spec: SPEC, to: ['user-bob', 'user-cy', 'user-ada'], scope: 'space' });
+    const keys = { [bob.peer.id]: WRAP, [cy.peer.id]: 'D'.repeat(80), [dee.peer.id]: WRAP };
+    deliver(ada, { ...roll, to: ['user-bob', 'user-cy', 'user-ada'], keys, scope: 'space' });
     const [rolled] = ada.fake.of('roll');
-    expect(rolled).toMatchObject({ userId: 'user-ada', to: ['user-bob', 'user-cy'] });
+    expect(rolled).toMatchObject({ userId: 'user-ada', to: ['user-bob', 'user-cy'], keys: {} });
     expect(rolled).not.toHaveProperty('scope');
-    expect(bob.fake.of('roll')).toEqual([rolled]);
-    expect(cy.fake.of('roll')).toEqual([rolled]);
+    expect(bob.fake.of('roll')).toEqual([{ ...rolled, keys: { [bob.peer.id]: WRAP } }]);
+    expect(cy.fake.of('roll')).toEqual([{ ...rolled, keys: { [cy.peer.id]: 'D'.repeat(80) } }]);
     expect(dee.fake.of('roll')).toEqual([]);
-    deliver(ada, { type: 'roll', spec: SPEC, to: ['user-ada'] });
-    expect(ada.fake.of('roll')).toHaveLength(1);
+    deliver(ada, { ...roll, to: ['user-bob'], keys: { [cy.peer.id]: WRAP } });
+    expect(bob.fake.of('roll')).toHaveLength(1);
+    deliver(ada, { ...roll, to: ['user-ada'], keys });
+    expect(ada.fake.of('roll')).toHaveLength(2);
     expect(roomChat.size + spaceChat.size).toBe(0);
   });
 
@@ -353,41 +364,46 @@ describe('roll', () => {
     const bob = member('bob');
     const lobby = member('cy', null);
     spaces.set(SPACE, [{ id: 'general', box: BOX, featuresOff: ['chat'] }]);
-    deliver(bob, { type: 'roll', spec: SPEC });
+    deliver(bob, roll);
     deliver(ada, { type: 'set-space-switch', name: 'spaceChatOff', on: true });
-    deliver(bob, { type: 'roll', spec: SPEC, scope: 'space' });
-    deliver(lobby, { type: 'roll', spec: SPEC });
+    deliver(bob, { ...roll, scope: 'space' });
+    deliver(lobby, roll);
     expect([ada, bob, lobby].flatMap((m) => m.fake.of('roll'))).toEqual([]);
-    deliver(bob, { type: 'roll', spec: SPEC, to: ['user-ada'] });
+    deliver(bob, { ...roll, to: ['user-ada'], keys: { [ada.peer.id]: WRAP } });
     expect(ada.fake.of('roll')).toHaveLength(1);
+  });
+
+  it('drops the old plaintext spec shape', () => {
+    const ada = member('ada');
+    deliver(ada, { type: 'roll', spec: { count: 1, sides: 20, modifier: 0 } });
+    expect(ada.fake.of('roll')).toEqual([]);
+    expect(roomChat.size).toBe(0);
   });
 
   it('drops a roll past the burst until a token refills, keyed on the user so a reconnect refills nothing', () => {
     vi.useFakeTimers({ now: 1_000_000 });
     const ada = member('ada');
     const bob = member('bob');
-    for (let i = 0; i < 4; i++) deliver(ada, { type: 'roll', spec: SPEC });
+    for (let i = 0; i < 4; i++) deliver(ada, roll);
     expect(bob.fake.of('roll')).toHaveLength(3);
     // member() clears every socket's log once it has joined.
     const again = member('ada');
-    deliver(again, { type: 'roll', spec: SPEC });
+    deliver(again, roll);
     expect(bob.fake.of('roll')).toEqual([]);
-    deliver(bob, { type: 'roll', spec: SPEC });
+    deliver(bob, roll);
     expect(bob.fake.of('roll').map((m) => m.userId)).toEqual(['user-bob']);
     vi.advanceTimersByTime(2_000);
-    deliver(again, { type: 'roll', spec: SPEC });
+    deliver(again, roll);
     expect(bob.fake.of('roll').map((m) => m.userId)).toEqual(['user-bob', 'user-ada']);
   });
 
   it('refuses an edit naming a roll, which is final', () => {
     const ada = member('ada');
     const bob = member('bob');
-    deliver(ada, { type: 'roll', spec: SPEC });
-    const [rolled] = ada.fake.of('roll');
-    deliver(ada, { type: 'chat', mid: rolled!.mid, box: BOX, edit: true });
+    deliver(ada, roll);
+    deliver(ada, { type: 'chat', mid: 'r1', box: 'Z'.repeat(40), edit: true });
     expect(bob.fake.of('chat')).toEqual([]);
-    expect(roomChat.get(`${SPACE}:general`)?.[0]).toMatchObject({ roll: rolled!.roll });
-    expect(roomChat.get(`${SPACE}:general`)?.[0]).not.toHaveProperty('box');
+    expect(roomChat.get(`${SPACE}:general`)?.[0]).toMatchObject({ box: BOX, nonce: expect.any(String) });
   });
 });
 

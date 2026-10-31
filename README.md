@@ -42,7 +42,7 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 - **Space chat and room chat** side by side. New joiners get a short catch-up of recent messages.
 - **End-to-end encrypted**: chat and whispers are sealed with a key carried in the invite code, so the signaling server relays only ciphertext.
 - **Whispers**: private messages to one or a few people anywhere in the Space.
-- **Edit and delete** your own messages for everyone, slash commands (`/me`, `/status`, `/away`, `/sb`, `/react` and more) and `/roll` dice rolled by the server.
+- **Edit and delete** your own messages for everyone, slash commands (`/me`, `/status`, `/away`, `/sb`, `/react` and more) and `/roll` dice that neither the roller nor the server can rig, sealed like chat.
 - **Images** sent P2P (paste, drop or attach; only metadata goes through the server), **replies**, **@-mentions** with autocomplete and an OS notification, **Ctrl+F search**, linkified URLs, and history that survives room switches and restarts.
 - **Text-to-speech read-aloud** with synced per-user voice preferences.
 - **Reactions**: floating emoji sent from the control bar, drawn over the sender's tile.
@@ -166,7 +166,7 @@ The signaling server only brokers the WebRTC handshake and presence; it never se
 - `CHICKADEE_ALLOWED_ORIGINS`: a comma-separated `Origin` allowlist (the desktop client sends none, so an empty value allows all).
 - `PORT`: the listen port (default 8080).
 
-The server also caps inbound frame size, total connections, connections per IP and members per Space. It rate-limits each connection and validates and clamps every client-supplied field (names, avatars, room lists, file-offer metadata and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** authentication. Chat lines, reactions, whispers and each member's name, avatar, accent, voice, status and soundboard clips are end-to-end encrypted under the Space key in the invite code, so the server never reads them; so are the names and sizes in a file offer, and the Space's name, banner, accent and room names; everything else it relays (dice rolls, who whispers whom) it can read, so treat a public signaling deployment accordingly.
+The server also caps inbound frame size, total connections, connections per IP and members per Space. It rate-limits each connection and validates and clamps every client-supplied field (names, avatars, room lists, file-offer metadata and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** authentication. Chat lines, reactions, whispers and each member's name, avatar, accent, voice, status and soundboard clips are end-to-end encrypted under the Space key in the invite code, so the server never reads them; so are the names and sizes in a file offer, and the Space's name, banner, accent and room names; everything else it relays (who whispers whom) it can read, so treat a public signaling deployment accordingly.
 
 ### Play over the internet
 

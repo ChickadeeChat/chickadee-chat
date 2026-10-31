@@ -1,20 +1,30 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  ROLL_SEED_BYTES,
   normalizeEndpoint,
+  rollFromSeed,
+  sanitizeChatBody,
+  sanitizeRollBody,
   type ChatBody,
   type ChatReplay,
+  type ClientMessage,
+  type DiceRoll,
+  type DiceSpec,
   type FileOffer,
   type Peer,
   type PeerId,
+  type RollBody,
+  type RollReplay,
   type ServerMessage,
   type SpaceInfo,
   type SpaceOwnerField,
 } from '@chickadee/shared';
-import { isBuiltInEndpoint, rollBody } from './chatArrival';
+import { isBuiltInEndpoint, rollBody, type OpenedRoll } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
+  fromBase64,
   lineAad,
   moveAad,
   offerAad,
@@ -22,7 +32,7 @@ import {
   openLine,
   openBytes,
   openOfferBox,
-  openWhisper,
+  openRollBox,
   openWrapped,
   peerAad,
   publishedWhisperKey,
@@ -33,6 +43,7 @@ import {
   sealWhisper,
   spaceAad,
   spaceLineKey,
+  toBase64,
   verifiedWhisperKey,
   whisperAad,
   type WhisperPeer,
@@ -129,18 +140,42 @@ function onBuiltInServer(): boolean {
   return isBuiltInEndpoint(readPresence().endpoint, builtIn);
 }
 
-/**
- * A server roll needs no opening, only a line's admission (failing silently: a keyless Space shows no chat)
- * and its ordering and moved-on checks. A whisper roll checks only the Space.
- */
-export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (verified: boolean) => void): void {
+/** Our own whisper rolls' bodies by mid: we cannot unwrap our own whisper, so the echo is read from here. */
+const pendingRolls = new Map<string, RollBody>();
+
+/** The dice a sealed roll landed on: its seed from the box, its nonce from the server. */
+async function openRoll(at: Arrival, scope: Scope | 'whisper', r: Roll | RollReplay): Promise<OpenedRoll | Failure> {
+  const body = await openRollBody(at, scope, r);
+  if (typeof body === 'string') return body;
+  const values = await rollFromSeed(body.spec, fromBase64(body.seed), fromBase64(r.nonce));
+  return { roll: { spec: body.spec, values }, ...(body.replyTo ? { replyTo: body.replyTo } : {}) };
+}
+
+async function openRollBody(at: Arrival, scope: Scope | 'whisper', r: Roll | RollReplay): Promise<RollBody | Failure> {
+  if (scope === 'whisper') {
+    const msg = r as Roll;
+    if (msg.userId !== store.getUserId()) return openIncoming(msg, at.spaceId, 'whisper-roll', sanitizeRollBody);
+    const own = pendingRolls.get(msg.mid);
+    pendingRolls.delete(msg.mid);
+    return own ?? 'race';
+  }
+  const admitted = admit(at, scope, r.room);
+  if (typeof admitted === 'string') return admitted;
+  const { spaceId, spaceKey } = admitted;
+  const channel = scope === 'space' ? SPACE_CHAT_KEY : r.room!;
+  return (await openRollBox(await spaceLineKey(spaceKey, spaceId), lineAad(spaceId, channel, r.mid, r.userId, 'roll'), r.box)) ?? 'wrong-key';
+}
+
+/** A roll that fails to open, or whose Space or room moved on meanwhile, is dropped; only a real failure toasts. */
+export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (opened: OpenedRoll, verified: boolean) => void): void {
   const checked = scope === 'whisper' ? 'space' : scope;
   const at = arrival(checked);
-  if (typeof admit(at, checked, msg.room) === 'string') return;
-  openInOrder(Promise.resolve(onBuiltInServer()), (verified) => {
+  const verified = onBuiltInServer();
+  openInOrder(openRoll(at, scope, msg), (result) => {
     if (movedOn(at, checked)) return;
+    if (typeof result === 'string') return report(at.spaceId, result);
     if (scope === 'whisper' && msg.userId !== store.getUserId()) reveal(msg.userId, msg.to!, msg.from);
-    deliver(verified);
+    deliver(result, verified);
   });
 }
 
@@ -155,11 +190,11 @@ async function openName(spaceKey: string | undefined, spaceId: string | null, us
   }
 }
 
-/** `deliver` gets a null for each entry that failed, and the whole batch is one failure report; a roll entry fails silently. Each sender's name opens once per batch. */
+/** `deliver` gets a null for each entry that failed, and the whole batch is one failure report. A roll entry's body carries its dice. Each sender's name opens once per batch. */
 export function receiveReplay(
   entries: readonly ChatReplay[],
   scope: Scope,
-  deliver: (bodies: (ChatBody | null)[], names: string[], verified: boolean) => void,
+  deliver: (bodies: ((ChatBody & { roll?: DiceRoll }) | null)[], names: string[], verified: boolean) => void,
 ): void {
   const at = arrival(scope);
   const verified = onBuiltInServer();
@@ -171,9 +206,11 @@ export function receiveReplay(
     if (!name) names.set(id, (name = openName(spaceKey, at.spaceId, entry.userId, entry.nameBox)));
     return name;
   };
-  const opened = entries.map((entry) =>
-    'box' in entry ? open(at, scope, entry) : Promise.resolve(typeof admit(at, scope, entry.room) === 'string' ? null : rollBody(entry)),
-  );
+  const opened = entries.map(async (entry) => {
+    if (!('nonce' in entry)) return open(at, scope, entry);
+    const rolled = await openRoll(at, scope, entry);
+    return typeof rolled === 'string' ? rolled : { ...rollBody(rolled), roll: rolled.roll };
+  });
   openInOrder(Promise.all([Promise.all(opened), Promise.all(entries.map(nameOf))]), ([results, senders]) => {
     if (movedOn(at, scope)) return;
     const failure = results.find((r) => typeof r === 'string');
@@ -219,14 +256,14 @@ export function useOpenedNames(spaceId: string, people: readonly { userId: strin
 }
 
 /** False, with nothing queued, when there is no Space, channel or key: there is no plaintext fallback. */
-export function sendLine(scope: Scope, mid: string, body: ChatBody, send: (box: string) => void): boolean {
+export function sendLine(scope: Scope, mid: string, body: ChatBody | RollBody, send: (box: string) => void, kind: 'line' | 'roll' = 'line'): boolean {
   const spaceId = readSetting('activeSpaceId');
   const channel = scope === 'space' ? SPACE_CHAT_KEY : readCurrentRoom();
   const spaceKey = readSpace(spaceId)?.spaceKey;
   if (!spaceId || !channel || !spaceKey) return false;
   const userId = store.getUserId();
   // Through the inbound chain, so two quick lines leave in the order they were typed.
-  openInOrder(spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, lineAad(spaceId, channel, mid, userId), body)), send);
+  openInOrder(spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, lineAad(spaceId, channel, mid, userId, kind), body)), send);
   return true;
 }
 
@@ -540,7 +577,12 @@ sealRecords();
 
 type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
 
-async function openIncoming(msg: Whisper, spaceId: string | null): Promise<ChatBody | Failure> {
+async function openIncoming<T>(
+  msg: Whisper | Roll,
+  spaceId: string | null,
+  kind: 'whisper' | 'whisper-roll',
+  sanitize: (opened: unknown) => T | null,
+): Promise<T | Failure> {
   if (!spaceId) return 'race';
   const spaceKey = readSpace(spaceId)?.spaceKey;
   if (!spaceKey) return 'no-key';
@@ -550,14 +592,16 @@ async function openIncoming(msg: Whisper, spaceId: string | null): Promise<ChatB
   const published = sender.whisperKey;
   const key = await verifiedWhisperKey(spaceKey, spaceId, msg.userId, published);
   if (!key) return 'wrong-key';
-  if (!Object.hasOwn(msg.keys, selfId)) return 'race';
-  return (await openWhisper(spaceId, msg.mid, whisperAad(spaceId, msg.mid, msg.userId, msg.to), msg.box, msg.keys, selfId, { key, published })) ?? 'wrong-key';
+  const keys = msg.keys ?? {};
+  if (!Object.hasOwn(keys, selfId)) return 'race';
+  const opened = await openWrapped(spaceId, msg.mid, whisperAad(spaceId, msg.mid, msg.userId, msg.to ?? [], kind), msg.box, keys, selfId, { key, published });
+  return (opened === null ? null : sanitize(opened)) ?? 'wrong-key';
 }
 
 /** A whisper not wrapped for this session, or whose Space moved on while it opened, drops without a toast. */
 export function receiveWhisper(msg: Whisper, deliver: (body: ChatBody) => void): void {
   const spaceId = readSetting('activeSpaceId');
-  openInOrder(openIncoming(msg, spaceId), (result) => {
+  openInOrder(openIncoming(msg, spaceId, 'whisper', sanitizeChatBody), (result) => {
     if (readSetting('activeSpaceId') !== spaceId) return;
     if (typeof result === 'string') return report(spaceId, result);
     reveal(msg.userId, msg.to, msg.from);
@@ -710,8 +754,9 @@ function reachAmong(userId: string, live: (p: SeenSpacePresence) => boolean): { 
 export function sendWhisper(
   to: readonly string[],
   mid: string,
-  body: ChatBody,
+  body: ChatBody | RollBody,
   send: (sealed: { box: string; keys: Record<string, string> }) => void,
+  kind: 'whisper' | 'whisper-roll' = 'whisper',
 ): string[] | null {
   const spaceId = readSetting('activeSpaceId');
   const spaceKey = readSpace(spaceId)?.spaceKey;
@@ -723,13 +768,37 @@ export function sendWhisper(
   openInOrder(
     (async () => {
       const recipients = await wrapTargets(spaceKey, spaceId, sessions);
-      return recipients.length ? sealWhisper(spaceId, mid, whisperAad(spaceId, mid, userId, to), body, recipients) : null;
+      return recipients.length ? sealWhisper(spaceId, mid, whisperAad(spaceId, mid, userId, to, kind), body, recipients) : null;
     })(),
     (sealed) => {
       if (sealed) send(sealed);
     },
   );
   return undelivered(to);
+}
+
+/**
+ * Seals a roll's seed and dice for the server to add its nonce to; false, sending nothing, when `sendLine` or `sendWhisper` refuses.
+ * A whisper roll's body waits in `pendingRolls`, since its echo is the only copy we ever see.
+ */
+export function sendRoll(
+  spec: DiceSpec,
+  where: { channel: 'space' | 'room' } | { to: string[] },
+  replyTo: string | undefined,
+  send: (msg: Extract<ClientMessage, { type: 'roll' }>) => void,
+): boolean {
+  const mid = crypto.randomUUID();
+  const body: RollBody = { seed: toBase64(crypto.getRandomValues(new Uint8Array(ROLL_SEED_BYTES))), spec, ...(replyTo ? { replyTo } : {}) };
+  if ('to' in where) {
+    const { to } = where;
+    const sealed = ({ box, keys }: { box: string; keys: Record<string, string> }): void => {
+      pendingRolls.set(mid, body);
+      send({ type: 'roll', mid, to, box, keys });
+    };
+    return sendWhisper(to, mid, body, sealed, 'whisper-roll') !== null;
+  }
+  const space = where.channel === 'space';
+  return sendLine(where.channel, mid, body, (box) => send({ type: 'roll', mid, box, ...(space ? { scope: 'space' as const } : {}) }), 'roll');
 }
 
 /** The sessions whose published whisper key verifies under the Space key, each ready to have a message key wrapped for it. */

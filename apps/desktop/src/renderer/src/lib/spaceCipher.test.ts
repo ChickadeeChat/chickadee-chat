@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatRoll, type Peer, type RollReplay, type ServerMessage, type SpaceInfo, type SpaceOwnerField, type StatusBody } from '@chickadee/shared';
+import { formatRoll, rollFromSeed, type Peer, type ServerMessage, type SpaceInfo, type SpaceOwnerField, type StatusBody } from '@chickadee/shared';
 import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, see, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer } from './peerBoxes';
-import { lineAad, moveAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, publishedWhisperKey, sealLine, sealOfferBox, spaceLineKey, whisperAad } from './chatCrypto';
+import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, openRollBox, publishedWhisperKey, sealLine, sealOfferBox, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import { threadKey } from './whisper';
@@ -13,7 +13,11 @@ const ROOMS = ['room-1', 'room-2'].map((id) => ({ id, label: id, icon: 'i' }));
 const KEY = newSpaceKey();
 const NO_KEY = "This Space's chat is encrypted. Ask the Space owner for a new invite code.";
 const WRONG_KEY = "Some messages couldn't be decrypted: they were sent with a different invite code.";
-const DICE = { spec: { count: 1, sides: 20, modifier: 0 }, values: [7] };
+const SPEC = { count: 1, sides: 20, modifier: 0 };
+const SEED = toBase64(new Uint8Array(32).fill(3));
+const NONCE = toBase64(new Uint8Array(16).fill(9));
+/** The roller's box body, which every receiver rolls with the server's nonce. */
+const ROLL_BODY = { seed: SEED, spec: SPEC };
 
 let cipher: typeof import('./spaceCipher');
 let settings: typeof import('./settings');
@@ -42,6 +46,14 @@ const seal = async (mid: string, channel: string, over: { key?: string; userId?:
   const box = await sealLine(await spaceLineKey(over.key ?? KEY, SPACE), lineAad(SPACE, channel, mid, userId), { text: mid });
   return { mid, userId, box, nameBox: '', ago: 0, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }) };
 };
+
+/** A roll as the server relays it for `channel`: the roller's box under `key`, plus the nonce. */
+const sealRoll = async (mid: string, channel: string, over: { key?: string; userId?: string } = {}) => {
+  const userId = over.userId ?? 'user-ada';
+  const box = await sealLine(await spaceLineKey(over.key ?? KEY, SPACE), lineAad(SPACE, channel, mid, userId, 'roll'), ROLL_BODY);
+  return { mid, userId, box, nonce: NONCE, nameBox: '', ago: 0, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }) };
+};
+const diceOf = async () => ({ spec: SPEC, values: await rollFromSeed(SPEC, fromBase64(SEED), fromBase64(NONCE)) });
 
 beforeEach(() => {
   settings.writeSettings({ activeSpaceId: SPACE, spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY }] });
@@ -162,36 +174,93 @@ describe('receiveReplay', () => {
 
   it('nulls a replayed roll named for another room, like a line, without a toast', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const roll = (mid: string, room: string): RollReplay => ({ userId: 'user-ada', mid, room, nameBox: '', ago: 0, roll: DICE });
+    const dice = await diceOf();
     const deliver = vi.fn();
-    cipher.receiveReplay([await seal('a', 'room-2'), roll('r9', 'room-2'), roll('r1', 'room-1')], 'room', deliver);
+    cipher.receiveReplay([await seal('a', 'room-2'), await sealRoll('r9', 'room-2'), await sealRoll('r1', 'room-1')], 'room', deliver);
     await flush();
-    expect(deliver).toHaveBeenCalledWith([null, null, { text: formatRoll(DICE.spec, DICE.values) }], ['Someone', 'Someone', 'Someone'], false);
+    expect(deliver).toHaveBeenCalledWith([null, null, { text: formatRoll(dice.spec, dice.values), roll: dice }], ['Someone', 'Someone', 'Someone'], false);
     expect(toasts()).toEqual([]);
+  });
+
+  it('reports a replayed roll sealed under another key like a line', async () => {
+    const deliver = vi.fn();
+    cipher.receiveReplay([await sealRoll('r1', 'room-1', { key: newSpaceKey() })], 'room', deliver);
+    await flush();
+    expect(deliver).toHaveBeenCalledWith([null], ['Someone'], false);
+    expect(toasts()).toEqual([WRONG_KEY]);
   });
 });
 
 describe('receiveRoll', () => {
-  const roll = (over: Record<string, unknown> = {}) =>
-    ({ type: 'roll', from: 'peer-ada', userId: 'user-ada', mid: 'r1', roll: DICE, room: 'room-1', ...over }) as Extract<ServerMessage, { type: 'roll' }>;
+  type Roll = Extract<ServerMessage, { type: 'roll' }>;
+  const roll = async (mid: string, channel: string, over: { key?: string; userId?: string } = {}): Promise<Roll> => {
+    const { box, nonce, userId, room } = await sealRoll(mid, channel, over);
+    return { type: 'roll', from: 'peer-ada', userId, mid, box, nonce, ...(room ? { room } : { scope: 'space' as const }) };
+  };
 
-  it('delivers a room roll in its room and drops one named for another room', async () => {
+  it('opens a room roll to the dice a receiver rolls from its seed and nonce, and drops one named for another room', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     const deliver = vi.fn();
-    cipher.receiveRoll(roll(), 'room', deliver);
-    cipher.receiveRoll(roll({ mid: 'r2', room: 'room-2' }), 'room', deliver);
+    cipher.receiveRoll(await roll('r1', 'room-1'), 'room', deliver);
+    cipher.receiveRoll(await roll('r2', 'room-2'), 'room', deliver);
     await flush();
     expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver).toHaveBeenCalledWith({ roll: await diceOf() }, false);
     expect(toasts()).toEqual([]);
   });
 
-  it('drops a roll in a Space without a key, room or Space, without a toast', async () => {
-    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
+  it('opens a Space roll, and carries the reply from inside the box', async () => {
+    const box = await sealLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, SPACE_CHAT_KEY, 's1', 'user-ada', 'roll'), { ...ROLL_BODY, replyTo: 'm0' });
     const deliver = vi.fn();
-    cipher.receiveRoll(roll(), 'room', deliver);
-    cipher.receiveRoll(roll({ mid: 's1', scope: 'space', room: undefined }), 'space', deliver);
+    cipher.receiveRoll({ ...(await roll('s1', SPACE_CHAT_KEY)), box }, 'space', deliver);
+    await flush();
+    expect(deliver).toHaveBeenCalledWith({ roll: await diceOf(), replyTo: 'm0' }, false);
+  });
+
+  it('reports a roll under another Space key as a different invite code, and a keyless Space as needing one', async () => {
+    const deliver = vi.fn();
+    cipher.receiveRoll(await roll('r1', 'room-1', { key: newSpaceKey() }), 'room', deliver);
+    await flush();
+    expect(toasts()).toEqual([WRONG_KEY]);
+    resetToasts();
+    cipher.resetUndecryptable();
+    const sealedRoll = await roll('r2', 'room-1');
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
+    cipher.receiveRoll(sealedRoll, 'room', deliver);
     await flush();
     expect(deliver).not.toHaveBeenCalled();
-    expect(toasts()).toEqual([]);
+    expect(toasts()).toEqual([NO_KEY]);
+  });
+
+  it('refuses a roll whose mid or sender differs from the one sealed in the box', async () => {
+    const deliver = vi.fn();
+    const sealedRoll = await roll('r1', 'room-1');
+    cipher.receiveRoll({ ...sealedRoll, mid: 'r2' }, 'room', deliver);
+    await flush();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([WRONG_KEY]);
+  });
+});
+
+describe('sendRoll', () => {
+  it('seals a seed, the dice and the reply under the Space key, bound to the mid it sends', async () => {
+    const send = vi.fn();
+    expect(cipher.sendRoll(SPEC, { channel: 'room' }, 'm0', send)).toBe(true);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    const sent = send.mock.calls[0]![0] as { type: string; mid: string; box: string };
+    expect(sent).not.toHaveProperty('scope');
+    const body = await openRollBox(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', sent.mid, ME, 'roll'), sent.box);
+    expect(body).toMatchObject({ spec: SPEC, replyTo: 'm0' });
+    expect(fromBase64(body!.seed)).toHaveLength(32);
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', sent.mid, ME), sent.box)).toBeNull();
+  });
+
+  it('sends a Space roll with its scope, and refuses without a key', async () => {
+    const send = vi.fn();
+    expect(cipher.sendRoll(SPEC, { channel: 'space' }, undefined, send)).toBe(true);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'roll', scope: 'space' })));
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
+    expect(cipher.sendRoll(SPEC, { channel: 'space' }, undefined, send)).toBe(false);
   });
 });
 
@@ -452,6 +521,50 @@ describe('whispers', () => {
       seat([await member('user-ada')]);
       await vi.waitFor(() => expect(result.current).toBeGreaterThan(before));
       unmount();
+    });
+  });
+
+  describe('whisper rolls', () => {
+    it('seals under the whisper-roll tag, and our own echo resolves from the pending body, once', async () => {
+      seat([await member('user-ada')]);
+      await verified('user-ada');
+      const send = vi.fn();
+      expect(cipher.sendRoll(SPEC, { to: ['user-ada'] }, undefined, send)).toBe(true);
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+      const sent = send.mock.calls[0]![0] as { mid: string; box: string; to: string[]; keys: Record<string, string> };
+      expect(sent).toMatchObject({ type: 'roll', to: ['user-ada'] });
+      expect(Object.keys(sent.keys)).toEqual(['peer-user-ada']);
+      const sender = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
+      const open = (kind: 'whisper' | 'whisper-roll') =>
+        others.openWrapped(SPACE, sent.mid, whisperAad(SPACE, sent.mid, ME, ['user-ada'], kind), sent.box, sent.keys, 'peer-user-ada', { key: sender!, published: mine });
+      expect(await open('whisper')).toBeNull();
+      expect(await open('whisper-roll')).toMatchObject({ spec: SPEC });
+
+      const echo = { type: 'roll', from: SELF_SESSION, userId: ME, mid: sent.mid, box: sent.box, nonce: NONCE, to: ['user-ada'], keys: {} } as Extract<ServerMessage, { type: 'roll' }>;
+      const deliver = vi.fn();
+      cipher.receiveRoll(echo, 'whisper', deliver);
+      await flush();
+      expect(deliver).toHaveBeenCalledTimes(1);
+      expect(deliver.mock.calls[0]![0].roll).toMatchObject({ spec: SPEC, values: [expect.any(Number)] });
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      cipher.receiveRoll(echo, 'whisper', deliver);
+      await flush();
+      expect(deliver).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens a whisper roll wrapped for this session to the same dice as rollFromSeed', async () => {
+      seat([await member('user-ada')]);
+      const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
+      const sealed = await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', 'user-ada', [ME], 'whisper-roll'), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }]);
+      const msg = { type: 'roll', from: 'peer-user-ada', userId: 'user-ada', mid: 'wr1', nonce: NONCE, to: [ME], ...sealed } as Extract<ServerMessage, { type: 'roll' }>;
+      const deliver = vi.fn();
+      cipher.receiveRoll(msg, 'whisper', deliver);
+      await flush();
+      expect(deliver).toHaveBeenCalledWith({ roll: await diceOf() }, false);
+      cipher.receiveRoll({ ...msg, box: (await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', 'user-ada', [ME]), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }])).box }, 'whisper', deliver);
+      await flush();
+      expect(deliver).toHaveBeenCalledTimes(1);
+      expect(toasts()).toEqual([WRONG_KEY]);
     });
   });
 

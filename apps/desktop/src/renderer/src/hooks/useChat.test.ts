@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatImageMeta, NonMirrorMessage, ServerMessage } from '@chickadee/shared';
+import { formatRoll, rollFromSeed, type ChatImageMeta, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { PEER_BOXES, type SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
-import { lineAad, newSpaceKey, openInOrder, openLine, peerAad, publishedWhisperKey, reactionAad, sealBytes, sealLine, spaceLineKey, whisperAad } from '../lib/chatCrypto';
+import { fromBase64, lineAad, newSpaceKey, openInOrder, openLine, openRollBox, peerAad, publishedWhisperKey, reactionAad, sealBytes, sealLine, spaceLineKey, toBase64, whisperAad } from '../lib/chatCrypto';
 import { resetToasts, readToasts } from '../lib/toasts';
 import type { ChatImagesArgs } from './useChatImages';
 
@@ -154,6 +154,29 @@ const replay = async (mid: string, fields: Record<string, unknown> = {}) => {
   return { userId, mid, nameBox, box, ago: 10_000, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }), ...rest };
 };
 const roomReplay = (mid: string, fields: Record<string, unknown> = {}) => replay(mid, { channel: 'room-1', ...fields });
+
+const ROLL_SPEC = { count: 2, sides: 6, modifier: 0 };
+const ROLL_BODY = { seed: toBase64(new Uint8Array(32).fill(5)), spec: ROLL_SPEC };
+const ROLL_NONCE = toBase64(new Uint8Array(16).fill(7));
+
+/** The dice a receiver rolls from `ROLL_BODY` and `ROLL_NONCE`. */
+const rolledDice = async () => ({ spec: ROLL_SPEC, values: await rollFromSeed(ROLL_SPEC, fromBase64(ROLL_BODY.seed), fromBase64(ROLL_NONCE)) });
+
+/** A roll as the server relays it: the roller's box sealed under the Space key, plus the server's nonce. */
+async function sealedRoll(fields: Record<string, unknown> = {}): Promise<ServerMessage> {
+  const { mid = 'roll1', userId = ADA.userId, scope, ...rest } = fields as Record<string, string>;
+  const room = 'room' in fields ? (fields.room as string | undefined) : 'room-1';
+  const aad = lineAad(SPACE, scope === 'space' ? SPACE_CHAT_KEY : room!, mid, userId, 'roll');
+  const box = await sealLine(await spaceLineKey(KEY, SPACE), aad, ROLL_BODY);
+  return { type: 'roll', from: ADA.id, userId, mid, box, nonce: ROLL_NONCE, ...(scope ? { scope } : { room }), ...rest } as ServerMessage;
+}
+
+/** A buffered roll as a welcome carries it. */
+async function rollReplay(mid: string, ago = 5_000) {
+  const { nameBox } = await roomReplay(mid);
+  const box = await sealLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', mid, ADA.userId, 'roll'), ROLL_BODY);
+  return { userId: ADA.userId, mid, room: 'room-1', nameBox, box, nonce: ROLL_NONCE, ago };
+}
 
 /** A reaction as the server relays it, sealed for `room` (the current one unless named). */
 async function react(room = 'room-1'): Promise<void> {
@@ -866,17 +889,25 @@ describe('chat: whispers', () => {
 
   it("lands a whisper roll in its thread with a whisper's alerts and as the /r target, and our echo silently, undelivered for an offline member", async () => {
     const { result } = mount();
-    const dice = { spec: { count: 2, sides: 6, modifier: 0 }, values: [3, 4] };
-    await emit({ type: 'roll', from: ADA.id, userId: 'user-ada', mid: 'wr1', roll: dice, to: [ME] });
+    const dice = await rolledDice();
+    const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
+    const wrapped = await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', 'user-ada', [ME], 'whisper-roll'), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }]);
+    await emit({ type: 'roll', from: ADA.id, userId: 'user-ada', mid: 'wr1', nonce: ROLL_NONCE, to: [ME], ...wrapped });
     expect(result.current.whispers.threads[0]).toMatchObject({ key: ADA_KEY, unread: 1 });
     expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ id: 'wr1', thread: ADA_KEY, roll: dice, self: false });
     expect(result.current.whispers.lastReceived).toBe(ADA_KEY);
     expect(playCue.mock.calls).toEqual([['chat-mention']]);
     vi.clearAllMocks();
-    await emit({ type: 'roll', from: SELF_SESSION, userId: ME, mid: 'wr2', roll: dice, to: ['user-ada', 'user-gus'] });
+    act(() => void result.current.roll(ROLL_SPEC, { to: ['user-ada', 'user-gus'] }));
+    await flush();
+    const sent = signaling.send.mock.calls.map(([m]) => m).find((m) => m.type === 'roll')!;
+    expect(sent).toMatchObject({ mid: expect.any(String), to: ['user-ada', 'user-gus'], keys: { 'peer-ada': expect.any(String) } });
+    expect(sent).not.toHaveProperty('spec');
+    await emit({ type: 'roll', from: SELF_SESSION, userId: ME, mid: (sent as { mid: string }).mid, box: (sent as { box: string }).box, nonce: ROLL_NONCE, to: ['user-ada', 'user-gus'], keys: {} });
     const key = JSON.stringify(['user-ada', 'user-gus']);
     const thread = result.current.whispers.threads.find((t) => t.key === key)!;
-    expect(thread.messages[0]).toMatchObject({ id: 'wr2', self: true, roll: dice, undelivered: ['user-gus'] });
+    expect(thread.messages[0]).toMatchObject({ id: (sent as { mid: string }).mid, self: true, roll: { spec: ROLL_SPEC }, undelivered: ['user-gus'] });
+    expect(thread.messages[0]!.roll!.values).toHaveLength(2);
     expect(thread.unread).toBe(0);
     expect(playCue).not.toHaveBeenCalled();
   });
@@ -1113,17 +1144,20 @@ describe('chat: encryption', () => {
 });
 
 describe('chat: dice rolls', () => {
-  const dice = { spec: { count: 2, sides: 6, modifier: 0 }, values: [3, 4] };
-  const ROLL_TEXT = '🎲 rolled 2d6: 3 + 4 = 7';
-  const rollMsg = (fields: Record<string, unknown> = {}): ServerMessage =>
-    ({ type: 'roll', from: ADA.id, userId: ADA.userId, mid: 'roll1', roll: dice, room: 'room-1', ...fields }) as ServerMessage;
+  let dice: Awaited<ReturnType<typeof rolledDice>>;
+  let ROLL_TEXT: string;
+  beforeAll(async () => {
+    dice = await rolledDice();
+    ROLL_TEXT = formatRoll(dice.spec, dice.values);
+  });
 
   it('lands a roll behind a line that is still opening, in its plain-text form', async () => {
     const { result } = mount();
     const line = await sealed({ mid: 'line1' });
+    const roll = await sealedRoll();
     act(() => {
       deliver(line);
-      deliver(rollMsg());
+      deliver(roll);
     });
     await flush();
     expect(result.current.room.messages.map((m) => [m.id, m.text])).toEqual([['line1', 'hi'], ['roll1', ROLL_TEXT]]);
@@ -1133,27 +1167,30 @@ describe('chat: dice rolls', () => {
 
   it('routes a Space roll to the Space log and drops a roll for another room', async () => {
     const { result } = mount();
-    await emit(rollMsg({ mid: 's1', scope: 'space', room: undefined }));
-    await emit(rollMsg({ mid: 'other', room: 'room-9' }));
+    await emit(await sealedRoll({ mid: 's1', scope: 'space', room: undefined }));
+    await emit(await sealedRoll({ mid: 'other', room: 'room-9' }));
     expect(result.current.space.messages.map((m) => m.id)).toEqual(['s1']);
     expect(result.current.room.messages).toEqual([]);
   });
 
-  it('drops a roll silently when the Space has no key, and while chat is off', async () => {
+  it('drops a roll it cannot open with a toast, as a line does, and drops it silently while chat is off', async () => {
+    const roll = await sealedRoll();
     writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS }] });
     const { result } = mount();
-    await emit(rollMsg());
+    await emit(roll as Record<string, unknown>);
     expect(result.current.room.messages).toEqual([]);
-    expect(readToasts()).toEqual([]);
+    expect(readToasts()).toHaveLength(1);
+    resetToasts();
     writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY }] });
     const off = mount({ enabled: false });
-    await emit(rollMsg());
+    await emit(roll as Record<string, unknown>);
     expect(off.result.current.room.messages).toEqual([]);
+    expect(readToasts()).toEqual([]);
   });
 
   it('lands our own roll silent, as ours', async () => {
     const { result } = mount();
-    await emit(rollMsg({ userId: ME, from: 'peer-me' }));
+    await emit((await sealedRoll({ userId: ME, from: 'peer-me' })) as Record<string, unknown>);
     expect(result.current.room.messages[0]).toMatchObject({ self: true, senderName: 'Me', roll: dice });
     expect(playCue).not.toHaveBeenCalled();
     expect(result.current.room.unread).toBe(0);
@@ -1164,32 +1201,35 @@ describe('chat: dice rolls', () => {
     await emit({
       type: 'welcome',
       recentSpaceChat: [],
-      recentRoomChat: [{ userId: ADA.userId, mid: 'roll1', room: 'room-1', name: 'Ada', ago: 5_000, roll: dice }, await roomReplay('r1', { ago: 10_000 }), await roomReplay('r2', { ago: 1_000 })],
+      recentRoomChat: [await rollReplay('roll1'), await roomReplay('r1', { ago: 10_000 }), await roomReplay('r2', { ago: 1_000 })],
     });
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['r1', 'roll1', 'r2']);
     expect(result.current.room.messages[1]).toMatchObject({ text: ROLL_TEXT, roll: dice });
   });
 
-  it('drops a replayed roll without a Space key', async () => {
+  it('drops a replayed roll without a Space key, with the one toast a line gets', async () => {
+    const replayed = await rollReplay('roll1');
     writeSettings({ spaces: [{ id: SPACE, name: 'Space', rooms: ROOMS }] });
     const { result } = mount();
-    await emit({ type: 'welcome', recentSpaceChat: [], recentRoomChat: [{ userId: ADA.userId, mid: 'roll1', room: 'room-1', name: 'Ada', ago: 5_000, roll: dice }] });
+    await emit({ type: 'welcome', recentSpaceChat: [], recentRoomChat: [replayed] });
     expect(result.current.room.messages).toEqual([]);
-    expect(readToasts()).toEqual([]);
+    expect(readToasts()).toHaveLength(1);
   });
 
-  it('sends a roll for the channel or for a whisper, and refuses the fourth inside the burst', () => {
+  it('sends a sealed roll for the channel, its seed and reply inside the box, and refuses the fourth inside the burst', async () => {
     const { result } = mount();
     const spec = dice.spec;
     expect(result.current.roll(spec, { channel: 'room' })).toBe(true);
     expect(result.current.roll(spec, { channel: 'space' }, 'm0')).toBe(true);
-    expect(result.current.roll(spec, { to: ['user-ada'] })).toBe(true);
+    expect(result.current.roll(spec, { channel: 'room' })).toBe(true);
     expect(result.current.roll(spec, { channel: 'room' })).toBe(false);
-    expect(signaling.send.mock.calls.map(([m]) => m)).toEqual([
-      { type: 'roll', spec },
-      { type: 'roll', spec, scope: 'space', replyTo: 'm0' },
-      { type: 'roll', spec, to: ['user-ada'] },
-    ]);
+    await flush();
+    const sent = signaling.send.mock.calls.map(([m]) => m) as { type: 'roll'; mid: string; box: string; scope?: 'space' }[];
+    expect(sent.map((m) => [m.type, m.scope])).toEqual([['roll', undefined], ['roll', 'space'], ['roll', undefined]]);
+    expect(sent[0]).not.toHaveProperty('spec');
+    const key = await spaceLineKey(KEY, SPACE);
+    expect(await openRollBox(key, lineAad(SPACE, 'room-1', sent[0]!.mid, ME, 'roll'), sent[0]!.box)).toMatchObject({ spec });
+    expect(await openRollBox(key, lineAad(SPACE, SPACE_CHAT_KEY, sent[1]!.mid, ME, 'roll'), sent[1]!.box)).toMatchObject({ spec, replyTo: 'm0' });
     expect(result.current.room.messages).toEqual([]);
   });
 });

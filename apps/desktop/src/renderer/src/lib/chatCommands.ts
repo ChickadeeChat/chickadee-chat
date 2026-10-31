@@ -22,7 +22,7 @@ export type ComposerResult =
 export interface CommandContext {
   images: boolean;
   /** The server can roll, so `/roll` asks it to rather than rolling here. */
-  serverRolls?: boolean;
+  sealedRolls?: boolean;
   clearLog: () => void;
   whisper?: {
     to: string[];
@@ -232,7 +232,7 @@ export function submitCommand(text: string, ctx: CommandContext): ComposerResult
   const roll = ROLL.exec(text);
   if (roll) {
     const spec = parseDice(roll[1] ?? '');
-    if (spec && ctx.serverRolls) return { roll: spec };
+    if (spec && ctx.sealedRolls) return { roll: spec };
     return spec ? { send: formatRoll(spec, rollDice(spec)) } : { toast: 'Roll like 2d6, d20, 100 or 1d20+5' };
   }
   const w = ctx.whisper;

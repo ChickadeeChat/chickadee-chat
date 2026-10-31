@@ -7,7 +7,7 @@ export interface DiceSpec {
   modifier: number;
 }
 
-/** A server roll: the dice asked for and the face each one landed on. */
+/** A roll: the dice asked for and the face each one landed on. */
 export interface DiceRoll {
   spec: DiceSpec;
   values: number[];

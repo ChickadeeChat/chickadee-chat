@@ -97,16 +97,19 @@ type Roll = Extract<ServerMessage, { type: 'roll' }>;
 /** True when `endpoint` is one of the app's own servers, the only ones whose dice a roll can be trusted from. */
 export const isBuiltInEndpoint = (endpoint: string, builtIn: readonly string[]): boolean => endpoint !== '' && builtIn.includes(endpoint);
 
+/** What a sealed roll opened to: the dice rolled from its seed and the server's nonce, and the line it replies to. */
+export type OpenedRoll = { roll: DiceRoll; replyTo?: string };
+
 /** A roll's plain-text form, which search, read-aloud and a reply's excerpt read. */
-export const rollBody = (r: { roll: DiceRoll; replyTo?: string }): ChatBody => ({
+export const rollBody = (r: OpenedRoll): ChatBody => ({
   text: formatRoll(r.roll.spec, r.roll.values),
   ...(r.replyTo ? { replyTo: r.replyTo } : {}),
 });
 
-/** A server roll as it lands: `arrivalOf` over its plain-text form, with the roll attached; our own is silent. */
-export function rollArrival(log: ArrivalLog, msg: Roll, scene: Scene, selfUserId: string, verified: boolean): Arrival {
-  const a = arrivalOf(log, msg, rollBody(msg), scene);
-  const roll = { ...msg.roll, ...(verified ? { verified: true as const } : {}) };
+/** A sealed roll as it lands: `arrivalOf` over its plain-text form, with the roll attached; our own is silent. */
+export function rollArrival(log: ArrivalLog, msg: Roll, opened: OpenedRoll, scene: Scene, selfUserId: string, verified: boolean): Arrival {
+  const a = arrivalOf(log, msg, rollBody(opened), scene);
+  const roll = { ...opened.roll, ...(verified ? { verified: true as const } : {}) };
   if (msg.userId !== selfUserId) return { ...a, message: { ...a.message, roll } };
   return {
     message: { ...a.message, roll, self: true, senderName: scene.selfName },
@@ -121,7 +124,7 @@ export function rollArrival(log: ArrivalLog, msg: Roll, scene: Scene, selfUserId
 /** `now - r.ago`: the server stamps a replay with its AGE, never a wall-clock time. */
 export function replayOf(
   r: ChatReplay,
-  body: ChatBody,
+  body: ChatBody & { roll?: DiceRoll },
   /** What the entry's `nameBox` opened to. */
   name: string,
   selfUserId: string,
@@ -140,7 +143,7 @@ export function replayOf(
     ...(body.image ? { image: body.image } : {}),
     ...(body.rev ? { rev: body.rev } : {}),
     ...(body.deleted ? { deleted: true as const } : {}),
-    ...('roll' in r ? { roll: { ...r.roll, ...(verified ? { verified: true as const } : {}) } } : {}),
+    ...(body.roll ? { roll: { ...body.roll, ...(verified ? { verified: true as const } : {}) } } : {}),
   };
 }
 
