@@ -753,7 +753,9 @@ export function App(): React.JSX.Element {
       />
 
       {(onboardingNeeded || modal?.kind === 'spaceSetup') && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={onboardingNeeded && <div className="backdrop backdrop--scrim backdrop--modal backdrop--onboarding" />}
+        >
           <SpaceSetupModal
             needsName={onboardingNeeded}
             initialAction={modal?.kind === 'spaceSetup' ? modal.action : 'create'}
