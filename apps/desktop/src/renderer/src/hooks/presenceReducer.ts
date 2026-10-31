@@ -41,7 +41,7 @@ export const INITIAL: SignalingState = {
   updateRequired: false,
 };
 
-function joinDeniedMessage(
+export function joinDeniedMessage(
   reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved',
 ): string {
   switch (reason) {

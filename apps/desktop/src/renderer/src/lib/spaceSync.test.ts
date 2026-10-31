@@ -176,6 +176,25 @@ describe('join-denied', () => {
       expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason }, ctx())).toEqual({});
     }
   });
+
+  const unwelcomed = ctx({ findSpace: () => space({ name: 'Space', sealed: ['name'] }) });
+
+  it('removes a Space refused on its first join, whatever the reason', () => {
+    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'space-locked' }, unwelcomed)).toEqual({
+      removal: { spaceId: SPACE, notice: 'This Space is locked.' },
+    });
+  });
+
+  it('never names a Space by its placeholder', () => {
+    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'banned' }, unwelcomed)).toEqual({
+      removal: { spaceId: SPACE, notice: 'You are banned from this Space.' },
+    });
+  });
+
+  it('keeps a welcomed Space whose name never opened', () => {
+    const keyless = ctx({ findSpace: () => space({ name: 'Space', sealed: ['name'], boxes: { name: BOX }, rooms: ROOMS }) });
+    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'space-locked' }, keyless)).toEqual({});
+  });
 });
 
 describe('scoping', () => {

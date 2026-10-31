@@ -7,6 +7,7 @@ import {
   type SpaceOwnerField,
   type SpaceRoom,
 } from '@chickadee/shared';
+import { joinDeniedMessage } from '../hooks/presenceReducer';
 import { unopenedRoom } from './peerBoxes';
 import type { SfxType } from './sfx';
 import type { SpacePatch } from './spaceRecord';
@@ -75,10 +76,15 @@ function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): 
  * copy that no longer connects. Coming back takes an invite code, and the
  * removal keeps the identity token, so a ban still holds on the re-add.
  */
-function removedFrom(ctx: SpaceSyncContext, spaceId: string, notice: (name: string) => string): SpaceSyncResult {
+function removedFrom(ctx: SpaceSyncContext, spaceId: string, notice: (name: string | null) => string): SpaceSyncResult {
   const space = spaceId === ctx.currentSpaceId ? ctx.findSpace(spaceId) : undefined;
-  return space ? { removal: { spaceId, notice: notice(space.name) } } : EMPTY;
+  // A sealed name is the placeholder or a stale one.
+  return space ? { removal: { spaceId, notice: notice(space.sealed?.includes('name') ? null : space.name) } } : EMPTY;
 }
+
+/** A joined Space no welcome has filled yet: its name and rooms still wait on the server. */
+const neverWelcomed = (space: SpaceInfo): boolean =>
+  space.rooms.length === 0 && !!space.sealed?.includes('name') && space.boxes?.name === undefined;
 
 /**
  * How an owner field reaches the server, sent at once while live, otherwise pushed on the next fresh
@@ -178,7 +184,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       if (msg.scope === 'space') {
         return {
           cue: 'kicked',
-          ...removedFrom(ctx, msg.spaceId, (name) => `${msg.reason === 'banned' ? 'You were banned from' : 'You were removed from'} ${name}.`),
+          ...removedFrom(ctx, msg.spaceId, (name) => `${msg.reason === 'banned' ? 'You were banned from' : 'You were removed from'} ${name ?? 'this Space'}.`),
         };
       }
       if (msg.reason === 'room-full') return { roomKickNotice: 'That room is full.' };
@@ -188,11 +194,14 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
         roomKickNotice: msg.reason === 'room-deleted' ? 'This room was deleted.' : 'You were removed from the room.',
       };
 
-    case 'join-denied':
+    case 'join-denied': {
       // A lock, a full Space or an identity clash can pass; a ban holds until lifted, and a moved Space never comes back.
-      if (msg.reason === 'banned') return removedFrom(ctx, msg.spaceId, (name) => `You are banned from ${name}.`);
-      if (msg.reason === 'space-moved') return removedFrom(ctx, msg.spaceId, (name) => `${name} moved · Ask the owner for the new code`);
-      return EMPTY;
+      if (msg.reason === 'banned') return removedFrom(ctx, msg.spaceId, (name) => `You are banned from ${name ?? 'this Space'}.`);
+      if (msg.reason === 'space-moved') return removedFrom(ctx, msg.spaceId, (name) => `${name ?? 'This Space'} moved · Ask the owner for the new code`);
+      // A refused first join would leave an empty "Space" whose pasted key stopped waiting; the code pasted again starts clean.
+      const space = ctx.findSpace(msg.spaceId);
+      return space && neverWelcomed(space) ? removedFrom(ctx, msg.spaceId, () => joinDeniedMessage(msg.reason)) : EMPTY;
+    }
 
     case 'ban-state':
       return forCurrent(ctx, msg.spaceId, { bannedUsers: msg.bannedUsers });
