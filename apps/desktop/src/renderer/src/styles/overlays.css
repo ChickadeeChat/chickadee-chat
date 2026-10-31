@@ -65,6 +65,11 @@
   overflow-y: auto;
 }
 
+/* Overflow must scroll, not squeeze: flex items shrink first, and the logo SVG shrinks to nothing. */
+.welcome__scroll>* {
+  flex-shrink: 0;
+}
+
 .welcome__close {
   position: absolute;
   top: var(--s-2);
