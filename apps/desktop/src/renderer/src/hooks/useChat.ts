@@ -11,13 +11,14 @@ import { useChatLogs } from './useChatLogs';
 import { useChatImages, type ChatImages, type OwnChatImage } from './useChatImages';
 import { useWhispers, type Whispers } from './useWhispers';
 import { EMPTY_LOG, isWhisperKey, mergeChatMessages, reviseBody } from '../lib/chatLog';
-import { previewLog } from '../lib/whisper';
+import { previewLog, whisperLogKey } from '../lib/whisper';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
 import { speakChat } from '../lib/tts';
 import { generateBadgeOverlay } from '../lib/trayIcon';
 import { onSettingChange, readSetting } from '../lib/settings';
 import { isPanelShown, subscribePanelLayout } from '../lib/panelLayout';
+import { usePanelLayout } from './usePanelLayout';
 import { readPresence } from '../lib/presence';
 import { REACT_COOLDOWN_MS } from '../lib/reactions';
 
@@ -59,6 +60,8 @@ export interface Chat {
   setChannel: (channel: ChatChannel) => void;
   /** Shows a whisper thread on the Whispers tab; `revealId` is a message in it to scroll to. */
   openThread: (key: string, revealId?: string) => void;
+  /** Id of the shown log's first line that arrived since it was last looked at, where the "New" divider sits. */
+  newFrom: string | null;
   /** Every channel's unread, whispers included, for the title-bar badge. */
   unread: number;
   /** Sends on the channel on screen. */
@@ -147,7 +150,7 @@ export function useChat({
   const channelRef = useRef(channel);
   channelRef.current = channel;
 
-  const { append, merge, revise: reviseLog, markRead, deleteMessage, clear } = store;
+  const { append, merge, revise: reviseLog, markRead, deleteMessage, clear, enterSeen, leaveSeen } = store;
 
   const previewKey = showPreviews ? previewLog({ roomId, roomChatOff, spaceChatOff }) : null;
   /**
@@ -217,6 +220,18 @@ export function useChat({
     land,
   });
   const { markOpenSeen, clearReveal, setOpenThread } = whispers;
+
+  // A log is seen while it is on screen and the window is focused; a whisper home with no thread open shows none.
+  const chatShown = usePanelLayout(() => isPanelShown('chat'));
+  const shownKey = channel === 'space' ? SPACE_CHAT_KEY : channel === 'room' ? roomId : whispers.openThread ? whisperLogKey(whispers.openThread) : null;
+  const seenKey = chatShown && windowFocused ? shownKey : null;
+  const seenKeyRef = useRef<string | null>(null);
+  // spaceId: the Space log's key survives a Space switch, whose reset forgets the stamp.
+  useEffect(() => {
+    if (seenKeyRef.current) leaveSeen(seenKeyRef.current);
+    seenKeyRef.current = seenKey;
+    if (seenKey) enterSeen(seenKey);
+  }, [seenKey, spaceId, enterSeen, leaveSeen]);
   // A reveal is read once, by the thread view's mount; leaving the tab must not replay it on return.
   useEffect(() => {
     if (channel !== 'whispers') clearReveal();
@@ -295,7 +310,7 @@ export function useChat({
               return body ? [replayOf(r, body, names[i]!, userIdRef.current, now, verified)] : [];
             });
             const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
-            if (key) merge(key, replayed);
+            if (key) merge(key, replayed, key !== seenKeyRef.current);
             for (const m of replayed) if (m.image && !m.self) queueFromMessage(m.image, m.userId);
           });
         }
@@ -440,6 +455,7 @@ export function useChat({
     channel,
     setChannel: setPicked,
     openThread,
+    newFrom: (shownKey && store.logs[shownKey]?.newFrom) || null,
     unread: (spaceChatOff ? 0 : spaceLog.unread.length) + roomLog.unread.length + (whispersEnabled ? whispers.unread : 0),
     sendChat,
     revise,

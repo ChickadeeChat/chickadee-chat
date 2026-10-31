@@ -63,6 +63,8 @@ interface ChatPanelProps {
   toasts?: React.ReactNode;
   /** A message to scroll to and flash on mount. */
   revealId?: string;
+  /** The line the "New" divider sits above. Not a row input, so a change re-renders no row. */
+  newFrom?: string | null;
   /** A whisper's preview was clicked. */
   onOpenWhisper?: (msg: ChatMessage) => void;
   embedded?: boolean;
@@ -87,6 +89,7 @@ export function ChatPanel({
   body,
   toasts,
   revealId,
+  newFrom,
   onOpenWhisper,
   embedded = false,
   onStartDrag,
@@ -465,6 +468,11 @@ export function ChatPanel({
                   {daySeparatorLabel && (
                     <div className="chat-day-sep">
                       <span className="chat-day-sep__label">{daySeparatorLabel}</span>
+                    </div>
+                  )}
+                  {msg.id === newFrom && (
+                    <div className="chat-new-sep">
+                      <span className="chat-day-sep__label">New</span>
                     </div>
                   )}
                   <ChatMessageRow

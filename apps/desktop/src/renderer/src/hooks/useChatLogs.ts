@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WHISPER_LOG_PREFIX, type ChatBody, type StoredChatMessage } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
-import { arrive, EMPTY_LOG, forget, isWhisperKey, mergeLog, readLog, reviseLog, type ChatLog } from '../lib/chatLog';
+import { arrive, EMPTY_LOG, enterSeen, forget, isWhisperKey, leaveSeen, mergeLog, readLog, reviseLog, type ChatLog } from '../lib/chatLog';
 import { spaceMovedFrom } from '../lib/spaceMove';
 import { threadMembers, whisperLogKey } from '../lib/whisper';
 
@@ -24,6 +24,9 @@ export const toStored = (m: ChatMessage): StoredChatMessage => ({
   ...(m.deleted ? { deleted: true as const } : {}),
   ...(m.roll ? { roll: m.roll } : {}),
 });
+
+/** A saved log as main returns it. */
+type SavedLog = { messages: ChatMessage[]; seenAt?: number };
 
 export interface WhisperThread {
   key: string;
@@ -57,6 +60,8 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     persist,
     enabled,
     dirty: new Set<string>(),
+    /** The log on screen, so a cleanup can stamp it before the logs are replaced. */
+    seenKey: null as string | null,
     timer: null as ReturnType<typeof setTimeout> | null,
     loaded: { spaceId: null as string | null, keys: new Set<string>(), whispers: false },
   }).current;
@@ -76,7 +81,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     }
     for (const key of [...p.dirty]) {
       if (!isLoaded(key)) continue;
-      window.chickadee?.chatHistory?.save(space, key, (p.logs[key]?.messages ?? []).map(toStored));
+      window.chickadee?.chatHistory?.save(space, key, (p.logs[key]?.messages ?? []).map(toStored), p.logs[key]?.seenAt);
       p.dirty.delete(key);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -95,7 +100,8 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
 
   const append = useCallback(
     (key: string, message: ChatMessage, countUnread: boolean): void => {
-      setLogs((all) => arrive(all, key, message, countUnread));
+      const now = Date.now();
+      setLogs((all) => arrive(all, key, message, countUnread, now));
       mark(key);
     },
     [mark],
@@ -104,12 +110,39 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   // The saved log or a server replay. The live copy wins a duplicate: it holds the
   // true arrival time and the object identity a memoized row is keyed on.
   const merge = useCallback(
-    (key: string, incoming: ChatMessage[]): void => {
-      setLogs((all) => mergeLog(all, key, incoming));
+    (key: string, incoming: ChatMessage[], replay?: boolean): void => {
+      // A replay into the log on screen lands after its enter snapshot, and is what a join's new lines arrive by.
+      setLogs((all) => (key === p.seenKey ? enterSeen(mergeLog(all, key, incoming), key) : mergeLog(all, key, incoming, replay)));
       mark(key);
     },
     [mark],
   );
+
+  const enter = useCallback((key: string): void => {
+    p.seenKey = key;
+    setLogs((all) => enterSeen(all, key));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const leave = useCallback(
+    (key: string): void => {
+      if (p.seenKey === key) p.seenKey = null;
+      if (!p.logs[key]) return;
+      const now = Date.now();
+      setLogs((all) => leaveSeen(all, key, now));
+      mark(key);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mark],
+  );
+
+  // A cleanup runs before the logs are replaced, so the stamp is applied to the ref the flush reads.
+  const stampSeen = (): void => {
+    if (!p.seenKey) return;
+    p.logs = leaveSeen(p.logs, p.seenKey, Date.now());
+    p.dirty.add(p.seenKey);
+    p.seenKey = null;
+  };
 
   const revise = useCallback(
     (key: string, id: string, userId: string, body: ChatBody): void => {
@@ -163,11 +196,18 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   // A saved scope has landed: merge it under the live logs, mark it loaded, and
   // queue the keys that held live messages, whose writes were held back (or
   // forgotten, with persistence off) until now.
-  const land = (inScope: (key: string) => boolean, saved: Record<string, ChatMessage[]>, markLoaded: () => void): void => {
+  const land = (inScope: (key: string) => boolean, saved: Record<string, SavedLog>, markLoaded: () => void): void => {
     const live = Object.keys(p.logs).filter((k) => inScope(k) && p.logs[k]!.messages.length > 0);
+    const seen = p.seenKey;
     setLogs((all) => {
       let out = all;
-      for (const [key, messages] of Object.entries(saved)) if (messages.length > 0) out = mergeLog(out, key, messages);
+      for (const [key, { messages, seenAt }] of Object.entries(saved)) {
+        if (messages.length > 0) out = mergeLog(out, key, messages);
+        if (seenAt === undefined || !out[key] || out[key]!.seenAt !== undefined) continue;
+        out = { ...out, [key]: { ...out[key]!, seenAt } };
+        // The log may be on screen already: the divider waits for the stamp the restore just brought.
+        if (key === seen) out = enterSeen(out, key);
+      }
       return out;
     });
     markLoaded();
@@ -184,6 +224,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     setLogs({});
     p.loaded = { spaceId, keys: new Set(), whispers: false };
     return () => {
+      stampSeen();
       flush();
       p.dirty.clear();
     };
@@ -218,7 +259,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
       ?.loadWhispers(spaceId)
       .then((saved) => {
         if (cancelled) return;
-        const byKey = Object.fromEntries(Object.entries(saved).map(([thread, messages]) => [whisperLogKey(thread), messages]));
+        const byKey = Object.fromEntries(Object.entries(saved).map(([thread, log]) => [whisperLogKey(thread), log]));
         land(isWhisperKey, byKey, () => (p.loaded.whispers = true));
       })
       .catch(() => {});
@@ -248,6 +289,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   useEffect(
     () => () => {
       if (!roomId) return;
+      if (p.seenKey === roomId) stampSeen();
       flush();
       setLogs(({ [roomId]: _gone, ...rest }) => rest);
       p.loaded.keys.delete(roomId);
@@ -278,5 +320,5 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     return lastThreads.current;
   }, [logs, threadCache]);
 
-  return { logs, threads, append, merge, revise, markRead, deleteMessage, drop, clear };
+  return { logs, threads, append, merge, revise, enterSeen: enter, leaveSeen: leave, markRead, deleteMessage, drop, clear };
 }

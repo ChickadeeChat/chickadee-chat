@@ -13,6 +13,7 @@ import {
   normalizeStoredMessage,
   pruneStore,
   putRoomLog,
+  savedLog,
   whisperLogs,
 } from './chatHistoryLogic';
 
@@ -145,7 +146,7 @@ describe('whisper fields', () => {
     let s = putRoomLog(emptyStore(), chatLogKey('sp1', '~w:u2'), [msg('a')]);
     s = putRoomLog(s, chatLogKey('sp1', 'tavern'), [msg('b')]);
     s = putRoomLog(s, chatLogKey('sp2', '~w:u2'), [msg('c')]);
-    expect(whisperLogs(s, 'sp1')).toEqual({ u2: [msg('a')] });
+    expect(whisperLogs(s, 'sp1')).toEqual({ u2: { messages: [msg('a')] } });
   });
 
   it("clears every Space's whisper logs and nothing else", () => {
@@ -264,6 +265,7 @@ describe('pruneStore byte budget', () => {
       Array.from({ length: 200 }, (_, i) => msg(`${id}-${i}`, { text: 'x'.repeat(5_000) }));
     const store: ChatLogStore = {
       rooms: { old: big('old'), mid: big('mid'), recent: big('recent') },
+      seen: {},
       order: ['old', 'mid', 'recent'],
     };
     const pruned = pruneStore(store);
@@ -276,6 +278,7 @@ describe('pruneStore byte budget', () => {
   it('never evicts the only remaining room, even if it alone exceeds the budget', () => {
     const store: ChatLogStore = {
       rooms: { solo: [msg('a', { text: 'x'.repeat(4 * 1024 * 1024) })] },
+      seen: {},
       order: ['solo'],
     };
     expect(pruneStore(store).rooms.solo).toBeDefined();
@@ -314,6 +317,51 @@ describe('moveSpaceLogs', () => {
     expect(out.rooms[chatLogKey('new', 'general')]).toEqual([msg('3')]);
     expect(out.rooms[chatLogKey('old-2', 'general')]).toEqual([msg('2')]);
     expect(Object.keys(out.rooms).some((k) => k.startsWith(chatLogKey('old', '')))).toBe(false);
-    expect(whisperLogs(out, 'new')).toEqual({ 'a|b': [msg('4')] });
+    expect(whisperLogs(out, 'new')).toEqual({ 'a|b': { messages: [msg('4')] } });
+  });
+});
+
+describe('seen time', () => {
+  it('is saved by put, kept when a later save omits it, and dropped with an emptied room', () => {
+    let s = putRoomLog(emptyStore(), 'a', [msg('1')], 500);
+    expect(s.seen).toEqual({ a: 500 });
+    s = putRoomLog(s, 'a', [msg('2')]);
+    expect(s.seen).toEqual({ a: 500 });
+    expect(putRoomLog(s, 'a', []).seen).toEqual({});
+  });
+
+  it('is loaded with its log', () => {
+    const s = putRoomLog(putRoomLog(emptyStore(), chatLogKey('sp', '~w:u2'), [msg('w')], 7), 'plain', [msg('p')]);
+    expect(savedLog(s, chatLogKey('sp', '~w:u2'))).toEqual({ messages: [msg('w')], seenAt: 7 });
+    expect(savedLog(s, 'plain')).toEqual({ messages: [msg('p')] });
+    expect(whisperLogs(s, 'sp')).toEqual({ u2: { messages: [msg('w')], seenAt: 7 } });
+  });
+
+  it('is normalized: finite positive numbers for keys in rooms only', () => {
+    const store = normalizeStore({
+      rooms: { a: [msg('1')], b: [msg('2')], c: [msg('3')], d: [msg('4')] },
+      seen: { a: 9, b: -1, c: 'x', d: Number.NaN, gone: 5 },
+      order: [],
+    });
+    expect(store.seen).toEqual({ a: 9 });
+    expect(normalizeStore({ rooms: { a: [msg('1')] } }).seen).toEqual({});
+  });
+
+  it('follows a moved Space and goes with cleared logs', () => {
+    let s = putRoomLog(emptyStore(), chatLogKey('old', 'general'), [msg('1')], 3);
+    s = putRoomLog(s, chatLogKey('old', '~w:u2'), [msg('2')], 4);
+    const moved = moveSpaceLogs(s, 'old', 'new');
+    expect(moved.seen).toEqual({ [chatLogKey('new', 'general')]: 3, [chatLogKey('new', '~w:u2')]: 4 });
+    expect(clearWhisperLogs(moved).seen).toEqual({ [chatLogKey('new', 'general')]: 3 });
+    expect(clearRoomLog(moved, chatLogKey('new', 'general')).seen).toEqual({ [chatLogKey('new', '~w:u2')]: 4 });
+    expect(clearRoomLog(moved).seen).toEqual({});
+  });
+
+  it('is pruned with the evicted least-recently-used room', () => {
+    let s = emptyStore();
+    for (let i = 0; i < MAX_PERSISTED_ROOMS + 1; i += 1) s = putRoomLog(s, `room${i}`, [msg(`m${i}`)], i + 1);
+    expect(s.seen.room0).toBeUndefined();
+    expect(s.seen.room1).toBe(2);
+    expect(Object.keys(s.seen)).toHaveLength(MAX_PERSISTED_ROOMS);
   });
 });

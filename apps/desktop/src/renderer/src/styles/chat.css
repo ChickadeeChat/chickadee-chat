@@ -12,7 +12,8 @@
 }
 
 /* A day separator already supplies the gap above the message it introduces. */
-.chat-day-sep + .chat-msg {
+.chat-day-sep + .chat-msg,
+.chat-new-sep + .chat-msg {
   margin-top: 0;
 }
 
@@ -264,7 +265,8 @@
 }
 
 /* ── Day separator ────────────────────────────────────────── */
-.chat-day-sep {
+.chat-day-sep,
+.chat-new-sep {
   display: flex;
   align-items: center;
   gap: var(--s-2);
@@ -273,7 +275,9 @@
 }
 
 .chat-day-sep::before,
-.chat-day-sep::after {
+.chat-day-sep::after,
+.chat-new-sep::before,
+.chat-new-sep::after {
   content: '';
   flex: 1;
   height: 1px;
@@ -284,6 +288,11 @@
   font-size: calc(var(--fs-1) * var(--chat-font-scale));
   font-weight: var(--fw-2);
   color: var(--dim);
+}
+
+/* The "New" divider: a day separator whose label reads as accent. */
+.chat-new-sep .chat-day-sep__label {
+  color: var(--accent-ink);
 }
 
 /* ── Reply chip ───────────────────────────────────────────── */

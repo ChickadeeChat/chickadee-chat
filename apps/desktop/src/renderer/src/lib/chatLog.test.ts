@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_MESSAGES, type ChatMessage } from './chatTypes';
 import type { ChatBody } from '@chickadee/shared';
 import { MAX_CHAT_REV } from '@chickadee/shared';
-import { arrive, forget, mergeChatMessages, mergeLog, readLog, revisable, reviseBody, reviseLog, reviseMessage, type LogRecord } from './chatLog';
+import { arrive, enterSeen, forget, leaveSeen, mergeChatMessages, mergeLog, readLog, revisable, reviseBody, reviseLog, reviseMessage, type LogRecord } from './chatLog';
 import { whisperLogKey } from './whisper';
 
 const msg = (id: string, at: number, fields: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -150,26 +150,26 @@ const gone = { text: '', rev: 1, deleted: true } as const;
 
 describe('arrive', () => {
   it('appends the line and counts its id unread only when asked', () => {
-    const one = arrive({}, 'room', msg('a', 1), true);
+    const one = arrive({}, 'room', msg('a', 1), true, 0);
     expect(one['room']).toEqual(log([msg('a', 1)], ['a']));
-    expect(arrive(one, 'room', msg('b', 2), false)['room']).toEqual(log([msg('a', 1), msg('b', 2)], ['a']));
+    expect(arrive(one, 'room', msg('b', 2), false, 0)['room']).toEqual(log([msg('a', 1), msg('b', 2)], ['a']));
   });
 
   it('drops a second copy of a held id, from another user or the author, and counts nothing', () => {
-    const one = arrive({}, 'room', msg('a', 1), true);
-    const forged = arrive(one, 'room', msg('a', 2, { userId: 'u-eve', text: 'forged' }), true);
+    const one = arrive({}, 'room', msg('a', 1), true, 0);
+    const forged = arrive(one, 'room', msg('a', 2, { userId: 'u-eve', text: 'forged' }), true, 0);
     expect(forged['room']).toEqual(log([msg('a', 1)], ['a']));
-    expect(arrive(one, 'room', msg('a', 2, { text: 'again' }), true)['room']).toEqual(log([msg('a', 1)], ['a']));
+    expect(arrive(one, 'room', msg('a', 2, { text: 'again' }), true, 0)['room']).toEqual(log([msg('a', 1)], ['a']));
   });
 
   it("replaces another user's tombstone with the author's line", () => {
     const tomb = reviseLog({}, 'room', 'a', 'u-eve', gone, 0);
-    expect(arrive(tomb, 'room', msg('a', 1), false)['room']!.messages).toEqual([msg('a', 1)]);
+    expect(arrive(tomb, 'room', msg('a', 1), false, 0)['room']!.messages).toEqual([msg('a', 1)]);
   });
 
   it('takes the ids of messages the cap drops out of unread', () => {
     const full = { room: log(Array.from({ length: MAX_MESSAGES }, (_, i) => msg(`m${i}`, i + 1)), ['m0', 'm1', 'm5']) };
-    expect(arrive(full, 'room', msg('new', MAX_MESSAGES + 1), true)['room']!.unread).toEqual(['m1', 'm5', 'new']);
+    expect(arrive(full, 'room', msg('new', MAX_MESSAGES + 1), true, 0)['room']!.unread).toEqual(['m1', 'm5', 'new']);
   });
 });
 
@@ -237,5 +237,64 @@ describe('forget', () => {
     expect(out['b']).toEqual(log([]));
     expect(out['c']).toBe(all.c);
     expect(forget(all, 'nope')).toBe(all);
+  });
+});
+
+describe('seen-time and the New divider', () => {
+  const seenLog = (messages: ChatMessage[], seenAt?: number): LogRecord => ({ room: { messages, unread: [], ...(seenAt !== undefined ? { seenAt } : {}) } });
+
+  it('enterSeen marks the first line from someone else newer than seenAt, with an older line above it', () => {
+    const all = seenLog([msg('a', 1), msg('b', 6), msg('c', 7)], 5);
+    expect(enterSeen(all, 'room')['room']!.newFrom).toBe('b');
+  });
+
+  it('enterSeen marks nothing when no older line sits above, or without a seenAt', () => {
+    expect(enterSeen(seenLog([msg('b', 6)], 5), 'room')['room']!.newFrom ?? null).toBeNull();
+    expect(enterSeen(seenLog([msg('a', 1), msg('b', 6)]), 'room')['room']!.newFrom ?? null).toBeNull();
+    expect(enterSeen(seenLog([msg('a', 1, gone), msg('b', 6)], 5), 'room')['room']!.newFrom ?? null).toBeNull();
+  });
+
+  it('enterSeen skips own and deleted lines', () => {
+    const all = seenLog([msg('a', 1), msg('s', 6, { self: true }), msg('d', 7, gone), msg('c', 8)], 5);
+    expect(enterSeen(all, 'room')['room']!.newFrom).toBe('c');
+  });
+
+  it('enterSeen clears a stale divider, and is the same reference when nothing changes', () => {
+    const marked = enterSeen(seenLog([msg('a', 1), msg('b', 6)], 5), 'room');
+    expect(enterSeen(marked, 'room')).toBe(marked);
+    const stale = { room: { ...marked['room']!, seenAt: 9 } };
+    expect(enterSeen(stale, 'room')['room']!.newFrom).toBeNull();
+    const plain = seenLog([msg('a', 1)]);
+    expect(enterSeen(plain, 'room')).toBe(plain);
+    expect(enterSeen(plain, 'other')).toBe(plain);
+  });
+
+  it('leaveSeen stamps the time and keeps newFrom; an absent key is the same reference', () => {
+    const marked = enterSeen(seenLog([msg('a', 1), msg('b', 6)], 5), 'room');
+    expect(leaveSeen(marked, 'room', 50)['room']).toMatchObject({ seenAt: 50, newFrom: 'b' });
+    expect(leaveSeen(marked, 'other', 50)).toBe(marked);
+  });
+
+  it('arrive of our own line stamps seenAt and drops the divider; another line leaves both', () => {
+    const marked = enterSeen(seenLog([msg('a', 1), msg('b', 6)], 5), 'room');
+    expect(arrive(marked, 'room', msg('s', 9, { self: true }), false, 40)['room']).toMatchObject({ seenAt: 40, newFrom: null });
+    expect(arrive(marked, 'room', msg('c', 9), false, 40)['room']).toMatchObject({ seenAt: 5, newFrom: 'b' });
+  });
+
+  it("a replay counts unread for others' lines newer than seenAt that are not held", () => {
+    const all = seenLog([msg('held', 8)], 5);
+    const incoming = [msg('held', 8), msg('old', 3), msg('new', 9), msg('mine', 10, { self: true }), msg('del', 11, gone)];
+    expect(mergeLog(all, 'room', incoming, true)['room']!.unread).toEqual(['new']);
+    expect(mergeLog(all, 'room', incoming)['room']!.unread).toEqual([]);
+    expect(mergeLog(seenLog([msg('held', 8)]), 'room', incoming, true)['room']!.unread).toEqual([]);
+  });
+
+  it('a restore and a replay give the same messages in either order', () => {
+    const restored = [msg('d1', 1), msg('d2', 4)];
+    const replayed = [msg('d2', 4), msg('r1', 9)];
+    const restoreFirst = mergeLog(mergeLog(seenLog([], 5), 'room', restored), 'room', replayed, true)['room']!;
+    const replayFirst = mergeLog(mergeLog(seenLog([], 5), 'room', replayed, true), 'room', restored)['room']!;
+    expect(restoreFirst.messages).toEqual(replayFirst.messages);
+    expect(restoreFirst.unread).toEqual(['r1']);
   });
 });

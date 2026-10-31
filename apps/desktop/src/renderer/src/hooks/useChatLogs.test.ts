@@ -16,7 +16,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  history.load.mockResolvedValue([]);
+  history.load.mockResolvedValue({ messages: [] });
   history.loadWhispers.mockResolvedValue({});
 });
 afterEach(() => {
@@ -54,12 +54,13 @@ function deferred<T>() {
 }
 
 function deferLoad(key: string) {
-  const d = deferred<ChatMessage[]>();
-  history.load.mockImplementation((_space: string, k: string) => (k === key ? d.promise : Promise.resolve([])));
+  const d = deferred<{ messages: ChatMessage[]; seenAt?: number }>();
+  history.load.mockImplementation((_space: string, k: string) => (k === key ? d.promise : Promise.resolve({ messages: [] })));
   return d;
 }
 
-const saves = (): unknown[][] => history.save.mock.calls;
+/** The calls with an absent seenAt trimmed off, so a test names it only when it matters. */
+const saves = (): unknown[][] => history.save.mock.calls.map((c) => (c[3] === undefined ? c.slice(0, 3) : c));
 
 /** In a room whose (empty) saved log has landed, with the save that follows it written and forgotten. */
 async function mountIn(roomId: string) {
@@ -75,7 +76,7 @@ describe('chat history: a key is written only once its saved log is back', () =>
     const { result, rerender } = mount({ roomId: 'room-b' });
     act(() => result.current.append('room-b', msg('m1'), false));
     rerender({ roomId: null });
-    await load.answer([old('h1')]);
+    await load.answer({ messages: [old('h1')] });
     await flush(5000);
     expect(saves()).toEqual([]);
     expect(result.current.logs['room-b']).toBeUndefined();
@@ -88,10 +89,10 @@ describe('chat history: a key is written only once its saved log is back', () =>
     await flush(5000);
     expect(saves()).toEqual([]);
 
-    await load.answer([old('h1')]);
+    await load.answer({ messages: [old('h1')] });
     expect(result.current.logs['room-b']!.messages.map((m) => m.id)).toEqual(['h1', 'm1']);
     await flush(1500);
-    expect(history.save).toHaveBeenLastCalledWith(SPACE, 'room-b', [old('h1'), msg('m1')]);
+    expect(saves().at(-1)).toEqual([SPACE, 'room-b', [old('h1'), msg('m1')]]);
   });
 
   it('never writes a room whose saved log could not be read', async () => {
@@ -114,13 +115,13 @@ describe('chat history: a key is written only once its saved log is back', () =>
     });
     await flush(5000);
     expect(saves()).toEqual([[SPACE, SPACE_CHAT_KEY, [msg('s1')]]]);
-    await load.answer([]);
+    await load.answer({ messages: [] });
     await flush(1500);
     expect(saves()).toHaveLength(2);
   });
 
   it('holds a whisper thread back until the Space saved threads are back', async () => {
-    const saved = deferred<Record<string, ChatMessage[]>>();
+    const saved = deferred<Record<string, { messages: ChatMessage[]; seenAt?: number }>>();
     history.loadWhispers.mockReturnValue(saved.promise);
     const { result } = mount();
     await flush();
@@ -128,7 +129,7 @@ describe('chat history: a key is written only once its saved log is back', () =>
     await flush(5000);
     expect(saves()).toEqual([]);
 
-    await saved.answer({ '["user-ada"]': [old('h1')] });
+    await saved.answer({ '["user-ada"]': { messages: [old('h1')] } });
     expect(result.current.logs[THREAD]!.messages.map((m) => m.id)).toEqual(['h1', 'w1']);
     expect(result.current.logs[THREAD]!.unread).toEqual(['w1']);
     await flush(1500);
@@ -148,7 +149,7 @@ describe('chat history: a key is written only once its saved log is back', () =>
   });
 
   it('loads saved threads under the live ones when whisper history is switched on', async () => {
-    history.loadWhispers.mockResolvedValue({ '["user-ada"]': [old('h1')] });
+    history.loadWhispers.mockResolvedValue({ '["user-ada"]': { messages: [old('h1')] } });
     const { result, rerender } = mount({ persistWhispers: false });
     await flush();
     act(() => result.current.append(THREAD, msg('w1'), false));
@@ -267,8 +268,8 @@ describe('chat logs: the keyed store', () => {
   });
 
   it('merges saved logs into live ones when persistence is switched on, emptying nothing', async () => {
-    history.load.mockImplementation((_space: string, key: string) => Promise.resolve(key === 'room-a' ? [old('h1')] : []));
-    history.loadWhispers.mockResolvedValue({ '["user-ada"]': [old('hw')] });
+    history.load.mockImplementation((_space: string, key: string) => Promise.resolve({ messages: key === 'room-a' ? [old('h1')] : [] }));
+    history.loadWhispers.mockResolvedValue({ '["user-ada"]': { messages: [old('hw')] } });
     const { result, rerender } = mount({ roomId: 'room-a', persist: false });
     await flush();
     act(() => {
@@ -315,7 +316,7 @@ describe('chat logs: the keyed store', () => {
     act(() => result.current.revise('room-a', 'a1', 'user-ada', { text: 'edited', rev: 1 }));
     expect(result.current.logs['room-a']!.messages[0]).toMatchObject({ text: 'edited', rev: 1 });
     await flush(1500);
-    expect(history.save).toHaveBeenLastCalledWith(SPACE, 'room-a', [expect.objectContaining({ id: 'a1', text: 'edited', rev: 1 })]);
+    expect(saves().at(-1)).toEqual([SPACE, 'room-a', [expect.objectContaining({ id: 'a1', text: 'edited', rev: 1 })]]);
   });
 
   it('a second copy of a held id never replaces the first, and counts no unread', async () => {
@@ -352,5 +353,45 @@ describe('chat logs: the keyed store', () => {
     await flush(1500);
     expect(saves()).toEqual([[SPACE, THREAD, []]]);
     expect(result.current.threads).toEqual([]);
+  });
+});
+
+describe('seen time', () => {
+  it('restores the saved seenAt and saves the stamp of leaving', async () => {
+    history.load.mockImplementation((_space: string, key: string) => Promise.resolve({ messages: key === 'room-a' ? [old('h1')] : [], seenAt: 42 }));
+    const { result } = mount({ roomId: 'room-a' });
+    await flush(1500);
+    expect(result.current.logs['room-a']!.seenAt).toBe(42);
+    const at = Date.now();
+    act(() => result.current.leaveSeen('room-a'));
+    await flush(1500);
+    expect(saves().at(-1)).toEqual([SPACE, 'room-a', [old('h1')], at]);
+  });
+
+  it('puts the divider in once the restore lands for a log already on screen', async () => {
+    const load = deferLoad('room-a');
+    const { result } = mount({ roomId: 'room-a' });
+    act(() => result.current.enterSeen('room-a'));
+    await load.answer({ messages: [msg('h1', 1), msg('h2', 9)], seenAt: 5 });
+    expect(result.current.logs['room-a']!.newFrom).toBe('h2');
+  });
+
+  it('puts the divider in when a replay lands in the log on screen, counting no unread', async () => {
+    const load = deferLoad('room-a');
+    const { result } = mount({ roomId: 'room-a' });
+    act(() => result.current.enterSeen('room-a'));
+    await load.answer({ messages: [msg('h1', 1)], seenAt: 5 });
+    act(() => result.current.merge('room-a', [msg('r1', 9)], true));
+    expect(result.current.logs['room-a']).toMatchObject({ newFrom: 'r1', unread: [] });
+  });
+
+  it('writes the stamp of the room being left', async () => {
+    const { result, rerender } = await mountIn('room-a');
+    act(() => {
+      result.current.append('room-a', msg('a1'), false);
+      result.current.enterSeen('room-a');
+    });
+    rerender({ roomId: null });
+    expect(history.save).toHaveBeenLastCalledWith(SPACE, 'room-a', [msg('a1')], Date.now());
   });
 });

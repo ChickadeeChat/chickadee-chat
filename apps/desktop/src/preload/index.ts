@@ -105,11 +105,11 @@ const api = {
   onScreenAudioCaptureEnded: subscription('chickadee:screen-audio-capture-ended'),
   /** Main owns the file, the caps and the LRU; the renderer hands over the whole room buffer once per window. */
   chatHistory: {
-    /** Restore a room's saved log, oldest first. Empty when nothing is stored. */
+    /** Restore a room's saved log, oldest first, with when it was last on screen. Empty when nothing is stored. */
     load: invoker('chickadee:chat-history-load'),
-    /** Every whisper thread saved for a Space, keyed by thread key. */
+    /** Every whisper thread saved for a Space, keyed by thread key, each as `load` returns a room. */
     loadWhispers: invoker('chickadee:chat-history-load-whispers'),
-    /** Replace a room's saved log. Fire-and-forget: the next save corrects a dropped one. */
+    /** Replace a room's saved log and its seen time. Fire-and-forget: the next save corrects a dropped one. */
     save: sender('chickadee:chat-history-save'),
     /** Re-key every log of a moved Space to its new id. */
     move: sender('chickadee:chat-history-move'),

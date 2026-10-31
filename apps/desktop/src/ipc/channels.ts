@@ -131,8 +131,8 @@ export interface InvokeChannels {
   ) => Promise<'process' | 'system' | 'none'>;
   'chickadee:stop-screen-audio-capture': () => Promise<void>;
 
-  'chickadee:chat-history-load': (spaceId: string, roomId: string) => Promise<StoredChatMessage[]>;
-  'chickadee:chat-history-load-whispers': (spaceId: string) => Promise<Record<string, StoredChatMessage[]>>;
+  'chickadee:chat-history-load': (spaceId: string, roomId: string) => Promise<{ messages: StoredChatMessage[]; seenAt?: number }>;
+  'chickadee:chat-history-load-whispers': (spaceId: string) => Promise<Record<string, { messages: StoredChatMessage[]; seenAt?: number }>>;
   /** No scope clears everything; `'whispers'` every whisper thread of every Space. */
   'chickadee:chat-history-clear': (scope?: { spaceId: string; roomId: string } | 'whispers') => Promise<void>;
   'chickadee:chat-history-stats': () => Promise<{ bytes: number; rooms: number }>;
@@ -271,7 +271,7 @@ export type EventArgs<C extends EventChannel> = Parameters<EventChannels[C]>;
  */
 export interface SendChannels {
   'chickadee:get-settings': () => PersistedSettings;
-  'chickadee:chat-history-save': (spaceId: string, roomId: string, messages: StoredChatMessage[]) => void;
+  'chickadee:chat-history-save': (spaceId: string, roomId: string, messages: StoredChatMessage[], seenAt?: number) => void;
   'chickadee:chat-history-move': (fromSpaceId: string, toSpaceId: string) => void;
   /** Renderer console lines, already formatted, batched by lib/logForward.ts. */
   'chickadee:log': (lines: string[]) => void;

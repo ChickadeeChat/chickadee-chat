@@ -5,6 +5,7 @@ import { handleInvoke, handleSend } from './ipcHandle';
 import { atomicWriteFileSync } from './atomicWrite';
 import {
   type ChatLogStore,
+  type SavedChatLog,
   type StoredChatMessage,
   chatLogKey,
   clearRoomLog,
@@ -14,6 +15,7 @@ import {
   normalizeStore,
   normalizeStoredMessage,
   putRoomLog,
+  savedLog,
   whisperLogs,
 } from './chatHistoryLogic';
 
@@ -80,14 +82,14 @@ export function configureChatHistory(): void {
 
   handleInvoke(
     'chickadee:chat-history-load',
-    (_e, spaceId: unknown, roomId: unknown): StoredChatMessage[] => {
-      if (typeof spaceId !== 'string' || typeof roomId !== 'string') return [];
+    (_e, spaceId: unknown, roomId: unknown): SavedChatLog => {
+      if (typeof spaceId !== 'string' || typeof roomId !== 'string') return { messages: [] };
       load();
-      return store.rooms[chatLogKey(spaceId, roomId)] ?? [];
+      return savedLog(store, chatLogKey(spaceId, roomId));
     },
   );
 
-  handleInvoke('chickadee:chat-history-load-whispers', (_e, spaceId: unknown): Record<string, StoredChatMessage[]> => {
+  handleInvoke('chickadee:chat-history-load-whispers', (_e, spaceId: unknown): Record<string, SavedChatLog> => {
     if (typeof spaceId !== 'string') return {};
     load();
     return whisperLogs(store, spaceId);
@@ -97,14 +99,15 @@ export function configureChatHistory(): void {
   // corrected by the next one rather than needing an ack.
   handleSend(
     'chickadee:chat-history-save',
-    (_e, spaceId: unknown, roomId: unknown, messages: unknown) => {
+    (_e, spaceId: unknown, roomId: unknown, messages: unknown, seenAt?: unknown) => {
       if (typeof spaceId !== 'string' || typeof roomId !== 'string') return;
       if (!Array.isArray(messages)) return;
       load();
       const clean = messages
         .map(normalizeStoredMessage)
         .filter((m): m is StoredChatMessage => m !== null);
-      store = putRoomLog(store, chatLogKey(spaceId, roomId), clean);
+      const seen = typeof seenAt === 'number' && Number.isFinite(seenAt) && seenAt > 0 ? seenAt : undefined;
+      store = putRoomLog(store, chatLogKey(spaceId, roomId), clean, seen);
       scheduleFlush();
     },
   );

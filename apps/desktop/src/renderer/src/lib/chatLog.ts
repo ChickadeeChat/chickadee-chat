@@ -5,6 +5,10 @@ export interface ChatLog {
   messages: ChatMessage[];
   /** The ids of held, not-deleted messages missed while this log was not on screen, plus every mention. */
   unread: readonly string[];
+  /** ms on the receiver's clock when the log was last on screen; saved with the log. */
+  seenAt?: number;
+  /** Id of the first line that arrived since `seenAt`, where the "New" divider sits; set on entering the screen, session-only. */
+  newFrom?: string | null;
 }
 
 export const EMPTY_LOG: ChatLog = { messages: [], unread: [] };
@@ -75,20 +79,47 @@ const without = (unread: readonly string[], id: string): readonly string[] => (u
 // A merge can drop an unread line by the cap slice, or delete it by a replayed or restored tombstone.
 function merged(log: ChatLog, incoming: ChatMessage[], unread = log.unread): ChatLog {
   const messages = mergeChatMessages(log.messages, incoming);
-  if (unread.length === 0) return { messages, unread };
+  if (unread.length === 0) return { ...log, messages, unread };
   const live = new Set(messages.flatMap((m) => (m.deleted ? [] : [m.id])));
-  return { messages, unread: unread.every((id) => live.has(id)) ? unread : unread.filter((id) => live.has(id)) };
+  return { ...log, messages, unread: unread.every((id) => live.has(id)) ? unread : unread.filter((id) => live.has(id)) };
 }
 
 /** A second copy of a held id never replaces the first, and counts no unread. */
-export function arrive(all: LogRecord, key: string, message: ChatMessage, countUnread: boolean): LogRecord {
+export function arrive(all: LogRecord, key: string, message: ChatMessage, countUnread: boolean, now: number): LogRecord {
   const log = all[key] ?? EMPTY_LOG;
   const fresh = !log.messages.some((m) => m.id === message.id);
-  return { ...all, [key]: merged(log, [message], countUnread && fresh ? [...log.unread, message.id] : log.unread) };
+  const next = merged(log, [message], countUnread && fresh ? [...log.unread, message.id] : log.unread);
+  // Sending is looking: it drops the divider.
+  return { ...all, [key]: message.self ? { ...next, seenAt: now, newFrom: null } : next };
 }
 
-export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[]): LogRecord {
-  return { ...all, [key]: merged(all[key] ?? EMPTY_LOG, incoming) };
+/** A replay counts unread for others' lines newer than the log's `seenAt`; callers pass it only for a log not on screen. */
+export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[], replay = false): LogRecord {
+  const log = all[key] ?? EMPTY_LOG;
+  const { seenAt } = log;
+  let unread = log.unread;
+  if (replay && seenAt !== undefined) {
+    const held = new Set(log.messages.map((m) => m.id));
+    const fresh = incoming.filter((m) => !m.self && !m.deleted && !held.has(m.id) && m.at > seenAt).map((m) => m.id);
+    if (fresh.length) unread = [...unread, ...fresh];
+  }
+  return { ...all, [key]: merged(log, incoming, unread) };
+}
+
+/** The log comes on screen: the divider goes before its first line newer than `seenAt`, if an older line sits above it. */
+export function enterSeen(all: LogRecord, key: string): LogRecord {
+  const log = all[key];
+  if (!log) return all;
+  const { seenAt } = log;
+  const first = seenAt === undefined ? -1 : log.messages.findIndex((m) => !m.self && !m.deleted && m.at > seenAt);
+  const newFrom = first > 0 && log.messages.slice(0, first).some((m) => !m.deleted) ? log.messages[first]!.id : null;
+  return (log.newFrom ?? null) === newFrom ? all : { ...all, [key]: { ...log, newFrom } };
+}
+
+/** The log goes off screen; `newFrom` stays until the next enter re-snapshots it. */
+export function leaveSeen(all: LogRecord, key: string, now: number): LogRecord {
+  const log = all[key];
+  return log ? { ...all, [key]: { ...log, seenAt: now } } : all;
 }
 
 /** A delete of an unknown id leaves a tombstone, so a saved log still loading cannot bring the line back; an edit of one is dropped. */
@@ -102,7 +133,7 @@ export function reviseLog(all: LogRecord, key: string, id: string, userId: strin
   }
   const next = reviseMessage(held, userId, body);
   if (!next) return all;
-  return { ...all, [key]: { messages: log.messages.map((m) => (m === held ? next : m)), unread: next.deleted ? without(log.unread, id) : log.unread } };
+  return { ...all, [key]: { ...log, messages: log.messages.map((m) => (m === held ? next : m)), unread: next.deleted ? without(log.unread, id) : log.unread } };
 }
 
 /** Reading a log reads the whispers whose unread lines all previewed in it. */
@@ -123,7 +154,7 @@ export function forget(all: LogRecord, id: string): LogRecord {
   for (const [k, log] of Object.entries(all)) {
     if (!log.messages.some((m) => m.id === id)) continue;
     if (next === all) next = { ...all };
-    next[k] = { messages: log.messages.filter((m) => m.id !== id), unread: without(log.unread, id) };
+    next[k] = { ...log, messages: log.messages.filter((m) => m.id !== id), unread: without(log.unread, id) };
   }
   return next;
 }

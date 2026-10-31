@@ -187,7 +187,7 @@ beforeEach(() => {
   resetToasts();
   cipher.resetUndecryptable();
   vi.clearAllMocks();
-  history.load.mockResolvedValue([]);
+  history.load.mockResolvedValue({ messages: [] });
   history.loadWhispers.mockResolvedValue({});
   presence.resetPresence();
   presence.writePresence((s) => ({ ...s, peers: [ADA] }));
@@ -282,18 +282,18 @@ describe('chat: history', () => {
   });
 
   it('restores the saved log ahead of what arrived while it loaded, once per id', async () => {
-    let answer!: (log: ChatMessage[]) => void;
+    let answer!: (log: { messages: ChatMessage[] }) => void;
     history.load.mockImplementation((_space: string, key: string) =>
-      key === 'room-1' ? new Promise((resolve) => (answer = resolve)) : Promise.resolve([]),
+      key === 'room-1' ? new Promise((resolve) => (answer = resolve)) : Promise.resolve({ messages: [] }),
     );
     const { result } = mount();
     await arrive({ mid: 'm2' });
-    await act(async () => answer([saved('h1'), saved('h1')]));
+    await act(async () => answer({ messages: [saved('h1'), saved('h1')] }));
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['h1', 'm2']);
   });
 
   it('probes the cache for the images in a restored log', async () => {
-    history.load.mockImplementation(async (_space: string, key: string) => (key === 'room-1' ? [saved('h1', { image: IMAGE })] : []));
+    history.load.mockImplementation(async (_space: string, key: string) => ({ messages: key === 'room-1' ? [saved('h1', { image: IMAGE })] : [] }));
     mount();
     await act(async () => {});
     expect(images.probe).toHaveBeenLastCalledWith([IMAGE]);
@@ -515,13 +515,13 @@ describe('chat: edit and delete', () => {
   });
 
   it('hides an inbound delete, and a replayed tombstone merged after a restored original keeps it hidden', async () => {
-    let answer!: (log: ChatMessage[]) => void;
-    history.load.mockImplementation((_space: string, key: string) => (key === SPACE_CHAT_KEY ? new Promise((resolve) => (answer = resolve)) : Promise.resolve([])));
+    let answer!: (log: { messages: ChatMessage[] }) => void;
+    history.load.mockImplementation((_space: string, key: string) => (key === SPACE_CHAT_KEY ? new Promise((resolve) => (answer = resolve)) : Promise.resolve({ messages: [] })));
     const { result } = mount();
     await arrive({ mid: 'm2', scope: 'space', text: 'x' });
     await arrive({ mid: 'm2', scope: 'space', text: '', rev: 1, deleted: true, edit: true });
     expect(result.current.space.messages).toEqual([]);
-    await act(async () => answer([{ id: 'm2', userId: ADA.userId, senderName: 'Ada', text: 'x', at: 0, self: false }]));
+    await act(async () => answer({ messages: [{ id: 'm2', userId: ADA.userId, senderName: 'Ada', text: 'x', at: 0, self: false }] }));
     expect(result.current.space.messages).toEqual([]);
   });
 });
@@ -654,13 +654,13 @@ describe('chat: the Space channel', () => {
   it('keeps time order when the saved log resolves after a replay', async () => {
     const now = Date.now();
     const saved = (id: string, at: number): ChatMessage => ({ id, userId: ADA.userId, senderName: 'Ada', text: id, at, self: false });
-    let answer!: (log: ChatMessage[]) => void;
+    let answer!: (log: { messages: ChatMessage[] }) => void;
     history.load.mockImplementation((_space: string, key: string) =>
-      key === '__space__' ? new Promise((resolve) => (answer = resolve)) : Promise.resolve([]),
+      key === '__space__' ? new Promise((resolve) => (answer = resolve)) : Promise.resolve({ messages: [] }),
     );
     const { result } = mount();
     await emit({ type: 'welcome', recentSpaceChat: [await replay('r1', { ago: 10_000 })] });
-    await act(async () => answer([saved('h-new', now - 1000), saved('h-old', now - 60_000)]));
+    await act(async () => answer({ messages: [saved('h-new', now - 1000), saved('h-old', now - 60_000)] }));
     expect(result.current.space.messages.map((m) => m.id)).toEqual(['h-old', 'r1', 'h-new']);
   });
 });
@@ -1000,7 +1000,7 @@ describe('chat: whispers', () => {
 
   it("restores a Space's saved threads, previews included", async () => {
     history.loadWhispers.mockResolvedValue({
-      [ADA_KEY]: [{ id: 'old', userId: ADA.userId, senderName: 'Ada', text: 'earlier', at: 1, self: false, thread: ADA_KEY, shownIn: 'room-1' }],
+      [ADA_KEY]: { messages: [{ id: 'old', userId: ADA.userId, senderName: 'Ada', text: 'earlier', at: 1, self: false, thread: ADA_KEY, shownIn: 'room-1' }] },
     });
     const { result } = mount();
     await act(async () => {});

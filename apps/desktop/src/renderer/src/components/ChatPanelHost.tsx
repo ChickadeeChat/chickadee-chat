@@ -197,6 +197,7 @@ export function ChatPanelHost({
             )
           : undefined
       }
+      newFrom={chat.newFrom}
       revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
       onOpenWhisper={openWhisper}
       onDeleteLocal={chat.deleteLocal}
