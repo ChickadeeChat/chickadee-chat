@@ -49,6 +49,16 @@
   padding-top: 10vh;
 }
 
+/* Opaque: the shell is not the focus until a Space exists. The glow is shared with .empty-lounge. */
+.backdrop--scrim.backdrop--onboarding {
+  background-color: var(--bg);
+}
+
+/* On the bare canvas the dialog is a tile, and tiles separate by shade alone. */
+.backdrop--onboarding>.modal-panel--welcome {
+  box-shadow: none;
+}
+
 .modal-panel--welcome {
   position: relative;
   max-width: 380px;

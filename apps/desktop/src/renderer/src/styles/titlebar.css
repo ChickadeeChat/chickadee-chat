@@ -36,6 +36,16 @@ body:has(.backdrop--scrim) .title-bar__action-btn {
   -webkit-app-region: drag;
 }
 
+body:has(.backdrop--onboarding) .title-bar {
+  background: var(--bg);
+}
+
+body:has(.backdrop--onboarding) .title-bar__brand,
+body:has(.backdrop--onboarding) .title-bar__toggle-btn,
+body:has(.backdrop--onboarding) .title-bar__action-btn {
+  visibility: hidden;
+}
+
 
 .title-bar__center {
   position: absolute;
