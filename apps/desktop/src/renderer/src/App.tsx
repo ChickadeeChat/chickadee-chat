@@ -82,6 +82,7 @@ import { Logo } from './components/Logo';
 import { StageTakeoverPrompt } from './components/StageTakeoverPrompt';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
 import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
+import { OnboardingExit } from './components/OnboardingExit';
 import { checkNetwork } from './lib/natCheck';
 import { playCue } from './lib/sfx';
 import { toggleLocalSoundboardMute } from './lib/soundboardPlayer';
@@ -761,6 +762,7 @@ export function App(): React.JSX.Element {
           />
         </Suspense>
       )}
+      <OnboardingExit onboarding={onboardingNeeded} />
 
       {modal?.kind === 'createRoom' && (
         <Suspense fallback={null}>

@@ -54,6 +54,11 @@
   background-color: var(--bg);
 }
 
+.onboarding-exit {
+  pointer-events: none;
+  animation: fadeIn calc(var(--dur-2) * 2) var(--ease) reverse forwards;
+}
+
 /* On the bare canvas the dialog is a tile, and tiles separate by shade alone. */
 .backdrop--onboarding>.modal-panel--welcome {
   box-shadow: none;
