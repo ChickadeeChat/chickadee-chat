@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatRoll, parseDice, rollDice, sanitizeDiceRoll, sanitizeDiceSpec, secureRandomInt } from './dice';
+import { formatRoll, parseDice, rollDice, rollFromSeed, sanitizeDiceRoll, sanitizeDiceSpec, sanitizeRollBody, sanitizeRollNonce, secureRandomInt } from './dice';
 
 describe('parseDice', () => {
   it.each([
@@ -85,6 +85,55 @@ describe('secureRandomInt', () => {
     }) as typeof crypto.getRandomValues);
     expect(secureRandomInt(sides)).toBe((8 % sides) + 1);
     expect(spy).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('rollFromSeed', () => {
+  const bytes = (n: number, fill: number) => new Uint8Array(n).fill(fill);
+  const spec = { count: 20, sides: 6, modifier: 0 };
+
+  // Every client must land on the same dice, so the stream is pinned: computed once with Node's createHmac over nonce || u32 block counter.
+  it('matches the pinned HMAC-SHA-256 vector', async () => {
+    expect(await rollFromSeed(spec, bytes(32, 7), bytes(16, 9))).toEqual([4, 5, 4, 6, 2, 3, 6, 6, 3, 1, 1, 3, 5, 2, 4, 3, 3, 6, 3, 1]);
+  });
+
+  it('is deterministic in (seed, nonce), and either one changes the dice', async () => {
+    const seed = bytes(32, 1);
+    const nonce = bytes(16, 2);
+    const once = await rollFromSeed(spec, seed, nonce);
+    expect(await rollFromSeed(spec, seed, nonce)).toEqual(once);
+    expect(await rollFromSeed(spec, bytes(32, 3), nonce)).not.toEqual(once);
+    expect(await rollFromSeed(spec, seed, bytes(16, 4))).not.toEqual(once);
+  });
+
+  it('draws count faces of 1..sides', async () => {
+    for (const sides of [2, 20, 1000]) {
+      const values = await rollFromSeed({ count: 20, sides, modifier: 0 }, bytes(32, sides), bytes(16, 0));
+      expect(values).toHaveLength(20);
+      expect(values.every((v) => Number.isInteger(v) && v >= 1 && v <= sides)).toBe(true);
+    }
+  });
+});
+
+describe('sanitizeRollBody and sanitizeRollNonce', () => {
+  const b64 = (n: number, fill = 0) => btoa(String.fromCharCode(...new Uint8Array(n).fill(fill)));
+  const seed = b64(32, 5);
+  const spec = { count: 2, sides: 6, modifier: 1 };
+
+  it('keep a full-length seed, a bounded spec and a usable reply target', () => {
+    expect(sanitizeRollBody({ seed, spec, replyTo: 'm1', extra: 1 })).toEqual({ seed, spec, replyTo: 'm1' });
+    expect(sanitizeRollBody({ seed, spec, replyTo: '' })).toEqual({ seed, spec });
+    for (const bad of [null, { spec }, { seed: seed.slice(4), spec }, { seed: `${seed}A`, spec }, { seed, spec: { ...spec, count: 21 } }, { seed: 5, spec }]) {
+      expect(sanitizeRollBody(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('keep only a nonce of exactly 16 bytes', () => {
+    const nonce = b64(16, 3);
+    expect(sanitizeRollNonce(nonce)).toBe(nonce);
+    for (const bad of [undefined, 16, '', b64(15), b64(17), `${nonce.slice(0, -3)}!==`]) {
+      expect(sanitizeRollNonce(bad), String(bad)).toBeUndefined();
+    }
   });
 });
 

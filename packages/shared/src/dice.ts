@@ -1,4 +1,5 @@
 import type { RatePolicy } from './rateLimit';
+import { sanitizeChatId } from './sanitize';
 
 export interface DiceSpec {
   count: number;
@@ -52,14 +53,68 @@ export function sanitizeDiceRoll(value: unknown): DiceRoll | null {
   return values.every((v) => Number.isSafeInteger(v) && v >= 1 && v <= spec.sides) ? { spec, values: [...values] } : null;
 }
 
-/** Uniform 1..sides; draws in the uneven tail above the last whole multiple of `sides` are discarded, since modulo alone favours low faces. */
+/** A uint32 draw as a face of 1..sides, or null in the uneven tail above the last whole multiple of `sides`, since modulo alone favours low faces. */
+const face = (word: number, sides: number): number | null => (word < 2 ** 32 - (2 ** 32 % sides) ? (word % sides) + 1 : null);
+
 export function secureRandomInt(sides: number): number {
-  const limit = 2 ** 32 - (2 ** 32 % sides);
   const buf = new Uint32Array(1);
   for (;;) {
     crypto.getRandomValues(buf);
-    if (buf[0]! < limit) return (buf[0]! % sides) + 1;
+    const f = face(buf[0]!, sides);
+    if (f !== null) return f;
   }
+}
+
+/** What a sealed roll carries: the roller's seed, which the server never sees, and the dice asked for. */
+export interface RollBody {
+  /** Base64 of `ROLL_SEED_BYTES`. */
+  seed: string;
+  spec: DiceSpec;
+  replyTo?: string;
+}
+
+export const ROLL_SEED_BYTES = 32;
+export const ROLL_NONCE_BYTES = 16;
+
+const base64Of = (bytes: number): RegExp => {
+  const pad = (3 - (bytes % 3)) % 3;
+  return new RegExp(`^[A-Za-z0-9+/]{${Math.ceil(bytes / 3) * 4 - pad}}={${pad}}$`);
+};
+const SEED = base64Of(ROLL_SEED_BYTES);
+const NONCE = base64Of(ROLL_NONCE_BYTES);
+
+/** An opened roll box, still peer input, held to the spec's bounds and a full-length seed. */
+export function sanitizeRollBody(value: unknown): RollBody | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const r = value as Record<string, unknown>;
+  const spec = sanitizeDiceSpec(r.spec);
+  if (!spec || typeof r.seed !== 'string' || !SEED.test(r.seed)) return null;
+  const replyTo = sanitizeChatId(r.replyTo);
+  return { seed: r.seed, spec, ...(replyTo ? { replyTo } : {}) };
+}
+
+/** The server's nonce as base64 of exactly `ROLL_NONCE_BYTES`, or undefined. */
+export const sanitizeRollNonce = (value: unknown): string | undefined => (typeof value === 'string' && NONCE.test(value) ? value : undefined);
+
+/**
+ * The dice a sealed roll landed on: an HMAC-SHA-256 stream keyed by the roller's seed over the server's
+ * nonce and a block counter, drawn by `face`. The roller cannot grind it, since the box leaves before the
+ * nonce exists, and the server cannot read it, since it never sees the seed.
+ */
+export async function rollFromSeed(spec: DiceSpec, seed: Uint8Array<ArrayBuffer>, nonce: Uint8Array<ArrayBuffer>): Promise<number[]> {
+  const key = await crypto.subtle.importKey('raw', seed, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const input = new Uint8Array(nonce.length + 4);
+  input.set(nonce);
+  const values: number[] = [];
+  for (let block = 0; values.length < spec.count; block++) {
+    new DataView(input.buffer).setUint32(nonce.length, block);
+    const words = new DataView(await crypto.subtle.sign('HMAC', key, input));
+    for (let i = 0; i < words.byteLength && values.length < spec.count; i += 4) {
+      const f = face(words.getUint32(i), spec.sides);
+      if (f !== null) values.push(f);
+    }
+  }
+  return values;
 }
 
 export function rollDice(spec: DiceSpec, randomInt: (sides: number) => number = secureRandomInt): number[] {
