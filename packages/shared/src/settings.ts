@@ -507,7 +507,7 @@ export interface PersistedSettings {
 
 export const DEFAULT_ROOMS: SpaceRoom[] = [
   { id: 'general', label: 'General', icon: 'chat-bubble' },
-  { id: 'gaming', label: 'Gaming', icon: 'dice-twenty-faces-twenty' },
+  { id: 'gaming', label: 'Gaming', icon: 'gamepad' },
   { id: 'lounge', label: 'Lounge', icon: 'sofa' },
 ];
 
