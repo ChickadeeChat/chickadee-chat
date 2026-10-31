@@ -13,6 +13,7 @@
 
 /* A day separator already supplies the gap above the message it introduces. */
 .chat-day-sep + .chat-msg,
+.chat-gap-sep + .chat-msg,
 .chat-new-sep + .chat-msg {
   margin-top: 0;
 }
@@ -266,6 +267,7 @@
 
 /* ── Day separator ────────────────────────────────────────── */
 .chat-day-sep,
+.chat-gap-sep,
 .chat-new-sep {
   display: flex;
   align-items: center;
@@ -276,6 +278,8 @@
 
 .chat-day-sep::before,
 .chat-day-sep::after,
+.chat-gap-sep::before,
+.chat-gap-sep::after,
 .chat-new-sep::before,
 .chat-new-sep::after {
   content: '';

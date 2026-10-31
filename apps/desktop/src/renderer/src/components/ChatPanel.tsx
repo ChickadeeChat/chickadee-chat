@@ -65,6 +65,8 @@ interface ChatPanelProps {
   revealId?: string;
   /** The line the "New" divider sits above. Not a row input, so a change re-renders no row. */
   newFrom?: string | null;
+  /** The line the "Earlier messages missed" separator sits above. Not a row input, so a change re-renders no row. */
+  gapBefore?: string | null;
   /** A whisper's preview was clicked. */
   onOpenWhisper?: (msg: ChatMessage) => void;
   embedded?: boolean;
@@ -90,6 +92,7 @@ export function ChatPanel({
   toasts,
   revealId,
   newFrom,
+  gapBefore,
   onOpenWhisper,
   embedded = false,
   onStartDrag,
@@ -463,11 +466,16 @@ export function ChatPanel({
                   No messages yet
                 </div>
               )}
-              {rows.map(({ msg, startsGroup, daySeparatorLabel, replyTarget }) => (
+              {rows.map(({ msg, startsGroup, daySeparatorLabel, replyTarget }, i) => (
                 <div key={msg.id} className="chat-msg-wrap">
                   {daySeparatorLabel && (
                     <div className="chat-day-sep">
                       <span className="chat-day-sep__label">{daySeparatorLabel}</span>
+                    </div>
+                  )}
+                  {i > 0 && msg.id === gapBefore && (
+                    <div className="chat-gap-sep">
+                      <span className="chat-day-sep__label">Earlier messages missed</span>
                     </div>
                   )}
                   {msg.id === newFrom && (

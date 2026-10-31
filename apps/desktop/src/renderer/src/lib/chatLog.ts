@@ -9,6 +9,8 @@ export interface ChatLog {
   seenAt?: number;
   /** Id of the first line that arrived since `seenAt`, where the "New" divider sits; set on entering the screen, session-only. */
   newFrom?: string | null;
+  /** Id of a full replay's oldest line we did not hold, where "Earlier messages missed" sits; session-only. */
+  gapBefore?: string;
 }
 
 export const EMPTY_LOG: ChatLog = { messages: [], unread: [] };
@@ -93,17 +95,28 @@ export function arrive(all: LogRecord, key: string, message: ChatMessage, countU
   return { ...all, [key]: message.self ? { ...next, seenAt: now, newFrom: null } : next };
 }
 
-/** A replay counts unread for others' lines newer than the log's `seenAt`; callers pass it only for a log not on screen. */
-export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[], replay = false): LogRecord {
+/**
+ * A replay (`unseen`: the log is not on screen) counts unread for others' lines newer than `seenAt`. A `full`
+ * replay whose oldest line we did not hold marks `gapBefore`. No `replay` is a disk restore, which clears the
+ * mark when it holds that line after all.
+ */
+export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[], replay?: { unseen: boolean; full: boolean }): LogRecord {
   const log = all[key] ?? EMPTY_LOG;
   const { seenAt } = log;
+  const held = new Set(log.messages.map((m) => m.id));
   let unread = log.unread;
-  if (replay && seenAt !== undefined) {
-    const held = new Set(log.messages.map((m) => m.id));
+  if (replay?.unseen && seenAt !== undefined) {
     const fresh = incoming.filter((m) => !m.self && !m.deleted && !held.has(m.id) && m.at > seenAt).map((m) => m.id);
     if (fresh.length) unread = [...unread, ...fresh];
   }
-  return { ...all, [key]: merged(log, incoming, unread) };
+  const next = merged(log, incoming, unread);
+  if (replay?.full) {
+    const floor = incoming.reduce<ChatMessage | undefined>((lo, m) => (!lo || m.at < lo.at ? m : lo), undefined);
+    if (floor && !held.has(floor.id)) next.gapBefore = floor.id;
+  } else if (!replay && log.gapBefore && incoming.some((m) => m.id === log.gapBefore)) {
+    delete next.gapBefore;
+  }
+  return { ...all, [key]: next };
 }
 
 /** The log comes on screen: the divider goes before its first line newer than `seenAt`, if an older line sits above it. */

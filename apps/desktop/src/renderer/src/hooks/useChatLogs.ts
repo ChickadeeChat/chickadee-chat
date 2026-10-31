@@ -107,12 +107,16 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     [mark],
   );
 
-  // The saved log or a server replay. The live copy wins a duplicate: it holds the
+  // A server replay; the saved log lands through `land`. The live copy wins a duplicate: it holds the
   // true arrival time and the object identity a memoized row is keyed on.
   const merge = useCallback(
-    (key: string, incoming: ChatMessage[], replay?: boolean): void => {
+    (key: string, incoming: ChatMessage[], full: boolean): void => {
       // A replay into the log on screen lands after its enter snapshot, and is what a join's new lines arrive by.
-      setLogs((all) => (key === p.seenKey ? enterSeen(mergeLog(all, key, incoming), key) : mergeLog(all, key, incoming, replay)));
+      const unseen = key !== p.seenKey;
+      setLogs((all) => {
+        const out = mergeLog(all, key, incoming, { unseen, full });
+        return unseen ? out : enterSeen(out, key);
+      });
       mark(key);
     },
     [mark],

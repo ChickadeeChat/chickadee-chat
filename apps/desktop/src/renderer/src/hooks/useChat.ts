@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type RateState } from '@chickadee/shared';
+import { CHAT_REPLAY_MAX, ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type RateState } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
 import { arrivalOf, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
@@ -62,6 +62,8 @@ export interface Chat {
   openThread: (key: string, revealId?: string) => void;
   /** Id of the shown log's first line that arrived since it was last looked at, where the "New" divider sits. */
   newFrom: string | null;
+  /** Id of the shown log's line a full replay did not reach back to, where "Earlier messages missed" sits. */
+  gapBefore: string | null;
   /** Every channel's unread, whispers included, for the title-bar badge. */
   unread: number;
   /** Sends on the channel on screen. */
@@ -310,7 +312,7 @@ export function useChat({
               return body ? [replayOf(r, body, names[i]!, userIdRef.current, now, verified)] : [];
             });
             const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
-            if (key) merge(key, replayed, key !== seenKeyRef.current);
+            if (key) merge(key, replayed, entries.length >= CHAT_REPLAY_MAX);
             for (const m of replayed) if (m.image && !m.self) queueFromMessage(m.image, m.userId);
           });
         }
@@ -456,6 +458,7 @@ export function useChat({
     setChannel: setPicked,
     openThread,
     newFrom: (shownKey && store.logs[shownKey]?.newFrom) || null,
+    gapBefore: (shownKey && store.logs[shownKey]?.gapBefore) || null,
     unread: (spaceChatOff ? 0 : spaceLog.unread.length) + roomLog.unread.length + (whispersEnabled ? whispers.unread : 0),
     sendChat,
     revise,

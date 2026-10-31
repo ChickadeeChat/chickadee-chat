@@ -381,8 +381,24 @@ describe('seen time', () => {
     const { result } = mount({ roomId: 'room-a' });
     act(() => result.current.enterSeen('room-a'));
     await load.answer({ messages: [msg('h1', 1)], seenAt: 5 });
-    act(() => result.current.merge('room-a', [msg('r1', 9)], true));
+    act(() => result.current.merge('room-a', [msg('r1', 9)], false));
     expect(result.current.logs['room-a']).toMatchObject({ newFrom: 'r1', unread: [] });
+  });
+
+  it('keeps the gap when a restore of older lines lands after the replay', async () => {
+    const load = deferLoad('room-a');
+    const { result } = mount({ roomId: 'room-a' });
+    act(() => result.current.merge('room-a', [msg('r1', 9), msg('r2', 10)], true));
+    await load.answer({ messages: [msg('h1', 1)] });
+    expect(result.current.logs['room-a']!.gapBefore).toBe('r1');
+  });
+
+  it('sets no gap when the restore holding the oldest line landed first', async () => {
+    const load = deferLoad('room-a');
+    const { result } = mount({ roomId: 'room-a' });
+    await load.answer({ messages: [msg('r1', 9)] });
+    act(() => result.current.merge('room-a', [msg('r1', 9), msg('r2', 10)], true));
+    expect(result.current.logs['room-a']!.gapBefore).toBeUndefined();
   });
 
   it('writes the stamp of the room being left', async () => {

@@ -284,17 +284,42 @@ describe('seen-time and the New divider', () => {
   it("a replay counts unread for others' lines newer than seenAt that are not held", () => {
     const all = seenLog([msg('held', 8)], 5);
     const incoming = [msg('held', 8), msg('old', 3), msg('new', 9), msg('mine', 10, { self: true }), msg('del', 11, gone)];
-    expect(mergeLog(all, 'room', incoming, true)['room']!.unread).toEqual(['new']);
+    expect(mergeLog(all, 'room', incoming, { unseen: true, full: false })['room']!.unread).toEqual(['new']);
     expect(mergeLog(all, 'room', incoming)['room']!.unread).toEqual([]);
-    expect(mergeLog(seenLog([msg('held', 8)]), 'room', incoming, true)['room']!.unread).toEqual([]);
+    expect(mergeLog(seenLog([msg('held', 8)]), 'room', incoming, { unseen: true, full: false })['room']!.unread).toEqual([]);
   });
 
   it('a restore and a replay give the same messages in either order', () => {
     const restored = [msg('d1', 1), msg('d2', 4)];
     const replayed = [msg('d2', 4), msg('r1', 9)];
-    const restoreFirst = mergeLog(mergeLog(seenLog([], 5), 'room', restored), 'room', replayed, true)['room']!;
-    const replayFirst = mergeLog(mergeLog(seenLog([], 5), 'room', replayed, true), 'room', restored)['room']!;
+    const restoreFirst = mergeLog(mergeLog(seenLog([], 5), 'room', restored), 'room', replayed, { unseen: true, full: false })['room']!;
+    const replayFirst = mergeLog(mergeLog(seenLog([], 5), 'room', replayed, { unseen: true, full: false }), 'room', restored)['room']!;
     expect(restoreFirst.messages).toEqual(replayFirst.messages);
     expect(restoreFirst.unread).toEqual(['r1']);
+  });
+
+  describe('gapBefore', () => {
+    const full = { unseen: false, full: true };
+    const part = { unseen: false, full: false };
+    const marked = (): LogRecord => mergeLog(seenLog([msg('h', 1)]), 'room', [msg('f', 5), msg('g', 6)], full);
+
+    it('a full replay marks its oldest line when it was not held', () => {
+      expect(marked()['room']!.gapBefore).toBe('f');
+    });
+
+    it('does not when the oldest line is held, or the replay is not full', () => {
+      expect(mergeLog(seenLog([msg('f', 5)]), 'room', [msg('f', 5), msg('g', 6)], full)['room']!.gapBefore).toBeUndefined();
+      expect(mergeLog(seenLog([msg('h', 1)]), 'room', [msg('f', 5)], part)['room']!.gapBefore).toBeUndefined();
+    });
+
+    it('a replay never clears it', () => {
+      expect(mergeLog(marked(), 'room', [msg('f', 5)], full)['room']!.gapBefore).toBe('f');
+      expect(mergeLog(marked(), 'room', [msg('g', 6)], part)['room']!.gapBefore).toBe('f');
+    });
+
+    it('a restore holding the line clears it, one without keeps it', () => {
+      expect(mergeLog(marked(), 'room', [msg('f', 5)])['room']!.gapBefore).toBeUndefined();
+      expect(mergeLog(marked(), 'room', [msg('x', 0)])['room']!.gapBefore).toBe('f');
+    });
   });
 });

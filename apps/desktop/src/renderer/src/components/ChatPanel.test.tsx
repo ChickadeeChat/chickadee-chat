@@ -142,6 +142,21 @@ describe('ChatPanel rows', () => {
   });
 });
 
+describe('ChatPanel gap separator', () => {
+  const withGap = (gapBefore: string) => <ChatPanel {...handlers} messages={log} composer={OPEN} imageStateFor={() => 'ready'} identities={identities} selfName="Me" roomId="lobby" target={targetFor()} gapBefore={gapBefore} />;
+
+  it('draws above the gapBefore row', () => {
+    const { container } = render(withGap('m3'));
+    const sep = container.querySelector('.chat-gap-sep');
+    expect(sep?.textContent).toBe('Earlier messages missed');
+    expect(sep?.parentElement).toBe(container.querySelectorAll('.chat-msg-wrap')[2]);
+  });
+
+  it('is left out when that row is the first', () => {
+    expect(render(withGap('m1')).container.querySelector('.chat-gap-sep')).toBeNull();
+  });
+});
+
 describe('ChatPanel edit last', () => {
   it('skips our latest message when it is a roll and edits the one before', () => {
     const roll = { id: 'r1', userId: 'u-me', senderName: 'Me', text: '🎲 rolled 1d20: 9', at: AT + 5, self: true, roll: { spec: { count: 1, sides: 20, modifier: 0 }, values: [9] } };
