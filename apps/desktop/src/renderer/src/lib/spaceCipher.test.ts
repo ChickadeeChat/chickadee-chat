@@ -579,7 +579,7 @@ describe('whispers', () => {
       expect(Object.keys(keys)).toEqual(['peer-user-ada']);
       const sender = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
       const aad = whisperAad(SPACE, 'w1', ME, ['user-ada', 'user-gus']);
-      expect(await others.openWhisper(SPACE, 'w1', aad, box, keys, 'peer-user-ada', { key: sender!, published: mine })).toEqual({ text: 'psst' });
+      expect(await others.openWrapped(SPACE, 'w1', aad, box, keys, 'peer-user-ada', { key: sender!, published: mine })).toEqual({ text: 'psst' });
     });
 
     it('seals for an invisible member outside our room and leaves them out of the undelivered list', async () => {

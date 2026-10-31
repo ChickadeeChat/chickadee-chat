@@ -278,11 +278,6 @@ export async function openWrapped(
   }
 }
 
-export const openWhisper = async (...args: Parameters<typeof openWrapped>): Promise<ChatBody | null> => {
-  const opened = await openWrapped(...args);
-  return opened === null ? null : sanitizeChatBody(opened);
-};
-
 let delivered: Promise<void> = Promise.resolve();
 
 /** Opens finish out of order, and a line shown before an earlier one it replies to reads wrong; one chain keeps wire order. A rejected `work` skips its delivery and leaves the chain alive. */

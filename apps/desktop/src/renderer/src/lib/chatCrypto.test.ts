@@ -379,7 +379,7 @@ describe('whispers', () => {
   }
 
   const openAs = async (who: Client, from: Client, args: { aad?: string; mid?: string; box: string; keys: Record<string, string>; session?: string }) =>
-    who.c.openWhisper(SPACE, args.mid ?? 'w1', args.aad ?? aad, args.box, args.keys, args.session ?? who.sessionId, (await peerOf(who, from))!);
+    who.c.openWrapped(SPACE, args.mid ?? 'w1', args.aad ?? aad, args.box, args.keys, args.session ?? who.sessionId, (await peerOf(who, from))!);
 
   it('confirms a Space key by any member whose whisper key it verifies, and has no answer without one', async () => {
     const ada = await client('user-ada', 'sess-ada');

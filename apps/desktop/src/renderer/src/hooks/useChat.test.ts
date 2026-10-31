@@ -950,7 +950,7 @@ describe('chat: whispers', () => {
     expect(sent).toEqual([{ type: 'whisper', to: ['user-bob', 'user-gus'], mid: expect.any(String), box: expect.any(String), keys: { 'peer-bob': expect.any(String) } }]);
     const { mid, box, keys, to } = sent[0] as { mid: string; box: string; keys: Record<string, string>; to: string[] };
     const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
-    expect(await others.openWhisper(SPACE, mid, whisperAad(SPACE, mid, ME, to), box, keys, 'peer-bob', { key: me!, published: mine })).toEqual({ text: 'plan B' });
+    expect(await others.openWrapped(SPACE, mid, whisperAad(SPACE, mid, ME, to), box, keys, 'peer-bob', { key: me!, published: mine })).toEqual({ text: 'plan B' });
   });
 
   it('sends nothing when nobody in the thread can be reached', async () => {
