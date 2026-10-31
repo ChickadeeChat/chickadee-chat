@@ -8,6 +8,18 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.8.1 - 2026-10-31
+
+- This version changes how profiles and Spaces travel between apps, so everyone should update together.
+- The server can no longer read names, avatars, statuses, reactions, dice rolls, soundboard clip names, Space and room names or file names: all of it is now encrypted with the Space's invite code, and the server only sees who whispers whom.
+- Space owners can move a Space to a new one with a new invite code from the Moderation settings, and everyone online follows along.
+- Calls now only connect between people who hold the Space's invite code, tiles show who still needs it, a call that cannot connect says so, and a new Network check in Connection settings tests for strict networks.
+- Joining an empty Space by invite code now works, and new users get a short how-it-works step during setup, which Help now explains too.
+- Chat marks where new messages start since you last looked, and where earlier messages were missed while you were away (50 message in-memory server buffer).
+- Drag Space tiles to reorder them, export a single soundboard clip, and Move to another PC now carries your identity and Space ownership in one file.
+- Fixed noise suppression silently turning off after updating to 0.8.0, and the removed Max voice quality now falls back to High instead of being uncapped.
+- You can export individual soundboard clips now (as well as clip groups and all of your soundboard clips).
+
 ## 0.8.0 - 2026-10-28
 
 - The app now connects to a new always-on signaling server first, keeping the old one as a backup which it will automatically switch to in case of downtime.
