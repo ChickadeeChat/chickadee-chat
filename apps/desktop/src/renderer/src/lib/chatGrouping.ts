@@ -1,7 +1,7 @@
 /**
  * A run from one sender collapses into a single header with bare text lines
  * under it. That, not the absence of avatars, is what makes the panel read
- * lighter than Discord: the repeated per-message chrome is the cost.
+ * lighter: the repeated per-message chrome is the cost.
  */
 import type { TimeFormat } from '@chickadee/shared';
 import { CHAT_GROUP_GAP_MS } from './chatTypes';

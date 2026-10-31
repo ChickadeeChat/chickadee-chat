@@ -612,7 +612,7 @@ export interface CustomStatus {
 
 /**
  * In GRAPHEMES, not code units (see `clampGraphemes`). 60 fits a default-width
- * sidebar row without truncating; Discord's 128 would clip in every layout here.
+ * sidebar row without truncating, which a longer cap would clip in every layout here.
  */
 export const MAX_CUSTOM_STATUS_LEN = 60;
 

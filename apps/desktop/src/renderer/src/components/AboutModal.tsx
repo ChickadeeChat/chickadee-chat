@@ -146,7 +146,7 @@ export function AboutModal({
       {activeTab === 'legal' && (
         <SettingsCard wide>
           <p className="legal-modal__intro">
-            Problem reports are sent only when you click Send. A report holds your description, the contact you give, app and system versions, recent app events and your settings with names, keys and server addresses removed, and, if you include it, the last crash report. Chat messages are never included.
+            Problem reports are sent only when you click Send. A report holds your description, the email you give, app and system versions, recent app events and your settings with names, keys and server addresses removed, and, if you include it, the last crash report. Chat messages are never included.
           </p>
           <p className="legal-modal__intro">
             Chickadee Chat is built with the following open-source software and assets.

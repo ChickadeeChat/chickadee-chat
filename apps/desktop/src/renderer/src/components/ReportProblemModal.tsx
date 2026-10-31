@@ -74,11 +74,12 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }): React.
           />
         </label>
         <label className="field">
-          <span>How can I reach you? (optional)</span>
+          <span>Email (optional)</span>
           <input
             value={contact}
             onChange={(e) => setContact(e.target.value)}
-            placeholder="Discord name, email, anything"
+            type="email"
+            placeholder="you@example.com"
             maxLength={REPORT_LIMITS.contactChars}
           />
         </label>
