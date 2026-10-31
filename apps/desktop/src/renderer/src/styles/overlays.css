@@ -118,6 +118,97 @@
   flex: 2;
 }
 
+.welcome__steps {
+  display: flex;
+  gap: var(--s-1);
+  margin-top: var(--s-2);
+}
+
+.welcome__steps>span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--recess);
+}
+
+.welcome__steps>.welcome__step--current {
+  background: var(--orange);
+}
+
+.how-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  width: 100%;
+  margin-bottom: var(--s-5);
+}
+
+.how-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-3);
+  border: none;
+  border-radius: var(--r-2);
+  background-color: var(--recess);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.how-card:hover {
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
+}
+
+.how-card:active {
+  background-image: linear-gradient(var(--veil-2), var(--veil-2));
+}
+
+.how-card__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-1);
+  background: var(--card);
+  color: var(--accent-ink);
+}
+
+.how-card__body>span {
+  display: block;
+}
+
+.how-card__title {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-2);
+  color: var(--text);
+}
+
+.how-card__line,
+.how-card__detail {
+  font-size: var(--fs-1);
+  line-height: var(--lh-2);
+  color: var(--text-sub);
+}
+
+.how-card__detail {
+  margin-top: var(--s-1);
+  animation: fadeIn var(--dur-2) var(--ease);
+}
+
+.how-card__chevron {
+  margin-top: 2px;
+  color: var(--dim);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.how-card--open .how-card__chevron {
+  transform: rotate(90deg);
+}
+
 /* ── Screen-share picker: uses the shared .modal-panel shell ── */
 .srcpicker__audio {
   display: flex;

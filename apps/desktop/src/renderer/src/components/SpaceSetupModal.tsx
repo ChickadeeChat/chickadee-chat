@@ -4,6 +4,7 @@ import { MAX_BANNER_DATA_URL_LEN } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
 import { AvatarCropModal } from './AvatarCropModal';
+import { HowItWorksCards } from './HowItWorks';
 import { DOCK_MODAL, useOverlay } from '../lib/overlays';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../lib/spaceHeader';
 import type { AddSpaceResult } from '../hooks/useSpaces';
@@ -36,7 +37,7 @@ interface SpaceSetupModalProps {
  * The one create-a-Space / join-a-Space dialog: the first-run welcome and every
  * later "add a Space" are the same two-half form, so a change to either reaches
  * both. `needsName` is the only difference: onboarding prepends the display-name
- * step and cannot be dismissed.
+ * and how-it-works steps and cannot be dismissed.
  */
 export function SpaceSetupModal({
   needsName = false,
@@ -44,7 +45,7 @@ export function SpaceSetupModal({
   onSubmit,
   onClose,
 }: SpaceSetupModalProps): React.JSX.Element {
-  const [step, setStep] = useState<1 | 2>(needsName ? 1 : 2);
+  const [step, setStep] = useState<1 | 2 | 3>(needsName ? 1 : 3);
   const [displayName, setDisplayName] = useState('');
   const [action, setAction] = useState<'create' | 'join'>(initialAction);
   const [spaceValue, setSpaceValue] = useState('');
@@ -125,6 +126,13 @@ export function SpaceSetupModal({
               'Add a Space'
             )}
           </h2>
+          {needsName && (
+            <div className="welcome__steps" aria-hidden>
+              {[1, 2, 3].map((s) => (
+                <span key={s} className={s === step ? 'welcome__step--current' : undefined} />
+              ))}
+            </div>
+          )}
 
           {step === 1 ? (
             <>
@@ -145,6 +153,19 @@ export function SpaceSetupModal({
               >
                 Next
               </button>
+            </>
+          ) : step === 2 ? (
+            <>
+              <p className="welcome__sub">Hi, {displayName.trim()}. Here’s how Chickadee works.</p>
+              <HowItWorksCards />
+              <div className="welcome__actions">
+                <button className="btn btn--ghost welcome__back" onClick={() => setStep(1)}>
+                  Back
+                </button>
+                <button className="btn btn--primary welcome__submit" onClick={() => setStep(3)} autoFocus>
+                  Next
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -244,7 +265,7 @@ export function SpaceSetupModal({
                   <button
                     className="btn btn--ghost welcome__back"
                     onClick={() => {
-                      setStep(1);
+                      setStep(2);
                       setError(null);
                     }}
                     disabled={checking}
