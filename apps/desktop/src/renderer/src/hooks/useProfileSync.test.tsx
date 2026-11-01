@@ -119,4 +119,13 @@ describe('useProfileSync', () => {
     act(() => writeSetting('activeSpaceId', SPACE));
     await expectSealed(send, 'name', { displayName: 'Ada' });
   });
+
+  it("clears a box on reaching a Space without a key, even by way of no Space, so the last Space's box never rides its join", async () => {
+    writeSettings({ displayName: 'Ada', spaces: [{ id: SPACE, name: 'Space', rooms: [], spaceKey: KEY }, { id: 'space-2', name: 'Other', rooms: [] }] });
+    const { send } = setup();
+    await expectSealed(send, 'name', { displayName: 'Ada' });
+    act(() => writeSetting('activeSpaceId', null));
+    act(() => writeSetting('activeSpaceId', 'space-2'));
+    expect(setsOf(send, 'name').at(-1)?.[0]).toEqual({ type: 'name-state', box: '' });
+  });
 });

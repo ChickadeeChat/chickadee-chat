@@ -1,12 +1,12 @@
 import { KeyRound } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import { isSpaceKey, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
 import { usePresence } from '../hooks/usePresence';
-import { useSetting } from '../hooks/useSetting';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
 import { readPresence, subscribePresence } from './presence';
 import { playCue } from './sfx';
-import { readSetting, store } from './settings';
+import { onSettingChange, readSetting, store } from './settings';
 import { patchSpace, readSpace } from './spaceRecord';
 import { showToast } from './toasts';
 
@@ -22,16 +22,51 @@ export function keyAcceptedLeft(): number {
 const othersKeyed = (spacePresence: readonly SpacePresence[], userId: string): boolean =>
   spacePresence.some(({ peer }) => peer.userId !== userId && !!peer.whisperKey);
 
+export interface ActiveSpaceKey {
+  readonly spaceId: string;
+  readonly spaceKey: string;
+  readonly pair: string;
+}
+
+let active: ActiveSpaceKey | null = null;
+
+/** The active Space's id and key, null without either; the same object while both hold, so `pair` is the one spelling a cache keys on. */
+export function activeSpaceKey(): ActiveSpaceKey | null {
+  const spaceId = readSetting('activeSpaceId');
+  const spaceKey = readSpace(spaceId)?.spaceKey;
+  if (!spaceId || !spaceKey) return (active = null);
+  if (active?.spaceId !== spaceId || active.spaceKey !== spaceKey) active = { spaceId, spaceKey, pair: `${spaceId}\n${spaceKey}` };
+  return active;
+}
+
+const keyListeners = new Set<() => void>();
+// Apart from `active`: a read between a write and this check must not swallow the change.
+let notified = activeSpaceKey();
+
+function checkActiveKey(): void {
+  const now = activeSpaceKey();
+  if (now === notified) return;
+  notified = now;
+  for (const listener of keyListeners) listener();
+}
+onSettingChange('spaces', checkActiveKey);
+onSettingChange('activeSpaceId', checkActiveKey);
+
+/** Calls `listener` only when `activeSpaceKey()` changes, not on every write to the Space record. */
+export function onActiveSpaceKey(listener: () => void): () => void {
+  keyListeners.add(listener);
+  return () => keyListeners.delete(listener);
+}
+
 /** We hold no key for the active Space while another member publishes one: a room of them would never link to us. */
 export function lacksSpaceKey(): boolean {
-  return !readSpace(readSetting('activeSpaceId'))?.spaceKey && othersKeyed(readPresence().spacePresence, store.getUserId());
+  return !activeSpaceKey() && othersKeyed(readPresence().spacePresence, store.getUserId());
 }
 
 export function useLacksSpaceKey(): boolean {
   const keyed = usePresence((s) => othersKeyed(s.spacePresence, store.getUserId()));
-  useSetting('spaces');
-  useSetting('activeSpaceId');
-  return keyed && !readSpace(readSetting('activeSpaceId'))?.spaceKey;
+  const key = useSyncExternalStore(onActiveSpaceKey, activeSpaceKey);
+  return keyed && !key;
 }
 
 /** An invite code is `<spaceId>#<spaceKey>`; a bare id (an older code) has no key. */

@@ -11,6 +11,8 @@ let enterInviteCode: typeof import('./spaceKey').enterInviteCode;
 let adoptSpaceKey: typeof import('./spaceKey').adoptSpaceKey;
 let awaitingVouch: typeof import('./spaceKey').awaitingVouch;
 let lacksSpaceKey: typeof import('./spaceKey').lacksSpaceKey;
+let activeSpaceKey: typeof import('./spaceKey').activeSpaceKey;
+let onActiveSpaceKey: typeof import('./spaceKey').onActiveSpaceKey;
 let parseInviteCode: typeof import('./spaceKey').parseInviteCode;
 let inviteCode: typeof import('./spaceKey').inviteCode;
 let readSetting: typeof import('./settings').readSetting;
@@ -19,7 +21,7 @@ const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
-  ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode } = await import('./spaceKey'));
+  ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));
 });
 
@@ -224,5 +226,51 @@ describe('lacksSpaceKey', () => {
     expect(lacksSpaceKey()).toBe(false);
     present(member('u-test', 'pk.mac'));
     expect(lacksSpaceKey()).toBe(false);
+  });
+});
+
+describe('activeSpaceKey', () => {
+  const keyed = (id: string, spaceKey?: string) => ({ id, name: id, rooms: [], ownerId: 'u-owner', ...(spaceKey ? { spaceKey } : {}) });
+
+  it('is null when the active Space has no key, or there is no active Space', () => {
+    expect(activeSpaceKey()).toBeNull();
+    writeSettings({ spaces: [{ ...stored(), spaceKey: KEY }], activeSpaceId: null });
+    expect(activeSpaceKey()).toBeNull();
+  });
+
+  it('is the same object across a write that leaves the id and key alone', () => {
+    writeSettings({ spaces: [{ ...stored(), spaceKey: KEY }] });
+    const first = activeSpaceKey();
+    expect(first).toMatchObject({ spaceId: 'space-1', spaceKey: KEY });
+    writeSettings({ spaces: [{ ...stored(), name: 'Renamed' }] });
+    expect(activeSpaceKey()).toBe(first);
+  });
+
+  it('is a new object with a new pair after the key changes or another keyed Space is activated', () => {
+    const other = 'o'.repeat(43);
+    writeSettings({ spaces: [{ ...stored(), spaceKey: KEY }, keyed('space-2', other)] });
+    const first = activeSpaceKey()!;
+    writeSettings({ spaces: [{ ...stored(), spaceKey: other }, keyed('space-2', other)] });
+    const rekeyed = activeSpaceKey()!;
+    expect(rekeyed).not.toBe(first);
+    expect(rekeyed.pair).not.toBe(first.pair);
+    writeSettings({ activeSpaceId: 'space-2' });
+    const switched = activeSpaceKey()!;
+    expect(switched).not.toBe(rekeyed);
+    expect(switched.pair).not.toBe(rekeyed.pair);
+  });
+
+  it('tells a listener once per change, not on an unrelated write, and not after unsubscribing', () => {
+    writeSettings({ spaces: [{ ...stored(), spaceKey: KEY }] });
+    activeSpaceKey();
+    const listener = vi.fn();
+    const stop = onActiveSpaceKey(listener);
+    writeSettings({ spaces: [{ ...stored(), name: 'Renamed' }] });
+    expect(listener).not.toHaveBeenCalled();
+    writeSettings({ spaces: [{ ...stored(), spaceKey: 'n'.repeat(43) }] });
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+    writeSettings({ spaces: [{ ...stored(), spaceKey: 'm'.repeat(43) }] });
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
