@@ -214,13 +214,21 @@ describe('readSettingsBackup', () => {
     expect(back?.spaces).toStrictEqual([]);
   });
 
-  // Bug: customStatusText exports while customStatusExpiresAt skips, so a "30 minutes" status restores as one that never expires.
-  it.fails('restores a timed custom status without its deadline', () => {
+  it('restores a timed custom status with its deadline', () => {
     const s = sample();
     s.customStatusText = 'brb';
-    s.customStatusExpiresAt = 1_800_000_000_000;
+    s.customStatusExpiresAt = Date.now() + 60_000;
     const back = readSettingsBackup(JSON.parse(JSON.stringify(buildSettingsBackup(s))));
     expect(back?.customStatusText === undefined || back?.customStatusExpiresAt === s.customStatusExpiresAt).toBe(true);
+  });
+
+  it('drops a timed custom status whose deadline has passed', () => {
+    const s = sample();
+    s.customStatusText = 'brb';
+    s.customStatusExpiresAt = Date.now() - 1;
+    const back = readSettingsBackup(JSON.parse(JSON.stringify(buildSettingsBackup(s))));
+    expect(back?.customStatusText).toBeUndefined();
+    expect(back?.customStatusExpiresAt).toBeUndefined();
   });
 
   it('restores a panel layout with every panel exactly once', () => {

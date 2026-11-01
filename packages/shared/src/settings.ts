@@ -952,7 +952,6 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   compactMode: 'skip',
   soundboardPanelVisible: 'skip',
   roomsSectionCollapsed: 'skip',
-  customStatusExpiresAt: 'skip',
   soundboardHiddenSections: 'skip',
   status: 'skip',
 
@@ -999,6 +998,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   notifyTransfers: 'export',
   customStatusEmoji: 'export',
   customStatusText: 'export',
+  customStatusExpiresAt: 'export',
   autoAwayMinutes: 'export',
   micVolume: 'export',
   outputVolume: 'export',
@@ -1568,6 +1568,17 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
   if (out.panelLayout) out.panelLayout = sanitizePanelLayout(out.panelLayout);
   if (out.autoAcceptUsers) out.autoAcceptUsers = sanitizePersonList(out.autoAcceptUsers);
   if (out.trustedFolderViewers) out.trustedFolderViewers = sanitizePersonList(out.trustedFolderViewers);
+  // The deadline travels only with the status it ends: without it a timed status would never end.
+  delete out.customStatusExpiresAt;
+  if (out.customStatusText !== undefined || out.customStatusEmoji !== undefined) {
+    const expiresAt = typeof source.customStatusExpiresAt === 'number' ? source.customStatusExpiresAt : null;
+    if (expiresAt !== null && expiresAt <= Date.now()) {
+      delete out.customStatusText;
+      delete out.customStatusEmoji;
+    } else {
+      out.customStatusExpiresAt = expiresAt;
+    }
+  }
   if (out.spaces) {
     out.spaces = out.spaces
       .filter(
