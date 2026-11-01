@@ -18,7 +18,15 @@ import {
   type PresenceStatus,
 } from './sanitize';
 import { signalingUrlError } from './signalingEndpoints';
-import { DEFAULT_PANEL_LAYOUT, PANEL_DEFAULT_WIDTH, sanitizePanelLayout, type PanelColumn } from './shellGeometry';
+import {
+  DEFAULT_PANEL_LAYOUT,
+  PANEL_DEFAULT_WIDTH,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH_PER_TEXT_PX,
+  SIDEBAR_MAX_SCALE,
+  sanitizePanelLayout,
+  type PanelColumn,
+} from './shellGeometry';
 import type { SharedFolderAudience } from './sharedFolder';
 
 /** The Space fields only its owner may change. */
@@ -1439,14 +1447,48 @@ export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSetting
   soundboardColorSource: { clip: true, position: true },
 };
 
+/** A setting typed as a plain number. */
+type NumberSettingKey = {
+  [K in keyof PersistedSettings]: PersistedSettings[K] extends number ? K : never;
+}[keyof PersistedSettings];
+
+const PANEL_WIDTH_RANGE = [PANEL_MIN_WIDTH_PER_TEXT_PX * CHAT_FONT_SIZES[0], PANEL_MAX_WIDTH] as const;
+
+/**
+ * The inclusive [min, max] each numeric setting's control can reach, total over those settings so a new one
+ * cannot compile without its bounds. Load and Import read a number outside them as the default, as they read
+ * an unknown option.
+ */
+export const SETTING_RANGES: { [K in NumberSettingKey]: readonly [min: number, max: number] } = {
+  vadThreshold: [0, 1],
+  vadReleaseMs: [100, 3000],
+  pttReleaseMs: [0, 1000],
+  sfxVolume: [0, 1],
+  autoAwayMinutes: [0, 60],
+  micVolume: [0, 2],
+  outputVolume: [0, 2],
+  uploadBudgetMbps: [0, 100],
+  uiScale: [0.8, 1.5],
+  chatFontSize: [CHAT_FONT_SIZES[0], CHAT_FONT_SIZES[CHAT_FONT_SIZES.length - 1]],
+  chatPanelWidth: PANEL_WIDTH_RANGE,
+  sidebarWidthScale: [1, SIDEBAR_MAX_SCALE],
+  uploadLimitMbps: [0, 50],
+  downloadLimitMbps: [0, 100],
+  soundboardVolume: [0, 1],
+  soundboardPanelWidth: PANEL_WIDTH_RANGE,
+};
+
 /**
  * Whether `value` may be stored under `key`: the type of its schema default `reference` (a null default
- * allows null or a string) and, for a union setting, one of its `SETTING_OPTIONS`.
+ * allows null or a string) and, for a union setting, one of its `SETTING_OPTIONS`; for a numeric one, within
+ * its `SETTING_RANGES`.
  */
 export function sameShape(value: unknown, reference: unknown, key: keyof PersistedSettings): boolean {
   if (reference === null) return value === null || typeof value === 'string';
   if (Array.isArray(reference)) return Array.isArray(value);
   if (value === null || typeof value !== typeof reference) return false;
+  const range: readonly [number, number] | undefined = (SETTING_RANGES as Partial<Record<keyof PersistedSettings, readonly [number, number]>>)[key];
+  if (range) return (value as number) >= range[0] && (value as number) <= range[1];
   const options: object | undefined = (SETTING_OPTIONS as Partial<Record<keyof PersistedSettings, object>>)[key];
   return !options || Object.hasOwn(options, value as string);
 }

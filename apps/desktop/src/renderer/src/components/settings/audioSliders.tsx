@@ -1,10 +1,11 @@
+import { SETTING_RANGES } from '@chickadee/shared';
 import { useSetting } from '../../hooks/useSetting';
 import { DEFAULTS } from '../../lib/settings';
 import { SettingsSlider } from '../SettingsSlider';
 
 const VOLUME = {
-  min: 0,
-  max: 2,
+  min: SETTING_RANGES.micVolume[0],
+  max: SETTING_RANGES.micVolume[1],
   step: 0.05,
   boostFrom: 1,
   markers: [0, 0.5, 1, 1.5, 2],

@@ -62,11 +62,11 @@ describe('an import whose setting effect throws', () => {
   it('still merges the backup\'s Spaces and returns its notice', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     const stop = onSettingChange('uiScale', (scale) => {
-      if (scale <= 0) throw new Error("'zoomFactor' must be a double greater than 0.0");
+      if (scale !== 1) throw new Error('effect failed');
     });
     try {
       let notice: string | undefined;
-      expect(() => { notice = importSettings(backup({ uiScale: 0, spaces: [{ id: 'space-3', name: 'Cellar', rooms: [] }] })); }).not.toThrow();
+      expect(() => { notice = importSettings(backup({ uiScale: 1.2, spaces: [{ id: 'space-3', name: 'Cellar', rooms: [] }] })); }).not.toThrow();
       expect(notice).toMatch(/^Imported/);
       expect(readSetting('spaces').map((sp) => sp.id)).toEqual(['space-1', 'space-3']);
       expect(quiet).toHaveBeenCalled();

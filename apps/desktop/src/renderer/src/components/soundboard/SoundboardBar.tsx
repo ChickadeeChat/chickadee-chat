@@ -1,3 +1,4 @@
+import { SETTING_RANGES } from '@chickadee/shared';
 import { Square } from 'lucide-react';
 import { BeamedNote, BeamedNoteOff } from '../featureIcons';
 import { useSetting } from '../../hooks/useSetting';
@@ -35,8 +36,8 @@ export function SoundboardBar({ onStop, stopRefusal }: SoundboardBarProps): Reac
       <div className="soundboard-bar__volume" title={`Soundboard volume: ${Math.round(volume * 100)}%`}>
         <SettingsSlider
           ariaLabel="Soundboard volume"
-          min={0}
-          max={1}
+          min={SETTING_RANGES.soundboardVolume[0]}
+          max={SETTING_RANGES.soundboardVolume[1]}
           step={0.05}
           value={volume}
           onChange={(v) => {

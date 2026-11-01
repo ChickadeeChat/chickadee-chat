@@ -197,8 +197,7 @@ describe('readSettingsBackup', () => {
       { id: 'b', name: 'Space b', rooms: [] },
     ]);
   });
-  // Bug: sameShape checks only typeof, so a hand-edited backup restores a mic gain 500x the slider's max (2), sent to every peer.
-  it.fails('restores a number far outside its control\'s range', () => {
+  it('drops a number outside its control\'s range', () => {
     const back = readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { micVolume: 1000, outputVolume: 1000, uiScale: 0 } });
     expect(back).toStrictEqual({});
   });

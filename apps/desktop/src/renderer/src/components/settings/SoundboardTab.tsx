@@ -1,3 +1,4 @@
+import { SETTING_RANGES } from '@chickadee/shared';
 import { useMemo } from 'react';
 import { useSetting } from '../../hooks/useSetting';
 import { useSoundboardTileSlots } from '../../hooks/useSoundboardTileSlots';
@@ -54,8 +55,8 @@ export function SoundboardTab(): React.JSX.Element {
           row={ROWS.soundboardVolume}
           disabled={!soundboardEnabled}
           slider={{
-            min: 0,
-            max: 1,
+            min: SETTING_RANGES.soundboardVolume[0],
+            max: SETTING_RANGES.soundboardVolume[1],
             step: 0.05,
             markers: [0, 0.25, 0.5, 0.75, 1],
             labels: [

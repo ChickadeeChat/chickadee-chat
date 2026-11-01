@@ -1,3 +1,4 @@
+import { SETTING_RANGES } from '@chickadee/shared';
 import { useSetting } from '../../hooks/useSetting';
 import { SegmentedRow } from './SegmentedRow';
 import { SliderRow } from './SliderRow';
@@ -43,8 +44,8 @@ export function UiTab(): React.JSX.Element {
         <SliderRow
           row={ROWS.uiScale}
           slider={{
-            min: 0.8,
-            max: 1.5,
+            min: SETTING_RANGES.uiScale[0],
+            max: SETTING_RANGES.uiScale[1],
             step: 0.1,
             markers: [0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5],
             labels: [

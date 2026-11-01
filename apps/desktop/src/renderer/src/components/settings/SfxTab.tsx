@@ -1,3 +1,4 @@
+import { SETTING_RANGES } from '@chickadee/shared';
 import { CircleAlert } from 'lucide-react';
 import { useSetting } from '../../hooks/useSetting';
 import { ToggleRow } from './ToggleRow';
@@ -25,8 +26,8 @@ export function SfxTab(): React.JSX.Element {
           row={ROWS.sfxVolume}
           disabled={!sfxEnabled}
           slider={{
-            min: 0,
-            max: 1,
+            min: SETTING_RANGES.sfxVolume[0],
+            max: SETTING_RANGES.sfxVolume[1],
             step: 0.05,
             markers: [0, 0.25, 0.5, 0.75, 1],
             labels: [
