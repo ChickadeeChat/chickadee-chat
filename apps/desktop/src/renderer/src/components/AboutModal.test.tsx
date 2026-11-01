@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { AboutModal } from './AboutModal';
 import { readOpenModal, resetModals } from '../lib/modals';
+
+beforeAll(() => {
+  globalThis.IntersectionObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  } as unknown as typeof IntersectionObserver;
+});
 
 describe('AboutModal', () => {
   afterEach(() => {
@@ -37,6 +45,17 @@ describe('AboutModal', () => {
 
     expect(screen.getByRole('heading', { level: 3, name: 'Getting started' })).toBeDefined();
     expect(screen.getByText('Ctrl+F')).toBeDefined();
+  });
+
+  it('lists the active tab’s sections in the sidebar', () => {
+    render(<AboutModal {...baseProps} />);
+    expect(screen.getByRole('button', { name: 'Version & updates' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Voice' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+
+    expect(screen.getByRole('button', { name: 'Voice' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Shortcuts' })).toBeDefined();
   });
 
   it('switches to Legal Information tab on click', () => {

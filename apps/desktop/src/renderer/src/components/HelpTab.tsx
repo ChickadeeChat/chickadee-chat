@@ -2,8 +2,9 @@ import { SettingsCard } from './settings/SettingsCard';
 import { ROWS } from './settings/settingsRows';
 import { HOW_IT_WORKS } from './HowItWorks';
 
-const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = [
+const HELP_TOPICS: { id: string; title: string; items: [term: string, text: string][] }[] = [
   {
+    id: 'help-how',
     title: 'How Chickadee works',
     items: [
       ...HOW_IT_WORKS.map(({ title, line, detail }): [string, string] => [title, `${line} ${detail}`]),
@@ -14,6 +15,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     ],
   },
   {
+    id: 'help-start',
     title: 'Getting started',
     items: [
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
@@ -23,6 +25,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     ],
   },
   {
+    id: 'help-voice',
     title: 'Voice',
     items: [
       ['Mute and deafen', 'Use the buttons in the control bar at the bottom of the room.'],
@@ -33,6 +36,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     ],
   },
   {
+    id: 'help-video',
     title: 'Video & screen share',
     items: [
       ['Share', 'Use the video button in the control bar. Its ▲ menu switches between Screen and Camera and sets resolution and frame rate.'],
@@ -42,6 +46,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     ],
   },
   {
+    id: 'help-chat',
     title: 'Chat',
     items: [
       ['Space and room chat', 'Space chat reaches the whole Space, room chat only your room. Toggle the panel from the title bar.'],
@@ -53,6 +58,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     ],
   },
   {
+    id: 'help-files',
     title: 'Files',
     items: [
       ['Send files', 'Drop files onto a name in Users, or use the send button that appears on hover. Up to 32 at once.'],
@@ -62,6 +68,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     ],
   },
   {
+    id: 'help-soundboard',
     title: 'Soundboard',
     items: [
       ['Open it', 'Click the music note in the title bar while you are in a room.'],
@@ -72,6 +79,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     ],
   },
   {
+    id: 'help-moderation',
     title: 'Owners & moderators',
     items: [
       ['Space Owner (gold crown)', 'Kicks, bans, locks the Space or its rooms, renames and styles the Space, and can hand ownership on.'],
@@ -81,6 +89,7 @@ const HELP_TOPICS: { title: string; items: [term: string, text: string][] }[] = 
     ],
   },
   {
+    id: 'help-window',
     title: 'Window & layout',
     items: [
       ['Mini sidebar', 'Drag the sidebar edge narrow, or double-click it.'],
@@ -102,11 +111,16 @@ const SHORTCUTS = [
   ROWS.shortcutClose,
 ];
 
+const SHORTCUTS_SECTION = { id: 'help-shortcuts', title: 'Shortcuts' };
+
+// Ids are prefixed: the sidebar resolves them with getElementById across the whole app.
+export const HELP_SECTIONS = [...HELP_TOPICS.map(({ id, title }) => ({ id, title })), SHORTCUTS_SECTION];
+
 export function HelpTab(): React.JSX.Element {
   return (
     <>
-      {HELP_TOPICS.map(({ title, items }) => (
-        <SettingsCard key={title} title={title}>
+      {HELP_TOPICS.map(({ id, title, items }) => (
+        <SettingsCard key={id} id={id} title={title}>
           <dl className="help-items">
             {items.map(([term, text]) => (
               <div key={term}>
@@ -117,7 +131,7 @@ export function HelpTab(): React.JSX.Element {
           </dl>
         </SettingsCard>
       ))}
-      <SettingsCard title="Shortcuts" wide>
+      <SettingsCard id={SHORTCUTS_SECTION.id} title={SHORTCUTS_SECTION.title} wide>
         <dl className="help-shortcuts">
           {SHORTCUTS.map((row) => (
             <div key={row.id}>

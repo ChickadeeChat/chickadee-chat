@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Info, Bug, CircleHelp, RefreshCw, Scale, Settings } from 'lucide-react';
 import { Logo } from './Logo';
-import { HelpTab } from './HelpTab';
+import { HelpTab, HELP_SECTIONS } from './HelpTab';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SettingsCard } from './settings/SettingsCard';
 import { getAppVersion } from '../lib/appInfo';
@@ -23,10 +23,15 @@ const TAB_LABELS: Record<AboutTabId, string> = {
   legal: 'Legal Information',
 };
 
+const VERSION = { id: 'about-version', title: 'Version & updates' };
+const WHATS_NEW = { id: 'about-whats-new', title: "What's new" };
+const REPORTS = { id: 'legal-reports', title: 'Problem reports' };
+const OPEN_SOURCE = { id: 'legal-open-source', title: 'Open-source software' };
+
 const TABS: NavTab<AboutTabId>[] = [
-  { id: 'about', label: TAB_LABELS.about, icon: Info },
-  { id: 'help', label: TAB_LABELS.help, icon: CircleHelp },
-  { id: 'legal', label: TAB_LABELS.legal, icon: Scale },
+  { id: 'about', label: TAB_LABELS.about, icon: Info, sections: RELEASES.length > 0 ? [VERSION, WHATS_NEW] : [VERSION] },
+  { id: 'help', label: TAB_LABELS.help, icon: CircleHelp, sections: HELP_SECTIONS },
+  { id: 'legal', label: TAB_LABELS.legal, icon: Scale, sections: [REPORTS, OPEN_SOURCE] },
 ];
 
 export interface AboutModalProps {
@@ -95,7 +100,7 @@ export function AboutModal({
     >
       {activeTab === 'about' && (
         <>
-          <SettingsCard title="Version & updates" wide>
+          <SettingsCard id={VERSION.id} title={VERSION.title} wide>
             <div className="about-modal">
               <Logo size={48} staticLogo />
               <div className="dialog-title">Chickadee Chat</div>
@@ -120,7 +125,7 @@ export function AboutModal({
           </SettingsCard>
 
           {RELEASES.length > 0 && (
-            <SettingsCard title="What's new" wide>
+            <SettingsCard id={WHATS_NEW.id} title={WHATS_NEW.title} wide>
               <div className="about-modal__notes">
                 {RELEASES.map((release) => (
                   <div key={release.version}>
@@ -144,32 +149,36 @@ export function AboutModal({
       {activeTab === 'help' && <HelpTab />}
 
       {activeTab === 'legal' && (
-        <SettingsCard wide>
-          <p className="legal-modal__intro">
-            Problem reports are sent only when you click Send. A report holds your description, the email you give, app and system versions, recent app events and your settings with names, keys and server addresses removed, and, if you include it, the last crash report. Chat messages are never included.
-          </p>
-          <p className="legal-modal__intro">
-            Chickadee Chat is built with the following open-source software and assets.
-          </p>
-          <ul className="legal-modal__list">
-            {LEGAL_NOTICES.map((entry) => (
-              <li key={entry.name} className="legal-modal__entry">
-                <div className="legal-modal__entry-head">
-                  <span className="legal-modal__entry-name">{entry.name}</span>
-                  <a href={entry.licenseUrl} target="_blank" rel="noreferrer">
-                    {entry.license}
-                  </a>
-                </div>
-                {entry.note && <p className="hint legal-modal__entry-note">{entry.note}</p>}
-                {entry.sourceUrl && (
-                  <a className="legal-modal__entry-source" href={entry.sourceUrl} target="_blank" rel="noreferrer">
-                    Source
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </SettingsCard>
+        <>
+          <SettingsCard id={REPORTS.id} title={REPORTS.title} wide>
+            <p className="legal-modal__intro">
+              Problem reports are sent only when you click Send. A report holds your description, the email you give, app and system versions, recent app events and your settings with names, keys and server addresses removed, and, if you include it, the last crash report. Chat messages are never included.
+            </p>
+          </SettingsCard>
+          <SettingsCard id={OPEN_SOURCE.id} title={OPEN_SOURCE.title} wide>
+            <p className="legal-modal__intro">
+              Chickadee Chat is built with the following open-source software and assets.
+            </p>
+            <ul className="legal-modal__list">
+              {LEGAL_NOTICES.map((entry) => (
+                <li key={entry.name} className="legal-modal__entry">
+                  <div className="legal-modal__entry-head">
+                    <span className="legal-modal__entry-name">{entry.name}</span>
+                    <a href={entry.licenseUrl} target="_blank" rel="noreferrer">
+                      {entry.license}
+                    </a>
+                  </div>
+                  {entry.note && <p className="hint legal-modal__entry-note">{entry.note}</p>}
+                  {entry.sourceUrl && (
+                    <a className="legal-modal__entry-source" href={entry.sourceUrl} target="_blank" rel="noreferrer">
+                      Source
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </SettingsCard>
+        </>
       )}
     </SettingsShell>
   );
