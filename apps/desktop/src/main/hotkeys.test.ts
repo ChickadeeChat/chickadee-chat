@@ -215,6 +215,28 @@ describe('edges', () => {
     input('F5', 'keyDown', { isAutoRepeat: true });
     expect(taken()).toEqual([]);
   });
+
+  it.fails('swallows the release of a key held across a re-push, latching a hold binding', async () => {
+    const { set, hookDown, hookUp, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
+    hookDown(KEYCODE.F5);
+    taken();
+
+    set([bind('pushToTalkKey', 'F5')]);
+    hookUp(KEYCODE.F5);
+    expect(taken()).toEqual(['pushToTalkKey:release']);
+  });
+
+  it.fails('reads a hook-path key-repeat after a re-push as a second press', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('muteKey', 'F5')]);
+    hookDown(KEYCODE.F5);
+    taken();
+
+    set([bind('muteKey', 'F5')]);
+    hookDown(KEYCODE.F5);
+    expect(taken()).toEqual([]);
+  });
 });
 
 describe('modifiers', () => {

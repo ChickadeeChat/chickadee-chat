@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
-import { resetMidiLearn, setMidiStatus } from '../../lib/midiLearn';
+import { readMidiLearn, resetMidiLearn, setMidiStatus } from '../../lib/midiLearn';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
@@ -42,6 +42,14 @@ describe('BindingRow', () => {
     const warnings = [...container.querySelectorAll('.keybind-row__conflict')].map((el) => el.textContent);
     expect(warnings).toHaveLength(2);
     for (const warning of warnings) expect(warning).toContain('Deafen');
+  });
+
+  it.fails('stays armed to learn after its row unmounts', () => {
+    const { getByText, unmount } = render(<BindingRow row={ROWS.cameraKey} />);
+    fireEvent.click(getByText('Learn'));
+    expect(readMidiLearn().learnTarget).toBe('cameraKey');
+    unmount();
+    expect(readMidiLearn().learnTarget).toBeNull();
   });
 
   it('greys both controls when its feature is off', () => {

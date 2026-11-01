@@ -190,6 +190,18 @@ describe('useMidiTriggers', () => {
     expect(readMidiLearn().learnTarget).toBeNull();
   });
 
+  it.fails('leaves a held pedal pressed when its device is unplugged', async () => {
+    writeSettings({ keybindMidiNotes: { pushToTalkKey: 60 } });
+    const { send, onRelease } = await mount();
+    send([NOTE_ON, 60, 127]);
+
+    act(() => {
+      mockAccess.inputs.delete('in-1');
+      mockAccess.onstatechange?.();
+    });
+    expect(onRelease).toHaveBeenCalledWith('pushToTalkKey');
+  });
+
   it('detaches every input on unmount', async () => {
     const { unmount } = await mount();
     expect(mockInput.onmidimessage).not.toBeNull();
