@@ -333,8 +333,8 @@ describe('handleJoin: every field the join carries is clamped', () => {
     expect(spaceUiAccents.has('space-1')).toBe(false);
 
     join(socket(), { userId: 'user-b', bannerBox: 'https://tracker.example/b.png', uiAccentBox: 'red' });
-    expect(spaceBanners.get('space-1')?.box).toBeNull();
-    expect(spaceUiAccents.get('space-1')).toBeNull();
+    expect(spaceBanners.has('space-1')).toBe(false);
+    expect(spaceUiAccents.has('space-1')).toBe(false);
   });
 
   it('seeds no owner from a junk ownerId', () => {

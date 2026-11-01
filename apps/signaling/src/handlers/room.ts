@@ -202,10 +202,10 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
  */
 function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
   if (!spaceOwners.has(spaceId) && msg.ownerId) spaceOwners.set(spaceId, msg.ownerId);
-  if (!spaceBanners.has(spaceId) && msg.bannerBox !== undefined) {
+  if (!spaceBanners.has(spaceId) && msg.bannerBox != null) {
     rememberBanner(spaceId, { box: msg.bannerBox, setBy: userId });
   }
-  if (!spaceUiAccents.has(spaceId) && msg.uiAccentBox !== undefined) {
+  if (!spaceUiAccents.has(spaceId) && msg.uiAccentBox != null) {
     rememberUiAccent(spaceId, msg.uiAccentBox);
   }
   // Demonstrably in use: refresh recency and evict a Space idle past STICKY_IDLE_EVICT_MS if over the cap.

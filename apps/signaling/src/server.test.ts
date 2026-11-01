@@ -417,7 +417,7 @@ describe('a socket the server closed', () => {
   // (non-null, unparseable) bannerBox into null, so the guard lets null through: the opposite of its own
   // comment ("Only a NON-NULL value seeds ... must not lock the map to 'no banner'"). The first joiner after
   // a restart can thus pin the banner to none, and the next joiner holding the real banner is not allowed to seed it.
-  it.fails('lets a join with a junk bannerBox pin the banner to none, blocking a later joiner from seeding the real one', async () => {
+  it('leaves a junk join bannerBox unseeded, so a later joiner seeds the real banner', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.resetModules();
     vi.doUnmock('./handlers/dispatch');
