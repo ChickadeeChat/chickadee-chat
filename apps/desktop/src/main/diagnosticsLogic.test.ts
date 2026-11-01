@@ -104,6 +104,16 @@ describe('scrubText', () => {
     expect(scrubText('loopback ::1 ok', none, '')).toBe('loopback <ip> ok');
   });
 
+  it.fails('leaves the last three octets of an IPv4-mapped IPv6 address', () => {
+    expect(scrubText('from ::ffff:192.168.1.20 ok', none, '')).toBe('from <ip> ok');
+  });
+
+  it.fails('leaves a full IPv6 address followed by a port', () => {
+    expect(scrubText('connect ECONNREFUSED 2a02:a45f:1234:5678:9abc:def0:1234:5678:443', none, '')).toBe(
+      'connect ECONNREFUSED <ip>:443',
+    );
+  });
+
   it('leaves timestamps, hex ids and scope operators alone', () => {
     const stamp = '2026-10-27T12:34:56.789Z info [room] joined deadbeef12 std::string 12:34:56';
     expect(scrubText(stamp, none, '')).toBe(stamp);
