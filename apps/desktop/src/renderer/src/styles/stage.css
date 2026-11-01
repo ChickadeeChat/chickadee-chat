@@ -868,7 +868,7 @@
   position: absolute;
   top: var(--inset);
   left: var(--inset);
-  right: calc(84px + var(--s-2));
+  right: calc(40px + var(--s-2));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -943,20 +943,25 @@
 }
 
 
-.screen__actions {
-  position: absolute;
-  top: var(--inset);
-  right: var(--inset);
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-}
-
 .screen__leave,
 .screen__fillscreen,
 .screen__unstage {
   opacity: 0;
+}
+
+.screen__leave,
+.screen__fillscreen {
+  position: absolute;
+  right: var(--inset);
+  z-index: 3;
+}
+
+.screen__fillscreen {
+  top: var(--inset);
+}
+
+.screen__leave {
+  bottom: var(--inset);
 }
 
 .screen__leave,
@@ -981,8 +986,8 @@
   opacity: 1;
 }
 
-/* Screen-audio volume: reuses .tile__volume, shown with stage hover. Bottom-left; the stage actions sit
-   top-right. */
+/* Screen-audio volume: reuses .tile__volume, shown with stage hover. Bottom-left, in the stack with
+   Take off stage (never both: self camera vs remote screen); Stop watching bottom-right, Fill screen top-right. */
 .screen .tile__volume {
   opacity: 0;
 }
@@ -1040,9 +1045,9 @@
 }
 
 @container stage (max-width: 420px) {
-  /* Clear of the top-right actions */
+  /* Clear of Fill screen */
   .screen__info {
-    right: calc(68px + var(--s-2));
+    right: calc(32px + var(--s-2));
   }
 }
 

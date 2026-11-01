@@ -154,8 +154,6 @@ export function ScreenView({
             onToggleMute={onToggleScreenAudioMute}
           />
         )}
-      </div>
-      <div className="screen__actions">
         {canTakeOffStage && (
           <button
             type="button"
@@ -167,27 +165,27 @@ export function ScreenView({
             <ArrowBigDownDash size={20} strokeWidth={2.5} />
           </button>
         )}
+      </div>
+      <button
+        type="button"
+        className="media-btn screen__fillscreen"
+        onClick={onToggleFillScreen}
+        title={fillScreen ? 'Exit fill screen' : 'Fill screen'}
+        aria-label={fillScreen ? 'Exit fill screen' : 'Fill screen'}
+      >
+        {fillScreen ? <Shrink size={20} strokeWidth={2.5} /> : <Expand size={20} strokeWidth={2.5} />}
+      </button>
+      {!isSelf && onLeave && (
         <button
           type="button"
-          className="media-btn screen__fillscreen"
-          onClick={onToggleFillScreen}
-          title={fillScreen ? 'Exit fill screen' : 'Fill screen'}
-          aria-label={fillScreen ? 'Exit fill screen' : 'Fill screen'}
+          className="media-btn screen__leave"
+          onClick={onLeave}
+          title="Stop watching"
+          aria-label="Stop watching"
         >
-          {fillScreen ? <Shrink size={20} strokeWidth={2.5} /> : <Expand size={20} strokeWidth={2.5} />}
+          <EyeOff size={20} strokeWidth={2.5} />
         </button>
-        {!isSelf && onLeave && (
-          <button
-            type="button"
-            className="media-btn screen__leave"
-            onClick={onLeave}
-            title="Stop watching"
-            aria-label="Stop watching"
-          >
-            <EyeOff size={20} strokeWidth={2.5} />
-          </button>
-        )}
-      </div>
+      )}
     </div>
   );
 }
