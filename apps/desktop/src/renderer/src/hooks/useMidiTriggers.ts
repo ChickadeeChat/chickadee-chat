@@ -92,8 +92,15 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
 
     let cancelled = false;
     let access: MIDIAccess | null = null;
+    // input id -> note -> the id it pressed, so an unplugged pad still releases its hold.
+    const held = new Map<string, Map<number, string>>();
+    const releaseHeld = (inputId: string): void => {
+      const notes = held.get(inputId);
+      held.delete(inputId);
+      notes?.forEach((id) => releaseRef.current(id));
+    };
 
-    const handleMessage = (event: MIDIMessageEvent): void => {
+    const handleMessage = (inputId: string, event: MIDIMessageEvent): void => {
       const parsed = parseMidiMessage(event.data);
       if (!parsed) return;
       const learning = readMidiLearn().learnTarget;
@@ -103,21 +110,32 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
         if (parsed.type === 'press') bindLearnedNote(learning, parsed.note);
         return;
       }
-      const id = bindingsRef.current.get(parsed.note);
+      const notes = held.get(inputId);
+      const heldId = notes?.get(parsed.note);
+      const id = heldId ?? bindingsRef.current.get(parsed.note);
       if (id === undefined) return;
-      if (parsed.type === 'press') pressRef.current(id);
-      else releaseRef.current(id);
+      if (parsed.type === 'press') {
+        if (notes) notes.set(parsed.note, id);
+        else held.set(inputId, new Map([[parsed.note, id]]));
+        pressRef.current(id);
+      } else {
+        notes?.delete(parsed.note);
+        releaseRef.current(id);
+      }
     };
 
     /** Re-attach to every input; called again on statechange so hot-plug works. */
     const attach = (): void => {
       if (!access || cancelled) return;
-      let count = 0;
-      access.inputs.forEach((input) => {
-        input.onmidimessage = handleMessage;
-        count += 1;
+      const live = new Set<string>();
+      access.inputs.forEach((input, inputId) => {
+        // Chromium can keep an unplugged port in the map, marked disconnected.
+        if (input.state === 'disconnected') return;
+        input.onmidimessage = (event) => handleMessage(inputId, event);
+        live.add(inputId);
       });
-      setMidiStatus(true, count);
+      for (const inputId of [...held.keys()]) if (!live.has(inputId)) releaseHeld(inputId);
+      setMidiStatus(true, live.size);
     };
 
     void requestAccess({ sysex: false })
@@ -133,6 +151,7 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
 
     return () => {
       cancelled = true;
+      for (const inputId of [...held.keys()]) releaseHeld(inputId);
       if (access) {
         access.onstatechange = null;
         access.inputs.forEach((input) => {

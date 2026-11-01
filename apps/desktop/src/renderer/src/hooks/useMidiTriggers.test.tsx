@@ -190,7 +190,7 @@ describe('useMidiTriggers', () => {
     expect(readMidiLearn().learnTarget).toBeNull();
   });
 
-  it.fails('leaves a held pedal pressed when its device is unplugged', async () => {
+  it('releases a held pedal when its device is unplugged', async () => {
     writeSettings({ keybindMidiNotes: { pushToTalkKey: 60 } });
     const { send, onRelease } = await mount();
     send([NOTE_ON, 60, 127]);
@@ -200,6 +200,15 @@ describe('useMidiTriggers', () => {
       mockAccess.onstatechange?.();
     });
     expect(onRelease).toHaveBeenCalledWith('pushToTalkKey');
+  });
+
+  it('releases a held pedal when MIDI is switched off', async () => {
+    writeSettings({ keybindMidiNotes: { pushToTalkKey: 60 } });
+    const { send, onRelease } = await mount();
+    send([NOTE_ON, 60, 127]);
+
+    act(() => writeSettings({ midiEnabled: false }));
+    expect(onRelease).toHaveBeenCalledExactlyOnceWith('pushToTalkKey');
   });
 
   it('detaches every input on unmount', async () => {
