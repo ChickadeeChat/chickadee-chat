@@ -51,9 +51,15 @@ export function openSaveIo(bridge: FileTransferBridge, id: string): ReceiverIo {
  */
 export function lazyIo(open: () => Promise<boolean>, io: ReceiverIo): ReceiverIo {
   let opened = false;
+  let aborted = false;
   const ensureOpen = async (): Promise<void> => {
     if (opened) return;
     if (!(await open())) throw new Error('rejected');
+    // An abort that landed mid-open found nothing to close, so main still holds the key.
+    if (aborted) {
+      await io.abort();
+      throw new Error('aborted');
+    }
     opened = true;
   };
   return {
@@ -65,7 +71,10 @@ export function lazyIo(open: () => Promise<boolean>, io: ReceiverIo): ReceiverIo
       await ensureOpen();
       await io.finish();
     },
-    abort: () => (opened ? io.abort() : Promise.resolve()),
+    abort: () => {
+      aborted = true;
+      return opened ? io.abort() : Promise.resolve();
+    },
   };
 }
 
