@@ -251,7 +251,7 @@ describe('input device', () => {
     expect(current.track.stop).not.toHaveBeenCalled();
   });
 
-  it.fails('ignores a device picked after the mic failed until the device scan changes', async () => {
+  it('opens a device picked after the mic failed', async () => {
     controlledMic();
     holdMic();
     requests.shift()!.reject(new DOMException('in use', 'NotReadableError'));
@@ -262,7 +262,7 @@ describe('input device', () => {
     expect(requests.map((r) => r.deviceId)).toEqual(['usb']);
   });
 
-  it.fails('opens the device the mic was opening, not one picked meanwhile', async () => {
+  it('opens a device picked while the mic was opening once that open settles', async () => {
     controlledMic();
     holdMic();
     writeSetting('inputDeviceId', 'usb');

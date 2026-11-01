@@ -90,6 +90,9 @@ const stopTracks = (stream: MediaStream | null): void => {
   for (const track of stream?.getTracks() ?? []) track.stop();
 };
 
+/** True while `acquire` clears a stale pin, the one device write a pending mic open makes itself. */
+let clearingStalePin = false;
+
 /** One acquisition for the mic and the camera, falling back once to the system default when the pinned device is gone, and forgetting the pin. */
 async function acquire(kind: 'mic' | 'camera'): Promise<{ stream: MediaStream; deviceId: string }> {
   const key = kind === 'mic' ? 'inputDeviceId' : 'cameraDeviceId';
@@ -112,7 +115,9 @@ async function acquire(kind: 'mic' | 'camera'): Promise<{ stream: MediaStream; d
     return { stream: await open(deviceId), deviceId };
   } catch (err) {
     if (!deviceId || !isStaleDeviceError(err)) throw err;
+    clearingStalePin = true;
     writeSetting(key, '');
+    clearingStalePin = false;
     return { stream: await open(''), deviceId: '' };
   }
 }
@@ -275,7 +280,13 @@ function openMic(): void {
 
 /** Acquires the new device, then swaps it in; only the newest switch may go live. */
 function switchMic(): void {
-  if (!rawMic) return;
+  if (!rawMic) {
+    if (clearingStalePin) return;
+    // A failed or pending open reopens on the new device; openMic's request bump discards the pending one.
+    micPending = null;
+    if (micWanted()) openMic();
+    return;
+  }
   const req = (micRequest += 1);
   void acquire('mic')
     .then(({ stream }) => {
