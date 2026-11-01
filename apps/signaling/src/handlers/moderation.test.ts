@@ -307,6 +307,48 @@ describe('Space switches', () => {
   });
 });
 
+describe("after a restart, the owner's seed", () => {
+  /** A member's own client rejoining, carrying the owner it saved, as every join does. */
+  const rejoin = (name: string): { conn: ReturnType<typeof deliverJoin>; fake: FakeSocket } => {
+    const fake = new FakeSocket();
+    const conn = deliverJoin(fake as unknown as WebSocket, {
+      type: 'join', spaceId: SPACE, room: null, nameBox: nameBoxOf(name), userId: `user-${name}`,
+      rooms: TEST_ROOMS, identityToken: `token-of-${name}-0000000000`, ownerId: 'user-owner',
+    });
+    return { conn, fake };
+  };
+  const seed = { type: 'seed-moderation', switches: { locked: true }, fallbackUrls: [] };
+
+  it.fails('locks out a member who was inside the locked Space when the server restarted, once the owner is back first', () => {
+    spaceOwners.set(SPACE, 'user-owner');
+    const owner = member('owner', null);
+    member('bob', null);
+    handleSetSpaceSwitch(owner, 'locked', true);
+
+    resetState(); // the server restarts; every client reconnects
+    const back = rejoin('owner');
+    deliver(back.conn!, { ...seed, bannedUsers: [] });
+    const bob = rejoin('bob');
+
+    expect(bob.fake.first('join-denied')?.reason).toBeUndefined();
+  });
+
+  it.fails('leaves a banned member connected who got back in before the owner re-seeded the ban', () => {
+    spaceOwners.set(SPACE, 'user-owner');
+    const owner = member('owner', null);
+    member('mallory', null);
+    handleBanUser(owner, 'user-mallory');
+
+    resetState(); // the server restarts; mallory, back with the invite code, is first in
+    const mallory = rejoin('mallory');
+    const back = rejoin('owner');
+    deliver(back.conn!, { ...seed, switches: {}, bannedUsers: [{ userId: 'user-mallory', nameBox: '' }] });
+
+    expect(spaceBans.get(SPACE)?.has('user-mallory')).toBe(true);
+    expect(mallory.fake.closedWith).toBe(4000);
+  });
+});
+
 describe('Space move', () => {
   const WRAP = 'C'.repeat(80);
   const MID = 'move-1';

@@ -310,3 +310,66 @@ describe('one abusive address', () => {
     expect(buffered).toBeLessThanOrEqual(16 * 1024 * 1024);
   });
 });
+
+describe('a socket the server closed', () => {
+  afterEach(() => vi.resetModules());
+
+  /** A fresh server with the real handlers, and a join on it. */
+  async function realServer() {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.resetModules();
+    vi.doUnmock('./handlers/dispatch');
+    const { startSignalingServer: start } = await import('./server');
+    const { rooms } = await import('./state');
+    const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await own.ready;
+    const open = async (userId: string, room: string | null, ownerId?: string) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${own.port}`);
+      const inbox: ServerMessage[] = [];
+      ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
+      await once(ws, 'open');
+      ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, userId, ownerId, rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }], identityToken: `token-${userId}-0000`, protocol: 1 }));
+      await until(() => inbox.some((m) => m.type === 'welcome'));
+      return { ws, inbox };
+    };
+    /** A modified client: it stops reading, so it never sees or answers a close frame, and goes on sending. */
+    const deafen = (ws: WebSocket) => (ws as unknown as { _socket: Socket })._socket.pause();
+    return { own, rooms, open, deafen };
+  }
+
+  it.fails('keeps a banned moderator in its room, kicking others, while its client ignores the close frame', async () => {
+    const { own, open, deafen } = await realServer();
+    const owner = await open('user-owner', null, 'user-owner');
+    // First into the room, so its moderator.
+    const mod = await open('user-mod', 'general');
+    const bystander = await open('user-bystander', 'general');
+    deafen(mod.ws);
+
+    owner.ws.send(JSON.stringify({ type: 'ban-user', userId: 'user-mod' }));
+    await until(() => owner.inbox.some((m) => m.type === 'ban-state'));
+    mod.ws.send(JSON.stringify({ type: 'kick-user', userId: 'user-bystander', scope: 'room' }));
+    await new Promise((r) => setTimeout(r, 300));
+    for (const { ws } of [owner, mod, bystander]) ws.terminate();
+    await own.close();
+
+    expect(bystander.inbox.some((m) => m.type === 'kicked')).toBe(false);
+  });
+
+  it.fails('leaves a phantom in a room for good when an evicted ghost socket sends join-room before its close lands', async () => {
+    const { own, rooms, open, deafen } = await realServer();
+    const bystander = await open('user-bystander', 'general');
+    const first = await open('user-eve', null);
+    deafen(first.ws);
+    // The same user again: the join's ghost cleanup closes the first socket and disconnects it.
+    const second = await open('user-eve', null);
+    first.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
+    await new Promise((r) => setTimeout(r, 200));
+    first.ws.terminate();
+    await new Promise((r) => setTimeout(r, 200));
+    const inside = [...(rooms.get('space-1:general')?.values() ?? [])].map((c) => c.peer.userId);
+    for (const { ws } of [bystander, second]) ws.terminate();
+    await own.close();
+
+    expect(inside).toEqual(['user-bystander']);
+  });
+});
