@@ -12,7 +12,7 @@ export const HOW_IT_WORKS: { icon: LucideIcon; title: string; line: string; deta
   },
   {
     icon: Lock,
-    title: 'Chat stays sealed',
+    title: 'Chat stays sealed (E2EE)',
     line: 'Only people in your Space can read it.',
     detail: `Messages, names and avatars are encrypted before they leave your PC. The server holds the last ${CHAT_REPLAY_MAX} lines, still sealed and only in memory, so you can catch up when you join.`,
   },

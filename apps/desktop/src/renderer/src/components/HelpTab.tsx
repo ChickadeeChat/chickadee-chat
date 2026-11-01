@@ -10,7 +10,7 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
       ...HOW_IT_WORKS.map(({ title, line, detail }): [string, string] => [title, `${line} ${detail}`]),
       ['Your address', 'Like most peer-to-peer games, people you call or swap files with can see your IP address.'],
       ['Strict networks', 'Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network.'],
-      ['What the server sees', 'Who whispers whom.'],
+      ['What the server sees', 'Your IP address, who is in which room, and who whispers whom. Never what you say: messages and whispers are encrypted.'],
       ['Windows only', 'Friends need a Windows PC to join.'],
     ],
   },
@@ -54,7 +54,7 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
       ['Replies and mentions', `Hover a message to reply to it; type @ to mention someone. ${ROWS.shortcutChatSearch.shortcut} searches the chat.`],
       ['Whispers', 'Message one or a few people privately: click or right-click someone in Users, use + → Whisper to, open the Whispers tab, or type /w to pick someone (on the Room tab, someone in your room). /r answers the last whisper.'],
       ['Reactions', 'The React button in the control bar floats an emoji over your tile.'],
-      ['Read aloud', 'Have messages spoken in Settings → Chat → Text-to-Speech.'],
+      ['Read aloud', 'Have messages spoken in Settings → Chat → Text-to-speech.'],
     ],
   },
   {
@@ -63,7 +63,7 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
     items: [
       ['Send files', 'Drop files onto a name in Users, or use the send button that appears on hover. Up to 32 at once.'],
       ['Trusted senders', 'Right-click someone → Trusted File Sender to accept their files without a prompt.'],
-      ['Shared folder', 'Share a folder in Settings → File sharing; others browse it from the folder button on your name.'],
+      ['Shared folder', 'Share a folder in Settings → File sharing; others browse it from the folder button on your name. Right-click someone → Trusted Folder Viewer to let them browse without asking.'],
       ['Speed limits', 'Cap upload and download speed in Settings → File sharing.'],
     ],
   },
@@ -82,7 +82,7 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
     id: 'help-moderation',
     title: 'Owners & moderators',
     items: [
-      ['Space Owner (gold crown)', 'Kicks, bans, locks the Space or its rooms, renames and styles the Space, and can hand ownership on.'],
+      ['Space Owner (gold crown)', 'Kicks, bans, locks the Space or its rooms, renames and styles the Space, can move it to a new Space, and can hand ownership on.'],
       ['Room Moderator (silver crown)', 'Whoever has been in the room longest. Can kick from the room, lock it and mute someone’s soundboard there.'],
       ['Lock the Space', 'Space Settings → Moderation. Newcomers can’t join with the code; existing members still can.'],
       ['Lock a room', 'Right-click the room. Nobody new can join until everyone has left.'],

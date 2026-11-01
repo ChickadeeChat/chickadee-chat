@@ -26,7 +26,8 @@ amends it here on purpose.
   banner, accent and room names, are sealed with the Space key, which rides
   the invite code and never reaches a server. A new Space's or room's id is
   random, so the invite code names nothing. The server still sees what it
-  relays in the clear: who whispers whom.
+  relays in the clear: each member's IP address, who is in which room, and
+  who whispers whom.
 - **Only people with the invite code connect to you.** A direct link opens only
   between holders of the same Space key, or between two members of a Space
   without one. Each of them sees your public IP address, and your local network
