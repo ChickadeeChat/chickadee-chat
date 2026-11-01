@@ -154,8 +154,8 @@ export const SEALED_MAX_LEN = 4800;
 
 /**
  * Base64 characters of a sealed worst-case FileOffer: MAX_BATCH_FILES entries plus the
- * offer's own name, each MAX_FILE_NAME_LEN control characters, every size at
- * MAX_FILE_SIZE_BYTES, rounded up. chatCrypto.test.ts seals that offer against it.
+ * offer's own name, each MAX_FILE_NAME_LEN control characters, every file at
+ * MAX_FILE_SIZE_BYTES and the offer's size at their total, rounded up. chatCrypto.test.ts seals that offer against it.
  */
 export const SEALED_OFFER_MAX_LEN = 43700;
 
@@ -245,10 +245,10 @@ export const MAX_FILE_SIZE_BYTES = 64 * 1024 ** 3;
 export const MAX_FILE_REASON_LEN = 120;
 
 /** null rejects the whole message. */
-export function sanitizeFileOfferMeta(name: unknown, size: unknown): { name: string; size: number } | null {
+export function sanitizeFileOfferMeta(name: unknown, size: unknown, max = MAX_FILE_SIZE_BYTES): { name: string; size: number } | null {
   const safeName = clampString(name, MAX_FILE_NAME_LEN);
   if (!safeName) return null;
-  if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > MAX_FILE_SIZE_BYTES) {
+  if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0 || size > max) {
     return null;
   }
   return { name: safeName, size };
@@ -277,10 +277,12 @@ export function sanitizeFileOfferFiles(value: unknown): { name: string; size: nu
 
 /** An offer's names and sizes, plain on the wire or opened from a box; null rejects the whole offer. */
 export function sanitizeFileOffer(m: { name?: unknown; size?: unknown; files?: unknown }): FileOffer | null {
-  const meta = sanitizeFileOfferMeta(m.name, m.size);
-  if (!meta || m.files === undefined) return meta;
+  if (m.files === undefined) return sanitizeFileOfferMeta(m.name, m.size);
   const files = sanitizeFileOfferFiles(m.files);
-  return files && { ...meta, files };
+  if (!files) return null;
+  // A batch's size is its total, bounded only by its files: the receiver recomputes it from them.
+  const meta = sanitizeFileOfferMeta(m.name, m.size, files.length * MAX_FILE_SIZE_BYTES);
+  return meta && { ...meta, files };
 }
 
 /**

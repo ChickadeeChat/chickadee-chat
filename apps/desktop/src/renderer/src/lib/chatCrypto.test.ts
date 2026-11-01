@@ -313,7 +313,7 @@ describe('push offers', () => {
   it('holds the worst offer a batch may carry inside its bound', async () => {
     const name = '\u0001'.repeat(MAX_FILE_NAME_LEN);
     const files = Array.from({ length: MAX_BATCH_FILES }, () => ({ name, size: MAX_FILE_SIZE_BYTES }));
-    const box = await sealOfferBox(await offerKey(), offerAad(SPACE, 't1', 'user-ada', 'user-bob'), { name, size: MAX_FILE_SIZE_BYTES, files });
+    const box = await sealOfferBox(await offerKey(), offerAad(SPACE, 't1', 'user-ada', 'user-bob'), { name, size: MAX_BATCH_FILES * MAX_FILE_SIZE_BYTES, files });
     expect(box.length).toBeLessThanOrEqual(SEALED_OFFER_MAX_LEN);
     expect(box.length).toBeGreaterThan(SEALED_OFFER_MAX_LEN - 100);
     expect(sanitizeSealedBox(box, SEALED_OFFER_MAX_LEN)).toBe(box);

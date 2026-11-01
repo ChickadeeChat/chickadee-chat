@@ -434,7 +434,7 @@ describe('sanitizeFileOfferFiles', () => {
 });
 
 describe('sanitizeFileOffer', () => {
-  it.fails('rejects a batch whose files are each in bounds but whose total passes MAX_FILE_SIZE_BYTES, which the sender sends anyway', () => {
+  it('accepts a batch whose files are each in bounds even when its total passes MAX_FILE_SIZE_BYTES', () => {
     const size = 40 * 1024 ** 3;
     const files = [{ name: 'a.bin', size }, { name: 'b.bin', size }];
     expect(sanitizeFileOffer({ name: 'a.bin', size: 2 * size, files })).toEqual({ name: 'a.bin', size: 2 * size, files });
