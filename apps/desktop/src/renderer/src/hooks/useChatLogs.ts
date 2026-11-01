@@ -152,7 +152,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
 
   const revise = useCallback(
     (key: string, id: string, userId: string, body: ChatBody): void => {
-      setLogs((all) => reviseLog(all, key, id, userId, body, Date.now()));
+      setLogs((all) => reviseLog(all, key, id, userId, body));
       mark(key);
     },
     [mark],

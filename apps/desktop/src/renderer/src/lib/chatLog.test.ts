@@ -168,11 +168,6 @@ describe('arrive', () => {
     expect(arrive(one, 'room', msg('a', 2, { text: 'again' }), true, 0)['room']).toEqual(log([msg('a', 1)], ['a']));
   });
 
-  it("replaces another user's tombstone with the author's line", () => {
-    const tomb = reviseLog({}, 'room', 'a', 'u-eve', gone, 0);
-    expect(arrive(tomb, 'room', msg('a', 1), false, 0)['room']!.messages).toEqual([msg('a', 1)]);
-  });
-
   it('takes the ids of messages the cap drops out of unread', () => {
     const full = { room: log(Array.from({ length: MAX_MESSAGES }, (_, i) => msg(`m${i}`, i + 1)), ['m0', 'm1', 'm5']) };
     expect(arrive(full, 'room', msg('new', MAX_MESSAGES + 1), true, 0)['room']!.unread).toEqual(['m1', 'm5', 'new']);
@@ -196,25 +191,29 @@ describe('reviseLog', () => {
   const held = { room: log([msg('a', 1)]) };
 
   it('ignores an edit by another user and returns the record itself', () => {
-    expect(reviseLog(held, 'room', 'a', 'u-eve', { text: 'x', rev: 1 }, 9)).toBe(held);
+    expect(reviseLog(held, 'room', 'a', 'u-eve', { text: 'x', rev: 1 })).toBe(held);
   });
 
-  it('drops an edit of an unknown id, but a delete of one leaves a tombstone a later merge cannot undo', () => {
-    expect(reviseLog({}, 'room', 'ghost', 'u-ada', { text: 'x', rev: 1 }, 9)).toEqual({});
-    const tomb = reviseLog({}, 'room', 'a', 'u-ada', gone, 9);
-    expect(tomb['room']!.messages).toEqual([expect.objectContaining({ id: 'a', deleted: true, at: 9 })]);
-    expect(mergeLog(tomb, 'room', [msg('a', 0)])['room']!.messages).toEqual([expect.objectContaining({ id: 'a', deleted: true, text: '' })]);
+  it('drops an edit or a delete of an unknown id, minting no log', () => {
+    expect(reviseLog({}, 'room', 'ghost', 'u-ada', { text: 'x', rev: 1 })).toEqual({});
+    expect(reviseLog({}, THREAD, 'ghost', 'u-ada', gone)).toEqual({});
+    expect(reviseLog(held, 'room', 'ghost', 'u-ada', gone)).toBe(held);
+  });
+
+  it('drops a replayed tombstone of an unknown id, but keeps a restored one', () => {
+    expect(mergeLog({}, 'room', [msg('a', 1, gone)], { unseen: false, full: false })['room']!.messages).toEqual([]);
+    expect(mergeLog({}, 'room', [msg('a', 1, gone)])['room']!.messages).toEqual([msg('a', 1, gone)]);
   });
 
   it('keeps unread through an edit, and a delete for everyone takes the id out of it', () => {
     const unread = { room: log([msg('a', 1), msg('b', 2)], ['a', 'b']) };
-    expect(reviseLog(unread, 'room', 'a', 'u-ada', { text: 'x', rev: 1 }, 9)['room']!.unread).toEqual(['a', 'b']);
-    expect(reviseLog(unread, 'room', 'a', 'u-ada', gone, 9)['room']!.unread).toEqual(['b']);
+    expect(reviseLog(unread, 'room', 'a', 'u-ada', { text: 'x', rev: 1 })['room']!.unread).toEqual(['a', 'b']);
+    expect(reviseLog(unread, 'room', 'a', 'u-ada', gone)['room']!.unread).toEqual(['b']);
   });
 
-  it.fails("lets another user's deletes of unknown ids push every real line out of the log", () => {
+  it("never lets another user's deletes of unknown ids push a real line out of the log", () => {
     let all: LogRecord = { room: log([msg('a', 1)]) };
-    for (let i = 0; i < MAX_MESSAGES; i++) all = reviseLog(all, 'room', `ghost${i}`, 'u-eve', gone, 10 + i);
+    for (let i = 0; i < MAX_MESSAGES; i++) all = reviseLog(all, 'room', `ghost${i}`, 'u-eve', gone);
     expect(all['room']!.messages.map((m) => m.id)).toContain('a');
   });
 });
@@ -236,7 +235,7 @@ describe('readLog', () => {
 
   it('is no longer blocked by a line previewed elsewhere once it is deleted', () => {
     const all = { [THREAD]: log([shown('w', 'other'), shown('x', 'room', 2)], ['w', 'x']) };
-    const tomb = reviseLog(all, THREAD, 'w', 'u-ada', gone, 9);
+    const tomb = reviseLog(all, THREAD, 'w', 'u-ada', gone);
     expect(readLog(tomb, 'room')[THREAD]!.unread).toEqual([]);
   });
 });

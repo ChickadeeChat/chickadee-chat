@@ -104,6 +104,8 @@ export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[], r
   const log = all[key] ?? EMPTY_LOG;
   const { seenAt } = log;
   const held = new Set(log.messages.map((m) => m.id));
+  // A replayed tombstone of a line we do not hold has nothing to hide; a restored one is our own record.
+  if (replay) incoming = incoming.filter((m) => !m.deleted || held.has(m.id));
   let unread = log.unread;
   if (replay?.unseen && seenAt !== undefined) {
     const fresh = incoming.filter((m) => !m.self && !m.deleted && !held.has(m.id) && m.at > seenAt).map((m) => m.id);
@@ -135,15 +137,11 @@ export function leaveSeen(all: LogRecord, key: string, now: number): LogRecord {
   return log ? { ...all, [key]: { ...log, seenAt: now } } : all;
 }
 
-/** A delete of an unknown id leaves a tombstone, so a saved log still loading cannot bring the line back; an edit of one is dropped. */
-export function reviseLog(all: LogRecord, key: string, id: string, userId: string, body: ChatBody, now: number): LogRecord {
-  const log = all[key] ?? EMPTY_LOG;
-  const held = log.messages.find((m) => m.id === id);
-  if (!held) {
-    if (!body.deleted) return all;
-    const gone: ChatMessage = { id, userId, senderName: '', text: '', at: now, self: false, rev: body.rev!, deleted: true };
-    return { ...all, [key]: merged(log, [gone]) };
-  }
+/** A revision of an id the log does not hold is dropped: a placeholder for each would let anyone push real lines out of the log. */
+export function reviseLog(all: LogRecord, key: string, id: string, userId: string, body: ChatBody): LogRecord {
+  const log = all[key];
+  const held = log?.messages.find((m) => m.id === id);
+  if (!log || !held) return all;
   const next = reviseMessage(held, userId, body);
   if (!next) return all;
   return { ...all, [key]: { ...log, messages: log.messages.map((m) => (m === held ? next : m)), unread: next.deleted ? without(log.unread, id) : log.unread } };
