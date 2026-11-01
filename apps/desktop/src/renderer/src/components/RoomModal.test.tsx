@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { newSpaceKey } from '../lib/chatCrypto';
 import { resetCurrentRoom } from '../lib/currentRoom';
-import { resetPresence } from '../lib/presence';
+import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, writeSettings } from '../lib/settings';
 import { RoomModal } from './RoomModal';
 
 afterEach(cleanup);
 
+// Live and keyed, since a room is created only where it can reach the server.
 beforeEach(() => {
   resetPresence();
+  writePresence((s) => ({ ...s, status: 'connected' }));
   resetCurrentRoom();
   writeSettings({
-    spaces: [{ id: 's', name: 'S', rooms: [{ id: 'general', label: 'General', icon: 'hash' }] }],
+    spaces: [{ id: 's', name: 'S', spaceKey: newSpaceKey(), rooms: [{ id: 'general', label: 'General', icon: 'hash' }] }],
     activeSpaceId: 's',
   });
 });

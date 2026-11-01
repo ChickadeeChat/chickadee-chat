@@ -104,6 +104,48 @@ describe('createRoom', () => {
     expect(rooms.mayCreateRoom()).toBe(false);
     expect(readToasts().map((t) => t.text)).toEqual([rooms.ROOM_QUOTA_NOTICE]);
   });
+
+  it('says the connection first, then the key, then the quota', () => {
+    const mine: SpaceRoom = { id: 'mine', label: 'Mine', icon: 'hash', createdBy: 'me' };
+    writeSetting('spaces', [{ ...SPACE, spaceKey: undefined, rooms: [...SPACE.rooms, mine] }]);
+    writePresence((s) => ({ ...s, status: 'reconnecting' }));
+    expect(rooms.mayCreateRoom()).toBe(false);
+    writePresence((s) => ({ ...s, status: 'connected' }));
+    expect(rooms.mayCreateRoom()).toBe(false);
+    writeSetting('spaces', [{ ...SPACE, rooms: [...SPACE.rooms, mine] }]);
+    expect(rooms.mayCreateRoom()).toBe(false);
+    expect(readToasts().map((t) => t.text)).toEqual([rooms.ROOM_OFFLINE_NOTICE, rooms.ROOM_KEY_NOTICE, rooms.ROOM_QUOTA_NOTICE]);
+  });
+
+  // A room the server never got is one we would enter alone, mic open, until it says the room was deleted.
+  it('refuses while not connected to the Space, with a toast, writing and entering nothing', () => {
+    for (const status of ['reconnecting', 'error', 'kicked'] as const) {
+      resetToasts();
+      writePresence((s) => ({ ...s, status }));
+      expect(rooms.createRoom({ label: 'Raid Night', icon: 'sword' }), status).toBe(false);
+      expect(stored(), status).toHaveLength(2);
+      expect(readToasts().map((t) => t.text), status).toEqual([rooms.ROOM_OFFLINE_NOTICE]);
+    }
+    expect(current.readCurrentRoom()).toBeNull();
+    expect(sends).toEqual([]);
+  });
+
+  // Rooms reach the server only sealed, so one made without the key would stay ours alone.
+  it('refuses without the Space key, in a Space others hold it for or one nobody does', () => {
+    writeSetting('spaces', [{ ...SPACE, spaceKey: undefined }]);
+    expect(rooms.createRoom({ label: 'Raid Night', icon: 'sword' })).toBe(false);
+    expect(stored()).toHaveLength(2);
+    expect(readToasts().map((t) => t.text)).toEqual([rooms.ROOM_KEY_NOTICE]);
+  });
+
+  it('enters only a room the server was sent, not one whose connection dropped first', async () => {
+    rooms.createRoom({ label: 'Raid Night', icon: 'sword' });
+    writePresence((s) => ({ ...s, status: 'reconnecting' }));
+    await vi.waitFor(() => expect(stored().at(-1)!.box).toBeDefined());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sends).toEqual([]);
+    expect(current.readCurrentRoom()).toBeNull();
+  });
 });
 
 describe('room list writes', () => {

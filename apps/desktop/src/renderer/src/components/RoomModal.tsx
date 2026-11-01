@@ -27,7 +27,7 @@ export function RoomModal({ onClose }: RoomModalProps): React.JSX.Element {
   function submit(): void {
     const trimmed = label.trim();
     if (!trimmed) return;
-    // A quota refusal has already toasted.
+    // A refusal has already toasted.
     createRoom({ label: trimmed, icon, userLimit, featuresOff });
     onClose();
   }

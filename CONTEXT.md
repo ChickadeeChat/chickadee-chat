@@ -255,8 +255,8 @@ restarted server seeds itself from the first join after it.
 A local edit is an intent (the Space operations in `lib/spaces.ts`, the room operations in `lib/rooms.ts`), and the record decides
 how it reaches the server: sent while live (connected to that Space). Made
 otherwise, the owner's edits (name, banner, UI accent) are held for the next
-join, a room edit is only saved, and connection settings never leave this
-machine.
+join, a room edit is only saved (a new room is refused), and connection
+settings never leave this machine.
 
 ## Stage / spotlight
 

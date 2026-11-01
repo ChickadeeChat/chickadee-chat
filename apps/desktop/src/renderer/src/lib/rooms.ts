@@ -1,9 +1,10 @@
-import { DoorOpen } from 'lucide-react';
+import { DoorOpen, KeyRound, WifiOff, type LucideIcon } from 'lucide-react';
 import { canManageRoom, canModerate, withRoomFeature, type RoomFeature, type SpaceRoom } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { emit } from './outbox';
 import { othersInRoom, readPresence } from './presence';
 import { sealSpaceRecord } from './spaceCipher';
+import { activeSpaceKey } from './spaceKey';
 import { moveById, randomId } from './spaceOps';
 import { patchSpace, readActiveSpace, readSpace, wireRooms } from './spaceRecord';
 import { isSpaceLive } from './spaces';
@@ -13,6 +14,8 @@ export type RoomDraft = Pick<SpaceRoom, 'label' | 'icon' | 'userLimit' | 'featur
 export type RoomPatch = Partial<Pick<SpaceRoom, 'label' | 'icon' | 'userLimit'>>;
 
 export const ROOM_QUOTA_NOTICE = 'You already manage a room. Delete it to create another.';
+export const ROOM_OFFLINE_NOTICE = 'Not connected to this Space';
+export const ROOM_KEY_NOTICE = 'Rooms here need the full invite code';
 
 const connected = (): boolean => readPresence().status === 'connected';
 
@@ -80,13 +83,16 @@ export function mayReorderRooms(): boolean {
  * Saves a change to the active Space's room list, and sends it while connected, once every room is
  * sealed. Offline, or without the key to seal it, it is only saved, and the server's list wins on the
  * next join; it is never held for later, since a whole list pushed then would undo other members' edits.
+ * Resolves whether it was sent.
  */
-async function writeRooms(change: (rooms: SpaceRoom[]) => SpaceRoom[]): Promise<void> {
+async function writeRooms(change: (rooms: SpaceRoom[]) => SpaceRoom[]): Promise<boolean> {
   const { space } = readActiveSpace();
-  if (!space || !patchSpace(space.id, { rooms: change(space.rooms) }) || !connected()) return;
+  if (!space || !patchSpace(space.id, { rooms: change(space.rooms) }) || !connected()) return false;
   await sealSpaceRecord(space.id);
   const rooms = wireRooms(readSpace(space.id)?.rooms ?? []);
-  if (rooms && isSpaceLive(space.id)) emit({ type: 'update-rooms', spaceId: space.id, rooms });
+  if (!rooms || !isSpaceLive(space.id)) return false;
+  emit({ type: 'update-rooms', spaceId: space.id, rooms });
+  return true;
 }
 
 /** A member manages one room at most, which the server holds them to; the owner any number. */
@@ -95,14 +101,25 @@ export function atRoomQuota(): boolean {
   return !isOwner && rooms.some((r) => r.createdBy === userId);
 }
 
-/** False at the quota, said before the dialog opens rather than on a submit the server would bounce. */
+/**
+ * False, with a toast, unless a new room would reach the server now (live, with the key every room is sealed
+ * under) and the quota allows it: said before the dialog opens rather than on a submit that goes nowhere.
+ */
 export function mayCreateRoom(): boolean {
-  if (!atRoomQuota()) return true;
-  showToast(ROOM_QUOTA_NOTICE, { ms: 4000, icon: DoorOpen });
-  return false;
+  const { space } = readActiveSpace();
+  const refusal: [string, LucideIcon] | null =
+    !space || !isSpaceLive(space.id)
+      ? [ROOM_OFFLINE_NOTICE, WifiOff]
+      : !activeSpaceKey()
+        ? [ROOM_KEY_NOTICE, KeyRound]
+        : atRoomQuota()
+          ? [ROOM_QUOTA_NOTICE, DoorOpen]
+          : null;
+  if (refusal) showToast(refusal[0], { ms: 4000, icon: refusal[1] });
+  return !refusal;
 }
 
-/** Adds a room from `draft` and enters it once the server has it, since it refuses a room its list lacks. False at the quota. */
+/** Adds a room from `draft` and enters it once the server has it, since it refuses a room its list lacks. False where `mayCreateRoom` refuses. */
 export function createRoom(draft: RoomDraft): boolean {
   if (!mayCreateRoom()) return false;
   const { userId } = readActiveSpace();
@@ -118,7 +135,9 @@ export function createRoom(draft: RoomDraft): boolean {
       ...(featuresOff ? { featuresOff } : {}),
       ...(userId ? { createdBy: userId } : {}),
     },
-  ]).then(() => joinRoom(id));
+  ]).then((sent) => {
+    if (sent) joinRoom(id);
+  });
   return true;
 }
 
