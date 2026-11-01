@@ -128,4 +128,21 @@ describe('useProfileSync', () => {
     act(() => writeSetting('activeSpaceId', 'space-2'));
     expect(setsOf(send, 'name').at(-1)?.[0]).toEqual({ type: 'name-state', box: '' });
   });
+
+  // deleteSpace drops the record before switchSpace(null) closes the socket, so the key reads as gone while the Space is still live.
+  it.fails('empties our name box on the live socket of the active Space we leave or delete, so its members see Someone leave', async () => {
+    writeSettings({ displayName: 'Ada' });
+    const { deleteSpace } = await import('../lib/spaces');
+    const { readSetting } = await import('../lib/settings');
+    const sent: { type: string; box?: string; active: string | null }[] = [];
+    const setMirror = ((type: string, payload: object) => void sent.push({ type, ...payload, active: readSetting('activeSpaceId') })) as SetMirror;
+    renderHook(() => useProfileSync({ setMirror }));
+    await vi.waitFor(() => expect(sent.some((m) => m.type === 'name-state' && m.box)).toBe(true));
+    sent.length = 0;
+
+    act(() => deleteSpace(SPACE));
+
+    expect(readSetting('activeSpaceId')).toBeNull();
+    expect(sent.filter((m) => m.type === 'name-state' && m.active === SPACE)).toEqual([]);
+  });
 });

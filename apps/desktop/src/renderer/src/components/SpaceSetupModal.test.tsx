@@ -61,6 +61,18 @@ describe('SpaceSetupModal', () => {
     expect(container.querySelector('.welcome__steps')).toBeNull();
   });
 
+  // resolveEndpoints reads an address it cannot use as no pin, so the Space and its join secret go to the app default.
+  it.fails('creates a Space pinned to an https:// address, which the endpoint walk ignores for the public default server', async () => {
+    addSpace.mockResolvedValue({ ok: true });
+    render(<SpaceSetupModal onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('e.g. Midnight Lounge'), { target: { value: 'Private' } });
+    fireEvent.click(screen.getByText(/Advanced Connection Settings/));
+    fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'https://chickadee.example.com' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Create Space' }).at(-1)!);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(addSpace).not.toHaveBeenCalledWith(expect.objectContaining({ customSignalingUrl: 'https://chickadee.example.com' }));
+  });
+
   describe('onboarding', () => {
     async function submitCreate(): Promise<void> {
       render(<SpaceSetupModal needsName />);

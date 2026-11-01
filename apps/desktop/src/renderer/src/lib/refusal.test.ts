@@ -149,6 +149,21 @@ describe('applyRefusal', () => {
     expect(readToasts().map((t) => t.text)).toEqual(['Lounge moved · Ask the owner for the new code']);
   });
 
+  // moderation.md, Space move: whoever was offline loses the Space like a ban, "and their history stays under the old id".
+  it.fails("erases the saved chat logs of a member refused because the Space moved while they were offline", () => {
+    const bridge = window.chickadee;
+    const clear = vi.fn();
+    window.chickadee = { ...bridge, chatHistory: { clear } } as unknown as typeof window.chickadee;
+    try {
+      seed();
+      apply(denied('space-moved'));
+      expect(stored(SPACE)).toBeUndefined();
+      expect(clear).not.toHaveBeenCalled();
+    } finally {
+      window.chickadee = bridge;
+    }
+  });
+
   it("closes that Space's settings modal and not another's", () => {
     seed();
     openModal({ kind: 'spaceSettings', spaceId: SPACE });

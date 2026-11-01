@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Room, ServerMessage, SpaceInfo, SpaceRoom, SpaceSwitch } from '@chickadee/shared';
+import { parseServerMessage, type Room, type ServerMessage, type SpaceInfo, type SpaceRoom, type SpaceSwitch } from '@chickadee/shared';
+import { SPACE_CHAT_KEY } from './chatTypes';
 import { decideSpaceEdit, decideSpaceSync, mergeRooms, type SpaceSyncContext } from './spaceSync';
 
 const ME = 'user-me';
@@ -139,6 +140,12 @@ describe('kicked', () => {
       roomKickNotice: 'That room is locked.',
     });
   });
+
+  // Clicked 'duo', then 'general' before duo's refusal landed: the server refused duo, then admitted us to general.
+  it.fails('takes a refusal of a room we have since switched away from as a kick out of the room we are in now', () => {
+    const r = decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-full' }, ctx({ currentRoomId: 'general' }));
+    expect(r.roomKickNotice).toBeUndefined();
+  });
 });
 
 describe('scoping', () => {
@@ -176,6 +183,13 @@ describe('scoping', () => {
   it('takes the room list the server holds for the Space we are connected to, merged onto ours', () => {
     const r = decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS }, ctx({ findSpace: () => space({ rooms: ROOMS }) }));
     expect(r).toEqual({ record: { spaceId: SPACE, patch: { rooms: ROOMS } } });
+  });
+
+  // chatTypes.ts: "room ids are [a-z0-9-] slugs, so it cannot collide with one"; the wire takes any id without ':'.
+  it.fails("keeps a room whose id is the Space chat's key, so that room's lines share the Space channel's log and AAD", () => {
+    const msg = parseServerMessage(JSON.stringify({ type: 'rooms-updated', spaceId: SPACE, rooms: [{ id: SPACE_CHAT_KEY, box: 'QUJD'.repeat(12) }] }))!;
+    const r = decideSpaceSync(msg, ctx());
+    expect(r.record?.patch.rooms?.map((room) => room.id) ?? []).not.toContain(SPACE_CHAT_KEY);
   });
 });
 

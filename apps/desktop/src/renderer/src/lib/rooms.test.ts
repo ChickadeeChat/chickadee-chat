@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
+import { MAX_ROOMS, type SpaceRoom, type SpaceInfo } from '@chickadee/shared';
 import type { SeenPeer, SeenSpacePresence } from './peerBoxes';
 import { resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
@@ -145,6 +145,13 @@ describe('createRoom', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(sends).toEqual([]);
     expect(current.readCurrentRoom()).toBeNull();
+  });
+
+  // The server's parse keeps the first MAX_ROOMS, drops the appended room, and refuses the entry as room-deleted.
+  it.fails('offers an owner already at MAX_ROOMS another room, which the server cuts from the list and then calls deleted', () => {
+    const full: SpaceRoom[] = Array.from({ length: MAX_ROOMS }, (_, i) => ({ id: `room${i}`, label: `Room ${i}`, icon: 'hash' }));
+    writeSetting('spaces', [{ ...SPACE, ownerId: 'me', rooms: full }]);
+    expect(rooms.mayCreateRoom()).toBe(false);
   });
 });
 

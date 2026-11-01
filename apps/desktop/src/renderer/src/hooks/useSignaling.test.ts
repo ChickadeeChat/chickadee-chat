@@ -143,6 +143,61 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
   });
 });
 
+describe('useSignaling with a socket it has replaced', () => {
+  /** The sockets the hook still listens to: not closed, close handler attached. */
+  const listening = (): MockWebSocket[] => MockWebSocket.instances.filter((s) => s.readyState !== 3 && s.onclose);
+
+  /** The server answers: every socket still connecting opens and joins as user1, the newest is welcomed, and its join's ghost cleanup closes the rest. */
+  function serverRound(): void {
+    for (const s of listening()) if (s.readyState === 0) act(() => s.open());
+    const live = listening();
+    act(() => live.at(-1)?.onmessage?.({ data: JSON.stringify({ type: 'welcome', selfId: `s${MockWebSocket.instances.length}`, peers: [], rooms: [] }) }));
+    for (const s of live.slice(0, -1)) act(() => s.close(1005));
+    // Pings answered, so the heartbeat closes nothing.
+    for (const s of listening()) s.onmessage?.({ data: JSON.stringify({ type: 'pong' }) });
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+  }
+
+  /** Settles on one welcomed socket and opens no more. */
+  function expectSettles(): void {
+    for (let i = 0; i < 3; i++) serverRound();
+    const count = MockWebSocket.instances.length;
+    for (let i = 0; i < 3; i++) serverRound();
+    expect(MockWebSocket.instances.length).toBe(count);
+    expect(listening()).toHaveLength(1);
+    expect(readPresence().status).toBe('connected');
+  }
+
+  // Earlier tests' hooks stay mounted, and each would answer the online event below.
+  beforeEach(() => cleanup());
+
+  it.fails('keeps the slow retry that Reconnect replaced while it was connecting, so once the server is back the two sockets evict each other for good', () => {
+    const { result } = renderHook(() => useSignaling());
+    act(() => result.current.join(JOIN));
+    driveToExhaustion();
+    act(() => {
+      vi.advanceTimersByTime(COOLDOWN_RECONNECT_MS);
+    });
+    expect(readPresence().status).toBe('error');
+
+    act(() => result.current.reconnect());
+
+    expectSettles();
+  });
+
+  it.fails('keeps a socket the heartbeat was still closing when the OS said online, so its close reconnects over the socket that replaced it, for good', () => {
+    connected();
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+    latest().readyState = 2;
+
+    act(() => void window.dispatchEvent(new Event('online')));
+
+    expectSettles();
+  });
+});
+
 const SPACE_FIELDS = { rooms: [], ownerId: 'owner1', bannerDataUrl: null, uiAccentColor: null };
 
 const JOIN: JoinParams = {
