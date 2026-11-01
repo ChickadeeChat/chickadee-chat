@@ -78,6 +78,9 @@ export const MAX_CONNECTIONS = envCount('CHICKADEE_MAX_CONNECTIONS', 2_000);
 /** Generous on purpose: a household (or anyone behind CGNAT) shares one address, so this is anti-flood, not a fairness quota. */
 export const MAX_CONNECTIONS_PER_IP = envCount('CHICKADEE_MAX_CONNECTIONS_PER_IP', 25);
 
+/** ms a socket may stay open without a valid `join` before it is terminated, so an idle socket cannot hold a connection slot. */
+export const JOIN_DEADLINE_MS = envCount('CHICKADEE_JOIN_DEADLINE_MS', 10_000);
+
 /** Bytes queued to one socket before it is dropped: a client that stops reading would otherwise hold every reply until the heartbeat reaps it. */
 export const MAX_BUFFERED_BYTES = envCount('CHICKADEE_MAX_BUFFERED_BYTES', 8 * 1024 * 1024);
 

@@ -1,6 +1,7 @@
 import { WebSocketServer, type WebSocket } from 'ws';
 import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, parseClientMessage } from '@chickadee/shared';
 import {
+  JOIN_DEADLINE_MS,
   MAX_CONNECTIONS,
   MAX_CONNECTIONS_PER_IP,
   MAX_WS_PAYLOAD,
@@ -73,6 +74,8 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
     // A connection has no identity until it sends a valid `join`.
     let conn: Connection | null = null;
+    // terminate, not close: an unanswered close frame would leave the socket holding its slot.
+    const joinDeadline = setTimeout(() => socket.terminate(), JOIN_DEADLINE_MS);
     alive.set(socket, true);
     socket.on('pong', () => alive.set(socket, true));
 
@@ -125,7 +128,10 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             return;
           }
           conn = handleJoin(socket, msg);
-          if (conn) countStat('joins');
+          if (conn) {
+            clearTimeout(joinDeadline);
+            countStat('joins');
+          }
           return;
         }
 
@@ -138,6 +144,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     });
 
     socket.on('close', () => {
+      clearTimeout(joinDeadline);
       releaseIp();
       if (conn) handleDisconnect(conn);
     });

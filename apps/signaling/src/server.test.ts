@@ -14,7 +14,7 @@ import {
   SERVER_CLOSE_CODES,
   type ServerMessage,
 } from '@chickadee/shared';
-import { MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
+import { JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
 
 // Phase B's floor, so a join without a protocol version is the outdated build.
@@ -76,6 +76,7 @@ async function refusable(fields: Record<string, unknown>): Promise<{ close: { co
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   await server?.close();
   server = null;
   vi.restoreAllMocks();
@@ -171,6 +172,43 @@ describe('a connection ending', () => {
 
     expect(bob.inbox.filter((m) => m.type === 'peer-left')).toHaveLength(1);
     bob.ws.close();
+  });
+});
+
+describe('the join deadline', () => {
+  it('terminates a socket that has not joined within the join deadline', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
+    await once(ws, 'open');
+    ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1' }));
+    await once(ws, 'message');
+    vi.advanceTimersByTime(JOIN_DEADLINE_MS);
+    const [code] = await once(ws, 'close');
+
+    expect(code).toBe(1006);
+  });
+
+  it('leaves a joined socket open past the join deadline', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
+    await once(ws, 'open');
+    ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, userId: 'user-ada', rooms: [], identityToken: 'token-user-ada-0000', protocol: 1 }));
+    await once(ws, 'message');
+    vi.advanceTimersByTime(JOIN_DEADLINE_MS);
+    const pong = new Promise<void>((resolve) => ws.on('message', (data) => JSON.parse(String(data)).type === 'pong' && resolve()));
+    ws.send(JSON.stringify({ type: 'ping' }));
+    await pong;
+
+    expect(ws.readyState).toBe(WebSocket.OPEN);
+    ws.close();
   });
 });
 
