@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, type SpaceSwitches } from '@chickadee/shared';
 import type { WebSocket } from 'ws';
 import {
+  ROSTER_EXPIRY_MS,
   resetState,
   roomLocks,
   rooms,
@@ -319,7 +320,7 @@ describe("after a restart, the owner's seed", () => {
   };
   const seed = { type: 'seed-moderation', switches: { locked: true }, fallbackUrls: [] };
 
-  it.fails('locks out a member who was inside the locked Space when the server restarted, once the owner is back first', () => {
+  it('readmits a member who was inside the locked Space when the server restarted, once the owner is back first', () => {
     spaceOwners.set(SPACE, 'user-owner');
     const owner = member('owner', null);
     member('bob', null);
@@ -331,6 +332,28 @@ describe("after a restart, the owner's seed", () => {
     const bob = rejoin('bob');
 
     expect(bob.fake.first('join-denied')?.reason).toBeUndefined();
+  });
+
+  it('refuses a newcomer once the roster window after the seed has passed', () => {
+    vi.useFakeTimers();
+    try {
+      spaceOwners.set(SPACE, 'user-owner');
+      const back = rejoin('owner');
+      deliver(back.conn!, { ...seed, bannedUsers: [] });
+      vi.advanceTimersByTime(ROSTER_EXPIRY_MS);
+      expect(rejoin('eve').fake.first('join-denied')?.reason).toBe('space-locked');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives a lock the owner sets live no window, even inside the seeded one', () => {
+    spaceOwners.set(SPACE, 'user-owner');
+    const back = rejoin('owner');
+    deliver(back.conn!, { ...seed, bannedUsers: [] });
+    handleSetSpaceSwitch(back.conn!, 'locked', false);
+    handleSetSpaceSwitch(back.conn!, 'locked', true);
+    expect(rejoin('eve').fake.first('join-denied')?.reason).toBe('space-locked');
   });
 
   it.fails('leaves a banned member connected who got back in before the owner re-seeded the ban', () => {

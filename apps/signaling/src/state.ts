@@ -109,6 +109,17 @@ export const spaceFallbacks = new Map<string, string[]>();
  */
 export const spaces = new Map<string, Room[]>();
 
+/**
+ * space id -> when a lock restored from the owner's seed stops admitting anyone.
+ * The roster is empty after a restart, so without this window the owner's seed
+ * would lock out every member who was inside the Space when it went down.
+ */
+export const spaceLockGrace = new Map<string, number>();
+
+export function inLockGrace(spaceId: string): boolean {
+  return (spaceLockGrace.get(spaceId) ?? 0) > Date.now();
+}
+
 /** Space ids whose owner moved everyone to a new Space, refused to every join. Nothing re-seeds it after a restart. */
 export const spaceMoved = new Set<string>();
 
@@ -129,6 +140,7 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceFallbacks,
   spaces,
   spaceMoved,
+  spaceLockGrace,
 ];
 
 /**
@@ -251,7 +263,7 @@ export function syncRoomModerator(roomId: RoomId | null, prevModeratorId: PeerId
  * what a locked Space readmits, so a blip is not a lockout. Outlives the Space
  * emptying, or the last member out would be a newcomer to their own locked Space.
  */
-const ROSTER_EXPIRY_MS = 10 * 60 * 1000;
+export const ROSTER_EXPIRY_MS = 10 * 60 * 1000;
 
 /** space id -> userId -> presence, with the expiry armed while they are offline. */
 const roster = new Map<string, Map<string, { presence: SpacePresence; expiry?: ReturnType<typeof setTimeout> }>>();

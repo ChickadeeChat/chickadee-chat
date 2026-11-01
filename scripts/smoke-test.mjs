@@ -1256,7 +1256,7 @@ modOwner.ws.close();
 await wait(100);
 
 // (7) Seed: on a fresh space, the confirmed owner's persisted bans + lock are
-// adopted; a non-owner's seed is ignored.
+// adopted (the lock admitting anyone for the roster window); a non-owner's seed is ignored.
 const SEED_SPACE = 'seed-space';
 const seedOwner = client('SeedOwner', { room: null, spaceId: SEED_SPACE, userId: 'uid-seed-owner' });
 await seedOwner.ready;
@@ -1276,7 +1276,7 @@ seedBanned.ws.close();
 
 const seedNewcomer = client('SeedNewcomer', { room: null, spaceId: SEED_SPACE, userId: 'uid-seed-new' });
 const wSeedNewcomer = await seedNewcomer.ready;
-check('seeded space lock denies a newcomer', wSeedNewcomer.type === 'join-denied' && wSeedNewcomer.reason === 'space-locked');
+check('seeded space lock is adopted, and admits a newcomer inside the roster window', wSeedNewcomer.type === 'welcome' && wSeedNewcomer.spaceSwitches?.locked === true);
 seedNewcomer.ws.close();
 seedOwner.ws.close();
 await wait(100);

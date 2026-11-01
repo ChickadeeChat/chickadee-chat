@@ -2,6 +2,7 @@ import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES
 import {
   broadcast,
   broadcastSpace,
+  ROSTER_EXPIRY_MS,
   evict,
   presenceOf,
   roomLocks,
@@ -12,6 +13,7 @@ import {
   spaceBans,
   spaceConnections,
   spaceFallbacks,
+  spaceLockGrace,
   spaceMoved,
   spaceNames,
   spaceOwners,
@@ -185,6 +187,7 @@ function recordSwitch(spaceId: string, name: SpaceSwitch, on: boolean): void {
 export function handleSetSpaceSwitch(conn: Connection, name: SpaceSwitch, on: boolean): void {
   if (!allowed(conn, SPACE_SWITCHES[name], '')) return;
   if (spaceSwitches.get(conn.space)?.[name] === on) return;
+  if (name === 'locked') spaceLockGrace.delete(conn.space);
   recordSwitch(conn.space, name, on);
   broadcastSpace(conn.space, { type: 'space-switch-state', spaceId: conn.space, name, on });
   console.log(`[space-switch] ${conn.peer.userId} set ${name} ${on ? 'on' : 'off'} in space "${conn.space}"`);
@@ -253,6 +256,8 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
     if (spaceSwitches.get(spaceId)?.[name] !== undefined) continue;
     const on = msg.switches[name] ?? false;
     recordSwitch(spaceId, name, on);
+    // The same window the roster keeps a reconnect for, since a restart emptied the roster.
+    if (name === 'locked' && on) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
     if (on) broadcastSpace(spaceId, { type: 'space-switch-state', spaceId, name, on });
     adopted.push(name);
   }

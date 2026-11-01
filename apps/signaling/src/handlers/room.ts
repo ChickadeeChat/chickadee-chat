@@ -27,6 +27,7 @@ import {
   roomLocks,
   roomModeratorId,
   rooms,
+  inLockGrace,
   rosterKnows,
   send,
   spaceBanners,
@@ -53,7 +54,8 @@ import { clearSpotlightIfHeld } from './spotlight';
 
 /**
  * The moved mark, ban list + space lock. A locked space still admits the owner
- * and anyone the presence roster knows (members and <10-min-offline reconnects).
+ * and anyone the presence roster knows (members and <10-min-offline reconnects),
+ * and anyone at all within that window of the owner's seed restoring the lock.
  */
 function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean): boolean {
   const gate = evaluateJoinGate({
@@ -61,7 +63,7 @@ function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwne
     isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
     spaceLocked: switchOn(spaceId, 'locked'),
     isOwner,
-    knownToPresence: rosterKnows(spaceId, userId),
+    knownToPresence: rosterKnows(spaceId, userId) || inLockGrace(spaceId),
   });
   if (gate === 'ok') return true;
   send(socket, { type: 'join-denied', spaceId, reason: gate });
