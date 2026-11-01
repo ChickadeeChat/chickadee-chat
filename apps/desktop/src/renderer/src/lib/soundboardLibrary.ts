@@ -164,11 +164,11 @@ export const reorderGroup = (id: string, beforeId: string | null): void =>
 export const renameClip = (hash: string, name: string): void =>
   edit({ type: 'rename-clip', hash, name }, (r) => (r.ok ? null : 'Enter a sound name.'));
 
-export const setClipIcon = (hash: string, icon: SoundboardIconName | null): void =>
-  edit({ type: 'set-clip-icon', hash, icon }, (r) => (r.ok ? null : "Couldn't set that icon."));
+export const setClipIcon = (hashes: readonly string[], icon: SoundboardIconName | null): void =>
+  edit({ type: 'set-clip-icon', hashes, icon }, (r) => (r.ok ? null : "Couldn't set that icon."));
 
-export const setClipColor = (hash: string, color: string | null): void =>
-  edit({ type: 'set-clip-color', hash, color }, (r) => (r.ok ? null : "Couldn't set that color."));
+export const setClipColor = (hashes: readonly string[], color: string | null): void =>
+  edit({ type: 'set-clip-color', hashes, color }, (r) => (r.ok ? null : "Couldn't set that color."));
 
 /**
  * Only a fully-inactive group turns ON; an active or partial one turns off, the

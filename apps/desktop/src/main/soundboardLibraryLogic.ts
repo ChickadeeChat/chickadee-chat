@@ -433,15 +433,16 @@ export function renameClip(clips: SoundboardLibraryClip[], hash: string, name: u
  */
 export function setClipIcon(
   clips: SoundboardLibraryClip[],
-  hash: string,
+  hashes: readonly string[],
   icon: unknown,
 ): SoundboardLibraryClip[] | null {
-  if (!clips.some((c) => c.hash === hash)) return null;
+  const targets = new Set(hashes);
+  if (!clips.some((c) => targets.has(c.hash))) return null;
   const clearing = icon === null;
   const resolved = clearing ? undefined : sanitizeSoundboardIcon(icon);
   if (!clearing && !resolved) return null;
   return clips.map((c) => {
-    if (c.hash !== hash) return c;
+    if (!targets.has(c.hash)) return c;
     if (!resolved) {
       const next = { ...c };
       delete next.icon;
@@ -454,15 +455,16 @@ export function setClipIcon(
 /** null or '' clears the field, so the entry keeps matching what an uncolored clip looks like. */
 export function setClipColor(
   clips: SoundboardLibraryClip[],
-  hash: string,
+  hashes: readonly string[],
   color: unknown,
 ): SoundboardLibraryClip[] | null {
-  if (!clips.some((c) => c.hash === hash)) return null;
+  const targets = new Set(hashes);
+  if (!clips.some((c) => targets.has(c.hash))) return null;
   const clearing = color === null || color === '';
   const resolved = clearing ? undefined : sanitizeAccentColor(color);
   if (!clearing && !resolved) return null;
   return clips.map((c) => {
-    if (c.hash !== hash) return c;
+    if (!targets.has(c.hash)) return c;
     if (!resolved) {
       const next = { ...c };
       delete next.color;
@@ -609,6 +611,16 @@ export function parseLibraryEdit(value: unknown): SoundboardLibraryEdit | null {
   const v = value as Record<string, unknown>;
   const text = (x: unknown): x is string => typeof x === 'string';
   const before = (x: unknown): string | null | undefined => (x === undefined || x === null ? null : text(x) ? x : undefined);
+  const hashList = (x: unknown): string[] | null => {
+    if (!Array.isArray(x) || x.length === 0 || x.length > MAX_LOCAL_SOUNDBOARD_CLIPS) return null;
+    const out: string[] = [];
+    for (const item of x) {
+      const h = sanitizeContentHash(item);
+      if (!h) return null;
+      out.push(h);
+    }
+    return out;
+  };
   const hash = sanitizeContentHash(v.hash);
   switch (v.type) {
     case 'create-group':
@@ -634,10 +646,14 @@ export function parseLibraryEdit(value: unknown): SoundboardLibraryEdit | null {
     }
     case 'rename-clip':
       return hash && text(v.name) ? { type: 'rename-clip', hash, name: v.name } : null;
-    case 'set-clip-icon':
-      return hash && (v.icon === null || text(v.icon)) ? { type: 'set-clip-icon', hash, icon: v.icon } : null;
-    case 'set-clip-color':
-      return hash && (v.color === null || text(v.color)) ? { type: 'set-clip-color', hash, color: v.color } : null;
+    case 'set-clip-icon': {
+      const hashes = hashList(v.hashes);
+      return hashes && (v.icon === null || text(v.icon)) ? { type: 'set-clip-icon', hashes, icon: v.icon } : null;
+    }
+    case 'set-clip-color': {
+      const hashes = hashList(v.hashes);
+      return hashes && (v.color === null || text(v.color)) ? { type: 'set-clip-color', hashes, color: v.color } : null;
+    }
     case 'remove-clip':
       return hash ? { type: 'remove-clip', hash } : null;
     default:
@@ -707,11 +723,11 @@ export function applyLibraryEdit(
       return next ? changed(library, next, groups) : refused(library, 'invalid');
     }
     case 'set-clip-icon': {
-      const next = setClipIcon(clips, edit.hash, edit.icon);
+      const next = setClipIcon(clips, edit.hashes, edit.icon);
       return next ? changed(library, next, groups) : refused(library, 'invalid');
     }
     case 'set-clip-color': {
-      const next = setClipColor(clips, edit.hash, edit.color);
+      const next = setClipColor(clips, edit.hashes, edit.color);
       return next ? changed(library, next, groups) : refused(library, 'invalid');
     }
     case 'remove-clip': {

@@ -3,7 +3,7 @@ import { Ban, Search, X } from 'lucide-react';
 
 interface IconGridPickerProps<T extends string> {
   names: readonly T[];
-  value: T | null;
+  value: T | null | undefined;
   onPick: (name: T) => void;
   renderIcon: (name: T) => ReactNode;
   /** `query` is trimmed and lowercased. Defaults to a substring match on the name. */

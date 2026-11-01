@@ -504,89 +504,110 @@ describe('renameClip', () => {
 
 describe('setClipIcon', () => {
   it('sets an allowlisted icon', () => {
-    const result = setClipIcon([clip('h1')], 'h1', 'bell');
+    const result = setClipIcon([clip('h1')], ['h1'], 'bell');
     expect(result).not.toBeNull();
     expect(result![0]).toMatchObject({ hash: 'h1', icon: 'bell' });
   });
 
   it('replaces an existing icon', () => {
-    const result = setClipIcon([{ ...clip('h1'), icon: 'bell' }], 'h1', 'drum');
+    const result = setClipIcon([{ ...clip('h1'), icon: 'bell' }], ['h1'], 'drum');
     expect(result![0].icon).toBe('drum');
   });
 
   it('clears the icon on null, DELETING the key rather than storing a falsy value', () => {
     // Absent has to look identical to a never-iconed clip, both on disk and on
     // the wire: an `icon: undefined` key would serialize differently.
-    const result = setClipIcon([{ ...clip('h1'), icon: 'bell' }], 'h1', null);
+    const result = setClipIcon([{ ...clip('h1'), icon: 'bell' }], ['h1'], null);
     expect(result).not.toBeNull();
     expect(result![0]).not.toHaveProperty('icon');
   });
 
   it('clearing an already-iconless clip is a harmless no-op', () => {
-    const result = setClipIcon([clip('h1')], 'h1', null);
+    const result = setClipIcon([clip('h1')], ['h1'], null);
     expect(result![0]).not.toHaveProperty('icon');
   });
 
   it('rejects a nonexistent hash', () => {
-    expect(setClipIcon([clip('h1')], 'missing', 'bell')).toBeNull();
+    expect(setClipIcon([clip('h1')], ['missing'], 'bell')).toBeNull();
   });
 
   it('rejects an off-allowlist icon', () => {
-    expect(setClipIcon([clip('h1')], 'h1', 'not-a-real-icon')).toBeNull();
-    expect(setClipIcon([clip('h1')], 'h1', 'constructor')).toBeNull();
-    expect(setClipIcon([clip('h1')], 'h1', 42)).toBeNull();
+    expect(setClipIcon([clip('h1')], ['h1'], 'not-a-real-icon')).toBeNull();
+    expect(setClipIcon([clip('h1')], ['h1'], 'constructor')).toBeNull();
+    expect(setClipIcon([clip('h1')], ['h1'], 42)).toBeNull();
   });
 
   it('leaves other clips referentially untouched', () => {
     const other = clip('h2');
-    const result = setClipIcon([clip('h1'), other], 'h1', 'bell');
+    const result = setClipIcon([clip('h1'), other], ['h1'], 'bell');
     expect(result![1]).toBe(other);
+  });
+});
+
+describe('setClipIcon and setClipColor over several clips', () => {
+  it('sets several hashes in one call, leaving the rest', () => {
+    const rest = clip('h3');
+    const result = setClipIcon([clip('h1'), clip('h2'), rest], ['h1', 'h2'], 'bell');
+    expect(result![0].icon).toBe('bell');
+    expect(result![1].icon).toBe('bell');
+    expect(result![2]).toBe(rest);
+    expect(setClipColor([clip('h1'), clip('h2')], ['h1', 'h2'], '#ff6700')!.map((c) => c.color)).toEqual(['#ff6700', '#ff6700']);
+  });
+
+  it('skips a missing hash among present ones', () => {
+    expect(setClipIcon([clip('h1')], ['missing', 'h1'], 'bell')![0].icon).toBe('bell');
+    expect(setClipColor([clip('h1')], ['missing', 'h1'], '#ff6700')![0].color).toBe('#ff6700');
+  });
+
+  it('refuses when every hash is missing', () => {
+    expect(setClipIcon([clip('h1')], ['x', 'y'], 'bell')).toBeNull();
+    expect(setClipColor([clip('h1')], ['x', 'y'], '#ff6700')).toBeNull();
   });
 });
 
 describe('setClipColor', () => {
   it('sets a valid hex color', () => {
-    const result = setClipColor([clip('h1')], 'h1', '#ff6700');
+    const result = setClipColor([clip('h1')], ['h1'], '#ff6700');
     expect(result).not.toBeNull();
     expect(result![0]).toMatchObject({ hash: 'h1', color: '#ff6700' });
   });
 
   it('replaces an existing color', () => {
-    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], 'h1', '#8b5cf6');
+    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], ['h1'], '#8b5cf6');
     expect(result![0].color).toBe('#8b5cf6');
   });
 
   it('clears the color on null, deleting the property', () => {
-    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], 'h1', null);
+    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], ['h1'], null);
     expect(result).not.toBeNull();
     expect(result![0]).not.toHaveProperty('color');
   });
 
   it('clears the color on empty string, deleting the property', () => {
-    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], 'h1', '');
+    const result = setClipColor([{ ...clip('h1'), color: '#ff6700' }], ['h1'], '');
     expect(result).not.toBeNull();
     expect(result![0]).not.toHaveProperty('color');
   });
 
   it('clearing an already-uncolored clip is a harmless no-op', () => {
-    const result = setClipColor([clip('h1')], 'h1', null);
+    const result = setClipColor([clip('h1')], ['h1'], null);
     expect(result![0]).not.toHaveProperty('color');
   });
 
   it('rejects a nonexistent hash', () => {
-    expect(setClipColor([clip('h1')], 'missing', '#ff6700')).toBeNull();
+    expect(setClipColor([clip('h1')], ['missing'], '#ff6700')).toBeNull();
   });
 
   it('rejects an invalid color string or non-string', () => {
-    expect(setClipColor([clip('h1')], 'h1', 'not-a-color')).toBeNull();
-    expect(setClipColor([clip('h1')], 'h1', 'red')).toBeNull();
-    expect(setClipColor([clip('h1')], 'h1', '#fff')).toBeNull();
-    expect(setClipColor([clip('h1')], 'h1', 42)).toBeNull();
+    expect(setClipColor([clip('h1')], ['h1'], 'not-a-color')).toBeNull();
+    expect(setClipColor([clip('h1')], ['h1'], 'red')).toBeNull();
+    expect(setClipColor([clip('h1')], ['h1'], '#fff')).toBeNull();
+    expect(setClipColor([clip('h1')], ['h1'], 42)).toBeNull();
   });
 
   it('leaves other clips referentially untouched', () => {
     const other = clip('h2');
-    const result = setClipColor([clip('h1'), other], 'h1', '#ff6700');
+    const result = setClipColor([clip('h1'), other], ['h1'], '#ff6700');
     expect(result![1]).toBe(other);
   });
 });
@@ -1044,8 +1065,8 @@ describe('applyLibraryEdit', () => {
     ['an empty group name', { type: 'create-group', name: '  ' }],
     ['renaming an unknown group', { type: 'rename-group', id: 'nope', name: 'Party' }],
     ['an empty clip name', { type: 'rename-clip', hash: A, name: '' }],
-    ['an icon off the allowlist', { type: 'set-clip-icon', hash: A, icon: 'not-an-icon' }],
-    ['a malformed colour', { type: 'set-clip-color', hash: A, color: 'orange' }],
+    ['an icon off the allowlist', { type: 'set-clip-icon', hashes: [A], icon: 'not-an-icon' }],
+    ['a malformed colour', { type: 'set-clip-color', hashes: [A], color: 'orange' }],
   ] as const)('refuses %s and changes nothing', (_what, edit) => {
     const before = library([clip(A, 'g1')]);
     expect(applyLibraryEdit(before, edit, () => 'fresh')).toEqual({
@@ -1182,6 +1203,18 @@ describe('normalizeManifestFile', () => {
   });
 });
 
+describe('parseLibraryEdit hashes', () => {
+  it.each([
+    ['empty', []],
+    ['not an array', A],
+    ['past the clip cap', Array.from({ length: MAX_LOCAL_SOUNDBOARD_CLIPS + 1 }, () => A)],
+    ['holding one bad hash', [A, 'not-a-hash']],
+  ])('refuses hashes that are %s', (_what, hashes) => {
+    expect(parseLibraryEdit({ type: 'set-clip-icon', hashes, icon: 'bell' })).toBeNull();
+    expect(parseLibraryEdit({ type: 'set-clip-color', hashes, color: null })).toBeNull();
+  });
+});
+
 describe('parseLibraryEdit', () => {
   it.each([
     { type: 'create-group', name: 'Party' },
@@ -1194,10 +1227,10 @@ describe('parseLibraryEdit', () => {
     { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: null },
     { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: B },
     { type: 'rename-clip', hash: A, name: 'Horn' },
-    { type: 'set-clip-icon', hash: A, icon: 'bell' },
-    { type: 'set-clip-icon', hash: A, icon: null },
-    { type: 'set-clip-color', hash: A, color: '#ff6700' },
-    { type: 'set-clip-color', hash: A, color: null },
+    { type: 'set-clip-icon', hashes: [A], icon: 'bell' },
+    { type: 'set-clip-icon', hashes: [A], icon: null },
+    { type: 'set-clip-color', hashes: [A], color: '#ff6700' },
+    { type: 'set-clip-color', hashes: [A], color: null },
     { type: 'remove-clip', hash: A },
   ])('accepts %o as it is', (edit) => {
     expect(parseLibraryEdit(edit)).toEqual(edit);
@@ -1234,8 +1267,8 @@ describe('parseLibraryEdit', () => {
     ['a non-string target group', { type: 'move-clip', hash: A, groupId: 7, beforeHash: null }],
     ['a stray beforeHash', { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: 7 }],
     ['a stray beforeId', { type: 'reorder-group', id: 'g1', beforeId: 7 }],
-    ['a non-string icon', { type: 'set-clip-icon', hash: A, icon: 7 }],
-    ['a non-string colour', { type: 'set-clip-color', hash: A, color: 7 }],
+    ['a non-string icon', { type: 'set-clip-icon', hashes: [A], icon: 7 }],
+    ['a non-string colour', { type: 'set-clip-color', hashes: [A], color: 7 }],
   ])('refuses %s', (_what, value) => {
     expect(parseLibraryEdit(value)).toBeNull();
   });

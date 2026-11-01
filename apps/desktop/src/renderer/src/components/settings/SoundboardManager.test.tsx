@@ -13,9 +13,12 @@ const clip = (hash: string, groupId: string, shared: boolean) => ({
   durationMs: 1000,
 });
 
+const editMock = vi.fn(() => Promise.resolve({ ok: true }));
+
 beforeAll(() => {
   window.chickadee = {
     soundboard: {
+      edit: editMock,
       listLibrary: () =>
         Promise.resolve({
           clips: [clip('a1', 'g1', true), clip('a2', 'g1', false), clip('b1', 'g2', false)],
@@ -80,5 +83,23 @@ describe('a clip drag', () => {
     }
 
     expect(commits).toBe(0);
+  });
+});
+
+describe('a group appearance edit', () => {
+  it('opens from the group menu and sends one edit naming every clip in the group', async () => {
+    const { container } = render(<SoundboardTab />);
+    await act(async () => {});
+    fireEvent.click(container.querySelector('[aria-label="More actions for Partly"]')!);
+    const item = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Icon and color…')!;
+    fireEvent.click(item);
+    const picker = document.querySelector('.soundboard-appearance-picker')!;
+    expect(picker.querySelector('.dialog-title')!.textContent).toBe('All 2 sounds in “Partly”');
+    const icon = picker.querySelector('.icon-grid__item:not(.icon-grid__item--none)')!;
+    fireEvent.click(icon);
+    expect(editMock).not.toHaveBeenCalled();
+    fireEvent.click([...picker.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Done')!);
+    expect(editMock).toHaveBeenCalledTimes(1);
+    expect(editMock).toHaveBeenCalledWith(expect.objectContaining({ type: 'set-clip-icon', hashes: ['a1', 'a2'] }));
   });
 });

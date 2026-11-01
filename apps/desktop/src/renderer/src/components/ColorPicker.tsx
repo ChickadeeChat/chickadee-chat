@@ -3,7 +3,7 @@ import { USER_COLORS } from '../lib/userColors';
 
 interface ColorPickerProps {
   /** The selected color ('#rrggbb'); '' or null when nothing is picked. */
-  value: string | null;
+  value: string | null | undefined;
   onPick: (color: string) => void;
   /** Names the thing being colored in the swatch labels, e.g. 'accent color'. */
   label: string;

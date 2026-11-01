@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { SoundboardAppearancePicker } from './SoundboardAppearancePicker';
 
 /** A commit persists the manifest and re-broadcasts it space-wide, so a pick is a draft until close. */
@@ -28,6 +28,18 @@ const buttonByText = (panel: Element, text: string): Element =>
 const doneButton = (panel: Element): Element => buttonByText(panel, 'Done');
 
 describe('SoundboardAppearancePicker color', () => {
+  it('a mixed group (current undefined): Reset then Done commits a reset', () => {
+    const onPick = vi.fn();
+    const view = render(
+      <SoundboardAppearancePicker heading="All 2 sounds" color={{ current: undefined, onPick }} onClose={vi.fn()} />,
+    );
+    const panel = view.container.querySelector('.soundboard-appearance-picker')!;
+    fireEvent.click(panel.querySelector('[aria-label="Reset color to default"]')!);
+    fireEvent.click(doneButton(panel));
+    expect(onPick).toHaveBeenCalledWith(null);
+    cleanup();
+  });
+
   it('a swatch click is a draft: the picker stays open, and Done commits it once', () => {
     const { onPick, onClose, panel } = setup();
     fireEvent.click(document.querySelector('[aria-label="Use color #14a38f"]')!);
@@ -45,10 +57,10 @@ describe('SoundboardAppearancePicker color', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('commits the drafted colour exactly ONCE, on close', () => {
-    const { onPick, backdrop, pick } = setup();
+  it('commits the drafted colour exactly ONCE, on Done', () => {
+    const { onPick, panel, pick } = setup();
     for (const hex of ['#14a38f', '#1f9ec9', '#3e76e8']) pick(hex);
-    fireEvent.click(backdrop);
+    fireEvent.click(doneButton(panel));
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick).toHaveBeenCalledWith('#3e76e8');
   });
@@ -68,36 +80,41 @@ describe('SoundboardAppearancePicker color', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('commits the draft on Escape too, without letting it reach SettingsModal', () => {
-    const { onPick, panel, pick } = setup();
+  it('Escape discards the draft and closes', () => {
+    const { onPick, onClose, panel, pick } = setup();
     pick('#d9488c');
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     panel.dispatchEvent(escape);
-    expect(onPick).toHaveBeenCalledWith('#d9488c');
-  });
-
-  it('commits nothing when closed without touching the native picker', () => {
-    const { onPick, onClose, backdrop } = setup('#8b5cf6');
-    fireEvent.click(backdrop);
     expect(onPick).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Cancel and the backdrop discard the draft and close', () => {
+    for (const leave of ['cancel', 'backdrop'] as const) {
+      const { onPick, onClose, panel, backdrop, pick } = setup();
+      pick('#d9488c');
+      fireEvent.click(leave === 'cancel' ? buttonByText(panel, 'Cancel') : backdrop);
+      expect(onPick).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
   });
 
   it('commits nothing when the draft lands back on the current colour', () => {
-    const { onPick, onClose, backdrop, pick } = setup('#3e76e8');
+    const { onPick, onClose, panel, pick } = setup('#3e76e8');
     pick('#14a38f');
     pick('#3e76e8');
-    fireEvent.click(backdrop);
+    fireEvent.click(doneButton(panel));
     expect(onPick).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('drafts a reset and commits it on close', () => {
-    const { onPick, pick, panel, backdrop } = setup('#8b5cf6');
+  it('drafts a reset and commits it on Done', () => {
+    const { onPick, pick, panel } = setup('#8b5cf6');
     pick('#14a38f');
     fireEvent.click(panel.querySelector<HTMLButtonElement>('[aria-label="Reset color to default"]')!);
     expect(onPick).not.toHaveBeenCalled();
-    fireEvent.click(backdrop);
+    fireEvent.click(doneButton(panel));
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick).toHaveBeenCalledWith(null);
   });
@@ -109,17 +126,61 @@ describe('SoundboardAppearancePicker color', () => {
 });
 
 describe('SoundboardAppearancePicker icon', () => {
-  it('picks an icon immediately without closing', () => {
+  it('drafts icon picks and commits the last one once, on Done', () => {
     const onPick = vi.fn();
     const onClose = vi.fn();
     const { container } = render(
       <SoundboardAppearancePicker heading="Appearance" icon={{ current: null, onPick }} onClose={onClose} />,
     );
-    fireEvent.click(container.querySelector('[aria-label="No icon"]')!);
-    expect(onPick).toHaveBeenCalledWith(null);
     fireEvent.click(container.querySelectorAll('.icon-grid__item')[1]!);
-    expect(onPick).toHaveBeenCalledTimes(2);
+    fireEvent.click(container.querySelectorAll('.icon-grid__item')[2]!);
+    expect(onPick).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(doneButton(container));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+  });
+
+  it('commits an icon and a color once each on Done', () => {
+    const iconPick = vi.fn();
+    const colorPick = vi.fn();
+    const { container } = render(
+      <SoundboardAppearancePicker
+        heading="Appearance"
+        icon={{ current: null, onPick: iconPick }}
+        color={{ current: null, onPick: colorPick }}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(container.querySelectorAll('.icon-grid__item')[1]!);
+    fireEvent.click(container.querySelector('[aria-label="Use color #14a38f"]')!);
+    fireEvent.click(doneButton(container));
+    expect(iconPick).toHaveBeenCalledTimes(1);
+    expect(colorPick).toHaveBeenCalledTimes(1);
+    expect(colorPick).toHaveBeenCalledWith('#14a38f');
+    cleanup();
+  });
+
+  it('Escape discards icon and color drafts and only closes', () => {
+    const iconPick = vi.fn();
+    const colorPick = vi.fn();
+    const onClose = vi.fn();
+    const { container } = render(
+      <SoundboardAppearancePicker
+        heading="Appearance"
+        icon={{ current: null, onPick: iconPick }}
+        color={{ current: null, onPick: colorPick }}
+        onClose={onClose}
+      />,
+    );
+    fireEvent.click(container.querySelectorAll('.icon-grid__item')[1]!);
+    fireEvent.click(container.querySelector('[aria-label="Use color #14a38f"]')!);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(iconPick).not.toHaveBeenCalled();
+    expect(colorPick).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    cleanup();
   });
 
   it('icon-only renders no ColorPicker and shows the per-position hint', () => {
@@ -128,5 +189,21 @@ describe('SoundboardAppearancePicker icon', () => {
     );
     expect(container.querySelector('.color-picker')).toBeNull();
     expect(container.textContent).toContain('Tile colors are set per position.');
+    cleanup();
+  });
+
+  it('the jump to Positions commits the icon draft before it leaves', () => {
+    const order: string[] = [];
+    const { container } = render(
+      <SoundboardAppearancePicker
+        heading="Appearance"
+        icon={{ current: null, onPick: () => order.push('pick') }}
+        onShowPositions={() => order.push('jump')}
+        onClose={() => order.push('close')}
+      />,
+    );
+    fireEvent.click(container.querySelectorAll('.icon-grid__item')[1]!);
+    fireEvent.click(buttonByText(container, 'Set colors per position'));
+    expect(order).toEqual(['pick', 'close', 'jump']);
   });
 });

@@ -77,8 +77,8 @@ export type SoundboardLibraryEdit =
   | { type: 'set-clip-shared'; hash: string; shared: boolean }
   | { type: 'move-clip'; hash: string; groupId: string; beforeHash: string | null }
   | { type: 'rename-clip'; hash: string; name: string }
-  | { type: 'set-clip-icon'; hash: string; icon: string | null }
-  | { type: 'set-clip-color'; hash: string; color: string | null }
+  | { type: 'set-clip-icon'; hashes: readonly string[]; icon: string | null }
+  | { type: 'set-clip-color'; hashes: readonly string[]; color: string | null }
   | { type: 'remove-clip'; hash: string };
 
 /** `skipped`: what a group activation could not fit under the cap, a partial success rather than an error. */

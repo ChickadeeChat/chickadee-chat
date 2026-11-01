@@ -210,8 +210,8 @@ describe('library edits', () => {
     [{ type: 'reorder-group', id: 'g2', beforeId: 'g1' }, (lib: Library) => lib.groups[0]!.id === 'g2'],
     [{ type: 'rename-clip', hash: A, name: 'Airhorn' }, (lib: Library) => lib.clips[0]!.name === 'Airhorn'],
     [{ type: 'move-clip', hash: A, groupId: 'g2', beforeHash: null }, (lib: Library) => lib.clips.find((c) => c.hash === A)!.groupId === 'g2'],
-    [{ type: 'set-clip-icon', hash: A, icon: 'bell' }, (lib: Library) => lib.clips[0]!.icon === 'bell'],
-    [{ type: 'set-clip-color', hash: A, color: '#ff6700' }, (lib: Library) => lib.clips[0]!.color === '#ff6700'],
+    [{ type: 'set-clip-icon', hashes: [A], icon: 'bell' }, (lib: Library) => lib.clips[0]!.icon === 'bell'],
+    [{ type: 'set-clip-color', hashes: [A], color: '#ff6700' }, (lib: Library) => lib.clips[0]!.color === '#ff6700'],
     [{ type: 'set-clip-shared', hash: A, shared: true }, (lib: Library) => lib.clips[0]!.shared],
   ] as const)('%o persists once, then pushes the same library once', async (change, changed) => {
     await setup({ clips: [clip(A, 'g1'), clip(B, 'g2')], groups: [group('g1'), group('g2')] });

@@ -140,8 +140,8 @@ describe('edits', () => {
       },
     ],
     ['a refused clip rename', (l: Library) => l.renameClip('h', ''), { ok: false, error: 'invalid' }, 'Enter a sound name.'],
-    ['a refused icon', (l: Library) => l.setClipIcon('h', null), { ok: false, error: 'invalid' }, "Couldn't set that icon."],
-    ['a refused colour', (l: Library) => l.setClipColor('h', null), { ok: false, error: 'invalid' }, "Couldn't set that color."],
+    ['a refused icon', (l: Library) => l.setClipIcon(['h'], null), { ok: false, error: 'invalid' }, "Couldn't set that icon."],
+    ['a refused colour', (l: Library) => l.setClipColor(['h'], null), { ok: false, error: 'invalid' }, "Couldn't set that color."],
   ] as const)('says why for %s', async (_what, run, result, notice) => {
     const library = await load();
     answer = result;
@@ -191,8 +191,8 @@ describe('edits', () => {
     library.setClipShared('h', true);
     library.moveClip('h', 'g', null);
     library.renameClip('h', 'Horn');
-    library.setClipIcon('h', null);
-    library.setClipColor('h', null);
+    library.setClipIcon(['h'], null);
+    library.setClipColor(['h'], null);
     library.removeClip('h');
     await settle();
 

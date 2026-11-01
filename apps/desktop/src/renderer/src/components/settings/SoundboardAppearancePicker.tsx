@@ -9,13 +9,13 @@ import { IconGridPicker } from '../IconGridPicker';
 interface SoundboardAppearancePickerProps {
   /** The finished header line, so a clip and a position can each name themselves. */
   heading: string;
-  /** Absent: no icon section (a position's swatch). Picking commits immediately and does not close. */
-  icon?: { current: SoundboardIconName | null; onPick: (icon: SoundboardIconName | null) => void };
-  /** Absent: no color section. The caller closes after `onPick`. */
-  color?: { current: string | null; onPick: (color: string | null) => void };
-  /** Offered beside the per-position hint when `icon` is set but `color` is not. */
+  /** Absent: no icon section (a position's swatch). Picks are drafts, committed on Done. `current` undefined: a group's clips differ. */
+  icon?: { current: SoundboardIconName | null | undefined; onPick: (icon: SoundboardIconName | null) => void };
+  /** Absent: no color section. Committed on Done. `current` undefined: a group's clips differ. */
+  color?: { current: string | null | undefined; onPick: (color: string | null) => void };
+  /** Offered beside the per-position hint when `icon` is set but `color` is not. Runs after the drafts commit and `onClose`. */
   onShowPositions?: () => void;
-  /** Dismiss with nothing to commit. */
+  /** Every close; on Done, after any changed draft commits. */
   onClose: () => void;
 }
 
@@ -28,11 +28,10 @@ interface SoundboardAppearancePickerProps {
  * `elementFromPoint` hit-test would resolve as a drop target). It is mounted as
  * a sibling of the group list, so no ancestor carries a `data-soundboard-*` attribute.
  *
- * Every color pick and Reset is a draft: a commit persists the manifest (a synchronous write
- * in main) and re-broadcasts it space-wide, and holding the draft until close lets
- * a swatch click keep the picker open for the icon grid below it.
- * Done, backdrop and Escape all commit the draft rather than cancel; there is
- * deliberately no Cancel, and the swatch row previews the draft.
+ * Every icon and color pick and Reset is a draft: a commit persists the manifest (a synchronous
+ * write in main) and re-broadcasts it space-wide, so it happens once, on Done (or the
+ * jump to Positions). Cancel, backdrop and Escape discard the drafts; the grid and
+ * swatch row preview them.
  */
 export function SoundboardAppearancePicker({
   heading,
@@ -43,16 +42,18 @@ export function SoundboardAppearancePicker({
 }: SoundboardAppearancePickerProps): React.JSX.Element {
   // undefined: no draft; null: a drafted reset
   const [draft, setDraft] = useState<string | null | undefined>(undefined);
+  const [iconDraft, setIconDraft] = useState<SoundboardIconName | null | undefined>(undefined);
   const shown = draft === undefined ? (color?.current ?? null) : draft;
 
-  function close(): void {
+  function done(): void {
+    if (icon && iconDraft !== undefined && iconDraft !== icon.current) icon.onPick(iconDraft);
     if (color && draft !== undefined && draft !== color.current) color.onPick(draft);
-    else onClose();
+    onClose();
   }
-  useOverlay({ onClose: close });
+  useOverlay({ onClose });
 
   return (
-    <div className="backdrop backdrop--scrim backdrop--nested" onClick={close}>
+    <div className="backdrop backdrop--scrim backdrop--nested" onClick={onClose}>
       <div
         className="soundboard-appearance-picker dialog-surface"
         onClick={(e) => e.stopPropagation()}
@@ -70,7 +71,14 @@ export function SoundboardAppearancePicker({
           <div className="soundboard-appearance-picker__positions">
             <span className="hint">Tile colors are set per position.</span>
             {onShowPositions && (
-              <button type="button" className="seg-btn" onClick={onShowPositions}>
+              <button
+                type="button"
+                className="seg-btn"
+                onClick={() => {
+                  done();
+                  onShowPositions();
+                }}
+              >
                 Set colors per position
               </button>
             )}
@@ -80,9 +88,9 @@ export function SoundboardAppearancePicker({
         {icon && (
           <IconGridPicker
             names={SOUNDBOARD_ICON_NAMES}
-            value={icon.current}
-            onPick={icon.onPick}
-            onClear={() => icon.onPick(null)}
+            value={iconDraft === undefined ? icon.current : iconDraft}
+            onPick={setIconDraft}
+            onClear={() => setIconDraft(null)}
             matches={iconMatchesQuery}
             renderIcon={(name) => {
               const Icon = SOUNDBOARD_ICONS[name];
@@ -93,7 +101,10 @@ export function SoundboardAppearancePicker({
         )}
 
         <div className="soundboard-appearance-picker__actions">
-          <button type="button" className="seg-btn seg-btn--primary" onClick={close}>
+          <button type="button" className="seg-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="seg-btn seg-btn--primary" onClick={done}>
             Done
           </button>
         </div>

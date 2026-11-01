@@ -39,6 +39,11 @@ type RowMenu =
   | { kind: 'clip'; hash: string; x: number; y: number }
   | { kind: 'group'; id: string; x: number; y: number };
 
+/** The one value every entry shares, or undefined when they differ. */
+function common<T>(values: T[]): T | undefined {
+  return values.every((v) => v === values[0]) ? values[0] : undefined;
+}
+
 function clipsInGroup(clips: SoundboardLibraryClip[], groupId: string): SoundboardLibraryClip[] {
   return clips.filter((c) => c.groupId === groupId);
 }
@@ -119,7 +124,7 @@ export function SoundboardManager({
    * the same shape `DragStart` uses just below.
    */
   const [appearanceEdit, setAppearanceEdit] = useState<
-    { kind: 'clip'; hash: string } | { kind: 'position'; position: number } | null
+    { kind: 'clip'; hash: string } | { kind: 'group'; id: string } | { kind: 'position'; position: number } | null
   >(null);
   const [dragStart, setDragStart] = useState<DragStart | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
@@ -218,6 +223,8 @@ export function SoundboardManager({
   // what it just set and closes on its own if the clip is removed underneath it.
   const trimEditClip = trimEditHash === null ? null : (clips.find((c) => c.hash === trimEditHash) ?? null);
   const appearanceClip = appearanceEdit?.kind === 'clip' ? (clips.find((c) => c.hash === appearanceEdit.hash) ?? null) : null;
+  const appearanceGroup = appearanceEdit?.kind === 'group' ? (groups.find((g) => g.id === appearanceEdit.id) ?? null) : null;
+  const appearanceGroupClips = appearanceGroup ? clipsInGroup(clips, appearanceGroup.id) : [];
   const menuClip = menu?.kind === 'clip' ? (clips.find((c) => c.hash === menu.hash) ?? null) : null;
   const menuGroup = menu?.kind === 'group' ? (groups.find((g) => g.id === menu.id) ?? null) : null;
 
@@ -378,6 +385,7 @@ export function SoundboardManager({
           soundCount={clipsInGroup(clips, menuGroup.id).length}
           isLastGroup={groups.length === 1}
           onRename={() => setRenamingGroupId(menuGroup.id)}
+          onAppearance={() => setAppearanceEdit({ kind: 'group', id: menuGroup.id })}
           onClose={() => setMenu(null)}
         />
       )}
@@ -392,22 +400,36 @@ export function SoundboardManager({
       {appearanceClip && (
         <SoundboardAppearancePicker
           heading={`Appearance of “${appearanceClip.name}”`}
-          icon={{ current: appearanceClip.icon ?? null, onPick: (icon) => setClipIcon(appearanceClip.hash, icon) }}
+          icon={{ current: appearanceClip.icon ?? null, onPick: (icon) => setClipIcon([appearanceClip.hash], icon) }}
           color={
             positionColors
               ? undefined
               : {
                   current: appearanceClip.color ?? null,
-                  onPick: (color) => {
-                    setClipColor(appearanceClip.hash, color);
-                    setAppearanceEdit(null);
-                  },
+                  onPick: (color) => setClipColor([appearanceClip.hash], color),
                 }
           }
-          onShowPositions={() => {
-            setAppearanceEdit(null);
-            showPositions();
+          onShowPositions={showPositions}
+          onClose={() => setAppearanceEdit(null)}
+        />
+      )}
+
+      {appearanceGroup && appearanceGroupClips.length > 0 && (
+        <SoundboardAppearancePicker
+          heading={`All ${appearanceGroupClips.length} sound${appearanceGroupClips.length === 1 ? '' : 's'} in “${appearanceGroup.name}”`}
+          icon={{
+            current: common(appearanceGroupClips.map((c) => c.icon ?? null)),
+            onPick: (icon) => setClipIcon(appearanceGroupClips.map((c) => c.hash), icon),
           }}
+          color={
+            positionColors
+              ? undefined
+              : {
+                  current: common(appearanceGroupClips.map((c) => c.color ?? null)),
+                  onPick: (color) => setClipColor(appearanceGroupClips.map((c) => c.hash), color),
+                }
+          }
+          onShowPositions={showPositions}
           onClose={() => setAppearanceEdit(null)}
         />
       )}
@@ -417,10 +439,7 @@ export function SoundboardManager({
           heading={`Color for position ${appearanceEdit.position + 1}`}
           color={{
             current: positionColors?.[appearanceEdit.position] || null,
-            onPick: (color) => {
-              setPositionColor(appearanceEdit.position, color);
-              setAppearanceEdit(null);
-            },
+            onPick: (color) => setPositionColor(appearanceEdit.position, color),
           }}
           onClose={() => setAppearanceEdit(null)}
         />
@@ -437,10 +456,11 @@ interface GroupMenuProps {
   /** The last group has nowhere to move its sounds to, so only deleting them with it is offered. */
   isLastGroup: boolean;
   onRename: () => void;
+  onAppearance: () => void;
   onClose: () => void;
 }
 
-function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onClose }: GroupMenuProps): React.JSX.Element {
+function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onAppearance, onClose }: GroupMenuProps): React.JSX.Element {
   const sounds = `${soundCount} sound${soundCount === 1 ? '' : 's'}`;
   return (
     <ContextMenu x={x} y={y} nested onClose={onClose}>
@@ -454,6 +474,18 @@ function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onClose }
         <Pencil size={14} />
         Rename
       </button>
+      {soundCount > 0 && (
+        <button
+          className="menu-item"
+          onClick={() => {
+            onAppearance();
+            onClose();
+          }}
+        >
+          <Palette size={14} />
+          Icon and color…
+        </button>
+      )}
       {soundCount > 0 && (
         <button
           className="menu-item"
