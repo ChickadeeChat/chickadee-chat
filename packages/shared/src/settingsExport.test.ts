@@ -209,8 +209,7 @@ describe('readSettingsBackup', () => {
     expect(back?.customEmojis ?? []).toStrictEqual([]);
   });
 
-  // Bug: importedSpace keeps id and name raw, while a join refuses an id with ':' or over MAX_ID_LEN.
-  it.fails('restores a Space whose id a join refuses', () => {
+  it('drops a Space whose id a join refuses', () => {
     const back = readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { spaces: [space('a:b'), space('x'.repeat(500))] } });
     expect(back?.spaces).toStrictEqual([]);
   });

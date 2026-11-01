@@ -1517,7 +1517,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
   const ownerId = clampString(sp.ownerId, MAX_ID_LEN);
   return {
     id: sp.id,
-    name: sp.name,
+    name: clampString(sp.name, MAX_DISPLAY_NAME_LEN) || sp.id,
     rooms: importedRooms(sp.rooms),
     ...(typeof sp.customSignalingUrl === 'string' && !signalingUrlError(sp.customSignalingUrl) ? { customSignalingUrl: sp.customSignalingUrl } : {}),
     ...(typeof sp.joinSecret === 'string' ? { joinSecret: sp.joinSecret } : {}),
@@ -1572,7 +1572,8 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
     out.spaces = out.spaces
       .filter(
         (sp): sp is SpaceInfo =>
-          typeof sp === 'object' && sp !== null && typeof sp.id === 'string' && typeof sp.name === 'string',
+          typeof sp === 'object' && sp !== null && typeof sp.name === 'string' &&
+          typeof sp.id === 'string' && sp.id !== '' && sanitizeSpaceOrRoomId(sp.id) === sp.id,
       )
       .map(importedSpace);
   }
