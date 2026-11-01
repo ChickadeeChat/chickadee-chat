@@ -76,6 +76,8 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     socket.on('pong', () => alive.set(socket, true));
 
     socket.on('message', (data) => {
+      // A socket the server closed (ban, kick, ghost eviction) keeps delivering until its close lands; it has already been disconnected.
+      if (socket.readyState !== socket.OPEN) return;
       // Before any parsing work.
       if (guards.isRateLimited(socket)) {
         if (socket.readyState === socket.OPEN) countStat('rejectRateLimit');

@@ -299,15 +299,16 @@ describe('one abusive address', () => {
       toggler.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
       toggler.ws.send(JSON.stringify({ type: 'join-room', room: null }));
     }
-    const deadline = Date.now() + 10_000;
-    while (reader.inbox.filter((m) => m.type === 'peer-left').length < TOGGLES && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
-    const conn = [...spaceConnections.get('space-1')!.values()].find((c) => c.peer.userId === 'user-t');
+    const togglerConn = () => [...(spaceConnections.get('space-1')?.values() ?? [])].find((c) => c.peer.userId === 'user-t');
+    const deadline = Date.now() + 4_000;
+    while (togglerConn() && reader.inbox.filter((m) => m.type === 'peer-left').length < TOGGLES && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+    const conn = togglerConn();
     // Gone means the server dropped it, holding nothing.
     const buffered = conn?.socket.bufferedAmount ?? 0;
     for (const { ws } of [...inside, toggler]) ws.terminate();
     await own.close();
 
-    expect(reader.inbox.filter((m) => m.type === 'peer-left')).toHaveLength(TOGGLES);
+    expect(conn).toBeUndefined();
     expect(buffered).toBeLessThanOrEqual(16 * 1024 * 1024);
   });
 });
@@ -338,7 +339,7 @@ describe('a socket the server closed', () => {
     return { own, rooms, open, deafen };
   }
 
-  it.fails('keeps a banned moderator in its room, kicking others, while its client ignores the close frame', async () => {
+  it('keeps a banned moderator in its room, kicking others, while its client ignores the close frame', async () => {
     const { own, open, deafen } = await realServer();
     const owner = await open('user-owner', null, 'user-owner');
     // First into the room, so its moderator.
@@ -356,7 +357,7 @@ describe('a socket the server closed', () => {
     expect(bystander.inbox.some((m) => m.type === 'kicked')).toBe(false);
   });
 
-  it.fails('leaves a phantom in a room for good when an evicted ghost socket sends join-room before its close lands', async () => {
+  it('leaves a phantom in a room for good when an evicted ghost socket sends join-room before its close lands', async () => {
     const { own, rooms, open, deafen } = await realServer();
     const bystander = await open('user-bystander', 'general');
     const first = await open('user-eve', null);
