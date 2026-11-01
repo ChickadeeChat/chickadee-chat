@@ -336,8 +336,8 @@ reports whether the cue was actually heard, which callers that space cues apart
 in time need.
 
 Distinct from `playSfx(cue, volume)`, the unconditional primitive beneath it.
-That exists for auditioning a sound while its group is switched off and for the
-speaker test, and has no other legitimate caller.
+That exists for auditioning a sound while its group is switched off, for the
+speaker test and for the Sound set preview, and has no other legitimate caller.
 
 Deciding WHICH cue an edge implies is separate again, and pure
 (`lib/sfxTriggers.ts`). Those decisions never see the toggles.

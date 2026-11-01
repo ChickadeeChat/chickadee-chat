@@ -1,19 +1,7 @@
 import type { CustomSfxSlot, PersistedSettings } from '@chickadee/shared';
 import { getSharedAudioContext, getMasterBus } from './audioContext';
 import { readSetting } from './settings';
-import {
-  BRIGHT_DB,
-  ECHO_FEEDBACK,
-  ECHO_TIME,
-  ECHO_TO_VERB,
-  REVERB_DAMP,
-  REVERB_MIX,
-  REVERB_SIZE,
-  RECIPES,
-  VARY_CENTS,
-  expandLayers,
-  type Layer,
-} from './sfxRecipes';
+import { CUE_SETS, VARY_CENTS, crushCurve, expandLayers, pulseCoefficients, type CueSet, type Layer } from './sfxRecipes';
 
 export type SfxType =
   | 'join'
@@ -148,7 +136,16 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): voi
   src.start();
 }
 
-const ECHO_TAIL = (ECHO_TIME * Math.log(0.001)) / Math.log(ECHO_FEEDBACK); // s until the echo repeats fall below -60 dB
+const pulses = new Map<number, PeriodicWave>();
+function pulseWave(ctx: AudioContext, duty: number): PeriodicWave {
+  let w = pulses.get(duty);
+  if (!w) {
+    const [re, im] = pulseCoefficients(duty);
+    w = ctx.createPeriodicWave(re, im);
+    pulses.set(duty, w);
+  }
+  return w;
+}
 
 let noise: AudioBuffer | null = null;
 function noiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -161,14 +158,22 @@ function noiseBuffer(ctx: AudioContext): AudioBuffer {
 }
 
 interface WetBus {
+  set: CueSet;
   reverbIn: AudioNode;
   echoIn: AudioNode;
   wetOut: GainNode;
 }
 let bus: WetBus | null = null;
 
-function wetBus(ctx: AudioContext): WetBus {
-  if (bus) return bus;
+function wetBus(ctx: AudioContext, set: CueSet): WetBus {
+  if (bus?.set === set) return bus;
+  if (bus && wetConnected) {
+    clearTimeout(wetTimer);
+    bus.wetOut.disconnect();
+    wetConnected = false;
+    wetUntil = 0;
+  }
+  const { reverbSize, reverbDamp, echoTime, echoFeedback, echoToVerb } = set;
   const wetOut = ctx.createGain();
 
   const reverbIn = ctx.createGain();
@@ -177,15 +182,15 @@ function wetBus(ctx: AudioContext): WetBus {
   reverbIn.channelInterpretation = 'speakers';
   const damp = ctx.createBiquadFilter();
   damp.type = 'lowpass';
-  damp.frequency.value = REVERB_DAMP;
+  damp.frequency.value = reverbDamp;
   const predelay = 0.012;
-  const len = Math.ceil(REVERB_SIZE * ctx.sampleRate);
+  const len = Math.ceil(reverbSize * ctx.sampleRate);
   const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
     const d = impulse.getChannelData(c);
     for (let i = 0; i < len; i++) {
       const t = i / ctx.sampleRate - predelay;
-      d[i] = t < 0 ? 0 : (Math.random() * 2 - 1) * Math.exp((-6.9 * t) / REVERB_SIZE);
+      d[i] = t < 0 ? 0 : (Math.random() * 2 - 1) * Math.exp((-6.9 * t) / reverbSize);
     }
   }
   const conv = ctx.createConvolver();
@@ -200,12 +205,12 @@ function wetBus(ctx: AudioContext): WetBus {
   echoLp.frequency.value = 3500;
   const delayL = ctx.createDelay(1);
   const delayR = ctx.createDelay(1);
-  delayL.delayTime.value = ECHO_TIME;
-  delayR.delayTime.value = ECHO_TIME;
+  delayL.delayTime.value = echoTime;
+  delayR.delayTime.value = echoTime;
   const fbL = ctx.createGain();
   const fbR = ctx.createGain();
-  fbL.gain.value = ECHO_FEEDBACK;
-  fbR.gain.value = ECHO_FEEDBACK;
+  fbL.gain.value = echoFeedback;
+  fbR.gain.value = echoFeedback;
   const merger = ctx.createChannelMerger(2);
   echoIn.connect(echoLp);
   echoLp.connect(delayL);
@@ -217,11 +222,11 @@ function wetBus(ctx: AudioContext): WetBus {
   fbR.connect(delayL);
   merger.connect(wetOut);
   const toVerb = ctx.createGain();
-  toVerb.gain.value = ECHO_TO_VERB;
+  toVerb.gain.value = echoToVerb;
   merger.connect(toVerb);
   toVerb.connect(reverbIn);
 
-  bus = { reverbIn, echoIn, wetOut };
+  bus = { set, reverbIn, echoIn, wetOut };
   return bus;
 }
 
@@ -269,9 +274,13 @@ function playVoice(ctx: AudioContext, out: AudioNode, now: number, v: Layer, rat
     src = n;
   } else {
     const osc = ctx.createOscillator();
-    osc.type = v.wave ?? 'sine';
+    if (v.wave === 'pulse') osc.setPeriodicWave(pulseWave(ctx, v.duty ?? 0.25));
+    else osc.type = v.wave ?? 'sine';
     const f = v.freq! * ratio;
-    osc.frequency.setValueAtTime(f, s);
+    if (v.scoop) {
+      osc.frequency.setValueAtTime(f * 2 ** (-v.scoop / 1200), s);
+      osc.frequency.exponentialRampToValueAtTime(f, s + 0.035);
+    } else osc.frequency.setValueAtTime(f, s);
     if (v.to) osc.frequency.exponentialRampToValueAtTime(v.to * ratio, s + (v.glide || v.dur));
     if (v.vib) {
       const lfo = ctx.createOscillator();
@@ -299,12 +308,20 @@ function playVoice(ctx: AudioContext, out: AudioNode, now: number, v: Layer, rat
   if (v.lp) sweep('lowpass', v.lp[0], v.lp[1]);
   if (v.bp) sweep('bandpass', v.bp[0], v.bp[1], v.bp[2]);
   node.connect(env);
+  node = env;
+  if (v.crush) {
+    const sh = ctx.createWaveShaper();
+    sh.curve = crushCurve(v.crush);
+    node.connect(sh);
+    node = sh;
+  }
   if (v.pan) {
     const p = ctx.createStereoPanner();
     p.pan.value = v.pan;
-    env.connect(p);
-    p.connect(out);
-  } else env.connect(out);
+    node.connect(p);
+    node = p;
+  }
+  node.connect(out);
 
   src.start(s);
   src.stop(end + 0.005);
@@ -339,7 +356,8 @@ export function playSfx(type: SfxType, volume: number): void {
     return;
   }
 
-  const r = RECIPES[type];
+  const set = CUE_SETS[readSetting('sfxSet')];
+  const r = set.recipes[type];
   const now = ctx.currentTime;
   const master = getMasterBus() ?? ctx.destination;
   const ratio = r.vary ? 2 ** (((Math.random() * 2 - 1) * VARY_CENTS) / 1200) : 1;
@@ -348,17 +366,17 @@ export function playSfx(type: SfxType, volume: number): void {
   const shelf = ctx.createBiquadFilter();
   shelf.type = 'highshelf';
   shelf.frequency.value = 3000;
-  shelf.gain.value = BRIGHT_DB;
+  shelf.gain.value = set.brightDb;
   const cue = ctx.createGain();
   cue.gain.value = volume * r.gain * jitter;
   shelf.connect(cue);
   cue.connect(master);
 
   if (r.verb || r.echo) {
-    const wet = wetBus(ctx);
+    const wet = wetBus(ctx, set);
     if (r.verb) {
       const send = ctx.createGain();
-      send.gain.value = r.verb * REVERB_MIX;
+      send.gain.value = r.verb * set.reverbMix;
       cue.connect(send);
       send.connect(wet.reverbIn);
     }
@@ -369,7 +387,8 @@ export function playSfx(type: SfxType, volume: number): void {
       send.connect(wet.echoIn);
     }
     const cueEnd = Math.max(...r.layers.map((l) => (l.at ?? 0) + l.dur));
-    keepWet(ctx, master, now + cueEnd + ECHO_TAIL + REVERB_SIZE);
+    const echoTail = (set.echoTime * Math.log(0.001)) / Math.log(set.echoFeedback); // s until the echo repeats fall below -60 dB
+    keepWet(ctx, master, now + cueEnd + echoTail + set.reverbSize);
   }
 
   for (const v of expandLayers(r.layers)) playVoice(ctx, shelf, now, v, ratio);

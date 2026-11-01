@@ -98,6 +98,7 @@ export type MotionPreference = 'system' | 'full' | 'reduced';
 
 /** `system` follows the locale's clock. */
 export type TimeFormat = 'system' | '12h' | '24h';
+export type SfxSet = 'aurora' | 'arcade' | 'kalimba';
 
 export type IncomingFilesPolicy = 'everyone' | 'trusted' | 'nobody';
 export type TransferLimitScope = 'room' | 'always';
@@ -184,6 +185,7 @@ export interface PersistedSettings {
   pttReleaseMs: number;
   sfxEnabled: boolean;
   sfxVolume: number;
+  sfxSet: SfxSet;
   /** The cue for someone ARRIVING. Keeps its historic name: it once covered both directions. */
   sfxJoinLeaveEnabled: boolean;
   /** The cue for someone LEAVING. */
@@ -551,6 +553,7 @@ export function defaultSettings(): PersistedSettings {
     pttReleaseMs: 300,
     sfxEnabled: true,
     sfxVolume: 0.25,
+    sfxSet: 'aurora',
     sfxJoinLeaveEnabled: true,
     sfxLeaveEnabled: true,
     sfxSpaceJoinEnabled: true,
@@ -758,6 +761,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   pttReleaseMs: 'reset',
   sfxEnabled: 'reset',
   sfxVolume: 'reset',
+  sfxSet: 'reset',
   sfxJoinLeaveEnabled: 'reset',
   sfxLeaveEnabled: 'reset',
   sfxSpaceJoinEnabled: 'reset',
@@ -960,6 +964,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   pttReleaseMs: 'export',
   sfxEnabled: 'export',
   sfxVolume: 'export',
+  sfxSet: 'export',
   sfxJoinLeaveEnabled: 'export',
   sfxLeaveEnabled: 'export',
   sfxSpaceJoinEnabled: 'export',
@@ -1196,6 +1201,7 @@ export const SETTING_REPORT_POLICY: {
   pttReleaseMs: 'include',
   sfxEnabled: 'include',
   sfxVolume: 'include',
+  sfxSet: 'include',
   sfxJoinLeaveEnabled: 'include',
   sfxLeaveEnabled: 'include',
   sfxSpaceJoinEnabled: 'include',
@@ -1418,6 +1424,7 @@ export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSetting
   theme: { light: true, dark: true },
   motionPreference: { system: true, full: true, reduced: true },
   timeFormat: { system: true, '12h': true, '24h': true },
+  sfxSet: { aurora: true, arcade: true, kalimba: true },
   chatImageDownload: { auto: true, manual: true, off: true },
   spaceChatInCall: { mentions: true, all: true },
   defaultVideoAction: { camera: true, screen: true },

@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { expandLayers, type Layer } from './sfxRecipes';
+import { CUE_SETS, crushCurve, expandLayers, type Layer } from './sfxRecipes';
+
+describe('CUE_SETS', () => {
+  it('gives every set positive finite knobs and a positive gain per cue', () => {
+    for (const set of Object.values(CUE_SETS)) {
+      for (const k of ['reverbMix', 'reverbSize', 'reverbDamp', 'echoTime', 'echoFeedback', 'echoToVerb'] as const) {
+        expect(set[k]).toBeGreaterThan(0);
+      }
+      expect(set.echoFeedback).toBeLessThan(1);
+      expect(Number.isFinite(set.brightDb)).toBe(true);
+      for (const r of Object.values(set.recipes)) expect(r.gain).toBeGreaterThan(0);
+    }
+  });
+
+  it('gives every set the same cues', () => {
+    const keys = Object.keys(CUE_SETS.aurora.recipes).sort();
+    for (const set of Object.values(CUE_SETS)) expect(Object.keys(set.recipes).sort()).toEqual(keys);
+  });
+});
+
+describe('crushCurve', () => {
+  it('quantizes -1..1 to 2^bits steps', () => {
+    const cv = crushCurve(4);
+    expect(cv[0]).toBe(-1);
+    expect(cv[cv.length - 1]).toBe(1);
+    expect(new Set(cv).size).toBe(17);
+  });
+});
 
 const cents = (c: number) => 2 ** (c / 1200);
 

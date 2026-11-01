@@ -186,6 +186,7 @@ export const ROWS = declareRows({
 
   sfxEnabled: { tab: 'sfx', label: 'Enable sound effects', hint: 'Play audio cues for calls, chat and alerts.', keywords: ['sound effects', 'sfx', 'sounds', 'audio cues', 'beep', 'chime', 'notification'] },
   sfxVolume: { tab: 'sfx', label: 'SFX volume', hint: 'Sound effects volume.', keywords: ['sfx volume', 'sound effects volume', 'sounds'] },
+  sfxSet: { tab: 'sfx', label: 'Sound set', hint: 'The style of every cue.', keywords: ['sound set', 'cue style', 'sound pack', 'aurora', 'arcade', 'kalimba', '8-bit', 'retro', 'chiptune', 'thumb piano'] },
   sfxJoinLeaveEnabled: { tab: 'sfx', label: 'Someone joins', hint: 'Plays when you or anyone else arrives in your room.', keywords: ['join & leave sounds', 'join', 'arrive', 'arrival', 'entered', 'chime', 'presence', 'someone joined'] },
   sfxLeaveEnabled: { tab: 'sfx', label: 'Someone leaves', hint: 'Plays when you or anyone else leaves your room.', keywords: ['join & leave sounds', 'leave', 'left', 'chime', 'presence'] },
   sfxSpaceJoinEnabled: { tab: 'sfx', label: 'Join Space', hint: 'Plays when you connect to or switch Spaces.', keywords: ['space join & leave sounds', 'switch', 'connect', 'chime'] },

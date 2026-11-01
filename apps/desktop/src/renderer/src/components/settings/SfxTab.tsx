@@ -3,13 +3,18 @@ import { useSetting } from '../../hooks/useSetting';
 import { ToggleRow } from './ToggleRow';
 import { SliderRow } from './SliderRow';
 import { SfxCueRow } from './SfxCueRow';
+import { SettingsRow } from './SettingsRow';
+import { SegmentedGroup } from '../SegmentedGroup';
 import { useCustomSfx } from '../../hooks/useCustomSfx';
+import { playSfx } from '../../lib/sfx';
+import { readSetting } from '../../lib/settings';
 import { SettingsCard } from './SettingsCard';
 import { ROWS } from './settingsRows';
 
 export function SfxTab(): React.JSX.Element {
   const customSfxError = useCustomSfx().error;
   const [sfxEnabled] = useSetting('sfxEnabled');
+  const [sfxSet, setSfxSet] = useSetting('sfxSet');
 
   return (
     <>
@@ -33,6 +38,21 @@ export function SfxTab(): React.JSX.Element {
             ],
           }}
         />
+
+        <SettingsRow row={ROWS.sfxSet} disabled={!sfxEnabled}>
+          <SegmentedGroup
+            value={sfxSet}
+            onChange={(v) => {
+              setSfxSet(v);
+              playSfx('join', readSetting('sfxVolume'));
+            }}
+            options={[
+              { value: 'aurora', label: 'Aurora' },
+              { value: 'arcade', label: 'Arcade' },
+              { value: 'kalimba', label: 'Kalimba' },
+            ]}
+          />
+        </SettingsRow>
       </SettingsCard>
 
       <SettingsCard title="Cues" wide>
