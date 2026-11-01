@@ -140,3 +140,13 @@ describe('the transmit sound', () => {
     expect(env.cues).toEqual(['transmit-close']);
   });
 });
+
+describe('the spotlight sound', () => {
+  it.fails('plays a claim over the join sound when the joined room already has a camera on the stage', () => {
+    const { set } = setup({ currentRoomId: null, inRoom: false });
+    set({ currentRoomId: 'room', inRoom: true });
+    // The welcome lands a moment later, carrying the room's existing camera spotlight.
+    set({ spotlightHolderId: 'p1', spotlightKind: 'camera' });
+    expect(env.cues).toEqual(['join']);
+  });
+});

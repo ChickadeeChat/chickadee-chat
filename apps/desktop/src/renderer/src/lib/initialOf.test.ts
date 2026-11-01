@@ -9,4 +9,6 @@ describe('initialOf', () => {
     expect(initialOf('   ')).toBe('?');
   });
   it('returns a whole emoji, not half a surrogate pair', () => expect(initialOf('😀 fun')).toBe('😀'));
+  it.fails('returns the first code point of a joined emoji, not the whole emoji', () =>
+    expect(initialOf('\u{1F468}\u200D\u{1F469}\u200D\u{1F467} fam')).toBe('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'));
 });
