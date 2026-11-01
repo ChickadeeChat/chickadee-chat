@@ -95,4 +95,13 @@ describe('the settings writer', () => {
     expect(getSettings().windowBounds).toEqual(windowBounds);
     expect(getSettings().customStatusExpiresAt).toBe(5);
   });
+
+  // A removed option would otherwise reach every reader, each left to guard it alone.
+  it('reads a value outside its options as the default, and keeps one inside them', async () => {
+    const { getSettings } = await setup({ userId: 'me', audioQuality: 'max', theme: 'neon', status: 'busy', videoQuality: 'saver' });
+    expect(getSettings().audioQuality).toBe('high');
+    expect(getSettings().theme).toBe('dark');
+    expect(getSettings().status).toBe('online');
+    expect(getSettings().videoQuality).toBe('saver');
+  });
 });

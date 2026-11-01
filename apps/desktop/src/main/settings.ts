@@ -35,11 +35,11 @@ export function loadSettings(): void {
   if (typeof rawStored !== 'object' || rawStored === null) rawStored = {};
 
   // Keys no longer in defaultSettings() are dropped, or a retired setting would be re-saved forever;
-  // a value saved under a setting's older type reads as the default, since no reader matches it to an option.
+  // a value saved under a setting's older type, or an option since removed, reads as the default.
   const defaults = defaultSettings();
   const known = Object.entries(rawStored as object).filter(([k, v]) => {
     const fallback: unknown = defaults[k as keyof PersistedSettings];
-    return k in defaults && (fallback === null || sameShape(v, fallback));
+    return k in defaults && (fallback === null || sameShape(v, fallback, k as keyof PersistedSettings));
   });
   currentSettings = { ...defaults, ...(Object.fromEntries(known) as Partial<PersistedSettings>) };
 

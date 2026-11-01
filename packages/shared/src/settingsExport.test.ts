@@ -108,6 +108,14 @@ describe('readSettingsBackup', () => {
     expect(back).toEqual({ sfxVolume: 0.7 });
   });
 
+  it('drops a value outside its options alone and keeps the rest', () => {
+    const back = readSettingsBackup({
+      kind: SETTINGS_BACKUP_KIND,
+      settings: { noiseSuppression: 'max', audioQuality: 'max', theme: 'light' },
+    });
+    expect(back).toEqual({ theme: 'light' });
+  });
+
   // A hand-edited file must not be a way to plant an identity or a device id.
   it('refuses skip keys even when the file carries them', () => {
     const back = readSettingsBackup({

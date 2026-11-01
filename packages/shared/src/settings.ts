@@ -1395,11 +1395,52 @@ export function readIdentityBackup(raw: unknown): IdentityBackup | null {
   return { userId: id, tokens: out };
 }
 
-/** Whether `value` has the type of its schema default `reference`; a null default allows null or a string. */
-export function sameShape(value: unknown, reference: unknown): boolean {
+/** A setting whose type is a union of string literals. */
+type OptionSettingKey = {
+  [K in keyof PersistedSettings]: PersistedSettings[K] extends string ? (string extends PersistedSettings[K] ? never : K) : never;
+}[keyof PersistedSettings];
+
+/**
+ * Every value each union setting may hold, total over those settings and exact for each, so neither a new
+ * one nor a value added or removed can compile undecided. Load and Import read anything else as the default,
+ * so a removed option needs no fallback in its readers.
+ */
+export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSettings[K], true> } = {
+  noiseSuppression: { off: true, standard: true, strong: true },
+  inputMode: { voice: true, ptt: true },
+  pttMode: { hold: true, toggle: true },
+  taskbarBadge: { all: true, pings: true, off: true },
+  status: { online: true, away: true, dnd: true, invisible: true },
+  muteMode: { hold: true, toggle: true },
+  videoQuality: { max: true, high: true, balanced: true, saver: true },
+  audioQuality: { high: true, balanced: true, saver: true },
+  closeBehavior: { quit: true, tray: true },
+  theme: { light: true, dark: true },
+  motionPreference: { system: true, full: true, reduced: true },
+  timeFormat: { system: true, '12h': true, '24h': true },
+  chatImageDownload: { auto: true, manual: true, off: true },
+  spaceChatInCall: { mentions: true, all: true },
+  defaultVideoAction: { camera: true, screen: true },
+  deafenMode: { hold: true, toggle: true },
+  sharedEmojis: { off: true, customEmojis: true, quickReactions: true },
+  incomingFiles: { everyone: true, trusted: true, nobody: true },
+  transferLimitScope: { room: true, always: true },
+  sidebarSide: { left: true, right: true },
+  controlBarSide: { bottom: true, top: true },
+  soundboardKeybindDisplay: { off: true, icon: true, label: true },
+  soundboardColorSource: { clip: true, position: true },
+};
+
+/**
+ * Whether `value` may be stored under `key`: the type of its schema default `reference` (a null default
+ * allows null or a string) and, for a union setting, one of its `SETTING_OPTIONS`.
+ */
+export function sameShape(value: unknown, reference: unknown, key: keyof PersistedSettings): boolean {
   if (reference === null) return value === null || typeof value === 'string';
   if (Array.isArray(reference)) return Array.isArray(value);
-  return value !== null && typeof value === typeof reference;
+  if (value === null || typeof value !== typeof reference) return false;
+  const options: object | undefined = (SETTING_OPTIONS as Partial<Record<keyof PersistedSettings, object>>)[key];
+  return !options || Object.hasOwn(options, value as string);
 }
 
 /**
@@ -1462,7 +1503,7 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
   for (const key of Object.keys(defaults) as (keyof PersistedSettings)[]) {
     if (SETTING_EXPORT_POLICY[key] !== 'export' || !(key in source)) continue;
     const value = source[key];
-    if (!sameShape(value, defaults[key])) continue;
+    if (!sameShape(value, defaults[key], key)) continue;
     (out as Record<string, unknown>)[key] = value;
   }
   if (out.displayName !== undefined) {

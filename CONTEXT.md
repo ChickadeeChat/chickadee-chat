@@ -375,6 +375,10 @@ so a new key cannot skip any:
   other users or holding authored content, which a report holds only as how many;
   `omit` is identity, paths, and machine or session state.
 
+A key typed as a union of strings also lists its values once (**Options**,
+`SETTING_OPTIONS`), and loading or importing reads any other value as the
+default, as it does a value of the wrong type.
+
 **Search coverage** follows from the Settings rows instead of being a fourth map:
 a key is findable when a Settings row (or a section standing for a composite
 control) changes it, and a key nothing in Settings changes is listed as
