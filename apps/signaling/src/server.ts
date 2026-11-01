@@ -51,11 +51,12 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
   wss.on('connection', (socket, req) => {
     // Refuse rather than degrade: everyone already connected keeps working
-    // instead of the whole process sliding into swap/OOM.
+    // instead of the whole process sliding into swap/OOM. Both refusals terminate:
+    // a closed-but-unanswered socket stays in wss.clients and fills the cap itself.
     if (wss.clients.size > MAX_CONNECTIONS) {
       countStat('rejectCapacity');
       console.warn(`[connection] rejected: server at capacity (${MAX_CONNECTIONS})`);
-      socket.close(1013, 'server at capacity');
+      socket.terminate();
       return;
     }
 
@@ -64,7 +65,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     if (!slot.admitted) {
       countStat('rejectPerIp');
       console.warn(`[connection] rejected: ${MAX_CONNECTIONS_PER_IP} concurrent connections already from one address`);
-      socket.close(1013, 'too many connections');
+      socket.terminate();
       return;
     }
     const releaseIp = slot.release;

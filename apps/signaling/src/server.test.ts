@@ -247,7 +247,7 @@ describe('one abusive address', () => {
     vi.resetModules();
   });
 
-  it.fails('fills the global connection cap with the sockets the per-address cap refused, so a stranger is refused at capacity', async () => {
+  it('fills the global connection cap with the sockets the per-address cap refused, so a stranger is refused at capacity', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.resetModules();
