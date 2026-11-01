@@ -350,7 +350,8 @@ export function useChat({
           reviseLog(key, msg.mid, msg.userId, body);
           return;
         }
-        land(key, arrivalOf({ kind: space ? 'space' : 'room' }, msg, body, sceneOf(space)));
+        const a = arrivalOf({ kind: space ? 'space' : 'room' }, msg, body, sceneOf(space));
+        if (a) land(key, a);
       });
     };
     return subscribe(handle);

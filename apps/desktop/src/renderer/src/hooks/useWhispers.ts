@@ -132,7 +132,9 @@ export function useWhispers({
             reviseLog(whisperLogKey(key), msg.mid, msg.userId, body);
             return;
           }
-          land(whisperLogKey(key), arrivalOf(logOf(), msg, body, latest.current.scene()));
+          const a = arrivalOf(logOf(), msg, body, latest.current.scene());
+          if (!a) return;
+          land(whisperLogKey(key), a);
           setLastReceived(key);
         });
       }),

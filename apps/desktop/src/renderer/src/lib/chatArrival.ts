@@ -22,7 +22,7 @@ export interface Scene {
   taskbarPingsOnly: boolean;
 }
 
-/** One arrival, decided: the hook applies it and decides nothing. */
+/** One arrival, decided: the hook applies it and decides nothing; null drops it. */
 export interface Arrival {
   message: ChatMessage;
   cue: 'chat' | 'chat-mention' | null;
@@ -37,7 +37,9 @@ export function arrivalOf(
   wire: { mid: string; userId: string; from: string },
   body: ChatBody,
   scene: Scene,
-): Arrival {
+): Arrival | null {
+  // A deletion is an edit; on a fresh line it would land as an empty bubble, where its replay lands hidden.
+  if (body.deleted) return null;
   const sender = scene.peers.find((p) => p.id === wire.from);
   const senderName = sender?.displayName ?? SOMEONE;
   const base = {
@@ -108,7 +110,7 @@ export const rollBody = (r: OpenedRoll): ChatBody => ({
 
 /** A sealed roll as it lands: `arrivalOf` over its plain-text form, with the roll attached; our own is silent. */
 export function rollArrival(log: ArrivalLog, msg: Roll, opened: OpenedRoll, scene: Scene, selfUserId: string, verified: boolean): Arrival {
-  const a = arrivalOf(log, msg, rollBody(opened), scene);
+  const a = arrivalOf(log, msg, rollBody(opened), scene)!;
   const roll = { ...opened.roll, ...(verified ? { verified: true as const } : {}) };
   if (msg.userId !== selfUserId) return { ...a, message: { ...a.message, roll } };
   return {

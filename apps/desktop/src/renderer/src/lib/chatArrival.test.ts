@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatImageMeta, ChatReplay, ServerMessage } from '@chickadee/shared';
 import type { SeenPeer } from './peerBoxes';
-import { arrivalOf, isBuiltInEndpoint, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
+import { arrivalOf as arrivalOrDrop, isBuiltInEndpoint, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
+
+const arrivalOf = (...args: Parameters<typeof arrivalOrDrop>) => arrivalOrDrop(...args)!;
 
 const image: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
 const ADA = { id: 'p-ada', displayName: 'Ada', voicePreference: 'voice-x' } as SeenPeer;
@@ -135,12 +137,12 @@ describe('arrivalOf: a whisper', () => {
 });
 
 describe('arrivalOf: a deletion body on a line that is not an edit', () => {
-  it.fails('lands it as a visible empty message with a cue, where its replay lands a tombstone', () => {
+  it('drops it live, as its replay lands only a hidden tombstone', () => {
     const body = { text: '', rev: 1, deleted: true } as const;
-    const live = arrivalOf({ kind: 'room' }, wire, body, scene({ chatVisible: false }));
     const replayed = replayOf({ userId: 'u-ada', mid: 'm1', nameBox: '', box: 'b', ago: 0 }, body, 'Ada', 'u-me', 5000);
     expect(replayed.deleted).toBe(true);
-    expect(live.message.deleted).toBe(true);
+    expect(arrivalOrDrop({ kind: 'room' }, wire, body, scene({ chatVisible: false }))).toBeNull();
+    expect(arrivalOrDrop({ kind: 'whisper', thread: 't1', previewKey: null, openThread: null, muted: false }, wire, body, scene())).toBeNull();
   });
 });
 
