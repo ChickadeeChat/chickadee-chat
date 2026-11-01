@@ -281,6 +281,9 @@ export function useSignaling(): Signaling {
   );
 
   const connect = useCallback(() => {
+    // Whatever this replaces (a retry still connecting, a socket still closing) must never act again.
+    closeSocket();
+    clearTimers();
     const endpoints = endpointsRef.current();
     // The list can shrink between attempts.
     if (endpointIndexRef.current >= endpoints.length) endpointIndexRef.current = 0;
@@ -378,7 +381,7 @@ export function useSignaling(): Signaling {
         writePresence((prev) => (cantConnect(prev) ? prev : { ...INITIAL, status: 'closed' }));
       }
     };
-  }, [scheduleReconnect, refuse, localPeer, startFailBack]);
+  }, [closeSocket, clearTimers, scheduleReconnect, refuse, localPeer, startFailBack]);
 
   // Keep the ref pointing at the latest connect for scheduleReconnect to call.
   useEffect(() => {
@@ -423,10 +426,6 @@ export function useSignaling(): Signaling {
 
   const reconnect = useCallback(() => {
     if (!shouldReconnectRef.current) return;
-    if (reconnectTimerRef.current) {
-      clearTimeout(reconnectTimerRef.current);
-      reconnectTimerRef.current = null;
-    }
     writePresence((prev) => ({ ...prev, status: 'reconnecting' }));
     connect();
   }, [connect]);
@@ -451,10 +450,6 @@ export function useSignaling(): Signaling {
       if (!shouldReconnectRef.current) return;
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) {
-        if (reconnectTimerRef.current) {
-          clearTimeout(reconnectTimerRef.current);
-          reconnectTimerRef.current = null;
-        }
         connect();
         return;
       }

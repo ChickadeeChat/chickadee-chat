@@ -173,7 +173,7 @@ describe('useSignaling with a socket it has replaced', () => {
   // Earlier tests' hooks stay mounted, and each would answer the online event below.
   beforeEach(() => cleanup());
 
-  it.fails('keeps the slow retry that Reconnect replaced while it was connecting, so once the server is back the two sockets evict each other for good', () => {
+  it('keeps the slow retry that Reconnect replaced while it was connecting, so once the server is back the two sockets evict each other for good', () => {
     const { result } = renderHook(() => useSignaling());
     act(() => result.current.join(JOIN));
     driveToExhaustion();
@@ -187,7 +187,7 @@ describe('useSignaling with a socket it has replaced', () => {
     expectSettles();
   });
 
-  it.fails('keeps a socket the heartbeat was still closing when the OS said online, so its close reconnects over the socket that replaced it, for good', () => {
+  it('keeps a socket the heartbeat was still closing when the OS said online, so its close reconnects over the socket that replaced it, for good', () => {
     connected();
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
     latest().readyState = 2;
