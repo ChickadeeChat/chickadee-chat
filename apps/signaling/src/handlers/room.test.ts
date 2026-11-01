@@ -644,7 +644,7 @@ describe('the Space roster', () => {
     expect(ids?.sort()).toEqual(['user-ada', 'user-bob']);
   });
 
-  it.fails('keeps every userId a client cycles through for ten minutes, each with its whole Peer, past the per-Space identity cap', () => {
+  it('keeps every userId a client cycles through for ten minutes, each with its whole Peer, past the per-Space identity cap', () => {
     for (let i = 0; i < MAX_IDENTITIES_PER_SPACE + 44; i++) {
       handleDisconnect(join(socket(), { userId: `user-junk-${i}`, room: null })!);
     }

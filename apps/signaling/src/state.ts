@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import { CHAT_REPLAY_MAX, ROLL_POLICY, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
-import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
+import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 
 export interface Connection {
@@ -271,6 +271,14 @@ export function arrive(conn: Connection, roomId: RoomId | null): void {
   clearTimeout(members.get(conn.peer.userId)?.expiry);
   const presence: SpacePresence = { peer: conn.peer, roomId };
   members.set(conn.peer.userId, { presence });
+  while (members.size > MAX_IDENTITIES_PER_SPACE) {
+    let oldest: SpacePresence | undefined;
+    for (const e of members.values()) {
+      if (e.presence.leftAt !== undefined && (!oldest || e.presence.leftAt < oldest.leftAt!)) oldest = e.presence;
+    }
+    if (!oldest) break;
+    evict(conn.space, oldest.peer.userId);
+  }
   send(conn.socket, { type: 'space-presence', presence: [...members.values()].map((e) => e.presence) });
   broadcastSpace(conn.space, { type: 'space-peer-update', presence }, conn);
 }
