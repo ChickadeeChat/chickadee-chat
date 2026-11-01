@@ -104,7 +104,7 @@ export function mergeLog(all: LogRecord, key: string, incoming: ChatMessage[], r
   const log = all[key] ?? EMPTY_LOG;
   const { seenAt } = log;
   const held = new Set(log.messages.map((m) => m.id));
-  // A replayed tombstone of a line we do not hold has nothing to hide; a restored one is our own record.
+  // A replayed tombstone of a line we do not hold has nothing to hide (useChatLogs holds one back while the saved log loads); a restored one is our own record.
   if (replay) incoming = incoming.filter((m) => !m.deleted || held.has(m.id));
   let unread = log.unread;
   if (replay?.unseen && seenAt !== undefined) {

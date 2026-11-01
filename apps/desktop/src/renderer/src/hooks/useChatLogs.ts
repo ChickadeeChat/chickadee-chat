@@ -26,6 +26,11 @@ export const toStored = (m: ChatMessage): StoredChatMessage => ({
   ...(m.roll ? { roll: m.roll } : {}),
 });
 
+/** Revisions of unheld ids queued per key while its saved log loads; a cap, since any member can send them. */
+const MAX_PENDING_REVISIONS = 64;
+
+type PendingRevision = { id: string; userId: string; body: ChatBody };
+
 /** A saved log as main returns it. */
 type SavedLog = { messages: ChatMessage[]; seenAt?: number };
 
@@ -59,7 +64,9 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   const p = useRef({
     logs,
     persist,
+    persistWhispers,
     enabled,
+    pending: new Map<string, PendingRevision[]>(),
     dirty: new Set<string>(),
     /** The log on screen, so a cleanup can stamp it before the logs are replaced. */
     seenKey: null as string | null,
@@ -68,9 +75,20 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
   }).current;
   p.logs = logs;
   p.persist = persist;
+  p.persistWhispers = persistWhispers;
   p.enabled = enabled;
 
   const isLoaded = (key: string): boolean => (isWhisperKey(key) ? p.loaded.whispers : p.loaded.keys.has(key));
+
+  // A revision of a line held only on disk would be dropped before that log lands; it is applied by `land` instead.
+  // Applying it now too is harmless: a second copy of one revision fails the rev check.
+  const holdBack = (key: string, revision: PendingRevision): void => {
+    if (isLoaded(key) || !p.enabled || !p.persist || !p.loaded.spaceId || (isWhisperKey(key) && !p.persistWhispers)) return;
+    if (p.logs[key]?.messages.some((m) => m.id === revision.id)) return;
+    const list = p.pending.get(key) ?? [];
+    if (list.push(revision) > MAX_PENDING_REVISIONS) list.shift();
+    p.pending.set(key, list);
+  };
 
   const flush = useCallback((): void => {
     if (p.timer !== null) clearTimeout(p.timer);
@@ -115,6 +133,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     (key: string, incoming: ChatMessage[], full: boolean): void => {
       // A replay into the log on screen lands after its enter snapshot, and is what a join's new lines arrive by.
       const unseen = key !== p.seenKey;
+      for (const m of incoming) if (m.deleted) holdBack(key, { id: m.id, userId: m.userId, body: { text: '', rev: m.rev, deleted: true } });
       setLogs((all) => {
         const out = mergeLog(all, key, incoming, { unseen, full });
         return unseen ? out : enterSeen(out, key);
@@ -152,6 +171,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
 
   const revise = useCallback(
     (key: string, id: string, userId: string, body: ChatBody): void => {
+      holdBack(key, { id, userId, body });
       setLogs((all) => reviseLog(all, key, id, userId, body));
       mark(key);
     },
@@ -199,11 +219,13 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A saved scope has landed: merge it under the live logs, mark it loaded, and
-  // queue the keys that held live messages, whose writes were held back (or
-  // forgotten, with persistence off) until now.
+  // A saved scope has landed: merge it under the live logs, apply the revisions
+  // held back for it, mark it loaded, and queue the keys that held live messages
+  // or revisions, whose writes were held back (or forgotten, with persistence off) until now.
   const land = (inScope: (key: string) => boolean, saved: Record<string, SavedLog>, markLoaded: () => void): void => {
     const live = Object.keys(p.logs).filter((k) => inScope(k) && p.logs[k]!.messages.length > 0);
+    const pending = [...p.pending].filter(([k]) => inScope(k));
+    for (const [k] of pending) p.pending.delete(k);
     const seen = p.seenKey;
     setLogs((all) => {
       let out = all;
@@ -214,10 +236,11 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
         // The log may be on screen already: the divider waits for the stamp the restore just brought.
         if (key === seen) out = enterSeen(out, key);
       }
+      for (const [key, list] of pending) for (const { id, userId, body } of list) out = reviseLog(out, key, id, userId, body);
       return out;
     });
     markLoaded();
-    for (const key of live) p.dirty.add(key);
+    for (const key of [...live, ...pending.flatMap(([k]) => (saved[k]?.messages.length ? [k] : []))]) p.dirty.add(key);
     if (p.dirty.size > 0) p.timer ??= setTimeout(flush, SAVE_WINDOW_MS);
   };
 
@@ -229,6 +252,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     if (from && spaceId) window.chickadee?.chatHistory?.move(from, spaceId);
     setLogs({});
     p.loaded = { spaceId, keys: new Set(), whispers: false };
+    p.pending.clear();
     return () => {
       stampSeen();
       flush();
@@ -299,6 +323,7 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
       flush();
       setLogs(({ [roomId]: _gone, ...rest }) => rest);
       p.loaded.keys.delete(roomId);
+      p.pending.delete(roomId);
       p.dirty.delete(roomId);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

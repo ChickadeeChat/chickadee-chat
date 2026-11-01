@@ -369,6 +369,42 @@ describe('chat logs: the keyed store', () => {
     expect(result.current.threads).toEqual([]);
   });
 
+  it("a delete that arrives while the room's saved log is still loading hides that line once the log lands", async () => {
+    const load = deferLoad('room-a');
+    const { result } = mount({ roomId: 'room-a' });
+    act(() => result.current.revise('room-a', 'h1', 'user-ada', { text: '', rev: 1, deleted: true }));
+    await load.answer({ messages: [old('h1')] });
+    expect(result.current.logs['room-a']!.messages).toEqual([expect.objectContaining({ id: 'h1', deleted: true, rev: 1 })]);
+    await flush(1500);
+    expect(saves().at(-1)).toEqual([SPACE, 'room-a', [expect.objectContaining({ id: 'h1', deleted: true })]]);
+  });
+
+  it('a replayed tombstone that lands before the saved log hides that line once it loads', async () => {
+    const load = deferLoad('room-a');
+    const { result } = mount({ roomId: 'room-a' });
+    act(() => result.current.merge('room-a', [{ ...msg('h1', 0), text: '', rev: 1, deleted: true }], false));
+    await load.answer({ messages: [old('h1')] });
+    expect(result.current.logs['room-a']!.messages).toEqual([expect.objectContaining({ id: 'h1', deleted: true, rev: 1 })]);
+  });
+
+  it('the pending list for one key holds at most 64 revisions', async () => {
+    const load = deferLoad('room-a');
+    const { result } = mount({ roomId: 'room-a' });
+    act(() => {
+      for (let i = 0; i < 65; i += 1) result.current.revise('room-a', `h${i}`, 'user-ada', { text: '', rev: 1, deleted: true });
+    });
+    await load.answer({ messages: Array.from({ length: 65 }, (_, i) => old(`h${i}`)) });
+    const deleted = result.current.logs['room-a']!.messages.filter((m) => m.deleted).map((m) => m.id);
+    expect(deleted).toHaveLength(64);
+    expect(deleted).not.toContain('h0');
+  });
+
+  it('drops a revision of an unknown id once the log has loaded, minting nothing', async () => {
+    const { result } = await mountIn('room-a');
+    act(() => result.current.revise('room-a', 'ghost', 'user-ada', { text: '', rev: 1, deleted: true }));
+    expect(result.current.logs['room-a']).toBeUndefined();
+  });
+
   it('drop saves a removed thread as empty', async () => {
     const { result } = await mountIn('room-a');
     act(() => result.current.append(THREAD, msg('w1'), false));
