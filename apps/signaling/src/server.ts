@@ -34,7 +34,7 @@ export interface RunningSignalingServer {
  * and restart must go through close(), which resets it.
  */
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
-  const { port, joinSecret, allowedOrigins } = config;
+  const { port, joinSecret, allowedOrigins, trustProxy = true } = config;
 
   const wss = new WebSocketServer({
     port,
@@ -60,7 +60,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       return;
     }
 
-    const ip = resolveClientIp(req.headers['x-forwarded-for'] as string | undefined, req.socket.remoteAddress);
+    const ip = resolveClientIp(req.headers['x-forwarded-for'] as string | undefined, req.socket.remoteAddress, trustProxy);
     const slot = guards.admitIp(ip);
     if (!slot.admitted) {
       countStat('rejectPerIp');

@@ -12,6 +12,8 @@ export interface SignalingConfig {
   port: number;
   joinSecret: string;
   allowedOrigins: string[];
+  /** Read the client address from `x-forwarded-for`; default true, since a hosted server sits behind a proxy that appends it. */
+  trustProxy?: boolean;
 }
 
 

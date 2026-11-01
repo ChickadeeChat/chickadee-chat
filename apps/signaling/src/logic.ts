@@ -178,9 +178,10 @@ export function planLruEvictions<K>(
  * APPENDS what it observed to `x-forwarded-for`, so the LAST entry is the only
  * one it vouches for: a forged header only pollutes the earlier entries. Taking
  * the FIRST entry (the more common idiom) would make the cap trivially evadable.
+ * With no proxy in front (the embedded server), every hop is the client's own word.
  */
-export function resolveClientIp(forwardedFor: string | undefined, remoteAddress: string | undefined): string {
-  if (forwardedFor) {
+export function resolveClientIp(forwardedFor: string | undefined, remoteAddress: string | undefined, trustProxy: boolean): string {
+  if (trustProxy && forwardedFor) {
     const hops = forwardedFor.split(',');
     const last = hops[hops.length - 1]?.trim();
     if (last) return last;

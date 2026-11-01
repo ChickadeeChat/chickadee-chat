@@ -246,26 +246,31 @@ describe('planLruEvictions', () => {
 
 describe('resolveClientIp', () => {
   it('falls back to the socket address with no proxy header', () => {
-    expect(resolveClientIp(undefined, '203.0.113.7')).toBe('203.0.113.7');
+    expect(resolveClientIp(undefined, '203.0.113.7', true)).toBe('203.0.113.7');
   });
 
   it('takes the LAST forwarded hop: the only one the proxy vouches for', () => {
     // A client that forges its own x-forwarded-for only pollutes earlier
     // entries; the proxy appends what it actually observed.
-    expect(resolveClientIp('198.51.100.9, 203.0.113.7', '10.0.0.1')).toBe('203.0.113.7');
+    expect(resolveClientIp('198.51.100.9, 203.0.113.7', '10.0.0.1', true)).toBe('203.0.113.7');
   });
 
   it('handles a single forwarded hop and surrounding whitespace', () => {
-    expect(resolveClientIp('  203.0.113.7  ', '10.0.0.1')).toBe('203.0.113.7');
+    expect(resolveClientIp('  203.0.113.7  ', '10.0.0.1', true)).toBe('203.0.113.7');
   });
 
   it('ignores an empty or malformed header rather than attributing to it', () => {
-    expect(resolveClientIp('', '10.0.0.1')).toBe('10.0.0.1');
-    expect(resolveClientIp('  ,  ', '10.0.0.1')).toBe('10.0.0.1');
+    expect(resolveClientIp('', '10.0.0.1', true)).toBe('10.0.0.1');
+    expect(resolveClientIp('  ,  ', '10.0.0.1', true)).toBe('10.0.0.1');
+  });
+
+  it('ignores the header when no proxy is trusted: the client wrote every hop', () => {
+    expect(resolveClientIp('198.51.100.9, 203.0.113.7', '10.0.0.1', false)).toBe('10.0.0.1');
+    expect(resolveClientIp(undefined, '10.0.0.1', false)).toBe('10.0.0.1');
   });
 
   it('buckets connections with no resolvable address together', () => {
-    expect(resolveClientIp(undefined, undefined)).toBe('unknown');
+    expect(resolveClientIp(undefined, undefined, true)).toBe('unknown');
   });
 });
 
