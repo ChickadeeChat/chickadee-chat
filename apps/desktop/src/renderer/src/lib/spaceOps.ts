@@ -1,5 +1,3 @@
-// Pure Space/room-list helpers shared by useSpaces, the space-rename flow and room and Space reordering.
-
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /** `length` unpredictable characters, the whole of a new id: a name in an id would be readable by any server. */
