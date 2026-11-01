@@ -129,8 +129,7 @@ describe('useProfileSync', () => {
     expect(setsOf(send, 'name').at(-1)?.[0]).toEqual({ type: 'name-state', box: '' });
   });
 
-  // deleteSpace drops the record before switchSpace(null) closes the socket, so the key reads as gone while the Space is still live.
-  it.fails('empties our name box on the live socket of the active Space we leave or delete, so its members see Someone leave', async () => {
+  it('empties our name box on the live socket of the active Space we leave or delete, so its members see Someone leave', async () => {
     writeSettings({ displayName: 'Ada' });
     const { deleteSpace } = await import('../lib/spaces');
     const { readSetting } = await import('../lib/settings');

@@ -127,6 +127,8 @@ export function claimOwnership(spaceId: string): void {
 //
 // `keepHistory`: a move re-keys the saved chat logs under the new id later, so a clear sent now would erase them.
 export function deleteSpace(spaceId: string, { keepHistory = false } = {}): void {
+  // Before the record goes: the sealed profile mirrors would read its key as gone and blank our name on the still-open socket.
+  if (spaceId === readSetting('activeSpaceId')) switchSpace(null);
   const token = readSpace(spaceId)?.identityToken;
   if (token) {
     writeSetting('removedSpaceIdentityTokens', { ...readSetting('removedSpaceIdentityTokens'), [spaceId]: token });
@@ -141,8 +143,6 @@ export function deleteSpace(spaceId: string, { keepHistory = false } = {}): void
     writeSetting('whisperThreadPrefs', Object.fromEntries(prefs.filter(([key]) => !key.startsWith(prefix))));
   }
   if (!keepHistory) void window.chickadee?.chatHistory?.clear({ spaceId });
-
-  if (spaceId === readSetting('activeSpaceId')) switchSpace(null);
 }
 
 /** A move carries the Space-keyed settings to the new id, leaving none under the old one. */
