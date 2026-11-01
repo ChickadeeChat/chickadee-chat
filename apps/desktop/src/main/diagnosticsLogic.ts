@@ -52,7 +52,9 @@ const MIN_SECRET_LEN = 6;
 const REDACTED = '<redacted>';
 const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 // A candidate only; ipv6Replacement decides, so timestamps (12:34:56) and `std::string` survive.
-const IPV6_CANDIDATE_RE = /(?<![0-9a-z:])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![0-9a-z:])/gi;
+// The tail is an IPv4-mapped address's dotted quad or a :port after a full address.
+const IPV6_CANDIDATE_RE =
+  /(?<![0-9a-z:])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?::(?:\d{1,3}\.){3}\d{1,3}|:\d{1,5})?(?![0-9a-z:]|\.\d)/gi;
 const SEPARATORS = '[' + String.fromCharCode(92, 92) + '/]+';
 
 function ipv6Replacement(match: string): string {
@@ -60,7 +62,9 @@ function ipv6Replacement(match: string): string {
   if (match.includes('::')) {
     return match.indexOf('::') !== match.lastIndexOf('::') || match.includes(':::') ? match : '<ip>';
   }
-  return match.split(':').length === 8 ? '<ip>' : match;
+  const parts = match.split(':');
+  if (parts.length === 9) return `<ip>:${parts[8]}`;
+  return parts.length === (match.includes('.') ? 7 : 8) ? '<ip>' : match;
 }
 
 function escapeRegExp(text: string): string {
