@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { Peer, PeerId } from '@chickadee/shared';
 import { CHAT_REPLAY_MAX } from '@chickadee/shared';
-import { MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
+import { MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import {
   endRoomSession,
+  hasStickyRoomFor,
   isKnownSpace,
   resetState,
   rememberBanner,
@@ -118,9 +119,9 @@ describe('isKnownSpace', () => {
 });
 
 describe('touchStickySpace', () => {
-  it('evicts every sticky map for the same Space, not just some of them', () => {
-    // One idle Space carrying a full set of sticky state, then enough newer
-    // Spaces to push it past the cap.
+  const PAST_IDLE = STICKY_IDLE_EVICT_MS + 1;
+
+  it('evicts every sticky map of a Space unjoined past STICKY_IDLE_EVICT_MS', () => {
     spaceOwners.set('old', 'user-a');
     spaceIdentities.set('old', new Map([['user-a', 'token']]));
     spaceBans.set('old', new Map([['user-b', 'Bob']]));
@@ -131,9 +132,9 @@ describe('touchStickySpace', () => {
     spaces.set('old', [{ id: 'general', box: 'box' }]);
     rememberBanner('old', { dataUrl: 'data:image/webp;base64,AA', setBy: 'user-a' });
     rememberSpaceChat('old', line('m1'));
-    touchStickySpace('old');
+    touchStickySpace('old', 0);
 
-    for (let i = 0; i < MAX_STICKY_SPACES; i++) touchStickySpace(`new-${i}`);
+    for (let i = 0; i < MAX_STICKY_SPACES; i++) touchStickySpace(`new-${i}`, PAST_IDLE);
 
     for (const [label, present] of [
       ['owners', spaceOwners.has('old')],
@@ -151,12 +152,19 @@ describe('touchStickySpace', () => {
     }
   });
 
+  it('refuses room for a new Space when the table is full and none is idle past STICKY_IDLE_EVICT_MS', () => {
+    for (let i = 0; i < MAX_STICKY_SPACES; i++) touchStickySpace(`s-${i}`, 0);
+    expect(hasStickyRoomFor('fresh', STICKY_IDLE_EVICT_MS)).toBe(false);
+    expect(hasStickyRoomFor('s-0', STICKY_IDLE_EVICT_MS)).toBe(true);
+    expect(hasStickyRoomFor('fresh', PAST_IDLE)).toBe(true);
+  });
+
   it('never evicts a Space that still has connections, however stale', () => {
     spaceOwners.set('busy', 'user-a');
     spaceConnections.set('busy', new Map([['a', conn('a')]]));
-    touchStickySpace('busy');
+    touchStickySpace('busy', 0);
 
-    for (let i = 0; i < MAX_STICKY_SPACES + 5; i++) touchStickySpace(`new-${i}`);
+    for (let i = 0; i < MAX_STICKY_SPACES + 5; i++) touchStickySpace(`new-${i}`, PAST_IDLE);
 
     expect(spaceOwners.get('busy')).toBe('user-a');
   });
@@ -164,11 +172,11 @@ describe('touchStickySpace', () => {
   it('a re-touch refreshes recency, so the next-oldest goes instead', () => {
     spaceOwners.set('first', 'user-a');
     spaceOwners.set('second', 'user-b');
-    touchStickySpace('first');
-    touchStickySpace('second');
-    touchStickySpace('first'); // first is now the most recent of the two
+    touchStickySpace('first', 0);
+    touchStickySpace('second', 0);
+    touchStickySpace('first', 1); // first is now the most recent of the two
 
-    for (let i = 0; i < MAX_STICKY_SPACES - 1; i++) touchStickySpace(`new-${i}`);
+    for (let i = 0; i < MAX_STICKY_SPACES - 1; i++) touchStickySpace(`new-${i}`, PAST_IDLE + 1);
 
     expect(spaceOwners.has('second')).toBe(false);
     expect(spaceOwners.get('first')).toBe('user-a');

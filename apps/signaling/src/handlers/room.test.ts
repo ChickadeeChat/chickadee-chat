@@ -26,7 +26,7 @@ import {
   roomLocks,
   spotlights,
 } from '../state';
-import { MAX_IDENTITIES_PER_SPACE } from '../config';
+import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES } from '../config';
 import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, type Member } from './deliver';
 import { handleDisconnect, handleJoinRoom } from './room';
 
@@ -274,6 +274,21 @@ describe('handleJoin: admission gates', () => {
     expect(join(s, { spaceId: '' })).toBeNull();
     expect(join(s, { spaceId: 42 as never })).toBeNull();
     expect(s.sent).toEqual([]);
+  });
+
+  it('a flood of fresh Spaces cannot evict a recently active one, and is refused once the table is full', () => {
+    const owner = join(socket(), { userId: 'user-owner', room: null, ownerId: 'user-owner' })!;
+    handleDisconnect(owner);
+    let refused = 0;
+    for (let i = 0; i < MAX_STICKY_SPACES; i++) {
+      const s = socket();
+      const conn = join(s, { spaceId: `flood-${i}`, room: null });
+      if (conn) handleDisconnect(conn);
+      else if (s.closedWith === 1013) refused++;
+    }
+    expect(refused).toBe(1);
+    expect(spaceOwners.get('space-1')).toBe('user-owner');
+    expect(join(socket(), { userId: 'user-owner', room: null })).not.toBeNull();
   });
 });
 

@@ -84,8 +84,15 @@ export const MAX_BUFFERED_BYTES = envCount('CHICKADEE_MAX_BUFFERED_BYTES', 8 * 1
 /** Bounds `broadcastSpace` fan-out: the only per-message cost not already capped by the 8-per-room limit. */
 export const MAX_SPACE_MEMBERS = envCount('CHICKADEE_MAX_SPACE_MEMBERS', 100);
 
-/** Entries are tiny; the cap is high enough that eviction only reaches genuinely long-abandoned Spaces. */
+/**
+ * Entries are tiny. Only a Space idle past STICKY_IDLE_EVICT_MS is evicted, so a
+ * flood of new spaceIds cannot drop an active Space's governance; with nothing
+ * evictable, a join that would create a new Space is refused instead.
+ */
 export const MAX_STICKY_SPACES = envCount('CHICKADEE_MAX_STICKY_SPACES', 2_000);
+
+/** ms since a Space's last join before its sticky state may be evicted. */
+export const STICKY_IDLE_EVICT_MS = envCount('CHICKADEE_STICKY_IDLE_EVICT_MS', 24 * 60 * 60 * 1000);
 
 /**
  * Far tighter than MAX_STICKY_SPACES because a banner is up to 400 KB against

@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import { CHAT_REPLAY_MAX, ROLL_POLICY, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
-import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
+import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 
 export interface Connection {
@@ -317,11 +317,11 @@ export function evict(spaceId: string, userId: string): void {
 export const spaceConnections = new Map<string, Map<PeerId, Connection>>();
 
 // Stickiness has no natural end: on a server strangers can reach, every distinct
-// spaceId ever seen would stay resident until the process restarts. The two LRUs
+// spaceId ever seen would stay resident until the process restarts. The LRUs
 // below put a ceiling on it.
 
-/** Insertion-ordered = oldest first. The value is unused: a set with an ordering guarantee. */
-const stickyRecency = new Map<string, true>();
+/** space id -> its last join's time; insertion-ordered = least recently joined first. */
+const stickyRecency = new Map<string, number>();
 
 /** Module-private, so resetState can drop it with the rest. */
 function clearStickyRecency(): void {
@@ -337,17 +337,31 @@ function isSpaceIdle(spaceId: string): boolean {
   return (spaceConnections.get(spaceId)?.size ?? 0) === 0;
 }
 
+function isStickyEvictable(spaceId: string, now: number): boolean {
+  return now - stickyRecency.get(spaceId)! > STICKY_IDLE_EVICT_MS && isSpaceIdle(spaceId);
+}
+
+/** Whether a join may hold this Space's sticky state: known, room to spare, or an evictable Space to make room. */
+export function hasStickyRoomFor(spaceId: string, now = Date.now()): boolean {
+  if (stickyRecency.has(spaceId) || stickyRecency.size < MAX_STICKY_SPACES) return true;
+  for (const [id, touchedAt] of stickyRecency) {
+    if (now - touchedAt <= STICKY_IDLE_EVICT_MS) return false; // join-ordered: every later entry is newer
+    if (isSpaceIdle(id)) return true;
+  }
+  return false;
+}
+
 /**
  * Call on every join: that is the signal a Space is still real.
  *
  * An evicted Space reverts to unclaimed/unbanned/unlocked, exactly as if the
  * server had restarted for that one Space: an already-accepted outcome that,
- * unlike a restart, only ever reaches Spaces that are both idle and the oldest
- * thing the server still remembers.
+ * unlike a restart, only ever reaches Spaces that are empty and unjoined for
+ * STICKY_IDLE_EVICT_MS.
  */
-export function touchStickySpace(spaceId: string): void {
+export function touchStickySpace(spaceId: string, now = Date.now()): void {
   stickyRecency.delete(spaceId);
-  stickyRecency.set(spaceId, true);
+  stickyRecency.set(spaceId, now);
 
   // Refresh the banner's own recency too, so an active Space's banner isn't aged
   // out by a churn of new Spaces while the Space itself stays remembered.
@@ -362,10 +376,10 @@ export function touchStickySpace(spaceId: string): void {
     spaceChat.set(spaceId, chat);
   }
 
-  for (const evicted of planLruEvictions(stickyRecency.keys(), stickyRecency.size, MAX_STICKY_SPACES, isSpaceIdle)) {
+  for (const evicted of planLruEvictions(stickyRecency.keys(), stickyRecency.size, MAX_STICKY_SPACES, (id) => isStickyEvictable(id, now))) {
     stickyRecency.delete(evicted);
     for (const map of STICKY_SPACE_MAPS) map.delete(evicted);
-    console.log(`[sticky-evict] space "${evicted}" idle + least-recently-used; sticky state dropped`);
+    console.log(`[sticky-evict] space "${evicted}" empty and unjoined past STICKY_IDLE_EVICT_MS; sticky state dropped`);
   }
   trimBanners();
   trimSpaceChats();

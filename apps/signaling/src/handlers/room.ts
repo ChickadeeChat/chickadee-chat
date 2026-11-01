@@ -11,7 +11,7 @@ import {
   type RoomId,
   type ServerMessage,
 } from '@chickadee/shared';
-import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS } from '../config';
+import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS, MAX_STICKY_SPACES } from '../config';
 import { countStat } from '../stats';
 import {
   arrive,
@@ -44,6 +44,7 @@ import {
   spaces,
   spotlights,
   syncRoomModerator,
+  hasStickyRoomFor,
   touchStickySpace,
   type Connection,
 } from '../state';
@@ -82,6 +83,15 @@ function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string):
   if (verdict !== 'space-full') return true;
   console.warn(`[join] rejected: space "${spaceId}" at capacity (${memberUserIds.size}/${MAX_SPACE_MEMBERS})`);
   send(socket, { type: 'join-denied', spaceId, reason: 'space-full' });
+  return false;
+}
+
+/** Refused like a server at capacity: a full sticky table must not evict a Space still in use. */
+function admitStickySpace(socket: WebSocket, spaceId: string): boolean {
+  if (hasStickyRoomFor(spaceId)) return true;
+  countStat('rejectCapacity');
+  console.warn(`[join] rejected: sticky Space table full (${MAX_STICKY_SPACES}), none idle past STICKY_IDLE_EVICT_MS`);
+  socket.close(1013, 'server at capacity');
   return false;
 }
 
@@ -196,8 +206,7 @@ function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { typ
   if (!spaceUiAccents.has(spaceId) && msg.uiAccentBox !== undefined) {
     rememberUiAccent(spaceId, msg.uiAccentBox);
   }
-  // Demonstrably in use: refresh recency and evict whatever idle Space is now
-  // the oldest thing still held.
+  // Demonstrably in use: refresh recency and evict a Space idle past STICKY_IDLE_EVICT_MS if over the cap.
   touchStickySpace(spaceId);
 }
 
@@ -263,6 +272,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   // user on every attempt even though the join itself goes on to be rejected.
   if (!admitToSpace(socket, spaceId, userId, isOwner)) return null;
   if (!admitSpaceCapacity(socket, spaceId, userId)) return null;
+  if (!admitStickySpace(socket, spaceId)) return null;
   if (!claimIdentity(socket, spaceId, userId, msg.identityToken)) return null;
 
   evictGhosts(spaceId, userId);
