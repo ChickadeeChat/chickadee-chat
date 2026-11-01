@@ -11,12 +11,13 @@ let adoptIdentity: typeof import('./settingsBackup').adoptIdentity;
 let ownedSpaceNames: typeof import('./settingsBackup').ownedSpaceNames;
 let readSetting: typeof import('./settings').readSetting;
 let writeSettings: typeof import('./settings').writeSettings;
+let onSettingChange: typeof import('./settings').onSettingChange;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
   ({ exportSettings, importSettings, identityIn, adoptIdentity, ownedSpaceNames } = await import('./settingsBackup'));
-  ({ readSetting, writeSettings } = await import('./settings'));
+  ({ readSetting, writeSettings, onSettingChange } = await import('./settings'));
 });
 
 const LOUNGE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [], identityToken: 'tok-local' };
@@ -54,6 +55,24 @@ describe('importSettings', () => {
     importSettings(backup({ spaces: [{ id: 'space-1', name: 'Renamed', rooms: [] }, { id: 'space-3', name: 'Cellar', rooms: [] }] }));
 
     expect(readSetting('spaces')).toEqual([LOUNGE, { id: 'space-3', name: 'Cellar', rooms: [] }]);
+  });
+});
+
+// Bug: a throwing setting effect (Electron's webFrame.setZoomFactor throws for a factor <= 0, which an
+// imported uiScale of 0 reaches) escapes writeSettings, so importSpaces never runs and no notice returns.
+describe('an import whose setting effect throws', () => {
+  it.fails('drops the backup\'s Spaces and throws instead of returning a notice', () => {
+    const stop = onSettingChange('uiScale', (scale) => {
+      if (scale <= 0) throw new Error("'zoomFactor' must be a double greater than 0.0");
+    });
+    try {
+      let notice: string | undefined;
+      expect(() => { notice = importSettings(backup({ uiScale: 0, spaces: [{ id: 'space-3', name: 'Cellar', rooms: [] }] })); }).not.toThrow();
+      expect(notice).toMatch(/^Imported/);
+      expect(readSetting('spaces').map((sp) => sp.id)).toEqual(['space-1', 'space-3']);
+    } finally {
+      stop();
+    }
   });
 });
 

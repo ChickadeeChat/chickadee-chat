@@ -197,6 +197,34 @@ describe('readSettingsBackup', () => {
       { id: 'b', name: 'Space b', rooms: [] },
     ]);
   });
+  // Bug: sameShape checks only typeof, so a hand-edited backup restores a mic gain 500x the slider's max (2), sent to every peer.
+  it.fails('restores a number far outside its control\'s range', () => {
+    const back = readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { micVolume: 1000, outputVolume: 1000, uiScale: 0 } });
+    expect(back).toStrictEqual({});
+  });
+
+  // Bug: an array setting is checked only for being an array, so its entries reach the emoji pickers unchecked.
+  it.fails('restores an emoji list whose entries are not strings', () => {
+    const back = readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { quickReactions: [{ x: 1 }, null, 7], customEmojis: [{}] } });
+    expect(back?.quickReactions ?? []).toStrictEqual([]);
+    expect(back?.customEmojis ?? []).toStrictEqual([]);
+  });
+
+  // Bug: importedSpace keeps id and name raw, while a join refuses an id with ':' or over MAX_ID_LEN.
+  it.fails('restores a Space whose id a join refuses', () => {
+    const back = readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { spaces: [space('a:b'), space('x'.repeat(500))] } });
+    expect(back?.spaces).toStrictEqual([]);
+  });
+
+  // Bug: customStatusText exports while customStatusExpiresAt skips, so a "30 minutes" status restores as one that never expires.
+  it.fails('restores a timed custom status without its deadline', () => {
+    const s = sample();
+    s.customStatusText = 'brb';
+    s.customStatusExpiresAt = 1_800_000_000_000;
+    const back = readSettingsBackup(JSON.parse(JSON.stringify(buildSettingsBackup(s))));
+    expect(back?.customStatusText === undefined || back?.customStatusExpiresAt === s.customStatusExpiresAt).toBe(true);
+  });
+
   it('restores a panel layout with every panel exactly once', () => {
     const back = readSettingsBackup({
       kind: SETTINGS_BACKUP_KIND,
@@ -287,6 +315,12 @@ describe('mergeImportedSpaces', () => {
     const merged = mergeImportedSpaces([space('a', 'tok-a')], [space('b', 'foreign'), space('a')]);
     expect(merged.map((sp) => sp.id)).toEqual(['a', 'b']);
     expect(merged[1]).not.toHaveProperty('identityToken');
+  });
+
+  // Bug: only ids already local are filtered, so a backup naming one new Space twice adds two records with one id.
+  it.fails('appends a Space the backup lists twice as two records', () => {
+    const merged = mergeImportedSpaces([space('a')], [space('b'), { ...space('b'), name: 'Dup' }]);
+    expect(merged.map((sp) => sp.id)).toEqual(['a', 'b']);
   });
 
   it('does not mutate its inputs', () => {
