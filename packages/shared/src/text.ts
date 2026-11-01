@@ -27,10 +27,11 @@ export function clampGraphemes(value: unknown, max: number): string {
   return glyphs.length <= max ? flat : glyphs.slice(0, max).join('').trim();
 }
 
-/** Extended_Pictographic covers emoji proper; Regional_Indicator covers flags. */
+const segmenter = new Intl.Segmenter();
+
+/** Extended_Pictographic covers emoji proper; a flag is a regional-indicator pair, and a keycap is neither. */
 export function isSingleEmoji(value: string): boolean {
-  if (!value) return false;
-  const glyphs = graphemes(value);
-  if (glyphs.length !== 1) return false;
-  return /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(glyphs[0]!);
+  // Only the first grapheme is segmented, so a megabyte string costs no more than an emoji.
+  if (!value || segmenter.segment(value).containing(0)?.segment !== value) return false;
+  return /\p{Extended_Pictographic}|^\p{Regional_Indicator}{2}$|^[#*0-9]\uFE0F?\u20E3$/u.test(value);
 }

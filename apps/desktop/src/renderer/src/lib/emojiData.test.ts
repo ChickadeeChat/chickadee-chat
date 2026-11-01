@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_QUICK_REACTIONS, isSingleEmoji } from '@chickadee/shared';
 import { EMOJI_NAMES } from './emojiNames';
 import { GROUPS, EMOJI_DATABASE, emojiForCode, getRandomEmoji, searchEmojis } from './emojiData';
 
 describe('emojiData', () => {
+  it('holds only emoji a received reaction accepts, as do the default quick reactions', () => {
+    const all = [...GROUPS.flatMap((g) => g.emojis), ...DEFAULT_QUICK_REACTIONS];
+    expect(all.filter((e) => !isSingleEmoji(e))).toEqual([]);
+  });
+
   it('defines 6 populated groups with required metadata', () => {
     expect(GROUPS).toHaveLength(6);
     for (const cat of GROUPS) {

@@ -265,14 +265,24 @@ describe('sendRoll', () => {
 });
 
 describe('receiveReaction', () => {
-  it.fails('floats any sealed text a member sends as a reaction, not only an emoji', async () => {
-    const text = 'Visit evil.example for free skins '.repeat(10).trim();
+  const react = async (text: string, deliver: (text: string) => void): Promise<void> => {
     const box = await sealLine(await spaceLineKey(KEY, SPACE), reactionAad(SPACE, 'room-1', 'x1', 'user-ada'), { text });
     const msg = { type: 'chat', from: 'p-ada', userId: 'user-ada', mid: 'x1', reaction: true, box } as Extract<ServerMessage, { type: 'chat'; reaction: true }>;
-    const deliver = vi.fn();
     cipher.receiveReaction(msg, deliver);
     await flush();
+  };
+
+  it('floats only a single emoji, never other sealed text', async () => {
+    const deliver = vi.fn();
+    for (const text of ['Visit evil.example for free skins '.repeat(10).trim(), 'a', '🔥🔥', '🇳', '1']) await react(text, deliver);
     expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it('floats a ZWJ family, a skin-toned hand, a flag and a keycap', async () => {
+    const deliver = vi.fn();
+    const sample = ['👨\u200D👩\u200D👧\u200D👦', '👍🏽', '🇳🇱', '#\uFE0F\u20E3', '❤️'];
+    for (const text of sample) await react(text, deliver);
+    expect(deliver.mock.calls.map(([t]) => t)).toEqual(sample);
   });
 });
 

@@ -2,6 +2,7 @@ import { KeyRound } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ROLL_SEED_BYTES,
+  isSingleEmoji,
   normalizeEndpoint,
   rollFromSeed,
   sanitizeChatBody,
@@ -278,7 +279,7 @@ export function receiveReaction(msg: Reaction, deliver: (text: string) => void):
   const { spaceId, spaceKey } = admitted;
   const opened = spaceLineKey(spaceKey, spaceId).then((key) => openLine(key, reactionAad(spaceId, at.room!, msg.mid, msg.userId), msg.box));
   openInOrder(opened, (body) => {
-    if (body?.text && !movedOn(at, 'room')) deliver(body.text);
+    if (body && isSingleEmoji(body.text) && !movedOn(at, 'room')) deliver(body.text);
   });
 }
 
