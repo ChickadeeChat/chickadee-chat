@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 describe('logForward', () => {
-  it.fails('loses an error that follows a burst of info lines past main\'s batch cap', async () => {
+  it('keeps an error that follows a burst of info lines past main\'s batch cap, within the cap', async () => {
     const batches: string[][] = [];
     vi.stubGlobal('window', { chickadee: { log: (lines: string[]) => batches.push(lines) }, addEventListener: () => {} });
     const original = { info: console.info, error: console.error };
@@ -24,7 +24,7 @@ describe('logForward', () => {
       console.info = original.info;
       console.error = original.error;
     }
-    const written = batches.flatMap((b) => b.slice(0, MAIN_BATCH_MAX));
-    expect(written).toContain('error [mesh] the line that matters');
+    expect(batches.every((b) => b.length <= MAIN_BATCH_MAX)).toBe(true);
+    expect(batches.flat()).toContain('error [mesh] the line that matters');
   });
 });
