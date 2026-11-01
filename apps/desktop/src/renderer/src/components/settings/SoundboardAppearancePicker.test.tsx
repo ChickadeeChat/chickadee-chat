@@ -92,10 +92,12 @@ describe('SoundboardAppearancePicker color', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('resets to default immediately, discarding any draft', () => {
-    const { onPick, pick, panel } = setup('#8b5cf6');
+  it('drafts a reset and commits it on close', () => {
+    const { onPick, pick, panel, backdrop } = setup('#8b5cf6');
     pick('#14a38f');
-    fireEvent.click(buttonByText(panel, 'Reset to default'));
+    fireEvent.click(panel.querySelector<HTMLButtonElement>('[aria-label="Reset color to default"]')!);
+    expect(onPick).not.toHaveBeenCalled();
+    fireEvent.click(backdrop);
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick).toHaveBeenCalledWith(null);
   });

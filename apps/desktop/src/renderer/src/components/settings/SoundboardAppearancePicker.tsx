@@ -28,7 +28,7 @@ interface SoundboardAppearancePickerProps {
  * `elementFromPoint` hit-test would resolve as a drop target). It is mounted as
  * a sibling of the group list, so no ancestor carries a `data-soundboard-*` attribute.
  *
- * Every color pick is a draft: a commit persists the manifest (a synchronous write
+ * Every color pick and Reset is a draft: a commit persists the manifest (a synchronous write
  * in main) and re-broadcasts it space-wide, and holding the draft until close lets
  * a swatch click keep the picker open for the icon grid below it.
  * Done, backdrop and Escape all commit the draft rather than cancel; there is
@@ -41,11 +41,12 @@ export function SoundboardAppearancePicker({
   onShowPositions,
   onClose,
 }: SoundboardAppearancePickerProps): React.JSX.Element {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? color?.current ?? null;
+  // undefined: no draft; null: a drafted reset
+  const [draft, setDraft] = useState<string | null | undefined>(undefined);
+  const shown = draft === undefined ? (color?.current ?? null) : draft;
 
   function close(): void {
-    if (color && draft && draft !== color.current) color.onPick(draft);
+    if (color && draft !== undefined && draft !== color.current) color.onPick(draft);
     else onClose();
   }
   useOverlay({ onClose: close });
@@ -61,12 +62,7 @@ export function SoundboardAppearancePicker({
         {color && (
           <>
             <span className="hint">Custom tile color. Peers see it too.</span>
-            <ColorPicker value={shown} onPick={setDraft} label="color" />
-            <div>
-              <button type="button" className="seg-btn" disabled={!shown} onClick={() => color.onPick(null)}>
-                Reset to default
-              </button>
-            </div>
+            <ColorPicker value={shown} onPick={setDraft} onReset={() => setDraft(null)} label="color" />
           </>
         )}
 

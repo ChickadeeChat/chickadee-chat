@@ -63,7 +63,7 @@ export function IconGridPicker<T extends string>({
             {/* Outside the filter deliberately: clearing an icon stays one click away no matter what's been typed. */}
             {onClear && (
               <button
-                className={`icon-grid__item${value === null ? ' icon-grid__item--active' : ''}`}
+                className={`icon-grid__item icon-grid__item--none${value === null ? ' icon-grid__item--active' : ''}`}
                 title="No icon"
                 aria-label="No icon"
                 onClick={onClear}
