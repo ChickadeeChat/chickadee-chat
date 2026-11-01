@@ -89,6 +89,10 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
     apply();
   }, [apply]);
 
+  // What a hold-mode Mute or Deafen release restores (null between holds): a press
+  // while already muted must not unmute on release, and a repeated press must not re-record.
+  const beforeHoldRef = useRef<{ muted: boolean | null; deafened: boolean | null }>({ muted: null, deafened: null });
+
   const toggleMute = useCallback(() => setMutedTo(!stateRef.current.muted), [setMutedTo]);
   const readMuted = useCallback(() => stateRef.current.muted, []);
 
@@ -175,11 +179,27 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
     toggleDeafen,
     actions: {
       pushToTalkKey: { toggle: pttToggle, start: pttStart, stop: pttStop },
-      muteKey: { toggle: toggleMute, start: () => setMutedTo(true), stop: () => setMutedTo(false) },
+      muteKey: {
+        toggle: toggleMute,
+        start: () => {
+          beforeHoldRef.current.muted ??= stateRef.current.muted;
+          setMutedTo(true);
+        },
+        stop: () => {
+          setMutedTo(beforeHoldRef.current.muted ?? false);
+          beforeHoldRef.current.muted = null;
+        },
+      },
       deafenKey: {
         toggle: toggleDeafen,
-        start: () => { if (!deafened) toggleDeafen(); },
-        stop: () => { if (deafened) toggleDeafen(); },
+        start: () => {
+          beforeHoldRef.current.deafened ??= deafened;
+          if (!deafened) toggleDeafen();
+        },
+        stop: () => {
+          if (deafened !== (beforeHoldRef.current.deafened ?? false)) toggleDeafen();
+          beforeHoldRef.current.deafened = null;
+        },
       },
     },
   };

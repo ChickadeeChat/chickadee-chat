@@ -389,6 +389,20 @@ describe('the mirrors', () => {
     expect(gate().deafened).toBe(false);
     expect(takenSent()).toEqual(['deafen-state:false']);
   });
+
+  it('restores the mute and deafen from before a hold-mode press when it is released', () => {
+    const { gate, settle } = setup();
+    settle();
+    act(() => gate().toggleMute());
+    act(() => gate().toggleDeafen());
+
+    act(() => gate().actions.muteKey.start?.());
+    act(() => gate().actions.muteKey.stop?.());
+    act(() => gate().actions.deafenKey.start?.());
+    act(() => gate().actions.deafenKey.stop?.());
+    expect(gate().muted).toBe(true);
+    expect(gate().deafened).toBe(true);
+  });
 });
 
 // Its host is App: a voice-gate edge must reach the mic and the mirror without a render.
