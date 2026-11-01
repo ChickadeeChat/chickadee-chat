@@ -239,7 +239,8 @@ disagree about a full or empty room.
 
 What this client may do to one room. **Manage** (name, icon, user limit,
 feature switches, delete): the owner any room, a member only the room they
-created, and a member manages one room at most. **Lock**: the owner any room,
+created, and a member manages one room at most. A transfer hands every room
+the outgoing owner created to the new owner. **Lock**: the owner any room,
 the moderator their own, and only a room that is occupied while we are
 connected, since nothing would ever clear an empty room's lock. The server
 enforces the same rules; the client asks them only to decide what to offer.

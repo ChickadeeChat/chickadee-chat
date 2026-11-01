@@ -18,6 +18,7 @@ import {
   spaceNames,
   spaceOwners,
   spaceChat,
+  spaces,
   spaceSwitches,
   type Connection,
 } from '../state';
@@ -224,6 +225,13 @@ export function handleTransferOwnership(conn: Connection, userId: string): void 
   if (!findConnByUserId(conn.space, userId)) return;
   spaceOwners.set(conn.space, userId);
   broadcastSpace(conn.space, { type: 'owner-state', spaceId: conn.space, ownerId: userId });
+  // Unstamped is owner-managed: a former owner keeps no say over rooms made with the owner's hand.
+  const list = spaces.get(conn.space);
+  if (list?.some((r) => r.createdBy === conn.peer.userId)) {
+    const next = list.map(({ createdBy, ...r }) => (createdBy && createdBy !== conn.peer.userId ? { ...r, createdBy } : r));
+    spaces.set(conn.space, next);
+    broadcastSpace(conn.space, { type: 'rooms-updated', spaceId: conn.space, rooms: next });
+  }
   console.log(`[transfer-ownership] space "${conn.space}" owner -> userId ${userId}`);
 }
 

@@ -11,6 +11,7 @@ import {
   spaceMoved,
   spaceOwners,
   spaceSwitches,
+  spaces,
   rosterKnows,
   switchOn,
 } from '../state';
@@ -237,6 +238,22 @@ describe('owner commands take effect', () => {
     const victim = member('c');
     handleKickUser(owner, 'user-c', 'space');
     expect(victim.fake.closedWith).toBeNull();
+  });
+
+  it('hands the rooms a former owner created as owner to the new owner on transfer', () => {
+    const owner = asOwner();
+    const b = member('b');
+    const made = [...TEST_ROOMS, { id: 'a', box: TEST_BOX }, { id: 'b', box: TEST_BOX }];
+    deliver(owner, { type: 'update-rooms', spaceId: SPACE, rooms: made });
+    expect(spaces.get(SPACE)?.filter((r) => r.createdBy === 'user-owner')).toHaveLength(2);
+
+    handleTransferOwnership(owner, 'user-b');
+    expect(spaces.get(SPACE)).toEqual(made);
+    expect(b.fake.of('rooms-updated').at(-1)?.rooms).toEqual(made);
+
+    // A member now, holding no created room: renaming one is denied.
+    deliver(owner, { type: 'update-rooms', spaceId: SPACE, rooms: [...made.slice(0, 3), { id: 'b', box: 'QUJF'.repeat(12) }] });
+    expect(spaces.get(SPACE)).toEqual(made);
   });
 
   it('ignores an empty or absent target id', () => {

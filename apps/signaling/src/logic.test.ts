@@ -162,13 +162,6 @@ describe('evaluateRoomsUpdate', () => {
     expect(evaluateRoomsUpdate([theirs], [{ ...theirs, featuresOff: ['soundboard'] }], true, 'owner').ok).toBe(true);
   });
 
-  it.fails('lets a former owner, now a member, go on managing every room they created as owner', () => {
-    const made = evaluateRoomsUpdate([unstamped], [unstamped, { id: 'a', box: 'A' }, { id: 'b', box: 'B' }], true, 'me');
-    const rooms = made.ok ? made.rooms : [];
-    // Ownership transferred: 'me' is a member now, holding two created rooms after this edit.
-    expect(evaluateRoomsUpdate(rooms, [rooms[0]!, rooms[1]!, { ...rooms[2]!, box: 'Renamed' }], false, 'me').ok).toBe(false);
-  });
-
   it('reports the rooms an accepted update deleted, so their sessions can be emptied', () => {
     const d = evaluateRoomsUpdate([unstamped, theirs, mine], [mine], true, 'owner');
     expect(d.ok && d.removed).toEqual(['general', 'their-room']);
