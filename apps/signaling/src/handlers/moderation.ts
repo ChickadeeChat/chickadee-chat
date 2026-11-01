@@ -1,4 +1,4 @@
-import { SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
@@ -101,11 +101,12 @@ export function handleBanUser(conn: Connection, userId: string): void {
   const grant = allowed(conn, 'ban', userId);
   if (!grant) return;
   const spaceId = conn.space;
+  const bans = spaceBans.get(spaceId) ?? new Map<string, string>();
+  // Every client and seed cuts the list to MAX_PERSON_LIST, so a longer one would never round-trip.
+  if (bans.size >= MAX_PERSON_LIST && !bans.has(userId)) return;
 
   // Capture the best sealed name we have before the target vanishes.
   const nameBox = grant.target?.peer.nameBox ?? presenceOf(spaceId, userId)?.peer.nameBox ?? '';
-
-  const bans = spaceBans.get(spaceId) ?? new Map<string, string>();
   bans.set(userId, nameBox);
   spaceBans.set(spaceId, bans);
 

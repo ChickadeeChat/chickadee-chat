@@ -249,7 +249,7 @@ describe('owner commands take effect', () => {
     expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
   });
 
-  it.fails('bans any number of made-up userIds, past the MAX_PERSON_LIST every client and seed is cut to', () => {
+  it('bans any number of made-up userIds, past the MAX_PERSON_LIST every client and seed is cut to', () => {
     const owner = asOwner();
     for (let i = 0; i <= MAX_PERSON_LIST; i++) deliver(owner, { type: 'ban-user', userId: `user-made-up-${i}` });
     expect(spaceBans.get(SPACE)!.size).toBeLessThanOrEqual(MAX_PERSON_LIST);
