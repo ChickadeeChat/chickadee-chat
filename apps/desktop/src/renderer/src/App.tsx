@@ -18,7 +18,6 @@ import {
   toggleCamera,
   useLocalCapture,
 } from './lib/localCapture';
-import { deleteSpace } from './lib/spaces';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import type { HealthUi } from './webrtc/connectionHealthPolicy';
@@ -39,7 +38,7 @@ import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceGate } from './hooks/useVoiceGate';
 import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
-import { usePresence } from './hooks/usePresence';
+import { useCantConnect, usePresence } from './hooks/usePresence';
 import { sameMembers, samePresenceList, selectMembers } from './lib/presence';
 import { hiddenTileIds } from './lib/roomTiles';
 import { loadCustomSfx } from './lib/customSfx';
@@ -131,8 +130,7 @@ export function App(): React.JSX.Element {
   const signaling = useSignaling();
   // Presence by slice: none of these moves on a speaking edge.
   const status = usePresence((s) => s.status);
-  const connError = usePresence((s) => (s.status === 'kicked' || s.status === 'error' ? s.error : null));
-  const updateRequired = usePresence((s) => s.updateRequired);
+  const cantConnect = useCantConnect();
   const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const spotlightKind = usePresence((s) => s.spotlightKind);
   const members = usePresence(selectMembers, sameMembers);
@@ -257,12 +255,6 @@ export function App(): React.JSX.Element {
     currentRoomId,
     connected: status === 'connected',
     userId,
-    removeSpace: (spaceId) => {
-      deleteSpace(spaceId);
-      // A settings target left pointing at a removed Space would still count as an open overlay.
-      const open = readOpenModal();
-      if (open?.kind === 'spaceSettings' && open.spaceId === spaceId) closeModal();
-    },
   });
 
   // Both halves of this client's presence (the enum + the custom status line)
@@ -538,7 +530,7 @@ export function App(): React.JSX.Element {
     appUpdate.check();
   };
   // The lounge card says why we are not connected, so the connection toast steps aside for it.
-  const loungeExplains = !!connError && !!currentSpaceId && !inRoom && !compactMode && columns.length === 0;
+  const loungeExplains = !!cantConnect && !!currentSpaceId && !inRoom && !compactMode && columns.length === 0;
   const toasts = <Toasts onReconnect={signaling.reconnect} onUpdate={update} hideConnection={loungeExplains} />;
   const transferTray = (
     <TransferTray
@@ -615,14 +607,14 @@ export function App(): React.JSX.Element {
               <div className="empty-lounge">
                 <div className="empty-lounge__card">
                   <Logo size={72} className="empty-lounge__bird" />
-                  {currentSpaceId && connError ? (
+                  {currentSpaceId && cantConnect ? (
                     <>
                       <h2>Can't connect to this Space</h2>
-                      <p className="empty-lounge__error"><CircleAlert size={14} className="danger-mark" aria-hidden />{connError}</p>
-                      {(updateRequired || status === 'error') && (
+                      <p className="empty-lounge__error"><CircleAlert size={14} className="danger-mark" aria-hidden />{cantConnect.words}</p>
+                      {cantConnect.remedy && (
                         <div className="empty-lounge__actions">
-                          <button className="btn btn--primary" onClick={updateRequired ? update : signaling.reconnect}>
-                            {updateRequired ? 'Update' : 'Reconnect'}
+                          <button className="btn btn--primary" onClick={cantConnect.remedy === 'update' ? update : signaling.reconnect}>
+                            {cantConnect.remedy === 'update' ? 'Update' : 'Reconnect'}
                           </button>
                         </div>
                       )}

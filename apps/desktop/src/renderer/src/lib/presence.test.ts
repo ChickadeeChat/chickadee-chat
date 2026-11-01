@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PresenceStatus } from '@chickadee/shared';
 import type { SeenSpacePresence } from './peerBoxes';
-import { appearsOnline, othersInRoom, readPresence, resetPresence, subscribePresence, writePresence } from './presence';
+import { INITIAL } from '../hooks/presenceReducer';
+import type { SignalingState } from '../hooks/useSignaling';
+import { appearsOnline, cantConnect, othersInRoom, readCantConnect, readPresence, resetPresence, subscribePresence, writePresence } from './presence';
 
 beforeEach(() => resetPresence());
 
@@ -22,6 +24,29 @@ describe('presence store', () => {
     unsubscribe();
     writePresence((prev) => ({ ...prev, status: 'connected' }));
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('cantConnect', () => {
+  const at = (status: SignalingState['status'], over: Partial<SignalingState> = {}): SignalingState => ({ ...INITIAL, status, ...over });
+
+  it('is a final refusal while kicked, offering an update only when the server asked for one', () => {
+    expect(cantConnect(at('kicked', { error: 'banned' }))).toEqual({ words: 'banned', remedy: null, final: true });
+    expect(cantConnect(at('kicked', { error: 'old', updateRequired: true }))).toEqual({ words: 'old', remedy: 'update', final: true });
+  });
+
+  it('offers a reconnect, not final, while in error', () => {
+    expect(cantConnect(at('error', { error: 'lost' }))).toEqual({ words: 'lost', remedy: 'reconnect', final: false });
+  });
+
+  it('is null while it works or is only opening', () => {
+    for (const status of ['connected', 'connecting', 'reconnecting', 'idle', 'closed'] as const) expect(cantConnect(at(status, { error: 'stale' })), status).toBeNull();
+    expect(readCantConnect()).toBeNull();
+  });
+
+  // The status decides, as every reader decided before it; every writer sets the words.
+  it('follows the status even without words', () => {
+    expect(cantConnect(at('kicked'))).toEqual({ words: '', remedy: null, final: true });
   });
 });
 

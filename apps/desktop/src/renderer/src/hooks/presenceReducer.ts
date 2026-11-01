@@ -1,12 +1,9 @@
 import {
   DELTA_MIRROR,
   PEER_MIRRORS,
-  clampString,
-  isFinalClose,
   isFreshJoinWelcome,
   isPeerMirror,
   isSpaceDelta,
-  SERVER_CLOSE_CODES,
   type Peer,
   type ServerMessage,
 } from '@chickadee/shared';
@@ -40,35 +37,6 @@ export const INITIAL: SignalingState = {
   spaceMove: false,
   updateRequired: false,
 };
-
-export function joinDeniedMessage(
-  reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved',
-): string {
-  switch (reason) {
-    case 'space-moved':
-      return 'This Space moved. Ask the owner for the new code.';
-    case 'banned':
-      return 'You are banned from this Space.';
-    case 'space-locked':
-      return 'This Space is locked.';
-    case 'space-full':
-      return 'This Space is full. Try again once someone leaves.';
-    case 'identity-conflict':
-      // Our userId is bound to a token this device doesn't hold: one it lost, or
-      // one presented by someone who claimed our userId while the server had no
-      // record. Nothing in the app can clear that binding; a server restart does.
-      return 'This server knows you by a different key. Ask whoever runs it to restart it.';
-  }
-}
-
-/** What a socket closed with a final code tells the user, or null for a close to retry. */
-export function closeRefusal(code: number, reason: string): Pick<SignalingState, 'error' | 'updateRequired'> | null {
-  if (!isFinalClose(code)) return null;
-  if (code === SERVER_CLOSE_CODES.outdated) return { error: 'This signaling server needs a newer version of Chickadee.', updateRequired: true };
-  // A close reason is at most 123 bytes on the wire.
-  const said = clampString(reason, 123);
-  return { error: said ? `Signaling server: ${said}` : 'The signaling server refused the connection.', updateRequired: false };
-}
 
 /**
  * Apply a `space-delta` mirror: PATCH the named fields rather than replacing the
@@ -179,25 +147,6 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       const others = state.mutedSoundboards.filter((id) => id !== msg.userId);
       return { ...state, mutedSoundboards: msg.muted ? [...others, msg.userId] : others };
     }
-    case 'kicked':
-      // Room-scope is handled by useSpaceSync (leaveRoom + notice); only a
-      // space-scope kick/ban ends the session, like join-denied.
-      return msg.scope === 'space'
-        ? {
-            ...INITIAL,
-            status: 'kicked',
-            error:
-              msg.reason === 'banned'
-                ? 'You were banned from this Space.'
-                : 'You were removed from this Space.',
-          }
-        : state;
-    case 'join-denied':
-      return {
-        ...INITIAL,
-        status: 'kicked',
-        error: joinDeniedMessage(msg.reason),
-      };
     default:
       return state;
   }

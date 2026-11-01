@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Download, Info, TriangleAlert, WifiOff, WifiSync, type LucideIcon } from 'lucide-react';
-import { usePresence } from '../hooks/usePresence';
+import { useCantConnect, usePresence } from '../hooks/usePresence';
 import { readToasts, subscribeToasts } from '../lib/toasts';
 
 function ToastBody({ text, Icon }: { text: string; Icon: LucideIcon }) {
@@ -15,25 +15,24 @@ function ToastBody({ text, Icon }: { text: string; Icon: LucideIcon }) {
 export function Toasts({ onReconnect, onUpdate, hideConnection = false }: { onReconnect: () => void; onUpdate: () => void; hideConnection?: boolean }) {
   const toasts = useSyncExternalStore(subscribeToasts, readToasts);
   const status = usePresence((s) => s.status);
-  const error = usePresence((s) => s.error);
-  const updateRequired = usePresence((s) => s.updateRequired);
+  const cant = useCantConnect();
   const showReconnecting = status === 'reconnecting';
-  const showConnError = !hideConnection && (status === 'error' || status === 'kicked') && !!error;
+  const showConnError = !hideConnection && cant;
   if (toasts.length === 0 && !showReconnecting && !showConnError) return null;
 
   // title carries the text in the mini rail, where a toast is only its icon.
   return (
     <div className="toasts">
       {showConnError && (
-        <div className="toast overlay-card toast--conn" title={error}>
-          <ToastBody text={error} Icon={WifiOff} />
-          {status === 'error' && (
+        <div className="toast overlay-card toast--conn" title={cant.words}>
+          <ToastBody text={cant.words} Icon={WifiOff} />
+          {cant.remedy === 'reconnect' && (
             <button type="button" className="btn toast__action" onClick={onReconnect} aria-label="Reconnect" title="Reconnect">
               <WifiSync size={20} />
               <span>Reconnect</span>
             </button>
           )}
-          {updateRequired && (
+          {cant.remedy === 'update' && (
             <button type="button" className="btn toast__action" onClick={onUpdate} aria-label="Update" title="Update">
               <Download size={20} />
               <span>Update</span>

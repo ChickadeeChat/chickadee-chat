@@ -126,23 +126,6 @@ describe('kicked', () => {
     expect(r.roomKickNotice).toBeTruthy();
   });
 
-  it('removes the Space we were kicked or banned from, saying which', () => {
-    expect(decideSpaceSync({ type: 'kicked', scope: 'space', spaceId: SPACE, reason: 'kicked' }, ctx())).toEqual({
-      cue: 'kicked',
-      removal: { spaceId: SPACE, notice: 'You were removed from Lounge.' },
-    });
-    expect(decideSpaceSync({ type: 'kicked', scope: 'space', spaceId: SPACE, reason: 'banned' }, ctx()).removal).toEqual({
-      spaceId: SPACE,
-      notice: 'You were banned from Lounge.',
-    });
-  });
-
-  it('never removes a Space other than the one we are connected to', () => {
-    expect(decideSpaceSync({ type: 'kicked', scope: 'space', spaceId: 'other', reason: 'banned' }, ctx())).toEqual({
-      cue: 'kicked',
-    });
-  });
-
   it('says the room was deleted, with the cue, when that is why we are out', () => {
     const r = decideSpaceSync({ type: 'kicked', scope: 'room', room: 'gaming', reason: 'room-deleted' }, ctx());
     expect(r).toEqual({ cue: 'kicked', roomKickNotice: 'This room was deleted.' });
@@ -155,45 +138,6 @@ describe('kicked', () => {
     expect(decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-locked' }, ctx())).toEqual({
       roomKickNotice: 'That room is locked.',
     });
-  });
-});
-
-describe('join-denied', () => {
-  it('removes a Space that refuses us as banned', () => {
-    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'banned' }, ctx())).toEqual({
-      removal: { spaceId: SPACE, notice: 'You are banned from Lounge.' },
-    });
-  });
-
-  it('removes a Space that has moved, saying to ask for the new code', () => {
-    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'space-moved' }, ctx())).toEqual({
-      removal: { spaceId: SPACE, notice: 'Lounge moved · Ask the owner for the new code' },
-    });
-  });
-
-  it('keeps a Space refused for a reason that can pass', () => {
-    for (const reason of ['space-locked', 'space-full', 'identity-conflict'] as const) {
-      expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason }, ctx())).toEqual({});
-    }
-  });
-
-  const unwelcomed = ctx({ findSpace: () => space({ name: 'Space', sealed: ['name'] }) });
-
-  it('removes a Space refused on its first join, whatever the reason', () => {
-    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'space-locked' }, unwelcomed)).toEqual({
-      removal: { spaceId: SPACE, notice: 'This Space is locked.' },
-    });
-  });
-
-  it('never names a Space by its placeholder', () => {
-    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'banned' }, unwelcomed)).toEqual({
-      removal: { spaceId: SPACE, notice: 'You are banned from this Space.' },
-    });
-  });
-
-  it('keeps a welcomed Space whose name never opened', () => {
-    const keyless = ctx({ findSpace: () => space({ name: 'Space', sealed: ['name'], boxes: { name: BOX }, rooms: ROOMS }) });
-    expect(decideSpaceSync({ type: 'join-denied', spaceId: SPACE, reason: 'space-locked' }, keyless)).toEqual({});
   });
 });
 

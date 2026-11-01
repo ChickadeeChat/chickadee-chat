@@ -1,6 +1,6 @@
 import { evaluateRoomEntry, type RoomEntryDecision } from '@chickadee/shared';
 import { fnv1aHash } from './hash';
-import { othersInRoom, readPresence } from './presence';
+import { othersInRoom, readCantConnect, readPresence } from './presence';
 import { readSetting } from './settings';
 import { lacksSpaceKey } from './spaceKey';
 import { readActiveSpace } from './spaceRecord';
@@ -94,7 +94,7 @@ export function clickRoom(id: string): RoomRefusal | undefined {
     current,
     sinceJoinMs: Date.now() - joinedAt,
     hasSpace: readSetting('activeSpaceId') !== null,
-    refused: readPresence().status === 'kicked',
+    refused: !!readCantConnect()?.final,
     needsKey: lacksSpaceKey(),
   });
   if (click === 'leave') leaveRoom();

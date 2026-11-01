@@ -4,7 +4,7 @@ import { isSpaceKey, type SpaceInfo, type SpacePresence } from '@chickadee/share
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
-import { readPresence, subscribePresence } from './presence';
+import { cantConnect, readPresence, subscribePresence } from './presence';
 import { playCue } from './sfx';
 import { onSettingChange, readSetting, store } from './settings';
 import { patchSpace, readSpace } from './spaceRecord';
@@ -138,8 +138,9 @@ function rosterArrived(spaceId: string): Promise<boolean> {
     const cancel = () => settle(false);
     cancelWait = cancel;
     const stop = subscribePresence(() => {
-      const { status, spacePresence } = readPresence();
-      if (readSetting('activeSpaceId') !== spaceId || status === 'kicked' || status === 'error') settle(false);
+      const state = readPresence();
+      const { spacePresence } = state;
+      if (readSetting('activeSpaceId') !== spaceId || cantConnect(state)) settle(false);
       else if (spacePresence.length === 0) fresh = true;
       else if (fresh) settle(true);
     });

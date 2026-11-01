@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { PEER_MIRRORS, parseServerMessage, spaceDelta, type ClientMessage, type Peer, type PeerId, type PeerMirrorType, type ServerMessage } from '@chickadee/shared';
-import { applyPresenceUpdate, closeRefusal } from './presenceReducer';
+import { applyPresenceUpdate } from './presenceReducer';
 import { see, type SeenPeer } from '../lib/peerBoxes';
 import type { SignalingState } from './useSignaling';
 
@@ -359,24 +359,6 @@ describe('applyPresenceUpdate', () => {
     expect(banned).toBe(BASE_STATE);
   });
 
-  it('kicked scope:space is terminal, like join-denied, with a reason-specific message', () => {
-    const start: SignalingState = {
-      ...BASE_STATE,
-      status: 'connected',
-      selfId: 'me',
-      peers: [makePeer({ id: 'a' })],
-    };
-    const kicked = applyPresenceUpdate(start, { type: 'kicked', scope: 'space', reason: 'kicked' } as ServerMessage);
-    expect(kicked.status).toBe('kicked');
-    expect(kicked.selfId).toBeNull();
-    expect(kicked.peers).toEqual([]);
-    expect(kicked.error).toContain('removed');
-
-    const banned = applyPresenceUpdate(start, { type: 'kicked', scope: 'space', reason: 'banned' } as ServerMessage);
-    expect(banned.status).toBe('kicked');
-    expect(banned.error).toContain('banned');
-  });
-
   it('kicked scope:room leaves the state untouched (App handles the lobby return)', () => {
     const start: SignalingState = { ...BASE_STATE, status: 'connected', selfId: 'me' };
     const next = applyPresenceUpdate(start, { type: 'kicked', scope: 'room', room: 'gaming', reason: 'kicked' } as ServerMessage);
@@ -384,16 +366,6 @@ describe('applyPresenceUpdate', () => {
     // A full or locked room is refused the same way, so it never ends the session.
     const refused = applyPresenceUpdate(start, { type: 'kicked', scope: 'room', room: 'duo', reason: 'room-full' } as ServerMessage);
     expect(refused).toBe(start);
-  });
-
-  it('join-denied is terminal with a per-reason message', () => {
-    const start: SignalingState = BASE_STATE;
-    const banned = applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'banned' } as ServerMessage);
-    expect(banned.status).toBe('kicked');
-    expect(banned.error).toContain('banned');
-
-    expect(applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'space-locked' } as ServerMessage).error).toContain('Space is locked');
-    expect(applyPresenceUpdate(start, { type: 'join-denied', spaceId: 's', reason: 'space-full' } as ServerMessage).error).toContain('Space is full');
   });
 });
 
@@ -455,21 +427,5 @@ describe('applyPresenceUpdate: space presence deltas', () => {
     ]) {
       expect(applyPresenceUpdate(start, msg as ServerMessage)).toBe(start);
     }
-  });
-});
-
-describe('closeRefusal', () => {
-  it('reads only a close in the final range as a refusal', () => {
-    for (const code of [1000, 1005, 1006, 1008, 1013, 3999, 5000]) expect(closeRefusal(code, 'server at capacity'), String(code)).toBeNull();
-  });
-
-  it('tells an outdated build it needs an update, in its own words', () => {
-    expect(closeRefusal(4001, 'anything the server says')).toEqual({ error: 'This signaling server needs a newer version of Chickadee.', updateRequired: true });
-  });
-
-  it("shows any other final close in the server's words, labelled and clamped", () => {
-    expect(closeRefusal(4002, 'Wrong or missing join secret.')).toEqual({ error: 'Signaling server: Wrong or missing join secret.', updateRequired: false });
-    expect(closeRefusal(4999, '  ')).toEqual({ error: 'The signaling server refused the connection.', updateRequired: false });
-    expect(closeRefusal(4100, 'x'.repeat(500))?.error).toBe(`Signaling server: ${'x'.repeat(123)}`);
   });
 });

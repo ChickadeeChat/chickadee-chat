@@ -50,7 +50,6 @@ const subscribe = (fn: (msg: ServerMessage) => void) => {
   };
 };
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
-const removeSpace = vi.fn();
 
 beforeEach(() => {
   listeners.clear();
@@ -76,7 +75,6 @@ function mount(space: Partial<SpaceInfo> = {}) {
         currentRoomId: 'general',
         connected,
         userId: ME,
-        removeSpace,
       }),
     { initialProps: { connected: true } },
   );
@@ -241,15 +239,6 @@ describe('the Space record, as the wire reaches it', () => {
 
     expect(readCurrentRoom()).toBeNull();
     expect(readToasts().map((t) => [t.text, t.icon])).toEqual([['You were removed from the room.', DoorOpen]]);
-  });
-
-  it('removes the Space on a Space ban, with the same door as a room kick', () => {
-    mount();
-
-    emit({ type: 'kicked', scope: 'space', spaceId: SPACE, reason: 'banned' });
-
-    expect(removeSpace).toHaveBeenCalledWith(SPACE);
-    expect(readToasts().map((t) => [t.text, t.icon])).toEqual([['You were banned from Lounge.', DoorOpen]]);
   });
 });
 

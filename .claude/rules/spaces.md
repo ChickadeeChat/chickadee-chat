@@ -4,6 +4,7 @@ paths:
   - "apps/desktop/src/renderer/src/hooks/useSpaceSync.ts"
   - "apps/desktop/src/renderer/src/lib/currentRoom.ts"
   - "apps/desktop/src/renderer/src/lib/spaceSync.ts"
+  - "apps/desktop/src/renderer/src/lib/refusal.ts"
   - "apps/desktop/src/renderer/src/lib/spaceRecord.ts"
   - "apps/desktop/src/renderer/src/lib/spaceOps.ts"
   - "apps/desktop/src/renderer/src/lib/spaceHeader.ts"

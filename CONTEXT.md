@@ -428,3 +428,14 @@ additive server feature never raises it: the welcome carries a flag for it
 instead. A server close from 4000 to 4999 is a **final close**: the client stops
 reconnecting and shows why, in its own words for a code it knows and in the
 server's for one it does not.
+
+## Refusal
+
+The server turning this client away from a Space: a denied join, a Space kick
+or ban, or a final close. It ends the session (no reconnect, no backup, no
+room), and what it means is decided once (`lib/refusal.ts`): what it says,
+whether it offers Update, its cue, and whether it removes the Space record. A
+ban, a kick or a moved Space always does; another denied join removes only a
+record no welcome has filled. Every surface that says we can't connect reads
+one selector (`cantConnect`), which also covers retries that have slowed
+(status `error`), though that is not a refusal: the retries go on.

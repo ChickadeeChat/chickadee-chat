@@ -11,6 +11,7 @@ import { Avatar } from '../Avatar';
 import { RoomIcon } from '../RoomIcon';
 import { contextMenuAnchor } from '../ContextMenu';
 import { openModal } from '../../lib/modals';
+import { cantConnect } from '../../lib/presence';
 import { useLacksSpaceKey } from '../../lib/spaceKey';
 import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
@@ -48,7 +49,10 @@ export function RoomRow({
   // Cleared when the flash ends, so a lock icon that mounts later can't replay it.
   const [refused, setRefused] = useState<RoomRefusal | null>(null);
   // The server refused the connection, so every room is out of reach until a fix rejoins.
-  const offline = usePresence((s) => (s.status === 'kicked' ? s.error : null));
+  const offline = usePresence((s) => {
+    const c = cantConnect(s);
+    return c?.final ? c.words : null;
+  });
 
   const needsKey = useLacksSpaceKey() && !active;
   const roomUsers = users.filter((u) => u.roomId === r.id);

@@ -1,0 +1,85 @@
+import { DoorOpen } from 'lucide-react';
+import { clampString, isFinalClose, SERVER_CLOSE_CODES, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
+import { closeModal, readOpenModal } from './modals';
+import { playCue, type SfxType } from './sfx';
+import { readSetting } from './settings';
+import { readSpace } from './spaceRecord';
+import { deleteSpace } from './spaces';
+import { showToast } from './toasts';
+
+export type RefusalSource =
+  | Extract<ServerMessage, { type: 'join-denied' }>
+  | Extract<ServerMessage, { type: 'kicked'; scope: 'space' }>
+  | { type: 'close'; code: number; reason: string };
+
+export interface Refusal {
+  /** `name` is the Space's opened name, or null (sealed or unknown) for "this Space". */
+  words: (name: string | null) => string;
+  updateRequired: boolean;
+  /** Removes the active Space's record: always, or only one no welcome has filled; absent keeps it. */
+  removes?: 'always' | 'unwelcomed';
+  cue?: SfxType;
+}
+
+const removed = (reason: 'banned' | 'kicked'): Refusal => ({
+  words: (n) => `You were ${reason === 'banned' ? 'banned' : 'removed'} from ${n ?? 'this Space'}.`,
+  updateRequired: false,
+  removes: 'always',
+  cue: 'kicked',
+});
+
+const unwelcomed = (words: string): Refusal => ({ words: () => words, updateRequired: false, removes: 'unwelcomed' });
+
+/** Total, so a new denial reason cannot compile undecided. */
+const DENIED: { [R in Extract<RefusalSource, { type: 'join-denied' }>['reason']]: Refusal } = {
+  banned: { words: (n) => `You are banned from ${n ?? 'this Space'}.`, updateRequired: false, removes: 'always' },
+  'space-moved': { words: (n) => `${n ?? 'This Space'} moved · Ask the owner for the new code`, updateRequired: false, removes: 'always' },
+  'space-locked': unwelcomed('This Space is locked.'),
+  'space-full': unwelcomed('This Space is full. Try again once someone leaves.'),
+  // Our userId is bound to a token this device doesn't hold: one it lost, or
+  // one presented by someone who claimed our userId while the server had no
+  // record. Nothing in the app can clear that binding; a server restart does.
+  'identity-conflict': unwelcomed('This server knows you by a different key. Ask whoever runs it to restart it.'),
+};
+
+/** Every refusal's verdict in one table, or null for a close that is only a drop to retry. */
+export function refusalOf(src: RefusalSource): Refusal | null {
+  switch (src.type) {
+    case 'join-denied':
+      return DENIED[src.reason];
+    case 'kicked':
+      return removed(src.reason === 'banned' ? 'banned' : 'kicked');
+    case 'close': {
+      if (!isFinalClose(src.code)) return null;
+      if (src.code === SERVER_CLOSE_CODES.outdated) {
+        return { words: () => 'This signaling server needs a newer version of Chickadee.', updateRequired: true };
+      }
+      // A close reason is at most 123 bytes on the wire.
+      const said = clampString(src.reason, 123);
+      return { words: () => (said ? `Signaling server: ${said}` : 'The signaling server refused the connection.'), updateRequired: false };
+    }
+  }
+}
+
+/** A joined Space no welcome has filled yet: its name and rooms still wait on the server. */
+const neverWelcomed = (space: SpaceInfo): boolean =>
+  space.rooms.length === 0 && !!space.sealed?.includes('name') && space.boxes?.name === undefined;
+
+/**
+ * The cue, and the Space's removal where the verdict removes it. A kick or ban removes the Space, since
+ * what is left behind is an empty copy that no longer connects. Coming back takes an invite code, and the
+ * removal keeps the identity token, so a ban still holds on the re-add. A refused first join would leave
+ * an empty "Space" whose pasted key stopped waiting; the code pasted again starts clean.
+ */
+export function applyRefusal(spaceId: string, refusal: Refusal): void {
+  if (refusal.cue) playCue(refusal.cue);
+  if (spaceId !== readSetting('activeSpaceId') || !refusal.removes) return;
+  const space = readSpace(spaceId);
+  if (!space || (refusal.removes === 'unwelcomed' && !neverWelcomed(space))) return;
+  deleteSpace(spaceId);
+  // A settings target left pointing at a removed Space would still count as an open overlay.
+  const open = readOpenModal();
+  if (open?.kind === 'spaceSettings' && open.spaceId === spaceId) closeModal();
+  // A sealed name is the placeholder or a stale one.
+  showToast(refusal.words(space.sealed?.includes('name') ? null : space.name), { ms: 4000, icon: DoorOpen });
+}

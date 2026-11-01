@@ -60,6 +60,21 @@ export const sameMembers = (a: readonly PresenceMember[], b: readonly PresenceMe
 export const samePresenceList = <T>(a: readonly T[], b: readonly T[]): boolean =>
   a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 
+export interface CantConnect {
+  words: string;
+  remedy: 'update' | 'reconnect' | null;
+  /** The server refused us: no row or click can carry a join until the session is rejoined. */
+  final: boolean;
+}
+
+/** Why the connection is refused or failing, or null while it works or is only opening. */
+export function cantConnect(s: SignalingState): CantConnect | null {
+  if (s.status !== 'kicked' && s.status !== 'error') return null;
+  return { words: s.error ?? '', remedy: s.updateRequired ? 'update' : s.status === 'error' ? 'reconnect' : null, final: s.status === 'kicked' };
+}
+
+export const readCantConnect = (): CantConnect | null => cantConnect(readPresence());
+
 /** Both null, or flat objects holding the same values under the same keys. */
 export function sameFields<T extends object>(a: T | null, b: T | null): boolean {
   if (a === b) return true;

@@ -7,7 +7,6 @@ import {
   type SpaceOwnerField,
   type SpaceRoom,
 } from '@chickadee/shared';
-import { joinDeniedMessage } from '../hooks/presenceReducer';
 import { unopenedRoom } from './peerBoxes';
 import type { SfxType } from './sfx';
 import type { SpacePatch } from './spaceRecord';
@@ -52,8 +51,6 @@ export interface SpaceSyncResult {
   seed?: boolean;
   /** Return to the lobby with this notice; the space connection survives. */
   roomKickNotice?: string;
-  /** Put out of the Space: remove it from the list, with this notice. */
-  removal?: { spaceId: string; notice: string };
 }
 
 const EMPTY: SpaceSyncResult = {};
@@ -70,21 +67,6 @@ function seedIfOwner(ctx: SpaceSyncContext, confirmedOwnerId: string | null): bo
 function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): SpaceSyncResult {
   return spaceId === ctx.currentSpaceId ? { record: { spaceId, patch } } : EMPTY;
 }
-
-/**
- * A Space kick or ban removes the Space, since what is left behind is an empty
- * copy that no longer connects. Coming back takes an invite code, and the
- * removal keeps the identity token, so a ban still holds on the re-add.
- */
-function removedFrom(ctx: SpaceSyncContext, spaceId: string, notice: (name: string | null) => string): SpaceSyncResult {
-  const space = spaceId === ctx.currentSpaceId ? ctx.findSpace(spaceId) : undefined;
-  // A sealed name is the placeholder or a stale one.
-  return space ? { removal: { spaceId, notice: notice(space.sealed?.includes('name') ? null : space.name) } } : EMPTY;
-}
-
-/** A joined Space no welcome has filled yet: its name and rooms still wait on the server. */
-const neverWelcomed = (space: SpaceInfo): boolean =>
-  space.rooms.length === 0 && !!space.sealed?.includes('name') && space.boxes?.name === undefined;
 
 /** Each owner field's wire: the welcome field its box re-syncs in, and the message that sends it. Total, so a new field cannot compile undecided. */
 const OWNER_WIRE: {
@@ -186,29 +168,15 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     }
 
     case 'kicked':
-      // Room scope only returns us to the lobby. A refused entry is not
-      // something done TO us, so it gets its notice without the moderation cue.
-      if (msg.scope === 'space') {
-        return {
-          cue: 'kicked',
-          ...removedFrom(ctx, msg.spaceId, (name) => `${msg.reason === 'banned' ? 'You were banned from' : 'You were removed from'} ${name ?? 'this Space'}.`),
-        };
-      }
+      // A Space kick is lib/refusal.ts's. Room scope only returns us to the lobby; a refused
+      // entry is not something done TO us, so it gets its notice without the moderation cue.
+      if (msg.scope === 'space') return EMPTY;
       if (msg.reason === 'room-full') return { roomKickNotice: 'That room is full.' };
       if (msg.reason === 'room-locked') return { roomKickNotice: 'That room is locked.' };
       return {
         cue: 'kicked',
         roomKickNotice: msg.reason === 'room-deleted' ? 'This room was deleted.' : 'You were removed from the room.',
       };
-
-    case 'join-denied': {
-      // A lock, a full Space or an identity clash can pass; a ban holds until lifted, and a moved Space never comes back.
-      if (msg.reason === 'banned') return removedFrom(ctx, msg.spaceId, (name) => `You are banned from ${name ?? 'this Space'}.`);
-      if (msg.reason === 'space-moved') return removedFrom(ctx, msg.spaceId, (name) => `${name ?? 'This Space'} moved · Ask the owner for the new code`);
-      // A refused first join would leave an empty "Space" whose pasted key stopped waiting; the code pasted again starts clean.
-      const space = ctx.findSpace(msg.spaceId);
-      return space && neverWelcomed(space) ? removedFrom(ctx, msg.spaceId, () => joinDeniedMessage(msg.reason)) : EMPTY;
-    }
 
     case 'ban-state':
       return forCurrent(ctx, msg.spaceId, { bannedUsers: msg.bannedUsers });

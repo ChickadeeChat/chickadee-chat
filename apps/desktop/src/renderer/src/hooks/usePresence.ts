@@ -1,5 +1,5 @@
 import { useRef, useSyncExternalStore } from 'react';
-import { readPresence, subscribePresence } from '../lib/presence';
+import { cantConnect, readPresence, sameFields, subscribePresence, type CantConnect } from '../lib/presence';
 import type { SignalingState } from './useSignaling';
 
 interface Selection<T> {
@@ -30,3 +30,5 @@ export function usePresence<T>(
   };
   return useSyncExternalStore(subscribePresence, getSnapshot);
 }
+
+export const useCantConnect = (): CantConnect | null => usePresence(cantConnect, sameFields);

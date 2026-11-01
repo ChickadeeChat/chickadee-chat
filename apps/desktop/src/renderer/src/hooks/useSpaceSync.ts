@@ -16,14 +16,13 @@ interface UseSpaceSyncOpts {
   /** The seed is once per CONNECTION, so a reconnect re-arms it. */
   connected: boolean;
   userId: string;
-  removeSpace: (spaceId: string) => void;
 }
 
 /**
  * Keeps the local Space record in step with the server: renames, ownership,
  * banner, UI accent, the room list and the moderation mirror every member
- * persists, one record write per message. A Space kick or ban removes the
- * record instead, and the owner's move replaces it (`lib/spaceMove.ts`).
+ * persists, one record write per message. The owner's move replaces the
+ * record (`lib/spaceMove.ts`).
  *
  * Every decision is in the pure `lib/spaceSync.ts`; this owns only the
  * subscription, the seed's once-per-connection ref, and the calls out.
@@ -69,10 +68,6 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       if (r.roomKickNotice) {
         leaveRoom();
         showToast(r.roomKickNotice, { ms: 4000, icon: DoorOpen });
-      }
-      if (r.removal) {
-        opts.removeSpace(r.removal.spaceId);
-        showToast(r.removal.notice, { ms: 4000, icon: DoorOpen });
       }
     });
   }, [o.subscribe]);

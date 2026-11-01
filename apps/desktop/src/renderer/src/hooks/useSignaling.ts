@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { INITIAL, applyPresenceUpdate, closeRefusal } from './presenceReducer';
-import { writePresence } from '../lib/presence';
+import { INITIAL, applyPresenceUpdate } from './presenceReducer';
+import { cantConnect, writePresence } from '../lib/presence';
+import { applyRefusal, refusalOf, type Refusal } from '../lib/refusal';
 import {
   endpointLabel,
   nextEndpointIndex,
@@ -211,6 +212,22 @@ export function useSignaling(): Signaling {
     }
   }, []);
 
+  const end = useCallback(() => {
+    shouldReconnectRef.current = false;
+    clearTimers();
+    closeSocket();
+    leaveRoom();
+  }, [clearTimers, closeSocket]);
+
+  const refuse = useCallback(
+    (refusal: Refusal) => {
+      end();
+      writePresence({ ...INITIAL, status: 'kicked', error: refusal.words(null), updateRequired: refusal.updateRequired });
+      applyRefusal(spaceIdRef.current, refusal);
+    },
+    [end],
+  );
+
   const scheduleReconnect = useCallback(() => {
     attemptsRef.current += 1;
     // Rotate on EVERY failed attempt rather than after the burst is exhausted:
@@ -343,14 +360,8 @@ export function useSignaling(): Signaling {
       // 4. Apply the presence state update.
       writePresence((prev) => applyPresenceUpdate(prev, msg));
 
-      // 5. Side effects for terminal cases: a Space join denial and a
-      // space-scope kick/ban end the session (no reconnect).
-      if (msg.type === 'join-denied' || (msg.type === 'kicked' && msg.scope === 'space')) {
-        shouldReconnectRef.current = false;
-        clearTimers();
-        closeSocket();
-        leaveRoom();
-      }
+      // 5. A Space join denial and a space-scope kick/ban end the session (no reconnect).
+      if (msg.type === 'join-denied' || (msg.type === 'kicked' && msg.scope === 'space')) refuse(refusalOf(msg)!);
     };
 
     socket.onerror = () => {
@@ -367,24 +378,16 @@ export function useSignaling(): Signaling {
         failBackTimerRef.current = null;
       }
       // A final close skips failover too: the backup runs the same code, and moving there alone splits the Space.
-      const refusal = closeRefusal(event.code, event.reason);
+      const refusal = refusalOf({ type: 'close', code: event.code, reason: event.reason });
       if (refusal) {
-        shouldReconnectRef.current = false;
-        clearTimers();
-        closeSocket();
-        leaveRoom();
-        writePresence({ ...INITIAL, status: 'kicked', ...refusal });
+        refuse(refusal);
       } else if (shouldReconnectRef.current) {
         scheduleReconnect();
       } else {
-        writePresence((prev) =>
-          prev.status === 'kicked' || prev.status === 'error'
-            ? prev
-            : { ...INITIAL, status: 'closed' },
-        );
+        writePresence((prev) => (cantConnect(prev) ? prev : { ...INITIAL, status: 'closed' }));
       }
     };
-  }, [scheduleReconnect, clearTimers, closeSocket, localPeer, startFailBack]);
+  }, [scheduleReconnect, refuse, localPeer, startFailBack]);
 
   // Keep the ref pointing at the latest connect for scheduleReconnect to call.
   useEffect(() => {
@@ -423,12 +426,9 @@ export function useSignaling(): Signaling {
   );
 
   const leave = useCallback(() => {
-    shouldReconnectRef.current = false;
-    clearTimers();
-    closeSocket();
-    leaveRoom();
+    end();
     writePresence(INITIAL);
-  }, [clearTimers, closeSocket]);
+  }, [end]);
 
   const reconnect = useCallback(() => {
     if (!shouldReconnectRef.current) return;

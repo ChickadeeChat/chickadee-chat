@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { DoorOpen } from 'lucide-react';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SpaceInfo } from '@chickadee/shared';
+import { readToasts, resetToasts } from './toasts';
+import type { RefusalSource } from './refusal';
+
+const playCue = vi.fn((..._a: unknown[]) => true);
+vi.mock('./sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
+
+const SPACE = 'space-1';
+const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
+const ROOMS: SpaceInfo['rooms'] = [{ id: 'general', box: 'box-general', label: 'General', icon: 'hash' }];
+
+// The settings store reads window.chickadee at module load, so the bridge is stubbed before the dynamic imports.
+let refusalOf: typeof import('./refusal').refusalOf;
+let applyRefusal: typeof import('./refusal').applyRefusal;
+let readSetting: typeof import('./settings').readSetting;
+let writeSetting: typeof import('./settings').writeSetting;
+let openModal: typeof import('./modals').openModal;
+let readOpenModal: typeof import('./modals').readOpenModal;
+let resetModals: typeof import('./modals').resetModals;
+
+beforeAll(async () => {
+  window.chickadee = { settings: { userId: 'user-me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  ({ refusalOf, applyRefusal } = await import('./refusal'));
+  ({ readSetting, writeSetting } = await import('./settings'));
+  ({ openModal, readOpenModal, resetModals } = await import('./modals'));
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetToasts();
+  resetModals();
+});
+
+/** Seeds the Spaces and makes SPACE the active one. */
+function seed(space: Partial<SpaceInfo> = {}): void {
+  writeSetting('spaces', [{ id: SPACE, name: 'Lounge', rooms: [], ...space }, OTHER]);
+  writeSetting('activeSpaceId', SPACE);
+}
+
+const stored = (id: string) => readSetting('spaces').find((s) => s.id === id);
+const denied = (reason: 'banned' | 'space-locked' | 'space-full' | 'identity-conflict' | 'space-moved'): RefusalSource => ({ type: 'join-denied', spaceId: SPACE, reason });
+const kicked = (reason: 'banned' | 'kicked'): RefusalSource => ({ type: 'kicked', scope: 'space', spaceId: SPACE, reason });
+const apply = (src: RefusalSource): void => applyRefusal(SPACE, refusalOf(src)!);
+
+describe('refusalOf', () => {
+  const rows: [string, RefusalSource, string, string, { removes?: 'always' | 'unwelcomed'; cue?: 'kicked'; updateRequired?: boolean }][] = [
+    ['banned', denied('banned'), 'You are banned from this Space.', 'You are banned from Lounge.', { removes: 'always' }],
+    ['space-moved', denied('space-moved'), 'This Space moved · Ask the owner for the new code', 'Lounge moved · Ask the owner for the new code', { removes: 'always' }],
+    ['space-locked', denied('space-locked'), 'This Space is locked.', 'This Space is locked.', { removes: 'unwelcomed' }],
+    ['space-full', denied('space-full'), 'This Space is full. Try again once someone leaves.', 'This Space is full. Try again once someone leaves.', { removes: 'unwelcomed' }],
+    [
+      'identity-conflict',
+      denied('identity-conflict'),
+      'This server knows you by a different key. Ask whoever runs it to restart it.',
+      'This server knows you by a different key. Ask whoever runs it to restart it.',
+      { removes: 'unwelcomed' },
+    ],
+    ['kick ban', kicked('banned'), 'You were banned from this Space.', 'You were banned from Lounge.', { removes: 'always', cue: 'kicked' }],
+    ['kick', kicked('kicked'), 'You were removed from this Space.', 'You were removed from Lounge.', { removes: 'always', cue: 'kicked' }],
+    [
+      'outdated close',
+      { type: 'close', code: 4001, reason: 'anything the server says' },
+      'This signaling server needs a newer version of Chickadee.',
+      'This signaling server needs a newer version of Chickadee.',
+      { updateRequired: true },
+    ],
+    ['final close', { type: 'close', code: 4002, reason: 'Wrong or missing join secret.' }, 'Signaling server: Wrong or missing join secret.', 'Signaling server: Wrong or missing join secret.', {}],
+    ['empty close', { type: 'close', code: 4999, reason: '  ' }, 'The signaling server refused the connection.', 'The signaling server refused the connection.', {}],
+  ];
+
+  it.each(rows)('%s', (_name, src, anonymous, named, expected) => {
+    const r = refusalOf(src)!;
+    expect(r.words(null)).toBe(anonymous);
+    expect(r.words('Lounge')).toBe(named);
+    expect(r.updateRequired).toBe(expected.updateRequired ?? false);
+    expect(r.removes).toBe(expected.removes);
+    expect(r.cue).toBe(expected.cue);
+  });
+
+  it('reads only a close in the final range as a refusal', () => {
+    for (const code of [1000, 1005, 1006, 1008, 1013, 3999, 5000]) expect(refusalOf({ type: 'close', code, reason: 'server at capacity' }), String(code)).toBeNull();
+  });
+
+  it("clamps the server's words", () => {
+    expect(refusalOf({ type: 'close', code: 4100, reason: 'x'.repeat(500) })!.words(null)).toBe(`Signaling server: ${'x'.repeat(123)}`);
+  });
+});
+
+describe('applyRefusal', () => {
+  it('removes the active Space on a ban, saying so with the same door as a room kick', () => {
+    seed();
+    apply(kicked('banned'));
+    expect(stored(SPACE)).toBeUndefined();
+    expect(readToasts().map((t) => [t.text, t.icon])).toEqual([['You were banned from Lounge.', DoorOpen]]);
+  });
+
+  it('never removes a Space other than the active one, but still plays the kick cue', () => {
+    seed();
+    applyRefusal(OTHER.id, refusalOf(kicked('banned'))!);
+    expect(stored(SPACE)).toBeDefined();
+    expect(stored(OTHER.id)).toBeDefined();
+    expect(readToasts()).toEqual([]);
+    expect(playCue).toHaveBeenCalledWith('kicked');
+  });
+
+  it('removes a never-welcomed record on a lock, a full Space or an identity denial', () => {
+    for (const reason of ['space-locked', 'space-full', 'identity-conflict'] as const) {
+      seed({ name: 'Space', sealed: ['name'] });
+      apply(denied(reason));
+      expect(stored(SPACE), reason).toBeUndefined();
+    }
+  });
+
+  it('keeps a welcomed Space refused for a reason that can pass', () => {
+    for (const reason of ['space-locked', 'space-full', 'identity-conflict'] as const) {
+      seed();
+      apply(denied(reason));
+      expect(stored(SPACE), reason).toBeDefined();
+    }
+    expect(readToasts()).toEqual([]);
+  });
+
+  it('keeps a welcomed Space whose name never opened', () => {
+    seed({ name: 'Space', sealed: ['name'], boxes: { name: 'box-name' }, rooms: ROOMS });
+    apply(denied('space-locked'));
+    expect(stored(SPACE)).toBeDefined();
+  });
+
+  it('never names a Space by its placeholder', () => {
+    seed({ name: 'Space', sealed: ['name'] });
+    apply(denied('banned'));
+    expect(readToasts().map((t) => t.text)).toEqual(['You are banned from this Space.']);
+  });
+
+  it('removes a moved Space, saying to ask for the new code', () => {
+    seed();
+    apply(denied('space-moved'));
+    expect(stored(SPACE)).toBeUndefined();
+    expect(readToasts().map((t) => t.text)).toEqual(['Lounge moved · Ask the owner for the new code']);
+  });
+
+  it("closes that Space's settings modal and not another's", () => {
+    seed();
+    openModal({ kind: 'spaceSettings', spaceId: SPACE });
+    apply(denied('banned'));
+    expect(readOpenModal()).toBeNull();
+
+    seed();
+    openModal({ kind: 'spaceSettings', spaceId: OTHER.id });
+    apply(denied('banned'));
+    expect(readOpenModal()).toEqual({ kind: 'spaceSettings', spaceId: OTHER.id });
+  });
+
+  it('plays the cue only for a kick', () => {
+    seed();
+    apply(denied('banned'));
+    expect(playCue).not.toHaveBeenCalled();
+    seed();
+    apply(kicked('kicked'));
+    expect(playCue).toHaveBeenCalledWith('kicked');
+  });
+
+  it('keeps the record for a close, which removes nothing', () => {
+    seed();
+    apply({ type: 'close', code: 4002, reason: 'nope' });
+    expect(stored(SPACE)).toBeDefined();
+    expect(readToasts()).toEqual([]);
+  });
+});
