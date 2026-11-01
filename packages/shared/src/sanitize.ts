@@ -370,10 +370,13 @@ export function withRoomFeature(off: readonly RoomFeature[] | undefined, feature
 export const MAX_ROOMS = 64;
 
 /** `createdBy` is clamped but otherwise passed through: `evaluateRoomsUpdate` decides whether to trust it. */
-/** '' for an id holding `:`: the server keys a room `${spaceId}:${room}`, and a second `:` lets two rooms share a key prefix. */
+/**
+ * '' for an id holding `:`: the server keys a room `${spaceId}:${room}`, and a second `:` lets two rooms share a key prefix.
+ * '' for one starting `__` too: that prefix is the client's own keys' (the Space chat's history key).
+ */
 export function sanitizeSpaceOrRoomId(value: unknown): string {
   const id = clampString(value, MAX_ID_LEN);
-  return id.includes(':') ? '' : id;
+  return id.includes(':') || id.startsWith('__') ? '' : id;
 }
 
 export function sanitizeRoomList(value: unknown): Room[] {

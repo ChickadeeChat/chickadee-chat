@@ -186,8 +186,7 @@ describe('scoping', () => {
     expect(r).toEqual({ record: { spaceId: SPACE, patch: { rooms: ROOMS } } });
   });
 
-  // chatTypes.ts: "room ids are [a-z0-9-] slugs, so it cannot collide with one"; the wire takes any id without ':'.
-  it.fails("keeps a room whose id is the Space chat's key, so that room's lines share the Space channel's log and AAD", () => {
+  it("keeps a room whose id is the Space chat's key, so that room's lines share the Space channel's log and AAD", () => {
     const msg = parseServerMessage(JSON.stringify({ type: 'rooms-updated', spaceId: SPACE, rooms: [{ id: SPACE_CHAT_KEY, box: 'QUJD'.repeat(12) }] }))!;
     const r = decideSpaceSync(msg, ctx());
     expect(r.record?.patch.rooms?.map((room) => room.id) ?? []).not.toContain(SPACE_CHAT_KEY);

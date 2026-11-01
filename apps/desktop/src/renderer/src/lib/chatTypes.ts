@@ -72,7 +72,7 @@ export interface ChatIdentity {
   role?: 'owner' | 'moderator' | null;
 }
 
-/** The Space channel's saved-history key; room ids are [a-z0-9-] slugs, so it cannot collide with one. */
+/** The Space channel's saved-history key; `sanitizeSpaceOrRoomId` refuses a `__` id, so it cannot collide with a room's. */
 export const SPACE_CHAT_KEY = '__space__';
 
 export type ChatChannel = 'space' | 'room' | 'whispers';

@@ -1111,6 +1111,10 @@ describe('sanitizeRoomList', () => {
     expect(sanitizeRoomList([{ id: 'b', box: BOX }, { id: 'b:c', box: BOX }]).map((r) => r.id)).toEqual(['b']);
   });
 
+  it("drops a room whose id takes the client's reserved `__` prefix", () => {
+    expect(sanitizeRoomList([{ id: '__space__', box: BOX }, { id: '_a', box: BOX }]).map((r) => r.id)).toEqual(['_a']);
+  });
+
   it('caps the list at MAX_ROOMS', () => {
     const flood = Array.from({ length: MAX_ROOMS + 10 }, (_, i) => ({ id: `r${i}`, box: BOX }));
     expect(sanitizeRoomList(flood)).toHaveLength(MAX_ROOMS);
