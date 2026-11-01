@@ -140,6 +140,9 @@ export interface SpotlightCueInput {
   prevKind: 'screen' | 'camera' | null;
   holderId: string | null;
   kind: 'screen' | 'camera' | null;
+  inRoom: boolean;
+  now: number;
+  lastRoomChangeAt: number;
 }
 
 /**
@@ -147,9 +150,12 @@ export interface SpotlightCueInput {
  * intentionally silent here: decideScreenShareCue already covers that case
  * (a screen share auto-claims the stage), so this only reacts to the manual
  * camera-spotlight path and takeovers, avoiding a double cue on every share.
+ * Like the share cue, only a change inside the room we stay in plays: the
+ * stage a join finds, or one a leave or Space switch clears, is silent.
  */
 export function decideSpotlightCue(i: SpotlightCueInput): 'spotlight-claim' | 'spotlight-lose' | null {
   if (i.holderId === i.prevHolderId && i.kind === i.prevKind) return null;
+  if (!i.inRoom || i.now - i.lastRoomChangeAt <= ROSTER_SETTLE_MS) return null;
   if (i.kind === 'camera' && i.holderId !== i.prevHolderId) return 'spotlight-claim';
   if (i.prevKind === 'camera' && i.prevHolderId != null && i.holderId !== i.prevHolderId) return 'spotlight-lose';
   return null;

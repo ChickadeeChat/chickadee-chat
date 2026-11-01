@@ -153,6 +153,9 @@ const spotlightBase = {
   prevKind: null as 'screen' | 'camera' | null,
   holderId: null as string | null,
   kind: null as 'screen' | 'camera' | null,
+  inRoom: true,
+  now: 100_000,
+  lastRoomChangeAt: 0,
 };
 
 describe('decideSpotlightCue', () => {
@@ -170,6 +173,14 @@ describe('decideSpotlightCue', () => {
     expect(decideSpotlightCue({ ...spotlightBase, holderId: 'p1', kind: 'screen' })).toBeNull();
     const held = { ...spotlightBase, prevHolderId: 'p1', prevKind: 'screen' as const };
     expect(decideSpotlightCue({ ...held, holderId: null, kind: null })).toBeNull();
+  });
+
+  it('is silent out of room, or inside the roster-settle window', () => {
+    const held = { ...spotlightBase, prevHolderId: 'p1', prevKind: 'camera' as const };
+    expect(decideSpotlightCue({ ...held, inRoom: false })).toBeNull();
+    const settling = { lastRoomChangeAt: spotlightBase.now - ROSTER_SETTLE_MS + 50 };
+    expect(decideSpotlightCue({ ...held, ...settling })).toBeNull();
+    expect(decideSpotlightCue({ ...spotlightBase, ...settling, holderId: 'p1', kind: 'camera' })).toBeNull();
   });
 
   it('is silent when unchanged', () => {

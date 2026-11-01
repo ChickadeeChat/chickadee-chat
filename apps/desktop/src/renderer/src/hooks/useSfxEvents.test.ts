@@ -142,11 +142,31 @@ describe('the transmit sound', () => {
 });
 
 describe('the spotlight sound', () => {
-  it.fails('plays a claim over the join sound when the joined room already has a camera on the stage', () => {
+  it('plays only the join sound when the joined room already has a camera on the stage', () => {
     const { set } = setup({ currentRoomId: null, inRoom: false });
     set({ currentRoomId: 'room', inRoom: true });
     // The welcome lands a moment later, carrying the room's existing camera spotlight.
     set({ spotlightHolderId: 'p1', spotlightKind: 'camera' });
     expect(env.cues).toEqual(['join']);
+  });
+
+  it('plays no lose sound when leaving a room or switching Spaces with a camera on the stage', () => {
+    const { set } = setup({ spotlightHolderId: 'p1', spotlightKind: 'camera' });
+    set({ currentRoomId: null, inRoom: false });
+    set({ spotlightHolderId: null, spotlightKind: null });
+    expect(env.cues).not.toContain('spotlight-lose');
+
+    const other = setup({ spotlightHolderId: 'p1', spotlightKind: 'camera' });
+    env.cues.length = 0;
+    other.set({ currentSpaceId: 'other', currentRoomId: 'room-2' });
+    other.set({ spotlightHolderId: null, spotlightKind: null });
+    expect(env.cues).not.toContain('spotlight-lose');
+  });
+
+  it('plays claim and lose for a change inside the room we stay in', () => {
+    const { set } = setup();
+    set({ spotlightHolderId: 'p1', spotlightKind: 'camera' });
+    set({ spotlightHolderId: null, spotlightKind: null });
+    expect(env.cues).toEqual(['spotlight-claim', 'spotlight-lose']);
   });
 });

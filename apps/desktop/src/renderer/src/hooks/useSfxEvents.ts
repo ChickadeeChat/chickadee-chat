@@ -142,6 +142,9 @@ export function useSfxEvents({
       prevKind: prev.kind,
       holderId: spotlightHolderId,
       kind: spotlightKind,
+      inRoom,
+      now: Date.now(),
+      lastRoomChangeAt: lastRoomChangeRef.current,
     });
     if (cue) playCue(cue);
     prevSpotlightRef.current = { holderId: spotlightHolderId, kind: spotlightKind };
