@@ -1,6 +1,6 @@
-import { DoorOpen } from 'lucide-react';
+import { DoorOpen, Download } from 'lucide-react';
 import { clampString, isFinalClose, SERVER_CLOSE_CODES, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
-import { closeModal, readOpenModal } from './modals';
+import { closeModal, openModal, readOpenModal } from './modals';
 import { playCue, type SfxType } from './sfx';
 import { readSetting } from './settings';
 import { readSpace } from './spaceRecord';
@@ -16,8 +16,8 @@ export interface Refusal {
   /** `name` is the Space's opened name, or null (sealed or unknown) for "this Space". */
   words: (name: string | null) => string;
   updateRequired: boolean;
-  /** Removes the active Space's record: always, or only one no welcome has filled; absent keeps it. */
-  removes?: 'always' | 'unwelcomed';
+  /** Removes the active Space's record: always, or only one no welcome has filled. */
+  removes: 'always' | 'unwelcomed';
   cue?: SfxType;
 }
 
@@ -51,12 +51,11 @@ export function refusalOf(src: RefusalSource): Refusal | null {
       return removed(src.reason === 'banned' ? 'banned' : 'kicked');
     case 'close': {
       if (!isFinalClose(src.code)) return null;
-      if (src.code === SERVER_CLOSE_CODES.outdated) {
-        return { words: () => 'This signaling server needs a newer version of Chickadee.', updateRequired: true };
-      }
+      if (src.code === SERVER_CLOSE_CODES.outdated) return { ...unwelcomed('This Space needs a newer Chickadee'), updateRequired: true };
+      if (src.code === SERVER_CLOSE_CODES.joinSecret) return unwelcomed('Wrong join secret · Ask the Space owner for it');
       // A close reason is at most 123 bytes on the wire.
       const said = clampString(src.reason, 123);
-      return { words: () => (said ? `Signaling server: ${said}` : 'The signaling server refused the connection.'), updateRequired: false };
+      return unwelcomed(said ? `Signaling server: ${said}` : 'The signaling server refused the connection.');
     }
   }
 }
@@ -73,7 +72,7 @@ const neverWelcomed = (space: SpaceInfo): boolean =>
  */
 export function applyRefusal(spaceId: string, refusal: Refusal): void {
   if (refusal.cue) playCue(refusal.cue);
-  if (spaceId !== readSetting('activeSpaceId') || !refusal.removes) return;
+  if (spaceId !== readSetting('activeSpaceId')) return;
   const space = readSpace(spaceId);
   if (!space || (refusal.removes === 'unwelcomed' && !neverWelcomed(space))) return;
   deleteSpace(spaceId);
@@ -81,5 +80,16 @@ export function applyRefusal(spaceId: string, refusal: Refusal): void {
   const open = readOpenModal();
   if (open?.kind === 'spaceSettings' && open.spaceId === spaceId) closeModal();
   // A sealed name is the placeholder or a stale one.
-  showToast(refusal.words(space.sealed?.includes('name') ? null : space.name), { ms: 4000, icon: DoorOpen });
+  const notice = refusal.words(space.sealed?.includes('name') ? null : space.name);
+  // The record goes, and the lounge's Update button with it.
+  showToast(notice, refusal.updateRequired ? { ms: 15_000, icon: DoorOpen, action: UPDATE } : { ms: 4000, icon: DoorOpen });
 }
+
+const UPDATE = {
+  label: 'Update',
+  icon: Download,
+  run: () => {
+    openModal({ kind: 'about', tab: 'about' });
+    window.chickadee?.update?.check();
+  },
+};

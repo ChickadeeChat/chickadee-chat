@@ -63,12 +63,19 @@ describe('refusalOf', () => {
     [
       'outdated close',
       { type: 'close', code: 4001, reason: 'anything the server says' },
-      'This signaling server needs a newer version of Chickadee.',
-      'This signaling server needs a newer version of Chickadee.',
-      { updateRequired: true },
+      'This Space needs a newer Chickadee',
+      'This Space needs a newer Chickadee',
+      { updateRequired: true, removes: 'unwelcomed' },
     ],
-    ['final close', { type: 'close', code: 4002, reason: 'Wrong or missing join secret.' }, 'Signaling server: Wrong or missing join secret.', 'Signaling server: Wrong or missing join secret.', {}],
-    ['empty close', { type: 'close', code: 4999, reason: '  ' }, 'The signaling server refused the connection.', 'The signaling server refused the connection.', {}],
+    [
+      'join secret close',
+      { type: 'close', code: 4002, reason: 'Wrong or missing join secret.' },
+      'Wrong join secret · Ask the Space owner for it',
+      'Wrong join secret · Ask the Space owner for it',
+      { removes: 'unwelcomed' },
+    ],
+    ['final close', { type: 'close', code: 4100, reason: 'Gone fishing.' }, 'Signaling server: Gone fishing.', 'Signaling server: Gone fishing.', { removes: 'unwelcomed' }],
+    ['empty close', { type: 'close', code: 4999, reason: '  ' }, 'The signaling server refused the connection.', 'The signaling server refused the connection.', { removes: 'unwelcomed' }],
   ];
 
   it.each(rows)('%s', (_name, src, anonymous, named, expected) => {
@@ -163,10 +170,39 @@ describe('applyRefusal', () => {
     expect(playCue).toHaveBeenCalledWith('kicked');
   });
 
-  it('keeps the record for a close, which removes nothing', () => {
+  // A first join refused by a close would leave a nameless Space whose pasted key stopped waiting.
+  it('removes a never-welcomed record on a final close, and keeps a welcomed one', () => {
+    seed({ name: 'Space', sealed: ['name'] });
+    apply({ type: 'close', code: 4002, reason: 'nope' });
+    expect(stored(SPACE)).toBeUndefined();
+    expect(readToasts().map((t) => t.text)).toEqual(['Wrong join secret · Ask the Space owner for it']);
+
+    resetToasts();
     seed();
     apply({ type: 'close', code: 4002, reason: 'nope' });
     expect(stored(SPACE)).toBeDefined();
     expect(readToasts()).toEqual([]);
+  });
+
+  // The record goes, and the lounge's Update button with it.
+  it("offers Update on an outdated first join's notice, for 15 s", () => {
+    vi.useFakeTimers();
+    try {
+      seed({ name: 'Space', sealed: ['name'] });
+      apply({ type: 'close', code: 4001, reason: 'old' });
+      expect(stored(SPACE)).toBeUndefined();
+      const [toast] = readToasts();
+      expect(toast?.text).toBe('This Space needs a newer Chickadee');
+      expect(toast?.action?.label).toBe('Update');
+      toast!.action!.run();
+      expect(readOpenModal()).toEqual({ kind: 'about', tab: 'about' });
+
+      vi.advanceTimersByTime(14_999);
+      expect(readToasts()).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(readToasts()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

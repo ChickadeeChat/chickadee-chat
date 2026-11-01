@@ -216,13 +216,13 @@ describe('RoomRow in the mini rail', () => {
 });
 
 describe('RoomRow after the server refused the connection', () => {
-  const refuse = (): void => act(() => writePresence((s) => ({ ...s, status: 'kicked', error: 'Signaling server: Wrong or missing join secret.' })));
+  const refuse = (): void => act(() => writePresence((s) => ({ ...s, status: 'kicked', error: 'Wrong join secret · Ask the Space owner for it' })));
 
   it('reads as disabled and names the refusal, and a click enters nothing', () => {
     refuse();
     const main = render(<RoomRow {...baseProps} />).container.querySelector('.room-row__main')!;
     expect(main.getAttribute('aria-disabled')).toBe('true');
-    expect(main.getAttribute('title')).toBe('Signaling server: Wrong or missing join secret.');
+    expect(main.getAttribute('title')).toBe('Wrong join secret · Ask the Space owner for it');
 
     fireEvent.click(main);
     expect(document.querySelector('.room-row__refused')).toBeNull();
@@ -231,7 +231,15 @@ describe('RoomRow after the server refused the connection', () => {
   it('names the room beside the refusal on the mini rail', () => {
     refuse();
     const main = render(<RoomRow {...baseProps} mini />).container.querySelector('.room-row__main')!;
-    expect(main.getAttribute('title')).toBe('Duo · Signaling server: Wrong or missing join secret.');
+    expect(main.getAttribute('title')).toBe('Duo · Wrong join secret · Ask the Space owner for it');
+  });
+
+  // Each failed retry leaves the room anyway, so one entered meanwhile would only open the mic.
+  it('reads as disabled while retries have slowed, too', () => {
+    act(() => writePresence((s) => ({ ...s, status: 'error', error: 'Lost connection to the signaling server. Retrying…' })));
+    const main = render(<RoomRow {...baseProps} />).container.querySelector('.room-row__main')!;
+    expect(main.getAttribute('aria-disabled')).toBe('true');
+    expect(main.getAttribute('title')).toBe('Lost connection to the signaling server. Retrying…');
   });
 
   it('is a plain row while connected', () => {

@@ -48,11 +48,8 @@ export function RoomRow({
   const { locked, occupancy } = useRoomAuthority(r.id);
   // Cleared when the flash ends, so a lock icon that mounts later can't replay it.
   const [refused, setRefused] = useState<RoomRefusal | null>(null);
-  // The server refused the connection, so every room is out of reach until a fix rejoins.
-  const offline = usePresence((s) => {
-    const c = cantConnect(s);
-    return c?.final ? c.words : null;
-  });
+  // Refused or retrying slowly, every room is out of reach until a join lands.
+  const offline = usePresence((s) => cantConnect(s)?.words ?? null);
 
   const needsKey = useLacksSpaceKey() && !active;
   const roomUsers = users.filter((u) => u.roomId === r.id);

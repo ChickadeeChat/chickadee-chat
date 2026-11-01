@@ -63,7 +63,7 @@ export const samePresenceList = <T>(a: readonly T[], b: readonly T[]): boolean =
 export interface CantConnect {
   words: string;
   remedy: 'update' | 'reconnect' | null;
-  /** The server refused us: no row or click can carry a join until the session is rejoined. */
+  /** The server refused us, so no retry follows; otherwise the retries have only slowed. */
   final: boolean;
 }
 

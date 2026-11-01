@@ -77,7 +77,7 @@ export function decideRoomClick(p: {
   current: string | null;
   sinceJoinMs: number;
   hasSpace: boolean;
-  /** The server refused the connection, so nothing could carry the join. */
+  /** Refused or retrying slowly, so nothing could carry the join: each failed retry leaves the room. */
   refused: boolean;
   /** Keyed members are here and we hold no Space key, so a room of them would never link to us. */
   needsKey: boolean;
@@ -94,7 +94,7 @@ export function clickRoom(id: string): RoomRefusal | undefined {
     current,
     sinceJoinMs: Date.now() - joinedAt,
     hasSpace: readSetting('activeSpaceId') !== null,
-    refused: !!readCantConnect()?.final,
+    refused: !!readCantConnect(),
     needsKey: lacksSpaceKey(),
   });
   if (click === 'leave') leaveRoom();

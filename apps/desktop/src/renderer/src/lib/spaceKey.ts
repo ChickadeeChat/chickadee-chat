@@ -139,9 +139,9 @@ function rosterArrived(spaceId: string): Promise<boolean> {
     cancelWait = cancel;
     const stop = subscribePresence(() => {
       const state = readPresence();
-      const { spacePresence } = state;
-      if (readSetting('activeSpaceId') !== spaceId || cantConnect(state)) settle(false);
-      else if (spacePresence.length === 0) fresh = true;
+      // Slowed retries go on, and the one that lands is the join this waits for.
+      if (readSetting('activeSpaceId') !== spaceId || cantConnect(state)?.final) settle(false);
+      else if (state.spacePresence.length === 0) fresh = true;
       else if (fresh) settle(true);
     });
   });

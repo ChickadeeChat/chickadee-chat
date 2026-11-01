@@ -403,11 +403,11 @@ describe('useSignaling final closes', () => {
 
     expect(MockWebSocket.instances.length).toBe(count);
     expect(readCurrentRoom()).toBeNull();
-    expect(readPresence()).toMatchObject({ status: 'kicked', updateRequired: true, error: 'This signaling server needs a newer version of Chickadee.' });
+    expect(readPresence()).toMatchObject({ status: 'kicked', updateRequired: true, error: 'This Space needs a newer Chickadee' });
   });
 
   // The backup runs the same code, and moving there alone would split the Space.
-  it("shows any other final close in the server's words and walks no backup", () => {
+  it('shows a wrong join secret in our own words and walks no backup', () => {
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, signalingUrls: () => ['ws://primary:1', 'ws://backup:2'] }));
     act(() => latest().open());
@@ -415,7 +415,7 @@ describe('useSignaling final closes', () => {
     waitOut();
 
     expect(MockWebSocket.instances.map((s) => s.url)).toEqual(['ws://primary:1']);
-    expect(readPresence()).toMatchObject({ status: 'kicked', updateRequired: false, error: 'Signaling server: Wrong or missing join secret.' });
+    expect(readPresence()).toMatchObject({ status: 'kicked', updateRequired: false, error: 'Wrong join secret · Ask the Space owner for it' });
   });
 
   it('keeps retrying a refusal outside the final range', () => {

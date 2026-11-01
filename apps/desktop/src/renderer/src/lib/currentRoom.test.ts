@@ -109,6 +109,12 @@ describe('clickRoom', () => {
     expect(room.readCurrentRoom()).toBeNull();
   });
 
+  it('does nothing while retries have slowed, since each failed one leaves the room', () => {
+    act(() => writePresence((s) => ({ ...s, status: 'error', error: 'Lost connection to the signaling server. Retrying…' })));
+    room.clickRoom('general');
+    expect(room.readCurrentRoom()).toBeNull();
+  });
+
   it('ignores a join that would never link, but still lets us leave our own room', () => {
     const base = { id: 'general', current: null, sinceJoinMs: 1000, hasSpace: true, refused: false };
     expect(room.decideRoomClick({ ...base, needsKey: true })).toBe('ignore');

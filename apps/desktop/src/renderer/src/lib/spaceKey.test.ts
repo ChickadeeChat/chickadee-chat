@@ -209,6 +209,26 @@ describe('a pasted key nobody online can vouch for', () => {
   });
 });
 
+describe('a pasted key waiting for its join', () => {
+  // The retries go on, and the one that lands is the join the key waits for.
+  it('keeps waiting through slowed retries, then takes the key once the roster arrives', async () => {
+    const key = newSpaceKey();
+    const friend = member('u-friend', await publishedWhisperKey(key, 'space-1', 'u-friend'));
+    const pending = adoptSpaceKey('space-1', key, 'u-test', true);
+    writePresence({ ...readPresence(), status: 'error', error: 'Lost connection to the signaling server. Retrying…', spacePresence: [] });
+    writePresence({ ...readPresence(), status: 'connecting', error: null, spacePresence: [] });
+    present(friend);
+    expect(await pending).toBe(true);
+    await vi.waitFor(() => expect(stored().spaceKey).toBe(key));
+  });
+
+  it('stops at a refusal', async () => {
+    const pending = adoptSpaceKey('space-1', newSpaceKey(), 'u-test', true);
+    writePresence({ ...readPresence(), status: 'kicked', error: 'This Space is locked.' });
+    expect(await pending).toBe(false);
+  });
+});
+
 describe('lacksSpaceKey', () => {
   it('is true with no key while another member publishes one', () => {
     present(member('u-ada', 'pk.mac'));
