@@ -134,6 +134,16 @@ describe('arrivalOf: a whisper', () => {
   });
 });
 
+describe('arrivalOf: a deletion body on a line that is not an edit', () => {
+  it.fails('lands it as a visible empty message with a cue, where its replay lands a tombstone', () => {
+    const body = { text: '', rev: 1, deleted: true } as const;
+    const live = arrivalOf({ kind: 'room' }, wire, body, scene({ chatVisible: false }));
+    const replayed = replayOf({ userId: 'u-ada', mid: 'm1', nameBox: '', box: 'b', ago: 0 }, body, 'Ada', 'u-me', 5000);
+    expect(replayed.deleted).toBe(true);
+    expect(live.message.deleted).toBe(true);
+  });
+});
+
 describe('replayOf', () => {
   const replay: ChatReplay = { userId: 'u-ada', mid: 'm1', nameBox: 'sealed', box: 'sealed', ago: 4000 };
 

@@ -63,6 +63,12 @@ describe('mergeChatMessages', () => {
     expect(mergeChatMessages([forged], [original])[0]).toBe(original);
     expect(mergeChatMessages([original], [forged])[0]).toBe(original);
   });
+
+  it.fails("lets another user's line reusing a deleted line's id replace its author's tombstone", () => {
+    const tomb = msg('m1', 1, { text: '', rev: 1, deleted: true });
+    const reuse = msg('m1', 5, { userId: 'u-eve', text: 'not what Ada said' });
+    expect(mergeChatMessages([tomb], [reuse])[0]).toBe(tomb);
+  });
 });
 
 describe('reviseMessage', () => {
@@ -204,6 +210,12 @@ describe('reviseLog', () => {
     const unread = { room: log([msg('a', 1), msg('b', 2)], ['a', 'b']) };
     expect(reviseLog(unread, 'room', 'a', 'u-ada', { text: 'x', rev: 1 }, 9)['room']!.unread).toEqual(['a', 'b']);
     expect(reviseLog(unread, 'room', 'a', 'u-ada', gone, 9)['room']!.unread).toEqual(['b']);
+  });
+
+  it.fails("lets another user's deletes of unknown ids push every real line out of the log", () => {
+    let all: LogRecord = { room: log([msg('a', 1)]) };
+    for (let i = 0; i < MAX_MESSAGES; i++) all = reviseLog(all, 'room', `ghost${i}`, 'u-eve', gone, 10 + i);
+    expect(all['room']!.messages.map((m) => m.id)).toContain('a');
   });
 });
 

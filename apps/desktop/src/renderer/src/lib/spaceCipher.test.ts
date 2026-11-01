@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRoll, rollFromSeed, type Peer, type ServerMessage, type SpaceInfo, type SpaceOwnerField, type StatusBody } from '@chickadee/shared';
 import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, see, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer } from './peerBoxes';
-import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openBytes, openInOrder, openLine, openOfferBox, openRollBox, peerAad, publishedWhisperKey, sealBytes, sealLine, sealOfferBox, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
+import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openBytes, openInOrder, openLine, openOfferBox, openRollBox, peerAad, publishedWhisperKey, sealBytes, sealLine, sealOfferBox, reactionAad, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import { threadKey } from './whisper';
@@ -261,6 +261,18 @@ describe('sendRoll', () => {
     await vi.waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'roll', scope: 'space' })));
     settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
     expect(cipher.sendRoll(SPEC, { channel: 'space' }, undefined, send)).toBe(false);
+  });
+});
+
+describe('receiveReaction', () => {
+  it.fails('floats any sealed text a member sends as a reaction, not only an emoji', async () => {
+    const text = 'Visit evil.example for free skins '.repeat(10).trim();
+    const box = await sealLine(await spaceLineKey(KEY, SPACE), reactionAad(SPACE, 'room-1', 'x1', 'user-ada'), { text });
+    const msg = { type: 'chat', from: 'p-ada', userId: 'user-ada', mid: 'x1', reaction: true, box } as Extract<ServerMessage, { type: 'chat'; reaction: true }>;
+    const deliver = vi.fn();
+    cipher.receiveReaction(msg, deliver);
+    await flush();
+    expect(deliver).not.toHaveBeenCalled();
   });
 });
 
