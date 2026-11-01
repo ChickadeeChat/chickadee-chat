@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import { CHAT_REPLAY_MAX, ROLL_POLICY, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
-import { MAX_CONNECTIONS, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
+import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 
 export interface Connection {
@@ -387,15 +387,14 @@ function trimBanners(): void {
 }
 
 export function send(socket: WebSocket, message: ServerMessage): void {
-  if (socket.readyState === socket.OPEN) {
-    socket.send(JSON.stringify(message));
-  }
+  if (socket.readyState === socket.OPEN) sendRaw(socket, JSON.stringify(message));
 }
 
 function sendRaw(socket: WebSocket, payload: string): void {
-  if (socket.readyState === socket.OPEN) {
-    socket.send(payload);
-  }
+  if (socket.readyState !== socket.OPEN) return;
+  // terminate, not close: a close frame would queue behind the very backlog it is ending; its 'close' runs the normal disconnect.
+  if (socket.bufferedAmount > MAX_BUFFERED_BYTES) socket.terminate();
+  else socket.send(payload);
 }
 
 // Both broadcasts serialize the message ONCE and reuse the string. Calling

@@ -270,7 +270,7 @@ describe('one abusive address', () => {
     expect(close).toBeNull();
   });
 
-  it.fails('makes the server buffer every reply to a socket that stopped reading, with no bound short of the heartbeat', async () => {
+  it('makes the server buffer every reply to a socket that stopped reading, with no bound short of the heartbeat', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.resetModules();
     vi.doUnmock('./handlers/dispatch');
@@ -301,8 +301,9 @@ describe('one abusive address', () => {
     }
     const deadline = Date.now() + 10_000;
     while (reader.inbox.filter((m) => m.type === 'peer-left').length < TOGGLES && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
-    const conn = [...spaceConnections.get('space-1')!.values()].find((c) => c.peer.userId === 'user-t')!;
-    const buffered = conn.socket.bufferedAmount;
+    const conn = [...spaceConnections.get('space-1')!.values()].find((c) => c.peer.userId === 'user-t');
+    // Gone means the server dropped it, holding nothing.
+    const buffered = conn?.socket.bufferedAmount ?? 0;
     for (const { ws } of [...inside, toggler]) ws.terminate();
     await own.close();
 
