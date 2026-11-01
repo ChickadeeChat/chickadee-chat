@@ -188,7 +188,8 @@ export function sanitizeWhisperKeys(value: unknown, max = 2 * MAX_WHISPER_RECIPI
   for (const [sessionId, wrapped] of Object.entries(value)) {
     if (count >= max) break;
     const id = clampString(sessionId, MAX_ID_LEN);
-    if (!id || typeof wrapped !== 'string' || !WRAPPED_KEY_RE.test(wrapped)) continue;
+    // Assigning "__proto__" sets the prototype instead of storing a key; a session id is a server UUID, so dropping it loses nothing.
+    if (!id || id === '__proto__' || typeof wrapped !== 'string' || !WRAPPED_KEY_RE.test(wrapped)) continue;
     out[id] = wrapped;
     count++;
   }

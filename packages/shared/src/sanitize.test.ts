@@ -969,7 +969,7 @@ describe('sanitizeWhisperKeys', () => {
   });
 
   // JSON.parse makes "__proto__" an own key; assigning it to the plain `out` hits the prototype setter instead.
-  it.fails('counts a "__proto__" session id it never stores, so a map holding only that one comes back {} instead of null', () => {
+  it('drops a "__proto__" session id uncounted, so a map holding only that one comes back null', () => {
     expect(sanitizeWhisperKeys(JSON.parse(`{"__proto__":"${wrapped}"}`))).toBeNull();
   });
 });
