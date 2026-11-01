@@ -6,12 +6,18 @@ import { resetPresence, writePresence } from './presence';
 import type { ConnectionStatus } from '../hooks/useSignaling';
 import type { OutboxMessage } from './outbox';
 
+// Only the probe is faked: it opens a real socket.
+const verify = vi.hoisted(() => vi.fn<() => Promise<'exists'>>());
+vi.mock('./verifySpace', () => ({ verifySpace: verify }));
+
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports (jsdom's localStorage is unusable here).
 let spaces: typeof import('./spaces');
 let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
 let readSetting: typeof import('./settings').readSetting;
 let writeSetting: typeof import('./settings').writeSetting;
+let patchSpace: typeof import('./spaceRecord').patchSpace;
+let ensureSpaceIdentityToken: typeof import('./spaceRecord').ensureSpaceIdentityToken;
 let joinRoom: typeof import('./currentRoom').joinRoom;
 let readCurrentRoom: typeof import('./currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('./currentRoom').resetCurrentRoom;
@@ -28,6 +34,7 @@ beforeAll(async () => {
   spaces = await import('./spaces');
   ({ subscribeOutbox } = await import('./outbox'));
   ({ readSetting, writeSetting } = await import('./settings'));
+  ({ patchSpace, ensureSpaceIdentityToken } = await import('./spaceRecord'));
   ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('./currentRoom'));
 });
 
@@ -52,6 +59,7 @@ beforeEach(() => {
   writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY }, OTHER]);
   writeSetting('activeSpaceId', 'space-1');
   clearHistory.mockClear();
+  verify.mockReset().mockResolvedValue('exists');
   sent.length = 0;
   stop = subscribeOutbox((m) => sent.push(m));
 });
@@ -221,5 +229,50 @@ describe('deleteSpace', () => {
     expect(readSetting('activeSpaceId')).toBe('space-2');
     expect(readCurrentRoom()).toBe('general');
     expect(sent).toEqual([]);
+  });
+});
+
+describe('addSpace', () => {
+  it('keeps a change made while it awaits verifySpace', async () => {
+    let resolve!: (r: 'exists') => void;
+    verify.mockImplementation(() => new Promise<'exists'>((r) => { resolve = r; }));
+
+    const adding = spaces.addSpace({ action: 'join', code: 'space-new' });
+    patchSpace('space-1', { bannerDataUrl: BANNER });
+    resolve('exists');
+    await adding;
+
+    expect(stored().bannerDataUrl).toBe(BANNER);
+    expect(readSetting('activeSpaceId')).toBe('space-new');
+  });
+
+  it('creates under a random id with every field sealed before it joins', async () => {
+    await spaces.addSpace({ action: 'create', name: 'Den' });
+
+    const id = readSetting('activeSpaceId')!;
+    expect(id).toMatch(/^[a-z0-9]{16}$/);
+    const space = stored(id);
+    expect(space).toMatchObject({ name: 'Den', ownerId: 'u-test' });
+    expect(space.boxes?.name).toBeTruthy();
+    expect(space.rooms.length).toBeGreaterThan(0);
+    expect(space.rooms.every((r) => r.box)).toBe(true);
+  });
+
+  it('joins as a placeholder Space with no rooms, its name waiting in the welcome', async () => {
+    await spaces.addSpace({ action: 'join', code: 'space-new' });
+
+    expect(stored('space-new')).toEqual({ id: 'space-new', name: 'Space', rooms: [], sealed: ['name'], customSignalingUrl: undefined, joinSecret: undefined });
+  });
+
+  // The server keeps a userId's token binding after the Space leaves our list, so
+  // a Space added back with a freshly minted token is refused as identity-conflict.
+  it('adding a removed Space back presents the token it had', async () => {
+    const before = ensureSpaceIdentityToken('space-1');
+
+    spaces.deleteSpace('space-1');
+    await spaces.addSpace({ action: 'join', code: 'space-1' });
+
+    expect(ensureSpaceIdentityToken('space-1')).toBe(before);
+    expect(stored().identityToken).toBe(before);
   });
 });

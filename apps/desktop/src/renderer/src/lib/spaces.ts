@@ -1,13 +1,94 @@
-import type { SpaceSwitch } from '@chickadee/shared';
+import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { newSpaceKey } from './chatCrypto';
 import { leaveRoom } from './currentRoom';
 import { emit } from './outbox';
+import { SPACE_UNOPENED } from './peerBoxes';
 import { readPresence } from './presence';
-import { readSetting, writeSetting } from './settings';
-import { moveById } from './spaceOps';
+import { readSetting, store, writeSetting } from './settings';
+import { generateSpaceId, moveById } from './spaceOps';
 import { sealSpaceRecord } from './spaceCipher';
+import { adoptSpaceKey, parseInviteCode } from './spaceKey';
 import { patchSpace, readSpace } from './spaceRecord';
 import { decideSpaceEdit, ownerSend, type SpaceEdit } from './spaceSync';
+import { verifySpace, type SpaceVerifyResult } from './verifySpace';
 import { threadPrefKey } from './whisper';
+
+/** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
+export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> };
+
+/** The banner is create-only. */
+export type SpaceDraft =
+  | { action: 'create'; name: string; customSignalingUrl?: string; joinSecret?: string; bannerDataUrl?: string }
+  | { action: 'join'; code: string; customSignalingUrl?: string; joinSecret?: string };
+
+/**
+ * The ordered walk (see shared/resolveEndpoints). A not-yet-known Space has no
+ * backups of its own: they arrive once joined.
+ */
+export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readonly string[]): string[] {
+  return resolveEndpoints({
+    spaceUrl,
+    defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
+    fallbackUrls,
+    // Backs the app default only: a pinned private Space must never fail over to it.
+    defaultFallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
+  });
+}
+
+/** Creates or joins a Space by invite code and makes it the active one. */
+export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
+  const { customSignalingUrl, joinSecret } = draft;
+  const userId = store.getUserId();
+  let spaceId: string;
+  let spaceName: string;
+  let spaceKey: string | undefined;
+
+  if (draft.action === 'create') {
+    const name = draft.name.trim();
+    if (!name) return { ok: true };
+    spaceId = generateSpaceId();
+    spaceName = name;
+    spaceKey = newSpaceKey();
+  } else {
+    ({ spaceId, spaceKey } = parseInviteCode(draft.code));
+    if (!spaceId) return { ok: true };
+    // Already a known (locally-persisted) space: just switch to it; the server
+    // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
+    // A code with a key is how a member picks up the key the owner minted later.
+    const known = readSpace(spaceId);
+    if (known) {
+      if (spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, spaceId !== readSetting('activeSpaceId'));
+      switchSpace(spaceId);
+      return { ok: true };
+    }
+    // Brand-new id: confirm the server knows this space before joining,
+    // so a typo'd code doesn't silently spin up a new empty space.
+    const result = await verifySpace(spaceId, endpointsFor(customSignalingUrl), joinSecret);
+    if (result !== 'exists') return { ok: false, reason: result };
+    // Nothing in the code names the Space: its name and rooms come sealed in the welcome.
+    spaceName = SPACE_UNOPENED.name!;
+  }
+
+  const newSpace: SpaceInfo = {
+    id: spaceId,
+    name: spaceName,
+    rooms: draft.action === 'create' ? DEFAULT_ROOMS : [],
+    customSignalingUrl,
+    joinSecret,
+    // No `set-banner` or `claim-ownership` send: the join payload carries the
+    // record's banner and owner, and handleJoin seeds both into an empty Space.
+    // A joiner's key is not here: it waits for a member to vouch for it, like any pasted key.
+    ...(draft.action === 'create'
+      ? { spaceKey, ownerId: userId, ...(draft.bannerDataUrl ? { bannerDataUrl: draft.bannerDataUrl } : {}) }
+      : { sealed: ['name' as const] }),
+  };
+  writeSetting('spaces', [...readSetting('spaces'), newSpace]);
+  if (draft.action === 'join' && spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, true);
+  // Sealed before the join, which seeds a new Space's server from these boxes.
+  else await sealSpaceRecord(spaceId);
+  switchSpace(spaceId);
+  return { ok: true };
+}
 
 /** Connected, and to this Space: an owner command acts on the Space of the connection that sends it. */
 export function isSpaceLive(spaceId: string): boolean {

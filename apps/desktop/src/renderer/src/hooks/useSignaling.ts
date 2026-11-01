@@ -22,7 +22,7 @@ import {
   reconnectDelayMs,
   reconnectExhausted,
 } from '../lib/reconnectPolicy';
-import { verifySpace, verifySpaceAt, type SpaceVerifyResult } from '../lib/verifySpace';
+import { verifySpaceAt } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
 import { onSettingChange, readSetting } from '../lib/settings';
@@ -122,15 +122,6 @@ export interface Signaling {
   reconnect: () => void;
   /** Everything but this client's own mirrors, which only `setMirror` sends. */
   send: (message: NonMirrorMessage) => void;
-  /**
-   * Non-mutating existence probe over a throwaway socket (independent of the
-   * persistent connection): see lib/verifySpace.ts.
-   */
-  verifySpace: (
-    spaceId: string,
-    signalingUrls: readonly string[],
-    secret?: string,
-  ) => Promise<SpaceVerifyResult>;
   /** Subscribe to raw inbound server messages; returns an unsubscribe fn. */
   subscribe: (listener: MessageListener) => () => void;
   /** Sets one of this client's own mirrors on its Local Peer (lib/localPeer.ts), which carries it to every socket. */
@@ -485,7 +476,6 @@ export function useSignaling(): Signaling {
     reconnect,
     send,
     subscribe,
-    verifySpace,
     setMirror: localPeer.set,
   };
 }

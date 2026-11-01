@@ -29,7 +29,7 @@ import { useSpacePresence } from './hooks/useSpacePresence';
 import { useCustomStatus } from './hooks/useCustomStatus';
 import { useSetting } from './hooks/useSetting';
 import type { KeybindSettingKey } from './lib/keybindConflicts';
-import { useSpaces, type AddSpaceResult } from './hooks/useSpaces';
+import { useSpaces } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
@@ -165,13 +165,12 @@ export function App(): React.JSX.Element {
     onHealthChange: onLinkHealthChange,
   });
 
-  const [displayName, setDisplayName] = useSetting('displayName');
+  const [displayName] = useSetting('displayName');
   const currentRoomId = useCurrentRoom();
   const {
     spaces,
     currentSpaceId,
     rooms,
-    addSpace,
   } = useSpaces(signaling, userId);
   const [compactMode] = useSetting('compactMode');
   useVideoOptIn(signaling.setMirror);
@@ -262,14 +261,6 @@ export function App(): React.JSX.Element {
   // never be sent apart. Also owns the local-only expiry auto-clear.
   useCustomStatus(signaling.setMirror, windowFocused);
   useAutoAway();
-
-  async function handleSpaceSetup(val: string, action: 'create' | 'join', customSignalingUrl?: string, joinSecret?: string, name?: string, bannerDataUrl?: string): Promise<AddSpaceResult> {
-    const result = await addSpace(val, action, customSignalingUrl, joinSecret, bannerDataUrl);
-    // Onboarding commits the display name only once the space is confirmed, so a
-    // failed join doesn't leave the first run half-applied.
-    if (name && result.ok) setDisplayName(name);
-    return result;
-  }
 
   // Before paint, so the first frame already has the sidebar's width and the dock's bounds.
   useLayoutEffect(startPanelLayout, []);
@@ -751,7 +742,6 @@ export function App(): React.JSX.Element {
           <SpaceSetupModal
             needsName={onboardingNeeded}
             initialAction={modal?.kind === 'spaceSetup' ? modal.action : 'create'}
-            onSubmit={handleSpaceSetup}
             onClose={onboardingNeeded ? undefined : closeModal}
           />
         </Suspense>

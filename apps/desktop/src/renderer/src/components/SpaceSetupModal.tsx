@@ -7,7 +7,8 @@ import { AvatarCropModal } from './AvatarCropModal';
 import { HowItWorksCards } from './HowItWorks';
 import { DOCK_MODAL, useOverlay } from '../lib/overlays';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../lib/spaceHeader';
-import type { AddSpaceResult } from '../hooks/useSpaces';
+import { writeSetting } from '../lib/settings';
+import { addSpace, type AddSpaceResult } from '../lib/spaces';
 
 const JOIN_ERRORS: Record<Extract<AddSpaceResult, { ok: false }>['reason'], string> = {
   'not-found': 'No Space uses this invite code. Check you copied all of it.',
@@ -21,14 +22,6 @@ interface SpaceSetupModalProps {
   needsName?: boolean;
   /** Which half of the segmented control opens. */
   initialAction?: 'create' | 'join';
-  onSubmit: (
-    spaceNameOrCode: string,
-    action: 'create' | 'join',
-    customSignalingUrl?: string,
-    joinSecret?: string,
-    displayName?: string,
-    bannerDataUrl?: string,
-  ) => Promise<AddSpaceResult>;
   /** Absent during onboarding: there is nothing behind the dialog to return to. */
   onClose?: () => void;
 }
@@ -42,7 +35,6 @@ interface SpaceSetupModalProps {
 export function SpaceSetupModal({
   needsName = false,
   initialAction = 'create',
-  onSubmit,
   onClose,
 }: SpaceSetupModalProps): React.JSX.Element {
   const [step, setStep] = useState<1 | 2 | 3>(needsName ? 1 : 3);
@@ -90,16 +82,17 @@ export function SpaceSetupModal({
     if (!val || checking || (needsName && !name)) return;
     setError(null);
     setChecking(true);
-    const result = await onSubmit(
-      val,
-      action,
-      customSignalingUrl.trim() || undefined,
-      joinSecret || undefined,
-      needsName ? name : undefined,
-      action === 'create' ? bannerDataUrl ?? undefined : undefined,
+    const customUrl = customSignalingUrl.trim() || undefined;
+    const secret = joinSecret || undefined;
+    const result = await addSpace(
+      action === 'create'
+        ? { action, name: val, customSignalingUrl: customUrl, joinSecret: secret, bannerDataUrl: bannerDataUrl ?? undefined }
+        : { action, code: val, customSignalingUrl: customUrl, joinSecret: secret },
     );
-    // Onboarding unmounts itself once the name lands; only surface failures.
     if (result.ok) {
+      // Onboarding commits the display name only once the Space is confirmed, so a
+      // failed join doesn't leave the first run half-applied; it unmounts itself once the name lands.
+      if (needsName) writeSetting('displayName', name);
       onClose?.();
       return;
     }

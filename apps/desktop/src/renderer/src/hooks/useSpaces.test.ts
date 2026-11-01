@@ -44,7 +44,7 @@ const KEY = newSpaceKey();
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
 const join = vi.fn<(params: JoinParams) => void>();
 const leave = vi.fn();
-const signaling = (verifySpace = vi.fn().mockResolvedValue('exists')) => ({ send, verifySpace, join, leave });
+const signaling = () => ({ send, join, leave });
 
 const mount = (status: ConnectionStatus = 'connected') => {
   writePresence((s) => ({ ...s, status }));
@@ -118,70 +118,6 @@ describe('useSpaces: the record has one copy', () => {
     act(() => deleteSpace(OTHER.id));
 
     expect(readSetting('spaces')).toEqual([{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY }]);
-  });
-
-  it('keeps a change made while addSpace awaits verifySpace', async () => {
-    let resolve!: (r: 'exists') => void;
-    const verify = vi.fn(() => new Promise<'exists'>((r) => { resolve = r; }));
-    const { result } = renderHook(() => useSpaces(signaling(verify), 'u-test'));
-
-    let adding!: Promise<unknown>;
-    act(() => {
-      adding = result.current.addSpace('space-new', 'join');
-    });
-    act(() => patchSpace('space-1', { bannerDataUrl: BANNER }));
-    await act(async () => {
-      resolve('exists');
-      await adding;
-    });
-
-    expect(stored().bannerDataUrl).toBe(BANNER);
-    expect(result.current.currentSpaceId).toBe('space-new');
-  });
-});
-
-describe('useSpaces: adding a Space', () => {
-  it('creates under a random id with every field sealed before it joins', async () => {
-    const { result } = mount();
-    await act(async () => {
-      await result.current.addSpace('Den', 'create');
-    });
-
-    const id = readSetting('activeSpaceId')!;
-    expect(id).toMatch(/^[a-z0-9]{16}$/);
-    const space = stored(id);
-    expect(space).toMatchObject({ name: 'Den', ownerId: 'u-test' });
-    expect(space.boxes?.name).toBeTruthy();
-    expect(space.rooms.length).toBeGreaterThan(0);
-    expect(space.rooms.every((r) => r.box)).toBe(true);
-  });
-
-  it('joins as a placeholder Space with no rooms, its name waiting in the welcome', async () => {
-    const { result } = mount();
-    await act(async () => {
-      await result.current.addSpace('space-new', 'join');
-    });
-
-    expect(stored('space-new')).toEqual({ id: 'space-new', name: 'Space', rooms: [], sealed: ['name'], customSignalingUrl: undefined, joinSecret: undefined });
-  });
-});
-
-/**
- * The server keeps a userId's token binding after the Space leaves our list, so
- * a Space added back with a freshly minted token is refused as identity-conflict.
- */
-describe('useSpaces: identity token across removing a Space', () => {
-  it('adding a removed Space back presents the token it had', async () => {
-    const { result } = mount();
-    const before = ensureSpaceIdentityToken('space-1');
-
-    act(() => deleteSpace('space-1'));
-    await act(async () => {
-      await result.current.addSpace('space-1', 'join');
-    });
-
-    expect(ensureSpaceIdentityToken('space-1')).toBe(before);
-    expect(stored().identityToken).toBe(before);
   });
 });
 

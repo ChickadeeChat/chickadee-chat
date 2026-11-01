@@ -1,18 +1,26 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { SpaceSetupModal } from './SpaceSetupModal';
 import { HOW_IT_WORKS } from './HowItWorks';
 
+const { addSpace, writeSetting } = vi.hoisted(() => ({ addSpace: vi.fn(), writeSetting: vi.fn() }));
+vi.mock('../lib/spaces', () => ({ addSpace }));
+vi.mock('../lib/settings', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/settings')>()), writeSetting }));
+
 describe('SpaceSetupModal', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    addSpace.mockReset();
+    writeSetting.mockReset();
+  });
 
   function clickNext(): void {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   }
 
   it('walks name, how-it-works, then Create/Join and back', () => {
-    render(<SpaceSetupModal needsName onSubmit={vi.fn()} />);
+    render(<SpaceSetupModal needsName />);
     fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: 'Birby' } });
     clickNext();
     for (const { title } of HOW_IT_WORKS) expect(screen.getByText(title)).toBeDefined();
@@ -30,7 +38,7 @@ describe('SpaceSetupModal', () => {
   });
 
   it('cards open independently', () => {
-    render(<SpaceSetupModal needsName onSubmit={vi.fn()} />);
+    render(<SpaceSetupModal needsName />);
     fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: 'Birby' } });
     clickNext();
     const a = screen.getByText(HOW_IT_WORKS[0].title).closest('button')!;
@@ -47,9 +55,35 @@ describe('SpaceSetupModal', () => {
   });
 
   it('opens straight on Create/Join without needsName', () => {
-    const { container } = render(<SpaceSetupModal onSubmit={vi.fn()} onClose={vi.fn()} />);
+    const { container } = render(<SpaceSetupModal onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Join Space' })).toBeDefined();
     for (const { title } of HOW_IT_WORKS) expect(screen.queryByText(title)).toBeNull();
     expect(container.querySelector('.welcome__steps')).toBeNull();
+  });
+
+  describe('onboarding', () => {
+    async function submitCreate(): Promise<void> {
+      render(<SpaceSetupModal needsName />);
+      fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: ' Birby ' } });
+      clickNext();
+      clickNext();
+      fireEvent.change(screen.getByPlaceholderText('e.g. Midnight Lounge'), { target: { value: 'Den' } });
+      fireEvent.click(screen.getAllByRole('button', { name: 'Create Space' }).at(-1)!);
+      await waitFor(() => expect(addSpace).toHaveBeenCalled());
+    }
+
+    it('commits the display name once the Space is added', async () => {
+      addSpace.mockResolvedValue({ ok: true });
+      await submitCreate();
+      expect(addSpace).toHaveBeenCalledWith({ action: 'create', name: 'Den', customSignalingUrl: undefined, joinSecret: undefined, bannerDataUrl: undefined });
+      await waitFor(() => expect(writeSetting).toHaveBeenCalledWith('displayName', 'Birby'));
+    });
+
+    it('leaves the display name unwritten when the add fails', async () => {
+      addSpace.mockResolvedValue({ ok: false, reason: 'unreachable' });
+      await submitCreate();
+      await screen.findByText(/Couldn't reach the signaling server/);
+      expect(writeSetting).not.toHaveBeenCalled();
+    });
   });
 });

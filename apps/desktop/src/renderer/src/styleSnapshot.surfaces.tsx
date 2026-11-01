@@ -423,8 +423,8 @@ describe('style snapshot surfaces', () => {
       await shot(`about-modal-${tab}`, 1280, 800, <AboutModal onClose={noop} updateStatus="not-available" updateVersion={null} updateError={null} onCheckForUpdates={noop} initialTab={tab as never} />);
     }
     const { SpaceSetupModal } = await import('./components/SpaceSetupModal');
-    await shot('space-setup-create', 1280, 800, <SpaceSetupModal onSubmit={noop as never} onClose={noop} />);
-    await shot('space-setup-join', 1280, 800, <SpaceSetupModal needsName initialAction="join" onSubmit={noop as never} onClose={noop} />);
+    await shot('space-setup-create', 1280, 800, <SpaceSetupModal onClose={noop} />);
+    await shot('space-setup-join', 1280, 800, <SpaceSetupModal needsName initialAction="join" onClose={noop} />);
     const { RoomSettingsModal } = await import('./components/RoomSettingsModal');
     await shot('room-settings-general', 1280, 800, <RoomSettingsModal room={gaming} onClearChat={noop} onClose={noop} />);
     await shot('room-settings-moderation', 1280, 800, <RoomSettingsModal room={gaming} onClearChat={noop} onClose={noop} />, (r) => clickText(r, 'Moderation'));
