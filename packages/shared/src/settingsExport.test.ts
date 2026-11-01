@@ -203,7 +203,7 @@ describe('readSettingsBackup', () => {
   });
 
   // Bug: an array setting is checked only for being an array, so its entries reach the emoji pickers unchecked.
-  it.fails('restores an emoji list whose entries are not strings', () => {
+  it('keeps only the string entries of an emoji list', () => {
     const back = readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { quickReactions: [{ x: 1 }, null, 7], customEmojis: [{}] } });
     expect(back?.quickReactions ?? []).toStrictEqual([]);
     expect(back?.customEmojis ?? []).toStrictEqual([]);

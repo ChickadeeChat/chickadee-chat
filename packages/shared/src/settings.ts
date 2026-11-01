@@ -1478,19 +1478,50 @@ export const SETTING_RANGES: { [K in NumberSettingKey]: readonly [min: number, m
   soundboardPanelWidth: PANEL_WIDTH_RANGE,
 };
 
+/** A setting typed as a list. */
+type ArraySettingKey = {
+  [K in keyof PersistedSettings]-?: PersistedSettings[K] extends readonly unknown[] ? K : never;
+}[keyof PersistedSettings];
+
 /**
- * Whether `value` may be stored under `key`: the type of its schema default `reference` (a null default
- * allows null or a string) and, for a union setting, one of its `SETTING_OPTIONS`; for a numeric one, within
- * its `SETTING_RANGES`.
+ * What each list setting's entries must be, total over those settings: Load and Import keep only `'string'`
+ * entries of a string list, and leave a `'sanitized'` list to its own sanitizer. The positional soundboard
+ * lists are `'sanitized'` because dropping a bad slot would shift every later binding onto another clip;
+ * their per-slot normalizers fix each slot in place.
  */
-export function sameShape(value: unknown, reference: unknown, key: keyof PersistedSettings): boolean {
-  if (reference === null) return value === null || typeof value === 'string';
-  if (Array.isArray(reference)) return Array.isArray(value);
-  if (value === null || typeof value !== typeof reference) return false;
+export const SETTING_ARRAY_ENTRIES: {
+  [K in ArraySettingKey]: PersistedSettings[K] extends readonly string[] ? 'string' | 'sanitized' : 'sanitized';
+} = {
+  spaces: 'sanitized',
+  customEmojis: 'string',
+  quickReactions: 'string',
+  autoAcceptUsers: 'sanitized',
+  trustedFolderViewers: 'sanitized',
+  panelLayout: 'sanitized',
+  soundboardHiddenSections: 'string',
+  soundboardMutedUsers: 'string',
+  soundboardHotkeys: 'sanitized',
+  soundboardMidiNotes: 'sanitized',
+  soundboardPositionColors: 'sanitized',
+  soundboardCollapsedGroups: 'string',
+};
+
+/**
+ * The value to store under `key`, or undefined when it may not be stored: the type of its schema default
+ * `reference` (a null default allows null or a string) and, for a union setting, one of its `SETTING_OPTIONS`;
+ * for a numeric one, within its `SETTING_RANGES`; for a list, only the entries its `SETTING_ARRAY_ENTRIES` keeps.
+ */
+export function sameShape(value: unknown, reference: unknown, key: keyof PersistedSettings): unknown {
+  if (reference === null) return value === null || typeof value === 'string' ? value : undefined;
+  if (Array.isArray(reference)) {
+    if (!Array.isArray(value)) return undefined;
+    return SETTING_ARRAY_ENTRIES[key as ArraySettingKey] === 'string' ? value.filter((e) => typeof e === 'string') : value;
+  }
+  if (value === null || typeof value !== typeof reference) return undefined;
   const range: readonly [number, number] | undefined = (SETTING_RANGES as Partial<Record<keyof PersistedSettings, readonly [number, number]>>)[key];
-  if (range) return (value as number) >= range[0] && (value as number) <= range[1];
+  if (range) return (value as number) >= range[0] && (value as number) <= range[1] ? value : undefined;
   const options: object | undefined = (SETTING_OPTIONS as Partial<Record<keyof PersistedSettings, object>>)[key];
-  return !options || Object.hasOwn(options, value as string);
+  return !options || Object.hasOwn(options, value as string) ? value : undefined;
 }
 
 /**
@@ -1552,8 +1583,8 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
   const out: Partial<PersistedSettings> = {};
   for (const key of Object.keys(defaults) as (keyof PersistedSettings)[]) {
     if (SETTING_EXPORT_POLICY[key] !== 'export' || !(key in source)) continue;
-    const value = source[key];
-    if (!sameShape(value, defaults[key], key)) continue;
+    const value = sameShape(source[key], defaults[key], key);
+    if (value === undefined) continue;
     (out as Record<string, unknown>)[key] = value;
   }
   if (out.displayName !== undefined) {

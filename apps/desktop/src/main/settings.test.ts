@@ -104,4 +104,9 @@ describe('the settings writer', () => {
     expect(getSettings().status).toBe('online');
     expect(getSettings().videoQuality).toBe('saver');
   });
+
+  it("keeps only the strings of a damaged file's emoji list", async () => {
+    const { getSettings } = await setup({ userId: 'me', quickReactions: ['👍', { x: 1 }, null, 7, '🎉'] });
+    expect(getSettings().quickReactions).toStrictEqual(['👍', '🎉']);
+  });
 });
