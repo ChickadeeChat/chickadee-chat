@@ -181,7 +181,7 @@ describe('playClip', () => {
     expect(createdSources[1].stop).toHaveBeenCalledTimes(1);
   });
 
-  it.fails('stops a triggered clip when a preview of the same clip starts', async () => {
+  it('never stops a triggered clip when a preview of the same clip starts', async () => {
     await playClip('clip-1', 'custom');
     await playClip('clip-1', 'custom', true);
     expect(createdSources).toHaveLength(2);

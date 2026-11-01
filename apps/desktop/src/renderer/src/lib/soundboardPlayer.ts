@@ -24,9 +24,11 @@ const decodedCache = new Map<string, AudioBuffer>();
 const DECODED_CACHE_CAP = 12;
 
 /**
- * The live node per clip, so a retrigger can restart it. Self-clearing via
- * `onended`, which is why `clearDecodedCache` still has nothing to do here: a
- * clip already sounding finishes (or is stopped) on its own either way.
+ * The live node per triggered clip, so a retrigger can restart it; a preview
+ * is never in it, so it cannot cut the same clip sounding for the room.
+ * Self-clearing via `onended`, which is why `clearDecodedCache` still has
+ * nothing to do here: a clip already sounding finishes (or is stopped) on its
+ * own either way.
  */
 const playing = new Map<string, AudioBufferSourceNode>();
 /** Triggered clips decoding or sounding, previews excluded: what the voice cap counts. */
@@ -104,7 +106,7 @@ export function stopCount(): number {
 /** Silences every triggered clip, sounding or still decoding. A preview plays on. */
 export function stopAllClips(): void {
   stops += 1;
-  for (const src of playing.values()) if (src !== activePreview?.src) src.stop();
+  for (const src of playing.values()) src.stop();
 }
 
 export function stopClipPreview(): void {
@@ -275,7 +277,7 @@ export async function playClip(
     // buffer phases against itself, and it spends the concurrency cap on a
     // sound already playing. `stop()` fires the old node's `onended`, which
     // releases its voice.
-    playing.get(cacheKey)?.stop();
+    if (!preview) playing.get(cacheKey)?.stop();
     // `start()` before `set`, never after: a node registered and then failing to
     // start would leave an unstarted node in the map, and `stop()` on one of
     // those throws, which the next press of this clip would swallow, breaking
@@ -283,7 +285,7 @@ export async function playClip(
     if (slice) src.start(0, slice.startMs / 1000, (slice.endMs - slice.startMs) / 1000);
     else src.start();
     if (preview) setActivePreview({ src, clipId });
-    playing.set(cacheKey, src);
+    else playing.set(cacheKey, src);
     return true;
   } catch {
     release();
