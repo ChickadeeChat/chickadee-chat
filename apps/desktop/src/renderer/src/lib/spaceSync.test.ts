@@ -128,21 +128,22 @@ describe('kicked', () => {
   });
 
   it('says the room was deleted, with the cue, when that is why we are out', () => {
-    const r = decideSpaceSync({ type: 'kicked', scope: 'room', room: 'gaming', reason: 'room-deleted' }, ctx());
+    const r = decideSpaceSync({ type: 'kicked', scope: 'room', room: 'gaming', reason: 'room-deleted' }, ctx({ currentRoomId: 'gaming' }));
     expect(r).toEqual({ cue: 'kicked', roomKickNotice: 'This room was deleted.' });
   });
 
   it('explains a refused entry without the moderation cue, since nobody acted on us', () => {
-    expect(decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-full' }, ctx())).toEqual({
+    const inDuo = ctx({ currentRoomId: 'duo' });
+    expect(decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-full' }, inDuo)).toEqual({
       roomKickNotice: 'That room is full.',
     });
-    expect(decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-locked' }, ctx())).toEqual({
+    expect(decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-locked' }, inDuo)).toEqual({
       roomKickNotice: 'That room is locked.',
     });
   });
 
   // Clicked 'duo', then 'general' before duo's refusal landed: the server refused duo, then admitted us to general.
-  it.fails('takes a refusal of a room we have since switched away from as a kick out of the room we are in now', () => {
+  it('takes a refusal of a room we have since switched away from as a kick out of the room we are in now', () => {
     const r = decideSpaceSync({ type: 'kicked', scope: 'room', room: 'duo', reason: 'room-full' }, ctx({ currentRoomId: 'general' }));
     expect(r.roomKickNotice).toBeUndefined();
   });

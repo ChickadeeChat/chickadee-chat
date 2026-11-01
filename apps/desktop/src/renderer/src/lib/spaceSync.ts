@@ -171,6 +171,8 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // A Space kick is lib/refusal.ts's. Room scope only returns us to the lobby; a refused
       // entry is not something done TO us, so it gets its notice without the moderation cue.
       if (msg.scope === 'space') return EMPTY;
+      // A refusal of a room we clicked away from before it landed: the room we are in now stands.
+      if (msg.room !== undefined && msg.room !== ctx.currentRoomId) return EMPTY;
       if (msg.reason === 'room-full') return { roomKickNotice: 'That room is full.' };
       if (msg.reason === 'room-locked') return { roomKickNotice: 'That room is locked.' };
       return {

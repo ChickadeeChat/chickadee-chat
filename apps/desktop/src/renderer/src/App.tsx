@@ -251,7 +251,6 @@ export function App(): React.JSX.Element {
     subscribe: signaling.subscribe,
     send: signaling.send,
     currentSpaceId,
-    currentRoomId,
     connected: status === 'connected',
     userId,
   });

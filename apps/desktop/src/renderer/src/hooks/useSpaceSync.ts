@@ -1,7 +1,7 @@
 import { DoorOpen } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { SPACE_SWITCH_NAMES, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
-import { leaveRoom } from '../lib/currentRoom';
+import { leaveRoom, readCurrentRoom } from '../lib/currentRoom';
 import { playCue } from '../lib/sfx';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
 import { receiveSpaceMove } from '../lib/spaceMove';
@@ -12,7 +12,6 @@ interface UseSpaceSyncOpts {
   subscribe: (fn: (msg: ServerMessage) => void) => () => void;
   send: (msg: NonMirrorMessage) => void;
   currentSpaceId: string | null;
-  currentRoomId: string | null;
   /** The seed is once per CONNECTION, so a reconnect re-arms it. */
   connected: boolean;
   userId: string;
@@ -28,8 +27,8 @@ interface UseSpaceSyncOpts {
  * subscription, the seed's once-per-connection ref, and the calls out.
  */
 export function useSpaceSync(o: UseSpaceSyncOpts): void {
-  // Read through a ref so the subscription survives a room switch or an App
-  // re-render: the current ids and callbacks change far more often than the
+  // Read through a ref so the subscription survives an App re-render: the
+  // current Space id and callbacks change far more often than the
   // handler does, and re-subscribing would drop messages in the gap.
   const optsRef = useRef(o);
   optsRef.current = o;
@@ -45,7 +44,8 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
       const opts = optsRef.current;
       const r = decideSpaceSync(msg, {
         currentSpaceId: opts.currentSpaceId,
-        currentRoomId: opts.currentRoomId,
+        // The store, not the last render's copy: a click moves it before the re-render that would refresh the ref.
+        currentRoomId: readCurrentRoom(),
         userId: opts.userId,
         findSpace: readSpace,
         seeded: seededRef.current,

@@ -72,7 +72,6 @@ function mount(space: Partial<SpaceInfo> = {}) {
         subscribe,
         send,
         currentSpaceId: SPACE,
-        currentRoomId: 'general',
         connected,
         userId: ME,
       }),
