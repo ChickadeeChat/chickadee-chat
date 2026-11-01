@@ -17,6 +17,7 @@ import {
   sanitizeUiAccentColor,
   type PresenceStatus,
 } from './sanitize';
+import { signalingUrlError } from './signalingEndpoints';
 import { DEFAULT_PANEL_LAYOUT, PANEL_DEFAULT_WIDTH, sanitizePanelLayout, type PanelColumn } from './shellGeometry';
 import type { SharedFolderAudience } from './sharedFolder';
 
@@ -1476,7 +1477,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
     id: sp.id,
     name: sp.name,
     rooms: importedRooms(sp.rooms),
-    ...(typeof sp.customSignalingUrl === 'string' ? { customSignalingUrl: sp.customSignalingUrl } : {}),
+    ...(typeof sp.customSignalingUrl === 'string' && !signalingUrlError(sp.customSignalingUrl) ? { customSignalingUrl: sp.customSignalingUrl } : {}),
     ...(typeof sp.joinSecret === 'string' ? { joinSecret: sp.joinSecret } : {}),
     ...(isSpaceKey(sp.spaceKey) ? { spaceKey: sp.spaceKey } : {}),
     ...(ownerId ? { ownerId } : {}),

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { CircleAlert, ImagePlus, X } from 'lucide-react';
-import { MAX_BANNER_DATA_URL_LEN } from '@chickadee/shared';
+import { MAX_BANNER_DATA_URL_LEN, signalingUrlError } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
 import { AvatarCropModal } from './AvatarCropModal';
@@ -80,6 +80,11 @@ export function SpaceSetupModal({
     const name = displayName.trim();
     const val = spaceValue.trim();
     if (!val || checking || (needsName && !name)) return;
+    const urlError = signalingUrlError(customSignalingUrl);
+    if (urlError) {
+      setError(urlError);
+      return;
+    }
     setError(null);
     setChecking(true);
     const customUrl = customSignalingUrl.trim() || undefined;

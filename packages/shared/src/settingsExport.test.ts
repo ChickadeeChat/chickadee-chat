@@ -179,6 +179,7 @@ describe('readSettingsBackup', () => {
             locked: 'yes',
             customSignalingUrl: 42,
           },
+          { id: 'b', name: 'Space b', rooms: [], customSignalingUrl: 'https://chickadee.example' },
         ],
       },
     });
@@ -193,6 +194,7 @@ describe('readSettingsBackup', () => {
         fallbackSignalingUrls: ['wss://ok.example'],
         locked: false,
       },
+      { id: 'b', name: 'Space b', rooms: [] },
     ]);
   });
   it('restores a panel layout with every panel exactly once', () => {
