@@ -1,4 +1,5 @@
 import { sanitizeChatBody, sanitizeFileOffer, sanitizeRollBody, type ChatBody, type FileOffer, type RollBody } from '@chickadee/shared';
+import type { PeerBoxKind, SpaceBoxKind } from './peerBoxes';
 
 /**
  * End-to-end sealing of chat lines, reactions, members' fields and push offers. A Space key rides the invite code and never
@@ -71,34 +72,26 @@ async function decryptBytes(key: CryptoKey, aad: string, box: string): Promise<U
 
 export const sealLine = (key: CryptoKey, aad: string, body: ChatBody | RollBody): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(body)));
 
-/** What a box holds is still peer input, so it passes the line rules again. */
-const bodyOf = (plain: Uint8Array): ChatBody | null => sanitizeChatBody(JSON.parse(decoder.decode(plain)));
-
-/** Null for anything that is not a box this key sealed for this AAD. */
-export async function openLine(key: CryptoKey, aad: string, box: string): Promise<ChatBody | null> {
+/** Null for anything that is not a box this key sealed for this AAD; what opens is still peer input, so it passes `sanitize`. */
+async function openJson<T, V>(key: CryptoKey, aad: string, box: string, sanitize: (value: V) => T | null): Promise<T | null> {
   try {
-    return bodyOf(await decryptBytes(key, aad, box));
+    return sanitize(JSON.parse(decoder.decode(await decryptBytes(key, aad, box))));
   } catch {
     return null;
   }
 }
 
-/** Null for anything that is not a roll box this key sealed for this AAD; what opens passes the roll rules. */
-export async function openRollBox(key: CryptoKey, aad: string, box: string): Promise<RollBody | null> {
-  try {
-    return sanitizeRollBody(JSON.parse(decoder.decode(await decryptBytes(key, aad, box))));
-  } catch {
-    return null;
-  }
-}
+export const openLine = (key: CryptoKey, aad: string, box: string): Promise<ChatBody | null> => openJson(key, aad, box, sanitizeChatBody);
+
+export const openRollBox = (key: CryptoKey, aad: string, box: string): Promise<RollBody | null> => openJson(key, aad, box, sanitizeRollBody);
 
 /** A member's box is bound to its kind, Space and member, so the server can neither hand one member's box to another nor pass one kind off as another. */
-export function peerAad(kind: string, spaceId: string, userId: string): string {
+export function peerAad(kind: PeerBoxKind, spaceId: string, userId: string): string {
   return JSON.stringify([kind, spaceId, userId]);
 }
 
 /** A Space field's box is bound to its kind and Space, and a room's to its room, so the server can move none to another. */
-export function spaceAad(kind: string, spaceId: string, roomId?: string): string {
+export function spaceAad(kind: SpaceBoxKind | 'room', spaceId: string, roomId?: string): string {
   return JSON.stringify(roomId === undefined ? [kind, spaceId] : [kind, spaceId, roomId]);
 }
 
@@ -120,14 +113,8 @@ export function offerAad(spaceId: string, transferId: string, fromUserId: string
 
 export const sealOfferBox = (key: CryptoKey, aad: string, offer: FileOffer): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(offer)));
 
-/** Null for anything that is not a box this key sealed for this AAD; what opens passes the plain offer's rules. */
-export async function openOfferBox(key: CryptoKey, aad: string, box: string): Promise<FileOffer | null> {
-  try {
-    return sanitizeFileOffer(JSON.parse(decoder.decode(await decryptBytes(key, aad, box))));
-  } catch {
-    return null;
-  }
-}
+/** What opens passes the plain offer's rules. */
+export const openOfferBox = (key: CryptoKey, aad: string, box: string): Promise<FileOffer | null> => openJson(key, aad, box, sanitizeFileOffer);
 
 // Whispers. Each client publishes an X25519 key on its whisper-state mirror, MAC'd
 // under a key only Space members hold and bound to its userId, so a server can

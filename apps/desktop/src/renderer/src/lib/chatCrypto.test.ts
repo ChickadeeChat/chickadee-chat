@@ -40,6 +40,7 @@ import {
   openBytes,
   openOfferBox,
   peerAad,
+  reactionAad,
   sealBytes,
   sealLine,
   sealOfferBox,
@@ -48,7 +49,7 @@ import {
   toBase64,
   whisperAad,
 } from './chatCrypto';
-import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, type PeerBox, type PeerBoxKind, type PeerBoxValue } from './peerBoxes';
+import { PEER_BOXES, PEER_BOX_KINDS, SPACE_BOXES, openedRoom, roomBytes, type PeerBox, type PeerBoxKind, type PeerBoxValue } from './peerBoxes';
 
 const SPACE = 'friday-night-x7k2p';
 const aad = lineAad(SPACE, '__space__', 'ua:1', 'user-ada');
@@ -231,6 +232,23 @@ describe('member boxes', () => {
   it('round-trips a banner-sized buffer through base64', () => {
     const bytes = new Uint8Array(300 * 1024).map((_, i) => (i * 131) & 255);
     expect(fromBase64(toBase64(bytes))).toEqual(bytes);
+  });
+});
+
+describe('AAD domain separation', () => {
+  // Every box sealed under the Space line key: a new AAD builder under that key gets a line here.
+  const tags = [
+    lineAad(SPACE, '__space__', 'm', 'u'),
+    lineAad(SPACE, '__space__', 'm', 'u', 'roll'),
+    reactionAad(SPACE, 'r', 'm', 'u'),
+    offerAad(SPACE, 't', 'u', 'v'),
+    ...PEER_BOX_KINDS.map((kind) => peerAad(kind, SPACE, 'u')),
+    ...Object.values(SPACE_BOXES).map(({ kind }) => spaceAad(kind, SPACE)),
+    spaceAad('room', SPACE, 'r'),
+  ].map((aad) => (JSON.parse(aad) as unknown[])[0]);
+
+  it('tags every kind sealed under the Space line key with a tag no other kind uses', () => {
+    expect(new Set(tags).size).toBe(tags.length);
   });
 });
 

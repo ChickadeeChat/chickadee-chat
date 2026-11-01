@@ -198,10 +198,12 @@ export function knownPeers(peers: readonly SeenPeer[], spacePresence: readonly S
   return known;
 }
 
+export type SpaceBoxKind = 'space-name' | 'space-banner' | 'space-accent';
+
 /** What each owner field of a Space seals, under `spaceAad(kind)`. */
 export const SPACE_BOXES: Record<
   SpaceOwnerField,
-  { kind: string; encode: (value: string | null) => Uint8Array<ArrayBuffer> | null; decode: (bytes: Uint8Array) => string | null }
+  { kind: SpaceBoxKind; encode: (value: string | null) => Uint8Array<ArrayBuffer> | null; decode: (bytes: Uint8Array) => string | null }
 > = {
   name: {
     kind: 'space-name',
