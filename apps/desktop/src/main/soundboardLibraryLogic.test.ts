@@ -1061,6 +1061,12 @@ describe('applyLibraryEdit', () => {
     expect(step).toEqual({ library: before, result: { ok: true }, unlink: [] });
   });
 
+  // The manager's group drop resolves the top half of the row right below the dragged one to this edit.
+  it.fails('commits a reorder that leaves the group where it already is', () => {
+    const before = library([clip(A, 'g1')]);
+    expect(applyLibraryEdit(before, { type: 'reorder-group', id: 'g1', beforeId: 'g2' }, noId).library).toBe(before);
+  });
+
   it.each([
     ['an empty group name', { type: 'create-group', name: '  ' }],
     ['renaming an unknown group', { type: 'rename-group', id: 'nope', name: 'Party' }],
