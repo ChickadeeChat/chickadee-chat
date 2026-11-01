@@ -697,7 +697,11 @@ export function App(): React.JSX.Element {
       {userMenu && status === 'connected' && (
         <UserContextMenu
           menu={userMenu}
-          browsable={browsableUserIds.has(userMenu.userId)}
+          reach={{
+            whisperable: whisperableUserIds.has(userMenu.userId),
+            browsable: browsableUserIds.has(userMenu.userId),
+            linkable: linkableUserIds.has(userMenu.userId),
+          }}
           inRoom={menuInRoom}
           onWhisper={whisperTo}
           onSendFile={fileTransfers.sendFileTo}

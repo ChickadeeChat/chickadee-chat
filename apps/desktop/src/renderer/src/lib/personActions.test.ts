@@ -36,10 +36,9 @@ describe('personActions', () => {
     expect(actions({ self: true, isOwner: true, browsable: true })).toEqual(none);
   });
 
-  it('offers neither files nor a folder to someone we cannot link to', () => {
-    const got = actions({ linkable: false, browsable: true });
-    expect(got.sendFile).toBe(false);
-    expect(got.browseFolder).toBe(false);
+  // `browsable` already holds only people we can link to.
+  it('offers no file send to someone we cannot link to', () => {
+    expect(actions({ linkable: false }).sendFile).toBe(false);
   });
 
   it('offers a plain member the personal items only', () => {

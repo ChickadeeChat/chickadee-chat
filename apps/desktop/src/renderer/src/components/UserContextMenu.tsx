@@ -6,6 +6,7 @@ import { useSetting } from '../hooks/useSetting';
 import { useWatching } from '../hooks/useVideoSubscriptions';
 import { openFolderBrowser } from '../lib/folderBrowser';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
+import type { PersonReach } from '../lib/personActions';
 import { toggleLocalSoundboardMute, trustedSenders, trustedViewers } from '../lib/personLists';
 import { isWatchable, toggleWatch } from '../lib/videoSubscriptions';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
@@ -21,8 +22,8 @@ export interface UserMenuTarget {
 
 interface UserContextMenuProps {
   menu: UserMenuTarget;
-  /** Their shared folder is open to this client. */
-  browsable: boolean;
+  /** Who we can reach of them: App's USERS row sets, read for this one person. */
+  reach: PersonReach;
   /** In your room, where a volume level applies right now. */
   inRoom: boolean;
   onWhisper: (userId: string) => void;
@@ -45,7 +46,7 @@ interface UserContextMenuProps {
  */
 export function UserContextMenu({
   menu,
-  browsable,
+  reach,
   inRoom,
   onWhisper,
   onSendFile,
@@ -55,7 +56,7 @@ export function UserContextMenu({
   onToggleModMute,
   onClose,
 }: UserContextMenuProps): React.JSX.Element {
-  const can = usePersonActions(menu.userId, browsable);
+  const can = usePersonActions(menu.userId, reach);
   // Their VOICE, the same volume-0 silence the tile's volume icon toggles.
   const volume = usePeerVolume('voice', menu.userId);
   const voiceMuted = volume <= 0;

@@ -154,7 +154,7 @@ export function Sidebar({
                   arrived={arrivedUserIds.has(u.id)}
                   onSendFile={linkableUserIds?.has(u.id) ? onSendFile : undefined}
                   onDropFiles={linkableUserIds?.has(u.id) ? onDropFiles : undefined}
-                  canBrowse={(browsableUserIds?.has(u.id) && linkableUserIds?.has(u.id)) ?? false}
+                  canBrowse={browsableUserIds?.has(u.id) ?? false}
                   onWhisper={whisperableUserIds?.has(u.id) ? onWhisper : undefined}
                   onContextMenu={onUserContextMenu}
                 />

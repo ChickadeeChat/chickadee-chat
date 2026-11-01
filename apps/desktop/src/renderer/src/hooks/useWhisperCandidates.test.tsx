@@ -12,7 +12,7 @@ let cipher: typeof import('../lib/spaceCipher');
 let settings: typeof import('../lib/settings');
 let room: typeof import('../lib/currentRoom');
 let presence: typeof import('../lib/presence');
-let usePersonActions: typeof import('./usePersonActions').usePersonActions;
+let useWhisperCandidates: typeof import('./useWhisperCandidates').useWhisperCandidates;
 /** The target's own client: its own copy of the module, so its own identity, apart from the one under test. */
 let others: typeof import('../lib/chatCrypto');
 
@@ -22,7 +22,7 @@ beforeAll(async () => {
   room = await import('../lib/currentRoom');
   cipher = await import('../lib/spaceCipher');
   presence = await import('../lib/presence');
-  ({ usePersonActions } = await import('./usePersonActions'));
+  ({ useWhisperCandidates } = await import('./useWhisperCandidates'));
   vi.resetModules();
   others = await import('../lib/chatCrypto');
 });
@@ -39,15 +39,17 @@ const seatBob = async (over: Partial<SeenPeer> = {}): Promise<void> => {
   presence.writePresence((p) => ({ ...p, selfId: 'peer-me', spacePresence: [{ peer, roomId: 'room-1' }] }));
 };
 
-describe('usePersonActions', () => {
-  it('stops offering Whisper when the target turns Chat off', async () => {
+describe('useWhisperCandidates', () => {
+  // The USERS row and the user menu both read reach from here, so a flip must land without a verdict change.
+  it('stops counting someone reachable when they turn whispers off', async () => {
     await seatBob();
     await vi.waitFor(() => expect(cipher.whisperReach('user-bob')).toEqual({ reachable: true }));
-    const { result } = renderHook(() => usePersonActions('user-bob', false));
-    expect(result.current.whisper).toBe(true);
+    const { result } = renderHook(() => useWhisperCandidates('room-1', ME));
+    const bob = () => result.current.find((c) => c.userId === 'user-bob');
+    expect(bob()?.reachable).toBe(true);
     await act(async () => {
       await seatBob({ whispersOff: true });
     });
-    expect(result.current.whisper).toBe(false);
+    expect(bob()).toMatchObject({ reachable: false, unreachableReason: 'Whispers are off' });
   });
 });
