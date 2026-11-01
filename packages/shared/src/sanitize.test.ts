@@ -49,6 +49,7 @@ import {
   sanitizeChatImage,
   sanitizeCustomSfxSlot,
   sanitizeExternalUrl,
+  sanitizeFileOffer,
   sanitizeFileOfferFiles,
   sanitizeFileOfferMeta,
   sanitizeIdentityToken,
@@ -429,6 +430,14 @@ describe('sanitizeFileOfferFiles', () => {
 
   it('allows zero-byte entries', () => {
     expect(sanitizeFileOfferFiles([file('a', 0), file('b', 0)])).toHaveLength(2);
+  });
+});
+
+describe('sanitizeFileOffer', () => {
+  it.fails('rejects a batch whose files are each in bounds but whose total passes MAX_FILE_SIZE_BYTES, which the sender sends anyway', () => {
+    const size = 40 * 1024 ** 3;
+    const files = [{ name: 'a.bin', size }, { name: 'b.bin', size }];
+    expect(sanitizeFileOffer({ name: 'a.bin', size: 2 * size, files })).toEqual({ name: 'a.bin', size: 2 * size, files });
   });
 });
 

@@ -103,6 +103,20 @@ describe('searchCatalog', () => {
 });
 
 describe('planDownload', () => {
+  it.fails('merges two picked folders of the same name from different parents into one top folder', () => {
+    const catalog: Catalog = {
+      rev: REV,
+      truncated: false,
+      files: [
+        { path: 'a/Mods/x.pak', name: 'x.pak', size: 1, mtime: 1 },
+        { path: 'b/Mods/y.pak', name: 'y.pak', size: 1, mtime: 1 },
+      ],
+    };
+    const items = planDownload(catalog, ['a/Mods', 'b/Mods'], []);
+    // main's resolveRelDir allocates one top folder per requested top name, so equal names share one.
+    expect(items.map((item) => item.relDir.split('/')[0])).not.toEqual(['Mods', 'Mods']);
+  });
+
   it('keeps a picked folder under its own name and lands a picked file loose', () => {
     expect(planDownload(CATALOG, ['Mods/textures'], ['readme.txt'])).toEqual([
       { ref: { path: 'Mods/textures/t1.png', size: 20 }, name: 't1.png', relDir: 'textures' },
