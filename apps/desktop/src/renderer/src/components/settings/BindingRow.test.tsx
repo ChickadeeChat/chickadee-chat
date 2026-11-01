@@ -44,7 +44,7 @@ describe('BindingRow', () => {
     for (const warning of warnings) expect(warning).toContain('Deafen');
   });
 
-  it.fails('stays armed to learn after its row unmounts', () => {
+  it('disarms its learn when its row unmounts', () => {
     const { getByText, unmount } = render(<BindingRow row={ROWS.cameraKey} />);
     fireEvent.click(getByText('Learn'));
     expect(readMidiLearn().learnTarget).toBe('cameraKey');

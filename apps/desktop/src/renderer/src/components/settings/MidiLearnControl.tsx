@@ -1,7 +1,8 @@
 import { CircleAlert } from 'lucide-react';
+import { useEffect } from 'react';
 import { useMidiLearn } from '../../hooks/useMidiLearn';
 import { useSetting } from '../../hooks/useSetting';
-import { armMidiLearn } from '../../lib/midiLearn';
+import { armMidiLearn, readMidiLearn } from '../../lib/midiLearn';
 import { normalizeKeybindMidiNotes } from '../../lib/midiBindings';
 
 interface MidiLearnControlProps {
@@ -40,6 +41,10 @@ export function MidiLearnControl({
   // A slice per control, so arming one re-renders only the one it arms and the one it disarms.
   const learning = useMidiLearn((m) => m.learnTarget === bindingId);
   const available = useMidiLearn((m) => m.available);
+  // Armed past its row (Settings closed), the next pad press would rebind with nothing on screen.
+  useEffect(() => () => {
+    if (readMidiLearn().learnTarget === bindingId) armMidiLearn(null);
+  }, [bindingId]);
 
   const ownsSetting = onChangeNote === undefined;
   const keybindNotes = normalizeKeybindMidiNotes(rawKeybindNotes);
