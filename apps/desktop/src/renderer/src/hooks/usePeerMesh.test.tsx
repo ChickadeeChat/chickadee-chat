@@ -868,7 +868,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(view.result.current.remote).toEqual({});
   });
 
-  it.fails("links to the previous room's peers when a second welcome lands while the mic is opening", async () => {
+  it("links only to the latest welcome's peers when a second welcome lands while the mic is opening", async () => {
     const { openMic } = withDevices({ holdMic: true });
     const { deliver, setPeers } = setup();
     setPeers([peer('b')]);
@@ -880,7 +880,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(FakePeerConnection.instances).toHaveLength(1);
   });
 
-  it.fails('links to the room we left when the mic settles after the leave', async () => {
+  it('links to nobody when the mic settles after we left the room', async () => {
     const { openMic } = withDevices({ holdMic: true });
     const { deliver, setPeers } = setup();
     setPeers([peer('a')]);

@@ -200,6 +200,8 @@ export function usePeerMesh(
   const queuedRef = useRef<Map<PeerId, SignalMessage[]>>(new Map());
   /** Peers to admit again on the next verdict or health tick. */
   const waitingRef = useRef<Set<PeerId>>(new Set());
+  /** Moved by every forgetPeers, so a welcome still awaiting the mic knows it was replaced or left. */
+  const rosterGenRef = useRef(0);
 
   // Every change to what we send reaches the live links, and cam-state and
   // screen-state are set from the same value, so what we announce is what we send.
@@ -411,6 +413,7 @@ export function usePeerMesh(
 
   /** Every link closed and every peer forgotten: a welcome's fresh roster, or the call's end. */
   const forgetPeers = useCallback(() => {
+    rosterGenRef.current += 1;
     for (const peer of remotePeersRef.current.values()) peer.link?.close();
     remotePeersRef.current.clear();
     queuedRef.current.clear();
@@ -438,9 +441,12 @@ export function usePeerMesh(
           selfIdRef.current = msg.selfId;
           forgetPeers();
           for (const peer of msg.peers) seedPeer(remotePeersRef.current, peer, userIdRef.current);
+          const gen = rosterGenRef.current;
           void (async () => {
             await micSettled();
-            for (const peer of msg.peers) admit(peer.id, peer);
+            if (gen !== rosterGenRef.current) return;
+            // A peer that left meanwhile lost its record; one that joined admitted itself.
+            for (const peer of msg.peers) if (remotePeersRef.current.has(peer.id)) admit(peer.id, peer);
           })();
           break;
         }
