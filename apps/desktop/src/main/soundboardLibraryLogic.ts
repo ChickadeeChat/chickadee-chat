@@ -393,6 +393,7 @@ export function reorderGroup(
   const rest = groups.filter((c) => c.id !== id);
   const at = beforeId === null ? rest.length : rest.findIndex((c) => c.id === beforeId);
   const index = at === -1 ? rest.length : at;
+  if (groups[index] === moving) return groups;
   return [...rest.slice(0, index), moving, ...rest.slice(index)];
 }
 
@@ -415,6 +416,7 @@ export function moveClipToGroup(
   const rest = clips.filter((c) => c.hash !== hash);
   const insertAt = beforeHash === null ? rest.length : rest.findIndex((c) => c.hash === beforeHash);
   const at = insertAt === -1 ? rest.length : insertAt;
+  if (clip.groupId === groupId && clips[at] === clip) return clips;
   return [...rest.slice(0, at), moved, ...rest.slice(at)];
 }
 

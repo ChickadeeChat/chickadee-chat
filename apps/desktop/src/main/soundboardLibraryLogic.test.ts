@@ -1062,9 +1062,13 @@ describe('applyLibraryEdit', () => {
   });
 
   // The manager's group drop resolves the top half of the row right below the dragged one to this edit.
-  it.fails('commits a reorder that leaves the group where it already is', () => {
-    const before = library([clip(A, 'g1')]);
+  it('commits nothing for a reorder that leaves the group or clip where it already is', () => {
+    const before = library([clip(A, 'g1'), clip(B, 'g1')]);
     expect(applyLibraryEdit(before, { type: 'reorder-group', id: 'g1', beforeId: 'g2' }, noId).library).toBe(before);
+    expect(applyLibraryEdit(before, { type: 'reorder-group', id: 'g2', beforeId: null }, noId).library).toBe(before);
+    expect(applyLibraryEdit(before, { type: 'move-clip', hash: A, groupId: 'g1', beforeHash: B }, noId).library).toBe(before);
+    expect(applyLibraryEdit(before, { type: 'move-clip', hash: B, groupId: 'g1', beforeHash: null }, noId).library).toBe(before);
+    expect(applyLibraryEdit(before, { type: 'move-clip', hash: B, groupId: 'g2', beforeHash: null }, noId).library).not.toBe(before);
   });
 
   it.each([
