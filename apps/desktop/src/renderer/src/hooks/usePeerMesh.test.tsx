@@ -540,7 +540,7 @@ describe('what each peer is sent', () => {
     expect(sending(a!)).toEqual([camera]);
   });
 
-  it.fails("puts a share's audio on the first audio line when the link was built without a mic", async () => {
+  it("keeps the first audio line for a mic that opens after a share on a link built without one", async () => {
     const { captured, plugMic, deviceChange, pcs: [a] } = await inRoom([viewer('a')], { noMic: true });
     await startShare();
     plugMic();

@@ -42,7 +42,8 @@ function managedParams(opts: OpusTuning): [string, string][] {
  *
  * The mic and screen-share audio want opposite settings, so lines are split by
  * ORDINAL: peerLink adds the mic sender at construction and a screen-audio
- * sender only once a share starts, so the mic is always the FIRST Opus m-line.
+ * sender only once a share starts, holding a line for a mic not open yet, so
+ * the mic is always the FIRST Opus m-line.
  * Both peers run this same code, which is what makes the split agree across an
  * offer/answer pair: a stream id would not, because when we ANSWER, the screen
  * audio m-line belongs to the peer and our own screen stream id cannot name it.

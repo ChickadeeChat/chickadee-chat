@@ -63,8 +63,8 @@ export class FakeRtpSender {
   used: boolean;
   parameters: RTCRtpSendParameters = { encodings: [{}], codecs: [] } as unknown as RTCRtpSendParameters;
 
-  /** `streams` are what addTrack was given: their ids are the msid a receiver groups tracks by. */
-  constructor(public track: MediaStreamTrack | null, public streams: MediaStream[] = []) {
+  /** `streams` are what addTrack was given: their ids are the msid a receiver groups tracks by. A trackless line is audio: an offer's mic line or a reserved one. */
+  constructor(public track: MediaStreamTrack | null, public streams: MediaStream[] = [], public kind: string = track?.kind ?? 'audio') {
     this.used = track !== null;
   }
 
@@ -131,7 +131,7 @@ export class FakePeerConnection {
     this.addedCandidates.push(c);
   }
   addTrack(track: MediaStreamTrack, ...streams: MediaStream[]): FakeRtpSender {
-    const idle = this.senders.find((s) => !s.used);
+    const idle = this.senders.find((s) => !s.used && s.kind === track.kind);
     if (idle) {
       idle.track = track;
       idle.streams = streams;
@@ -141,6 +141,16 @@ export class FakePeerConnection {
     const sender = new FakeRtpSender(track, streams);
     this.senders.push(sender);
     return sender;
+  }
+  /** Always a new line: unlike addTrack, it never reuses one. */
+  addTransceiver(trackOrKind: MediaStreamTrack | string, init: { streams?: MediaStream[] } = {}) {
+    const track = typeof trackOrKind === 'string' ? null : trackOrKind;
+    const sender = new FakeRtpSender(track, init.streams, typeof trackOrKind === 'string' ? trackOrKind : trackOrKind.kind);
+    this.senders.push(sender);
+    return { sender, receiver: { track: { kind: sender.kind } } };
+  }
+  getTransceivers() {
+    return this.senders.map((sender) => ({ sender, receiver: { track: { kind: sender.kind } } }));
   }
   getSenders(): FakeRtpSender[] {
     return this.senders;

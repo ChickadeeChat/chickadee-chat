@@ -267,7 +267,15 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
 
   function sendScreenAudio(): void {
     const track = screenAudioActive ? (out.screen?.getAudioTracks()[0] ?? null) : null;
-    screenAudioSender = applyTrack(screenAudioSender, track, out.screen);
+    if (screenAudioSender) void screenAudioSender.replaceTrack(track);
+    else if (track && out.screen) {
+      // The mic's line must stay the first audio m-line (sdp.ts): with no mic sender yet, hold an idle
+      // audio line for it, and give the share a fresh transceiver, since addTrack would reuse that idle line.
+      if (!audioSender && !pc.getTransceivers().some((t) => t.receiver.track.kind === 'audio' && !t.sender.track)) {
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+      }
+      screenAudioSender = pc.addTransceiver(track, { direction: 'sendrecv', streams: [out.screen] }).sender;
+    }
     applyAudioEncoding(screenAudioSender, opts.getEncoding?.()?.screenAudio);
   }
 
