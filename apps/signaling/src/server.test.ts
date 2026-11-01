@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { createServer, type AddressInfo } from 'node:net';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import {
@@ -229,5 +229,84 @@ describe('the frame cap', () => {
     };
     expect(Buffer.byteLength(JSON.stringify({ type: 'join', spaceId: 'space-1', ...join }))).toBeLessThanOrEqual(MAX_WS_PAYLOAD);
     expect((await refusable(join)).close).toBeNull();
+  });
+});
+
+/** A client that completes the WebSocket upgrade and then never answers a close frame, as an abusive one may. */
+async function silentUpgrade(port: number): Promise<Socket> {
+  const sock = connect(port, '127.0.0.1');
+  await once(sock, 'connect');
+  sock.write(['GET / HTTP/1.1', 'Host: 127.0.0.1', 'Upgrade: websocket', 'Connection: Upgrade', 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==', 'Sec-WebSocket-Version: 13', '', ''].join('\r\n'));
+  await once(sock, 'data');
+  return sock;
+}
+
+describe('one abusive address', () => {
+  afterEach(() => {
+    vi.doUnmock('./config');
+    vi.resetModules();
+  });
+
+  it.fails('fills the global connection cap with the sockets the per-address cap refused, so a stranger is refused at capacity', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.resetModules();
+    vi.doMock('./config', async (importOriginal) => ({ ...(await importOriginal<typeof import('./config')>()), MAX_CONNECTIONS: 3, MAX_CONNECTIONS_PER_IP: 1 }));
+    const { startSignalingServer: start } = await import('./server');
+    const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await own.ready;
+    // One admitted socket, then two the per-address cap refuses and which never answer the close.
+    const silent = [await silentUpgrade(own.port), await silentUpgrade(own.port), await silentUpgrade(own.port)];
+
+    const stranger = new WebSocket(`ws://127.0.0.1:${own.port}`, { headers: { 'x-forwarded-for': '203.0.113.7' } });
+    let close: string | null = null;
+    stranger.on('close', (_code, reason) => (close = String(reason)));
+    await once(stranger, 'open');
+    await new Promise((r) => setTimeout(r, 200));
+    for (const sock of silent) sock.destroy();
+    stranger.close();
+    await own.close();
+
+    expect(close).toBeNull();
+  });
+
+  it.fails('makes the server buffer every reply to a socket that stopped reading, with no bound short of the heartbeat', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.resetModules();
+    vi.doUnmock('./handlers/dispatch');
+    const { startSignalingServer: start } = await import('./server');
+    const { spaceConnections } = await import('./state');
+    const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await own.ready;
+    const open = async (userId: string, room: string | null, avatarBox?: string) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${own.port}`);
+      const inbox: ServerMessage[] = [];
+      ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
+      await once(ws, 'open');
+      ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, userId, avatarBox, rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }], identityToken: `token-${userId}-0000`, protocol: 1 }));
+      await until(() => inbox.some((m) => m.type === 'welcome'));
+      return { ws, inbox };
+    };
+    // Three full avatars in the room: every welcome into it carries all three.
+    const inside = [];
+    for (const name of ['a', 'b', 'c']) inside.push(await open(`user-${name}`, 'general', 'A'.repeat(SEALED_AVATAR_MAX_LEN)));
+    const reader = inside[0]!;
+    const toggler = await open('user-t', null);
+    (toggler.ws as unknown as { _socket: Socket })._socket.pause();
+
+    const TOGGLES = 90;
+    for (let i = 0; i < TOGGLES; i++) {
+      toggler.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
+      toggler.ws.send(JSON.stringify({ type: 'join-room', room: null }));
+    }
+    const deadline = Date.now() + 10_000;
+    while (reader.inbox.filter((m) => m.type === 'peer-left').length < TOGGLES && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+    const conn = [...spaceConnections.get('space-1')!.values()].find((c) => c.peer.userId === 'user-t')!;
+    const buffered = conn.socket.bufferedAmount;
+    for (const { ws } of [...inside, toggler]) ws.terminate();
+    await own.close();
+
+    expect(reader.inbox.filter((m) => m.type === 'peer-left')).toHaveLength(TOGGLES);
+    expect(buffered).toBeLessThanOrEqual(16 * 1024 * 1024);
   });
 });

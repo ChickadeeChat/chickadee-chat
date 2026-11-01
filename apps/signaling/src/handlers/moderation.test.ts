@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SPACE_SWITCH_NAMES, type SpaceSwitches } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, type SpaceSwitches } from '@chickadee/shared';
 import type { WebSocket } from 'ws';
 import {
   resetState,
@@ -247,6 +247,12 @@ describe('owner commands take effect', () => {
     deliver(owner, { type: 'ban-user', userId: '   ' });
     expect(victim.fake.closedWith).toBeNull();
     expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
+  });
+
+  it.fails('bans any number of made-up userIds, past the MAX_PERSON_LIST every client and seed is cut to', () => {
+    const owner = asOwner();
+    for (let i = 0; i <= MAX_PERSON_LIST; i++) deliver(owner, { type: 'ban-user', userId: `user-made-up-${i}` });
+    expect(spaceBans.get(SPACE)!.size).toBeLessThanOrEqual(MAX_PERSON_LIST);
   });
 });
 
