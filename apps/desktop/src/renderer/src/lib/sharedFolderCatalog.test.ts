@@ -103,7 +103,7 @@ describe('searchCatalog', () => {
 });
 
 describe('planDownload', () => {
-  it.fails('merges two picked folders of the same name from different parents into one top folder', () => {
+  it('keeps two picked folders of the same name from different parents in separate top folders', () => {
     const catalog: Catalog = {
       rev: REV,
       truncated: false,
@@ -113,8 +113,7 @@ describe('planDownload', () => {
       ],
     };
     const items = planDownload(catalog, ['a/Mods', 'b/Mods'], []);
-    // main's resolveRelDir allocates one top folder per requested top name, so equal names share one.
-    expect(items.map((item) => item.relDir.split('/')[0])).not.toEqual(['Mods', 'Mods']);
+    expect(items.map((item) => item.relDir)).toEqual(['Mods', 'Mods (2)']);
   });
 
   it('keeps a picked folder under its own name and lands a picked file loose', () => {

@@ -103,19 +103,29 @@ export interface DownloadItem {
 }
 
 /**
- * A picked folder keeps its tree under its own name; a picked file lands loose.
+ * A picked folder keeps its tree under its own name, suffixed " (2)" when an
+ * earlier pick took it; a picked file lands loose.
  * A file covered twice (a folder and something inside it both picked) comes once.
  */
 export function planDownload(catalog: Catalog, folderPaths: string[], filePaths: string[]): DownloadItem[] {
   const items: DownloadItem[] = [];
   const taken = new Set<string>();
+  const tops = new Set<string>();
   for (const folder of [...folderPaths].sort((a, b) => a.length - b.length)) {
     const parent = folder.slice(0, folder.lastIndexOf('/') + 1);
+    const name = folder.slice(parent.length);
+    let top: string | undefined;
     for (const file of catalog.files) {
       if (taken.has(file.path) || !file.path.startsWith(`${folder}/`)) continue;
       taken.add(file.path);
+      if (top === undefined) {
+        // main allocates one top folder per requested name, so two picks named alike would merge.
+        top = name;
+        for (let n = 2; tops.has(top); n++) top = `${name} (${n})`;
+        tops.add(top);
+      }
       const rel = file.path.slice(parent.length);
-      items.push({ ref: { path: file.path, size: file.size }, name: file.name, relDir: rel.slice(0, rel.lastIndexOf('/')) });
+      items.push({ ref: { path: file.path, size: file.size }, name: file.name, relDir: top + rel.slice(name.length, rel.lastIndexOf('/')) });
     }
   }
   const byPath = new Map(catalog.files.map((file) => [file.path, file]));
