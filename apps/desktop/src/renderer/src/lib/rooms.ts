@@ -1,5 +1,5 @@
-import { DoorOpen, KeyRound, WifiOff, type LucideIcon } from 'lucide-react';
-import { canManageRoom, canModerate, withRoomFeature, type RoomFeature, type SpaceRoom } from '@chickadee/shared';
+import { DoorClosed, DoorOpen, KeyRound, WifiOff, type LucideIcon } from 'lucide-react';
+import { canManageRoom, canModerate, MAX_ROOMS, withRoomFeature, type RoomFeature, type SpaceRoom } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { emit } from './outbox';
 import { othersInRoom, readPresence } from './presence';
@@ -14,6 +14,7 @@ export type RoomDraft = Pick<SpaceRoom, 'label' | 'icon' | 'userLimit' | 'featur
 export type RoomPatch = Partial<Pick<SpaceRoom, 'label' | 'icon' | 'userLimit'>>;
 
 export const ROOM_QUOTA_NOTICE = 'You already manage a room. Delete it to create another.';
+export const ROOM_CAP_NOTICE = `This Space is full at ${MAX_ROOMS} rooms. Delete one to create another.`;
 export const ROOM_OFFLINE_NOTICE = 'Not connected to this Space';
 export const ROOM_KEY_NOTICE = 'Rooms here need the full invite code';
 
@@ -103,7 +104,7 @@ export function atRoomQuota(): boolean {
 
 /**
  * False, with a toast, unless a new room would reach the server now (live, with the key every room is sealed
- * under) and the quota allows it: said before the dialog opens rather than on a submit that goes nowhere.
+ * under) and the quota and the server's room cap allow it: said before the dialog opens rather than on a submit that goes nowhere.
  */
 export function mayCreateRoom(): boolean {
   const { space } = readActiveSpace();
@@ -114,7 +115,9 @@ export function mayCreateRoom(): boolean {
         ? [ROOM_KEY_NOTICE, KeyRound]
         : atRoomQuota()
           ? [ROOM_QUOTA_NOTICE, DoorOpen]
-          : null;
+          : space.rooms.length >= MAX_ROOMS
+            ? [ROOM_CAP_NOTICE, DoorClosed]
+            : null;
   if (refusal) showToast(refusal[0], { ms: 4000, icon: refusal[1] });
   return !refusal;
 }

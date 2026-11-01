@@ -148,10 +148,13 @@ describe('createRoom', () => {
   });
 
   // The server's parse keeps the first MAX_ROOMS, drops the appended room, and refuses the entry as room-deleted.
-  it.fails('offers an owner already at MAX_ROOMS another room, which the server cuts from the list and then calls deleted', () => {
+  it('offers an owner already at MAX_ROOMS another room, which the server cuts from the list and then calls deleted', () => {
     const full: SpaceRoom[] = Array.from({ length: MAX_ROOMS }, (_, i) => ({ id: `room${i}`, label: `Room ${i}`, icon: 'hash' }));
     writeSetting('spaces', [{ ...SPACE, ownerId: 'me', rooms: full }]);
     expect(rooms.mayCreateRoom()).toBe(false);
+    expect(rooms.createRoom({ label: 'Raid Night', icon: 'sword' })).toBe(false);
+    expect(stored()).toHaveLength(MAX_ROOMS);
+    expect(readToasts().map((t) => t.text)).toEqual([rooms.ROOM_CAP_NOTICE]);
   });
 });
 
