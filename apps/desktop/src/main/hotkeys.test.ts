@@ -216,7 +216,7 @@ describe('edges', () => {
     expect(taken()).toEqual([]);
   });
 
-  it.fails('swallows the release of a key held across a re-push, latching a hold binding', async () => {
+  it('sends the release of a key held across a re-push', async () => {
     const { set, hookDown, hookUp, taken } = await setup();
     set([bind('pushToTalkKey', 'F5')]);
     hookDown(KEYCODE.F5);
@@ -227,7 +227,7 @@ describe('edges', () => {
     expect(taken()).toEqual(['pushToTalkKey:release']);
   });
 
-  it.fails('reads a hook-path key-repeat after a re-push as a second press', async () => {
+  it('swallows a hook-path key-repeat after a re-push', async () => {
     const { set, hookDown, taken } = await setup();
     set([bind('muteKey', 'F5')]);
     hookDown(KEYCODE.F5);

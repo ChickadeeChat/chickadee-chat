@@ -24,7 +24,8 @@ interface Binding extends HotkeyModifiers {
 
 /**
  * Replaced whole on every push, so a renderer reload re-registers everything and
- * a binding the user cleared cannot survive here.
+ * a binding the user cleared cannot survive here. A key still bound keeps its
+ * isHeld, or its release mid-hold would be swallowed and latch a hold-mode PTT.
  */
 let bindings: Binding[] = [];
 let uiohookRunning = false;
@@ -92,7 +93,9 @@ export function registerHotkeys(): void {
   uIOhook.on('keyup', (e) => releaseMatching(byKeyCode(e.keycode)));
 
   handleInvoke('chickadee:set-keybinds', (_e, list) => {
+    const held = new Set(bindings.filter((b) => b.isHeld).map((b) => `${b.id}\n${b.keyCode}\n${b.inputCode}`));
     bindings = (list ?? []).map(toBinding);
+    for (const b of bindings) b.isHeld = held.has(`${b.id}\n${b.keyCode}\n${b.inputCode}`);
     updateUiohookState();
   });
 }
@@ -102,8 +105,7 @@ export function handleBeforeInput(input: Input): void {
   if (candidates.length === 0) return;
 
   if (input.type === 'keyDown') {
-    // Only reachable for a binding re-pushed mid-hold, which clears the flag
-    // above that already swallows an ordinary repeat.
+    // Only reachable for a key bound while already held; isHeld swallows every other repeat.
     if (input.isAutoRepeat) return;
     pressMatching(candidates, { ctrl: input.control, alt: input.alt, shift: input.shift });
   } else if (input.type === 'keyUp') {
