@@ -41,7 +41,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
 
   useEffect(() => {
     return o.subscribe((msg) => {
-      if (msg.type === 'space-moved') return receiveSpaceMove(msg);
+      if (msg.type === 'space-moved') return void receiveSpaceMove(msg);
       const opts = optsRef.current;
       const r = decideSpaceSync(msg, {
         currentSpaceId: opts.currentSpaceId,

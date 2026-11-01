@@ -57,13 +57,13 @@ export async function moveSpace(name: string): Promise<void> {
   await applyMove(oldId, move);
 }
 
-export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-moved' }>): void {
+export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-moved' }>): Promise<void> {
   const oldId = readSetting('activeSpaceId');
-  if (!oldId) return;
-  void openSpaceMove(msg).then((opened) => {
+  if (!oldId) return Promise.resolve();
+  return openSpaceMove(msg).then((opened) => {
     const move = readSetting('activeSpaceId') === oldId ? parseMove(opened, oldId) : null;
-    if (move) void applyMove(oldId, move);
-    else console.warn("space move dropped: not the owner's, not ours to open, or the Space moved on");
+    if (move) return applyMove(oldId, move);
+    console.warn("space move dropped: not the owner's, not ours to open, or the Space moved on");
   });
 }
 

@@ -103,14 +103,14 @@ const moveFrom = async (body: object, userId = OWNER): Promise<Extract<ServerMes
   return { type: 'space-moved', from: 'peer-owner', userId, mid: 'm1', ...sealed };
 };
 
-const dropped = (): Promise<void> => vi.waitFor(() => expect(console.warn).toHaveBeenCalled());
-const moved = (): Promise<void> => vi.waitFor(() => expect(toasts.readToasts().map((t) => t.text)).toEqual(['Space moved to Fresh Start']));
+const dropped = (): void => expect(console.warn).toHaveBeenCalled();
+const moved = (): void => expect(toasts.readToasts().map((t) => t.text)).toEqual(['Space moved to Fresh Start']);
 
 describe('receiveSpaceMove', () => {
   it('opens the owner\'s sealed move and replaces the Space in place, keeping the room and every carried field', async () => {
     modals.openModal({ kind: 'spaceSettings', spaceId: OLD });
-    move.receiveSpaceMove(await moveFrom(BODY));
-    await moved();
+    await move.receiveSpaceMove(await moveFrom(BODY));
+    moved();
 
     const { identityToken: _t, pending: _p, locked: _l, bannedUsers: _b, ...carried } = OLD_SPACE;
     const spaces = settings.readSetting('spaces');
@@ -128,8 +128,8 @@ describe('receiveSpaceMove', () => {
   });
 
   it('seals the banned users\' names again under the new Space id and key', async () => {
-    move.receiveSpaceMove(await moveFrom(BODY));
-    await moved();
+    await move.receiveSpaceMove(await moveFrom(BODY));
+    moved();
 
     const [eve] = settings.readSetting('spaces')[1]!.bannedUsers!;
     const bytes = await crypto_.openBytes(await crypto_.spaceLineKey(BODY.spaceKey, BODY.spaceId), crypto_.peerAad('name', BODY.spaceId, 'user-eve'), eve!.nameBox);
@@ -146,33 +146,33 @@ describe('receiveSpaceMove', () => {
       { ...BODY, name: '   ' },
     ]) {
       vi.mocked(console.warn).mockClear();
-      move.receiveSpaceMove(await moveFrom(body));
-      await dropped();
+      await move.receiveSpaceMove(await moveFrom(body));
+      dropped();
       expect(settings.readSetting('activeSpaceId')).toBe(OLD);
     }
     expect(settings.readSetting('spaces').map((s) => s.id)).toEqual([BEFORE.id, OLD, AFTER.id]);
   });
 
   it('refuses a move naming a Space we already hold', async () => {
-    move.receiveSpaceMove(await moveFrom({ ...BODY, spaceId: AFTER.id }));
-    // Refused after its names re-seal, which warns nothing: there is no event to wait on.
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // Refused after its names re-seal, which warns nothing: only the move's own promise says it is done.
+    await move.receiveSpaceMove(await moveFrom({ ...BODY, spaceId: AFTER.id }));
     expect(settings.readSetting('activeSpaceId')).toBe(OLD);
     expect(settings.readSetting('spaces').map((s) => s.id)).toEqual([BEFORE.id, OLD, AFTER.id]);
   });
 
   it('drops a move from a non-owner', async () => {
-    move.receiveSpaceMove(await moveFrom(BODY, 'user-bob'));
-    await dropped();
+    await move.receiveSpaceMove(await moveFrom(BODY, 'user-bob'));
+    dropped();
     expect(settings.readSetting('activeSpaceId')).toBe(OLD);
     expect(settings.readSetting('spaces').map((s) => s.id)).toEqual([BEFORE.id, OLD, AFTER.id]);
   });
 
   it('drops a move whose Space was left while it opened', async () => {
     const msg = await moveFrom(BODY);
-    move.receiveSpaceMove(msg);
+    const pending = move.receiveSpaceMove(msg);
     settings.writeSetting('activeSpaceId', AFTER.id);
-    await dropped();
+    await pending;
+    dropped();
     expect(settings.readSetting('spaces').map((s) => s.id)).toEqual([BEFORE.id, OLD, AFTER.id]);
   });
 });
