@@ -250,6 +250,27 @@ describe('input device', () => {
     expect(superseded.track.stop).toHaveBeenCalled();
     expect(current.track.stop).not.toHaveBeenCalled();
   });
+
+  it.fails('ignores a device picked after the mic failed until the device scan changes', async () => {
+    controlledMic();
+    holdMic();
+    requests.shift()!.reject(new DOMException('in use', 'NotReadableError'));
+    await flush();
+    expect(readLocalCapture().micFailed).toBe(true);
+
+    writeSetting('inputDeviceId', 'usb');
+    expect(requests.map((r) => r.deviceId)).toEqual(['usb']);
+  });
+
+  it.fails('opens the device the mic was opening, not one picked meanwhile', async () => {
+    controlledMic();
+    holdMic();
+    writeSetting('inputDeviceId', 'usb');
+    requests.shift()!.resolve(fakeMic('default').stream);
+    await flush();
+
+    expect(requests.map((r) => r.deviceId)).toEqual(['usb']);
+  });
 });
 
 describe('whether we transmit', () => {

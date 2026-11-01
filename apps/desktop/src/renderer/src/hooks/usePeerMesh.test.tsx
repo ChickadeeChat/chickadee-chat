@@ -540,6 +540,16 @@ describe('what each peer is sent', () => {
     expect(sending(a!)).toEqual([camera]);
   });
 
+  it.fails("puts a share's audio on the first audio line when the link was built without a mic", async () => {
+    const { captured, plugMic, deviceChange, pcs: [a] } = await inRoom([viewer('a')], { noMic: true });
+    await startShare();
+    plugMic();
+    deviceChange();
+    await flush();
+
+    expect(a!.senders.find((s) => s.track?.kind === 'audio')?.track).toBe(latest(captured.mic, 'audio'));
+  });
+
   it("sends a mic that opens after the camera under the camera's stream id", async () => {
     const { deliver, captured, plugMic, deviceChange, pcs: [a, b] } = await inRoom([viewer('a'), peer('b')], { noMic: true });
     await startCamera();
@@ -856,6 +866,30 @@ describe('what the mesh keeps of each peer', () => {
     act(() => leaveRoom());
     expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
     expect(view.result.current.remote).toEqual({});
+  });
+
+  it.fails("links to the previous room's peers when a second welcome lands while the mic is opening", async () => {
+    const { openMic } = withDevices({ holdMic: true });
+    const { deliver, setPeers } = setup();
+    setPeers([peer('b')]);
+    deliver(welcome([peer('a')]));
+    deliver(welcome([peer('b')]));
+    openMic();
+    await flush();
+
+    expect(FakePeerConnection.instances).toHaveLength(1);
+  });
+
+  it.fails('links to the room we left when the mic settles after the leave', async () => {
+    const { openMic } = withDevices({ holdMic: true });
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    act(() => leaveRoom());
+    openMic();
+    await flush();
+
+    expect(FakePeerConnection.instances).toHaveLength(0);
   });
 });
 
