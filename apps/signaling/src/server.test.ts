@@ -374,4 +374,36 @@ describe('a socket the server closed', () => {
 
     expect(inside).toEqual(['user-bystander']);
   });
+
+  // seedStickySpaceState guards the seed with `msg.bannerBox !== undefined`, but the join row turns a junk
+  // (non-null, unparseable) bannerBox into null, so the guard lets null through: the opposite of its own
+  // comment ("Only a NON-NULL value seeds ... must not lock the map to 'no banner'"). The first joiner after
+  // a restart can thus pin the banner to none, and the next joiner holding the real banner is not allowed to seed it.
+  it.fails('lets a join with a junk bannerBox pin the banner to none, blocking a later joiner from seeding the real one', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.resetModules();
+    vi.doUnmock('./handlers/dispatch');
+    const { startSignalingServer: start } = await import('./server');
+    const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await own.ready;
+    const joinWith = async (userId: string, extra: Record<string, unknown>) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${own.port}`);
+      const inbox: ServerMessage[] = [];
+      ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
+      await once(ws, 'open');
+      ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, userId, rooms: [], identityToken: `token-${userId}-0000`, protocol: 1, ...extra }));
+      await until(() => inbox.some((m) => m.type === 'welcome'));
+      return { ws, inbox };
+    };
+    const realBanner = 'A'.repeat(200);
+    // A fresh Space (as right after a restart). Eve lands first with an unparseable banner.
+    const eve = await joinWith('user-eve', { bannerBox: '###not-base64###' });
+    // A member holding the actual banner joins next; seeding is now blocked because the map is already set.
+    const member = await joinWith('user-m', { bannerBox: realBanner });
+    const welcome = member.inbox.find((m) => m.type === 'welcome') as Extract<ServerMessage, { type: 'welcome' }>;
+    for (const { ws } of [eve, member]) ws.terminate();
+    await own.close();
+
+    expect(welcome.bannerBox).toBe(realBanner);
+  });
 });

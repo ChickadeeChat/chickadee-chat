@@ -967,6 +967,11 @@ describe('sanitizeWhisperKeys', () => {
     const many = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`s${i}`, wrapped]));
     expect(Object.keys(sanitizeWhisperKeys(many)!)).toHaveLength(2 * MAX_WHISPER_RECIPIENTS);
   });
+
+  // JSON.parse makes "__proto__" an own key; assigning it to the plain `out` hits the prototype setter instead.
+  it.fails('counts a "__proto__" session id it never stores, so a map holding only that one comes back {} instead of null', () => {
+    expect(sanitizeWhisperKeys(JSON.parse(`{"__proto__":"${wrapped}"}`))).toBeNull();
+  });
 });
 
 describe('isSpaceKey', () => {
