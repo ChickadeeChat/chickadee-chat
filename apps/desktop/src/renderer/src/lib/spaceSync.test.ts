@@ -113,10 +113,8 @@ describe('owner-state', () => {
     expect(decideSpaceSync(ownerState(ME), ctx({ seeded: true })).seed).toBeUndefined();
   });
 
-  it('does not seed for a Space we are not connected to', () => {
-    const r = decideSpaceSync(ownerState(ME, 'other'), ctx());
-    expect(r.seed).toBeUndefined();
-    expect(r.record).toEqual({ spaceId: 'other', patch: { ownerId: ME } });
+  it('neither records nor seeds for a Space we are not connected to', () => {
+    expect(decideSpaceSync(ownerState(ME, 'other'), ctx({ findSpace: () => space({ id: 'other' }) }))).toEqual({});
   });
 });
 
@@ -160,6 +158,10 @@ describe('scoping', () => {
       decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://a'] }, other).record,
     ).toBeUndefined();
     expect(decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS }, other).record).toBeUndefined();
+    expect(decideSpaceSync({ type: 'owner-state', spaceId: SPACE, ownerId: ME }, other)).toEqual({});
+    expect(decideSpaceSync({ type: 'space-renamed', spaceId: SPACE, box: NEW_BOX }, other).record).toBeUndefined();
+    expect(decideSpaceSync({ type: 'banner-state', spaceId: SPACE, box: NEW_BOX, updatedBy: 'them' }, other).record).toBeUndefined();
+    expect(decideSpaceSync({ type: 'space-ui-accent-state', spaceId: SPACE, box: NEW_BOX, updatedBy: 'them' }, other).record).toBeUndefined();
   });
 
   it('cues a room lock only for the room we are actually in', () => {

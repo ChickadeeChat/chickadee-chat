@@ -63,7 +63,7 @@ function seedIfOwner(ctx: SpaceSyncContext, confirmedOwnerId: string | null): bo
   return Boolean(ctx.currentSpaceId) && !ctx.seeded && Boolean(ctx.userId) && confirmedOwnerId === ctx.userId;
 }
 
-/** State the server keeps per connection is ours to record only for the Space we are connected to. */
+/** State the server keeps per connection is ours to record only for the Space we are connected to: a Space may point at any server, so another's word on a Space it does not hold is not taken. */
 function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): SpaceSyncResult {
   return spaceId === ctx.currentSpaceId ? { record: { spaceId, patch } } : EMPTY;
 }
@@ -143,15 +143,17 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
   switch (msg.type) {
     case 'space-renamed': {
       const space = ctx.findSpace(msg.spaceId);
-      return space ? { record: { spaceId: msg.spaceId, patch: receiveOwnerBox(space, 'name', msg.box) } } : EMPTY;
+      return space ? forCurrent(ctx, msg.spaceId, receiveOwnerBox(space, 'name', msg.box)) : EMPTY;
     }
 
     case 'owner-state': {
-      const out: SpaceSyncResult = { record: { spaceId: msg.spaceId, patch: { ownerId: msg.ownerId } } };
+      const scoped = forCurrent(ctx, msg.spaceId, { ownerId: msg.ownerId });
+      if (!scoped.record) return EMPTY;
+      const out: SpaceSyncResult = { ...scoped };
       // A real transfer-in, not our own creation or claim confirming: the
       // locally-known owner was somebody else.
       if (msg.ownerId === ctx.userId && ctx.findSpace(msg.spaceId)?.ownerId !== ctx.userId) out.cue = 'ownership';
-      if (msg.spaceId === ctx.currentSpaceId && seedIfOwner(ctx, msg.ownerId)) out.seed = true;
+      if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       return out;
     }
 
@@ -159,7 +161,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     case 'space-ui-accent-state': {
       const space = ctx.findSpace(msg.spaceId);
       const field = msg.type === 'banner-state' ? 'bannerDataUrl' : 'uiAccentColor';
-      return space ? { record: { spaceId: msg.spaceId, patch: receiveOwnerBox(space, field, msg.box) } } : EMPTY;
+      return space ? forCurrent(ctx, msg.spaceId, receiveOwnerBox(space, field, msg.box)) : EMPTY;
     }
 
     case 'rooms-updated': {
