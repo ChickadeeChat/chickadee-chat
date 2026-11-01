@@ -356,7 +356,7 @@ describe("after a restart, the owner's seed", () => {
     expect(rejoin('eve').fake.first('join-denied')?.reason).toBe('space-locked');
   });
 
-  it.fails('leaves a banned member connected who got back in before the owner re-seeded the ban', () => {
+  it('closes a banned member who got back in before the owner re-seeded the ban', () => {
     spaceOwners.set(SPACE, 'user-owner');
     const owner = member('owner', null);
     member('mallory', null);
@@ -369,6 +369,7 @@ describe("after a restart, the owner's seed", () => {
 
     expect(spaceBans.get(SPACE)?.has('user-mallory')).toBe(true);
     expect(mallory.fake.closedWith).toBe(4000);
+    expect(back.fake.of('space-peer-remove')).toEqual([{ type: 'space-peer-remove', userId: 'user-mallory' }]);
   });
 });
 

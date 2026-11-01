@@ -79,6 +79,17 @@ function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
   target.socket.close(SERVER_CLOSE_CODES.moderated, reason);
 }
 
+/**
+ * Evicted BEFORE closing so handleDisconnect (fired by the close) finds no
+ * roster entry and doesn't re-broadcast them as "offline".
+ */
+function expelBanned(spaceId: string, userId: string): void {
+  evict(spaceId, userId);
+  for (const c of [...(spaceConnections.get(spaceId)?.values() ?? [])]) {
+    if (c.peer.userId === userId) closeModerated(c, 'banned');
+  }
+}
+
 export function handleKickUser(conn: Connection, userId: string, scope: 'room' | 'space'): void {
   const grant = allowed(conn, scope === 'room' ? 'kick-room' : 'kick-space', userId);
   if (!grant || !grant.target) return;
@@ -112,10 +123,7 @@ export function handleBanUser(conn: Connection, userId: string): void {
   bans.set(userId, nameBox);
   spaceBans.set(spaceId, bans);
 
-  // Evicted BEFORE closing the socket so handleDisconnect (fired by the close)
-  // finds no roster entry and doesn't re-broadcast them as "offline".
-  evict(spaceId, userId);
-  if (grant.target) closeModerated(grant.target, 'banned');
+  expelBanned(spaceId, userId);
 
   broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: banListOf(spaceId) });
   console.log(`[ban] ${conn.peer.userId} banned userId ${userId} from space "${spaceId}"`);
@@ -249,6 +257,8 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
   const adopted: string[] = [];
   if (!spaceBans.has(spaceId)) {
     spaceBans.set(spaceId, new Map(msg.bannedUsers.map((b) => [b.userId, b.nameBox])));
+    // Whoever got back in before the owner re-seeded is out, as on a live ban.
+    for (const b of msg.bannedUsers) expelBanned(spaceId, b.userId);
     if (msg.bannedUsers.length > 0) broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: msg.bannedUsers });
     adopted.push('bans');
   }
