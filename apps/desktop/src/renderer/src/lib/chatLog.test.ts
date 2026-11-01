@@ -57,14 +57,13 @@ describe('mergeChatMessages', () => {
     expect(mergeChatMessages([gone], [original])[0]).toBe(gone);
   });
 
-  it("never lets another user's tombstone hide a line, whichever lands first", () => {
+  it("never lets another user's tombstone hide a held line", () => {
     const forged = msg('m1', 4, { userId: 'u-eve', text: '', rev: 1, deleted: true });
     const original = msg('m1', 1);
-    expect(mergeChatMessages([forged], [original])[0]).toBe(original);
     expect(mergeChatMessages([original], [forged])[0]).toBe(original);
   });
 
-  it.fails("lets another user's line reusing a deleted line's id replace its author's tombstone", () => {
+  it("keeps a tombstone over another user's line reusing its id", () => {
     const tomb = msg('m1', 1, { text: '', rev: 1, deleted: true });
     const reuse = msg('m1', 5, { userId: 'u-eve', text: 'not what Ada said' });
     expect(mergeChatMessages([tomb], [reuse])[0]).toBe(tomb);

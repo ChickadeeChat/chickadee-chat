@@ -51,8 +51,8 @@ export function reviseMessage(held: ChatMessage, userId: string, body: ChatBody)
 function withContent(first: ChatMessage, later: ChatMessage): ChatMessage {
   // A roll is final: whichever copy holds it wins whole, so no revision or tombstone touches it.
   if (first.roll || later.roll) return first.roll ? first : later;
-  // A tombstone for an id not yet held names whoever sent the delete, and only the line's author may delete it.
-  if (first.userId !== later.userId) return first.deleted ? later : first;
+  // A tombstone keeps its author, so another member reusing a deleted line's id cannot take its place.
+  if (first.userId !== later.userId) return first;
   if (first.deleted || (later.rev ?? 0) <= (first.rev ?? 0)) return first;
   if (later.deleted) return tombstone(first, later.rev!);
   return { ...first, text: later.text, rev: later.rev };
