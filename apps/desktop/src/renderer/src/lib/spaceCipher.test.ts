@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRoll, rollFromSeed, type Peer, type ServerMessage, type SpaceInfo, type SpaceOwnerField, type StatusBody } from '@chickadee/shared';
 import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, see, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer } from './peerBoxes';
-import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openInOrder, openLine, openOfferBox, openRollBox, publishedWhisperKey, sealLine, sealOfferBox, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
+import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openBytes, openInOrder, openLine, openOfferBox, openRollBox, peerAad, publishedWhisperKey, sealBytes, sealLine, sealOfferBox, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import { threadKey } from './whisper';
@@ -751,6 +751,21 @@ describe('whispers', () => {
       expect(await cipher.openSpaceMove(await moveFrom({ from: 'peer-unknown' }))).toBeNull();
       expect(await cipher.openSpaceMove(await moveFrom({ wrapFor: 'peer-other' }))).toBeNull();
     });
+  });
+});
+
+describe('resealNames', () => {
+  it('opens each name under the old Space and seals it under the new one, and blanks a box that does not open', async () => {
+    const to = { spaceId: 'new-abcde', spaceKey: newSpaceKey() };
+    const eve = await sealBytes(await spaceLineKey(KEY, SPACE), peerAad('name', SPACE, 'user-eve'), PEER_BOXES.name.encode('Eve')!);
+    const [moved, lost] = await cipher.resealNames(
+      [{ userId: 'user-eve', nameBox: eve }, { userId: 'user-cy', nameBox: eve }],
+      { spaceId: SPACE, spaceKey: KEY },
+      to,
+    );
+    const bytes = await openBytes(await spaceLineKey(to.spaceKey, to.spaceId), peerAad('name', to.spaceId, 'user-eve'), moved!.nameBox);
+    expect(PEER_BOXES.name.decode(bytes!)).toEqual({ displayName: 'Eve' });
+    expect(lost).toEqual({ userId: 'user-cy', nameBox: '' });
   });
 });
 

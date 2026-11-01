@@ -152,6 +152,14 @@ export function moveSpaceLogs(store: ChatLogStore, from: string, to: string): Ch
   return { rooms: rekeyed(store.rooms), seen: rekeyed(store.seen), order: store.order.map(rekey) };
 }
 
+/** Every log of a Space (Space, rooms and whisper threads). */
+export function clearSpaceLogs(store: ChatLogStore, spaceId: string): ChatLogStore {
+  const prefix = chatLogKey(spaceId, '');
+  const keep = (key: string): boolean => !key.startsWith(prefix);
+  const kept = <T>(record: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(record).filter(([k]) => keep(k)));
+  return { rooms: kept(store.rooms), seen: kept(store.seen), order: store.order.filter(keep) };
+}
+
 /** Every Space's whisper threads, leaving Space and room logs. */
 export function clearWhisperLogs(store: ChatLogStore): ChatLogStore {
   const keep = (key: string): boolean => !key.slice(key.indexOf('\0') + 1).startsWith(WHISPER_LOG_PREFIX);

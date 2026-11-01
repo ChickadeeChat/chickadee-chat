@@ -7,9 +7,8 @@ import { readSetting, writeSetting } from './settings';
 import { openSpaceMove, resealNames, sealSpaceMove, sealSpaceRecord } from './spaceCipher';
 import { generateSpaceId, isGeneratedSpaceId } from './spaceOps';
 import { ownsSpace, readSpace } from './spaceRecord';
-import { deleteSpace, isSpaceLive, switchSpace } from './spaces';
+import { deleteSpace, isSpaceLive, rekeySpaceSettings, switchSpace } from './spaces';
 import { showToast } from './toasts';
-import { threadPrefKey } from './whisper';
 
 /**
  * Move to a new Space: the owner mints a new id, key and name and seals them for
@@ -37,6 +36,11 @@ const movedFrom = new Map<string, string>();
 
 export function spaceMovedFrom(spaceId: string): string | undefined {
   return movedFrom.get(spaceId);
+}
+
+/** Whether `spaceId` was moved away from this run: its record is gone, but its saved logs are still to be re-keyed. */
+export function movedAway(spaceId: string): boolean {
+  return [...movedFrom.values()].includes(spaceId);
 }
 
 /** The owner's move of the live Space; nothing happens unless it is still live once sealed. */
@@ -76,20 +80,13 @@ async function applyMove(oldId: string, move: SpaceMove): Promise<void> {
   const rooms = kept.rooms.map(({ box: _box, sealed: _roomSealed, ...room }) => room);
   writeSetting('spaces', spaces.flatMap((s) => (s === old ? [{ ...kept, rooms, id: move.spaceId, name: move.name, spaceKey: move.spaceKey, ...(bans ? { bannedUsers: bans } : {}) }, s] : [s])));
 
-  const shared = readSetting('sharedFolderSpaces')[oldId];
-  if (shared) writeSetting('sharedFolderSpaces', { ...readSetting('sharedFolderSpaces'), [move.spaceId]: shared });
-  const prefix = threadPrefKey(oldId, '');
-  const prefs = Object.entries(readSetting('whisperThreadPrefs'));
-  if (prefs.some(([key]) => key.startsWith(prefix))) {
-    writeSetting('whisperThreadPrefs', Object.fromEntries(prefs.map(([key, pref]) => [key.startsWith(prefix) ? threadPrefKey(move.spaceId, key.slice(prefix.length)) : key, pref])));
-  }
-
+  rekeySpaceSettings(oldId, move.spaceId);
   movedFrom.set(move.spaceId, oldId);
   // Before the switch too: the first join seeds the new server's rooms and banner from these boxes.
   await sealSpaceRecord(move.spaceId);
   switchSpace(move.spaceId, { keepRoom: true });
   const open = readOpenModal();
   if (open?.kind === 'spaceSettings' && open.spaceId === oldId) openModal({ kind: 'spaceSettings', spaceId: move.spaceId });
-  deleteSpace(oldId);
+  deleteSpace(oldId, { keepHistory: true });
   showToast(`Space moved to ${move.name}`, { ms: 4000, icon: MoveRight });
 }

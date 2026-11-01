@@ -9,6 +9,7 @@ import {
   type StoredChatMessage,
   chatLogKey,
   clearRoomLog,
+  clearSpaceLogs,
   clearWhisperLogs,
   emptyStore,
   moveSpaceLogs,
@@ -129,7 +130,9 @@ export function configureChatHistory(): void {
           ? clearWhisperLogs(store)
           : typeof room?.spaceId === 'string' && typeof room.roomId === 'string'
             ? clearRoomLog(store, chatLogKey(room.spaceId, room.roomId))
-            : clearRoomLog(store);
+            : typeof room?.spaceId === 'string' && room.roomId === undefined
+              ? clearSpaceLogs(store, room.spaceId)
+              : clearRoomLog(store);
       dirty = true;
       // Clearing is a privacy action, so it hits the disk immediately rather
       // than waiting out the debounce.

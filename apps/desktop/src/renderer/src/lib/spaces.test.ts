@@ -16,10 +16,13 @@ let joinRoom: typeof import('./currentRoom').joinRoom;
 let readCurrentRoom: typeof import('./currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('./currentRoom').resetCurrentRoom;
 
+const clearHistory = vi.fn();
+
 beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'u-test', signalingUrl: 'ws://localhost:8080' },
     saveSettings: vi.fn(),
+    chatHistory: { clear: clearHistory },
     signalingUrl: 'ws://localhost:8080',
   } as unknown as typeof window.chickadee;
   spaces = await import('./spaces');
@@ -48,6 +51,7 @@ beforeEach(() => {
   resetCurrentRoom();
   writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY }, OTHER]);
   writeSetting('activeSpaceId', 'space-1');
+  clearHistory.mockClear();
   sent.length = 0;
   stop = subscribeOutbox((m) => sent.push(m));
 });
@@ -118,6 +122,18 @@ describe('reorderSpace', () => {
   });
 });
 
+describe('rekeySpaceSettings', () => {
+  it('moves the shared-folder audience and the whisper thread prefs to the new id, leaving no old key', () => {
+    writeSetting('sharedFolderSpaces', { 'space-1': 'trusted', 'space-2': 'trusted' });
+    writeSetting('whisperThreadPrefs', { 'space-1\0a|b': { muted: true }, 'space-2\0a|b': { name: 'kept' } });
+
+    spaces.rekeySpaceSettings('space-1', 'space-9');
+
+    expect(readSetting('sharedFolderSpaces')).toEqual({ 'space-9': 'trusted', 'space-2': 'trusted' });
+    expect(readSetting('whisperThreadPrefs')).toEqual({ 'space-9\0a|b': { muted: true }, 'space-2\0a|b': { name: 'kept' } });
+  });
+});
+
 describe('the owner\'s Space commands', () => {
   it('reach an outbox subscriber', () => {
     spaces.setSpaceSwitch('locked', true);
@@ -164,6 +180,26 @@ describe('deleteSpace', () => {
 
     expect(readSetting('activeSpaceId')).toBe('space-1');
     expect(stored().rooms).toEqual(ROOMS);
+  });
+
+  it('forgets what this device keeps for the Space, except its identity token', () => {
+    writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY, identityToken: 'tok' }, OTHER]);
+    writeSetting('removedSpaceIdentityTokens', {});
+    writeSetting('sharedFolderSpaces', { 'space-1': 'trusted', 'space-2': 'trusted' });
+    writeSetting('whisperThreadPrefs', { 'space-1\0a|b': { muted: true }, 'space-10\0a|b': { muted: true }, 'space-2\0a|b': { muted: true } });
+
+    spaces.deleteSpace('space-1');
+
+    expect(readSetting('removedSpaceIdentityTokens')).toEqual({ 'space-1': 'tok' });
+    expect(readSetting('sharedFolderSpaces')).toEqual({ 'space-2': 'trusted' });
+    expect(Object.keys(readSetting('whisperThreadPrefs'))).toEqual(['space-10\0a|b', 'space-2\0a|b']);
+    expect(clearHistory).toHaveBeenCalledExactlyOnceWith({ spaceId: 'space-1' });
+  });
+
+  it('keeps the saved logs when told the move will re-key them', () => {
+    spaces.deleteSpace('space-1', { keepHistory: true });
+
+    expect(clearHistory).not.toHaveBeenCalled();
   });
 
   it('Disconnect leaves the active Space and its room but keeps the Space', () => {

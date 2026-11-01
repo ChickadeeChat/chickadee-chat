@@ -8,7 +8,12 @@ import { useChatLogs } from './useChatLogs';
 const SPACE = 'space-1';
 const THREAD = whisperLogKey('["user-ada"]');
 const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), move: vi.fn(), clear: vi.fn() };
-vi.mock('../lib/spaceMove', () => ({ spaceMovedFrom: (id: string) => (id === 'moved-space' ? 'space-1' : undefined) }));
+const world = vi.hoisted(() => ({ records: new Set<string>(), moved: false }));
+vi.mock('../lib/spaceMove', () => ({
+  spaceMovedFrom: (id: string) => (id === 'moved-space' ? 'space-1' : undefined),
+  movedAway: (id: string) => world.moved && id === 'space-1',
+}));
+vi.mock('../lib/spaceRecord', () => ({ readSpace: (id: string) => (world.records.has(id) ? { id } : undefined) }));
 
 beforeAll(() => {
   window.chickadee = { chatHistory: history } as unknown as typeof window.chickadee;
@@ -16,6 +21,8 @@ beforeAll(() => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  world.records = new Set([SPACE, 'space-2', 'moved-space']);
+  world.moved = false;
   history.load.mockResolvedValue({ messages: [] });
   history.loadWhispers.mockResolvedValue({});
 });
@@ -206,6 +213,24 @@ describe('chat history: a key is written only once its saved log is back', () =>
     expect(saves()).toHaveLength(3);
     expect(result.current.logs).toEqual({});
     expect(history.move).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing for a Space removed while active, since removing it erased its stored logs', async () => {
+    const { result, rerender } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), false));
+    world.records.delete(SPACE);
+    rerender({ roomId: 'room-a', spaceId: null });
+    await flush(5000);
+    expect(saves()).toEqual([]);
+  });
+
+  it('still writes the dirty lines of a Space that moved, under its old id', async () => {
+    const { result, rerender } = await mountIn('room-a');
+    act(() => result.current.append('room-a', msg('a1'), false));
+    world.records.delete(SPACE);
+    world.moved = true;
+    rerender({ roomId: 'room-a', spaceId: 'moved-space' });
+    expect(saves()).toEqual([[SPACE, 'room-a', [msg('a1')]]]);
   });
 
   it("hands main a moved Space's logs between the old id's last save and the new id's first load", async () => {

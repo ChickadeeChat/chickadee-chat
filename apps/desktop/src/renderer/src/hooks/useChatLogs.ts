@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WHISPER_LOG_PREFIX, type ChatBody, type StoredChatMessage } from '@chickadee/shared';
 import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
 import { arrive, EMPTY_LOG, enterSeen, forget, isWhisperKey, leaveSeen, mergeLog, readLog, reviseLog, type ChatLog } from '../lib/chatLog';
-import { spaceMovedFrom } from '../lib/spaceMove';
+import { movedAway, spaceMovedFrom } from '../lib/spaceMove';
+import { readSpace } from '../lib/spaceRecord';
 import { threadMembers, whisperLogKey } from '../lib/whisper';
 
 /** Coalescing window before dirty logs are handed to main. */
@@ -75,7 +76,8 @@ export function useChatLogs({ spaceId, roomId, enabled, persist, persistWhispers
     if (p.timer !== null) clearTimeout(p.timer);
     p.timer = null;
     const { spaceId: space } = p.loaded;
-    if (!p.persist || !p.enabled || !space) {
+    // Removing the active Space flushes its dirty lines from the cleanup after deleteSpace already cleared its saved logs: they would be written back.
+    if (!p.persist || !p.enabled || !space || (!readSpace(space) && !movedAway(space))) {
       p.dirty.clear();
       return;
     }

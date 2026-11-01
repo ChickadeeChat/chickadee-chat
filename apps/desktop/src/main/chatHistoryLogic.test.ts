@@ -6,6 +6,7 @@ import {
   type StoredChatMessage,
   chatLogKey,
   clearRoomLog,
+  clearSpaceLogs,
   clearWhisperLogs,
   emptyStore,
   moveSpaceLogs,
@@ -318,6 +319,19 @@ describe('moveSpaceLogs', () => {
     expect(out.rooms[chatLogKey('old-2', 'general')]).toEqual([msg('2')]);
     expect(Object.keys(out.rooms).some((k) => k.startsWith(chatLogKey('old', '')))).toBe(false);
     expect(whisperLogs(out, 'new')).toEqual({ 'a|b': { messages: [msg('4')] } });
+  });
+});
+
+describe('clearSpaceLogs', () => {
+  it("erases the Space's chat, room and whisper logs from rooms, seen and order, and no other Space's, even one sharing its id as a prefix", () => {
+    let s = putRoomLog(emptyStore(), chatLogKey('space-1', '__space__'), [msg('1')], 5);
+    s = putRoomLog(s, chatLogKey('space-10', 'general'), [msg('2')], 6);
+    s = putRoomLog(s, chatLogKey('space-1', 'general'), [msg('3')], 7);
+    s = putRoomLog(s, chatLogKey('space-1', '~w:a|b'), [msg('4')]);
+    const out = clearSpaceLogs(s, 'space-1');
+    expect(out.order).toEqual([chatLogKey('space-10', 'general')]);
+    expect(Object.keys(out.rooms)).toEqual([chatLogKey('space-10', 'general')]);
+    expect(out.seen).toEqual({ [chatLogKey('space-10', 'general')]: 6 });
   });
 });
 

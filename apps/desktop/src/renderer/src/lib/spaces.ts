@@ -7,6 +7,7 @@ import { moveById } from './spaceOps';
 import { sealSpaceRecord } from './spaceCipher';
 import { patchSpace, readSpace } from './spaceRecord';
 import { decideSpaceEdit, ownerSend, type SpaceEdit } from './spaceSync';
+import { threadPrefKey } from './whisper';
 
 /** Connected, and to this Space: an owner command acts on the Space of the connection that sends it. */
 export function isSpaceLive(spaceId: string): boolean {
@@ -42,7 +43,9 @@ export function claimOwnership(spaceId: string): void {
 // remain: joining opens a socket and rebuilds the mesh, so it stays something
 // the user does deliberately from the space menu, never a side effect of
 // leaving somewhere else.
-export function deleteSpace(spaceId: string): void {
+//
+// `keepHistory`: a move re-keys the saved chat logs under the new id later, so a clear sent now would erase them.
+export function deleteSpace(spaceId: string, { keepHistory = false } = {}): void {
   const token = readSpace(spaceId)?.identityToken;
   if (token) {
     writeSetting('removedSpaceIdentityTokens', { ...readSetting('removedSpaceIdentityTokens'), [spaceId]: token });
@@ -51,8 +54,25 @@ export function deleteSpace(spaceId: string): void {
   // A Space added back later must not come back already sharing a folder.
   const { [spaceId]: sharedHere, ...sharedElsewhere } = readSetting('sharedFolderSpaces');
   if (sharedHere) writeSetting('sharedFolderSpaces', sharedElsewhere);
+  const prefix = threadPrefKey(spaceId, '');
+  const prefs = Object.entries(readSetting('whisperThreadPrefs'));
+  if (prefs.some(([key]) => key.startsWith(prefix))) {
+    writeSetting('whisperThreadPrefs', Object.fromEntries(prefs.filter(([key]) => !key.startsWith(prefix))));
+  }
+  if (!keepHistory) void window.chickadee?.chatHistory?.clear({ spaceId });
 
   if (spaceId === readSetting('activeSpaceId')) switchSpace(null);
+}
+
+/** A move carries the Space-keyed settings to the new id, leaving none under the old one. */
+export function rekeySpaceSettings(from: string, to: string): void {
+  const { [from]: shared, ...sharedElsewhere } = readSetting('sharedFolderSpaces');
+  if (shared) writeSetting('sharedFolderSpaces', { ...sharedElsewhere, [to]: shared });
+  const prefix = threadPrefKey(from, '');
+  const prefs = Object.entries(readSetting('whisperThreadPrefs'));
+  if (prefs.some(([key]) => key.startsWith(prefix))) {
+    writeSetting('whisperThreadPrefs', Object.fromEntries(prefs.map(([key, pref]) => [key.startsWith(prefix) ? threadPrefKey(to, key.slice(prefix.length)) : key, pref])));
+  }
 }
 
 /**
