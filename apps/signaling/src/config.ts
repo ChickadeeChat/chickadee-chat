@@ -94,7 +94,7 @@ export const MAX_SPACE_MEMBERS = envCount('CHICKADEE_MAX_SPACE_MEMBERS', 100);
  */
 export const MAX_STICKY_SPACES = envCount('CHICKADEE_MAX_STICKY_SPACES', 2_000);
 
-/** ms since a Space's last join before its sticky state may be evicted. */
+/** ms since a Space's last join or last connection leaving before its sticky state may be evicted. */
 export const STICKY_IDLE_EVICT_MS = envCount('CHICKADEE_STICKY_IDLE_EVICT_MS', 24 * 60 * 60 * 1000);
 
 /**

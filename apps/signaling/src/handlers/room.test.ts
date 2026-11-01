@@ -26,7 +26,7 @@ import {
   roomLocks,
   spotlights,
 } from '../state';
-import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES } from '../config';
+import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from '../config';
 import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, type Member } from './deliver';
 import { handleDisconnect, handleJoinRoom } from './room';
 
@@ -289,6 +289,19 @@ describe('handleJoin: admission gates', () => {
     expect(refused).toBe(1);
     expect(spaceOwners.get('space-1')).toBe('user-owner');
     expect(join(socket(), { userId: 'user-owner', room: null })).not.toBeNull();
+  });
+
+  it("times a Space's idle from its last connection leaving, not its last join", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const owner = join(socket(), { userId: 'user-owner', room: null, ownerId: 'user-owner' })!;
+    vi.setSystemTime(Date.now() + STICKY_IDLE_EVICT_MS + 1);
+    handleDisconnect(owner);
+    for (let i = 0; i < MAX_STICKY_SPACES; i++) {
+      const conn = join(socket(), { spaceId: `flood-${i}`, room: null });
+      if (conn) handleDisconnect(conn);
+    }
+    vi.useRealTimers();
+    expect(spaceOwners.get('space-1')).toBe('user-owner');
   });
 });
 

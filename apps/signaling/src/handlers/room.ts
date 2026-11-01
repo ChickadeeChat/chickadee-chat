@@ -411,7 +411,10 @@ export function handleDisconnect(conn: Connection): void {
 
   const spaceConns = spaceConnections.get(conn.space);
   spaceConns?.delete(conn.peer.id);
-  if (spaceConns?.size === 0) spaceConnections.delete(conn.space);
+  if (spaceConns?.size === 0) {
+    spaceConnections.delete(conn.space);
+    touchStickySpace(conn.space);
+  }
 
   depart(conn);
 }
