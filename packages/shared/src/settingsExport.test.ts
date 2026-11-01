@@ -315,8 +315,7 @@ describe('mergeImportedSpaces', () => {
     expect(merged[1]).not.toHaveProperty('identityToken');
   });
 
-  // Bug: only ids already local are filtered, so a backup naming one new Space twice adds two records with one id.
-  it.fails('appends a Space the backup lists twice as two records', () => {
+  it('appends a Space the backup lists twice once', () => {
     const merged = mergeImportedSpaces([space('a')], [space('b'), { ...space('b'), name: 'Dup' }]);
     expect(merged.map((sp) => sp.id)).toEqual(['a', 'b']);
   });

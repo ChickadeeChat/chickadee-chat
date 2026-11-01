@@ -1581,12 +1581,18 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
 }
 
 /**
- * Union by id with the LOCAL record winning on overlap: it is fresher and holds
+ * Union by id, the first record of an id winning, so the LOCAL one wins on overlap: it is fresher and holds
  * this machine's identityToken, which a backup never carries. Replacing it
  * would re-mint a token, present it against the server's existing binding, and
  * deny the user their own Space until that server restarts.
  */
 export function mergeImportedSpaces(local: SpaceInfo[], imported: SpaceInfo[]): SpaceInfo[] {
   const known = new Set(local.map((sp) => sp.id));
-  return [...local, ...stripIdentity(imported.filter((sp) => !known.has(sp.id)))];
+  const fresh: SpaceInfo[] = [];
+  for (const sp of imported) {
+    if (known.has(sp.id)) continue;
+    known.add(sp.id);
+    fresh.push(sp);
+  }
+  return [...local, ...stripIdentity(fresh)];
 }
