@@ -58,10 +58,9 @@ describe('importSettings', () => {
   });
 });
 
-// Bug: a throwing setting effect (Electron's webFrame.setZoomFactor throws for a factor <= 0, which an
-// imported uiScale of 0 reaches) escapes writeSettings, so importSpaces never runs and no notice returns.
 describe('an import whose setting effect throws', () => {
-  it.fails('drops the backup\'s Spaces and throws instead of returning a notice', () => {
+  it('still merges the backup\'s Spaces and returns its notice', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     const stop = onSettingChange('uiScale', (scale) => {
       if (scale <= 0) throw new Error("'zoomFactor' must be a double greater than 0.0");
     });
@@ -70,8 +69,10 @@ describe('an import whose setting effect throws', () => {
       expect(() => { notice = importSettings(backup({ uiScale: 0, spaces: [{ id: 'space-3', name: 'Cellar', rooms: [] }] })); }).not.toThrow();
       expect(notice).toMatch(/^Imported/);
       expect(readSetting('spaces').map((sp) => sp.id)).toEqual(['space-1', 'space-3']);
+      expect(quiet).toHaveBeenCalled();
     } finally {
       stop();
+      quiet.mockRestore();
     }
   });
 });

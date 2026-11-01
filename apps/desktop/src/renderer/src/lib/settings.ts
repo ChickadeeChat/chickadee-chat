@@ -69,12 +69,19 @@ function persist(partial: Partial<PersistedSettings>): void {
     const forKey = listeners.get(key);
     if (forKey) for (const notify of forKey) notify();
   }
-  // After every listener, so an effect that throws can't leave a subscriber stale.
+  // After every listener, and each caught alone, so a throwing effect can't stop the rest or the caller's write.
   for (const key of keys) {
     const value = readSetting(key);
     if (Object.is(prev[key] ?? DEFAULTS[key], value)) continue;
     const forKey = effects.get(key);
-    if (forKey) for (const run of forKey) run(value as never);
+    if (!forKey) continue;
+    for (const run of forKey) {
+      try {
+        run(value as never);
+      } catch (err) {
+        console.error(`setting effect for ${key} threw`, err);
+      }
+    }
   }
 }
 
