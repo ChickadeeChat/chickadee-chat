@@ -86,17 +86,24 @@ function removedFrom(ctx: SpaceSyncContext, spaceId: string, notice: (name: stri
 const neverWelcomed = (space: SpaceInfo): boolean =>
   space.rooms.length === 0 && !!space.sealed?.includes('name') && space.boxes?.name === undefined;
 
+/** Each owner field's wire: the welcome field its box re-syncs in, and the message that sends it. Total, so a new field cannot compile undecided. */
+const OWNER_WIRE: {
+  [F in SpaceOwnerField]: { welcome: 'spaceNameBox' | 'bannerBox' | 'uiAccentBox'; send: (space: SpaceInfo, box: string | null) => NonMirrorMessage | null };
+} = {
+  name: { welcome: 'spaceNameBox', send: (space, box) => (box ? { type: 'rename-space', spaceId: space.id, box } : null) },
+  bannerDataUrl: { welcome: 'bannerBox', send: (_space, box) => ({ type: 'set-banner', box }) },
+  uiAccentColor: { welcome: 'uiAccentBox', send: (_space, box) => ({ type: 'set-space-ui-accent', box }) },
+};
+const OWNER_FIELDS = Object.keys(OWNER_WIRE) as SpaceOwnerField[];
+
 /**
  * How an owner field reaches the server, sent at once while live, otherwise pushed on the next fresh
  * join: its box, so null while the box is not sealed yet.
  */
 export function ownerSend(space: SpaceInfo, field: SpaceOwnerField): NonMirrorMessage | null {
   const box = space.boxes?.[field];
-  if (box === undefined) return null;
-  if (field === 'name') return box ? { type: 'rename-space', spaceId: space.id, box } : null;
-  return field === 'bannerDataUrl' ? { type: 'set-banner', box } : { type: 'set-space-ui-accent', box };
+  return box === undefined ? null : OWNER_WIRE[field].send(space, box);
 }
-const OWNER_FIELDS: SpaceOwnerField[] = ['name', 'bannerDataUrl', 'uiAccentColor'];
 
 /**
  * A box for an owner field from the server, onto the record: one we already hold changes nothing, a new
@@ -244,11 +251,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // offline for reaches us, since the broadcast went to the sockets open at
       // the time. Omit-means-keep, so a field the server holds no record of
       // keeps ours.
-      const sent: [SpaceOwnerField, string | null | undefined][] = [
-        ['name', msg.spaceNameBox],
-        ['bannerDataUrl', msg.bannerBox],
-        ['uiAccentColor', msg.uiAccentBox],
-      ];
+      const sent = OWNER_FIELDS.map((field): [SpaceOwnerField, string | null | undefined] => [field, msg[OWNER_WIRE[field].welcome]]);
       // Unless ours is newer: an edit made while this Space was not the live one
       // never reached the server, so it PUSHES and that field's re-sync is
       // dropped: emitting both would revert the edit we are about to send.
