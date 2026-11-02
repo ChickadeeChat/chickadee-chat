@@ -13,6 +13,7 @@ import {
   stopScreenShare,
   subscribeLocalCapture,
   toggleCamera,
+  voiceInput,
 } from './localCapture';
 import { readMicAnalyser, resetMicLevel } from './micLevel';
 import { readSetting, writeSetting, writeSettings } from './settings';
@@ -33,7 +34,8 @@ vi.mock('../webrtc/mediaConstraints', async (importOriginal) => ({
     const stream = { id: 'bus', getTracks: () => [track], getAudioTracks: () => [track], getVideoTracks: () => [] } as unknown as MediaStream;
     const gate = { gain: { value: open ? 1 : 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() } };
     graph.buses.push({ gate, stream, track });
-    return { gate, stream };
+    const destination = { id: 'destination' };
+    return { gate, destination, stream };
   },
   createMicProcessingGraph: (_ctx: AudioContext, _stream: MediaStream, volume: number, output: unknown) => {
     graph.built.push(volume);
@@ -392,6 +394,22 @@ describe('the voice bus', () => {
     await flush();
     expect(readOutbound().mic).toBe(stream);
     expect(graph.buses).toHaveLength(1);
+  });
+
+  it('is the typed-speech input only while the bus is what we send', async () => {
+    withDevices();
+    joinRoom('room-1');
+    await flush();
+    expect(voiceInput()).toBeNull();
+    leaveRoom();
+
+    graph.on = true;
+    joinRoom('room-1');
+    await flush();
+    expect(voiceInput()).toEqual({ id: 'destination' });
+
+    leaveRoom();
+    expect(voiceInput()).toBeNull();
   });
 
   it('is withdrawn when we leave', async () => {

@@ -26,6 +26,13 @@ function ttsBus(ctx: AudioContext, master: AudioNode): GainNode {
   return bus;
 }
 
+/** Where our own typed speech is heard locally, at the read-aloud volume. */
+export function ttsMonitor(): AudioNode | null {
+  const ctx = getSharedAudioContext();
+  const master = getMasterBus();
+  return ctx && master ? ttsBus(ctx, master) : null;
+}
+
 onSettingChange('ttsVolume', (volume) => {
   if (bus) bus.gain.value = Math.max(0, volume);
 });

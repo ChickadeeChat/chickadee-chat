@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetTransmitting, writeTransmitting } from '../lib/transmit';
+import { resetTransmitting, writeTransmitting, writeVoicedTransmit } from '../lib/transmit';
 import { useSfxEvents } from './useSfxEvents';
 
 const env = vi.hoisted(() => ({ cues: [] as string[], inputMode: 'voice' as 'voice' | 'ptt', listeners: new Set<() => void>() }));
@@ -119,6 +119,19 @@ describe('the transmit sound', () => {
 
     switchToPtt();
     expect(env.cues).toEqual(['transmit-close']);
+  });
+
+  it('is silent for typed speech, and a mic edge during it still cues', () => {
+    const { transmit } = setup();
+    act(() => writeVoicedTransmit(true));
+    act(() => writeVoicedTransmit(false));
+    expect(env.cues).toEqual([]);
+
+    act(() => writeVoicedTransmit(true));
+    transmit(true);
+    expect(env.cues).toEqual(['transmit-open']);
+    transmit(false);
+    expect(env.cues).toEqual(['transmit-open', 'transmit-close']);
   });
 
   it('is silent out of a room', () => {

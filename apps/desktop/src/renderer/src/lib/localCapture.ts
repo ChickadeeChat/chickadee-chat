@@ -40,7 +40,7 @@ export interface LocalCapture {
  * gate. It carries none of Chromium's mic DSP, so those constraints go to the raw
  * device track, which is why both streams are held. Without an AudioContext the raw
  * stream is sent as is, gated by `track.enabled`. It is the only writer of
- * lib/transmit.ts and of the mic analyser in lib/micLevel.ts.
+ * the mic part of lib/transmit.ts and of the mic analyser in lib/micLevel.ts.
  *
  * Each source has a request counter that its start, its stop and (the mic) its
  * device switch all move: a request landing after its counter moved is stopped
@@ -138,7 +138,7 @@ let suppressor: AudioWorkletNode | null = null;
 let suppressorLoad: Promise<void> | null = null;
 let gainNode: GainNode | null = null;
 let analyserNode: AnalyserNode | null = null;
-let bus: { gate: GainNode; stream: MediaStream } | null = null;
+let bus: { gate: GainNode; destination: AudioNode; stream: MediaStream } | null = null;
 let stopScan: (() => void) | null = null;
 
 const micWanted = (): boolean => readCurrentRoom() !== null || holds > 0;
@@ -173,6 +173,11 @@ function loadSuppressor(): void {
       showToast('Strong noise suppression could not start. Using Standard.', { icon: MicOff });
     },
   );
+}
+
+/** Where typed speech enters our outgoing voice: after the gate and RNNoise, so mute, PTT and the VAD never gate it. Null unless the bus is what we send. */
+export function voiceInput(): AudioNode | null {
+  return bus && outbound.mic === bus.stream ? bus.destination : null;
 }
 
 /** Resolves once the mic acquisition pending now has landed or failed; at once when none is. */

@@ -109,6 +109,8 @@ export type MotionPreference = 'system' | 'full' | 'reduced';
 export type TimeFormat = 'system' | '12h' | '24h';
 /** The read-aloud voice others hear you in; '' = each listener's default voice. */
 export type VoicePreference = '' | 'female' | 'male';
+/** The voice others hear when speak-for-me voices our typed lines (Kitten's eight). */
+export type KittenVoice = 'Bella' | 'Jasper' | 'Luna' | 'Bruno' | 'Rosie' | 'Hugo' | 'Kiki' | 'Leo';
 export type SfxSet = 'aurora' | 'arcade' | 'kalimba';
 
 export type IncomingFilesPolicy = 'everyone' | 'trusted' | 'nobody';
@@ -369,6 +371,9 @@ export interface PersistedSettings {
   voicePreference: VoicePreference;
   /** Read-aloud gain, chat and join/leave announcements alike, under the output volume. */
   ttsVolume: number;
+  /** Speak room messages into the call with the synthesized voice (needs the voice pack). */
+  speakForMe: boolean;
+  speakForMeVoice: KittenVoice;
   /** base64 data URL (128×128 WebP/JPEG). */
   avatarDataUrl: string | null;
   /** '#rrggbb', or '' to fall back to the auto-assigned color. */
@@ -643,6 +648,8 @@ export function defaultSettings(): PersistedSettings {
     chatTtsSpeakWhenFocused: true,
     voicePreference: '',
     ttsVolume: 1,
+    speakForMe: false,
+    speakForMeVoice: 'Leo',
     avatarDataUrl: null,
     accentColor: '',
     uiAccentColor: '',
@@ -846,6 +853,8 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatTtsSpeakWhenFocused: 'reset',
   voicePreference: 'reset',
   ttsVolume: 'reset',
+  speakForMe: 'reset',
+  speakForMeVoice: 'reset',
   uiAccentColor: 'reset',
   useSpaceUiAccentColor: 'reset',
   defaultVideoAction: 'reset',
@@ -1052,6 +1061,8 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatTtsSpeakWhenFocused: 'export',
   voicePreference: 'export',
   ttsVolume: 'export',
+  speakForMe: 'export',
+  speakForMeVoice: 'export',
   avatarDataUrl: 'export',
   accentColor: 'export',
   uiAccentColor: 'export',
@@ -1288,6 +1299,8 @@ export const SETTING_REPORT_POLICY: {
   chatTtsSpeakWhenFocused: 'include',
   voicePreference: 'include',
   ttsVolume: 'include',
+  speakForMe: 'include',
+  speakForMeVoice: 'include',
   avatarDataUrl: 'omit',
   accentColor: 'include',
   uiAccentColor: 'include',
@@ -1441,6 +1454,7 @@ export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSetting
   motionPreference: { system: true, full: true, reduced: true },
   timeFormat: { system: true, '12h': true, '24h': true },
   voicePreference: { '': true, female: true, male: true },
+  speakForMeVoice: { Bella: true, Jasper: true, Luna: true, Bruno: true, Rosie: true, Hugo: true, Kiki: true, Leo: true },
   sfxSet: { aurora: true, arcade: true, kalimba: true },
   chatImageDownload: { auto: true, manual: true, off: true },
   spaceChatInCall: { mentions: true, all: true },

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { playCue } from '../lib/sfx';
 import { readSetting } from '../lib/settings';
-import { readTransmitting, subscribeTransmitting } from '../lib/transmit';
+import { readMicTransmitting, subscribeTransmitting } from '../lib/transmit';
 import { useSetting } from './useSetting';
 import {
   POST_SPACE_CHANGE_SUPPRESS_MS,
@@ -107,19 +107,22 @@ export function useSfxEvents({
   // Transmission sound on each gate edge (VAD open/close, PTT key). A listener,
   // so our own speaking edge renders nothing, and it reads its inputs at call
   // time: a mute closes the gate before React renders the new intent.
-  useEffect(
-    () =>
-      subscribeTransmitting(() => {
-        const cue = decideTransmitCue(readTransmitting(), {
-          inRoom: inRoomRef.current,
-          inputMode: readSetting('inputMode'),
-          micButtonOn: !readMuted(),
-          msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
-        });
-        if (cue) playCue(cue);
-      }),
-    [readMuted],
-  );
+  // It follows the mic part only, so typed speech plays no cue.
+  useEffect(() => {
+    let prevMic = readMicTransmitting();
+    return subscribeTransmitting(() => {
+      const mic = readMicTransmitting();
+      if (mic === prevMic) return;
+      prevMic = mic;
+      const cue = decideTransmitCue(mic, {
+        inRoom: inRoomRef.current,
+        inputMode: readSetting('inputMode'),
+        micButtonOn: !readMuted(),
+        msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
+      });
+      if (cue) playCue(cue);
+    });
+  }, [readMuted]);
 
   // Screen-share start/stop: self or any peer in the room.
   useEffect(() => {

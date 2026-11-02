@@ -100,10 +100,13 @@ export function createMicProcessingGraph(
  * The outgoing voice: gate → MediaStreamDestination. Its stream outlives every
  * device mic, and the gate (gain 1 open, 0 closed) is the transmit gate.
  */
-export function createVoiceBus(ctx: AudioContext, open: boolean): { gate: GainNode; stream: MediaStream } {
+export function createVoiceBus(
+  ctx: AudioContext,
+  open: boolean,
+): { gate: GainNode; destination: AudioNode; stream: MediaStream } {
   const gate = ctx.createGain();
   gate.gain.value = open ? 1 : 0;
   const destination = ctx.createMediaStreamDestination();
   gate.connect(destination);
-  return { gate, stream: destination.stream };
+  return { gate, destination, stream: destination.stream };
 }

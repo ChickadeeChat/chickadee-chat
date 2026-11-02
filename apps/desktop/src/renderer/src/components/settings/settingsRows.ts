@@ -38,6 +38,7 @@ export const SECTIONS = {
     { id: 'section-input-mode', title: 'Input mode' },
     { id: 'section-processing', title: 'Processing' },
     { id: 'section-voice-quality', title: 'Voice quality' },
+    { id: 'section-speak-for-me', title: 'Speak for me' },
     { id: 'section-default-states', title: 'Default states' },
     { id: 'section-audio-keybindings', title: 'Keybindings' },
   ],
@@ -169,6 +170,9 @@ export const ROWS = declareRows({
   autoGainControl: { tab: 'audio', section: 'section-processing', label: 'Automatic gain control', hint: 'Automatically adjusts mic volume to a consistent level.', keywords: ['auto gain control', 'agc', 'auto gain', 'automatic', 'level', 'processing'] },
   normalizeVoices: { tab: 'audio', section: 'section-processing', label: 'Normalize voices', hint: 'Auto-levels incoming audio. Boosts quiet users, tames loud ones.', keywords: ['normalize', 'normalise', 'level', 'loudness', 'compressor', 'auto level', 'quiet', 'loud', 'processing'] },
   audioQuality: { tab: 'audio', section: 'section-voice-quality', label: 'Quality', hint: 'Caps voice bitrate for sent and received audio.', keywords: ['audio quality', 'voice quality', 'bitrate', 'bandwidth', 'mono', 'stereo', 'high', 'medium', 'low'] },
+  voicePack: { tab: 'audio', section: 'section-speak-for-me', label: 'Voice pack', hint: 'About 64 MB, downloaded once.', keywords: ['tts', 'text to speech', 'voice', 'no mic', 'kitten', 'download', 'speak', 'voice pack', 'remove'] },
+  speakForMe: { tab: 'audio', section: 'section-speak-for-me', label: 'Speak for me', hint: 'Speaks your room messages into the call in your chosen voice.', keywords: ['tts', 'text to speech', 'voice', 'no mic', 'kitten', 'download', 'speak'] },
+  speakForMeVoice: { tab: 'audio', section: 'section-speak-for-me', label: 'Voice', hint: 'Who others hear when you type.', keywords: ['tts', 'text to speech', 'voice', 'no mic', 'kitten', 'download', 'speak', 'female', 'male', 'test'] },
   startMuted: { tab: 'audio', section: 'section-default-states', label: 'Start muted', hint: 'Mute your microphone on startup.', keywords: ['launch', 'startup', 'mute', 'default', 'boot'] },
   startDeafened: { tab: 'audio', section: 'section-default-states', label: 'Start deafened', hint: 'Deafen incoming audio on startup.', keywords: ['launch', 'startup', 'deafen', 'default', 'boot'] },
 
