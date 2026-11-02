@@ -29,6 +29,7 @@ import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { configureChatImageCache } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx } from './customSfx';
+import { configureTts } from './tts';
 import { configureAutoUpdate } from './autoUpdate';
 import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
@@ -314,6 +315,7 @@ app.whenReady().then(() => {
   configureChatHistory();
   configureChatImageCache();
   configureCustomSfx();
+  configureTts();
   configureAutoUpdate();
   configureIdle();
   configureSettingsIo();

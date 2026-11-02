@@ -100,6 +100,13 @@ export type SharedFolderChoice =
 /** `unchanged`: the caller already holds this revision, so nothing needs to travel. */
 export type SharedFolderCatalog = { rev: string; bytes: Uint8Array } | { rev: string; unchanged: true };
 
+/** One installed Windows OneCore voice; `id` is opaque and goes back to `tts-synthesize`. */
+export interface TtsVoice {
+  id: string;
+  lang: string;
+  gender: 'male' | 'female';
+}
+
 export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' };
 
 /**
@@ -209,6 +216,10 @@ export interface InvokeChannels {
   'chickadee:custom-sfx-reset': (slot: CustomSfxSlot) => Promise<void>;
   'chickadee:custom-sfx-list': () => Promise<CustomSfxSlot[]>;
   'chickadee:custom-sfx-read': (slot: CustomSfxSlot) => Promise<Uint8Array | null>;
+
+  'chickadee:tts-voices': () => Promise<TtsVoice[]>;
+  /** WAV bytes; null for nothing to say or an engine failure. */
+  'chickadee:tts-synthesize': (text: string, voiceId: string, pitch: number) => Promise<Uint8Array | null>;
 
   'chickadee:set-keybinds': (bindings: KeyBinding[]) => Promise<void>;
 

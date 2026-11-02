@@ -240,6 +240,11 @@ const api = {
     listSlots: invoker('chickadee:custom-sfx-list'),
     read: invoker('chickadee:custom-sfx-read'),
   },
+  /** Read-aloud: the installed Windows voices, and one line synthesized to WAV bytes. */
+  tts: {
+    voices: invoker('chickadee:tts-voices'),
+    synthesize: invoker('chickadee:tts-synthesize'),
+  },
   /**
    * One full-replace push of every binding: actions, soundboard positions and
    * groups alike, and one edge back. Main matches accelerators and nothing
