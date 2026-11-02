@@ -706,6 +706,21 @@ describe('the camera', () => {
     expect(readLocalCapture().camera?.getVideoTracks()).toEqual([latest(captured.camera, 'video')]);
   });
 
+  it.fails('opens a camera picked while the camera was opening on the old device (pick is dropped)', async () => {
+    const { captured, openCamera } = withDevices({ holdCamera: true });
+    joinRoom('room-1');
+    toggleCamera();
+    writeSetting('cameraDeviceId', 'cam-b');
+    openCamera();
+    await flush();
+    openCamera();
+    await flush();
+
+    // The pick reopens on cam-b, as the mic does for a device written while its open is pending.
+    expect(captured.camera).toHaveLength(2);
+    expect(readLocalCapture().camera?.getVideoTracks()).toEqual([latest(captured.camera, 'video')]);
+  });
+
   it('is stopped when the device ends it', async () => {
     withDevices();
     joinRoom('room-1');
