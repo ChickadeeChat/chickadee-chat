@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { MessageListener } from './useSignaling';
 import { stopScreenShare, useLocalCapture } from '../lib/localCapture';
 import { readPresence } from '../lib/presence';
-import { claimStage, dropStageIntent, offerTakeover, readStageIntent, unspotlight } from '../lib/stageSlot';
+import { claimStage, dropStageIntent, dropTakeover, offerTakeover, readStageIntent, unspotlight } from '../lib/stageSlot';
 import { showToast } from '../lib/toasts';
 import { useCurrentRoom } from './useCurrentRoom';
 import { usePresence } from './usePresence';
@@ -32,8 +32,9 @@ export function useStageSlotSync(subscribe: (listener: MessageListener) => () =>
     prevSharingRef.current = sharingScreen;
     if (sharingScreen && !was) {
       claimStage('screen');
-    } else if (!sharingScreen && was && readStageIntent() === 'screen') {
-      unspotlight();
+    } else if (!sharingScreen && was) {
+      dropTakeover('screen');
+      if (readStageIntent() === 'screen') unspotlight();
     }
   }, [sharingScreen]);
 
@@ -42,7 +43,10 @@ export function useStageSlotSync(subscribe: (listener: MessageListener) => () =>
   useEffect(() => {
     const was = prevCamStageRef.current;
     prevCamStageRef.current = cameraEnabled;
-    if (!cameraEnabled && was && readStageIntent() === 'camera') unspotlight();
+    if (!cameraEnabled && was) {
+      dropTakeover('camera');
+      if (readStageIntent() === 'camera') unspotlight();
+    }
   }, [cameraEnabled]);
 
   // A room switch delivers the new room's holder in a welcome, which is no

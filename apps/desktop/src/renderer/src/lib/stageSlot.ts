@@ -61,6 +61,11 @@ export function confirmTakeover(): void {
   claimStage(kind, true);
 }
 
+/** The capture a take-over prompt asks about has ended, so there is nothing left to take the stage with. */
+export function dropTakeover(kind: StageKind): void {
+  if (takeover?.kind === kind) setTakeover(null);
+}
+
 export function cancelTakeover(): void {
   if (takeover?.kind === 'screen' && readLocalCapture().screen != null) stopScreenShare();
   setTakeover(null);

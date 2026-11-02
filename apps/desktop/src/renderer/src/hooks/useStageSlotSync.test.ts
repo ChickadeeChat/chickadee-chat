@@ -149,15 +149,25 @@ describe('useStageSlotSync', () => {
     expect(readPendingTakeover()).toBeNull();
   });
 
-  it.fails('keeps the take-over prompt after its share ended, and confirming it forces a screen claim with no share', () => {
+  it('closes the take-over prompt when its share ends, so confirming it claims nothing', () => {
     const s = setup({ spotlightHolderId: 'peer-b' });
     s.update({ sharingScreen: true });
     s.busy('peer-b');
     // The OS "Stop sharing" bar, or the source window closing, ends the share under the open prompt.
     s.update({ sharingScreen: false });
+    expect(readPendingTakeover()).toBeNull();
     s.sent.length = 0;
     act(() => confirmTakeover());
     expect(s.claims()).toEqual([]);
+  });
+
+  it('closes a camera take-over prompt when the camera turns off', () => {
+    const s = setup({ spotlightHolderId: 'peer-b', cameraEnabled: true });
+    act(() => spotlightCamera());
+    s.busy('peer-b');
+    expect(readPendingTakeover()?.kind).toBe('camera');
+    s.update({ cameraEnabled: false });
+    expect(readPendingTakeover()).toBeNull();
   });
 
   it('declining a screen take-over stops the share', () => {
