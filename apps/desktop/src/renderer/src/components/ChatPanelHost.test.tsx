@@ -7,15 +7,24 @@ import type { Chat } from '../hooks/useChat';
 import type { Soundboard } from '../hooks/useSoundboard';
 import { resetPresence, writePresence } from '../lib/presence';
 import { writeSettings } from '../lib/settings';
+import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
+import type { SpaceRoom } from '@chickadee/shared';
 import { ChatPanelHost } from './ChatPanelHost';
 
 let seen: Map<string, ChatIdentity> | null = null;
-vi.mock('./ChatPanel', () => ({
-  ChatPanel: (p: { identities: Map<string, ChatIdentity> }) => {
-    seen = p.identities;
-    return null;
-  },
-}));
+let mounts = 0;
+vi.mock('./ChatPanel', async () => {
+  const { useEffect } = await import('react');
+  return {
+    ChatPanel: (p: { identities: Map<string, ChatIdentity> }) => {
+      seen = p.identities;
+      useEffect(() => {
+        mounts += 1;
+      }, []);
+      return null;
+    },
+  };
+});
 
 const chat = {
   channel: 'space',
@@ -34,10 +43,27 @@ const show = (...m: SeenSpacePresence[]): void => act(() => writePresence((s) =>
 
 beforeEach(() => {
   seen = null;
+  mounts = 0;
   resetPresence();
   writeSettings({ displayName: 'Me', spaces: [{ id: 's', name: 'S', ownerId: 'a', rooms: [] }], activeSpaceId: 's' });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetCurrentRoom();
+});
+
+describe('ChatPanelHost room switch', () => {
+  it('mounts a fresh panel in the next room, so its history does not animate in and nothing of the last room carries over', () => {
+    const rooms = [{ id: 'room-a', label: 'A' }, { id: 'room-b', label: 'B' }] as SpaceRoom[];
+    writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: 'a', rooms }] });
+    act(() => void joinRoom('room-a'));
+    render(<ChatPanelHost chat={{ ...chat, channel: 'room' } as Chat} whisperCandidates={[]} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} />);
+    expect(mounts).toBe(1);
+
+    act(() => void joinRoom('room-b'));
+    expect(mounts).toBe(2);
+  });
+});
 
 describe('ChatPanelHost identities', () => {
   it('rebuilds on a rename, keeps its identity through a speaking edge, and crowns the owner', () => {

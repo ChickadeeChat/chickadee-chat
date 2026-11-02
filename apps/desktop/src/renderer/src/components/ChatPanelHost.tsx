@@ -165,7 +165,8 @@ export function ChatPanelHost({
 
   return (
     <ChatPanel
-      key={chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel}
+      // A fresh panel per Space, room and thread: its mount time decides which lines animate in, and search, menus and the viewer belong to one place.
+      key={`${space.id}:${chat.channel === 'whispers' ? `whispers:${openThread}` : chat.channel === 'room' ? `room:${currentRoomId}` : chat.channel}`}
       embedded={embedded}
       onStartDrag={onStartDrag}
       toasts={toasts}
