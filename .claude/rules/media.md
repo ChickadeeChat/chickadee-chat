@@ -4,6 +4,7 @@ paths:
   - "apps/desktop/src/renderer/src/hooks/usePeerMesh.ts"
   - "apps/desktop/src/renderer/src/hooks/useVoiceGate.ts"
   - "apps/desktop/src/renderer/src/lib/voiceGate.ts"
+  - "apps/desktop/src/renderer/src/lib/deafen.ts"
   - "apps/desktop/src/renderer/src/hooks/useVoiceActivation.ts"
   - "apps/desktop/src/renderer/src/lib/audioContext.ts"
   - "apps/desktop/src/renderer/src/hooks/useAudioGraph.ts"

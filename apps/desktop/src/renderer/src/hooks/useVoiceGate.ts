@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { readDeafened, useDeafened, writeDeafened } from '../lib/deafen';
 import { setMicEnabled, useLocalCapture } from '../lib/localCapture';
 import { micOpen, type VoiceGateState } from '../lib/voiceGate';
 import type { SetMirror } from '../lib/localPeer';
@@ -39,8 +40,9 @@ export interface VoiceGate {
  *
  * The gate's own state is a ref rather than React state on purpose, and whether
  * we transmit lives in lib/transmit.ts: a voice-gate edge on a 50 Hz path
- * renders nothing but what shows it. `muted` and `deafened` are state because
- * the UI renders them.
+ * renders nothing but what shows it. `muted` is state because the UI renders it;
+ * `deafened` lives in lib/deafen.ts, which this hook alone writes, so code outside
+ * React can act on it.
  */
 export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   const localStream = useLocalCapture((s) => s.mic);
@@ -48,7 +50,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   // edge-driven from four sources, so persisting the live state would silently
   // mute the next launch with nothing on screen saying why.
   const [muted, setMuted] = useState(() => readSetting('startMuted'));
-  const [deafened, setDeafened] = useState(() => readSetting('startDeafened'));
+  const deafened = useDeafened();
   const [inputMode] = useSetting('inputMode');
 
   const stateRef = useRef<VoiceGateState>({ muted, pttHeld: false, hangover: false, vadOpen: false });
@@ -97,10 +99,9 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   const readMuted = useCallback(() => stateRef.current.muted, []);
 
   const toggleDeafen = useCallback(() => {
-    setDeafened((d) => {
-      playCue(d ? 'undeafen' : 'deafen');
-      return !d;
-    });
+    const next = !readDeafened();
+    playCue(next ? 'deafen' : 'undeafen');
+    writeDeafened(next);
   }, []);
 
   const pttStart = useCallback(() => {
@@ -193,11 +194,11 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
       deafenKey: {
         toggle: toggleDeafen,
         start: () => {
-          beforeHoldRef.current.deafened ??= deafened;
-          if (!deafened) toggleDeafen();
+          beforeHoldRef.current.deafened ??= readDeafened();
+          if (!readDeafened()) toggleDeafen();
         },
         stop: () => {
-          if (deafened !== (beforeHoldRef.current.deafened ?? false)) toggleDeafen();
+          if (readDeafened() !== (beforeHoldRef.current.deafened ?? false)) toggleDeafen();
           beforeHoldRef.current.deafened = null;
         },
       },

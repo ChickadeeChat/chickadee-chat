@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetMicLevel, setMicAnalyser } from '../lib/micLevel';
 import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
+import { readDeafened, resetDeafened } from '../lib/deafen';
 import { useVoiceGate } from './useVoiceGate';
 
 /**
@@ -153,6 +154,7 @@ beforeEach(() => {
   env.settings = { startMuted: false, startDeafened: false };
   env.cues.length = 0;
   resetTransmitting();
+  resetDeafened();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });
 });
 
@@ -367,6 +369,7 @@ describe('the mirrors', () => {
 
     act(() => gate().toggleDeafen());
     expect(gate().deafened).toBe(true);
+    expect(readDeafened()).toBe(true);
     expect(takenSent()).toEqual(['deafen-state:true']);
     expect(env.cues.at(-1)).toBe('deafen');
 
