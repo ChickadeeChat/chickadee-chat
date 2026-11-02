@@ -25,6 +25,8 @@ const env = vi.hoisted(() => ({
   listeners: new Map<string, (() => void)[]>(),
   /** Every width pushed to the renderer. */
   pushed: [] as unknown[],
+  /** A cap below the window's width resizes it at once and fires 'resize' (not measured on Windows 11, which waits). */
+  capResizes: false,
   window: null as unknown,
 }));
 
@@ -52,6 +54,9 @@ vi.mock('electron', () => {
     },
     setMaximumSize: (width: number) => {
       env.win.max = width;
+      if (!env.capResizes || width === 0 || env.win.bounds.width <= width) return;
+      env.win.bounds = { ...env.win.bounds, width };
+      for (const listener of env.listeners.get('resize') ?? []) listener();
     },
     setMaximizable: () => {},
     isMaximized: () => env.win.maximized,
@@ -97,6 +102,7 @@ async function setup(maximized = false): Promise<void> {
   env.handlers.clear();
   env.listeners.clear();
   env.pushed = [];
+  env.capResizes = false;
   env.settings = { uiScale: 1, rememberWindowBounds: false };
   Object.assign(env.win, { bounds: { x: 200, y: 100, width: 1500, height: 900 }, min: 0, max: 0, maximized, setBoundsCalls: 0 });
   vi.resetModules();
@@ -150,6 +156,20 @@ describe('the compact dock', () => {
     send('chickadee:window-set-compact', true, { ...DOCK, width: DOCK.width + 40 });
 
     expect(env.win.setBoundsCalls).toBe(calls);
+  });
+});
+
+describe('an overlay closing over the dock', () => {
+  it('hands the renderer no width a resizing cap passes through on the way back', async () => {
+    await setup();
+    send('chickadee:window-set-compact', true, DOCK);
+    send('chickadee:window-set-overlay-expand', DOCK.max + 200);
+    env.capResizes = true;
+
+    send('chickadee:window-set-overlay-expand', 0);
+
+    expect(env.pushed).toEqual([]);
+    expect(env.win.bounds.width).toBe(DOCK.width);
   });
 });
 

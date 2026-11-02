@@ -241,15 +241,20 @@ export function registerWindowControls(): void {
       setWidthAnchored(win, b, width, Math.max(b.height, minHeight));
     } else {
       if (!overlayExpanded) return;
-      overlayExpanded = false;
-      win.setMaximumSize(dockMaxWidth, 0);
-      const minHeight = fitToScreen(COMPACT_MIN_WIDTH, COMPACT_MIN_HEIGHT, win).height;
-      win.setMinimumSize(dockMinWidth, minHeight);
-      const b = win.getBounds();
-      const width = savedCompactWidth ?? px(COMPACT_WIDTH);
-      lastPushedCompactWidth = width; // restoring a width the renderer already knows
-      setWidthAnchored(win, b, width, Math.max(b.height, minHeight));
-      savedCompactWidth = null;
+      // Cleared only once the dock width is back: the resize listener skips while it is set, so a cap that
+      // resized the window could not push that width (finally, as setCompact's modeTransition).
+      try {
+        win.setMaximumSize(dockMaxWidth, 0);
+        const minHeight = fitToScreen(COMPACT_MIN_WIDTH, COMPACT_MIN_HEIGHT, win).height;
+        win.setMinimumSize(dockMinWidth, minHeight);
+        const b = win.getBounds();
+        const width = savedCompactWidth ?? px(COMPACT_WIDTH);
+        lastPushedCompactWidth = width; // restoring a width the renderer already knows
+        setWidthAnchored(win, b, width, Math.max(b.height, minHeight));
+        savedCompactWidth = null;
+      } finally {
+        overlayExpanded = false;
+      }
     }
   });
   // Escape hatch for a window that ended up somewhere unusable. Worth having
