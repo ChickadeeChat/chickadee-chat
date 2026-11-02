@@ -2,16 +2,17 @@
  * Measures what Chromium ACTUALLY does with our Opus and video encoding config,
  * by running two RTCPeerConnections in loopback inside a hidden Electron window.
  *
- * It imports the REAL `sdp.ts` and `encodingParams.ts` rather than a copy, so a
+ * It imports the REAL `sdp.ts`, `encodingParams.ts` and `peerLink.ts` rather than a copy, so a
  * renamed export fails the bundle instead of silently probing stale logic.
- * (Their only cross-package import is `import type` from @chickadee/shared,
- * which esbuild erases, so no workspace resolution is needed here.)
+ * (`@chickadee/shared` resolves through the workspace link to its TypeScript source.)
  *
  * Every check states the answer it expects. A run that prints only PASS means
  * the encoding assumptions in docs/agents/media.md still hold on this Chromium.
  */
 
+import type { NonMirrorMessage } from '@chickadee/shared';
 import { tuneOpusSdp } from '../../apps/desktop/src/renderer/src/webrtc/sdp';
+import { createPeerLink, type PeerLink, type PeerSignal } from '../../apps/desktop/src/renderer/src/webrtc/peerLink';
 import {
   computeAudioEncoding,
   computeScreenAudioEncoding,
@@ -457,10 +458,67 @@ async function codecChecks(checks: Check[]): Promise<void> {
   capture.getTracks().forEach((t) => t.stop());
 }
 
+/**
+ * Which audio m-line the mic lands on when it opens after a share, through the real peerLink.ts: the per-line
+ * Opus tuning (sdp.ts) treats the first as the mic. Their end is a plain pc with its own mic; ICE is skipped,
+ * since only the negotiated m-line order is in question.
+ */
+async function micLineChecks(ctx: AudioContext, checks: Check[]): Promise<void> {
+  for (const theirOfferWaits of [false, true]) {
+    const source = (): MediaStream => ctx.createMediaStreamDestination().stream;
+    const screen = source();
+    const mic = source();
+    const theirMic = source();
+    const them = new RTCPeerConnection();
+    them.addTrack(theirMic.getAudioTracks()[0], theirMic);
+    let link: PeerLink | null = null;
+    const send = (m: NonMirrorMessage): void => {
+      if (m.type !== 'offer' && m.type !== 'answer') return;
+      void (async () => {
+        await them.setRemoteDescription(m.sdp);
+        if (m.type !== 'offer') return;
+        await them.setLocalDescription(await them.createAnswer());
+        await link!.handleSignal({ type: 'answer', from: 'them', sdp: them.localDescription! } as PeerSignal);
+      })();
+    };
+    const settle = async (): Promise<void> => {
+      for (let stable = 0; stable < 4; await sleep(50)) stable = link!.pc.signalingState === 'stable' && them.signalingState === 'stable' ? stable + 1 : 0;
+    };
+    if (theirOfferWaits) await them.setLocalDescription(await them.createOffer());
+    link = createPeerLink({
+      peerId: 'them',
+      polite: true,
+      outbound: { mic: null, camera: null, screen },
+      iceServers: [],
+      send,
+      onRemoteStream: () => {},
+      onConnectionState: () => {},
+    });
+    // usePeerMesh's admit: a viewer already wants our share audio, then the offer queued for the link is applied.
+    link.setMediaActive({ video: false, screenAudio: true });
+    if (theirOfferWaits) await link.handleSignal({ type: 'offer', from: 'them', sdp: them.localDescription! } as PeerSignal);
+    await settle();
+    link.setOutbound({ mic, camera: null, screen });
+    await settle();
+    const mids = [...(link.pc.localDescription?.sdp ?? '').split(/\r\n(?=m=)/)].filter((s) => s.startsWith('m=audio')).map((s) => /a=mid:(\S+)/.exec(s)?.[1]);
+    const micMid = link.pc.getTransceivers().find((t) => t.sender.track === mic.getAudioTracks()[0])?.mid;
+    const line = mids.indexOf(micMid ?? undefined);
+    checks.push({
+      name: `a mic opened after a share lands on the first audio line (${theirOfferWaits ? 'their offer waited for the link' : 'we offered'})`,
+      expected: 'audio line 0',
+      actual: `audio line ${line} of ${mids.length}`,
+      pass: line === 0,
+    });
+    link.close();
+    them.close();
+  }
+}
+
 (window as unknown as { runProbe: () => Promise<Check[]> }).runProbe = async () => {
   const ctx = new AudioContext({ sampleRate: 48000 });
   await ctx.resume();
   const checks: Check[] = [];
+  await micLineChecks(ctx, checks);
   await audioChecks(ctx, checks);
   await videoChecks(checks);
   await codecChecks(checks);

@@ -254,8 +254,29 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     return sender;
   }
 
+  /**
+   * The first idle audio line in m-line order. addTrack takes the first one CREATED instead, and a line held
+   * for the mic before a remote offer lands after that offer's lines (an offer reuses only addTrack's), so
+   * the mic would get the screen-audio tuning of a later line (measured by the WebRTC probe).
+   */
+  function firstIdleAudioLine(): RTCRtpTransceiver | undefined {
+    const mids = [...(pc.localDescription?.sdp ?? '').matchAll(/^a=mid:(\S+)/gm)].map((m) => m[1]);
+    return pc
+      .getTransceivers()
+      .filter((t) => t.mid && t.receiver.track.kind === 'audio' && !t.sender.track && t.sender !== screenAudioSender && t.currentDirection !== 'stopped')
+      .sort((a, b) => mids.indexOf(a.mid!) - mids.indexOf(b.mid!))[0];
+  }
+
   function sendMic(): void {
-    audioSender = applyTrack(audioSender, out.mic?.getAudioTracks()[0] ?? null, (pairStream ??= out.mic ?? out.camera));
+    const track = out.mic?.getAudioTracks()[0] ?? null;
+    const stream = (pairStream ??= out.mic ?? out.camera);
+    const line = !audioSender && track && stream ? firstIdleAudioLine() : undefined;
+    if (line) {
+      line.direction = 'sendrecv';
+      line.sender.setStreams(stream!);
+      void line.sender.replaceTrack(track);
+      audioSender = line.sender;
+    } else audioSender = applyTrack(audioSender, track, stream);
     applyAudioEncoding(audioSender, opts.getEncoding?.()?.mic);
   }
 
