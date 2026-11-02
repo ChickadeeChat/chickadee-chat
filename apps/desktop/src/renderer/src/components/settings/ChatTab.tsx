@@ -1,4 +1,4 @@
-import { CHAT_FONT_SIZES } from '@chickadee/shared';
+import { CHAT_FONT_SIZES, SETTING_RANGES } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { VOICE_GROUPS } from '../../lib/voices';
 import { previewVoice } from '../../lib/tts';
@@ -119,6 +119,23 @@ export function ChatTab({
         <ToggleRow
           row={ROWS.chatTtsSpeakName}
           disabled={ttsOff}
+        />
+
+        <SliderRow
+          row={ROWS.ttsVolume}
+          slider={{
+            min: SETTING_RANGES.ttsVolume[0],
+            max: SETTING_RANGES.ttsVolume[1],
+            step: 0.05,
+            markers: [0, 0.25, 0.5, 0.75, 1],
+            labels: [
+              { value: 0, text: '0%' },
+              { value: 0.25, text: '25%' },
+              { value: 0.5, text: '50%' },
+              { value: 0.75, text: '75%' },
+              { value: 1, text: '100%' },
+            ],
+          }}
         />
 
         <SettingsRow row={ROWS.voicePreference} disabled={ttsOff}>

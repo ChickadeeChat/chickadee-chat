@@ -1,61 +1,66 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { TtsVoice } from '../../../ipc/channels';
+import { resolveVoice } from './voices';
 
-// resolveVoice reads window.speechSynthesis.getVoices() through a module-level
-// cache, so each scenario stubs the global and re-imports a fresh module.
-function stubVoices(list: Array<{ name: string; lang: string }>): void {
-  (globalThis as { window?: unknown }).window = {
-    speechSynthesis: {
-      getVoices: () => list,
-      addEventListener: () => {},
-    },
-  };
-}
-
-afterEach(() => {
-  delete (globalThis as { window?: unknown }).window;
-  vi.resetModules();
-});
-
-describe('pitchForGroup', () => {
-  it('shifts pitch down for male, up for female groups', async () => {
-    const { pitchForGroup } = await import('./voices');
-    expect(pitchForGroup('us-male')).toBe(0.85);
-    expect(pitchForGroup('us-female')).toBe(1.15);
-  });
-
-  it('returns neutral pitch for empty / unknown ids', async () => {
-    const { pitchForGroup } = await import('./voices');
-    expect(pitchForGroup('')).toBe(1);
-    expect(pitchForGroup('not-a-group')).toBe(1);
-  });
-});
+const VOICES: TtsVoice[] = [
+  { id: 'zira', lang: 'en-US', gender: 'female' },
+  { id: 'david', lang: 'en-US', gender: 'male' },
+  { id: 'george', lang: 'en-GB', gender: 'male' },
+  { id: 'hedda', lang: 'de-DE', gender: 'female' },
+];
 
 describe('resolveVoice', () => {
-  const VOICES = [
-    { name: 'Microsoft Zira', lang: 'en-US' },
-    { name: 'Microsoft David', lang: 'en-US' },
-    { name: 'Google UK English Male', lang: 'en-GB' },
-  ];
-
-  it('matches language then gender by name heuristic', async () => {
-    stubVoices(VOICES);
-    const { resolveVoice, initVoices } = await import('./voices');
-    initVoices();
-    expect(resolveVoice('us-female')?.name).toBe('Microsoft Zira');
-    expect(resolveVoice('us-male')?.name).toBe('Microsoft David');
-    expect(resolveVoice('uk-male')?.name).toBe('Google UK English Male');
+  it('picks the voice matching language and gender at neutral pitch', () => {
+    expect(resolveVoice('us-female', VOICES)).toEqual({ voiceId: 'zira', pitch: 1 });
+    expect(resolveVoice('us-male', VOICES)).toEqual({ voiceId: 'david', pitch: 1 });
+    expect(resolveVoice('uk-male', VOICES)).toEqual({ voiceId: 'george', pitch: 1 });
   });
 
-  it('returns undefined for empty / unknown ids', async () => {
-    stubVoices(VOICES);
-    const { resolveVoice } = await import('./voices');
-    expect(resolveVoice('')).toBeUndefined();
-    expect(resolveVoice('not-a-group')).toBeUndefined();
+  it('falls back to the first voice of the language with a pitch hint on a gender mismatch', () => {
+    expect(resolveVoice('uk-female', VOICES)).toEqual({ voiceId: 'george', pitch: 1.15 });
   });
 
-  it('returns undefined when no voices are installed', async () => {
-    stubVoices([]);
-    const { resolveVoice } = await import('./voices');
-    expect(resolveVoice('us-female')).toBeUndefined();
+  it('uses an English voice when the language is missing', () => {
+    expect(resolveVoice('au-male', VOICES)).toEqual({ voiceId: 'david', pitch: 1 });
+  });
+
+  it('uses any voice when there is no English one', () => {
+    expect(resolveVoice('us-male', [VOICES[3]])).toEqual({ voiceId: 'hedda', pitch: 0.85 });
+  });
+
+  it('gives the system default with no voices, an empty id or an unknown id', () => {
+    const none = { voiceId: '', pitch: 1 };
+    expect(resolveVoice('us-female', [])).toEqual(none);
+    expect(resolveVoice('', VOICES)).toEqual(none);
+    expect(resolveVoice('not-a-group', VOICES)).toEqual(none);
+  });
+});
+
+describe('loadVoices', () => {
+  afterEach(() => {
+    vi.resetModules();
+  });
+
+  async function fresh(voices: ReturnType<typeof vi.fn>) {
+    vi.resetModules();
+    window.chickadee = { tts: { voices } } as unknown as typeof window.chickadee;
+    return (await import('./voices')).loadVoices;
+  }
+
+  it('asks main once for two loads', async () => {
+    const voices = vi.fn().mockResolvedValue(VOICES);
+    const loadVoices = await fresh(voices);
+    await loadVoices();
+    expect(await loadVoices()).toEqual(VOICES);
+    expect(voices).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries after an empty list', async () => {
+    const voices = vi.fn().mockResolvedValueOnce([]).mockResolvedValue(VOICES);
+    const loadVoices = await fresh(voices);
+    expect(await loadVoices()).toEqual([]);
+    expect(await loadVoices()).toEqual(VOICES);
+    expect(voices).toHaveBeenCalledTimes(2);
   });
 });

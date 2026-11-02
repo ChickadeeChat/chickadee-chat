@@ -83,7 +83,8 @@ Space and room chat, whispers, the catch-up replay, reactions, embedded images, 
 
 ## Read-aloud (TTS)
 
-- **`lib/tts.ts` + `lib/voices.ts` over Web Speech.** `speechSynthesis.speak()` self-queues, so messages serialize with no custom queue. In-flight utterances are held in a module-level `Set` until `onend`/`onerror`, or GC cuts playback off. The `voiceschanged` listener is attached once with an idempotent refresh, since voices load async.
-- **`voicePreference` syncs a generic voice GROUP id, never a system voice name**; gender matching is heuristic (no gender field) plus a pitch shift.
+- **`lib/tts.ts` + `lib/voices.ts` run over `@chickadee/win-tts`** (Windows OneCore voices, which Chromium's Web Speech cannot see). Main synthesizes WAV (`main/tts.ts`) and the renderer plays it through a TTS gain into `getMasterBus()`, so read-aloud follows the output device, the output volume and `ttsVolume`.
+- **Playback is a sequenced queue**: synthesis starts on arrival, playback chains in order, and `cancelSpeech` bumps a sequence number that drops every in-flight item, because a decode finishing after a cancel must not start late.
+- **`voicePreference` syncs a generic voice GROUP id, never a voice id**, because each listener's installed voices differ; it resolves per listener by language, then the voice's real gender, with a pitch hint only on a gender mismatch.
 - **The voice picker sets how OTHERS hear you**, gated by each listener's own `chatTtsEnabled`, so it stays enabled whatever your own read-aloud toggle says.
 - **Every read-aloud goes through `speakChat` or `speakPresence`, which resolve all of its switches**, as `playCue` and `notify` do for cues and toasts, so no caller can speak past one: `chatTtsEnabled` with its own-message and focus rules, or `presenceTtsEnabled`, then Do Not Disturb. Under DND other people's messages and join/leave announcements stay silent, your own message and Settings → Test still speak, and going DND stops what is speaking.

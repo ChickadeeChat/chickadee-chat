@@ -38,6 +38,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 
 - `packages/shared/` (`@chickadee/shared`): protocol, settings schema and policies, sanitizers, ICE, endpoints; split by domain and flat-re-exported from `src/index.ts`. Import from `@chickadee/shared`.
 - `packages/process-loopback/`: first-party native N-API module, WASAPI per-process loopback for window-share audio. Its prebuilt `.node` and `dist/` are committed.
+- `packages/win-tts/` (`@chickadee/win-tts`): first-party native C++/WinRT module, Windows OneCore speech synthesis for chat read-aloud. Prebuilt and committed like process-loopback.
 - `apps/signaling/` (`@chickadee/signaling`): the Bun + ws server; in-memory, single process. `src/server.ts` exports `startSignalingServer()`; `src/embed.ts` is the subpath the desktop app imports to host one locally. Pure decisions live in `logic.ts`.
 - `apps/report-worker/` (`@chickadee/report-worker`): the Cloudflare Worker that receives problem reports; deployed by hand, never by CI.
 - `apps/desktop/` (`@chickadee/desktop`): Electron + React. `src/main/` (CommonJS), `src/preload/`, `src/ipc/` (the typed invoke-channel table), `src/renderer/src/` (ESM).

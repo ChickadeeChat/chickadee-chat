@@ -1,39 +1,67 @@
-// Text-to-speech for chat messages and join/leave announcements via the browser's native Web Speech API.
-// `speechSynthesis.speak()` maintains its own FIFO queue, so back-to-back messages are
-// serialized automatically: we don't manage a queue ourselves.
+// Text-to-speech for chat messages and join/leave announcements: Windows voices synthesized in
+// main come back as WAV and play through the master bus, in arrival order via a sequenced queue.
 
+import { getMasterBus, getSharedAudioContext } from './audioContext';
 import type { ChatMessage } from './chatTypes';
 import { meAction } from './chatCommands';
 import { onSettingChange, readSetting } from './settings';
 import { shouldSpeakChatMessage } from './ttsTriggers';
-import { initVoices, resolveVoice, pitchForGroup } from './voices';
+import { loadVoices, resolveVoice } from './voices';
 
 const MAX_LEN = 300; // don't read walls of text aloud
 
-// Chromium can garbage-collect a SpeechSynthesisUtterance before it finishes speaking,
-// which cuts playback off mid-sentence. Hold a strong reference to every in-flight
-// utterance until it ends/errors so it survives GC.
-const pending = new Set<SpeechSynthesisUtterance>();
+// Bumped by cancelSpeech: an item queued or synthesizing under an older number never plays.
+let seq = 0;
+// Never rejects, or one failed message would wedge every later one.
+let tail: Promise<void> = Promise.resolve();
+let current: AudioBufferSourceNode | null = null;
+let bus: GainNode | null = null;
+
+function ttsBus(ctx: AudioContext, master: AudioNode): GainNode {
+  if (!bus) {
+    bus = ctx.createGain();
+    bus.gain.value = Math.max(0, readSetting('ttsVolume'));
+    bus.connect(master);
+  }
+  return bus;
+}
+
+onSettingChange('ttsVolume', (volume) => {
+  if (bus) bus.gain.value = Math.max(0, volume);
+});
 
 function speakWith(text: string, voicePreference: string): void {
-  const synth = window.speechSynthesis;
-  if (!synth) return; // unsupported environment: fail silent
-
-  const utterance = new SpeechSynthesisUtterance(text);
-  const voice = resolveVoice(voicePreference);
-  if (voice) utterance.voice = voice;
-  // Pitch shift keeps male/female distinct even when both resolve to the same system voice.
-  utterance.pitch = pitchForGroup(voicePreference);
-
-  // Retain until done so GC can't collect it mid-speech (Chromium bug).
-  pending.add(utterance);
-  const release = (): void => void pending.delete(utterance);
-  utterance.onend = release;
-  utterance.onerror = release;
-
-  // Chromium safeguard: the engine can get wedged in a "paused" state; nudge it before queueing.
-  if (synth.paused) synth.resume();
-  synth.speak(utterance);
+  const mine = seq;
+  // Synthesis starts now; only playback waits its turn on the tail.
+  const synthesis = loadVoices().then((voices) => {
+    const { voiceId, pitch } = resolveVoice(voicePreference, voices);
+    return window.chickadee?.tts.synthesize(text, voiceId, pitch) ?? null;
+  }).catch(() => null);
+  tail = tail.then(async () => {
+    try {
+      const bytes = await synthesis;
+      const ctx = getSharedAudioContext();
+      const master = getMasterBus();
+      if (mine !== seq || !bytes || !ctx || !master) return;
+      const buffer = await ctx.decodeAudioData(
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+      );
+      if (mine !== seq) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(ttsBus(ctx, master));
+      current = src;
+      await new Promise<void>((resolve) => {
+        src.onended = () => {
+          if (current === src) current = null;
+          resolve();
+        };
+        src.start();
+      });
+    } catch {
+      // A failed message is dropped; the queue moves on.
+    }
+  });
 }
 
 /**
@@ -80,22 +108,26 @@ export function speakPresence(sentence: string, voicePreference: string): void {
 
 /** Preview a voice category locally (for the Settings "Test" button): fires immediately. */
 export function previewVoice(voicePreference: string): void {
-  window.speechSynthesis?.cancel(); // interrupt any previous preview
-  pending.clear();
+  cancelSpeech(); // interrupt any previous preview
   speakWith('This is how your chat messages will sound to other people.', voicePreference);
 }
 
 /** Stop any in-progress and queued speech (e.g. when the window regains focus). */
 export function cancelSpeech(): void {
-  window.speechSynthesis?.cancel();
-  pending.clear();
+  seq++;
+  try {
+    current?.stop();
+  } catch {
+    // Already ended.
+  }
+  current = null;
 }
 
 // Warm the voice list only when something reads aloud, so the first spoken message
 // resolves its voice. Both switches count: presence announcements speak without chat TTS.
-if (readSetting('chatTtsEnabled') || readSetting('presenceTtsEnabled')) initVoices();
+if (readSetting('chatTtsEnabled') || readSetting('presenceTtsEnabled')) void loadVoices();
 const warmVoices = (on: boolean): void => {
-  if (on) initVoices();
+  if (on) void loadVoices();
 };
 onSettingChange('chatTtsEnabled', warmVoices);
 onSettingChange('presenceTtsEnabled', warmVoices);

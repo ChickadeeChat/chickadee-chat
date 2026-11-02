@@ -359,13 +359,15 @@ export interface PersistedSettings {
   sidebarWidthScale: number;
   /** The sidebar is the icon rail, in full view and the dock with a panel; the plain dock ignores it. */
   sidebarMini: boolean;
-  /** Web Speech API. */
+  /** Read-aloud, on the Windows speech engine (`@chickadee/win-tts`). */
   chatTtsEnabled: boolean;
   chatTtsSpeakName: boolean;
   chatTtsSpeakOwnMessages: boolean;
   chatTtsSpeakWhenFocused: boolean;
   /** TTS voice-category id peers use to read this user's chat aloud; '' = system default. */
   voicePreference: string;
+  /** Read-aloud gain, chat and join/leave announcements alike, under the output volume. */
+  ttsVolume: number;
   /** base64 data URL (128×128 WebP/JPEG). */
   avatarDataUrl: string | null;
   /** '#rrggbb', or '' to fall back to the auto-assigned color. */
@@ -639,6 +641,7 @@ export function defaultSettings(): PersistedSettings {
     chatTtsSpeakOwnMessages: true,
     chatTtsSpeakWhenFocused: true,
     voicePreference: '',
+    ttsVolume: 1,
     avatarDataUrl: null,
     accentColor: '',
     uiAccentColor: '',
@@ -841,6 +844,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatTtsSpeakOwnMessages: 'reset',
   chatTtsSpeakWhenFocused: 'reset',
   voicePreference: 'reset',
+  ttsVolume: 'reset',
   uiAccentColor: 'reset',
   useSpaceUiAccentColor: 'reset',
   defaultVideoAction: 'reset',
@@ -1046,6 +1050,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatTtsSpeakOwnMessages: 'export',
   chatTtsSpeakWhenFocused: 'export',
   voicePreference: 'export',
+  ttsVolume: 'export',
   avatarDataUrl: 'export',
   accentColor: 'export',
   uiAccentColor: 'export',
@@ -1281,6 +1286,7 @@ export const SETTING_REPORT_POLICY: {
   chatTtsSpeakOwnMessages: 'include',
   chatTtsSpeakWhenFocused: 'include',
   voicePreference: 'include',
+  ttsVolume: 'include',
   avatarDataUrl: 'omit',
   accentColor: 'include',
   uiAccentColor: 'include',
@@ -1475,6 +1481,7 @@ export const SETTING_RANGES: { [K in NumberSettingKey]: readonly [min: number, m
   uploadLimitMbps: [0, 50],
   downloadLimitMbps: [0, 100],
   soundboardVolume: [0, 1],
+  ttsVolume: [0, 1],
   soundboardPanelWidth: PANEL_WIDTH_RANGE,
 };
 

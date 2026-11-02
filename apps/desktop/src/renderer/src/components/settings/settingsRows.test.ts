@@ -34,8 +34,8 @@ describe('getSearchResults', () => {
   it('ranks rows whose label names the query above keyword and hint matches', () => {
     // Voice threshold and Automatic gain control mention volume only in their
     // hints, and are declared before most of these.
-    expect(getSearchResults('volume').slice(0, 5).map((r) => r.id)).toEqual(
-      ['micVolume', 'outputVolume', 'sfxVolume', 'soundboardVolume', 'peerVolumes'],
+    expect(getSearchResults('volume').slice(0, 6).map((r) => r.id)).toEqual(
+      ['micVolume', 'outputVolume', 'sfxVolume', 'soundboardVolume', 'ttsVolume', 'peerVolumes'],
     );
   });
 
