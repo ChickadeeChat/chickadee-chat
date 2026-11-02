@@ -90,7 +90,8 @@ export function arrivalOf(
     taskbar: !scene.focused && (mentioned || !scene.taskbarPingsOnly),
     // Chat has no toast of its own (too noisy), but being named while elsewhere warrants one.
     notify: mentioned && !scene.focused ? { kind: 'mention', title: `${senderName} mentioned you`, body: body.text } : null,
-    speak: !(space && scene.inRoom),
+    // A voiced line was already spoken into the call in its sender's own voice.
+    speak: !body.voiced && !(space && scene.inRoom),
   };
 }
 

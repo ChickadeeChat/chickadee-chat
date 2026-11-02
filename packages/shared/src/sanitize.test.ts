@@ -907,6 +907,11 @@ describe('sanitizeChatBody', () => {
     for (const rev of [0, -1, 1.5, '2', MAX_CHAT_REV + 1]) expect(sanitizeChatBody({ text: 'hi', rev })).toStrictEqual({ text: 'hi' });
   });
 
+  it('keeps the voiced flag only as a literal true', () => {
+    expect(sanitizeChatBody({ text: 'hi', voiced: true })).toStrictEqual({ text: 'hi', voiced: true });
+    for (const voiced of [1, 'true', false, {}]) expect(sanitizeChatBody({ text: 'hi', voiced })).toStrictEqual({ text: 'hi' });
+  });
+
   it('reduces a deletion to its revision, and needs one', () => {
     expect(sanitizeChatBody({ text: 'gone', replyTo: 'm1', image, rev: 3, deleted: true })).toStrictEqual({ text: '', rev: 3, deleted: true });
     expect(sanitizeChatBody({ text: 'gone', deleted: true })).toBeNull();

@@ -487,6 +487,8 @@ export interface ChatBody {
   rev?: number;
   /** Deleted by its sender: text empty, no reply or image, and no revision follows. */
   deleted?: true;
+  /** Spoken into the call in its sender's own voice ("speak for me"), so a listener's read-aloud skips it. */
+  voiced?: true;
 }
 
 /**

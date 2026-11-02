@@ -137,6 +137,7 @@ describe('the sealed size bound', () => {
       replyTo: worst(MAX_CHAT_ID_LEN),
       image: { hash: 'a'.repeat(64), mime: 'image/webp', width: 4096, height: 4096, sizeBytes: 1024 * 1024 },
       rev: MAX_CHAT_REV,
+      voiced: true,
     };
     const key = await spaceLineKey(newSpaceKey(), SPACE);
     const box = await sealLine(key, aad, worstBody);

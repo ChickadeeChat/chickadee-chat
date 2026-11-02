@@ -52,6 +52,12 @@ describe('arrivalOf: a line', () => {
     }
   }
 
+  it('never reads aloud a line its sender already spoke into the call, but still cues it', () => {
+    const a = arrivalOf({ kind: 'room' }, wire, { text: 'hey', voiced: true }, scene({ focused: false }));
+    expect(a.speak).toBe(false);
+    expect(a.cue).toBe('chat');
+  });
+
   it('cues every Space line in a call when asked, still never reading one aloud', () => {
     const a = arrivalOf({ kind: 'space' }, wire, { text: 'hey' }, scene({ inRoom: true, spaceCueInCall: true }));
     expect(a.cue).toBe('chat');

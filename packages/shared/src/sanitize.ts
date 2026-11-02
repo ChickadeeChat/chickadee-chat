@@ -134,23 +134,29 @@ export function sanitizeChatImage(value: unknown): ChatImageMeta | null {
  * it has neither text nor image.
  */
 export function sanitizeChatBody(raw: unknown): ChatBody | null {
-  const m = (raw && typeof raw === 'object' ? raw : {}) as { text?: unknown; replyTo?: unknown; image?: unknown; rev?: unknown; deleted?: unknown };
+  const m = (raw && typeof raw === 'object' ? raw : {}) as { text?: unknown; replyTo?: unknown; image?: unknown; rev?: unknown; deleted?: unknown; voiced?: unknown };
   const rev = isBoundedInt(m.rev, MAX_CHAT_REV) ? (m.rev as number) : undefined;
   if (m.deleted === true) return rev ? { text: '', rev, deleted: true } : null;
   const text = clampString(m.text, CHAT_MAX_LEN);
   const image = sanitizeChatImage(m.image);
   const replyTo = sanitizeChatId(m.replyTo);
   if (!text && !image) return null;
-  return { text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}), ...(rev ? { rev } : {}) };
+  return {
+    text,
+    ...(replyTo ? { replyTo } : {}),
+    ...(image ? { image } : {}),
+    ...(rev ? { rev } : {}),
+    ...(m.voiced === true ? { voiced: true as const } : {}),
+  };
 }
 
 /**
  * Base64 characters of a sealed worst-case ChatBody: 12-byte iv + 16-byte tag +
  * the UTF-8 JSON of CHAT_MAX_LEN and MAX_CHAT_ID_LEN control characters (6 bytes
- * each once escaped) beside the largest image meta and MAX_CHAT_REV, rounded up.
+ * each once escaped) beside the largest image meta, MAX_CHAT_REV and the voiced flag, rounded up.
  * chatCrypto.test.ts seals that body against it.
  */
-export const SEALED_MAX_LEN = 4800;
+export const SEALED_MAX_LEN = 4900;
 
 /**
  * Base64 characters of a sealed worst-case FileOffer: MAX_BATCH_FILES entries plus the
