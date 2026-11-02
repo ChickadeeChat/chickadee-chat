@@ -209,10 +209,14 @@ function spell(letters) {
   return parts.join('');
 }
 
-/** Converts chat text to Kitten's input in eSpeak's style: normalized, split at clauses, words in running speech. */
+/**
+ * Chat text in eSpeak's style, one IPA string per clause (`chunks`, as eSpeak returns them) with the punctuation
+ * that closed each (`ends`), plus the words no dictionary had (`missing`).
+ */
 export function sentenceChunks(text) {
   const missing = [];
-  const chunks = normalize(text, (w) => CMU.has(w) || w in LEXICON).map((tokens) => {
+  const clauses = normalize(text, (w) => CMU.has(w) || w in LEXICON);
+  const chunks = clauses.map(({ tokens }) => {
       const words = tokens.map((t) => t.word);
       const plain = tokens.map((t) => (t.word ? wordToIpa(t.word, { isolated: false }) : spell(t.letters)));
       const out = [];
@@ -239,5 +243,15 @@ export function sentenceChunks(text) {
       }
       return out.join(' ');
   });
-  return { chunks, missing };
+  return { chunks, ends: clauses.map((c) => c.end), missing };
+}
+
+/**
+ * Kitten's phoneme input for a chat line: clauses with their punctuation, always closed by a sentence mark,
+ * because without one the last word runs into the end of the clip, which Kitten trims ("five" -> "fii").
+ */
+export function kittenPhonemes(text) {
+  const { chunks, ends } = sentenceChunks(text);
+  const joined = chunks.map((c, i) => `${c}${ends[i]}`).join(' ');
+  return /[.!?]$/.test(joined) ? joined : `${joined.replace(/[,;:]$/, '')}.`;
 }

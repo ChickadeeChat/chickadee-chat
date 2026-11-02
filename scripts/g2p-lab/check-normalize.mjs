@@ -3,7 +3,7 @@ import { CMU, LEXICON, sentenceChunks } from './g2p.mjs';
 import { normalize } from './normalize.mjs';
 
 const known = (w) => CMU.has(w) || w in LEXICON;
-const show = (t) => normalize(t, known).map((c) => c.map((x) => x.word ?? `[${x.letters}]`).join(' ')).join(' | ');
+const show = (t) => normalize(t, known).map((c) => c.tokens.map((x) => x.word ?? `[${x.letters}]`).join(' ')).join(' | ');
 
 const CASES = [
   ['gg wp', '[gg] [wp]'],

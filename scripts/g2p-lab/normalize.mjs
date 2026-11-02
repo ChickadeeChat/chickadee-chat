@@ -91,7 +91,8 @@ function unstretch(word, known) {
 }
 
 /**
- * Clauses (split where eSpeak would pause), each a list of tokens: `{ word }` to pronounce, or `{ letters }` to spell.
+ * Clauses (split where eSpeak would pause), each `{ tokens, end }`: tokens are `{ word }` to pronounce or
+ * `{ letters }` to spell, and `end` is the punctuation that closed the clause ('' for none).
  * `known(word)` says whether the dictionary has a word, to tell "lol" (said) from "rss" (spelled).
  */
 export function normalize(text, known) {
@@ -103,7 +104,11 @@ export function normalize(text, known) {
       .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}]/gu, ' '),
   );
   const clauses = [];
-  for (const part of clean.split(/[,.!?;:]+/)) {
+  const parts = clean.split(/([,.!?;:]+)/);
+  for (let p = 0; p < parts.length; p += 2) {
+    const part = parts[p];
+    // The clause's own closing mark, reduced to one: Kitten pauses on it as eSpeak's output kept it.
+    const end = (parts[p + 1] ?? '').match(/[.!?]/)?.[0] ?? (parts[p + 1] ? parts[p + 1][0] : '');
     const tokens = [];
     for (const raw of part.match(/?[A-Za-z][A-Za-z']*/g) ?? []) {
       if (raw[0] === SPELL_MARK) {
@@ -126,7 +131,7 @@ export function normalize(text, known) {
         tokens.push({ letters: word.replace(/'/g, '') });
       else tokens.push({ word });
     }
-    if (tokens.length) clauses.push(tokens);
+    if (tokens.length) clauses.push({ tokens, end });
   }
   return clauses;
 }
