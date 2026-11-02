@@ -142,9 +142,9 @@ export function ChatTab({
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <CustomSelect
               value={voicePreference}
-              onChange={onChangeVoicePreference}
+              onChange={(v) => onChangeVoicePreference(VOICE_GROUPS.find((g) => g.id === v)?.id ?? '')}
               options={[
-                { value: '', label: 'System Default' },
+                { value: '', label: 'Default' },
                 ...VOICE_GROUPS.map((c) => ({ value: c.id, label: c.label })),
               ]}
               className="settings-device-select"

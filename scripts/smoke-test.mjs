@@ -314,7 +314,7 @@ check(
 
 // TTS voice preference mirror: C sets a voice, A/D told, C not echoed.
 const VOICE_BOX = Buffer.alloc(30, 3).toString('base64');
-c.ws.send(JSON.stringify({ type: 'voice-state', box: VOICE_BOX, voicePreference: 'uk-female' }));
+c.ws.send(JSON.stringify({ type: 'voice-state', box: VOICE_BOX, voicePreference: 'female' }));
 await wait(200);
 const cVoice = (ev) => ev.type === 'voice-state' && ev.from === wc.selfId && ev.box === VOICE_BOX && ev.voicePreference === undefined;
 check('A receives C voice-state', a.events.some(cVoice));

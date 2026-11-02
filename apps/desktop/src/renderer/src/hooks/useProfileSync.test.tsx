@@ -93,19 +93,19 @@ describe('useProfileSync', () => {
     const { send, result } = setup();
     send.mockClear();
     act(() => {
-      importSettings(JSON.stringify(backup({ avatarDataUrl: AVATAR, accentColor: '#00ff00', voicePreference: 'uk-male' })));
+      importSettings(JSON.stringify(backup({ avatarDataUrl: AVATAR, accentColor: '#00ff00', voicePreference: 'male' })));
     });
     await expectSealed(send, 'avatar', { avatarDataUrl: AVATAR });
     await expectSealed(send, 'accent', { accentColor: '#00ff00' });
-    await expectSealed(send, 'voice', { voicePreference: 'uk-male' });
+    await expectSealed(send, 'voice', { voicePreference: 'male' });
     expect(send).toHaveBeenCalledTimes(3);
     expect(result.current.localAvatarUrl).toBe(AVATAR);
   });
 
   it('Reset sets the voice it resets and leaves the avatar and accent it preserves', async () => {
     const { send } = setup();
-    act(() => writeSettings({ avatarDataUrl: AVATAR, accentColor: '#00ff00', voicePreference: 'uk-male' }));
-    await expectSealed(send, 'voice', { voicePreference: 'uk-male' });
+    act(() => writeSettings({ avatarDataUrl: AVATAR, accentColor: '#00ff00', voicePreference: 'male' }));
+    await expectSealed(send, 'voice', { voicePreference: 'male' });
     send.mockClear();
 
     act(() => writeSettings(resetSettingsPatch()));

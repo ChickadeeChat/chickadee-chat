@@ -161,7 +161,7 @@ describe('member boxes', () => {
     expect(await open('name', await seal('name', 'Ada', key), key)).toEqual({ displayName: 'Ada' });
     expect(await open('avatar', await seal('avatar', AVATAR, key), key)).toEqual({ avatarDataUrl: AVATAR });
     expect(await open('accent', await seal('accent', '#3366ff', key), key)).toEqual({ accentColor: '#3366ff' });
-    expect(await open('voice', await seal('voice', 'uk-female', key), key)).toEqual({ voicePreference: 'uk-female' });
+    expect(await open('voice', await seal('voice', 'female', key), key)).toEqual({ voicePreference: 'female' });
     expect(await open('status', await seal('status', DND, key), key)).toEqual(DND);
   });
 

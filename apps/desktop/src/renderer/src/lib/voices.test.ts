@@ -11,29 +11,25 @@ const VOICES: TtsVoice[] = [
 ];
 
 describe('resolveVoice', () => {
-  it('picks the voice matching language and gender at neutral pitch', () => {
-    expect(resolveVoice('us-female', VOICES)).toEqual({ voiceId: 'zira', pitch: 1 });
-    expect(resolveVoice('us-male', VOICES)).toEqual({ voiceId: 'david', pitch: 1 });
-    expect(resolveVoice('uk-male', VOICES)).toEqual({ voiceId: 'george', pitch: 1 });
+  it('prefers a US English voice of the gender at neutral pitch', () => {
+    expect(resolveVoice('female', VOICES)).toEqual({ voiceId: 'zira', pitch: 1 });
+    expect(resolveVoice('male', [VOICES[2], VOICES[1]])).toEqual({ voiceId: 'david', pitch: 1 });
   });
 
-  it('falls back to the first voice of the language with a pitch hint on a gender mismatch', () => {
-    expect(resolveVoice('uk-female', VOICES)).toEqual({ voiceId: 'george', pitch: 1.15 });
+  it('uses another English voice of the gender when US English has none', () => {
+    expect(resolveVoice('male', [VOICES[2], VOICES[3]])).toEqual({ voiceId: 'george', pitch: 1 });
   });
 
-  it('uses an English voice when the language is missing', () => {
-    expect(resolveVoice('au-male', VOICES)).toEqual({ voiceId: 'david', pitch: 1 });
-  });
-
-  it('uses any voice when there is no English one', () => {
-    expect(resolveVoice('us-male', [VOICES[3]])).toEqual({ voiceId: 'hedda', pitch: 0.85 });
+  it('falls back to the first voice with a pitch hint on a gender mismatch', () => {
+    expect(resolveVoice('female', [VOICES[1], VOICES[2]])).toEqual({ voiceId: 'david', pitch: 1.15 });
+    expect(resolveVoice('male', [VOICES[3]])).toEqual({ voiceId: 'hedda', pitch: 0.85 });
   });
 
   it('gives the system default with no voices, an empty id or an unknown id', () => {
     const none = { voiceId: '', pitch: 1 };
-    expect(resolveVoice('us-female', [])).toEqual(none);
+    expect(resolveVoice('female', [])).toEqual(none);
     expect(resolveVoice('', VOICES)).toEqual(none);
-    expect(resolveVoice('not-a-group', VOICES)).toEqual(none);
+    expect(resolveVoice('us-female', VOICES)).toEqual(none);
   });
 });
 

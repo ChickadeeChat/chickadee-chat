@@ -238,7 +238,7 @@ export const ROWS = declareRows({
   chatTtsSpeakWhenFocused: { tab: 'chat', section: 'section-chat-tts', label: 'Speak while focused', hint: 'Otherwise only reads while unfocused.', keywords: ['tts', 'focus', 'focused', 'unfocused', 'background'] },
   chatTtsSpeakName: { tab: 'chat', section: 'section-chat-tts', label: "Speak sender's name", hint: 'Reads "[name] says" before messages.', keywords: ['speak sender name', 'tts', 'name', 'sender', 'speak', 'announce'] },
   ttsVolume: { tab: 'chat', section: 'section-chat-tts', label: 'Read-aloud volume', hint: 'Also join and leave announcements.', keywords: ['tts', 'volume', 'read aloud', 'text to speech', 'speech', 'loud', 'quiet', 'announcements'] },
-  voicePreference: { tab: 'chat', section: 'section-chat-tts', label: 'My chat voice', hint: 'Voice heard by other users when reading your messages aloud.', keywords: ['tts', 'voice', 'text to speech', 'preference', 'uk', 'female', 'male'] },
+  voicePreference: { tab: 'chat', section: 'section-chat-tts', label: 'My chat voice', hint: 'Voice heard by other users when reading your messages aloud.', keywords: ['tts', 'voice', 'text to speech', 'preference', 'female', 'male', 'default'] },
 
   reactionsEnabled: { tab: 'reactions', label: 'Enable reactions', hint: 'See floating emoji reactions from others and send your own.', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },
   reactionsButtonEnabled: { tab: 'reactions', label: 'Show React button', hint: 'Show the React button in the control bar.', keywords: ['reactions', 'react', 'button', 'show', 'hide', 'control bar'] },

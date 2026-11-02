@@ -131,7 +131,8 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     join: (p) => ({ avatarBox: p.box }),
   },
   'voice-state': {
-    scope: 'room',
+    // Space-full like the name: picked by hand, and Space chat is read aloud in it outside the room.
+    scope: 'space-full',
     wire: textBox,
     patch: (p) => ({ voiceBox: p.box }),
     join: (p) => ({ voiceBox: p.box }),

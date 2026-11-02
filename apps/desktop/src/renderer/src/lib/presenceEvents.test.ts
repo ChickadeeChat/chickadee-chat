@@ -116,12 +116,12 @@ describe('summarizePresenceBurst', () => {
   });
 
   it("reads the announcement in the first arrival's voice", () => {
-    const s = summarizePresenceBurst([join('a', 'Alice', 'uk-female'), join('b', 'Bob', 'us-male')]);
-    expect(s.voicePreference).toBe('uk-female');
+    const s = summarizePresenceBurst([join('a', 'Alice', 'female'), join('b', 'Bob', 'male')]);
+    expect(s.voicePreference).toBe('female');
   });
 
   it("falls back to the departing member's voice when nobody arrived", () => {
-    expect(summarizePresenceBurst([leave('b', 'Bob', 'us-male')]).voicePreference).toBe('us-male');
+    expect(summarizePresenceBurst([leave('b', 'Bob', 'male')]).voicePreference).toBe('male');
   });
 
   it('says nothing for an empty burst', () => {

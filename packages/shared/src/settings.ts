@@ -107,6 +107,8 @@ export type MotionPreference = 'system' | 'full' | 'reduced';
 
 /** `system` follows the locale's clock. */
 export type TimeFormat = 'system' | '12h' | '24h';
+/** The read-aloud voice others hear you in; '' = each listener's default voice. */
+export type VoicePreference = '' | 'female' | 'male';
 export type SfxSet = 'aurora' | 'arcade' | 'kalimba';
 
 export type IncomingFilesPolicy = 'everyone' | 'trusted' | 'nobody';
@@ -364,8 +366,7 @@ export interface PersistedSettings {
   chatTtsSpeakName: boolean;
   chatTtsSpeakOwnMessages: boolean;
   chatTtsSpeakWhenFocused: boolean;
-  /** TTS voice-category id peers use to read this user's chat aloud; '' = system default. */
-  voicePreference: string;
+  voicePreference: VoicePreference;
   /** Read-aloud gain, chat and join/leave announcements alike, under the output volume. */
   ttsVolume: number;
   /** base64 data URL (128×128 WebP/JPEG). */
@@ -1439,6 +1440,7 @@ export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSetting
   theme: { light: true, dark: true },
   motionPreference: { system: true, full: true, reduced: true },
   timeFormat: { system: true, '12h': true, '24h': true },
+  voicePreference: { '': true, female: true, male: true },
   sfxSet: { aurora: true, arcade: true, kalimba: true },
   chatImageDownload: { auto: true, manual: true, off: true },
   spaceChatInCall: { mentions: true, all: true },

@@ -22,7 +22,7 @@ export interface Peer {
   statusBox: string;
   /** The avatar image's bytes (128×128 WebP/JPEG). */
   avatarBox: string;
-  /** The TTS voice-category id (e.g. 'uk-female'). */
+  /** The read-aloud voice id (e.g. 'female'). */
   voiceBox: string;
   /** The '#rrggbb' accent. */
   accentBox: string;

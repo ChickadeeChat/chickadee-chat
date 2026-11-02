@@ -2,11 +2,12 @@
 // listener's installed Windows voices differ; each receiver maps it to the closest local voice
 // by language, then by the voice's real gender.
 
+import type { VoicePreference } from '@chickadee/shared';
 import type { TtsVoice } from '../../../ipc/channels';
 
 export interface VoiceGroup {
   /** Stable id synced between peers and persisted in settings. */
-  id: string;
+  id: Exclude<VoicePreference, ''>;
   /** Human label shown in the picker. */
   label: string;
   /** BCP-47 language prefix matched against `TtsVoice.lang`. */
@@ -15,16 +16,10 @@ export interface VoiceGroup {
   gender: 'male' | 'female';
 }
 
-/** '' (empty id) = "System Default": no preference, use the engine's default voice. */
+/** '' (empty id) = "Default": no preference, use the engine's default voice. */
 export const VOICE_GROUPS: VoiceGroup[] = [
-  { id: 'us-female', label: 'US English · Female', lang: 'en-US', gender: 'female' },
-  { id: 'us-male', label: 'US English · Male', lang: 'en-US', gender: 'male' },
-  { id: 'uk-female', label: 'UK English · Female', lang: 'en-GB', gender: 'female' },
-  { id: 'uk-male', label: 'UK English · Male', lang: 'en-GB', gender: 'male' },
-  { id: 'au-female', label: 'Australian English · Female', lang: 'en-AU', gender: 'female' },
-  { id: 'au-male', label: 'Australian English · Male', lang: 'en-AU', gender: 'male' },
-  { id: 'in-female', label: 'Indian English · Female', lang: 'en-IN', gender: 'female' },
-  { id: 'in-male', label: 'Indian English · Male', lang: 'en-IN', gender: 'male' },
+  { id: 'female', label: 'Female', lang: 'en-US', gender: 'female' },
+  { id: 'male', label: 'Male', lang: 'en-US', gender: 'male' },
 ];
 
 function normalizeLang(lang: string): string {
