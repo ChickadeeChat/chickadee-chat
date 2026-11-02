@@ -51,7 +51,7 @@ export interface LinkHealth {
    * relinks so stall recovery keeps demanding real packets, not just ICE). */
   hasReceived: boolean;
   /** True once the pc was ever seen 'connected' (sticky across relinks, like
-   * `hasReceived`, which a peer with no mic never sets). */
+   * `hasReceived`, which a peer with no audio sender never sets). */
   everConnected: boolean;
   /** First tick the pc was observed disconnected/failed/closed; null while
    * healthy. Times the degraded grace (lastAdvanceAt can't; a never-received

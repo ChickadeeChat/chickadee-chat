@@ -20,20 +20,28 @@ import { importSettings } from './settingsBackup';
 import { readToasts, resetToasts } from './toasts';
 import { readTransmitting, resetTransmitting } from './transmit';
 
-/** Off, there is no AudioContext and the raw stream is sent, as jsdom has none; on, a fake graph records its volume. */
-const graph = vi.hoisted(() => ({ on: false, built: [] as number[], sources: [] as { connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }[], gainNode: { gain: { value: 0 }, disconnect: () => {} }, analyserNode: { disconnect: () => {} } as unknown as AnalyserNode }));
+/** Off, there is no AudioContext and the raw stream is sent, as jsdom has none; on, a fake graph records its volume and a fake voice bus is the stream sent. */
+const graph = vi.hoisted(() => ({ on: false, built: [] as number[], outputs: [] as unknown[], buses: [] as { gate: { gain: { value: number; setTargetAtTime: ReturnType<typeof vi.fn>; cancelScheduledValues: ReturnType<typeof vi.fn> } }; stream: MediaStream; track: { stop: ReturnType<typeof vi.fn> } }[], ctx: { currentTime: 0 } as unknown as AudioContext, sources: [] as { connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }[], gainNode: { gain: { value: 0 }, disconnect: () => {} }, analyserNode: { disconnect: () => {} } as unknown as AnalyserNode }));
 vi.mock('./audioContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./audioContext')>()),
-  getSharedAudioContext: () => (graph.on ? ({} as AudioContext) : null),
+  getSharedAudioContext: () => (graph.on ? graph.ctx : null),
 }));
 vi.mock('../webrtc/mediaConstraints', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../webrtc/mediaConstraints')>()),
-  createMicProcessingGraph: (_ctx: AudioContext, stream: MediaStream, volume: number) => {
+  createVoiceBus: (_ctx: AudioContext, open: boolean) => {
+    const track = { stop: vi.fn(), enabled: true };
+    const stream = { id: 'bus', getTracks: () => [track], getAudioTracks: () => [track], getVideoTracks: () => [] } as unknown as MediaStream;
+    const gate = { gain: { value: open ? 1 : 0, setTargetAtTime: vi.fn(), cancelScheduledValues: vi.fn() } };
+    graph.buses.push({ gate, stream, track });
+    return { gate, stream };
+  },
+  createMicProcessingGraph: (_ctx: AudioContext, _stream: MediaStream, volume: number, output: unknown) => {
     graph.built.push(volume);
+    graph.outputs.push(output);
     graph.gainNode.gain.value = volume;
     const source = { connect: vi.fn((n: unknown) => n), disconnect: vi.fn() };
     graph.sources.push(source);
-    return { source, gainNode: graph.gainNode, analyserNode: graph.analyserNode, processedStream: stream };
+    return { source, gainNode: graph.gainNode, analyserNode: graph.analyserNode };
   },
 }));
 
@@ -118,6 +126,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   graph.on = false;
   graph.built.length = 0;
+  graph.outputs.length = 0;
+  graph.buses.length = 0;
   graph.sources.length = 0;
 });
 
@@ -330,6 +340,133 @@ describe('whether we transmit', () => {
     release();
     expect((await acquire()).track.enabled).toBe(true);
     expect(readTransmitting()).toBe(true);
+  });
+});
+
+describe('the voice bus', () => {
+  const bus = () => graph.buses[0]!;
+
+  it('is Outbound.mic right after joining a room, before getUserMedia resolves', () => {
+    graph.on = true;
+    withDevices({ holdMic: true });
+    joinRoom('room-1');
+
+    expect(graph.buses).toHaveLength(1);
+    expect(readOutbound().mic).toBe(bus().stream);
+    expect(readLocalCapture().mic).toBeNull();
+  });
+
+  it('is built once and builds the device graph into its gate', async () => {
+    graph.on = true;
+    withDevices();
+    joinRoom('room-1');
+    await flush();
+
+    expect(graph.buses).toHaveLength(1);
+    expect(graph.outputs).toEqual([bus().gate]);
+    expect(readLocalCapture().mic).toBe(bus().stream);
+  });
+
+  it('is the same stream across a device switch, a mic death and reopen, and a leave and rejoin', async () => {
+    graph.on = true;
+    const { captured } = withDevices();
+    joinRoom('room-1');
+    await flush();
+    const stream = bus().stream;
+
+    writeSetting('inputDeviceId', 'usb');
+    await flush();
+    expect(readOutbound().mic).toBe(stream);
+    expect(graph.built).toHaveLength(2);
+
+    latest(captured.mic, 'audio').onended?.(new Event('ended'));
+    expect(readOutbound().mic).toBe(stream);
+    expect(readLocalCapture().mic).toBeNull();
+    await flush();
+    expect(readOutbound().mic).toBe(stream);
+    expect(readLocalCapture().mic).toBe(stream);
+
+    leaveRoom();
+    expect(readOutbound().mic).toBeNull();
+    joinRoom('room-2');
+    await flush();
+    expect(readOutbound().mic).toBe(stream);
+    expect(graph.buses).toHaveLength(1);
+  });
+
+  it('is withdrawn when we leave', async () => {
+    graph.on = true;
+    withDevices();
+    joinRoom('room-1');
+    await flush();
+
+    leaveRoom();
+    expect(readOutbound().mic).toBeNull();
+    expect(readLocalCapture().mic).toBeNull();
+  });
+
+  it('is still sent when getUserMedia rejects, while the device mic stays absent', async () => {
+    graph.on = true;
+    withDevices({ noMic: true });
+    joinRoom('room-1');
+    await flush();
+
+    expect(readOutbound().mic).toBe(bus().stream);
+    expect(readLocalCapture()).toMatchObject({ mic: null, micFailed: true });
+  });
+
+  it('ramps its gate with the gate decision, with or without a device mic', async () => {
+    graph.on = true;
+    withDevices({ noMic: true });
+    joinRoom('room-1');
+    await flush();
+    const { gain } = bus().gate;
+
+    setMicEnabled(false);
+    expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 0.004);
+    expect(gain.cancelScheduledValues).toHaveBeenCalledWith(0);
+    setMicEnabled(true);
+    expect(gain.setTargetAtTime).toHaveBeenLastCalledWith(1, 0, 0.004);
+    expect(readTransmitting()).toBe(false);
+  });
+
+  it('transmits only with a device mic installed and the gate open, and leaves track.enabled alone', async () => {
+    graph.on = true;
+    withDevices();
+    joinRoom('room-1');
+    await flush();
+    expect(readTransmitting()).toBe(true);
+
+    setMicEnabled(false);
+    expect(readTransmitting()).toBe(false);
+    expect(bus().gate.gain.setTargetAtTime).toHaveBeenLastCalledWith(0, 0, 0.004);
+    setMicEnabled(true);
+    expect(readTransmitting()).toBe(true);
+    expect(bus().stream.getAudioTracks()[0]!.enabled).toBe(true);
+  });
+
+  it('opens closed when the gate asked for it before the bus existed', () => {
+    graph.on = true;
+    withDevices({ holdMic: true });
+    setMicEnabled(false);
+    joinRoom('room-1');
+
+    expect(bus().gate.gain.value).toBe(0);
+  });
+
+  it('never has its tracks stopped by a switch, a death or a release', async () => {
+    graph.on = true;
+    const { captured } = withDevices();
+    const release = holdMic();
+    await flush();
+
+    writeSetting('inputDeviceId', 'usb');
+    await flush();
+    latest(captured.mic, 'audio').onended?.(new Event('ended'));
+    await flush();
+    release();
+
+    expect(bus().track.stop).not.toHaveBeenCalled();
   });
 });
 

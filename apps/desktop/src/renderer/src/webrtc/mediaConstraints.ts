@@ -67,31 +67,43 @@ const MIC_ANALYSER_FFT_SIZE = 256;
 
 /**
  * Build the local mic processing chain on the shared AudioContext:
- *   source → gain → analyser (tap) → MediaStreamDestination
+ *   source → gain → output (the voice bus gate)
+ *                 ↘ analyser (tap)
  * The caller may insert a suppressor between source and gain.
- * The analyser taps the post-gain signal, feeding voice-activation (VAD) and the
- * settings mic meter. Returns the nodes plus the processed wire stream.
+ * The analyser taps the post-gain signal, before the transmit gate, feeding
+ * voice-activation (VAD) and the settings mic meter.
  */
 export function createMicProcessingGraph(
   ctx: AudioContext,
   rawStream: MediaStream,
   volume: number,
+  output: AudioNode,
 ): {
   source: MediaStreamAudioSourceNode;
   gainNode: GainNode;
   analyserNode: AnalyserNode;
-  processedStream: MediaStream;
 } {
   const source = ctx.createMediaStreamSource(rawStream);
   const gainNode = ctx.createGain();
   gainNode.gain.value = volume;
   const analyserNode = ctx.createAnalyser();
   analyserNode.fftSize = MIC_ANALYSER_FFT_SIZE;
-  const destination = ctx.createMediaStreamDestination();
 
   source.connect(gainNode);
   gainNode.connect(analyserNode);
-  gainNode.connect(destination);
+  gainNode.connect(output);
 
-  return { source, gainNode, analyserNode, processedStream: destination.stream };
+  return { source, gainNode, analyserNode };
+}
+
+/**
+ * The outgoing voice: gate → MediaStreamDestination. Its stream outlives every
+ * device mic, and the gate (gain 1 open, 0 closed) is the transmit gate.
+ */
+export function createVoiceBus(ctx: AudioContext, open: boolean): { gate: GainNode; stream: MediaStream } {
+  const gate = ctx.createGain();
+  gate.gain.value = open ? 1 : 0;
+  const destination = ctx.createMediaStreamDestination();
+  gate.connect(destination);
+  return { gate, stream: destination.stream };
 }

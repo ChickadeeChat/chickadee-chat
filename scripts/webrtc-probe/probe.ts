@@ -514,11 +514,43 @@ async function micLineChecks(ctx: AudioContext, checks: Check[]): Promise<void> 
   }
 }
 
+/** The voice bus carries no input while nobody is on the mic; Opus DTX must keep the sender alive for the peer's health check. */
+async function voiceBusChecks(ctx: AudioContext, checks: Check[]): Promise<void> {
+  const gate = ctx.createGain();
+  gate.gain.value = 0;
+  const dest = ctx.createMediaStreamDestination();
+  gate.connect(dest);
+  const other = stereoSource(ctx);
+  const { pc1 } = await wire([dest.stream, other], (s) => s, (s) => s);
+  const sender = pc1.getSenders().find((x) => x.track === dest.stream.getAudioTracks()[0])!;
+  const packets = async (): Promise<number> => {
+    let n = 0;
+    (await sender.getStats()).forEach((r: any) => {
+      if (r.type === 'outbound-rtp') n = r.packetsSent;
+    });
+    return n;
+  };
+  const before = await packets();
+  await sleep(MEASURE_MS / 2);
+  const after = await packets();
+  const mids = (pc1.localDescription?.sdp ?? '').split(/\r\n(?=m=)/).filter((m) => m.startsWith('m=audio')).map((m) => /a=mid:(\S+)/.exec(m)?.[1]);
+  const line = mids.indexOf(pc1.getTransceivers().find((t) => t.sender === sender)?.mid ?? undefined);
+  checks.push({
+    name: 'a silent voice bus (gate at 0, no input) keeps sending on the first Opus m-line',
+    expected: 'packetsSent advances, audio line 0',
+    actual: `packetsSent ${before} -> ${after}, audio line ${line}`,
+    pass: after > before && line === 0,
+  });
+  pc1.close();
+  other.getTracks().forEach((t) => t.stop());
+}
+
 (window as unknown as { runProbe: () => Promise<Check[]> }).runProbe = async () => {
   const ctx = new AudioContext({ sampleRate: 48000 });
   await ctx.resume();
   const checks: Check[] = [];
   await micLineChecks(ctx, checks);
+  await voiceBusChecks(ctx, checks);
   await audioChecks(ctx, checks);
   await videoChecks(checks);
   await codecChecks(checks);

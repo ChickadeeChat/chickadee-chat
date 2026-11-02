@@ -1,6 +1,6 @@
 /**
- * Whether our mic is transmitting right now: its track exists and the voice
- * gate has it enabled, which is exactly what peers hear. lib/localCapture.ts is the
+ * Whether our mic is transmitting right now: a device mic is installed and the
+ * voice gate is open, which is exactly what peers hear. lib/localCapture.ts is the
  * only writer. Render code reads it through `useTransmitting`; everything else
  * subscribes, so a voice-gate edge re-renders only what shows it.
  */

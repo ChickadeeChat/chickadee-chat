@@ -6,6 +6,7 @@ import {
   buildMicAudioConstraints,
   buildVideoCaptureConstraints,
   createMicProcessingGraph,
+  createVoiceBus,
   isStaleDeviceError,
 } from '../webrtc/mediaConstraints';
 import { getSharedAudioContext } from './audioContext';
@@ -17,7 +18,7 @@ import { showToast } from './toasts';
 import { writeTransmitting } from './transmit';
 
 export interface LocalCapture {
-  /** The processed stream we send. */
+  /** The stream we send while a device mic is installed. */
   mic: MediaStream | null;
   /** The last acquisition failed or the open mic died; one still pending is not a failure. */
   micFailed: boolean;
@@ -33,10 +34,13 @@ export interface LocalCapture {
  * while held (the Voice & audio tab), the camera and the share start only in a room
  * and a leave ends both. A room switch keeps all three.
  *
- * The processed mic is a synthetic MediaStreamDestination output, so it carries
- * none of Chromium's mic DSP: those constraints go to the raw device track, which
- * is why both streams are held. It is the only writer of lib/transmit.ts and of
- * the mic analyser in lib/micLevel.ts.
+ * What we send as the mic is the voice bus (gate GainNode -> MediaStreamDestination),
+ * one stream for the app's life that is `Outbound.mic` whenever the mic is wanted,
+ * with or without a device mic: the device graph feeds the gate, which is the transmit
+ * gate. It carries none of Chromium's mic DSP, so those constraints go to the raw
+ * device track, which is why both streams are held. Without an AudioContext the raw
+ * stream is sent as is, gated by `track.enabled`. It is the only writer of
+ * lib/transmit.ts and of the mic analyser in lib/micLevel.ts.
  *
  * Each source has a request counter that its start, its stop and (the mic) its
  * device switch all move: a request landing after its counter moved is stopped
@@ -134,6 +138,7 @@ let suppressor: AudioWorkletNode | null = null;
 let suppressorLoad: Promise<void> | null = null;
 let gainNode: GainNode | null = null;
 let analyserNode: AnalyserNode | null = null;
+let bus: { gate: GainNode; stream: MediaStream } | null = null;
 let stopScan: (() => void) | null = null;
 
 const micWanted = (): boolean => readCurrentRoom() !== null || holds > 0;
@@ -192,16 +197,22 @@ export function holdMic(): () => void {
 export function setMicEnabled(on: boolean): void {
   if (micEnabled === on) return;
   micEnabled = on;
+  const ctx = getSharedAudioContext();
+  if (bus && ctx) {
+    const t = ctx.currentTime;
+    bus.gate.gain.cancelScheduledValues(t);
+    bus.gate.gain.setTargetAtTime(on ? 1 : 0, t, 0.004);
+  }
   if (!state.mic) return;
-  for (const track of state.mic.getAudioTracks()) track.enabled = on;
+  if (!bus) for (const track of state.mic.getAudioTracks()) track.enabled = on;
   writeTransmitting(on);
 }
 
 function installMic(raw: MediaStream): void {
   const ctx = getSharedAudioContext();
   // Without an AudioContext the raw stream is sent as is: no volume control or analysis.
-  const graph = ctx ? createMicProcessingGraph(ctx, raw, readSetting('micVolume')) : null;
-  const mic = graph?.processedStream ?? raw;
+  const graph = ctx && bus ? createMicProcessingGraph(ctx, raw, readSetting('micVolume'), bus.gate) : null;
+  const mic = graph && bus ? bus.stream : raw;
   const oldRaw = rawMic;
   const oldMic = state.mic;
   // The shared AudioContext is never closed here; SFX needs it across join/leave cycles.
@@ -214,7 +225,7 @@ function installMic(raw: MediaStream): void {
   routeMic();
   rawMic = raw;
   for (const track of raw.getAudioTracks()) track.onended = () => micEnded(raw);
-  for (const track of mic.getAudioTracks()) track.enabled = micEnabled;
+  if (!graph) for (const track of raw.getAudioTracks()) track.enabled = micEnabled;
   writeTransmitting(micEnabled);
   setOutbound({ mic });
   setMicAnalyser(analyserNode);
@@ -224,21 +235,21 @@ function installMic(raw: MediaStream): void {
     track.onended = null;
     track.stop();
   }
-  if (oldMic !== oldRaw) stopTracks(oldMic);
+  if (oldMic !== oldRaw && oldMic !== bus?.stream) stopTracks(oldMic);
 }
 
 /** Stops the mic and every node pointing at it. */
 function dropMic(): void {
   for (const track of rawMic?.getTracks() ?? []) track.onended = null;
   stopTracks(rawMic);
-  if (state.mic !== rawMic) stopTracks(state.mic);
+  if (state.mic !== rawMic && state.mic !== bus?.stream) stopTracks(state.mic);
   sourceNode?.disconnect();
   gainNode?.disconnect();
   analyserNode?.disconnect();
   rawMic = sourceNode = gainNode = analyserNode = null;
   setMicAnalyser(null);
   writeTransmitting(false);
-  setOutbound({ mic: null });
+  if (!bus) setOutbound({ mic: null });
 }
 
 function releaseMic(): void {
@@ -314,10 +325,15 @@ function onScan(): void {
 
 function followMic(): void {
   if (micWanted()) {
+    const ctx = getSharedAudioContext();
+    if (ctx) bus ??= createVoiceBus(ctx, micEnabled);
+    // Before openMic: links built at join get the mic sender at construction, even while getUserMedia is pending or failed.
+    if (bus) setOutbound({ mic: bus.stream });
     openMic();
     stopScan ??= subscribeMediaDevices(onScan);
   } else {
     releaseMic();
+    setOutbound({ mic: null });
     stopScan?.();
     stopScan = null;
   }
@@ -573,6 +589,7 @@ export function resetLocalCapture(): void {
   stopScan = null;
   micEnabled = true;
   suppressor = suppressorLoad = sourceNode = null;
+  bus = null;
   screenWire = null;
   screenStarting = false;
   state = INITIAL;
