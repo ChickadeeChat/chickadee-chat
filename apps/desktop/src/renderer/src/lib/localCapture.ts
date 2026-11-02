@@ -90,7 +90,7 @@ const stopTracks = (stream: MediaStream | null): void => {
   for (const track of stream?.getTracks() ?? []) track.stop();
 };
 
-/** True while `acquire` clears a stale pin, the one device write a pending mic open makes itself. */
+/** True while `acquire` clears a stale pin, the one device write a pending open makes itself. */
 let clearingStalePin = false;
 
 /** One acquisition for the mic and the camera, falling back once to the system default when the pinned device is gone, and forgetting the pin. */
@@ -390,11 +390,11 @@ export function toggleCamera(): void {
   else startCamera();
 }
 
-// A pick while the camera is live restarts it (stop + start; no audio graph or
+// A pick while the camera is live or still opening restarts it (stop + start; no audio graph or
 // must-not-drop sender to preserve), compared against the id ACTUALLY opened so
 // the stale fallback, which persists '', cannot restart it twice.
 onSettingChange('cameraDeviceId', (id) => {
-  if (!state.camera || id === openedCameraId) return;
+  if (clearingStalePin || !(cameraOpening || (state.camera && id !== openedCameraId))) return;
   stopCamera();
   startCamera();
 });

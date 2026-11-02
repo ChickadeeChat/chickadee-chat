@@ -706,7 +706,7 @@ describe('the camera', () => {
     expect(readLocalCapture().camera?.getVideoTracks()).toEqual([latest(captured.camera, 'video')]);
   });
 
-  it.fails('opens a camera picked while the camera was opening on the old device (pick is dropped)', async () => {
+  it('opens a camera picked while the camera was opening, discarding the old device', async () => {
     const { captured, openCamera } = withDevices({ holdCamera: true });
     joinRoom('room-1');
     toggleCamera();
