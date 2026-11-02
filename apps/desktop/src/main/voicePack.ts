@@ -1,0 +1,119 @@
+import { createHash, type Hash } from 'node:crypto';
+import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { app, net } from 'electron';
+import type { VoicePackStatus } from '../ipc/channels';
+import { voicePackUrl } from './config';
+import { handleInvoke } from './ipcHandle';
+import { pushToRenderer } from './mainWindow';
+import { createPartSink } from './partSink';
+import voicePackManifest from './voicePack.json';
+import { fileUrl, packState, strayFiles, totalBytes, type VoicePackFile, type VoicePackManifest } from './voicePackLogic';
+
+const PROGRESS_INTERVAL_MS = 250;
+const DOWNLOAD_FAILED = 'Download failed. Check your connection and try again.';
+
+/** Where the pack lives; the engine reads its files from here. */
+export function voicePackDir(): string {
+  return join(app.getPath('userData'), 'voice-pack');
+}
+
+export function configureVoicePack(manifest: VoicePackManifest = voicePackManifest): void {
+  const dir = voicePackDir();
+  const bytes = totalBytes(manifest);
+  const digests = new Map<string, Hash>();
+  let running: Promise<VoicePackStatus> | null = null;
+  let received = 0;
+  let lastPush = 0;
+
+  // The digest was fed per chunk, so a mismatch throws before the rename and no final file appears.
+  const sink = createPartSink(async (name, partPath, finalPath) => {
+    const expected = manifest.files.find((file) => file.name === name)?.sha256;
+    if (digests.get(name)?.digest('hex') !== expected) throw new Error(`${name}: hash mismatch`);
+    await rename(partPath, finalPath);
+  });
+
+  const scan = async (): Promise<Map<string, number>> => {
+    const onDisk = new Map<string, number>();
+    for (const name of await readdir(dir).catch(() => [])) {
+      const info = await stat(join(dir, name)).catch(() => null);
+      if (info?.isFile()) onDisk.set(name, info.size);
+    }
+    return onDisk;
+  };
+
+  const status = async (): Promise<VoicePackStatus> => {
+    if (running) return { state: 'downloading', bytes, received };
+    const state = packState(manifest, await scan());
+    return { state, bytes, received: state === 'ready' ? bytes : 0 };
+  };
+
+  const push = (force = false): void => {
+    const now = Date.now();
+    if (!force && now - lastPush < PROGRESS_INTERVAL_MS) return;
+    lastPush = now;
+    pushToRenderer('chickadee:voice-pack-progress', { state: 'downloading', bytes, received });
+  };
+
+  async function fetchFile(file: VoicePackFile): Promise<void> {
+    const res = await net.fetch(fileUrl(voicePackUrl(), file));
+    if (!res.ok || !res.body) throw new Error(`${file.name}: HTTP ${res.status}`);
+    const digest = createHash('sha256');
+    digests.set(file.name, digest);
+    if (!sink.open(file.name, join(dir, file.name))) throw new Error(`${file.name}: already being written`);
+    const before = received;
+    const reader = res.body.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        digest.update(value);
+        await sink.write(file.name, value);
+        received += value.length;
+        push();
+      }
+      await sink.end(file.name);
+    } catch (err) {
+      await sink.abort(file.name);
+      received = before;
+      throw err;
+    }
+  }
+
+  async function download(): Promise<VoicePackStatus> {
+    try {
+      await mkdir(dir, { recursive: true });
+      const names = await scan();
+      await Promise.all(strayFiles(manifest, [...names.keys()]).map((name) => rm(join(dir, name), { force: true })));
+      received = 0;
+      for (const file of manifest.files) if (names.get(file.name) === file.bytes) received += file.bytes;
+      for (const file of manifest.files) if (names.get(file.name) !== file.bytes) await fetchFile(file);
+      running = null;
+      const done = await status();
+      pushToRenderer('chickadee:voice-pack-progress', done);
+      return done;
+    } catch (err) {
+      console.warn('[voice-pack] download failed:', err);
+      running = null;
+      const failed: VoicePackStatus = { state: 'missing', bytes, received: 0, error: DOWNLOAD_FAILED };
+      pushToRenderer('chickadee:voice-pack-progress', failed);
+      return failed;
+    }
+  }
+
+  handleInvoke('chickadee:voice-pack-status', status);
+
+  handleInvoke('chickadee:voice-pack-download', () => {
+    if (!running) {
+      lastPush = 0;
+      running = download();
+    }
+    return running;
+  });
+
+  handleInvoke('chickadee:voice-pack-remove', async () => {
+    if (running) return status();
+    for (const name of await readdir(dir).catch(() => [])) await rm(join(dir, name), { recursive: true, force: true });
+    return status();
+  });
+}

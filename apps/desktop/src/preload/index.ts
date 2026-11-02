@@ -245,6 +245,13 @@ const api = {
     voices: invoker('chickadee:tts-voices'),
     synthesize: invoker('chickadee:tts-synthesize'),
   },
+  /** The opt-in voice pack (Kitten model + pronunciation data), downloaded into userData on demand. */
+  voicePack: {
+    status: invoker('chickadee:voice-pack-status'),
+    download: invoker('chickadee:voice-pack-download'),
+    remove: invoker('chickadee:voice-pack-remove'),
+    onProgress: subscription('chickadee:voice-pack-progress'),
+  },
   /**
    * One full-replace push of every binding: actions, soundboard positions and
    * groups alike, and one edge back. Main matches accelerators and nothing

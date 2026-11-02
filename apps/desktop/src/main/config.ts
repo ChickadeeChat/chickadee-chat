@@ -45,6 +45,11 @@ export function reportUrl(): string {
   );
 }
 
+/** Main-only. The same public R2 bucket as the update feed (config.test.ts pins that), in dev and packaged alike. */
+export function voicePackUrl(): string {
+  return process.env.CHICKADEE_VOICE_PACK_URL ?? 'https://pub-58673297dc7149ee80049f93159ae0eb.r2.dev/voice';
+}
+
 export function buildConfig(): AppConfig {
   // Packaged builds default to the hosted signaling server and its backup; dev
   // defaults to a local server (npm run dev). Either can be overridden via env / a .env file.

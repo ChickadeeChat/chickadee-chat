@@ -1,0 +1,64 @@
+{
+  "files": [
+    {
+      "name": "LICENSE-cmudict.txt",
+      "bytes": 1754,
+      "sha256": "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a"
+    },
+    {
+      "name": "LICENSE-g2p_en.txt",
+      "bytes": 11357,
+      "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+    },
+    {
+      "name": "LICENSE-kitten.txt",
+      "bytes": 10394,
+      "sha256": "787aa312b93eee80b636f35652469df29efdb7582239d6a9c088467555a3c7fd"
+    },
+    {
+      "name": "cmudict.dict",
+      "bytes": 3618488,
+      "sha256": "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22"
+    },
+    {
+      "name": "g2p_en.bin",
+      "bytes": 3339560,
+      "sha256": "9216fed77d19d94395f148c9a4fab3553dd0a90298fe833f38f2dc0d707c8369"
+    },
+    {
+      "name": "g2p_en.json",
+      "bytes": 608,
+      "sha256": "e05513a82d8d5b2e00ce5f4675697d754eea7da853c23a9494724110e8f69d8b"
+    },
+    {
+      "name": "homographs.en",
+      "bytes": 18711,
+      "sha256": "0403edcc6aefe8945f8987be398279fd98bf6b767e54b741331d3bc99a307071"
+    },
+    {
+      "name": "joins.txt",
+      "bytes": 401,
+      "sha256": "241987ca1ee07c55c2218a1461e281abe279044e715a76e64ca64cc85321fc2b"
+    },
+    {
+      "name": "kitten.json",
+      "bytes": 1335,
+      "sha256": "c93b8b440cb5c6cff45d5d97912d6eddb546a3ec42984a5013bf62d0dd80341c"
+    },
+    {
+      "name": "model.onnx",
+      "bytes": 56767095,
+      "sha256": "320564d2615f235de972ca27a7f39551c94185cfa24ca85b07a29084135f1e5e"
+    },
+    {
+      "name": "voices.bin",
+      "bytes": 3276800,
+      "sha256": "9b416b8dea5b4ff098339c04856509b21b42a4274d12af3265f99c5fc06e6392"
+    },
+    {
+      "name": "weak.json",
+      "bytes": 1685,
+      "sha256": "9199bb041a7d943917711eeba74099be71ad479c82f486a623f9e4dbc189b640"
+    }
+  ]
+}

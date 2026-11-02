@@ -19,6 +19,8 @@ const files = [
   [`${G2P_EN}/g2p_en/checkpoint20.npz`, path.join(here, '.cache/g2p_en.npz')],
   [`${G2P_EN}/LICENSE.txt`, path.join(here, '.cache/g2p_en.LICENSE')],
   [`${G2P_EN}/g2p_en/homographs.en`, path.join(here, '.cache/homographs.en')],
+  // Kitten's licence, shipped beside its model in the voice pack.
+  [`${KITTEN_SRC}/LICENSE`, path.join(here, '.cache/kitten.LICENSE')],
 ];
 const tools = process.env.G2P_LAB_TOOLS;
 if (tools) {

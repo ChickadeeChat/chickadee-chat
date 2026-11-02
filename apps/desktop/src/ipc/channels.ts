@@ -107,6 +107,14 @@ export interface TtsVoice {
   gender: 'male' | 'female';
 }
 
+/** `bytes` is the whole pack; `received` is what has landed or streamed so far. */
+export interface VoicePackStatus {
+  state: 'missing' | 'downloading' | 'ready';
+  bytes: number;
+  received: number;
+  error?: string;
+}
+
 export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' };
 
 /**
@@ -221,6 +229,10 @@ export interface InvokeChannels {
   /** WAV bytes; null for nothing to say or an engine failure. */
   'chickadee:tts-synthesize': (text: string, voiceId: string, pitch: number) => Promise<Uint8Array | null>;
 
+  'chickadee:voice-pack-status': () => Promise<VoicePackStatus>;
+  'chickadee:voice-pack-download': () => Promise<VoicePackStatus>;
+  'chickadee:voice-pack-remove': () => Promise<VoicePackStatus>;
+
   'chickadee:set-keybinds': (bindings: KeyBinding[]) => Promise<void>;
 
   'chickadee:local-signaling-start': (port?: number) => Promise<LocalSignalingStatus>;
@@ -263,6 +275,8 @@ export interface EventChannels {
   'chickadee:system-idle': (idle: boolean) => void;
   'chickadee:tray-mute': () => void;
   'chickadee:tray-deafen': () => void;
+
+  'chickadee:voice-pack-progress': (status: VoicePackStatus) => void;
 
   'chickadee:update-checking': () => void;
   'chickadee:update-available': (update: { version: string; releaseNotes: string | null }) => void;

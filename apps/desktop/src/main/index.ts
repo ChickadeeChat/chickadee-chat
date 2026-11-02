@@ -30,6 +30,7 @@ import { configureChatImageCache } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx } from './customSfx';
 import { configureTts } from './tts';
+import { configureVoicePack } from './voicePack';
 import { configureAutoUpdate } from './autoUpdate';
 import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
@@ -316,6 +317,7 @@ app.whenReady().then(() => {
   configureChatImageCache();
   configureCustomSfx();
   configureTts();
+  configureVoicePack();
   configureAutoUpdate();
   configureIdle();
   configureSettingsIo();

@@ -14,6 +14,8 @@ scores compare against.
 - `homographs.mjs`: "read", "live", "close", "use" and g2p_en's noun/verb pairs, picked from neighbouring words.
 - `oov.mjs`: g2p_en's letter-to-phoneme model (Apache-2.0) for words no dictionary has.
 - `kitten.mjs`, `npz.mjs`: Kitten nano inference for the listening comparison.
+- `pack.mjs`: builds the voice pack the app downloads (model, voices, pronunciation data, licences) into
+  `.cache/voice-pack/` and writes the manifest `apps/desktop/src/main/voicePack.json`; `scripts/publish-voice-pack.mjs` uploads it.
 
 ## Setup
 
