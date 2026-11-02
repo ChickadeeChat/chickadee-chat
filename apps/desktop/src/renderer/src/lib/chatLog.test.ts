@@ -280,7 +280,7 @@ describe('seen-time and the New divider', () => {
   });
 
   // U2: the panel filters tombstones out of every view, so a divider on one draws nowhere.
-  it.fails('leaves the divider on a line its author then deletes, so the later new lines lose it', () => {
+  it('moves the divider off a line its author then deletes, onto the next new line', () => {
     const marked = enterSeen(seenLog([msg('a', 1), msg('b', 6), msg('c', 7)], 5), 'room');
     expect(marked['room']!.newFrom).toBe('b');
     const deleted = reviseLog(marked, 'room', 'b', 'u-ada', { text: '', rev: 1, deleted: true });
@@ -339,6 +339,12 @@ describe('seen-time and the New divider', () => {
     it('a restore holding the line clears it, one without keeps it', () => {
       expect(mergeLog(marked(), 'room', [msg('f', 5)])['room']!.gapBefore).toBeUndefined();
       expect(mergeLog(marked(), 'room', [msg('x', 0)])['room']!.gapBefore).toBe('f');
+    });
+
+    it('moves off a line its author deletes onto the next line shown, and goes when none follows', () => {
+      const gone = (all: LogRecord, id: string): LogRecord => reviseLog(all, 'room', id, msg(id, 0).userId, { text: '', rev: 1, deleted: true });
+      expect(gone(marked(), 'f')['room']!.gapBefore).toBe('g');
+      expect(gone(gone(marked(), 'f'), 'g')['room']).not.toHaveProperty('gapBefore');
     });
   });
 });

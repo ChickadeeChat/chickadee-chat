@@ -144,7 +144,17 @@ export function reviseLog(all: LogRecord, key: string, id: string, userId: strin
   if (!log || !held) return all;
   const next = reviseMessage(held, userId, body);
   if (!next) return all;
-  return { ...all, [key]: { ...log, messages: log.messages.map((m) => (m === held ? next : m)), unread: next.deleted ? without(log.unread, id) : log.unread } };
+  const messages = log.messages.map((m) => (m === held ? next : m));
+  if (!next.deleted) return { ...all, [key]: { ...log, messages } };
+  // A marker on the line now hidden moves to the next line still shown, or the lines after it would lose it.
+  const after = messages.slice(messages.indexOf(next) + 1).find((m) => !m.deleted)?.id;
+  const out: ChatLog = { ...log, messages, unread: without(log.unread, id) };
+  if (log.newFrom === id) out.newFrom = after ?? null;
+  if (log.gapBefore === id) {
+    if (after) out.gapBefore = after;
+    else delete out.gapBefore;
+  }
+  return { ...all, [key]: out };
 }
 
 /** Reading a log reads the whispers whose unread lines all previewed in it. */
