@@ -24,6 +24,7 @@ import { readSetting } from '../lib/settings';
 import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
 import { useCurrentRoom } from './useCurrentRoom';
+import { readCurrentRoom } from '../lib/currentRoom';
 
 export interface RemoteMedia {
   cameraStream: MediaStream | null;
@@ -133,6 +134,14 @@ function verdictOf(peerId: PeerId, known?: Peer): LinkVerdict | null {
   const { peers, spacePresence } = readPresence();
   const peer = known ?? peers.find((p) => p.id === peerId) ?? spacePresence.find((p) => p.peer.id === peerId)?.peer;
   return peer ? linkVerdict(peer) : null;
+}
+
+/** Whether presence puts a peer in the room we are in; a peer it does not list yet is left to the pending verdict. */
+function inOurRoom(peerId: PeerId): boolean {
+  const room = readCurrentRoom();
+  if (room === null) return false;
+  const at = readPresence().spacePresence.find((p) => p.peer.id === peerId);
+  return !at || at.roomId === room;
 }
 
 /** The records holding a link, as [peerId, link]. */
@@ -467,6 +476,8 @@ export function usePeerMesh(
             void existing.handleSignal(msg);
             break;
           }
+          // Relayed before the server saw us leave or switch: it lands after that room's links are gone.
+          if (!inOurRoom(msg.from)) break;
           const verdict = verdictOf(msg.from);
           if (verdict === 'we-lack-key' || verdict === 'they-lack-key') break;
           const queue = queuedRef.current.get(msg.from) ?? [];

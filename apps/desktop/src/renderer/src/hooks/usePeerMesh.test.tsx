@@ -880,7 +880,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(FakePeerConnection.instances).toHaveLength(1);
   });
 
-  it.fails("opens a link to a peer of the room we left when its candidate was already in flight", async () => {
+  it('opens no link to a peer of the room we left when its candidate was already in flight', async () => {
     const { deliver, setPeers } = setup();
     setPeers([peer('a')]);
     deliver(welcome([peer('a')]));
@@ -892,6 +892,15 @@ describe('what the mesh keeps of each peer', () => {
     await flush();
 
     expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
+  });
+
+  it('opens no link from a signal of a peer presence puts in another room', async () => {
+    const { deliver } = setup();
+    act(() => writePresence((s) => ({ ...s, spacePresence: [{ peer: peer('b'), roomId: 'room-elsewhere' }] })));
+    deliver({ type: 'ice-candidate', from: 'b', candidate: { candidate: 'c' } } as unknown as ServerMessage);
+    await flush();
+
+    expect(FakePeerConnection.instances).toHaveLength(0);
   });
 
   it('links to nobody when the mic settles after we left the room', async () => {
