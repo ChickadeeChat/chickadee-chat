@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@chickadee/process-loopback": "*",
+    "@chickadee/win-tts": "*",
     "@chickadee/signaling": "*",
     "@fontsource/outfit": "^5.3.0",
     "electron-updater": "^6.8.9",
