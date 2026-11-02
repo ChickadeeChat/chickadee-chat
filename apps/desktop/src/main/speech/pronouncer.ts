@@ -18,7 +18,10 @@ export interface PronouncerData {
 
 export interface KittenChunk {
   phonemes: string;
-  /** The clause's characters in the normalized text: Kitten picks a voice's style row by text length. */
+  /**
+   * The clause's characters in the normalized text with its closing mark, as Kitten measures its own chunk
+   * text: it picks a voice's style row by that length, and one character off changes the pacing (~12%).
+   */
   length: number;
 }
 
@@ -30,9 +33,9 @@ export function createPronouncer(data: PronouncerData, predict = createOovPredic
   function kittenChunks(text: string): KittenChunk[] {
     const { clauses, chunks } = g2p.pronounce(text);
     return clauses.flatMap(({ tokens, end }, i) => {
-      const length = tokens.map((t) => t.word ?? t.letters!).join(' ').length;
+      const text = tokens.map((t) => t.word ?? t.letters!).join(' ').length;
       const closed = `${chunks[i]}${/[.!?]/.test(end) ? end : '.'}`;
-      if (closed.length <= MAX_CHUNK_CHARS) return [{ phonemes: closed, length }];
+      if (closed.length <= MAX_CHUNK_CHARS) return [{ phonemes: closed, length: text + 1 }];
       const pieces: string[] = [];
       let piece = '';
       for (const word of chunks[i].split(' ')) {
@@ -42,7 +45,7 @@ export function createPronouncer(data: PronouncerData, predict = createOovPredic
         } else piece = piece ? `${piece} ${word}` : word;
       }
       pieces.push(piece);
-      return pieces.map((p) => ({ phonemes: `${p}.`, length: Math.max(1, Math.round((length * p.length) / chunks[i].length)) }));
+      return pieces.map((p) => ({ phonemes: `${p}.`, length: Math.max(1, Math.round((text * p.length) / chunks[i].length)) + 1 }));
     });
   }
 

@@ -94,10 +94,10 @@ describe('kittenPhonemes', () => {
 });
 
 describe('kittenChunks', () => {
-  it('closes every chunk with a sentence mark and measures the clause in the normalized text', () => {
+  it('closes every chunk with a sentence mark and measures the clause with that mark, as Kitten does', () => {
     const chunks = p.kittenChunks('is the server live, I read it; ty!');
     expect(chunks.map((c) => c.phonemes.slice(-1))).toEqual(['.', '.', '!']);
-    expect(chunks.map((c) => c.length)).toEqual(['is the server live'.length, 'I read it'.length, 'thank you'.length]);
+    expect(chunks.map((c) => c.length)).toEqual(['is the server live.'.length, 'I read it.'.length, 'thank you!'.length]);
   });
 
   it('splits a 1000-character line at word boundaries under the cap', () => {

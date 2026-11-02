@@ -245,6 +245,13 @@ const api = {
     voices: invoker('chickadee:tts-voices'),
     synthesize: invoker('chickadee:tts-synthesize'),
   },
+  /** Speak-for-me's engine (Kitten nano in a utility process): load it, turn text into chunks, render a chunk to samples. */
+  speech: {
+    load: invoker('chickadee:speech-load'),
+    prepare: invoker('chickadee:speech-prepare'),
+    render: invoker('chickadee:speech-render'),
+    unload: invoker('chickadee:speech-unload'),
+  },
   /** The opt-in voice pack (Kitten model + pronunciation data), downloaded into userData on demand. */
   voicePack: {
     status: invoker('chickadee:voice-pack-status'),

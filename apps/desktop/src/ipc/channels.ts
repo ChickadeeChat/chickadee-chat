@@ -107,6 +107,12 @@ export interface TtsVoice {
   gender: 'male' | 'female';
 }
 
+/** One clause for Kitten: the phonemes to render and the text length that picks the voice's style row. */
+export interface KittenChunk {
+  phonemes: string;
+  length: number;
+}
+
 /** `bytes` is the whole pack; `received` is what has landed or streamed so far. */
 export interface VoicePackStatus {
   state: 'missing' | 'downloading' | 'ready';
@@ -228,6 +234,14 @@ export interface InvokeChannels {
   'chickadee:tts-voices': () => Promise<TtsVoice[]>;
   /** WAV bytes; null for nothing to say or an engine failure. */
   'chickadee:tts-synthesize': (text: string, voiceId: string, pitch: number) => Promise<Uint8Array | null>;
+
+  /** False unless the voice pack is ready and the speech host loaded it. */
+  'chickadee:speech-load': () => Promise<boolean>;
+  /** One chunk per clause; empty when not loaded or on an error. */
+  'chickadee:speech-prepare': (text: string) => Promise<KittenChunk[]>;
+  /** 24 kHz mono samples; null when not loaded, for a bad argument or on an error. */
+  'chickadee:speech-render': (phonemes: string, length: number, voice: string) => Promise<Float32Array | null>;
+  'chickadee:speech-unload': () => Promise<void>;
 
   'chickadee:voice-pack-status': () => Promise<VoicePackStatus>;
   'chickadee:voice-pack-download': () => Promise<VoicePackStatus>;
