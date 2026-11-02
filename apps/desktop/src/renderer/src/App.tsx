@@ -115,6 +115,7 @@ const RoomSettingsModal = lazy(() =>
 );
 import { AboutModal } from './components/AboutModal';
 import { cancelSpeech } from './lib/tts';
+import { cancelVoiced } from './lib/voiceOut';
 
 const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
   'split-top': <><PanelTop size={14} />Stack above</>,
@@ -368,7 +369,12 @@ export function App(): React.JSX.Element {
     soundboardStopKey: { toggle: soundboard.stopAll },
     soundboardMuteKey: { toggle: toggleLocalSoundboardMute },
     ttsToggleKey: { toggle: () => setChatTtsEnabled(!chatTtsEnabled) },
-    ttsStopKey: { toggle: cancelSpeech },
+    ttsStopKey: {
+      toggle: () => {
+        cancelSpeech();
+        cancelVoiced();
+      },
+    },
     leaveRoomKey: { toggle: leaveRoom },
     compactModeKey: { toggle: toggleCompactMode },
     dndKey: { toggle: () => writeSetting('status', readSetting('status') === 'dnd' ? 'online' : 'dnd') },

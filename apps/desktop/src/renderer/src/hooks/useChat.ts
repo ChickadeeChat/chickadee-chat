@@ -15,6 +15,7 @@ import { previewLog, whisperLogKey } from '../lib/whisper';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
 import { speakChat } from '../lib/tts';
+import { enqueueVoiced, voiceable } from '../lib/voiceOut';
 import { generateBadgeOverlay } from '../lib/trayIcon';
 import { onSettingChange, readSetting } from '../lib/settings';
 import { isPanelShown, subscribePanelLayout } from '../lib/panelLayout';
@@ -363,7 +364,14 @@ export function useChat({
       // An image-only post has no text, so emptiness alone is no longer a drop.
       if (!trimmed && !image) return;
       const space = channel === 'space';
-      const body: ChatBody = { text: trimmed, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}) };
+      // Only a room line is voiced: speak for me sends it into the call, which a Space line is not in.
+      const voiced = !space && voiceable(trimmed);
+      const body: ChatBody = {
+        text: trimmed,
+        ...(replyTo ? { replyTo } : {}),
+        ...(image ? { image } : {}),
+        ...(voiced ? { voiced: true } : {}),
+      };
       const message = ownMessage(crypto.randomUUID(), userIdRef.current, nameRef.current, body, Date.now());
       // The composer is disabled without a key; nothing else can send a line the Space could read.
       const sealing = sendLine(space ? 'space' : 'room', message.id, body, (box) =>
@@ -373,7 +381,9 @@ export function useChat({
       const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
       if (!key) return;
       append(key, message, false);
-      speakChat(message);
+      // Our own voiced line is heard through speak for me's monitor, not read aloud a second time.
+      if (voiced) enqueueVoiced(trimmed);
+      else speakChat(message);
     },
     [send, append],
   );

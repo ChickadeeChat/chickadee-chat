@@ -16,6 +16,12 @@ const speakChat = vi.fn();
 vi.mock('../lib/sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
 vi.mock('../lib/notify', () => ({ notify: (...a: unknown[]) => notify(...a) }));
 vi.mock('../lib/tts', () => ({ speakChat: (...a: unknown[]) => speakChat(...a) }));
+const voiceable = vi.fn((_text: string) => false);
+const enqueueVoiced = vi.fn();
+vi.mock('../lib/voiceOut', () => ({
+  voiceable: (text: string) => voiceable(text),
+  enqueueVoiced: (text: string) => enqueueVoiced(text),
+}));
 // jsdom has no canvas; the badge only has to say which count it drew.
 vi.mock('../lib/trayIcon', () => ({ generateBadgeOverlay: (count: number) => `badge:${count}` }));
 
@@ -196,6 +202,8 @@ async function sentReaction(): Promise<string | undefined> {
 const setFocused = (focused: boolean): void => void vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
 
 beforeEach(() => {
+  voiceable.mockReset().mockReturnValue(false);
+  enqueueVoiced.mockReset();
   writeSettings({
     reactionsEnabled: true,
     chatVisible: false,
@@ -434,6 +442,27 @@ describe('chat: our own messages', () => {
     expect(sent).toEqual({ type: 'chat', mid: echo.id, box: expect.any(String) });
     const { box } = sent as { box: string };
     expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo.id, ME), box)).toEqual({ text: 'hello', replyTo: 'm0' });
+  });
+
+  it('voices an admitted room line: flags it, queues it, and does not read it aloud too', async () => {
+    voiceable.mockReturnValue(true);
+    const { result } = mount();
+    act(() => result.current.sendChat('room', '  hello  '));
+    const [echo] = result.current.room.messages;
+    expect(enqueueVoiced).toHaveBeenCalledWith('hello');
+    expect(speakChat).not.toHaveBeenCalled();
+    await flush();
+    const { box } = signaling.send.mock.calls[0]![0] as { box: string };
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo.id, ME), box)).toEqual({ text: 'hello', voiced: true });
+  });
+
+  it('never voices a Space line, which is not in the call', async () => {
+    voiceable.mockReturnValue(true);
+    const { result } = mount();
+    act(() => result.current.sendChat('space', 'hello'));
+    expect(enqueueVoiced).not.toHaveBeenCalled();
+    expect(speakChat).toHaveBeenCalledWith(result.current.space.messages[0]);
+    await flush();
   });
 
   it('sends an image-only post, and nothing for an empty one', async () => {
