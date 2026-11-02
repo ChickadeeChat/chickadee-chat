@@ -12,8 +12,16 @@ if (!TOOLS) throw new Error('Set G2P_LAB_TOOLS to the tools folder from README.m
 const require = createRequire(path.join(TOOLS, 'package.json'));
 const load = (name) => import(pathToFileURL(require.resolve(name)).href);
 
-const { phonemize: espeak } = await load('phonemizer');
-/** eSpeak NG's en-us IPA for `text`, one string per clause. */
-export const phonemize = (text) => espeak(text, 'en-us');
+let espeak;
+/** eSpeak NG's en-us IPA for `text`, one string per clause; loaded on first use, so it never weighs on a bench. */
+export const phonemize = async (text) => {
+  espeak ??= (await load('phonemizer')).phonemize;
+  return espeak(text, 'en-us');
+};
 export const loadOrt = async () => (await load('onnxruntime-node')).default;
+/** ONNX Runtime's WebAssembly build, as a renderer Worker would run it. */
+export const loadOrtWeb = async () => {
+  const ort = await load('onnxruntime-web');
+  return ort.default ?? ort;
+};
 export const kittenDir = path.join(TOOLS, 'kitten');

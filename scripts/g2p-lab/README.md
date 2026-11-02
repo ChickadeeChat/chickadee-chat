@@ -43,6 +43,20 @@ node scripts/g2p-lab/reference.mjs   # eSpeak's output for the word list and dat
 - `node scripts/g2p-lab/tail.mjs [--raw]`: where speech ends against Kitten's end trim; `--raw` drops the
   closing sentence mark to show the cut-off it prevents.
 
+## Engine host
+
+`ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron.exe scripts/g2p-lab/bench.mjs` (needs
+`onnxruntime-web` in the tools folder too) measures Kitten nano on onnxruntime-node against onnxruntime-web, one
+thread each, under Electron's own Node, over `data/chat.txt` chunked at clauses. On a Ryzen 5 5600X, 2026-11-02:
+
+- native: 0.128 CPU-s per speech-second, first audio p50 520 ms / p95 734 ms, load 0.9 s, peak RSS 324 MB;
+- WASM: 0.34 CPU-s per speech-second (2.7x), first audio p50 1.4 s / p95 2.0 s, load 0.8 s, peak RSS 413 MB.
+
+So speak-for-me runs Kitten in a `utilityProcess` on onnxruntime-node. The same run found: one chunk fails past
+~540 ids (the model's 512-position text encoder), the voice style tables have 400 rows, the voices measure
+-17.6 dB (Leo) to -21.7 dB (Rosie) RMS on one sentence, and Kitten adds noise on every run, so two runs of one
+input match in length but not sample for sample.
+
 ## Data
 
 - `data/chat.txt`: chat-style test lines, written for this lab.
