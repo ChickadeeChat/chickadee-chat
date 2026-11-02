@@ -1,0 +1,206 @@
+// English text -> eSpeak-NG-style en-us IPA, from CMUdict (BSD-2) plus rules. No GPL code or data.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
+
+/** word -> first CMUdict pronunciation, as ARPAbet tokens. */
+export const CMU = new Map();
+for (const line of fs.readFileSync(path.join(here, '.cache/cmudict.dict'), 'utf8').split('\n')) {
+  if (!line || line.startsWith(';;;')) continue;
+  const body = line.split(' #')[0];
+  const [head, ...phones] = body.trim().split(' ');
+  if (head.includes('(')) continue;
+  CMU.set(head, phones);
+}
+
+const VOWEL = /^(AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW)([012])$/;
+
+const CONS = {
+  B: 'b', CH: 'tʃ', D: 'd', DH: 'ð', F: 'f', G: 'ɡ', HH: 'h', JH: 'dʒ', K: 'k', L: 'l', M: 'm', N: 'n',
+  NG: 'ŋ', P: 'p', R: 'ɹ', S: 's', SH: 'ʃ', T: 't', TH: 'θ', V: 'v', W: 'w', Y: 'j', Z: 'z', ZH: 'ʒ',
+};
+
+/** [stressed, unstressed] */
+const VOW = {
+  AA: ['ɑː', 'ɑ'], AE: ['æ', 'æ'], AH: ['ʌ', 'ə'], AO: ['ɔː', 'ɔ'], AW: ['aʊ', 'aʊ'], AY: ['aɪ', 'aɪ'],
+  EH: ['ɛ', 'ɛ'], ER: ['ɜː', 'ɚ'], EY: ['eɪ', 'eɪ'], IH: ['ɪ', 'ɪ'], IY: ['iː', 'i'], OW: ['oʊ', 'oʊ'],
+  OY: ['ɔɪ', 'ɔɪ'], UH: ['ʊ', 'ʊ'], UW: ['uː', 'u'],
+};
+
+function parse(phones) {
+  return phones.map((p) => {
+    const m = p.match(VOWEL);
+    return m ? { v: m[1], s: Number(m[2]) } : { c: p };
+  });
+}
+
+/** Unstressed vowel quality from its spelling, the way eSpeak picks it; null keeps the default. */
+function unstressedBySpelling(v, g, word, prev) {
+  if (!g) return null;
+  const t = g.text, next = word[g.end] ?? '#', after = word.slice(g.end);
+  const initial = g.start === 0;
+  if (v === 'AH') {
+    if (t === 'a' && initial) return 'ɐ';
+    if (t === 'a' && /^ge?s?$/.test(after)) return 'ɪ';
+    if ((t === 'i' || t === 'y') && next !== 'o') return 'ɪ';
+    if (t === 'e' && /^(s|d)$/.test(after)) return 'ᵻ';
+    if (t === 'e' && (next === 't' || next === 'c')) return next === 't' ? 'ɪ' : 'ᵻ';
+    if (t === 'u' && next === 'l' && prev === 'Y') return 'ʊ';
+    return null;
+  }
+  if (v === 'IH') {
+    if (t === 'e' && initial && next === 'x') return 'ɛ';
+    if (t === 'e' && !(next === 't' || next === 'v' || next === 'n')) return 'ᵻ';
+    return null;
+  }
+  if (v === 'IY' && t === 'e' && g.start <= 2 && /^(re|de|be|pre)/.test(word)) return 'ᵻ';
+  return null;
+}
+
+/** The "or" vowel by spelling: eSpeak splits the horse/hoarse sets; '' leaves the default. */
+function rVowel(word, g) {
+  const t = word.slice(g.start, g.end + 1);
+  if (/^(our)$/.test(t) && /(^|[yt])our/.test(word)) return 'ʊ';
+  if (/^(oor|oar|our)$/.test(t)) return 'oː';
+  if (/^or$/.test(t) && (/^or[aeiouy]/.test(word.slice(g.start)) || /port/.test(word))) return 'oː';
+  if (/^ore$/.test(word.slice(g.start, g.end + 2)) && g.end + 2 >= word.length - 1) return 'oː';
+  return '';
+}
+
+/** ARPAbet tokens -> IPA, eSpeak conventions: stress mark directly before the vowel. */
+export function arpabetToIpa(phones, word = '', { isolated = false } = {}) {
+  const ph = parse(phones);
+  const w = word.toLowerCase();
+  const groups = w ? alignVowels(w, phones) : null;
+  let vi = -1;
+  let seenPrimary = false;
+  let out = '';
+  for (let i = 0; i < ph.length; i++) {
+    const p = ph[i];
+    const prev = ph[i - 1];
+    const next = ph[i + 1];
+    if (p.c) {
+      // Flap: t after a vowel or r, before an unstressed vowel; not -tten/-tton (glottal) or -nt.
+      if (p.c === 'T' && prev && (prev.v || prev.c === 'R') && next?.v && next.s === 0) {
+        if (next.v === 'AH' && ph[i + 2]?.c === 'N' && i + 3 === ph.length) {
+          out += 'ʔn̩';
+          i += 2;
+          continue;
+        }
+        out += 'ɾ';
+        continue;
+      }
+      out += CONS[p.c];
+      continue;
+    }
+    vi++;
+    const g = groups?.[vi];
+    // eSpeak keeps secondary stress before the primary and drops most after it.
+    let stress = p.s;
+    if (stress === 2 && seenPrimary) stress = 0;
+    if (p.s === 1) seenPrimary = true;
+    const mark = stress === 1 ? 'ˈ' : stress === 2 ? 'ˌ' : '';
+    let v = VOW[p.v][stress === 0 ? 1 : 0];
+    if (stress === 0) {
+      const bySpelling = unstressedBySpelling(p.v, g, w, prev?.c);
+      if (bySpelling) v = bySpelling;
+      if (p.v === 'AA') v = 'ɑː';
+      if (p.v === 'UW' && i === ph.length - 1) v = 'uː';
+    }
+    if (next?.c === 'R') {
+      if (p.v === 'AO' || p.v === 'OW') v = (g && rVowel(w, g)) || 'ɔː';
+      else if (p.v === 'AA') v = g?.text === 'a' && /w|qu/.test(w.slice(Math.max(0, g.start - 2), g.start)) ? 'ɔː' : 'ɑː';
+      else if (p.v === 'IY') v = 'ɪ';
+      else if (p.v === 'UH') v = 'ʊ';
+    } else if ((p.v === 'AA' || p.v === 'AO') && stress !== 0 && g) {
+      const before = w.slice(Math.max(0, g.start - 2), g.start);
+      const after = w.slice(g.end, g.end + 2);
+      if ((g.text === 'a' && /(w|qu)$/.test(before) && /^[nl]/.test(after)) || (g.text === 'o' && /^(n$|nt|nd|ns|ss|st|f|ng)/.test(w.slice(g.end)))) v = 'ɔ';
+    }
+    out += mark + v;
+    if (p.v === 'ER' && next?.v) out += 'ɹ';
+  }
+  // A word said alone always carries a stress, even a function word.
+  if (isolated && !out.includes('ˈ')) out = out.replace(/(ɑː|ɔː|ɜː|iː|uː|oʊ|eɪ|aɪ|aʊ|ɔɪ|ɐ|ə|ᵻ|ɪ|ɛ|æ|ʌ|ʊ|ɔ|ɚ|i|u)/, 'ˈ$1').replace('ˌˈ', 'ˈ');
+  return out;
+}
+
+/**
+ * Which letters spell each vowel phone: vowel-letter runs matched 1:1 to the vowel phones, after dropping a
+ * silent final e (or the e of a silent -es/-ed). Null when the counts still differ.
+ */
+export function alignVowels(word, phones) {
+  const w = word.toLowerCase();
+  const groups = [];
+  for (const m of w.matchAll(/[aeiouy]+/g)) {
+    // A leading y before a vowel is a consonant ("you", "year").
+    if (m.index === 0 && m[0][0] === 'y' && m[0].length > 1) groups.push({ text: m[0].slice(1), start: 1, end: m[0].length });
+    else if (!(m.index === 0 && m[0] === 'y')) groups.push({ text: m[0], start: m.index, end: m.index + m[0].length });
+  }
+  const n = phones.filter((p) => /\d$/.test(p)).length;
+  if (groups.length === n + 1) {
+    const last = groups[groups.length - 1];
+    if (last.text === 'e' && /^(|s|d)$/.test(w.slice(last.end))) groups.pop();
+  }
+  return groups.length === n ? groups : null;
+}
+
+export function wordToIpa(word, opts = { isolated: true }) {
+  const phones = CMU.get(word.toLowerCase());
+  return phones ? arpabetToIpa(phones, word, opts) : null;
+}
+
+const WEAK = JSON.parse(fs.readFileSync(path.join(here, 'data/weak.json'), 'utf8'));
+const JOINS = new Map(
+  fs.readFileSync(path.join(here, 'data/joins.txt'), 'utf8').split(/\r?\n/).filter(Boolean).map((l) => l.split('=')),
+);
+const VOWEL_START = /^[ˈˌ]?(ɑː|ɔː|ɜː|iː|uː|oʊ|eɪ|aɪ|aʊ|ɔɪ|ɐ|ə|ᵻ|ɪ|ɛ|æ|ʌ|ʊ|ɔ|ɚ|i|u|o)/;
+
+/** One word in running speech: its weak form and stress class, if it has one. */
+function runningWord(w, next) {
+  const entry = WEAK[w];
+  let ipa = Array.isArray(entry) ? entry[1] : wordToIpa(w, { isolated: false });
+  if (ipa === null) return null;
+  const cls = Array.isArray(entry) ? entry[0] : entry;
+  if (cls === 'u') ipa = ipa.replace(/[ˈˌ]/g, '');
+  else if (cls === 's') ipa = ipa.replace(/ˈ/g, 'ˌ');
+  const nextVowel = next !== undefined && VOWEL_START.test(next);
+  if (w === 'the' && nextVowel) ipa = 'ðɪ';
+  if (w === 'to' && nextVowel) ipa = 'tʊ';
+  return ipa;
+}
+
+/** Splits like eSpeak (at clause punctuation), lowercases, and converts word by word in sentence mode. */
+export function sentenceChunks(text) {
+  const missing = [];
+  const chunks = text
+    .split(/[,.!?;:]+/)
+    .map((c) => c.trim())
+    .filter(Boolean)
+    .map((c) => {
+      const words = c.toLowerCase().match(/[a-z']+/g) ?? [];
+      const plain = words.map((w) => wordToIpa(w, { isolated: false }));
+      const out = [];
+      for (let i = 0; i < words.length; i++) {
+        const pair = JOINS.get(`${words[i]} ${words[i + 1]}`);
+        if (pair) {
+          out.push(pair);
+          i++;
+          continue;
+        }
+        const ipa = runningWord(words[i], plain[i + 1] ?? undefined);
+        if (ipa === null) missing.push(words[i]);
+        out.push(ipa ?? `<${words[i]}>`);
+      }
+      for (let i = 0; i < out.length - 1; i++) {
+        const nextVowel = /^(ɐ|ə|ᵻ|ɪ|ɛ|æ|ʌ|ʊ|ɔ|ɚ|i|u|aɪ|aʊ|eɪ|oʊ)/.test(out[i + 1]);
+        // Flap across a word boundary only out of an unstressed word ("it again", not "meet in").
+        if (nextVowel && !/[ˈˌ]/.test(out[i]) && /[ɑɔɜiuoeaɐəᵻɪɛæʌʊɚː]t$/.test(out[i])) out[i] = out[i].slice(0, -1) + 'ɾ';
+        // Linking r: "server is".
+        if (/^[ˈˌ]?(ɐ|ə|ᵻ|ɪ|ɛ|æ|ʌ|ʊ|ɔ|ɚ|i|u|aɪ|aʊ|eɪ|oʊ|ɑː|ɔː|iː|uː)/.test(out[i + 1]) && out[i].endsWith('ɚ')) out[i] += 'ɹ';
+      }
+      return out.join(' ');
+    });
+  return { chunks, missing };
+}

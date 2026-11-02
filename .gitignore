@@ -15,6 +15,9 @@ build/
 !packages/win-tts/dist/
 !packages/win-tts/prebuilds/
 
+# The G2P lab's downloads and eSpeak output (scripts/g2p-lab/README.md).
+scripts/g2p-lab/.cache/
+
 # logs
 *.log
 npm-debug.log*

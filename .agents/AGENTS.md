@@ -42,7 +42,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 - `apps/signaling/` (`@chickadee/signaling`): the Bun + ws server; in-memory, single process. `src/server.ts` exports `startSignalingServer()`; `src/embed.ts` is the subpath the desktop app imports to host one locally. Pure decisions live in `logic.ts`.
 - `apps/report-worker/` (`@chickadee/report-worker`): the Cloudflare Worker that receives problem reports; deployed by hand, never by CI.
 - `apps/desktop/` (`@chickadee/desktop`): Electron + React. `src/main/` (CommonJS), `src/preload/`, `src/ipc/` (the typed invoke-channel table), `src/renderer/src/` (ESM).
-- `scripts/`: the smoke test, the WebRTC probe, the style snapshot, R2 publishing, release-notes extraction, icon generation, `free-port.mjs`.
+- `scripts/`: the smoke test, the WebRTC probe, the style snapshot, R2 publishing, release-notes extraction, icon generation, `free-port.mjs`, and the G2P lab (`g2p-lab/`, our own pronunciation step for Kitten TTS, scored against a local eSpeak).
 
 ## Architecture
 
