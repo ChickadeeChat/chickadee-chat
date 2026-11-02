@@ -79,6 +79,11 @@ const LINES = [
   "The weather is terrible today, it has been raining since noon.",
   "I bought a new keyboard and it is so much better.",
   "Everything seems to be working fine now.",
+  // Chat-specific: eSpeak has no good reading here (it says "face" for 😂), so ours is the one to judge.
+  "gg wp, brb in 5",
+  "my mic is muted lol",
+  "k see u at 9:30 pm",
+  "that nerf was sooooo op 😂",
 ];
 const outDir = path.join(cache, 'ab');
 fs.mkdirSync(outDir, { recursive: true });

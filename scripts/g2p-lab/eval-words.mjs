@@ -1,7 +1,7 @@
 // Scores g2p.mjs against eSpeak on the 10k word list (isolation forms), weighted by frequency rank.
 import fs from 'node:fs';
 import path from 'node:path';
-import { wordToIpa } from './g2p.mjs';
+import { CMU, wordToIpa } from './g2p.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
 const ref = JSON.parse(fs.readFileSync(path.join(here, '.cache/espeak-words.json'), 'utf8'));
@@ -28,6 +28,8 @@ function core(a, b) {
   return `${a.slice(s, a.length - e).join('') || '∅'} -> ${b.slice(s, b.length - e).join('') || '∅'}`;
 }
 
+let oovHit = 0, oovEdits = 0, oovChars = 0;
+const oovShow = [];
 let n = 0, hit = 0, oov = 0, wHit = 0, wAll = 0, wOov = 0, edits = 0, chars = 0;
 const patterns = new Map();
 const examples = new Map();
@@ -35,7 +37,15 @@ words.forEach((w, rank) => {
   const weight = 1 / (rank + 1);
   wAll += weight;
   const ours = wordToIpa(w);
-  if (ours === null) { oov++; wOov += weight; return; }
+  if (!CMU.has(w)) {
+    oov++;
+    wOov += weight;
+    if (ours === ref[w]) oovHit++;
+    oovEdits += lev(ours, ref[w]);
+    oovChars += Array.from(ref[w]).length;
+    if (oovShow.length < 25) oovShow.push(`${w}:${ours}|${ref[w]}`);
+    return;
+  }
   n++;
   const want = ref[w];
   if (ours === want) { hit++; wHit += weight; }
@@ -49,7 +59,8 @@ words.forEach((w, rank) => {
   chars += Array.from(want).length;
 });
 
-console.log(`in CMU: ${n}/${words.length}  OOV: ${oov} (${(100 * wOov / wAll).toFixed(1)}% of weighted tokens)`);
+console.log(`in CMU: ${n}/${words.length}  OOV: ${oov} (${(100 * wOov / wAll).toFixed(1)}% of weighted tokens): g2p_en exact ${(100 * oovHit / oov).toFixed(1)}%, symbol error ${(100 * oovEdits / oovChars).toFixed(1)}%`);
+if (process.argv.includes('--oov')) console.log(oovShow.join('  '));
 console.log(`exact: ${(100 * hit / n).toFixed(1)}% of words, ${(100 * wHit / (wAll - wOov)).toFixed(1)}% frequency-weighted; symbol error ${(100 * edits / chars).toFixed(1)}%`);
 for (const [k, v] of [...patterns].sort((a, b) => b[1] - a[1]).slice(0, show))
   console.log(`${v.toFixed(3).padStart(6)}  ${k.padEnd(18)} ${examples.get(k).join('  ')}`);

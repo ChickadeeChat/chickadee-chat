@@ -1,6 +1,8 @@
 // English text -> eSpeak-NG-style en-us IPA, from CMUdict (BSD-2) plus rules. No GPL code or data.
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalize } from './normalize.mjs';
+import { predictArpabet } from './oov.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
 
@@ -81,8 +83,11 @@ export function arpabetToIpa(phones, word = '', { isolated = false } = {}) {
     const prev = ph[i - 1];
     const next = ph[i + 1];
     if (p.c) {
-      // Flap: t after a vowel or r, before an unstressed vowel; not -tten/-tton (glottal) or -nt.
-      if (p.c === 'T' && prev && (prev.v || prev.c === 'R') && next?.v && next.s === 0) {
+      // Flap: t after a vowel or r, before an unstressed vowel; not -tten/-tton (glottal) or -nt. CMUdict writes
+      // some flaps as D ("thirty"), which eSpeak, reading the t, flaps too.
+      const spelledT = p.c === 'D' && w.includes('t') && !w.includes('d');
+      const nextUnstressed = next?.v && (next.s === 0 || (next.s === 2 && seenPrimary));
+      if ((p.c === 'T' || spelledT) && prev && (prev.v || prev.c === 'R') && nextUnstressed) {
         if (next.v === 'AH' && ph[i + 2]?.c === 'N' && i + 3 === ph.length) {
           out += 'ʔn̩';
           i += 2;
@@ -96,9 +101,14 @@ export function arpabetToIpa(phones, word = '', { isolated = false } = {}) {
     }
     vi++;
     const g = groups?.[vi];
-    // eSpeak keeps secondary stress before the primary and drops most after it.
+    // eSpeak keeps secondary stress before the primary and drops most after it, except a non-final eɪ/aɪ
+    // (operating, advertising), a final ɪ (everything, -ship) and any-/every- compounds.
     let stress = p.s;
-    if (stress === 2 && seenPrimary) stress = 0;
+    const lastVowel = !ph.slice(i + 1).some((x) => x.v);
+    const keepSecondary =
+      ((p.v === 'EY' || p.v === 'AY') && !lastVowel) || (p.v === 'IH' && lastVowel) || /^(any|every)/.test(w);
+    const demoted = stress === 2 && seenPrimary && !keepSecondary;
+    if (demoted) stress = 0;
     if (p.s === 1) seenPrimary = true;
     const mark = stress === 1 ? 'ˈ' : stress === 2 ? 'ˌ' : '';
     let v = VOW[p.v][stress === 0 ? 1 : 0];
@@ -107,6 +117,10 @@ export function arpabetToIpa(phones, word = '', { isolated = false } = {}) {
       if (bySpelling) v = bySpelling;
       if (p.v === 'AA') v = 'ɑː';
       if (p.v === 'UW' && i === ph.length - 1) v = 'uː';
+      // A demoted secondary keeps its full vowel: "someone" is sˈʌmwʌn, not sˈʌmwən.
+      if (demoted && p.v === 'AH') v = 'ʌ';
+      // Unstressed i outside the last syllable is ɪ (anyone, radio), except right before ə (media).
+      if (p.v === 'IY' && !lastVowel && !(next?.v === 'AH' && next.s === 0)) v = 'ɪ';
     }
     if (next?.c === 'R') {
       if (p.v === 'AO' || p.v === 'OW') v = (g && rVowel(w, g)) || 'ɔː';
@@ -146,9 +160,19 @@ export function alignVowels(word, phones) {
   return groups.length === n ? groups : null;
 }
 
+/** Chat words CMUdict lacks or gets wrong for chat ("mic" is listed only as the name Mick). */
+export const LEXICON = {
+  mic: 'M AY1 K', mics: 'M AY1 K S', lol: 'L AA1 L', lmao: 'L AH0 M AW1', nerf: 'N ER1 F', nerfed: 'N ER1 F T',
+  noob: 'N UW1 B', noobs: 'N UW1 B Z', op: 'AA1 P', meta: 'M EH1 T AH0', lobby: 'L AA1 B IY0',
+};
+
+/** The lexicon's, CMUdict's or g2p_en's pronunciation; null only for a word with no letters. */
 export function wordToIpa(word, opts = { isolated: true }) {
-  const phones = CMU.get(word.toLowerCase());
-  return phones ? arpabetToIpa(phones, word, opts) : null;
+  const w = word.toLowerCase();
+  const letters = w.replace(/[^a-z]/g, '');
+  if (!letters) return null;
+  const phones = LEXICON[w]?.split(' ') ?? CMU.get(w) ?? predictArpabet(letters);
+  return arpabetToIpa(phones, CMU.has(w) || LEXICON[w] ? w : letters, opts);
 }
 
 const WEAK = JSON.parse(fs.readFileSync(path.join(here, 'data/weak.json'), 'utf8'));
@@ -171,27 +195,40 @@ function runningWord(w, next) {
   return ipa;
 }
 
-/** Splits like eSpeak (at clause punctuation), lowercases, and converts word by word in sentence mode. */
+/** Letter names, each vowel marked secondary; the last letter of a spelling takes the primary. */
+const LETTERS = {
+  a: 'ˌeɪ', b: 'bˌiː', c: 'sˌiː', d: 'dˌiː', e: 'ˌiː', f: 'ˌɛf', g: 'dʒˌiː', h: 'ˌeɪtʃ', i: 'ˌaɪ', j: 'dʒˌeɪ',
+  k: 'kˌeɪ', l: 'ˌɛl', m: 'ˌɛm', n: 'ˌɛn', o: 'ˌoʊ', p: 'pˌiː', q: 'kjˌuː', r: 'ˌɑːɹ', s: 'ˌɛs', t: 'tˌiː',
+  u: 'jˌuː', v: 'vˌiː', w: 'dˌʌbəljˌuː', x: 'ˌɛks', y: 'wˌaɪ', z: 'zˌiː',
+};
+
+/** "afk" -> ˌeɪˌɛfkˈeɪ, run together as eSpeak says an initialism. */
+function spell(letters) {
+  const parts = [...letters].filter((c) => LETTERS[c]).map((c) => LETTERS[c]);
+  if (parts.length) parts[parts.length - 1] = parts[parts.length - 1].replace('ˌ', 'ˈ');
+  return parts.join('');
+}
+
+/** Converts chat text to Kitten's input in eSpeak's style: normalized, split at clauses, words in running speech. */
 export function sentenceChunks(text) {
   const missing = [];
-  const chunks = text
-    .split(/[,.!?;:]+/)
-    .map((c) => c.trim())
-    .filter(Boolean)
-    .map((c) => {
-      const words = c.toLowerCase().match(/[a-z']+/g) ?? [];
-      const plain = words.map((w) => wordToIpa(w, { isolated: false }));
+  const chunks = normalize(text, (w) => CMU.has(w) || w in LEXICON).map((tokens) => {
+      const words = tokens.map((t) => t.word);
+      const plain = tokens.map((t) => (t.word ? wordToIpa(t.word, { isolated: false }) : spell(t.letters)));
       const out = [];
-      for (let i = 0; i < words.length; i++) {
-        const pair = JOINS.get(`${words[i]} ${words[i + 1]}`);
+      for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i].letters) {
+          out.push(plain[i]);
+          continue;
+        }
+        const pair = words[i + 1] && JOINS.get(`${words[i]} ${words[i + 1]}`);
         if (pair) {
           out.push(pair);
           i++;
           continue;
         }
-        const ipa = runningWord(words[i], plain[i + 1] ?? undefined);
-        if (ipa === null) missing.push(words[i]);
-        out.push(ipa ?? `<${words[i]}>`);
+        if (!CMU.has(words[i]) && !(words[i] in LEXICON)) missing.push(words[i]);
+        out.push(runningWord(words[i], plain[i + 1] ?? undefined));
       }
       for (let i = 0; i < out.length - 1; i++) {
         const nextVowel = /^(ɐ|ə|ᵻ|ɪ|ɛ|æ|ʌ|ʊ|ɔ|ɚ|i|u|aɪ|aʊ|eɪ|oʊ)/.test(out[i + 1]);
@@ -201,6 +238,6 @@ export function sentenceChunks(text) {
         if (/^[ˈˌ]?(ɐ|ə|ᵻ|ɪ|ɛ|æ|ʌ|ʊ|ɔ|ɚ|i|u|aɪ|aʊ|eɪ|oʊ|ɑː|ɔː|iː|uː)/.test(out[i + 1]) && out[i].endsWith('ɚ')) out[i] += 'ɹ';
       }
       return out.join(' ');
-    });
+  });
   return { chunks, missing };
 }
