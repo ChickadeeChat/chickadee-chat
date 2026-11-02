@@ -13,12 +13,13 @@ import { ChatPanel } from './ChatPanel';
 
 // The row behind the real one's default shallow memo, so a render here is a row
 // the panel handed a changed prop.
-const rows = vi.hoisted(() => ({ rendered: [] as string[], actions: null as ChatRowActions | null }));
+const rows = vi.hoisted(() => ({ rendered: [] as string[], actions: null as ChatRowActions | null, fresh: {} as Record<string, boolean> }));
 vi.mock('./chat/ChatMessageRow', async () => {
   const { memo } = await import('react');
   return {
-    ChatMessageRow: memo(({ msg, actions }: { msg: ChatMessage; actions: ChatRowActions }) => {
+    ChatMessageRow: memo(({ msg, actions, fresh }: { msg: ChatMessage; actions: ChatRowActions; fresh: boolean }) => {
       rows.rendered.push(msg.id);
+      rows.fresh[msg.id] = fresh;
       rows.actions = actions;
       return null;
     }),
@@ -354,6 +355,30 @@ describe('ChatPanel settings', () => {
     );
     expect(screen.getByTestId('key-entry')).toBeTruthy();
     expect(composer.rendered).toBe(false);
+  });
+});
+
+describe('ChatPanel room switch', () => {
+  // U1: the panel outlives a room switch (its key is the channel), so its mount time is the first room's.
+  it.fails('animates the next room\'s restored history as live arrivals once it postdates the panel\'s first mount', () => {
+    const t0 = Date.now();
+    const at = (roomId: string, messages: ChatMessage[]) => (
+      <ChatPanel {...handlers} messages={messages} composer={OPEN} imageStateFor={() => 'ready'} identities={identities} selfName="Me" roomId={roomId} target={targetFor()} />
+    );
+    vi.useFakeTimers({ now: t0 });
+    try {
+      const { rerender } = render(at('room-a', []));
+      // Ten minutes in room A; room B chatted five minutes ago, and its replay lands on the switch.
+      vi.setSystemTime(t0 + 10 * 60_000);
+      const replayed: ChatMessage[] = [
+        { id: 'b1', userId: 'u-ada', senderName: 'Ada', text: 'earlier in B', at: t0 + 5 * 60_000, self: false },
+        { id: 'b2', userId: 'u-ada', senderName: 'Ada', text: 'also earlier', at: t0 + 5 * 60_000 + 1, self: false },
+      ];
+      rerender(at('room-b', replayed));
+      expect(rows.fresh).toMatchObject({ b1: false, b2: false });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
