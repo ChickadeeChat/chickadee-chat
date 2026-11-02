@@ -279,6 +279,15 @@ describe('seen-time and the New divider', () => {
     expect(enterSeen(plain, 'other')).toBe(plain);
   });
 
+  // U2: the panel filters tombstones out of every view, so a divider on one draws nowhere.
+  it.fails('leaves the divider on a line its author then deletes, so the later new lines lose it', () => {
+    const marked = enterSeen(seenLog([msg('a', 1), msg('b', 6), msg('c', 7)], 5), 'room');
+    expect(marked['room']!.newFrom).toBe('b');
+    const deleted = reviseLog(marked, 'room', 'b', 'u-ada', { text: '', rev: 1, deleted: true });
+    expect(deleted['room']!.messages.find((m) => m.id === 'b')!.deleted).toBe(true);
+    expect(deleted['room']!.newFrom).toBe('c');
+  });
+
   it('leaveSeen stamps the time and keeps newFrom; an absent key is the same reference', () => {
     const marked = enterSeen(seenLog([msg('a', 1), msg('b', 6)], 5), 'room');
     expect(leaveSeen(marked, 'room', 50)['room']).toMatchObject({ seenAt: 50, newFrom: 'b' });
