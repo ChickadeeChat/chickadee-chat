@@ -1,6 +1,6 @@
 // Where speech ends in Kitten's untrimmed output, against its fixed 5000-sample trim: the loudness of each 25 ms
 // frame over the last 0.5 s, so a cut-off final consonant shows as energy inside the trimmed span.
-import { kittenPhonemes, sentenceChunks } from './g2p.mjs';
+import { kittenPhonemes, sentenceChunks } from './port.mjs';
 import { KITTEN_TRIM, SAMPLE_RATE, speak } from './kitten.mjs';
 
 const LINES = ['gg wp, brb in 5', 'that nerf was sooooo op 😂', 'Everything seems to be working fine now.', 'my mic is muted lol', 'Can you hear me now?', 'I need to stop'];

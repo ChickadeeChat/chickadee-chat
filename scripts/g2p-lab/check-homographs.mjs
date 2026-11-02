@@ -1,5 +1,5 @@
 // Expected readings for words said by meaning; eSpeak is no reference here (it reads "read" as present every time).
-import { sentenceChunks } from './g2p.mjs';
+import { sentenceChunks } from './port.mjs';
 
 // [line, the word's IPA expected somewhere in the line]
 const CASES = [

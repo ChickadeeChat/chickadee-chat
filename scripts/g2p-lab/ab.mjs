@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cache, phonemize } from './tools.mjs';
-import { kittenPhonemes } from './g2p.mjs';
+import { kittenPhonemes } from './port.mjs';
 import { KITTEN_TRIM, speak, writeWav } from './kitten.mjs';
 
 // eSpeak's clauses with the text's punctuation put back (as Kitten's preserve_punctuation does), closed the same

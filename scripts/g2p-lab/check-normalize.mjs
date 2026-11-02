@@ -1,6 +1,5 @@
 // Expected readings for chat-specific input, where eSpeak is no reference (it reads 😂 as "face" and spells URLs).
-import { CMU, LEXICON, sentenceChunks } from './g2p.mjs';
-import { normalize } from './normalize.mjs';
+import { CMU, LEXICON, normalize, sentenceChunks } from './port.mjs';
 
 const known = (w) => CMU.has(w) || w in LEXICON;
 const show = (t) => normalize(t, known).map((c) => c.tokens.map((x) => x.word ?? `[${x.letters}]`).join(' ')).join(' | ');

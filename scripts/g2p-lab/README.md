@@ -4,15 +4,23 @@ A prototype of our own English pronunciation step (text to eSpeak-NG-style IPA) 
 ship Kitten without eSpeak NG, which is GPL-3.0. eSpeak runs only on a developer machine, as the reference the
 scores compare against.
 
-`kittenPhonemes(text)` in `g2p.mjs` is the whole pipeline, chat line in, Kitten's phoneme string out:
+`kittenPhonemes(text)` is the whole pipeline, chat line in, Kitten's phoneme string out. The implementation is
+the TypeScript port in `apps/desktop/src/main/speech/` (pure functions over injected data, so the app's utility
+process and this lab run the same code); `port.mjs` bundles it with rolldown into `.cache/port.mjs`, feeds it the
+lab's data and re-exports its functions, and every lab script imports from there. The port's pieces:
 
-- `normalize.mjs`: numbers, money, times, links, emoji, shorthand and stretched words to clauses of words and
+- `normalize.ts`: numbers, money, times, links, emoji, shorthand and stretched words to clauses of words and
   spelled initialisms.
-- `g2p.mjs`: CMUdict (BSD-2) plus a small chat lexicon, converted with eSpeak's conventions, then running-speech
+- `g2p.ts`: CMUdict (BSD-2) plus a small chat lexicon, converted with eSpeak's conventions, then running-speech
   rules (weak words, joined pairs, flaps across words); every line ends in a sentence mark, or Kitten's fixed
   end trim cuts the last word.
-- `homographs.mjs`: "read", "live", "close", "use" and g2p_en's noun/verb pairs, picked from neighbouring words.
-- `oov.mjs`: g2p_en's letter-to-phoneme model (Apache-2.0) for words no dictionary has.
+- `homographs.ts`: "read", "live", "close", "use" and g2p_en's noun/verb pairs, picked from neighbouring words.
+- `oov.ts`: g2p_en's letter-to-phoneme model (Apache-2.0) for words no dictionary has.
+- `pronouncer.ts`: `createPronouncer(data)` wires them together and adds `kittenChunks` (one closed, length-capped
+  phoneme string per clause).
+
+Lab-only:
+
 - `kitten.mjs`, `npz.mjs`: Kitten nano inference for the listening comparison.
 - `pack.mjs`: builds the voice pack the app downloads (model, voices, pronunciation data, licences) into
   `.cache/voice-pack/` and writes the manifest `apps/desktop/src/main/voicePack.json`; `scripts/publish-voice-pack.mjs` uploads it.
@@ -42,6 +50,8 @@ node scripts/g2p-lab/reference.mjs   # eSpeak's output for the word list and dat
   WAV pairs in `.cache/ab/`.
 - `node scripts/g2p-lab/check-normalize.mjs`, `check-homographs.mjs`: expected readings where eSpeak is no
   reference (it reads 😂 as "face with tears of joy" and every "read" as present).
+- `node scripts/g2p-lab/parity.mjs <module> > out.json`: dumps the pipeline's output (chat lines, check inputs, the 10k
+  words) for diffing one implementation against another; `port.mjs` is the module to dump.
 - `node scripts/g2p-lab/tail.mjs [--raw]`: where speech ends against Kitten's end trim; `--raw` drops the
   closing sentence mark to show the cut-off it prevents.
 

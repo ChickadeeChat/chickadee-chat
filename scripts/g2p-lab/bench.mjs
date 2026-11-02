@@ -17,7 +17,7 @@ const pct = (xs, p) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Mat
 
 async function child(backend) {
   const heap0 = process.memoryUsage().heapUsed;
-  const { sentenceChunks } = await import('./g2p.mjs');
+  const { sentenceChunks } = await import('./port.mjs');
   const dictHeap = process.memoryUsage().heapUsed - heap0;
   const { MODEL_PATH, STYLE_ROWS, VOICE_ALIASES, kittenInputs, runKitten } = await import('./kitten.mjs');
   const tools = await import('./tools.mjs');

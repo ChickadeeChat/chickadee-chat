@@ -1,7 +1,7 @@
-// Scores g2p.mjs against eSpeak on the 10k word list (isolation forms), weighted by frequency rank.
+// Scores the pronouncer against eSpeak on the 10k word list (isolation forms), weighted by frequency rank.
 import fs from 'node:fs';
 import path from 'node:path';
-import { CMU, wordToIpa } from './g2p.mjs';
+import { CMU, wordToIpa } from './port.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
 const ref = JSON.parse(fs.readFileSync(path.join(here, '.cache/espeak-words.json'), 'utf8'));

@@ -1,7 +1,7 @@
 // Scores sentenceToIpa against eSpeak on the chat lines, chunk by chunk (eSpeak splits at punctuation).
 import fs from 'node:fs';
 import path from 'node:path';
-import { sentenceChunks } from './g2p.mjs';
+import { sentenceChunks } from './port.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
 const ref = JSON.parse(fs.readFileSync(path.join(here, '.cache/espeak-lines.json'), 'utf8'));

@@ -1,0 +1,6 @@
+# A subset of g2p_en's homographs.en (Apache-2.0, Kyubyong Park), the rows the pronouncer tests need.
+CLOSE|K L OW1 Z|K L OW1 S|V
+PRESENT|P R IY0 Z EH1 N T|P R EH1 Z AH0 N T|V
+READ|R IY1 D|R EH1 D|VBD
+RECORD|R IH0 K AO1 R D|R EH1 K ER0 D|V
+USE|Y UW1 Z|Y UW1 S|V

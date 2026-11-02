@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cache, here, phonemize } from './tools.mjs';
-import { CMU, arpabetToIpa } from './g2p.mjs';
+import { CMU, arpabetToIpa } from './port.mjs';
 
 // Frequent tokens that are abbreviations or foreign words, not English function words.
 const SKIP = new Set(['re', 'de', 'la', 'san', 'st', 'los', 'el']);

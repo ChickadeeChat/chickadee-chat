@@ -1,7 +1,7 @@
 // For words whose vowel counts line up, tally (CMU vowel+stress, spelling group, next letter) -> eSpeak vowel.
 import fs from 'node:fs';
 import path from 'node:path';
-import { CMU, alignVowels } from './g2p.mjs';
+import { CMU, alignVowels } from './port.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1'));
 const ref = JSON.parse(fs.readFileSync(path.join(here, '.cache/espeak-words.json'), 'utf8'));
