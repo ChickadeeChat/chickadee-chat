@@ -1,8 +1,19 @@
 # G2P lab
 
 A prototype of our own English pronunciation step (text to eSpeak-NG-style IPA) for Kitten TTS, so the app can
-ship Kitten without eSpeak NG, which is GPL-3.0. `g2p.mjs` uses only CMUdict (BSD-2) and rules written here;
-eSpeak runs only on a developer machine, as the reference the scores compare against.
+ship Kitten without eSpeak NG, which is GPL-3.0. eSpeak runs only on a developer machine, as the reference the
+scores compare against.
+
+`kittenPhonemes(text)` in `g2p.mjs` is the whole pipeline, chat line in, Kitten's phoneme string out:
+
+- `normalize.mjs`: numbers, money, times, links, emoji, shorthand and stretched words to clauses of words and
+  spelled initialisms.
+- `g2p.mjs`: CMUdict (BSD-2) plus a small chat lexicon, converted with eSpeak's conventions, then running-speech
+  rules (weak words, joined pairs, flaps across words); every line ends in a sentence mark, or Kitten's fixed
+  end trim cuts the last word.
+- `homographs.mjs`: "read", "live", "close", "use" and g2p_en's noun/verb pairs, picked from neighbouring words.
+- `oov.mjs`: g2p_en's letter-to-phoneme model (Apache-2.0) for words no dictionary has.
+- `kitten.mjs`, `npz.mjs`: Kitten nano inference for the listening comparison.
 
 ## Setup
 
@@ -27,6 +38,10 @@ node scripts/g2p-lab/reference.mjs   # eSpeak's output for the word list and dat
   the spelling rules.
 - `node scripts/g2p-lab/ab.mjs`: Kitten nano speaking the same lines from eSpeak's phonemes and from ours, as
   WAV pairs in `.cache/ab/`.
+- `node scripts/g2p-lab/check-normalize.mjs`, `check-homographs.mjs`: expected readings where eSpeak is no
+  reference (it reads 😂 as "face with tears of joy" and every "read" as present).
+- `node scripts/g2p-lab/tail.mjs [--raw]`: where speech ends against Kitten's end trim; `--raw` drops the
+  closing sentence mark to show the cut-off it prevents.
 
 ## Data
 

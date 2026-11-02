@@ -18,6 +18,7 @@ const files = [
   // g2p_en's letter-to-phoneme model (Apache-2.0), for words CMUdict lacks.
   [`${G2P_EN}/g2p_en/checkpoint20.npz`, path.join(here, '.cache/g2p_en.npz')],
   [`${G2P_EN}/LICENSE.txt`, path.join(here, '.cache/g2p_en.LICENSE')],
+  [`${G2P_EN}/g2p_en/homographs.en`, path.join(here, '.cache/homographs.en')],
 ];
 const tools = process.env.G2P_LAB_TOOLS;
 if (tools) {

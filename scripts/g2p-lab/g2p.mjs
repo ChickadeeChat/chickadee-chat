@@ -1,6 +1,7 @@
 // English text -> eSpeak-NG-style en-us IPA, from CMUdict (BSD-2) plus rules. No GPL code or data.
 import fs from 'node:fs';
 import path from 'node:path';
+import { homograph } from './homographs.mjs';
 import { normalize } from './normalize.mjs';
 import { predictArpabet } from './oov.mjs';
 
@@ -229,6 +230,11 @@ export function sentenceChunks(text) {
         if (pair) {
           out.push(pair);
           i++;
+          continue;
+        }
+        const meant = homograph(words, i, words.join(' '));
+        if (meant) {
+          out.push(arpabetToIpa(meant, words[i]));
           continue;
         }
         if (!CMU.has(words[i]) && !(words[i] in LEXICON)) missing.push(words[i]);

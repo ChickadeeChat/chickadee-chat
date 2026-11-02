@@ -27,6 +27,10 @@ const LINES = [
   "my mic is muted lol",
   "k see u at 9:30 pm",
   "that nerf was sooooo op 😂",
+  // Said by meaning: eSpeak reads every "read" as present and every "close" as the adjective.
+  "I live nearby, and the stream is live now.",
+  "I read it yesterday, can you read it too?",
+  "That was so close, close the door please.",
 ];
 const outDir = path.join(cache, 'ab');
 fs.mkdirSync(outDir, { recursive: true });
