@@ -880,6 +880,20 @@ describe('what the mesh keeps of each peer', () => {
     expect(FakePeerConnection.instances).toHaveLength(1);
   });
 
+  it.fails("opens a link to a peer of the room we left when its candidate was already in flight", async () => {
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+
+    act(() => leaveRoom());
+    // Relayed before the server saw our leave: the socket delivers it after the mesh forgot the room.
+    deliver({ type: 'ice-candidate', from: 'a', candidate: { candidate: 'c' } } as unknown as ServerMessage);
+    await flush();
+
+    expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
+  });
+
   it('links to nobody when the mic settles after we left the room', async () => {
     const { openMic } = withDevices({ holdMic: true });
     const { deliver, setPeers } = setup();
