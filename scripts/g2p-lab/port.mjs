@@ -39,4 +39,4 @@ const p = createPronouncer({
 
 export const CMU = p.cmu;
 export const LEXICON = p.lexicon;
-export const { wordToIpa, arpabetToIpa, alignVowels, sentenceChunks, kittenPhonemes, normalize } = p;
+export const { wordToIpa, arpabetToIpa, alignVowels, sentenceChunks, kittenPhonemes, kittenChunks, normalize } = p;

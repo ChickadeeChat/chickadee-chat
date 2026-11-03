@@ -90,7 +90,7 @@ async function boot({ room = 'r' as string | null, speakForMe = true, loads = tr
   env.handlers = {};
   env.roomListeners.clear();
   env.deafListeners.clear();
-  env.settings = { speakForMe, speakForMeVoice: 'Leo' };
+  env.settings = { speakForMe, speakForMeVoice: 'Julian' };
   env.room = room;
   env.deafened = false;
   speech.load.mockResolvedValue(loads);
@@ -199,11 +199,11 @@ describe('the queue', () => {
     v.enqueueVoiced('hello');
     await run(200);
     expect(gains).toHaveLength(1);
-    expect(gains[0]!.gain.value).toBeCloseTo(10 ** ((-20 + 17.6) / 20), 5);
+    expect(gains[0]!.gain.value).toBeCloseTo(10 ** ((-20 + 18.0) / 20), 5);
     expect(gains[0]!.connect).toHaveBeenCalledWith(env.input);
     expect(gains[0]!.connect).toHaveBeenCalledWith(env.monitor);
     expect(sources[0]!.connect).toHaveBeenCalledWith(gains[0]);
-    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Leo');
+    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Julian');
   });
 
   it('takes a line out of the graph once its last chunk ends, not before', async () => {
@@ -336,8 +336,8 @@ describe('the engine', () => {
 describe('previewKittenVoice', () => {
   it('plays to our ear only, in the chosen voice', async () => {
     const v = await boot({ speakForMe: false });
-    await v.previewKittenVoice('Bella');
-    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Bella');
+    await v.previewKittenVoice('Rose');
+    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Rose');
     expect(sources).toHaveLength(1);
     expect(sources[0]!.connect).toHaveBeenCalledWith(env.monitor);
     expect(sources[0]!.connect).not.toHaveBeenCalledWith(env.input);
@@ -347,19 +347,19 @@ describe('previewKittenVoice', () => {
 
   it('unloads the engine afterwards when it is not wanted, and keeps it when wanted', async () => {
     const off = await boot({ speakForMe: false });
-    await off.previewKittenVoice('Bella');
+    await off.previewKittenVoice('Rose');
     expect(speech.unload).toHaveBeenCalledTimes(1);
 
     speech.unload.mockClear();
     const on = await boot();
-    await on.previewKittenVoice('Bella');
+    await on.previewKittenVoice('Rose');
     expect(speech.unload).not.toHaveBeenCalled();
   });
 
   it('interrupts a previous preview', async () => {
     const v = await boot({ speakForMe: false });
-    await v.previewKittenVoice('Bella');
-    await v.previewKittenVoice('Leo');
+    await v.previewKittenVoice('Rose');
+    await v.previewKittenVoice('Julian');
     expect(sources[0]!.stop).toHaveBeenCalled();
   });
 });

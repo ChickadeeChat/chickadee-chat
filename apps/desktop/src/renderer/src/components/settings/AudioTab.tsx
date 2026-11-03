@@ -288,7 +288,7 @@ export function AudioTab(): React.JSX.Element {
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <CustomSelect
               value={speakForMeVoice}
-              onChange={(v) => onChangeSpeakForMeVoice(KITTEN_VOICES.find((k) => k.id === v)?.id ?? 'Leo')}
+              onChange={(v) => onChangeSpeakForMeVoice(KITTEN_VOICES.find((k) => k.id === v)?.id ?? 'Julian')}
               options={KITTEN_VOICES.map((k) => ({
                 value: k.id,
                 label: `${k.id} · ${k.gender === 'female' ? 'Female' : 'Male'}`,

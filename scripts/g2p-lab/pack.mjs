@@ -25,15 +25,33 @@ const symbols = [lit('_pad'), ...Array.from(lit('_punctuation')), ...Array.from(
 
 const cfg = JSON.parse(fs.readFileSync(path.join(model, 'config.json'), 'utf8'));
 const tables = readNpz(path.join(model, 'voices.npz'));
-const voices = Object.entries(cfg.voice_aliases).map(([alias, id]) => ({ alias, id, speed: cfg.speed_priors[id] ?? 1 }));
-const [styleRows, styleDim] = tables[voices[0].id].shape;
-for (const v of voices) {
-  const [rows, dim] = tables[v.id].shape;
-  if (rows !== styleRows || dim !== styleDim) throw new Error(`${v.id}: style table ${rows}x${dim}, expected ${styleRows}x${styleDim}`);
+// Our voices: row-by-row blends of Kitten's style tables, each at the speed pace.mjs measured for 165 words a
+// minute (Kitten's own speed priors leave most voices far slower).
+const BLENDS = [
+  { alias: 'Rose', mix: { Bella: 0.3, Rosie: 0.7 }, speed: 1.27 },
+  { alias: 'Lilly', mix: { Luna: 0.3, Kiki: 0.7 }, speed: 1.03 },
+  { alias: 'Julian', mix: { Leo: 0.3, Bruno: 0.7 }, speed: 1.08 },
+  { alias: 'Milo', mix: { Jasper: 0.3, Hugo: 0.7 }, speed: 1.05 },
+];
+const table = (alias) => tables[cfg.voice_aliases[alias]];
+const [styleRows, styleDim] = table('Bella').shape;
+for (const alias of Object.keys(cfg.voice_aliases)) {
+  const [rows, dim] = table(alias).shape;
+  if (rows !== styleRows || dim !== styleDim) throw new Error(`${alias}: style table ${rows}x${dim}, expected ${styleRows}x${styleDim}`);
 }
+const voices = BLENDS.map(({ alias, mix, speed }) => ({
+  alias,
+  id: Object.entries(mix).map(([a, w]) => `${a}*${w}`).join('+'),
+  speed,
+}));
+const blended = BLENDS.map(({ mix }) => {
+  const out = new Float32Array(styleRows * styleDim);
+  for (const [alias, w] of Object.entries(mix)) table(alias).data.forEach((v, i) => (out[i] += w * v));
+  return out;
+});
 
 fs.copyFileSync(path.join(model, 'model.onnx'), path.join(out, 'model.onnx'));
-put('voices.bin', f32(voices.map((v) => tables[v.id].data)));
+put('voices.bin', f32(blended));
 put('kitten.json', JSON.stringify({ sampleRate: 24000, trim: 5000, symbols, styleRows, styleDim, voices }));
 
 const g2p = readNpz(path.join(cache, 'g2p_en.npz'));

@@ -11,16 +11,12 @@ import { onSettingChange, readSetting } from './settings';
 import { writeVoicedTransmit } from './transmit';
 import { ttsMonitor } from './tts';
 
-/** Each voice's RMS (dB) on one sentence, measured in scripts/g2p-lab/README.md "Engine host". */
+/** Each voice's RMS (dB) on one sentence at its own speed, measured as in scripts/g2p-lab/README.md "Our voices". */
 export const KITTEN_VOICES: { id: KittenVoice; gender: 'female' | 'male'; rmsDb: number }[] = [
-  { id: 'Bella', gender: 'female', rmsDb: -20.8 },
-  { id: 'Jasper', gender: 'male', rmsDb: -20.9 },
-  { id: 'Luna', gender: 'female', rmsDb: -20.3 },
-  { id: 'Bruno', gender: 'male', rmsDb: -19.0 },
-  { id: 'Rosie', gender: 'female', rmsDb: -21.7 },
-  { id: 'Hugo', gender: 'male', rmsDb: -20.3 },
-  { id: 'Kiki', gender: 'female', rmsDb: -20.6 },
-  { id: 'Leo', gender: 'male', rmsDb: -17.6 },
+  { id: 'Rose', gender: 'female', rmsDb: -21.6 },
+  { id: 'Lilly', gender: 'female', rmsDb: -21.5 },
+  { id: 'Julian', gender: 'male', rmsDb: -18.0 },
+  { id: 'Milo', gender: 'male', rmsDb: -20.3 },
 ];
 
 const SAMPLE_RATE = 24000;

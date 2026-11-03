@@ -110,7 +110,7 @@ export type TimeFormat = 'system' | '12h' | '24h';
 /** The read-aloud voice others hear you in; '' = each listener's default voice. */
 export type VoicePreference = '' | 'female' | 'male';
 /** The voice others hear when speak-for-me voices our typed lines (Kitten's eight). */
-export type KittenVoice = 'Bella' | 'Jasper' | 'Luna' | 'Bruno' | 'Rosie' | 'Hugo' | 'Kiki' | 'Leo';
+export type KittenVoice = 'Rose' | 'Lilly' | 'Julian' | 'Milo';
 export type SfxSet = 'aurora' | 'arcade' | 'kalimba';
 
 export type IncomingFilesPolicy = 'everyone' | 'trusted' | 'nobody';
@@ -649,7 +649,7 @@ export function defaultSettings(): PersistedSettings {
     voicePreference: '',
     ttsVolume: 1,
     speakForMe: false,
-    speakForMeVoice: 'Leo',
+    speakForMeVoice: 'Julian',
     avatarDataUrl: null,
     accentColor: '',
     uiAccentColor: '',
@@ -1454,7 +1454,7 @@ export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSetting
   motionPreference: { system: true, full: true, reduced: true },
   timeFormat: { system: true, '12h': true, '24h': true },
   voicePreference: { '': true, female: true, male: true },
-  speakForMeVoice: { Bella: true, Jasper: true, Luna: true, Bruno: true, Rosie: true, Hugo: true, Kiki: true, Leo: true },
+  speakForMeVoice: { Rose: true, Lilly: true, Julian: true, Milo: true },
   sfxSet: { aurora: true, arcade: true, kalimba: true },
   chatImageDownload: { auto: true, manual: true, off: true },
   spaceChatInCall: { mentions: true, all: true },

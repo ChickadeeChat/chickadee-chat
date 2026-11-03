@@ -69,6 +69,24 @@ So speak-for-me runs Kitten in a `utilityProcess` on onnxruntime-node. The same 
 -17.6 dB (Leo) to -21.7 dB (Rosie) RMS on one sentence, and Kitten adds noise on every run, so two runs of one
 input match in length but not sample for sample.
 
+## Our voices
+
+The app ships four voices of its own, blends of Kitten's style tables row by row (`BLENDS` in `pack.mjs`), each at
+its own speed, because Kitten's speed priors (0.8 for most voices) leave them far slower than chat and their pace
+differs per voice (Bella 110, Kiki 170 words a minute at speed 1.0). `node scripts/g2p-lab/pace.mjs [--target 165]
+[--lines 20] [--samples] Leo "Bella*0.3+Rosie*0.7" ...` measures words per minute at several speeds over
+`data/chat.txt` chunked as the app chunks it, interpolates the speed for the target, and with `--samples` writes
+`.cache/pace/<voice>-<speed>.wav`. Picked by ear on 2026-11-03, at 165 words a minute:
+
+- Rose: Bella 0.3 + Rosie 0.7, speed 1.27, -21.6 dB RMS;
+- Lilly: Luna 0.3 + Kiki 0.7, speed 1.03, -21.5 dB;
+- Julian: Leo 0.3 + Bruno 0.7, speed 1.08, -18.0 dB;
+- Milo: Jasper 0.3 + Hugo 0.7, speed 1.05, -20.3 dB.
+
+The RMS (the bench sentence at each voice's speed) sets the send gain in `voiceOut.ts`, so every voice reaches the
+call equally loud. A changed blend or speed ships as a new pack: `pack.mjs`, then `publish-voice-pack.mjs`, before
+an app pinning the new manifest.
+
 ## Data
 
 - `data/chat.txt`: chat-style test lines, written for this lab.
