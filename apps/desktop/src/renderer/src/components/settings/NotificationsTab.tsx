@@ -57,9 +57,6 @@ export function NotificationsTab(): React.JSX.Element {
           <ToggleRow
             row={ROWS.presencePulseEnabled}
           />
-          <ToggleRow
-            row={ROWS.presenceTtsEnabled}
-          />
         </SettingsCard>
       </SettingsCardStack>
     </>

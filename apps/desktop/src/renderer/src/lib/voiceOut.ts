@@ -9,6 +9,7 @@ import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readDeafened, subscribeDeafened } from './deafen';
 import { readLocalCapture, voiceInput } from './localCapture';
 import { readMuted } from './mute';
+import { applyPronunciations } from './pronunciations';
 import { onSettingChange, readSetting } from './settings';
 import { writeVoicedTransmit } from './transmit';
 import { ttsMonitor } from './tts';
@@ -173,7 +174,7 @@ function armRing(ctx: AudioContext, when: number): void {
 async function playLine(text: string, mine: number): Promise<void> {
   const speech = window.chickadee?.speech;
   if (!speech) return;
-  const chunks = await speech.prepare(text);
+  const chunks = await speech.prepare(applyPronunciations(text, readSetting('pronunciations')));
   if (mine !== seq) return;
   const voice = readSetting('speakForMeVoice');
   const rate = readSetting('speakForMeRate');
@@ -273,14 +274,14 @@ function stopPreview(): void {
   previewSources = [];
 }
 
-/** Plays a sample line in `voice` to our own ear only, never into the call. */
-export async function previewKittenVoice(voice: KittenVoice): Promise<void> {
+/** Plays a sample line (or `text`) in `voice` to our own ear only, never into the call. */
+export async function previewKittenVoice(voice: KittenVoice, text?: string): Promise<void> {
   const mine = (previewSeq += 1);
   stopPreview();
   try {
     const speech = window.chickadee?.speech;
     if (!speech || !(await ensureLoaded()) || mine !== previewSeq) return;
-    const chunks = await speech.prepare(PREVIEW_TEXT);
+    const chunks = await speech.prepare(text ?? PREVIEW_TEXT);
     const rate = readSetting('speakForMeRate');
     let end = 0;
     for (const chunk of chunks) {

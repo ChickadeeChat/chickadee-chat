@@ -1,5 +1,5 @@
 import { useSetting } from '../../hooks/useSetting';
-import { ChatKeybindsCard, VideoKeybindsCard, VoiceKeybindsCard } from './KeybindCards';
+import { ChatKeybindsCard, TtsKeybindsCard, VideoKeybindsCard, VoiceKeybindsCard } from './KeybindCards';
 import { MidiToggle } from './MidiToggle';
 import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
@@ -19,7 +19,10 @@ export function KeybindingsTab(): React.JSX.Element {
 
       <VideoKeybindsCard id="section-kb-video" />
 
-      <ChatKeybindsCard id="section-kb-chat" />
+      <SettingsCardStack>
+        <ChatKeybindsCard id="section-kb-chat" />
+        <TtsKeybindsCard id="section-kb-tts" />
+      </SettingsCardStack>
 
       <SettingsCardStack>
         <SettingsCard id="section-kb-window">

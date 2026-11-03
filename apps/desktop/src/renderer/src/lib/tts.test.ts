@@ -4,7 +4,7 @@ import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import type { ChatMessage } from './chatTypes';
 import { writeSetting, writeSettings } from './settings';
 import { importSettings } from './settingsBackup';
-import { cancelSpeech, speakChat, speakPresence } from './tts';
+import { cancelSpeech, previewVoice, speakChat, speakPresence } from './tts';
 import { loadVoices } from './voices';
 
 vi.mock('./voices', async (original) => ({
@@ -102,6 +102,23 @@ describe('Do Not Disturb and read-aloud', () => {
     speakPresence('Ada joined the room.', '');
     await flush();
     expect(spoken()).toEqual(['Ada says: hello', 'Ada joined the room.']);
+  });
+
+  it('says a listed word as its respelling in the name, the message and an announcement', async () => {
+    writeSetting('pronunciations', [{ word: 'Xyrex', sayAs: 'zy rex' }]);
+    speakChat({ ...theirs, senderName: 'Xyrex', text: "is Xyrex's mic on" });
+    speakPresence('Xyrex joined the room.', '');
+    await flush();
+    expect(spoken()).toEqual(["zy rex says: is zy rex's mic on", 'zy rex joined the room.']);
+    writeSetting('pronunciations', []);
+  });
+
+  it('a preview speaks the given text as it is', async () => {
+    writeSetting('pronunciations', [{ word: 'rex', sayAs: 'wrecks' }]);
+    previewVoice('', 'zy rex');
+    await flush();
+    expect(spoken()).toEqual(['zy rex']);
+    writeSetting('pronunciations', []);
   });
 
   it('going Do Not Disturb stops what is speaking', async () => {

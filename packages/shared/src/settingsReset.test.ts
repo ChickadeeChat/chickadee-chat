@@ -37,6 +37,7 @@ describe('SETTING_RESET_POLICY', () => {
       'activeSpaceId',
       'removedSpaceIdentityTokens',
       'customEmojis',
+      'pronunciations',
       'peerVolumes',
       'peerScreenVolumes',
       'autoAcceptUsers',

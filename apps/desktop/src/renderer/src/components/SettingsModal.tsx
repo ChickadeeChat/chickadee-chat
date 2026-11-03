@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { User, Mic, Volume2, Sliders, Video, Monitor, MessageSquare, Keyboard, Music2, Smile, Wifi, Bell, FolderOpen } from 'lucide-react';
+import { User, Mic, Volume2, Sliders, Video, Monitor, MessageSquare, Keyboard, Music2, Smile, Wifi, Bell, FolderOpen, AudioLines } from 'lucide-react';
 import { useSetting } from '../hooks/useSetting';
 import { DEFAULT_UI_ACCENT } from '../lib/userColors';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
@@ -20,6 +20,7 @@ const NAV = [
       tab('sfx', Volume2),
       tab('soundboard', Music2),
       tab('chat', MessageSquare),
+      tab('tts', AudioLines),
       tab('reactions', Smile),
       tab('files', FolderOpen),
       tab('notifications', Bell),
@@ -36,6 +37,7 @@ import { VideoTab } from './settings/VideoTab';
 import { SfxTab } from './settings/SfxTab';
 import { SoundboardTab } from './settings/SoundboardTab';
 import { ChatTab } from './settings/ChatTab';
+import { TtsTab } from './settings/TtsTab';
 import { ReactionsTab } from './settings/ReactionsTab';
 import { FilesTab } from './settings/FilesTab';
 import { NotificationsTab } from './settings/NotificationsTab';
@@ -77,6 +79,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       {activeTab === 'sfx' && <SfxTab />}
       {activeTab === 'soundboard' && <SoundboardTab />}
       {activeTab === 'chat' && <ChatTab onClearChatHistory={props.onClearChatHistory} />}
+      {activeTab === 'tts' && <TtsTab />}
       {activeTab === 'reactions' && <ReactionsTab />}
       {activeTab === 'files' && <FilesTab />}
       {activeTab === 'notifications' && <NotificationsTab />}

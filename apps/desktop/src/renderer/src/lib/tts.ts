@@ -4,6 +4,7 @@
 import { getMasterBus, getSharedAudioContext } from './audioContext';
 import type { ChatMessage } from './chatTypes';
 import { meAction } from './chatCommands';
+import { applyPronunciations } from './pronunciations';
 import { onSettingChange, readSetting } from './settings';
 import { shouldSpeakChatMessage } from './ttsTriggers';
 import { loadVoices, resolveVoice } from './voices';
@@ -80,7 +81,7 @@ function speakWith(text: string, voicePreference: string): void {
 function speakChatMessage(senderName: string, text: string, voicePreference: string, speakName: boolean, own: boolean): void {
   if (!own && readSetting('status') === 'dnd') return;
   const body = text.length > MAX_LEN ? `${text.slice(0, MAX_LEN)}, message truncated` : text;
-  speakWith(speakName ? `${senderName} says: ${body}` : body, voicePreference);
+  speakWith(applyPronunciations(speakName ? `${senderName} says: ${body}` : body, readSetting('pronunciations')), voicePreference);
 }
 
 /**
@@ -113,10 +114,10 @@ export function speakPresence(sentence: string, voicePreference: string): void {
   if (readSetting('presenceTtsEnabled')) speakChatMessage('', sentence, voicePreference, false, false);
 }
 
-/** Preview a voice category locally (for the Settings "Test" button): fires immediately. */
-export function previewVoice(voicePreference: string): void {
+/** Preview a voice category locally (for the Settings "Test" button): fires immediately. `text` replaces the sample line. */
+export function previewVoice(voicePreference: string, text?: string): void {
   cancelSpeech(); // interrupt any previous preview
-  speakWith('This is how your chat messages will sound to other people.', voicePreference);
+  speakWith(text ?? 'This is how your chat messages will sound to other people.', voicePreference);
 }
 
 /** Stop any in-progress and queued speech (e.g. when the window regains focus). */

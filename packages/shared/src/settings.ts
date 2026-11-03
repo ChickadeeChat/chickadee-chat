@@ -9,6 +9,7 @@ import {
   sanitizeAvatarDataUrl,
   sanitizeBanList,
   sanitizePersonList,
+  sanitizePronunciations,
   sanitizeBannerDataUrl,
   sanitizeIdentityToken,
   sanitizeRoomPolicy,
@@ -417,6 +418,8 @@ export interface PersistedSettings {
   /** Keeps the folder button on the rows of people sharing with you, rather than only on hover. */
   alwaysShowSharedFolderButton: boolean;
   customEmojis: string[];
+  /** Words the speech engines say as a respelling; see sanitizePronunciations. */
+  pronunciations: { word: string; sayAs: string }[];
   quickReactions: string[];
   /** The one list both the picker's Favorites and the quick reactions use; 'off' keeps each its own. */
   sharedEmojis: 'off' | 'customEmojis' | 'quickReactions';
@@ -687,6 +690,7 @@ export function defaultSettings(): PersistedSettings {
     hideSpaceBanner: false,
     alwaysShowSharedFolderButton: true,
     customEmojis: [],
+    pronunciations: [],
     quickReactions: [...DEFAULT_QUICK_REACTIONS],
     sharedEmojis: 'off',
     reactionsEnabled: true,
@@ -766,6 +770,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   customStatusText: 'preserve',
   customStatusExpiresAt: 'preserve',
   customEmojis: 'preserve',
+  pronunciations: 'preserve',
   peerVolumes: 'preserve',
   peerScreenVolumes: 'preserve',
   autoAcceptUsers: 'preserve',
@@ -1106,6 +1111,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   hideSpaceBanner: 'export',
   alwaysShowSharedFolderButton: 'export',
   customEmojis: 'export',
+  pronunciations: 'export',
   quickReactions: 'export',
   sharedEmojis: 'export',
   reactionsEnabled: 'export',
@@ -1348,6 +1354,7 @@ export const SETTING_REPORT_POLICY: {
   hideSpaceBanner: 'include',
   alwaysShowSharedFolderButton: 'include',
   customEmojis: 'count',
+  pronunciations: 'count',
   quickReactions: 'include',
   sharedEmojis: 'include',
   reactionsEnabled: 'include',
@@ -1541,6 +1548,7 @@ export const SETTING_ARRAY_ENTRIES: {
 } = {
   spaces: 'sanitized',
   customEmojis: 'string',
+  pronunciations: 'sanitized',
   quickReactions: 'string',
   autoAcceptUsers: 'sanitized',
   trustedFolderViewers: 'sanitized',
@@ -1562,6 +1570,7 @@ export function sameShape(value: unknown, reference: unknown, key: keyof Persist
   if (reference === null) return value === null || typeof value === 'string' ? value : undefined;
   if (Array.isArray(reference)) {
     if (!Array.isArray(value)) return undefined;
+    if (key === 'pronunciations') return sanitizePronunciations(value);
     return SETTING_ARRAY_ENTRIES[key as ArraySettingKey] === 'string' ? value.filter((e) => typeof e === 'string') : value;
   }
   if (value === null || typeof value !== typeof reference) return undefined;

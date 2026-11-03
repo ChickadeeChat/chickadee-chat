@@ -348,6 +348,32 @@ export function sanitizePersonList(value: unknown): { userId: string; displayNam
   return out;
 }
 
+export const PRONUNCIATIONS_MAX = 100;
+export const PRONUNCIATION_WORD_MAX = 40;
+export const PRONUNCIATION_SAY_AS_MAX = 80;
+export const PRONUNCIATION_WORD_RE = /^[A-Za-z0-9_']{1,40}$/;
+export const PRONUNCIATION_SAY_AS_RE = /^[A-Za-z' -]+$/;
+
+/** A personal pronunciation list: plain-letter respellings by word, deduped by lowercased word (first wins). Never throws. */
+export function sanitizePronunciations(value: unknown): { word: string; sayAs: string }[] {
+  if (!Array.isArray(value)) return [];
+  const out: { word: string; sayAs: string }[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (out.length >= PRONUNCIATIONS_MAX) break;
+    if (!entry || typeof entry !== 'object') continue;
+    const { word, sayAs } = entry as { word?: unknown; sayAs?: unknown };
+    if (typeof word !== 'string' || typeof sayAs !== 'string') continue;
+    const say = sayAs.trim();
+    if (!PRONUNCIATION_WORD_RE.test(word) || say.length > PRONUNCIATION_SAY_AS_MAX || !PRONUNCIATION_SAY_AS_RE.test(say)) continue;
+    const key = word.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ word, sayAs: say });
+  }
+  return out;
+}
+
 /** The ban list's rule: like `sanitizePersonList`, but each entry carries the member's sealed name. */
 export function sanitizeBanList(value: unknown): { userId: string; nameBox: string }[] {
   if (!Array.isArray(value)) return [];

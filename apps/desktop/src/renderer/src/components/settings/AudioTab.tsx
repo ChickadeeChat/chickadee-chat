@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { SETTING_RANGES } from '@chickadee/shared';
 import { deviceOptions, useMediaDevices } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
 import { CustomSelect } from '../CustomSelect';
@@ -22,8 +21,6 @@ import { HoldTimeSlider, MicVolumeSlider, OutputVolumeSlider } from './audioSlid
 import { INPUT_MODE_LABELS } from '../../lib/inputModes';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
-import { useVoicePack } from '../../hooks/useVoicePack';
-import { KITTEN_VOICES, previewKittenVoice } from '../../lib/voiceOut';
 
 export function AudioTab(): React.JSX.Element {
   // The mic test, the meter and the sensitivity bar need a live mic, so this tab
@@ -38,10 +35,6 @@ export function AudioTab(): React.JSX.Element {
   const [pttReleaseMs] = useSetting('pttReleaseMs');
   const [vadReleaseMs] = useSetting('vadReleaseMs');
   const [vadThreshold] = useSetting('vadThreshold');
-
-  const [speakForMeVoice, onChangeSpeakForMeVoice] = useSetting('speakForMeVoice');
-  const pack = useVoicePack();
-  const packReady = pack.status?.state === 'ready';
 
   const [micTestActive, setMicTestActive] = useState(false);
 
@@ -277,59 +270,6 @@ export function AudioTab(): React.JSX.Element {
           />
         </SettingsCard>
       </SettingsCardStack>
-
-      <SettingsCard id="section-speak-for-me">
-        <SettingsRow row={ROWS.voicePack}>
-          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-            {pack.status?.error && pack.status.state === 'missing' && <span className="hint">{pack.status.error}</span>}
-            <button
-              className="seg-btn"
-              onClick={() => void (packReady ? pack.remove() : pack.download())}
-              disabled={!pack.status || pack.status.state === 'downloading'}
-            >
-              {pack.status?.state === 'downloading'
-                ? `${Math.floor((pack.status.received / Math.max(1, pack.status.bytes)) * 100)}%`
-                : packReady
-                  ? 'Remove'
-                  : 'Download'}
-            </button>
-          </div>
-        </SettingsRow>
-        <ToggleRow row={ROWS.speakForMe} disabled={!packReady} />
-        <SettingsRow row={ROWS.speakForMeVoice} disabled={!packReady}>
-          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-            <CustomSelect
-              value={speakForMeVoice}
-              onChange={(v) => onChangeSpeakForMeVoice(KITTEN_VOICES.find((k) => k.id === v)?.id ?? 'Julian')}
-              options={KITTEN_VOICES.map((k) => ({
-                value: k.id,
-                label: `${k.id} · ${k.gender === 'female' ? 'Female' : 'Male'}`,
-              }))}
-              className="settings-device-select"
-            />
-            <button className="seg-btn" onClick={() => void previewKittenVoice(speakForMeVoice)}>
-              Test
-            </button>
-          </div>
-        </SettingsRow>
-        <SliderRow
-          row={ROWS.speakForMeRate}
-          disabled={!packReady}
-          slider={{
-            min: SETTING_RANGES.speakForMeRate[0],
-            max: SETTING_RANGES.speakForMeRate[1],
-            step: 0.05,
-            markers: [0.8, 1, 1.3],
-            labels: [
-              { value: 0.8, text: '0.8x' },
-              { value: 1, text: '1x' },
-              { value: 1.3, text: '1.3x' },
-            ],
-          }}
-        />
-        <ToggleRow row={ROWS.speakForMeOnlyMuted} disabled={!packReady} />
-        <ToggleRow row={ROWS.speakForMeHearSelf} disabled={!packReady} />
-      </SettingsCard>
 
       <VoiceKeybindsCard id="section-audio-keybindings" wide />
     </>

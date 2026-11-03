@@ -103,7 +103,7 @@ async function boot({ room = 'r' as string | null, speakForMe = true, loads = tr
   env.handlers = {};
   env.roomListeners.clear();
   env.deafListeners.clear();
-  env.settings = { speakForMe, speakForMeVoice: 'Julian', speakForMeRate: 1, speakForMeOnlyMuted: false, speakForMeHearSelf: true };
+  env.settings = { speakForMe, speakForMeVoice: 'Julian', speakForMeRate: 1, speakForMeOnlyMuted: false, speakForMeHearSelf: true, pronunciations: [] };
   env.room = room;
   env.deafened = false;
   env.muted = false;
@@ -377,7 +377,23 @@ describe('the engine', () => {
   });
 });
 
+describe('pronunciations', () => {
+  it('reach the engine as the respelling', async () => {
+    const v = await boot();
+    env.settings.pronunciations = [{ word: 'Xyrex', sayAs: 'zy rex' }];
+    v.enqueueVoiced("is Xyrex's mic on");
+    await run(500);
+    expect(speech.prepare.mock.calls.map((c) => c[0])).toEqual(["is zy rex's mic on"]);
+  });
+});
+
 describe('previewKittenVoice', () => {
+  it('speaks the given text instead of the sample', async () => {
+    const v = await boot({ speakForMe: false });
+    await v.previewKittenVoice('Rose', 'zy rex');
+    expect(speech.prepare).toHaveBeenCalledWith('zy rex');
+  });
+
   it('plays to our ear only, in the chosen voice', async () => {
     const v = await boot({ speakForMe: false });
     await v.previewKittenVoice('Rose');

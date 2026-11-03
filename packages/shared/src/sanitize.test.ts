@@ -37,6 +37,8 @@ import {
   sanitizeUiAccentColor,
   sanitizeAvatarDataUrl,
   sanitizePersonList,
+  sanitizePronunciations,
+  PRONUNCIATIONS_MAX,
   sanitizeRoomFeatures,
   withRoomFeature,
   sanitizeRoomList,
@@ -376,6 +378,36 @@ describe('sanitizePersonList', () => {
 
     const flood = Array.from({ length: MAX_PERSON_LIST + 50 }, (_, i) => ({ userId: `u${i}`, displayName: '' }));
     expect(sanitizePersonList(flood)).toHaveLength(MAX_PERSON_LIST);
+  });
+});
+
+describe('sanitizePronunciations', () => {
+  it('keeps good entries, trimming the respelling', () => {
+    expect(sanitizePronunciations([{ word: "Xy_rex's9", sayAs: "  zy rex-o's " }])).toEqual([{ word: "Xy_rex's9", sayAs: "zy rex-o's" }]);
+  });
+
+  it('returns [] for non-arrays and drops bad shapes', () => {
+    expect(sanitizePronunciations(undefined)).toEqual([]);
+    expect(sanitizePronunciations({ word: 'a', sayAs: 'b' })).toEqual([]);
+    expect(sanitizePronunciations([null, 7, 'x', {}, { word: 'a' }, { word: 1, sayAs: 'b' }, { word: 'a', sayAs: 2 }])).toEqual([]);
+  });
+
+  it('enforces the word charset and both length limits', () => {
+    expect(sanitizePronunciations([{ word: 'a b', sayAs: 'x' }, { word: 'a-b', sayAs: 'x' }, { word: '', sayAs: 'x' }, { word: 'é', sayAs: 'x' }])).toEqual([]);
+    expect(sanitizePronunciations([{ word: 'a'.repeat(41), sayAs: 'x' }])).toEqual([]);
+    expect(sanitizePronunciations([{ word: 'a'.repeat(40), sayAs: 'x' }])).toHaveLength(1);
+    expect(sanitizePronunciations([{ word: 'a', sayAs: 'x'.repeat(81) }])).toEqual([]);
+    expect(sanitizePronunciations([{ word: 'a', sayAs: 'x'.repeat(80) }])).toHaveLength(1);
+  });
+
+  it('refuses an empty or non-letter respelling', () => {
+    expect(sanitizePronunciations([{ word: 'a', sayAs: '   ' }, { word: 'b', sayAs: 'x1' }, { word: 'c', sayAs: 'x.y' }])).toEqual([]);
+  });
+
+  it('de-duplicates by lowercased word (first wins) and caps the list', () => {
+    expect(sanitizePronunciations([{ word: 'Ada', sayAs: 'ay da' }, { word: 'ADA', sayAs: 'ah da' }])).toEqual([{ word: 'Ada', sayAs: 'ay da' }]);
+    const flood = Array.from({ length: PRONUNCIATIONS_MAX + 20 }, (_, i) => ({ word: `w${i}`, sayAs: 'x' }));
+    expect(sanitizePronunciations(flood)).toHaveLength(PRONUNCIATIONS_MAX);
   });
 });
 

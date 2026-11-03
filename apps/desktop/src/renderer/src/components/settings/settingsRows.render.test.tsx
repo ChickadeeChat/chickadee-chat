@@ -12,6 +12,7 @@ import { ProfileTab } from './ProfileTab';
 import { ReactionsTab } from './ReactionsTab';
 import { SfxTab } from './SfxTab';
 import { SoundboardTab } from './SoundboardTab';
+import { TtsTab } from './TtsTab';
 import { UiTab } from './UiTab';
 import { VideoTab } from './VideoTab';
 import { ROWS } from './settingsRows';
@@ -27,6 +28,7 @@ const TABS: Record<TabId, () => React.JSX.Element> = {
   video: () => <VideoTab />,
   sfx: () => <SfxTab />,
   chat: () => <ChatTab onClearChatHistory={() => {}} />,
+  tts: () => <TtsTab />,
   reactions: () => <ReactionsTab />,
   files: () => <FilesTab />,
   notifications: () => <NotificationsTab />,
