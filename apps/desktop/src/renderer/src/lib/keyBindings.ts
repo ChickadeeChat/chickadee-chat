@@ -20,7 +20,7 @@ import { resolveGroupKeyBindings, resolveKeyBindings } from './soundboardPositio
  * presence announcements still read aloud with chat off.
  */
 const FEATURE_KEYBINDS: Record<'chat' | 'soundboard', readonly KeybindSettingKey[]> = {
-  chat: ['chatPanelKey', 'ttsToggleKey'],
+  chat: ['chatPanelKey', 'ttsToggleKey', 'speakForMeKey'],
   soundboard: ['soundboardPanelKey', 'soundboardStopKey', 'soundboardMuteKey'],
 };
 

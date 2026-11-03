@@ -97,11 +97,11 @@ describe('speech IPC', () => {
     await loadOk();
     const c = child();
     const prepare = call('prepare', 'hello');
-    const render = call('render', 'həlˈoʊ.', 5, 'Leo');
+    const render = call('render', 'həlˈoʊ.', 5, 'Leo', 1.2);
     await sent(3, c);
     const [p, r] = c.sent.slice(1);
     expect(p).toMatchObject({ op: 'prepare', text: 'hello' });
-    expect(r).toMatchObject({ op: 'render', phonemes: 'həlˈoʊ.', length: 5, voice: 'Leo' });
+    expect(r).toMatchObject({ op: 'render', phonemes: 'həlˈoʊ.', length: 5, voice: 'Leo', rate: 1.2 });
     const pcm = Float32Array.of(0.5);
     c.reply({ id: r.id, pcm });
     c.reply({ id: p.id, chunks: [{ phonemes: 'x.', length: 1 }] });

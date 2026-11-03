@@ -1,12 +1,14 @@
 // Speak for me: typed lines are synthesized by the speech host (IPC) and mixed into our outgoing
 // voice AFTER the gate, so mute, PTT and the VAD never gate them. Nothing here reads the mic.
 
+import { useSyncExternalStore } from 'react';
 import type { KittenVoice } from '@chickadee/shared';
 import { getSharedAudioContext } from './audioContext';
 import { meAction } from './chatCommands';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readDeafened, subscribeDeafened } from './deafen';
-import { voiceInput } from './localCapture';
+import { readLocalCapture, voiceInput } from './localCapture';
+import { readMuted } from './mute';
 import { onSettingChange, readSetting } from './settings';
 import { writeVoicedTransmit } from './transmit';
 import { ttsMonitor } from './tts';
@@ -32,6 +34,7 @@ const sendGain = (voice: KittenVoice): number => {
 };
 
 let loaded = false;
+const loadedListeners = new Set<() => void>();
 let loadGen = 0;
 let loadPromise: Promise<boolean> | null = null;
 
@@ -49,6 +52,19 @@ let endTimer: ReturnType<typeof setTimeout> | null = null;
 let previewSeq = 0;
 let previewSources: AudioBufferSourceNode[] = [];
 
+function setLoaded(next: boolean): void {
+  if (loaded === next) return;
+  loaded = next;
+  for (const listener of loadedListeners) listener();
+}
+
+const subscribeLoaded = (listener: () => void): (() => void) => {
+  loadedListeners.add(listener);
+  return () => {
+    loadedListeners.delete(listener);
+  };
+};
+
 const wanted = (): boolean => readSetting('speakForMe') && readCurrentRoom() !== null;
 
 function ensureLoaded(): Promise<boolean> {
@@ -63,7 +79,7 @@ function ensureLoaded(): Promise<boolean> {
         // Reads as not loaded.
       }
       if (gen !== loadGen) return false;
-      loaded = ok;
+      setLoaded(ok);
       loadPromise = null;
       return ok;
     })();
@@ -80,7 +96,7 @@ function applyEngine(): void {
   cancelVoiced();
   if (loaded || loadPromise) {
     loadGen += 1;
-    loaded = false;
+    setLoaded(false);
     loadPromise = null;
     void window.chickadee?.speech.unload().catch(() => {});
   }
@@ -93,9 +109,15 @@ export function voiceable(text: string): boolean {
     readCurrentRoom() !== null &&
     !readDeafened() &&
     voiceInput() !== null &&
+    (!readSetting('speakForMeOnlyMuted') || readMuted() || readLocalCapture().mic === null) &&
     text.trim() !== '' &&
     meAction(text) === null
   );
+}
+
+/** Whether the speech engine is loaded, for render. */
+export function useSpeechLoaded(): boolean {
+  return useSyncExternalStore(subscribeLoaded, () => loaded);
 }
 
 export function enqueueVoiced(text: string): void {
@@ -154,6 +176,8 @@ async function playLine(text: string, mine: number): Promise<void> {
   const chunks = await speech.prepare(text);
   if (mine !== seq) return;
   const voice = readSetting('speakForMeVoice');
+  const rate = readSetting('speakForMeRate');
+  const hearSelf = readSetting('speakForMeHearSelf');
   let gain: GainNode | null = null;
   let lastStart = 0;
   // A line's gain leaves the graph once its last chunk ends, or every spoken line would stay wired into the voice.
@@ -162,7 +186,7 @@ async function playLine(text: string, mine: number): Promise<void> {
     if (line.done && line.ended === line.scheduled) gain?.disconnect();
   };
   for (const chunk of chunks) {
-    const pcm = await speech.render(chunk.phonemes, chunk.length, voice);
+    const pcm = await speech.render(chunk.phonemes, chunk.length, voice, rate);
     if (mine !== seq) return;
     const ctx = getSharedAudioContext();
     const input = voiceInput();
@@ -173,7 +197,7 @@ async function playLine(text: string, mine: number): Promise<void> {
       gain.gain.value = sendGain(voice);
       gain.connect(input);
       const monitor = ttsMonitor();
-      if (monitor) gain.connect(monitor);
+      if (monitor && hearSelf) gain.connect(monitor);
     }
     const { src, when, end } = startBuffer(ctx, pcm, gain, endOfLast);
     const g = gain;
@@ -257,10 +281,11 @@ export async function previewKittenVoice(voice: KittenVoice): Promise<void> {
     const speech = window.chickadee?.speech;
     if (!speech || !(await ensureLoaded()) || mine !== previewSeq) return;
     const chunks = await speech.prepare(PREVIEW_TEXT);
+    const rate = readSetting('speakForMeRate');
     let end = 0;
     for (const chunk of chunks) {
       if (mine !== previewSeq) return;
-      const pcm = await speech.render(chunk.phonemes, chunk.length, voice);
+      const pcm = await speech.render(chunk.phonemes, chunk.length, voice, rate);
       const ctx = getSharedAudioContext();
       const monitor = ttsMonitor();
       if (mine !== previewSeq || !ctx || !monitor) return;

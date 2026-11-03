@@ -43,6 +43,7 @@ export function ChatKeybindsCard({ id, wide }: CardProps): React.JSX.Element {
     <SettingsCard id={id} wide={wide}>
       <BindingRow row={ROWS.chatPanelKey} />
       <BindingRow row={ROWS.ttsToggleKey} />
+      <BindingRow row={ROWS.speakForMeKey} />
       <BindingRow row={ROWS.ttsStopKey} />
     </SettingsCard>
   );

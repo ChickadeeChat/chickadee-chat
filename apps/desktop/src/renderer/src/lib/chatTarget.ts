@@ -21,6 +21,8 @@ export interface ChatTarget {
   send: (text: string, opts?: { to?: string[]; replyTo?: string; image?: ChatImageMeta }) => void;
   /** Present only while the server can roll: asks it to roll for the shown channel or thread, or for `to`; false when too fast. */
   roll?: (spec: DiceSpec, opts?: { to?: string[]; replyTo?: string }) => boolean;
+  /** Set only on the room channel, where Speak for me applies. */
+  room?: true;
   /** Present only on a Room or Space channel: the To row, `/w` and `/r`. */
   whisper?: {
     /** The sticky recipients; empty sends openly. */
@@ -96,6 +98,7 @@ export function chatTarget(input: ChatTargetInput): ChatTarget | null {
     roll:
       input.roll &&
       ((spec, opts) => input.roll!(spec, opts?.to && opts.to.length > 0 ? { to: opts.to } : { channel }, opts?.replyTo)),
+    room: channel === 'room' ? true : undefined,
     whisper: input.whisper && { ...input.whisper, roomOnly: channel === 'room' },
     soundboard: input.soundboard,
     react: input.react,

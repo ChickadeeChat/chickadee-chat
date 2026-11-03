@@ -369,6 +369,7 @@ export function App(): React.JSX.Element {
     soundboardStopKey: { toggle: soundboard.stopAll },
     soundboardMuteKey: { toggle: toggleLocalSoundboardMute },
     ttsToggleKey: { toggle: () => setChatTtsEnabled(!chatTtsEnabled) },
+    speakForMeKey: { toggle: () => writeSetting('speakForMe', !readSetting('speakForMe')) },
     ttsStopKey: {
       toggle: () => {
         cancelSpeech();

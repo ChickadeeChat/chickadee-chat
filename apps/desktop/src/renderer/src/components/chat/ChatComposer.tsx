@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CornerUpLeft, Pencil, Plus, SendHorizontal, X } from 'lucide-react';
+import { AudioLines, CornerUpLeft, Pencil, Plus, SendHorizontal, X } from 'lucide-react';
 import { CHAT_MAX_LEN, type ChatImageMeta } from '@chickadee/shared';
 import { MAX_CHAT_IMAGE_ATTACHMENTS, ingestChatImage } from '../../lib/chatImageIngest';
 import { chatImageUrl } from '../../lib/chatImageUrl';
@@ -12,6 +12,8 @@ import { commandPicker, submitCommand, type CommandContext, type ComposerResult 
 import { completeShortcode, emojiPicker } from '../../lib/emojiPicker';
 import { MentionAutocomplete } from './MentionAutocomplete';
 import { useSetting } from '../../hooks/useSetting';
+import { useSpeakForMeState } from '../../hooks/useSpeakForMeState';
+import { writeSetting } from '../../lib/settings';
 import type { ChatTarget } from '../../lib/chatTarget';
 import { WhisperToRow } from './WhisperToRow';
 import { ComposerPlusMenu } from './ComposerPlusMenu';
@@ -89,6 +91,7 @@ export function ChatComposer({
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [pickerAnchor, setPickerAnchor] = useState<DOMRect | null>(null);
   const [plusAnchor, setPlusAnchor] = useState<DOMRect | null>(null);
+  const speakState = useSpeakForMeState();
   const resting = useSoundboardRests(soundboard?.subscribeRests);
   const ctx: CommandContext = {
     images: attachments.length > 0,
@@ -416,6 +419,18 @@ export function ChatComposer({
           disabled={disabled}
           maxLength={CHAT_MAX_LEN}
         />
+        {target.room && !editing && to.length === 0 && speakState && (
+          <button
+            className="icon-btn emoji-trigger-btn speak-for-me-btn"
+            disabled={disabled}
+            onClick={() => writeSetting('speakForMe', speakState === 'off')}
+            aria-pressed={speakState === 'on'}
+            aria-label="Speak for me"
+            title="Speak for me"
+          >
+            <AudioLines size={16} />
+          </button>
+        )}
         <button
           className="icon-btn emoji-trigger-btn chat-panel__emoji-btn"
           disabled={disabled}

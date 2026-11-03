@@ -6,6 +6,7 @@ import { resetMicLevel, setMicAnalyser } from '../lib/micLevel';
 import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { readDeafened, resetDeafened } from '../lib/deafen';
+import { resetMuted } from '../lib/mute';
 import { useVoiceGate } from './useVoiceGate';
 
 /**
@@ -155,6 +156,7 @@ beforeEach(() => {
   env.cues.length = 0;
   resetTransmitting();
   resetDeafened();
+  resetMuted();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });
 });
 
@@ -312,6 +314,7 @@ describe('the stream arriving', () => {
   // in that decision: nothing goes out before the gate would let it.
   it('hands a started-muted client its mic closed', () => {
     env.settings = { startMuted: true, startDeafened: false };
+    resetMuted();
     const { gate, rerender, taken } = setup({ hasStream: false, inRoom: false });
     expect(gate().muted).toBe(true);
 

@@ -53,6 +53,13 @@ describe('createKitten', () => {
     expect(run.mock.calls.map((c) => c[2])).toEqual([0.8, 1.2]);
   });
 
+  it('multiplies the voice speed by the rate, 1 when omitted', async () => {
+    const { run, kitten } = setup();
+    await kitten.render('a', 0, 'B', 1.25);
+    await kitten.render('a', 0, 'B');
+    expect(run.mock.calls.map((c) => c[2])).toEqual([1.2 * 1.25, 1.2]);
+  });
+
   it('cuts the trim off the clip end', async () => {
     expect(Array.from(await setup().kitten.render('a', 0, 'A'))).toEqual([1, 2, 3]);
     expect((await setup([1]).kitten.render('a', 0, 'A')).length).toBe(0);

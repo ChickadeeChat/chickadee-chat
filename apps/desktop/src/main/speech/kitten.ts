@@ -21,14 +21,14 @@ export function createKitten(config: KittenJson, voices: Float32Array, run: Kitt
   const table = config.styleRows * config.styleDim;
 
   /** `length` picks the voice's style row, as Kitten does by text length. */
-  async function render(phonemes: string, length: number, voice: string): Promise<Float32Array> {
+  async function render(phonemes: string, length: number, voice: string, rate = 1): Promise<Float32Array> {
     const at = config.voices.findIndex((v) => v.alias === voice);
     if (at < 0) throw new Error(`unknown voice: ${voice}`);
     // Start pad, the symbols, then Kitten's end marker (id 10, "…") and a pad.
     const ids = [0, ...Array.from((phonemes.match(TOKEN) ?? []).join(' ')).filter((c) => index.has(c)).map((c) => index.get(c)!), 10, 0];
     const row = Math.min(length, config.styleRows - 1) * config.styleDim;
     const start = at * table + row;
-    const samples = await run(ids, voices.slice(start, start + config.styleDim), config.voices[at].speed);
+    const samples = await run(ids, voices.slice(start, start + config.styleDim), config.voices[at].speed * rate);
     return samples.subarray(0, Math.max(0, samples.length - config.trim));
   }
 

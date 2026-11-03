@@ -374,6 +374,12 @@ export interface PersistedSettings {
   /** Speak room messages into the call with the synthesized voice (needs the voice pack). */
   speakForMe: boolean;
   speakForMeVoice: KittenVoice;
+  /** Multiplies each voice's own pace. */
+  speakForMeRate: number;
+  /** Speak only while muted or without a mic, so a line never talks over you. */
+  speakForMeOnlyMuted: boolean;
+  /** Also play your spoken lines to your own ear. */
+  speakForMeHearSelf: boolean;
   /** base64 data URL (128×128 WebP/JPEG). */
   avatarDataUrl: string | null;
   /** '#rrggbb', or '' to fall back to the auto-assigned color. */
@@ -395,6 +401,7 @@ export interface PersistedSettings {
   soundboardMuteKey: string;
   ttsToggleKey: string;
   ttsStopKey: string;
+  speakForMeKey: string;
   leaveRoomKey: string;
   compactModeKey: string;
   /** Toggles `status` between 'dnd' and 'online'. */
@@ -650,6 +657,9 @@ export function defaultSettings(): PersistedSettings {
     ttsVolume: 1,
     speakForMe: false,
     speakForMeVoice: 'Julian',
+    speakForMeRate: 1,
+    speakForMeOnlyMuted: false,
+    speakForMeHearSelf: true,
     avatarDataUrl: null,
     accentColor: '',
     uiAccentColor: '',
@@ -666,6 +676,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardMuteKey: '',
     ttsToggleKey: '',
     ttsStopKey: '',
+    speakForMeKey: '',
     leaveRoomKey: '',
     compactModeKey: '',
     dndKey: '',
@@ -855,6 +866,9 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   ttsVolume: 'reset',
   speakForMe: 'reset',
   speakForMeVoice: 'reset',
+  speakForMeRate: 'reset',
+  speakForMeOnlyMuted: 'reset',
+  speakForMeHearSelf: 'reset',
   uiAccentColor: 'reset',
   useSpaceUiAccentColor: 'reset',
   defaultVideoAction: 'reset',
@@ -869,6 +883,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardMuteKey: 'reset',
   ttsToggleKey: 'reset',
   ttsStopKey: 'reset',
+  speakForMeKey: 'reset',
   leaveRoomKey: 'reset',
   compactModeKey: 'reset',
   dndKey: 'reset',
@@ -1063,6 +1078,9 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   ttsVolume: 'export',
   speakForMe: 'export',
   speakForMeVoice: 'export',
+  speakForMeRate: 'export',
+  speakForMeOnlyMuted: 'export',
+  speakForMeHearSelf: 'export',
   avatarDataUrl: 'export',
   accentColor: 'export',
   uiAccentColor: 'export',
@@ -1079,6 +1097,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardMuteKey: 'export',
   ttsToggleKey: 'export',
   ttsStopKey: 'export',
+  speakForMeKey: 'export',
   leaveRoomKey: 'export',
   compactModeKey: 'export',
   dndKey: 'export',
@@ -1301,6 +1320,9 @@ export const SETTING_REPORT_POLICY: {
   ttsVolume: 'include',
   speakForMe: 'include',
   speakForMeVoice: 'include',
+  speakForMeRate: 'include',
+  speakForMeOnlyMuted: 'include',
+  speakForMeHearSelf: 'include',
   avatarDataUrl: 'omit',
   accentColor: 'include',
   uiAccentColor: 'include',
@@ -1317,6 +1339,7 @@ export const SETTING_REPORT_POLICY: {
   soundboardMuteKey: 'include',
   ttsToggleKey: 'include',
   ttsStopKey: 'include',
+  speakForMeKey: 'include',
   leaveRoomKey: 'include',
   compactModeKey: 'include',
   dndKey: 'include',
@@ -1498,6 +1521,7 @@ export const SETTING_RANGES: { [K in NumberSettingKey]: readonly [min: number, m
   downloadLimitMbps: [0, 100],
   soundboardVolume: [0, 1],
   ttsVolume: [0, 1],
+  speakForMeRate: [0.8, 1.3],
   soundboardPanelWidth: PANEL_WIDTH_RANGE,
 };
 

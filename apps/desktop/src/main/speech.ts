@@ -112,11 +112,11 @@ export function configureSpeech(): void {
     }
   });
 
-  handleInvoke('chickadee:speech-render', async (_e, phonemes: unknown, length: unknown, voice: unknown) => {
-    const args = sanitizeRenderArgs(phonemes, length, voice);
+  handleInvoke('chickadee:speech-render', async (_e, phonemes: unknown, length: unknown, voice: unknown, rate: unknown) => {
+    const args = sanitizeRenderArgs(phonemes, length, voice, rate);
     if (!loaded || !host || !args) return null;
     try {
-      const reply = await request(host, { op: 'render', phonemes: args[0], length: args[1], voice: args[2] });
+      const reply = await request(host, { op: 'render', phonemes: args[0], length: args[1], voice: args[2], rate: args[3] });
       return 'pcm' in reply ? reply.pcm : null;
     } catch (err) {
       console.warn('[speech] render failed', err);

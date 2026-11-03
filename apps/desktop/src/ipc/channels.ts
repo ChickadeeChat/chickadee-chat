@@ -240,7 +240,7 @@ export interface InvokeChannels {
   /** One chunk per clause; empty when not loaded or on an error. */
   'chickadee:speech-prepare': (text: string) => Promise<KittenChunk[]>;
   /** 24 kHz mono samples; null when not loaded, for a bad argument or on an error. */
-  'chickadee:speech-render': (phonemes: string, length: number, voice: string) => Promise<Float32Array | null>;
+  'chickadee:speech-render': (phonemes: string, length: number, voice: string, rate: number) => Promise<Float32Array | null>;
   'chickadee:speech-unload': () => Promise<void>;
 
   'chickadee:voice-pack-status': () => Promise<VoicePackStatus>;

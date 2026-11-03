@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Fn = () => void;
@@ -8,6 +9,9 @@ const env = vi.hoisted(() => ({
   room: null as string | null,
   roomListeners: new Set<() => void>(),
   deafened: false,
+  muted: false,
+  mic: { id: 'mic' } as object | null,
+  packState: 'ready' as string,
   deafListeners: new Set<() => void>(),
   input: null as object | null,
   monitor: null as object | null,
@@ -29,12 +33,21 @@ vi.mock('./currentRoom', () => ({
 }));
 vi.mock('./deafen', () => ({
   readDeafened: () => env.deafened,
+  useDeafened: () => env.deafened,
   subscribeDeafened: (l: Fn) => {
     env.deafListeners.add(l);
     return () => env.deafListeners.delete(l);
   },
 }));
-vi.mock('./localCapture', () => ({ voiceInput: () => env.input }));
+vi.mock('./mute', () => ({ readMuted: () => env.muted, useMuted: () => env.muted }));
+vi.mock('./localCapture', () => ({
+  voiceInput: () => env.input,
+  readLocalCapture: () => ({ mic: env.mic }),
+  useLocalCapture: (select: (c: { mic: object | null }) => unknown) => select({ mic: env.mic }),
+}));
+vi.mock('../hooks/useSetting', () => ({ useSetting: (key: string) => [env.settings[key], vi.fn()] }));
+vi.mock('../hooks/useCurrentRoom', () => ({ useCurrentRoom: () => env.room }));
+vi.mock('../hooks/useVoicePack', () => ({ useVoicePack: () => ({ status: { state: env.packState } }) }));
 vi.mock('./tts', () => ({ ttsMonitor: () => env.monitor }));
 vi.mock('./audioContext', () => ({ getSharedAudioContext: () => env.ctx }));
 vi.mock('./chatCommands', () => ({ meAction: (t: string) => /^\/me\s+(\S[\s\S]*)$/i.exec(t)?.[1] ?? null }));
@@ -90,11 +103,14 @@ async function boot({ room = 'r' as string | null, speakForMe = true, loads = tr
   env.handlers = {};
   env.roomListeners.clear();
   env.deafListeners.clear();
-  env.settings = { speakForMe, speakForMeVoice: 'Julian' };
+  env.settings = { speakForMe, speakForMeVoice: 'Julian', speakForMeRate: 1, speakForMeOnlyMuted: false, speakForMeHearSelf: true };
   env.room = room;
   env.deafened = false;
+  env.muted = false;
+  env.mic = { id: 'mic' };
+  env.packState = 'ready';
   speech.load.mockResolvedValue(loads);
-  const out = await import('./voiceOut');
+  const out = { ...(await import('./voiceOut')), ...(await import('../hooks/useSpeakForMeState')) };
   const transmit = await import('./transmit');
   await vi.advanceTimersByTimeAsync(0);
   return {
@@ -163,6 +179,17 @@ describe('voiceable', () => {
     expect(v.voiceable('hello')).toBe(true);
   });
 
+  it('with only-while-muted, speaks when muted or without a mic and not otherwise', async () => {
+    const v = await boot();
+    env.settings.speakForMeOnlyMuted = true;
+    env.muted = true;
+    expect(v.voiceable('hello')).toBe(true);
+    env.muted = false;
+    expect(v.voiceable('hello')).toBe(false);
+    env.mic = null;
+    expect(v.voiceable('hello')).toBe(true);
+  });
+
   it('is false while the engine is not loaded', async () => {
     const v = await boot({ loads: false });
     expect(v.voiceable('hello')).toBe(false);
@@ -203,7 +230,24 @@ describe('the queue', () => {
     expect(gains[0]!.connect).toHaveBeenCalledWith(env.input);
     expect(gains[0]!.connect).toHaveBeenCalledWith(env.monitor);
     expect(sources[0]!.connect).toHaveBeenCalledWith(gains[0]);
-    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Julian');
+    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Julian', 1);
+  });
+
+  it('renders at the rate setting', async () => {
+    const v = await boot();
+    env.settings.speakForMeRate = 1.2;
+    v.enqueueVoiced('hello');
+    await run(200);
+    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Julian', 1.2);
+  });
+
+  it('connects no monitor when hearing our own messages is off', async () => {
+    const v = await boot();
+    env.settings.speakForMeHearSelf = false;
+    v.enqueueVoiced('hello');
+    await run(200);
+    expect(gains[0]!.connect).toHaveBeenCalledWith(env.input);
+    expect(gains[0]!.connect).not.toHaveBeenCalledWith(env.monitor);
   });
 
   it('takes a line out of the graph once its last chunk ends, not before', async () => {
@@ -337,12 +381,21 @@ describe('previewKittenVoice', () => {
   it('plays to our ear only, in the chosen voice', async () => {
     const v = await boot({ speakForMe: false });
     await v.previewKittenVoice('Rose');
-    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Rose');
+    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Rose', 1);
     expect(sources).toHaveLength(1);
     expect(sources[0]!.connect).toHaveBeenCalledWith(env.monitor);
     expect(sources[0]!.connect).not.toHaveBeenCalledWith(env.input);
     expect(gains).toHaveLength(0);
     expect(v.transmitting()).toBe(false);
+  });
+
+  it('still plays to our ear with hearing our own messages off, at the rate setting', async () => {
+    const v = await boot({ speakForMe: false });
+    env.settings.speakForMeHearSelf = false;
+    env.settings.speakForMeRate = 0.9;
+    await v.previewKittenVoice('Rose');
+    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Rose', 0.9);
+    expect(sources[0]!.connect).toHaveBeenCalledWith(env.monitor);
   });
 
   it('unloads the engine afterwards when it is not wanted, and keeps it when wanted', async () => {
@@ -361,5 +414,40 @@ describe('previewKittenVoice', () => {
     await v.previewKittenVoice('Rose');
     await v.previewKittenVoice('Julian');
     expect(sources[0]!.stop).toHaveBeenCalled();
+  });
+});
+
+describe('useSpeakForMeState', () => {
+  it('is on when enabled and loaded, off when enabled but not loaded', async () => {
+    const on = await boot();
+    expect(renderHook(() => on.useSpeakForMeState()).result.current).toBe('on');
+    const unloaded = await boot({ loads: false });
+    expect(renderHook(() => unloaded.useSpeakForMeState()).result.current).toBe('off');
+  });
+
+  it('is off when the setting is off', async () => {
+    const v = await boot({ speakForMe: false });
+    expect(renderHook(() => v.useSpeakForMeState()).result.current).toBe('off');
+  });
+
+  it('is null where the icon cannot apply', async () => {
+    const v = await boot();
+    const state = (): string | null => renderHook(() => v.useSpeakForMeState()).result.current;
+    env.packState = 'missing';
+    expect(state()).toBeNull();
+    env.packState = 'ready';
+    env.room = null;
+    expect(state()).toBeNull();
+    env.room = 'r';
+    env.deafened = true;
+    expect(state()).toBeNull();
+    env.deafened = false;
+    env.settings.speakForMeOnlyMuted = true;
+    expect(state()).toBeNull();
+    env.muted = true;
+    expect(state()).toBe('on');
+    env.muted = false;
+    env.mic = null;
+    expect(state()).toBe('on');
   });
 });

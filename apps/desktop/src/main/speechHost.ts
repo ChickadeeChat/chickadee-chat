@@ -56,7 +56,7 @@ async function handle(message: SpeechRequest): Promise<SpeechReply> {
   if (!engine) throw new Error('not loaded');
   const { pronouncer, kitten } = await engine;
   if (message.op === 'prepare') return { id: message.id, chunks: pronouncer.kittenChunks(message.text) };
-  return { id: message.id, pcm: await kitten.render(message.phonemes, message.length, message.voice) };
+  return { id: message.id, pcm: await kitten.render(message.phonemes, message.length, message.voice, message.rate) };
 }
 
 const port = process.parentPort;

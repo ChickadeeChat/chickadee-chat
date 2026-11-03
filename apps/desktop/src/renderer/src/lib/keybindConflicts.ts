@@ -43,6 +43,7 @@ export const KEYBIND_LABELS: Record<KeybindSettingKey, string> = {
   soundboardMuteKey: 'Mute soundboard',
   ttsToggleKey: 'TTS toggle',
   ttsStopKey: 'TTS stop',
+  speakForMeKey: 'Toggle Speak for me',
   leaveRoomKey: 'Leave room',
   compactModeKey: 'Compact mode',
   dndKey: 'Do Not Disturb',

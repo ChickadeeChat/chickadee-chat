@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { SETTING_RANGES } from '@chickadee/shared';
 import { deviceOptions, useMediaDevices } from '../../hooks/useMediaDevices';
 import { useSetting } from '../../hooks/useSetting';
 import { CustomSelect } from '../CustomSelect';
@@ -8,7 +9,7 @@ import { rmsOf, useMicAnalyser } from '../../lib/micLevel';
 import { thresholdToPct } from '../../lib/audioGate';
 import { playSfx } from '../../lib/sfx';
 import { computeAudioEncoding, computeScreenAudioEncoding, formatBitrate } from '../../webrtc/encodingParams';
-import { SettingsCard } from './SettingsCard';
+import { SettingsCard, SettingsCardStack } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
 import { SelectRow } from './SelectRow';
 import { SliderRow } from './SliderRow';
@@ -243,28 +244,39 @@ export function AudioTab(): React.JSX.Element {
         />
       </SettingsCard>
 
-      <SettingsCard id="section-voice-quality">
-        <SelectRow
-          row={ROWS.audioQuality}
-          options={[
-            { value: 'high', label: 'High (recommended)' },
-            { value: 'balanced', label: 'Medium' },
-            { value: 'saver', label: 'Low' },
-          ]}
-        />
+      <SettingsCardStack>
+        <SettingsCard id="section-voice-quality">
+          <SelectRow
+            row={ROWS.audioQuality}
+            options={[
+              { value: 'high', label: 'High (recommended)' },
+              { value: 'balanced', label: 'Medium' },
+              { value: 'saver', label: 'Low' },
+            ]}
+          />
 
-        <SettingsRow
-          label="Sends"
-          hint="Screen-share audio is fixed. Quality applies only to your voice."
-        >
-          <div className="settings-sends">
-            <span className="settings-sends__when">Voice</span>
-            <strong>{formatBitrate(voiceEnc.maxAverageBitrate)} · mono</strong>
-            <span className="settings-sends__when">Screen audio</span>
-            <strong>{formatBitrate(screenAudioEnc.maxAverageBitrate)} · stereo</strong>
-          </div>
-        </SettingsRow>
-      </SettingsCard>
+          <SettingsRow
+            label="Sends"
+            hint="Screen-share audio is fixed. Quality applies only to your voice."
+          >
+            <div className="settings-sends">
+              <span className="settings-sends__when">Voice</span>
+              <strong>{formatBitrate(voiceEnc.maxAverageBitrate)} · mono</strong>
+              <span className="settings-sends__when">Screen audio</span>
+              <strong>{formatBitrate(screenAudioEnc.maxAverageBitrate)} · stereo</strong>
+            </div>
+          </SettingsRow>
+        </SettingsCard>
+
+        <SettingsCard id="section-default-states">
+          <ToggleRow
+            row={ROWS.startMuted}
+          />
+          <ToggleRow
+            row={ROWS.startDeafened}
+          />
+        </SettingsCard>
+      </SettingsCardStack>
 
       <SettingsCard id="section-speak-for-me">
         <SettingsRow row={ROWS.voicePack}>
@@ -300,15 +312,23 @@ export function AudioTab(): React.JSX.Element {
             </button>
           </div>
         </SettingsRow>
-      </SettingsCard>
-
-      <SettingsCard id="section-default-states">
-        <ToggleRow
-          row={ROWS.startMuted}
+        <SliderRow
+          row={ROWS.speakForMeRate}
+          disabled={!packReady}
+          slider={{
+            min: SETTING_RANGES.speakForMeRate[0],
+            max: SETTING_RANGES.speakForMeRate[1],
+            step: 0.05,
+            markers: [0.8, 1, 1.3],
+            labels: [
+              { value: 0.8, text: '0.8x' },
+              { value: 1, text: '1x' },
+              { value: 1.3, text: '1.3x' },
+            ],
+          }}
         />
-        <ToggleRow
-          row={ROWS.startDeafened}
-        />
+        <ToggleRow row={ROWS.speakForMeOnlyMuted} disabled={!packReady} />
+        <ToggleRow row={ROWS.speakForMeHearSelf} disabled={!packReady} />
       </SettingsCard>
 
       <VoiceKeybindsCard id="section-audio-keybindings" wide />

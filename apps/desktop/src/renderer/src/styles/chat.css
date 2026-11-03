@@ -1128,6 +1128,10 @@
   flex: 1;
 }
 
+.speak-for-me-btn[aria-pressed='true'] {
+  color: var(--orange);
+}
+
 .emoji-trigger-btn {
   font-size: 18px;
   flex-shrink: 0;

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { readDeafened, useDeafened, writeDeafened } from '../lib/deafen';
 import { setMicEnabled, useLocalCapture } from '../lib/localCapture';
+import { readMuted, useMuted, writeMuted } from '../lib/mute';
 import { micOpen, type VoiceGateState } from '../lib/voiceGate';
 import type { SetMirror } from '../lib/localPeer';
 import { playCue } from '../lib/sfx';
@@ -40,25 +41,21 @@ export interface VoiceGate {
  *
  * The gate's own state is a ref rather than React state on purpose, and whether
  * we transmit lives in lib/transmit.ts: a voice-gate edge on a 50 Hz path
- * renders nothing but what shows it. `muted` is state because the UI renders it;
- * `deafened` lives in lib/deafen.ts, which this hook alone writes, so code outside
- * React can act on it.
+ * renders nothing but what shows it. `muted` and `deafened` live in lib/mute.ts and
+ * lib/deafen.ts, which this hook alone writes, so code outside React can act on them.
  */
 export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   const localStream = useLocalCapture((s) => s.mic);
-  // Preferences seeded once, deliberately not remembered transients: mute is
-  // edge-driven from four sources, so persisting the live state would silently
-  // mute the next launch with nothing on screen saying why.
-  const [muted, setMuted] = useState(() => readSetting('startMuted'));
+  const muted = useMuted();
   const deafened = useDeafened();
   const [inputMode] = useSetting('inputMode');
 
-  const stateRef = useRef<VoiceGateState>({ muted, pttHeld: false, hangover: false, vadOpen: false });
+  const stateRef = useRef<Omit<VoiceGateState, 'muted'>>({ pttHeld: false, hangover: false, vadOpen: false });
   const modeRef = useRef(inputMode);
   modeRef.current = inputMode;
 
   const apply = useCallback(() => {
-    setMicEnabled(micOpen(stateRef.current, modeRef.current));
+    setMicEnabled(micOpen({ ...stateRef.current, muted: readMuted() }, modeRef.current));
   }, []);
 
   const releaseTimerRef = useRef<number | null>(null);
@@ -81,13 +78,12 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
     // a latched key, its hangover, and the voice gate's last state, which stops
     // running while muted. Without that last one, unmuting re-derives from a
     // stale open gate and transmits a blip before the gate restarts closed.
-    stateRef.current.muted = next;
     if (next) {
       stateRef.current.pttHeld = false;
       stateRef.current.hangover = false;
       stateRef.current.vadOpen = false;
     }
-    setMuted(next);
+    writeMuted(next);
     apply();
   }, [apply]);
 
@@ -95,8 +91,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   // while already muted must not unmute on release, and a repeated press must not re-record.
   const beforeHoldRef = useRef<{ muted: boolean | null; deafened: boolean | null }>({ muted: null, deafened: null });
 
-  const toggleMute = useCallback(() => setMutedTo(!stateRef.current.muted), [setMutedTo]);
-  const readMuted = useCallback(() => stateRef.current.muted, []);
+  const toggleMute = useCallback(() => setMutedTo(!readMuted()), [setMutedTo]);
 
   const toggleDeafen = useCallback(() => {
     const next = !readDeafened();
@@ -105,7 +100,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   }, []);
 
   const pttStart = useCallback(() => {
-    if (stateRef.current.muted) {
+    if (readMuted()) {
       playCue('ptt-blocked');
       return;
     }
@@ -131,7 +126,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   }, [apply, armRelease]);
 
   const pttToggle = useCallback(() => {
-    if (stateRef.current.muted) {
+    if (readMuted()) {
       playCue('ptt-blocked');
       return;
     }
@@ -183,7 +178,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
       muteKey: {
         toggle: toggleMute,
         start: () => {
-          beforeHoldRef.current.muted ??= stateRef.current.muted;
+          beforeHoldRef.current.muted ??= readMuted();
           setMutedTo(true);
         },
         stop: () => {
