@@ -37,8 +37,8 @@ export const SECTIONS = {
   audio: [
     { id: 'section-devices', title: 'Devices' },
     { id: 'section-input-mode', title: 'Input mode' },
-    { id: 'section-processing', title: 'Processing' },
     { id: 'section-voice-quality', title: 'Voice quality' },
+    { id: 'section-processing', title: 'Processing' },
     { id: 'section-default-states', title: 'Default states' },
     { id: 'section-audio-keybindings', title: 'Keybindings' },
   ],

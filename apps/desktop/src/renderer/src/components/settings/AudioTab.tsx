@@ -167,77 +167,57 @@ export function AudioTab(): React.JSX.Element {
         </div>
       </SettingsCard>
 
-      <SettingsCard id="section-input-mode">
-        <SegmentedRow
-          row={ROWS.inputMode}
-          options={(['voice', 'ptt'] as const).map((value) => ({ value, label: INPUT_MODE_LABELS[value] }))}
-        />
-
-        {inputMode === 'voice' && (
-          <>
-            <SettingsRow row={ROWS.vadThreshold}>
-              <div className="slider-wrap">
-                <UnifiedSensitivitySlider />
-              </div>
-            </SettingsRow>
-
-            <SettingsRow
-              row={ROWS.vadReleaseMs}
-              hint={<>{ROWS.vadReleaseMs.hint} <strong>Currently {vadReleaseMs} ms.</strong></>}
-            >
-              <div className="slider-wrap">
-                <HoldTimeSlider />
-              </div>
-            </SettingsRow>
-          </>
-        )}
-
-        {inputMode === 'ptt' && (
-          <>
-            <SegmentedRow
-              row={ROWS.pttMode}
-              options={HOLD_TOGGLE}
-            />
-
-            <BindingRow row={ROWS.pushToTalkKey} />
-
-            <SliderRow
-              row={ROWS.pttReleaseMs}
-              hint={<>{ROWS.pttReleaseMs.hint} <strong>Currently {pttReleaseMs} ms.</strong></>}
-              slider={{
-                snapValues: [0, 100, 200, 300, 500, 750, 1000],
-                labels: [
-                  { value: 0, text: 'Off' },
-                  { value: 300, text: 'Medium' },
-                  { value: 1000, text: 'Long' },
-                ],
-              }}
-            />
-          </>
-        )}
-      </SettingsCard>
-
-      <SettingsCard id="section-processing">
-        <SegmentedRow
-          row={ROWS.noiseSuppression}
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'standard', label: 'Standard' },
-            { value: 'strong', label: 'Strong' },
-          ]}
-        />
-        <ToggleRow
-          row={ROWS.echoCancellation}
-        />
-        <ToggleRow
-          row={ROWS.autoGainControl}
-        />
-        <ToggleRow
-          row={ROWS.normalizeVoices}
-        />
-      </SettingsCard>
-
       <SettingsCardStack>
+        <SettingsCard id="section-input-mode">
+          <SegmentedRow
+            row={ROWS.inputMode}
+            options={(['voice', 'ptt'] as const).map((value) => ({ value, label: INPUT_MODE_LABELS[value] }))}
+          />
+
+          {inputMode === 'voice' && (
+            <>
+              <SettingsRow row={ROWS.vadThreshold}>
+                <div className="slider-wrap">
+                  <UnifiedSensitivitySlider />
+                </div>
+              </SettingsRow>
+
+              <SettingsRow
+                row={ROWS.vadReleaseMs}
+                hint={<>{ROWS.vadReleaseMs.hint} <strong>Currently {vadReleaseMs} ms.</strong></>}
+              >
+                <div className="slider-wrap">
+                  <HoldTimeSlider />
+                </div>
+              </SettingsRow>
+            </>
+          )}
+
+          {inputMode === 'ptt' && (
+            <>
+              <SegmentedRow
+                row={ROWS.pttMode}
+                options={HOLD_TOGGLE}
+              />
+
+              <BindingRow row={ROWS.pushToTalkKey} />
+
+              <SliderRow
+                row={ROWS.pttReleaseMs}
+                hint={<>{ROWS.pttReleaseMs.hint} <strong>Currently {pttReleaseMs} ms.</strong></>}
+                slider={{
+                  snapValues: [0, 100, 200, 300, 500, 750, 1000],
+                  labels: [
+                    { value: 0, text: 'Off' },
+                    { value: 300, text: 'Medium' },
+                    { value: 1000, text: 'Long' },
+                  ],
+                }}
+              />
+            </>
+          )}
+        </SettingsCard>
+
         <SettingsCard id="section-voice-quality">
           <SelectRow
             row={ROWS.audioQuality}
@@ -259,6 +239,28 @@ export function AudioTab(): React.JSX.Element {
               <strong>{formatBitrate(screenAudioEnc.maxAverageBitrate)} · stereo</strong>
             </div>
           </SettingsRow>
+        </SettingsCard>
+      </SettingsCardStack>
+
+      <SettingsCardStack>
+        <SettingsCard id="section-processing">
+          <SegmentedRow
+            row={ROWS.noiseSuppression}
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'standard', label: 'Standard' },
+              { value: 'strong', label: 'Strong' },
+            ]}
+          />
+          <ToggleRow
+            row={ROWS.echoCancellation}
+          />
+          <ToggleRow
+            row={ROWS.autoGainControl}
+          />
+          <ToggleRow
+            row={ROWS.normalizeVoices}
+          />
         </SettingsCard>
 
         <SettingsCard id="section-default-states">
