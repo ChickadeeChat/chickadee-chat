@@ -8,7 +8,7 @@ import { readPresence, resetPresence } from '../lib/presence';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { writeSettings } from '../lib/settings';
 import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
-import { useVideoOptIn } from './useVideoSubscriptions';
+import { HIDE_GRACE_MS, useVideoOptIn } from './useVideoSubscriptions';
 
 /** Minimal controllable WebSocket stand-in: enough for connect()'s handler wiring. */
 class MockWebSocket {
@@ -496,7 +496,7 @@ describe('video subscriptions follow the room', () => {
   it('announces an empty list before the join-room of the room it follows', () => {
     const view = renderHook(() => {
       const signaling = useSignaling();
-      useVideoOptIn(signaling.setMirror);
+      useVideoOptIn(signaling.setMirror, true);
       return signaling;
     });
     act(() => void joinRoom('general'));
@@ -512,6 +512,60 @@ describe('video subscriptions follow the room', () => {
     expect(sinks.map((m) => m.subscriptions)).toEqual([[], ['u-x'], []]);
     const emptied = sent.lastIndexOf(sinks[2]);
     expect(emptied).toBeLessThan(sent.findIndex((m) => m.type === 'join-room' && m.room === 'lounge'));
+  });
+});
+
+describe('video opt-in follows the window', () => {
+  afterEach(() => {
+    cleanup();
+    keepWatchable([]);
+    writeSettings({ compactMode: false });
+  });
+
+  function optIn(visible: boolean) {
+    const view = renderHook(({ visible }) => {
+      const signaling = useSignaling();
+      useVideoOptIn(signaling.setMirror, visible);
+      return signaling;
+    }, { initialProps: { visible } });
+    act(() => void joinRoom('general'));
+    act(() => view.result.current.join({ ...JOIN }));
+    act(() => latest().open());
+    return view;
+  }
+  const wants = () => ofType(latest(), 'sink-state').at(-1)?.wantsVideo;
+
+  it('stops wanting video once the window stays hidden past the grace', () => {
+    const view = optIn(true);
+    expect(wants()).toBe(true);
+    view.rerender({ visible: false });
+    act(() => void vi.advanceTimersByTime(HIDE_GRACE_MS - 1));
+    expect(wants()).toBe(true);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(wants()).toBe(false);
+  });
+
+  it('wants video again the moment the window returns', () => {
+    const view = optIn(true);
+    view.rerender({ visible: false });
+    act(() => void vi.advanceTimersByTime(HIDE_GRACE_MS));
+    view.rerender({ visible: true });
+    expect(wants()).toBe(true);
+  });
+
+  it('a hide shorter than the grace never stops the video', () => {
+    const view = optIn(true);
+    view.rerender({ visible: false });
+    act(() => void vi.advanceTimersByTime(HIDE_GRACE_MS - 1));
+    view.rerender({ visible: true });
+    act(() => void vi.advanceTimersByTime(HIDE_GRACE_MS));
+    expect(ofType(latest(), 'sink-state').every((m) => m.wantsVideo)).toBe(true);
+  });
+
+  it('a docked, visible window wants no video', () => {
+    optIn(true);
+    act(() => writeSettings({ compactMode: true }));
+    expect(wants()).toBe(false);
   });
 });
 

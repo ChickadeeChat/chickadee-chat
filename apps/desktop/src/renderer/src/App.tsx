@@ -174,11 +174,11 @@ export function App(): React.JSX.Element {
     rooms,
   } = useSpaces(signaling, userId);
   const [compactMode] = useSetting('compactMode');
-  useVideoOptIn(signaling.setMirror);
 
-  // Focus/visibility (gates animations + video decode). On focus gain, stop any
+  // Focus/visibility (gates animations, video decode and the video we ask for). On focus gain, stop any
   // queued read-aloud backlog.
   const { windowFocused, windowVisible } = useWindowFocus(cancelSpeech);
+  useVideoOptIn(signaling.setMirror, windowVisible);
   const [sidebarSide] = useSetting('sidebarSide');
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
