@@ -49,7 +49,7 @@ function clipsInGroup(clips: SoundboardLibraryClip[], groupId: string): Soundboa
 }
 
 /** Flags a running-totals counter red once it's hit its cap, so the limit is visible at a glance rather than only discovered via a blocked action. */
-function statClass(current: number, max: number): string {
+export function statClass(current: number, max: number): string {
   return `soundboard-manager__stat${current >= max ? ' soundboard-manager__stat--max' : ''}`;
 }
 

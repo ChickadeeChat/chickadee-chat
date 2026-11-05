@@ -17,6 +17,7 @@ import {
   sanitizeSpaceOrRoomId,
   sanitizeUiAccentColor,
   type PresenceStatus,
+  type PronunciationItem,
 } from './sanitize';
 import { signalingUrlError } from './signalingEndpoints';
 import {
@@ -419,7 +420,7 @@ export interface PersistedSettings {
   alwaysShowSharedFolderButton: boolean;
   customEmojis: string[];
   /** Words the speech engines say as a respelling; see sanitizePronunciations. */
-  pronunciations: { word: string; sayAs: string }[];
+  pronunciations: PronunciationItem[];
   quickReactions: string[];
   /** The one list both the picker's Favorites and the quick reactions use; 'off' keeps each its own. */
   sharedEmojis: 'off' | 'customEmojis' | 'quickReactions';
@@ -532,6 +533,8 @@ export interface PersistedSettings {
   soundboardHotkeysGlobal: boolean;
   /** Group IDs currently collapsed in the sound catalog. Defaults to empty (all expanded). */
   soundboardCollapsedGroups: string[];
+  /** The Pronunciations card's Ungrouped section; named groups keep theirs on the heading. */
+  pronunciationsUngroupedCollapsed: boolean;
 }
 
 export const DEFAULT_ROOMS: SpaceRoom[] = [
@@ -739,6 +742,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardPositionColors: [],
     soundboardHotkeysGlobal: true,
     soundboardCollapsedGroups: [],
+    pronunciationsUngroupedCollapsed: false,
   };
 }
 
@@ -947,6 +951,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   soundboardPositionColors: 'reset',
   soundboardHotkeysGlobal: 'reset',
   soundboardCollapsedGroups: 'reset',
+  pronunciationsUngroupedCollapsed: 'reset',
 };
 
 /** The patch a "Reset to defaults" applies: every `reset` key at its default. */
@@ -1158,6 +1163,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   soundboardPositionColors: 'export',
   soundboardHotkeysGlobal: 'export',
   soundboardCollapsedGroups: 'skip',
+  pronunciationsUngroupedCollapsed: 'skip',
 };
 
 export const SETTINGS_BACKUP_KIND = 'chickadee-settings-backup';
@@ -1399,6 +1405,7 @@ export const SETTING_REPORT_POLICY: {
   soundboardPositionColors: 'include',
   soundboardHotkeysGlobal: 'include',
   soundboardCollapsedGroups: 'omit',
+  pronunciationsUngroupedCollapsed: 'omit',
 };
 
 /** The settings a problem report may carry, each key as `SETTING_REPORT_POLICY` says. */

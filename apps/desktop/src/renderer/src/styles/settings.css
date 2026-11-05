@@ -1049,42 +1049,21 @@ button.space-banner-preview:has(img) {
   background: color-mix(in srgb, var(--orange) 12%, transparent);
 }
 
-.soundboard-manager__empty-hint,
-.pronunciations__empty {
+.soundboard-manager__empty-hint {
   margin: 0;
   padding: var(--s-1) 0;
   font-style: italic;
 }
 
-.pronunciations {
-  container: pronunciations / inline-size;
-}
-
-@container pronunciations (min-width: 560px) {
-  .pronunciations {
-    columns: 2;
-    column-gap: var(--s-6);
-  }
-}
-
-@container pronunciations (min-width: 820px) {
-  .pronunciations {
-    columns: 3;
-  }
-}
-
-.pronunciations__row {
-  display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  min-height: var(--h-2);
-  border-radius: var(--r-1);
-  break-inside: avoid;
-  transition: background var(--dur-1) var(--ease);
-}
-
-.pronunciations__row:hover {
-  background: var(--veil-1);
+.pronunciations__say {
+  flex: 0 1 auto;
+  max-width: 50%;
+  min-width: 0;
+  font-size: var(--fs-1);
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pronunciations__input {
@@ -1092,9 +1071,28 @@ button.space-banner-preview:has(img) {
   min-width: 0;
 }
 
-.pronunciations__arrow {
-  flex: none;
+.pronunciations__row--drop-after {
+  box-shadow: inset 0 -2px 0 var(--orange);
+}
+
+.pronunciations__slot {
+  visibility: hidden;
+}
+
+.pronunciations__ungrouped {
   color: var(--dim);
+}
+
+.pronunciations__adders {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.pronunciations__group-input {
+  grid-column: 1 / 3;
+  min-width: 0;
 }
 
 .soundboard-manager__clip-row {

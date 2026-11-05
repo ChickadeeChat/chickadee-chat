@@ -390,6 +390,8 @@ export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
   // Muted from the panel's bottom bar.
   'soundboardMuted',
   'soundboardCollapsedGroups',
+  // Collapsed from the Pronunciations card's Ungrouped header.
+  'pronunciationsUngroupedCollapsed',
   // Muted and named from the Whispers tab's thread list.
   'whisperThreadPrefs',
 ];

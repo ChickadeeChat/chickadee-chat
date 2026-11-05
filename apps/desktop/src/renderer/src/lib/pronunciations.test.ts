@@ -8,6 +8,11 @@ describe('applyPronunciations', () => {
     expect(applyPronunciations('hi Xyrex', [])).toBe('hi Xyrex');
   });
 
+  it('ignores headings and leaves text alone for a headings-only list', () => {
+    expect(applyPronunciations('hi Xyrex', [{ group: 'Names' }, ...list, { group: 'Empty' }])).toBe('hi zy rex');
+    expect(applyPronunciations('hi Xyrex', [{ group: 'Names' }])).toBe('hi Xyrex');
+  });
+
   it('matches whole words case-insensitively', () => {
     expect(applyPronunciations('Xyrex and XYREX and xyrex', list)).toBe('zy rex and zy rex and zy rex');
   });

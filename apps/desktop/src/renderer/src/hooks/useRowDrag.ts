@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 const SLOP = 4; // px of travel before a press on a row's button becomes a drag
 
 interface DragStart { id: string; x: number; y: number }
-interface DropOver { id: string; after: boolean }
+export interface DropOver { id: string; after: boolean }
 
 /**
  * Pointer-events drag over the rows carrying `attr` (not native DnD: see SoundboardManager).
  * `axis` is the direction the list runs: 'x' splits a grid's tiles left/right.
  */
-export function useRowDrag(attr: string, onReorder?: (id: string, beforeId: string | null) => void, axis: 'x' | 'y' = 'y'): {
+export function useRowDrag(attr: string, onReorder?: (id: string, beforeId: string | null, over: DropOver) => void, axis: 'x' | 'y' = 'y'): {
   draggingId: string | null;
   over: DropOver | null;
   onPointerDown: ((id: string, e: React.PointerEvent) => void) | undefined;
@@ -61,7 +61,7 @@ export function useRowDrag(attr: string, onReorder?: (id: string, beforeId: stri
       if (dragging) {
         if (e.type === 'pointerup' && target) {
           const next = target.after ? target.row.nextElementSibling?.closest(`[${attr}]`) : target.row;
-          reorderRef.current?.(start!.id, next?.getAttribute(attr) ?? null);
+          reorderRef.current?.(start!.id, next?.getAttribute(attr) ?? null, { id: target.row.getAttribute(attr)!, after: target.after });
         }
         // The release lands on a row's button, whose click would join the room or switch the Space.
         const stop = (ev: MouseEvent): void => {
