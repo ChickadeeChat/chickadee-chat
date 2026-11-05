@@ -56,6 +56,12 @@ describe('bumpRateWindow', () => {
     expect(w.limited).toBe(false);
     expect(w.window.resetAt).toBe(2_500);
   });
+
+  it('charges a cost when given one', () => {
+    const w = bumpRateWindow(undefined, 0, 100, 1_000, 60);
+    expect(bumpRateWindow(w.window, 10, 100, 1_000, 40).limited).toBe(false);
+    expect(bumpRateWindow(w.window, 20, 100, 1_000, 1).limited).toBe(true);
+  });
 });
 
 describe('evaluateJoinGate', () => {

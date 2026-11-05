@@ -33,9 +33,10 @@ export function bumpRateWindow(
   now: number,
   limit: number,
   windowMs: number,
+  cost = 1,
 ): { window: RateWindow; limited: boolean } {
   const window = !r || now > r.resetAt ? { count: 0, resetAt: now + windowMs } : r;
-  window.count += 1;
+  window.count += cost;
   return { window, limited: window.count > limit };
 }
 

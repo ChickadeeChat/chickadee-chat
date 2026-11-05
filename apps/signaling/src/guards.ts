@@ -1,4 +1,4 @@
-import { MAX_CONNECTIONS_PER_IP, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
+import { MAX_CONNECTIONS_PER_IP, MSG_BYTE_RATE_LIMIT, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
 import { bumpRateWindow, type RateWindow } from './logic';
 
 export interface IpSlot {
@@ -8,8 +8,8 @@ export interface IpSlot {
 }
 
 export interface ConnectionGuards {
-  /** True once this socket exceeds the message rate window. */
-  isRateLimited: (socket: object, now?: number) => boolean;
+  /** True once this socket exceeds the message or the byte rate window. */
+  isRateLimited: (socket: object, bytes: number, now?: number) => boolean;
   admitIp: (ip: string) => IpSlot;
   /** Live slot count for an address; test seam, not used by the server. */
   ipCount: (ip: string) => number;
@@ -25,13 +25,16 @@ export interface ConnectionGuards {
  */
 export function createConnectionGuards(): ConnectionGuards {
   const rate = new WeakMap<object, RateWindow>();
+  const byteRate = new WeakMap<object, RateWindow>();
   const connectionsByIp = new Map<string, number>();
 
   return {
-    isRateLimited(socket, now = Date.now()) {
-      const { window, limited } = bumpRateWindow(rate.get(socket), now, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS);
-      rate.set(socket, window);
-      return limited;
+    isRateLimited(socket, bytes, now = Date.now()) {
+      const messages = bumpRateWindow(rate.get(socket), now, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS);
+      const volume = bumpRateWindow(byteRate.get(socket), now, MSG_BYTE_RATE_LIMIT, MSG_RATE_WINDOW_MS, bytes);
+      rate.set(socket, messages.window);
+      byteRate.set(socket, volume.window);
+      return messages.limited || volume.limited;
     },
 
     /**

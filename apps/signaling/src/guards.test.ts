@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_CONNECTIONS_PER_IP, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
+import { MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
 import { createConnectionGuards } from './guards';
 
 describe('createConnectionGuards / admitIp', () => {
@@ -61,27 +61,35 @@ describe('createConnectionGuards / isRateLimited', () => {
     const guards = createConnectionGuards();
     const s = socket();
     for (let i = 0; i < MSG_RATE_LIMIT; i++) {
-      expect(guards.isRateLimited(s, 1_000)).toBe(false);
+      expect(guards.isRateLimited(s, 1, 1_000)).toBe(false);
     }
-    expect(guards.isRateLimited(s, 1_000)).toBe(true);
+    expect(guards.isRateLimited(s, 1, 1_000)).toBe(true);
   });
 
   it('resets once the window rolls over', () => {
     const guards = createConnectionGuards();
     const s = socket();
-    for (let i = 0; i < MSG_RATE_LIMIT; i++) guards.isRateLimited(s, 1_000);
-    expect(guards.isRateLimited(s, 1_000)).toBe(true);
+    for (let i = 0; i < MSG_RATE_LIMIT; i++) guards.isRateLimited(s, 1, 1_000);
+    expect(guards.isRateLimited(s, 1, 1_000)).toBe(true);
     // The window closes strictly AFTER resetAt, so the boundary tick is still inside it.
-    expect(guards.isRateLimited(s, 1_000 + MSG_RATE_WINDOW_MS)).toBe(true);
-    expect(guards.isRateLimited(s, 1_000 + MSG_RATE_WINDOW_MS + 1)).toBe(false);
+    expect(guards.isRateLimited(s, 1, 1_000 + MSG_RATE_WINDOW_MS)).toBe(true);
+    expect(guards.isRateLimited(s, 1, 1_000 + MSG_RATE_WINDOW_MS + 1)).toBe(false);
   });
 
   it('meters each socket separately', () => {
     const guards = createConnectionGuards();
     const noisy = socket();
     const quiet = socket();
-    for (let i = 0; i < MSG_RATE_LIMIT; i++) guards.isRateLimited(noisy, 1_000);
-    expect(guards.isRateLimited(noisy, 1_000)).toBe(true);
-    expect(guards.isRateLimited(quiet, 1_000)).toBe(false);
+    for (let i = 0; i < MSG_RATE_LIMIT; i++) guards.isRateLimited(noisy, 1, 1_000);
+    expect(guards.isRateLimited(noisy, 1, 1_000)).toBe(true);
+    expect(guards.isRateLimited(quiet, 1, 1_000)).toBe(false);
+  });
+
+  it('limits bytes as well as messages, with room for two worst-case joins', () => {
+    const guards = createConnectionGuards();
+    const s = socket();
+    expect(guards.isRateLimited(s, MAX_WS_PAYLOAD, 1_000)).toBe(false);
+    expect(guards.isRateLimited(s, MAX_WS_PAYLOAD, 1_000)).toBe(false);
+    expect(guards.isRateLimited(s, 1, 1_000)).toBe(true);
   });
 });

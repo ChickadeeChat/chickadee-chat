@@ -23,6 +23,8 @@ export const MAX_WS_PAYLOAD = SEALED_AVATAR_MAX_LEN + SEALED_BANNER_MAX_LEN + 12
 /** Generous: well above WebRTC ICE trickle bursts. */
 export const MSG_RATE_LIMIT = 200;
 export const MSG_RATE_WINDOW_MS = 1000;
+/** Bytes per MSG_RATE_WINDOW_MS: the frame cap alone lets 200 messages carry ~150 MB a second to parse. Two worst-case joins still fit. */
+export const MSG_BYTE_RATE_LIMIT = 2 * MAX_WS_PAYLOAD;
 
 /**
  * A backstop against a modified client, not a UX gate: every listener already

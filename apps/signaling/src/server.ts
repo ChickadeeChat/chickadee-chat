@@ -83,7 +83,8 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       // A socket the server closed (ban, kick, ghost eviction) keeps delivering until its close lands; it has already been disconnected.
       if (socket.readyState !== socket.OPEN) return;
       // Before any parsing work.
-      if (guards.isRateLimited(socket)) {
+      const bytes = Array.isArray(data) ? data.reduce((n, b) => n + b.byteLength, 0) : data.byteLength;
+      if (guards.isRateLimited(socket, bytes)) {
         if (socket.readyState === socket.OPEN) countStat('rejectRateLimit');
         socket.close(1008, 'rate limit exceeded');
         return;
