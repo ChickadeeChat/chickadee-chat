@@ -54,7 +54,7 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
       ['Replies and mentions', `Hover a message to reply to it; type @ to mention someone. ${ROWS.shortcutChatSearch.shortcut} searches the chat.`],
       ['Whispers', 'Message one or a few people privately: click or right-click someone in Users, use + → Whisper to, open the Whispers tab, or type /w to pick someone (on the Room tab, someone in your room). /r answers the last whisper.'],
       ['Reactions', 'The React button in the control bar floats an emoji over your tile.'],
-      ['Read aloud', 'Have messages spoken in Settings → Chat → Text-to-speech.'],
+      ['Read aloud', 'Have messages spoken in Settings → Text-to-speech.'],
     ],
   },
   {

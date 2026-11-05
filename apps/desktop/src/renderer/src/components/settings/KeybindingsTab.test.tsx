@@ -75,13 +75,13 @@ describe('KeybindingsTab soundboard', () => {
 describe('KeybindingsTab feature gate', () => {
   const live = (row: HTMLElement): boolean => [...row.querySelectorAll('button')].every((b) => !b.disabled);
 
-  it('greys the rows the key and MIDI paths drop with chat off, and leaves TTS Stop reachable', async () => {
+  it('greys the rows the key and MIDI paths drop with chat off, and leaves Stop speech reachable', async () => {
     writeSettings({ chatEnabled: false });
     const { row } = await renderTab();
 
     expect(live(row('Chat Panel Key'))).toBe(false);
-    expect(live(row('TTS Toggle Key'))).toBe(false);
-    expect(live(row('TTS Stop Key'))).toBe(true);
+    expect(live(row('Read aloud key'))).toBe(false);
+    expect(live(row('Stop speech key'))).toBe(true);
   });
 
   it('greys the three soundboard rows with the soundboard off', async () => {

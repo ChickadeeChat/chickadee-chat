@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Play, Plus, X } from 'lucide-react';
 import {
   PRONUNCIATIONS_MAX,
   PRONUNCIATION_SAY_AS_MAX,
@@ -46,11 +46,12 @@ function PronunciationRow({ index }: { index: number }): React.JSX.Element {
     else previewVoice(readSetting('voicePreference'), entry.sayAs);
   };
   return (
-    <div className="mod-row">
-      <input className="input mod-row__select" maxLength={PRONUNCIATION_WORD_MAX} aria-label="Word" title={word.error ?? undefined} {...word.inputProps} />
-      <input className="input mod-row__select" maxLength={PRONUNCIATION_SAY_AS_MAX} aria-label="Say as" title={sayAs.error ?? undefined} {...sayAs.inputProps} />
-      <button type="button" className="seg-btn" onClick={test}>
-        Test
+    <div className="pronunciations__row">
+      <input className="input pronunciations__input" maxLength={PRONUNCIATION_WORD_MAX} aria-label="Word" title={word.error ?? undefined} {...word.inputProps} />
+      <span className="pronunciations__arrow" aria-hidden>→</span>
+      <input className="input pronunciations__input" maxLength={PRONUNCIATION_SAY_AS_MAX} aria-label="Say as" title={sayAs.error ?? undefined} {...sayAs.inputProps} />
+      <button type="button" className="icon-btn" aria-label={`Test ${entry.word}`} onClick={test}>
+        <Play size={14} />
       </button>
       <button type="button" className="icon-btn" aria-label={`Remove ${entry.word}`} onClick={() => setList(list.filter((_, i) => i !== index))}>
         <X size={14} />
@@ -106,8 +107,6 @@ export function TtsTab(): React.JSX.Element {
 
         <ToggleRow row={ROWS.chatTtsSpeakName} disabled={ttsOff} />
 
-        <ToggleRow row={ROWS.presenceTtsEnabled} />
-
         <SliderRow
           row={ROWS.ttsVolume}
           slider={{
@@ -125,7 +124,7 @@ export function TtsTab(): React.JSX.Element {
           }}
         />
 
-        <SettingsRow row={ROWS.voicePreference} disabled={ttsOff}>
+        <SettingsRow row={ROWS.voicePreference}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <CustomSelect
               value={voicePreference}
@@ -196,18 +195,22 @@ export function TtsTab(): React.JSX.Element {
         <ToggleRow row={ROWS.speakForMeHearSelf} disabled={!packReady} />
       </SettingsCard>
 
-      <SettingsCard id="section-pronunciations">
+      <SettingsCard id="section-pronunciations" wide>
         <SettingsRow row={ROWS.pronunciations} />
-        <div>
-          {pronunciations.map((e, i) => (
-            <PronunciationRow key={e.word.toLowerCase()} index={i} />
-          ))}
-          {pronunciations.length < PRONUNCIATIONS_MAX ? (
-            <AddPronunciation />
-          ) : (
-            <span className="hint">{PRONUNCIATIONS_MAX} is the limit</span>
-          )}
-        </div>
+        {pronunciations.length < PRONUNCIATIONS_MAX ? (
+          <AddPronunciation />
+        ) : (
+          <span className="hint">{PRONUNCIATIONS_MAX} is the limit</span>
+        )}
+        {pronunciations.length === 0 ? (
+          <p className="hint pronunciations__empty">No words yet.</p>
+        ) : (
+          <div className="pronunciations">
+            {pronunciations.map((e, i) => (
+              <PronunciationRow key={e.word.toLowerCase()} index={i} />
+            ))}
+          </div>
+        )}
       </SettingsCard>
 
       <TtsKeybindsCard id="section-tts-keybindings" />

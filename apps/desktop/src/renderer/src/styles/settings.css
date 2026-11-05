@@ -1049,10 +1049,52 @@ button.space-banner-preview:has(img) {
   background: color-mix(in srgb, var(--orange) 12%, transparent);
 }
 
-.soundboard-manager__empty-hint {
+.soundboard-manager__empty-hint,
+.pronunciations__empty {
   margin: 0;
   padding: var(--s-1) 0;
   font-style: italic;
+}
+
+.pronunciations {
+  container: pronunciations / inline-size;
+}
+
+@container pronunciations (min-width: 560px) {
+  .pronunciations {
+    columns: 2;
+    column-gap: var(--s-6);
+  }
+}
+
+@container pronunciations (min-width: 820px) {
+  .pronunciations {
+    columns: 3;
+  }
+}
+
+.pronunciations__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: var(--h-2);
+  border-radius: var(--r-1);
+  break-inside: avoid;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.pronunciations__row:hover {
+  background: var(--veil-1);
+}
+
+.pronunciations__input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.pronunciations__arrow {
+  flex: none;
+  color: var(--dim);
 }
 
 .soundboard-manager__clip-row {
