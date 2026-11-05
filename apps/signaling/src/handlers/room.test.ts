@@ -553,6 +553,19 @@ describe('leaving a room, on purpose or not', () => {
     leave(member('ada'));
     expect(rooms.has('space-1:general')).toBe(false);
   });
+
+  // The full update would re-fan the mover's avatar to every member of the Space.
+  it('a room hop and a disconnect tell the Space where they went, without the Peer', () => {
+    const ada = member('ada');
+    const lobby = member('cy', null);
+    lobby.fake.sent.length = 0;
+    deliver(ada, { type: 'join-room', room: 'lounge' });
+    handleDisconnect(ada);
+    const [moved, left] = lobby.fake.of('space-peer-room');
+    expect(moved).toEqual({ type: 'space-peer-room', userId: ada.peer.userId, roomId: 'lounge' });
+    expect(left).toEqual({ type: 'space-peer-room', userId: ada.peer.userId, roomId: null, leftAt: expect.any(Number) });
+    expect(lobby.fake.of('space-peer-update')).toEqual([]);
+  });
 });
 
 describe('the two room welcomes', () => {

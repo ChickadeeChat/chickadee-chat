@@ -119,6 +119,10 @@ const SERVER_SAMPLES: Corpus = {
   'space-presence': [{ type: 'space-presence', presence: [ONLINE, OFFLINE] }],
   'space-peer-update': [{ type: 'space-peer-update', presence: ONLINE }, { type: 'space-peer-update', presence: OFFLINE }],
   'space-peer-remove': [{ type: 'space-peer-remove', userId: 'user-bob' }],
+  'space-peer-room': [
+    { type: 'space-peer-room', userId: 'user-ada', roomId: null, leftAt: 1_700_000_000_000 },
+    { type: 'space-peer-room', userId: 'user-ada', roomId: 'lounge' },
+  ],
   'space-peer-status': [
     { type: 'space-peer-status', userId: 'user-ada', box: BOX },
     { type: 'space-peer-status', userId: 'user-ada', box: '' },
@@ -589,6 +593,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'peer-left', peerId: 42 })).toBeNull();
     expect(parse({ type: 'space-peer-update', presence: { peer: {} } })).toBeNull();
     expect(parse({ type: 'space-peer-remove', userId: '' })).toBeNull();
+    expect(parse({ type: 'space-peer-room', roomId: 'lounge' })).toBeNull();
     expect(parse({ type: 'space-peer-status', box: BOX })).toBeNull();
     expect(parse({ type: 'mic-state', muted: true })).toBeNull();
     expect(parse({ type: 'space-fallbacks-state', urls: [] })).toBeNull();

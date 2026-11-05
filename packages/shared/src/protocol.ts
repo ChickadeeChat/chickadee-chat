@@ -324,6 +324,8 @@ export type ServerMessage =
   | { type: 'space-presence'; presence: SpacePresence[] }
   | { type: 'space-peer-update'; presence: SpacePresence }
   | { type: 'space-peer-remove'; userId: string }
+  // A room hop or a leave, without the Peer and its avatar that space-peer-update would re-fan Space-wide.
+  | ({ type: 'space-peer-room'; userId: string } & Omit<SpacePresence, 'peer'>)
   | SpaceDeltaMessage
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/bannedUsers/
   // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/sealedRolls/spaceMove) are populated only on a fresh Space join:

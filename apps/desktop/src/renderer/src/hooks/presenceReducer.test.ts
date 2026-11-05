@@ -393,6 +393,15 @@ describe('applyPresenceUpdate: space presence deltas', () => {
     expect(next.spacePresence[0].roomId).toBe('gaming');
   });
 
+  it('space-peer-room moves the entry and keeps its Peer', () => {
+    const peer = makePeer({ id: 'a', avatarDataUrl: 'data:image/webp;base64,AAA' });
+    const start = { ...BASE_STATE, spacePresence: [{ ...presenceFor(peer), leftAt: 5 }] };
+    const moved = applyPresenceUpdate(start, { type: 'space-peer-room', userId: peer.userId, roomId: 'gaming' });
+    expect(moved.spacePresence[0]).toStrictEqual({ peer, roomId: 'gaming' });
+    const left = applyPresenceUpdate(moved, { type: 'space-peer-room', userId: peer.userId, roomId: null, leftAt: 9 });
+    expect(left.spacePresence[0]).toStrictEqual({ peer, roomId: null, leftAt: 9 });
+  });
+
   const SAMPLES: { [T in PeerMirrorType]?: Omit<Extract<ClientMessage, { type: T }>, 'type'> } = {
     'status-state': { box: BOX },
     'soundboard-manifest-state': { box: NEW_BOX },
@@ -424,6 +433,7 @@ describe('applyPresenceUpdate: space presence deltas', () => {
       { type: 'space-peer-soundboard', userId: 'uid-ghost', box: BOX },
       { type: 'space-peer-shared-folder', userId: 'uid-ghost', shared: true },
       { type: 'space-peer-whispers', userId: 'uid-ghost', off: true, key: '' },
+      { type: 'space-peer-room', userId: 'uid-ghost', roomId: 'gaming' },
     ]) {
       expect(applyPresenceUpdate(start, msg as ServerMessage)).toBe(start);
     }

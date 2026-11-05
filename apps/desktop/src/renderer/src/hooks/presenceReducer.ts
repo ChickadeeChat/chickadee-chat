@@ -112,6 +112,14 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
       }
       return { ...state, spacePresence: [...state.spacePresence, presence] };
     }
+    case 'space-peer-room': {
+      const { type: _, userId, ...where } = msg;
+      const idx = state.spacePresence.findIndex((p) => p.peer.userId === userId);
+      if (idx < 0) return state;
+      const next = [...state.spacePresence];
+      next[idx] = { peer: next[idx]!.peer, ...where };
+      return { ...state, spacePresence: next };
+    }
     case 'space-peer-remove':
       return {
         ...state,

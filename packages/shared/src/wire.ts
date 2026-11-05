@@ -106,8 +106,12 @@ function peer(value: unknown): Peer {
 
 function spacePresence(value: unknown): SpacePresence {
   const s = record(value);
+  return { peer: peer(s.peer), ...whereabouts(s) };
+}
+
+/** Where a member is: their room, and when they left if they are offline. */
+function whereabouts(s: Raw): Omit<SpacePresence, 'peer'> {
   return {
-    peer: peer(s.peer),
     roomId: idOrNull(s.roomId),
     ...(typeof s.leftAt === 'number' && Number.isFinite(s.leftAt) ? { leftAt: s.leftAt } : {}),
   };
@@ -290,6 +294,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   'space-presence': (m) => ({ type: 'space-presence', presence: list(m.presence, spacePresence) }),
   'space-peer-update': (m) => ({ type: 'space-peer-update', presence: spacePresence(m.presence) }),
   'space-peer-remove': (m) => ({ type: 'space-peer-remove', userId: need(id(m.userId)) }),
+  'space-peer-room': (m) => ({ type: 'space-peer-room', userId: need(id(m.userId)), ...whereabouts(m) }),
   'space-status': (m) => {
     const reason = oneOf(m.reason, ['not-found', 'wrong-secret'] as const);
     return { type: 'space-status', spaceId: id(m.spaceId), exists: flag(m.exists), ...(reason ? { reason } : {}) };

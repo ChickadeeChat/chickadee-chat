@@ -300,7 +300,7 @@ export function move(conn: Connection, roomId: RoomId | null): void {
   if (!presence) return;
   presence.roomId = roomId;
   presence.peer = conn.peer;
-  broadcastSpace(conn.space, { type: 'space-peer-update', presence });
+  broadcastSpace(conn.space, { type: 'space-peer-room', userId: conn.peer.userId, roomId });
 }
 
 /** Marks them offline and arms the expiry. */
@@ -310,7 +310,7 @@ export function depart(conn: Connection): void {
   if (!entry || entry.presence.peer.id !== conn.peer.id) return;
   entry.presence.roomId = null;
   entry.presence.leftAt = Date.now();
-  broadcastSpace(conn.space, { type: 'space-peer-update', presence: entry.presence });
+  broadcastSpace(conn.space, { type: 'space-peer-room', userId: conn.peer.userId, roomId: null, leftAt: entry.presence.leftAt });
   entry.expiry = setTimeout(() => evict(conn.space, conn.peer.userId), ROSTER_EXPIRY_MS);
 }
 

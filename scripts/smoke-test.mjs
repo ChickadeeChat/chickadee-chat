@@ -550,6 +550,9 @@ check('SpaceAlpha notified SpaceBravo joined room-1', clientA.events.some((ev) =
 clientA.ws.send(JSON.stringify({ type: 'join-room', room: null }));
 await wait(150);
 check('SpaceBravo notified SpaceAlpha left room-1', clientB.events.some((ev) => ev.type === 'peer-left'));
+check('a room hop reaches the Space as space-peer-room, without the Peer',
+  clientB.events.some((ev) => ev.type === 'space-peer-room' && ev.userId === 'uid-s-alpha' && ev.roomId === null) &&
+  !clientB.events.some((ev) => ev.type === 'space-peer-update' && ev.presence.peer.userId === 'uid-s-alpha'));
 const welcomeEventsA = clientA.events.filter((ev) => ev.type === 'welcome');
 check('SpaceAlpha receives empty welcome after leaving room', welcomeEventsA.length === 3 && welcomeEventsA[2].peers.length === 0);
 
@@ -1412,8 +1415,10 @@ await wait(150);
 check('a room at its user limit refuses the next person with room-full, connection kept',
   lim3.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === 'general' && ev.reason === 'room-full') &&
   lim3.ws.readyState === WebSocket.OPEN);
-const lastLim3 = govOwner.events.filter((ev) => ev.type === 'space-peer-update' && ev.presence.peer.userId === 'uid-lim3').at(-1);
-check('a refused person never shows as being in that room', lastLim3?.presence.roomId === null);
+const lastLim3 = govOwner.events
+  .flatMap((ev) => ev.type === 'space-peer-update' ? [ev.presence] : ev.type === 'space-peer-room' ? [ev] : [])
+  .filter((ev) => (ev.peer?.userId ?? ev.userId) === 'uid-lim3').at(-1);
+check('a refused person never shows as being in that room', lastLim3?.roomId === null);
 
 // Room features: saved on the room like the user limit, and enforced for everyone
 // inside, the owner included.
