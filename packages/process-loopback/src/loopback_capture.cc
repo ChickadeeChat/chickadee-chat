@@ -183,11 +183,13 @@ void DeliverFrame(const BYTE* data, UINT32 numFrames, DWORD flags) {
     std::memcpy(chunk->data(), data, byteLen);
   }
 
-  g_frameTsfn.NonBlockingCall(chunk, [](Napi::Env env, Napi::Function callback, std::vector<uint8_t>* frame) {
+  const napi_status queued = g_frameTsfn.NonBlockingCall(chunk, [](Napi::Env env, Napi::Function callback, std::vector<uint8_t>* frame) {
     Napi::Buffer<uint8_t> buf = Napi::Buffer<uint8_t>::Copy(env, frame->data(), frame->size());
     delete frame;
     callback.Call({buf});
   });
+  // Full while the main thread stalls: drop the packet rather than queue without bound.
+  if (queued != napi_ok) delete chunk;
 }
 
 // Drains all WASAPI packets currently available. Returns false if capture
@@ -363,7 +365,8 @@ Napi::Value StartCapture(const Napi::CallbackInfo& info) {
   Napi::Function onFrame = info[2].As<Napi::Function>();
   Napi::Function onStopped = info[3].As<Napi::Function>();
 
-  g_frameTsfn = Napi::ThreadSafeFunction::New(env, onFrame, "ProcessLoopbackFrame", 0, 1);
+  // ~320 ms of 10 ms packets.
+  g_frameTsfn = Napi::ThreadSafeFunction::New(env, onFrame, "ProcessLoopbackFrame", 32, 1);
   g_stoppedTsfn = Napi::ThreadSafeFunction::New(env, onStopped, "ProcessLoopbackStopped", 0, 1);
 
   g_captureEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
