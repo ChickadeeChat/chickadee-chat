@@ -17,11 +17,12 @@ const manifest: ReportManifest = {
   createdAt: '2026-10-27T10:00:00.000Z',
 };
 
-function makeEnv(over: Partial<Env> = {}, allow = true) {
+function makeEnv(over: Partial<Env> = {}, allow = true, allowIssue = true) {
   const puts = new Map<string, unknown>();
   const env = {
     REPORTS: { put: async (key: string, value: unknown) => void puts.set(key, value) } as unknown as R2Bucket,
     REPORT_LIMITER: { limit: async () => ({ success: allow }) },
+    ISSUE_LIMITER: { limit: async () => ({ success: allowIssue }) },
     REPORTS_REPO: 'o/r',
     ...over,
   } satisfies Env;
@@ -136,6 +137,16 @@ describe('handler', () => {
     const sent = JSON.parse(init.body as string);
     expect(sent.labels).toEqual(['needs-triage', 'crash']);
     expect(sent.title.startsWith(`[${id}] It broke`)).toBe(true);
+  });
+
+  it('stores but files no issue past the global issue cap', async () => {
+    const fetchStub = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', fetchStub);
+    const { env, puts } = makeEnv({ GITHUB_TOKEN: 'tok' }, true, false);
+    const res = await worker.fetch(post(base(), { 'Content-Length': '100' }), env);
+    expect(res.status).toBe(200);
+    expect(puts.size).toBe(2);
+    expect(fetchStub).not.toHaveBeenCalled();
   });
 });
 

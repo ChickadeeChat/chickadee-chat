@@ -4,6 +4,7 @@ import { issueBody, issueTitle, mintReportId } from './report';
 export interface Env {
   REPORTS: R2Bucket;
   REPORT_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  ISSUE_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
   REPORTS_REPO: string;
   GITHUB_TOKEN?: string;
 }
@@ -90,7 +91,8 @@ export default {
       });
     }
 
-    if (env.GITHUB_TOKEN) await fileIssue(env, issueTitle(manifest, id), issueBody(manifest, id), manifest.hasCrash);
+    // One key for every sender, so a flood from rotating IPs still lands in R2 but cannot spam GitHub.
+    if (env.GITHUB_TOKEN && (await env.ISSUE_LIMITER.limit({ key: 'global' })).success) await fileIssue(env, issueTitle(manifest, id), issueBody(manifest, id), manifest.hasCrash);
     return Response.json({ id });
   },
 };
