@@ -179,7 +179,7 @@ function customProps(surfaces) {
 }
 
 function buildLinks() {
-  const fonts = [300, 500, 700, 900].map((w) => path.join(root, `node_modules/@fontsource/outfit/${w}.css`));
+  const fonts = [400, 500, 700, 900].map((w) => path.join(root, `node_modules/@fontsource/outfit/${w}.css`));
   const sheets = [...fonts, path.join(rendererDir, 'theme.css'), path.join(rendererDir, 'styles.css')];
   for (const s of sheets) if (!fs.existsSync(s)) throw new Error(`missing stylesheet ${s}`);
   return sheets.map(fileUrl);
