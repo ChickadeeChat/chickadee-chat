@@ -25,6 +25,11 @@
               "VCCLCompilerTool": {
                 "ExceptionHandling": 1,
                 "AdditionalOptions": ["/bigobj"]
+              },
+              "VCLinkerTool": {
+                "LinkIncremental": 1,
+                "OptimizeReferences": 2,
+                "EnableCOMDATFolding": 2
               }
             }
           }

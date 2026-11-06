@@ -24,6 +24,11 @@
             "msvs_settings": {
               "VCCLCompilerTool": {
                 "ExceptionHandling": 1
+              },
+              "VCLinkerTool": {
+                "LinkIncremental": 1,
+                "OptimizeReferences": 2,
+                "EnableCOMDATFolding": 2
               }
             }
           }
