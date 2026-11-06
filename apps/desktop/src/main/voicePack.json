@@ -51,6 +51,16 @@
       "sha256": "320564d2615f235de972ca27a7f39551c94185cfa24ca85b07a29084135f1e5e"
     },
     {
+      "name": "onnxruntime.dll",
+      "bytes": 16021504,
+      "sha256": "cf96b2b7de5328adafe79f9b1d818abdc04931cbcb39c6a6c9ae2ddc872ef63b"
+    },
+    {
+      "name": "onnxruntime_binding.node",
+      "bytes": 280632,
+      "sha256": "05c102e658b33f0d8294b11ded5a53d4c3266182cf27eee60742e42ddf5c9462"
+    },
+    {
       "name": "voices.bin",
       "bytes": 1638400,
       "sha256": "5c078b1eb11614100eca2266a37fef40470dbbc97dad758f256bfb311e642cb5"

@@ -1,8 +1,8 @@
 // The speech utilityProcess: Kitten nano on onnxruntime-node, so a 0.5-3 s CPU-bound synthesis never runs on main.
 // main/speech.ts forks this and talks to it over `process.parentPort`.
 import { readFile } from 'node:fs/promises';
+import Module from 'node:module';
 import { join } from 'node:path';
-import { InferenceSession, Tensor } from 'onnxruntime-node';
 import { createKitten, type Kitten, type KittenJson } from './speech/kitten';
 import { createPronouncer, type Pronouncer } from './speech/pronouncer';
 import type { SpeechReply, SpeechRequest } from './speechLogic';
@@ -14,6 +14,21 @@ interface Engine {
 
 let engine: Promise<Engine> | null = null;
 
+type Ort = typeof import('onnxruntime-node');
+let ort: Ort | null = null;
+
+// onnxruntime-node requires its binding by a fixed path inside the package, but the binding and
+// onnxruntime.dll (16 MB) ship in the voice pack so the installer does not carry them; resolve it there.
+function loadOrt(dir: string): Ort {
+  if (ort) return ort;
+  const mod = Module as unknown as { _resolveFilename: (request: string, ...rest: unknown[]) => string };
+  const resolve = mod._resolveFilename;
+  mod._resolveFilename = function (request, ...rest) {
+    return request.endsWith('onnxruntime_binding.node') ? join(dir, 'onnxruntime_binding.node') : resolve.call(this, request, ...rest);
+  };
+  return (ort = require('onnxruntime-node') as Ort);
+}
+
 // A copy, because a Buffer's offset into Node's pool need not be 4-byte aligned.
 const floats = async (file: string): Promise<Float32Array> => {
   const bytes = await readFile(file);
@@ -21,6 +36,7 @@ const floats = async (file: string): Promise<Float32Array> => {
 };
 
 async function loadEngine(dir: string): Promise<Engine> {
+  const { InferenceSession, Tensor } = loadOrt(dir);
   const text = (name: string) => readFile(join(dir, name), 'utf8');
   const [cmudict, weak, joins, homographs, g2pLayout, config, g2pWeights, voices, session] = await Promise.all([
     text('cmudict.dict'),

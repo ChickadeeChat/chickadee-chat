@@ -22,7 +22,7 @@ lab's data and re-exports its functions, and every lab script imports from there
 Lab-only:
 
 - `kitten.mjs`, `npz.mjs`: Kitten nano inference for the listening comparison.
-- `pack.mjs`: builds the voice pack the app downloads (model, voices, pronunciation data, licences) into
+- `pack.mjs`: builds the voice pack the app downloads (model, voices, pronunciation data, licences, and the onnxruntime engine binaries from the app's pinned `onnxruntime-node`) into
   `.cache/voice-pack/` and writes the manifest `apps/desktop/src/main/voicePack.json`; `scripts/publish-voice-pack.mjs` uploads it.
 
 ## Setup

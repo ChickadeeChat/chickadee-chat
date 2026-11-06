@@ -12,6 +12,7 @@ const data = path.join(here, 'data');
 const out = path.join(cache, 'voice-pack');
 const manifestPath = path.join(here, '../../apps/desktop/src/main/voicePack.json');
 const model = path.join(kittenDir, 'nano-0.8-fp32');
+const ortBin = path.join(here, '../../node_modules/onnxruntime-node/bin/napi-v3/win32/x64');
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -72,6 +73,9 @@ for (const [from, name] of [
   [path.join(cache, 'kitten.LICENSE'), 'LICENSE-kitten.txt'],
   [path.join(cache, 'cmudict.LICENSE'), 'LICENSE-cmudict.txt'],
   [path.join(cache, 'g2p_en.LICENSE'), 'LICENSE-g2p_en.txt'],
+  // The engine's native half, from the app's exact-pinned onnxruntime-node: the binding must match its JS.
+  [path.join(ortBin, 'onnxruntime.dll'), 'onnxruntime.dll'],
+  [path.join(ortBin, 'onnxruntime_binding.node'), 'onnxruntime_binding.node'],
 ]) {
   fs.copyFileSync(from, path.join(out, name));
 }
