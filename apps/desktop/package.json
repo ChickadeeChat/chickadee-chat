@@ -17,11 +17,11 @@
   "dependencies": {
     "@chickadee/process-loopback": "*",
     "@chickadee/signaling": "*",
+    "@chickadee/win-keyhook": "*",
     "@chickadee/win-tts": "*",
     "@fontsource/outfit": "^5.3.0",
     "electron-updater": "^6.8.9",
     "onnxruntime-node": "1.21.0",
-    "uiohook-napi": "^1.5.5",
     "ws": "^8.22.0"
   },
   "devDependencies": {

@@ -44,12 +44,6 @@ export const LEGAL_NOTICES: LegalNotice[] = [
     sourceUrl: 'https://github.com/milesj/emojibase',
   },
   {
-    name: 'uiohook-napi',
-    license: 'MIT',
-    licenseUrl: 'https://github.com/SnosMe/uiohook-napi/blob/main/LICENSE',
-    note: 'Powers system-wide push-to-talk and mute/deafen hotkeys.',
-  },
-  {
     name: 'wasm-media-encoders',
     license: 'MIT',
     licenseUrl: 'https://github.com/arseneyr/wasm-media-encoders/blob/master/LICENSE',

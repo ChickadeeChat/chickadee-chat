@@ -27,7 +27,7 @@ The hard, valuable code is not glue. It is the policy layer written against WebR
 ### Installed footprint (measured, `win-unpacked`)
 
 - **477 MB unpacked**, of which the Electron executable is 250 MB and `resources.pak` 13 MB; the installer is ~130 MB (`docs/agents/electron-shell.md`, Releasing).
-- `app.asar` 13 MB; `app.asar.unpacked` 108 MB, of which **`ffmpeg-static` is 80 MB**, `onnxruntime-node` 16 MB (already trimmed to win32/x64, no DirectML), the two first-party `.node` modules 12 MB with their package dirs (the binaries themselves are 0.77 MB and 0.98 MB), `uiohook-napi` 1.3 MB.
+- `app.asar` 13 MB; `app.asar.unpacked` 108 MB, of which **`ffmpeg-static` is 80 MB**, `onnxruntime-node` 16 MB (already trimmed to win32/x64, no DirectML), the two first-party `.node` modules 12 MB with their package dirs (the binaries themselves are 0.77 MB and 0.98 MB); `win-keyhook` was not yet part of this measurement.
 
 So beyond Chromium itself, **the single largest payload is ffmpeg**, used for one job: soundboard import (`main/soundboardTranscode.ts`: decode anything, `atrim`, `dynaudnorm`, 48 kHz, `libmp3lame`).
 
@@ -63,7 +63,7 @@ Measured CPU facts already on record:
 ### Where the current stack actually hurts
 
 1. **Installer and disk size.** 130 MB installer, 477 MB on disk. Chromium is the floor of that; ffmpeg is the largest removable item.
-2. **Native build fragility.** Two first-party N-API modules with committed prebuilds (`media.md`, The native modules), `binding.gyp` + MSVC, the `.npmrc` `enable_thin_lto=false` workaround for `LNK1117`, and npm 11 `allowScripts` gating for `uiohook-napi` and `ffmpeg-static` (`electron-shell.md`, Install). Each Electron major is an ABI check.
+2. **Native build fragility.** Three first-party N-API modules with committed prebuilds (`media.md`, The native modules), `binding.gyp` + MSVC, the `.npmrc` `enable_thin_lto=false` workaround for `LNK1117`, and npm 11 `allowScripts` gating for `ffmpeg-static` (`electron-shell.md`, Install). Each Electron major is an ABI check.
 3. **Hand-written COM in C++.** `process-loopback` needs `IAgileObject` on its activation handler or activation fails; `win-tts` must run on an MTA pool thread because `.get()` on an STA is illegal (`media.md`). These are exactly the bugs a memory-safe, typed binding would catch earlier, though both are already solved.
 4. **Window-share audio crosses IPC as raw PCM.** `main/screenShare.ts:89` pushes 48 kHz stereo 16-bit chunks over the `chickadee:screen-audio-frame` event channel, and the renderer rebuilds a track with `MediaStreamTrackGenerator` (`lib/localCapture.ts`). ~192 KB/s of structured-clone traffic through main's event loop while sharing a window. Small, but it is the one hot path that crosses the process seam.
 5. **Main-thread disk work.** `settings.json` (with banner data URLs) is re-serialized and fsynced on main at most once a second (`electron-shell.md`, Persistence). Fine today; a cost that scales with Space count.
@@ -100,16 +100,16 @@ Hidden traps found in this codebase:
 
 ### 2.2 OS-native and hardware integrations
 
-**Today:** `packages/process-loopback` (WASAPI `AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`, PID from hwnd), `packages/win-tts` (OneCore `SpeechSynthesizer` over C++/WinRT on an MTA thread), `uiohook-napi` for global hotkeys in `main/hotkeys.ts` with pure matching in `main/hotkeyLogic.ts`, Web MIDI in the renderer, tray and frameless window in `main/tray.ts`, `main/windowManager.ts`, `main/windowSize.ts`, auto-update via `electron-updater` against R2.
+**Today:** `packages/process-loopback` (WASAPI `AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK`, PID from hwnd), `packages/win-tts` (OneCore `SpeechSynthesizer` over C++/WinRT on an MTA thread), `packages/win-keyhook` (a ~90-line first-party C++ `WH_KEYBOARD_LL` module) for global hotkeys in `main/hotkeys.ts` with pure matching in `main/hotkeyLogic.ts`, Web MIDI in the renderer, tray and frameless window in `main/tray.ts`, `main/windowManager.ts`, `main/windowSize.ts`, auto-update via `electron-updater` against R2.
 
 **Rust equivalents:** `windows` crate (official, covers WASAPI activation and WinRT `Windows.Media.SpeechSynthesis`), `wasapi` crate, `napi-rs` for Node modules, low-level keyboard hooks via `windows` (`WH_KEYBOARD_LL`), `midir`, `tray-icon`, `tao`/`winit`, Tauri updater or Velopack.
 
 **Migration risk: Low** for porting the two first-party modules behind their existing TS shims (`packages/*/src/index.ts`). Traps:
 
-- **Hotkeys must listen, never consume.** `bindings.md` relies on uiohook only observing (bare-key PTT while gaming, Shift not breaking PTT). Tauri's `global-hotkey` uses `RegisterHotKey`, which *consumes* the key; the replacement must be a low-level hook, and it must keep `isHeld` and modifier-blind key-up semantics.
+- **Hotkeys must listen, never consume.** `bindings.md` relies on the keyboard hook only observing (bare-key PTT while gaming, Shift not breaking PTT). Tauri's `global-hotkey` uses `RegisterHotKey`, which *consumes* the key; the replacement must be a low-level hook, and it must keep `isHeld` and modifier-blind key-up semantics (`win-keyhook` already listens without consuming).
 - **The `IAgileObject` and MTA rules** carry over to Rust unchanged; the `windows` crate makes them expressible (`#[implement(..., IAgileObject)]`, explicit apartment init) but not automatic.
 
-**Expected payoff:** modest. Memory safety in ~570 lines of COM code that already works, a simpler build (`cargo` + `napi-rs` instead of `node-gyp` + MSVC quirks), no `allowScripts` entry for uiohook. No measurable runtime change.
+**Expected payoff:** modest. Memory safety in ~570 lines of COM code that already works, a simpler build (`cargo` + `napi-rs` instead of `node-gyp` + MSVC quirks). No measurable runtime change.
 
 ### 2.3 Local ML and audio processing
 
@@ -200,7 +200,7 @@ The usual argument for P2P is trust, and it is already answered: the server is t
 
 1. **Measure first.** Done for runtime (section 1): Electron's own process is ~75 MB and idle, and the call costs are Chromium media's, which confirms the recommendation. The `video_capture` process a voice-only call started is fixed, and a 10-cycle soak showed no leak.
 2. **Remove ffmpeg.** Done (`05c2af28`) with Chromium decode + wasm LAME rather than a Rust sidecar: -21.4 MiB installer, -83.1 MB installed (section 2.3). The lesson for later Rust candidates: check first whether Chromium already ships the capability.
-3. **Port only when touched**: `process-loopback` and `win-tts` to `napi-rs` + `windows` crate when either needs real new work; `uiohook-napi` to a Rust low-level hook if its modifier-mask or build issues bite, preserving listen-only, `isHeld` and modifier-blind key-up.
+3. **Port only when touched**: `process-loopback` and `win-tts` to `napi-rs` + `windows` crate when either needs real new work; `win-keyhook` to a Rust low-level hook if its build issues bite, preserving listen-only, `isHeld` and modifier-blind key-up.
 4. **Non-Rust fixes with similar payoff**: keep banner data out of the whole-file `settings.json` rewrite if Space counts grow. (Moving window-share PCM off IPC was measured at ~2% of a core and dropped; the sharer's larger cost, window capture in main at ~10%, is Chromium's Windows Graphics Capture readback and was closed after measurement: moving the downscale to the encoder left the sharer's total unchanged, see `docs/agents/media.md`, Screen capture.)
 
 ### Keep as-is

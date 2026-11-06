@@ -2,10 +2,11 @@ import { handleInvoke } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
 import type { KeyBinding } from '../ipc/channels';
 import type { Input } from 'electron';
-import { uIOhook, UiohookKey } from 'uiohook-napi';
+import { start, stop } from '@chickadee/win-keyhook';
+import type { KeyEdge } from '@chickadee/win-keyhook';
 import {
   acceleratorToInputCode,
-  acceleratorToKeyCode,
+  acceleratorToScanCode,
   parseAccelerator,
   selectMatchingHotkeys,
 } from './hotkeyLogic';
@@ -28,33 +29,38 @@ interface Binding extends HotkeyModifiers {
  * isHeld, or its release mid-hold would be swallowed and latch a hold-mode PTT.
  */
 let bindings: Binding[] = [];
-let uiohookRunning = false;
+let hookRunning = false;
 
 /** `global: false` fills inputCode but leaves keyCode null: the whole implementation of the focused-only setting. */
 function toBinding({ id, key, global }: KeyBinding): Binding {
   const parsed = parseAccelerator(key);
-  const keyCode = global
-    ? acceleratorToKeyCode(parsed.key, UiohookKey as unknown as Record<string, number | undefined>)
-    : null;
-  if (global && keyCode === null) console.warn(`${id}: key not mapped to uiohook code:`, key);
+  const keyCode = global ? acceleratorToScanCode(parsed.key) : null;
+  if (global && keyCode === null) console.warn(`${id}: key not mapped to a scan code:`, key);
   return { id, keyCode, inputCode: acceleratorToInputCode(parsed.key), ctrl: parsed.ctrl, alt: parsed.alt, shift: parsed.shift, isHeld: false };
 }
 
-function updateUiohookState(): void {
-  const needsUiohook = bindings.some((b) => b.keyCode !== null);
-  if (needsUiohook && !uiohookRunning) {
+const byKeyCode = (keycode: number): Binding[] => bindings.filter((b) => b.keyCode !== null && b.keyCode === keycode);
+
+function onKey(e: KeyEdge): void {
+  if (e.down) pressMatching(byKeyCode(e.code), e);
+  else releaseMatching(byKeyCode(e.code));
+}
+
+function updateHookState(): void {
+  const needsHook = bindings.some((b) => b.keyCode !== null);
+  if (needsHook && !hookRunning) {
     try {
-      uIOhook.start();
-      uiohookRunning = true;
+      start(onKey);
+      hookRunning = true;
     } catch (err) {
-      console.error('failed to start uIOhook', err);
+      console.error('failed to start keyboard hook', err);
     }
-  } else if (!needsUiohook && uiohookRunning) {
+  } else if (!needsHook && hookRunning) {
     try {
-      uIOhook.stop();
-      uiohookRunning = false;
+      stop();
+      hookRunning = false;
     } catch (err) {
-      console.error('failed to stop uIOhook', err);
+      console.error('failed to stop keyboard hook', err);
     }
   }
 }
@@ -84,19 +90,11 @@ function releaseMatching(candidates: Binding[]): void {
 }
 
 export function registerHotkeys(): void {
-  const byKeyCode = (keycode: number): Binding[] => bindings.filter((b) => b.keyCode !== null && b.keyCode === keycode);
-
-  // Listeners are registered once.
-  uIOhook.on('keydown', (e) => {
-    pressMatching(byKeyCode(e.keycode), { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
-  });
-  uIOhook.on('keyup', (e) => releaseMatching(byKeyCode(e.keycode)));
-
   handleInvoke('chickadee:set-keybinds', (_e, list) => {
     const held = new Set(bindings.filter((b) => b.isHeld).map((b) => `${b.id}\n${b.keyCode}\n${b.inputCode}`));
     bindings = (list ?? []).map(toBinding);
     for (const b of bindings) b.isHeld = held.has(`${b.id}\n${b.keyCode}\n${b.inputCode}`);
-    updateUiohookState();
+    updateHookState();
   });
 }
 
@@ -114,8 +112,8 @@ export function handleBeforeInput(input: Input): void {
 }
 
 export function stopHotkeys(): void {
-  if (uiohookRunning) {
-    try { uIOhook.stop(); } catch { /* ignore */ }
-    uiohookRunning = false;
+  if (hookRunning) {
+    try { stop(); } catch { /* ignore */ }
+    hookRunning = false;
   }
 }

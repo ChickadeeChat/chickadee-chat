@@ -64,7 +64,7 @@ describe('toAccelerator base keys', () => {
     expect(acc('PageDown')).toBe('PageDown');
     expect(acc('CapsLock')).toBe('CapsLock');
     // Numpad codes are physical, so they bind with NumLock in either state,
-    // and pass straight through to UiohookKey.Numpad* / input.code unchanged.
+    // and pass straight through to the hook table / input.code unchanged.
     expect(acc('Numpad1')).toBe('Numpad1');
     expect(acc('Numpad0')).toBe('Numpad0');
   });

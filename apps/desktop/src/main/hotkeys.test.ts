@@ -3,7 +3,7 @@ import type { BrowserWindow, Input } from 'electron';
 import type { KeyBinding } from '../ipc/channels';
 
 /**
- * The hotkey glue, end to end, with uiohook and the IPC registration faked.
+ * The hotkey glue, end to end, with the keyboard hook and the IPC registration faked.
  * hotkeyLogic.test.ts proves each matching rule in isolation; this proves what
  * main does with them, which id is reported, on which edge, and what the two
  * dispatch paths do to EACH OTHER, which is where a bug here would live.
@@ -16,7 +16,7 @@ import type { KeyBinding } from '../ipc/channels';
 
 const env = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
-  listeners: new Map<string, (e: unknown) => void>(),
+  onKey: undefined as ((e: unknown) => void) | undefined,
   /** 'start' / 'stop' on the native hook, in order. */
   hook: [] as string[],
 }));
@@ -27,16 +27,15 @@ vi.mock('./ipcHandle', () => ({
   },
 }));
 
-/** Only the keys these tests bind; `acceleratorToKeyCode` reads it like the real map. */
+/** The scan codes `acceleratorToScanCode` yields for the keys these tests bind. */
 const KEYCODE = { F5: 63, F6: 64, F7: 65, A: 30, B: 48 };
 
-vi.mock('uiohook-napi', () => ({
-  uIOhook: {
-    on: (event: string, fn: (e: unknown) => void) => env.listeners.set(event, fn),
-    start: () => env.hook.push('start'),
-    stop: () => env.hook.push('stop'),
+vi.mock('@chickadee/win-keyhook', () => ({
+  start: (fn: (e: unknown) => void) => {
+    env.onKey = fn;
+    env.hook.push('start');
   },
-  UiohookKey: { F5: 63, F6: 64, F7: 65, A: 30, B: 48 },
+  stop: () => env.hook.push('stop'),
 }));
 
 interface Mods {
@@ -49,7 +48,7 @@ const bind = (id: string, key: string, global = true): KeyBinding => ({ id, key,
 
 async function setup() {
   env.handlers.clear();
-  env.listeners.clear();
+  env.onKey = undefined;
   env.hook.length = 0;
   vi.resetModules();
   const mod = await import('./hotkeys');
@@ -70,10 +69,10 @@ async function setup() {
     env.handlers.get('chickadee:set-keybinds')?.(null, bindings);
   };
   /** The system-wide path. */
-  const hookDown = (keycode: number, m: Mods = {}): void =>
-    env.listeners.get('keydown')?.({ keycode, ctrlKey: !!m.ctrl, altKey: !!m.alt, shiftKey: !!m.shift });
-  const hookUp = (keycode: number, m: Mods = {}): void =>
-    env.listeners.get('keyup')?.({ keycode, ctrlKey: !!m.ctrl, altKey: !!m.alt, shiftKey: !!m.shift });
+  const hookDown = (code: number, m: Mods = {}): void =>
+    env.onKey?.({ code, down: true, ctrl: !!m.ctrl, alt: !!m.alt, shift: !!m.shift });
+  const hookUp = (code: number, m: Mods = {}): void =>
+    env.onKey?.({ code, down: false, ctrl: !!m.ctrl, alt: !!m.alt, shift: !!m.shift });
   /** The focused path, which Electron drives while the window has focus. */
   const input = (code: string, type: 'keyDown' | 'keyUp', m: Mods & { isAutoRepeat?: boolean } = {}): void =>
     mod.handleBeforeInput({

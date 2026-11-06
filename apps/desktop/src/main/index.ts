@@ -200,7 +200,7 @@ function createWindow(): void {
     console.error('preload-error', preloadPath, error);
   });
 
-  // uiohook-napi's global hook doesn't fire while Chromium is the active window,
+  // The global keyboard hook doesn't fire while Chromium is the active window,
   // so this covers the in-focus case. Each binding's held flag makes the two
   // sources one edge per physical press.
   window.webContents.on('before-input-event', (_event, input) => {

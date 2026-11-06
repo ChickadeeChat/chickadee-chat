@@ -22,8 +22,8 @@ export type AcceleratorCapture =
 function baseKeyFromCode(code: string): string | null {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit[0-9]$/.test(code)) return code.slice(5);
-  // Numpad keys pass straight through to both dispatch paths (UiohookKey.Numpad*
-  // and input.code both use these exact names) and are physical, so they bind
+  // Numpad keys pass straight through to both dispatch paths (input.code uses
+  // these exact names, and the hook table in hotkeyLogic.ts has an entry for each) and are physical, so they bind
   // correctly with NumLock in either state.
   if (/^Numpad[0-9]$/.test(code)) return code;
   if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code;
@@ -33,7 +33,7 @@ function baseKeyFromCode(code: string): string | null {
   if (code === 'ArrowRight') return 'Right';
   if (code === 'Space' || code === 'Tab' || code === 'Insert' || code === 'Delete') return code;
   if (code === 'Home' || code === 'End' || code === 'PageUp' || code === 'PageDown') return code;
-  // CapsLock works as a bind (UiohookKey.CapsLock for the global hook; 'CapsLock'
+  // CapsLock works as a bind (the global hook table has CapsLock; 'CapsLock'
   // matches input.code for the focused path). Caveat: pressing it still toggles
   // the OS Caps-Lock state (we can't suppress that), so it's best used in
   // toggle mode.

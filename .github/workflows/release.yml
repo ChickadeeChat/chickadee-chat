@@ -28,7 +28,7 @@ jobs:
           cache: npm
 
       # Full install (not --ignore-scripts): packaging needs Electron's
-      # binary download, and uiohook-napi's native build.
+      # binary download.
       - name: Install
         run: npm ci
 

@@ -1,17 +1,29 @@
-// Shared by the global uiohook listeners AND the in-focus before-input-event
-// path, so the two can't drift. The native UiohookKey map is passed in rather
-// than imported, keeping this unit-testable.
+// Shared by the global keyboard hook callback AND the in-focus before-input-event
+// path, so the two can't drift. Pure and import-free, so it stays unit-testable.
 
-/** Map an Electron accelerator key to a uiohook keycode via the given keymap (UiohookKey). */
-export function acceleratorToKeyCode(accel: string, keymap: Record<string, number | undefined>): number | null {
-  const arrowMap: Record<string, string> = {
-    Up: 'ArrowUp',
-    Down: 'ArrowDown',
-    Left: 'ArrowLeft',
-    Right: 'ArrowRight',
-  };
-  const name = arrowMap[accel] ?? accel;
-  return keymap[name] ?? null;
+// Scan codes are physical, so Numpad keys work with NumLock in either state (VK
+// codes flip with NumLock; the scan code doesn't). 0xE000 marks an extended key.
+const SCAN_CODES: Record<string, number> = {
+  Space: 0x39, Tab: 0x0f, CapsLock: 0x3a,
+  Numpad7: 0x47, Numpad8: 0x48, Numpad9: 0x49, Numpad4: 0x4b, Numpad5: 0x4c,
+  Numpad6: 0x4d, Numpad1: 0x4f, Numpad2: 0x50, Numpad3: 0x51, Numpad0: 0x52,
+  Up: 0xe048, Down: 0xe050, Left: 0xe04b, Right: 0xe04d,
+  Insert: 0xe052, Delete: 0xe053, Home: 0xe047, End: 0xe04f, PageUp: 0xe049, PageDown: 0xe051,
+  F11: 0x57, F12: 0x58, F24: 0x76,
+};
+// Letters in QWERTY row order, each row's first scan code.
+for (const [row, start] of [['QWERTYUIOP', 0x10], ['ASDFGHJKL', 0x1e], ['ZXCVBNM', 0x2c]] as const) {
+  [...row].forEach((ch, i) => { SCAN_CODES[ch] = start + i; });
+}
+for (let i = 1; i <= 10; i++) {
+  SCAN_CODES[String(i % 10)] = 0x01 + i;
+  SCAN_CODES[`F${i}`] = 0x3a + i;
+}
+for (let i = 13; i <= 23; i++) SCAN_CODES[`F${i}`] = 0x64 + i - 13;
+
+/** Map an Electron accelerator key to its Windows set-1 scan code (the keyboard hook's `code`). */
+export function acceleratorToScanCode(accel: string): number | null {
+  return SCAN_CODES[accel] ?? null;
 }
 
 /** Map an Electron accelerator key to a Chromium KeyboardEvent.code (for before-input-event). */

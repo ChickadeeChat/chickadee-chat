@@ -27,7 +27,6 @@
     "typescript": "^7.0.2"
   },
   "allowScripts": {
-    "uiohook-napi@1.5.5": true,
     "onnxruntime-node": false,
     "electron-winstaller": false
   },

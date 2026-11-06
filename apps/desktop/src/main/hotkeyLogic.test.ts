@@ -1,22 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import {
   acceleratorToInputCode,
-  acceleratorToKeyCode,
+  acceleratorToScanCode,
   matchesModifiers,
   parseAccelerator,
   selectMatchingHotkeys,
 } from './hotkeyLogic';
 
-const keymap = { F13: 100, ArrowUp: 57416, Space: 57 } as Record<string, number>;
+// Every base key accelerator.ts can emit.
+const BASE_KEYS = [
+  ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+  ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`),
+  ...Array.from({ length: 10 }, (_, i) => `Numpad${i}`),
+  'Up', 'Down', 'Left', 'Right', 'Space', 'Tab', 'Insert', 'Delete',
+  'Home', 'End', 'PageUp', 'PageDown', 'CapsLock',
+];
 
-describe('acceleratorToKeyCode', () => {
-  it('maps arrow accelerators through their uiohook Arrow* names', () => {
-    expect(acceleratorToKeyCode('Up', keymap)).toBe(57416);
+describe('acceleratorToScanCode', () => {
+  it('maps every bindable base key, each to its own code', () => {
+    const codes = BASE_KEYS.map((k) => acceleratorToScanCode(k));
+    expect(codes).not.toContain(null);
+    expect(new Set(codes).size).toBe(BASE_KEYS.length);
   });
 
-  it('maps named keys directly and unknown keys to null', () => {
-    expect(acceleratorToKeyCode('F13', keymap)).toBe(100);
-    expect(acceleratorToKeyCode('NoSuchKey', keymap)).toBeNull();
+  it('yields the Windows set-1 scan codes, 0xE000-prefixed for extended keys', () => {
+    expect(acceleratorToScanCode('A')).toBe(0x1e);
+    expect(acceleratorToScanCode('Up')).toBe(0xe048);
+    expect(acceleratorToScanCode('Home')).toBe(0xe047);
+    expect(acceleratorToScanCode('Numpad7')).toBe(0x47);
+    expect(acceleratorToScanCode('F13')).toBe(0x64);
+    expect(acceleratorToScanCode('F24')).toBe(0x76);
+  });
+
+  it('maps an unknown key to null', () => {
+    expect(acceleratorToScanCode('NoSuchKey')).toBeNull();
   });
 });
 

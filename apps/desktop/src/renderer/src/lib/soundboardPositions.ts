@@ -81,7 +81,7 @@ export interface PositionKeyBinding {
  * The bindings to actually register: bound positions only, deduped by key with
  * the FIRST position winning.
  *
- * The dedupe is not cosmetic. `isHeld` (the flag that stops the uiohook and
+ * The dedupe is not cosmetic. `isHeld` (the flag that stops the keyboard hook and
  * before-input paths double-firing) lives per hotkey entry, so two entries
  * sharing one keyCode would each emit and the key would fire two clips.
  */

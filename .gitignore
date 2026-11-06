@@ -7,13 +7,16 @@ out/
 release/
 .vite/
 build/
-# @chickadee/process-loopback and @chickadee/win-tts have no npm-registry download
-# to fall back on (first-party native modules): its compiled JS wrapper and prebuilt Windows
-# binary must be committed so a fresh clone works without a C++ toolchain.
+# @chickadee/process-loopback, @chickadee/win-tts and @chickadee/win-keyhook have no
+# npm-registry download to fall back on (first-party native modules): each compiled JS
+# wrapper and prebuilt Windows binary must be committed so a fresh clone works without
+# a C++ toolchain.
 !packages/process-loopback/dist/
 !packages/process-loopback/prebuilds/
 !packages/win-tts/dist/
 !packages/win-tts/prebuilds/
+!packages/win-keyhook/dist/
+!packages/win-keyhook/prebuilds/
 
 # The G2P lab's downloads and eSpeak output (scripts/g2p-lab/README.md).
 scripts/g2p-lab/.cache/
