@@ -22,9 +22,9 @@ export const trustedSenders = personList('autoAcceptUsers');
 
 export const trustedViewers = personList('trustedFolderViewers');
 
-/** Silences or unsilences one user's soundboard for this client alone; their clips still sync. */
-export function toggleLocalSoundboardMute(userId: string): void {
-  const muted = readSetting('soundboardMutedUsers');
-  writeSetting('soundboardMutedUsers', muted.includes(userId) ? muted.filter((id) => id !== userId) : [...muted, userId]);
+/** Silences or unsilences one user's soundboard (their clips still sync) or read-aloud, for this client alone. */
+export function toggleMutedUser(key: 'soundboardMutedUsers' | 'chatTtsMutedUsers', userId: string): void {
+  const muted = readSetting(key);
+  writeSetting(key, muted.includes(userId) ? muted.filter((id) => id !== userId) : [...muted, userId]);
   playCue('mute-other');
 }

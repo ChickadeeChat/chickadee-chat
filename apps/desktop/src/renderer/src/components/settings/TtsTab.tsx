@@ -1,38 +1,58 @@
-import { SETTING_RANGES, type KittenVoice } from '@chickadee/shared';
+import { SETTING_RANGES, type KittenVoice, type PersistedSettings } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { useSetting } from '../../hooks/useSetting';
+import { isKittenVoice, KITTEN_VOICES } from '../../lib/kittenVoices';
 import { downloadVoicePack, removeVoicePack, useSpeechStatus } from '../../lib/speechStatus';
 import { previewVoice } from '../../lib/tts';
-import { KITTEN_VOICES, previewKittenVoice } from '../../lib/voiceOut';
+import { previewKittenVoice } from '../../lib/voiceOut';
 import { VOICE_GROUPS } from '../../lib/voices';
 import { TtsKeybindsCard } from './KeybindCards';
 import { PronunciationsCard } from './PronunciationsCard';
 import { SettingsCard } from './SettingsCard';
+import { SegmentedRow } from './SegmentedRow';
 import { SettingsRow } from './SettingsRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
+const kittenOptions = Object.entries(KITTEN_VOICES).map(([id, k]) => ({
+  value: id as KittenVoice,
+  label: `${id} · ${k.gender === 'female' ? 'Female' : 'Male'}`,
+}));
+const HEAR_SAMPLE = 'This is how messages will be read to you.';
+
 export function TtsTab(): React.JSX.Element {
   const [chatEnabled] = useSetting('chatEnabled');
-  const [chatTtsEnabled] = useSetting('chatTtsEnabled');
+  const [chatTts] = useSetting('chatTts');
   const [voicePreference, onChangeVoicePreference] = useSetting('voicePreference');
   const [speakForMeVoice, onChangeSpeakForMeVoice] = useSetting('speakForMeVoice');
+  const [chatTtsVoice, onChangeChatTtsVoice] = useSetting('chatTtsVoice');
+  const [ttsRate] = useSetting('ttsRate');
   const pack = useSpeechStatus((s) => s?.pack ?? null);
   const engineFailed = useSpeechStatus((s) => s?.engine === 'failed');
   const packReady = pack?.state === 'ready';
-  const ttsOff = !chatEnabled || !chatTtsEnabled;
+  const ttsOff = !chatEnabled || chatTts === 'off';
 
   return (
     <>
       <SettingsCard id="section-tts-read">
-        <ToggleRow row={ROWS.chatTtsEnabled} disabled={!chatEnabled} />
+        <SegmentedRow
+          row={ROWS.chatTts}
+          disabled={!chatEnabled}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'mentions', label: 'Mentions only' },
+            { value: 'all', label: 'Every message' },
+          ]}
+        />
 
         <ToggleRow row={ROWS.chatTtsSpeakOwnMessages} disabled={ttsOff} />
 
         <ToggleRow row={ROWS.chatTtsSpeakWhenFocused} disabled={ttsOff} />
 
         <ToggleRow row={ROWS.chatTtsSpeakName} disabled={ttsOff} />
+
+        <ToggleRow row={ROWS.presenceTtsEnabled} />
 
         <SliderRow
           row={ROWS.ttsVolume}
@@ -66,6 +86,37 @@ export function TtsTab(): React.JSX.Element {
             ],
           }}
         />
+
+        <SettingsRow
+          row={ROWS.chatTtsVoice}
+          hint={packReady ? undefined : `${ROWS.chatTtsVoice.hint} Download the voice pack for more voices.`}
+        >
+          <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+            <CustomSelect
+              value={chatTtsVoice}
+              onChange={(v) => onChangeChatTtsVoice(v as PersistedSettings['chatTtsVoice'])}
+              options={[
+                { value: '', label: 'Their own choice' },
+                ...VOICE_GROUPS.map((g) => ({ value: g.id, label: g.label })),
+                // A stored pack voice stays listed without the pack: it then reads in a Windows voice of its gender.
+                ...kittenOptions.filter((o) => packReady || o.value === chatTtsVoice),
+              ]}
+              className="settings-device-select"
+            />
+            {chatTtsVoice !== '' && (
+              <button
+                className="seg-btn"
+                onClick={() =>
+                  isKittenVoice(chatTtsVoice) && packReady
+                    ? void previewKittenVoice(chatTtsVoice, HEAR_SAMPLE, ttsRate)
+                    : previewVoice(isKittenVoice(chatTtsVoice) ? KITTEN_VOICES[chatTtsVoice].gender : chatTtsVoice, HEAR_SAMPLE)
+                }
+              >
+                Test
+              </button>
+            )}
+          </div>
+        </SettingsRow>
 
         <SettingsRow row={ROWS.voicePreference}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
@@ -125,10 +176,7 @@ export function TtsTab(): React.JSX.Element {
             <CustomSelect
               value={speakForMeVoice}
               onChange={(v) => onChangeSpeakForMeVoice(v as KittenVoice)}
-              options={Object.entries(KITTEN_VOICES).map(([id, k]) => ({
-                value: id,
-                label: `${id} · ${k.gender === 'female' ? 'Female' : 'Male'}`,
-              }))}
+              options={kittenOptions}
               className="settings-device-select"
             />
             <button className="seg-btn" onClick={() => void previewKittenVoice(speakForMeVoice)}>

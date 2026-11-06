@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { shouldSpeakChatMessage } from './ttsTriggers';
 
 const base = {
-  chatTtsEnabled: true,
+  chatTts: 'all' as const,
   isSelf: false,
+  mentioned: false,
+  senderMuted: false,
   windowFocused: false,
   speakOwnMessages: true,
   speakWhenFocused: true,
@@ -14,8 +16,22 @@ describe('shouldSpeakChatMessage', () => {
     expect(shouldSpeakChatMessage(base)).toBe(true);
   });
 
-  it('never speaks when the master toggle is off', () => {
-    expect(shouldSpeakChatMessage({ ...base, chatTtsEnabled: false })).toBe(false);
+  it('never speaks when read-aloud is off, a mention included', () => {
+    expect(shouldSpeakChatMessage({ ...base, chatTts: 'off', mentioned: true })).toBe(false);
+  });
+
+  it('never reads a muted sender, even a mention of us', () => {
+    expect(shouldSpeakChatMessage({ ...base, senderMuted: true, mentioned: true })).toBe(false);
+  });
+
+  it('reads only peer lines that mention us under Mentions only', () => {
+    expect(shouldSpeakChatMessage({ ...base, chatTts: 'mentions' })).toBe(false);
+    expect(shouldSpeakChatMessage({ ...base, chatTts: 'mentions', mentioned: true })).toBe(true);
+  });
+
+  it('leaves our own lines to speakOwnMessages under Mentions only', () => {
+    expect(shouldSpeakChatMessage({ ...base, chatTts: 'mentions', isSelf: true })).toBe(true);
+    expect(shouldSpeakChatMessage({ ...base, chatTts: 'mentions', isSelf: true, speakOwnMessages: false })).toBe(false);
   });
 
   it('suppresses self messages when speakOwnMessages is off', () => {

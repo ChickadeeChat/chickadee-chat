@@ -30,6 +30,8 @@ export interface Arrival {
   taskbar: boolean;
   notify: { kind: NotifyKind; title: string; body: string } | null;
   speak: boolean;
+  /** It @-mentions us: what Mentions only read-aloud reads. */
+  mentioned: boolean;
 }
 
 export function arrivalOf(
@@ -72,6 +74,7 @@ export function arrivalOf(
       taskbar: loud && !scene.focused,
       notify: loud && !scene.focused ? { kind: 'whisper', title: `${senderName} whispered you`, body: body.text || 'Photo' } : null,
       speak: false,
+      mentioned: false,
     };
   }
 
@@ -92,6 +95,7 @@ export function arrivalOf(
     notify: mentioned && !scene.focused ? { kind: 'mention', title: `${senderName} mentioned you`, body: body.text } : null,
     // A voiced line was already spoken into the call in its sender's own voice.
     speak: !body.voiced && !(space && scene.inRoom),
+    mentioned,
   };
 }
 
@@ -121,6 +125,7 @@ export function rollArrival(log: ArrivalLog, msg: Roll, opened: OpenedRoll, scen
     taskbar: false,
     notify: null,
     speak: log.kind !== 'whisper',
+    mentioned: false,
   };
 }
 

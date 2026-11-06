@@ -193,7 +193,7 @@ export function useChat({
       if (a.taskbar) setTaskbarUnread((c) => c + 1);
       if (a.notify) notify(a.notify.kind, a.notify.title, a.notify.body);
       if (a.message.image) queueFromMessage(a.message.image, a.message.userId);
-      if (a.speak) speakChat(a.message);
+      if (a.speak) speakChat(a.message, a.mentioned);
     },
     [append, queueFromMessage],
   );

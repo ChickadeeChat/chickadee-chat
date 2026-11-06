@@ -2,15 +2,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import type { ChatMessage } from './chatTypes';
-import { writeSetting, writeSettings } from './settings';
+import { kittenLevel } from './kittenVoices';
+import { readSetting, writeSetting, writeSettings } from './settings';
 import { importSettings } from './settingsBackup';
-import { cancelSpeech, previewVoice, speakChat, speakPresence } from './tts';
+import { cancelSpeech, previewVoice, speakChat, speakPresence, toggleReadAloud } from './tts';
 import { loadVoices } from './voices';
 
 vi.mock('./voices', async (original) => ({
   ...(await original<typeof import('./voices')>()),
   loadVoices: vi.fn(async () => []),
 }));
+
+const speechStatus = vi.hoisted(() => ({ current: null as { pack: { state: string } } | null }));
+vi.mock('./speechStatus', () => ({ readSpeechStatus: () => speechStatus.current }));
+
+const WINDOWS_VOICES = [
+  { id: 'f', lang: 'en-US', gender: 'female' as const },
+  { id: 'm', lang: 'en-US', gender: 'male' as const },
+];
 
 interface FakeSource {
   connect: ReturnType<typeof vi.fn>;
@@ -27,6 +36,8 @@ vi.mock('./audioContext', () => ({
 }));
 
 const synthesize = vi.fn();
+const speech = { load: vi.fn(), prepare: vi.fn(), render: vi.fn() };
+let played: Float32Array[] = [];
 
 // Resolves after the queued microtasks and the awaited fakes have all run.
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -47,17 +58,33 @@ beforeEach(() => {
     sources.push(src);
     return src;
   });
+  played = [];
+  ctx.createBuffer = vi.fn((_channels: number, length: number) => {
+    const data = new Float32Array(length);
+    played.push(data);
+    return { getChannelData: () => data };
+  });
   synthesize.mockReset();
   synthesize.mockResolvedValue(new Uint8Array([1, 2, 3]));
-  window.chickadee = { tts: { voices: vi.fn().mockResolvedValue([]), synthesize } } as unknown as typeof window.chickadee;
+  speech.load.mockReset().mockResolvedValue(true);
+  speech.prepare.mockReset().mockResolvedValue([
+    { phonemes: 'a', length: 1 },
+    { phonemes: 'b', length: 1 },
+  ]);
+  speech.render.mockReset().mockResolvedValue(new Float32Array([0.5, 0.5]));
+  speechStatus.current = { pack: { state: 'ready' } };
+  vi.mocked(loadVoices).mockResolvedValue([]);
+  window.chickadee = { tts: { voices: vi.fn().mockResolvedValue([]), synthesize }, speech } as unknown as typeof window.chickadee;
   writeSetting('status', 'online');
   writeSettings({
-    chatTtsEnabled: true,
+    chatTts: 'all',
     chatTtsSpeakName: true,
     chatTtsSpeakOwnMessages: true,
     chatTtsSpeakWhenFocused: true,
     presenceTtsEnabled: true,
     ttsRate: 1,
+    chatTtsMutedUsers: [],
+    chatTtsVoice: '',
   });
   cancelSpeech();
   sources.length = 0;
@@ -132,7 +159,7 @@ describe('Do Not Disturb and read-aloud', () => {
 
 describe('each kind of read-aloud answers to its own switches', () => {
   it('chat read-aloud off silences messages, not announcements', async () => {
-    writeSetting('chatTtsEnabled', false);
+    writeSetting('chatTts', 'off');
     speakChat(theirs);
     speakChat(mine);
     speakPresence('Ada joined the room.', '');
@@ -169,6 +196,84 @@ describe('each kind of read-aloud answers to its own switches', () => {
     expect(synthesize.mock.calls.map((c) => c[3])).toEqual([1.5, 1.5, 1.5]);
   });
 
+  it('reads only lines that mention us under Mentions only', async () => {
+    writeSetting('chatTts', 'mentions');
+    speakChat(theirs);
+    speakChat({ ...theirs, id: 'm3', text: '@Me hi' }, true);
+    await flush();
+    expect(spoken()).toEqual(['Ada says: @Me hi']);
+  });
+
+  it('reads everyone in the voice we chose to hear, announcements too, but not the Test of our own', async () => {
+    vi.mocked(loadVoices).mockResolvedValue(WINDOWS_VOICES);
+    writeSetting('chatTtsVoice', 'male');
+    speakChat({ ...theirs, voicePreference: 'female' });
+    await flush();
+    sources[0]!.onended!();
+    speakPresence('Ada joined the room.', 'female');
+    await flush();
+    sources[1]!.onended!();
+    previewVoice('female');
+    await flush();
+    expect(synthesize.mock.calls.map((c) => c[1])).toEqual(['m', 'm', 'f']);
+  });
+
+  it('renders a voice pack voice in the speech host, leveled, and plays it as PCM', async () => {
+    writeSettings({ chatTtsVoice: 'Rose', ttsRate: 1.5 });
+    speakChat(theirs);
+    await flush();
+    expect(speech.prepare).toHaveBeenCalledWith('Ada says: hello');
+    expect(speech.render.mock.calls.map((c) => [c[2], c[3]])).toEqual([
+      ['Rose', 1.5],
+      ['Rose', 1.5],
+    ]);
+    expect(synthesize).not.toHaveBeenCalled();
+    expect(played).toHaveLength(1);
+    expect(played[0]).toHaveLength(4);
+    expect(played[0]![0]).toBeCloseTo(0.5 * kittenLevel('Rose'));
+    expect(sources[0]!.start).toHaveBeenCalled();
+  });
+
+  it('falls back to a Windows voice of its gender without the engine or the pack', async () => {
+    vi.mocked(loadVoices).mockResolvedValue(WINDOWS_VOICES);
+    writeSetting('chatTtsVoice', 'Julian');
+    speech.load.mockResolvedValue(false);
+    speakChat(theirs);
+    await flush();
+    sources[0]!.onended!();
+    speech.load.mockResolvedValue(true);
+    speechStatus.current = { pack: { state: 'missing' } };
+    speakChat({ ...theirs, id: 'm3' });
+    await flush();
+    expect(speech.render).not.toHaveBeenCalled();
+    expect(synthesize.mock.calls.map((c) => c[1])).toEqual(['m', 'm']);
+  });
+
+  it('skips a sender whose read-aloud we muted, never our own line', async () => {
+    writeSetting('chatTtsMutedUsers', ['user-ada', 'user-me']);
+    speakChat(theirs);
+    speakChat({ ...theirs, id: 'm3', userId: 'user-bo', senderName: 'Bo' });
+    speakChat(mine);
+    await flush();
+    for (const s of sources) s.onended?.();
+    await flush();
+    expect(spoken()).toEqual(['Bo says: hello', 'Me says: hello']);
+  });
+
+  it('turns the toggle key back on to the mode it turned off', () => {
+    writeSetting('chatTts', 'mentions');
+    toggleReadAloud();
+    expect(readSetting('chatTts')).toBe('off');
+    toggleReadAloud();
+    expect(readSetting('chatTts')).toBe('mentions');
+  });
+
+  it('says a link as its domain before the length cap', async () => {
+    speakChat({ ...theirs, text: `look https://www.example.com/${'a'.repeat(400)} ok` });
+    await flush();
+    expect(spoken()).toEqual(['Ada says: look example dot com ok']);
+  });
+
   it('reads the text alone with names off, and never an image-only post', async () => {
     writeSetting('chatTtsSpeakName', false);
     speakChat(theirs);
@@ -182,24 +287,24 @@ describe('read-aloud setting effect', () => {
   it('stops what is speaking when turned off, from the toggle, Reset and Import', async () => {
     // The Settings toggle and the TTS keybind both write the key.
     let release = await inFlight();
-    writeSetting('chatTtsEnabled', false);
+    writeSetting('chatTts', 'off');
     await release();
     expect(sources).toHaveLength(0);
 
-    writeSetting('chatTtsEnabled', true);
+    writeSetting('chatTts', 'all');
     release = await inFlight();
     writeSettings(resetSettingsPatch());
     await release();
     expect(sources).toHaveLength(0);
 
-    writeSetting('chatTtsEnabled', true);
+    writeSetting('chatTts', 'all');
     release = await inFlight();
     importSettings(
       JSON.stringify({
         kind: SETTINGS_BACKUP_KIND,
         version: 1,
         exportedAt: '2026-09-18T00:00:00.000Z',
-        settings: { chatTtsEnabled: false },
+        settings: { chatTts: 'off' },
       }),
     );
     await release();
@@ -272,10 +377,10 @@ describe('window focus', () => {
 
 describe('voice warm-up', () => {
   it('runs when either read-aloud switch turns on', () => {
-    writeSettings({ chatTtsEnabled: false, presenceTtsEnabled: false });
+    writeSettings({ chatTts: 'off', presenceTtsEnabled: false });
     vi.mocked(loadVoices).mockClear();
 
-    writeSetting('chatTtsEnabled', true);
+    writeSetting('chatTts', 'all');
     expect(loadVoices).toHaveBeenCalledTimes(1);
     writeSetting('presenceTtsEnabled', true);
     expect(loadVoices).toHaveBeenCalledTimes(2);

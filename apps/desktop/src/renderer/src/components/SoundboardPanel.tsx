@@ -26,7 +26,7 @@ import { BeamedNote, BeamedNoteOff } from './featureIcons';
 import { useSetting } from '../hooks/useSetting';
 import { useWheelScrollX } from '../hooks/useWheelScrollX';
 import { useSoundboardRests } from '../hooks/useSoundboardRests';
-import { toggleLocalSoundboardMute } from '../lib/personLists';
+import { toggleMutedUser } from '../lib/personLists';
 
 interface SoundboardPanelProps {
   soundboard: Pick<Soundboard, 'availability' | 'triggerClip' | 'subscribeRests' | 'block' | 'stopAll'>;
@@ -255,7 +255,7 @@ export function SoundboardPanel({
                       // without this a mute would collapse what it just muted.
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleLocalSoundboardMute(muteKey);
+                        toggleMutedUser('soundboardMutedUsers', muteKey);
                       }}
                       title={muted ? `Unmute ${section.label}'s sounds` : `Mute ${section.label}'s sounds`}
                       aria-pressed={muted}

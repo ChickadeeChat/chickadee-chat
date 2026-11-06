@@ -1,21 +1,29 @@
 // Text-to-speech for chat messages and join/leave announcements: Windows voices synthesized in
-// main come back as WAV and play through the master bus, in arrival order, at most MAX_PENDING waiting.
+// main come back as WAV, voice pack voices from the speech host as PCM; both play through the
+// master bus, in arrival order, at most MAX_PENDING waiting.
 
+import type { KittenVoice } from '@chickadee/shared';
 import { getMasterBus, getSharedAudioContext } from './audioContext';
 import type { ChatMessage } from './chatTypes';
 import { meAction } from './chatCommands';
+import { speakLinks } from './chatText';
+import { isKittenVoice, KITTEN_SAMPLE_RATE, KITTEN_VOICES, kittenLevel } from './kittenVoices';
 import { applyPronunciations } from './pronunciations';
-import { onSettingChange, readSetting } from './settings';
+import { onSettingChange, readSetting, writeSetting } from './settings';
+import { readSpeechStatus } from './speechStatus';
 import { shouldSpeakChatMessage } from './ttsTriggers';
 import { loadVoices, resolveVoice } from './voices';
 
 const MAX_LEN = 300; // don't read walls of text aloud
 const MAX_PENDING = 3; // a burst of lines (any member can send 200 a second) must not run a synthesis each
 
+type Audio = { wav: Uint8Array } | { pcm: Float32Array };
+
 interface Line {
   text: string;
-  voicePreference: string;
-  synthesis?: Promise<Uint8Array | null>;
+  /** A Windows voice group id ('' the default voice) or a voice pack voice. */
+  voice: string;
+  synthesis?: Promise<Audio | null>;
 }
 
 // Bumped by cancelSpeech: a line synthesizing under an older number never plays.
@@ -45,23 +53,59 @@ onSettingChange('ttsVolume', (volume) => {
   if (bus) bus.gain.value = Math.max(0, volume);
 });
 
+/** The whole line rendered by the speech host, leveled; null when the pack or engine is unavailable or a cancel lands. */
+async function renderKitten(text: string, voice: KittenVoice, mine: number): Promise<Float32Array | null> {
+  const speech = window.chickadee?.speech;
+  if (!speech || readSpeechStatus()?.pack.state !== 'ready' || !(await speech.load())) return null;
+  const chunks = await speech.prepare(text);
+  const parts: Float32Array[] = [];
+  for (const chunk of chunks) {
+    if (mine !== seq) return null;
+    // Main clamps the rate to the voice pack's narrower range.
+    const pcm = await speech.render(chunk.phonemes, chunk.length, voice, readSetting('ttsRate'));
+    if (pcm) parts.push(pcm);
+  }
+  const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+  const level = kittenLevel(voice);
+  let at = 0;
+  for (const p of parts) {
+    for (let i = 0; i < p.length; i += 1) out[at + i] = p[i]! * level;
+    at += p.length;
+  }
+  return out.length ? out : null;
+}
+
 // Never rejects, or one failed message would wedge every later one.
-const synthesize = (line: Line): Promise<Uint8Array | null> =>
-  (line.synthesis ??= loadVoices()
-    .then((voices) => {
-      const { voiceId, pitch } = resolveVoice(line.voicePreference, voices);
-      return window.chickadee?.tts.synthesize(line.text, voiceId, pitch, readSetting('ttsRate')) ?? null;
-    })
-    .catch(() => null));
+const synthesize = (line: Line): Promise<Audio | null> =>
+  (line.synthesis ??= (async (): Promise<Audio | null> => {
+    const mine = seq;
+    const kitten = isKittenVoice(line.voice) ? line.voice : null;
+    if (kitten) {
+      const pcm = await renderKitten(line.text, kitten, mine).catch(() => null);
+      if (pcm) return { pcm };
+      if (mine !== seq) return null;
+    }
+    // A voice pack voice the engine cannot speak falls back to a Windows voice of its gender.
+    const { voiceId, pitch } = resolveVoice(kitten ? KITTEN_VOICES[kitten].gender : line.voice, await loadVoices());
+    const wav = await window.chickadee?.tts.synthesize(line.text, voiceId, pitch, readSetting('ttsRate'));
+    return wav ? { wav } : null;
+  })().catch(() => null));
 
 async function play(line: Line, mine: number): Promise<void> {
-  const bytes = await synthesize(line);
+  const audio = await synthesize(line);
   // The next line synthesizes while this one plays, so lines run back to back.
   if (pending[0]) void synthesize(pending[0]);
   const ctx = getSharedAudioContext();
   const master = getMasterBus();
-  if (mine !== seq || !bytes || !ctx || !master) return;
-  const buffer = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  if (mine !== seq || !audio || !ctx || !master) return;
+  let buffer: AudioBuffer;
+  if ('pcm' in audio) {
+    buffer = ctx.createBuffer(1, audio.pcm.length, KITTEN_SAMPLE_RATE);
+    buffer.getChannelData(0).set(audio.pcm);
+  } else {
+    const { wav } = audio;
+    buffer = await ctx.decodeAudioData(wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength) as ArrayBuffer);
+  }
   if (mine !== seq) return;
   const src = ctx.createBufferSource();
   src.buffer = buffer;
@@ -92,22 +136,27 @@ async function pump(): Promise<void> {
   }
 }
 
-function speakWith(text: string, voicePreference: string): void {
-  pending.push({ text, voicePreference });
+function speakWith(text: string, voice: string): void {
+  pending.push({ text, voice });
   while (pending.length > MAX_PENDING) pending.shift();
   void pump();
 }
 
 /**
- * Speak a chat message using the sender's synced voice preference (group id; '' = system
- * default). With `speakName` (default) it reads "[senderName] says: [text]"; otherwise just the
- * text. No-ops if TTS is unavailable, and under Do Not Disturb unless `own`: like the cues,
- * DND silences what other people cause, here and not at each caller.
+ * Speak a chat message in the voice we chose to hear (`chatTtsVoice`), else the sender's synced
+ * voice preference (group id; '' = system default). With `speakName` (default) it reads
+ * "[senderName] says: [text]"; otherwise just the text. No-ops if TTS is unavailable, and under
+ * Do Not Disturb unless `own`: like the cues, DND silences what other people cause, here and not
+ * at each caller.
  */
 function speakChatMessage(senderName: string, text: string, voicePreference: string, speakName: boolean, own: boolean): void {
   if (!own && readSetting('status') === 'dnd') return;
-  const body = text.length > MAX_LEN ? `${text.slice(0, MAX_LEN)}, message truncated` : text;
-  speakWith(applyPronunciations(speakName ? `${senderName} says: ${body}` : body, readSetting('pronunciations')), voicePreference);
+  const spoken = speakLinks(text);
+  const body = spoken.length > MAX_LEN ? `${spoken.slice(0, MAX_LEN)}, message truncated` : spoken;
+  speakWith(
+    applyPronunciations(speakName ? `${senderName} says: ${body}` : body, readSetting('pronunciations')),
+    readSetting('chatTtsVoice') || voicePreference,
+  );
 }
 
 /**
@@ -115,14 +164,16 @@ function speakChatMessage(senderName: string, text: string, voicePreference: str
  * resolved here, as `playCue` and `notify` resolve theirs, so no arrival can
  * speak past one: read-aloud itself, own messages, focus, and Do Not Disturb.
  */
-export function speakChat(msg: ChatMessage): void {
+export function speakChat(msg: ChatMessage, mentioned = false): void {
   // An image-only post has no text, so reading it aloud would just announce
   // the sender's name into silence.
   if (!msg.text) return;
   if (
     !shouldSpeakChatMessage({
-      chatTtsEnabled: readSetting('chatTtsEnabled'),
+      chatTts: readSetting('chatTts'),
       isSelf: msg.self,
+      mentioned,
+      senderMuted: !msg.self && readSetting('chatTtsMutedUsers').includes(msg.userId),
       windowFocused: document.hasFocus(),
       speakOwnMessages: readSetting('chatTtsSpeakOwnMessages'),
       speakWhenFocused: readSetting('chatTtsSpeakWhenFocused'),
@@ -160,21 +211,30 @@ export function cancelSpeech(): void {
 
 // Warm the voice list only when something reads aloud, so the first spoken message
 // resolves its voice. Both switches count: presence announcements speak without chat TTS.
-if (readSetting('chatTtsEnabled') || readSetting('presenceTtsEnabled')) void loadVoices();
-const warmVoices = (on: boolean): void => {
+if (readSetting('chatTts') !== 'off' || readSetting('presenceTtsEnabled')) void loadVoices();
+onSettingChange('presenceTtsEnabled', (on) => {
   if (on) void loadVoices();
-};
-onSettingChange('chatTtsEnabled', warmVoices);
-onSettingChange('presenceTtsEnabled', warmVoices);
+});
+
+let lastOn: 'mentions' | 'all' = readSetting('chatTts') === 'mentions' ? 'mentions' : 'all';
+/** The TTS toggle key: off, or back to the mode it was turned off from (Every message after a restart). */
+export function toggleReadAloud(): void {
+  writeSetting('chatTts', readSetting('chatTts') === 'off' ? lastOn : 'off');
+}
 // Turning read-aloud off stops what is already speaking, whoever turned it off.
-onSettingChange('chatTtsEnabled', (on) => {
-  if (!on) cancelSpeech();
+onSettingChange('chatTts', (mode) => {
+  if (mode === 'off') {
+    cancelSpeech();
+    return;
+  }
+  lastOn = mode;
+  void loadVoices();
 });
 // So does going Do Not Disturb.
 onSettingChange('status', (status) => {
   if (status === 'dnd') cancelSpeech();
 });
-// And focusing the window, where Speak when focused off would have kept it silent.
+// And focusing the window, where Read while focused off would have kept it silent.
 window.addEventListener('focus', () => {
   if (!readSetting('chatTtsSpeakWhenFocused')) cancelSpeech();
 });

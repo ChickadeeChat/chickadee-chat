@@ -179,6 +179,22 @@ export function mentionsSelf(
   return tokenizeMessage(text, selfName, knownNames).some((t) => t.t === 'mention' && t.isSelf);
 }
 
+/**
+ * `text` as speech says it: each link becomes its domain, since a spoken URL is spelled out character by character.
+ * The dots are written out because both engines read a bare "." as a sentence break.
+ */
+export function speakLinks(text: string): string {
+  return tokenizeMessage(text, '')
+    .map((t) =>
+      t.t === 'link'
+        ? new URL(t.href).hostname.replace(/^www\./i, '').replaceAll('.', ' dot ')
+        : t.t === 'mention'
+          ? `@${t.name}`
+          : t.v,
+    )
+    .join('');
+}
+
 /** Emoji-only messages up to this many glyphs render jumbo. */
 const MAX_JUMBO_GRAPHEMES = 6;
 

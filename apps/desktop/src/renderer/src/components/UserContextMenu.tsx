@@ -1,4 +1,4 @@
-import { Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, UserX, Volume2, VolumeX } from 'lucide-react';
+import { AudioLines, AudioLinesOff, Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, UserX, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
@@ -7,7 +7,7 @@ import { useWatching } from '../hooks/useVideoSubscriptions';
 import { openFolderBrowser } from '../lib/folderBrowser';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { PersonReach } from '../lib/personActions';
-import { toggleLocalSoundboardMute, trustedSenders, trustedViewers } from '../lib/personLists';
+import { toggleMutedUser, trustedSenders, trustedViewers } from '../lib/personLists';
 import { isWatchable, toggleWatch } from '../lib/videoSubscriptions';
 import { ContextMenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -65,6 +65,8 @@ export function UserContextMenu({
   const senderTrusted = trustedSenders.useHas(menu.userId);
   const viewerTrusted = trustedViewers.useHas(menu.userId);
   const sbMuted = mutedUsers.includes(menu.userId);
+  const [readAloudOn] = useSetting('chatTts', (mode) => mode !== 'off');
+  const [ttsMuted] = useSetting('chatTtsMutedUsers', (ids) => ids.includes(menu.userId));
   const watching = useWatching(menu.userId);
   const watchable =
     usePresence((s) => s.peers.some((p) => p.userId === menu.userId && isWatchable(p))) && inRoom;
@@ -127,10 +129,21 @@ export function UserContextMenu({
             className={`menu-item${sbMuted ? ' menu-item--muted' : ''}`}
             aria-pressed={sbMuted}
             title={`Their soundboard only. ${menu.name}'s voice is unaffected.`}
-            onClick={() => toggleLocalSoundboardMute(menu.userId)}
+            onClick={() => toggleMutedUser('soundboardMutedUsers', menu.userId)}
           >
             {sbMuted ? <BeamedNoteOff size={14} /> : <BeamedNote size={14} />}
             {sbMuted ? 'Unmute soundboard' : 'Mute soundboard'}
+          </button>
+        )}
+        {can.localMute && readAloudOn && (
+          <button
+            className={`menu-item${ttsMuted ? ' menu-item--muted' : ''}`}
+            aria-pressed={ttsMuted}
+            title={`Their typed messages only. ${menu.name}'s voice is unaffected.`}
+            onClick={() => toggleMutedUser('chatTtsMutedUsers', menu.userId)}
+          >
+            {ttsMuted ? <AudioLinesOff size={14} /> : <AudioLines size={14} />}
+            {ttsMuted ? 'Unmute read-aloud' : 'Mute read-aloud'}
           </button>
         )}
         {can.modMute && (

@@ -25,6 +25,8 @@ beforeEach(() => {
     autoAcceptUsers: [],
     trustedFolderViewers: [],
     soundboardMutedUsers: [],
+    chatTts: 'off',
+    chatTtsMutedUsers: [],
     chatEnabled: true,
     peerVolumes: {},
     spaces: [],
@@ -120,6 +122,25 @@ describe('UserContextMenu local soundboard mute', () => {
     render(<UserContextMenu {...base} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Unmute soundboard' }));
     expect(readSetting('soundboardMutedUsers')).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('UserContextMenu read-aloud mute', () => {
+  it('offers it only while read-aloud is on, out of a room too, and toggles it open', () => {
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Mute read-aloud' })).toBeNull();
+    cleanup();
+
+    writeSettings({ chatTts: 'mentions' });
+    const onClose = vi.fn();
+    render(<UserContextMenu {...base} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mute read-aloud' }));
+    expect(readSetting('chatTtsMutedUsers')).toEqual(['u1']);
+    const unmute = screen.getByRole('button', { name: 'Unmute read-aloud' });
+    expect(unmute.classList.contains('menu-item--muted')).toBe(true);
+    fireEvent.click(unmute);
+    expect(readSetting('chatTtsMutedUsers')).toEqual([]);
     expect(onClose).not.toHaveBeenCalled();
   });
 });

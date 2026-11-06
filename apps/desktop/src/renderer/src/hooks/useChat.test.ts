@@ -245,13 +245,14 @@ describe('chat: arrivals', () => {
       }),
     ]);
     expect(playCue.mock.calls).toEqual([['chat']]);
-    expect(speakChat).toHaveBeenCalledWith(result.current.room.messages[0]);
+    expect(speakChat).toHaveBeenCalledWith(result.current.room.messages[0], false);
   });
 
   it('flags an @-mention of us and plays the mention cue instead', async () => {
-    mount();
+    const { result } = mount();
     await arrive({ text: 'look @Me' });
     expect(playCue.mock.calls).toEqual([['chat-mention']]);
+    expect(speakChat).toHaveBeenCalledWith(result.current.room.messages[0], true);
   });
 
   it('keeps the image a message carries', async () => {
@@ -606,7 +607,7 @@ describe('chat: the Space channel', () => {
     const { result } = mount({ roomId: null });
     await arrive({ mid: 's1', scope: 'space' });
     expect(playCue.mock.calls).toEqual([['chat']]);
-    expect(speakChat).toHaveBeenCalledWith(result.current.space.messages[0]);
+    expect(speakChat).toHaveBeenCalledWith(result.current.space.messages[0], false);
     expect(result.current.channel).toBe('space');
   });
 

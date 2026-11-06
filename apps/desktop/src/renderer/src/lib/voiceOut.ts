@@ -4,8 +4,10 @@
 import type { KittenVoice } from '@chickadee/shared';
 import { getSharedAudioContext } from './audioContext';
 import { meAction } from './chatCommands';
+import { speakLinks } from './chatText';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readDeafened, subscribeDeafened } from './deafen';
+import { isKittenVoice, KITTEN_SAMPLE_RATE, kittenLevel } from './kittenVoices';
 import { readLocalCapture, voiceInput } from './localCapture';
 import { readMuted } from './mute';
 import { applyPronunciations } from './pronunciations';
@@ -14,24 +16,10 @@ import { readSpeechStatus, subscribeSpeechStatus } from './speechStatus';
 import { writeVoicedTransmit } from './transmit';
 import { cancelSpeech, ttsMonitor } from './tts';
 
-/** Each voice's RMS (dB) on one sentence at its own speed, measured as in scripts/g2p-lab/README.md "Our voices". Total, so a new voice cannot ship unleveled. */
-export const KITTEN_VOICES: Record<KittenVoice, { gender: 'female' | 'male'; rmsDb: number }> = {
-  Rose: { gender: 'female', rmsDb: -21.6 },
-  Lilly: { gender: 'female', rmsDb: -21.5 },
-  Julian: { gender: 'male', rmsDb: -18.0 },
-  Milo: { gender: 'male', rmsDb: -20.3 },
-};
-
-const SAMPLE_RATE = 24000;
-const TARGET_RMS_DB = -20;
 const MAX_PENDING = 3;
 const START_LEAD_S = 0.05;
 const RING_HOLD_MS = 300; // gaps between chunks and lines must not flicker the ring
 const PREVIEW_TEXT = 'This is how your messages will sound in the call.';
-
-const sendGain = (voice: KittenVoice): number => {
-  return 10 ** ((TARGET_RMS_DB - KITTEN_VOICES[voice].rmsDb) / 20);
-};
 
 // Bumped by cancelVoiced: anything awaiting under an older number is dropped.
 let seq = 0;
@@ -47,7 +35,11 @@ let endTimer: ReturnType<typeof setTimeout> | null = null;
 let previewSeq = 0;
 let previewSources: AudioBufferSourceNode[] = [];
 
-const wanted = (): boolean => readSetting('speakForMe') && readCurrentRoom() !== null;
+// Read-aloud in a voice pack voice holds the engine wherever read-aloud can speak: Space chat is read outside a room.
+const readAloudWants = (): boolean =>
+  isKittenVoice(readSetting('chatTtsVoice')) &&
+  ((readSetting('chatEnabled') && readSetting('chatTts') !== 'off') || readSetting('presenceTtsEnabled'));
+const wanted = (): boolean => (readSetting('speakForMe') && readCurrentRoom() !== null) || readAloudWants();
 
 /** Main shares one load between callers and answers true at once when loaded. */
 const load = (): Promise<boolean> => window.chickadee?.speech.load().catch(() => false) ?? Promise.resolve(false);
@@ -114,7 +106,7 @@ function waitMs(ms: number): Promise<void> {
 }
 
 function startBuffer(ctx: AudioContext, pcm: Float32Array, out: AudioNode, notBefore: number): { src: AudioBufferSourceNode; when: number; end: number } {
-  const buffer = ctx.createBuffer(1, pcm.length, SAMPLE_RATE);
+  const buffer = ctx.createBuffer(1, pcm.length, KITTEN_SAMPLE_RATE);
   buffer.getChannelData(0).set(pcm);
   const src = ctx.createBufferSource();
   src.buffer = buffer;
@@ -148,7 +140,7 @@ function armRing(ctx: AudioContext, when: number): void {
 async function playLine(text: string, mine: number): Promise<void> {
   const speech = window.chickadee?.speech;
   if (!speech) return;
-  const chunks = await speech.prepare(applyPronunciations(text, readSetting('pronunciations')));
+  const chunks = await speech.prepare(applyPronunciations(speakLinks(text), readSetting('pronunciations')));
   if (mine !== seq) return;
   const voice = readSetting('speakForMeVoice');
   const rate = readSetting('speakForMeRate');
@@ -169,7 +161,7 @@ async function playLine(text: string, mine: number): Promise<void> {
     if (!pcm) continue;
     if (!gain) {
       gain = ctx.createGain();
-      gain.gain.value = sendGain(voice);
+      gain.gain.value = kittenLevel(voice);
       gain.connect(input);
       const monitor = ttsMonitor();
       if (monitor && hearSelf) gain.connect(monitor);
@@ -257,14 +249,13 @@ function stopPreview(): void {
 }
 
 /** Plays a sample line (or `text`) in `voice` to our own ear only, never into the call. */
-export async function previewKittenVoice(voice: KittenVoice, text?: string): Promise<void> {
+export async function previewKittenVoice(voice: KittenVoice, text?: string, rate = readSetting('speakForMeRate')): Promise<void> {
   const mine = (previewSeq += 1);
   stopPreview();
   try {
     const speech = window.chickadee?.speech;
     if (!speech || !(await load()) || mine !== previewSeq) return;
     const chunks = await speech.prepare(text ?? PREVIEW_TEXT);
-    const rate = readSetting('speakForMeRate');
     let end = 0;
     for (const chunk of chunks) {
       if (mine !== previewSeq) return;
@@ -292,6 +283,7 @@ onSettingChange('speakForMe', (on) => {
   if (!on) cancelVoiced();
   applyEngine();
 });
+for (const key of ['chatTtsVoice', 'chatTts', 'chatEnabled', 'presenceTtsEnabled'] as const) onSettingChange(key, applyEngine);
 subscribeDeafened(() => {
   if (readDeafened()) cancelVoiced();
 });

@@ -45,6 +45,7 @@ describe('arrivalOf: a line', () => {
               expect(a.taskbar).toBe(!focused);
               expect(a.notify).toEqual(mention && !focused ? { kind: 'mention', title: 'Ada mentioned you', body: text } : null);
               expect(a.speak).toBe(!(kind === 'space' && inRoom));
+              expect(a.mentioned).toBe(mention);
             });
           }
         }

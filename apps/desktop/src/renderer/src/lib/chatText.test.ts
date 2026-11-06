@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmojiOnly, mentionsSelf, tokenizeMessage } from './chatText';
+import { isEmojiOnly, mentionsSelf, speakLinks, tokenizeMessage } from './chatText';
 
 const tok = (text: string, self = 'Alice'): ReturnType<typeof tokenizeMessage> =>
   tokenizeMessage(text, self);
@@ -165,6 +165,22 @@ describe('tokenizeMessage: code', () => {
 
   it('does not treat bold/italic markdown as formatting', () => {
     expect(tok('**bold** _italic_')).toEqual([{ t: 'text', v: '**bold** _italic_' }]);
+  });
+});
+
+describe('speakLinks', () => {
+  it('says each link as its domain, without www.', () => {
+    expect(speakLinks('check https://www.youtube.com/watch?v=x')).toBe('check youtube dot com');
+    expect(speakLinks('www.example.org/a and http://foo.dev/b?c=d')).toBe('example dot org and foo dot dev');
+  });
+
+  it('keeps sentence punctuation after a link outside it', () => {
+    expect(speakLinks('see https://x.com/a. (or https://y.com/b)')).toBe('see x dot com. (or y dot com)');
+  });
+
+  it('leaves text, mentions and code otherwise as typed', () => {
+    expect(speakLinks('hi @Ada, run `npm test`')).toBe('hi @Ada, run npm test');
+    expect(speakLinks('no links here')).toBe('no links here');
   });
 });
 

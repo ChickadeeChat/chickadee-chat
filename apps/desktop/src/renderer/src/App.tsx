@@ -85,6 +85,7 @@ import { OnboardingExit } from './components/OnboardingExit';
 import { checkNetwork } from './lib/natCheck';
 import { playCue } from './lib/sfx';
 import { toggleLocalSoundboardMute } from './lib/soundboardPlayer';
+import { toggleReadAloud } from './lib/tts';
 import { overlayOpen } from './lib/overlays';
 import { showToast } from './lib/toasts';
 import { closeModal, openModal, readOpenModal, useOpenModal } from './lib/modals';
@@ -181,7 +182,6 @@ export function App(): React.JSX.Element {
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
   const [whispersEnabled] = useSetting('whispersEnabled');
-  const [chatTtsEnabled, setChatTtsEnabled] = useSetting('chatTtsEnabled');
 
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
 
@@ -366,7 +366,7 @@ export function App(): React.JSX.Element {
     soundboardPanelKey: { toggle: () => togglePanel('soundboard') },
     soundboardStopKey: { toggle: soundboard.stopAll },
     soundboardMuteKey: { toggle: toggleLocalSoundboardMute },
-    ttsToggleKey: { toggle: () => setChatTtsEnabled(!chatTtsEnabled) },
+    ttsToggleKey: { toggle: toggleReadAloud },
     speakForMeKey: { toggle: () => writeSetting('speakForMe', !readSetting('speakForMe')) },
     ttsStopKey: { toggle: stopAllSpeech },
     leaveRoomKey: { toggle: leaveRoom },

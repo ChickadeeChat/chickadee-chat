@@ -414,6 +414,24 @@ describe('the engine', () => {
     v.setRoom('r');
     expect(speech.load).toHaveBeenCalledTimes(1);
   });
+
+  it('holds the engine out of a room for a voice pack read-aloud voice, while read-aloud can speak', async () => {
+    await boot({ room: null, speakForMe: false, engine: 'idle' });
+    const set = (key: string, value: unknown): void => {
+      env.settings[key] = value;
+      env.handlers[key]?.forEach((h) => h(value));
+    };
+    Object.assign(env.settings, { chatEnabled: true, chatTts: 'all', presenceTtsEnabled: false });
+    set('chatTtsVoice', 'male');
+    expect(speech.load).not.toHaveBeenCalled();
+    set('chatTtsVoice', 'Rose');
+    expect(speech.load).toHaveBeenCalledTimes(1);
+    speech.unload.mockClear();
+    set('chatTts', 'off');
+    expect(speech.unload).toHaveBeenCalledTimes(1);
+    set('presenceTtsEnabled', true);
+    expect(speech.load).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('pronunciations', () => {
@@ -423,6 +441,14 @@ describe('pronunciations', () => {
     v.enqueueVoiced("is Xyrex's mic on");
     await run(500);
     expect(speech.prepare.mock.calls.map((c) => c[0])).toEqual(["is zy rex's mic on"]);
+  });
+
+  it('apply after a link becomes its domain', async () => {
+    const v = await boot();
+    env.settings.pronunciations = [{ word: 'Xyrex', sayAs: 'zy rex' }];
+    v.enqueueVoiced('see https://www.xyrex.com/clip');
+    await run(500);
+    expect(speech.prepare.mock.calls.map((c) => c[0])).toEqual(['see zy rex dot com']);
   });
 });
 

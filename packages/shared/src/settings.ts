@@ -365,12 +365,14 @@ export interface PersistedSettings {
   sidebarWidthScale: number;
   /** The sidebar is the icon rail, in full view and the dock with a panel; the plain dock ignores it. */
   sidebarMini: boolean;
-  /** Read-aloud, on the Windows speech engine (`@chickadee/win-tts`). */
-  chatTtsEnabled: boolean;
+  /** Read-aloud, on the Windows speech engine (`@chickadee/win-tts`): every room and Space line, only those that mention you, or none. */
+  chatTts: 'off' | 'mentions' | 'all';
   chatTtsSpeakName: boolean;
   chatTtsSpeakOwnMessages: boolean;
   chatTtsSpeakWhenFocused: boolean;
   voicePreference: VoicePreference;
+  /** The voice WE hear others read in: '' each sender's own `voicePreference`, else one Windows group or voice pack voice for everyone. */
+  chatTtsVoice: VoicePreference | KittenVoice;
   /** Read-aloud gain, chat and join/leave announcements alike, under the output volume. */
   ttsVolume: number;
   /** Read-aloud speaking rate, a multiplier on the Windows voice's normal speed. */
@@ -509,6 +511,8 @@ export interface PersistedSettings {
    * trigger is gated on its sender and that sender is then you.
    */
   soundboardMutedUsers: string[];
+  /** Stable userIds whose chat lines read-aloud skips on this client; their Speak for me lines are their voice. */
+  chatTtsMutedUsers: string[];
   /** Presentational and local only: drops the tile color a peer picked for their clip; your own clips keep theirs. */
   soundboardShowPeerColors: boolean;
   /** Presentational and local only: hides the glyph on a peer's tiles; your own tiles keep theirs. */
@@ -657,11 +661,12 @@ export function defaultSettings(): PersistedSettings {
     chatSpellCheck: false,
     sidebarWidthScale: 1.0,
     sidebarMini: false,
-    chatTtsEnabled: false,
+    chatTts: 'off',
     chatTtsSpeakName: true,
     chatTtsSpeakOwnMessages: true,
     chatTtsSpeakWhenFocused: true,
     voicePreference: '',
+    chatTtsVoice: '',
     ttsVolume: 1,
     ttsRate: 1,
     speakForMe: false,
@@ -731,6 +736,7 @@ export function defaultSettings(): PersistedSettings {
     soundboardShowPeerSounds: true,
     soundboardHiddenSections: [],
     soundboardMutedUsers: [],
+    chatTtsMutedUsers: [],
     soundboardShowPeerColors: false,
     soundboardShowPeerIcons: false,
     soundboardShowPeerLabels: true,
@@ -870,11 +876,12 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatSpellCheck: 'reset',
   sidebarWidthScale: 'reset',
   sidebarMini: 'reset',
-  chatTtsEnabled: 'reset',
+  chatTts: 'reset',
   chatTtsSpeakName: 'reset',
   chatTtsSpeakOwnMessages: 'reset',
   chatTtsSpeakWhenFocused: 'reset',
   voicePreference: 'reset',
+  chatTtsVoice: 'reset',
   ttsVolume: 'reset',
   ttsRate: 'reset',
   speakForMe: 'reset',
@@ -941,6 +948,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   // Per-person data, like peerVolumes: a reset must not silently un-mute
   // everyone the user deliberately muted.
   soundboardMutedUsers: 'preserve',
+  chatTtsMutedUsers: 'preserve',
   soundboardShowPeerColors: 'reset',
   soundboardShowPeerIcons: 'reset',
   soundboardShowPeerLabels: 'reset',
@@ -1007,6 +1015,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   peerVolumes: 'export',
   peerScreenVolumes: 'export',
   soundboardMutedUsers: 'export',
+  chatTtsMutedUsers: 'export',
   inputMode: 'export',
   vadThreshold: 'export',
   vadReleaseMs: 'export',
@@ -1084,11 +1093,12 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatSpellCheck: 'export',
   sidebarWidthScale: 'export',
   sidebarMini: 'export',
-  chatTtsEnabled: 'export',
+  chatTts: 'export',
   chatTtsSpeakName: 'export',
   chatTtsSpeakOwnMessages: 'export',
   chatTtsSpeakWhenFocused: 'export',
   voicePreference: 'export',
+  chatTtsVoice: 'export',
   ttsVolume: 'export',
   ttsRate: 'export',
   speakForMe: 'export',
@@ -1255,6 +1265,7 @@ export const SETTING_REPORT_POLICY: {
   peerVolumes: 'count',
   peerScreenVolumes: 'count',
   soundboardMutedUsers: 'count',
+  chatTtsMutedUsers: 'count',
   inputMode: 'include',
   vadThreshold: 'include',
   vadReleaseMs: 'include',
@@ -1329,11 +1340,12 @@ export const SETTING_REPORT_POLICY: {
   chatSpellCheck: 'include',
   sidebarWidthScale: 'include',
   sidebarMini: 'include',
-  chatTtsEnabled: 'include',
+  chatTts: 'include',
   chatTtsSpeakName: 'include',
   chatTtsSpeakOwnMessages: 'include',
   chatTtsSpeakWhenFocused: 'include',
   voicePreference: 'include',
+  chatTtsVoice: 'include',
   ttsVolume: 'include',
   ttsRate: 'include',
   speakForMe: 'include',
@@ -1497,10 +1509,12 @@ export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSetting
   motionPreference: { system: true, full: true, reduced: true },
   timeFormat: { system: true, '12h': true, '24h': true },
   voicePreference: { '': true, female: true, male: true },
+  chatTtsVoice: { '': true, female: true, male: true, Rose: true, Lilly: true, Julian: true, Milo: true },
   speakForMeVoice: { Rose: true, Lilly: true, Julian: true, Milo: true },
   sfxSet: { aurora: true, arcade: true, kalimba: true },
   chatImageDownload: { auto: true, manual: true, off: true },
   spaceChatInCall: { mentions: true, all: true },
+  chatTts: { off: true, mentions: true, all: true },
   defaultVideoAction: { camera: true, screen: true },
   deafenMode: { hold: true, toggle: true },
   sharedEmojis: { off: true, customEmojis: true, quickReactions: true },
@@ -1569,6 +1583,7 @@ export const SETTING_ARRAY_ENTRIES: {
   panelLayout: 'sanitized',
   soundboardHiddenSections: 'string',
   soundboardMutedUsers: 'string',
+  chatTtsMutedUsers: 'string',
   soundboardHotkeys: 'sanitized',
   soundboardMidiNotes: 'sanitized',
   soundboardPositionColors: 'sanitized',
