@@ -121,7 +121,9 @@ Hidden traps found in this codebase:
 
 Traps: `ort` wraps the same native onnxruntime DLL, so the 16 MB stays. Replacing ffmpeg narrows accepted input formats (no video containers, no Opus-in-WebM unless added) and changes output bytes for new clips (old clips keep their hashes, so the content-hash dedup in `soundboardHash.ts` is unaffected for existing libraries).
 
-**Expected payoff:** the **ffmpeg replacement is the best size-per-effort item in this whole study**: 80 MB of the 108 MB unpacked payload, for one transcode function whose argv is already pinned by a pure, tested builder (`buildTranscodeArgs`). A Rust sidecar (decode, trim, a dynamic normalizer, LAME) would be a few MB (estimate). Moving TTS from Node to Rust inside Electron gains nothing.
+**Expected payoff:** the **ffmpeg replacement is the best size-per-effort item in this whole study**: 80 MB of the 108 MB unpacked payload, for one transcode function. Moving TTS from Node to Rust inside Electron gains nothing.
+
+**Outcome (done, `05c2af28`, without Rust):** ffmpeg was replaced by Chromium's own decoder (`decodeAudioData`, which covers all eight accepted formats; symphonia has no Opus), a TypeScript port of the trim, fades and `dynaudnorm` (`lib/clipProcess.ts`), and the pinned `wasm-media-encoders` LAME build (a 133 KB wasm asset). A Rust sidecar lost because it needed a new toolchain, a committed binary and libopus for the same result. One trap was found and fixed: raw LAME output decodes 23 ms late in Chromium, so a LAME Info frame with the encoder delay and padding is prepended, and clips decode sample-exact. Measured on the same machine and toolchain: installer 153,776,202 -> 131,343,446 bytes (-21.4 MiB, -14.6%), installed app 499.5 -> 416.4 MB (-83.1 MB).
 
 ### 2.4 Networking, signaling and security
 
@@ -155,9 +157,9 @@ Effort is for one developer with agentic coding, to parity with v0.8.1 (**estima
 
 | | A: Targeted Rust modules / sidecars | B: Tauri 2 shell, WebView2 UI + media | C: Full native Rust (GUI + media) | D: A, narrowed (recommended) |
 | --- | --- | --- | --- | --- |
-| What moves | native modules, hotkeys, transcode, optionally server | main process (13.4k lines) + all native work to Rust; renderer kept | everything | only ffmpeg -> Rust sidecar; other natives only when next touched |
+| What moves | native modules, hotkeys, transcode, optionally server | main process (13.4k lines) + all native work to Rust; renderer kept | everything | natives only when next touched (the transcoder went to Chromium + wasm instead, section 2.3) |
 | Effort | 2-6 weeks per piece | 3-5 months | 12-24 months, parity uncertain | 1-3 weeks |
-| Installer size | -15 to -25 MB (ffmpeg) | large drop (no bundled Chromium) if WebView2 evergreen; little if fixed-version runtime | small (libwebrtc + GUI) | same as A for ffmpeg |
+| Installer size | -15 to -25 MB (ffmpeg) | large drop (no bundled Chromium) if WebView2 evergreen; little if fixed-version runtime | small (libwebrtc + GUI) | -21.4 MiB, measured (ffmpeg removed) |
 | Idle/call RAM | unchanged | somewhat lower (drops Electron's Node main; WebView2 is still multi-process Chromium) | lowest, if parity is reached | unchanged |
 | Call CPU | unchanged | unchanged or worse (lose pinned engine) | worse until a hardware encoder factory exists | unchanged |
 | Media quality risk | none | medium-high: unpinned engine, screen picker + process-loopback path redesign, background throttling of the 20 ms VAD loop to re-verify | high: you own the Windows hardware H.264 path, AEC and jitter handling (no 0.8 interop needed) | none |
@@ -196,10 +198,10 @@ The usual argument for P2P is trust, and it is already answered: the server is t
 
 ### What to do, in order
 
-1. **Measure first.** Done for runtime (section 1): Electron's own process is ~75 MB and idle, and the call costs are Chromium media's, which confirms the recommendation. The `video_capture` process a voice-only call started is fixed. Still open: the installer size with ffmpeg removed.
-2. **Port first: the soundboard transcoder** as a Rust sidecar (`symphonia` decode, trim, a normalizer equivalent to `dynaudnorm=f=200:g=5`, LAME at the same bitrates) behind the existing `soundboardTranscode.ts` interface, keeping `buildTranscodeArgs`' role as the tested contract. Decide up front which input formats you are willing to drop.
+1. **Measure first.** Done for runtime (section 1): Electron's own process is ~75 MB and idle, and the call costs are Chromium media's, which confirms the recommendation. The `video_capture` process a voice-only call started is fixed, and a 10-cycle soak showed no leak.
+2. **Remove ffmpeg.** Done (`05c2af28`) with Chromium decode + wasm LAME rather than a Rust sidecar: -21.4 MiB installer, -83.1 MB installed (section 2.3). The lesson for later Rust candidates: check first whether Chromium already ships the capability.
 3. **Port only when touched**: `process-loopback` and `win-tts` to `napi-rs` + `windows` crate when either needs real new work; `uiohook-napi` to a Rust low-level hook if its modifier-mask or build issues bite, preserving listen-only, `isHeld` and modifier-blind key-up.
-4. **Non-Rust fixes with similar payoff**: move window-share PCM off the IPC event channel (a `MessagePort` with transferred buffers) and keep banner data out of the whole-file `settings.json` rewrite if Space counts grow.
+4. **Non-Rust fixes with similar payoff**: keep banner data out of the whole-file `settings.json` rewrite if Space counts grow. (Moving window-share PCM off IPC was measured at ~2% of a core and dropped; the sharer's larger cost is window capture in main, ~10%, worth checking against Windows Graphics Capture.)
 
 ### Keep as-is
 
