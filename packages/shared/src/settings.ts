@@ -373,6 +373,8 @@ export interface PersistedSettings {
   voicePreference: VoicePreference;
   /** Read-aloud gain, chat and join/leave announcements alike, under the output volume. */
   ttsVolume: number;
+  /** Read-aloud speaking rate, a multiplier on the Windows voice's normal speed. */
+  ttsRate: number;
   /** Speak room messages into the call with the synthesized voice (needs the voice pack). */
   speakForMe: boolean;
   speakForMeVoice: KittenVoice;
@@ -661,6 +663,7 @@ export function defaultSettings(): PersistedSettings {
     chatTtsSpeakWhenFocused: true,
     voicePreference: '',
     ttsVolume: 1,
+    ttsRate: 1,
     speakForMe: false,
     speakForMeVoice: 'Julian',
     speakForMeRate: 1,
@@ -873,6 +876,7 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   chatTtsSpeakWhenFocused: 'reset',
   voicePreference: 'reset',
   ttsVolume: 'reset',
+  ttsRate: 'reset',
   speakForMe: 'reset',
   speakForMeVoice: 'reset',
   speakForMeRate: 'reset',
@@ -1086,6 +1090,7 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   chatTtsSpeakWhenFocused: 'export',
   voicePreference: 'export',
   ttsVolume: 'export',
+  ttsRate: 'export',
   speakForMe: 'export',
   speakForMeVoice: 'export',
   speakForMeRate: 'export',
@@ -1330,6 +1335,7 @@ export const SETTING_REPORT_POLICY: {
   chatTtsSpeakWhenFocused: 'include',
   voicePreference: 'include',
   ttsVolume: 'include',
+  ttsRate: 'include',
   speakForMe: 'include',
   speakForMeVoice: 'include',
   speakForMeRate: 'include',
@@ -1535,6 +1541,7 @@ export const SETTING_RANGES: { [K in NumberSettingKey]: readonly [min: number, m
   downloadLimitMbps: [0, 100],
   soundboardVolume: [0, 1],
   ttsVolume: [0, 1],
+  ttsRate: [0.5, 2],
   speakForMeRate: [0.8, 1.3],
   soundboardPanelWidth: PANEL_WIDTH_RANGE,
 };

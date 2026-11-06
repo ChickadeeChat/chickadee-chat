@@ -9,6 +9,6 @@ export interface TtsVoice {
 export declare function voices(): Promise<TtsVoice[]>;
 /**
  * Speaks `text` to a RIFF WAV buffer. `voiceId` '' keeps the system default voice; `pitch` is
- * 0 to 2, 1 unchanged. Rejects on any engine failure.
+ * 0 to 2, 1 unchanged; `rate` is 0.5 to 6, 1 the voice's normal speed. Rejects on any engine failure.
  */
-export declare function synthesize(text: string, voiceId: string, pitch: number): Promise<Buffer>;
+export declare function synthesize(text: string, voiceId: string, pitch: number, rate: number): Promise<Buffer>;

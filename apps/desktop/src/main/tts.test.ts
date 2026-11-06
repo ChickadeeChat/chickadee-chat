@@ -26,8 +26,8 @@ describe('tts IPC', () => {
 
   it('synthesizes sanitized arguments', async () => {
     env.synthesize.mockResolvedValue(Buffer.from('RIFF'));
-    const wav = await env.handlers.get('chickadee:tts-synthesize')!({}, 'hello', 'v', 9);
-    expect(env.synthesize).toHaveBeenCalledWith('hello', 'v', 1.5);
+    const wav = await env.handlers.get('chickadee:tts-synthesize')!({}, 'hello', 'v', 9, 9);
+    expect(env.synthesize).toHaveBeenCalledWith('hello', 'v', 1.5, 2);
     expect(wav).toEqual(Buffer.from('RIFF'));
   });
 

@@ -84,8 +84,8 @@ class VoicesWorker : public PromiseWorker {
 
 class SynthesizeWorker : public PromiseWorker {
  public:
-  SynthesizeWorker(Napi::Env env, winrt::hstring text, winrt::hstring voiceId, double pitch)
-      : PromiseWorker(env), text_(std::move(text)), voiceId_(std::move(voiceId)), pitch_(pitch) {}
+  SynthesizeWorker(Napi::Env env, winrt::hstring text, winrt::hstring voiceId, double pitch, double rate)
+      : PromiseWorker(env), text_(std::move(text)), voiceId_(std::move(voiceId)), pitch_(pitch), rate_(rate) {}
 
  protected:
   void Run() override {
@@ -99,6 +99,7 @@ class SynthesizeWorker : public PromiseWorker {
       }
     }
     synth.Options().AudioPitch(pitch_);
+    synth.Options().SpeakingRate(rate_);
     auto stream = synth.SynthesizeTextToStreamAsync(text_).get();
     auto size = static_cast<uint32_t>(stream.Size());
     DataReader reader(stream.GetInputStreamAt(0));
@@ -114,6 +115,7 @@ class SynthesizeWorker : public PromiseWorker {
   winrt::hstring text_;
   winrt::hstring voiceId_;
   double pitch_;
+  double rate_;
   std::vector<uint8_t> bytes_;
 };
 
@@ -131,12 +133,14 @@ Napi::Value Voices(Napi::CallbackInfo const& info) {
 
 Napi::Value Synthesize(Napi::CallbackInfo const& info) {
   Napi::Env env = info.Env();
-  if (info.Length() < 3 || !info[0].IsString() || !info[1].IsString() || !info[2].IsNumber()) {
-    Napi::TypeError::New(env, "synthesize(text, voiceId, pitch)").ThrowAsJavaScriptException();
+  if (info.Length() < 4 || !info[0].IsString() || !info[1].IsString() || !info[2].IsNumber() ||
+      !info[3].IsNumber()) {
+    Napi::TypeError::New(env, "synthesize(text, voiceId, pitch, rate)").ThrowAsJavaScriptException();
     return env.Undefined();
   }
   auto* worker = new SynthesizeWorker(env, ToHString(info[0]), ToHString(info[1]),
-                                      info[2].As<Napi::Number>().DoubleValue());
+                                      info[2].As<Napi::Number>().DoubleValue(),
+                                      info[3].As<Napi::Number>().DoubleValue());
   auto promise = worker->Promise();
   worker->Queue();
   return promise;

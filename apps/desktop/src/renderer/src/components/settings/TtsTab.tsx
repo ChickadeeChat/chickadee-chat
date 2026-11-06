@@ -51,6 +51,22 @@ export function TtsTab(): React.JSX.Element {
           }}
         />
 
+        <SliderRow
+          row={ROWS.ttsRate}
+          slider={{
+            min: SETTING_RANGES.ttsRate[0],
+            max: SETTING_RANGES.ttsRate[1],
+            step: 0.05,
+            markers: [0.5, 1, 1.5, 2],
+            labels: [
+              { value: 0.5, text: '0.5x' },
+              { value: 1, text: '1x' },
+              { value: 1.5, text: '1.5x' },
+              { value: 2, text: '2x' },
+            ],
+          }}
+        />
+
         <SettingsRow row={ROWS.voicePreference}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <CustomSelect
@@ -87,6 +103,23 @@ export function TtsTab(): React.JSX.Element {
           </div>
         </SettingsRow>
         <ToggleRow row={ROWS.speakForMe} disabled={!packReady} hint={engineFailed ? "Voice engine didn't start" : undefined} />
+        <ToggleRow row={ROWS.speakForMeOnlyMuted} disabled={!packReady} />
+        <ToggleRow row={ROWS.speakForMeHearSelf} disabled={!packReady} />
+        <SliderRow
+          row={ROWS.speakForMeRate}
+          disabled={!packReady}
+          slider={{
+            min: SETTING_RANGES.speakForMeRate[0],
+            max: SETTING_RANGES.speakForMeRate[1],
+            step: 0.05,
+            markers: [0.8, 1, 1.3],
+            labels: [
+              { value: 0.8, text: '0.8x' },
+              { value: 1, text: '1x' },
+              { value: 1.3, text: '1.3x' },
+            ],
+          }}
+        />
         <SettingsRow row={ROWS.speakForMeVoice} disabled={!packReady}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <CustomSelect
@@ -103,23 +136,6 @@ export function TtsTab(): React.JSX.Element {
             </button>
           </div>
         </SettingsRow>
-        <SliderRow
-          row={ROWS.speakForMeRate}
-          disabled={!packReady}
-          slider={{
-            min: SETTING_RANGES.speakForMeRate[0],
-            max: SETTING_RANGES.speakForMeRate[1],
-            step: 0.05,
-            markers: [0.8, 1, 1.3],
-            labels: [
-              { value: 0.8, text: '0.8x' },
-              { value: 1, text: '1x' },
-              { value: 1.3, text: '1.3x' },
-            ],
-          }}
-        />
-        <ToggleRow row={ROWS.speakForMeOnlyMuted} disabled={!packReady} />
-        <ToggleRow row={ROWS.speakForMeHearSelf} disabled={!packReady} />
       </SettingsCard>
 
       <PronunciationsCard />

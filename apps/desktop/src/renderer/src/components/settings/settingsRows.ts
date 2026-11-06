@@ -75,8 +75,8 @@ export const SECTIONS = {
     { id: 'section-chat-keybindings', title: 'Keybindings' },
   ],
   tts: [
-    { id: 'section-tts-read', title: 'Read aloud · To you' },
-    { id: 'section-tts-speak', title: 'Speak for me · To the call' },
+    { id: 'section-tts-read', title: 'Read aloud (to you)' },
+    { id: 'section-tts-speak', title: 'Speak for me (to the call)' },
     { id: 'section-pronunciations', title: 'Pronunciations' },
     { id: 'section-tts-keybindings', title: 'Keybindings' },
   ],
@@ -181,7 +181,7 @@ export const ROWS = declareRows({
   speakForMeRate: { tab: 'tts', section: 'section-tts-speak', label: 'Speaking rate', hint: 'How fast your voice talks.', keywords: ['tts', 'text to speech', 'speak', 'speed', 'pace', 'fast', 'slow', 'rate'] },
   speakForMeOnlyMuted: { tab: 'tts', section: 'section-tts-speak', label: 'Only while muted', hint: "Speaks only while you're muted or have no mic.", keywords: ['tts', 'text to speech', 'speak', 'mute', 'muted', 'no mic', 'talk over'] },
   speakForMeHearSelf: { tab: 'tts', section: 'section-tts-speak', label: 'Hear my own messages', hint: 'Plays your spoken messages to you too, at your speech volume.', keywords: ['tts', 'text to speech', 'speak', 'monitor', 'hear myself', 'own'] },
-  speakForMeVoice: { tab: 'tts', section: 'section-tts-speak', label: 'Your call voice', hint: 'Who the room hears when you type. Replaces your read-aloud voice for room messages.', keywords: ['tts', 'text to speech', 'voice', 'no mic', 'kitten', 'download', 'speak', 'female', 'male', 'test'] },
+  speakForMeVoice: { tab: 'tts', section: 'section-tts-speak', label: 'Your call voice', hint: 'Replaces your read-aloud voice for room messages.', keywords: ['tts', 'text to speech', 'voice', 'no mic', 'kitten', 'download', 'speak', 'female', 'male', 'test'] },
   startMuted: { tab: 'audio', section: 'section-default-states', label: 'Start muted', hint: 'Mute your microphone on startup.', keywords: ['launch', 'startup', 'mute', 'default', 'boot'] },
   startDeafened: { tab: 'audio', section: 'section-default-states', label: 'Start deafened', hint: 'Deafen incoming audio on startup.', keywords: ['launch', 'startup', 'deafen', 'default', 'boot'] },
 
@@ -247,11 +247,12 @@ export const ROWS = declareRows({
   chatHistoryPersist: { tab: 'chat', section: 'section-chat-history', label: 'Keep chat history', hint: 'Save Space chat, room chat and whispers across room switches and restarts.', keywords: ['history', 'persist', 'save', 'scrollback', 'log', 'restart', 'remember', 'privacy'] },
   whisperHistoryPersist: { tab: 'chat', section: 'section-chat-history', label: 'Keep whispers', hint: 'Save whisper conversations with your chat history. Off erases the saved ones.', keywords: ['whisper history', 'whisper', 'whispers', 'dm', 'private', 'save', 'history', 'disk', 'privacy', 'persist'] },
   savedMessages: { tab: 'chat', section: 'section-chat-history', label: 'Saved messages', keywords: ['clear chat history', 'clear', 'delete', 'history', 'wipe', 'purge', 'privacy', 'log', 'storage', 'disk'] },
-  chatTtsEnabled: { tab: 'tts', section: 'section-tts-read', label: 'Read messages aloud', hint: 'Speaks new messages to you; only you hear it. Whispers are never read, and Space chat only outside a call.', keywords: ['tts', 'text to speech', 'read aloud', 'voice', 'speak', 'speech'] },
+  chatTtsEnabled: { tab: 'tts', section: 'section-tts-read', label: 'Read messages aloud', hint: 'Reads aloud Room chat, and Space chat outside a call. Whispers are not read aloud.', keywords: ['tts', 'text to speech', 'read aloud', 'voice', 'speak', 'speech'] },
   chatTtsSpeakOwnMessages: { tab: 'tts', section: 'section-tts-read', label: 'Read my own messages', hint: 'Also reads messages you send.', keywords: ['tts', 'own', 'self', 'sent', 'my messages'] },
   chatTtsSpeakWhenFocused: { tab: 'tts', section: 'section-tts-read', label: 'Speak while focused', hint: 'Otherwise only reads while unfocused.', keywords: ['tts', 'focus', 'focused', 'unfocused', 'background'] },
   chatTtsSpeakName: { tab: 'tts', section: 'section-tts-read', label: "Speak sender's name", hint: 'Reads "[name] says" before messages.', keywords: ['speak sender name', 'tts', 'name', 'sender', 'speak', 'announce'] },
   ttsVolume: { tab: 'tts', section: 'section-tts-read', label: 'Speech volume', hint: 'Read aloud, arrival announcements, and your own Speak for me.', keywords: ['tts', 'speech volume', 'volume', 'read aloud', 'text to speech', 'speech', 'loud', 'quiet', 'announcements'] },
+  ttsRate: { tab: 'tts', section: 'section-tts-read', label: 'Speaking rate', hint: 'How fast messages are read to you.', keywords: ['tts', 'text to speech', 'read aloud', 'speed', 'pace', 'fast', 'slow', 'rate'] },
   voicePreference: { tab: 'tts', section: 'section-tts-read', label: 'Your read-aloud voice', hint: "How others' Read aloud says your messages.", keywords: ['tts', 'voice', 'text to speech', 'preference', 'female', 'male', 'default'] },
 
   reactionsEnabled: { tab: 'reactions', label: 'Enable reactions', hint: 'See floating emoji reactions from others and send your own.', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },

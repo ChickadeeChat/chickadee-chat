@@ -50,7 +50,7 @@ const synthesize = (line: Line): Promise<Uint8Array | null> =>
   (line.synthesis ??= loadVoices()
     .then((voices) => {
       const { voiceId, pitch } = resolveVoice(line.voicePreference, voices);
-      return window.chickadee?.tts.synthesize(line.text, voiceId, pitch) ?? null;
+      return window.chickadee?.tts.synthesize(line.text, voiceId, pitch, readSetting('ttsRate')) ?? null;
     })
     .catch(() => null));
 

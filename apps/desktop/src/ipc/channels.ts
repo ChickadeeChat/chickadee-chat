@@ -253,7 +253,7 @@ export interface InvokeChannels {
 
   'chickadee:tts-voices': () => Promise<TtsVoice[]>;
   /** WAV bytes; null for nothing to say or an engine failure. */
-  'chickadee:tts-synthesize': (text: string, voiceId: string, pitch: number) => Promise<Uint8Array | null>;
+  'chickadee:tts-synthesize': (text: string, voiceId: string, pitch: number, rate: number) => Promise<Uint8Array | null>;
 
   'chickadee:speech-status': () => Promise<SpeechStatus>;
   /** False unless the voice pack is ready and the speech host loaded it. */

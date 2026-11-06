@@ -10,8 +10,8 @@ export function configureTts(): void {
       return [];
     }),
   );
-  handleInvoke('chickadee:tts-synthesize', async (_e, text: unknown, voiceId: unknown, pitch: unknown) => {
-    const args = sanitizeSynthesizeArgs(text, voiceId, pitch);
+  handleInvoke('chickadee:tts-synthesize', async (_e, text: unknown, voiceId: unknown, pitch: unknown, rate: unknown) => {
+    const args = sanitizeSynthesizeArgs(text, voiceId, pitch, rate);
     if (!args) return null;
     try {
       return await synthesize(...args);

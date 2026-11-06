@@ -57,6 +57,7 @@ beforeEach(() => {
     chatTtsSpeakOwnMessages: true,
     chatTtsSpeakWhenFocused: true,
     presenceTtsEnabled: true,
+    ttsRate: 1,
   });
   cancelSpeech();
   sources.length = 0;
@@ -154,6 +155,18 @@ describe('each kind of read-aloud answers to its own switches', () => {
     speakChat(theirs);
     await flush();
     expect(synthesize).not.toHaveBeenCalled();
+  });
+
+  it('synthesizes at the speaking rate, announcements and previews included', async () => {
+    writeSetting('ttsRate', 1.5);
+    speakChat(theirs);
+    await flush();
+    sources[0]!.onended!();
+    speakPresence('Ada joined the room.', '');
+    await flush();
+    previewVoice('');
+    await flush();
+    expect(synthesize.mock.calls.map((c) => c[3])).toEqual([1.5, 1.5, 1.5]);
   });
 
   it('reads the text alone with names off, and never an image-only post', async () => {
