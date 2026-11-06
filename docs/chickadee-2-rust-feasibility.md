@@ -201,7 +201,7 @@ The usual argument for P2P is trust, and it is already answered: the server is t
 1. **Measure first.** Done for runtime (section 1): Electron's own process is ~75 MB and idle, and the call costs are Chromium media's, which confirms the recommendation. The `video_capture` process a voice-only call started is fixed, and a 10-cycle soak showed no leak.
 2. **Remove ffmpeg.** Done (`05c2af28`) with Chromium decode + wasm LAME rather than a Rust sidecar: -21.4 MiB installer, -83.1 MB installed (section 2.3). The lesson for later Rust candidates: check first whether Chromium already ships the capability.
 3. **Port only when touched**: `process-loopback` and `win-tts` to `napi-rs` + `windows` crate when either needs real new work; `uiohook-napi` to a Rust low-level hook if its modifier-mask or build issues bite, preserving listen-only, `isHeld` and modifier-blind key-up.
-4. **Non-Rust fixes with similar payoff**: keep banner data out of the whole-file `settings.json` rewrite if Space counts grow. (Moving window-share PCM off IPC was measured at ~2% of a core and dropped; the sharer's larger cost is window capture in main, ~10%, worth checking against Windows Graphics Capture.)
+4. **Non-Rust fixes with similar payoff**: keep banner data out of the whole-file `settings.json` rewrite if Space counts grow. (Moving window-share PCM off IPC was measured at ~2% of a core and dropped; the sharer's larger cost, window capture in main at ~10%, is Chromium's Windows Graphics Capture readback and was closed after measurement: moving the downscale to the encoder left the sharer's total unchanged, see `docs/agents/media.md`, Screen capture.)
 
 ### Keep as-is
 
