@@ -1,18 +1,12 @@
 import { resolve } from 'node:path';
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
+import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 
+// main and preload externalize only package.json `dependencies` (electron-vite's default), so whatever the
+// bundles inline (the workspace packages, fonts) is a devDependency and electron-builder does not ship it twice.
 export default defineConfig({
-  main: {
-    // Bundle the workspace packages (their entries are .ts) instead of
-    // externalizing them, so main can import runtime values (ICE servers) and
-    // run the signaling server in-process. `ws`, which @chickadee/signaling
-    // imports, stays external and ships in node_modules.
-    plugins: [externalizeDepsPlugin({ exclude: ['@chickadee/shared', '@chickadee/signaling'] })],
-  },
-  preload: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@chickadee/shared'] })],
-  },
+  main: {},
+  preload: {},
   renderer: {
     root: resolve(__dirname, 'src/renderer'),
     resolve: {
