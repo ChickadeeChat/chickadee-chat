@@ -58,6 +58,27 @@ export const LEGAL_NOTICES: LegalNotice[] = [
     sourceUrl: 'https://lame.sourceforge.io/',
   },
   {
+    name: 'web-noise-suppressor',
+    license: 'MIT',
+    licenseUrl: 'https://github.com/sapphi-red/web-noise-suppressor/blob/main/LICENSE',
+    note: 'Copyright (c) 2022 翠 / green. Runs Strong noise suppression on the microphone.',
+    sourceUrl: 'https://github.com/sapphi-red/web-noise-suppressor',
+  },
+  {
+    name: 'rnnoise-wasm',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://github.com/shiguredo/rnnoise-wasm/blob/2022.2.0/LICENSE',
+    note: 'WebAssembly build of RNNoise by Shiguredo Inc., compiled into web-noise-suppressor.',
+    sourceUrl: 'https://github.com/shiguredo/rnnoise-wasm',
+  },
+  {
+    name: 'RNNoise',
+    license: 'BSD-3-Clause',
+    licenseUrl: 'https://github.com/shiguredo/rnnoise/blob/2022.1.0/COPYING',
+    note: 'Copyright (c) 2021, Shiguredo Inc.; 2017, Mozilla; 2007-2017, Jean-Marc Valin; 2005-2017, Xiph.Org Foundation; 2003-2004, Mark Borgerding. The noise suppression model, from Shiguredo\'s fork.',
+    sourceUrl: 'https://github.com/xiph/rnnoise',
+  },
+  {
     name: 'ONNX Runtime (onnxruntime-node)',
     license: 'MIT',
     licenseUrl: 'https://github.com/microsoft/onnxruntime/blob/main/LICENSE',
