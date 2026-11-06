@@ -1,6 +1,5 @@
 import { CameraOff, MicOff, MonitorX } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
-import { subscribeMediaDevices } from '../hooks/useMediaDevices';
 import { NO_OUTBOUND, type Outbound } from '../webrtc/peerLink';
 import {
   buildMicAudioConstraints,
@@ -139,7 +138,6 @@ let suppressorLoad: Promise<void> | null = null;
 let gainNode: GainNode | null = null;
 let analyserNode: AnalyserNode | null = null;
 let bus: { gate: GainNode; destination: AudioNode; stream: MediaStream } | null = null;
-let stopScan: (() => void) | null = null;
 
 const micWanted = (): boolean => readCurrentRoom() !== null || holds > 0;
 
@@ -229,6 +227,7 @@ function installMic(raw: MediaStream): void {
   analyserNode = graph?.analyserNode ?? null;
   routeMic();
   rawMic = raw;
+  watchDevices(false);
   for (const track of raw.getAudioTracks()) track.onended = () => micEnded(raw);
   if (!graph) for (const track of raw.getAudioTracks()) track.enabled = micEnabled;
   writeTransmitting(micEnabled);
@@ -270,7 +269,9 @@ function micEnded(raw: MediaStream): void {
   dropMic();
   patch({ mic: null, micFailed: true });
   showToast('Microphone disconnected.', { icon: MicOff });
-  if (micWanted()) openMic();
+  if (!micWanted()) return;
+  watchDevices(true);
+  openMic();
 }
 
 function openMic(): void {
@@ -287,6 +288,7 @@ function openMic(): void {
       console.error('getUserMedia failed', err);
       showToast('No microphone available. You are in listen-only mode.', { icon: MicOff });
       patch({ micFailed: true });
+      watchDevices(true);
     })
     .finally(() => {
       if (micPending === pending) micPending = null;
@@ -324,8 +326,15 @@ function applyMicConstraint(constraint: MediaTrackConstraints): void {
   }
 }
 
-function onScan(): void {
+function retryMic(): void {
   if (micWanted() && !rawMic && !micPending) openMic();
+}
+
+// Only while the mic is missing: a devicechange listener (or enumerateDevices) starts Chromium's
+// video capture service (~65 MB, measured), which then lives as long as the app.
+function watchDevices(on: boolean): void {
+  if (on) navigator.mediaDevices?.addEventListener('devicechange', retryMic);
+  else navigator.mediaDevices?.removeEventListener('devicechange', retryMic);
 }
 
 function followMic(): void {
@@ -335,12 +344,10 @@ function followMic(): void {
     // Before openMic: links built at join get the mic sender at construction, even while getUserMedia is pending or failed.
     if (bus) setOutbound({ mic: bus.stream });
     openMic();
-    stopScan ??= subscribeMediaDevices(onScan);
   } else {
     releaseMic();
     setOutbound({ mic: null });
-    stopScan?.();
-    stopScan = null;
+    watchDevices(false);
   }
 }
 
@@ -590,8 +597,7 @@ export function resetLocalCapture(): void {
   stopCamera();
   stopScreenShare();
   releaseMic();
-  stopScan?.();
-  stopScan = null;
+  watchDevices(false);
   micEnabled = true;
   suppressor = suppressorLoad = sourceNode = null;
   bus = null;

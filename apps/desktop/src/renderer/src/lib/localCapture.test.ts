@@ -889,7 +889,18 @@ describe('the camera', () => {
 });
 
 describe('a missing mic', () => {
-  it('is retried when the device scan changes while the mic is wanted', async () => {
+  it('is the only time devices are watched, since a watch starts Chromium video capture', async () => {
+    withDevices();
+    const watch = vi.spyOn(navigator.mediaDevices, 'addEventListener');
+    const enumerate = vi.spyOn(navigator.mediaDevices, 'enumerateDevices');
+    joinRoom('room-1');
+    await flush();
+    expect(readLocalCapture().mic).not.toBeNull();
+    expect(watch).not.toHaveBeenCalled();
+    expect(enumerate).not.toHaveBeenCalled();
+  });
+
+  it('is retried on a device change while the mic is wanted', async () => {
     const { plugMic, deviceChange } = withDevices({ noMic: true });
     joinRoom('room-1');
     await flush();
