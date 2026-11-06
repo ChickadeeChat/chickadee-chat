@@ -88,6 +88,7 @@ Pure sizing lives in `main/windowSize.ts` (unit-tested; takes plain rects, never
 ## Packaging and uninstall
 
 - **`onnxruntime-node` is `asarUnpack`ed and ships only `win32/x64`** (16 MB; `files` negations drop darwin, linux, win32/arm64 and `DirectML.dll`): the native binding cannot load from inside asar, and the CPU provider loads and runs Kitten without DirectML (measured with the DLL removed).
+- **Only Chromium's `en-US` locale ships** (`electronLanguages`): the other 54 `locales/*.pak` were 50.6 MB installed and 8.3 MiB of installer (measured), and the app's UI is its own English. The cost: Chromium falls back to `en-US` for any other Windows display language, so `toLocale*String` and `Intl` defaults (chat dates and times, file counts) format US-style for everyone; `timeFormat` still decides 12 or 24 hours.
 - **One NSIS installer from `npm run dist`**: a classic wizard (install directory, Start Menu + Desktop shortcuts), per-user by default, so no UAC prompt.
 - **There is no `portable` target**: R2 is the only distribution channel and a portable build can never update itself. The `PORTABLE_EXECUTABLE_FILE` guards in `main/autoUpdate.ts` and `main/config.ts` stay, so a re-added portable target can never try to update in place.
 - **Uninstall asks whether to delete personal data** with one opt-in checkbox, default off (`apps/desktop/nsis/installer.nsh`, wired via `nsis.include`). `deleteAppDataOnUninstall` stays unset: the stock uninstaller leaves all of `%APPDATA%` behind, and that flag would wipe it unconditionally instead. Load-bearing details:

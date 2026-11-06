@@ -47,6 +47,10 @@ files:
   - "!**/node_modules/onnxruntime-node/bin/napi-v3/win32/arm64/**"
   - "!**/node_modules/onnxruntime-node/bin/napi-v3/win32/x64/DirectML.dll"
 asar: true
+# Chromium UI strings only; the app's UI is its own English. Users whose Windows
+# display language is not en-US get US-style default date/number formatting.
+electronLanguages:
+  - en-US
 # uiohook-napi ships a native .node binary that can't be loaded from inside the
 # asar archive, so unpack it to the filesystem.
 # @chickadee/process-loopback (per-app screen-share audio capture) and
