@@ -84,7 +84,7 @@ npm run dev     # signaling server (ws://localhost:8080) + desktop app together
 
 To run a second dev instance against the same server (for a two-person test on one PC), start it with `CHICKADEE_INSTANCE=1`, which gives it its own settings folder (`%TEMP%/chickadee-dev-1`).
 
-> **npm 11 note:** dependency install scripts are allow-listed in `package.json` (`allowScripts`), so `npm install` automatically sets up `uiohook-napi` and `ffmpeg-static` (Electron downloads its binary on first launch). If you bump one of them, re-approve it with `npm install-scripts approve <pkg>`.
+> **npm 11 note:** dependency install scripts are allow-listed in `package.json` (`allowScripts`), so `npm install` automatically sets up `uiohook-napi` (Electron downloads its binary on first launch). If you bump it, re-approve it with `npm install-scripts approve <pkg>`.
 
 ## Build for Windows
 

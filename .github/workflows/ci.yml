@@ -25,7 +25,7 @@ jobs:
         with:
           bun-version: 1.4.4
 
-      # --ignore-scripts skips uiohook's native build + ffmpeg-static's download,
+      # --ignore-scripts skips uiohook's native build,
       # which typecheck / vitest / smoke don't need. esbuild's binary still arrives
       # via its platform optional-dep (no postinstall), so vitest runs.
       - name: Install

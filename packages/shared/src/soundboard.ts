@@ -201,11 +201,19 @@ export function defaultSharedForGroup(
   return state !== 'none';
 }
 
+/**
+ * `MAX_SOUNDBOARD_DURATION_MS` is the wire-side twin and must stay ahead of this
+ * with its slack intact. Changing it changes which audio the hash describes, so
+ * any source LONGER than the old cap re-mints its content hash: cached clips
+ * are untouched, but re-ingesting such a source creates a second entry.
+ */
+export const MAX_CLIP_DURATION_S = 10;
+
 /** Shorter than this, a trim is almost certainly a slipped handle rather than a sound. */
 export const MIN_SOUNDBOARD_TRIM_MS = 100;
 
 /**
- * Applied to each MOVED edge of a trim, in the ffmpeg cut and in the editor's
+ * Applied to each MOVED edge of a trim, in the clip cut and in the editor's
  * preview alike: a cut through audio that is still sounding clicks on every play.
  * Short, so a cut placed on an attack keeps it.
  */
@@ -214,7 +222,7 @@ export const SOUNDBOARD_TRIM_FADE_MS = 10;
 /**
  * The one validator for a trim selection, shared by main's handler, manifest load
  * and the editor's Save gate so the three cannot disagree. Integer ms keeps the
- * ffmpeg argv, and so the output hash, identical for identical intent. `'full'` is
+ * cut, and so the output hash, identical for identical intent. `'full'` is
  * not a trim: selecting everything restores the original instead of re-encoding it.
  */
 export function normalizeClipTrim(value: unknown, fullMs: number): SoundboardTrimRange | 'full' | null {

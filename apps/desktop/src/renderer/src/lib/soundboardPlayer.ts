@@ -256,7 +256,7 @@ export async function playClip(
     const gain = ctx.createGain();
     const now = ctx.currentTime;
     gain.gain.setValueAtTime(slice?.fadeInMs ? 0 : 1, now);
-    // The same edge fades the ffmpeg cut applies, so a preview clicks exactly where the saved clip would.
+    // The same edge fades the clip cut applies, so a preview clicks exactly where the saved clip would.
     if (slice?.fadeInMs) gain.gain.linearRampToValueAtTime(1, now + slice.fadeInMs / 1000);
     if (slice?.fadeOutMs) {
       const end = now + (slice.endMs - slice.startMs) / 1000;

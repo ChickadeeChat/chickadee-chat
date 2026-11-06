@@ -29,6 +29,16 @@ export interface LocalSignalingStatus {
   error: string | null;
 }
 
+/** `fullMs` is the length of the clip being cut, which decides whether the end edge moved. */
+export type TrimProfile = SoundboardTrimRange & { fullMs: number };
+
+/**
+ * The two ingest profiles differ only in the channel/bitrate pair, on whether the
+ * file ever leaves this machine. A trim is the third: it re-cuts a soundboard clip
+ * that is already in the cache.
+ */
+export type TranscodeProfile = 'soundboard' | 'sfx' | TrimProfile;
+
 /** What main hands preload as JSON on `--chickadee-config=` argv. */
 export interface AppConfig {
   signalingUrl: string;
@@ -284,6 +294,8 @@ export interface EventChannels {
   'chickadee:soundboard-manifest-changed': (library: SoundboardLibrary) => void;
   'chickadee:soundboard-cache-added': (hash: string) => void;
   'chickadee:soundboard-cache-cleared': () => void;
+  /** Main hands the renderer raw file bytes to decode and encode; it answers on `chickadee:transcode-result` with the same id. */
+  'chickadee:transcode-request': (id: number, input: Uint8Array, profile: TranscodeProfile) => void;
 
   'chickadee:keybind-edge': (edge: KeybindEdge) => void;
   'chickadee:system-idle': (idle: boolean) => void;
@@ -314,6 +326,7 @@ export interface SendChannels {
   'chickadee:chat-history-move': (fromSpaceId: string, toSpaceId: string) => void;
   /** Renderer console lines, already formatted, batched by lib/logForward.ts. */
   'chickadee:log': (lines: string[]) => void;
+  'chickadee:transcode-result': (id: number, result: { mp3: Uint8Array; durationMs: number } | { error: string }) => void;
 
   'chickadee:window-minimize': () => void;
   'chickadee:window-maximize-toggle': () => void;

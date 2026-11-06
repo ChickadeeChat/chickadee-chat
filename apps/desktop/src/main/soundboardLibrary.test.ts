@@ -9,7 +9,7 @@ import { MAX_SYNCED_CACHE_BYTES, SYNCED_CLIP_TTL_MS } from './soundboardLibraryL
 
 /**
  * The library's glue, end to end: real files in a temp userData, with Electron,
- * the IPC registration and ffmpeg faked. soundboardLibraryLogic.test.ts proves
+ * the IPC registration and the transcode faked. soundboardLibraryLogic.test.ts proves
  * each rule; this proves what the handlers do with them, what reaches disk,
  * what reaches the renderer, which cache files go, and in what order.
  */

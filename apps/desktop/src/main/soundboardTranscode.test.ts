@@ -1,135 +1,105 @@
-import { describe, expect, it } from 'vitest';
-import { SOUNDBOARD_TRIM_FADE_MS } from '@chickadee/shared';
-import { MAX_CLIP_DURATION_S, buildTranscodeArgs } from './soundboardTranscode';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-const soundboardArgs = buildTranscodeArgs('C:/in/airhorn.wav', 'C:/out/abc123.mp3', 'soundboard');
-const sfxArgs = buildTranscodeArgs('C:/in/beep.wav', 'C:/out/join.mp3', 'sfx');
+const h = vi.hoisted(() => ({
+  window: {} as object | null,
+  pushed: [] as unknown[][],
+  handler: null as null | ((e: unknown, ...args: unknown[]) => void),
+}));
 
-// Everything except the channel/bitrate pair is deliberately identical between
-// the two profiles: one pipeline, two output targets.
-describe.each([
-  ['soundboard', soundboardArgs],
-  ['sfx', sfxArgs],
-] as const)('buildTranscodeArgs: shared shape (%s)', (_profile, args) => {
-  it('trims INPUT-side, before -i, so discarded audio never reaches the filtergraph', () => {
-    const tIndex = args.indexOf('-t');
-    const iIndex = args.indexOf('-i');
-    expect(tIndex).toBeGreaterThanOrEqual(0);
-    expect(iIndex).toBeGreaterThan(tIndex);
-    expect(args[tIndex + 1]).toBe(String(MAX_CLIP_DURATION_S));
-  });
+vi.mock('./mainWindow', () => ({
+  getMainWindow: () => h.window,
+  pushToRenderer: (...args: unknown[]) => h.pushed.push(args),
+}));
+vi.mock('./ipcHandle', () => ({
+  handleSend: (_channel: string, handler: (e: unknown, ...args: unknown[]) => void) => {
+    h.handler = handler;
+  },
+}));
 
-  it('applies single-pass dynaudnorm loudness normalization', () => {
-    const afIndex = args.indexOf('-af');
-    expect(afIndex).toBeGreaterThanOrEqual(0);
-    expect(args[afIndex + 1]).toMatch(/^dynaudnorm=/);
-  });
+import { configureTranscode, transcodeClip } from './soundboardTranscode';
 
-  it('encodes MP3 (bit-deterministic, unlike Ogg Vorbis; see the module doc comment)', () => {
-    expect(args).toContain('libmp3lame');
-  });
+let dir: string;
+let input: string;
+let output: string;
 
-  it('drops any video/art stream and requests machine-parseable progress', () => {
-    expect(args).toContain('-vn');
-    expect(args[args.indexOf('-progress') + 1]).toBe('pipe:1');
-  });
-
-  // Load-bearing for the soundboard profile specifically: ffmpeg copies input
-  // tags by default, which would put the SOURCE file's ID3 inside the
-  // content-hashed output: same audio, different hash, per tagging.
-  it('strips source metadata, keeping the hash a function of the audio alone', () => {
-    expect(args[args.indexOf('-map_metadata') + 1]).toBe('-1');
-  });
-
-  // The other half of the same property: ffmpeg otherwise stamps its own
-  // libavformat/libavcodec VERSION into the output, so every ffmpeg-static bump
-  // would re-hash identical audio and split dedup across app versions.
-  it('suppresses the encoder version stamp', () => {
-    expect(args).toContain('-bitexact');
-  });
-
-  it('is a fixed-shape argv array (no shell interpolation surface)', () => {
-    expect(args.every((a) => typeof a === 'string')).toBe(true);
-  });
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'transcode-'));
+  input = join(dir, 'in.wav');
+  output = join(dir, 'out.mp3');
+  writeFileSync(input, 'wav-bytes');
+  h.window = {};
+  h.pushed = [];
+  configureTranscode();
 });
 
-describe('buildTranscodeArgs: soundboard profile', () => {
-  it('passes the exact input and output paths', () => {
-    expect(soundboardArgs[soundboardArgs.indexOf('-i') + 1]).toBe('C:/in/airhorn.wav');
-    expect(soundboardArgs.at(-1)).toBe('C:/out/abc123.mp3');
-  });
-
-  it('downmixes to mono at 96kbps: clips are cached decoded AND pulled by every peer', () => {
-    expect(soundboardArgs[soundboardArgs.indexOf('-ac') + 1]).toBe('1');
-    expect(soundboardArgs[soundboardArgs.indexOf('-b:a') + 1]).toBe('96k');
-  });
-
-  it('downmixes AFTER the filtergraph, so dynaudnorm still sees both source channels', () => {
-    expect(soundboardArgs.indexOf('-ac')).toBeGreaterThan(soundboardArgs.indexOf('-af'));
-  });
+afterEach(() => {
+  vi.useRealTimers();
+  rmSync(dir, { recursive: true, force: true });
 });
 
-describe('buildTranscodeArgs: sfx profile', () => {
-  it('passes the exact input and output paths', () => {
-    expect(sfxArgs[sfxArgs.indexOf('-i') + 1]).toBe('C:/in/beep.wav');
-    expect(sfxArgs.at(-1)).toBe('C:/out/join.mp3');
+const reply = (...args: unknown[]): void => h.handler?.({}, ...args);
+const requestId = (): number => h.pushed[0][1] as number;
+const flush = (): Promise<void> => new Promise((r) => setImmediate(r));
+const sent = async (): Promise<void> => {
+  while (h.pushed.length === 0) await flush();
+};
+
+describe('transcodeClip', () => {
+  it('round-trips: pushes the bytes and profile, writes the replied mp3', async () => {
+    const done = transcodeClip(input, output, 'soundboard');
+    await sent();
+    expect(h.pushed[0][0]).toBe('chickadee:transcode-request');
+    expect(Buffer.from(h.pushed[0][2] as Uint8Array).toString()).toBe('wav-bytes');
+    expect(h.pushed[0][3]).toBe('soundboard');
+    reply(requestId(), { mp3: new Uint8Array([1, 2, 3]), durationMs: 1234 });
+    await expect(done).resolves.toEqual({ outputPath: output, durationMs: 1234 });
+    expect([...readFileSync(output)]).toEqual([1, 2, 3]);
   });
 
-  // Cues are local-only: never synced, never content-hashed, at most a handful
-  // of them. None of the soundboard's reasons to downmix apply, so the user's
-  // chosen audio is kept as-is.
-  it('encodes at 192kbps, higher than the soundboard profile', () => {
-    expect(sfxArgs[sfxArgs.indexOf('-b:a') + 1]).toBe('192k');
+  it('rejects with the renderer error message', async () => {
+    const done = transcodeClip(input, output, 'sfx');
+    await sent();
+    reply(requestId(), { error: 'Could not read this audio file.' });
+    await expect(done).rejects.toThrow('Could not read this audio file.');
   });
 
-  it('omits -ac entirely, PRESERVING the source layout rather than forcing stereo', () => {
-    expect(sfxArgs).not.toContain('-ac');
-  });
-});
-
-describe('buildTranscodeArgs: trim profile', () => {
-  const trim = (startMs: number, endMs: number, fullMs = 10_000): string[] =>
-    buildTranscodeArgs('C:/cache/original.mp3', 'C:/cache/.tmp-cut.mp3', { startMs, endMs, fullMs });
-  const filter = (args: string[]): string | null => (args.includes('-af') ? args[args.indexOf('-af') + 1] : null);
-  const secs = (ms: number): string => (ms / 1000).toFixed(3);
-  const fade = secs(SOUNDBOARD_TRIM_FADE_MS);
-
-  it('limits INPUT-side at the END time, in fixed-decimal seconds', () => {
-    const args = trim(1500, 5750);
-    expect(args.indexOf('-t')).toBeLessThan(args.indexOf('-i'));
-    expect(args[args.indexOf('-t') + 1]).toBe('5.750');
+  it('ignores an unknown id and malformed replies', async () => {
+    const done = transcodeClip(input, output, 'soundboard');
+    await sent();
+    reply(requestId() + 99, { mp3: new Uint8Array([1]), durationMs: 1 });
+    reply('x', { error: 'nope' });
+    reply(requestId(), { mp3: 'not bytes', durationMs: 1 });
+    reply(requestId(), { mp3: new Uint8Array([1]), durationMs: Number.NaN });
+    reply(requestId(), null);
+    reply(requestId(), { mp3: new Uint8Array([9]), durationMs: 5 });
+    await expect(done).resolves.toMatchObject({ durationMs: 5 });
   });
 
-  // Seeking into an MP3 loses the first frame after the seek point: a gap of
-  // silence ending in an abrupt onset, which no fade can reach.
-  it('cuts the start in the filter and never seeks input-side', () => {
-    const args = trim(1500, 5750);
-    expect(args).not.toContain('-ss');
-    expect(filter(args)).toMatch(/^atrim=start=1\.500,asetpts=PTS-STARTPTS,/);
+  it('rejects an input over 16 MB without reading it', async () => {
+    const big = join(dir, 'big.wav');
+    writeFileSync(big, '');
+    const { truncateSync } = await import('node:fs');
+    truncateSync(big, 16 * 1024 * 1024 + 1);
+    await expect(transcodeClip(big, output, 'soundboard')).rejects.toThrow('File is too large to import (max 16 MB).');
+    expect(h.pushed).toHaveLength(0);
   });
 
-  it('never re-normalizes, since its input was normalized on ingest', () => {
-    expect(trim(1000, 6000).join(' ')).not.toContain('dynaudnorm');
+  it('rejects when there is no window', async () => {
+    h.window = null;
+    await expect(transcodeClip(input, output, 'soundboard')).rejects.toThrow('The app window is not available.');
   });
 
-  it('fades only the edges the cut moved, on the trimmed timeline', () => {
-    const cutStart = 'atrim=start=1.000,asetpts=PTS-STARTPTS';
-    expect(filter(trim(0, 6000))).toBe(`afade=t=out:st=${secs(6000 - SOUNDBOARD_TRIM_FADE_MS)}:d=${fade}`);
-    expect(filter(trim(1000, 10_000))).toBe(`${cutStart},afade=t=in:d=${fade}`);
-    expect(filter(trim(1000, 6000))).toBe(
-      `${cutStart},afade=t=in:d=${fade},afade=t=out:st=${secs(5000 - SOUNDBOARD_TRIM_FADE_MS)}:d=${fade}`,
-    );
-  });
-
-  it('encodes exactly like the soundboard profile, determinism flags included', () => {
-    const args = trim(1000, 6000);
-    expect(args[args.indexOf('-i') + 1]).toBe('C:/cache/original.mp3');
-    expect(args.at(-1)).toBe('C:/cache/.tmp-cut.mp3');
-    expect(args[args.indexOf('-ac') + 1]).toBe('1');
-    expect(args[args.indexOf('-b:a') + 1]).toBe('96k');
-    expect(args).toContain('libmp3lame');
-    expect(args[args.indexOf('-map_metadata') + 1]).toBe('-1');
-    expect(args).toContain('-bitexact');
-    expect(args[args.indexOf('-progress') + 1]).toBe('pipe:1');
+  it('times out after 30 s and ignores a late reply', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const done = transcodeClip(input, output, 'soundboard');
+    const rejected = expect(done).rejects.toThrow('Transcoding timed out.');
+    await sent();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await rejected;
+    reply(requestId(), { mp3: new Uint8Array([1]), durationMs: 1 });
+    expect(() => readFileSync(output)).toThrow();
   });
 });

@@ -30,7 +30,7 @@ import { availableDirName, availableFileName } from './fileTransferLogic';
 /**
  * Kept free of any electron/filesystem import (like windowSize.ts and
  * hotkeyLogic.ts) so it is unit-testable; soundboardLibrary.ts owns the
- * ffmpeg/IPC wiring. The cap MATH lives in @chickadee/shared so this file and
+ * transcode/IPC wiring. The cap MATH lives in @chickadee/shared so this file and
  * the renderer's proactive-disable UI can never disagree: here it is only
  * persistence-shape validation plus mutations that delegate to those checks.
  */
@@ -119,7 +119,7 @@ export function normalizeManifestEntry(value: unknown): SoundboardLibraryClip | 
 /**
  * Stripped rather than dropping the clip, like icon and color: an unreadable trim
  * still plays its cut and only loses its re-trim base. The original's hash becomes
- * an ffmpeg input path, hence the sanitizer, and a range that normalizes to
+ * a transcode input path, hence the sanitizer, and a range that normalizes to
  * anything but itself would misdescribe the audio actually cut.
  */
 function normalizeTrimEntry(value: unknown, hash: string): SoundboardClipTrim | undefined {

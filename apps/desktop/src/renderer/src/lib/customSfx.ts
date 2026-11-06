@@ -6,7 +6,7 @@ import { SFX_SLOTS, playSfx, setCustomSfxBuffer } from './sfx';
 
 /**
  * The cue groups that play a local custom sound, the slot whose pick is in
- * flight (dialog + ffmpeg transcode), and a failed pick's message. Purely
+ * flight (dialog + transcode), and a failed pick's message. Purely
  * local: no P2P or signaling involvement, unlike the soundboard library.
  */
 export interface CustomSfxState {

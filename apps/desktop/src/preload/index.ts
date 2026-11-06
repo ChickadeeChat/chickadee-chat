@@ -80,6 +80,9 @@ const api = {
   edit: invoker('chickadee:edit'),
   relaunch: invoker('chickadee:relaunch'),
   log: sender('chickadee:log'),
+  /** Soundboard and cue transcoding runs in the renderer (Chromium decodes, a wasm LAME encodes); main sends the bytes and awaits the reply. */
+  onTranscodeRequest: subscription('chickadee:transcode-request'),
+  sendTranscodeResult: sender('chickadee:transcode-result'),
   /** Problem reports: main builds, scrubs and uploads the bundle; nothing leaves without `send`. */
   report: {
     status: invoker('chickadee:report-status'),
@@ -195,7 +198,7 @@ const api = {
     close: invoker('chickadee:shared-folder-close'),
     onChanged: subscription('chickadee:shared-folder-changed'),
   },
-  /** Ingest (ffmpeg transcode + hashing) runs entirely in main; the renderer only moves opaque hash-keyed bytes. */
+  /** Ingest (the renderer transcodes on main's behalf, main hashes and stores) runs from main; the renderer only moves opaque hash-keyed bytes. */
   soundboard: {
     /** Ingests each pick into `groupId` (the first group if it is omitted or gone by the time a clip lands); resolves with any per-file failures, including hitting the local clip cap. */
     addFiles: invoker('chickadee:soundboard-add-files'),
@@ -233,7 +236,7 @@ const api = {
   },
   /** Purely local, so unlike `soundboard` there are no push events: every change here is renderer-initiated. */
   customSfx: {
-    /** Open a native single-file picker, ffmpeg-process the pick (trim/normalize, same pipeline as Soundboard), and store it for this slot. Null = dialog cancelled. */
+    /** Open a native single-file picker, transcode the pick (trim/normalize, same pipeline as Soundboard), and store it for this slot. Null = dialog cancelled. */
     choose: invoker('chickadee:custom-sfx-choose'),
     /** Delete this slot's custom sound, reverting it to the built-in synthesized cue. */
     reset: invoker('chickadee:custom-sfx-reset'),

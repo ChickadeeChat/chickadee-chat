@@ -48,15 +48,13 @@ files:
   - "!**/node_modules/onnxruntime-node/bin/napi-v3/win32/x64/DirectML.dll"
 asar: true
 # uiohook-napi ships a native .node binary that can't be loaded from inside the
-# asar archive, so unpack it to the filesystem. ffmpeg-static ships a prebuilt
-# ffmpeg.exe for the same reason: you can't spawn an executable from inside asar.
+# asar archive, so unpack it to the filesystem.
 # @chickadee/process-loopback (per-app screen-share audio capture) and
 # @chickadee/win-tts (read-aloud) are the same deal: their prebuilt .node
 # binaries can't load from inside asar either. onnxruntime-node (speech host)
 # loads its onnxruntime_binding.node and onnxruntime.dll from disk likewise.
 asarUnpack:
   - "**/node_modules/uiohook-napi/**"
-  - "**/node_modules/ffmpeg-static/**"
   - "**/node_modules/@chickadee/process-loopback/**"
   - "**/node_modules/@chickadee/win-tts/**"
   - "**/node_modules/onnxruntime-node/**"

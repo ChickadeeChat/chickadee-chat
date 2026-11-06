@@ -34,7 +34,8 @@ import {
   planClipExport,
   reconcileMissingFiles,
 } from './soundboardLibraryLogic';
-import { transcodeClip, type TranscodeProfile } from './soundboardTranscode';
+import type { TranscodeProfile } from '../ipc/channels';
+import { transcodeClip } from './soundboardTranscode';
 import { createContentCache } from './contentCache';
 import { autoSaveDir } from './fileTransfer';
 import { availableDirName } from './fileTransferLogic';
@@ -72,7 +73,7 @@ async function storageStats(): Promise<SoundboardStorageStats> {
   return { ownBytes: keptBytes, syncedBytes: evictableBytes, syncedCount: evictableCount };
 }
 
-/** A second trim of a clip while ffmpeg runs would cut from a base the first is about to replace. */
+/** A second trim of a clip while the transcode runs would cut from a base the first is about to replace. */
 const trimsInFlight = new Set<string>();
 
 /**
@@ -139,7 +140,7 @@ async function transcodeIntoCache(
 ): Promise<{ hash: string; durationMs: number; sizeBytes: number; created: boolean }> {
   const tempOutputPath = clips.tempPath(CACHE_EXT);
   try {
-    const result = await transcodeClip(srcPath, tempOutputPath, profile, () => {});
+    const result = await transcodeClip(srcPath, tempOutputPath, profile);
     const bytes = await readFile(tempOutputPath);
     const hash = await sha256Hex(bytes);
     const finalPath = clips.path(hash);
@@ -169,9 +170,9 @@ const LIBRARY_FULL = `Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX
 
 /**
  * Shared by the "Add Sound" dialog and a direct OS file drop, so both entry
- * points get identical cap/dedupe/error handling. Sequential because ffmpeg is a
- * real child-process spawn and a large multi-select shouldn't fan out unbounded
- * transcodes. One file failing doesn't abort the rest. Each clip lands in the
+ * points get identical cap/dedupe/error handling. Sequential because each transcode
+ * decodes and encodes on the renderer's main thread and a large multi-select
+ * shouldn't fan out unbounded. One file failing doesn't abort the rest. Each clip lands in the
  * library as it is when that clip is ready, and the batch commits once, so a
  * pick is one broadcast however many files it holds.
  */
@@ -181,7 +182,7 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: unknown): Prom
   for (const src of filePaths) {
     if (library.clips.length >= MAX_LOCAL_SOUNDBOARD_CLIPS) {
       errors.push(LIBRARY_FULL);
-      break; // stop before wasting an ffmpeg spawn on a pick that can't be added
+      break; // stop before wasting a transcode on a pick that can't be added
     }
     const outcome = await ingestPickedFile(src);
     if ('error' in outcome) {

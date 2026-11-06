@@ -12,6 +12,7 @@ import { TextInputMenuHost } from './components/TextInputMenuHost';
 import './theme.css';
 import './styles.css';
 import './lib/logForward';
+import './lib/clipTranscode';
 import './lib/appearance';
 import './lib/focusModality';
 

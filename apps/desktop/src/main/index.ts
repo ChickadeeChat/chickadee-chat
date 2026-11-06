@@ -29,6 +29,7 @@ import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { configureChatImageCache } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { configureCustomSfx } from './customSfx';
+import { configureTranscode } from './soundboardTranscode';
 import { configureTts } from './tts';
 import { configureSpeech } from './speech';
 import { configureVoicePack } from './voicePack';
@@ -317,6 +318,7 @@ app.whenReady().then(() => {
   configureChatHistory();
   configureChatImageCache();
   configureCustomSfx();
+  configureTranscode();
   configureTts();
   configureSpeech();
   configureVoicePack();
