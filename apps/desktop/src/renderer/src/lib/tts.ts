@@ -1,5 +1,5 @@
 // Text-to-speech for chat messages and join/leave announcements: Windows voices synthesized in
-// main come back as WAV and play through the master bus, in arrival order via a sequenced queue.
+// main come back as WAV and play through the master bus, in arrival order, at most MAX_PENDING waiting.
 
 import { getMasterBus, getSharedAudioContext } from './audioContext';
 import type { ChatMessage } from './chatTypes';
@@ -10,11 +10,18 @@ import { shouldSpeakChatMessage } from './ttsTriggers';
 import { loadVoices, resolveVoice } from './voices';
 
 const MAX_LEN = 300; // don't read walls of text aloud
+const MAX_PENDING = 3; // a burst of lines (any member can send 200 a second) must not run a synthesis each
 
-// Bumped by cancelSpeech: an item queued or synthesizing under an older number never plays.
+interface Line {
+  text: string;
+  voicePreference: string;
+  synthesis?: Promise<Uint8Array | null>;
+}
+
+// Bumped by cancelSpeech: a line synthesizing under an older number never plays.
 let seq = 0;
-// Never rejects, or one failed message would wedge every later one.
-let tail: Promise<void> = Promise.resolve();
+const pending: Line[] = [];
+let running = false;
 let current: AudioBufferSourceNode | null = null;
 let bus: GainNode | null = null;
 
@@ -38,38 +45,57 @@ onSettingChange('ttsVolume', (volume) => {
   if (bus) bus.gain.value = Math.max(0, volume);
 });
 
-function speakWith(text: string, voicePreference: string): void {
-  const mine = seq;
-  // Synthesis starts now; only playback waits its turn on the tail.
-  const synthesis = loadVoices().then((voices) => {
-    const { voiceId, pitch } = resolveVoice(voicePreference, voices);
-    return window.chickadee?.tts.synthesize(text, voiceId, pitch) ?? null;
-  }).catch(() => null);
-  tail = tail.then(async () => {
-    try {
-      const bytes = await synthesis;
-      const ctx = getSharedAudioContext();
-      const master = getMasterBus();
-      if (mine !== seq || !bytes || !ctx || !master) return;
-      const buffer = await ctx.decodeAudioData(
-        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-      );
-      if (mine !== seq) return;
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.connect(ttsBus(ctx, master));
-      current = src;
-      await new Promise<void>((resolve) => {
-        src.onended = () => {
-          if (current === src) current = null;
-          resolve();
-        };
-        src.start();
-      });
-    } catch {
-      // A failed message is dropped; the queue moves on.
-    }
+// Never rejects, or one failed message would wedge every later one.
+const synthesize = (line: Line): Promise<Uint8Array | null> =>
+  (line.synthesis ??= loadVoices()
+    .then((voices) => {
+      const { voiceId, pitch } = resolveVoice(line.voicePreference, voices);
+      return window.chickadee?.tts.synthesize(line.text, voiceId, pitch) ?? null;
+    })
+    .catch(() => null));
+
+async function play(line: Line, mine: number): Promise<void> {
+  const bytes = await synthesize(line);
+  // The next line synthesizes while this one plays, so lines run back to back.
+  if (pending[0]) void synthesize(pending[0]);
+  const ctx = getSharedAudioContext();
+  const master = getMasterBus();
+  if (mine !== seq || !bytes || !ctx || !master) return;
+  const buffer = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  if (mine !== seq) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(ttsBus(ctx, master));
+  current = src;
+  await new Promise<void>((resolve) => {
+    src.onended = () => {
+      if (current === src) current = null;
+      resolve();
+    };
+    src.start();
   });
+}
+
+async function pump(): Promise<void> {
+  if (running) return;
+  running = true;
+  try {
+    while (pending.length > 0) {
+      try {
+        await play(pending.shift()!, seq);
+      } catch {
+        // A failed message is dropped; the queue moves on.
+      }
+    }
+  } finally {
+    running = false;
+  }
+}
+
+function speakWith(text: string, voicePreference: string): void {
+  pending.push({ text, voicePreference });
+  while (pending.length > MAX_PENDING) pending.shift();
+  void pump();
 }
 
 /**
@@ -120,9 +146,10 @@ export function previewVoice(voicePreference: string, text?: string): void {
   speakWith(text ?? 'This is how your chat messages will sound to other people.', voicePreference);
 }
 
-/** Stop any in-progress and queued speech (e.g. when the window regains focus). */
+/** Stop any in-progress and queued speech. */
 export function cancelSpeech(): void {
   seq++;
+  pending.length = 0;
   try {
     current?.stop();
   } catch {
@@ -146,4 +173,8 @@ onSettingChange('chatTtsEnabled', (on) => {
 // So does going Do Not Disturb.
 onSettingChange('status', (status) => {
   if (status === 'dnd') cancelSpeech();
+});
+// And focusing the window, where Speak when focused off would have kept it silent.
+window.addEventListener('focus', () => {
+  if (!readSetting('chatTtsSpeakWhenFocused')) cancelSpeech();
 });

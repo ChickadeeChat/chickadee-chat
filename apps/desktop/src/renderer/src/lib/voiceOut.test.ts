@@ -17,6 +17,7 @@ const env = vi.hoisted(() => ({
   input: null as object | null,
   monitor: null as object | null,
   ctx: null as object | null,
+  cancelSpeech: vi.fn(),
 }));
 
 vi.mock('./settings', () => ({
@@ -56,7 +57,7 @@ vi.mock('./speechStatus', () => ({
     return () => env.statusListeners.delete(l);
   },
 }));
-vi.mock('./tts', () => ({ ttsMonitor: () => env.monitor }));
+vi.mock('./tts', () => ({ ttsMonitor: () => env.monitor, cancelSpeech: env.cancelSpeech }));
 vi.mock('./audioContext', () => ({ getSharedAudioContext: () => env.ctx }));
 vi.mock('./chatCommands', () => ({ meAction: (t: string) => /^\/me\s+(\S[\s\S]*)$/i.exec(t)?.[1] ?? null }));
 
@@ -461,6 +462,14 @@ describe('previewKittenVoice', () => {
     const on = await boot();
     await on.previewKittenVoice('Rose');
     expect(speech.unload).not.toHaveBeenCalled();
+  });
+
+  it('stops on the stop key, beside both queues', async () => {
+    const v = await boot({ speakForMe: false });
+    await v.previewKittenVoice('Rose');
+    v.stopAllSpeech();
+    expect(sources[0]!.stop).toHaveBeenCalled();
+    expect(env.cancelSpeech).toHaveBeenCalled();
   });
 
   it('interrupts a previous preview', async () => {

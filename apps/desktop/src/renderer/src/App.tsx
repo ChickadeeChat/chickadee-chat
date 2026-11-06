@@ -114,8 +114,7 @@ const RoomSettingsModal = lazy(() =>
   import('./components/RoomSettingsModal').then((m) => ({ default: m.RoomSettingsModal })),
 );
 import { AboutModal } from './components/AboutModal';
-import { cancelSpeech } from './lib/tts';
-import { cancelVoiced } from './lib/voiceOut';
+import { stopAllSpeech } from './lib/voiceOut';
 
 const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
   'split-top': <><PanelTop size={14} />Stack above</>,
@@ -175,9 +174,8 @@ export function App(): React.JSX.Element {
   } = useSpaces(signaling, userId);
   const [compactMode] = useSetting('compactMode');
 
-  // Focus/visibility (gates animations, video decode and the video we ask for). On focus gain, stop any
-  // queued read-aloud backlog.
-  const { windowFocused, windowVisible } = useWindowFocus(cancelSpeech);
+  // Focus/visibility (gates animations, video decode and the video we ask for).
+  const { windowFocused, windowVisible } = useWindowFocus();
   useVideoOptIn(signaling.setMirror, windowVisible);
   const [sidebarSide] = useSetting('sidebarSide');
   const [controlBarSide] = useSetting('controlBarSide');
@@ -370,12 +368,7 @@ export function App(): React.JSX.Element {
     soundboardMuteKey: { toggle: toggleLocalSoundboardMute },
     ttsToggleKey: { toggle: () => setChatTtsEnabled(!chatTtsEnabled) },
     speakForMeKey: { toggle: () => writeSetting('speakForMe', !readSetting('speakForMe')) },
-    ttsStopKey: {
-      toggle: () => {
-        cancelSpeech();
-        cancelVoiced();
-      },
-    },
+    ttsStopKey: { toggle: stopAllSpeech },
     leaveRoomKey: { toggle: leaveRoom },
     compactModeKey: { toggle: toggleCompactMode },
     dndKey: { toggle: () => writeSetting('status', readSetting('status') === 'dnd' ? 'online' : 'dnd') },

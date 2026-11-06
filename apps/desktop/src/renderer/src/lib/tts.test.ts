@@ -226,6 +226,35 @@ describe('playback queue', () => {
     await flush();
     expect(sources).toHaveLength(2);
   });
+
+  it('keeps three lines waiting, dropping the oldest, never the one playing', async () => {
+    for (const text of ['1', '2', '3', '4', '5']) speakChat({ ...theirs, id: text, text });
+    await flush();
+    for (let i = 0; i < 4; i += 1) {
+      sources[i]!.onended!();
+      await flush();
+    }
+    expect(spoken()).toEqual(['Ada says: 1', 'Ada says: 3', 'Ada says: 4', 'Ada says: 5']);
+  });
+
+  it('synthesizes only the next line while one plays', async () => {
+    for (const text of ['1', '2', '3']) speakChat({ ...theirs, id: text, text });
+    await flush();
+    expect(spoken()).toEqual(['Ada says: 1', 'Ada says: 2']);
+  });
+});
+
+describe('window focus', () => {
+  it('stops what is speaking only while speak-when-focused is off', async () => {
+    speakPresence('Ada joined', '');
+    await flush();
+    window.dispatchEvent(new Event('focus'));
+    expect(sources[0]!.stop).not.toHaveBeenCalled();
+
+    writeSetting('chatTtsSpeakWhenFocused', false);
+    window.dispatchEvent(new Event('focus'));
+    expect(sources[0]!.stop).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('voice warm-up', () => {

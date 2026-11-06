@@ -12,7 +12,7 @@ import { applyPronunciations } from './pronunciations';
 import { onSettingChange, readSetting } from './settings';
 import { readSpeechStatus, subscribeSpeechStatus } from './speechStatus';
 import { writeVoicedTransmit } from './transmit';
-import { ttsMonitor } from './tts';
+import { cancelSpeech, ttsMonitor } from './tts';
 
 /** Each voice's RMS (dB) on one sentence at its own speed, measured as in scripts/g2p-lab/README.md "Our voices". */
 export const KITTEN_VOICES: { id: KittenVoice; gender: 'female' | 'male'; rmsDb: number }[] = [
@@ -235,6 +235,14 @@ export function cancelVoiced(): void {
   startTimer = endTimer = null;
   ringArmed = false;
   writeVoicedTransmit(false);
+}
+
+/** The TTS stop key: read-aloud, our own queue and a preview alike. */
+export function stopAllSpeech(): void {
+  cancelSpeech();
+  cancelVoiced();
+  previewSeq += 1;
+  stopPreview();
 }
 
 function stopPreview(): void {

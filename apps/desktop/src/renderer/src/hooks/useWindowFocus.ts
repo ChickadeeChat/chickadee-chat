@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export interface WindowFocusState {
   windowFocused: boolean;
@@ -14,19 +14,12 @@ export interface WindowFocusState {
 //   is merely minimized.
 // - `windowVisible`: false only while minimized/hidden (signalled from main):
 //   gates incoming video decode so frames nobody can see aren't decoded.
-// `onFocus` fires on every focus gain (read through a ref so callers don't have
-// to memoize it and the listeners attach exactly once).
-export function useWindowFocus(onFocus?: () => void): WindowFocusState {
+export function useWindowFocus(): WindowFocusState {
   const [windowFocused, setWindowFocused] = useState(() => document.hasFocus());
   const [windowVisible, setWindowVisible] = useState(true);
-  const onFocusRef = useRef(onFocus);
-  onFocusRef.current = onFocus;
 
   useEffect(() => {
-    const handleFocus = (): void => {
-      setWindowFocused(true);
-      onFocusRef.current?.();
-    };
+    const handleFocus = (): void => setWindowFocused(true);
     const handleBlur = (): void => setWindowFocused(false);
     window.addEventListener('focus', handleFocus);
     window.addEventListener('blur', handleBlur);
