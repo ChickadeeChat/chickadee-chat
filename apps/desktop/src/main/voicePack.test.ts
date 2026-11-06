@@ -6,24 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VoicePackStatus } from '../ipc/channels';
 
 const env = vi.hoisted(() => ({
-  handlers: new Map<string, (...args: unknown[]) => Promise<unknown>>(),
   userData: '',
   fetch: vi.fn(),
-  push: vi.fn(),
 }));
 
 vi.mock('electron', () => ({
   app: { getPath: () => env.userData },
   net: { fetch: env.fetch },
 }));
-vi.mock('./ipcHandle', () => ({
-  handleInvoke: (channel: string, handler: (...args: unknown[]) => Promise<unknown>) => {
-    env.handlers.set(channel, handler);
-  },
-}));
-vi.mock('./mainWindow', () => ({ pushToRenderer: env.push }));
 
-import { configureVoicePack, voicePackDir } from './voicePack';
+import { createVoicePack, voicePackDir, type VoicePack } from './voicePack';
 
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
 const contents: Record<string, string> = { 'a.bin': 'alpha'.repeat(100), 'b.bin': 'bravo'.repeat(50) };
@@ -32,7 +24,6 @@ const manifest = {
 };
 const total = manifest.files.reduce((n, f) => n + f.bytes, 0);
 
-const call = (channel: string): Promise<VoicePackStatus> => env.handlers.get(channel)!({}) as Promise<VoicePackStatus>;
 const serve = (override: Record<string, string> = {}): void => {
   env.fetch.mockImplementation(async (url: string) => {
     const file = manifest.files.find((f) => url.endsWith(`/${f.sha256}`))!;
@@ -41,44 +32,48 @@ const serve = (override: Record<string, string> = {}): void => {
 };
 
 describe('voice pack download', () => {
+  let pack: VoicePack;
+  const onChange = vi.fn();
+
   beforeEach(() => {
     env.userData = mkdtempSync(join(tmpdir(), 'voice-pack-test-'));
     env.fetch.mockReset();
-    env.push.mockReset();
+    onChange.mockReset();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    configureVoicePack(manifest);
+    pack = createVoicePack(manifest, onChange);
   });
 
   afterEach(() => rmSync(env.userData, { recursive: true, force: true }));
 
   it('lands every file and becomes ready', async () => {
     serve();
-    expect(await call('chickadee:voice-pack-status')).toMatchObject({ state: 'missing', bytes: total });
-    expect(await call('chickadee:voice-pack-download')).toEqual({ state: 'ready', bytes: total, received: total });
+    expect(await pack.status()).toMatchObject({ state: 'missing', bytes: total });
+    expect(await pack.download()).toEqual({ state: 'ready', bytes: total, received: total });
     expect(readdirSync(voicePackDir()).sort()).toEqual(['a.bin', 'b.bin']);
-    expect(await call('chickadee:voice-pack-status')).toMatchObject({ state: 'ready' });
+    expect(await pack.status()).toMatchObject({ state: 'ready' });
   });
 
   it('leaves no final file on a hash mismatch and reports the error', async () => {
     serve({ 'a.bin': 'tampered'.repeat(100) });
-    const status = await call('chickadee:voice-pack-download');
+    const status = await pack.download();
     expect(status).toMatchObject({ state: 'missing', received: 0, error: expect.any(String) });
+    expect(onChange.mock.calls.at(-1)![0]).toEqual(status);
     expect(readdirSync(voicePackDir())).toEqual([]);
   });
 
   it('shares one download between concurrent calls', async () => {
     serve();
-    await Promise.all([call('chickadee:voice-pack-download'), call('chickadee:voice-pack-download')]);
+    await Promise.all([pack.download(), pack.download()]);
     expect(env.fetch).toHaveBeenCalledTimes(manifest.files.length);
   });
 
-  it('pushes non-decreasing progress and a final status', async () => {
+  it('reports non-decreasing progress and a final status', async () => {
     serve();
-    await call('chickadee:voice-pack-download');
-    const received = env.push.mock.calls.map(([, status]) => (status as VoicePackStatus).received);
+    await pack.download();
+    const received = onChange.mock.calls.map(([status]) => (status as VoicePackStatus).received);
     expect(received.length).toBeGreaterThan(0);
     expect(received).toEqual([...received].sort((a, b) => a - b));
-    expect(env.push.mock.calls.at(-1)![1]).toMatchObject({ state: 'ready', received: total });
+    expect(onChange.mock.calls.at(-1)![0]).toMatchObject({ state: 'ready', received: total });
   });
 
   it('removes stray files before downloading', async () => {
@@ -86,15 +81,15 @@ describe('voice pack download', () => {
     mkdirSync(voicePackDir(), { recursive: true });
     writeFileSync(join(voicePackDir(), 'old.onnx'), 'x');
     writeFileSync(join(voicePackDir(), 'a.bin.part'), 'x');
-    await call('chickadee:voice-pack-download');
+    await pack.download();
     expect(existsSync(join(voicePackDir(), 'old.onnx'))).toBe(false);
     expect(readdirSync(voicePackDir()).sort()).toEqual(['a.bin', 'b.bin']);
   });
 
   it('removes the files', async () => {
     serve();
-    await call('chickadee:voice-pack-download');
-    expect(await call('chickadee:voice-pack-remove')).toMatchObject({ state: 'missing' });
+    await pack.download();
+    expect(await pack.remove()).toMatchObject({ state: 'missing' });
     expect(readdirSync(voicePackDir())).toEqual([]);
   });
 });

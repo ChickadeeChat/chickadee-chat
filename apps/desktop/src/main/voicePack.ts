@@ -4,10 +4,7 @@ import { join } from 'node:path';
 import { app, net } from 'electron';
 import type { VoicePackStatus } from '../ipc/channels';
 import { voicePackUrl } from './config';
-import { handleInvoke } from './ipcHandle';
-import { pushToRenderer } from './mainWindow';
 import { createPartSink } from './partSink';
-import voicePackManifest from './voicePack.json';
 import { fileUrl, packState, strayFiles, totalBytes, type VoicePackFile, type VoicePackManifest } from './voicePackLogic';
 
 const PROGRESS_INTERVAL_MS = 250;
@@ -18,7 +15,15 @@ export function voicePackDir(): string {
   return join(app.getPath('userData'), 'voice-pack');
 }
 
-export function configureVoicePack(manifest: VoicePackManifest = voicePackManifest): void {
+export interface VoicePack {
+  status(): Promise<VoicePackStatus>;
+  /** One shared download however often it is asked for; progress and the result also go to `onChange`. */
+  download(): Promise<VoicePackStatus>;
+  /** The engine must have exited first: it holds the pack's native runtime open. */
+  remove(): Promise<VoicePackStatus>;
+}
+
+export function createVoicePack(manifest: VoicePackManifest, onChange: (status: VoicePackStatus) => void): VoicePack {
   const dir = voicePackDir();
   const bytes = totalBytes(manifest);
   const digests = new Map<string, Hash>();
@@ -52,7 +57,7 @@ export function configureVoicePack(manifest: VoicePackManifest = voicePackManife
     const now = Date.now();
     if (!force && now - lastPush < PROGRESS_INTERVAL_MS) return;
     lastPush = now;
-    pushToRenderer('chickadee:voice-pack-progress', { state: 'downloading', bytes, received });
+    onChange({ state: 'downloading', bytes, received });
   };
 
   async function fetchFile(file: VoicePackFile): Promise<void> {
@@ -90,30 +95,30 @@ export function configureVoicePack(manifest: VoicePackManifest = voicePackManife
       for (const file of manifest.files) if (names.get(file.name) !== file.bytes) await fetchFile(file);
       running = null;
       const done = await status();
-      pushToRenderer('chickadee:voice-pack-progress', done);
+      onChange(done);
       return done;
     } catch (err) {
       console.warn('[voice-pack] download failed:', err);
       running = null;
       const failed: VoicePackStatus = { state: 'missing', bytes, received: 0, error: DOWNLOAD_FAILED };
-      pushToRenderer('chickadee:voice-pack-progress', failed);
+      onChange(failed);
       return failed;
     }
   }
 
-  handleInvoke('chickadee:voice-pack-status', status);
-
-  handleInvoke('chickadee:voice-pack-download', () => {
-    if (!running) {
-      lastPush = 0;
-      running = download();
-    }
-    return running;
-  });
-
-  handleInvoke('chickadee:voice-pack-remove', async () => {
-    if (running) return status();
-    for (const name of await readdir(dir).catch(() => [])) await rm(join(dir, name), { recursive: true, force: true });
-    return status();
-  });
+  return {
+    status,
+    download: () => {
+      if (!running) {
+        lastPush = 0;
+        running = download();
+      }
+      return running;
+    },
+    remove: async () => {
+      if (running) return status();
+      for (const name of await readdir(dir).catch(() => [])) await rm(join(dir, name), { recursive: true, force: true });
+      return status();
+    },
+  };
 }

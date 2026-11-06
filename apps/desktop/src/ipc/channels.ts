@@ -131,6 +131,12 @@ export interface VoicePackStatus {
   error?: string;
 }
 
+/** Speak for me's voice pack and engine, owned by main; `failed` holds until the next load is asked for. */
+export interface SpeechStatus {
+  pack: VoicePackStatus;
+  engine: 'idle' | 'loading' | 'loaded' | 'failed';
+}
+
 export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' };
 
 /**
@@ -245,6 +251,7 @@ export interface InvokeChannels {
   /** WAV bytes; null for nothing to say or an engine failure. */
   'chickadee:tts-synthesize': (text: string, voiceId: string, pitch: number) => Promise<Uint8Array | null>;
 
+  'chickadee:speech-status': () => Promise<SpeechStatus>;
   /** False unless the voice pack is ready and the speech host loaded it. */
   'chickadee:speech-load': () => Promise<boolean>;
   /** One chunk per clause; empty when not loaded or on an error. */
@@ -253,9 +260,9 @@ export interface InvokeChannels {
   'chickadee:speech-render': (phonemes: string, length: number, voice: string, rate: number) => Promise<Float32Array | null>;
   'chickadee:speech-unload': () => Promise<void>;
 
-  'chickadee:voice-pack-status': () => Promise<VoicePackStatus>;
-  'chickadee:voice-pack-download': () => Promise<VoicePackStatus>;
-  'chickadee:voice-pack-remove': () => Promise<VoicePackStatus>;
+  /** Both report through `speech-status-changed`; remove stops the engine first. */
+  'chickadee:voice-pack-download': () => Promise<void>;
+  'chickadee:voice-pack-remove': () => Promise<void>;
 
   'chickadee:set-keybinds': (bindings: KeyBinding[]) => Promise<void>;
 
@@ -302,7 +309,7 @@ export interface EventChannels {
   'chickadee:tray-mute': () => void;
   'chickadee:tray-deafen': () => void;
 
-  'chickadee:voice-pack-progress': (status: VoicePackStatus) => void;
+  'chickadee:speech-status-changed': (status: SpeechStatus) => void;
 
   'chickadee:update-checking': () => void;
   'chickadee:update-available': (update: { version: string; releaseNotes: string | null }) => void;

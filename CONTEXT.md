@@ -446,3 +446,24 @@ record no welcome has filled, so a refused first join leaves nothing behind.
 Every surface that says we can't connect reads one selector (`cantConnect`),
 which also covers retries that have slowed (status `error`), though that is not
 a refusal: the retries go on. Rooms refuse entry during both.
+
+## Read-aloud
+
+Other people's chat lines and join/leave announcements spoken to you alone, in
+an installed Windows voice picked by the sender's synced voice preference. It
+is a listener's choice and costs only the listener.
+
+## Speak for me
+
+Your own typed room lines spoken into the call in a voice of your choosing, so
+the room hears you talk without a mic. Only the sender synthesizes; a line it
+voices carries the **voiced** flag, and listeners skip reading that line aloud,
+because they already heard it. Its engine is **idle**, **loading**, **loaded**
+or **failed**; a failed engine voices nothing until the next load is asked for,
+and its lines go out as plain text.
+
+## Voice pack
+
+The optional download Speak for me needs: the speech model, our pronunciation
+data and the engine's native runtime. Without it Speak for me is unavailable;
+Read-aloud never needs it.

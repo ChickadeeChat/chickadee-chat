@@ -1,13 +1,12 @@
-import { stat } from 'node:fs/promises';
-import { join } from 'node:path';
 import { app, utilityProcess, type UtilityProcess } from 'electron';
-import type { KittenChunk } from '../ipc/channels';
+import type { KittenChunk, SpeechStatus, VoicePackStatus } from '../ipc/channels';
 import { handleInvoke } from './ipcHandle';
+import { pushToRenderer } from './mainWindow';
 import hostPath from './speechHost?modulePath';
 import { sanitizePrepareText, sanitizeRenderArgs, type SpeechCall, type SpeechReply } from './speechLogic';
-import { voicePackDir } from './voicePack';
+import { createVoicePack, voicePackDir } from './voicePack';
 import voicePackManifest from './voicePack.json';
-import { packState } from './voicePackLogic';
+import type { VoicePackManifest } from './voicePackLogic';
 
 interface Pending {
   child: UtilityProcess;
@@ -17,14 +16,33 @@ interface Pending {
 
 /**
  * Speak-for-me's engine: Kitten nano in a utilityProcess (`speechHost.ts`), so a CPU-bound synthesis never blocks
- * main. One host at a time, forked by the first load and killed on unload or quit; a crash rejects what was pending.
+ * main. One host at a time, forked by the first load and killed on unload, pack removal or quit; a crash rejects what
+ * was pending and reads as `failed`. The one owner of the engine's and the pack's state, pushed on every change.
  */
-export function configureSpeech(): void {
+export function configureSpeech(manifest: VoicePackManifest = voicePackManifest): void {
   let host: UtilityProcess | null = null;
-  let loaded = false;
+  let engine: SpeechStatus['engine'] = 'idle';
   let loading: Promise<boolean> | null = null;
+  // Bumped by every stop, so a load still reading the pack forks nothing once unloaded.
+  let gen = 0;
   let nextId = 0;
   const pending = new Map<number, Pending>();
+
+  // The last pack status read or reported; an engine change is pushed beside it.
+  let pack: VoicePackStatus | null = null;
+  const push = (): void => {
+    if (pack) pushToRenderer('chickadee:speech-status-changed', { pack, engine });
+  };
+  const setPack = (next: VoicePackStatus): void => {
+    pack = next;
+    push();
+  };
+  const setEngine = (next: SpeechStatus['engine']): void => {
+    if (engine === next) return;
+    engine = next;
+    push();
+  };
+  const voicePack = createVoicePack(manifest, setPack);
 
   const failPending = (child: UtilityProcess, why: string): void => {
     for (const [id, p] of pending) {
@@ -46,7 +64,7 @@ export function configureSpeech(): void {
     child.on('exit', (code) => {
       if (host === child) {
         host = null;
-        loaded = false;
+        setEngine('failed');
       }
       failPending(child, `speech host exited (${code})`);
     });
@@ -60,36 +78,35 @@ export function configureSpeech(): void {
       child.postMessage({ id, ...call });
     });
 
-  const stop = (): void => {
+  /** Resolves once the host has exited, so its files can be deleted. */
+  const stop = (after: 'idle' | 'failed' = 'idle'): Promise<void> => {
+    gen += 1;
     const child = host;
     host = null;
-    loaded = false;
-    if (!child) return;
+    setEngine(after);
+    if (!child) return Promise.resolve();
     failPending(child, 'speech host stopped');
-    child.kill();
-  };
-
-  const packReady = async (): Promise<boolean> => {
-    const onDisk = new Map<string, number>();
-    for (const file of voicePackManifest.files) {
-      const info = await stat(join(voicePackDir(), file.name)).catch(() => null);
-      if (info?.isFile()) onDisk.set(file.name, info.size);
-    }
-    return packState(voicePackManifest, onDisk) === 'ready';
+    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+    return child.kill() ? exited : Promise.resolve();
   };
 
   const load = (): Promise<boolean> => {
-    if (loaded) return Promise.resolve(true);
+    if (engine === 'loaded') return Promise.resolve(true);
     loading ??= (async () => {
+      const mine = gen;
+      let child: UtilityProcess | null = null;
       try {
-        if (!(await packReady())) return false;
-        const child = (host ??= fork());
+        if ((pack = await voicePack.status()).state !== 'ready' || mine !== gen) return false;
+        child = host ??= fork();
+        setEngine('loading');
         await request(child, { op: 'load', dir: voicePackDir() });
-        loaded = host === child;
-        return loaded;
+        if (host !== child) return false;
+        setEngine('loaded');
+        return true;
       } catch (err) {
+        if (host !== child) return false;
         console.warn('[speech] load failed', err);
-        stop();
+        void stop('failed');
         return false;
       } finally {
         loading = null;
@@ -98,11 +115,13 @@ export function configureSpeech(): void {
     return loading;
   };
 
+  handleInvoke('chickadee:speech-status', async () => ({ pack: (pack = await voicePack.status()), engine }));
+
   handleInvoke('chickadee:speech-load', load);
 
   handleInvoke('chickadee:speech-prepare', async (_e, text: unknown): Promise<KittenChunk[]> => {
     const clean = sanitizePrepareText(text);
-    if (!loaded || !host || clean === null) return [];
+    if (engine !== 'loaded' || !host || clean === null) return [];
     try {
       const reply = await request(host, { op: 'prepare', text: clean });
       return 'chunks' in reply ? reply.chunks : [];
@@ -114,7 +133,7 @@ export function configureSpeech(): void {
 
   handleInvoke('chickadee:speech-render', async (_e, phonemes: unknown, length: unknown, voice: unknown, rate: unknown) => {
     const args = sanitizeRenderArgs(phonemes, length, voice, rate);
-    if (!loaded || !host || !args) return null;
+    if (engine !== 'loaded' || !host || !args) return null;
     try {
       const reply = await request(host, { op: 'render', phonemes: args[0], length: args[1], voice: args[2], rate: args[3] });
       return 'pcm' in reply ? reply.pcm : null;
@@ -124,7 +143,16 @@ export function configureSpeech(): void {
     }
   });
 
-  handleInvoke('chickadee:speech-unload', async () => stop());
+  handleInvoke('chickadee:speech-unload', () => stop());
 
-  app.on('will-quit', stop);
+  handleInvoke('chickadee:voice-pack-download', async () => {
+    await voicePack.download();
+  });
+
+  handleInvoke('chickadee:voice-pack-remove', async () => {
+    await stop();
+    setPack(await voicePack.remove());
+  });
+
+  app.on('will-quit', () => void stop());
 }

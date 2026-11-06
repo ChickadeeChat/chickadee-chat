@@ -11,7 +11,8 @@ const env = vi.hoisted(() => ({
   deafened: false,
   muted: false,
   mic: { id: 'mic' } as object | null,
-  packState: 'ready' as string,
+  status: null as { pack: { state: string }; engine: string } | null,
+  statusListeners: new Set<() => void>(),
   deafListeners: new Set<() => void>(),
   input: null as object | null,
   monitor: null as object | null,
@@ -47,7 +48,14 @@ vi.mock('./localCapture', () => ({
 }));
 vi.mock('../hooks/useSetting', () => ({ useSetting: (key: string) => [env.settings[key], vi.fn()] }));
 vi.mock('../hooks/useCurrentRoom', () => ({ useCurrentRoom: () => env.room }));
-vi.mock('../hooks/useVoicePack', () => ({ useVoicePack: () => ({ status: { state: env.packState } }) }));
+vi.mock('./speechStatus', () => ({
+  readSpeechStatus: () => env.status,
+  useSpeechStatus: (select: (s: typeof env.status) => unknown) => select(env.status),
+  subscribeSpeechStatus: (l: Fn) => {
+    env.statusListeners.add(l);
+    return () => env.statusListeners.delete(l);
+  },
+}));
 vi.mock('./tts', () => ({ ttsMonitor: () => env.monitor }));
 vi.mock('./audioContext', () => ({ getSharedAudioContext: () => env.ctx }));
 vi.mock('./chatCommands', () => ({ meAction: (t: string) => /^\/me\s+(\S[\s\S]*)$/i.exec(t)?.[1] ?? null }));
@@ -98,21 +106,25 @@ function fakeCtx() {
 }
 
 /** A fresh module over a fake world; `room` null starts out of a room. */
-async function boot({ room = 'r' as string | null, speakForMe = true, loads = true } = {}) {
+async function boot({ room = 'r' as string | null, speakForMe = true, pack = 'ready', engine = 'loaded' } = {}) {
   vi.resetModules();
   env.handlers = {};
   env.roomListeners.clear();
   env.deafListeners.clear();
+  env.statusListeners.clear();
   env.settings = { speakForMe, speakForMeVoice: 'Julian', speakForMeRate: 1, speakForMeOnlyMuted: false, speakForMeHearSelf: true, pronunciations: [] };
   env.room = room;
   env.deafened = false;
   env.muted = false;
   env.mic = { id: 'mic' };
-  env.packState = 'ready';
-  speech.load.mockResolvedValue(loads);
+  env.status = { pack: { state: pack }, engine };
+  speech.load.mockResolvedValue(true);
   const out = { ...(await import('./voiceOut')), ...(await import('../hooks/useSpeakForMeState')) };
   const transmit = await import('./transmit');
   await vi.advanceTimersByTimeAsync(0);
+  // What the import itself asked for is not under test.
+  speech.load.mockClear();
+  speech.unload.mockClear();
   return {
     ...out,
     transmitting: transmit.readTransmitting,
@@ -127,6 +139,10 @@ async function boot({ room = 'r' as string | null, speakForMe = true, loads = tr
     setSpeakForMe: (on: boolean) => {
       env.settings.speakForMe = on;
       env.handlers.speakForMe?.forEach((h) => h(on));
+    },
+    setStatus: (pack: string, engine: string) => {
+      env.status = { pack: { state: pack }, engine };
+      env.statusListeners.forEach((l) => l());
     },
   };
 }
@@ -191,8 +207,10 @@ describe('voiceable', () => {
   });
 
   it('is false while the engine is not loaded', async () => {
-    const v = await boot({ loads: false });
-    expect(v.voiceable('hello')).toBe(false);
+    for (const engine of ['idle', 'loading', 'failed']) {
+      const v = await boot({ engine });
+      expect(v.voiceable('hello')).toBe(false);
+    }
   });
 });
 
@@ -359,7 +377,7 @@ describe('the speaking ring', () => {
 
 describe('the engine', () => {
   it('loads on joining while enabled and unloads on leaving', async () => {
-    const v = await boot({ room: null });
+    const v = await boot({ room: null, engine: 'idle' });
     expect(speech.load).not.toHaveBeenCalled();
     v.setRoom('r');
     expect(speech.load).toHaveBeenCalledTimes(1);
@@ -370,9 +388,29 @@ describe('the engine', () => {
   });
 
   it('does not load while disabled, and loads when enabled in a room', async () => {
-    const v = await boot({ speakForMe: false });
+    const v = await boot({ speakForMe: false, engine: 'idle' });
     expect(speech.load).not.toHaveBeenCalled();
     v.setSpeakForMe(true);
+    expect(speech.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads when the pack becomes ready while wanted, and not on progress', async () => {
+    const v = await boot({ pack: 'missing', engine: 'idle' });
+    v.setStatus('downloading', 'idle');
+    v.setStatus('downloading', 'idle');
+    expect(speech.load).not.toHaveBeenCalled();
+    v.setStatus('ready', 'idle');
+    expect(speech.load).toHaveBeenCalledTimes(1);
+    v.setStatus('ready', 'loading');
+    expect(speech.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a failed engine alone until the next join', async () => {
+    const v = await boot({ engine: 'loaded' });
+    v.setStatus('ready', 'failed');
+    expect(speech.load).not.toHaveBeenCalled();
+    v.setRoom(null);
+    v.setRoom('r');
     expect(speech.load).toHaveBeenCalledTimes(1);
   });
 });
@@ -434,11 +472,16 @@ describe('previewKittenVoice', () => {
 });
 
 describe('useSpeakForMeState', () => {
-  it('is on when enabled and loaded, off when enabled but not loaded', async () => {
-    const on = await boot();
-    expect(renderHook(() => on.useSpeakForMeState()).result.current).toBe('on');
-    const unloaded = await boot({ loads: false });
-    expect(renderHook(() => unloaded.useSpeakForMeState()).result.current).toBe('off');
+  it('is on whenever enabled, while the engine loads too', async () => {
+    for (const engine of ['idle', 'loading', 'loaded']) {
+      const v = await boot({ engine });
+      expect(renderHook(() => v.useSpeakForMeState()).result.current).toBe('on');
+    }
+  });
+
+  it('is null once the engine failed', async () => {
+    const v = await boot({ engine: 'failed' });
+    expect(renderHook(() => v.useSpeakForMeState()).result.current).toBeNull();
   });
 
   it('is off when the setting is off', async () => {
@@ -449,9 +492,9 @@ describe('useSpeakForMeState', () => {
   it('is null where the icon cannot apply', async () => {
     const v = await boot();
     const state = (): string | null => renderHook(() => v.useSpeakForMeState()).result.current;
-    env.packState = 'missing';
+    env.status = { pack: { state: 'missing' }, engine: 'idle' };
     expect(state()).toBeNull();
-    env.packState = 'ready';
+    env.status = { pack: { state: 'ready' }, engine: 'loaded' };
     env.room = null;
     expect(state()).toBeNull();
     env.room = 'r';

@@ -1,7 +1,7 @@
 import { SETTING_RANGES } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { useSetting } from '../../hooks/useSetting';
-import { useVoicePack } from '../../hooks/useVoicePack';
+import { downloadVoicePack, removeVoicePack, useSpeechStatus } from '../../lib/speechStatus';
 import { previewVoice } from '../../lib/tts';
 import { KITTEN_VOICES, previewKittenVoice } from '../../lib/voiceOut';
 import { VOICE_GROUPS } from '../../lib/voices';
@@ -18,8 +18,9 @@ export function TtsTab(): React.JSX.Element {
   const [chatTtsEnabled] = useSetting('chatTtsEnabled');
   const [voicePreference, onChangeVoicePreference] = useSetting('voicePreference');
   const [speakForMeVoice, onChangeSpeakForMeVoice] = useSetting('speakForMeVoice');
-  const pack = useVoicePack();
-  const packReady = pack.status?.state === 'ready';
+  const pack = useSpeechStatus((s) => s?.pack ?? null);
+  const engineFailed = useSpeechStatus((s) => s?.engine === 'failed');
+  const packReady = pack?.state === 'ready';
   const ttsOff = !chatEnabled || !chatTtsEnabled;
 
   return (
@@ -71,21 +72,21 @@ export function TtsTab(): React.JSX.Element {
       <SettingsCard id="section-tts-speak">
         <SettingsRow row={ROWS.voicePack}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
-            {pack.status?.error && pack.status.state === 'missing' && <span className="hint">{pack.status.error}</span>}
+            {pack?.error && pack.state === 'missing' && <span className="hint">{pack.error}</span>}
             <button
               className="seg-btn"
-              onClick={() => void (packReady ? pack.remove() : pack.download())}
-              disabled={!pack.status || pack.status.state === 'downloading'}
+              onClick={() => void (packReady ? removeVoicePack() : downloadVoicePack())}
+              disabled={!pack || pack.state === 'downloading'}
             >
-              {pack.status?.state === 'downloading'
-                ? `${Math.floor((pack.status.received / Math.max(1, pack.status.bytes)) * 100)}%`
+              {pack?.state === 'downloading'
+                ? `${Math.floor((pack.received / Math.max(1, pack.bytes)) * 100)}%`
                 : packReady
                   ? 'Remove'
                   : 'Download'}
             </button>
           </div>
         </SettingsRow>
-        <ToggleRow row={ROWS.speakForMe} disabled={!packReady} />
+        <ToggleRow row={ROWS.speakForMe} disabled={!packReady} hint={engineFailed ? "Voice engine didn't start" : undefined} />
         <SettingsRow row={ROWS.speakForMeVoice} disabled={!packReady}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <CustomSelect

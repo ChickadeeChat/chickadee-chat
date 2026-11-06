@@ -14,9 +14,9 @@ import {
 import { useDraft } from '../../hooks/useDraft';
 import { useRowDrag, type DropOver } from '../../hooks/useRowDrag';
 import { useSetting } from '../../hooks/useSetting';
-import { useVoicePack } from '../../hooks/useVoicePack';
 import { LOOSE_ID, addGroup, addWord, editWord, itemId, moveItem, removeGroup, removeWord, renameGroup, sections, setCollapsed } from '../../lib/pronunciationList';
 import { readSetting } from '../../lib/settings';
+import { useSpeechStatus } from '../../lib/speechStatus';
 import { previewVoice } from '../../lib/tts';
 import { previewKittenVoice } from '../../lib/voiceOut';
 import { ContextMenu, contextMenuAnchor } from '../ContextMenu';
@@ -67,7 +67,7 @@ function Grip({ id, label, title, className, ctx }: { id: string; label: string;
 }
 
 function WordRow({ entry, ctx }: { entry: Word; ctx: Ctx }): React.JSX.Element {
-  const pack = useVoicePack();
+  const packReady = useSpeechStatus((s) => s?.pack.state === 'ready');
   const id = itemId(entry);
   const editing = ctx.editing === id;
   const others = ctx.list.filter(isPronunciationWord).filter((e) => e !== entry);
@@ -82,7 +82,7 @@ function WordRow({ entry, ctx }: { entry: Word; ctx: Ctx }): React.JSX.Element {
   );
   const sayAs = useDraft(entry.sayAs, (next) => ctx.setList(editWord(ctx.list, id, { sayAs: next })), { validate: sayAsError });
   const test = (): void => {
-    if (pack.status?.state === 'ready') void previewKittenVoice(readSetting('speakForMeVoice'), entry.sayAs);
+    if (packReady) void previewKittenVoice(readSetting('speakForMeVoice'), entry.sayAs);
     else previewVoice(readSetting('voicePreference'), entry.sayAs);
   };
   const { draggingId, over } = ctx;

@@ -32,7 +32,6 @@ import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
 import { configureTts } from './tts';
 import { configureSpeech } from './speech';
-import { configureVoicePack } from './voicePack';
 import { configureAutoUpdate } from './autoUpdate';
 import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
@@ -321,7 +320,6 @@ app.whenReady().then(() => {
   configureTranscode();
   configureTts();
   configureSpeech();
-  configureVoicePack();
   configureAutoUpdate();
   configureIdle();
   configureSettingsIo();

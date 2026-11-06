@@ -1,7 +1,6 @@
 // Speak for me: typed lines are synthesized by the speech host (IPC) and mixed into our outgoing
 // voice AFTER the gate, so mute, PTT and the VAD never gate them. Nothing here reads the mic.
 
-import { useSyncExternalStore } from 'react';
 import type { KittenVoice } from '@chickadee/shared';
 import { getSharedAudioContext } from './audioContext';
 import { meAction } from './chatCommands';
@@ -11,6 +10,7 @@ import { readLocalCapture, voiceInput } from './localCapture';
 import { readMuted } from './mute';
 import { applyPronunciations } from './pronunciations';
 import { onSettingChange, readSetting } from './settings';
+import { readSpeechStatus, subscribeSpeechStatus } from './speechStatus';
 import { writeVoicedTransmit } from './transmit';
 import { ttsMonitor } from './tts';
 
@@ -34,11 +34,6 @@ const sendGain = (voice: KittenVoice): number => {
   return 10 ** ((TARGET_RMS_DB - rmsDb) / 20);
 };
 
-let loaded = false;
-const loadedListeners = new Set<() => void>();
-let loadGen = 0;
-let loadPromise: Promise<boolean> | null = null;
-
 // Bumped by cancelVoiced: anything awaiting under an older number is dropped.
 let seq = 0;
 const pending: string[] = [];
@@ -53,72 +48,52 @@ let endTimer: ReturnType<typeof setTimeout> | null = null;
 let previewSeq = 0;
 let previewSources: AudioBufferSourceNode[] = [];
 
-function setLoaded(next: boolean): void {
-  if (loaded === next) return;
-  loaded = next;
-  for (const listener of loadedListeners) listener();
-}
-
-const subscribeLoaded = (listener: () => void): (() => void) => {
-  loadedListeners.add(listener);
-  return () => {
-    loadedListeners.delete(listener);
-  };
-};
-
 const wanted = (): boolean => readSetting('speakForMe') && readCurrentRoom() !== null;
 
-function ensureLoaded(): Promise<boolean> {
-  if (loaded) return Promise.resolve(true);
-  if (!loadPromise) {
-    const gen = loadGen;
-    loadPromise = (async () => {
-      let ok = false;
-      try {
-        ok = (await window.chickadee?.speech.load()) ?? false;
-      } catch {
-        // Reads as not loaded.
-      }
-      if (gen !== loadGen) return false;
-      setLoaded(ok);
-      loadPromise = null;
-      return ok;
-    })();
-  }
-  return loadPromise;
-}
+/** Main shares one load between callers and answers true at once when loaded. */
+const load = (): Promise<boolean> => window.chickadee?.speech.load().catch(() => false) ?? Promise.resolve(false);
 
-/** Loaded while wanted (pre-warmed on join), unloaded when not: the host holds a model. */
+/** Loaded while wanted (pre-warmed on join), unloaded when not: the host holds a model. A failed engine waits for the next call. */
 function applyEngine(): void {
   if (wanted()) {
-    if (!loaded) void ensureLoaded();
+    if (readSpeechStatus()?.engine !== 'loaded') void load();
     return;
   }
   cancelVoiced();
-  if (loaded || loadPromise) {
-    loadGen += 1;
-    setLoaded(false);
-    loadPromise = null;
-    void window.chickadee?.speech.unload().catch(() => {});
-  }
+  // Sent even when nothing seems loaded: a load asked for a moment ago has not reported yet, and main ignores a spare one.
+  void window.chickadee?.speech.unload().catch(() => {});
+}
+
+export interface SpeakForMeInputs {
+  enabled: boolean;
+  onlyMuted: boolean;
+  inRoom: boolean;
+  deafened: boolean;
+  muted: boolean;
+  hasMic: boolean;
+  packReady: boolean;
+  engineFailed: boolean;
+}
+
+/** The composer's speaker icon and the rule under `voiceable`: null where it cannot apply, else the setting. */
+export function speakForMeState(i: SpeakForMeInputs): 'on' | 'off' | null {
+  if (!i.packReady || i.engineFailed || !i.inRoom || i.deafened || (i.onlyMuted && !i.muted && i.hasMic)) return null;
+  return i.enabled ? 'on' : 'off';
 }
 
 export function voiceable(text: string): boolean {
-  return (
-    readSetting('speakForMe') &&
-    loaded &&
-    readCurrentRoom() !== null &&
-    !readDeafened() &&
-    voiceInput() !== null &&
-    (!readSetting('speakForMeOnlyMuted') || readMuted() || readLocalCapture().mic === null) &&
-    text.trim() !== '' &&
-    meAction(text) === null
-  );
-}
-
-/** Whether the speech engine is loaded, for render. */
-export function useSpeechLoaded(): boolean {
-  return useSyncExternalStore(subscribeLoaded, () => loaded);
+  const status = readSpeechStatus();
+  const state = speakForMeState({
+    enabled: readSetting('speakForMe'),
+    onlyMuted: readSetting('speakForMeOnlyMuted'),
+    inRoom: readCurrentRoom() !== null,
+    deafened: readDeafened(),
+    muted: readMuted(),
+    hasMic: readLocalCapture().mic !== null,
+    packReady: status?.pack.state === 'ready',
+    engineFailed: status?.engine === 'failed',
+  });
+  return state === 'on' && status?.engine === 'loaded' && voiceInput() !== null && text.trim() !== '' && meAction(text) === null;
 }
 
 export function enqueueVoiced(text: string): void {
@@ -280,7 +255,7 @@ export async function previewKittenVoice(voice: KittenVoice, text?: string): Pro
   stopPreview();
   try {
     const speech = window.chickadee?.speech;
-    if (!speech || !(await ensureLoaded()) || mine !== previewSeq) return;
+    if (!speech || !(await load()) || mine !== previewSeq) return;
     const chunks = await speech.prepare(text ?? PREVIEW_TEXT);
     const rate = readSetting('speakForMeRate');
     let end = 0;
@@ -312,5 +287,12 @@ onSettingChange('speakForMe', (on) => {
 });
 subscribeDeafened(() => {
   if (readDeafened()) cancelVoiced();
+});
+// The pack turning ready is a load trigger; progress and engine pushes are not, or a failed engine would retry forever.
+let packReady = readSpeechStatus()?.pack.state === 'ready';
+subscribeSpeechStatus(() => {
+  const ready = readSpeechStatus()?.pack.state === 'ready';
+  if (ready && !packReady && wanted()) void load();
+  packReady = ready;
 });
 applyEngine();
