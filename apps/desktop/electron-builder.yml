@@ -39,10 +39,6 @@ releaseInfo:
 files:
   - out/**
   - package.json
-  # onnxruntime-node (speak-for-me's engine) ships only its JS: the Windows x64
-  # binding and onnxruntime.dll download with the voice pack (main/speechHost.ts
-  # resolves the binding there), and DirectML.dll is never needed (measured).
-  - "!**/node_modules/onnxruntime-node/bin/**"
   # A symlinked workspace package is copied whole, past its own `files`: drop
   # node-gyp's local intermediates (.ilk/.obj, 14 MB) beside the committed prebuilds.
   - "!**/node_modules/@chickadee/*/build/**"
