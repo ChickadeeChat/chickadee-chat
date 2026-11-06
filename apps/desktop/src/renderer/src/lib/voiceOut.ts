@@ -14,13 +14,13 @@ import { readSpeechStatus, subscribeSpeechStatus } from './speechStatus';
 import { writeVoicedTransmit } from './transmit';
 import { cancelSpeech, ttsMonitor } from './tts';
 
-/** Each voice's RMS (dB) on one sentence at its own speed, measured as in scripts/g2p-lab/README.md "Our voices". */
-export const KITTEN_VOICES: { id: KittenVoice; gender: 'female' | 'male'; rmsDb: number }[] = [
-  { id: 'Rose', gender: 'female', rmsDb: -21.6 },
-  { id: 'Lilly', gender: 'female', rmsDb: -21.5 },
-  { id: 'Julian', gender: 'male', rmsDb: -18.0 },
-  { id: 'Milo', gender: 'male', rmsDb: -20.3 },
-];
+/** Each voice's RMS (dB) on one sentence at its own speed, measured as in scripts/g2p-lab/README.md "Our voices". Total, so a new voice cannot ship unleveled. */
+export const KITTEN_VOICES: Record<KittenVoice, { gender: 'female' | 'male'; rmsDb: number }> = {
+  Rose: { gender: 'female', rmsDb: -21.6 },
+  Lilly: { gender: 'female', rmsDb: -21.5 },
+  Julian: { gender: 'male', rmsDb: -18.0 },
+  Milo: { gender: 'male', rmsDb: -20.3 },
+};
 
 const SAMPLE_RATE = 24000;
 const TARGET_RMS_DB = -20;
@@ -30,8 +30,7 @@ const RING_HOLD_MS = 300; // gaps between chunks and lines must not flicker the 
 const PREVIEW_TEXT = 'This is how your messages will sound in the call.';
 
 const sendGain = (voice: KittenVoice): number => {
-  const rmsDb = KITTEN_VOICES.find((v) => v.id === voice)?.rmsDb ?? TARGET_RMS_DB;
-  return 10 ** ((TARGET_RMS_DB - rmsDb) / 20);
+  return 10 ** ((TARGET_RMS_DB - KITTEN_VOICES[voice].rmsDb) / 20);
 };
 
 // Bumped by cancelVoiced: anything awaiting under an older number is dropped.

@@ -1,4 +1,4 @@
-import { SETTING_RANGES } from '@chickadee/shared';
+import { SETTING_RANGES, type KittenVoice } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { useSetting } from '../../hooks/useSetting';
 import { downloadVoicePack, removeVoicePack, useSpeechStatus } from '../../lib/speechStatus';
@@ -91,10 +91,10 @@ export function TtsTab(): React.JSX.Element {
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <CustomSelect
               value={speakForMeVoice}
-              onChange={(v) => onChangeSpeakForMeVoice(KITTEN_VOICES.find((k) => k.id === v)?.id ?? 'Julian')}
-              options={KITTEN_VOICES.map((k) => ({
-                value: k.id,
-                label: `${k.id} · ${k.gender === 'female' ? 'Female' : 'Male'}`,
+              onChange={(v) => onChangeSpeakForMeVoice(v as KittenVoice)}
+              options={Object.entries(KITTEN_VOICES).map(([id, k]) => ({
+                value: id,
+                label: `${id} · ${k.gender === 'female' ? 'Female' : 'Male'}`,
               }))}
               className="settings-device-select"
             />

@@ -120,6 +120,10 @@ export interface TtsVoice {
 /** One clause for Kitten: the phonemes to render and the text length that picks the voice's style row. */
 export interface KittenChunk {
   phonemes: string;
+  /**
+   * The clause's characters in the normalized text with its closing mark, as Kitten measures its own chunk
+   * text: it picks a voice's style row by that length, and one character off changes the pacing (~12%).
+   */
   length: number;
 }
 

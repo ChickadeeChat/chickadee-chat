@@ -111,7 +111,7 @@ export type MotionPreference = 'system' | 'full' | 'reduced';
 export type TimeFormat = 'system' | '12h' | '24h';
 /** The read-aloud voice others hear you in; '' = each listener's default voice. */
 export type VoicePreference = '' | 'female' | 'male';
-/** The voice others hear when speak-for-me voices our typed lines (Kitten's eight). */
+/** The voice others hear when speak-for-me voices our typed lines: our blends of Kitten's, built by scripts/g2p-lab/pack.mjs. */
 export type KittenVoice = 'Rose' | 'Lilly' | 'Julian' | 'Milo';
 export type SfxSet = 'aurora' | 'arcade' | 'kalimba';
 
