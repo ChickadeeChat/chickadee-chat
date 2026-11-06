@@ -43,6 +43,10 @@ files:
   # binding and onnxruntime.dll download with the voice pack (main/speechHost.ts
   # resolves the binding there), and DirectML.dll is never needed (measured).
   - "!**/node_modules/onnxruntime-node/bin/**"
+  # A symlinked workspace package is copied whole, past its own `files`: drop
+  # node-gyp's local intermediates (.ilk/.obj, 14 MB) beside the committed prebuilds.
+  - "!**/node_modules/@chickadee/*/build/**"
+  - "!**/*.map"
 asar: true
 # Chromium UI strings only; the app's UI is its own English. Users whose Windows
 # display language is not en-US get US-style default date/number formatting.
