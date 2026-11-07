@@ -57,7 +57,7 @@ What the numbers say:
 Measured CPU facts already on record:
 
 - Stage encoding: hardware H.264 ~17% of a core for one viewer, ~58% at four; VP8 ~78% for one and collapses at four (`docs/agents/media.md`, Video encoding). This cost lives in Chromium's encoder and the mesh topology (one encoder per viewer), not in Electron.
-- RNNoise (Strong suppression): +1.65% of one core, 20.6 ms latency (`media.md`, Voice controls).
+- RNNoise (Strong suppression): +1.6% of one core, 9.96 ms latency (`media.md`, Voice controls).
 - A continuous CSS animation costs 13-19% of a core at 144 Hz, which is why nothing animates continuously (`ui.md`).
 
 ### Where the current stack actually hurts
