@@ -1,6 +1,6 @@
 {
   "name": "@chickadee/desktop",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "A lightweight peer-to-peer chat app for friends.",
   "author": "AshesX",
   "private": true,

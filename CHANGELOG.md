@@ -8,6 +8,19 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.9.0 - 2026-11-07
+
+- Chat can be read aloud with Windows voices, for every message or only your mentions, with your choice of voice and speed, per-person mute and your own pronunciation fixes, all in a new Text-to-speech settings tab.
+- Speak for me turns what you type in a room into speech everyone hears in the call, using an optional voice pack download with four voices of its own.
+- Echo cancellation now also removes game and system audio coming out of your speakers, not just the people in the call.
+- A hardware-encoded game screen share keeps its framerate instead of dropping to a few frames per second.
+- The app uses less CPU and memory: smaller thumbnails, no video sent to you while minimized, no camera service in voice-only calls, a keyboard-only hotkey hook, and a smaller install without ffmpeg.
+- Two new sound sets, Arcade and Kalimba, plus new sounds for watching a stream, cameras turning on and off, and incoming files.
+- Save or decline an incoming file straight from its Windows notification, and set one icon and color for a whole soundboard group.
+- Fixed changing echo cancellation, noise suppression or auto gain mid-call doing nothing until you rejoined.
+- Fixed many smaller bugs across calls, chat, settings, keybinds, file transfers and moderation, including mic and camera picks being lost while the device was opening.
+- Everyone should update: older versions can show people in the wrong rooms.
+
 ## 0.8.1 - 2026-10-31
 
 - This version changes how profiles and Spaces travel between apps, so everyone should update together.
