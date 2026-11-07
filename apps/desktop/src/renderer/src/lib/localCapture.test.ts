@@ -78,17 +78,12 @@ const flush = async (): Promise<void> => {
 function fakeMic(id: string) {
   const track = {
     stop: vi.fn(),
-    applyConstraints: vi.fn((_constraints: MediaTrackConstraints) => Promise.resolve()),
     enabled: true,
     onended: null as (() => void) | null,
   };
   const stream = { id, getTracks: () => [track], getAudioTracks: () => [track], getVideoTracks: () => [], addTrack: vi.fn() };
   return { stream: stream as unknown as MediaStream, track };
 }
-
-/** Every constraint applied to a live mic, merged; the call count says whether any repeated. */
-const applied = (mic: ReturnType<typeof fakeMic>): MediaTrackConstraints =>
-  Object.assign({}, ...mic.track.applyConstraints.mock.calls.map(([constraints]) => constraints));
 
 /** Every mic getUserMedia call in order: the device it pinned ('' = system default) and its settlers. */
 let requests: { deviceId: string; audio: MediaTrackConstraints; resolve: (s: MediaStream) => void; reject: (e: unknown) => void }[];
@@ -489,27 +484,45 @@ describe('the voice bus', () => {
 });
 
 describe('processing switches', () => {
-  it('apply to the live mic when written, as the Settings toggles do', async () => {
+  it.each([
+    ['noiseSuppression', 'off', { noiseSuppression: false }],
+    ['echoCancellation', false, { echoCancellation: false }],
+    ['autoGainControl', false, { autoGainControl: false }],
+  ] as const)('%s reopens the live mic once with the new constraint', async (key, value, expected) => {
     const { initial } = await liveMic();
 
-    writeSetting('noiseSuppression', 'off');
-    writeSetting('echoCancellation', false);
-    writeSetting('autoGainControl', false);
+    writeSetting(key, value as never);
+    await flush();
 
-    expect(applied(initial)).toEqual({ noiseSuppression: false, echoCancellation: false, autoGainControl: false });
-    expect(initial.track.applyConstraints).toHaveBeenCalledTimes(3);
-    expect(requests).toHaveLength(0);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].audio).toMatchObject(expected);
+    requests.shift()!.resolve(fakeMic('next').stream);
+    await flush();
+    expect(initial.track.stop).toHaveBeenCalled();
+    expect(readLocalCapture().mic).not.toBeNull();
   });
 
-  it('go back to their defaults on the live mic on Reset', async () => {
-    const { initial } = await liveMic();
+  it('go back to their defaults in ONE reopen on Reset', async () => {
     writeSettings({ noiseSuppression: 'off', echoCancellation: false, autoGainControl: false });
-    initial.track.applyConstraints.mockClear();
+    await flush();
+    const { initial } = await liveMic();
 
     writeSettings(resetSettingsPatch());
+    await flush();
 
-    expect(applied(initial)).toEqual({ noiseSuppression: true, echoCancellation: true, autoGainControl: true });
-    expect(initial.track.applyConstraints).toHaveBeenCalledTimes(3);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].audio).toMatchObject({ noiseSuppression: true, echoCancellation: true, autoGainControl: true });
+    requests.shift()!.resolve(fakeMic('next').stream);
+    await flush();
+    expect(initial.track.stop).toHaveBeenCalled();
+  });
+
+  it('reopen nothing when no mic is wanted', async () => {
+    controlledMic();
+    writeSettings({ noiseSuppression: 'off', echoCancellation: false, autoGainControl: false });
+    await flush();
+
+    expect(requests).toHaveLength(0);
   });
 
   // One switch off at a time, so a transposed argument to buildMicAudioConstraints fails.
@@ -527,6 +540,7 @@ describe('processing switches', () => {
         autoGainControl: off !== 'autoGainControl',
         noiseSuppression: off === 'noiseSuppression' ? 'off' : 'standard',
       });
+      await flush();
       const release = holdMic();
       await flush();
       release();
@@ -541,24 +555,25 @@ describe('processing switches', () => {
 });
 
 describe('strong noise suppression', () => {
-  const lastApplied = (mic: ReturnType<typeof fakeMic>) => mic.track.applyConstraints.mock.calls.at(-1)?.[0];
-
   it("routes source -> node -> gain only once the node loads, then drops Chromium's suppressor", async () => {
     graph.on = true;
     const { node, settle } = controlledNode();
-    const { initial } = await liveMic();
+    await liveMic();
 
     writeSetting('noiseSuppression', 'strong');
+    await flush();
     expect(rnnoise.create).toHaveBeenCalledTimes(1);
     expect(graph.sources[0].connect).not.toHaveBeenCalledWith(node);
-    expect(lastApplied(initial)).toEqual({ noiseSuppression: true });
+    expect(requests.at(-1)!.audio.noiseSuppression).toBe(true);
+    requests.length = 0;
 
     settle.resolve();
     await flush();
 
     expect(graph.sources[0].connect).toHaveBeenLastCalledWith(node);
     expect(node.connect).toHaveBeenCalledWith(graph.gainNode);
-    expect(lastApplied(initial)).toEqual({ noiseSuppression: false });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].audio.noiseSuppression).toBe(false);
   });
 
   it("opens a mic that starts while the node loads with Chromium's suppressor on", () => {
@@ -575,21 +590,25 @@ describe('strong noise suppression', () => {
   it("goes back to Standard by routing source -> gain directly and re-enabling Chromium's suppressor", async () => {
     graph.on = true;
     const { node, settle } = controlledNode();
-    const { initial } = await liveMic();
+    await liveMic();
     writeSetting('noiseSuppression', 'strong');
     settle.resolve();
     await flush();
+    requests.length = 0;
 
     writeSetting('noiseSuppression', 'standard');
+    await flush();
 
     expect(graph.sources[0].connect).toHaveBeenLastCalledWith(graph.gainNode);
     expect(node.disconnect).toHaveBeenCalled();
-    expect(lastApplied(initial)).toEqual({ noiseSuppression: true });
+    expect(requests).toHaveLength(1);
+    expect(requests[0].audio.noiseSuppression).toBe(true);
   });
 
-  it('Off opens and applies false and never loads the node', async () => {
+  it('Off opens and reopens with false and never loads the node', async () => {
     graph.on = true;
     writeSetting('noiseSuppression', 'off');
+    await flush();
     controlledMic();
     holdMic();
     expect(requests[0].audio.noiseSuppression).toBe(false);
@@ -598,21 +617,25 @@ describe('strong noise suppression', () => {
     await flush();
     writeSetting('noiseSuppression', 'standard');
     writeSetting('noiseSuppression', 'off');
+    await flush();
 
-    expect(lastApplied(initial)).toEqual({ noiseSuppression: false });
+    expect(initial.track.stop).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
+    expect(requests[0].audio.noiseSuppression).toBe(false);
     expect(rnnoise.create).not.toHaveBeenCalled();
   });
 
   it("a failed load toasts, keeps Chromium's suppressor, and a later trigger retries", async () => {
     graph.on = true;
     const first = controlledNode();
-    const { initial } = await liveMic();
+    await liveMic();
     writeSetting('noiseSuppression', 'strong');
     first.settle.reject(new Error('no wasm'));
     await flush();
 
     expect(readToasts().map((t) => t.text)).toContain('Strong noise suppression could not start. Using Standard.');
-    expect(lastApplied(initial)).toEqual({ noiseSuppression: true });
+    expect(requests.at(-1)!.audio.noiseSuppression).toBe(true);
+    requests.length = 0;
 
     const second = controlledNode();
     writeSetting('noiseSuppression', 'standard');
@@ -621,7 +644,7 @@ describe('strong noise suppression', () => {
     await flush();
 
     expect(rnnoise.create).toHaveBeenCalledTimes(2);
-    expect(lastApplied(initial)).toEqual({ noiseSuppression: false });
+    expect(requests.at(-1)!.audio.noiseSuppression).toBe(false);
   });
 
   it('a device switch reroutes the new source through the same node', async () => {
@@ -632,6 +655,7 @@ describe('strong noise suppression', () => {
     settle.resolve();
     await flush();
 
+    requests.length = 0;
     writeSetting('inputDeviceId', 'usb');
     requests.shift()!.resolve(fakeMic('usb').stream);
     await flush();
@@ -654,8 +678,8 @@ describe('strong noise suppression', () => {
 });
 
 describe('Import', () => {
-  it('applies the processing switches a backup carries, and never moves the mic device', async () => {
-    const { initial } = await liveMic();
+  it('reopens the mic once for the processing switches a backup carries, and never moves the mic device', async () => {
+    await liveMic();
 
     // Hand-edited: the export policy refuses a device id even when the file carries one.
     importSettings(
@@ -667,9 +691,11 @@ describe('Import', () => {
       }),
     );
 
-    expect(applied(initial)).toEqual({ noiseSuppression: false, echoCancellation: false, autoGainControl: false });
-    expect(initial.track.applyConstraints).toHaveBeenCalledTimes(3);
-    expect(requests).toHaveLength(0);
+    await flush();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].audio).toMatchObject({ noiseSuppression: false, echoCancellation: false, autoGainControl: false });
+    expect(requests[0].deviceId).toBe('');
     expect(readSetting('inputDeviceId')).toBe('');
   });
 });

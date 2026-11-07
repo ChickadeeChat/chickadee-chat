@@ -163,7 +163,7 @@ function loadSuppressor(): void {
     (node) => {
       suppressor = node;
       routeMic();
-      applyMicConstraint({ noiseSuppression: chromiumSuppression() });
+      reopenForProcessing();
     },
     (err) => {
       suppressorLoad = null;
@@ -318,12 +318,15 @@ function switchMic(): void {
     });
 }
 
-function applyMicConstraint(constraint: MediaTrackConstraints): void {
-  for (const track of rawMic?.getAudioTracks() ?? []) {
-    void track.applyConstraints(constraint).catch(() => {
-      /* best-effort */
-    });
-  }
+let processingReopenQueued = false;
+// Chromium ignores applyConstraints for audio processing on a live track (measured, Electron 45), so a change reopens the mic.
+function reopenForProcessing(): void {
+  if (processingReopenQueued) return;
+  processingReopenQueued = true;
+  queueMicrotask(() => {
+    processingReopenQueued = false;
+    if (rawMic || micPending) switchMic();
+  });
 }
 
 function retryMic(): void {
@@ -360,10 +363,10 @@ onSettingChange('micVolume', (volume) => {
 onSettingChange('noiseSuppression', () => {
   loadSuppressor();
   routeMic();
-  applyMicConstraint({ noiseSuppression: chromiumSuppression() });
+  reopenForProcessing();
 });
-onSettingChange('echoCancellation', (on) => applyMicConstraint({ echoCancellation: on }));
-onSettingChange('autoGainControl', (on) => applyMicConstraint({ autoGainControl: on }));
+onSettingChange('echoCancellation', () => reopenForProcessing());
+onSettingChange('autoGainControl', () => reopenForProcessing());
 
 // Camera
 
