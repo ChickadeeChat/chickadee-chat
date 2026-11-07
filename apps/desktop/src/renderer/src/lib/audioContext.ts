@@ -57,6 +57,16 @@ export function getMasterBus(): AudioNode | null {
   return _masterBus;
 }
 
+/** One `[audio]` line of the session's output glitches for a problem report; nothing if no audio ever played. */
+export function logPlaybackStats(): void {
+  const s = _ctx?.playbackStats;
+  if (!_ctx || !s) return;
+  const ms = (sec: number): number => Math.round(sec * 1000);
+  console.info(
+    `[audio] ${_ctx.state}: ${s.underrunEvents} underruns (${ms(s.underrunDuration)} ms) in ${Math.round(s.totalDuration / 60)} min, latency avg ${ms(s.averageLatency)} ms, max ${ms(s.maximumLatency)} ms`,
+  );
+}
+
 onSettingChange('outputDeviceId', applySink);
 onSettingChange('outputVolume', (volume) => {
   if (_masterBus) _masterBus.gain.value = volume;
