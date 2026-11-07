@@ -1,4 +1,5 @@
-import workletUrl from './rnnoiseProcessor.js?url';
+// no-inline: under 4 KB Vite would inline a data: URL, which the CSP's script-src 'self' refuses to addModule.
+import workletUrl from './rnnoiseProcessor.js?url&no-inline';
 import wasmUrl from '@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url';
 
 /** The caller keeps the node for the app's life, so toggling Strong never recompiles the wasm. */
