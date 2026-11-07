@@ -52,10 +52,11 @@ export const LEGAL_NOTICES: LegalNotice[] = [
   },
   {
     name: 'LAME',
-    license: 'LGPL-2.0-or-later',
-    licenseUrl: 'https://www.gnu.org/licenses/old-licenses/lgpl-2.0.txt',
-    note: 'The MP3 encoder compiled into wasm-media-encoders.',
-    sourceUrl: 'https://lame.sourceforge.io/',
+    license: 'LGPL-2.1 (offered as LGPL-2.0-or-later)',
+    licenseUrl: 'https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt',
+    note: 'The MP3 encoder compiled into wasm-media-encoders. It ships as its own mp3-*.wasm file inside resources/app.asar, loaded at runtime, so you can replace it with your own build. The licence text is installed as LICENSE.LAME.txt.',
+    // Built and uploaded by scripts/publish-lame-source.mjs; the version must match the wasm-media-encoders pin.
+    sourceUrl: 'https://pub-58673297dc7149ee80049f93159ae0eb.r2.dev/source/wasm-media-encoders-0.7.0.tar.gz',
   },
   {
     name: 'web-noise-suppressor',
