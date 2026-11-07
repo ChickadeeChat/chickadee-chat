@@ -1,7 +1,7 @@
-import { FolderOpen, Play, RotateCcw } from 'lucide-react';
+import { FolderOpen, Play, RotateCcw, Square } from 'lucide-react';
 import { useCustomSfx } from '../../hooks/useCustomSfx';
 import { useSetting } from '../../hooks/useSetting';
-import { chooseCustomSfx, previewCustomSfx, resetCustomSfx } from '../../lib/customSfx';
+import { chooseCustomSfx, previewCustomSfx, resetCustomSfx, stopCustomSfxPreview } from '../../lib/customSfx';
 import { SETTING_TO_SLOT, type CueSettingKey } from '../../lib/sfx';
 import { Toggle } from './Toggle';
 import { SettingsRow } from './SettingsRow';
@@ -10,7 +10,8 @@ import type { ROWS } from './settingsRows';
 /**
  * A ToggleRow for one customizable SFX cue group, with "Choose file" /
  * "Preview" / "Reset" icon buttons before the toggle:
- * Preview/Reset only appear once a custom sound is set for this slot. The
+ * Preview/Reset only appear once a custom sound is set for this slot, and
+ * Preview turns into Stop while it sounds. The
  * row's id is the group's toggle, and the slot follows from it.
  */
 export function SfxCueRow({ row }: { row: (typeof ROWS)[CueSettingKey] }): React.JSX.Element {
@@ -20,6 +21,7 @@ export function SfxCueRow({ row }: { row: (typeof ROWS)[CueSettingKey] }): React
   const custom = useCustomSfx();
   const hasCustom = custom.slots.includes(slot);
   const busy = custom.busy === slot;
+  const previewing = custom.previewing === slot;
   const disabled = !sfxEnabled;
   const { label } = row;
   return (
@@ -38,12 +40,12 @@ export function SfxCueRow({ row }: { row: (typeof ROWS)[CueSettingKey] }): React
         <>
           <button
             className="icon-btn"
-            title="Preview"
-            aria-label={`Preview the custom sound for ${label}`}
-            onClick={() => previewCustomSfx(slot)}
-            disabled={disabled}
+            title={previewing ? 'Stop preview' : 'Preview'}
+            aria-label={previewing ? `Stop preview of the custom sound for ${label}` : `Preview the custom sound for ${label}`}
+            onClick={() => (previewing ? stopCustomSfxPreview() : previewCustomSfx(slot))}
+            disabled={disabled && !previewing}
           >
-            <Play size={14} />
+            {previewing ? <Square size={14} /> : <Play size={14} />}
           </button>
           <button
             className="icon-btn"

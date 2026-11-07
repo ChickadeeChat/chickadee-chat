@@ -6,18 +6,21 @@ import { SFX_SLOTS, playSfx, setCustomSfxBuffer } from './sfx';
 
 /**
  * The cue groups that play a local custom sound, the slot whose pick is in
- * flight (dialog + transcode), and a failed pick's message. Purely
- * local: no P2P or signaling involvement, unlike the soundboard library.
+ * flight (dialog + transcode), a failed pick's message, and the slot whose
+ * preview is sounding. Purely local: no P2P or signaling involvement, unlike
+ * the soundboard library.
  */
 export interface CustomSfxState {
   slots: CustomSfxSlot[];
   busy: CustomSfxSlot | null;
   error: string | null;
+  previewing: CustomSfxSlot | null;
 }
 
 const ERROR_MS = 3000;
 
-let state: CustomSfxState = { slots: [], busy: null, error: null };
+let state: CustomSfxState = { slots: [], busy: null, error: null, previewing: null };
+let previewSrc: AudioBufferSourceNode | null = null;
 const listeners = new Set<() => void>();
 let errorTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -80,6 +83,7 @@ export function chooseCustomSfx(slot: CustomSfxSlot): void {
 }
 
 export function resetCustomSfx(slot: CustomSfxSlot): void {
+  if (state.previewing === slot) stopCustomSfxPreview();
   void window.chickadee?.customSfx.reset(slot).then(() => {
     setCustomSfxBuffer(slot, null);
     write({ slots: state.slots.filter((s) => s !== slot) });
@@ -92,5 +96,23 @@ export function resetCustomSfx(slot: CustomSfxSlot): void {
  * which is exactly when you are here to change it.
  */
 export function previewCustomSfx(slot: CustomSfxSlot): void {
-  playSfx(SFX_SLOTS[slot][0], readSetting('sfxVolume'));
+  stopCustomSfxPreview();
+  // Null while the slot is still decoding: the synth fallback is too short to need a Stop.
+  const src = playSfx(SFX_SLOTS[slot][0], readSetting('sfxVolume'));
+  if (!src) return;
+  previewSrc = src;
+  src.onended = () => {
+    if (previewSrc !== src) return;
+    previewSrc = null;
+    write({ previewing: null });
+  };
+  write({ previewing: slot });
+}
+
+export function stopCustomSfxPreview(): void {
+  if (!previewSrc) return;
+  const src = previewSrc;
+  previewSrc = null;
+  src.stop();
+  write({ previewing: null });
 }

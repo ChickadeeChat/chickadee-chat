@@ -126,7 +126,7 @@ export function setCustomSfxBuffer(slot: CustomSfxSlot, buffer: AudioBuffer | nu
   else customBuffers.delete(slot);
 }
 
-function playBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): void {
+function playBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): AudioBufferSourceNode {
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   const gainNode = ctx.createGain();
@@ -134,6 +134,7 @@ function playBuffer(ctx: AudioContext, buffer: AudioBuffer, volume: number): voi
   src.connect(gainNode);
   gainNode.connect(getMasterBus() ?? ctx.destination);
   src.start();
+  return src;
 }
 
 const pulses = new Map<number, PeriodicWave>();
@@ -346,15 +347,13 @@ export function playCue(type: SfxType): boolean {
   return true;
 }
 
-export function playSfx(type: SfxType, volume: number): void {
+/** Returns the source of a custom sound so a preview can stop it; a synthesized cue returns null. */
+export function playSfx(type: SfxType, volume: number): AudioBufferSourceNode | null {
   const ctx = getSharedAudioContext();
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const customBuffer = customBuffers.get(CUE_TO_SLOT[type]);
-  if (customBuffer) {
-    playBuffer(ctx, customBuffer, volume);
-    return;
-  }
+  if (customBuffer) return playBuffer(ctx, customBuffer, volume);
 
   const set = CUE_SETS[readSetting('sfxSet')];
   const r = set.recipes[type];
@@ -392,4 +391,5 @@ export function playSfx(type: SfxType, volume: number): void {
   }
 
   for (const v of expandLayers(r.layers)) playVoice(ctx, shelf, now, v, ratio);
+  return null;
 }

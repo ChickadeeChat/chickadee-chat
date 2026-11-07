@@ -3,12 +3,16 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import { readSetting, writeSettings } from '../../lib/settings';
 
-const sfx = vi.hoisted(() => ({ state: { slots: ['chat'], busy: null as string | null, error: null }, calls: [] as string[] }));
+const sfx = vi.hoisted(() => ({
+  state: { slots: ['chat'], busy: null as string | null, error: null, previewing: null as string | null },
+  calls: [] as string[],
+}));
 vi.mock('../../hooks/useCustomSfx', () => ({ useCustomSfx: () => sfx.state }));
 vi.mock('../../lib/customSfx', () => ({
   chooseCustomSfx: (s: string) => sfx.calls.push(`choose:${s}`),
   resetCustomSfx: (s: string) => sfx.calls.push(`reset:${s}`),
   previewCustomSfx: (s: string) => sfx.calls.push(`preview:${s}`),
+  stopCustomSfxPreview: () => sfx.calls.push('stop'),
 }));
 
 import { SfxCueRow } from './SfxCueRow';
@@ -17,6 +21,7 @@ import { ROWS } from './settingsRows';
 beforeEach(() => {
   sfx.calls = [];
   sfx.state.busy = null;
+  sfx.state.previewing = null;
   writeSettings({ sfxEnabled: true, sfxChatEnabled: true, sfxDeafenEnabled: true });
 });
 afterEach(cleanup);
@@ -54,5 +59,15 @@ describe('SfxCueRow', () => {
     writeSettings({ sfxEnabled: false });
     render(<SfxCueRow row={ROWS.sfxChatEnabled} />);
     expect((screen.getByLabelText(`Preview the custom sound for ${label}`) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('turns Preview into Stop while its own slot sounds, still stoppable with the master switch off', () => {
+    sfx.state.previewing = 'chat';
+    writeSettings({ sfxEnabled: false });
+    render(<SfxCueRow row={ROWS.sfxChatEnabled} />);
+    const stop = screen.getByLabelText(`Stop preview of the custom sound for ${label}`) as HTMLButtonElement;
+    expect(stop.disabled).toBe(false);
+    fireEvent.click(stop);
+    expect(sfx.calls).toEqual(['stop']);
   });
 });

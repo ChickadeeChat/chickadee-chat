@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { SETTING_RANGES } from '@chickadee/shared';
 import { CircleAlert } from 'lucide-react';
 import { useSetting } from '../../hooks/useSetting';
@@ -7,6 +8,7 @@ import { SfxCueRow } from './SfxCueRow';
 import { SettingsRow } from './SettingsRow';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { useCustomSfx } from '../../hooks/useCustomSfx';
+import { stopCustomSfxPreview } from '../../lib/customSfx';
 import { playSfx } from '../../lib/sfx';
 import { readSetting } from '../../lib/settings';
 import { SettingsCard } from './SettingsCard';
@@ -16,6 +18,7 @@ export function SfxTab(): React.JSX.Element {
   const customSfxError = useCustomSfx().error;
   const [sfxEnabled] = useSetting('sfxEnabled');
   const [sfxSet, setSfxSet] = useSetting('sfxSet');
+  useEffect(() => stopCustomSfxPreview, []);
 
   return (
     <>
