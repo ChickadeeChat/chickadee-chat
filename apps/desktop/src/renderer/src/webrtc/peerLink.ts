@@ -140,9 +140,10 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       const e = params.encodings[0];
       e.maxBitrate = enc.maxBitrate; // undefined clears any prior cap
       e.maxFramerate = enc.maxFramerate;
-      // Assign unconditionally: a stage encoding omits this, and skipping it left a
-      // promoted thumbnail stuck at its 1/3 downscale (measured: 427x240 on stage).
+      // Assign both unconditionally: a stage encoding omits them, and skipping one left a
+      // promoted thumbnail stuck at its thumbnail size (measured: 427x240 on stage).
       e.scaleResolutionDownBy = enc.scaleResolutionDownBy ?? 1;
+      e.scaleResolutionDownTo = enc.scaleResolutionDownTo;
       // VP8 is set explicitly: clearing the codec keeps the last one, so a demoted stage would stay H.264.
       e.codec = pickCodec(params.codecs, enc.codec ?? 'VP8');
       params.degradationPreference = enc.degradationPreference;

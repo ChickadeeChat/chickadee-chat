@@ -18,6 +18,8 @@ export interface VideoEncoding {
   maxFramerate: number;
   /** Optional downscale factor applied by the encoder (1 = native). */
   scaleResolutionDownBy?: number;
+  /** Optional absolute size the encoder scales down to fit, either orientation (the thumbnail's). */
+  scaleResolutionDownTo?: { maxWidth: number; maxHeight: number };
   /** How the encoder trades resolution vs. framerate under congestion/CPU pressure. */
   degradationPreference: RTCDegradationPreference;
   /** H.264 on the stage while this machine encodes it in hardware; absent means VP8. */
@@ -161,11 +163,12 @@ const SCREEN_AUDIO_BPS = 128_000;
 export type VideoRole = 'stage' | 'thumbnail';
 
 /** Fixed thumbnail ceilings: uniform + tiny regardless of tier, so gallery webcams
- *  never threaten the uplink. The bitrate cap is the hard guarantee; the downscale +
- *  fps cap also cut encode CPU. */
+ *  never threaten the uplink. The bitrate cap is the hard guarantee; the size +
+ *  fps cap also cut encode CPU. The size is absolute, not a fraction of the source:
+ *  a third of a 1080p camera was 640x360 squeezed into 200 kbps, encoded once per peer. */
 const THUMBNAIL_BPS = 200_000;
 const THUMBNAIL_FPS = 15;
-const THUMBNAIL_SCALE = 3;
+const THUMBNAIL_SIZE = { maxWidth: 426, maxHeight: 240 };
 
 /**
  * A `'thumbnail'` returns fixed tiny ceilings independent of tier: every
@@ -184,7 +187,7 @@ export function computeVideoEncoding(
     return {
       maxBitrate: THUMBNAIL_BPS,
       maxFramerate: THUMBNAIL_FPS,
-      scaleResolutionDownBy: THUMBNAIL_SCALE,
+      scaleResolutionDownTo: THUMBNAIL_SIZE,
       degradationPreference: 'balanced',
     };
   }

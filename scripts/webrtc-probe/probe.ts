@@ -338,15 +338,17 @@ async function videoChecks(checks: Check[]): Promise<void> {
     const pt = sender.getParameters();
     pt.encodings[0].maxBitrate = thumb.maxBitrate;
     pt.encodings[0].maxFramerate = thumb.maxFramerate;
-    pt.encodings[0].scaleResolutionDownBy = thumb.scaleResolutionDownBy;
+    pt.encodings[0].scaleResolutionDownBy = thumb.scaleResolutionDownBy ?? 1;
+    pt.encodings[0].scaleResolutionDownTo = thumb.scaleResolutionDownTo;
     await sender.setParameters(pt);
 
-    // Mirrors peerLink.applyVideoEncoding: keep these three lines in step with it.
+    // Mirrors peerLink.applyVideoEncoding: keep these four lines in step with it.
     const stage = computeVideoEncoding('camera', '720p', '30', 'max', 'stage');
     const ps = sender.getParameters();
     ps.encodings[0].maxBitrate = stage.maxBitrate;
     ps.encodings[0].maxFramerate = stage.maxFramerate;
     ps.encodings[0].scaleResolutionDownBy = stage.scaleResolutionDownBy ?? 1;
+    ps.encodings[0].scaleResolutionDownTo = stage.scaleResolutionDownTo;
     await sender.setParameters(ps);
 
     const after = sender.getParameters().encodings[0];
@@ -358,9 +360,9 @@ async function videoChecks(checks: Check[]): Promise<void> {
     });
     checks.push({
       name: 'thumbnail -> stage promotion restores full resolution',
-      expected: 'scaleResolutionDownBy 1',
-      actual: `scaleResolutionDownBy ${after.scaleResolutionDownBy ?? 1}`,
-      pass: (after.scaleResolutionDownBy ?? 1) === 1,
+      expected: 'scaleResolutionDownBy 1, no scaleResolutionDownTo',
+      actual: `scaleResolutionDownBy ${after.scaleResolutionDownBy ?? 1}, ${after.scaleResolutionDownTo ? `scaleResolutionDownTo ${JSON.stringify(after.scaleResolutionDownTo)}` : 'no scaleResolutionDownTo'}`,
+      pass: (after.scaleResolutionDownBy ?? 1) === 1 && after.scaleResolutionDownTo == null,
     });
     pc1.close();
   }

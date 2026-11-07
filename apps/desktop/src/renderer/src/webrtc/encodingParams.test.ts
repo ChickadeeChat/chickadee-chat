@@ -77,7 +77,8 @@ describe('computeVideoEncoding', () => {
     const thumb = computeVideoEncoding('camera', '1080p', '60', 'max', 'thumbnail');
     expect(thumb.maxBitrate).toBe(200_000);
     expect(thumb.maxFramerate).toBe(15);
-    expect(thumb.scaleResolutionDownBy).toBe(3);
+    expect(thumb.scaleResolutionDownTo).toEqual({ maxWidth: 426, maxHeight: 240 });
+    expect(thumb.scaleResolutionDownBy).toBeUndefined();
     // Even a 'max' screen thumbnail is capped tiny (protects the full mesh).
     const screenThumb = computeVideoEncoding('screen', '4K', '60', 'max', 'thumbnail');
     expect(screenThumb).toEqual(thumb);
