@@ -1,8 +1,28 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
+import { CircleAlert, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { addFilesFromPaths } from '../../lib/soundboardLibrary';
 import { ClipRow } from './SoundboardClipRow';
 import type { RowContext } from './SoundboardGroupRow';
+
+/** A catalog message under the row whose action caused it. */
+export function RowMessage({ lines, title, onDismiss }: { lines: string[]; title?: string; onDismiss?: () => void }): React.JSX.Element {
+  return (
+    <p className="field-error soundboard-manager__row-message" role="status" title={title}>
+      <CircleAlert size={12} className="danger-mark" aria-hidden />
+      <span className="soundboard-manager__row-message-lines">
+        {lines.map((line, i) => (
+          <span key={i}>{line}</span>
+        ))}
+      </span>
+      {onDismiss && (
+        <button type="button" className="icon-btn icon-btn--20" aria-label="Dismiss" onClick={onDismiss}>
+          <X size={12} />
+        </button>
+      )}
+    </p>
+  );
+}
 
 /** OS drops carry File objects; the ingest path needs real filesystem paths. */
 function resolveDroppedPaths(files: FileList): string[] {
@@ -34,7 +54,8 @@ export function ClipDropZone({
   onClipMenu,
   renamingHash,
   onRenameClip,
-}:ClipDropZoneProps): React.JSX.Element {
+  notice,
+}: ClipDropZoneProps): React.JSX.Element {
   const [osDragOver, setOsDragOver] = useState(false);
   // dragenter/dragleave fire per child element; a depth counter turns them
   // into one enter/leave pair for the whole zone (mirrors FriendRow's file-drop handling).
@@ -88,19 +109,22 @@ export function ClipDropZone({
         <p className="hint soundboard-manager__empty-hint">Drag sounds here</p>
       ) : (
         clips.map((clip) => (
-          <ClipRow
-            key={clip.hash}
-            clip={clip}
-            disabled={disabled}
-            isDragging={draggingHash === clip.hash}
-            isDragOver={dragOverKey === clip.hash}
-            onGripPointerDown={onGripPointerDown}
-            onEditAppearance={onEditAppearance}
-            onEditTrim={onEditTrim}
-            onMenu={onClipMenu}
-            renaming={renamingHash === clip.hash}
-            onRenaming={(on) => onRenameClip(on ? clip.hash : null)}
-          />
+          <Fragment key={clip.hash}>
+            <ClipRow
+              clip={clip}
+              disabled={disabled}
+              isDragging={draggingHash === clip.hash}
+              isDragOver={dragOverKey === clip.hash}
+              onGripPointerDown={onGripPointerDown}
+              onEditAppearance={onEditAppearance}
+              onEditTrim={onEditTrim}
+              onMenu={onClipMenu}
+              renaming={renamingHash === clip.hash}
+              onRenaming={(on) => onRenameClip(on ? clip.hash : null)}
+            />
+            {/* A sibling, not a child: the row's layout and its data-soundboard-* hit-test stay untouched. */}
+            {notice?.at === clip.hash && <RowMessage lines={[notice.text]} title={notice.title ?? notice.text} />}
+          </Fragment>
         ))
       )}
     </div>

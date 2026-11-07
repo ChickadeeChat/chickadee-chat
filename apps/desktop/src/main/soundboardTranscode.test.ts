@@ -19,7 +19,7 @@ vi.mock('./ipcHandle', () => ({
   },
 }));
 
-import { configureTranscode, transcodeClip } from './soundboardTranscode';
+import { ImportError, configureTranscode, importErrorMessage, transcodeClip } from './soundboardTranscode';
 
 let dir: string;
 let input: string;
@@ -62,8 +62,17 @@ describe('transcodeClip', () => {
   it('rejects with the renderer error message', async () => {
     const done = transcodeClip(input, output, 'sfx');
     await sent();
-    reply(requestId(), { error: 'Could not read this audio file.' });
-    await expect(done).rejects.toThrow('Could not read this audio file.');
+    reply(requestId(), { error: "Couldn't read this audio file." });
+    const err = await done.catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ImportError);
+    expect(importErrorMessage(err)).toBe("Couldn't read this audio file.");
+  });
+
+  it('maps an unexpected error to generic copy', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(importErrorMessage(new Error("ENOENT: no such file, open 'C:\\x.wav'"))).toBe("Couldn't import this file.");
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it('ignores an unknown id and malformed replies', async () => {

@@ -7,6 +7,15 @@ import { getMainWindow, pushToRenderer } from './mainWindow';
 const MAX_INPUT_BYTES = 16 * 1024 * 1024;
 const TRANSCODE_TIMEOUT_MS = 30_000;
 
+/** An error whose message is user copy; anything else is logged and shown as a generic failure. */
+export class ImportError extends Error {}
+
+export function importErrorMessage(err: unknown): string {
+  if (err instanceof ImportError) return err.message;
+  console.error('import failed', err);
+  return "Couldn't import this file.";
+}
+
 export interface TranscodeResult {
   outputPath: string;
   durationMs: number;
@@ -31,15 +40,15 @@ export async function transcodeClip(
   outputPath: string,
   profile: TranscodeProfile,
 ): Promise<TranscodeResult> {
-  if ((await stat(inputPath)).size > MAX_INPUT_BYTES) throw new Error('File is too large to import (max 16 MB).');
+  if ((await stat(inputPath)).size > MAX_INPUT_BYTES) throw new ImportError('File is too large to import (max 16 MB).');
   const bytes = await readFile(inputPath);
-  if (!getMainWindow()) throw new Error('The app window is not available.');
+  if (!getMainWindow()) throw new ImportError('The app window is not available.');
 
   const id = nextId++;
   const reply = new Promise<{ mp3: Uint8Array; durationMs: number }>((resolve, reject) => {
     const timer = setTimeout(() => {
       pending.delete(id);
-      reject(new Error('Transcoding timed out.'));
+      reject(new ImportError('Transcoding timed out.'));
     }, TRANSCODE_TIMEOUT_MS);
     pending.set(id, { resolve, reject, timer });
   });
@@ -56,7 +65,7 @@ export function configureTranscode(): void {
     if (!entry || !result || typeof result !== 'object') return;
     const { mp3, durationMs, error } = result as { mp3?: unknown; durationMs?: unknown; error?: unknown };
     if (typeof error === 'string') {
-      settle(id as number, entry).reject(new Error(error));
+      settle(id as number, entry).reject(new ImportError(error));
     } else if (mp3 instanceof Uint8Array && typeof durationMs === 'number' && Number.isFinite(durationMs)) {
       settle(id as number, entry).resolve({ mp3, durationMs });
     }

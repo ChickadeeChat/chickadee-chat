@@ -104,7 +104,7 @@ describe('the library mirror', () => {
     library.renameClip('a', '');
     await settle();
 
-    expect(library.readSoundboardLibraryStatus().notice).toBe('Enter a sound name.');
+    expect(library.readSoundboardLibraryStatus().notice).toEqual({ text: 'Enter a sound name.', at: 'a' });
     expect(library.readSoundboardLibrary()).toBe(before);
     expect(listener).toHaveBeenCalled();
   });
@@ -117,15 +117,16 @@ describe('edits', () => {
   };
 
   it.each([
-    ['a group past the ceiling', (l: Library) => l.createGroup('Party'), { ok: false, error: 'too-many-groups' }, "You've reached the group limit."],
-    ['an empty group name', (l: Library) => l.createGroup(' '), { ok: false, error: 'invalid' }, 'Enter a group name.'],
-    ['a refused group rename', (l: Library) => l.renameGroup('g', ''), { ok: false, error: 'invalid' }, 'Enter a group name.'],
-    ['one clip past the cap', (l: Library) => l.setClipShared('h', true), { ok: false, error: 'too-many-active-clips' }, CAP],
+    ['a group past the ceiling', (l: Library) => l.createGroup('Party'), { ok: false, error: 'too-many-groups' }, { text: "You've reached the group limit." }],
+    ['an empty group name', (l: Library) => l.createGroup(' '), { ok: false, error: 'invalid' }, { text: 'Enter a group name.' }],
+    ['a refused group rename', (l: Library) => l.renameGroup('g', ''), { ok: false, error: 'invalid' }, { text: 'Enter a group name.', at: 'g' }],
+    ['one clip past the cap', (l: Library) => l.setClipShared('h', true), { ok: false, error: 'too-many-active-clips' }, { ...CAP, at: 'h' }],
     [
       'a group that did not fit',
       (l: Library) => l.toggleGroup('g'),
       { ok: true, skipped: 3 },
       {
+        at: 'g',
         text: `3 clips skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
         title: `3 clips could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
       },
@@ -135,13 +136,14 @@ describe('edits', () => {
       (l: Library) => l.toggleGroup('g'),
       { ok: true, skipped: 1 },
       {
+        at: 'g',
         text: `1 clip skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
         title: `1 clip could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
       },
     ],
-    ['a refused clip rename', (l: Library) => l.renameClip('h', ''), { ok: false, error: 'invalid' }, 'Enter a sound name.'],
-    ['a refused icon', (l: Library) => l.setClipIcon(['h'], null), { ok: false, error: 'invalid' }, "Couldn't set that icon."],
-    ['a refused colour', (l: Library) => l.setClipColor(['h'], null), { ok: false, error: 'invalid' }, "Couldn't set that color."],
+    ['a refused clip rename', (l: Library) => l.renameClip('h', ''), { ok: false, error: 'invalid' }, { text: 'Enter a sound name.', at: 'h' }],
+    ['a refused icon', (l: Library) => l.setClipIcon(['h'], null), { ok: false, error: 'invalid' }, { text: "Couldn't set that icon.", at: 'h' }],
+    ['a refused colour', (l: Library) => l.setClipColor(['h'], null), { ok: false, error: 'invalid' }, { text: "Couldn't set that color.", at: 'h' }],
   ] as const)('says why for %s', async (_what, run, result, notice) => {
     const library = await load();
     answer = result;
@@ -166,6 +168,19 @@ describe('edits', () => {
     expect(library.readSoundboardLibraryStatus().notice).toBeNull();
   });
 
+  it("anchors a refused edit of several clips at their group's row", async () => {
+    const library = await load();
+    library.subscribeSoundboardLibrary(() => {});
+    await settle();
+    push({ clips: [clip('h', 'g', false), clip('i', 'g', false)], groups: [group('g')] });
+    answer = { ok: false, error: 'invalid' };
+
+    library.setClipColor(['h', 'i'], null);
+    await settle();
+
+    expect(library.readSoundboardLibraryStatus().notice).toEqual({ text: "Couldn't set that color.", at: 'g' });
+  });
+
   it('clears a notice after three seconds, a newer one restarting the clock', async () => {
     const library = await load();
     answer = { ok: false, error: 'invalid' };
@@ -174,7 +189,7 @@ describe('edits', () => {
     await vi.advanceTimersByTimeAsync(2000);
     library.renameGroup('g', '');
     await vi.advanceTimersByTimeAsync(2000);
-    expect(library.readSoundboardLibraryStatus().notice).toBe('Enter a group name.');
+    expect(library.readSoundboardLibraryStatus().notice).toEqual({ text: 'Enter a group name.', at: 'g' });
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(library.readSoundboardLibraryStatus().notice).toBeNull();
@@ -216,7 +231,28 @@ describe('edits', () => {
 
     finish({ errors: ['a.wav: bad', 'b.wav: bad'] });
     await settle();
-    expect(library.readSoundboardLibraryStatus()).toMatchObject({ adding: false, addError: 'a.wav: bad\nb.wav: bad' });
+    expect(library.readSoundboardLibraryStatus()).toMatchObject({
+      adding: false,
+      addError: { groupId: 'g', lines: ['a.wav: bad', 'b.wav: bad'] },
+    });
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(library.readSoundboardLibraryStatus().addError).not.toBeNull();
+
+    library.clearAddError();
+    expect(library.readSoundboardLibraryStatus().addError).toBeNull();
+  });
+
+  it('clears an import error when the next pick starts', async () => {
+    const addFiles = vi.fn().mockResolvedValueOnce({ errors: ['a.wav: bad'] }).mockReturnValueOnce(new Promise(() => {}));
+    const library = await load({}, { addFiles });
+    library.addFiles('g');
+    await settle();
+    expect(library.readSoundboardLibraryStatus().addError).not.toBeNull();
+
+    library.addFiles('g');
+
+    expect(library.readSoundboardLibraryStatus()).toMatchObject({ adding: true, addError: null });
   });
 });
 

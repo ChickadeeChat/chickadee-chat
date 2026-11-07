@@ -35,7 +35,7 @@ import {
   reconcileMissingFiles,
 } from './soundboardLibraryLogic';
 import type { TranscodeProfile } from '../ipc/channels';
-import { transcodeClip } from './soundboardTranscode';
+import { importErrorMessage, transcodeClip } from './soundboardTranscode';
 import { createContentCache } from './contentCache';
 import { autoSaveDir } from './fileTransfer';
 import { availableDirName } from './fileTransferLogic';
@@ -162,7 +162,7 @@ async function ingestPickedFile(
     const { hash, durationMs, sizeBytes } = await transcodeIntoCache(srcPath, 'soundboard');
     return { hash, name: deriveClipName(srcPath.split(/[/\\]/).pop() ?? 'sound'), durationMs, sizeBytes };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : String(err) };
+    return { error: importErrorMessage(err) };
   }
 }
 

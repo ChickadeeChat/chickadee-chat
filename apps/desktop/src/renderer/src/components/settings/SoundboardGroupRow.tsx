@@ -4,9 +4,16 @@ import { groupShareState } from '@chickadee/shared';
 import { useDraft } from '../../hooks/useDraft';
 import { useSoundboardBindings } from '../../hooks/useSoundboardBindings';
 import { useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
-import { addFiles, groupToggleTurnsOn, renameGroup, toggleGroup } from '../../lib/soundboardLibrary';
+import {
+  addFiles,
+  clearAddError,
+  groupToggleTurnsOn,
+  renameGroup,
+  toggleGroup,
+  type SoundboardLibraryNotice,
+} from '../../lib/soundboardLibrary';
 import { contextMenuAnchor } from '../ContextMenu';
-import { ClipDropZone } from './SoundboardClipDropZone';
+import { ClipDropZone, RowMessage } from './SoundboardClipDropZone';
 import { Toggle } from './Toggle';
 
 /** What every clip row needs from the manager, which owns the overlays, menus and drag. */
@@ -19,9 +26,11 @@ export interface RowContext {
   onClipMenu: (hash: string, x: number, y: number) => void;
   renamingHash: string | null;
   onRenameClip: (hash: string | null) => void;
+  notice: SoundboardLibraryNotice | null;
 }
 
 interface GroupGroupProps extends RowContext {
+  addError?: string[];
   group: SoundboardGroup;
   clips: SoundboardLibraryClip[];
   disabled: boolean;
@@ -35,6 +44,7 @@ interface GroupGroupProps extends RowContext {
 }
 
 export function GroupGroup({
+  addError,
   group,
   clips,
   onGroupGripPointerDown,
@@ -158,6 +168,11 @@ export function GroupGroup({
           <MoreHorizontal size={14} />
         </button>
       </div>
+
+      {addError && <RowMessage lines={addError} onDismiss={clearAddError} />}
+      {rowContext.notice?.at === group.id && (
+        <RowMessage lines={[rowContext.notice.text]} title={rowContext.notice.title ?? rowContext.notice.text} />
+      )}
 
       {!isCollapsed && (
         <ClipDropZone

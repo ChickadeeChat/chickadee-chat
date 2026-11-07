@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CircleAlert, FolderOutput, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
+import { AlertTriangle, FolderOutput, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
 import { setPositionColor, usePositionColors } from '../../hooks/useSoundboardTileSlots';
 import { useSoundboardLibrary, useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import {
+  clearAddError,
   createGroup,
   deleteGroup,
   moveClip,
@@ -18,6 +19,7 @@ import { ContextMenu } from '../ContextMenu';
 import { SoundboardAppearancePicker } from './SoundboardAppearancePicker';
 import { SoundboardTrimEditor } from './SoundboardTrimEditor';
 import { GroupGroup } from './SoundboardGroupRow';
+import { RowMessage } from './SoundboardClipDropZone';
 import { SoundboardPositionsView } from './SoundboardPositionsView';
 import { resolveDropTarget, type DragStart, type DragTarget } from './soundboardDragTargets';
 import { sectionTitle } from './settingsRows';
@@ -131,7 +133,13 @@ export function SoundboardManager({
   const draggingHash = dragStart?.kind === 'clip' ? dragStart.id : null;
   const draggingGroupId = dragStart?.kind === 'group' ? dragStart.id : null;
 
-  useEffect(() => stopClipPreview, []);
+  useEffect(
+    () => () => {
+      stopClipPreview();
+      clearAddError();
+    },
+    [],
+  );
 
   // Lands where the sidebar's Trigger Positions link does, so the view always opens at the same place.
   function showPositions(): void {
@@ -218,6 +226,7 @@ export function SoundboardManager({
     onClipMenu: (hash: string, x: number, y: number) => setMenu({ kind: 'clip', hash, x, y }),
     renamingHash,
     onRenameClip: setRenamingHash,
+    notice,
   };
   // Resolved from the live list rather than snapshotted, so the picker reflects
   // what it just set and closes on its own if the clip is removed underneath it.
@@ -241,14 +250,10 @@ export function SoundboardManager({
         active={view}
         onSelect={setView}
       >
-        {notice ? (
-          <span
-            className="soundboard-manager__notice"
-            role="status"
-            title={(typeof notice === 'string' ? notice : notice.title) ?? (typeof notice === 'string' ? notice : notice.text)}
-          >
+        {notice && (!notice.at || view === 'positions') ? (
+          <span className="soundboard-manager__notice" role="status" title={notice.title ?? notice.text}>
             <AlertTriangle size={12} />
-            {typeof notice === 'string' ? notice : notice.text}
+            {notice.text}
           </span>
         ) : (
           <span className="soundboard-manager__counts">
@@ -261,7 +266,9 @@ export function SoundboardManager({
       </SettingsTabStrip>
 
       <div id={SOUNDBOARD_PANE} role="tabpanel" aria-labelledby={`tab-${view}`} className="settings-card__pane">
-        {addError && <p className="field-error"><CircleAlert size={12} className="danger-mark" aria-hidden />{addError}</p>}
+        {addError && !groups.some((g) => g.id === addError.groupId) && (
+          <RowMessage lines={addError.lines} onDismiss={clearAddError} />
+        )}
         {view === 'sounds' ? (
           <>
             <div className="mod-row">
@@ -292,6 +299,7 @@ export function SoundboardManager({
             {groups.map((group) => (
               <GroupGroup
                 key={group.id}
+                addError={addError?.groupId === group.id ? addError.lines : undefined}
                 group={group}
                 clips={clipsInGroup(clips, group.id)}
                 disabled={disabled}

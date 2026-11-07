@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { SoundboardTab } from './SoundboardTab';
 import { SoundboardPositionsView } from './SoundboardPositionsView';
+import { addFiles, createGroup, renameClip } from '../../lib/soundboardLibrary';
 
 const clip = (hash: string, groupId: string, shared: boolean) => ({
   hash,
@@ -83,6 +84,41 @@ describe('a clip drag', () => {
     }
 
     expect(commits).toBe(0);
+  });
+});
+
+describe('catalog messages', () => {
+  const groupEl = (container: HTMLElement, id: string): Element => container.querySelector(`[data-soundboard-group-row="${id}"]`)!;
+
+  it('shows an import error inside the target group, one line per file', async () => {
+    window.chickadee.soundboard.addFiles = vi.fn(() => Promise.resolve({ errors: ['a.wav: bad', 'b.wav: bad'] }));
+    const { container } = render(<SoundboardTab />);
+    await act(async () => {});
+    await act(async () => addFiles('g2'));
+
+    const message = groupEl(container, 'g2').querySelector('.soundboard-manager__row-message')!;
+    expect([...message.querySelectorAll('.soundboard-manager__row-message-lines > span')].map((s) => s.textContent)).toEqual([
+      'a.wav: bad',
+      'b.wav: bad',
+    ]);
+    expect(groupEl(container, 'g1').querySelector('.soundboard-manager__row-message')).toBeNull();
+    fireEvent.click(message.querySelector('[aria-label="Dismiss"]')!);
+    expect(container.querySelector('.soundboard-manager__row-message')).toBeNull();
+  });
+
+  it('shows a clip notice right after its row, and a group-less one in the header', async () => {
+    editMock.mockResolvedValue({ ok: false, error: 'invalid' } as never);
+    const { container } = render(<SoundboardTab />);
+    await act(async () => {});
+
+    await act(async () => renameClip('b1', ''));
+    const row = container.querySelector('[aria-label="Drag Clip b1"]')!.closest('[data-soundboard-hash]')!;
+    expect(row.nextElementSibling?.classList.contains('soundboard-manager__row-message')).toBe(true);
+    expect(container.querySelector('.soundboard-manager__notice')).toBeNull();
+
+    await act(async () => createGroup(' '));
+    expect(container.querySelector('.soundboard-manager__notice')?.textContent).toBe('Enter a group name.');
+    editMock.mockResolvedValue({ ok: true });
   });
 });
 

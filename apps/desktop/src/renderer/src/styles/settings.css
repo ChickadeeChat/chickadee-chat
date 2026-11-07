@@ -940,6 +940,20 @@ button.space-banner-preview:has(img) {
   color: var(--red);
 }
 
+.soundboard-manager__row-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-1);
+  margin: var(--s-1) var(--s-3);
+}
+
+.soundboard-manager__row-message-lines {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .soundboard-manager__spacer {
   flex: 1 1 0;
   min-width: 0;

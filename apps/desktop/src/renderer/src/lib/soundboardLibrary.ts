@@ -24,12 +24,18 @@ export interface SoundboardLibraryView extends SoundboardLibrary {
   positions: Map<string, number>;
 }
 
-export type SoundboardLibraryNotice = string | { text: string; title?: string };
+/** `at` is the clip hash or group id whose row the message renders under; none means the header. */
+export interface SoundboardLibraryNotice {
+  text: string;
+  title?: string;
+  at?: string;
+}
 
 export interface SoundboardLibraryStatus {
   /** A pick is being ingested. The native dialog is effectively singleton, so every Add Sound button waits. */
   adding: boolean;
-  addError: string | null;
+  /** One line per failed file; stays until `clearAddError` or the next pick. */
+  addError: { groupId?: string; lines: string[] } | null;
   /** Why the last edit did less than it was asked, e.g. the active cap. */
   notice: SoundboardLibraryNotice | null;
 }
@@ -105,13 +111,17 @@ function setStatus(patch: Partial<SoundboardLibraryStatus>): void {
 }
 
 const NOTICE_MS = 3000;
-const noticeTimers: Partial<Record<'addError' | 'notice', ReturnType<typeof setTimeout>>> = {};
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** A new message restarts its timer, as showToast does. */
-function flash(key: 'addError' | 'notice', message: string | SoundboardLibraryNotice): void {
-  clearTimeout(noticeTimers[key]);
-  setStatus({ [key]: message } as Partial<SoundboardLibraryStatus>);
-  noticeTimers[key] = setTimeout(() => setStatus({ [key]: null }), NOTICE_MS);
+function flash(notice: SoundboardLibraryNotice): void {
+  clearTimeout(noticeTimer);
+  setStatus({ notice });
+  noticeTimer = setTimeout(() => setStatus({ notice: null }), NOTICE_MS);
+}
+
+export function clearAddError(): void {
+  if (status.addError) setStatus({ addError: null });
 }
 
 /** Asks main for nothing while the soundboard is off, and reports whatever `noticeFor` makes of the answer. */
@@ -119,36 +129,39 @@ function edit(change: SoundboardLibraryEdit, noticeFor?: (result: SoundboardEdit
   if (!readSetting('soundboardEnabled')) return;
   void window.chickadee?.soundboard.edit(change).then((result) => {
     const notice = noticeFor?.(result);
-    if (notice) flash('notice', notice);
+    if (notice) flash(notice);
   });
 }
 
+export const ACTIVE_CAP_REASON = `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use. Deactivate or remove a sound first.`;
+
 const CAP_NOTICE: SoundboardLibraryNotice = {
   text: `${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit reached`,
-  title: `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active-clip slots are in use. Deactivate or remove a sound first.`,
+  title: ACTIVE_CAP_REASON,
 };
 
 export const removeClip = (hash: string): void => edit({ type: 'remove-clip', hash });
 
 export const createGroup = (name: string): void =>
   edit({ type: 'create-group', name }, (r) =>
-    r.ok ? null : r.error === 'too-many-groups' ? "You've reached the group limit." : 'Enter a group name.',
+    r.ok ? null : { text: r.error === 'too-many-groups' ? "You've reached the group limit." : 'Enter a group name.' },
   );
 
 export const renameGroup = (id: string, name: string): void =>
-  edit({ type: 'rename-group', id, name }, (r) => (r.ok ? null : 'Enter a group name.'));
+  edit({ type: 'rename-group', id, name }, (r) => (r.ok ? null : { text: 'Enter a group name.', at: id }));
 
 export const deleteGroup = (id: string, withClips = false): void =>
   edit({ type: 'delete-group', id, ...(withClips ? { withClips } : {}) });
 
 export const setClipShared = (hash: string, shared: boolean): void =>
-  edit({ type: 'set-clip-shared', hash, shared }, (r) => (r.error === 'too-many-active-clips' ? CAP_NOTICE : null));
+  edit({ type: 'set-clip-shared', hash, shared }, (r) => (r.error === 'too-many-active-clips' ? { ...CAP_NOTICE, at: hash } : null));
 
 /** A group that did not fit whole is a partial success, so the notice says what didn't fit, not what went wrong. */
 const setGroupShared = (id: string, shared: boolean): void =>
   edit({ type: 'set-group-shared', id, shared }, (r) =>
     r.skipped
       ? {
+          at: id,
           text: `${r.skipped} clip${r.skipped === 1 ? '' : 's'} skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
           title: `${r.skipped} clip${r.skipped === 1 ? '' : 's'} could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
         }
@@ -162,13 +175,18 @@ export const reorderGroup = (id: string, beforeId: string | null): void =>
   edit({ type: 'reorder-group', id, beforeId });
 
 export const renameClip = (hash: string, name: string): void =>
-  edit({ type: 'rename-clip', hash, name }, (r) => (r.ok ? null : 'Enter a sound name.'));
+  edit({ type: 'rename-clip', hash, name }, (r) => (r.ok ? null : { text: 'Enter a sound name.', at: hash }));
+
+/** One clip's row, or the group row when several were set at once. */
+function appearanceAnchor(hashes: readonly string[]): string | undefined {
+  return hashes.length === 1 ? hashes[0] : library.clips.find((c) => c.hash === hashes[0])?.groupId;
+}
 
 export const setClipIcon = (hashes: readonly string[], icon: SoundboardIconName | null): void =>
-  edit({ type: 'set-clip-icon', hashes, icon }, (r) => (r.ok ? null : "Couldn't set that icon."));
+  edit({ type: 'set-clip-icon', hashes, icon }, (r) => (r.ok ? null : { text: "Couldn't set that icon.", at: appearanceAnchor(hashes) }));
 
 export const setClipColor = (hashes: readonly string[], color: string | null): void =>
-  edit({ type: 'set-clip-color', hashes, color }, (r) => (r.ok ? null : "Couldn't set that color."));
+  edit({ type: 'set-clip-color', hashes, color }, (r) => (r.ok ? null : { text: "Couldn't set that color.", at: appearanceAnchor(hashes) }));
 
 /**
  * Only a fully-inactive group turns ON; an active or partial one turns off, the
@@ -184,21 +202,20 @@ export function toggleGroup(id: string): void {
   setGroupShared(id, groupToggleTurnsOn(groupShareState(library.clips, id)));
 }
 
-function ingest(pick: () => Promise<{ errors: string[] }> | undefined): void {
+function ingest(groupId: string | undefined, pick: () => Promise<{ errors: string[] }> | undefined): void {
   if (!readSetting('soundboardEnabled') || !readSetting('soundboardCustomEnabled') || status.adding) return;
   const picking = pick();
   if (!picking) return;
-  setStatus({ adding: true });
+  setStatus({ adding: true, addError: null });
   void picking.then(({ errors }) => {
-    setStatus({ adding: false });
-    if (errors.length) flash('addError', errors.join('\n'));
+    setStatus({ adding: false, ...(errors.length ? { addError: { groupId, lines: errors } } : {}) });
   });
 }
 
 /** Opens the native picker and ingests into `groupId` (the first group if omitted). */
-export const addFiles = (groupId?: string): void => ingest(() => window.chickadee?.soundboard.addFiles(groupId));
+export const addFiles = (groupId?: string): void => ingest(groupId, () => window.chickadee?.soundboard.addFiles(groupId));
 
 /** The same ingest, skipping the picker, for files dropped straight onto a group. */
 export const addFilesFromPaths = (paths: string[], groupId?: string): void => {
-  if (paths.length > 0) ingest(() => window.chickadee?.soundboard.addFilesFromPaths(paths, groupId));
+  if (paths.length > 0) ingest(groupId, () => window.chickadee?.soundboard.addFilesFromPaths(paths, groupId));
 };

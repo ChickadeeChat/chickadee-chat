@@ -7,7 +7,7 @@ import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime } from './mainWindow';
 import { CUSTOM_SFX_SLOTS, sanitizeCustomSfxSlot, type CustomSfxSlot } from '@chickadee/shared';
 import { SUPPORTED_AUDIO_EXTENSIONS } from './soundboardLibraryLogic';
-import { transcodeClip } from './soundboardTranscode';
+import { importErrorMessage, transcodeClip } from './soundboardTranscode';
 
 /**
  * Purely local, never synced: no watcher, no content hash, no manifest, no push
@@ -54,7 +54,7 @@ export function configureCustomSfx(): void {
         return { durationMs: result.durationMs };
       } catch (err) {
         await unlink(tempPath).catch(() => {});
-        return { error: err instanceof Error ? err.message : String(err) };
+        return { error: importErrorMessage(err) };
       }
     },
   );

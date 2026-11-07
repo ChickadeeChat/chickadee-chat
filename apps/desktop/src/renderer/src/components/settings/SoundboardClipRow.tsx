@@ -2,7 +2,6 @@ import { useSyncExternalStore } from 'react';
 import { GripVertical, MoreHorizontal, Play, Scissors, Shapes, Square } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import {
-  MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   clipTileColor,
   remainingActiveSlots,
@@ -11,7 +10,7 @@ import { useDraft } from '../../hooks/useDraft';
 import { useSoundboardLibrary } from '../../hooks/useSoundboardLibrary';
 import { usePositionColors } from '../../hooks/useSoundboardTileSlots';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
-import { renameClip, setClipShared } from '../../lib/soundboardLibrary';
+import { ACTIVE_CAP_REASON, renameClip, setClipShared } from '../../lib/soundboardLibrary';
 import { playClip, previewingClipId, stopClipPreview, subscribeClipPreview } from '../../lib/soundboardPlayer';
 import { contextMenuAnchor } from '../ContextMenu';
 import { Toggle } from './Toggle';
@@ -26,7 +25,7 @@ const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
  */
 function clipBlockedReason(clips: SoundboardLibraryClip[]): string | null {
   if (remainingActiveSlots(clips) > 0) return null;
-  return `All ${MAX_ACTIVE_SOUNDBOARD_CLIPS} active slots are in use. Deactivate another sound first.`;
+  return ACTIVE_CAP_REASON;
 }
 
 interface ClipRowProps {
