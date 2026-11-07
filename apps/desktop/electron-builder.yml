@@ -45,6 +45,18 @@ files:
   - "!**/node_modules/@chickadee/*/build/**"
   - "!**/*.map"
 asar: true
+# Flipped in the packaged exe only, so nothing on the machine can run its own
+# code as Chickadee (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect, a loose
+# resources/app folder). The rest stay at Electron's defaults on purpose:
+# grantFileProtocolExtraPrivileges because the UI and its wasm load over file://;
+# no asar integrity because the installer is unsigned (the exe's hash could be
+# patched as easily) and the LGPL LAME wasm must stay swappable; no cookie
+# encryption (unused, and one-way); wasmTrapHandlers is already on.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
 # LGPL-2.1 asks the licence text to accompany the binary; the Legal tab names this file.
 extraFiles:
   - from: resources/LICENSE.LAME.txt
