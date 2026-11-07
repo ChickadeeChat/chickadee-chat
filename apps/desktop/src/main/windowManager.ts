@@ -1,7 +1,7 @@
 import { NORMAL_MIN_WIDTH } from '@chickadee/shared';
 import { BrowserWindow, screen, type Rectangle } from 'electron';
 import { handleSend } from './ipcHandle';
-import { pushToRenderer, revealMainWindow } from './mainWindow';
+import { pushToRenderer } from './mainWindow';
 import { getSettings, saveSettings } from './settings';
 import {
   COMPACT_MAX_WIDTH,
@@ -120,7 +120,6 @@ export function registerWindowControls(): void {
     else win.maximize();
   });
   handleSend('chickadee:window-close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
-  handleSend('chickadee:window-reveal', revealMainWindow);
   handleSend(
     'chickadee:window-set-compact',
     (e, compact, dock) => {

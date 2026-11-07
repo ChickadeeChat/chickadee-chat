@@ -30,11 +30,26 @@ const bridge = {
   freeSpace: vi.fn(),
 };
 
+/** The OS toast's half of the bridge; `press` is a button on the toast shown under that id. */
+const toasts = {
+  close: vi.fn(),
+  onAction: vi.fn((listener: (id: string, actionIndex: number) => void) => {
+    toasts.listener = listener;
+    return () => {};
+  }),
+  listener: null as ((id: string, actionIndex: number) => void) | null,
+};
+const press = (id: string, actionIndex: number): Promise<void> =>
+  act(async () => {
+    toasts.listener?.(id, actionIndex);
+  });
+
 beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'me', autoAcceptEnabled: false, autoAcceptUsers: [] },
     saveSettings: vi.fn(),
     fileTransfer: bridge,
+    notifications: toasts,
   } as unknown as typeof window.chickadee;
   ({ useFileTransfers } = await import('./useFileTransfers'));
   ({ writeSetting } = await import('../lib/settings'));
@@ -45,6 +60,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
   notify.mockClear();
+  toasts.close.mockClear();
   for (const fn of Object.values(bridge)) fn.mockReset();
   bridge.beginSave.mockResolvedValue('D:/in/a.txt');
   bridge.beginAutoSave.mockResolvedValue('D:/Downloads/a.txt');
@@ -414,6 +430,39 @@ describe('useFileTransfers: receiving a push', () => {
     expect(bridge.releaseBatch).toHaveBeenCalledWith('b1');
     expect(wire.accepted(sent, 'b1')).toBe(false);
     expect(wire.declined(sent, 'b1')).toBe(false);
+  });
+
+  it('answers an offer from its toast: Save takes no dialog, Decline says no, once each', async () => {
+    const { hook, sent, offer } = mount({ windowFocused: false });
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    await offer({ transferId: 't2', name: 'b.txt', size: 3 });
+    expect(notify).toHaveBeenCalledWith('transfer', 'Incoming file', expect.stringContaining('Alice'), {
+      id: 't1',
+      actions: ['Save', 'Decline'],
+    });
+
+    await press('t1', 0);
+    await flush();
+    expect(bridge.beginAutoSave).toHaveBeenCalledWith('t1', 'a.txt');
+    expect(bridge.beginSave).not.toHaveBeenCalled();
+    expect(wire.accepted(sent, 't1')).toBe(true);
+
+    await press('t2', 1);
+    expect(wire.declined(sent, 't2')).toBe(true);
+    expect(hook.result.current.incomingOffer).toBeNull();
+    expect(toasts.close).toHaveBeenCalledWith('t2');
+
+    await press('t1', 1);
+    expect(wire.declined(sent, 't1')).toBe(false);
+  });
+
+  it('ignores a toast button for an offer already at its Save As', async () => {
+    bridge.beginSave.mockImplementation(() => new Promise<string | null>(() => {}));
+    const { hook, sent, offer } = mount({ windowFocused: false });
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    act(() => hook.result.current.acceptIncoming());
+    await press('t1', 1);
+    expect(wire.declined(sent, 't1')).toBe(false);
   });
 
   it('ends a batch at its first failure, never opening the files after it', async () => {

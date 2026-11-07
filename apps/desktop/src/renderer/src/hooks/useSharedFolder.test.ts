@@ -35,6 +35,7 @@ beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'me' },
     saveSettings: vi.fn(),
+    notifications: { show: vi.fn(), close: vi.fn(), onAction: () => () => {} },
     fileTransfer: {
       releaseBatch: vi.fn(async () => undefined),
       authorizeAutoBatch: vi.fn(async () => 'D:/in'),

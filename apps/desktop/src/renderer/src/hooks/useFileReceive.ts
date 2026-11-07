@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { NonMirrorMessage, PeerId } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { batchFileIo, claimDestination, openSaveIo, releaseDestination } from '../lib/saveIo';
@@ -34,6 +34,9 @@ export interface FileReceive {
 }
 
 type FileTransferBridge = Window['chickadee']['fileTransfer'];
+
+/** The offer toast's buttons, by index: 0 saves without a dialog, 1 declines. */
+const OFFER_ACTIONS = ['Save', 'Decline'];
 
 /** Where an offer lands: its one file's save, or its batch's folder. */
 function claimFor(bridge: FileTransferBridge, offer: IncomingOffer, ask: boolean) {
@@ -129,6 +132,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
 
   const removeOffer = useCallback((id: string) => {
     setOfferQueue((prev) => prev.filter((o) => o.transferId !== id));
+    window.chickadee?.notifications.close(id);
   }, []);
 
   /** Queue an offer for the manual prompt; notify if the window is unfocused. */
@@ -141,14 +145,16 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         offer.files
           ? `${offer.fromName} wants to send you ${offer.files.length} files (${formatBytes(offer.size)})`
           : `${offer.fromName} wants to send you ${offer.name} (${formatBytes(offer.size)})`,
+        { id: offer.transferId, actions: OFFER_ACTIONS },
       );
     }
   }, []);
 
   /**
-   * Trusted-sender path: claim the dialog-less save, then accept without
-   * prompting. Any failure falls back to the manual prompt (never a silent
-   * decline), a lack of room included: its Save As can pick another drive.
+   * Trusted-sender path, and the offer toast's Save: claim the dialog-less
+   * save, then accept without prompting. Any failure falls back to the manual
+   * prompt (never a silent decline), a lack of room included: its Save As can
+   * pick another drive.
    */
   const autoAccept = useCallback(
     async (offer: IncomingOffer) => {
@@ -227,6 +233,19 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
       else enqueueOffer(offer);
     },
     [decline, autoAccept, enqueueOffer],
+  );
+
+  useEffect(
+    () =>
+      window.chickadee?.notifications.onAction((id, action) => {
+        const offer = offerQueueRef.current.find((o) => o.transferId === id);
+        // The head offer at its Save As dialog is already being decided.
+        if (!offer || (decidingRef.current && offerQueueRef.current[0] === offer)) return;
+        removeOffer(id);
+        if (action === 0) void autoAccept(offer);
+        else decline(offer);
+      }),
+    [autoAccept, decline, removeOffer],
   );
 
   const isKnownOffer = useCallback((id: string) => offerQueueRef.current.some((o) => o.transferId === id), []);

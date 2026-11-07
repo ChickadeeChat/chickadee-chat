@@ -28,6 +28,7 @@ import { configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { configureChatImageCache } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
+import { registerNotifications } from './notifications';
 import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
 import { configureTts } from './tts';
@@ -88,10 +89,10 @@ startDiagnostics();
 if (!getSettings().hardwareAcceleration) app.disableHardwareAcceleration();
 
 // Deny-by-default: anything not listed is refused, so a new renderer API that
-// needs permission fails SILENTLY until it is added here. 'notifications' backs
-// the transfer toasts. Web MIDI asks for 'midiSysex' even at { sysex: false },
-// so the soundboard pads need BOTH: 'midi' alone rejects requestMIDIAccess.
-const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'notifications', 'midi', 'midiSysex']);
+// needs permission fails SILENTLY until it is added here. Web MIDI asks for
+// 'midiSysex' even at { sysex: false }, so the soundboard pads need BOTH: 'midi'
+// alone rejects requestMIDIAccess.
+const GRANTED_PERMISSIONS = new Set(['media', 'display-capture', 'midi', 'midiSysex']);
 
 function configureMediaPermissions(): void {
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
@@ -325,6 +326,7 @@ app.whenReady().then(() => {
   configureSettingsIo();
   configureReports();
   registerWindowControls();
+  registerNotifications();
   registerLocalSignalingIpc();
   registerHotkeys();
   configureTray();

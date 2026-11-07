@@ -294,6 +294,8 @@ export type InvokeResult<C extends InvokeChannel> = Awaited<ReturnType<InvokeCha
  */
 export interface EventChannels {
   'chickadee:window-visibility': (visible: boolean) => void;
+  /** A button on the toast shown with this id, at most once per toast. */
+  'chickadee:notify-action': (id: string, actionIndex: number) => void;
   'chickadee:compact-width-changed': (widthPx: number) => void;
 
   'chickadee:screen-audio-frame': (pcm: Uint8Array) => void;
@@ -337,12 +339,14 @@ export interface SendChannels {
   'chickadee:chat-history-move': (fromSpaceId: string, toSpaceId: string) => void;
   /** Renderer console lines, already formatted, batched by lib/logForward.ts. */
   'chickadee:log': (lines: string[]) => void;
+  /** An OS toast; a click reveals the window, a button press comes back as `chickadee:notify-action`. */
+  'chickadee:notify': (toast: { id?: string; title: string; body: string; actions?: string[] }) => void;
+  'chickadee:notify-close': (id: string) => void;
   'chickadee:transcode-result': (id: number, result: { mp3: Uint8Array; durationMs: number } | { error: string }) => void;
 
   'chickadee:window-minimize': () => void;
   'chickadee:window-maximize-toggle': () => void;
   'chickadee:window-close': () => void;
-  'chickadee:window-reveal': () => void;
   'chickadee:window-set-compact': (
     compact: boolean,
     dock?: { width: number; min: number; max: number; panelCount: number },

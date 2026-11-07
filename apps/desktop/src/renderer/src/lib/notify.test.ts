@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { notify, type NotifyKind } from './notify';
 import { writeSetting } from './settings';
 
@@ -16,26 +16,20 @@ const shown = vi.fn();
 
 beforeEach(() => {
   shown.mockClear();
-  vi.stubGlobal(
-    'Notification',
-    class {
-      constructor(title: string, opts?: { body?: string }) {
-        shown(title, opts?.body);
-      }
-    },
-  );
+  window.chickadee = { ...window.chickadee, notifications: { show: shown } } as unknown as typeof window.chickadee;
   writeSetting('status', 'online');
   for (const kind of KINDS) writeSetting(SETTING[kind], true);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 describe('notify', () => {
   it('shows a toast and reports that it did', () => {
     expect(notify('mention', 'Title', 'Body')).toBe(true);
-    expect(shown).toHaveBeenCalledWith('Title', 'Body');
+    expect(shown).toHaveBeenCalledWith({ title: 'Title', body: 'Body' });
+  });
+
+  it('passes a toast its buttons under the id a press comes back on', () => {
+    notify('transfer', 't', 'b', { id: 'x1', actions: ['Save', 'Decline'] });
+    expect(shown).toHaveBeenCalledWith({ title: 't', body: 'b', id: 'x1', actions: ['Save', 'Decline'] });
   });
 
   it('gates each kind on its OWN setting and nothing else', () => {
@@ -61,15 +55,8 @@ describe('notify', () => {
     for (const kind of KINDS) expect(notify(kind, 't', 'b'), kind).toBe(true);
   });
 
-  it('reports a blocked Notification API as not shown instead of throwing', () => {
-    vi.stubGlobal(
-      'Notification',
-      class {
-        constructor() {
-          throw new Error('blocked');
-        }
-      },
-    );
+  it('reports a missing bridge as not shown instead of throwing', () => {
+    window.chickadee = { ...window.chickadee, notifications: undefined } as unknown as typeof window.chickadee;
     expect(notify('transfer', 't', 'b')).toBe(false);
   });
 });
