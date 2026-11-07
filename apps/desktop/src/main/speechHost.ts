@@ -18,7 +18,7 @@ type Ort = typeof import('onnxruntime-node');
 let ort: Ort | null = null;
 
 // onnxruntime-node requires its binding by a fixed path inside the package, but the binding and
-// onnxruntime.dll (16 MB) ship in the voice pack so the installer does not carry them; resolve it there.
+// onnxruntime.dll (32 MB) ship in the voice pack so the installer does not carry them; resolve it there.
 function loadOrt(dir: string): Ort {
   if (ort) return ort;
   const mod = Module as unknown as { _resolveFilename: (request: string, ...rest: unknown[]) => string };

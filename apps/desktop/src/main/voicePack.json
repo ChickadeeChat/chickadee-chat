@@ -52,13 +52,13 @@
     },
     {
       "name": "onnxruntime.dll",
-      "bytes": 16021504,
-      "sha256": "cf96b2b7de5328adafe79f9b1d818abdc04931cbcb39c6a6c9ae2ddc872ef63b"
+      "bytes": 31736672,
+      "sha256": "beb6e1edba0e74c132453fe4df113da2ea2b99ef8ea7dfc25696a872efd11c45"
     },
     {
       "name": "onnxruntime_binding.node",
-      "bytes": 280632,
-      "sha256": "05c102e658b33f0d8294b11ded5a53d4c3266182cf27eee60742e42ddf5c9462"
+      "bytes": 358200,
+      "sha256": "8d9f996ff7dcc60c4899aa87aa7abe07d806f9c314882f44a001d0fd8a23d16f"
     },
     {
       "name": "voices.bin",

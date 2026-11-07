@@ -12,7 +12,7 @@ const data = path.join(here, 'data');
 const out = path.join(cache, 'voice-pack');
 const manifestPath = path.join(here, '../../apps/desktop/src/main/voicePack.json');
 const model = path.join(kittenDir, 'nano-0.8-fp32');
-const ortBin = path.join(here, '../../node_modules/onnxruntime-node/bin/napi-v3/win32/x64');
+const ortBin = path.join(here, '../../node_modules/onnxruntime-node/bin/napi-v6/win32/x64');
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
