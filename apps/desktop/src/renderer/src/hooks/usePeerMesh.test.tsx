@@ -719,6 +719,8 @@ describe('what the mesh keeps of each peer', () => {
     a!.setConnectionState('connected');
     const stage = a!.senders.find((s) => s.parameters.encodings[0]!.codec === h264);
     expect(stage).toBeDefined();
+    const shareTrack = readLocalCapture().screen!.getVideoTracks()[0]!;
+    expect(shareTrack.contentHint).toBe('motion');
 
     a!.extraStats = [
       { id: 'out', type: 'outbound-rtp', kind: 'video', codecId: 'codec', powerEfficientEncoder: false },
@@ -726,6 +728,7 @@ describe('what the mesh keeps of each peer', () => {
     ];
     await tick(HEALTH_TICK_MS);
     expect(stage!.parameters.encodings[0]!.codec).toBe(vp8);
+    expect(shareTrack.contentHint).toBe('detail');
   });
 
   // Off, Chromium has no hardware H.264 encoder, so waiting for a health tick would mean seconds in software.
@@ -739,6 +742,7 @@ describe('what the mesh keeps of each peer', () => {
     a!.setConnectionState('connected');
 
     expect(a!.senders.some((s) => s.parameters.encodings[0]!.codec === h264)).toBe(false);
+    expect(readLocalCapture().screen!.getVideoTracks()[0]!.contentHint).toBe('detail');
   });
 
   it('forgets what a peer gone from the roster wanted from us', async () => {

@@ -512,12 +512,7 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
         return;
       }
 
-      // Hint the encoder this is detailed/static content (text, UI, game) so
-      // it preserves sharpness over frame rate: pairs with the screen
-      // sender's 'maintain-resolution' degradation preference.
       const screenVideoTrack = screen.getVideoTracks()[0];
-      if (screenVideoTrack) screenVideoTrack.contentHint = 'detail';
-
       const wire = (screenWire ??= new MediaStream());
       for (const track of wire.getTracks()) wire.removeTrack(track);
       for (const track of screen.getTracks()) wire.addTrack(track);

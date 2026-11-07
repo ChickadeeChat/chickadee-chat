@@ -224,6 +224,17 @@ export function usePeerMesh(
     return subscribeOutbound(apply);
   }, [setMirror]);
 
+  // 'detail' holds hardware H.264 under QP 35, so a game DROPS to ~6 fps where 'motion' softens and holds ~54;
+  // VP8 keeps 'detail', since 'motion' sends a still screen at ~8x the bitrate (both measured).
+  useEffect(() => {
+    const hint = (out: Outbound): void => {
+      const track = out.screen?.getVideoTracks()[0];
+      if (track) track.contentHint = hardwareH264 ? 'motion' : 'detail';
+    };
+    hint(readOutbound());
+    return subscribeOutbound(hint);
+  }, [hardwareH264]);
+
   // Re-apply video bitrate/framerate caps to every live sender when the quality
   // tier / capture resolution/framerate changes, OR when our stage role or the
   // number of stage watchers changes (both shift the effective caps: stage vs
