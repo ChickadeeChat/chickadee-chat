@@ -33,6 +33,8 @@ let startTimer: ReturnType<typeof setTimeout> | null = null;
 let endTimer: ReturnType<typeof setTimeout> | null = null;
 
 let previewSeq = 0;
+// The latest preview STARTED; a stop bumps previewSeq only, so the stopped run still settles the engine.
+let previewOwner = 0;
 let previewSources: AudioBufferSourceNode[] = [];
 
 // Read-aloud in a voice pack voice holds the engine wherever read-aloud can speak: Space chat is read outside a room.
@@ -232,6 +234,10 @@ export function cancelVoiced(): void {
 export function stopAllSpeech(): void {
   cancelSpeech();
   cancelVoiced();
+  stopKittenPreview();
+}
+
+export function stopKittenPreview(): void {
   previewSeq += 1;
   stopPreview();
 }
@@ -248,15 +254,21 @@ function stopPreview(): void {
   previewSources = [];
 }
 
-/** Plays a sample line (or `text`) in `voice` to our own ear only, never into the call. */
-export async function previewKittenVoice(voice: KittenVoice, text?: string, rate = readSetting('speakForMeRate')): Promise<void> {
+/** Plays a sample line (or `text`) in `voice` to our own ear only, never into the call. `onEnd` runs once it has played, failed or been cut. */
+export async function previewKittenVoice(
+  voice: KittenVoice,
+  text?: string,
+  rate = readSetting('speakForMeRate'),
+  onEnd?: () => void,
+): Promise<void> {
   const mine = (previewSeq += 1);
+  previewOwner = mine;
   stopPreview();
+  let end = 0;
   try {
     const speech = window.chickadee?.speech;
     if (!speech || !(await load()) || mine !== previewSeq) return;
     const chunks = await speech.prepare(text ?? PREVIEW_TEXT);
-    let end = 0;
     for (const chunk of chunks) {
       if (mine !== previewSeq) return;
       const pcm = await speech.render(chunk.phonemes, chunk.length, voice, rate);
@@ -271,7 +283,12 @@ export async function previewKittenVoice(voice: KittenVoice, text?: string, rate
   } catch {
     // A failed preview is silent.
   } finally {
-    if (mine === previewSeq) applyEngine();
+    // Chunks play back to back, so the last one scheduled ends the line; stopPreview fires its onended too.
+    const last = previewSources.at(-1);
+    const ctx = getSharedAudioContext();
+    if (mine === previewSeq && last && ctx && ctx.currentTime < end) last.onended = onEnd ?? null;
+    else onEnd?.();
+    if (previewOwner === mine) applyEngine();
   }
 }
 

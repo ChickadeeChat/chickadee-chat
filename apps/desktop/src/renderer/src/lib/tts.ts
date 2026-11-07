@@ -24,6 +24,8 @@ interface Line {
   /** A Windows voice group id ('' the default voice) or a voice pack voice. */
   voice: string;
   synthesis?: Promise<Audio | null>;
+  /** Runs once the line has played, failed or been dropped. */
+  done?: () => void;
 }
 
 // Bumped by cancelSpeech: a line synthesizing under an older number never plays.
@@ -125,20 +127,22 @@ async function pump(): Promise<void> {
   running = true;
   try {
     while (pending.length > 0) {
+      const line = pending.shift()!;
       try {
-        await play(pending.shift()!, seq);
+        await play(line, seq);
       } catch {
         // A failed message is dropped; the queue moves on.
       }
+      line.done?.();
     }
   } finally {
     running = false;
   }
 }
 
-function speakWith(text: string, voice: string): void {
-  pending.push({ text, voice });
-  while (pending.length > MAX_PENDING) pending.shift();
+function speakWith(text: string, voice: string, done?: () => void): void {
+  pending.push({ text, voice, done });
+  while (pending.length > MAX_PENDING) pending.shift()!.done?.();
   void pump();
 }
 
@@ -191,16 +195,16 @@ export function speakPresence(sentence: string, voicePreference: string): void {
   if (readSetting('presenceTtsEnabled')) speakChatMessage('', sentence, voicePreference, false, false);
 }
 
-/** Preview a voice category locally (for the Settings "Test" button): fires immediately. `text` replaces the sample line. */
-export function previewVoice(voicePreference: string, text?: string): void {
+/** Preview a voice category locally (for the Settings "Test" button): fires immediately. `text` replaces the sample line; `onEnd` runs once it has played or been cut. */
+export function previewVoice(voicePreference: string, text?: string, onEnd?: () => void): void {
   cancelSpeech(); // interrupt any previous preview
-  speakWith(text ?? 'This is how your chat messages will sound to other people.', voicePreference);
+  speakWith(text ?? 'This is how your chat messages will sound to other people.', voicePreference, onEnd);
 }
 
 /** Stop any in-progress and queued speech. */
 export function cancelSpeech(): void {
   seq++;
-  pending.length = 0;
+  for (const line of pending.splice(0)) line.done?.();
   try {
     current?.stop();
   } catch {

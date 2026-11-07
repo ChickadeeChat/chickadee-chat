@@ -1,10 +1,10 @@
+import { useEffect } from 'react';
 import { SETTING_RANGES, type KittenVoice, type PersistedSettings } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { useSetting } from '../../hooks/useSetting';
 import { isKittenVoice, KITTEN_VOICES } from '../../lib/kittenVoices';
+import { stopSpeechPreview, testPackVoice, testWindowsVoice, useSpeechPreview } from '../../lib/speechPreview';
 import { downloadVoicePack, removeVoicePack, useSpeechStatus } from '../../lib/speechStatus';
-import { previewVoice } from '../../lib/tts';
-import { previewKittenVoice } from '../../lib/voiceOut';
 import { VOICE_GROUPS } from '../../lib/voices';
 import { TtsKeybindsCard } from './KeybindCards';
 import { PronunciationsCard } from './PronunciationsCard';
@@ -21,6 +21,15 @@ const kittenOptions = Object.entries(KITTEN_VOICES).map(([id, k]) => ({
 }));
 const HEAR_SAMPLE = 'This is how messages will be read to you.';
 
+function TestButton({ id, test }: { id: string; test: (id: string) => void }): React.JSX.Element {
+  const playing = useSpeechPreview(id);
+  return (
+    <button className="seg-btn" onClick={() => (playing ? stopSpeechPreview() : test(id))}>
+      {playing ? 'Stop' : 'Test'}
+    </button>
+  );
+}
+
 export function TtsTab(): React.JSX.Element {
   const [chatEnabled] = useSetting('chatEnabled');
   const [chatTts] = useSetting('chatTts');
@@ -32,6 +41,7 @@ export function TtsTab(): React.JSX.Element {
   const engineFailed = useSpeechStatus((s) => s?.engine === 'failed');
   const packReady = pack?.state === 'ready';
   const ttsOff = !chatEnabled || chatTts === 'off';
+  useEffect(() => stopSpeechPreview, []);
 
   return (
     <>
@@ -104,16 +114,14 @@ export function TtsTab(): React.JSX.Element {
               className="settings-device-select"
             />
             {chatTtsVoice !== '' && (
-              <button
-                className="seg-btn"
-                onClick={() =>
+              <TestButton
+                id="chatTtsVoice"
+                test={(id) =>
                   isKittenVoice(chatTtsVoice) && packReady
-                    ? void previewKittenVoice(chatTtsVoice, HEAR_SAMPLE, ttsRate)
-                    : previewVoice(isKittenVoice(chatTtsVoice) ? KITTEN_VOICES[chatTtsVoice].gender : chatTtsVoice, HEAR_SAMPLE)
+                    ? testPackVoice(id, chatTtsVoice, HEAR_SAMPLE, ttsRate)
+                    : testWindowsVoice(id, isKittenVoice(chatTtsVoice) ? KITTEN_VOICES[chatTtsVoice].gender : chatTtsVoice, HEAR_SAMPLE)
                 }
-              >
-                Test
-              </button>
+              />
             )}
           </div>
         </SettingsRow>
@@ -129,9 +137,7 @@ export function TtsTab(): React.JSX.Element {
               ]}
               className="settings-device-select"
             />
-            <button className="seg-btn" onClick={() => previewVoice(voicePreference)}>
-              Test
-            </button>
+            <TestButton id="voicePreference" test={(id) => testWindowsVoice(id, voicePreference)} />
           </div>
         </SettingsRow>
       </SettingsCard>
@@ -179,9 +185,7 @@ export function TtsTab(): React.JSX.Element {
               options={kittenOptions}
               className="settings-device-select"
             />
-            <button className="seg-btn" onClick={() => void previewKittenVoice(speakForMeVoice)}>
-              Test
-            </button>
+            <TestButton id="speakForMeVoice" test={(id) => testPackVoice(id, speakForMeVoice)} />
           </div>
         </SettingsRow>
       </SettingsCard>

@@ -504,6 +504,34 @@ describe('previewKittenVoice', () => {
     await v.previewKittenVoice('Julian');
     expect(sources[0]!.stop).toHaveBeenCalled();
   });
+
+  it('reports its end once the last chunk has played', async () => {
+    const v = await boot({ speakForMe: false });
+    speech.prepare.mockImplementation(async () => [
+      { phonemes: 'a', length: 1 },
+      { phonemes: 'b', length: 1 },
+    ]);
+    const onEnd = vi.fn();
+    await v.previewKittenVoice('Rose', undefined, undefined, onEnd);
+    expect(onEnd).not.toHaveBeenCalled();
+    sources[1]!.onended!();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('stopped mid-render, reports its end and still unloads an engine nobody wants', async () => {
+    const v = await boot({ speakForMe: false });
+    const pcm = deferred<Float32Array>();
+    speech.render.mockImplementation(() => pcm.promise);
+    const onEnd = vi.fn();
+    const done = v.previewKittenVoice('Rose', undefined, undefined, onEnd);
+    await run(10);
+    v.stopKittenPreview();
+    pcm.resolve(sample());
+    await done;
+    expect(sources).toHaveLength(0);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(speech.unload).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('useSpeakForMeState', () => {

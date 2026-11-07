@@ -149,6 +149,23 @@ describe('Do Not Disturb and read-aloud', () => {
     writeSetting('pronunciations', []);
   });
 
+  it('a preview reports its end when it has played, and when it is cut', async () => {
+    const ended = vi.fn();
+    previewVoice('', 'one', ended);
+    await flush();
+    expect(ended).not.toHaveBeenCalled();
+    sources[0]!.onended!();
+    await flush();
+    expect(ended).toHaveBeenCalledTimes(1);
+
+    const cut = vi.fn();
+    previewVoice('', 'two', cut);
+    await flush();
+    cancelSpeech();
+    await flush();
+    expect(cut).toHaveBeenCalledTimes(1);
+  });
+
   it('going Do Not Disturb stops what is speaking', async () => {
     const release = await inFlight();
     writeSetting('status', 'dnd');

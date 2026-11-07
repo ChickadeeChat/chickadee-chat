@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, GripVertical, MoreHorizontal, Pencil, Play, Plus, X } from 'lucide-react';
+import { ChevronDown, GripVertical, MoreHorizontal, Pencil, Play, Plus, Square, X } from 'lucide-react';
 import {
   PRONUNCIATIONS_MAX,
   PRONUNCIATION_GROUPS_MAX,
@@ -16,9 +16,8 @@ import { useRowDrag, type DropOver } from '../../hooks/useRowDrag';
 import { useSetting } from '../../hooks/useSetting';
 import { LOOSE_ID, addGroup, addWord, editWord, itemId, moveItem, removeGroup, removeWord, renameGroup, sections, setCollapsed } from '../../lib/pronunciationList';
 import { readSetting } from '../../lib/settings';
+import { stopSpeechPreview, testPackVoice, testWindowsVoice, useSpeechPreview } from '../../lib/speechPreview';
 import { useSpeechStatus } from '../../lib/speechStatus';
-import { previewVoice } from '../../lib/tts';
-import { previewKittenVoice } from '../../lib/voiceOut';
 import { ContextMenu, contextMenuAnchor } from '../ContextMenu';
 import { SettingsCard } from './SettingsCard';
 import { statClass } from './SoundboardManager';
@@ -81,9 +80,12 @@ function WordRow({ entry, ctx }: { entry: Word; ctx: Ctx }): React.JSX.Element {
     { validate: (w) => wordError(w, others) },
   );
   const sayAs = useDraft(entry.sayAs, (next) => ctx.setList(editWord(ctx.list, id, { sayAs: next })), { validate: sayAsError });
+  const testKey = `pron:${id}`;
+  const testing = useSpeechPreview(testKey);
   const test = (): void => {
-    if (packReady) void previewKittenVoice(readSetting('speakForMeVoice'), entry.sayAs);
-    else previewVoice(readSetting('voicePreference'), entry.sayAs);
+    if (testing) stopSpeechPreview();
+    else if (packReady) testPackVoice(testKey, readSetting('speakForMeVoice'), entry.sayAs);
+    else testWindowsVoice(testKey, readSetting('voicePreference'), entry.sayAs);
   };
   const { draggingId, over } = ctx;
   return (
@@ -117,8 +119,8 @@ function WordRow({ entry, ctx }: { entry: Word; ctx: Ctx }): React.JSX.Element {
           </span>
         </>
       )}
-      <button type="button" className="icon-btn" aria-label={`Test ${entry.word}`} onClick={test}>
-        <Play size={14} />
+      <button type="button" className="icon-btn" aria-label={testing ? `Stop testing ${entry.word}` : `Test ${entry.word}`} onClick={test}>
+        {testing ? <Square size={14} /> : <Play size={14} />}
       </button>
       <button
         type="button"
