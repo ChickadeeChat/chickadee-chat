@@ -5,7 +5,7 @@ describe('buildMicAudioConstraints', () => {
   it('pins the exact device when one is chosen', () => {
     expect(buildMicAudioConstraints('mic-1', true, false, true)).toEqual({
       deviceId: { exact: 'mic-1' },
-      echoCancellation: true,
+      echoCancellation: 'all',
       autoGainControl: false,
       noiseSuppression: true,
     });
@@ -13,6 +13,10 @@ describe('buildMicAudioConstraints', () => {
 
   it('leaves deviceId undefined (system default) when unset', () => {
     expect(buildMicAudioConstraints('', false, true, false).deviceId).toBeUndefined();
+  });
+
+  it('asks for no echo cancellation when it is off', () => {
+    expect(buildMicAudioConstraints('', false, true, true).echoCancellation).toBe(false);
   });
 });
 

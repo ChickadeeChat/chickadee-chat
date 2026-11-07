@@ -21,7 +21,8 @@ export function buildMicAudioConstraints(
 ): MediaTrackConstraints {
   return {
     deviceId: deviceId ? { exact: deviceId } : undefined,
-    echoCancellation,
+    // 'all', not true: true cancels only Chromium's own playout, 'all' also a game on speakers (measured -32 dB more).
+    echoCancellation: echoCancellation ? 'all' : false,
     autoGainControl,
     noiseSuppression,
   };

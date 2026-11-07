@@ -511,7 +511,7 @@ describe('processing switches', () => {
     await flush();
 
     expect(requests).toHaveLength(1);
-    expect(requests[0].audio).toMatchObject({ noiseSuppression: true, echoCancellation: true, autoGainControl: true });
+    expect(requests[0].audio).toMatchObject({ noiseSuppression: true, echoCancellation: 'all', autoGainControl: true });
     requests.shift()!.resolve(fakeMic('next').stream);
     await flush();
     expect(initial.track.stop).toHaveBeenCalled();
@@ -548,8 +548,8 @@ describe('processing switches', () => {
 
     expect(opened.map((c) => [c.echoCancellation, c.autoGainControl, c.noiseSuppression])).toEqual([
       [false, true, true],
-      [true, false, true],
-      [true, true, false],
+      ['all', false, true],
+      ['all', true, false],
     ]);
   });
 });
