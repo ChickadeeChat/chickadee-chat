@@ -3,6 +3,7 @@ import { useStageHolder } from '../../hooks/useStage';
 import { Avatar } from '../Avatar';
 import { stopCamera, stopScreenShare, useLocalCapture } from '../../lib/localCapture';
 import { writeSetting } from '../../lib/settings';
+import { playCue } from '../../lib/sfx';
 import { joinVideo } from '../../lib/videoSubscriptions';
 
 function StopRow({ label, Icon, onClick }: { label: string; Icon: typeof VideoOff; onClick: () => void }): React.JSX.Element {
@@ -18,6 +19,11 @@ function StopRow({ label, Icon, onClick }: { label: string; Icon: typeof VideoOf
  *  hides the stage and the Control Bar, so without this a docked user can't see
  *  that they're broadcasting, can't stop it, and can't discover a peer's share.
  *  Renders nothing when nothing is live. */
+const stopCameraPress = (): void => {
+  stopCamera();
+  playCue('camera-off');
+};
+
 export function SidebarLive(): React.JSX.Element | null {
   const selfScreen = useLocalCapture((s) => s.screen != null);
   const selfCamera = useLocalCapture((s) => s.camera != null);
@@ -36,7 +42,7 @@ export function SidebarLive(): React.JSX.Element | null {
   return (
     <div className="sidebar__live">
       {selfScreen && <StopRow label="Stop sharing screen" Icon={ScreenShareOff} onClick={stopScreenShare} />}
-      {selfCamera && <StopRow label="Stop sharing camera" Icon={VideoOff} onClick={stopCamera} />}
+      {selfCamera && <StopRow label="Stop sharing camera" Icon={VideoOff} onClick={stopCameraPress} />}
       {peer && (
         <button
           className="list-row live-row live-row--watch"

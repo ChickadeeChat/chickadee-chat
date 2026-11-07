@@ -212,8 +212,11 @@ export const ROWS = declareRows({
   sfxDeafenEnabled: { tab: 'sfx', label: 'Deafen / undeafen', hint: 'Plays when toggling deafen.' },
   sfxModerationEnabled: { tab: 'sfx', label: 'Moderation & Space events', hint: 'Plays on kicks, bans, locks, ownership transfers, or unlocking chat with an invite code.' },
   sfxSpotlightEnabled: { tab: 'sfx', label: 'Stage spotlight', hint: 'Plays when someone claims or loses the camera stage spotlight.' },
+  sfxWatchEnabled: { tab: 'sfx', label: 'Watch / Stop watching', hint: "Plays when you start or stop watching someone's camera or screen." },
   sfxScreenShareEnabled: { tab: 'sfx', label: 'Screen sharing', hint: 'Plays when a screen share starts or stops.' },
-  sfxTransferEnabled: { tab: 'sfx', label: 'File transfers', hint: 'Plays when a file transfer finishes or fails.' },
+  sfxCameraEnabled: { tab: 'sfx', label: 'Your camera', hint: 'Plays when you turn your camera on or off.' },
+  sfxPeerCameraEnabled: { tab: 'sfx', label: "Others' cameras", hint: 'Plays when someone in your room turns their camera on or off.' },
+  sfxTransferEnabled: { tab: 'sfx', label: 'File transfers', hint: 'Plays when someone offers you a file, or a transfer finishes or fails.' },
   sfxSharedFolderEnabled: { tab: 'sfx', label: 'Shared folder downloads', hint: 'Plays when someone starts downloading from your shared folder.' },
   sfxConnectionEnabled: { tab: 'sfx', label: 'Connection health', hint: "Plays when a peer's connection degrades, fails, or recovers." },
 

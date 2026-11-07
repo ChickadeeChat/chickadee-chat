@@ -2,12 +2,15 @@ import { useEffect, useRef } from 'react';
 import { playCue } from '../lib/sfx';
 import { readSetting } from '../lib/settings';
 import { readMicTransmitting, subscribeTransmitting } from '../lib/transmit';
+import { usePresence } from './usePresence';
+import type { SignalingState } from './useSignaling';
 import { useSetting } from './useSetting';
 import {
   POST_SPACE_CHANGE_SUPPRESS_MS,
   decideLocalRoomCue,
   decideLocalSpaceCue,
   decideMuteCue,
+  decidePeerCameraCue,
   decideScreenShareCue,
   decideSpotlightCue,
   decideTransmitCue,
@@ -58,6 +61,9 @@ export function useSfxEvents({
     holderId: null,
     kind: null,
   });
+  const formerCameraHolderRef = useRef<{ id: string | null; at: number }>({ id: null, at: 0 });
+  const peerCameras = usePresence(peerCameraKey);
+  const prevPeerCamerasRef = useRef(peerCameras);
   // Timestamp of the last local room change (join / leave / switch); gates the
   // post-room-change mute/transmit suppression below. usePresenceEvents keeps
   // its own copy for the roster-settle window rather than coupling to this one.
@@ -150,6 +156,30 @@ export function useSfxEvents({
       lastRoomChangeAt: lastRoomChangeRef.current,
     });
     if (cue) playCue(cue);
+    if (prev.kind === 'camera' && prev.holderId !== spotlightHolderId) {
+      formerCameraHolderRef.current = { id: prev.holderId, at: Date.now() };
+    }
     prevSpotlightRef.current = { holderId: spotlightHolderId, kind: spotlightKind };
   }, [spotlightHolderId, spotlightKind]);
+
+  // A peer in the room turning their camera on or off.
+  useEffect(() => {
+    const former = formerCameraHolderRef.current;
+    const cue = decidePeerCameraCue({
+      inRoom,
+      cameras: peerCameras,
+      prevCameras: prevPeerCamerasRef.current,
+      cameraHolderId: spotlightKind === 'camera' ? spotlightHolderId : null,
+      formerCameraHolderId: former.id,
+      stageChangedAt: former.at,
+      now: Date.now(),
+      lastRoomChangeAt: lastRoomChangeRef.current,
+    });
+    if (cue) playCue(cue);
+    prevPeerCamerasRef.current = peerCameras;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peerCameras]);
 }
+
+const peerCameraKey = (s: SignalingState): string =>
+  s.peers.map((p) => p.id + (p.cameraOn ? '+' : '-')).sort().join(',');

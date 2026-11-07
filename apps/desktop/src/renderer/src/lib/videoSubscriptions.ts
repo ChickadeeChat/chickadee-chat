@@ -1,5 +1,6 @@
 import type { Peer } from '@chickadee/shared';
 import { subscribeCurrentRoom } from './currentRoom';
+import { playCue } from './sfx';
 
 /** The userIds whose video/screen we've joined ("Watch"): session-only and room-scoped. */
 let subscriptions: readonly string[] = [];
@@ -22,12 +23,17 @@ function write(next: readonly string[]): void {
   for (const listener of listeners) listener();
 }
 
+// Only presses come through join/leave, so only they cue; room moves and keepWatchable write silently.
 export function joinVideo(uid: string): void {
-  if (!subscriptions.includes(uid)) write([...subscriptions, uid]);
+  if (subscriptions.includes(uid)) return;
+  write([...subscriptions, uid]);
+  playCue('watch-start');
 }
 
 export function leaveVideo(uid: string): void {
+  if (!subscriptions.includes(uid)) return;
   write(subscriptions.filter((u) => u !== uid));
+  playCue('watch-stop');
 }
 
 export function toggleWatch(uid: string): void {

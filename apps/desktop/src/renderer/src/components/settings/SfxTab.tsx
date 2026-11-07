@@ -75,7 +75,10 @@ export function SfxTab(): React.JSX.Element {
           <SfxCueRow row={ROWS.sfxDeafenEnabled} />
           <SfxCueRow row={ROWS.sfxModerationEnabled} />
           <SfxCueRow row={ROWS.sfxSpotlightEnabled} />
+          <SfxCueRow row={ROWS.sfxWatchEnabled} />
           <SfxCueRow row={ROWS.sfxScreenShareEnabled} />
+          <SfxCueRow row={ROWS.sfxCameraEnabled} />
+          <SfxCueRow row={ROWS.sfxPeerCameraEnabled} />
           <SfxCueRow row={ROWS.sfxTransferEnabled} />
           <SfxCueRow row={ROWS.sfxSharedFolderEnabled} />
           <SfxCueRow row={ROWS.sfxConnectionEnabled} />

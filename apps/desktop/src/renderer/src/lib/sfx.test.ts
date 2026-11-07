@@ -13,6 +13,7 @@ const ALL_SFX_TYPES: SfxType[] = [
   'ownership', 'spotlight-claim', 'spotlight-lose', 'screen-share-start',
   'screen-share-stop', 'transfer-done', 'transfer-failed', 'connection-warn',
   'connection-lost', 'connection-restored', 'space-join', 'space-leave', 'shared-folder-download',
+  'watch-start', 'watch-stop', 'file-offer', 'camera-on', 'camera-off', 'peer-camera-on', 'peer-camera-off',
 ];
 
 describe('SFX_SLOTS', () => {
@@ -96,12 +97,14 @@ describe('playCue under Do Not Disturb', () => {
   const SILENCED: SfxType[] = [
     'join', 'leave', 'chat', 'chat-mention', 'spotlight-claim', 'spotlight-lose',
     'screen-share-start', 'screen-share-stop', 'transfer-done', 'transfer-failed', 'shared-folder-download',
+    'file-offer', 'peer-camera-on', 'peer-camera-off',
   ];
   const STILL_AUDIBLE: SfxType[] = [
     'mute', 'unmute', 'ptt-blocked', 'mute-other', 'transmit-open', 'transmit-close',
     'deafen', 'undeafen', 'kicked', 'locked', 'unlocked', 'chat-unlocked', 'ownership',
     'connection-warn', 'connection-lost', 'connection-restored',
     'space-join', 'space-leave',
+    'watch-start', 'watch-stop', 'camera-on', 'camera-off',
   ];
 
   beforeEach(() => {

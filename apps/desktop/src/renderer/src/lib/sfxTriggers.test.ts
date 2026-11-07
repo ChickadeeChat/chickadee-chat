@@ -5,6 +5,7 @@ import {
   decideLocalRoomCue,
   decideLocalSpaceCue,
   decideMuteCue,
+  decidePeerCameraCue,
   decideScreenShareCue,
   decideSpotlightCue,
   decideTransmitCue,
@@ -186,5 +187,44 @@ describe('decideSpotlightCue', () => {
   it('is silent when unchanged', () => {
     const held = { ...spotlightBase, prevHolderId: 'p1', prevKind: 'camera' as const, holderId: 'p1', kind: 'camera' as const };
     expect(decideSpotlightCue(held)).toBeNull();
+  });
+});
+
+const cameraBase = {
+  inRoom: true,
+  cameras: 'p1+,p2-',
+  prevCameras: 'p1-,p2-',
+  cameraHolderId: null as string | null,
+  formerCameraHolderId: null as string | null,
+  stageChangedAt: 0,
+  now: 100_000,
+  lastRoomChangeAt: 0,
+};
+
+describe('decidePeerCameraCue', () => {
+  it('plays on and off for a peer who stays in the room', () => {
+    expect(decidePeerCameraCue(cameraBase)).toBe('peer-camera-on');
+    expect(decidePeerCameraCue({ ...cameraBase, cameras: 'p1-,p2-', prevCameras: 'p1+,p2-' })).toBe('peer-camera-off');
+  });
+
+  it('is silent for an arrival or departure with the camera on', () => {
+    expect(decidePeerCameraCue({ ...cameraBase, cameras: 'p1-,p2-,p3+', prevCameras: 'p1-,p2-' })).toBeNull();
+    expect(decidePeerCameraCue({ ...cameraBase, cameras: 'p1-', prevCameras: 'p1-,p2+' })).toBeNull();
+  });
+
+  it('is silent when no camera flipped', () => {
+    expect(decidePeerCameraCue({ ...cameraBase, prevCameras: cameraBase.cameras })).toBeNull();
+  });
+
+  it('is silent out of room, or inside the roster-settle window', () => {
+    expect(decidePeerCameraCue({ ...cameraBase, inRoom: false })).toBeNull();
+    expect(decidePeerCameraCue({ ...cameraBase, lastRoomChangeAt: cameraBase.now - ROSTER_SETTLE_MS + 50 })).toBeNull();
+  });
+
+  it('leaves the camera stage holder to the spotlight cue, and its former holder for the settle window', () => {
+    const off = { ...cameraBase, cameras: 'p1-,p2-', prevCameras: 'p1+,p2-' };
+    expect(decidePeerCameraCue({ ...off, cameraHolderId: 'p1' })).toBeNull();
+    expect(decidePeerCameraCue({ ...off, formerCameraHolderId: 'p1', stageChangedAt: off.now - 200 })).toBeNull();
+    expect(decidePeerCameraCue({ ...off, formerCameraHolderId: 'p1', stageChangedAt: off.now - ROSTER_SETTLE_MS - 1 })).toBe('peer-camera-off');
   });
 });

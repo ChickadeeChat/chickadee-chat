@@ -22,6 +22,9 @@ export const CUSTOM_SFX_SLOTS = [
   'screenShare',
   'transfer',
   'sharedFolder',
+  'watch',
+  'camera',
+  'peerCamera',
   'connection',
 ] as const;
 

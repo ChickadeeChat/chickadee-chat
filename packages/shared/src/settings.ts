@@ -221,6 +221,9 @@ export interface PersistedSettings {
   sfxScreenShareEnabled: boolean;
   sfxTransferEnabled: boolean;
   sfxSharedFolderEnabled: boolean;
+  sfxWatchEnabled: boolean;
+  sfxCameraEnabled: boolean;
+  sfxPeerCameraEnabled: boolean;
   sfxConnectionEnabled: boolean;
   /** `pings` counts only mentions and whispers; `off` clears the badge. */
   taskbarBadge: 'all' | 'pings' | 'off';
@@ -605,6 +608,9 @@ export function defaultSettings(): PersistedSettings {
     sfxScreenShareEnabled: true,
     sfxTransferEnabled: true,
     sfxSharedFolderEnabled: true,
+    sfxWatchEnabled: true,
+    sfxCameraEnabled: true,
+    sfxPeerCameraEnabled: true,
     sfxConnectionEnabled: true,
     taskbarBadge: 'all',
     presenceTtsEnabled: false,
@@ -826,6 +832,9 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   sfxScreenShareEnabled: 'reset',
   sfxTransferEnabled: 'reset',
   sfxSharedFolderEnabled: 'reset',
+  sfxWatchEnabled: 'reset',
+  sfxCameraEnabled: 'reset',
+  sfxPeerCameraEnabled: 'reset',
   sfxConnectionEnabled: 'reset',
   taskbarBadge: 'reset',
   presenceTtsEnabled: 'reset',
@@ -1040,6 +1049,9 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   sfxScreenShareEnabled: 'export',
   sfxTransferEnabled: 'export',
   sfxSharedFolderEnabled: 'export',
+  sfxWatchEnabled: 'export',
+  sfxCameraEnabled: 'export',
+  sfxPeerCameraEnabled: 'export',
   sfxConnectionEnabled: 'export',
   taskbarBadge: 'export',
   presenceTtsEnabled: 'export',
@@ -1290,6 +1302,9 @@ export const SETTING_REPORT_POLICY: {
   sfxScreenShareEnabled: 'include',
   sfxTransferEnabled: 'include',
   sfxSharedFolderEnabled: 'include',
+  sfxWatchEnabled: 'include',
+  sfxCameraEnabled: 'include',
+  sfxPeerCameraEnabled: 'include',
   sfxConnectionEnabled: 'include',
   taskbarBadge: 'include',
   presenceTtsEnabled: 'include',

@@ -203,6 +203,38 @@ const AURORA: Record<SfxType, CueRecipe> = {
     { freq: 987.77, harm: GLASS, at: 0.09, attack: 0.003, dur: 0.5, peak: 0.24 },
     { freq: 659.25, uni: [3, 6], attack: 0.1, dur: 0.5, peak: 0.07 },
   ] },
+  'watch-start': { gain: 0.6416, verb: 0.35, echo: 0.1, layers: [
+    { freq: 554.37, uni: [3, 6], attack: 0.06, dur: 0.45, peak: 0.07 },
+    { freq: 1108.73, harm: GLASS, attack: 0.003, dur: 0.25, peak: 0.26 },
+    { freq: 1661.22, harm: GLASS, at: 0.07, attack: 0.003, dur: 0.5, peak: 0.28 },
+  ] },
+  'watch-stop': { gain: 0.8293, verb: 0.35, layers: [
+    { freq: 1661.22, harm: GLASS, attack: 0.003, dur: 0.2, peak: 0.24 },
+    { freq: 1108.73, harm: GLASS, at: 0.07, attack: 0.003, dur: 0.4, peak: 0.24 },
+  ] },
+  'file-offer': { gain: 0.8507, verb: 0.35, echo: 0.15, layers: [
+    { freq: 1318.51, harm: GLASS, attack: 0.003, dur: 0.1, peak: 0.26 },
+    { freq: 1318.51, harm: GLASS, at: 0.11, attack: 0.003, dur: 0.1, peak: 0.26 },
+    { freq: 1479.98, harm: GLASS, at: 0.22, attack: 0.003, dur: 0.5, peak: 0.28 },
+  ] },
+  'camera-on': { gain: 0.8732, verb: 0.3, layers: [
+    { freq: 830.61, to: 1661.22, glide: 0.08, uni: [3, 8], attack: 0.03, dur: 0.2, peak: 0.14 },
+    { freq: 1661.22, harm: GLASS, at: 0.08, attack: 0.003, dur: 0.25, peak: 0.2 },
+  ] },
+  'camera-off': { gain: 1.006, verb: 0.3, layers: [
+    { freq: 1661.22, to: 830.61, glide: 0.08, uni: [3, 8], attack: 0.03, dur: 0.2, peak: 0.14 },
+    { freq: 830.61, harm: GLASS, at: 0.08, attack: 0.003, dur: 0.25, peak: 0.2 },
+  ] },
+  'peer-camera-on': { gain: 0.8078, verb: 0.15, vary: true, layers: [
+    { wave: 'noise', bp: [5000, 0, 3], attack: 0.001, dur: 0.012, peak: 0.18 },
+    { wave: 'noise', bp: [3500, 0, 3], at: 0.035, attack: 0.001, dur: 0.012, peak: 0.18 },
+    { freq: 1661.22, harm: GLASS, at: 0.035, attack: 0.003, dur: 0.12, peak: 0.16 },
+  ] },
+  'peer-camera-off': { gain: 0.8439, verb: 0.15, vary: true, layers: [
+    { wave: 'noise', bp: [5000, 0, 3], attack: 0.001, dur: 0.012, peak: 0.18 },
+    { wave: 'noise', bp: [3500, 0, 3], at: 0.035, attack: 0.001, dur: 0.012, peak: 0.18 },
+    { freq: 1108.73, harm: GLASS, at: 0.035, attack: 0.003, dur: 0.12, peak: 0.16 },
+  ] },
 };
 
 const pl = (freq: number, at: number, dur: number, peak: number, duty = 0.25, hold = dur * 0.5): Layer =>
@@ -271,6 +303,21 @@ const ARCADE: Record<SfxType, CueRecipe> = {
     { wave: 'noise', crush: 4, lp: [3000, 300], at: 0.3, attack: 0.001, dur: 0.25, peak: 0.2 },
   ] },
   'connection-restored': { gain: 1.477, verb: 0.15, layers: [pl(587.33, 0, 0.06, 0.12), pl(880, 0.06, 0.06, 0.12), pl(1174.66, 0.12, 0.2, 0.12, 0.25, 0.08)] },
+  'watch-start': { gain: 0.6695, verb: 0.15, layers: [pl(880, 0, 0.06, 0.12, 0.5), pl(1318.51, 0.07, 0.2, 0.12, 0.5, 0.08), tri(220, 0, 0.25, 0.28)] },
+  'watch-stop': { gain: 1.021, verb: 0.15, layers: [pl(1318.51, 0, 0.06, 0.12, 0.5), pl(880, 0.07, 0.15, 0.12, 0.5, 0.06)] },
+  'file-offer': { gain: 0.9011, verb: 0.15, echo: 0.2, layers: [pl(880, 0, 0.04, 0.12, 0.25, 0.025), pl(880, 0.09, 0.04, 0.12, 0.25, 0.025), pl(1318.51, 0.18, 0.25, 0.12, 0.25, 0.1), tri(293.66, 0.18, 0.25, 0.28)] },
+  'camera-on': { gain: 0.5970, verb: 0.1, layers: [pl(739.99, 0, 0.05, 0.11), pl(987.77, 0.055, 0.1, 0.11, 0.25, 0.04), tri(185, 0, 0.15, 0.28)] },
+  'camera-off': { gain: 0.5102, verb: 0.1, layers: [pl(987.77, 0, 0.05, 0.11), pl(739.99, 0.055, 0.1, 0.11, 0.25, 0.04), tri(146.83, 0, 0.15, 0.28)] },
+  'peer-camera-on': { gain: 1.786, vary: true, layers: [
+    { wave: 'noise', crush: 4, bp: [4000, 0, 2], attack: 0.001, dur: 0.012, peak: 0.25 },
+    { wave: 'noise', crush: 4, bp: [2800, 0, 2], at: 0.035, attack: 0.001, dur: 0.012, peak: 0.25 },
+    pl(1479.98, 0.035, 0.03, 0.1, 0.125, 0.015),
+  ] },
+  'peer-camera-off': { gain: 1.634, vary: true, layers: [
+    { wave: 'noise', crush: 4, bp: [4000, 0, 2], attack: 0.001, dur: 0.012, peak: 0.25 },
+    { wave: 'noise', crush: 4, bp: [2800, 0, 2], at: 0.035, attack: 0.001, dur: 0.012, peak: 0.25 },
+    pl(1174.66, 0.035, 0.03, 0.1, 0.125, 0.015),
+  ] },
 };
 
 // Cantilever-bar modes: a tine clamped at one end.
@@ -328,13 +375,20 @@ const KALIMBA: Record<SfxType, CueRecipe> = {
   'connection-warn': { gain: 0.918, verb: 0.25, layers: [tine(440, 0, 0.4, 0.25, { vib: [6, 25] }), tine(392, 0.2, 0.4, 0.25, { vib: [6, 25] })] },
   'connection-lost': { gain: 0.9307, verb: 0.35, layers: [tine(587.33, 0, 0.6, 0.28, { to: 293.66, glide: 0.4 }), rustle(0.05, 0.3, 0.1, 2500, 400)] },
   'connection-restored': { gain: 0.753, verb: 0.3, layers: [tine(392, 0, 0.3, 0.25), tine(587.33, 0.08, 0.6, 0.27)] },
+  'watch-start': { gain: 0.8038, verb: 0.3, layers: [rustle(0, 0.15, 0.08, 500, 2500), tine(440, 0.1, 0.35, 0.26), tine(659.25, 0.17, 0.6, 0.28)] },
+  'watch-stop': { gain: 0.8853, verb: 0.3, layers: [rustle(0, 0.15, 0.08, 2500, 500), tine(659.25, 0.1, 0.3, 0.24), tine(440, 0.17, 0.5, 0.24)] },
+  'file-offer': { gain: 1.015, verb: 0.3, echo: 0.1, layers: [tap(0, 0.2, 1100), wood(392, 0, 0.4), tap(0.11, 0.2, 1100), wood(392, 0.11, 0.4), tine(880, 0.22, 0.6, 0.28)] },
+  'camera-on': { gain: 0.8634, verb: 0.2, layers: [rustle(0, 0.12, 0.1, 800, 3000), tine(493.88, 0.08, 0.2, 0.24), tine(659.25, 0.13, 0.35, 0.24)] },
+  'camera-off': { gain: 0.7648, verb: 0.2, layers: [rustle(0, 0.12, 0.1, 3000, 800), tine(659.25, 0.08, 0.2, 0.24, { lp: [2500, 800] }), tine(493.88, 0.13, 0.35, 0.24, { lp: [2500, 800] })] },
+  'peer-camera-on': { gain: 1.177, verb: 0.1, vary: true, layers: [tap(0, 0.25, 2800), tap(0.035, 0.25, 2000), tine(987.77, 0.035, 0.15, 0.12)] },
+  'peer-camera-off': { gain: 1.114, verb: 0.1, vary: true, layers: [tap(0, 0.25, 2800), tap(0.035, 0.25, 2000), tine(587.33, 0.035, 0.15, 0.12)] },
 };
 
 // Each `gain` is the cue's loudness match measured in the Cue Lab (K-weighted loudest 50 ms, target -15.5 dB plus the cue's level), so retuning a cue means re-measuring it there.
 export const CUE_SETS: Record<SfxSet, CueSet> = {
-  aurora: { reverbMix: 1.2, reverbSize: 1.6, reverbDamp: 9000, echoTime: 0.22, echoFeedback: 0.25, echoToVerb: 0.57, brightDb: 1.5, recipes: AURORA },
-  arcade: { reverbMix: 0.6, reverbSize: 0.5, reverbDamp: 8000, echoTime: 0.12, echoFeedback: 0.25, echoToVerb: 0.12, brightDb: 0, recipes: ARCADE },
-  kalimba: { reverbMix: 0.7, reverbSize: 0.6, reverbDamp: 3500, echoTime: 0.2, echoFeedback: 0.2, echoToVerb: 0.236, brightDb: -1.5, recipes: KALIMBA },
+  aurora: { reverbMix: 1.2, reverbSize: 1.6, reverbDamp: 9000, echoTime: 0.22, echoFeedback: 0.25, echoToVerb: 0.52, brightDb: 1.5, recipes: AURORA },
+  arcade: { reverbMix: 0.6, reverbSize: 0.5, reverbDamp: 8000, echoTime: 0.12, echoFeedback: 0.25, echoToVerb: 0.116, brightDb: 0, recipes: ARCADE },
+  kalimba: { reverbMix: 0.7, reverbSize: 0.6, reverbDamp: 3500, echoTime: 0.2, echoFeedback: 0.2, echoToVerb: 0.231, brightDb: -1.5, recipes: KALIMBA },
 };
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));

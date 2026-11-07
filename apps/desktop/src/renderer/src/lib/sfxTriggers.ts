@@ -135,6 +135,41 @@ export function decideScreenShareCue(i: ScreenShareCueInput): 'screen-share-star
   return count > prevCount ? 'screen-share-start' : 'screen-share-stop';
 }
 
+export interface PeerCameraCueInput {
+  inRoom: boolean;
+  /** Comma-joined sorted `<peerId>+` (camera on) or `<peerId>-` (off), one per peer in the room. */
+  cameras: string;
+  prevCameras: string;
+  /** Holds the camera stage now. */
+  cameraHolderId: string | null;
+  /** Held it before the last stage change, at `stageChangedAt`. */
+  formerCameraHolderId: string | null;
+  stageChangedAt: number;
+  now: number;
+  lastRoomChangeAt: number;
+}
+
+/**
+ * Cue for a peer who stays in the room flipping their camera; an arrival or
+ * departure with the camera on is the presence cue's. Silent for the camera
+ * stage's holder, and its former holder within ROSTER_SETTLE_MS of the change,
+ * since the release and the camera edge can land in either order and
+ * spotlight-lose already covers them.
+ */
+export function decidePeerCameraCue(i: PeerCameraCueInput): 'peer-camera-on' | 'peer-camera-off' | null {
+  if (!i.inRoom || i.now - i.lastRoomChangeAt <= ROSTER_SETTLE_MS) return null;
+  const was = new Map(i.prevCameras.split(',').filter(Boolean).map((e) => [e.slice(0, -1), e.endsWith('+')]));
+  const former = i.now - i.stageChangedAt <= ROSTER_SETTLE_MS ? i.formerCameraHolderId : null;
+  for (const e of i.cameras.split(',')) {
+    const id = e.slice(0, -1);
+    const on = e.endsWith('+');
+    const prev = was.get(id);
+    if (prev === undefined || prev === on || id === i.cameraHolderId || id === former) continue;
+    return on ? 'peer-camera-on' : 'peer-camera-off';
+  }
+  return null;
+}
+
 export interface SpotlightCueInput {
   prevHolderId: string | null;
   prevKind: 'screen' | 'camera' | null;

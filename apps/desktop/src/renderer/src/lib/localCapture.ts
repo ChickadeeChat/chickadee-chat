@@ -13,6 +13,7 @@ import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { setMicAnalyser } from './micLevel';
 import { createRnnoiseNode } from './rnnoise';
 import { onSettingChange, readSetting, writeSetting } from './settings';
+import { playCue } from './sfx';
 import { showToast } from './toasts';
 import { writeTransmitting } from './transmit';
 
@@ -415,10 +416,15 @@ export function stopCamera(): void {
   patch({ camera: null });
 }
 
-/** A press while the camera is opening cancels it. */
+/** A press while the camera is opening cancels it. The cue follows the press, so a device restart stays silent. */
 export function toggleCamera(): void {
-  if (state.camera || cameraOpening) stopCamera();
-  else startCamera();
+  if (state.camera || cameraOpening) {
+    stopCamera();
+    playCue('camera-off');
+  } else {
+    startCamera();
+    playCue('camera-on');
+  }
 }
 
 // A pick while the camera is live or still opening restarts it (stop + start; no audio graph or

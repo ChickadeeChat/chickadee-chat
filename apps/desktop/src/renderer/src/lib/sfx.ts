@@ -32,7 +32,14 @@ export type SfxType =
   | 'connection-lost'
   | 'connection-restored'
   | 'space-join'
-  | 'space-leave';
+  | 'space-leave'
+  | 'watch-start'
+  | 'watch-stop'
+  | 'file-offer'
+  | 'camera-on'
+  | 'camera-off'
+  | 'peer-camera-on'
+  | 'peer-camera-off';
 
 /**
  * Which cues each customizable Settings → Sound effects toggle-group row
@@ -55,8 +62,11 @@ export const SFX_SLOTS: Record<CustomSfxSlot, SfxType[]> = {
   moderation: ['kicked', 'locked', 'unlocked', 'chat-unlocked', 'ownership'],
   spotlight: ['spotlight-claim', 'spotlight-lose'],
   screenShare: ['screen-share-start', 'screen-share-stop'],
-  transfer: ['transfer-done', 'transfer-failed'],
+  transfer: ['file-offer', 'transfer-done', 'transfer-failed'],
   sharedFolder: ['shared-folder-download'],
+  watch: ['watch-start', 'watch-stop'],
+  camera: ['camera-on', 'camera-off'],
+  peerCamera: ['peer-camera-on', 'peer-camera-off'],
   connection: ['connection-warn', 'connection-lost', 'connection-restored'],
 };
 
@@ -85,6 +95,9 @@ export const SLOT_TO_SETTING = {
   screenShare: 'sfxScreenShareEnabled',
   transfer: 'sfxTransferEnabled',
   sharedFolder: 'sfxSharedFolderEnabled',
+  watch: 'sfxWatchEnabled',
+  camera: 'sfxCameraEnabled',
+  peerCamera: 'sfxPeerCameraEnabled',
   connection: 'sfxConnectionEnabled',
 } as const satisfies Record<CustomSfxSlot, keyof PersistedSettings>;
 
@@ -96,7 +109,7 @@ export const SETTING_TO_SLOT = Object.fromEntries(
 
 /**
  * Slots Do Not Disturb silences: the ones other people cause. The rest stay
- * audible on purpose: `mute`/`deafen`/`transmit`/`muteOther` are feedback for
+ * audible on purpose: `mute`/`deafen`/`transmit`/`muteOther`/`watch`/`camera` are feedback for
  * the user's OWN press (docked with no meter and no stream, the mute cue is the
  * only sign it registered), and `moderation`/`connection` are rare and
  * consequential enough that going quiet about them would be a bug, not courtesy.
@@ -110,6 +123,7 @@ const DND_SILENCED_SLOTS = new Set<CustomSfxSlot>([
   'screenShare',
   'transfer',
   'sharedFolder',
+  'peerCamera',
 ]);
 
 /**

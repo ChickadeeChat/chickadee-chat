@@ -6,6 +6,7 @@ import { declinesOffer } from '../lib/filePolicy';
 import { trustedSenders } from '../lib/personLists';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
+import { playCue } from '../lib/sfx';
 import { allowsDirectLink } from '../lib/spaceCipher';
 import { downloadLimit } from '../lib/transferLimits';
 import type { TransferCardStore, TransferHooks } from './useTransferCards';
@@ -138,6 +139,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
   /** Queue an offer for the manual prompt; notify if the window is unfocused. */
   const enqueueOffer = useCallback((offer: IncomingOffer) => {
     setOfferQueue((prev) => [...prev, offer]);
+    playCue('file-offer');
     if (!windowFocusedRef.current) {
       notify(
         'transfer',
