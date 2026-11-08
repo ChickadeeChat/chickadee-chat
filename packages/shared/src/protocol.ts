@@ -170,7 +170,7 @@ export interface SoundboardClipMeta {
  */
 export const PROTOCOL_VERSION = 2;
 /** The lowest `protocol` a server admits; a join without one reads as 0. */
-export const MIN_PROTOCOL_VERSION = 0;
+export const MIN_PROTOCOL_VERSION = 2;
 
 export type ClientMessage =
   // `identityToken` binds the client-asserted `userId` to whoever first claimed

@@ -17,7 +17,7 @@ import {
 import { JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
 
-// Phase B's floor, so a join without a protocol version is the outdated build.
+// A pinned floor, so a raise of the real one leaves these joins admitted and a join without a version outdated.
 vi.mock('@chickadee/shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@chickadee/shared')>()),
   MIN_PROTOCOL_VERSION: 1,
