@@ -21,6 +21,9 @@ import { importSettings } from './settingsBackup';
 import { readToasts, resetToasts } from './toasts';
 import { readTransmitting, resetTransmitting } from './transmit';
 
+const { playCue } = vi.hoisted(() => ({ playCue: vi.fn(() => true) }));
+vi.mock('./sfx', async (importOriginal) => ({ ...(await importOriginal<typeof import('./sfx')>()), playCue }));
+
 /** Off, there is no AudioContext and the raw stream is sent, as jsdom has none; on, a fake graph records its volume and a fake voice bus is the stream sent. */
 const graph = vi.hoisted(() => ({ on: false, built: [] as number[], outputs: [] as unknown[], buses: [] as { gate: { gain: { value: number; setTargetAtTime: ReturnType<typeof vi.fn>; cancelScheduledValues: ReturnType<typeof vi.fn> } }; stream: MediaStream; track: { stop: ReturnType<typeof vi.fn> } }[], ctx: { currentTime: 0 } as unknown as AudioContext, sources: [] as { connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }[], gainNode: { gain: { value: 0 }, disconnect: () => {} }, analyserNode: { disconnect: () => {} } as unknown as AnalyserNode }));
 vi.mock('./audioContext', async (importOriginal) => ({
@@ -854,6 +857,22 @@ describe('when we leave the room', () => {
 });
 
 describe('the camera', () => {
+  it('cues a press that starts or stops it, and none where nothing can start', async () => {
+    const { captured } = withDevices();
+    playCue.mockClear();
+    toggleCamera();
+    await flush();
+    expect(captured.camera).toHaveLength(0);
+    expect(playCue).not.toHaveBeenCalled();
+
+    joinRoom('room-1');
+    await flush();
+    toggleCamera();
+    await flush();
+    toggleCamera();
+    expect(playCue.mock.calls).toEqual([['camera-on'], ['camera-off']]);
+  });
+
   it('is cancelled by a press while it is opening', async () => {
     const { captured, openCamera } = withDevices({ holdCamera: true });
     joinRoom('room-1');

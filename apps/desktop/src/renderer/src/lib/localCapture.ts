@@ -377,7 +377,6 @@ let cameraOpening = false;
 let openedCameraId = '';
 
 function startCamera(): void {
-  if (readCurrentRoom() === null) return;
   const req = (cameraRequest += 1);
   cameraOpening = true;
   void acquire('camera')
@@ -416,12 +415,12 @@ export function stopCamera(): void {
   patch({ camera: null });
 }
 
-/** A press while the camera is opening cancels it. The cue follows the press, so a device restart stays silent. */
+/** A press while the camera is opening cancels it. The cue follows the press, so a device restart stays silent; out of a room a press starts nothing and plays nothing. */
 export function toggleCamera(): void {
   if (state.camera || cameraOpening) {
     stopCamera();
     playCue('camera-off');
-  } else {
+  } else if (readCurrentRoom() !== null) {
     startCamera();
     playCue('camera-on');
   }
