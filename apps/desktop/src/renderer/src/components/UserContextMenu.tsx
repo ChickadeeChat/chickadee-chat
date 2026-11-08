@@ -123,7 +123,7 @@ export function UserContextMenu({
               <button
                 className={`menu-item${voiceMuted ? ' menu-item--muted' : ''}`}
                 aria-pressed={voiceMuted}
-                title={`Their voice only. ${menu.name}'s soundboard is unaffected.`}
+                title={`Their voice and Speak for me lines. ${menu.name}'s soundboard is unaffected.`}
                 onClick={() => toggleMute('voice', menu.userId)}
               >
                 {voiceMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
