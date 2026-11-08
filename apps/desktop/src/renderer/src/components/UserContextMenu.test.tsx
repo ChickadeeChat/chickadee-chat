@@ -52,11 +52,19 @@ const online = (): void =>
 const asOwner = (): void =>
   writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: store.getUserId(), rooms: [{ id: 'r1', label: 'R1', icon: 'i' }] }], activeSpaceId: 's' });
 
+/** Rows of a folded group are not in the DOM until its trigger is clicked. */
+const openGroup = (name: string): HTMLElement => {
+  const trigger = screen.getByRole('button', { name });
+  fireEvent.click(trigger);
+  return trigger;
+};
+
 describe('UserContextMenu file group', () => {
   it('shows both trust switches with their state, saves a flip, and stays open', () => {
     writeSettings({ incomingFiles: 'everyone', sharedFolderEnabled: true, trustedFolderViewers: [{ userId: 'u1', displayName: 'Ada' }] });
     const onClose = vi.fn();
     render(<UserContextMenu {...base} onClose={onClose} />);
+    openGroup('File sharing');
     const sender = screen.getByRole('menuitemcheckbox', { name: 'Trusted File Sender' });
     const viewer = screen.getByRole('menuitemcheckbox', { name: 'Trusted Folder Viewer' });
     expect(sender.getAttribute('aria-checked')).toBe('false');
@@ -79,17 +87,13 @@ describe('UserContextMenu file group', () => {
     expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
   });
 
-  it('sets the file group apart from the rest with a divider', () => {
+  it('opens the shared folder browser from the flyout and closes', () => {
     writeSettings({ incomingFiles: 'everyone' });
     online();
     const onClose = vi.fn();
     render(<UserContextMenu {...base} reach={{ ...base.reach, browsable: true }} onClose={onClose} />);
-    const browse = screen.getByRole('button', { name: 'Browse shared folder' });
-    const divider = screen.getByRole('button', { name: 'Send a file' }).previousElementSibling;
-    expect(divider?.tagName).toBe('HR');
-    expect(screen.getByRole('button', { name: 'Mute soundboard' }).nextElementSibling).toBe(divider);
-
-    fireEvent.click(browse);
+    openGroup('File sharing');
+    fireEvent.click(screen.getByRole('button', { name: 'Browse shared folder' }));
     expect(readFolderBrowser()).toEqual({ userId: 'u1', name: 'Ada' });
     expect(onClose).toHaveBeenCalled();
   });
@@ -105,8 +109,8 @@ describe('UserContextMenu file group', () => {
     const onClose = vi.fn();
     const onSendFile = vi.fn();
     render(<UserContextMenu {...base} reach={{ ...base.reach, browsable: true }} onClose={onClose} onSendFile={onSendFile} />);
+    openGroup('File sharing');
     const send = screen.getByRole('button', { name: 'Send a file' });
-    expect(send.previousElementSibling?.tagName).toBe('HR');
     expect(send.nextElementSibling).toBe(screen.getByRole('button', { name: 'Browse shared folder' }));
 
     fireEvent.click(send);
@@ -120,6 +124,7 @@ describe('UserContextMenu local soundboard mute', () => {
     writeSettings({ soundboardMutedUsers: ['u1'] });
     const onClose = vi.fn();
     render(<UserContextMenu {...base} onClose={onClose} />);
+    openGroup('Mute');
     fireEvent.click(screen.getByRole('button', { name: 'Unmute soundboard' }));
     expect(readSetting('soundboardMutedUsers')).toEqual([]);
     expect(onClose).not.toHaveBeenCalled();
@@ -129,12 +134,14 @@ describe('UserContextMenu local soundboard mute', () => {
 describe('UserContextMenu read-aloud mute', () => {
   it('offers it only while read-aloud is on, out of a room too, and toggles it open', () => {
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    openGroup('Mute');
     expect(screen.queryByRole('button', { name: 'Mute read-aloud' })).toBeNull();
     cleanup();
 
     writeSettings({ chatTts: 'mentions' });
     const onClose = vi.fn();
     render(<UserContextMenu {...base} onClose={onClose} />);
+    openGroup('Mute');
     fireEvent.click(screen.getByRole('button', { name: 'Mute read-aloud' }));
     expect(readSetting('chatTtsMutedUsers')).toEqual(['u1']);
     const unmute = screen.getByRole('button', { name: 'Unmute read-aloud' });
@@ -155,6 +162,7 @@ describe('UserContextMenu mute rows', () => {
   it('marks a muted row and leaves an unmuted one plain', () => {
     inMyRoomAsOwner();
     const { rerender } = render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    openGroup('Mute');
     for (const name of ['Mute voice', 'Mute soundboard', 'Mute soundboard for room']) {
       expect(screen.getByRole('button', { name }).classList.contains('menu-item--muted')).toBe(false);
     }
@@ -170,6 +178,7 @@ describe('UserContextMenu mute rows', () => {
   it('toggles voice mute and stays open', () => {
     const onClose = vi.fn();
     render(<UserContextMenu {...base} onClose={onClose} />);
+    openGroup('Mute');
     fireEvent.click(screen.getByRole('button', { name: 'Mute voice' }));
     expect(readSetting('peerVolumes').u1).toBe(0);
     expect(screen.getByRole('button', { name: 'Unmute voice' })).toBeTruthy();
@@ -183,10 +192,132 @@ describe('UserContextMenu mute rows', () => {
     expect(container.ownerDocument.querySelector('.ctx-menu__volume')).not.toBeNull();
   });
 
-  it('styles Kick from room as danger', () => {
+  it('keeps Kick/Ban away from a plain member and styles it danger for an owner', () => {
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Kick/Ban' })).toBeNull();
+    cleanup();
+
     inMyRoomAsOwner();
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(openGroup('Kick/Ban').classList.contains('menu-item--danger')).toBe(true);
     expect(screen.getByRole('button', { name: 'Kick from room' }).classList.contains('menu-item--danger')).toBe(true);
+  });
+
+  it('marks the Mute trigger when something is muted, but not for a read-aloud mute while read-aloud is off', () => {
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Mute' }).classList.contains('menu-item--muted')).toBe(false);
+    cleanup();
+
+    writeSettings({ chatTtsMutedUsers: ['u1'] });
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Mute' }).classList.contains('menu-item--muted')).toBe(false);
+    cleanup();
+
+    writeSettings({ soundboardMutedUsers: ['u1'] });
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Mute' }).classList.contains('menu-item--muted')).toBe(true);
+  });
+});
+
+describe('UserContextMenu flyouts', () => {
+  const key = (el: Element, k: string): void => {
+    fireEvent.keyDown(el, { key: k });
+  };
+
+  it('opens on ArrowRight with the first item focused, and ArrowLeft closes and refocuses the trigger', () => {
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    const trigger = screen.getByRole('button', { name: 'Mute' });
+    key(trigger, 'ArrowRight');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mute voice' }));
+    key(document.activeElement as Element, 'ArrowLeft');
+    expect(screen.queryByRole('button', { name: 'Mute voice' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes only the flyout on Escape', () => {
+    const onClose = vi.fn();
+    render(<UserContextMenu {...base} onClose={onClose} />);
+    key(screen.getByRole('button', { name: 'Mute' }), 'ArrowRight');
+    key(document.activeElement as Element, 'Escape');
+    expect(screen.queryByRole('button', { name: 'Mute voice' })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('keeps an open flyout out of the root ArrowDown loop', () => {
+    writeSettings({ incomingFiles: 'everyone' });
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    openGroup('Mute');
+    const menu = document.querySelector('.ctx-menu') as HTMLElement;
+    key(menu, 'ArrowDown');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Whisper to/ }));
+    key(document.activeElement as Element, 'ArrowDown');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mute' }));
+    key(document.activeElement as Element, 'ArrowDown');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'File sharing' }));
+    key(document.activeElement as Element, 'ArrowDown');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Whisper to/ }));
+  });
+
+  describe('on hover', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      writeSettings({ incomingFiles: 'everyone' });
+      render(<UserContextMenu {...base} onClose={vi.fn()} />);
+      fireEvent.mouseEnter(trigger('Mute').parentElement as HTMLElement);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    const trigger = (name: string | RegExp): HTMLElement => screen.getByRole('button', { name });
+    const muteOpen = (): boolean => screen.queryByRole('button', { name: 'Mute voice' }) !== null;
+    const fileOpen = (): boolean => screen.queryByRole('menuitemcheckbox', { name: 'Trusted File Sender' }) !== null;
+    /** The open flyout, to the right of a pointer moving from (100, 10). */
+    const placeFlyout = (): void => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 200, right: 400, top: 0, bottom: 200 } as DOMRect);
+    };
+
+    it('opens at once, with no timer', () => {
+      expect(muteOpen()).toBe(true);
+    });
+
+    it('switches at once on a move to another row, one flyout at a time', () => {
+      fireEvent.mouseMove(trigger('File sharing'));
+      expect(muteOpen()).toBe(false);
+      expect(fileOpen()).toBe(true);
+    });
+
+    it('closes at once on a move to a plain row', () => {
+      fireEvent.mouseMove(trigger(/^Whisper to/));
+      expect(muteOpen()).toBe(false);
+    });
+
+    it('stays open when the pointer leaves the menu', () => {
+      fireEvent.mouseLeave(document.querySelector('.ctx-menu') as HTMLElement);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(muteOpen()).toBe(true);
+    });
+
+    it('holds across a sibling row while headed for the flyout, and reaching it cancels the switch', () => {
+      placeFlyout();
+      fireEvent.mouseMove(trigger('Mute'), { clientX: 100, clientY: 10 });
+      fireEvent.mouseMove(trigger('File sharing'), { clientX: 150, clientY: 40 });
+      act(() => void vi.advanceTimersByTime(79));
+      expect(muteOpen()).toBe(true);
+      fireEvent.mouseMove(trigger('Mute voice'));
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(muteOpen()).toBe(true);
+    });
+
+    it('lets the row take over once the pointer rests on it', () => {
+      placeFlyout();
+      fireEvent.mouseMove(trigger('Mute'), { clientX: 100, clientY: 10 });
+      fireEvent.mouseMove(trigger('File sharing'), { clientX: 150, clientY: 40 });
+      act(() => void vi.advanceTimersByTime(80));
+      expect(muteOpen()).toBe(false);
+      expect(fileOpen()).toBe(true);
+    });
   });
 });
 

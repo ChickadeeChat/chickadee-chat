@@ -273,7 +273,7 @@ export function FilesTab(): React.JSX.Element {
           hint={
             autoAcceptUsers.length > 0
               ? undefined
-              : 'Tick "Always accept" on an incoming-file prompt, or right-click someone and switch on Trusted File Sender.'
+              : 'Tick "Always accept" on an incoming-file prompt, or right-click someone → File sharing → Trusted File Sender.'
           }
         >
           {autoAcceptUsers.length > 0 ? (
@@ -392,7 +392,7 @@ export function FilesTab(): React.JSX.Element {
 
         <SettingsRow
           row={ROWS.trustedFolderViewers}
-          hint={viewers.length > 0 ? undefined : 'Right-click someone and switch on Trusted Folder Viewer to add them.'}
+          hint={viewers.length > 0 ? undefined : 'Right-click someone → File sharing → Trusted Folder Viewer to add them.'}
         >
           {viewers.length > 0 ? <PersonList people={viewers} nameStyle={nameStyle} onRemove={trustedViewers.remove} /> : null}
         </SettingsRow>

@@ -8,6 +8,11 @@
   gap: var(--s-0);
 }
 
+/* Fade only: it appears at the cursor, where any travel reads as drifting away. Beats .menu-surface in any import order. */
+.ctx-menu.menu-surface {
+  animation: fadeIn calc(var(--dur-1) * 2 / 3) var(--ease);
+}
+
 .ctx-menu--compact {
   min-width: 0;
 }
@@ -16,6 +21,38 @@
   opacity: 0.4;
   cursor: default;
   pointer-events: none;
+}
+
+.ctx-sub {
+  position: relative;
+}
+
+.ctx-sub > .menu-item[aria-expanded='true'] {
+  background: var(--veil-1);
+  color: var(--text);
+}
+
+.ctx-sub__chevron {
+  margin-left: auto;
+}
+
+/* Bordered: a flyout overlapping its parent in the dock would merge with it, both being --float.
+   z-index: the later .ctx-sub rows are positioned too, so they would paint over it there. */
+.ctx-sub__panel {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--inset);
+  gap: var(--s-0);
+  border: 1px solid var(--border);
+}
+
+/* No pop-in: it extends a menu already open, and has to feel instant. Beats .menu-surface in any import order. */
+.ctx-sub > .ctx-sub__panel {
+  animation: none;
 }
 
 .ctx-menu .menu-item__shortcut {

@@ -62,8 +62,8 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
     title: 'Files',
     items: [
       ['Send files', 'Drop files onto a name in Users, or use the send button that appears on hover. Up to 32 at once.'],
-      ['Trusted senders', 'Right-click someone → Trusted File Sender to accept their files without a prompt.'],
-      ['Shared folder', 'Share a folder in Settings → File sharing; others browse it from the folder button on your name. Right-click someone → Trusted Folder Viewer to let them browse without asking.'],
+      ['Trusted senders', 'Right-click someone → File sharing → Trusted File Sender to accept their files without a prompt.'],
+      ['Shared folder', 'Share a folder in Settings → File sharing; others browse it from the folder button on your name. Right-click someone → File sharing → Trusted Folder Viewer to let them browse without asking.'],
       ['Speed limits', 'Cap upload and download speed in Settings → File sharing.'],
     ],
   },
@@ -75,7 +75,7 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
       ['Play a sound', 'Click a tile and everyone in the room hears it.'],
       ['Add your own', 'The gear in the panel opens the Sound catalog, where you add clips.'],
       ['Hotkeys and MIDI', 'Bind keys or MIDI pads in Settings → Soundboard → Trigger positions.'],
-      ['Too noisy?', 'Right-click someone → Mute soundboard.'],
+      ['Too noisy?', 'Right-click someone → Mute → Mute soundboard.'],
     ],
   },
   {

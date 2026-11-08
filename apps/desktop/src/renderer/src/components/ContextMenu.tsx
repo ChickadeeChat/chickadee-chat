@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useOverlay } from '../lib/overlays';
 
 /**
@@ -65,6 +65,80 @@ const ARROW_KEYS: Record<string, ((from: number, n: number) => number) | undefin
   End: (_from, n) => n - 1,
 };
 
+function roveFocus(e: React.KeyboardEvent<HTMLElement>, selector: string): void {
+  const nav = ARROW_KEYS[e.key];
+  // A slider in the menu owns its arrow keys.
+  if (!nav || e.target instanceof HTMLInputElement) return;
+  // Focus starts on the menu root, not an item, so a mouse user gets no
+  // focus ring and Enter can't fire an item nobody chose. That is also
+  // why `from` is -1 until an item is focused: the first ArrowDown lands
+  // on the first item and the first ArrowUp on the last.
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(selector));
+  if (items.length === 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const from = items.indexOf(document.activeElement as HTMLButtonElement);
+  items[nav(from, items.length)]?.focus();
+}
+
+const FLYOUT_GAP = 4;
+/** ms a pointer may rest on another row while headed for the open flyout before that row takes over. */
+const AIM_STALL_MS = 80;
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Viewport coordinates for a flyout beside its row: right, else left. Where neither
+ * fits (the dock) it pins to the right edge and sits below or above the row, because
+ * it opens without delay and must never appear under the pointer, where a second
+ * click would land on one of its rows.
+ */
+export function computeFlyoutPosition(
+  row: { left: number; top: number; right: number; bottom: number },
+  width: number,
+  height: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  margin = 8,
+): { left: number; top: number } {
+  let left = row.right + FLYOUT_GAP;
+  let top = row.top;
+  if (left + width + margin > viewportWidth) {
+    const flipped = row.left - FLYOUT_GAP - width;
+    if (flipped >= margin) {
+      left = flipped;
+    } else {
+      left = Math.max(margin, viewportWidth - width - margin);
+      top = row.bottom + height + margin <= viewportHeight ? row.bottom : row.top - height;
+    }
+  }
+  return { left, top: Math.max(margin, Math.min(top, viewportHeight - height - margin)) };
+}
+
+/**
+ * Whether the pointer is inside the triangle from `apex`, its last point on the open
+ * row or flyout, to the flyout's near edge: the path a move into the flyout takes.
+ * Straight up or down falls outside it, so a move to a sibling row switches at once.
+ */
+export function headedForFlyout(
+  apex: Point,
+  pointer: Point,
+  flyout: { left: number; top: number; right: number; bottom: number },
+): boolean {
+  if (apex.x > flyout.left && apex.x < flyout.right) return false;
+  const edgeX = apex.x <= flyout.left ? flyout.left : flyout.right;
+  const t = (pointer.x - apex.x) / (edgeX - apex.x);
+  if (!(t > 0 && t <= 1)) return false;
+  return pointer.y >= apex.y + t * (flyout.top - apex.y) && pointer.y <= apex.y + t * (flyout.bottom - apex.y);
+}
+
+type OpenSubmenu = [string | null, React.Dispatch<React.SetStateAction<string | null>>];
+
+const OpenSubmenuContext = createContext<OpenSubmenu>([null, () => {}]);
+
 interface ContextMenuProps {
   /** Cursor position the menu hangs from. */
   x: number;
@@ -97,6 +171,12 @@ export function ContextMenu({ x, y, onClose, nested = false, compact = false, ch
   // Hidden for the first frame so the menu can be measured before it's placed:
   // its height depends on how many items the caller rendered.
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const openSubmenu = useState<string | null>(null);
+  const [openSub, setOpenSub] = openSubmenu;
+  const apex = useRef<Point | null>(null);
+  const stall = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(stall.current), []);
 
   useLayoutEffect(() => {
     const el = menuRef.current;
@@ -105,6 +185,34 @@ export function ContextMenu({ x, y, onClose, nested = false, compact = false, ch
     setPos(computeContextMenuPosition(x, y, width, height, window.innerWidth, window.innerHeight));
     el.focus();
   }, [x, y]);
+
+  const switchSub = (next: string | null): void => {
+    window.clearTimeout(stall.current);
+    apex.current = null;
+    setOpenSub(next);
+  };
+
+  const trackPointer = (e: React.MouseEvent<HTMLDivElement>): void => {
+    const target = e.target as HTMLElement;
+    // The gaps between rows and the dividers belong to no row.
+    if (target === e.currentTarget || target.tagName === 'HR') return;
+    const pointer = { x: e.clientX, y: e.clientY };
+    const hovered = target.closest('.ctx-sub__panel')
+      ? openSub
+      : (target.closest<HTMLElement>('.ctx-sub')?.dataset.sub ?? null);
+    if (hovered === openSub) {
+      window.clearTimeout(stall.current);
+      apex.current = pointer;
+      return;
+    }
+    const flyout = e.currentTarget.querySelector('.ctx-sub__panel')?.getBoundingClientRect();
+    if (apex.current && flyout && headedForFlyout(apex.current, pointer, flyout)) {
+      window.clearTimeout(stall.current);
+      stall.current = window.setTimeout(() => switchSub(hovered), AIM_STALL_MS);
+    } else {
+      switchSub(hovered);
+    }
+  };
 
   return (
     <div
@@ -125,25 +233,11 @@ export function ContextMenu({ x, y, onClose, nested = false, compact = false, ch
         }}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          const nav = ARROW_KEYS[e.key];
-          // A slider in the menu owns its arrow keys.
-          if (!nav || e.target instanceof HTMLInputElement) return;
-          // Focus starts on the menu root, not an item, so a mouse user gets no
-          // focus ring and Enter can't fire an item nobody chose. That is also
-          // why `from` is -1 until an item is focused: the first ArrowDown lands
-          // on the first item and the first ArrowUp on the last.
-          const items = Array.from(
-            e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
-          );
-          if (items.length === 0) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const from = items.indexOf(document.activeElement as HTMLButtonElement);
-          items[nav(from, items.length)]?.focus();
-        }}
+        onKeyDown={(e) => roveFocus(e, 'button:not(:disabled):not(.ctx-sub__panel button)')}
+        onMouseMove={openSub === null ? undefined : trackPointer}
+        onMouseLeave={() => window.clearTimeout(stall.current)}
       >
-        {children}
+        <OpenSubmenuContext.Provider value={openSubmenu}>{children}</OpenSubmenuContext.Provider>
       </div>
     </div>
   );
@@ -170,5 +264,91 @@ export function MenuSwitchItem({ icon: Icon, label, on, onToggle, title }: MenuS
         <span className="switch__knob" />
       </span>
     </button>
+  );
+}
+
+interface MenuSubmenuProps {
+  icon: LucideIcon;
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * A row that opens a flyout of more rows on hover, click or ArrowRight. Its `ContextMenu`
+ * holds which one is open, so opening one replaces the other and `trackPointer` decides
+ * when the pointer's row takes over; hovering opens one only while none is open.
+ */
+export function MenuSubmenu({ icon: Icon, label, className, children }: MenuSubmenuProps): React.JSX.Element {
+  const id = useId();
+  const [openSub, setOpenSub] = useContext(OpenSubmenuContext);
+  const open = openSub === id;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const focusFirst = useRef(false);
+
+  const focusFirstItem = (): void => panelRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+
+  const openFromKeyboard = (): void => {
+    if (open) {
+      focusFirstItem();
+      return;
+    }
+    focusFirst.current = true;
+    setOpenSub(id);
+  };
+
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const panel = panelRef.current;
+    if (!open || !wrap || !panel) return;
+    const row = wrap.getBoundingClientRect();
+    const at = computeFlyoutPosition(row, panel.offsetWidth, panel.offsetHeight, window.innerWidth, window.innerHeight);
+    // Written directly, so placing it costs no second render.
+    panel.style.left = `${at.left - row.left}px`;
+    panel.style.top = `${at.top - row.top}px`;
+    if (focusFirst.current) focusFirstItem();
+    focusFirst.current = false;
+  }, [open]);
+
+  return (
+    <div className="ctx-sub" data-sub={id} ref={wrapRef} onMouseEnter={() => setOpenSub((current) => current ?? id)}>
+      <button
+        ref={triggerRef}
+        className={`menu-item${className ? ' ' + className : ''}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(e) => {
+          if (e.detail === 0) openFromKeyboard();
+          else setOpenSub(id);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight') openFromKeyboard();
+        }}
+      >
+        <Icon size={14} />
+        {label}
+        <ChevronRight size={14} className="ctx-sub__chevron" />
+      </button>
+      {open && (
+        <div
+          ref={panelRef}
+          role="menu"
+          className="ctx-sub__panel menu-surface"
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'Escape') {
+              e.stopPropagation();
+              setOpenSub(null);
+              triggerRef.current?.focus();
+              return;
+            }
+            roveFocus(e, 'button:not(:disabled)');
+          }}
+        >
+          {children}
+        </div>
+      )}
+    </div>
   );
 }
