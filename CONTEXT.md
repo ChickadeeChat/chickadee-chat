@@ -349,18 +349,18 @@ derive their half from the same row. Three kinds, one table each:
 
 One persisted user preference. The schema is `PersistedSettings` in
 `packages/shared/src/settings.ts` and is the single source of truth for what
-exists and what its default is.
+exists.
 
-Three total maps hang off that schema, each typed over every `PersistedSettings` key
-so a new key cannot skip any:
+One row per key beside it (`SETTINGS`) holds its default and three answers, each
+required so a new key cannot skip any:
 
-- **Reset policy** (`SETTING_RESET_POLICY`, beside the schema): whether "Reset to
+- **Reset policy** (`reset`, read as `SETTING_RESET_POLICY`): whether "Reset to
   defaults" touches the key. `preserve` is for what a reset must not destroy:
   identity, the user's Spaces, authored content, per-person data.
-- **Export policy** (`SETTING_EXPORT_POLICY`, beside the schema): whether a settings
+- **Export policy** (`export`, read as `SETTING_EXPORT_POLICY`): whether a settings
   backup carries the key. `skip` is identity and anything bound to this machine,
   such as device ids, window geometry and the download folder.
-- **Report policy** (`SETTING_REPORT_POLICY`, beside the schema): what a Problem
+- **Report policy** (`report`, read as `SETTING_REPORT_POLICY`): what a Problem
   report's settings snapshot carries of the key. `count` is for anything naming
   other users or holding authored content, which a report holds only as how many;
   `omit` is identity, paths, and machine or session state.
@@ -369,7 +369,7 @@ A key typed as a union of strings also lists its values once (**Options**,
 `SETTING_OPTIONS`), and loading or importing reads any other value as the
 default, as it does a value of the wrong type.
 
-**Search coverage** follows from the Settings rows instead of being a fourth map:
+**Search coverage** follows from the Settings rows instead of being a fourth answer:
 a key is findable when a Settings row (or a section standing for a composite
 control) changes it, and a key nothing in Settings changes is listed as
 deliberately unsearchable.

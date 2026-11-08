@@ -573,419 +573,368 @@ export const DEFAULT_QUICK_REACTIONS: readonly string[] = [
   '🥳', '🎮', '🐥', '⚡', '🤝', '💩',
 ];
 
-export function defaultSettings(): PersistedSettings {
-  return {
-    userId: '',
-    displayName: '',
-    spaces: [],
-    activeSpaceId: null,
-    removedSpaceIdentityTokens: {},
-    chatVisible: false,
-    noiseSuppression: 'standard',
-    echoCancellation: true,
-    autoGainControl: true,
-    normalizeVoices: true,
-    peerVolumes: {},
-    peerScreenVolumes: {},
-    inputMode: 'voice',
-    vadThreshold: 0.0316,
-    vadReleaseMs: 1000,
-    inputDeviceId: '',
-    outputDeviceId: '',
-    cameraDeviceId: '',
-    pushToTalkKey: '',
-    pttMode: 'hold',
-    pttReleaseMs: 300,
-    sfxEnabled: true,
-    sfxVolume: 0.25,
-    sfxSet: 'aurora',
-    sfxJoinLeaveEnabled: true,
-    sfxLeaveEnabled: true,
-    sfxSpaceJoinEnabled: true,
-    sfxSpaceLeaveEnabled: true,
-    sfxMuteEnabled: true,
-    sfxMuteOtherEnabled: true,
-    sfxTransmitEnabled: false,
-    sfxChatEnabled: true,
-    sfxMentionEnabled: true,
-    sfxDeafenEnabled: true,
-    sfxModerationEnabled: true,
-    sfxSpotlightEnabled: true,
-    sfxScreenShareEnabled: true,
-    sfxTransferEnabled: true,
-    sfxSharedFolderEnabled: true,
-    sfxWatchEnabled: true,
-    sfxCameraEnabled: true,
-    sfxPeerCameraEnabled: true,
-    sfxConnectionEnabled: true,
-    taskbarBadge: 'all',
-    presenceTtsEnabled: false,
-    presencePulseEnabled: true,
-    presenceNotifyEnabled: false,
-    notifyMentions: true,
-    notifyWhispers: true,
-    notifyTransfers: true,
-    status: 'online',
-    customStatusEmoji: '',
-    customStatusText: '',
-    customStatusExpiresAt: null,
-    autoAwayMinutes: 10,
-    micVolume: 1.0,
-    outputVolume: 1.0,
-    muteKey: '',
-    muteMode: 'toggle',
-    startMuted: false,
-    startDeafened: false,
-
-    cameraResolution: '720p',
-    cameraFramerate: '30',
-    mirrorCamera: true,
-    screenResolution: '1080p',
-    screenFramerate: '30',
-    screenShareAudio: true,
-    videoQuality: 'high',
-    audioQuality: 'high',
-    uploadBudgetMbps: 20,
-    uiScale: 1.0,
-    launchOnStartup: false,
-    startMinimized: false,
-    closeBehavior: 'quit',
-    alwaysOnTop: false,
-    hardwareAcceleration: true,
-    rememberWindowBounds: true,
-    windowBounds: null,
-    windowMaximized: false,
-    windowLayouts: {},
-    theme: 'dark',
-    motionPreference: 'system',
-    timeFormat: 'system',
-    chatEnabled: true,
-    chatFontSize: 14,
-    chatPanelWidth: PANEL_DEFAULT_WIDTH,
-    chatShowAvatars: true,
-    chatImageDownload: 'auto',
-    chatHistoryPersist: true,
-    whisperHistoryPersist: true,
-    whispersEnabled: true,
-    whisperPreviews: true,
-    spaceChatInCall: 'mentions',
-    whisperThreadPrefs: {},
-    chatSpellCheck: false,
-    sidebarWidthScale: 1.0,
-    sidebarMini: false,
-    chatTts: 'off',
-    chatTtsSpeakName: true,
-    chatTtsSpeakOwnMessages: true,
-    chatTtsSpeakWhenFocused: true,
-    voicePreference: '',
-    chatTtsVoice: '',
-    ttsVolume: 1,
-    ttsRate: 1,
-    speakForMe: false,
-    speakForMeVoice: 'Julian',
-    customVoiceA: 'Leo',
-    customVoiceB: 'Bruno',
-    customVoiceBlend: 0.5,
-    speakForMeRate: 1,
-    speakForMeOnlyMuted: false,
-    speakForMeHearSelf: true,
-    avatarDataUrl: null,
-    accentColor: '',
-    uiAccentColor: '',
-    useSpaceUiAccentColor: true,
-    defaultVideoAction: 'screen',
-    deafenKey: '',
-    deafenMode: 'toggle',
-    cameraKey: '',
-    screenShareKey: '',
-    watchStageKey: '',
-    chatPanelKey: '',
-    soundboardPanelKey: '',
-    soundboardStopKey: '',
-    soundboardMuteKey: '',
-    ttsToggleKey: '',
-    ttsStopKey: '',
-    speakForMeKey: '',
-    leaveRoomKey: '',
-    compactModeKey: '',
-    dndKey: '',
-    midiEnabled: false,
-    keybindMidiNotes: {},
-    compactMode: false,
-    roomsSectionCollapsed: false,
-    hideSpaceBanner: false,
-    alwaysShowSharedFolderButton: true,
-    customEmojis: [],
-    pronunciations: [],
-    quickReactions: [...DEFAULT_QUICK_REACTIONS],
-    sharedEmojis: 'off',
-    reactionsEnabled: true,
-    reactionsButtonEnabled: true,
-    autoAcceptEnabled: true,
-    autoAcceptUsers: [],
-    downloadDirectory: '',
-    incomingFiles: 'everyone',
-    uploadLimitMbps: 5,
-    downloadLimitMbps: 25,
-    transferLimitScope: 'room',
-    askWhereToSave: false,
-    sharedFolderEnabled: false,
-    sharedFolderPath: '',
-    sharedFolderIncludeHidden: false,
-    sharedFolderSpaces: {},
-    trustedFolderViewers: [],
-    notifySharedFolder: true,
-    soundboardEnabled: true,
-    soundboardVolume: 0.5,
-    soundboardMuted: false,
-    soundboardButtonEnabled: true,
-    soundboardPanelVisible: false,
-    soundboardPanelWidth: PANEL_DEFAULT_WIDTH,
-    panelLayout: DEFAULT_PANEL_LAYOUT,
-    sidebarSide: 'left',
-    controlBarSide: 'bottom',
-    showOwnTile: true,
-    showNonVideoTiles: true,
-    soundboardPresetsEnabled: true,
-    soundboardCustomEnabled: true,
-    soundboardShowPeerSounds: true,
-    soundboardHiddenSections: [],
-    soundboardMutedUsers: [],
-    chatTtsMutedUsers: [],
-    soundboardShowPeerColors: false,
-    soundboardShowPeerIcons: false,
-    soundboardShowPeerLabels: true,
-    soundboardIconsEnabled: true,
-    soundboardLabelsEnabled: true,
-    soundboardKeybindDisplay: 'off',
-    soundboardColorSource: 'clip',
-    soundboardHotkeys: [],
-    soundboardMidiNotes: [],
-    soundboardGroupHotkeys: {},
-    soundboardGroupMidiNotes: {},
-    soundboardPositionColors: [],
-    soundboardHotkeysGlobal: true,
-    soundboardCollapsedGroups: [],
-    pronunciationsUngroupedCollapsed: false,
-  };
-}
-
 /**
- * Whether "Reset to defaults" touches a key. `preserve` is for things a reset
- * must not destroy (identity, the user's Spaces, and content they authored)
- * as opposed to preferences, which is what a reset is for.
- *
- * Typed as a TOTAL map: a new key with no entry here is a compile error. The
- * hand-written reset this replaced silently skipped five preferences, and
- * nothing could have caught that, because a missing line looks like every other
- * missing line.
+ * Whether "Reset to defaults" touches a key, which is what a reset is for with a preference. `preserve` is for what
+ * it must not destroy: identity (regenerating `userId` would forfeit ownership and re-open bans), the user's Spaces and
+ * how to reach them (an invite code can't be re-derived from nothing), authored content, per-person and per-thread
+ * choices (a reset must not silently un-mute anyone the user deliberately muted), and window geometry, which has its
+ * own "Reset layout & sizes" control rather than being reset from two places.
  */
 export type SettingResetPolicy = 'reset' | 'preserve';
 
-export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetPolicy> = {
-  // Identity. Regenerating userId would forfeit ownership and re-open bans.
-  userId: 'preserve',
-  displayName: 'preserve',
-  avatarDataUrl: 'preserve',
-  accentColor: 'preserve',
-  // The user's Spaces and how to reach them. Wiping these is unrecoverable:
-  // an invite code can't be re-derived from nothing.
-  spaces: 'preserve',
-  activeSpaceId: 'preserve',
-  removedSpaceIdentityTokens: 'preserve',
-  // Authored content and per-person data, not preferences.
-  customStatusEmoji: 'preserve',
-  customStatusText: 'preserve',
-  customStatusExpiresAt: 'preserve',
-  customEmojis: 'preserve',
-  pronunciations: 'preserve',
-  peerVolumes: 'preserve',
-  peerScreenVolumes: 'preserve',
-  autoAcceptUsers: 'preserve',
-  trustedFolderViewers: 'preserve',
-  // Window geometry has its own dedicated "Reset layout & sizes" control, so
-  // it stays out of the blanket reset rather than being reset from two places.
-  windowBounds: 'preserve',
-  windowMaximized: 'preserve',
-  windowLayouts: 'preserve',
+/**
+ * Whether a key travels in a settings backup, which is not reset's question: `peerVolumes` is preserve-on-reset and
+ * should export, `userId` is preserve-on-reset and must never. `skip` is identity (`userId`), anything bound to THIS
+ * machine (device ids, window geometry, the download folder), transient view state, and per-connection ordering hints.
+ * `spaces` exports with every `identityToken` stripped: the token only proves you may claim a `userId` the backup does
+ * not carry, so it is worthless on another machine and a credential on this one.
+ */
+export type SettingExportPolicy = 'export' | 'skip';
 
-  chatVisible: 'reset',
-  noiseSuppression: 'reset',
-  echoCancellation: 'reset',
-  autoGainControl: 'reset',
-  normalizeVoices: 'reset',
-  inputMode: 'reset',
-  vadThreshold: 'reset',
-  vadReleaseMs: 'reset',
-  inputDeviceId: 'reset',
-  outputDeviceId: 'reset',
-  cameraDeviceId: 'reset',
-  pushToTalkKey: 'reset',
-  pttMode: 'reset',
-  pttReleaseMs: 'reset',
-  sfxEnabled: 'reset',
-  sfxVolume: 'reset',
-  sfxSet: 'reset',
-  sfxJoinLeaveEnabled: 'reset',
-  sfxLeaveEnabled: 'reset',
-  sfxSpaceJoinEnabled: 'reset',
-  sfxSpaceLeaveEnabled: 'reset',
-  sfxMuteEnabled: 'reset',
-  sfxMuteOtherEnabled: 'reset',
-  sfxTransmitEnabled: 'reset',
-  sfxChatEnabled: 'reset',
-  sfxMentionEnabled: 'reset',
-  sfxDeafenEnabled: 'reset',
-  sfxModerationEnabled: 'reset',
-  sfxSpotlightEnabled: 'reset',
-  sfxScreenShareEnabled: 'reset',
-  sfxTransferEnabled: 'reset',
-  sfxSharedFolderEnabled: 'reset',
-  sfxWatchEnabled: 'reset',
-  sfxCameraEnabled: 'reset',
-  sfxPeerCameraEnabled: 'reset',
-  sfxConnectionEnabled: 'reset',
-  taskbarBadge: 'reset',
-  presenceTtsEnabled: 'reset',
-  presencePulseEnabled: 'reset',
-  presenceNotifyEnabled: 'reset',
-  notifyMentions: 'reset',
-  notifyWhispers: 'reset',
-  notifyTransfers: 'reset',
-  status: 'reset',
-  autoAwayMinutes: 'reset',
-  micVolume: 'reset',
-  outputVolume: 'reset',
-  muteKey: 'reset',
-  muteMode: 'reset',
-  startMuted: 'reset',
-  startDeafened: 'reset',
-  cameraResolution: 'reset',
-  cameraFramerate: 'reset',
-  mirrorCamera: 'reset',
-  screenResolution: 'reset',
-  screenFramerate: 'reset',
-  screenShareAudio: 'reset',
-  videoQuality: 'reset',
-  audioQuality: 'reset',
-  uploadBudgetMbps: 'reset',
-  uiScale: 'reset',
-  launchOnStartup: 'reset',
-  startMinimized: 'reset',
-  closeBehavior: 'reset',
-  alwaysOnTop: 'reset',
-  hardwareAcceleration: 'reset',
-  rememberWindowBounds: 'reset',
-  theme: 'reset',
-  motionPreference: 'reset',
-  timeFormat: 'reset',
-  chatEnabled: 'reset',
-  chatFontSize: 'reset',
-  chatPanelWidth: 'reset',
-  chatShowAvatars: 'reset',
-  chatImageDownload: 'reset',
-  chatHistoryPersist: 'reset',
-  whisperHistoryPersist: 'reset',
-  whispersEnabled: 'reset',
-  whisperPreviews: 'reset',
-  spaceChatInCall: 'reset',
-  // Per-thread choices, like soundboardMutedUsers: a reset must not un-mute a thread.
-  whisperThreadPrefs: 'preserve',
-  chatSpellCheck: 'reset',
-  sidebarWidthScale: 'reset',
-  sidebarMini: 'reset',
-  chatTts: 'reset',
-  chatTtsSpeakName: 'reset',
-  chatTtsSpeakOwnMessages: 'reset',
-  chatTtsSpeakWhenFocused: 'reset',
-  voicePreference: 'reset',
-  chatTtsVoice: 'reset',
-  ttsVolume: 'reset',
-  ttsRate: 'reset',
-  speakForMe: 'reset',
-  speakForMeVoice: 'reset',
-  customVoiceA: 'reset',
-  customVoiceB: 'reset',
-  customVoiceBlend: 'reset',
-  speakForMeRate: 'reset',
-  speakForMeOnlyMuted: 'reset',
-  speakForMeHearSelf: 'reset',
-  uiAccentColor: 'reset',
-  useSpaceUiAccentColor: 'reset',
-  defaultVideoAction: 'reset',
-  deafenKey: 'reset',
-  deafenMode: 'reset',
-  cameraKey: 'reset',
-  screenShareKey: 'reset',
-  watchStageKey: 'reset',
-  chatPanelKey: 'reset',
-  soundboardPanelKey: 'reset',
-  soundboardStopKey: 'reset',
-  soundboardMuteKey: 'reset',
-  ttsToggleKey: 'reset',
-  ttsStopKey: 'reset',
-  speakForMeKey: 'reset',
-  leaveRoomKey: 'reset',
-  compactModeKey: 'reset',
-  dndKey: 'reset',
-  midiEnabled: 'reset',
-  keybindMidiNotes: 'reset',
-  compactMode: 'reset',
-  roomsSectionCollapsed: 'reset',
-  hideSpaceBanner: 'reset',
-  alwaysShowSharedFolderButton: 'reset',
-  quickReactions: 'reset',
-  sharedEmojis: 'reset',
-  reactionsEnabled: 'reset',
-  reactionsButtonEnabled: 'reset',
-  autoAcceptEnabled: 'reset',
-  downloadDirectory: 'reset',
-  incomingFiles: 'reset',
-  uploadLimitMbps: 'reset',
-  downloadLimitMbps: 'reset',
-  transferLimitScope: 'reset',
-  askWhereToSave: 'reset',
-  // Resetting stops sharing: the safe direction, and a fresh pick is one click.
-  sharedFolderEnabled: 'reset',
-  sharedFolderPath: 'reset',
-  sharedFolderIncludeHidden: 'reset',
-  sharedFolderSpaces: 'reset',
-  notifySharedFolder: 'reset',
-  soundboardEnabled: 'reset',
-  soundboardVolume: 'reset',
-  soundboardMuted: 'reset',
-  soundboardButtonEnabled: 'reset',
-  soundboardPanelVisible: 'reset',
-  soundboardPanelWidth: 'reset',
-  panelLayout: 'reset',
-  sidebarSide: 'reset',
-  controlBarSide: 'reset',
-  showOwnTile: 'reset',
-  showNonVideoTiles: 'reset',
-  soundboardPresetsEnabled: 'reset',
-  soundboardCustomEnabled: 'reset',
-  soundboardShowPeerSounds: 'reset',
-  soundboardHiddenSections: 'reset',
-  // Per-person data, like peerVolumes: a reset must not silently un-mute
-  // everyone the user deliberately muted.
-  soundboardMutedUsers: 'preserve',
-  chatTtsMutedUsers: 'preserve',
-  soundboardShowPeerColors: 'reset',
-  soundboardShowPeerIcons: 'reset',
-  soundboardShowPeerLabels: 'reset',
-  soundboardIconsEnabled: 'reset',
-  soundboardLabelsEnabled: 'reset',
-  soundboardKeybindDisplay: 'reset',
-  soundboardColorSource: 'reset',
-  soundboardHotkeys: 'reset',
-  soundboardMidiNotes: 'reset',
-  soundboardGroupHotkeys: 'reset',
-  soundboardGroupMidiNotes: 'reset',
-  soundboardPositionColors: 'reset',
-  soundboardHotkeysGlobal: 'reset',
-  soundboardCollapsedGroups: 'reset',
-  pronunciationsUngroupedCollapsed: 'reset',
+/**
+ * What a problem report's settings snapshot carries of a key, which is not a backup's question: `hardwareAcceleration`
+ * stays out of an export, yet it explains a GPU crash. `count` is for anything naming other users or holding authored
+ * content (the report holds only how many); `omit` is identity, paths, and machine or session state; a function
+ * reports a summary of the value.
+ */
+export type SettingReportPolicy = 'include' | 'count' | 'omit';
+
+const summarizeSpaces = (spaces: SpaceInfo[]) => ({
+  count: spaces.length,
+  customServer: spaces.filter((sp) => sp.customSignalingUrl).length,
+  withFallbacks: spaces.filter((sp) => sp.fallbackSignalingUrls?.some(Boolean)).length,
+});
+
+const KITTEN_STOCK_OPTIONS: Record<KittenStockVoice, true> = { Bella: true, Luna: true, Rosie: true, Kiki: true, Jasper: true, Bruno: true, Hugo: true, Leo: true };
+
+const PANEL_WIDTH_RANGE = [PANEL_MIN_WIDTH_PER_TEXT_PX * CHAT_FONT_SIZES[0], PANEL_MAX_WIDTH] as const;
+
+/** A setting whose type is a union of string literals. */
+type OptionSettingKey = {
+  [K in keyof PersistedSettings]: PersistedSettings[K] extends string ? (string extends PersistedSettings[K] ? never : K) : never;
+}[keyof PersistedSettings];
+
+/** A setting typed as a plain number. */
+type NumberSettingKey = {
+  [K in keyof PersistedSettings]: PersistedSettings[K] extends number ? K : never;
+}[keyof PersistedSettings];
+
+/** A setting typed as a list. */
+type ArraySettingKey = {
+  [K in keyof PersistedSettings]-?: PersistedSettings[K] extends readonly unknown[] ? K : never;
+}[keyof PersistedSettings];
+
+type SettingRow<K extends keyof PersistedSettings> = {
+  default: PersistedSettings[K];
+  reset: SettingResetPolicy;
+  export: SettingExportPolicy;
+  report: SettingReportPolicy | ((value: PersistedSettings[K]) => unknown);
+} & (K extends OptionSettingKey
+  ? {
+      /**
+       * Every value it may hold, exact, so neither a value added nor one removed can compile undecided. Load and
+       * Import read anything else as the default, so a removed option needs no fallback in its readers.
+       */
+      options: Record<PersistedSettings[K], true>;
+    }
+  : unknown) &
+  (K extends NumberSettingKey
+    ? {
+        /** The inclusive [min, max] its control can reach. Load and Import read a number outside them as the default, as they read an unknown option. */
+        range: readonly [min: number, max: number];
+      }
+    : unknown) &
+  (K extends ArraySettingKey
+    ? {
+        /**
+         * What its entries must be: Load and Import keep only `'string'` entries of a string list, and leave a
+         * `'sanitized'` list to its own sanitizer. The positional soundboard lists are `'sanitized'` because dropping a
+         * bad slot would shift every later binding onto another clip; their per-slot normalizers fix each slot in place.
+         */
+        entries: PersistedSettings[K] extends readonly string[] ? 'string' | 'sanitized' : 'sanitized';
+      }
+    : unknown);
+
+/**
+ * Every setting's default and its answer to each question asked of it, one row per key. A key with no row, or a row
+ * missing an answer, fails the build, so every answer is spelled out rather than defaulted: the hand-written reset this
+ * replaced silently skipped five preferences, because a missing line looks like every other missing line.
+ */
+const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
+  userId: { default: '', reset: 'preserve', export: 'skip', report: 'omit' },
+  displayName: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
+  spaces: { default: [], reset: 'preserve', export: 'export', report: summarizeSpaces, entries: 'sanitized' },
+  activeSpaceId: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
+  removedSpaceIdentityTokens: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
+  chatVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
+  noiseSuppression: {
+    default: 'standard', reset: 'reset', export: 'export', report: 'include',
+    options: { off: true, standard: true, strong: true },
+  },
+  echoCancellation: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  autoGainControl: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  normalizeVoices: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  peerVolumes: { default: {}, reset: 'preserve', export: 'export', report: 'count' },
+  peerScreenVolumes: { default: {}, reset: 'preserve', export: 'export', report: 'count' },
+  inputMode: { default: 'voice', reset: 'reset', export: 'export', report: 'include', options: { voice: true, ptt: true } },
+  vadThreshold: { default: 0.0316, reset: 'reset', export: 'export', report: 'include', range: [0, 1] },
+  vadReleaseMs: { default: 1000, reset: 'reset', export: 'export', report: 'include', range: [100, 3000] },
+  inputDeviceId: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
+  outputDeviceId: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
+  cameraDeviceId: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
+  pushToTalkKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  pttMode: { default: 'hold', reset: 'reset', export: 'export', report: 'include', options: { hold: true, toggle: true } },
+  pttReleaseMs: { default: 300, reset: 'reset', export: 'export', report: 'include', range: [0, 1000] },
+  sfxEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxVolume: { default: 0.25, reset: 'reset', export: 'export', report: 'include', range: [0, 1] },
+  sfxSet: {
+    default: 'aurora', reset: 'reset', export: 'export', report: 'include',
+    options: { aurora: true, arcade: true, kalimba: true },
+  },
+  sfxJoinLeaveEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxLeaveEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxSpaceJoinEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxSpaceLeaveEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxMuteEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxMuteOtherEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxTransmitEnabled: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  sfxChatEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxMentionEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxDeafenEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxModerationEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxSpotlightEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxScreenShareEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxTransferEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxSharedFolderEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxWatchEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxCameraEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxPeerCameraEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  sfxConnectionEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  taskbarBadge: { default: 'all', reset: 'reset', export: 'export', report: 'include', options: { all: true, pings: true, off: true } },
+  presenceTtsEnabled: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  presencePulseEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  presenceNotifyEnabled: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  notifyMentions: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  notifyWhispers: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  notifyTransfers: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  status: { default: 'online', reset: 'reset', export: 'skip', report: 'omit', options: { online: true, away: true, dnd: true } },
+  customStatusEmoji: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
+  customStatusText: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
+  customStatusExpiresAt: { default: null, reset: 'preserve', export: 'export', report: 'omit' },
+  autoAwayMinutes: { default: 10, reset: 'reset', export: 'export', report: 'include', range: [0, 60] },
+  micVolume: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0, 2] },
+  outputVolume: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0, 2] },
+  muteKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  muteMode: { default: 'toggle', reset: 'reset', export: 'export', report: 'include', options: { hold: true, toggle: true } },
+  startMuted: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  startDeafened: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  cameraResolution: { default: '720p', reset: 'reset', export: 'export', report: 'include' },
+  cameraFramerate: { default: '30', reset: 'reset', export: 'export', report: 'include' },
+  mirrorCamera: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  screenResolution: { default: '1080p', reset: 'reset', export: 'export', report: 'include' },
+  screenFramerate: { default: '30', reset: 'reset', export: 'export', report: 'include' },
+  screenShareAudio: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  videoQuality: {
+    default: 'high', reset: 'reset', export: 'export', report: 'include',
+    options: { max: true, high: true, balanced: true, saver: true },
+  },
+  audioQuality: {
+    default: 'high', reset: 'reset', export: 'export', report: 'include',
+    options: { high: true, balanced: true, saver: true },
+  },
+  uploadBudgetMbps: { default: 20, reset: 'reset', export: 'export', report: 'include', range: [0, 100] },
+  uiScale: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0.8, 1.5] },
+  launchOnStartup: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  startMinimized: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  closeBehavior: { default: 'quit', reset: 'reset', export: 'export', report: 'include', options: { quit: true, tray: true } },
+  alwaysOnTop: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  // Backups skip it: a GPU driver problem belongs to one machine.
+  hardwareAcceleration: { default: true, reset: 'reset', export: 'skip', report: 'include' },
+  rememberWindowBounds: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  windowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
+  windowMaximized: { default: false, reset: 'preserve', export: 'skip', report: 'omit' },
+  windowLayouts: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
+  theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true } },
+  motionPreference: {
+    default: 'system', reset: 'reset', export: 'export', report: 'include',
+    options: { system: true, full: true, reduced: true },
+  },
+  timeFormat: {
+    default: 'system', reset: 'reset', export: 'export', report: 'include',
+    options: { system: true, '12h': true, '24h': true },
+  },
+  chatEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  chatFontSize: {
+    default: 14, reset: 'reset', export: 'export', report: 'include',
+    range: [CHAT_FONT_SIZES[0], CHAT_FONT_SIZES[CHAT_FONT_SIZES.length - 1]],
+  },
+  chatPanelWidth: { default: PANEL_DEFAULT_WIDTH, reset: 'reset', export: 'export', report: 'include', range: PANEL_WIDTH_RANGE },
+  chatShowAvatars: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  chatImageDownload: {
+    default: 'auto', reset: 'reset', export: 'export', report: 'include',
+    options: { auto: true, manual: true, off: true },
+  },
+  chatHistoryPersist: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  whisperHistoryPersist: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  whispersEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  whisperPreviews: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  spaceChatInCall: { default: 'mentions', reset: 'reset', export: 'export', report: 'include', options: { mentions: true, all: true } },
+  // Backups skip it: keyed to thread logs, which never leave this machine.
+  whisperThreadPrefs: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
+  chatSpellCheck: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  sidebarWidthScale: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [1, SIDEBAR_MAX_SCALE] },
+  sidebarMini: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  chatTts: { default: 'off', reset: 'reset', export: 'export', report: 'include', options: { off: true, mentions: true, all: true } },
+  chatTtsSpeakName: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  chatTtsSpeakOwnMessages: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  chatTtsSpeakWhenFocused: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  voicePreference: { default: '', reset: 'reset', export: 'export', report: 'include', options: { '': true, female: true, male: true } },
+  chatTtsVoice: {
+    default: '', reset: 'reset', export: 'export', report: 'include',
+    options: { '': true, female: true, male: true, Rose: true, Lilly: true, Julian: true, Milo: true, Custom: true },
+  },
+  ttsVolume: { default: 1, reset: 'reset', export: 'export', report: 'include', range: [0, 1] },
+  ttsRate: { default: 1, reset: 'reset', export: 'export', report: 'include', range: [0.5, 2] },
+  speakForMe: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  speakForMeVoice: {
+    default: 'Julian', reset: 'reset', export: 'export', report: 'include',
+    options: { Rose: true, Lilly: true, Julian: true, Milo: true, Custom: true },
+  },
+  customVoiceA: { default: 'Leo', reset: 'reset', export: 'export', report: 'include', options: KITTEN_STOCK_OPTIONS },
+  customVoiceB: { default: 'Bruno', reset: 'reset', export: 'export', report: 'include', options: KITTEN_STOCK_OPTIONS },
+  customVoiceBlend: { default: 0.5, reset: 'reset', export: 'export', report: 'include', range: [0, 1] },
+  speakForMeRate: { default: 1, reset: 'reset', export: 'export', report: 'include', range: [0.8, 1.3] },
+  speakForMeOnlyMuted: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  speakForMeHearSelf: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  avatarDataUrl: { default: null, reset: 'preserve', export: 'export', report: 'omit' },
+  accentColor: { default: '', reset: 'preserve', export: 'export', report: 'include' },
+  uiAccentColor: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  useSpaceUiAccentColor: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  defaultVideoAction: { default: 'screen', reset: 'reset', export: 'export', report: 'include', options: { camera: true, screen: true } },
+  deafenKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  deafenMode: { default: 'toggle', reset: 'reset', export: 'export', report: 'include', options: { hold: true, toggle: true } },
+  cameraKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  screenShareKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  watchStageKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  chatPanelKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  soundboardPanelKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  soundboardStopKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  soundboardMuteKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  ttsToggleKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  ttsStopKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  speakForMeKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  leaveRoomKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  compactModeKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  dndKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
+  midiEnabled: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  keybindMidiNotes: { default: {}, reset: 'reset', export: 'export', report: 'include' },
+  compactMode: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
+  roomsSectionCollapsed: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
+  hideSpaceBanner: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  alwaysShowSharedFolderButton: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  customEmojis: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
+  pronunciations: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  quickReactions: { default: [...DEFAULT_QUICK_REACTIONS], reset: 'reset', export: 'export', report: 'include', entries: 'string' },
+  sharedEmojis: {
+    default: 'off', reset: 'reset', export: 'export', report: 'include',
+    options: { off: true, customEmojis: true, quickReactions: true },
+  },
+  reactionsEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  reactionsButtonEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  autoAcceptEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  autoAcceptUsers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  downloadDirectory: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
+  incomingFiles: {
+    default: 'everyone', reset: 'reset', export: 'export', report: 'include',
+    options: { everyone: true, trusted: true, nobody: true },
+  },
+  uploadLimitMbps: { default: 5, reset: 'reset', export: 'export', report: 'include', range: [0, 50] },
+  downloadLimitMbps: { default: 25, reset: 'reset', export: 'export', report: 'include', range: [0, 100] },
+  transferLimitScope: { default: 'room', reset: 'reset', export: 'export', report: 'include', options: { room: true, always: true } },
+  askWhereToSave: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  // Resetting stops sharing: the safe direction, and a fresh pick is one click. A restored backup must never
+  // expose a folder on a new machine: sharing is switched on, pointed and scoped there deliberately.
+  sharedFolderEnabled: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
+  sharedFolderPath: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
+  sharedFolderIncludeHidden: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  sharedFolderSpaces: { default: {}, reset: 'reset', export: 'skip', report: 'omit' },
+  trustedFolderViewers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  notifySharedFolder: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardVolume: { default: 0.5, reset: 'reset', export: 'export', report: 'include', range: [0, 1] },
+  soundboardMuted: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  soundboardButtonEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardPanelVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
+  soundboardPanelWidth: { default: PANEL_DEFAULT_WIDTH, reset: 'reset', export: 'export', report: 'include', range: PANEL_WIDTH_RANGE },
+  panelLayout: { default: DEFAULT_PANEL_LAYOUT, reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
+  sidebarSide: { default: 'left', reset: 'reset', export: 'export', report: 'include', options: { left: true, right: true } },
+  controlBarSide: { default: 'bottom', reset: 'reset', export: 'export', report: 'include', options: { bottom: true, top: true } },
+  showOwnTile: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  showNonVideoTiles: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardPresetsEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardCustomEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardShowPeerSounds: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardHiddenSections: { default: [], reset: 'reset', export: 'skip', report: 'omit', entries: 'string' },
+  soundboardMutedUsers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
+  chatTtsMutedUsers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
+  soundboardShowPeerColors: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  soundboardShowPeerIcons: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  soundboardShowPeerLabels: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardIconsEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardLabelsEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardKeybindDisplay: {
+    default: 'off', reset: 'reset', export: 'export', report: 'include',
+    options: { off: true, icon: true, label: true },
+  },
+  soundboardColorSource: { default: 'clip', reset: 'reset', export: 'export', report: 'include', options: { clip: true, position: true } },
+  soundboardHotkeys: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
+  soundboardMidiNotes: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
+  soundboardGroupHotkeys: { default: {}, reset: 'reset', export: 'export', report: 'count' },
+  soundboardGroupMidiNotes: { default: {}, reset: 'reset', export: 'export', report: 'count' },
+  soundboardPositionColors: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
+  soundboardHotkeysGlobal: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  soundboardCollapsedGroups: { default: [], reset: 'reset', export: 'skip', report: 'omit', entries: 'string' },
+  pronunciationsUngroupedCollapsed: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
 };
+
+interface AnySettingRow {
+  default: unknown;
+  reset: SettingResetPolicy;
+  export: SettingExportPolicy;
+  report: unknown;
+  options?: object;
+  range?: readonly [number, number];
+  entries?: string;
+}
+
+const settingRows = Object.entries(SETTINGS) as [keyof PersistedSettings, AnySettingRow][];
+
+/** One column of the table; a column only some settings have lists only those. */
+const settingColumn = <T>(column: keyof AnySettingRow): T =>
+  Object.fromEntries(settingRows.flatMap(([key, row]) => (column in row ? [[key, row[column]]] : []))) as T;
+
+export function defaultSettings(): PersistedSettings {
+  // Fresh per call: a caller may keep and edit what it gets, and the table must stay as declared.
+  return Object.fromEntries(
+    settingRows.map(([key, { default: value }]) => [key, Array.isArray(value) ? [...value] : value && typeof value === 'object' ? { ...value } : value]),
+  ) as unknown as PersistedSettings;
+}
+
+export const SETTING_RESET_POLICY = settingColumn<Record<keyof PersistedSettings, SettingResetPolicy>>('reset');
+
+export const SETTING_EXPORT_POLICY = settingColumn<Record<keyof PersistedSettings, SettingExportPolicy>>('export');
+
+export const SETTING_REPORT_POLICY = settingColumn<{
+  [K in keyof PersistedSettings]: SettingReportPolicy | ((value: PersistedSettings[K]) => unknown);
+}>('report');
+
+export const SETTING_OPTIONS = settingColumn<{ [K in OptionSettingKey]: Record<PersistedSettings[K], true> }>('options');
+
+export const SETTING_RANGES = settingColumn<{ [K in NumberSettingKey]: readonly [min: number, max: number] }>('range');
+
+export const SETTING_ARRAY_ENTRIES = settingColumn<{
+  [K in ArraySettingKey]: PersistedSettings[K] extends readonly string[] ? 'string' | 'sanitized' : 'sanitized';
+}>('entries');
 
 /** The patch a "Reset to defaults" applies: every `reset` key at its default. */
 export function resetSettingsPatch(): Partial<PersistedSettings> {
@@ -996,217 +945,6 @@ export function resetSettingsPatch(): Partial<PersistedSettings> {
   }
   return patch as Partial<PersistedSettings>;
 }
-
-/**
- * Whether a key travels in a settings backup. A THIRD total map, because reset
- * answers a different question: `peerVolumes` is preserve-on-reset and should
- * export, `userId` is preserve-on-reset and must never. `skip` is identity
- * (`userId`), anything bound to THIS machine (device ids, window geometry, the
- * download folder), transient view state, and per-connection ordering hints.
- * `spaces` exports with every `identityToken` stripped: the token only proves
- * you may claim a `userId` the backup does not carry, so it is worthless on
- * another machine and a credential on this one.
- */
-export type SettingExportPolicy = 'export' | 'skip';
-
-export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExportPolicy> = {
-  userId: 'skip',
-  activeSpaceId: 'skip',
-  removedSpaceIdentityTokens: 'skip',
-  inputDeviceId: 'skip',
-  outputDeviceId: 'skip',
-  cameraDeviceId: 'skip',
-  windowBounds: 'skip',
-  windowMaximized: 'skip',
-  windowLayouts: 'skip',
-  downloadDirectory: 'skip',
-  chatVisible: 'skip',
-  compactMode: 'skip',
-  soundboardPanelVisible: 'skip',
-  roomsSectionCollapsed: 'skip',
-  soundboardHiddenSections: 'skip',
-  status: 'skip',
-
-  displayName: 'export',
-  spaces: 'export',
-  noiseSuppression: 'export',
-  echoCancellation: 'export',
-  autoGainControl: 'export',
-  normalizeVoices: 'export',
-  peerVolumes: 'export',
-  peerScreenVolumes: 'export',
-  soundboardMutedUsers: 'export',
-  chatTtsMutedUsers: 'export',
-  inputMode: 'export',
-  vadThreshold: 'export',
-  vadReleaseMs: 'export',
-  pushToTalkKey: 'export',
-  pttMode: 'export',
-  pttReleaseMs: 'export',
-  sfxEnabled: 'export',
-  sfxVolume: 'export',
-  sfxSet: 'export',
-  sfxJoinLeaveEnabled: 'export',
-  sfxLeaveEnabled: 'export',
-  sfxSpaceJoinEnabled: 'export',
-  sfxSpaceLeaveEnabled: 'export',
-  sfxMuteEnabled: 'export',
-  sfxMuteOtherEnabled: 'export',
-  sfxTransmitEnabled: 'export',
-  sfxChatEnabled: 'export',
-  sfxMentionEnabled: 'export',
-  sfxDeafenEnabled: 'export',
-  sfxModerationEnabled: 'export',
-  sfxSpotlightEnabled: 'export',
-  sfxScreenShareEnabled: 'export',
-  sfxTransferEnabled: 'export',
-  sfxSharedFolderEnabled: 'export',
-  sfxWatchEnabled: 'export',
-  sfxCameraEnabled: 'export',
-  sfxPeerCameraEnabled: 'export',
-  sfxConnectionEnabled: 'export',
-  taskbarBadge: 'export',
-  presenceTtsEnabled: 'export',
-  presencePulseEnabled: 'export',
-  presenceNotifyEnabled: 'export',
-  notifyMentions: 'export',
-  notifyWhispers: 'export',
-  notifyTransfers: 'export',
-  customStatusEmoji: 'export',
-  customStatusText: 'export',
-  customStatusExpiresAt: 'export',
-  autoAwayMinutes: 'export',
-  micVolume: 'export',
-  outputVolume: 'export',
-  muteKey: 'export',
-  muteMode: 'export',
-  startMuted: 'export',
-  startDeafened: 'export',
-  cameraResolution: 'export',
-  cameraFramerate: 'export',
-  mirrorCamera: 'export',
-  screenResolution: 'export',
-  screenFramerate: 'export',
-  screenShareAudio: 'export',
-  videoQuality: 'export',
-  audioQuality: 'export',
-  uploadBudgetMbps: 'export',
-  uiScale: 'export',
-  launchOnStartup: 'export',
-  startMinimized: 'export',
-  closeBehavior: 'export',
-  alwaysOnTop: 'export',
-  // A GPU driver problem belongs to one machine.
-  hardwareAcceleration: 'skip',
-  rememberWindowBounds: 'export',
-  theme: 'export',
-  motionPreference: 'export',
-  timeFormat: 'export',
-  chatEnabled: 'export',
-  chatFontSize: 'export',
-  chatPanelWidth: 'export',
-  chatShowAvatars: 'export',
-  chatImageDownload: 'export',
-  chatHistoryPersist: 'export',
-  whisperHistoryPersist: 'export',
-  whispersEnabled: 'export',
-  whisperPreviews: 'export',
-  spaceChatInCall: 'export',
-  // Keyed to thread logs, which never leave this machine.
-  whisperThreadPrefs: 'skip',
-  chatSpellCheck: 'export',
-  sidebarWidthScale: 'export',
-  sidebarMini: 'export',
-  chatTts: 'export',
-  chatTtsSpeakName: 'export',
-  chatTtsSpeakOwnMessages: 'export',
-  chatTtsSpeakWhenFocused: 'export',
-  voicePreference: 'export',
-  chatTtsVoice: 'export',
-  ttsVolume: 'export',
-  ttsRate: 'export',
-  speakForMe: 'export',
-  speakForMeVoice: 'export',
-  customVoiceA: 'export',
-  customVoiceB: 'export',
-  customVoiceBlend: 'export',
-  speakForMeRate: 'export',
-  speakForMeOnlyMuted: 'export',
-  speakForMeHearSelf: 'export',
-  avatarDataUrl: 'export',
-  accentColor: 'export',
-  uiAccentColor: 'export',
-  useSpaceUiAccentColor: 'export',
-  defaultVideoAction: 'export',
-  deafenKey: 'export',
-  deafenMode: 'export',
-  cameraKey: 'export',
-  screenShareKey: 'export',
-  watchStageKey: 'export',
-  chatPanelKey: 'export',
-  soundboardPanelKey: 'export',
-  soundboardStopKey: 'export',
-  soundboardMuteKey: 'export',
-  ttsToggleKey: 'export',
-  ttsStopKey: 'export',
-  speakForMeKey: 'export',
-  leaveRoomKey: 'export',
-  compactModeKey: 'export',
-  dndKey: 'export',
-  midiEnabled: 'export',
-  keybindMidiNotes: 'export',
-  hideSpaceBanner: 'export',
-  alwaysShowSharedFolderButton: 'export',
-  customEmojis: 'export',
-  pronunciations: 'export',
-  quickReactions: 'export',
-  sharedEmojis: 'export',
-  reactionsEnabled: 'export',
-  reactionsButtonEnabled: 'export',
-  autoAcceptEnabled: 'export',
-  autoAcceptUsers: 'export',
-  incomingFiles: 'export',
-  uploadLimitMbps: 'export',
-  downloadLimitMbps: 'export',
-  transferLimitScope: 'export',
-  askWhereToSave: 'export',
-  // A restored backup must never expose a folder on a new machine: sharing is
-  // switched on, pointed and scoped there deliberately.
-  sharedFolderEnabled: 'skip',
-  sharedFolderPath: 'skip',
-  sharedFolderIncludeHidden: 'export',
-  sharedFolderSpaces: 'skip',
-  trustedFolderViewers: 'export',
-  notifySharedFolder: 'export',
-  soundboardEnabled: 'export',
-  soundboardVolume: 'export',
-  soundboardMuted: 'export',
-  soundboardButtonEnabled: 'export',
-  soundboardPanelWidth: 'export',
-  panelLayout: 'export',
-  sidebarSide: 'export',
-  controlBarSide: 'export',
-  showOwnTile: 'export',
-  showNonVideoTiles: 'export',
-  soundboardPresetsEnabled: 'export',
-  soundboardCustomEnabled: 'export',
-  soundboardShowPeerSounds: 'export',
-  soundboardShowPeerColors: 'export',
-  soundboardShowPeerIcons: 'export',
-  soundboardShowPeerLabels: 'export',
-  soundboardIconsEnabled: 'export',
-  soundboardLabelsEnabled: 'export',
-  soundboardKeybindDisplay: 'export',
-  soundboardColorSource: 'export',
-  soundboardHotkeys: 'export',
-  soundboardMidiNotes: 'export',
-  soundboardGroupHotkeys: 'export',
-  soundboardGroupMidiNotes: 'export',
-  soundboardPositionColors: 'export',
-  soundboardHotkeysGlobal: 'export',
-  soundboardCollapsedGroups: 'skip',
-  pronunciationsUngroupedCollapsed: 'skip',
-};
 
 export const SETTINGS_BACKUP_KIND = 'chickadee-settings-backup';
 /** A backup that also carries its identity: Move to another PC's file. */
@@ -1246,218 +984,6 @@ export function exportableSettings(s: PersistedSettings): Partial<PersistedSetti
   if (out.spaces) out.spaces = stripIdentity(out.spaces);
   return out;
 }
-
-/**
- * What a problem report's settings snapshot carries of a key. A FOURTH total
- * map, because a report answers a different question than a backup:
- * `hardwareAcceleration` stays out of an export, yet it explains a GPU crash.
- * `count` is for anything naming other users or holding authored content (the
- * report holds only how many); `omit` is identity, paths, and machine or
- * session state; a function reports a summary of the value.
- */
-export type SettingReportPolicy = 'include' | 'count' | 'omit';
-
-const summarizeSpaces = (spaces: SpaceInfo[]) => ({
-  count: spaces.length,
-  customServer: spaces.filter((sp) => sp.customSignalingUrl).length,
-  withFallbacks: spaces.filter((sp) => sp.fallbackSignalingUrls?.some(Boolean)).length,
-});
-
-export const SETTING_REPORT_POLICY: {
-  [K in keyof PersistedSettings]: SettingReportPolicy | ((value: PersistedSettings[K]) => unknown);
-} = {
-  userId: 'omit',
-  activeSpaceId: 'omit',
-  removedSpaceIdentityTokens: 'omit',
-  inputDeviceId: 'omit',
-  outputDeviceId: 'omit',
-  cameraDeviceId: 'omit',
-  windowBounds: 'omit',
-  windowMaximized: 'omit',
-  windowLayouts: 'omit',
-  downloadDirectory: 'omit',
-  chatVisible: 'omit',
-  compactMode: 'omit',
-  soundboardPanelVisible: 'omit',
-  roomsSectionCollapsed: 'omit',
-  customStatusExpiresAt: 'omit',
-  soundboardHiddenSections: 'omit',
-  status: 'omit',
-  displayName: 'omit',
-  spaces: summarizeSpaces,
-  noiseSuppression: 'include',
-  echoCancellation: 'include',
-  autoGainControl: 'include',
-  normalizeVoices: 'include',
-  peerVolumes: 'count',
-  peerScreenVolumes: 'count',
-  soundboardMutedUsers: 'count',
-  chatTtsMutedUsers: 'count',
-  inputMode: 'include',
-  vadThreshold: 'include',
-  vadReleaseMs: 'include',
-  pushToTalkKey: 'include',
-  pttMode: 'include',
-  pttReleaseMs: 'include',
-  sfxEnabled: 'include',
-  sfxVolume: 'include',
-  sfxSet: 'include',
-  sfxJoinLeaveEnabled: 'include',
-  sfxLeaveEnabled: 'include',
-  sfxSpaceJoinEnabled: 'include',
-  sfxSpaceLeaveEnabled: 'include',
-  sfxMuteEnabled: 'include',
-  sfxMuteOtherEnabled: 'include',
-  sfxTransmitEnabled: 'include',
-  sfxChatEnabled: 'include',
-  sfxMentionEnabled: 'include',
-  sfxDeafenEnabled: 'include',
-  sfxModerationEnabled: 'include',
-  sfxSpotlightEnabled: 'include',
-  sfxScreenShareEnabled: 'include',
-  sfxTransferEnabled: 'include',
-  sfxSharedFolderEnabled: 'include',
-  sfxWatchEnabled: 'include',
-  sfxCameraEnabled: 'include',
-  sfxPeerCameraEnabled: 'include',
-  sfxConnectionEnabled: 'include',
-  taskbarBadge: 'include',
-  presenceTtsEnabled: 'include',
-  presencePulseEnabled: 'include',
-  presenceNotifyEnabled: 'include',
-  notifyMentions: 'include',
-  notifyWhispers: 'include',
-  notifyTransfers: 'include',
-  customStatusEmoji: 'omit',
-  customStatusText: 'omit',
-  autoAwayMinutes: 'include',
-  micVolume: 'include',
-  outputVolume: 'include',
-  muteKey: 'include',
-  muteMode: 'include',
-  startMuted: 'include',
-  startDeafened: 'include',
-  cameraResolution: 'include',
-  cameraFramerate: 'include',
-  mirrorCamera: 'include',
-  screenResolution: 'include',
-  screenFramerate: 'include',
-  screenShareAudio: 'include',
-  videoQuality: 'include',
-  audioQuality: 'include',
-  uploadBudgetMbps: 'include',
-  uiScale: 'include',
-  launchOnStartup: 'include',
-  startMinimized: 'include',
-  closeBehavior: 'include',
-  alwaysOnTop: 'include',
-  hardwareAcceleration: 'include',
-  rememberWindowBounds: 'include',
-  theme: 'include',
-  motionPreference: 'include',
-  timeFormat: 'include',
-  chatEnabled: 'include',
-  chatFontSize: 'include',
-  chatPanelWidth: 'include',
-  chatShowAvatars: 'include',
-  chatImageDownload: 'include',
-  chatHistoryPersist: 'include',
-  whisperHistoryPersist: 'include',
-  whispersEnabled: 'include',
-  whisperPreviews: 'include',
-  spaceChatInCall: 'include',
-  whisperThreadPrefs: 'omit',
-  chatSpellCheck: 'include',
-  sidebarWidthScale: 'include',
-  sidebarMini: 'include',
-  chatTts: 'include',
-  chatTtsSpeakName: 'include',
-  chatTtsSpeakOwnMessages: 'include',
-  chatTtsSpeakWhenFocused: 'include',
-  voicePreference: 'include',
-  chatTtsVoice: 'include',
-  ttsVolume: 'include',
-  ttsRate: 'include',
-  speakForMe: 'include',
-  speakForMeVoice: 'include',
-  customVoiceA: 'include',
-  customVoiceB: 'include',
-  customVoiceBlend: 'include',
-  speakForMeRate: 'include',
-  speakForMeOnlyMuted: 'include',
-  speakForMeHearSelf: 'include',
-  avatarDataUrl: 'omit',
-  accentColor: 'include',
-  uiAccentColor: 'include',
-  useSpaceUiAccentColor: 'include',
-  defaultVideoAction: 'include',
-  deafenKey: 'include',
-  deafenMode: 'include',
-  cameraKey: 'include',
-  screenShareKey: 'include',
-  watchStageKey: 'include',
-  chatPanelKey: 'include',
-  soundboardPanelKey: 'include',
-  soundboardStopKey: 'include',
-  soundboardMuteKey: 'include',
-  ttsToggleKey: 'include',
-  ttsStopKey: 'include',
-  speakForMeKey: 'include',
-  leaveRoomKey: 'include',
-  compactModeKey: 'include',
-  dndKey: 'include',
-  midiEnabled: 'include',
-  keybindMidiNotes: 'include',
-  hideSpaceBanner: 'include',
-  alwaysShowSharedFolderButton: 'include',
-  customEmojis: 'count',
-  pronunciations: 'count',
-  quickReactions: 'include',
-  sharedEmojis: 'include',
-  reactionsEnabled: 'include',
-  reactionsButtonEnabled: 'include',
-  autoAcceptEnabled: 'include',
-  autoAcceptUsers: 'count',
-  incomingFiles: 'include',
-  uploadLimitMbps: 'include',
-  downloadLimitMbps: 'include',
-  transferLimitScope: 'include',
-  askWhereToSave: 'include',
-  sharedFolderEnabled: 'omit',
-  sharedFolderPath: 'omit',
-  sharedFolderIncludeHidden: 'include',
-  sharedFolderSpaces: 'omit',
-  trustedFolderViewers: 'count',
-  notifySharedFolder: 'include',
-  soundboardEnabled: 'include',
-  soundboardVolume: 'include',
-  soundboardMuted: 'include',
-  soundboardButtonEnabled: 'include',
-  soundboardPanelWidth: 'include',
-  panelLayout: 'include',
-  sidebarSide: 'include',
-  controlBarSide: 'include',
-  showOwnTile: 'include',
-  showNonVideoTiles: 'include',
-  soundboardPresetsEnabled: 'include',
-  soundboardCustomEnabled: 'include',
-  soundboardShowPeerSounds: 'include',
-  soundboardShowPeerColors: 'include',
-  soundboardShowPeerIcons: 'include',
-  soundboardShowPeerLabels: 'include',
-  soundboardIconsEnabled: 'include',
-  soundboardLabelsEnabled: 'include',
-  soundboardKeybindDisplay: 'include',
-  soundboardColorSource: 'include',
-  soundboardHotkeys: 'include',
-  soundboardMidiNotes: 'include',
-  soundboardGroupHotkeys: 'count',
-  soundboardGroupMidiNotes: 'count',
-  soundboardPositionColors: 'include',
-  soundboardHotkeysGlobal: 'include',
-  soundboardCollapsedGroups: 'omit',
-  pronunciationsUngroupedCollapsed: 'omit',
-};
 
 /** The settings a problem report may carry, each key as `SETTING_REPORT_POLICY` says. */
 export function diagnosticSettings(s: PersistedSettings): Record<string, unknown> {
@@ -1517,116 +1043,6 @@ export function readIdentityBackup(raw: unknown): IdentityBackup | null {
   }
   return { userId: id, tokens: out };
 }
-
-const KITTEN_STOCK_OPTIONS: Record<KittenStockVoice, true> = { Bella: true, Luna: true, Rosie: true, Kiki: true, Jasper: true, Bruno: true, Hugo: true, Leo: true };
-
-/** A setting whose type is a union of string literals. */
-type OptionSettingKey = {
-  [K in keyof PersistedSettings]: PersistedSettings[K] extends string ? (string extends PersistedSettings[K] ? never : K) : never;
-}[keyof PersistedSettings];
-
-/**
- * Every value each union setting may hold, total over those settings and exact for each, so neither a new
- * one nor a value added or removed can compile undecided. Load and Import read anything else as the default,
- * so a removed option needs no fallback in its readers.
- */
-export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSettings[K], true> } = {
-  noiseSuppression: { off: true, standard: true, strong: true },
-  inputMode: { voice: true, ptt: true },
-  pttMode: { hold: true, toggle: true },
-  taskbarBadge: { all: true, pings: true, off: true },
-  status: { online: true, away: true, dnd: true },
-  muteMode: { hold: true, toggle: true },
-  videoQuality: { max: true, high: true, balanced: true, saver: true },
-  audioQuality: { high: true, balanced: true, saver: true },
-  closeBehavior: { quit: true, tray: true },
-  theme: { light: true, dark: true },
-  motionPreference: { system: true, full: true, reduced: true },
-  timeFormat: { system: true, '12h': true, '24h': true },
-  voicePreference: { '': true, female: true, male: true },
-  chatTtsVoice: { '': true, female: true, male: true, Rose: true, Lilly: true, Julian: true, Milo: true, Custom: true },
-  speakForMeVoice: { Rose: true, Lilly: true, Julian: true, Milo: true, Custom: true },
-  customVoiceA: KITTEN_STOCK_OPTIONS,
-  customVoiceB: KITTEN_STOCK_OPTIONS,
-  sfxSet: { aurora: true, arcade: true, kalimba: true },
-  chatImageDownload: { auto: true, manual: true, off: true },
-  spaceChatInCall: { mentions: true, all: true },
-  chatTts: { off: true, mentions: true, all: true },
-  defaultVideoAction: { camera: true, screen: true },
-  deafenMode: { hold: true, toggle: true },
-  sharedEmojis: { off: true, customEmojis: true, quickReactions: true },
-  incomingFiles: { everyone: true, trusted: true, nobody: true },
-  transferLimitScope: { room: true, always: true },
-  sidebarSide: { left: true, right: true },
-  controlBarSide: { bottom: true, top: true },
-  soundboardKeybindDisplay: { off: true, icon: true, label: true },
-  soundboardColorSource: { clip: true, position: true },
-};
-
-/** A setting typed as a plain number. */
-type NumberSettingKey = {
-  [K in keyof PersistedSettings]: PersistedSettings[K] extends number ? K : never;
-}[keyof PersistedSettings];
-
-const PANEL_WIDTH_RANGE = [PANEL_MIN_WIDTH_PER_TEXT_PX * CHAT_FONT_SIZES[0], PANEL_MAX_WIDTH] as const;
-
-/**
- * The inclusive [min, max] each numeric setting's control can reach, total over those settings so a new one
- * cannot compile without its bounds. Load and Import read a number outside them as the default, as they read
- * an unknown option.
- */
-export const SETTING_RANGES: { [K in NumberSettingKey]: readonly [min: number, max: number] } = {
-  vadThreshold: [0, 1],
-  vadReleaseMs: [100, 3000],
-  pttReleaseMs: [0, 1000],
-  sfxVolume: [0, 1],
-  autoAwayMinutes: [0, 60],
-  micVolume: [0, 2],
-  outputVolume: [0, 2],
-  uploadBudgetMbps: [0, 100],
-  uiScale: [0.8, 1.5],
-  chatFontSize: [CHAT_FONT_SIZES[0], CHAT_FONT_SIZES[CHAT_FONT_SIZES.length - 1]],
-  chatPanelWidth: PANEL_WIDTH_RANGE,
-  sidebarWidthScale: [1, SIDEBAR_MAX_SCALE],
-  uploadLimitMbps: [0, 50],
-  downloadLimitMbps: [0, 100],
-  soundboardVolume: [0, 1],
-  ttsVolume: [0, 1],
-  ttsRate: [0.5, 2],
-  speakForMeRate: [0.8, 1.3],
-  customVoiceBlend: [0, 1],
-  soundboardPanelWidth: PANEL_WIDTH_RANGE,
-};
-
-/** A setting typed as a list. */
-type ArraySettingKey = {
-  [K in keyof PersistedSettings]-?: PersistedSettings[K] extends readonly unknown[] ? K : never;
-}[keyof PersistedSettings];
-
-/**
- * What each list setting's entries must be, total over those settings: Load and Import keep only `'string'`
- * entries of a string list, and leave a `'sanitized'` list to its own sanitizer. The positional soundboard
- * lists are `'sanitized'` because dropping a bad slot would shift every later binding onto another clip;
- * their per-slot normalizers fix each slot in place.
- */
-export const SETTING_ARRAY_ENTRIES: {
-  [K in ArraySettingKey]: PersistedSettings[K] extends readonly string[] ? 'string' | 'sanitized' : 'sanitized';
-} = {
-  spaces: 'sanitized',
-  customEmojis: 'string',
-  pronunciations: 'sanitized',
-  quickReactions: 'string',
-  autoAcceptUsers: 'sanitized',
-  trustedFolderViewers: 'sanitized',
-  panelLayout: 'sanitized',
-  soundboardHiddenSections: 'string',
-  soundboardMutedUsers: 'string',
-  chatTtsMutedUsers: 'string',
-  soundboardHotkeys: 'sanitized',
-  soundboardMidiNotes: 'sanitized',
-  soundboardPositionColors: 'sanitized',
-  soundboardCollapsedGroups: 'string',
-};
 
 /**
  * The value to store under `key`, or undefined when it may not be stored: the type of its schema default
