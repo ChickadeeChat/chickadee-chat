@@ -317,8 +317,9 @@ record fields. Not a room's feature switch, which is saved on the room itself.
 ## Cue
 
 One short sound the app plays at a moment: an arrival, a mute, a failed link.
-Every cue belongs to exactly one **slot**: the row in Settings that can replace
-it with a custom sound file, and a slot maps to exactly one on/off setting.
+Every cue belongs to exactly one **slot** (a row of `SFX_SLOTS`, `lib/sfx.ts`):
+the row in Settings that can replace it with a custom sound file. A slot maps to
+exactly one on/off setting and says whether Do Not Disturb silences it.
 
 `playCue(cue)` is the whole interface: it resolves the master toggle, the cue's
 slot toggle, Do Not Disturb and the volume itself, so a caller names a cue and nothing else. It
@@ -438,8 +439,9 @@ a refusal: the retries go on. Rooms refuse entry during both.
 ## Read-aloud
 
 Other people's chat lines and join/leave announcements spoken to you alone, in
-an installed Windows voice picked by the sender's synced voice preference. It
-is a listener's choice and costs only the listener.
+the voice you chose to hear, else an installed Windows voice picked by the
+sender's synced voice preference. It is a listener's choice and costs only the
+listener.
 
 ## Speak for me
 

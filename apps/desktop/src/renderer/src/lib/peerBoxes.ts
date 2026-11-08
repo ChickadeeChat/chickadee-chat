@@ -47,7 +47,7 @@ export interface Opened {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
-/** Zero-padded to one length, so a box says nothing of its text; null for '' (box ''). Callers clamp to 32 code units, at most 96 bytes. */
+/** Zero-padded to one length, so a box says nothing of its text; null for '' (box ''). Callers keep it to 32 code units, at most 96 bytes. */
 function padText(text: string): Uint8Array<ArrayBuffer> | null {
   const bytes = encoder.encode(text);
   if (bytes.length === 0) return null;

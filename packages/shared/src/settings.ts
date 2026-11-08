@@ -657,8 +657,8 @@ type SettingRow<K extends keyof PersistedSettings> = {
 
 /**
  * Every setting's default and its answer to each question asked of it, one row per key. A key with no row, or a row
- * missing an answer, fails the build, so every answer is spelled out rather than defaulted: the hand-written reset this
- * replaced silently skipped five preferences, because a missing line looks like every other missing line.
+ * missing an answer, fails the build, so every answer is spelled out rather than defaulted: a list kept by hand silently
+ * skips keys, because a missing line looks like every other missing line.
  */
 const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   userId: { default: '', reset: 'preserve', export: 'skip', report: 'omit' },
