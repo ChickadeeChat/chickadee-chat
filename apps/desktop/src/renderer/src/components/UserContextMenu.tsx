@@ -8,6 +8,7 @@ import { openFolderBrowser } from '../lib/folderBrowser';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { PersonReach } from '../lib/personActions';
 import { toggleMutedUser, trustedSenders, trustedViewers } from '../lib/personLists';
+import { readsChatAloud } from '../lib/ttsTriggers';
 import { isWatchable, toggleWatch } from '../lib/videoSubscriptions';
 import { ContextMenu, MenuSubmenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -65,7 +66,10 @@ export function UserContextMenu({
   const senderTrusted = trustedSenders.useHas(menu.userId);
   const viewerTrusted = trustedViewers.useHas(menu.userId);
   const sbMuted = mutedUsers.includes(menu.userId);
-  const [readAloudOn] = useSetting('chatTts', (mode) => mode !== 'off');
+  const [soundboardOn] = useSetting('soundboardEnabled');
+  const [chatEnabled] = useSetting('chatEnabled');
+  const [chatTts] = useSetting('chatTts');
+  const readAloudOn = readsChatAloud(chatEnabled, chatTts);
   const [ttsMuted] = useSetting('chatTtsMutedUsers', (ids) => ids.includes(menu.userId));
   const watching = useWatching(menu.userId);
   const watchable =
@@ -73,7 +77,7 @@ export function UserContextMenu({
   const hasFileItems = can.sendFile || can.browseFolder || can.trustSender || can.trustViewer;
   const hasMain = watchable || can.whisper || can.localMute || can.modMute || hasFileItems;
   const hasKick = can.kickRoom || can.kickSpace || can.ban;
-  const anyMuted = voiceMuted || sbMuted || (readAloudOn && ttsMuted) || (can.modMute && modMuted);
+  const anyMuted = voiceMuted || (soundboardOn && sbMuted) || (readAloudOn && ttsMuted) || (can.modMute && modMuted);
 
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
@@ -130,7 +134,7 @@ export function UserContextMenu({
                 {voiceMuted ? 'Unmute voice' : 'Mute voice'}
               </button>
             )}
-            {can.localMute && (
+            {can.localMute && soundboardOn && (
               <button
                 className={`menu-item${sbMuted ? ' menu-item--muted' : ''}`}
                 aria-pressed={sbMuted}

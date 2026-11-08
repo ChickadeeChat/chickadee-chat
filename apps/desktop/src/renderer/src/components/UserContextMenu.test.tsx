@@ -25,6 +25,7 @@ beforeEach(() => {
     autoAcceptUsers: [],
     trustedFolderViewers: [],
     soundboardMutedUsers: [],
+    soundboardEnabled: true,
     chatTts: 'off',
     chatTtsMutedUsers: [],
     chatEnabled: true,
@@ -129,9 +130,26 @@ describe('UserContextMenu local soundboard mute', () => {
     expect(readSetting('soundboardMutedUsers')).toEqual([]);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('leaves the menu while the soundboard is off, and a stored mute no longer marks the Mute row', () => {
+    writeSettings({ soundboardMutedUsers: ['u1'], soundboardEnabled: false });
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    const mute = openGroup('Mute');
+    expect(screen.queryByRole('button', { name: 'Unmute soundboard' })).toBeNull();
+    expect(mute.classList.contains('menu-item--muted')).toBe(false);
+    expect(readSetting('soundboardMutedUsers')).toEqual(['u1']);
+  });
 });
 
 describe('UserContextMenu read-aloud mute', () => {
+  it('leaves the menu with chat off, whatever the mode, and a stored mute no longer marks the Mute row', () => {
+    writeSettings({ chatEnabled: false, chatTts: 'all', chatTtsMutedUsers: ['u1'] });
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    const mute = openGroup('Mute');
+    expect(screen.queryByRole('button', { name: 'Unmute read-aloud' })).toBeNull();
+    expect(mute.classList.contains('menu-item--muted')).toBe(false);
+  });
+
   it('offers it only while read-aloud is on, out of a room too, and toggles it open', () => {
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
     openGroup('Mute');

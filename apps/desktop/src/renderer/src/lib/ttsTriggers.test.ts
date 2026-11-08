@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shouldSpeakChatMessage } from './ttsTriggers';
+import { readsChatAloud, shouldSpeakChatMessage } from './ttsTriggers';
 
 const base = {
   chatTts: 'all' as const,
@@ -12,6 +12,13 @@ const base = {
 };
 
 describe('shouldSpeakChatMessage', () => {
+  it('reads chat aloud only with chat on and a mode other than Off', () => {
+    expect(readsChatAloud(true, 'all')).toBe(true);
+    expect(readsChatAloud(true, 'mentions')).toBe(true);
+    expect(readsChatAloud(true, 'off')).toBe(false);
+    expect(readsChatAloud(false, 'all')).toBe(false);
+  });
+
   it('speaks a peer message when TTS is on and unfocused', () => {
     expect(shouldSpeakChatMessage(base)).toBe(true);
   });

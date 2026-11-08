@@ -15,6 +15,7 @@ import { onSettingChange, readSetting } from './settings';
 import { readSpeechStatus, subscribeSpeechStatus } from './speechStatus';
 import { writeVoicedTransmit } from './transmit';
 import { cancelSpeech, ttsMonitor } from './tts';
+import { readsChatAloud } from './ttsTriggers';
 
 const MAX_PENDING = 3;
 const START_LEAD_S = 0.05;
@@ -40,7 +41,7 @@ let previewSources: AudioBufferSourceNode[] = [];
 // Read-aloud in a voice pack voice holds the engine wherever read-aloud can speak: Space chat is read outside a room.
 const readAloudWants = (): boolean =>
   isKittenVoice(readSetting('chatTtsVoice')) &&
-  ((readSetting('chatEnabled') && readSetting('chatTts') !== 'off') || readSetting('presenceTtsEnabled'));
+  (readsChatAloud(readSetting('chatEnabled'), readSetting('chatTts')) || readSetting('presenceTtsEnabled'));
 const wanted = (): boolean => (readSetting('speakForMe') && readCurrentRoom() !== null) || readAloudWants();
 
 /** Main shares one load between callers and answers true at once when loaded. */

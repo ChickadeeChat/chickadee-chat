@@ -5,6 +5,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { isKittenVoice, KITTEN_STOCK_VOICES, KITTEN_VOICES, kittenVoice } from '../../lib/kittenVoices';
 import { stopSpeechPreview, testPackVoice, testWindowsVoice, useSpeechPreview } from '../../lib/speechPreview';
 import { downloadVoicePack, removeVoicePack, useSpeechStatus } from '../../lib/speechStatus';
+import { readsChatAloud } from '../../lib/ttsTriggers';
 import { VOICE_GROUPS } from '../../lib/voices';
 import { TtsKeybindsCard } from './KeybindCards';
 import { PronunciationsCard } from './PronunciationsCard';
@@ -42,7 +43,7 @@ export function TtsTab(): React.JSX.Element {
   const pack = useSpeechStatus((s) => s?.pack ?? null);
   const engineFailed = useSpeechStatus((s) => s?.engine === 'failed');
   const packReady = pack?.state === 'ready';
-  const ttsOff = !chatEnabled || chatTts === 'off';
+  const ttsOff = !readsChatAloud(chatEnabled, chatTts);
   useEffect(() => stopSpeechPreview, []);
 
   return (

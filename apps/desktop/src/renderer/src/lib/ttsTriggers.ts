@@ -15,6 +15,9 @@ export interface ChatTtsDecisionInput {
   speakWhenFocused: boolean;
 }
 
+/** Whether read-aloud can speak a chat line at all: with chat off none arrives, whatever the mode. */
+export const readsChatAloud = (chatEnabled: boolean, chatTts: PersistedSettings['chatTts']): boolean => chatEnabled && chatTts !== 'off';
+
 export function shouldSpeakChatMessage(input: ChatTtsDecisionInput): boolean {
   if (input.chatTts === 'off' || input.senderMuted) return false;
   if (input.isSelf ? !input.speakOwnMessages : input.chatTts === 'mentions' && !input.mentioned) return false;
