@@ -42,8 +42,8 @@
     },
     {
       "name": "kitten.json",
-      "bytes": 1150,
-      "sha256": "b485da978b9c281f36143ed6ede22801e047a3069a6a7a74249add29e21adaf9"
+      "bytes": 1401,
+      "sha256": "1b6a2a3317e5fce98a5ce5923bc11aef99dcdc60c6bf2c0e5e45a4f90e3dc388"
     },
     {
       "name": "model.onnx",
@@ -62,8 +62,8 @@
     },
     {
       "name": "voices.bin",
-      "bytes": 1638400,
-      "sha256": "5c078b1eb11614100eca2266a37fef40470dbbc97dad758f256bfb311e642cb5"
+      "bytes": 3276800,
+      "sha256": "9b416b8dea5b4ff098339c04856509b21b42a4274d12af3265f99c5fc06e6392"
     },
     {
       "name": "weak.json",

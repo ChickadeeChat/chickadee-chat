@@ -26,8 +26,10 @@ const symbols = [lit('_pad'), ...Array.from(lit('_punctuation')), ...Array.from(
 
 const cfg = JSON.parse(fs.readFileSync(path.join(model, 'config.json'), 'utf8'));
 const tables = readNpz(path.join(model, 'voices.npz'));
-// Our voices: row-by-row blends of Kitten's style tables, each at the speed pace.mjs measured for 165 words a
-// minute (Kitten's own speed priors leave most voices far slower).
+// The speed pace.mjs measured for 165 words a minute (Kitten's own speed priors leave most voices far slower).
+const STOCK_SPEEDS = { Bella: 1.44, Jasper: 1.0, Luna: 1.19, Bruno: 0.96, Rosie: 1.15, Hugo: 1.04, Kiki: 0.96, Leo: 1.28 };
+// Our voices: row-by-row blends of Kitten's style tables, which the app makes as it renders, so a Custom voice can
+// blend the same tables. Each has its own measured speed, because a blend's pace is only near the weighted one.
 const BLENDS = [
   { alias: 'Rose', mix: { Bella: 0.3, Rosie: 0.7 }, speed: 1.27 },
   { alias: 'Lilly', mix: { Luna: 0.3, Kiki: 0.7 }, speed: 1.03 },
@@ -36,24 +38,21 @@ const BLENDS = [
 ];
 const table = (alias) => tables[cfg.voice_aliases[alias]];
 const [styleRows, styleDim] = table('Bella').shape;
-for (const alias of Object.keys(cfg.voice_aliases)) {
+const stock = Object.keys(cfg.voice_aliases).map((alias) => {
   const [rows, dim] = table(alias).shape;
   if (rows !== styleRows || dim !== styleDim) throw new Error(`${alias}: style table ${rows}x${dim}, expected ${styleRows}x${styleDim}`);
-}
+  if (!STOCK_SPEEDS[alias]) throw new Error(`${alias}: no measured speed`);
+  return { alias, speed: STOCK_SPEEDS[alias] };
+});
 const voices = BLENDS.map(({ alias, mix, speed }) => ({
   alias,
   id: Object.entries(mix).map(([a, w]) => `${a}*${w}`).join('+'),
   speed,
 }));
-const blended = BLENDS.map(({ mix }) => {
-  const out = new Float32Array(styleRows * styleDim);
-  for (const [alias, w] of Object.entries(mix)) table(alias).data.forEach((v, i) => (out[i] += w * v));
-  return out;
-});
 
 fs.copyFileSync(path.join(model, 'model.onnx'), path.join(out, 'model.onnx'));
-put('voices.bin', f32(blended));
-put('kitten.json', JSON.stringify({ sampleRate: 24000, trim: 5000, symbols, styleRows, styleDim, voices }));
+put('voices.bin', f32(stock.map(({ alias }) => table(alias).data)));
+put('kitten.json', JSON.stringify({ sampleRate: 24000, trim: 5000, symbols, styleRows, styleDim, stock, voices }));
 
 const g2p = readNpz(path.join(cache, 'g2p_en.npz'));
 let offset = 0;

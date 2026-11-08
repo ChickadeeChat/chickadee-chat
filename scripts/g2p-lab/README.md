@@ -73,7 +73,10 @@ input match in length but not sample for sample.
 
 The app ships four voices of its own, blends of Kitten's style tables row by row (`BLENDS` in `pack.mjs`), each at
 its own speed, because Kitten's speed priors (0.8 for most voices) leave them far slower than chat and their pace
-differs per voice (Bella 110, Kiki 170 words a minute at speed 1.0). `node scripts/g2p-lab/pace.mjs [--target 165]
+differs per voice (Bella 110, Kiki 170 words a minute at speed 1.0). The pack carries the eight stock tables whole
+(`voices.bin`) and each voice as a recipe in `kitten.json`, and `speech/kitten.ts` blends the one row a chunk needs
+as it renders, so a Custom voice can blend the same tables; a recipe with no measured speed runs at its stock
+voices' weighted speed (`STOCK_SPEEDS` in `pack.mjs`, measured the same way). `node scripts/g2p-lab/pace.mjs [--target 165]
 [--lines 20] [--samples] Leo "Bella*0.3+Rosie*0.7" ...` measures words per minute at several speeds over
 `data/chat.txt` chunked as the app chunks it, interpolates the speed for the target, and with `--samples` writes
 `.cache/pace/<voice>-<speed>.wav`. Picked by ear on 2026-11-03, at 165 words a minute:
