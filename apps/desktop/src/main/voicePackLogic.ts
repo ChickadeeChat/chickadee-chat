@@ -8,9 +8,19 @@ export interface VoicePackManifest {
   files: VoicePackFile[];
 }
 
-/** Ready only when every manifest file is on disk at its exact size; the hash was checked before the rename. */
-export function packState(manifest: VoicePackManifest, onDisk: ReadonlyMap<string, number>): 'ready' | 'missing' {
-  return manifest.files.every((file) => onDisk.get(file.name) === file.bytes) ? 'ready' : 'missing';
+/** Sits beside the pack's files, naming the manifest they were installed from. */
+export const PACK_STAMP = 'installed.txt';
+
+export function packStamp(manifest: VoicePackManifest): string {
+  return manifest.files.map((file) => `${file.name} ${file.sha256}`).join('\n');
+}
+
+/**
+ * Ready only when every manifest file is on disk at its exact size and the stamp names this manifest: sizes alone
+ * cannot tell two packs apart, because a retuned voice keeps its file's size. The hash was checked before the rename.
+ */
+export function packState(manifest: VoicePackManifest, onDisk: ReadonlyMap<string, number>, stamp: string): 'ready' | 'missing' {
+  return stamp === packStamp(manifest) && manifest.files.every((file) => onDisk.get(file.name) === file.bytes) ? 'ready' : 'missing';
 }
 
 /** Names the manifest does not list: files of an older pack, and `.part` leftovers. */

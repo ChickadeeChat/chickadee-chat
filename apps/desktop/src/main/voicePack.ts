@@ -1,11 +1,12 @@
 import { createHash, type Hash } from 'node:crypto';
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app, net } from 'electron';
 import type { VoicePackStatus } from '../ipc/channels';
 import { voicePackUrl } from './config';
 import { createPartSink } from './partSink';
-import { fileUrl, packState, strayFiles, totalBytes, type VoicePackFile, type VoicePackManifest } from './voicePackLogic';
+import { fileUrl, PACK_STAMP, packStamp, packState, strayFiles, totalBytes, type VoicePackFile, type VoicePackManifest } from './voicePackLogic';
 
 const PROGRESS_INTERVAL_MS = 250;
 const DOWNLOAD_FAILED = 'Download failed. Check your connection and try again.';
@@ -49,8 +50,15 @@ export function createVoicePack(manifest: VoicePackManifest, onChange: (status: 
 
   const status = async (): Promise<VoicePackStatus> => {
     if (running) return { state: 'downloading', bytes, received };
-    const state = packState(manifest, await scan());
+    const stamp = await readFile(join(dir, PACK_STAMP), 'utf8').catch(() => '');
+    const state = packState(manifest, await scan(), stamp);
     return { state, bytes, received: state === 'ready' ? bytes : 0 };
+  };
+
+  const hashFile = async (path: string): Promise<string> => {
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
+    return hash.digest('hex');
   };
 
   const push = (force = false): void => {
@@ -88,11 +96,18 @@ export function createVoicePack(manifest: VoicePackManifest, onChange: (status: 
   async function download(): Promise<VoicePackStatus> {
     try {
       await mkdir(dir, { recursive: true });
+      // Gone first, so an update cut short never reads as the pack it was replacing.
+      await rm(join(dir, PACK_STAMP), { force: true });
       const names = await scan();
       await Promise.all(strayFiles(manifest, [...names.keys()]).map((name) => rm(join(dir, name), { force: true })));
       received = 0;
-      for (const file of manifest.files) if (names.get(file.name) === file.bytes) received += file.bytes;
-      for (const file of manifest.files) if (names.get(file.name) !== file.bytes) await fetchFile(file);
+      const stale: VoicePackFile[] = [];
+      for (const file of manifest.files) {
+        if (names.get(file.name) === file.bytes && (await hashFile(join(dir, file.name))) === file.sha256) received += file.bytes;
+        else stale.push(file);
+      }
+      for (const file of stale) await fetchFile(file);
+      await writeFile(join(dir, PACK_STAMP), packStamp(manifest));
       running = null;
       const done = await status();
       onChange(done);

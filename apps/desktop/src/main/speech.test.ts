@@ -42,6 +42,7 @@ vi.mock('./speechHost?modulePath', () => ({ default: '/host.js' }));
 
 import { configureSpeech } from './speech';
 import { voicePackDir } from './voicePack';
+import { PACK_STAMP, packStamp } from './voicePackLogic';
 
 const PACK = 'abc';
 const manifest = { files: [{ name: 'pack.bin', bytes: PACK.length, sha256: createHash('sha256').update(PACK).digest('hex') }] };
@@ -82,6 +83,7 @@ describe('speech IPC', () => {
   const makeReady = () => {
     mkdirSync(voicePackDir(), { recursive: true });
     writeFileSync(join(voicePackDir(), 'pack.bin'), PACK);
+    writeFileSync(join(voicePackDir(), PACK_STAMP), packStamp(manifest));
   };
 
   it('is false without forking while the pack is not ready', async () => {
