@@ -21,6 +21,7 @@ const voiceOptions = <V extends string>(voices: Record<V, { gender: string }>): 
 const kittenOptions: { value: KittenVoice; label: string }[] = [...voiceOptions(KITTEN_VOICES), { value: 'Custom', label: 'Custom' }];
 const stockOptions: { value: KittenStockVoice; label: string }[] = voiceOptions(KITTEN_STOCK_VOICES);
 const HEAR_SAMPLE = 'This is how messages will be read to you.';
+const ENGINE_FAILED = "Voice engine didn't start";
 
 function TestButton({ id, test }: { id: string; test: (id: string) => void }): React.JSX.Element {
   const playing = useSpeechPreview(id);
@@ -100,7 +101,13 @@ export function TtsTab(): React.JSX.Element {
 
         <SettingsRow
           row={ROWS.chatTtsVoice}
-          hint={packReady ? undefined : `${ROWS.chatTtsVoice.hint} Download the voice pack for more voices.`}
+          hint={
+            !packReady
+              ? `${ROWS.chatTtsVoice.hint} Download the voice pack for more voices.`
+              : engineFailed && isKittenVoice(chatTtsVoice)
+                ? ENGINE_FAILED
+                : undefined
+          }
         >
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <CustomSelect
@@ -160,7 +167,7 @@ export function TtsTab(): React.JSX.Element {
             </button>
           </div>
         </SettingsRow>
-        <ToggleRow row={ROWS.speakForMe} disabled={!packReady} hint={engineFailed ? "Voice engine didn't start" : undefined} />
+        <ToggleRow row={ROWS.speakForMe} disabled={!packReady} hint={engineFailed ? ENGINE_FAILED : undefined} />
         <ToggleRow row={ROWS.speakForMeOnlyMuted} disabled={!packReady} />
         <ToggleRow row={ROWS.speakForMeHearSelf} disabled={!packReady} />
         <SliderRow
