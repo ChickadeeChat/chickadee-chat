@@ -558,6 +558,7 @@ export function App(): React.JSX.Element {
           whisperableUserIds={whisperableUserIds}
           onWhisper={whisperTo}
           onUserContextMenu={openUserMenu}
+          onToggleSelfMute={voice.toggleMute}
           footer={
             compactMode ? (
               <>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { VolumeX, Lock, Settings } from 'lucide-react';
+import { MicOff, VolumeX, Lock, Settings } from 'lucide-react';
 import { roomCapacity, type SpaceRoom } from '@chickadee/shared';
 import { clickRoom, type RoomRefusal } from '../../lib/currentRoom';
 import { useCurrentRoom } from '../../hooks/useCurrentRoom';
@@ -14,6 +14,8 @@ import { openModal } from '../../lib/modals';
 import { cantConnect } from '../../lib/presence';
 import { useLacksSpaceKey } from '../../lib/spaceKey';
 import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
+import { useLocalCapture } from '../../lib/localCapture';
+import { useMuted } from '../../lib/mute';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import type { SelfUser } from '../../hooks/useProfileSync';
 
@@ -25,6 +27,8 @@ interface RoomRowProps {
   self: SelfUser;
   /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
+  /** Our own avatar's click: the voice gate's mic mute. */
+  onToggleSelfMute?: () => void;
   onContextMenu: (room: SpaceRoom, x: number, y: number) => void;
   /** The mini rail: an icon tile, its name and count in the tooltip. */
   mini?: boolean;
@@ -38,6 +42,7 @@ export function RoomRow({
   users,
   self,
   onUserContextMenu,
+  onToggleSelfMute,
   onContextMenu,
   mini = false,
   onDragStart,
@@ -139,6 +144,7 @@ export function RoomRow({
               user={u}
               active={active}
               onUserContextMenu={onUserContextMenu}
+              onToggleSelfMute={onToggleSelfMute}
             />
           ))}
         </div>
@@ -151,6 +157,7 @@ interface RoomAvatarProps {
   user: SpaceUser;
   active: boolean;
   onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
+  onToggleSelfMute?: () => void;
 }
 
 /** One member's avatar. It selects its own speaking flag and volume, so a speaking edge or a mute re-renders this avatar alone. */
@@ -158,14 +165,21 @@ export function RoomAvatar({
   user: u,
   active,
   onUserContextMenu,
+  onToggleSelfMute,
 }: RoomAvatarProps): React.JSX.Element {
-  const muted = usePeerVolume('voice', u.id) <= 0;
+  const isSelf = u.id === 'self';
+  const peerMuted = usePeerVolume('voice', u.id) <= 0;
+  const selfMuted = useMuted(isSelf);
+  const muted = isSelf ? selfMuted : peerMuted;
   const peerSpeaking = usePresence((s) => s.peers.some((p) => p.userId === u.id && p.speaking));
-  const selfSpeaking = useTransmitting(u.id === 'self');
-  const isSpeaking = u.id === 'self' ? selfSpeaking : peerSpeaking;
-  // Click another user's avatar to mute/unmute them: active room only, never self.
-  const muteClickable = active && u.id !== 'self';
-  const showMute = muteClickable && muted;
+  const selfSpeaking = useTransmitting(isSelf);
+  const isSpeaking = isSelf ? selfSpeaking : peerSpeaking;
+  const noMic = useLocalCapture((s) => isSelf && s.micFailed);
+  // Click an avatar to mute/unmute: them on our side, or our own mic. With no mic, the control bar's mute is disabled too.
+  const onMuteClick = isSelf ? (noMic ? undefined : onToggleSelfMute) : () => toggleMute('voice', u.id);
+  const muteClickable = active && !!onMuteClick;
+  const showMute = active && muted;
+  const muteLabel = `${muted ? 'Unmute' : 'Mute'}${isSelf ? '' : ` ${u.name}`}`;
   return (
     <Avatar
       name={u.name}
@@ -179,14 +193,14 @@ export function RoomAvatar({
       {...(muteClickable
         ? {
           role: 'button',
-          title: muted ? `Unmute ${u.name}` : `Mute ${u.name}`,
-          'aria-label': muted ? `Unmute ${u.name}` : `Mute ${u.name}`,
+          title: muteLabel,
+          'aria-label': muteLabel,
           onClick: (e: React.MouseEvent) => {
             e.stopPropagation();
-            toggleMute('voice', u.id);
+            onMuteClick();
           },
           onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
-            if (!onUserContextMenu) return;
+            if (isSelf || !onUserContextMenu) return;
             e.preventDefault();
             const p = contextMenuAnchor(e);
             onUserContextMenu(u.id, u.name, p.x, p.y);
@@ -196,7 +210,7 @@ export function RoomAvatar({
     >
       {showMute && (
         <span className="room-row__avatar-mute">
-          <VolumeX size={11} strokeWidth={2.5} />
+          {isSelf ? <MicOff size={11} strokeWidth={2.5} /> : <VolumeX size={11} strokeWidth={2.5} />}
         </span>
       )}
     </Avatar>

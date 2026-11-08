@@ -21,8 +21,9 @@ export function subscribeMuted(listener: () => void): () => void {
   };
 }
 
-export function useMuted(): boolean {
-  return useSyncExternalStore(subscribeMuted, readMuted);
+/** A component shared with peers passes `isSelf` false for theirs, so our own mute never re-renders it. */
+export function useMuted(isSelf = true): boolean {
+  return useSyncExternalStore(subscribeMuted, () => isSelf && readMuted());
 }
 
 export function writeMuted(next: boolean): void {

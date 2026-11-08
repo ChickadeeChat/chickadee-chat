@@ -11,7 +11,11 @@ import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
 import { contrastInk } from '../../lib/userColors';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../../lib/transmit';
+import { resetMuted, writeMuted } from '../../lib/mute';
+import { localCaptureFake as capture } from '../../lib/localCaptureFake';
 import { RoomAvatar, RoomRow } from './RoomRow';
+
+vi.mock('../../lib/localCapture', async () => (await import('../../lib/localCaptureFake')).localCaptureFake);
 
 // jsdom has no AnimationEvent, so React DOM would listen for the prefixed
 // webkitAnimationEnd, which Chromium never fires. It has to exist before react-dom loads.
@@ -34,6 +38,8 @@ const room: SpaceRoom = { id: 'duo', label: 'Duo', icon: 'sofa', userLimit: 2 };
 beforeEach(() => {
   resetPresence();
   resetTransmitting();
+  resetMuted();
+  capture.reset();
   resetCurrentRoom();
   writePresence((s) => ({ ...s, peers: [member('a'), member('b')] }));
   writeSettings({ spaces: [{ id: 's', name: 'S', rooms: [room] }], activeSpaceId: 's', compactMode: false, peerVolumes: {} });
@@ -153,6 +159,49 @@ describe('RoomRow speaking outline', () => {
     fireEvent.click(avatar());
     expect(readSetting('peerVolumes').a).toBe(1);
     expect(container.querySelector('.room-row__avatar-mute')).toBeNull();
+  });
+
+  it('toggles our own mic from our own avatar, and shows the mute', () => {
+    const onToggleSelfMute = vi.fn();
+    const { container } = render(<RoomAvatar active user={inside('self')} onToggleSelfMute={onToggleSelfMute} />);
+    const avatar = container.querySelector('.room-row__avatar')!;
+    expect(avatar.getAttribute('title')).toBe('Mute');
+
+    fireEvent.click(avatar);
+    expect(onToggleSelfMute).toHaveBeenCalledTimes(1);
+    expect(readSetting('peerVolumes').self).toBeUndefined();
+
+    act(() => writeMuted(true));
+    expect(avatar.getAttribute('title')).toBe('Unmute');
+    expect(container.querySelector('.room-row__avatar-mute')).not.toBeNull();
+  });
+
+  it('leaves our avatar unclickable with no mic, still showing the mute', () => {
+    act(() => capture.set({ micFailed: true }));
+    writeMuted(true);
+    const onToggleSelfMute = vi.fn();
+    const { container } = render(<RoomAvatar active user={inside('self')} onToggleSelfMute={onToggleSelfMute} />);
+
+    fireEvent.click(container.querySelector('.room-row__avatar')!);
+    expect(onToggleSelfMute).not.toHaveBeenCalled();
+    expect(container.querySelector('.room-row__avatar-mute')).not.toBeNull();
+  });
+
+  it('re-renders only our own avatar on our own mute', () => {
+    const commits: Record<string, number> = { self: 0, a: 0 };
+    const onRender = (id: string): void => void (commits[id] += 1);
+    render(
+      <>
+        <Profiler id="self" onRender={onRender}><RoomAvatar active user={inside('self')} /></Profiler>
+        <Profiler id="a" onRender={onRender}><RoomAvatar active user={inside('a')} /></Profiler>
+      </>,
+    );
+    commits.self = 0;
+    commits.a = 0;
+
+    act(() => writeMuted(true));
+
+    expect(commits).toEqual({ self: 1, a: 0 });
   });
 });
 
