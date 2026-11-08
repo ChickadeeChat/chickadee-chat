@@ -7,8 +7,10 @@ import type {
   SoundboardLibraryEdit,
 } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, activeClips, groupShareState } from '@chickadee/shared';
+import { readOpenModal } from './modals';
 import { readSetting, writeSettings } from './settings';
 import { normalizeGroupHotkeys, normalizeGroupMidiNotes, positionsByHash } from './soundboardPositions';
+import { showToast } from './toasts';
 
 /**
  * The user's own library as the renderer holds it: one module-level mirror of
@@ -156,17 +158,21 @@ export const deleteGroup = (id: string, withClips = false): void =>
 export const setClipShared = (hash: string, shared: boolean): void =>
   edit({ type: 'set-clip-shared', hash, shared }, (r) => (r.error === 'too-many-active-clips' ? { ...CAP_NOTICE, at: hash } : null));
 
-/** A group that did not fit whole is a partial success, so the notice says what didn't fit, not what went wrong. */
+/**
+ * A group that did not fit whole is a partial success, so the message says what didn't fit, not what went wrong. Only
+ * Settings draws a notice, and a group key or the panel's chip works with it closed, where a toast says it instead.
+ */
 const setGroupShared = (id: string, shared: boolean): void =>
-  edit({ type: 'set-group-shared', id, shared }, (r) =>
-    r.skipped
-      ? {
-          at: id,
-          text: `${r.skipped} clip${r.skipped === 1 ? '' : 's'} skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
-          title: `${r.skipped} clip${r.skipped === 1 ? '' : 's'} could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
-        }
-      : null,
-  );
+  edit({ type: 'set-group-shared', id, shared }, (r) => {
+    if (!r.skipped) return null;
+    const clips = `${r.skipped} clip${r.skipped === 1 ? '' : 's'}`;
+    const text = `${clips} skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`;
+    if (readOpenModal()?.kind === 'settings') {
+      return { at: id, text, title: `${clips} could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.` };
+    }
+    showToast(text, { info: true });
+    return null;
+  });
 
 export const moveClip = (hash: string, groupId: string, beforeHash: string | null): void =>
   edit({ type: 'move-clip', hash, groupId, beforeHash });

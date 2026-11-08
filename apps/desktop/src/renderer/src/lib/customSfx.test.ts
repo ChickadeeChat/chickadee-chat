@@ -47,7 +47,7 @@ describe('the custom SFX store', () => {
     bridge.choose.mockResolvedValue({ error: 'not audio' });
     mod.chooseCustomSfx('leave');
     await flush();
-    expect(mod.readCustomSfx().error).toBe("Couldn't process that file: not audio");
+    expect(mod.readCustomSfx().error).toBe('not audio');
     await vi.advanceTimersByTimeAsync(3000);
     expect(mod.readCustomSfx().error).toBeNull();
   });

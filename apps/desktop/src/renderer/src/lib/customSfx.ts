@@ -73,7 +73,7 @@ export function chooseCustomSfx(slot: CustomSfxSlot): void {
     if ('error' in result) {
       // A new message restarts the clock, as showToast does.
       clearTimeout(errorTimer);
-      write({ error: `Couldn't process that file: ${result.error}` });
+      write({ error: result.error });
       errorTimer = setTimeout(() => write({ error: null }), ERROR_MS);
       return;
     }

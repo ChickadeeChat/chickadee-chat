@@ -121,26 +121,6 @@ describe('edits', () => {
     ['an empty group name', (l: Library) => l.createGroup(' '), { ok: false, error: 'invalid' }, { text: 'Enter a group name.' }],
     ['a refused group rename', (l: Library) => l.renameGroup('g', ''), { ok: false, error: 'invalid' }, { text: 'Enter a group name.', at: 'g' }],
     ['one clip past the cap', (l: Library) => l.setClipShared('h', true), { ok: false, error: 'too-many-active-clips' }, { ...CAP, at: 'h' }],
-    [
-      'a group that did not fit',
-      (l: Library) => l.toggleGroup('g'),
-      { ok: true, skipped: 3 },
-      {
-        at: 'g',
-        text: `3 clips skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
-        title: `3 clips could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
-      },
-    ],
-    [
-      'one clip that did not fit',
-      (l: Library) => l.toggleGroup('g'),
-      { ok: true, skipped: 1 },
-      {
-        at: 'g',
-        text: `1 clip skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
-        title: `1 clip could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
-      },
-    ],
     ['a refused clip rename', (l: Library) => l.renameClip('h', ''), { ok: false, error: 'invalid' }, { text: 'Enter a sound name.', at: 'h' }],
     ['a refused icon', (l: Library) => l.setClipIcon(['h'], null), { ok: false, error: 'invalid' }, { text: "Couldn't set that icon.", at: 'h' }],
     ['a refused colour', (l: Library) => l.setClipColor(['h'], null), { ok: false, error: 'invalid' }, { text: "Couldn't set that color.", at: 'h' }],
@@ -152,6 +132,43 @@ describe('edits', () => {
     await settle();
 
     expect(library.readSoundboardLibraryStatus().notice).toEqual(notice);
+  });
+
+  it.each([
+    [3, '3 clips'],
+    [1, '1 clip'],
+  ] as const)('says under its row, with Settings open, that %i of a group did not fit', async (skipped, clips) => {
+    const library = await load();
+    const { openModal } = await import('./modals');
+    const { readToasts } = await import('./toasts');
+    openModal({ kind: 'settings', tab: 'soundboard' });
+    answer = { ok: true, skipped };
+
+    library.toggleGroup('g');
+    await settle();
+
+    expect(library.readSoundboardLibraryStatus().notice).toEqual({
+      at: 'g',
+      text: `${clips} skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`,
+      title: `${clips} could not be activated due to the ${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit.`,
+    });
+    expect(readToasts()).toEqual([]);
+  });
+
+  it('says in a toast, with Settings closed, that a group did not fit, and nothing when it did', async () => {
+    const library = await load();
+    const { readToasts } = await import('./toasts');
+    answer = { ok: true, skipped: 0 };
+    library.toggleGroup('g');
+    await settle();
+    expect(readToasts()).toEqual([]);
+
+    answer = { ok: true, skipped: 3 };
+    library.toggleGroup('g');
+    await settle();
+
+    expect(library.readSoundboardLibraryStatus().notice).toBeNull();
+    expect(readToasts()).toMatchObject([{ text: `3 clips skipped (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`, info: true }]);
   });
 
   it.each([
