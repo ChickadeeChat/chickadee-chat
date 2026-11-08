@@ -98,7 +98,7 @@ export function resetCustomSfx(slot: CustomSfxSlot): void {
 export function previewCustomSfx(slot: CustomSfxSlot): void {
   stopCustomSfxPreview();
   // Null while the slot is still decoding: the synth fallback is too short to need a Stop.
-  const src = playSfx(SFX_SLOTS[slot][0], readSetting('sfxVolume'));
+  const src = playSfx(SFX_SLOTS[slot].cues[0], readSetting('sfxVolume'));
   if (!src) return;
   previewSrc = src;
   src.onended = () => {

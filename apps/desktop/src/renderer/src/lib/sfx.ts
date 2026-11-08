@@ -3,128 +3,54 @@ import { getSharedAudioContext, getMasterBus } from './audioContext';
 import { readSetting } from './settings';
 import { CUE_SETS, VARY_CENTS, crushCurve, expandLayers, pulseCoefficients, type CueSet, type Layer } from './sfxRecipes';
 
-export type SfxType =
-  | 'join'
-  | 'leave'
-  | 'mute'
-  | 'unmute'
-  | 'mute-other'
-  | 'chat'
-  | 'chat-mention'
-  | 'deafen'
-  | 'undeafen'
-  | 'transmit-open'
-  | 'transmit-close'
-  | 'ptt-blocked'
-  | 'kicked'
-  | 'locked'
-  | 'unlocked'
-  | 'chat-unlocked'
-  | 'ownership'
-  | 'spotlight-claim'
-  | 'spotlight-lose'
-  | 'screen-share-start'
-  | 'screen-share-stop'
-  | 'transfer-done'
-  | 'transfer-failed'
-  | 'shared-folder-download'
-  | 'connection-warn'
-  | 'connection-lost'
-  | 'connection-restored'
-  | 'space-join'
-  | 'space-leave'
-  | 'watch-start'
-  | 'watch-stop'
-  | 'file-offer'
-  | 'camera-on'
-  | 'camera-off'
-  | 'peer-camera-on'
-  | 'peer-camera-off';
-
 /**
- * Which cues each customizable Settings → Sound effects toggle-group row
- * covers: one local custom sound file (see lib/customSfxPlayer.ts) can
- * replace every cue in its group at once. Must cover every SfxType exactly
- * once (checked in sfx.test.ts) so a future cue addition can't silently fall
- * outside all slots.
+ * Every cue belongs to one slot: one Settings → Sound effects row, with one
+ * on/off `setting` (`join` keeps the historic key name from when one toggle
+ * covered both directions) and one local custom sound file that replaces all its
+ * cues (see lib/customSfxPlayer.ts).
+ *
+ * `dnd` says what Do Not Disturb does to the slot: it silences what other people
+ * cause. The rest stay audible on purpose: `mute`/`deafen`/`transmit`/`muteOther`/
+ * `watch`/`camera` are feedback for the user's OWN press (docked with no meter and
+ * no stream, the mute cue is the only sign it registered), `spaceJoin`/`spaceLeave`
+ * mark our own join, and `moderation`/`connection` are rare and consequential
+ * enough that going quiet about them would be a bug, not courtesy.
  */
-export const SFX_SLOTS: Record<CustomSfxSlot, SfxType[]> = {
-  join: ['join'],
-  leave: ['leave'],
-  spaceJoin: ['space-join'],
-  spaceLeave: ['space-leave'],
-  mute: ['mute', 'unmute', 'ptt-blocked'],
-  muteOther: ['mute-other'],
-  transmit: ['transmit-open', 'transmit-close'],
-  chat: ['chat'],
-  mention: ['chat-mention'],
-  deafen: ['deafen', 'undeafen'],
-  moderation: ['kicked', 'locked', 'unlocked', 'chat-unlocked', 'ownership'],
-  spotlight: ['spotlight-claim', 'spotlight-lose'],
-  screenShare: ['screen-share-start', 'screen-share-stop'],
-  transfer: ['file-offer', 'transfer-done', 'transfer-failed'],
-  sharedFolder: ['shared-folder-download'],
-  watch: ['watch-start', 'watch-stop'],
-  camera: ['camera-on', 'camera-off'],
-  peerCamera: ['peer-camera-on', 'peer-camera-off'],
-  connection: ['connection-warn', 'connection-lost', 'connection-restored'],
-};
+export const SFX_SLOTS = {
+  join: { cues: ['join'], setting: 'sfxJoinLeaveEnabled', dnd: 'silenced' },
+  leave: { cues: ['leave'], setting: 'sfxLeaveEnabled', dnd: 'silenced' },
+  spaceJoin: { cues: ['space-join'], setting: 'sfxSpaceJoinEnabled', dnd: 'audible' },
+  spaceLeave: { cues: ['space-leave'], setting: 'sfxSpaceLeaveEnabled', dnd: 'audible' },
+  mute: { cues: ['mute', 'unmute', 'ptt-blocked'], setting: 'sfxMuteEnabled', dnd: 'audible' },
+  muteOther: { cues: ['mute-other'], setting: 'sfxMuteOtherEnabled', dnd: 'audible' },
+  transmit: { cues: ['transmit-open', 'transmit-close'], setting: 'sfxTransmitEnabled', dnd: 'audible' },
+  chat: { cues: ['chat'], setting: 'sfxChatEnabled', dnd: 'silenced' },
+  mention: { cues: ['chat-mention'], setting: 'sfxMentionEnabled', dnd: 'silenced' },
+  deafen: { cues: ['deafen', 'undeafen'], setting: 'sfxDeafenEnabled', dnd: 'audible' },
+  moderation: { cues: ['kicked', 'locked', 'unlocked', 'chat-unlocked', 'ownership'], setting: 'sfxModerationEnabled', dnd: 'audible' },
+  spotlight: { cues: ['spotlight-claim', 'spotlight-lose'], setting: 'sfxSpotlightEnabled', dnd: 'silenced' },
+  screenShare: { cues: ['screen-share-start', 'screen-share-stop'], setting: 'sfxScreenShareEnabled', dnd: 'silenced' },
+  transfer: { cues: ['file-offer', 'transfer-done', 'transfer-failed'], setting: 'sfxTransferEnabled', dnd: 'silenced' },
+  sharedFolder: { cues: ['shared-folder-download'], setting: 'sfxSharedFolderEnabled', dnd: 'silenced' },
+  watch: { cues: ['watch-start', 'watch-stop'], setting: 'sfxWatchEnabled', dnd: 'audible' },
+  camera: { cues: ['camera-on', 'camera-off'], setting: 'sfxCameraEnabled', dnd: 'audible' },
+  peerCamera: { cues: ['peer-camera-on', 'peer-camera-off'], setting: 'sfxPeerCameraEnabled', dnd: 'silenced' },
+  connection: { cues: ['connection-warn', 'connection-lost', 'connection-restored'], setting: 'sfxConnectionEnabled', dnd: 'audible' },
+} as const satisfies Record<CustomSfxSlot, { cues: readonly string[]; setting: keyof PersistedSettings; dnd: 'silenced' | 'audible' }>;
 
-/** The inverse of SFX_SLOTS, derived once so the two can never drift apart. */
-export const CUE_TO_SLOT: Record<SfxType, CustomSfxSlot> = Object.fromEntries(
-  Object.entries(SFX_SLOTS).flatMap(([slot, cues]) => cues.map((cue) => [cue, slot])),
+type SlotRow = (typeof SFX_SLOTS)[CustomSfxSlot];
+export type SfxType = SlotRow['cues'][number];
+export type CueSettingKey = SlotRow['setting'];
+
+const slotRows = Object.entries(SFX_SLOTS) as [CustomSfxSlot, SlotRow][];
+
+export const CUE_TO_SLOT = Object.fromEntries(
+  slotRows.flatMap(([slot, { cues }]) => cues.map((cue: SfxType) => [cue, slot])),
 ) as Record<SfxType, CustomSfxSlot>;
 
-/**
- * The Settings toggle governing each slot. `join` keeps the historic key name
- * from when one toggle covered both directions.
- */
-export const SLOT_TO_SETTING = {
-  join: 'sfxJoinLeaveEnabled',
-  leave: 'sfxLeaveEnabled',
-  spaceJoin: 'sfxSpaceJoinEnabled',
-  spaceLeave: 'sfxSpaceLeaveEnabled',
-  mute: 'sfxMuteEnabled',
-  muteOther: 'sfxMuteOtherEnabled',
-  transmit: 'sfxTransmitEnabled',
-  chat: 'sfxChatEnabled',
-  mention: 'sfxMentionEnabled',
-  deafen: 'sfxDeafenEnabled',
-  moderation: 'sfxModerationEnabled',
-  spotlight: 'sfxSpotlightEnabled',
-  screenShare: 'sfxScreenShareEnabled',
-  transfer: 'sfxTransferEnabled',
-  sharedFolder: 'sfxSharedFolderEnabled',
-  watch: 'sfxWatchEnabled',
-  camera: 'sfxCameraEnabled',
-  peerCamera: 'sfxPeerCameraEnabled',
-  connection: 'sfxConnectionEnabled',
-} as const satisfies Record<CustomSfxSlot, keyof PersistedSettings>;
-
-export type CueSettingKey = (typeof SLOT_TO_SETTING)[CustomSfxSlot];
-
 export const SETTING_TO_SLOT = Object.fromEntries(
-  Object.entries(SLOT_TO_SETTING).map(([slot, key]) => [key, slot]),
+  slotRows.map(([slot, { setting }]) => [setting, slot]),
 ) as Record<CueSettingKey, CustomSfxSlot>;
-
-/**
- * Slots Do Not Disturb silences: the ones other people cause. The rest stay
- * audible on purpose: `mute`/`deafen`/`transmit`/`muteOther`/`watch`/`camera` are feedback for
- * the user's OWN press (docked with no meter and no stream, the mute cue is the
- * only sign it registered), and `moderation`/`connection` are rare and
- * consequential enough that going quiet about them would be a bug, not courtesy.
- */
-const DND_SILENCED_SLOTS = new Set<CustomSfxSlot>([
-  'join',
-  'leave',
-  'chat',
-  'mention',
-  'spotlight',
-  'screenShare',
-  'transfer',
-  'sharedFolder',
-  'peerCamera',
-]);
 
 /**
  * Decoded custom-sound buffers, keyed by slot: populated by
@@ -353,10 +279,10 @@ function playVoice(ctx: AudioContext, out: AudioNode, now: number, v: Layer, rat
  * the user has switched off.
  */
 export function playCue(type: SfxType): boolean {
-  const slot = CUE_TO_SLOT[type];
+  const { setting, dnd } = SFX_SLOTS[CUE_TO_SLOT[type]];
   if (!readSetting('sfxEnabled')) return false;
-  if (!readSetting(SLOT_TO_SETTING[slot])) return false;
-  if (DND_SILENCED_SLOTS.has(slot) && readSetting('status') === 'dnd') return false;
+  if (!readSetting(setting)) return false;
+  if (dnd === 'silenced' && readSetting('status') === 'dnd') return false;
   playSfx(type, readSetting('sfxVolume'));
   return true;
 }
