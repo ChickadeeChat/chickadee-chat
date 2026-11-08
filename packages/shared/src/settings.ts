@@ -111,8 +111,10 @@ export type MotionPreference = 'system' | 'full' | 'reduced';
 export type TimeFormat = 'system' | '12h' | '24h';
 /** The read-aloud voice others hear you in; '' = each listener's default voice. */
 export type VoicePreference = '' | 'female' | 'male';
-/** The voice others hear when speak-for-me voices our typed lines: our blends of Kitten's, built by scripts/g2p-lab/pack.mjs. */
-export type KittenVoice = 'Rose' | 'Lilly' | 'Julian' | 'Milo';
+/** The voice others hear when speak-for-me voices our typed lines: our blends of Kitten's, built by scripts/g2p-lab/pack.mjs, or the user's own (`customVoiceA`). */
+export type KittenVoice = 'Rose' | 'Lilly' | 'Julian' | 'Milo' | 'Custom';
+/** Kitten's own voices: the pack's style tables, which every voice blends. */
+export type KittenStockVoice = 'Bella' | 'Luna' | 'Rosie' | 'Kiki' | 'Jasper' | 'Bruno' | 'Hugo' | 'Leo';
 export type SfxSet = 'aurora' | 'arcade' | 'kalimba';
 
 export type IncomingFilesPolicy = 'everyone' | 'trusted' | 'nobody';
@@ -383,6 +385,10 @@ export interface PersistedSettings {
   /** Speak room messages into the call with the synthesized voice (needs the voice pack). */
   speakForMe: boolean;
   speakForMeVoice: KittenVoice;
+  /** The Custom voice blends these two; `customVoiceBlend` is B's share. */
+  customVoiceA: KittenStockVoice;
+  customVoiceB: KittenStockVoice;
+  customVoiceBlend: number;
   /** Multiplies each voice's own pace. */
   speakForMeRate: number;
   /** Speak only while muted or without a mic, so a line never talks over you. */
@@ -677,6 +683,9 @@ export function defaultSettings(): PersistedSettings {
     ttsRate: 1,
     speakForMe: false,
     speakForMeVoice: 'Julian',
+    customVoiceA: 'Leo',
+    customVoiceB: 'Bruno',
+    customVoiceBlend: 0.5,
     speakForMeRate: 1,
     speakForMeOnlyMuted: false,
     speakForMeHearSelf: true,
@@ -895,6 +904,9 @@ export const SETTING_RESET_POLICY: Record<keyof PersistedSettings, SettingResetP
   ttsRate: 'reset',
   speakForMe: 'reset',
   speakForMeVoice: 'reset',
+  customVoiceA: 'reset',
+  customVoiceB: 'reset',
+  customVoiceBlend: 'reset',
   speakForMeRate: 'reset',
   speakForMeOnlyMuted: 'reset',
   speakForMeHearSelf: 'reset',
@@ -1115,6 +1127,9 @@ export const SETTING_EXPORT_POLICY: Record<keyof PersistedSettings, SettingExpor
   ttsRate: 'export',
   speakForMe: 'export',
   speakForMeVoice: 'export',
+  customVoiceA: 'export',
+  customVoiceB: 'export',
+  customVoiceBlend: 'export',
   speakForMeRate: 'export',
   speakForMeOnlyMuted: 'export',
   speakForMeHearSelf: 'export',
@@ -1365,6 +1380,9 @@ export const SETTING_REPORT_POLICY: {
   ttsRate: 'include',
   speakForMe: 'include',
   speakForMeVoice: 'include',
+  customVoiceA: 'include',
+  customVoiceB: 'include',
+  customVoiceBlend: 'include',
   speakForMeRate: 'include',
   speakForMeOnlyMuted: 'include',
   speakForMeHearSelf: 'include',
@@ -1500,6 +1518,8 @@ export function readIdentityBackup(raw: unknown): IdentityBackup | null {
   return { userId: id, tokens: out };
 }
 
+const KITTEN_STOCK_OPTIONS: Record<KittenStockVoice, true> = { Bella: true, Luna: true, Rosie: true, Kiki: true, Jasper: true, Bruno: true, Hugo: true, Leo: true };
+
 /** A setting whose type is a union of string literals. */
 type OptionSettingKey = {
   [K in keyof PersistedSettings]: PersistedSettings[K] extends string ? (string extends PersistedSettings[K] ? never : K) : never;
@@ -1524,8 +1544,10 @@ export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSetting
   motionPreference: { system: true, full: true, reduced: true },
   timeFormat: { system: true, '12h': true, '24h': true },
   voicePreference: { '': true, female: true, male: true },
-  chatTtsVoice: { '': true, female: true, male: true, Rose: true, Lilly: true, Julian: true, Milo: true },
-  speakForMeVoice: { Rose: true, Lilly: true, Julian: true, Milo: true },
+  chatTtsVoice: { '': true, female: true, male: true, Rose: true, Lilly: true, Julian: true, Milo: true, Custom: true },
+  speakForMeVoice: { Rose: true, Lilly: true, Julian: true, Milo: true, Custom: true },
+  customVoiceA: KITTEN_STOCK_OPTIONS,
+  customVoiceB: KITTEN_STOCK_OPTIONS,
   sfxSet: { aurora: true, arcade: true, kalimba: true },
   chatImageDownload: { auto: true, manual: true, off: true },
   spaceChatInCall: { mentions: true, all: true },
@@ -1572,6 +1594,7 @@ export const SETTING_RANGES: { [K in NumberSettingKey]: readonly [min: number, m
   ttsVolume: [0, 1],
   ttsRate: [0.5, 2],
   speakForMeRate: [0.8, 1.3],
+  customVoiceBlend: [0, 1],
   soundboardPanelWidth: PANEL_WIDTH_RANGE,
 };
 

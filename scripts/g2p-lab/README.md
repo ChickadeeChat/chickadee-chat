@@ -87,7 +87,11 @@ voices' weighted speed (`STOCK_SPEEDS` in `pack.mjs`, measured the same way). `n
 - Milo: Jasper 0.3 + Hugo 0.7, speed 1.05, -20.3 dB.
 
 The RMS (the bench sentence at each voice's speed) sets the send gain in `voiceOut.ts`, so every voice reaches the
-call equally loud. A changed blend or speed ships as a new pack: `pack.mjs`, then `publish-voice-pack.mjs`, before
+call equally loud. The stock voices at their own speeds, measured the same way on 2026-11-08 (power mean of 10 runs;
+runs differ by under 0.1 dB): Bella -21.2, Luna -20.5, Rosie -21.5, Kiki -20.7, Jasper -21.5, Bruno -18.9, Hugo -20.6,
+Leo -17.5 dB. A Custom voice's level interpolates between its two voices in dB, and over the four voices above and
+ten more blends (cross-gender included, at their weighted speeds) the worst error was 0.92 dB (Lilly); those weighted
+speeds were 1.6% off the measured ones on average and 3.2% at worst, over 22 blends. A changed blend or speed ships as a new pack: `pack.mjs`, then `publish-voice-pack.mjs`, before
 an app pinning the new manifest.
 
 ## Data

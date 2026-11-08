@@ -260,6 +260,17 @@ describe('the queue', () => {
     expect(speech.render).toHaveBeenCalledWith('a', 1, 'Julian', 1.2);
   });
 
+  it('renders the Custom voice as its recipe, in the call and in a preview', async () => {
+    const v = await boot();
+    Object.assign(env.settings, { speakForMeVoice: 'Custom', customVoiceA: 'Kiki', customVoiceB: 'Hugo', customVoiceBlend: 0.25 });
+    v.enqueueVoiced('hello');
+    await run(200);
+    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Kiki*0.75+Hugo*0.25', 1);
+    speech.render.mockClear();
+    await v.previewKittenVoice('Custom');
+    expect(speech.render).toHaveBeenCalledWith('a', 1, 'Kiki*0.75+Hugo*0.25', 1);
+  });
+
   it('connects no monitor when hearing our own messages is off', async () => {
     const v = await boot();
     env.settings.speakForMeHearSelf = false;

@@ -7,7 +7,7 @@ import { getMasterBus, getSharedAudioContext } from './audioContext';
 import type { ChatMessage } from './chatTypes';
 import { meAction } from './chatCommands';
 import { speakLinks } from './chatText';
-import { isKittenVoice, KITTEN_SAMPLE_RATE, KITTEN_VOICES, kittenLevel } from './kittenVoices';
+import { isKittenVoice, KITTEN_SAMPLE_RATE, kittenLevel, kittenVoice } from './kittenVoices';
 import { applyPronunciations } from './pronunciations';
 import { onSettingChange, readSetting, writeSetting } from './settings';
 import { readSpeechStatus } from './speechStatus';
@@ -60,11 +60,12 @@ async function renderKitten(text: string, voice: KittenVoice, mine: number): Pro
   const speech = window.chickadee?.speech;
   if (!speech || readSpeechStatus()?.pack.state !== 'ready' || !(await speech.load())) return null;
   const chunks = await speech.prepare(text);
+  const { wire } = kittenVoice(voice);
   const parts: Float32Array[] = [];
   for (const chunk of chunks) {
     if (mine !== seq) return null;
     // Main clamps the rate to the voice pack's narrower range.
-    const pcm = await speech.render(chunk.phonemes, chunk.length, voice, readSetting('ttsRate'));
+    const pcm = await speech.render(chunk.phonemes, chunk.length, wire, readSetting('ttsRate'));
     if (pcm) parts.push(pcm);
   }
   const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
@@ -88,7 +89,7 @@ const synthesize = (line: Line): Promise<Audio | null> =>
       if (mine !== seq) return null;
     }
     // A voice pack voice the engine cannot speak falls back to a Windows voice of its gender.
-    const { voiceId, pitch } = resolveVoice(kitten ? KITTEN_VOICES[kitten].gender : line.voice, await loadVoices());
+    const { voiceId, pitch } = resolveVoice(kitten ? kittenVoice(kitten).gender : line.voice, await loadVoices());
     const wav = await window.chickadee?.tts.synthesize(line.text, voiceId, pitch, readSetting('ttsRate'));
     return wav ? { wav } : null;
   })().catch(() => null));

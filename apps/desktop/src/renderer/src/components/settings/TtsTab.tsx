@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { SETTING_RANGES, type KittenVoice, type PersistedSettings } from '@chickadee/shared';
+import { SETTING_RANGES, type KittenStockVoice, type KittenVoice, type PersistedSettings } from '@chickadee/shared';
 import { CustomSelect } from '../CustomSelect';
 import { useSetting } from '../../hooks/useSetting';
-import { isKittenVoice, KITTEN_VOICES } from '../../lib/kittenVoices';
+import { isKittenVoice, KITTEN_STOCK_VOICES, KITTEN_VOICES, kittenVoice } from '../../lib/kittenVoices';
 import { stopSpeechPreview, testPackVoice, testWindowsVoice, useSpeechPreview } from '../../lib/speechPreview';
 import { downloadVoicePack, removeVoicePack, useSpeechStatus } from '../../lib/speechStatus';
 import { VOICE_GROUPS } from '../../lib/voices';
@@ -10,15 +10,16 @@ import { TtsKeybindsCard } from './KeybindCards';
 import { PronunciationsCard } from './PronunciationsCard';
 import { SettingsCard } from './SettingsCard';
 import { SegmentedRow } from './SegmentedRow';
+import { SelectRow } from './SelectRow';
 import { SettingsRow } from './SettingsRow';
 import { SliderRow } from './SliderRow';
 import { ToggleRow } from './ToggleRow';
 import { ROWS } from './settingsRows';
 
-const kittenOptions = Object.entries(KITTEN_VOICES).map(([id, k]) => ({
-  value: id as KittenVoice,
-  label: `${id} · ${k.gender === 'female' ? 'Female' : 'Male'}`,
-}));
+const voiceOptions = <V extends string>(voices: Record<V, { gender: string }>): { value: V; label: string }[] =>
+  (Object.keys(voices) as V[]).map((id) => ({ value: id, label: `${id} · ${voices[id].gender === 'female' ? 'Female' : 'Male'}` }));
+const kittenOptions: { value: KittenVoice; label: string }[] = [...voiceOptions(KITTEN_VOICES), { value: 'Custom', label: 'Custom' }];
+const stockOptions: { value: KittenStockVoice; label: string }[] = voiceOptions(KITTEN_STOCK_VOICES);
 const HEAR_SAMPLE = 'This is how messages will be read to you.';
 
 function TestButton({ id, test }: { id: string; test: (id: string) => void }): React.JSX.Element {
@@ -119,7 +120,7 @@ export function TtsTab(): React.JSX.Element {
                 test={(id) =>
                   isKittenVoice(chatTtsVoice) && packReady
                     ? testPackVoice(id, chatTtsVoice, HEAR_SAMPLE, ttsRate)
-                    : testWindowsVoice(id, isKittenVoice(chatTtsVoice) ? KITTEN_VOICES[chatTtsVoice].gender : chatTtsVoice, HEAR_SAMPLE)
+                    : testWindowsVoice(id, isKittenVoice(chatTtsVoice) ? kittenVoice(chatTtsVoice).gender : chatTtsVoice, HEAR_SAMPLE)
                 }
               />
             )}
@@ -188,6 +189,27 @@ export function TtsTab(): React.JSX.Element {
             <TestButton id="speakForMeVoice" test={(id) => testPackVoice(id, speakForMeVoice)} />
           </div>
         </SettingsRow>
+        {(speakForMeVoice === 'Custom' || chatTtsVoice === 'Custom') && (
+          <>
+            <SelectRow row={ROWS.customVoiceA} options={stockOptions} disabled={!packReady} />
+            <SelectRow row={ROWS.customVoiceB} options={stockOptions} disabled={!packReady} />
+            <SliderRow
+              row={ROWS.customVoiceBlend}
+              disabled={!packReady}
+              slider={{
+                min: SETTING_RANGES.customVoiceBlend[0],
+                max: SETTING_RANGES.customVoiceBlend[1],
+                step: 0.05,
+                markers: [0, 0.5, 1],
+                labels: [
+                  { value: 0, text: 'A' },
+                  { value: 0.5, text: '50/50' },
+                  { value: 1, text: 'B' },
+                ],
+              }}
+            />
+          </>
+        )}
       </SettingsCard>
 
       <PronunciationsCard />

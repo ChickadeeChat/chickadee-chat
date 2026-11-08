@@ -467,3 +467,8 @@ and its lines go out as plain text.
 The optional download Speak for me needs: the speech model, our pronunciation
 data and the engine's native runtime. Without it Speak for me is unavailable;
 Read-aloud never needs it.
+
+## Custom voice
+
+The one voice pack voice a user makes themselves: two of Kitten's stock voices
+and a blend between them. It plays wherever a voice pack voice can.

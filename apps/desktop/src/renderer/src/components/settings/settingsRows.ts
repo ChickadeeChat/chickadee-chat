@@ -181,7 +181,10 @@ export const ROWS = declareRows({
   speakForMeRate: { tab: 'tts', section: 'section-tts-speak', label: 'Speaking rate', hint: 'How fast your voice talks.', keywords: ['tts', 'text to speech', 'speak', 'speed', 'pace', 'fast', 'slow', 'rate'] },
   speakForMeOnlyMuted: { tab: 'tts', section: 'section-tts-speak', label: 'Only while muted', hint: "Speaks only while you're muted or have no mic.", keywords: ['tts', 'text to speech', 'speak', 'mute', 'muted', 'no mic', 'talk over'] },
   speakForMeHearSelf: { tab: 'tts', section: 'section-tts-speak', label: 'Hear my own messages', hint: 'Plays your spoken messages to you too, at your speech volume.', keywords: ['tts', 'text to speech', 'speak', 'monitor', 'hear myself', 'own'] },
-  speakForMeVoice: { tab: 'tts', section: 'section-tts-speak', label: 'Your call voice', hint: 'Replaces your read-aloud voice for room messages.', keywords: ['tts', 'text to speech', 'voice', 'no mic', 'kitten', 'download', 'speak', 'female', 'male', 'test'] },
+  speakForMeVoice: { tab: 'tts', section: 'section-tts-speak', label: 'Your call voice', hint: 'Replaces your read-aloud voice for room messages.', keywords: ['tts', 'text to speech', 'voice', 'no mic', 'kitten', 'download', 'speak', 'female', 'male', 'test', 'custom', 'blend'] },
+  customVoiceA: { tab: 'tts', section: 'section-tts-speak', label: 'Voice A', hint: 'One of the two voices in your Custom voice.', keywords: ['tts', 'text to speech', 'voice', 'custom', 'blend', 'mix', 'kitten'] },
+  customVoiceB: { tab: 'tts', section: 'section-tts-speak', label: 'Voice B', hint: 'The other voice in your Custom voice.', keywords: ['tts', 'text to speech', 'voice', 'custom', 'blend', 'mix', 'kitten'] },
+  customVoiceBlend: { tab: 'tts', section: 'section-tts-speak', label: 'Blend', hint: 'How much of each voice you hear.', keywords: ['tts', 'text to speech', 'voice', 'custom', 'blend', 'mix', 'kitten'] },
   startMuted: { tab: 'audio', section: 'section-default-states', label: 'Start muted', hint: 'Mute your microphone on startup.', keywords: ['launch', 'startup', 'mute', 'default', 'boot'] },
   startDeafened: { tab: 'audio', section: 'section-default-states', label: 'Start deafened', hint: 'Deafen incoming audio on startup.', keywords: ['launch', 'startup', 'deafen', 'default', 'boot'] },
 

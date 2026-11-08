@@ -16,7 +16,10 @@ const ABSENT = new Set([
   'authorAssociation', 'FIRST_TIME_CONTRIBUTOR',
   'MediaCapabilities', 'encodingInfo', 'restrictOwnAudio', 'rmdirSync',
   'oldKey', 'newKey', 'link',
+  'DirectML', 'toLocale', 'MediaStreamAudioDestinationNode', 'GraphicsCapture', 'TIME_CRITICAL',
+  'TotalProcessorTime', 'VideoCaptureService', 'qualityLimitationReason', 'RegisterHotKey', 'phoneRegex',
   'docs/adr/', 'userData/chat-history.json', 'index.mjs',
+  '.cache/port.mjs', '.cache/voice-pack/', '.cache/ab/',
 ]);
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 29 });

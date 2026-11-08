@@ -7,7 +7,7 @@ import { meAction } from './chatCommands';
 import { speakLinks } from './chatText';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readDeafened, subscribeDeafened } from './deafen';
-import { isKittenVoice, KITTEN_SAMPLE_RATE, kittenLevel } from './kittenVoices';
+import { isKittenVoice, KITTEN_SAMPLE_RATE, kittenLevel, kittenVoice } from './kittenVoices';
 import { readLocalCapture, voiceInput } from './localCapture';
 import { readMuted } from './mute';
 import { applyPronunciations } from './pronunciations';
@@ -145,6 +145,7 @@ async function playLine(text: string, mine: number): Promise<void> {
   const chunks = await speech.prepare(applyPronunciations(speakLinks(text), readSetting('pronunciations')));
   if (mine !== seq) return;
   const voice = readSetting('speakForMeVoice');
+  const { wire } = kittenVoice(voice);
   const rate = readSetting('speakForMeRate');
   const hearSelf = readSetting('speakForMeHearSelf');
   let gain: GainNode | null = null;
@@ -155,7 +156,7 @@ async function playLine(text: string, mine: number): Promise<void> {
     if (line.done && line.ended === line.scheduled) gain?.disconnect();
   };
   for (const chunk of chunks) {
-    const pcm = await speech.render(chunk.phonemes, chunk.length, voice, rate);
+    const pcm = await speech.render(chunk.phonemes, chunk.length, wire, rate);
     if (mine !== seq) return;
     const ctx = getSharedAudioContext();
     const input = voiceInput();
@@ -269,9 +270,10 @@ export async function previewKittenVoice(
     const speech = window.chickadee?.speech;
     if (!speech || !(await load()) || mine !== previewSeq) return;
     const chunks = await speech.prepare(text ?? PREVIEW_TEXT);
+    const { wire } = kittenVoice(voice);
     for (const chunk of chunks) {
       if (mine !== previewSeq) return;
-      const pcm = await speech.render(chunk.phonemes, chunk.length, voice, rate);
+      const pcm = await speech.render(chunk.phonemes, chunk.length, wire, rate);
       const ctx = getSharedAudioContext();
       const monitor = ttsMonitor();
       if (mine !== previewSeq || !ctx || !monitor) return;

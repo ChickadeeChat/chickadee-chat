@@ -251,6 +251,14 @@ describe('each kind of read-aloud answers to its own switches', () => {
     expect(sources[0]!.start).toHaveBeenCalled();
   });
 
+  it('renders the Custom voice as its recipe and levels it', async () => {
+    writeSettings({ chatTtsVoice: 'Custom', customVoiceA: 'Bella', customVoiceB: 'Bruno', customVoiceBlend: 0.7 });
+    speakChat(theirs);
+    await flush();
+    expect(speech.render.mock.calls[0]![2]).toBe('Bella*0.30+Bruno*0.70');
+    expect(played[0]![0]).toBeCloseTo(0.5 * kittenLevel('Custom'));
+  });
+
   it('falls back to a Windows voice of its gender without the engine or the pack', async () => {
     vi.mocked(loadVoices).mockResolvedValue(WINDOWS_VOICES);
     writeSetting('chatTtsVoice', 'Julian');
