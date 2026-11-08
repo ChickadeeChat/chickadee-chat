@@ -37,8 +37,7 @@ export interface Opened {
   avatarDataUrl: string | null;
   accentColor: string;
   voicePreference: string;
-  /** null until it opens, which reads as Online. */
-  status: PresenceStatus | null;
+  status: PresenceStatus;
   customStatus: CustomStatus | null;
   /** Their shared custom clips. */
   soundboardClips: SoundboardClipMeta[];
@@ -148,7 +147,7 @@ export const PEER_BOXES = {
     mirror: 'status-state',
     encode: (body) => encoder.encode(JSON.stringify(body)),
     decode: (bytes) => sanitizeStatusBody(JSON.parse(decoder.decode(bytes))),
-    unopened: { status: null, customStatus: null },
+    unopened: { status: 'online', customStatus: null },
   }),
   soundboard: peerBox<SoundboardClipMeta[]>({
     field: 'soundboardBox',

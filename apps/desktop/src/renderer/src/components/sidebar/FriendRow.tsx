@@ -13,9 +13,9 @@ interface FriendRowProps {
   user: SpaceUser;
   /** Just arrived in your room: briefly highlights the row. */
   arrived?: boolean;
-  /** Start a P2P file transfer to this user (hover-revealed; hidden for offline users). */
+  /** Start a P2P file transfer to this user (hover-revealed); set only while we can link to them. */
   onSendFile?: (userId: string) => void;
-  /** OS files dropped onto this row (multiple files = one batch). Online users only. */
+  /** OS files dropped onto this row (multiple files = one batch); set only while we can link to them. */
   onDropFiles?: (userId: string, files: File[]) => void;
   /** This user shares a folder this client may browse. */
   canBrowse?: boolean;
@@ -43,7 +43,7 @@ function FriendRowImpl({
   // into one enter/leave pair for the whole row.
   const dragDepthRef = useRef(0);
 
-  const droppable = Boolean(onDropFiles) && u.status !== 'offline';
+  const droppable = Boolean(onDropFiles);
   const hasFiles = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');
   // An offline member keeps their last-known status (dimmed by --off): their
   // client is gone, so its expiry can't fire: informative, not wrong.
@@ -121,7 +121,7 @@ function FriendRowImpl({
           )}
         </div>
       </button>
-      {onSendFile && u.status !== 'offline' && (
+      {onSendFile && (
         <button
           className="icon-btn friend-row__action friend-row__action--hover"
           title={`Send a file to ${u.name}`}
@@ -134,7 +134,7 @@ function FriendRowImpl({
           <FileUp size={14} />
         </button>
       )}
-      {canBrowse && u.status !== 'offline' && (
+      {canBrowse && (
         <button
           className={`icon-btn friend-row__action${pinFolderButton ? '' : ' friend-row__action--hover'}`}
           title={`Browse ${u.name}'s shared folder`}

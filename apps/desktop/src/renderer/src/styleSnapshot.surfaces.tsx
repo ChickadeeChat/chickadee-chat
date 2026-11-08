@@ -366,7 +366,7 @@ describe('style snapshot surfaces', () => {
 
     // Sidebar pieces and menus
     const { FriendRow } = await import('./components/sidebar/FriendRow');
-    await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={noop} onWhisper={noop} onContextMenu={noop} canBrowse={u.id === 'u-ada'} onDropFiles={noop} />)}</div>);
+    await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={u.status === 'offline' ? undefined : noop} onWhisper={noop} onContextMenu={noop} canBrowse={u.id === 'u-ada'} onDropFiles={u.status === 'offline' ? undefined : noop} />)}</div>);
     const { SpaceHome } = await import('./components/sidebar/SpaceHome');
     await shot('space-home', 280, 600, <SpaceHome />);
     writeSettings({ spaces: [] });

@@ -72,7 +72,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       userId={peer.userId}
       statusEmoji={peer.customStatus?.emoji ?? ''}
       statusText={peer.customStatus?.text ?? ''}
-      presenceStatus={peer.status ?? 'online'}
+      presenceStatus={peer.status}
     />
   );
 });

@@ -20,12 +20,12 @@ afterEach(() => {
   writeSetting('alwaysShowSharedFolderButton', true);
 });
 
-const user = (status: SpaceUser['status'] = 'online'): SpaceUser => ({
+const user = (): SpaceUser => ({
   id: 'u1',
   name: 'Ada',
   initial: 'A',
   color: '#ff6700',
-  status,
+  status: 'online',
   where: '',
   statusEmoji: '',
   statusText: '',
@@ -51,12 +51,9 @@ describe('FriendRow actions', () => {
     expect(actions().map(hoverOnly)).toEqual([true, true]);
   });
 
-  it('offers browse only for someone sharing with you, and nothing for someone offline', () => {
+  it('offers browse only for someone sharing with you', () => {
     render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse={false} />);
     expect(actions().map((button) => button.getAttribute('aria-label'))).toEqual(['Send a file to Ada']);
-    cleanup();
-    render(<FriendRow user={user('offline')} onSendFile={vi.fn()} canBrowse />);
-    expect(actions()).toEqual([]);
   });
 
   it('whispers on a row click, but not from its action buttons', () => {

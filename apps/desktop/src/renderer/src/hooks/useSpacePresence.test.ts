@@ -3,8 +3,8 @@ import type { PresenceStatus } from '@chickadee/shared';
 import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import { spaceUsers } from './useSpacePresence';
 
-/** A member whose status box opened to `status`; null while it has not. */
-const entry = (userId: string, name: string, status: PresenceStatus | null, roomId: string | null = 'r1', leftAt?: number): SeenSpacePresence =>
+/** A member whose status box opened to `status`. */
+const entry = (userId: string, name: string, status: PresenceStatus, roomId: string | null = 'r1', leftAt?: number): SeenSpacePresence =>
   ({ peer: { id: `s-${userId}`, userId, displayName: name, status } as SeenPeer, roomId, leftAt }) as SeenSpacePresence;
 
 describe('spaceUsers', () => {
@@ -20,9 +20,5 @@ describe('spaceUsers', () => {
       ['Bob', 'online', 'in Den'],
       ['Ada', 'offline', ''],
     ]);
-  });
-
-  it('reads a member whose status has not opened as online', () => {
-    expect(spaceUsers([entry('u1', 'Ada', null)], rooms)[0]!.status).toBe('online');
   });
 });

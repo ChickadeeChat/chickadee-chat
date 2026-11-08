@@ -383,7 +383,7 @@ describe('member boxes', () => {
     seat(ada, copied, foreign);
     await vi.waitFor(() => expect(held('user-ada').opened.name).toBe(true));
     await flush();
-    expect([held('user-bob').displayName, held('user-cy').displayName, held('user-cy').status]).toEqual(['Someone', 'Someone', null]);
+    expect([held('user-bob').displayName, held('user-cy').displayName, held('user-cy').status]).toEqual(['Someone', 'Someone', 'online']);
     settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: otherKey }]);
     await vi.waitFor(() => expect(held('user-cy')).toMatchObject({ displayName: 'Cy', status: 'dnd' }));
     expect(held('user-bob').displayName).toBe('Someone');
@@ -473,12 +473,12 @@ describe('whispers', () => {
   type Seat = { peer: SeenPeer; roomId: string | null };
 
   /** A member as their own client publishes them: their whisper key and their sealed status, which the module under test opens. */
-  const member = async (userId: string, { status = 'online', ...over }: Partial<SeenPeer> = {}, key?: string): Promise<Seat> => ({
+  const member = async (userId: string, over: Partial<SeenPeer> = {}, key?: string): Promise<Seat> => ({
     peer: {
       id: `peer-${userId}`,
       userId,
       displayName: userId,
-      status,
+      status: 'online',
       whispersOff: false,
       whisperKey: key ?? (await others.publishedWhisperKey(KEY, SPACE, userId)),
       ...over,
@@ -510,10 +510,9 @@ describe('whispers', () => {
 
     it('says You need the current invite code when we hold no Space key, in a room or out of one', async () => {
       settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
-      // Without a key their status never opens.
-      seat([{ ...(await member('user-ada', { status: null })), roomId: 'room-1' }]);
+      seat([{ ...(await member('user-ada')), roomId: 'room-1' }]);
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('You need the current invite code'));
-      seat([await member('user-ada', { status: null })]);
+      seat([await member('user-ada')]);
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('You need the current invite code'));
     });
 
@@ -796,5 +795,12 @@ describe('linkVerdict', () => {
 
     seat(await proof('user-ada'));
     await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence)).toMatchObject({ linkable: 'user-ada', gates: '' }));
+  });
+
+  it('leaves a member who left out of who we link with', async () => {
+    seat(await proof('user-ada'));
+    await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe('user-ada'));
+    presence.writePresence((p) => ({ ...p, spacePresence: p.spacePresence.map((e) => ({ ...e, leftAt: 1 })) }));
+    expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe('');
   });
 });

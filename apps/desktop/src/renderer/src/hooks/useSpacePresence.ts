@@ -34,7 +34,6 @@ export function useSpacePresence(rooms: SpaceRoom[]): SpaceUser[] {
 
 export function spaceUsers(spacePresence: readonly SeenSpacePresence[], rooms: SpaceRoom[]): SpaceUser[] {
   const users = spacePresence.map((p): SpaceUser => {
-    const isOffline = p.leftAt !== undefined;
     let where = '';
     if (p.roomId) {
       const room = rooms.find((r) => r.id === p.roomId);
@@ -46,7 +45,7 @@ export function spaceUsers(spacePresence: readonly SeenSpacePresence[], rooms: S
       name: p.peer.displayName,
       initial: initialOf(p.peer.displayName),
       color: resolveAccentColor(p.peer.accentColor, p.peer.userId),
-      status: isOffline ? 'offline' : (p.peer.status ?? 'online'),
+      status: p.leftAt !== undefined ? 'offline' : p.peer.status,
       where,
       roomId: p.roomId ?? undefined,
       avatarUrl: p.peer.avatarDataUrl ?? undefined,
