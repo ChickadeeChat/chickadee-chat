@@ -22,10 +22,6 @@ describe('decideAwayStatus', () => {
     expect(decideAwayStatus({ current: 'dnd', idle: false, autoSet: true })).toBeNull();
   });
 
-  it('never touches Invisible', () => {
-    expect(decideAwayStatus({ current: 'invisible', idle: true, autoSet: false })).toBeNull();
-  });
-
   it('leaves a hand-picked Away alone when input resumes', () => {
     expect(decideAwayStatus({ current: 'away', idle: false, autoSet: false })).toBeNull();
   });

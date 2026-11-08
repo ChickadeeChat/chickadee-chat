@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpaceInfo } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { subscribeOutbox, type OutboxMessage } from '../lib/outbox';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, store, writeSettings } from '../lib/settings';
@@ -130,5 +131,27 @@ describe('SpaceSettingsModal: Claim ownership', () => {
 
     expect(screen.queryByRole('button', { name: 'Claim ownership' })).toBeNull();
     expect(screen.getByText('This Space has no owner yet. Connect to it to claim ownership.')).toBeDefined();
+  });
+});
+
+describe('SpaceSettingsModal: Transfer ownership list', () => {
+  it('lists a live member whose name opened and leaves out one whose name has not', () => {
+    const peer = (userId: string, displayName: string, opened: object) => ({ id: `s-${userId}`, userId, displayName, opened }) as unknown as SeenPeer;
+    connect();
+    act(() =>
+      writePresence((s) => ({
+        ...s,
+        spacePresence: [
+          { peer: peer('u-ada', 'Ada', { name: true }), roomId: null },
+          { peer: peer('u-someone', 'Someone', {}), roomId: null },
+        ],
+      })),
+    );
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Moderation' }));
+    fireEvent.click(screen.getByText('Transfer ownership to…'));
+    expect(screen.queryByText('Ada')).not.toBeNull();
+    expect(screen.queryByText('Someone')).toBeNull();
   });
 });

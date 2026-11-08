@@ -29,7 +29,7 @@ export const SECTIONS = {
     {
       id: 'section-profile',
       title: 'Identity',
-      keywords: ['profile', 'custom status', 'status', 'away', 'afk', 'brb', 'mood', 'busy', 'message', 'invisible', 'appear offline', 'hidden'],
+      keywords: ['profile', 'custom status', 'status', 'away', 'afk', 'brb', 'mood', 'busy', 'message'],
       keys: ['customStatusEmoji', 'customStatusText', 'customStatusExpiresAt'],
     },
     { id: 'section-presence', title: 'Presence' },

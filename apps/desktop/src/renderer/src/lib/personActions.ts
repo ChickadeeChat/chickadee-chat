@@ -2,8 +2,8 @@ import { canModerate, type ModAction } from '@chickadee/shared';
 
 export interface PersonContext {
   self: boolean;
-  /** `appearsOnline` to us: a live entry, and not Invisible outside our room. */
-  shown: boolean;
+  /** A live entry on the Space roster. */
+  online: boolean;
   /** The target's room while online; null in the lobby or offline. */
   roomId: string | null;
   currentRoomId: string | null;
@@ -56,13 +56,13 @@ export function personActions(ctx: PersonContext): PersonActions {
     // Our own room only, even for the owner: mute state reaches us for our room alone.
     modMute: mod('mute-soundboard') && inMyRoom,
     // The server refuses a kick of someone offline or in no room.
-    kickRoom: mod('kick-room') && ctx.shown && ctx.roomId != null,
-    sendFile: !ctx.self && ctx.shown && ctx.linkable,
+    kickRoom: mod('kick-room') && ctx.roomId != null,
+    sendFile: !ctx.self && ctx.linkable,
     browseFolder: !ctx.self && ctx.browsable,
     // Trust is a personal preference, never offered for yourself and only while it could matter.
     trustSender: !ctx.self && ctx.acceptsFiles,
     trustViewer: !ctx.self && ctx.sharing,
-    kickSpace: mod('kick-space') && ctx.shown,
+    kickSpace: mod('kick-space') && ctx.online,
     ban: mod('ban'),
   };
 }

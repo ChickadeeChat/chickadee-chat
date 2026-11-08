@@ -11,6 +11,7 @@ import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { chatTarget, type ComposerSoundboard } from '../lib/chatTarget';
 import { composerState } from '../lib/composerState';
+import { SOMEONE } from '../lib/peerBoxes';
 import { store } from '../lib/settings';
 import { whisperReach } from '../lib/spaceCipher';
 import { threadMembers } from '../lib/whisper';
@@ -89,7 +90,7 @@ export function ChatPanelHost({
   const chatMemberNamesKey = useMemo(
     () =>
       rawUsers
-        .filter((u) => u.status !== 'offline' && u.id !== userId && u.name && (chat.channel === 'space' || u.roomId === currentRoomId))
+        .filter((u) => u.status !== 'offline' && u.id !== userId && u.name !== SOMEONE && (chat.channel === 'space' || u.roomId === currentRoomId))
         .map((u) => u.name)
         .join('\0'),
     [rawUsers, userId, chat.channel, currentRoomId],
@@ -136,9 +137,9 @@ export function ChatPanelHost({
     hasKey: !!space.spaceKey,
     spaceChatOff: !!space.spaceChatOff,
     roomChatOff,
-    // whisperCandidates changes with the reach version, so this re-renders when a reveal lands.
+    // whisperCandidates changes with the reach version, so this re-renders when a verdict lands.
     thread: threadMemberIds.map((id) => {
-      const reach = whisperReach(id, openThread);
+      const reach = whisperReach(id);
       return { name: memberFace(id, threadMessages, chatIdentities).name, reason: reach.reachable ? undefined : reach.reason };
     }),
     status,

@@ -25,7 +25,7 @@ const selectKey = (s: SignalingState): string =>
       p.peer.displayName,
       resolveAccentColor(p.peer.accentColor, p.peer.userId),
       p.roomId ?? null,
-      p.leftAt !== undefined || p.peer.status === 'invisible',
+      p.leftAt !== undefined,
       !!p.peer.whispersOff,
       p.peer.whisperKey,
     ]),

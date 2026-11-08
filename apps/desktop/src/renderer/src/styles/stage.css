@@ -219,20 +219,6 @@
   --cutout: var(--media);
 }
 
-/* Invisible's dashed ring would be the border, which is the cutout here: fill the hole and dash an inner ring. */
-.tile__presence-flash.presence-dot--invisible {
-  background: var(--cutout);
-}
-
-.tile__presence-flash.presence-dot--invisible::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  border: 2px dashed var(--offline);
-  border-radius: 50%;
-}
-
 /* Base badge = the VOICE-tile name: centered text beneath the avatar, offset avatar--lg half (48px) + s-3
    so it tracks the avatar at every size and clears the ring + mute chip. Video tiles override it into a
    top-left pill. */

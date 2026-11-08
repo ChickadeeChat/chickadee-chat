@@ -4,10 +4,8 @@ import { ConfirmButton } from './ConfirmButton';
 import { claimOwnership, deleteSpace, editSpace, saveSpaceFallbacks, setSpaceSwitch, transferOwnership, unbanUser } from '../lib/spaces';
 import { ownsSpace } from '../lib/spaceRecord';
 import { moveSpace } from '../lib/spaceMove';
-import { appearsOnline } from '../lib/presence';
 import { useSetting } from '../hooks/useSetting';
 import { usePresence } from '../hooks/usePresence';
-import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SpaceGeneralTab } from './spaceSettings/SpaceGeneralTab';
 import { SpaceModerationTab } from './spaceSettings/SpaceModerationTab';
@@ -36,13 +34,12 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
   const isLive = usePresence((s) => s.status === 'connected') && activeSpaceId === spaceId;
   const canMove = usePresence((s) => s.spaceMove);
   const spacePresence = usePresence((s) => s.spacePresence);
-  const currentRoomId = useCurrentRoom();
   const space = spaces.find((s) => s.id === spaceId);
   if (!space) return null;
 
   const onlineMembers = isLive
     ? spacePresence
-        .filter((p) => appearsOnline(p, currentRoomId) && p.peer.userId !== myUserId)
+        .filter((p) => p.leftAt === undefined && p.peer.opened.name && p.peer.userId !== myUserId)
         .map((p) => ({ userId: p.peer.userId, name: p.peer.displayName }))
     : [];
   const isOwner = ownsSpace(space);

@@ -37,7 +37,7 @@ export interface Opened {
   avatarDataUrl: string | null;
   accentColor: string;
   voicePreference: string;
-  /** null until it opens, which reads as Invisible outside our room. */
+  /** null until it opens, which reads as Online. */
   status: PresenceStatus | null;
   customStatus: CustomStatus | null;
   /** Their shared custom clips. */

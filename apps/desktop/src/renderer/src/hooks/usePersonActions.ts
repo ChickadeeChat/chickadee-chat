@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { appearsOnline, sameFields } from '../lib/presence';
 import { store } from '../lib/settings';
 import { personActions, type PersonActions, type PersonReach } from '../lib/personActions';
 import { useActiveSpace } from './useRoomAuthority';
@@ -12,10 +11,7 @@ export function usePersonActions(userId: string, { whisperable, browsable, linka
   const { isOwner, ownerId } = useActiveSpace();
   const isModerator = usePresence((s) => s.selfId != null && s.moderatorId === s.selfId);
   const currentRoomId = useCurrentRoom();
-  const entry = usePresence((s) => {
-    const p = s.spacePresence.find((q) => q.peer.userId === userId && q.leftAt === undefined);
-    return p ? { shown: appearsOnline(p, currentRoomId), roomId: p.roomId } : null;
-  }, sameFields);
+  const roomId = usePresence((s) => s.spacePresence.find((q) => q.peer.userId === userId && q.leftAt === undefined)?.roomId);
   const [incomingFiles] = useSetting('incomingFiles');
   const [sharing] = useSetting('sharedFolderEnabled');
   const self = userId === store.getUserId();
@@ -23,8 +19,8 @@ export function usePersonActions(userId: string, { whisperable, browsable, linka
     () =>
       personActions({
         self,
-        shown: !!entry?.shown,
-        roomId: entry?.roomId ?? null,
+        online: roomId !== undefined,
+        roomId: roomId ?? null,
         currentRoomId,
         isOwner,
         isModerator,
@@ -35,6 +31,6 @@ export function usePersonActions(userId: string, { whisperable, browsable, linka
         acceptsFiles: incomingFiles !== 'nobody',
         sharing,
       }),
-    [self, entry?.shown, entry?.roomId, currentRoomId, isOwner, isModerator, ownerId, userId, whisperable, browsable, linkable, incomingFiles, sharing],
+    [self, roomId, currentRoomId, isOwner, isModerator, ownerId, userId, whisperable, browsable, linkable, incomingFiles, sharing],
   );
 }

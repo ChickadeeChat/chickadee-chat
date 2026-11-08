@@ -34,15 +34,7 @@ export function resetPresence(): void {
   writePresence(INITIAL);
 }
 
-/**
- * Reach-in and display only; delivery, serving and in-room moderation test `leftAt` alone, since an invisible member still takes part.
- * An invisible member still shows to their own room, which the mesh shows them to anyway. A status we cannot read
- * counts as Invisible, so one still opening never shows an Invisible member online.
- */
-export const appearsOnline = (p: SeenSpacePresence, currentRoomId: string | null): boolean =>
-  p.leftAt === undefined && ((p.peer.status ?? 'invisible') !== 'invisible' || (currentRoomId !== null && p.roomId === currentRoomId));
-
-/** Room occupancy without us: the other members whose presence names the room, Invisible ones included. */
+/** Room occupancy without us: the other members whose presence names the room. */
 export const othersInRoom = (spacePresence: readonly SeenSpacePresence[], selfUserId: string | undefined, roomId: string): number =>
   spacePresence.filter((p) => p.peer.userId !== selfUserId && p.roomId === roomId).length;
 

@@ -3,7 +3,7 @@ import { personActions, type PersonActions, type PersonContext } from './personA
 
 const base: PersonContext = {
   self: false,
-  shown: true,
+  online: true,
   roomId: 'r1',
   currentRoomId: 'r1',
   isOwner: false,
@@ -53,17 +53,8 @@ describe('personActions', () => {
   });
 
   it('offers an offline member only the local mute, the trust items and the ban', () => {
-    const a = actions({ isOwner: true, shown: false, roomId: null, whisperable: false });
+    const a = actions({ isOwner: true, online: false, linkable: false, roomId: null, whisperable: false });
     expect(a).toEqual({ ...none, localMute: true, trustSender: true, trustViewer: true, ban: true });
-  });
-
-  it('offers nothing but a ban for an invisible member outside your room', () => {
-    expect(actions({ isOwner: true, shown: false, roomId: 'r2' })).toMatchObject({ sendFile: false, kickSpace: false, kickRoom: false, ban: true });
-    expect(actions({ isOwner: true, shown: false, roomId: null })).toMatchObject({ sendFile: false, kickSpace: false });
-  });
-
-  it('treats an invisible member in your room like anyone else', () => {
-    expect(actions({ isOwner: true, shown: true })).toMatchObject({ sendFile: true, kickSpace: true, kickRoom: true });
   });
 
   it('lets the owner act on a member in their room', () => {

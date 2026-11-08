@@ -9,7 +9,6 @@ const STATUS_OPTIONS: { value: PresenceStatus; label: string; hint?: string }[] 
   { value: 'online', label: 'Online' },
   { value: 'away', label: 'Away' },
   { value: 'dnd', label: 'Do Not Disturb', hint: 'Silences desktop notifications and the sounds other people cause' },
-  { value: 'invisible', label: 'Invisible', hint: 'You appear offline. You can still use everything.' },
 ];
 
 interface SelfStatusMenuProps {

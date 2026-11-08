@@ -50,7 +50,7 @@ import {
   type WhisperPeer,
 } from './chatCrypto';
 import { readCurrentRoom } from './currentRoom';
-import { appearsOnline, readPresence, subscribePresence, writePresence } from './presence';
+import { readPresence, subscribePresence, writePresence } from './presence';
 import {
   PEER_BOXES,
   PEER_BOX_KINDS,
@@ -66,7 +66,6 @@ import type { SignalingState } from '../hooks/useSignaling';
 import { onSettingChange, readSetting, store } from './settings';
 import { activeSpaceKey, onActiveSpaceKey } from './spaceKey';
 import { patchSpace, readSpace, type SpacePatch } from './spaceRecord';
-import { threadKey } from './whisper';
 import { showToast } from './toasts';
 
 /**
@@ -176,7 +175,6 @@ export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (opene
   openInOrder(openRoll(at, scope, msg), (result) => {
     if (movedOn(at, checked)) return;
     if (typeof result === 'string') return report(at.spaceId, result);
-    if (scope === 'whisper' && msg.userId !== store.getUserId()) reveal(msg.userId, msg.to!, msg.from);
     deliver(result, verified);
   });
 }
@@ -606,21 +604,9 @@ export function receiveWhisper(msg: Whisper, deliver: (body: ChatBody) => void):
   openInOrder(openIncoming(msg, spaceId, 'whisper', sanitizeChatBody), (result) => {
     if (readSetting('activeSpaceId') !== spaceId) return;
     if (typeof result === 'string') return report(spaceId, result);
-    reveal(msg.userId, msg.to, msg.from);
     deliver(result);
   });
 }
-
-function reveal(userId: string, to: readonly string[], from: string): void {
-  const key = `${threadKey([userId, ...to], store.getUserId())}\n${from}`;
-  if (revealed.has(key)) return;
-  revealed.add(key);
-  bump();
-}
-
-// Thread key + session id of each whisper sender: an invisible sender stays answerable in that
-// thread until that session ends, and a new session id closes it without any expiry.
-const revealed = new Set<string>();
 
 export type WhisperUnreachable = 'Offline' | 'Whispers are off' | 'You need the current invite code' | 'Needs the current invite code';
 
@@ -644,7 +630,6 @@ function scanKeys(): void {
   if (scanned.spacePresence === spacePresence && scanned.pair === pair) return;
   const pairChanged = scanned.pair !== pair;
   scanned = { spacePresence, pair };
-  if (pairChanged) revealed.clear();
   const wanted = new Set<string>();
   if (active) {
     const { spaceId, spaceKey } = active;
@@ -724,16 +709,9 @@ export function directLinkSummary(spacePresence: readonly SeenSpacePresence[]): 
   return summary;
 }
 
-/**
- * A whisper reaches a member who is online with whispers on and a whisper key that verifies under our Space key; one still being checked is not yet reachable.
- * Inside `thread`, an invisible member counts as online once their current session has whispered there.
- */
-export function whisperReach(userId: string, thread?: string | null): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
-  return reachAmong(userId, (p) => appearsOnline(p, readCurrentRoom()) || (p.leftAt === undefined && !!thread && revealed.has(`${thread}\n${p.peer.id}`)));
-}
-
-function reachAmong(userId: string, live: (p: SeenSpacePresence) => boolean): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
-  const online = readPresence().spacePresence.filter((p) => p.peer.userId === userId && live(p));
+/** A whisper reaches a member who is online with whispers on and a whisper key that verifies under our Space key; one still being checked is not yet reachable. */
+export function whisperReach(userId: string): { reachable: true } | { reachable: false; reason: WhisperUnreachable } {
+  const online = readPresence().spacePresence.filter((p) => p.peer.userId === userId && p.leftAt === undefined);
   if (online.length === 0) return { reachable: false, reason: 'Offline' };
   const listening = online.filter((p) => !p.peer.whispersOff);
   if (listening.length === 0) return { reachable: false, reason: 'Whispers are off' };
@@ -745,9 +723,9 @@ function reachAmong(userId: string, live: (p: SeenSpacePresence) => boolean): { 
 }
 
 /**
- * Seals `body` once, only when someone we can see is reachable, and wraps its key for every live
- * session of `to` (Invisible included) whose key verifies. Returns who it could not seal for, or
- * null, sending nothing, when there is no key or nobody visible is reachable.
+ * Seals `body` once, only when someone is reachable, and wraps its key for every live session of
+ * `to` whose key verifies. Returns who it could not seal for, or null, sending nothing, when there
+ * is no key or nobody is reachable.
  */
 export function sendWhisper(
   to: readonly string[],
@@ -760,8 +738,7 @@ export function sendWhisper(
   if (!active) return null;
   const { spaceId, spaceKey } = active;
   const userId = store.getUserId();
-  const thread = threadKey(to, userId);
-  if (!to.some((member) => whisperReach(member, thread).reachable)) return null;
+  if (!to.some((member) => whisperReach(member).reachable)) return null;
   const sessions = readPresence().spacePresence.filter((p) => p.leftAt === undefined && !p.peer.whispersOff && to.includes(p.peer.userId));
   openInOrder(
     (async () => {
@@ -811,7 +788,7 @@ async function wrapTargets(spaceKey: string, spaceId: string, sessions: readonly
 
 /**
  * Seals the active Space's move for every other live session whose key verifies, whatever its
- * status or whisper switch; null without a Space key. With nobody to seal for, `keys` is empty.
+ * whisper switch; null without a Space key. With nobody to seal for, `keys` is empty.
  */
 export async function sealSpaceMove(mid: string, body: object): Promise<{ box: string; keys: Record<string, string> } | null> {
   const active = activeSpaceKey();
@@ -836,4 +813,4 @@ export async function openSpaceMove(msg: Extract<ServerMessage, { type: 'space-m
 }
 
 /** The members of `to` with no live session that can be whispered. */
-export const undelivered = (to: readonly string[]): string[] => to.filter((member) => !reachAmong(member, (p) => p.leftAt === undefined).reachable);
+export const undelivered = (to: readonly string[]): string[] => to.filter((member) => !whisperReach(member).reachable);

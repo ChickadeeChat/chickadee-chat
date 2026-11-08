@@ -1535,7 +1535,7 @@ export const SETTING_OPTIONS: { [K in OptionSettingKey]: Record<PersistedSetting
   inputMode: { voice: true, ptt: true },
   pttMode: { hold: true, toggle: true },
   taskbarBadge: { all: true, pings: true, off: true },
-  status: { online: true, away: true, dnd: true, invisible: true },
+  status: { online: true, away: true, dnd: true },
   muteMode: { hold: true, toggle: true },
   videoQuality: { max: true, high: true, balanced: true, saver: true },
   audioQuality: { high: true, balanced: true, saver: true },

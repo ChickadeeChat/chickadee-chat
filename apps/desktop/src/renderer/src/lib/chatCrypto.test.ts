@@ -200,7 +200,7 @@ describe('member boxes', () => {
   it('fits a worst-case status in SEALED_STATUS_MAX_LEN', async () => {
     // A lone surrogate escapes to six bytes of JSON, the most any code unit costs.
     const lone = String.fromCharCode(0xd800);
-    const box = await seal('status', { status: 'invisible', customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) } }, newSpaceKey());
+    const box = await seal('status', { status: 'online', customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) } }, newSpaceKey());
     expect(box.length).toBeLessThanOrEqual(SEALED_STATUS_MAX_LEN);
     expect(box.length).toBeGreaterThan(SEALED_STATUS_MAX_LEN - 100);
     expect(sanitizeSealedBox(box, SEALED_STATUS_MAX_LEN)).toBe(box);

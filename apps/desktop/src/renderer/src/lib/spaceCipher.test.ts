@@ -5,7 +5,6 @@ import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, see, type PeerBox, type
 import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openBytes, openInOrder, openLine, openOfferBox, openRollBox, peerAad, publishedWhisperKey, sealBytes, sealLine, sealOfferBox, reactionAad, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
-import { threadKey } from './whisper';
 
 const ME = 'user-me';
 const SPACE = 'space-1';
@@ -502,15 +501,6 @@ describe('whispers', () => {
       expect(cipher.whisperReach('user-nobody')).toEqual(unreachable('Offline'));
     });
 
-    it('says Offline for an invisible member outside our room, and reaches one inside it', async () => {
-      seat([await member('user-ada')]);
-      await verified('user-ada');
-      seat([await member('user-ada', { status: 'invisible' })]);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Offline'));
-      seat([{ ...(await member('user-ada', { status: 'invisible' })), roomId: 'room-1' }]);
-      expect(cipher.whisperReach('user-ada')).toEqual({ reachable: true });
-    });
-
     it('says Whispers are off ahead of a missing key, ours or theirs', async () => {
       seat([await member('user-ada', { whispersOff: true, whisperKey: '' })]);
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Whispers are off'));
@@ -518,13 +508,13 @@ describe('whispers', () => {
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Whispers are off'));
     });
 
-    it('says You need the current invite code when we hold no Space key, and Offline outside our room, whose statuses it cannot read', async () => {
+    it('says You need the current invite code when we hold no Space key, in a room or out of one', async () => {
       settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
       // Without a key their status never opens.
       seat([{ ...(await member('user-ada', { status: null })), roomId: 'room-1' }]);
       expect(cipher.whisperReach('user-ada')).toEqual(unreachable('You need the current invite code'));
       seat([await member('user-ada', { status: null })]);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Offline'));
+      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('You need the current invite code'));
     });
 
     it('says Needs the current invite code for an empty key, a key that fails and one still being checked', async () => {
@@ -604,28 +594,6 @@ describe('whispers', () => {
       expect(await others.openWrapped(SPACE, 'w1', aad, box, keys, 'peer-user-ada', { key: sender!, published: mine })).toEqual({ text: 'psst' });
     });
 
-    it('seals for an invisible member outside our room and leaves them out of the undelivered list', async () => {
-      seat([await member('user-ada'), await member('user-bob')]);
-      await verified('user-ada');
-      await verified('user-bob');
-      seat([await member('user-ada'), await member('user-bob', { status: 'invisible' })]);
-      const send = vi.fn();
-      expect(cipher.sendWhisper(['user-ada', 'user-bob'], 'w1', { text: 'psst' }, send)).toEqual([]);
-      await flush();
-      expect(Object.keys((send.mock.calls[0]![0] as { keys: object }).keys).sort()).toEqual(['peer-user-ada', 'peer-user-bob']);
-    });
-
-    it('sends nothing when the only live recipient is invisible outside our room', async () => {
-      seat([await member('user-ada'), await member('user-bob')]);
-      await verified('user-ada');
-      await verified('user-bob');
-      seat([await member('user-ada'), await member('user-bob', { status: 'invisible' })], 'user-ada');
-      const send = vi.fn();
-      expect(cipher.sendWhisper(['user-ada', 'user-bob'], 'w1', { text: 'psst' }, send)).toBeNull();
-      await flush();
-      expect(send).not.toHaveBeenCalled();
-    });
-
     it('refuses with null, sending nothing, when no one is reachable, named or keyed for', async () => {
       const other = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-bob');
       seat([await member('user-ada'), await member('user-bob', {}, other)]);
@@ -703,23 +671,6 @@ describe('whispers', () => {
       expect(toasts()).toEqual([]);
     });
 
-    it('lets an invisible sender be answered in their thread, by the session that whispered only', async () => {
-      await verified('user-ada');
-      const thread = threadKey(['user-ada'], ME);
-      seat([await member('user-ada', { id: 'peer-ada-2', status: 'invisible' })]);
-      expect(cipher.whisperReach('user-ada', thread)).toEqual(unreachable('Offline'));
-      expect(await receive(await whisperFrom({ from: 'peer-ada-2' }))).toEqual([{ text: 'psst' }]);
-      expect(cipher.whisperReach('user-ada', thread)).toEqual({ reachable: true });
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Offline'));
-      expect(cipher.whisperReach('user-ada', threadKey(['user-ada', 'user-bob'], ME))).toEqual(unreachable('Offline'));
-      const send = vi.fn();
-      expect(cipher.sendWhisper(['user-ada'], 'w2', { text: 'back' }, send)).toEqual([]);
-      await flush();
-      expect(Object.keys((send.mock.calls[0]![0] as { keys: object }).keys)).toEqual(['peer-ada-2']);
-      seat([await member('user-ada', { id: 'peer-ada-3', status: 'invisible' })]);
-      expect(cipher.whisperReach('user-ada', thread)).toEqual(unreachable('Offline'));
-    });
-
     it('drops silently when the Space moved on while it opened', async () => {
       const msg = await whisperFrom();
       const got: unknown[] = [];
@@ -741,10 +692,10 @@ describe('whispers', () => {
       return { type: 'space-moved' as const, from, userId, mid: 'm1', ...sealed };
     };
 
-    it('seals for every other live session whose key verifies, whispers off and invisible included', async () => {
+    it('seals for every other live session whose key verifies, whispers off included', async () => {
       const failing = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-cy');
       seat(
-        [await member(ME, { id: SELF_SESSION }), await member('user-ada', { whispersOff: true }), await member('user-bob', { status: 'invisible' }), await member('user-gus'), await member('user-cy', {}, failing)],
+        [await member(ME, { id: SELF_SESSION }), await member('user-ada', { whispersOff: true }), await member('user-bob'), await member('user-gus'), await member('user-cy', {}, failing)],
         'user-gus',
       );
       const sealed = await cipher.sealSpaceMove('m1', BODY);

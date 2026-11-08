@@ -112,11 +112,10 @@ describe('noticeTargets', () => {
 });
 
 describe('browsableUserIds', () => {
-  it('leaves out an invisible host outside our room, who appears offline', () => {
-    const invisible = { peer: { id: 's2', userId: 'u2', status: 'invisible', sharedFolder: true } as SeenPeer, roomId: 'r1' } as SeenSpacePresence;
-    const shown = { peer: { id: 's1', userId: 'u1', status: 'online', sharedFolder: true } as SeenPeer, roomId: null } as SeenSpacePresence;
-    expect([...browsableUserIds([shown, invisible], 'me', new Set(['s2']), false, null)]).toEqual(['u1']);
-    expect([...browsableUserIds([shown, invisible], 'me', new Set(['s2']), false, 'r1')]).toEqual(['u1', 'u2']);
+  it('lists a live host and leaves out one who left', () => {
+    const live = { peer: { id: 's1', userId: 'u1', status: 'online', sharedFolder: true } as SeenPeer, roomId: null } as SeenSpacePresence;
+    const gone = { peer: { id: 's2', userId: 'u2', status: 'online', sharedFolder: true } as SeenPeer, roomId: null, leftAt: 1 } as SeenSpacePresence;
+    expect([...browsableUserIds([live, gone], 'me', new Set(['s2']), false)]).toEqual(['u1']);
   });
 });
 
