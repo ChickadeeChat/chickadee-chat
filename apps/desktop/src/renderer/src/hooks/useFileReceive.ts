@@ -44,6 +44,8 @@ function claimFor(bridge: FileTransferBridge, offer: IncomingOffer, ask: boolean
   return claimDestination(bridge, offer.transferId, { single: !offer.files, ask, name: offer.name, bytes: offer.size });
 }
 
+const noRoom = (offer: IncomingOffer): string => `Not enough disk space (${formatBytes(offer.size)} needed)`;
+
 /**
  * The receiving half: the one-at-a-time offer prompt, the trusted-sender
  * auto-accept, and accepting by pulling the offer's files to disk through main.
@@ -154,20 +156,30 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
 
   /**
    * Trusted-sender path, and the offer toast's Save: claim the dialog-less
-   * save, then accept without prompting. Any failure falls back to the manual
-   * prompt (never a silent decline), a lack of room included: its Save As can
-   * pick another drive.
+   * save, then accept without prompting. Any failure leaves the offer at the
+   * manual prompt (never a silent decline), a lack of room included: its Save As
+   * can pick another drive. Its toast offers no Save, which would only fail the
+   * same way, and says why, because a press reveals no window.
    */
   const autoAccept = useCallback(
     async (offer: IncomingOffer) => {
       const bridge = window.chickadee?.fileTransfer;
-      if (!bridge || (await claimFor(bridge, offer, false)) !== 'ok') {
-        enqueueOffer(offer);
+      const claim = bridge ? await claimFor(bridge, offer, false) : 'refused';
+      if (!bridge || claim !== 'ok') {
+        setOfferQueue((prev) => [...prev, offer]);
+        playCue('transfer-failed');
+        if (!windowFocusedRef.current) {
+          notify(
+            'transfer',
+            `Couldn't save ${offer.files ? `${offer.files.length} files` : offer.name}`,
+            `${claim === 'full' ? `${noRoom(offer)} · ` : ''}Open Chickadee to choose a folder`,
+            { id: offer.transferId },
+          );
+        }
         return;
       }
       startReceive(offer, bridge);
-      // A background action the user never clicked, so the toast is the only
-      // sign it began, but only while the progress card can't be seen.
+      // The toast is the only sign it began, but only while the progress card can't be seen.
       if (!windowFocusedRef.current) {
         notify(
           'transfer',
@@ -178,7 +190,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         );
       }
     },
-    [enqueueOffer, startReceive],
+    [startReceive],
   );
 
   const acceptIncoming = useCallback((onReceiving?: (offer: IncomingOffer) => void) => {
@@ -205,7 +217,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         decline(offer);
         removeOffer(id);
         if (claim === 'full') {
-          openReceiveCard(offer).settle('error', { error: `Not enough disk space (${formatBytes(offer.size)} needed)` });
+          openReceiveCard(offer).settle('error', { error: noRoom(offer) });
         }
       }
       decidingRef.current = false;

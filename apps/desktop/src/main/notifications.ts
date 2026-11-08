@@ -7,7 +7,8 @@ import { pushToRenderer, revealMainWindow } from './mainWindow';
 const live = new Map<string, Notification>();
 
 export function registerNotifications(): void {
-  handleSend('chickadee:notify', (_e, { id = randomUUID(), title, body, actions }) => {
+  handleSend('chickadee:notify', (_e, { id: named, title, body, actions }) => {
+    const id = named ?? randomUUID();
     live.get(id)?.close();
     const toast = new Notification({ title, body, actions: actions?.map((text) => ({ type: 'button', text })) });
     // Windows only dismisses a clicked toast; bringing the app forward is ours to do.
@@ -21,7 +22,9 @@ export function registerNotifications(): void {
       live.delete(id);
       pushToRenderer('chickadee:notify-action', id, actionIndex);
     });
-    toast.on('close', () => {
+    toast.on('close', ({ reason }) => {
+      // A timeout moves it to Action Center, where a press or a withdrawal must still reach it; only a named toast has an owner to end it.
+      if (named && reason === 'timedOut') return;
       if (live.get(id) === toast) live.delete(id);
     });
     live.set(id, toast);

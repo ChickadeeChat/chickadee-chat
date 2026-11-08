@@ -28,19 +28,19 @@ const NOTIFY_SETTING: Record<NotifyKind, keyof PersistedSettings> = {
  * with the caller, which knows whether its in-app cue is visible. Returns
  * whether it showed, mirroring playCue.
  *
- * `buttons` names the toast `id`, under which a press arrives on
- * `notifications.onAction` and `notifications.close` withdraws it.
+ * `named` gives the toast an `id`, under which `notifications.close` withdraws
+ * it and a press on one of its `actions` arrives on `notifications.onAction`.
  */
 export function notify(
   kind: NotifyKind,
   title: string,
   body: string,
-  buttons?: { id: string; actions: string[] },
+  named?: { id: string; actions?: string[] },
 ): boolean {
   if (readSetting('status') === 'dnd') return false;
   if (!readSetting(NOTIFY_SETTING[kind])) return false;
   const bridge = window.chickadee?.notifications;
   if (!bridge) return false;
-  bridge.show({ title, body, ...buttons });
+  bridge.show({ title, body, ...named });
   return true;
 }

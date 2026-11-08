@@ -8,8 +8,9 @@ import { resetPresence, writePresence } from '../lib/presence';
 import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
 
-const { notify } = vi.hoisted(() => ({ notify: vi.fn(() => true) }));
+const { notify, playCue } = vi.hoisted(() => ({ notify: vi.fn(() => true), playCue: vi.fn(() => true) }));
 vi.mock('../lib/notify', () => ({ notify }));
+vi.mock('../lib/sfx', async (original) => ({ ...(await original<typeof import('../lib/sfx')>()), playCue }));
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic import.
@@ -60,6 +61,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
   notify.mockClear();
+  playCue.mockClear();
   toasts.close.mockClear();
   for (const fn of Object.values(bridge)) fn.mockReset();
   bridge.beginSave.mockResolvedValue('D:/in/a.txt');
@@ -454,6 +456,64 @@ describe('useFileTransfers: receiving a push', () => {
 
     await press('t1', 1);
     expect(wire.declined(sent, 't1')).toBe(false);
+  });
+
+  it('says why once when a toast Save has no room, leaving the offer at the prompt with no Save to press again', async () => {
+    bridge.freeSpace.mockResolvedValue(2);
+    const { hook, sent, offer } = mount({ windowFocused: false });
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    notify.mockClear();
+    playCue.mockClear();
+
+    await press('t1', 0);
+    await flush();
+
+    expect(notify.mock.calls).toEqual([
+      ['transfer', "Couldn't save a.txt", 'Not enough disk space (3 B needed) · Open Chickadee to choose a folder', { id: 't1' }],
+    ]);
+    expect(playCue.mock.calls).toEqual([['transfer-failed']]);
+    expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
+    expect(wire.accepted(sent, 't1')).toBe(false);
+    expect(wire.declined(sent, 't1')).toBe(false);
+  });
+
+  it("says the same when a trusted sender's batch cannot start, naming the batch and no lack of room", async () => {
+    writeSetting('autoAcceptEnabled', true);
+    writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
+    bridge.authorizeAutoBatch.mockResolvedValue(null);
+    const { hook, offer } = mount({ windowFocused: false });
+    await offer({ transferId: 'b1', name: 'a.txt', size: 9, files: FILES });
+    await flush();
+
+    expect(notify.mock.calls).toEqual([['transfer', "Couldn't save 3 files", 'Open Chickadee to choose a folder', { id: 'b1' }]]);
+    expect(playCue.mock.calls).toEqual([['transfer-failed']]);
+    expect(hook.result.current.incomingOffer?.transferId).toBe('b1');
+  });
+
+  it('leaves the telling to the prompt while the window is focused', async () => {
+    writeSetting('autoAcceptEnabled', true);
+    writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
+    bridge.freeSpace.mockResolvedValue(2);
+    const { hook, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    await flush();
+
+    expect(notify).not.toHaveBeenCalled();
+    expect(playCue.mock.calls).toEqual([['transfer-failed']]);
+    expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
+  });
+
+  it('withdraws the toast about a failed save once the sender takes the offer back', async () => {
+    bridge.freeSpace.mockResolvedValue(2);
+    const { hook, deliver, offer } = mount({ windowFocused: false });
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    await press('t1', 0);
+    await flush();
+    toasts.close.mockClear();
+
+    deliver(wire.withdraw('t1'));
+    expect(toasts.close).toHaveBeenCalledWith('t1');
+    expect(hook.result.current.incomingOffer).toBeNull();
   });
 
   it('ignores a toast button for an offer already at its Save As', async () => {
