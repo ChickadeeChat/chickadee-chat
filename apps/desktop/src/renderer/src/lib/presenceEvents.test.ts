@@ -1,3 +1,4 @@
+import type { VoicePreference } from '@chickadee/shared';
 import { describe, expect, it } from 'vitest';
 import {
   diffMembers,
@@ -7,15 +8,15 @@ import {
   type PresenceMember,
 } from './presenceEvents';
 
-function member(userId: string, displayName: string, voicePreference = ''): PresenceMember {
+function member(userId: string, displayName: string, voicePreference: VoicePreference = ''): PresenceMember {
   return { userId, displayName, voicePreference };
 }
 
-function join(userId: string, name: string, voice = ''): PresenceEvent {
+function join(userId: string, name: string, voice: VoicePreference = ''): PresenceEvent {
   return { kind: 'join', member: member(userId, name, voice) };
 }
 
-function leave(userId: string, name: string, voice = ''): PresenceEvent {
+function leave(userId: string, name: string, voice: VoicePreference = ''): PresenceEvent {
   return { kind: 'leave', member: member(userId, name, voice) };
 }
 

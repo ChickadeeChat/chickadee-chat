@@ -2,8 +2,8 @@ import {
   DEFAULT_ROOMS,
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
-  MAX_VOICE_PREF_LEN,
   ROOM_BOX_BYTES,
+  SETTING_OPTIONS,
   TEXT_BOX_BYTES,
   clampString,
   sanitizeAccentColor,
@@ -21,6 +21,7 @@ import {
   type SpacePresence,
   type SpaceRoom,
   type StatusBody,
+  type VoicePreference,
 } from '@chickadee/shared';
 
 /**
@@ -36,7 +37,7 @@ export interface Opened {
   displayName: string;
   avatarDataUrl: string | null;
   accentColor: string;
-  voicePreference: string;
+  voicePreference: VoicePreference;
   status: PresenceStatus;
   customStatus: CustomStatus | null;
   /** Their shared custom clips. */
@@ -132,13 +133,14 @@ export const PEER_BOXES = {
     },
     unopened: { accentColor: '' },
   }),
-  voice: peerBox<string>({
+  voice: peerBox<VoicePreference>({
     field: 'voiceBox',
     mirror: 'voice-state',
-    encode: (voice) => padText(clampString(voice, MAX_VOICE_PREF_LEN)),
+    encode: padText,
     decode: (bytes) => {
-      const voicePreference = clampString(unpadText(bytes), MAX_VOICE_PREF_LEN);
-      return voicePreference ? { voicePreference } : null;
+      const voicePreference = unpadText(bytes);
+      // Only a voice group: a peer naming a voice pack voice would load our speech engine.
+      return Object.hasOwn(SETTING_OPTIONS.voicePreference, voicePreference) ? { voicePreference: voicePreference as VoicePreference } : null;
     },
     unopened: { voicePreference: '' },
   }),

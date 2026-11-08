@@ -7,7 +7,7 @@ import { meAction } from './chatCommands';
 import { speakLinks } from './chatText';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { readDeafened, subscribeDeafened } from './deafen';
-import { isKittenVoice, KITTEN_SAMPLE_RATE, kittenLevel, kittenVoice } from './kittenVoices';
+import { isKittenVoice, KITTEN_SAMPLE_RATE, kittenRenderer } from './kittenVoices';
 import { readLocalCapture, voiceInput } from './localCapture';
 import { readMuted } from './mute';
 import { applyPronunciations } from './pronunciations';
@@ -26,7 +26,7 @@ let seq = 0;
 const pending: string[] = [];
 let running = false;
 let endOfLast = 0;
-let active: { src: AudioBufferSourceNode; gain: GainNode }[] = [];
+let active: AudioBufferSourceNode[] = [];
 const cancelers = new Set<() => void>();
 let ringArmed = false;
 let startTimer: ReturnType<typeof setTimeout> | null = null;
@@ -144,48 +144,28 @@ async function playLine(text: string, mine: number): Promise<void> {
   if (!speech) return;
   const chunks = await speech.prepare(applyPronunciations(speakLinks(text), readSetting('pronunciations')));
   if (mine !== seq) return;
-  const voice = readSetting('speakForMeVoice');
-  const { wire } = kittenVoice(voice);
-  const rate = readSetting('speakForMeRate');
+  const render = kittenRenderer(speech, readSetting('speakForMeVoice'), readSetting('speakForMeRate'));
   const hearSelf = readSetting('speakForMeHearSelf');
-  let gain: GainNode | null = null;
   let lastStart = 0;
-  // A line's gain leaves the graph once its last chunk ends, or every spoken line would stay wired into the voice.
-  const line = { scheduled: 0, ended: 0, done: false };
-  const release = (): void => {
-    if (line.done && line.ended === line.scheduled) gain?.disconnect();
-  };
   for (const chunk of chunks) {
-    const pcm = await speech.render(chunk.phonemes, chunk.length, wire, rate);
+    const pcm = await render(chunk);
     if (mine !== seq) return;
     const ctx = getSharedAudioContext();
     const input = voiceInput();
     if (!ctx || !input) return;
     if (!pcm) continue;
-    if (!gain) {
-      gain = ctx.createGain();
-      gain.gain.value = kittenLevel(voice);
-      gain.connect(input);
-      const monitor = ttsMonitor();
-      if (monitor && hearSelf) gain.connect(monitor);
-    }
-    const { src, when, end } = startBuffer(ctx, pcm, gain, endOfLast);
-    const g = gain;
-    const entry = { src, gain: g };
-    active.push(entry);
-    line.scheduled += 1;
+    const { src, when, end } = startBuffer(ctx, pcm, input, endOfLast);
+    const monitor = ttsMonitor();
+    if (monitor && hearSelf) src.connect(monitor);
+    active.push(src);
     src.onended = () => {
-      active = active.filter((e) => e !== entry);
+      active = active.filter((s) => s !== src);
       src.disconnect();
-      line.ended += 1;
-      release();
     };
     endOfLast = end;
     lastStart = when;
     armRing(ctx, when);
   }
-  line.done = true;
-  release();
   const ctx = getSharedAudioContext();
   // The next line waits for this one to START, not to finish, so pending lines stay pending and there is no gap.
   if (lastStart && ctx) await waitMs(Math.max(0, (lastStart - ctx.currentTime) * 1000));
@@ -208,20 +188,23 @@ async function pump(): Promise<void> {
   }
 }
 
-/** Drops everything queued, rendering or scheduled, and drops the ring. */
-export function cancelVoiced(): void {
-  seq += 1;
-  pending.length = 0;
-  for (const cancel of [...cancelers]) cancel();
-  for (const { src, gain } of active) {
+function stopSources(sources: AudioBufferSourceNode[]): void {
+  for (const src of sources) {
     try {
       src.stop();
     } catch {
       // Already ended.
     }
     src.disconnect();
-    gain.disconnect();
   }
+}
+
+/** Drops everything queued, rendering or scheduled, and drops the ring. */
+export function cancelVoiced(): void {
+  seq += 1;
+  pending.length = 0;
+  for (const cancel of [...cancelers]) cancel();
+  stopSources(active);
   active = [];
   endOfLast = 0;
   if (startTimer) clearTimeout(startTimer);
@@ -244,14 +227,7 @@ export function stopKittenPreview(): void {
 }
 
 function stopPreview(): void {
-  for (const src of previewSources) {
-    try {
-      src.stop();
-    } catch {
-      // Already ended.
-    }
-    src.disconnect();
-  }
+  stopSources(previewSources);
   previewSources = [];
 }
 
@@ -270,10 +246,10 @@ export async function previewKittenVoice(
     const speech = window.chickadee?.speech;
     if (!speech || !(await load()) || mine !== previewSeq) return;
     const chunks = await speech.prepare(text ?? PREVIEW_TEXT);
-    const { wire } = kittenVoice(voice);
+    const render = kittenRenderer(speech, voice, rate);
     for (const chunk of chunks) {
       if (mine !== previewSeq) return;
-      const pcm = await speech.render(chunk.phonemes, chunk.length, wire, rate);
+      const pcm = await render(chunk);
       const ctx = getSharedAudioContext();
       const monitor = ttsMonitor();
       if (mine !== previewSeq || !ctx || !monitor) return;

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import type { ChatMessage } from './chatTypes';
-import { kittenLevel } from './kittenVoices';
+import { kittenVoice } from './kittenVoices';
 import { readSetting, writeSetting, writeSettings } from './settings';
 import { importSettings } from './settingsBackup';
 import { cancelSpeech, previewVoice, speakChat, speakPresence, toggleReadAloud } from './tts';
@@ -13,7 +13,7 @@ vi.mock('./voices', async (original) => ({
   loadVoices: vi.fn(async () => []),
 }));
 
-const speechStatus = vi.hoisted(() => ({ current: null as { pack: { state: string } } | null }));
+const speechStatus = vi.hoisted(() => ({ current: null as { pack: { state: string }; engine?: string } | null }));
 vi.mock('./speechStatus', () => ({ readSpeechStatus: () => speechStatus.current }));
 
 const WINDOWS_VOICES = [
@@ -71,7 +71,7 @@ beforeEach(() => {
     { phonemes: 'a', length: 1 },
     { phonemes: 'b', length: 1 },
   ]);
-  speech.render.mockReset().mockResolvedValue(new Float32Array([0.5, 0.5]));
+  speech.render.mockReset().mockImplementation(async () => new Float32Array([0.5, 0.5]));
   speechStatus.current = { pack: { state: 'ready' } };
   vi.mocked(loadVoices).mockResolvedValue([]);
   window.chickadee = { tts: { voices: vi.fn().mockResolvedValue([]), synthesize }, speech } as unknown as typeof window.chickadee;
@@ -247,7 +247,7 @@ describe('each kind of read-aloud answers to its own switches', () => {
     expect(synthesize).not.toHaveBeenCalled();
     expect(played).toHaveLength(1);
     expect(played[0]).toHaveLength(4);
-    expect(played[0]![0]).toBeCloseTo(0.5 * kittenLevel('Rose'));
+    expect(played[0]![0]).toBeCloseTo(0.5 * 10 ** ((-20 - kittenVoice('Rose').rmsDb) / 20));
     expect(sources[0]!.start).toHaveBeenCalled();
   });
 
@@ -256,7 +256,27 @@ describe('each kind of read-aloud answers to its own switches', () => {
     speakChat(theirs);
     await flush();
     expect(speech.render.mock.calls[0]![2]).toBe('Bella*0.30+Bruno*0.70');
-    expect(played[0]![0]).toBeCloseTo(0.5 * kittenLevel('Custom'));
+    expect(played[0]![0]).toBeCloseTo(0.5 * 10 ** ((-20 - kittenVoice('Custom').rmsDb) / 20));
+  });
+
+  it('asks a failed engine for nothing, so a broken pack forks no host per line', async () => {
+    vi.mocked(loadVoices).mockResolvedValue(WINDOWS_VOICES);
+    writeSetting('chatTtsVoice', 'Julian');
+    speechStatus.current = { pack: { state: 'ready' }, engine: 'failed' };
+    speakChat(theirs);
+    await flush();
+    expect(speech.load).not.toHaveBeenCalled();
+    expect(synthesize.mock.calls.map((c) => c[1])).toEqual(['m']);
+  });
+
+  it('waits out a load in progress and speaks in the voice pack voice', async () => {
+    writeSetting('chatTtsVoice', 'Julian');
+    speechStatus.current = { pack: { state: 'ready' }, engine: 'loading' };
+    speakChat(theirs);
+    await flush();
+    expect(speech.load).toHaveBeenCalledTimes(1);
+    expect(speech.render).toHaveBeenCalled();
+    expect(synthesize).not.toHaveBeenCalled();
   });
 
   it('falls back to a Windows voice of its gender without the engine or the pack', async () => {

@@ -79,29 +79,23 @@ interface Source {
   stop: ReturnType<typeof vi.fn>;
   onended: (() => void) | null;
 }
-interface Gain {
-  gain: { value: number };
-  connect: ReturnType<typeof vi.fn>;
-  disconnect: ReturnType<typeof vi.fn>;
-}
 
 let sources: Source[];
-let gains: Gain[];
+let played: Float32Array[];
 const speech = { load: vi.fn(), prepare: vi.fn(), render: vi.fn(), unload: vi.fn() };
 
 function fakeCtx() {
   return {
     currentTime: 0,
-    createBuffer: (_ch: number, length: number, rate: number) => ({ duration: length / rate, getChannelData: () => new Float32Array(length) }),
+    createBuffer: (_ch: number, length: number, rate: number) => {
+      const data = new Float32Array(length);
+      played.push(data);
+      return { duration: length / rate, getChannelData: () => data };
+    },
     createBufferSource: () => {
       const src: Source = { buffer: { duration: 0 }, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), onended: null };
       sources.push(src);
       return src;
-    },
-    createGain: () => {
-      const gain: Gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
-      gains.push(gain);
-      return gain;
     },
   };
 }
@@ -156,7 +150,7 @@ const run = async (ms: number): Promise<void> => {
 beforeEach(() => {
   vi.useFakeTimers();
   sources = [];
-  gains = [];
+  played = [];
   env.input = { id: 'input' };
   env.monitor = { id: 'monitor' };
   env.ctx = fakeCtx();
@@ -240,15 +234,14 @@ describe('the queue', () => {
     starts.forEach((t, i) => expect(t).toBeCloseTo(0.05 + i * 0.1, 5));
   });
 
-  it('mixes each line at its voice gain into the call and into our ear', async () => {
+  it('mixes each line at its voice level into the call and into our ear', async () => {
     const v = await boot();
+    speech.render.mockImplementation(async () => new Float32Array([0.5]));
     v.enqueueVoiced('hello');
     await run(200);
-    expect(gains).toHaveLength(1);
-    expect(gains[0]!.gain.value).toBeCloseTo(10 ** ((-20 + 18.0) / 20), 5);
-    expect(gains[0]!.connect).toHaveBeenCalledWith(env.input);
-    expect(gains[0]!.connect).toHaveBeenCalledWith(env.monitor);
-    expect(sources[0]!.connect).toHaveBeenCalledWith(gains[0]);
+    expect(played[0]![0]).toBeCloseTo(0.5 * 10 ** ((-20 + 18.0) / 20), 5);
+    expect(sources[0]!.connect).toHaveBeenCalledWith(env.input);
+    expect(sources[0]!.connect).toHaveBeenCalledWith(env.monitor);
     expect(speech.render).toHaveBeenCalledWith('a', 1, 'Julian', 1);
   });
 
@@ -276,11 +269,11 @@ describe('the queue', () => {
     env.settings.speakForMeHearSelf = false;
     v.enqueueVoiced('hello');
     await run(200);
-    expect(gains[0]!.connect).toHaveBeenCalledWith(env.input);
-    expect(gains[0]!.connect).not.toHaveBeenCalledWith(env.monitor);
+    expect(sources[0]!.connect).toHaveBeenCalledWith(env.input);
+    expect(sources[0]!.connect).not.toHaveBeenCalledWith(env.monitor);
   });
 
-  it('takes a line out of the graph once its last chunk ends, not before', async () => {
+  it('takes each chunk out of the graph as it ends, not before', async () => {
     const v = await boot();
     speech.prepare.mockImplementation(async () => [
       { phonemes: 'a', length: 1 },
@@ -290,9 +283,8 @@ describe('the queue', () => {
     await run(200);
     expect(sources).toHaveLength(2);
     sources[0]!.onended?.();
-    expect(gains[0]!.disconnect).not.toHaveBeenCalled();
-    sources[1]!.onended?.();
-    expect(gains[0]!.disconnect).toHaveBeenCalled();
+    expect(sources[0]!.disconnect).toHaveBeenCalled();
+    expect(sources[1]!.disconnect).not.toHaveBeenCalled();
   });
 
   it('drops a render that resolves after a cancel', async () => {
@@ -477,8 +469,14 @@ describe('previewKittenVoice', () => {
     expect(sources).toHaveLength(1);
     expect(sources[0]!.connect).toHaveBeenCalledWith(env.monitor);
     expect(sources[0]!.connect).not.toHaveBeenCalledWith(env.input);
-    expect(gains).toHaveLength(0);
     expect(v.transmitting()).toBe(false);
+  });
+
+  it('plays at the level a real line plays, so a Test does not mislead', async () => {
+    const v = await boot({ speakForMe: false });
+    speech.render.mockImplementation(async () => new Float32Array([0.5]));
+    await v.previewKittenVoice('Rose');
+    expect(played[0]![0]).toBeCloseTo(0.5 * 10 ** ((-20 + 21.6) / 20), 5);
   });
 
   it('still plays to our ear with hearing our own messages off, at the rate setting', async () => {

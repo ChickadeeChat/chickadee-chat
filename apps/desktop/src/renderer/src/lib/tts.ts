@@ -2,12 +2,12 @@
 // main come back as WAV, voice pack voices from the speech host as PCM; both play through the
 // master bus, in arrival order, at most MAX_PENDING waiting.
 
-import type { KittenVoice } from '@chickadee/shared';
+import type { KittenVoice, VoicePreference } from '@chickadee/shared';
 import { getMasterBus, getSharedAudioContext } from './audioContext';
 import type { ChatMessage } from './chatTypes';
 import { meAction } from './chatCommands';
 import { speakLinks } from './chatText';
-import { isKittenVoice, KITTEN_SAMPLE_RATE, kittenLevel, kittenVoice } from './kittenVoices';
+import { isKittenVoice, KITTEN_SAMPLE_RATE, kittenRenderer, kittenVoice } from './kittenVoices';
 import { applyPronunciations } from './pronunciations';
 import { onSettingChange, readSetting, writeSetting } from './settings';
 import { readSpeechStatus } from './speechStatus';
@@ -22,7 +22,7 @@ type Audio = { wav: Uint8Array } | { pcm: Float32Array };
 interface Line {
   text: string;
   /** A Windows voice group id ('' the default voice) or a voice pack voice. */
-  voice: string;
+  voice: VoicePreference | KittenVoice;
   synthesis?: Promise<Audio | null>;
   /** Runs once the line has played, failed or been dropped. */
   done?: () => void;
@@ -58,21 +58,22 @@ onSettingChange('ttsVolume', (volume) => {
 /** The whole line rendered by the speech host, leveled; null when the pack or engine is unavailable or a cancel lands. */
 async function renderKitten(text: string, voice: KittenVoice, mine: number): Promise<Float32Array | null> {
   const speech = window.chickadee?.speech;
-  if (!speech || readSpeechStatus()?.pack.state !== 'ready' || !(await speech.load())) return null;
+  const status = readSpeechStatus();
+  // A failed engine waits for voiceOut to ask again: a line asking would fork the host per line while the pack is broken.
+  if (!speech || status?.pack.state !== 'ready' || status.engine === 'failed' || !(await speech.load())) return null;
   const chunks = await speech.prepare(text);
-  const { wire } = kittenVoice(voice);
+  // Main clamps the rate to the voice pack's narrower range.
+  const render = kittenRenderer(speech, voice, readSetting('ttsRate'));
   const parts: Float32Array[] = [];
   for (const chunk of chunks) {
     if (mine !== seq) return null;
-    // Main clamps the rate to the voice pack's narrower range.
-    const pcm = await speech.render(chunk.phonemes, chunk.length, wire, readSetting('ttsRate'));
+    const pcm = await render(chunk);
     if (pcm) parts.push(pcm);
   }
   const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
-  const level = kittenLevel(voice);
   let at = 0;
   for (const p of parts) {
-    for (let i = 0; i < p.length; i += 1) out[at + i] = p[i]! * level;
+    out.set(p, at);
     at += p.length;
   }
   return out.length ? out : null;
@@ -141,7 +142,7 @@ async function pump(): Promise<void> {
   }
 }
 
-function speakWith(text: string, voice: string, done?: () => void): void {
+function speakWith(text: string, voice: Line['voice'], done?: () => void): void {
   pending.push({ text, voice, done });
   while (pending.length > MAX_PENDING) pending.shift()!.done?.();
   void pump();
@@ -154,7 +155,7 @@ function speakWith(text: string, voice: string, done?: () => void): void {
  * Do Not Disturb unless `own`: like the cues, DND silences what other people cause, here and not
  * at each caller.
  */
-function speakChatMessage(senderName: string, text: string, voicePreference: string, speakName: boolean, own: boolean): void {
+function speakChatMessage(senderName: string, text: string, voicePreference: VoicePreference, speakName: boolean, own: boolean): void {
   if (!own && readSetting('status') === 'dnd') return;
   const spoken = speakLinks(text);
   const body = spoken.length > MAX_LEN ? `${spoken.slice(0, MAX_LEN)}, message truncated` : spoken;
@@ -192,12 +193,12 @@ export function speakChat(msg: ChatMessage, mentioned = false): void {
 }
 
 /** Read a join/leave announcement in the arriving peer's own voice, if announcements are on. */
-export function speakPresence(sentence: string, voicePreference: string): void {
+export function speakPresence(sentence: string, voicePreference: VoicePreference): void {
   if (readSetting('presenceTtsEnabled')) speakChatMessage('', sentence, voicePreference, false, false);
 }
 
 /** Preview a voice category locally (for the Settings "Test" button): fires immediately. `text` replaces the sample line; `onEnd` runs once it has played or been cut. */
-export function previewVoice(voicePreference: string, text?: string, onEnd?: () => void): void {
+export function previewVoice(voicePreference: VoicePreference, text?: string, onEnd?: () => void): void {
   cancelSpeech(); // interrupt any previous preview
   speakWith(text ?? 'This is how your chat messages will sound to other people.', voicePreference, onEnd);
 }

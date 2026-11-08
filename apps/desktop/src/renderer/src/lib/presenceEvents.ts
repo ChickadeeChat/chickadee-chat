@@ -8,6 +8,8 @@
 // same-tick ghost cleanup, which emits peer-left + peer-joined together) would
 // otherwise read as a whole roster leaving and rejoining.
 
+import type { VoicePreference } from '@chickadee/shared';
+
 /**
  * How long a departure is held before it's announced. A member reappearing
  * inside this window is a reconnect flap, not a real leave/join pair.
@@ -34,7 +36,7 @@ export interface PresenceMember {
   userId: string;
   displayName: string;
   /** The member's synced TTS voice category, captured for the announcement. */
-  voicePreference: string;
+  voicePreference: VoicePreference;
 }
 
 export interface PresenceEvent {
@@ -81,7 +83,7 @@ export interface PresenceBurstSummary {
    * Voice group of the first member in the burst, so an announcement is read
    * in the voice of the person it's mostly about.
    */
-  voicePreference: string;
+  voicePreference: VoicePreference;
 }
 
 /**

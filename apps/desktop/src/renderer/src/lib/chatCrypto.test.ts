@@ -29,6 +29,7 @@ import {
   sanitizeSealedBox,
   sanitizeWhisperKey,
   type ChatBody,
+  type VoicePreference,
 } from '@chickadee/shared';
 import {
   fromBase64,
@@ -173,6 +174,13 @@ describe('member boxes', () => {
     expect(await open('name', box, key, 'user-bob')).toBeNull();
     expect(await open('name', box, key, 'user-ada', 'other-space')).toBeNull();
     expect(await open('name', box, newSpaceKey())).toBeNull();
+  });
+
+  it('opens a voice box only to a voice group, so no peer can name a voice pack voice', async () => {
+    const key = newSpaceKey();
+    for (const voice of ['Rose', 'Custom', 'constructor']) {
+      expect(await open('voice', await seal('voice', voice as VoicePreference, key), key)).toBeNull();
+    }
   });
 
   it('seals nothing for an empty text field', () => {

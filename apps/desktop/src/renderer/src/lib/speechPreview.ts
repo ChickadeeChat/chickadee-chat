@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { KittenVoice } from '@chickadee/shared';
+import type { KittenVoice, VoicePreference } from '@chickadee/shared';
 import { cancelSpeech, previewVoice } from './tts';
 import { previewKittenVoice, stopKittenPreview } from './voiceOut';
 
@@ -38,7 +38,7 @@ export function stopSpeechPreview(): void {
 }
 
 /** A Windows voice group ('' the default voice), through the read-aloud queue. */
-export function testWindowsVoice(key: string, voicePreference: string, text?: string): void {
+export function testWindowsVoice(key: string, voicePreference: VoicePreference, text?: string): void {
   start(key, (onEnd) => previewVoice(voicePreference, text, onEnd), cancelSpeech);
 }
 

@@ -1,6 +1,7 @@
 // The voice pack's voices as the renderer plays them: shared by Speak for me and read-aloud.
 
 import type { KittenStockVoice, KittenVoice } from '@chickadee/shared';
+import type { KittenChunk } from '../../../ipc/channels';
 import { readSetting } from './settings';
 
 interface VoiceInfo {
@@ -31,7 +32,6 @@ export const KITTEN_STOCK_VOICES: Record<KittenStockVoice, VoiceInfo> = {
 export const KITTEN_SAMPLE_RATE = 24000;
 const TARGET_RMS_DB = -20;
 
-// hasOwn, not `in`: a peer's voice id must not match an Object.prototype key.
 export const isKittenVoice = (voice: string): voice is KittenVoice => voice === 'Custom' || Object.hasOwn(KITTEN_VOICES, voice);
 
 /** `wire` is what the speech host renders. A Custom voice's level interpolates in dB, within 1 dB of measured blends (the lab README). */
@@ -48,5 +48,17 @@ export function kittenVoice(voice: KittenVoice): VoiceInfo & { wire: string } {
   };
 }
 
-/** The gain that brings `voice` to the common level. */
-export const kittenLevel = (voice: KittenVoice): number => 10 ** ((TARGET_RMS_DB - kittenVoice(voice).rmsDb) / 20);
+/** Renders one line's chunks at the common level. The voice resolves here, once, so a blend edited mid-line cannot change it. */
+export function kittenRenderer(
+  speech: Pick<Window['chickadee']['speech'], 'render'>,
+  voice: KittenVoice,
+  rate: number,
+): (chunk: KittenChunk) => Promise<Float32Array | null> {
+  const { wire, rmsDb } = kittenVoice(voice);
+  const level = 10 ** ((TARGET_RMS_DB - rmsDb) / 20);
+  return async ({ phonemes, length }) => {
+    const pcm = await speech.render(phonemes, length, wire, rate);
+    if (pcm) for (let i = 0; i < pcm.length; i += 1) pcm[i] = pcm[i]! * level;
+    return pcm;
+  };
+}

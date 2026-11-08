@@ -7,7 +7,7 @@ import { SPACE_CHAT_KEY } from './chatTypes';
 const arrivalOf = (...args: Parameters<typeof arrivalOrDrop>) => arrivalOrDrop(...args)!;
 
 const image: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 1, height: 1, sizeBytes: 1 };
-const ADA = { id: 'p-ada', displayName: 'Ada', voicePreference: 'voice-x' } as SeenPeer;
+const ADA = { id: 'p-ada', displayName: 'Ada', voicePreference: 'female' } as SeenPeer;
 const wire = { mid: 'm1', userId: 'u-ada', from: 'p-ada' };
 
 const scene = (over: Partial<Scene> = {}): Scene => ({
@@ -88,7 +88,7 @@ describe('arrivalOf: a line', () => {
       text: 'hi',
       at: 5000,
       self: false,
-      voicePreference: 'voice-x',
+      voicePreference: 'female',
     });
     expect(arrivalOf({ kind: 'room' }, wire, { text: 'hi', replyTo: 'm0', image }, scene()).message).toMatchObject({ replyTo: 'm0', image });
   });

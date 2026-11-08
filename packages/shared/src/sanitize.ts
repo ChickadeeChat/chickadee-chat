@@ -24,7 +24,6 @@ export const MAX_WHISPER_RECIPIENTS = 7;
 /** Sessions one Space move wraps its key for: above the server's default 100-member Space cap. */
 export const MAX_SPACE_MOVE_SESSIONS = 200;
 export const MAX_DISPLAY_NAME_LEN = 32;
-export const MAX_VOICE_PREF_LEN = 32;
 /** userId / spaceId / roomId. */
 export const MAX_ID_LEN = 128;
 /** A 128×128 WebP/JPEG is typically 10–30 KB of base64; this is a generous ceiling that still stops amplification abuse. */

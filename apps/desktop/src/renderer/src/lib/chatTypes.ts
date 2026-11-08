@@ -1,4 +1,4 @@
-import type { ChatImageMeta, DiceRoll } from '@chickadee/shared';
+import type { ChatImageMeta, DiceRoll, VoicePreference } from '@chickadee/shared';
 
 /**
  * The chat message shape, and the identity model that resolves a message's
@@ -42,7 +42,7 @@ export interface ChatMessage {
   self: boolean;
   replyTo?: string;
   /** Sender's synced TTS voice-category id (for reading the message aloud); '' = system default. */
-  voicePreference?: string;
+  voicePreference?: VoicePreference;
   /**
    * An embedded image, as METADATA only: the bytes live in the
    * content-addressed chat-image-cache and are pulled peer-to-peer. Same
