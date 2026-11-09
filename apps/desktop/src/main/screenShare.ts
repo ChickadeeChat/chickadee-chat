@@ -84,10 +84,10 @@ export function configureScreenShare(): void {
         }
 
         const hwnd = parseHwndFromWindowSourceId(sourceId);
-        const pid = hwnd != null ? resolvePidFromHwnd(hwnd) : null;
-
-        if (pid != null) {
-          try {
+        // The pid lookup inside the try: it throws too when the module's binary cannot load.
+        try {
+          const pid = hwnd != null ? resolvePidFromHwnd(hwnd) : null;
+          if (pid != null) {
             await startCapture(
               pid,
               true,
@@ -101,9 +101,9 @@ export function configureScreenShare(): void {
             processCaptureActive = true;
             pendingShare = { sourceId, audioMode: 'process' };
             return 'process';
-          } catch (err) {
-            console.warn('process-loopback capture failed, falling back to system loopback', err);
           }
+        } catch (err) {
+          console.warn('process-loopback capture failed, falling back to system loopback', err);
         }
 
         pendingShare = { sourceId, audioMode: 'system' };

@@ -1,7 +1,8 @@
 /**
  * Resolves the owning process id for a Win32 window handle: e.g. the numeric
  * middle segment of an Electron desktopCapturer window source id
- * (`"window:<hwnd>:<flag>"`). Returns null if the window/PID can't be resolved.
+ * (`"window:<hwnd>:<flag>"`). Returns null if the window/PID can't be resolved;
+ * throws if the binary cannot load.
  */
 export declare function resolvePidFromHwnd(hwnd: number): number | null;
 /**

@@ -10,14 +10,19 @@ const node_path_1 = __importDefault(require("node:path"));
 // node-gyp-build has no published types; it's a plain CJS `(dir) => bindings` loader.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const bindings = require('node-gyp-build');
-const native = bindings(node_path_1.default.join(__dirname, '..'));
+let native;
+/** Loaded on first use, never at import: a missing or quarantined binary must cost its feature, not the app's launch. */
+function binding() {
+    return (native ?? (native = bindings(node_path_1.default.join(__dirname, '..'))));
+}
 /**
  * Resolves the owning process id for a Win32 window handle: e.g. the numeric
  * middle segment of an Electron desktopCapturer window source id
- * (`"window:<hwnd>:<flag>"`). Returns null if the window/PID can't be resolved.
+ * (`"window:<hwnd>:<flag>"`). Returns null if the window/PID can't be resolved;
+ * throws if the binary cannot load.
  */
 function resolvePidFromHwnd(hwnd) {
-    return native.resolvePidFromHwnd(hwnd);
+    return binding().resolvePidFromHwnd(hwnd);
 }
 /**
  * Starts WASAPI process-loopback capture scoped to `pid` (optionally
@@ -33,10 +38,10 @@ function resolvePidFromHwnd(hwnd) {
  * one capture may be active at a time: always await `stop()` before
  * starting a new one.
  */
-function startCapture(pid, includeProcessTree, onFrame, onStopped) {
-    return native.start(pid, includeProcessTree, onFrame, onStopped);
+async function startCapture(pid, includeProcessTree, onFrame, onStopped) {
+    return binding().start(pid, includeProcessTree, onFrame, onStopped);
 }
 /** Stops capture and tears down the WASAPI session. Idempotent. */
-function stopCapture() {
-    return native.stop();
+async function stopCapture() {
+    return binding().stop();
 }

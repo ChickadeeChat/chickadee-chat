@@ -9,16 +9,21 @@ const node_path_1 = __importDefault(require("node:path"));
 // node-gyp-build has no published types; it's a plain CJS `(dir) => bindings` loader.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const bindings = require('node-gyp-build');
-const native = bindings(node_path_1.default.join(__dirname, '..'));
+let native;
+/** Loaded on first use, never at import: a missing or quarantined binary must cost its feature, not the app's launch. */
+function binding() {
+    return (native ?? (native = bindings(node_path_1.default.join(__dirname, '..'))));
+}
 /**
  * Installs a system-wide, listen-only keyboard hook (no mouse hook) and calls
  * `onKey` on the JS thread for every key edge, OS key-repeat included. Throws
- * if the hook cannot be installed; a second call while running is a no-op.
+ * if the hook cannot be installed or the binary cannot load; a second call while
+ * running is a no-op.
  */
 function start(onKey) {
-    native.start((p) => onKey({ code: p & 0xffff, down: !!(p & (1 << 16)), ctrl: !!(p & (1 << 17)), alt: !!(p & (1 << 18)), shift: !!(p & (1 << 19)) }));
+    binding().start((p) => onKey({ code: p & 0xffff, down: !!(p & (1 << 16)), ctrl: !!(p & (1 << 17)), alt: !!(p & (1 << 18)), shift: !!(p & (1 << 19)) }));
 }
 /** Removes the hook. Idempotent. */
 function stop() {
-    native.stop();
+    binding().stop();
 }

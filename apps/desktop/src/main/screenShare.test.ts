@@ -4,6 +4,8 @@ const env = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => Promise<unknown>>(),
   finishStart: null as (() => void) | null,
   stopCapture: vi.fn(() => Promise.resolve()),
+  /** The package's binary is missing, so every call into it throws. */
+  noBinary: false,
 }));
 
 vi.mock('electron', () => ({
@@ -21,7 +23,10 @@ vi.mock('./ipcHandle', () => ({
 vi.mock('./mainWindow', () => ({ pushToRenderer: vi.fn() }));
 
 vi.mock('@chickadee/process-loopback', () => ({
-  resolvePidFromHwnd: () => 42,
+  resolvePidFromHwnd: () => {
+    if (env.noBinary) throw new Error('No native build was found');
+    return 42;
+  },
   startCapture: () => new Promise<void>((resolve) => (env.finishStart = resolve)),
   stopCapture: env.stopCapture,
 }));
@@ -94,6 +99,16 @@ describe('screen share audio capture', () => {
     await Promise.all([started, stopped]);
 
     expect(env.stopCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares a window's audio through whole-system loopback when the capture module cannot load", async () => {
+    configureScreenShare();
+    env.noBinary = true;
+    try {
+      expect(await env.handlers.get('chickadee:set-share-source')!({}, 'window:123:0', true)).toBe('system');
+    } finally {
+      env.noBinary = false;
+    }
   });
 
   // The renderer that was taking its frames is gone.

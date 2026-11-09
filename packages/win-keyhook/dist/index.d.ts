@@ -9,7 +9,8 @@ export interface KeyEdge {
 /**
  * Installs a system-wide, listen-only keyboard hook (no mouse hook) and calls
  * `onKey` on the JS thread for every key edge, OS key-repeat included. Throws
- * if the hook cannot be installed; a second call while running is a no-op.
+ * if the hook cannot be installed or the binary cannot load; a second call while
+ * running is a no-op.
  */
 export declare function start(onKey: (e: KeyEdge) => void): void;
 /** Removes the hook. Idempotent. */
