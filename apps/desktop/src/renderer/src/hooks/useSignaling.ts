@@ -14,6 +14,7 @@ import {
 } from '@chickadee/shared';
 import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import {
+  CONNECT_TIMEOUT_MS,
   COOLDOWN_RECONNECT_MS,
   FAIL_BACK_INTERVAL_MS,
   ONLINE_PROBE_TIMEOUT_MS,
@@ -255,6 +256,20 @@ export function useSignaling(): Signaling {
     );
   }, []);
 
+  /** A socket lost for no refusal. A timeout calls it with the socket detached, not waiting for onclose, which a silent server sends 60 s late (measured). */
+  const dropped = useCallback(() => {
+    if (pingTimerRef.current) {
+      clearInterval(pingTimerRef.current);
+      pingTimerRef.current = null;
+    }
+    if (failBackTimerRef.current) {
+      clearInterval(failBackTimerRef.current);
+      failBackTimerRef.current = null;
+    }
+    if (shouldReconnectRef.current) scheduleReconnect();
+    else writePresence((prev) => (cantConnect(prev) ? prev : { ...INITIAL, status: 'closed' }));
+  }, [scheduleReconnect]);
+
   // A client left on a backup while newcomers land on the recovered primary splits the Space,
   // so it returns once the primary answers; never mid-call, which finishes where it is.
   const startFailBack = useCallback(
@@ -301,8 +316,15 @@ export function useSignaling(): Signaling {
 
     const socket = new WebSocket(url);
     socketRef.current = socket;
+    const giveUp = (): void => {
+      if (socketRef.current !== socket) return;
+      closeSocket();
+      dropped();
+    };
+    const deadline = setTimeout(giveUp, CONNECT_TIMEOUT_MS);
 
     socket.onopen = () => {
+      clearTimeout(deadline);
       const { joinFields, replay } = localPeer.open();
       socket.send(
         JSON.stringify({
@@ -323,7 +345,7 @@ export function useSignaling(): Signaling {
       lastPongRef.current = Date.now();
       pingTimerRef.current = setInterval(() => {
         if (heartbeatExpired(lastPongRef.current, Date.now())) {
-          socket.close();
+          giveUp();
           return;
         }
         if (socket.readyState === WebSocket.OPEN) {
@@ -363,25 +385,13 @@ export function useSignaling(): Signaling {
     };
 
     socket.onclose = (event) => {
-      if (pingTimerRef.current) {
-        clearInterval(pingTimerRef.current);
-        pingTimerRef.current = null;
-      }
-      if (failBackTimerRef.current) {
-        clearInterval(failBackTimerRef.current);
-        failBackTimerRef.current = null;
-      }
+      clearTimeout(deadline);
       // A final close skips failover too: the backup runs the same code, and moving there alone splits the Space.
       const refusal = refusalOf({ type: 'close', code: event.code, reason: event.reason });
-      if (refusal) {
-        refuse(refusal);
-      } else if (shouldReconnectRef.current) {
-        scheduleReconnect();
-      } else {
-        writePresence((prev) => (cantConnect(prev) ? prev : { ...INITIAL, status: 'closed' }));
-      }
+      if (refusal) refuse(refusal);
+      else dropped();
     };
-  }, [closeSocket, clearTimers, scheduleReconnect, refuse, localPeer, startFailBack]);
+  }, [closeSocket, clearTimers, dropped, refuse, localPeer, startFailBack]);
 
   // Keep the ref pointing at the latest connect for scheduleReconnect to call.
   useEffect(() => {
@@ -457,13 +467,14 @@ export function useSignaling(): Signaling {
       socket.send(JSON.stringify({ type: 'ping' }));
       setTimeout(() => {
         if (socketRef.current === socket && lastPongRef.current === pongAtProbe) {
-          socket.close();
+          closeSocket();
+          dropped();
         }
       }, ONLINE_PROBE_TIMEOUT_MS);
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [connect]);
+  }, [connect, closeSocket, dropped]);
 
   return {
     join,

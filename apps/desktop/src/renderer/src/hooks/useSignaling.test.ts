@@ -3,7 +3,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { PROTOCOL_VERSION, type ServerMessage } from '@chickadee/shared';
 import { useSignaling, type JoinParams } from './useSignaling';
-import { COOLDOWN_RECONNECT_MS, FAIL_BACK_INTERVAL_MS, MAX_RECONNECT_MS, PING_INTERVAL_MS } from '../lib/reconnectPolicy';
+import {
+  CONNECT_TIMEOUT_MS,
+  COOLDOWN_RECONNECT_MS,
+  FAIL_BACK_INTERVAL_MS,
+  MAX_RECONNECT_MS,
+  ONLINE_PROBE_TIMEOUT_MS,
+  PING_INTERVAL_MS,
+  PONG_TIMEOUT_MS,
+} from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { writeSettings } from '../lib/settings';
@@ -234,6 +242,63 @@ function reconnect(): MockWebSocket {
 }
 
 const ofType = (socket: MockWebSocket, type: string) => socket.sent.filter((m) => m.type === type);
+
+describe('useSignaling with a server that goes silent', () => {
+  /** A socket whose close never completes, as on a blackholed path, where onclose fires 60 s later. */
+  const silent = (socket: MockWebSocket): void => {
+    socket.close = () => {
+      socket.readyState = 2;
+    };
+  };
+
+  // Earlier tests' hooks stay mounted, and each would answer the online event below.
+  beforeEach(() => cleanup());
+
+  it('gives up a connect the server never answers, and tries the next endpoint', () => {
+    const { result } = renderHook(() => useSignaling());
+    act(() => result.current.join({ ...JOIN, signalingUrls: () => ['ws://primary:1', 'ws://backup:2'] }));
+    silent(latest());
+
+    act(() => {
+      vi.advanceTimersByTime(CONNECT_TIMEOUT_MS);
+    });
+
+    expect(readPresence().status).toBe('reconnecting');
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(latest().url).toBe('ws://backup:2');
+  });
+
+  it('reconnects as soon as the heartbeat expires, not once the dead socket closes', () => {
+    connected();
+    silent(latest());
+    const sockets = MockWebSocket.instances.length;
+
+    act(() => {
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS + PING_INTERVAL_MS);
+    });
+
+    expect(readPresence().status).toBe('reconnecting');
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(MockWebSocket.instances).toHaveLength(sockets + 1);
+  });
+
+  it('reconnects as soon as the online probe goes unanswered', () => {
+    connected();
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+    silent(latest());
+
+    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => {
+      vi.advanceTimersByTime(ONLINE_PROBE_TIMEOUT_MS);
+    });
+
+    expect(readPresence().status).toBe('reconnecting');
+  });
+});
 
 const deliver = (message: Record<string, unknown>) =>
   act(() => latest().onmessage?.({ data: JSON.stringify(message) }));

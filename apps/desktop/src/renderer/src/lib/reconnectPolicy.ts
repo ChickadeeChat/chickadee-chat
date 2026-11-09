@@ -14,6 +14,14 @@ export const PING_INTERVAL_MS = 8_000;
  * ever fires for (an ISP-side blackhole, a NAT silently dropping the mapping).
  */
 export const PONG_TIMEOUT_MS = 16_000;
+/**
+ * A connect the server has not answered by now is given up and the next
+ * endpoint tried: one that accepts the connection and never replies held it
+ * past 150 s (measured, Electron 45), so a hung primary never failed over. A
+ * sleeping Render backup that needs longer to wake is woken by the attempt and
+ * answers a later lap.
+ */
+export const CONNECT_TIMEOUT_MS = 15_000;
 export const BASE_RECONNECT_MS = 1_000;
 export const MAX_RECONNECT_MS = 10_000;
 export const MAX_RECONNECT_ATTEMPTS = 10;
