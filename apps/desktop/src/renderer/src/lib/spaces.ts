@@ -125,7 +125,8 @@ export function claimOwnership(spaceId: string): void {
 // the user does deliberately from the space menu, never a side effect of
 // leaving somewhere else.
 //
-// `keepHistory`: a move re-keys the saved chat logs under the new id later, so a clear sent now would erase them.
+// `keepHistory`: a move re-keys the saved chat logs under the new id later, and a kick or ban can be undone
+// (`Refusal.keepsHistory`), so a clear sent now would erase what comes back.
 export function deleteSpace(spaceId: string, { keepHistory = false } = {}): void {
   // Before the record goes: the sealed profile mirrors would read its key as gone and blank our name on the still-open socket.
   if (spaceId === readSetting('activeSpaceId')) switchSpace(null);

@@ -221,6 +221,30 @@ describe('UserContextMenu mute rows', () => {
     expect(screen.getByRole('button', { name: 'Kick from room' }).classList.contains('menu-item--danger')).toBe(true);
   });
 
+  // Its target loses the Space record and needs a new invite code; a room kick is undone by walking back in.
+  it('asks before a kick from the Space, and not before a kick from the room', () => {
+    vi.useFakeTimers();
+    try {
+      inMyRoomAsOwner();
+      const onKickFromRoom = vi.fn();
+      const onKickFromSpace = vi.fn();
+      render(<UserContextMenu {...base} onKickFromRoom={onKickFromRoom} onKickFromSpace={onKickFromSpace} onClose={vi.fn()} />);
+      openGroup('Kick/Ban');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Kick from Space' }));
+      expect(onKickFromSpace).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm kick?' }));
+      expect(onKickFromSpace).toHaveBeenCalledWith('u1');
+
+      openGroup('Kick/Ban');
+      fireEvent.click(screen.getByRole('button', { name: 'Kick from room' }));
+      expect(onKickFromRoom).toHaveBeenCalledWith('u1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('marks the Mute trigger when something is muted, but not for a read-aloud mute while read-aloud is off', () => {
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'Mute' }).classList.contains('menu-item--muted')).toBe(false);

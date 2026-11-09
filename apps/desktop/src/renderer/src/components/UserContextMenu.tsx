@@ -232,16 +232,18 @@ export function UserContextMenu({
               </button>
             )}
             {can.kickSpace && (
-              <button
+              <ConfirmButton
                 className="menu-item menu-item--danger"
-                onClick={() => {
+                title="They'll need a new invite code to come back."
+                icon={UserX}
+                confirmLabel="Confirm kick?"
+                onConfirm={() => {
                   onKickFromSpace(menu.userId);
                   onClose();
                 }}
               >
-                <UserX size={14} />
                 Kick from Space
-              </button>
+              </ConfirmButton>
             )}
             {can.ban && (
               <ConfirmButton

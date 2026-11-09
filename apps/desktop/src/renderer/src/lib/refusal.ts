@@ -18,6 +18,8 @@ export interface Refusal {
   updateRequired: boolean;
   /** Removes the active Space's record: always, or only one no welcome has filled. */
   removes: 'always' | 'unwelcomed';
+  /** Keeps the removed Space's saved chat: a kick or ban can be undone (a new invite, an unban), and the history returns with the Space. */
+  keepsHistory: boolean;
   cue?: SfxType;
 }
 
@@ -25,15 +27,17 @@ const removed = (reason: 'banned' | 'kicked'): Refusal => ({
   words: (n) => `You were ${reason === 'banned' ? 'banned' : 'removed'} from ${n ?? 'this Space'}.`,
   updateRequired: false,
   removes: 'always',
+  keepsHistory: true,
   cue: 'kicked',
 });
 
-const unwelcomed = (words: string): Refusal => ({ words: () => words, updateRequired: false, removes: 'unwelcomed' });
+const unwelcomed = (words: string): Refusal => ({ words: () => words, updateRequired: false, removes: 'unwelcomed', keepsHistory: false });
 
 /** Total, so a new denial reason cannot compile undecided. */
 const DENIED: { [R in Extract<RefusalSource, { type: 'join-denied' }>['reason']]: Refusal } = {
-  banned: { words: (n) => `You are banned from ${n ?? 'this Space'}.`, updateRequired: false, removes: 'always' },
-  'space-moved': { words: (n) => `${n ?? 'This Space'} moved · Ask the owner for the new code`, updateRequired: false, removes: 'always' },
+  banned: { words: (n) => `You are banned from ${n ?? 'this Space'}.`, updateRequired: false, removes: 'always', keepsHistory: true },
+  // Never coming back: the old id refuses every join.
+  'space-moved': { words: (n) => `${n ?? 'This Space'} moved · Ask the owner for the new code`, updateRequired: false, removes: 'always', keepsHistory: false },
   'space-locked': unwelcomed('This Space is locked.'),
   'space-full': unwelcomed('This Space is full. Try again once someone leaves.'),
   // Our userId is bound to a token this device doesn't hold: one it lost, or
@@ -67,15 +71,16 @@ const neverWelcomed = (space: SpaceInfo): boolean =>
 /**
  * The cue, and the Space's removal where the verdict removes it. A kick or ban removes the Space, since
  * what is left behind is an empty copy that no longer connects. Coming back takes an invite code, and the
- * removal keeps the identity token, so a ban still holds on the re-add. A refused first join would leave
- * an empty "Space" whose pasted key stopped waiting; the code pasted again starts clean.
+ * removal keeps the identity token, so a ban still holds on the re-add, and the saved chat, which the
+ * re-add shows again. A refused first join would leave an empty "Space" whose pasted key stopped
+ * waiting; the code pasted again starts clean.
  */
 export function applyRefusal(spaceId: string, refusal: Refusal): void {
   if (refusal.cue) playCue(refusal.cue);
   if (spaceId !== readSetting('activeSpaceId')) return;
   const space = readSpace(spaceId);
   if (!space || (refusal.removes === 'unwelcomed' && !neverWelcomed(space))) return;
-  deleteSpace(spaceId);
+  deleteSpace(spaceId, { keepHistory: refusal.keepsHistory });
   // A settings target left pointing at a removed Space would still count as an open overlay.
   const open = readOpenModal();
   if (open?.kind === 'spaceSettings' && open.spaceId === spaceId) closeModal();

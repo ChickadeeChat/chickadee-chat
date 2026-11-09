@@ -46,8 +46,8 @@ const kicked = (reason: 'banned' | 'kicked'): RefusalSource => ({ type: 'kicked'
 const apply = (src: RefusalSource): void => applyRefusal(SPACE, refusalOf(src)!);
 
 describe('refusalOf', () => {
-  const rows: [string, RefusalSource, string, string, { removes?: 'always' | 'unwelcomed'; cue?: 'kicked'; updateRequired?: boolean }][] = [
-    ['banned', denied('banned'), 'You are banned from this Space.', 'You are banned from Lounge.', { removes: 'always' }],
+  const rows: [string, RefusalSource, string, string, { removes?: 'always' | 'unwelcomed'; cue?: 'kicked'; updateRequired?: boolean; keepsHistory?: boolean }][] = [
+    ['banned', denied('banned'), 'You are banned from this Space.', 'You are banned from Lounge.', { removes: 'always', keepsHistory: true }],
     ['space-moved', denied('space-moved'), 'This Space moved · Ask the owner for the new code', 'Lounge moved · Ask the owner for the new code', { removes: 'always' }],
     ['space-locked', denied('space-locked'), 'This Space is locked.', 'This Space is locked.', { removes: 'unwelcomed' }],
     ['space-full', denied('space-full'), 'This Space is full. Try again once someone leaves.', 'This Space is full. Try again once someone leaves.', { removes: 'unwelcomed' }],
@@ -58,8 +58,8 @@ describe('refusalOf', () => {
       'This server knows you by a different key. Ask whoever runs it to restart it.',
       { removes: 'unwelcomed' },
     ],
-    ['kick ban', kicked('banned'), 'You were banned from this Space.', 'You were banned from Lounge.', { removes: 'always', cue: 'kicked' }],
-    ['kick', kicked('kicked'), 'You were removed from this Space.', 'You were removed from Lounge.', { removes: 'always', cue: 'kicked' }],
+    ['kick ban', kicked('banned'), 'You were banned from this Space.', 'You were banned from Lounge.', { removes: 'always', cue: 'kicked', keepsHistory: true }],
+    ['kick', kicked('kicked'), 'You were removed from this Space.', 'You were removed from Lounge.', { removes: 'always', cue: 'kicked', keepsHistory: true }],
     [
       'outdated close',
       { type: 'close', code: 4001, reason: 'anything the server says' },
@@ -85,6 +85,7 @@ describe('refusalOf', () => {
     expect(r.updateRequired).toBe(expected.updateRequired ?? false);
     expect(r.removes).toBe(expected.removes);
     expect(r.cue).toBe(expected.cue);
+    expect(r.keepsHistory).toBe(expected.keepsHistory ?? false);
   });
 
   it('reads only a close in the final range as a refusal', () => {
@@ -149,18 +150,28 @@ describe('applyRefusal', () => {
     expect(readToasts().map((t) => t.text)).toEqual(['Lounge moved · Ask the owner for the new code']);
   });
 
-  it("erases a moved Space's saved chat logs with it, as a ban does, for a member who was offline for the move", () => {
+  /** Applies `src` with a bridge that records chat-history clears; resolves with them. */
+  function clearsOn(src: RefusalSource): unknown[][] {
     const bridge = window.chickadee;
     const clear = vi.fn();
     window.chickadee = { ...bridge, chatHistory: { clear } } as unknown as typeof window.chickadee;
     try {
       seed();
-      apply(denied('space-moved'));
+      apply(src);
       expect(stored(SPACE)).toBeUndefined();
-      expect(clear).toHaveBeenCalledWith({ spaceId: SPACE });
+      return clear.mock.calls;
     } finally {
       window.chickadee = bridge;
     }
+  }
+
+  it("erases a moved Space's saved chat logs with it, for a member who was offline for the move", () => {
+    expect(clearsOn(denied('space-moved'))).toEqual([[{ spaceId: SPACE }]]);
+  });
+
+  // A kick or ban can be undone (a new invite, an unban); the Space back, its history comes back with it.
+  it("keeps the Space's saved chat logs through a kick or a ban", () => {
+    for (const src of [kicked('kicked'), kicked('banned'), denied('banned')]) expect(clearsOn(src)).toEqual([]);
   });
 
   it("closes that Space's settings modal and not another's", () => {
