@@ -38,6 +38,7 @@ import { configureAutoUpdate } from './autoUpdate';
 import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { takeStoreNotices } from './jsonStore';
+import { rendererRecovery } from './rendererRecoveryLogic';
 import { getMainWindow, oneDialogAtATime, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
 import { WINDOW_BACKGROUND } from './windowSize';
@@ -201,6 +202,35 @@ function createWindow(): void {
   // These are otherwise silent.
   window.webContents.on('preload-error', (_e, preloadPath, error) => {
     console.error('preload-error', preloadPath, error);
+  });
+
+  let lastReloadAt: number | null = null;
+  const reload = (): void => {
+    lastReloadAt = Date.now();
+    window.reload();
+  };
+  window.webContents.on('render-process-gone', (_e, { reason }) => {
+    if (isQuitting || window.isDestroyed()) return;
+    const action = rendererRecovery(reason, Date.now(), lastReloadAt);
+    if (action === 'reload') reload();
+    if (action !== 'ask') return;
+    revealMainWindow();
+    void oneDialogAtATime(() =>
+      dialog.showMessageBox(window, {
+        type: 'error',
+        title: 'Chickadee Chat',
+        message: 'Chickadee keeps crashing',
+        detail: 'Reload to try again, or quit and restart it later.',
+        buttons: ['Reload', 'Quit'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      }),
+    ).then(({ response }) => {
+      if (window.isDestroyed()) return;
+      if (response === 0) reload();
+      else app.quit();
+    });
   });
 
   // The global keyboard hook doesn't fire while Chromium is the active window,
