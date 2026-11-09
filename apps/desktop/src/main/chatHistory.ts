@@ -43,9 +43,8 @@ function load(): void {
   loaded = true;
   try {
     const path = historyPath();
-    // "Can't parse it? start over": the same convention as settings.json and
-    // the soundboard manifest. Losing scrollback is survivable; a hard failure
-    // on launch is not.
+    // "Can't parse it? start over", with no backup as settings.json keeps: a second
+    // copy of chat text is one Clear history would have to find. Losing scrollback is survivable.
     if (existsSync(path)) store = normalizeStore(JSON.parse(readFileSync(path, 'utf8')));
   } catch (err) {
     console.error('failed to read chat-history.json', err);

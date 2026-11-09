@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rename, rm, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { app, dialog, shell } from 'electron';
@@ -40,6 +40,7 @@ import { createContentCache } from './contentCache';
 import { autoSaveDir } from './fileTransfer';
 import { availableDirName } from './fileTransferLogic';
 import { handleInvoke } from './ipcHandle';
+import { loadJsonStore } from './jsonStore';
 import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
 
 /**
@@ -56,16 +57,19 @@ function manifestPath(): string {
 }
 
 let library: SoundboardLibrary = { clips: [], groups: [] };
+let manifestDamaged = false;
+let manifestWritable = true;
 
 /**
  * Keeps every file an entry references. Peers' clips are the evictable rest:
- * they have no manifest entry, so nothing else would ever delete them.
+ * they have no manifest entry, so nothing else would ever delete them. With
+ * the manifest damaged, any cached clip may be one of ours, so all are kept.
  */
 const clips = createContentCache(
   'soundboard-cache',
   [CACHE_EXT],
   { ttlMs: SYNCED_CLIP_TTL_MS, maxBytes: MAX_SYNCED_CACHE_BYTES },
-  () => clipFileHashes(library.clips),
+  () => (manifestDamaged ? 'all' : clipFileHashes(library.clips)),
 );
 
 async function storageStats(): Promise<SoundboardStorageStats> {
@@ -87,14 +91,11 @@ const trimsInFlight = new Set<string>();
  * normalization at once.
  */
 function loadManifest(): void {
-  try {
-    const raw = readFileSync(manifestPath(), 'utf8');
-    const loaded = normalizeManifestFile(JSON.parse(raw));
-    library = loaded ?? { clips: [], groups: defaultGroups() };
-    if (loaded && serializeManifest() !== raw) persistManifest();
-  } catch {
-    library = { clips: [], groups: defaultGroups() };
-  }
+  const loaded = loadJsonStore(manifestPath(), 'sound library', normalizeManifestFile);
+  manifestDamaged = loaded.damaged;
+  manifestWritable = loaded.writable;
+  library = loaded.value ?? { clips: [], groups: defaultGroups() };
+  if (loaded.value && serializeManifest() !== loaded.raw) persistManifest();
 }
 
 function serializeManifest(): string {
@@ -102,9 +103,8 @@ function serializeManifest(): string {
 }
 
 function persistManifest(): void {
+  if (!manifestWritable) return;
   try {
-    // loadManifest() resets to an empty library on any parse failure, so a torn
-    // write would orphan every cached clip, not merely lose this change.
     atomicWriteFileSync(manifestPath(), serializeManifest());
   } catch {
     // Best-effort: a failed write only loses this change, not the live list.

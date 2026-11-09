@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_SOUNDBOARD_GROUPS_TOTAL, UNGROUPED_GROUP_ID } from '@chickadee/shared';
 import { MAX_SYNCED_CACHE_BYTES, SYNCED_CLIP_TTL_MS } from './soundboardLibraryLogic';
@@ -32,7 +32,20 @@ const env = vi.hoisted(() => ({
   gate: null as Promise<void> | null,
   /** Every folder an export revealed. */
   revealed: [] as string[],
+  /** Makes renameSync fail like a file another process holds. */
+  locked: false,
 }));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    renameSync: (from: string, to: string) => {
+      if (env.locked) throw Object.assign(new Error('locked'), { code: 'EBUSY' });
+      actual.renameSync(from, to);
+    },
+  };
+});
 
 vi.mock('electron', () => ({
   app: {
@@ -195,6 +208,7 @@ const list = (): Promise<Library> => invoke<Library>('chickadee:soundboard-list-
 const edit = (change: unknown): Promise<unknown> => invoke('chickadee:soundboard-edit', change);
 
 afterEach(() => {
+  env.locked = false;
   rmSync(env.userData, { recursive: true, force: true });
 });
 
@@ -488,15 +502,54 @@ describe('trim', () => {
 });
 
 describe('loading', () => {
+  const library = (): Library => ({ clips: [clip(h('a'), 'g1')], groups: [group('g1')] });
+  const backup = (): string => `${manifestPath()}.bak`;
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it.each([
     ['an unreadable manifest', 'not json'],
     ['a pre-group manifest (a bare array)', '[]'],
-  ])('starts %s from the first-run library and leaves the file alone', async (_what, text) => {
+  ])('starts %s from the first-run library and sets the file aside', async (_what, text) => {
     const { loadEvents } = await setup(text);
 
     expect(await list()).toEqual({ clips: [], groups: [{ id: UNGROUPED_GROUP_ID, name: 'Ungrouped' }] });
     expect(loadEvents).toEqual([]);
-    expect(readFileSync(manifestPath(), 'utf8')).toBe(text);
+    expect(existsSync(manifestPath())).toBe(false);
+    const aside = readdirSync(env.userData).filter((name) => name.includes('.damaged-'));
+    expect(aside.map((name) => readFileSync(join(env.userData, name), 'utf8'))).toEqual([text]);
+  });
+
+  it('backs up each good load', async () => {
+    await setup(library());
+    expect(JSON.parse(readFileSync(backup(), 'utf8'))).toEqual(library());
+  });
+
+  it('restores a damaged manifest from the last good load', async () => {
+    await setup('not json', () => {
+      writeFileSync(backup(), JSON.stringify(library()));
+      writeFileSync(cacheFile(h('a')), 'audio');
+    });
+
+    expect(await list()).toEqual(library());
+    expect(readManifest()).toEqual(library());
+  });
+
+  it('saves nothing over a manifest it could not move aside, since it may be whole and only locked', async () => {
+    env.locked = true;
+    await setup('not json');
+
+    await edit({ type: 'create-group', name: 'Party' });
+
+    expect((await list()).groups.some((g) => g.name === 'Party')).toBe(true);
+    expect(env.events).toEqual(['push']);
+    expect(readFileSync(manifestPath(), 'utf8')).toBe('not json');
   });
 
   it('gives clips with no group left the first-run group back, and writes the repair', async () => {
@@ -676,6 +729,29 @@ describe('cache', () => {
     });
 
     expect(listCache()).toEqual([`${OWN}.mp3`, `${FRESH}.mp3`, 'notes.txt'].sort());
+  });
+
+  // With no manifest to say which clips are ours, any of them might be.
+  it('evicts no clip at startup while the manifest is damaged, though crash debris still goes', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await setup('not json', () => {
+      place(`${OWN}.mp3`, 'audio', SYNCED_CLIP_TTL_MS / DAY + 1);
+      place('.tmp-1234.mp3', 'tmp');
+    });
+    quiet.mockRestore();
+
+    expect(listCache()).toEqual([`${OWN}.mp3`]);
+  });
+
+  // The byte cap and Clear synced sounds evict only from this partition.
+  it('counts every cached clip as its own while the manifest is damaged, so Clear synced sounds keeps them', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await setup('not json', () => place(`${OWN}.mp3`, 'audio'));
+    quiet.mockRestore();
+
+    expect(await invoke('chickadee:soundboard-storage-stats')).toEqual({ ownBytes: 5, syncedBytes: 0, syncedCount: 0 });
+    await invoke('chickadee:soundboard-clear-synced');
+    expect(listCache()).toEqual([`${OWN}.mp3`]);
   });
 
   it('an accepted clip brings peer clips back under their cap, coldest first, never own ones', async () => {

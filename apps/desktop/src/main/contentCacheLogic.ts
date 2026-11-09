@@ -52,11 +52,12 @@ export interface CachePartition {
  * sweep, the budget, the storage readout and Clear, so they cannot disagree
  * about what is kept. Anything unrecognizable that ISN'T our own debris is
  * left strictly alone: a stray file in the user's userData is not ours to delete.
+ * `'all'` keeps every cached file, for an owner that cannot say which are its own.
  */
 export function partitionCache(
   entries: readonly CacheFileEntry[],
   exts: readonly string[],
-  keep: ReadonlySet<string>,
+  keep: ReadonlySet<string> | 'all',
 ): CachePartition {
   const kept: CacheFileEntry[] = [];
   const evictable: CacheFileEntry[] = [];
@@ -67,7 +68,7 @@ export function partitionCache(
     const hash = cacheFileHash(entry.name, exts);
     if (hash === null) {
       if (isCacheDebris(entry.name)) debris.push(entry);
-    } else if (keep.has(hash)) {
+    } else if (keep === 'all' || keep.has(hash)) {
       kept.push(entry);
       seen.add(hash);
     } else {
@@ -75,7 +76,7 @@ export function partitionCache(
     }
   }
 
-  return { kept, missingKept: [...keep].filter((hash) => !seen.has(hash)), evictable, debris };
+  return { kept, missingKept: keep === 'all' ? [] : [...keep].filter((hash) => !seen.has(hash)), evictable, debris };
 }
 
 /** Coldest first, since mtime is the last-used time: anything in active use survives. */
@@ -107,7 +108,7 @@ export interface CacheSweepPlan {
 export function planCacheSweep(
   entries: readonly CacheFileEntry[],
   exts: readonly string[],
-  keep: ReadonlySet<string>,
+  keep: ReadonlySet<string> | 'all',
   now: number,
   { ttlMs, maxBytes }: CachePolicy,
 ): CacheSweepPlan {

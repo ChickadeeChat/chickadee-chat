@@ -3,6 +3,7 @@ import {
   app,
   BrowserWindow,
   clipboard,
+  dialog,
   globalShortcut,
   Menu,
   nativeImage,
@@ -36,7 +37,8 @@ import { configureSpeech } from './speech';
 import { configureAutoUpdate } from './autoUpdate';
 import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
-import { getMainWindow, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
+import { takeStoreNotices } from './jsonStore';
+import { getMainWindow, oneDialogAtATime, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
 import { WINDOW_BACKGROUND } from './windowSize';
 
@@ -83,9 +85,10 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 }
 
+// Diagnostics first, so the log holds a settings file that cannot be read.
+startDiagnostics();
 // Loaded before ready because the switch below must precede app.whenReady().
 loadSettings();
-startDiagnostics();
 if (!getSettings().hardwareAcceleration) app.disableHardwareAcceleration();
 
 // Deny-by-default: anything not listed is refused, so a new renderer API that
@@ -247,6 +250,14 @@ function createWindow(): void {
     clearTimeout(readyToShowFallback);
     setMainWindow(null);
   });
+
+  // On the first show, so the box sits over the window it belongs to.
+  const notices = takeStoreNotices();
+  if (notices.length > 0) {
+    window.once('show', () => {
+      void oneDialogAtATime(() => dialog.showMessageBox(window, { type: 'warning', title: 'Chickadee Chat', message: notices.join('\n\n') }));
+    });
+  }
 }
 
 app.on('render-process-gone', (_e, _wc, details) => {

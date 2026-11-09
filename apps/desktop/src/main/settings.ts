@@ -1,13 +1,15 @@
 import { join } from 'node:path';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { app, dialog } from 'electron';
 import { defaultSettings, sameShape, type PersistedSettings } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
 import { handleInvoke } from './ipcHandle';
+import { loadJsonStore } from './jsonStore';
 import { getMainWindow, oneDialogAtATime } from './mainWindow';
 
 let currentSettings: PersistedSettings = defaultSettings();
+let writable = true;
 // Armed while memory holds a save the disk has not seen. One write per window,
 // not per save: a slider saves every step, and a write re-serializes the whole
 // file, Space banners included.
@@ -24,20 +26,15 @@ export function settingsPath(): string {
 }
 
 export function loadSettings(): void {
-  let rawStored: unknown = {};
-  try {
-    const path = settingsPath();
-    if (existsSync(path)) rawStored = JSON.parse(readFileSync(path, 'utf8'));
-  } catch (err) {
-    console.error('failed to read settings.json', err);
-  }
-
-  if (typeof rawStored !== 'object' || rawStored === null) rawStored = {};
+  const loaded = loadJsonStore(settingsPath(), 'settings', (raw) =>
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null,
+  );
+  writable = loaded.writable;
 
   // Keys no longer in defaultSettings() are dropped, or a retired setting would be re-saved forever;
   // a value saved under a setting's older type, or an option since removed, reads as the default.
   const defaults = defaultSettings();
-  const known = Object.entries(rawStored as object).flatMap(([k, v]): [string, unknown][] => {
+  const known = Object.entries(loaded.value ?? {}).flatMap(([k, v]): [string, unknown][] => {
     if (!(k in defaults)) return [];
     const fallback: unknown = defaults[k as keyof PersistedSettings];
     const kept = fallback === null ? v : sameShape(v, fallback, k as keyof PersistedSettings);
@@ -54,8 +51,6 @@ export function flushSettings(): void {
   clearTimeout(flushTimer);
   flushTimer = null;
   try {
-    // loadSettings() falls back to defaultSettings() for anything it can't parse,
-    // so a torn write here would silently reset EVERY setting.
     atomicWriteFileSync(settingsPath(), JSON.stringify(currentSettings, null, 2));
   } catch (err) {
     console.error('failed to write settings.json', err);
@@ -64,7 +59,7 @@ export function flushSettings(): void {
 
 export function saveSettings(partial: Partial<PersistedSettings>): void {
   currentSettings = { ...currentSettings, ...partial };
-  flushTimer ??= setTimeout(flushSettings, FLUSH_WINDOW_MS);
+  if (writable) flushTimer ??= setTimeout(flushSettings, FLUSH_WINDOW_MS);
 }
 
 /**

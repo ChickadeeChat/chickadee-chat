@@ -35,12 +35,12 @@ export interface CacheStats {
 
 const sum = (entries: readonly CacheFileEntry[]): number => entries.reduce((total, e) => total + e.sizeBytes, 0);
 
-/** `keep` names hashes never evicted, read at each use. */
+/** `keep` names hashes never evicted, or `'all'`, read at each use. */
 export function createContentCache(
   dirName: string,
   exts: readonly string[],
   policy: CachePolicy,
-  keep: () => ReadonlySet<string> = () => new Set(),
+  keep: () => ReadonlySet<string> | 'all' = () => new Set(),
 ) {
   const dir = (): string => join(app.getPath('userData'), dirName);
 

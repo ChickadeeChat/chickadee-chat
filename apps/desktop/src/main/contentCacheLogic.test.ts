@@ -97,6 +97,14 @@ describe('partitionCache', () => {
     expect(result.missingKept).toEqual([STALE]);
   });
 
+  it("keeps every cached file under 'all', with none reported missing, and debris is still debris", () => {
+    const result = partitionCache([entry(`${OWN}.mp3`), entry('.tmp-abc.mp3')], CLIPS, 'all');
+    expect(result.kept.map((e) => e.name)).toEqual([`${OWN}.mp3`]);
+    expect(result.evictable).toEqual([]);
+    expect(result.debris.map((e) => e.name)).toEqual(['.tmp-abc.mp3']);
+    expect(result.missingKept).toEqual([]);
+  });
+
   it('leaves an unrecognized foreign file out of every bucket, so the sweep never deletes it', () => {
     const result = partitionCache([entry('user-notes.txt'), entry('cover.png')], CLIPS, NONE);
     expect(result.kept).toEqual([]);
@@ -122,6 +130,11 @@ describe('planCacheSweep', () => {
     const entries = [entry(`${OWN}.mp3`, POLICY.ttlMs * 100)];
     const plan = planCacheSweep(entries, CLIPS, new Set([OWN]), NOW, POLICY);
     expect(plan.unlink).toEqual([]);
+  });
+
+  it("unlinks only debris under 'all', however old or large the rest", () => {
+    const entries = [entry(`${OWN}.mp3`, POLICY.ttlMs * 100), entry('.tmp-abc.mp3')];
+    expect(planCacheSweep(entries, CLIPS, 'all', NOW, POLICY)).toEqual({ unlink: ['.tmp-abc.mp3'], missingKept: [] });
   });
 
   it('reports kept hashes whose file has vanished', () => {

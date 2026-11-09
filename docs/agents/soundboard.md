@@ -107,7 +107,7 @@ The P2P soundboard: clip identity and ingest, the library and its groups, the so
 
 The clip cache is a content cache (`createContentCache` in `soundboardLibrary.ts`; the mechanism is in [file-sharing.md](file-sharing.md), Content caches) whose kept set is every file the manifest references. Its startup sweep runs once, fire-and-forget.
 
-- **Own clips are permanent; synced clips age out.** A synced clip has no manifest entry and no UI, so nothing else would ever delete it.
+- **Own clips are permanent; synced clips age out.** A synced clip has no manifest entry and no UI, so nothing else would ever delete it. **While the manifest is damaged (`loadJsonStore`, [electron-shell.md](electron-shell.md)) the kept set is `'all'`**: with no manifest to say which clips are ours, the sweep, the byte cap and Clear synced sounds would otherwise delete the user's own library. That lasts one run; the next load reads the manifest restored or rebuilt.
 - **The sweep** (1) unlinks crash-orphaned `.tmp-*`/`*.part` debris, (2) evicts synced clips whose **mtime** is older than `SYNCED_CLIP_TTL_MS` (30 days), and (3) returns the manifest entries whose file is gone, which `configureSoundboard` repairs (`reconcileMissingFiles`: an untrimmed clip is dropped, a trimmed clip whose cut is gone falls back to its original, one whose original is gone keeps its cut and loses `trim`).
 - **"Own" is every file an entry references**, two per trimmed clip (`clipFileHashes`), and one file can back two entries. So every unlink goes through `unreferencedHashes`, never keyed on the one clip being removed.
 - **mtime IS last-used**: `cache-read` touches it on every playback decode and every serve.

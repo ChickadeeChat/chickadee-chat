@@ -5,9 +5,9 @@ import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeFileSync } fro
  * Write a sibling temp file, flush it, then rename it over the target.
  *
  * A plain `writeFileSync` truncates the target first, so a crash mid-write
- * leaves a half-written file, and every JSON store here treats an unparseable
- * file as "start over", so a torn write discards ALL of the user's state, not
- * just the change in flight. `rename()` is atomic on NTFS and POSIX alike.
+ * leaves a half-written file, and a store that cannot parse its file falls back
+ * to the copy from the last launch (or starts over), losing far more than the
+ * change in flight. `rename()` is atomic on NTFS and POSIX alike.
  *
  * The `fsync` is best-effort (some network/FUSE mounts reject it). The directory
  * entry is deliberately NOT synced: unavailable on Windows, and not worth a

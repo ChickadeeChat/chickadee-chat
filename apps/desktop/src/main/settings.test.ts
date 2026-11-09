@@ -1,16 +1,27 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The settings writer against a real temp userData, with Electron faked: a save
  * lands in memory at once, and the disk sees at most one write a second.
  */
 
-const env = vi.hoisted(() => ({ userData: '', writes: 0 }));
+const env = vi.hoisted(() => ({ userData: '', writes: 0, locked: false }));
 
 vi.mock('electron', () => ({ app: { getPath: () => env.userData } }));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    renameSync: (from: string, to: string) => {
+      if (env.locked) throw Object.assign(new Error('locked'), { code: 'EBUSY' });
+      actual.renameSync(from, to);
+    },
+  };
+});
 
 vi.mock('./atomicWrite', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./atomicWrite')>();
@@ -25,11 +36,12 @@ vi.mock('./atomicWrite', async (importOriginal) => {
 const settingsFile = (): string => join(env.userData, 'settings.json');
 const onDisk = (): Record<string, unknown> => JSON.parse(readFileSync(settingsFile(), 'utf8')) as Record<string, unknown>;
 
-/** A fresh main process over a temp userData holding `stored` (none: a first launch), settings loaded. */
-async function setup(stored?: object): Promise<typeof import('./settings')> {
+/** A fresh main process over a temp userData holding `stored`, as an object or raw text (none: a first launch), and `backup`, settings loaded. */
+async function setup(stored?: object | string, backup?: object): Promise<typeof import('./settings')> {
   env.userData = mkdtempSync(join(tmpdir(), 'chickadee-settings-'));
   env.writes = 0;
-  if (stored) writeFileSync(settingsFile(), JSON.stringify(stored));
+  if (stored !== undefined) writeFileSync(settingsFile(), typeof stored === 'string' ? stored : JSON.stringify(stored));
+  if (backup) writeFileSync(`${settingsFile()}.bak`, JSON.stringify(backup));
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   vi.resetModules();
   const settings = await import('./settings');
@@ -38,8 +50,66 @@ async function setup(stored?: object): Promise<typeof import('./settings')> {
 }
 
 afterEach(() => {
+  env.locked = false;
   vi.useRealTimers();
+  vi.restoreAllMocks();
   rmSync(env.userData, { recursive: true, force: true });
+});
+
+describe('a settings file that cannot be read', () => {
+  const setAside = (): string[] =>
+    readdirSync(env.userData)
+      .filter((name) => name.includes('.damaged-'))
+      .map((name) => readFileSync(join(env.userData, name), 'utf8'));
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('backs up each good load', async () => {
+    await setup({ userId: 'me', chatPanelWidth: 333 });
+    expect(JSON.parse(readFileSync(`${settingsFile()}.bak`, 'utf8'))).toMatchObject({ userId: 'me', chatPanelWidth: 333 });
+  });
+
+  it('comes back from the last good load, with the identity it held, and needs no save to stay', async () => {
+    const { getSettings } = await setup('not json', { userId: 'me', chatPanelWidth: 333 });
+
+    expect(getSettings().userId).toBe('me');
+    expect(getSettings().chatPanelWidth).toBe(333);
+    expect(onDisk()).toMatchObject({ userId: 'me', chatPanelWidth: 333 });
+    expect(setAside()).toEqual(['not json']);
+  });
+
+  it('starts fresh with no backup, and the save that follows leaves the damaged file alone', async () => {
+    const { flushSettings, getSettings } = await setup('not json');
+    flushSettings();
+
+    expect(onDisk().userId).toBe(getSettings().userId);
+    expect(getSettings().userId).not.toBe('');
+    expect(setAside()).toEqual(['not json']);
+  });
+
+  it.each([
+    ['a bare array', '[]'],
+    ['a bare value', '7'],
+    ['null', 'null'],
+  ])('takes %s for damage rather than a first launch', async (_what, text) => {
+    const { getSettings } = await setup(text, { userId: 'me' });
+    expect(getSettings().userId).toBe('me');
+    expect(setAside()).toEqual([text]);
+  });
+
+  it('writes nothing this run when the file could not be moved aside, since it may be whole and only locked', async () => {
+    env.locked = true;
+    const { flushSettings, getSettings, saveSettings } = await setup('not json', { userId: 'me' });
+    saveSettings({ chatPanelWidth: 400 });
+    flushSettings();
+    vi.runAllTimers();
+
+    expect(getSettings().chatPanelWidth).toBe(400);
+    expect(env.writes).toBe(0);
+    expect(readFileSync(settingsFile(), 'utf8')).toBe('not json');
+  });
 });
 
 describe('the settings writer', () => {
