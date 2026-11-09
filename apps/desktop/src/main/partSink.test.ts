@@ -86,6 +86,20 @@ describe('createPartSink', () => {
     expect(existsSync(at('a.txt'))).toBe(false);
   });
 
+  it('abortAll frees every key at once and removes every .part', async () => {
+    sink.open('k1', at('a.txt'));
+    sink.open('k2', at('b.txt'));
+    await sink.write('k1', bytes('bytes'));
+
+    const aborting = sink.abortAll();
+    expect(sink.open('k1', at('c.txt'))).toBe(true);
+    expect(sink.open('k2', at('d.txt'))).toBe(true);
+    await aborting;
+
+    expect(existsSync(at('a.txt.part'))).toBe(false);
+    expect(existsSync(at('b.txt.part'))).toBe(false);
+  });
+
   it('a stream error fails that chunk, every later one and the end, then frees the key', async () => {
     sink.open('k', join(dir, 'missing', 'a.txt'));
 

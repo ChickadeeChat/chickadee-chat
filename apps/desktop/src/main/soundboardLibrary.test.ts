@@ -194,7 +194,7 @@ async function setup(seed?: Library | string, prepare?: () => void) {
   await lib.configureSoundboard();
   const loadEvents = env.events;
   env.events = [];
-  return { loadEvents };
+  return { loadEvents, lib };
 }
 
 async function invoke<T = unknown>(channel: string, ...args: unknown[]): Promise<T> {
@@ -671,6 +671,18 @@ describe('cache', () => {
     await invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'));
 
     await invoke('chickadee:soundboard-cache-abort-write', RECEIVED);
+
+    expect(listCache()).toEqual([`${OWN}.mp3`]);
+    await receive(RECEIVED, 'clip-bytes');
+    expect(existsSync(cacheFile(RECEIVED))).toBe(true);
+  });
+
+  it('a reload ends a write the last renderer left open, so the clip can arrive again', async () => {
+    const { lib } = await setup(own());
+    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
+    await invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'));
+
+    await lib.abortClipWrites();
 
     expect(listCache()).toEqual([`${OWN}.mp3`]);
     await receive(RECEIVED, 'clip-bytes');

@@ -121,7 +121,7 @@ function place(name: string, data = 'image', days = 0): void {
 }
 
 /** A fresh main process: a temp userData, `prepare` to shape the cache, then configure and its startup sweep. */
-async function setup(prepare?: () => void): Promise<void> {
+async function setup(prepare?: () => void): Promise<typeof import('./chatImageCache')> {
   env.userData = mkdtempSync(join(tmpdir(), 'chickadee-img-'));
   env.handlers.clear();
   env.sent = [];
@@ -143,6 +143,7 @@ async function setup(prepare?: () => void): Promise<void> {
     webContents: { send: (channel: string, payload: unknown) => env.sent.push([channel, payload]) },
   } as never);
   await cache.configureChatImageCache();
+  return cache;
 }
 
 async function invoke<T = unknown>(channel: string, ...args: unknown[]): Promise<T> {
@@ -165,6 +166,21 @@ afterEach(() => {
   vi.useRealTimers();
   for (const listener of env.quit) listener();
   rmSync(env.userData, { recursive: true, force: true });
+});
+
+describe('a renderer that reloads', () => {
+  it('ends a write the last one left open, so the image can arrive again', async () => {
+    const cache = await setup();
+    await invoke('chickadee:chat-image-begin-write', RECEIVED, WEBP);
+    await invoke('chickadee:chat-image-write-chunk', RECEIVED, bytes('imag'));
+    expect(await invoke('chickadee:chat-image-begin-write', RECEIVED, WEBP)).toBe(false);
+
+    await cache.abortChatImageWrites();
+
+    expect(listCache()).toEqual([]);
+    await receive(RECEIVED, 'image-bytes');
+    expect(listCache()).toEqual([`${RECEIVED}.webp`]);
+  });
 });
 
 describe('storing our own image', () => {

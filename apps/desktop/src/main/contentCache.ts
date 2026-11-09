@@ -199,6 +199,8 @@ export function createContentCache(
 
     abortWrite: writes.abort,
 
+    abortWrites: writes.abortAll,
+
     /** Creates the folder and sweeps it. Resolves with the kept hashes whose file is gone, so the owner can repair its records. */
     async init(): Promise<string[]> {
       mkdirSync(dir(), { recursive: true });

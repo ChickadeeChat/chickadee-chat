@@ -17,17 +17,17 @@ import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSett
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
 import { configureTray, destroyTray } from './tray';
-import { configureScreenShare } from './screenShare';
-import { configureFileTransfer } from './fileTransfer';
+import { configureScreenShare, releaseScreenShare } from './screenShare';
+import { configureFileTransfer, releaseFileSaves } from './fileTransfer';
 import {
   closeSharedFolderHandles,
   configureSharedFolder,
   onSharedFolderSettingsChanged,
   touchesSharedFolder,
 } from './sharedFolder';
-import { configureSoundboard } from './soundboardLibrary';
+import { abortClipWrites, configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
-import { configureChatImageCache } from './chatImageCache';
+import { abortChatImageWrites, configureChatImageCache } from './chatImageCache';
 import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { registerNotifications } from './notifications';
 import { configureCustomSfx } from './customSfx';
@@ -240,8 +240,15 @@ function createWindow(): void {
     handleBeforeInput(input);
   });
 
-  // A reloaded renderer has forgotten every shared-folder handle it held.
-  window.webContents.on('did-start-loading', closeSharedFolderHandles);
+  // A new document (a reload, a crash recovery) knows nothing the last one left open here.
+  // Not did-start-loading: it also fires on a hash change, an iframe and a navigation will-navigate blocks (measured).
+  window.webContents.on('did-navigate', () => {
+    closeSharedFolderHandles();
+    void releaseScreenShare();
+    void releaseFileSaves();
+    void abortChatImageWrites();
+    void abortClipWrites();
+  });
 
   // Scheme-allowlisted because shell.openExternal hands the URL to the OS, which
   // would otherwise launch anything it knows how to handle (file://, smb://,

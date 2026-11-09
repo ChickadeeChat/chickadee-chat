@@ -66,9 +66,9 @@ let overlayWidth = 0;
 /** The panel last brought forward; fronts the narrow window's transient tab group, which is never stored. */
 let front: PanelId | null = null;
 let layout = computeLayout(readInput());
-/** The dock main was last told of; undefined until the first sync. */
+/** What main was last told of; undefined until the first sync, so that sync states both, after a reload under an open overlay too. */
 let sentDock: string | undefined;
-let sentOverlay = 0;
+let sentOverlay: number | undefined;
 /** True while a width the window reported is being saved. */
 let fromWindow = false;
 /** A layout computed but not yet shown, waiting for the window to resize to it. */
@@ -236,6 +236,7 @@ export function startPanelLayout(): () => void {
     window.chickadee?.windowControls?.onCompactWidthChanged?.(onWindowWidth),
   ];
   sentDock = undefined;
+  sentOverlay = undefined;
   refresh();
   return () => {
     for (const stop of stops) stop?.();

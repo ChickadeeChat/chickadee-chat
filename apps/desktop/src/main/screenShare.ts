@@ -48,6 +48,12 @@ async function handleProcessCaptureStoppedUnexpectedly(): Promise<void> {
   pushToRenderer('chickadee:screen-audio-capture-ended');
 }
 
+/** For a renderer that reloaded: nothing is left to take the capture's frames or to stop it. */
+export function releaseScreenShare(): Promise<void> {
+  pendingShare = null;
+  return serialize(stopProcessCapture);
+}
+
 export function configureScreenShare(): void {
   handleInvoke('chickadee:get-screen-sources', async (): Promise<ScreenSource[]> => {
     const sources = await desktopCapturer.getSources({

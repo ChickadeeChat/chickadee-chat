@@ -29,6 +29,9 @@ function extOf(mime: unknown): string | null {
   return typeof mime === 'string' && Object.hasOwn(CHAT_IMAGE_EXTS, mime) ? CHAT_IMAGE_EXTS[mime as ChatImageMime] : null;
 }
 
+/** For a renderer that reloaded: a fetch it left open would otherwise hold its hash until restart. */
+export const abortChatImageWrites = (): Promise<void> => images.abortWrites();
+
 async function imageStats(): Promise<ChatImageStorageStats> {
   const { evictableBytes, evictableCount } = await images.stats();
   return { bytes: evictableBytes, count: evictableCount };

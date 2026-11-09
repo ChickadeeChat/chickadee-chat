@@ -68,6 +68,15 @@ export function autoSaveDir(): string {
   return dir && existsSync(dir) ? dir : app.getPath('downloads');
 }
 
+/** For a renderer that reloaded: its saves have nobody left to end them, and its cards and authorizations are gone. */
+export function releaseFileSaves(): Promise<void> {
+  batchDirs.clear();
+  fileBatch.clear();
+  topDirs.clear();
+  completed.clear();
+  return saves.abortAll();
+}
+
 export function configureFileTransfer(): void {
   handleInvoke('chickadee:download-directory', () => autoSaveDir());
 

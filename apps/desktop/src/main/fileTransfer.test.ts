@@ -59,7 +59,7 @@ const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 const list = (dir: string): string[] => readdirSync(dir).sort();
 
 /** A fresh main process over a temp folder holding an empty Downloads. */
-async function setup(): Promise<void> {
+async function setup(): Promise<typeof import('./fileTransfer')> {
   env.root = mkdtempSync(join(tmpdir(), 'chickadee-ft-'));
   mkdirSync(downloads());
   env.handlers.clear();
@@ -75,6 +75,7 @@ async function setup(): Promise<void> {
   const { setMainWindow } = await import('./mainWindow');
   setMainWindow({ isDestroyed: () => false } as never);
   transfer.configureFileTransfer();
+  return transfer;
 }
 
 async function invoke<T = unknown>(channel: string, ...args: unknown[]): Promise<T> {
@@ -93,6 +94,24 @@ async function write(id: string, text: string): Promise<string> {
 afterEach(() => {
   for (const listener of env.quit) listener();
   rmSync(env.root, { recursive: true, force: true });
+});
+
+describe('a renderer that reloads', () => {
+  it('ends every save the last one had open and forgets every folder it authorized', async () => {
+    const transfer = await setup();
+    env.folderPick = join(env.root, 'Picked');
+    mkdirSync(env.folderPick);
+    await invoke('chickadee:begin-auto-save', 't1', 'clip.mp4');
+    await invoke('chickadee:write-file-chunk', 't1', bytes('par'));
+    await invoke('chickadee:begin-batch-save', 'b1');
+
+    await transfer.releaseFileSaves();
+
+    expect(list(downloads())).toEqual([]);
+    await expect(invoke('chickadee:write-file-chunk', 't1', bytes('tial'))).rejects.toThrow();
+    expect(await invoke('chickadee:begin-batch-file-save', 'b1', 'f1', 'a.txt', '')).toBeNull();
+    expect(await invoke('chickadee:begin-auto-save', 't1', 'clip.mp4')).toBe(join(downloads(), 'clip.mp4'));
+  });
 });
 
 describe('a single save', () => {

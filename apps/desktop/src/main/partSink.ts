@@ -27,6 +27,8 @@ export interface PartSink {
   /** Resolves with the final path. On any failure the `.part` is gone and the key free. */
   end: (key: unknown) => Promise<string>;
   abort: (key: unknown) => Promise<void>;
+  /** Every open write, for a renderer that reloaded: nothing is left to end them. */
+  abortAll: () => Promise<void>;
   /** For will-quit, so synchronous. */
   destroy: () => void;
 }
@@ -43,6 +45,15 @@ export function createPartSink(land: (key: string, partPath: string, finalPath: 
     });
 
   const holds = (finalPath: string): boolean => [...writes.values()].some((entry) => entry.finalPath === finalPath);
+
+  // Frees the key at once, so a retry right behind the abort can reopen it.
+  const abort = async (key: unknown): Promise<void> => {
+    const entry = writes.get(key);
+    if (!entry) return;
+    writes.delete(key);
+    await destroyed(entry.stream);
+    await unlink(entry.partPath).catch(() => {});
+  };
 
   return {
     open(key, finalPath) {
@@ -92,13 +103,10 @@ export function createPartSink(land: (key: string, partPath: string, finalPath: 
       }
     },
 
-    // Frees the key at once, so a retry right behind the abort can reopen it.
-    async abort(key) {
-      const entry = writes.get(key);
-      if (!entry) return;
-      writes.delete(key);
-      await destroyed(entry.stream);
-      await unlink(entry.partPath).catch(() => {});
+    abort,
+
+    async abortAll() {
+      await Promise.all([...writes.keys()].map(abort));
     },
 
     destroy() {

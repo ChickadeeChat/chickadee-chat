@@ -166,7 +166,13 @@ describe('the dock', () => {
     settings.writeSetting('compactMode', false);
     layout.setOverlayWidth(960);
 
-    expect(bridge.setOverlayExpand.mock.calls).toEqual([[1152], [0]]);
+    expect(bridge.setOverlayExpand.mock.calls).toEqual([[0], [1152], [0]]);
+  });
+
+  // A renderer reloaded under an open overlay would otherwise leave main holding the dock widened.
+  it('tells main at start that no overlay is open', async () => {
+    await setup({ compactMode: true });
+    expect(bridge.setOverlayExpand.mock.calls).toEqual([[0]]);
   });
 });
 

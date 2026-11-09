@@ -27,7 +27,7 @@ vi.mock('@chickadee/process-loopback', () => ({
 }));
 
 import { desktopCapturer, session } from 'electron';
-import { configureScreenShare } from './screenShare';
+import { configureScreenShare, releaseScreenShare } from './screenShare';
 
 describe('display media request', () => {
   const SCREEN = { id: 'screen:0:0' };
@@ -65,6 +65,15 @@ describe('display media request', () => {
   it('refuses when the sources cannot be listed', async () => {
     expect(await respond(WINDOW.id, false, Promise.reject(new Error('no sources')))).toEqual([[null]]);
   });
+
+  it('refuses a request after a reload dropped the pick', async () => {
+    configureScreenShare();
+    await env.handlers.get('chickadee:set-share-source')!({}, WINDOW.id, false);
+
+    await releaseScreenShare();
+
+    expect(await respond(null, false, Promise.resolve([SCREEN, WINDOW]))).toEqual([[null]]);
+  });
 });
 
 describe('screen share audio capture', () => {
@@ -83,6 +92,21 @@ describe('screen share audio capture', () => {
     for (let i = 0; i < 10 && !env.finishStart; i += 1) await Promise.resolve();
     env.finishStart!();
     await Promise.all([started, stopped]);
+
+    expect(env.stopCapture).toHaveBeenCalledTimes(1);
+  });
+
+  // The renderer that was taking its frames is gone.
+  it('a reload stops the capture the last renderer started', async () => {
+    configureScreenShare();
+    env.finishStart = null;
+    env.stopCapture.mockClear();
+    const started = env.handlers.get('chickadee:set-share-source')!({}, 'window:123:0', true);
+    for (let i = 0; i < 10 && !env.finishStart; i += 1) await Promise.resolve();
+    env.finishStart!();
+    await started;
+
+    await releaseScreenShare();
 
     expect(env.stopCapture).toHaveBeenCalledTimes(1);
   });

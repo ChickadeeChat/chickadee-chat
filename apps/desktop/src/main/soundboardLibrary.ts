@@ -72,6 +72,9 @@ const clips = createContentCache(
   () => (manifestDamaged ? 'all' : clipFileHashes(library.clips)),
 );
 
+/** For a renderer that reloaded: a fetch it left open would otherwise hold its hash until restart. */
+export const abortClipWrites = (): Promise<void> => clips.abortWrites();
+
 async function storageStats(): Promise<SoundboardStorageStats> {
   const { keptBytes, evictableBytes, evictableCount } = await clips.stats();
   return { ownBytes: keptBytes, syncedBytes: evictableBytes, syncedCount: evictableCount };
