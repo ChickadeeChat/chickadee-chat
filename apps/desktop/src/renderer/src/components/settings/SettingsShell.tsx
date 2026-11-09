@@ -65,7 +65,8 @@ export function SettingsShell<T extends string>({
     // Consumed, so a control mounted later never replays it.
     setTarget(null);
   }, [target]);
-  useOverlay({ dockWidth: DOCK_SETTINGS, onClose });
+  const root = useRef<HTMLDivElement>(null);
+  useOverlay({ dockWidth: DOCK_SETTINGS, onClose, root });
 
   const group = nav.find((g) => g.tabs.some((t) => t.id === active));
   const activeTab = group?.tabs.find((t) => t.id === active);
@@ -118,7 +119,15 @@ export function SettingsShell<T extends string>({
         }
         onClick={onClose}
       >
-        <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
+        <div
+          ref={root}
+          className="settings-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label={nav.flatMap((group) => group.tabs).find((tab) => tab.id === active)?.label}
+          tabIndex={-1}
+          onClick={(e) => e.stopPropagation()}
+        >
           <button className="icon-btn icon-btn--32 settings-panel__close" onClick={onClose} aria-label="Close settings">
             <X size={20} absoluteStrokeWidth strokeWidth={1.5} />
           </button>

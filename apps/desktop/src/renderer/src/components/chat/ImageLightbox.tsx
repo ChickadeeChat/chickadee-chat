@@ -36,7 +36,8 @@ export function ImageLightbox({
   const imgRef = useRef<HTMLImageElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
-  useOverlay({ dockWidth: DOCK_WIDE_MODAL, onClose });
+  const root = useRef<HTMLDivElement>(null);
+  useOverlay({ dockWidth: DOCK_WIDE_MODAL, onClose, root });
 
   const act = (fn: () => void) => (): void => {
     fn();
@@ -45,7 +46,15 @@ export function ImageLightbox({
 
   return createPortal(
     <div className="backdrop backdrop--scrim lightbox" onClick={onClose}>
-      <div className="lightbox__frame" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={root}
+        className="lightbox__frame"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Image"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         <img
           ref={imgRef}
           className="lightbox__img"

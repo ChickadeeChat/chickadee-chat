@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { SOUNDBOARD_ICON_NAMES, type SoundboardIconName } from '@chickadee/shared';
 import { useOverlay } from '../../lib/overlays';
 import { SOUNDBOARD_ICONS } from '../../lib/soundboardIcons';
@@ -50,12 +50,18 @@ export function SoundboardAppearancePicker({
     if (color && draft !== undefined && draft !== color.current) color.onPick(draft);
     onClose();
   }
-  useOverlay({ onClose });
+  const root = useRef<HTMLDivElement>(null);
+  useOverlay({ onClose, root });
 
   return (
     <div className="backdrop backdrop--scrim backdrop--nested" onClick={onClose}>
       <div
+        ref={root}
         className="soundboard-appearance-picker dialog-surface"
+        role="dialog"
+        aria-modal="true"
+        aria-label={heading}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="dialog-title">{heading}</div>

@@ -80,7 +80,8 @@ export function SharedFolderBrowser({
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const loadRef = useRef(load);
   loadRef.current = load;
-  useOverlay({ dockWidth: DOCK_WIDE_MODAL, onClose });
+  const root = useRef<HTMLDivElement>(null);
+  useOverlay({ dockWidth: DOCK_WIDE_MODAL, onClose, root });
 
   const refresh = (): void => {
     setLoading(true);
@@ -200,9 +201,12 @@ export function SharedFolderBrowser({
   return (
     <div className={`backdrop backdrop--scrim ${nested ? 'backdrop--nested' : 'backdrop--modal'}`} onClick={onClose}>
       <div
+        ref={root}
         className="modal-panel dialog-surface modal-panel--wide share-browser"
         role="dialog"
+        aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-panel__head">

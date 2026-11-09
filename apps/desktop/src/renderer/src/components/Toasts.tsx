@@ -22,7 +22,7 @@ export function Toasts({ onReconnect, onUpdate, hideConnection = false }: { onRe
 
   // title carries the text in the mini rail, where a toast is only its icon.
   return (
-    <div className="toasts">
+    <div className="toasts" role="status">
       {showConnError && (
         <div className="toast overlay-card toast--conn" title={cant.words}>
           <ToastBody text={cant.words} Icon={WifiOff} />

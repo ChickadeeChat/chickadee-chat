@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import { CircleAlert, ImagePlus, X } from 'lucide-react';
 import { MAX_BANNER_DATA_URL_LEN, signalingUrlError } from '@chickadee/shared';
 import { Logo } from './Logo';
@@ -69,7 +69,10 @@ export function SpaceSetupModal({
     };
   }, [step, action, bannerCropOpen]);
 
-  useOverlay({ dockWidth: DOCK_MODAL, onClose });
+  const root = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const spaceFieldId = useId();
+  useOverlay({ dockWidth: DOCK_MODAL, onClose, root });
 
   function next(): void {
     if (displayName.trim()) {
@@ -111,7 +114,15 @@ export function SpaceSetupModal({
       className={`backdrop backdrop--scrim backdrop--modal backdrop--welcome${needsName ? ' backdrop--onboarding' : ''}`}
       onClick={onClose}
     >
-      <div className="modal-panel dialog-surface modal-panel--welcome scroll-host" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={root}
+        className="modal-panel dialog-surface modal-panel--welcome scroll-host"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         {onClose && (
           <button className="icon-btn welcome__close" onClick={onClose} aria-label="Close">
             <X size={14} />
@@ -119,7 +130,7 @@ export function SpaceSetupModal({
         )}
         <div className="welcome__scroll">
           <Logo size={64} className="welcome__logo" />
-          <h2 className="welcome__title">
+          <h2 className="welcome__title" id={titleId}>
             {needsName ? (
               <>
                 Welcome to Chickadee <span className="sidebar__wordmark-accent">CHAT</span>
@@ -145,6 +156,7 @@ export function SpaceSetupModal({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && next()}
+                aria-label="Display name"
                 placeholder="e.g. Birby"
                 maxLength={32}
               />
@@ -197,11 +209,12 @@ export function SpaceSetupModal({
               </div>
 
               <div className="field welcome__field">
-                <label className="field-label">
+                <label className="field-label" htmlFor={spaceFieldId}>
                   {action === 'create' ? 'Space Name' : 'Invite Code'}
                 </label>
                 <input
                   ref={inputRef}
+                  id={spaceFieldId}
                   className="welcome__input"
                   value={spaceValue}
                   onChange={(e) => {

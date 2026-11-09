@@ -53,7 +53,8 @@ export function AvatarCropModal({
   onSave,
   onCancel,
 }: AvatarCropModalProps): React.JSX.Element {
-  useOverlay({ onClose: onCancel });
+  const root = useRef<HTMLDivElement>(null);
+  useOverlay({ onClose: onCancel, root });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -242,7 +243,15 @@ export function AvatarCropModal({
       className="backdrop backdrop--scrim backdrop--nested"
       onClick={onCancel}
     >
-      <div className="avatar-crop-modal dialog-surface" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={root}
+        className="avatar-crop-modal dialog-surface"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="dialog-title">{title}</div>
         <div className="hint avatar-crop-modal__hint">
           {imageSrc ? 'Drag to reposition · Scroll or slider to zoom' : 'Choose an image to get started'}

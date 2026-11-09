@@ -325,6 +325,11 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
   border-radius: var(--r-1);
 }
 
+/* A dialog's frame takes focus only to hold it for Tab (lib/overlays.ts): no control to ring. */
+[role='dialog']:focus {
+  outline: none;
+}
+
 /* Keyboard arrival only (lib/focusModality): a clicked field keeps the faint --field-focus edge. */
 :root[data-kbd] :is(input, textarea):focus {
   outline: 2px solid var(--accent-ink);

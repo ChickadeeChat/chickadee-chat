@@ -87,7 +87,8 @@ function TrimField({
  * successful save changes the clip's hash, which also unmounts this.
  */
 export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProps): React.JSX.Element {
-  useOverlay({ onClose });
+  const root = useRef<HTMLDivElement>(null);
+  useOverlay({ onClose, root });
   const base = clip.trim?.original ?? clip;
   const fullMs = base.durationMs;
   const [sel, setSel] = useState<SoundboardTrimRange>(() =>
@@ -180,7 +181,12 @@ export function SoundboardTrimEditor({ clip, onClose }: SoundboardTrimEditorProp
   return (
     <div className="backdrop backdrop--scrim backdrop--nested" onClick={onClose}>
       <div
+        ref={root}
         className="soundboard-trim dialog-surface"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Trim ${clip.name}`}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="dialog-title">Trim &ldquo;{clip.name}&rdquo;</div>

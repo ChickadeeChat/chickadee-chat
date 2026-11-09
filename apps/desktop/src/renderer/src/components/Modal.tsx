@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { DOCK_MODAL, DOCK_WIDE_MODAL, useOverlay } from '../lib/overlays';
 
@@ -17,18 +17,23 @@ interface ModalProps {
 
 /** Base modal: dim overlay + centered glass panel, closes on overlay/Escape. */
 export function Modal({ title, onClose, children, wide, className, nested, dockWidth }: ModalProps): React.JSX.Element {
-  useOverlay({ dockWidth: dockWidth ?? (wide ? DOCK_WIDE_MODAL : DOCK_MODAL), onClose });
+  const root = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useOverlay({ dockWidth: dockWidth ?? (wide ? DOCK_WIDE_MODAL : DOCK_MODAL), onClose, root });
 
   return (
     <div className={`backdrop backdrop--scrim ${nested ? 'backdrop--nested' : 'backdrop--modal'}`} onClick={onClose}>
       <div
+        ref={root}
         className={`modal-panel dialog-surface${wide ? ' modal-panel--wide' : ''}${className ? ` ${className}` : ''}`}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-panel__head">
-          <h2 className="dialog-title">{title}</h2>
+          <h2 className="dialog-title" id={titleId}>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={14} />
           </button>

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 import { setOverlayWidth } from './panelLayout';
 
 /**
@@ -22,17 +22,51 @@ interface Entry {
   dockWidth: number;
   /** Absent: the entry reserves the keys but ignores Escape. */
   onClose?: () => void;
+  /** A dialog's frame (tabIndex -1): focus moves into it, Tab wraps inside it, and goes back on close. Absent for menus, which rove their own. */
+  root?: RefObject<HTMLElement | null>;
 }
 
 const stack: Entry[] = [];
 const listeners = new Set<() => void>();
 let appliedWidth = 0;
 
+const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** At either end Tab and Shift+Tab wrap, and focus that got out comes back in, rather than walking the app behind. */
+function wrapTab(root: HTMLElement, e: KeyboardEvent): void {
+  // checkVisibility drops what CSS hides (jsdom has none).
+  const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => !(el as HTMLButtonElement).disabled && !el.closest('[inert]') && (el.checkVisibility?.() ?? true),
+  );
+  const first = items[0];
+  const last = items.at(-1);
+  const active = document.activeElement;
+  const to = !first || !last
+    ? root
+    : !root.contains(active)
+      ? (e.shiftKey ? last : first)
+      : e.shiftKey && (active === first || active === root)
+        ? last
+        : !e.shiftKey && active === last
+          ? first
+          : null;
+  if (!to) return;
+  e.preventDefault();
+  to.focus();
+}
+
 function onKeyDown(e: KeyboardEvent): void {
+  const top = stack[stack.length - 1];
+  if (e.key === 'Tab') {
+    const root = top?.root?.current;
+    // A field that already took the Tab (an autocomplete) keeps it.
+    if (root && !e.defaultPrevented) wrapTab(root, e);
+    return;
+  }
   if (e.key !== 'Escape') return;
   // A listener registered later on window (fill screen) must not see an Escape an overlay owns.
   e.stopImmediatePropagation();
-  stack[stack.length - 1]?.onClose?.();
+  top?.onClose?.();
 }
 
 function publish(): void {
@@ -48,11 +82,19 @@ function join(entry: Entry): () => void {
   stack.push(entry);
   publish();
   for (const l of listeners) l();
+  const root = entry.root?.current;
+  const opener = document.activeElement;
+  // Not off a field the dialog focused itself (autoFocus runs before this layout effect).
+  if (root && !root.contains(opener)) root.focus({ preventScroll: true });
   return () => {
     stack.splice(stack.indexOf(entry), 1);
     if (stack.length === 0) window.removeEventListener('keydown', onKeyDown);
     publish();
     for (const l of listeners) l();
+    // Still attached here: React runs this before it removes the frame. A scrim click leaves the body focused.
+    const active = document.activeElement;
+    const ownsFocus = !active || active === document.body || !!root?.contains(active);
+    if (root && ownsFocus && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
   };
 }
 
@@ -64,8 +106,9 @@ export function useOverlay({
   dockWidth = 0,
   onClose,
   active = true,
-}: { dockWidth?: number; onClose?: () => void; active?: boolean } = {}): void {
-  const entry = useRef<Entry>({ dockWidth, onClose });
+  root,
+}: { dockWidth?: number; onClose?: () => void; active?: boolean; root?: RefObject<HTMLElement | null> } = {}): void {
+  const entry = useRef<Entry>({ dockWidth, onClose, root });
   entry.current.onClose = onClose;
   entry.current.dockWidth = dockWidth;
   useLayoutEffect(() => (active ? join(entry.current) : undefined), [active]);
