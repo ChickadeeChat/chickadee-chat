@@ -48,6 +48,25 @@ export const SHARED_FOLDER_RATE_LIMIT = 60;
 export const SHARED_FOLDER_RATE_WINDOW_MS = 60_000;
 
 /**
+ * Chat lines, reactions and whispers per connection, dropped past it like the
+ * soundboard's window: the socket-wide limit alone lets a modified client fill
+ * every member's log, notifications and read-aloud at 200 a second. A person
+ * types far below it, and a compliant client reacts at most once per 600 ms
+ * (17 in the window).
+ */
+export const CHAT_RATE_LIMIT = 30;
+export const CHAT_RATE_WINDOW_MS = 10_000;
+
+/**
+ * File offers per connection, dropped past it: each opens a prompt, and a
+ * receiver declining a flood would spend its own socket's limit on the
+ * declines. A compliant client sends one per push, so a minute of drops onto
+ * people's rows stays far below it.
+ */
+export const FILE_OFFER_RATE_LIMIT = 20;
+export const FILE_OFFER_RATE_WINDOW_MS = 60_000;
+
+/**
  * The Electron client sends no Origin, so an empty allowlist permits all
  * (current behaviour). CSWSH risk is low here (no cookies/auth), but this plus
  * the rate limit and payload cap blunt browser-based resource abuse.

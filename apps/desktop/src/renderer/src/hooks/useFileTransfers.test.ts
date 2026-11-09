@@ -155,12 +155,13 @@ function mount(overrides: Partial<FileTransfersArgs> = {}) {
   const deliver = (msg: Msg): void => {
     act(() => listener?.({ from: PEER.id, ...msg } as unknown as ServerMessage));
   };
-  // An offer opens before it prompts, even a plain one.
-  const offer = (msg: Msg): Promise<void> =>
+  // An offer opens before it prompts, even a plain one. Several land in one tick, before any render.
+  const offers = (msgs: Msg[]): Promise<void> =>
     act(async () => {
-      listener?.({ from: PEER.id, type: 'file-offer', ...msg } as unknown as ServerMessage);
+      for (const msg of msgs) listener?.({ from: PEER.id, type: 'file-offer', ...msg } as unknown as ServerMessage);
     });
-  return { hook, sent, deliver, offer };
+  const offer = (msg: Msg): Promise<void> => offers([msg]);
+  return { hook, sent, deliver, offer, offers };
 }
 
 type Mounted = ReturnType<typeof mount>;
@@ -321,6 +322,20 @@ describe('useFileTransfers: receiving a push', () => {
     await flush();
     expect(receiving).toHaveBeenCalledTimes(1);
     expect(receiving.mock.calls[0][0]).toMatchObject({ transferId: 't2' });
+  });
+
+  // A flood of prompts would bury the menu that kicks its sender.
+  it('holds at most three offers from one sender, declining the rest, a burst in one tick included', async () => {
+    const { hook, sent, offer, offers } = mount();
+
+    await offers(['t1', 't2', 't3', 't4', 't5'].map((transferId) => ({ transferId, name: 'a.txt', size: 3 })));
+
+    expect(['t1', 't2', 't3', 't4', 't5'].map((id) => wire.declined(sent, id))).toEqual([false, false, false, true, true]);
+    expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
+
+    act(() => hook.result.current.declineIncoming());
+    await offer({ transferId: 't6', name: 'b.txt', size: 3 });
+    expect(wire.declined(sent, 't6')).toBe(false);
   });
 
   it('declines an offer from a sender whose Space key we do not share, with no prompt', async () => {

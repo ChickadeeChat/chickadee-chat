@@ -19,6 +19,9 @@ export interface Connection {
   soundboardStopRate?: RateWindow;
   /** Shared-folder requests and notices, on the same terms as `soundboardRate`. */
   sharedFolderRate?: RateWindow;
+  /** Chat lines, reactions and whispers, one window for all three, on the same terms. */
+  chatRate?: RateWindow;
+  fileOfferRate?: RateWindow;
 }
 
 /** room id -> (peer id -> connection). In-memory only; restart clears all state. */

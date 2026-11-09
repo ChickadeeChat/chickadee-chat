@@ -31,6 +31,9 @@ export function limitBytesPerSec(
   return limit * 125_000;
 }
 
+/** Prompts one sender may have waiting; a flood would bury the menu that kicks them, so the rest are declined. */
+export const MAX_QUEUED_OFFERS_PER_SENDER = 3;
+
 /** An offer this refuses is declined without a prompt; anything unrecognized reads as `everyone`. */
 export function declinesOffer(policy: IncomingFilesPolicy, trusted: boolean): boolean {
   return policy === 'nobody' || (policy === 'trusted' && !trusted);

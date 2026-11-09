@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { ROLL_NONCE_BYTES, type ClientMessage, type ServerMessage } from '@chickadee/shared';
-import { whisperRecipients } from '../logic';
+import { CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS } from '../config';
+import { bumpRateWindow, whisperRecipients } from '../logic';
 import {
   broadcast,
   broadcastSpace,
@@ -35,9 +36,17 @@ import {
  * line's box there instead, one naming the sender's roll is dropped whole, and
  * any other is relayed unbuffered: receivers refuse it unless it is the author's.
  */
+/** After the switches, so only what would be relayed spends the window. */
+function spendChat(conn: Connection): boolean {
+  const rate = bumpRateWindow(conn.chatRate, Date.now(), CHAT_RATE_LIMIT, CHAT_RATE_WINDOW_MS);
+  conn.chatRate = rate.window;
+  return !rate.limited;
+}
+
 export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type: 'chat' }>): void {
   const space = !('reaction' in msg) && msg.scope === 'space';
   if (space ? switchOn(conn.space, 'spaceChatOff') : isRoomFeatureOff(conn, 'reaction' in msg ? 'reactions' : 'chat')) return;
+  if (!spendChat(conn)) return;
   const stamp = { type: 'chat' as const, from: conn.peer.id, userId: conn.peer.userId };
   if ('reaction' in msg) {
     broadcast(conn.room, { ...stamp, reaction: true, mid: msg.mid, box: msg.box }, conn.peer.id);
@@ -70,6 +79,7 @@ export function handleChat(conn: Connection, msg: Extract<ClientMessage, { type:
  * the receiver's own Chat switch stops a whisper, and its client enforces that.
  */
 export function handleWhisper(conn: Connection, msg: Extract<ClientMessage, { type: 'whisper' }>): void {
+  if (!spendChat(conn)) return;
   const out = {
     type: 'whisper' as const,
     from: conn.peer.id,

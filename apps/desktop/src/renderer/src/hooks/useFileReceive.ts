@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { NonMirrorMessage, PeerId } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { batchFileIo, claimDestination, openSaveIo, releaseDestination } from '../lib/saveIo';
-import { declinesOffer } from '../lib/filePolicy';
+import { MAX_QUEUED_OFFERS_PER_SENDER, declinesOffer } from '../lib/filePolicy';
 import { trustedSenders } from '../lib/personLists';
 import { readSetting, store } from '../lib/settings';
 import { notify } from '../lib/notify';
@@ -140,6 +140,8 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
 
   /** Queue an offer for the manual prompt; notify if the window is unfocused. */
   const enqueueOffer = useCallback((offer: IncomingOffer) => {
+    // Ahead of the render, so an offer arriving in the same tick sees this one queued.
+    offerQueueRef.current = [...offerQueueRef.current, offer];
     setOfferQueue((prev) => [...prev, offer]);
     playCue('file-offer');
     if (!windowFocusedRef.current) {
@@ -244,6 +246,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
         return;
       }
       if (trusted && store.getAutoAcceptEnabled()) void autoAccept(offer);
+      else if (offerQueueRef.current.filter((o) => o.fromPeerId === offer.fromPeerId).length >= MAX_QUEUED_OFFERS_PER_SENDER) decline(offer);
       else enqueueOffer(offer);
     },
     [decline, autoAccept, enqueueOffer],

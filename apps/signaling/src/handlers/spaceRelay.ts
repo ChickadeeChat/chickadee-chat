@@ -1,5 +1,5 @@
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
-import { SHARED_FOLDER_RATE_LIMIT, SHARED_FOLDER_RATE_WINDOW_MS } from '../config';
+import { FILE_OFFER_RATE_LIMIT, FILE_OFFER_RATE_WINDOW_MS, SHARED_FOLDER_RATE_LIMIT, SHARED_FOLDER_RATE_WINDOW_MS } from '../config';
 import { bumpRateWindow } from '../logic';
 import { send, spaceConnections, switchOn, type Connection } from '../state';
 
@@ -51,6 +51,11 @@ export function relaySpaceMessage(conn: Connection, msg: SpaceRelayMessage): voi
   if (msg.to === conn.peer.id) return;
   const target = spaceConnections.get(conn.space)?.get(msg.to);
   if (!target) return;
+  if (msg.type === 'file-offer') {
+    const rate = bumpRateWindow(conn.fileOfferRate, Date.now(), FILE_OFFER_RATE_LIMIT, FILE_OFFER_RATE_WINDOW_MS);
+    conn.fileOfferRate = rate.window;
+    if (rate.limited) return;
+  }
   const { to: _to, type, ...body } = msg;
   send(target.socket, { type, from: conn.peer.id, ...body } as ServerMessage);
 }
