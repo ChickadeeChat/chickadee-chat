@@ -143,6 +143,13 @@ export interface SpeechStatus {
 
 export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' };
 
+/** The update main has found, for a renderer that loaded after the events about it. */
+export interface UpdateSnapshot {
+  status: 'available' | 'downloading' | 'downloaded';
+  version: string;
+  releaseNotes: string | null;
+}
+
 /**
  * Every `ipcRenderer.invoke` channel, with its arguments and its resolved value.
  *
@@ -281,6 +288,8 @@ export interface InvokeChannels {
   'chickadee:check-for-updates': () => Promise<void>;
   'chickadee:download-update': () => Promise<void>;
   'chickadee:install-update': () => Promise<void>;
+  /** null until an update is found, and in a build that does not update. */
+  'chickadee:update-state': () => Promise<UpdateSnapshot | null>;
 }
 
 export type InvokeChannel = keyof InvokeChannels;

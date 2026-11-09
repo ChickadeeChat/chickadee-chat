@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { handleInvoke } from './ipcHandle';
 import { autoUpdater } from 'electron-updater';
+import type { UpdateSnapshot } from '../ipc/channels';
 import { pushToRenderer } from './mainWindow';
 
 /** There is no "installed app" for the portable .exe to replace. electron-builder sets this env var for portable launches. */
@@ -18,6 +19,8 @@ let manualCheckPending = false;
 // Once a check has found something, further background polls are pointless
 // (and would otherwise re-fire 'update-available' while the user is mid-flow).
 let updateFound = false;
+// Kept for a renderer that loads later: the polls above stop, so nothing would tell it again.
+let found: UpdateSnapshot | null = null;
 
 function checkForUpdates(): void {
   if (updateFound) return;
@@ -27,6 +30,8 @@ function checkForUpdates(): void {
 }
 
 export function configureAutoUpdate(): void {
+  // In every build, so the renderer's ask on mount never meets "No handler registered".
+  handleInvoke('chickadee:update-state', () => found);
   if (!app.isPackaged || isPortable()) return;
 
   // Prompt-before-download: never pull an update over the user's connection
@@ -49,10 +54,12 @@ export function configureAutoUpdate(): void {
     // Atom feed instead, whose <content> is rendered HTML and would need a
     // second, tag-stripping parser. Narrowed here so only the format
     // parseChangelog() reads can ever reach the renderer.
-    pushToRenderer('chickadee:update-available', {
+    found = {
+      status: 'available',
       version: info.version,
       releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : null,
-    });
+    };
+    pushToRenderer('chickadee:update-available', { version: found.version, releaseNotes: found.releaseNotes });
     manualCheckPending = false;
   });
   autoUpdater.on('update-not-available', () => {
@@ -61,13 +68,17 @@ export function configureAutoUpdate(): void {
   });
   autoUpdater.on('error', (err) => {
     console.error('autoUpdater error', err);
-    if (manualCheckPending) pushToRenderer('chickadee:update-error', err.message);
+    // A failed download too, whatever started it: its card would otherwise sit on "downloading" with no way out.
+    const downloading = found?.status === 'downloading';
+    if (manualCheckPending || downloading) pushToRenderer('chickadee:update-error', err.message);
+    if (found && downloading) found = { ...found, status: 'available' };
     manualCheckPending = false;
   });
   autoUpdater.on('download-progress', (progress) => {
     pushToRenderer('chickadee:update-download-progress', { percent: progress.percent });
   });
   autoUpdater.on('update-downloaded', (info) => {
+    if (found) found = { ...found, status: 'downloaded' };
     pushToRenderer('chickadee:update-downloaded', { version: info.version });
   });
 
@@ -81,6 +92,8 @@ export function configureAutoUpdate(): void {
     });
   });
   handleInvoke('chickadee:download-update', () => {
+    if (found) found = { ...found, status: 'downloading' };
+    // A failure also arrives as 'error' (electron-updater dispatches it before rejecting), which tells the card.
     autoUpdater.downloadUpdate().catch((err: unknown) => {
       console.error('autoUpdater: downloadUpdate failed', err);
     });

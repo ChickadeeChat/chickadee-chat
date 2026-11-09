@@ -50,7 +50,10 @@ export function useAppUpdate(): AppUpdateState & AppUpdateActions {
         setState((s) => ({ ...s, status: 'available', version, error: null, releaseNotes })),
       ),
       update.onNotAvailable(() => setState((s) => ({ ...s, status: 'not-available', error: null }))),
-      update.onError((message) => setState((s) => ({ ...s, status: 'error', error: message }))),
+      // A failed download goes back to its card, whose Download tries again; a failed check is About's.
+      update.onError((message) =>
+        setState((s) => ({ ...s, status: s.status === 'downloading' ? 'available' : 'error', error: message })),
+      ),
       update.onDownloadProgress(({ percent }) =>
         setState((s) => ({ ...s, status: 'downloading', percent })),
       ),
@@ -58,6 +61,10 @@ export function useAppUpdate(): AppUpdateState & AppUpdateActions {
         setState((s) => ({ ...s, status: 'downloaded', version, percent: 100 })),
       ),
     ];
+    // A reload, a crash recovery included, starts idle; an event that beat the answer is newer.
+    void update.state().then((found) => {
+      if (found) setState((s) => (s.status === 'idle' ? { ...s, ...found, percent: found.status === 'downloaded' ? 100 : 0 } : s));
+    });
     return () => unsubs.forEach((unsub) => unsub());
   }, []);
 
@@ -65,7 +72,7 @@ export function useAppUpdate(): AppUpdateState & AppUpdateActions {
     ...state,
     check: () => window.chickadee?.update?.check(),
     download: () => {
-      setState((s) => ({ ...s, status: 'downloading', percent: 0 }));
+      setState((s) => ({ ...s, status: 'downloading', percent: 0, error: null }));
       void window.chickadee?.update?.download();
     },
     install: () => window.chickadee?.update?.install(),

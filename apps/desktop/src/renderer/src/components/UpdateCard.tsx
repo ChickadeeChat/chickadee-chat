@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { X } from 'lucide-react';
+import { CircleAlert, X } from 'lucide-react';
 import { parseChangelog } from '../lib/changelog';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 
@@ -19,6 +19,7 @@ export function UpdateCard({
   status,
   version,
   percent,
+  error,
   releaseNotes,
   onDownload,
   onInstall,
@@ -57,6 +58,12 @@ export function UpdateCard({
               ))}
             </ul>
           </div>
+        )}
+        {status === 'available' && error && (
+          <p className="field-error">
+            <CircleAlert size={12} className="danger-mark" aria-hidden />
+            Download failed · Try again
+          </p>
         )}
         {status === 'downloading' && (
           <div className="transfer-card__track">
