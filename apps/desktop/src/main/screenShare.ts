@@ -120,9 +120,10 @@ export function configureScreenShare(): void {
       desktopCapturer
         .getSources({ types: ['screen', 'window'] })
         .then((sources) => {
-          const source = sources.find((s) => s.id === wanted?.sourceId) ?? sources[0];
+          const source = sources.find((s) => s.id === wanted?.sourceId);
+          // null, not {}: a video request answered with {} makes the callback throw (measured, Electron 45).
           if (!source) {
-            callback({});
+            callback(null);
             return;
           }
           // 'process' audio arrives out-of-band (see chickadee:screen-audio-frame)
@@ -130,7 +131,7 @@ export function configureScreenShare(): void {
           // getDisplayMedia() stream carries no audio track for that case.
           callback({ video: source, audio: wanted?.audioMode === 'system' ? 'loopback' : undefined });
         })
-        .catch(() => callback({}));
+        .catch(() => callback(null));
     },
     { useSystemPicker: false },
   );

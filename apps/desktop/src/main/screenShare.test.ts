@@ -26,7 +26,46 @@ vi.mock('@chickadee/process-loopback', () => ({
   stopCapture: env.stopCapture,
 }));
 
+import { desktopCapturer, session } from 'electron';
 import { configureScreenShare } from './screenShare';
+
+describe('display media request', () => {
+  const SCREEN = { id: 'screen:0:0' };
+  const WINDOW = { id: 'window:123:0' };
+
+  /** What main hands getDisplayMedia, given the source picked and what is capturable by then. */
+  async function respond(picked: string | null, audio: boolean, capturable: Promise<{ id: string }[]>): Promise<unknown[][]> {
+    configureScreenShare();
+    if (picked) await env.handlers.get('chickadee:set-share-source')!({}, picked, audio);
+    vi.mocked(desktopCapturer.getSources).mockReturnValue(capturable as never);
+    const handler = vi.mocked(session.defaultSession.setDisplayMediaRequestHandler).mock.lastCall![0]!;
+    const callback = vi.fn();
+    handler({} as never, callback);
+    await vi.waitFor(() => expect(callback).toHaveBeenCalled());
+    return callback.mock.calls;
+  }
+
+  it('shares exactly the picked source', async () => {
+    expect(await respond(WINDOW.id, false, Promise.resolve([SCREEN, WINDOW]))).toEqual([[{ video: WINDOW, audio: undefined }]]);
+  });
+
+  it('carries system audio for a full-display share', async () => {
+    expect(await respond(SCREEN.id, true, Promise.resolve([SCREEN, WINDOW]))).toEqual([[{ video: SCREEN, audio: 'loopback' }]]);
+  });
+
+  // The picker's list is as old as its opening, and a closed window must never become the whole screen.
+  it('refuses, and shares nothing else, when the picked source is gone', async () => {
+    expect(await respond(WINDOW.id, false, Promise.resolve([SCREEN]))).toEqual([[null]]);
+  });
+
+  it('refuses a request no pick came before', async () => {
+    expect(await respond(null, false, Promise.resolve([SCREEN, WINDOW]))).toEqual([[null]]);
+  });
+
+  it('refuses when the sources cannot be listed', async () => {
+    expect(await respond(WINDOW.id, false, Promise.reject(new Error('no sources')))).toEqual([[null]]);
+  });
+});
 
 describe('screen share audio capture', () => {
   // A stop that lands while the native capture is still starting must run after
