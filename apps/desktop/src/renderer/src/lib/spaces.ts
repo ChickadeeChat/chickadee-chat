@@ -51,7 +51,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     spaceKey = newSpaceKey();
   } else {
     ({ spaceId, spaceKey } = parseInviteCode(draft.code));
-    if (!spaceId) return { ok: true };
+    if (!spaceId) return { ok: false, reason: 'not-found' };
     // Already a known (locally-persisted) space: just switch to it; the server
     // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
     // A code with a key is how a member picks up the key the owner minted later.

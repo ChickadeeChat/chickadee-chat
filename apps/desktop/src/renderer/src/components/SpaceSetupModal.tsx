@@ -11,7 +11,8 @@ import { writeSetting } from '../lib/settings';
 import { addSpace, type AddSpaceResult } from '../lib/spaces';
 
 const JOIN_ERRORS: Record<Extract<AddSpaceResult, { ok: false }>['reason'], string> = {
-  'not-found': 'No Space uses this invite code. Check you copied all of it.',
+  // The server keeps Spaces in memory: after a restart a good code is unknown until a member reconnects.
+  'not-found': 'Nobody from this Space has been online lately, or the code has a typo. Ask a member to open Chickadee, then try again.',
   'wrong-secret': 'This signaling server needs a join secret, and that one does not match.',
   refused: 'That Space does not exist, no one is in it, or the join secret is wrong.',
   unreachable: "Couldn't reach the signaling server. Check your connection.",

@@ -258,6 +258,16 @@ describe('addSpace', () => {
     expect(space.rooms.every((r) => r.box)).toBe(true);
   });
 
+  // A paste that kept only the key half would otherwise close the dialog with nothing added.
+  it('refuses a code with no Space id in it, asking no server', async () => {
+    const before = readSetting('spaces');
+
+    expect(await spaces.addSpace({ action: 'join', code: `#${KEY}` })).toEqual({ ok: false, reason: 'not-found' });
+
+    expect(verify).not.toHaveBeenCalled();
+    expect(readSetting('spaces')).toEqual(before);
+  });
+
   it('joins as a placeholder Space with no rooms, its name waiting in the welcome', async () => {
     await spaces.addSpace({ action: 'join', code: 'space-new' });
 

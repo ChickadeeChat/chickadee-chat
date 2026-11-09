@@ -73,6 +73,17 @@ describe('SpaceSetupModal', () => {
     expect(addSpace).not.toHaveBeenCalled();
   });
 
+  // The server keeps Spaces in memory, so after a restart a good code is unknown until a member reconnects.
+  it('says a Space the server does not know may only be waiting for a member', async () => {
+    addSpace.mockResolvedValue({ ok: false, reason: 'not-found' });
+    render(<SpaceSetupModal onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Join Space' }));
+    fireEvent.change(screen.getByPlaceholderText('Paste the invite code a friend sent you'), { target: { value: 'abcdefghijklmnop' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Join Space' }).at(-1)!);
+
+    await screen.findByText('Nobody from this Space has been online lately, or the code has a typo. Ask a member to open Chickadee, then try again.');
+  });
+
   describe('onboarding', () => {
     async function submitCreate(): Promise<void> {
       render(<SpaceSetupModal needsName />);
