@@ -6,14 +6,12 @@ import type { AppConfig } from '../ipc/channels';
 
 /** Never overwrites an existing var. Lets a packaged build be configured by dropping a `.env` beside the `.exe`. */
 export function loadDotEnv(): void {
-  // A portable exe runs from a temp extraction dir, so process.cwd() won't see a
-  // `.env` placed beside the exe. Search the portable launch dir and the exe's
-  // own dir (when packaged) first, then fall back to cwd (dev). First file wins.
-  const bases = [
-    process.env.PORTABLE_EXECUTABLE_DIR,
-    app.isPackaged ? dirname(app.getPath('exe')) : undefined,
-    process.cwd(),
-  ].filter((d): d is string => Boolean(d));
+  // Packaged, only the exe's own folder (or a portable exe's launch dir, since it runs from a temp
+  // extraction): the working directory is wherever it was launched from, and a stray `.env` there
+  // could redirect signaling, TURN and where problem reports go. Dev reads cwd. First file wins.
+  const bases = (
+    app.isPackaged ? [process.env.PORTABLE_EXECUTABLE_DIR, dirname(app.getPath('exe'))] : [process.cwd()]
+  ).filter((d): d is string => Boolean(d));
 
   for (const base of bases) {
     let dir = base;
