@@ -3,7 +3,8 @@
 # server can resolve the @chickadee/shared workspace from packages/shared:
 #   docker build -f apps/signaling/Dockerfile -t chickadee-signaling .
 #   docker run -p 8080:8080 chickadee-signaling
-FROM oven/bun:latest
+# The Bun CI tests with (bun-version in ci.yml; src/image.test.ts fails when they differ): a merge to main deploys this.
+FROM oven/bun:1.4.4
 WORKDIR /app
 
 # Install workspace deps. Copy manifests first so Docker caches the install layer
