@@ -90,6 +90,7 @@ import { overlayOpen } from './lib/overlays';
 import { showToast } from './lib/toasts';
 import { closeModal, openModal, readOpenModal, useOpenModal } from './lib/modals';
 import { AddSpaceButton } from './components/sidebar/AddSpaceButton';
+import { ErrorBoundary, PanelCrash, WindowBoundary } from './components/ErrorBoundary';
 
 // Heavy, conditionally-mounted modals are code-split so their JS isn't parsed at
 // cold start: each chunk loads the first time the modal opens. Named exports are
@@ -490,7 +491,14 @@ export function App(): React.JSX.Element {
     [chatEnabled, whispersEnabled, whisperCandidates],
   );
 
-  const renderPanel = (id: PanelId, embedded = false): React.JSX.Element => {
+  // A panel that throws stays in its own frame, so the rest of the app and the call go on.
+  const renderPanel = (id: PanelId, embedded = false): React.JSX.Element => (
+    <ErrorBoundary fallback={(reset) => <PanelCrash panel={id} embedded={embedded} onRetry={reset} />}>
+      {panelBody(id, embedded)}
+    </ErrorBoundary>
+  );
+
+  const panelBody = (id: PanelId, embedded: boolean): React.JSX.Element => {
     switch (id) {
       case 'chat':
         return (
@@ -673,17 +681,19 @@ export function App(): React.JSX.Element {
         )}
       </div>
 
-      {modal?.kind === 'screenPicker' && (
-        <Suspense fallback={null}>
-          <ScreenSharePicker
-            onPick={(id, withAudio) => {
-              closeModal();
-              startScreenShare(id, withAudio);
-            }}
-            onClose={closeModal}
-          />
-        </Suspense>
-      )}
+      <WindowBoundary>
+        {modal?.kind === 'screenPicker' && (
+          <Suspense fallback={null}>
+            <ScreenSharePicker
+              onPick={(id, withAudio) => {
+                closeModal();
+                startScreenShare(id, withAudio);
+              }}
+              onClose={closeModal}
+            />
+          </Suspense>
+        )}
+      </WindowBoundary>
 
       {userMenu && status === 'connected' && (
         <UserContextMenu
@@ -748,52 +758,55 @@ export function App(): React.JSX.Element {
       )}
       <OnboardingExit onboarding={onboardingNeeded} />
 
-      {modal?.kind === 'createRoom' && (
-        <Suspense fallback={null}>
-          <RoomModal onClose={closeModal} />
-        </Suspense>
-      )}
+      {/* First-run setup stays outside: closing cannot help a window that onboarding reopens. */}
+      <WindowBoundary>
+        {modal?.kind === 'createRoom' && (
+          <Suspense fallback={null}>
+            <RoomModal onClose={closeModal} />
+          </Suspense>
+        )}
 
-      {modal?.kind === 'report' && (
-        <Suspense fallback={null}>
-          <ReportProblemModal onClose={closeModal} />
-        </Suspense>
-      )}
+        {modal?.kind === 'report' && (
+          <Suspense fallback={null}>
+            <ReportProblemModal onClose={closeModal} />
+          </Suspense>
+        )}
 
-      {roomSettingsRoom && (
-        <Suspense fallback={null}>
-          <RoomSettingsModal
-            room={roomSettingsRoom}
-            onClearChat={() => chat.clearLog(roomSettingsRoom.id)}
+        {roomSettingsRoom && (
+          <Suspense fallback={null}>
+            <RoomSettingsModal
+              room={roomSettingsRoom}
+              onClearChat={() => chat.clearLog(roomSettingsRoom.id)}
+              onClose={closeModal}
+            />
+          </Suspense>
+        )}
+        {modal?.kind === 'about' && (
+          <AboutModal
+            initialTab={modal.tab}
             onClose={closeModal}
+            updateStatus={appUpdate.status}
+            updateVersion={appUpdate.version}
+            updateError={appUpdate.error}
+            onCheckForUpdates={appUpdate.check}
           />
-        </Suspense>
-      )}
-      {modal?.kind === 'about' && (
-        <AboutModal
-          initialTab={modal.tab}
-          onClose={closeModal}
-          updateStatus={appUpdate.status}
-          updateVersion={appUpdate.version}
-          updateError={appUpdate.error}
-          onCheckForUpdates={appUpdate.check}
-        />
-      )}
-      {modal?.kind === 'settings' && (
-        <Suspense fallback={null}>
-        <SettingsModal
-          initialTab={modal.tab}
-          onClearChatHistory={chat.clearView}
-          onClose={closeModal}
-        />
-        </Suspense>
-      )}
+        )}
+        {modal?.kind === 'settings' && (
+          <Suspense fallback={null}>
+            <SettingsModal
+              initialTab={modal.tab}
+              onClearChatHistory={chat.clearView}
+              onClose={closeModal}
+            />
+          </Suspense>
+        )}
 
-      {modal?.kind === 'spaceSettings' && (
-        <Suspense fallback={null}>
-          <SpaceSettingsModal spaceId={modal.spaceId} onClose={closeModal} />
-        </Suspense>
-      )}
+        {modal?.kind === 'spaceSettings' && (
+          <Suspense fallback={null}>
+            <SpaceSettingsModal spaceId={modal.spaceId} onClose={closeModal} />
+          </Suspense>
+        )}
+      </WindowBoundary>
     </div>
   );
 }
