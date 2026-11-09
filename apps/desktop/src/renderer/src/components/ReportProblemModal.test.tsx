@@ -7,7 +7,7 @@ import { ReportProblemModal } from './ReportProblemModal';
 const natCheck = vi.hoisted(() => ({ checkNetwork: vi.fn().mockResolvedValue('open') }));
 vi.mock('../lib/natCheck', () => natCheck);
 
-const report = { status: vi.fn(), takeCrash: vi.fn(), preview: vi.fn(), send: vi.fn() };
+const report = { status: vi.fn(), takeCrash: vi.fn(), preview: vi.fn(), send: vi.fn(), discard: vi.fn() };
 const writeClipboard = vi.fn().mockResolvedValue(undefined);
 
 function mount(status: ReportStatus = { crashAt: null }) {
@@ -47,6 +47,19 @@ describe('ReportProblemModal', () => {
     cleanup();
     mount({ crashAt: '2026-10-27T12:00:00.000Z' });
     expect(await screen.findByText('Include crash report')).toBeTruthy();
+  });
+
+  // The dump is the one part no scrub reaches, and nobody can review a binary.
+  it('says a crash report can hold fragments of memory', async () => {
+    mount({ crashAt: '2026-10-27T12:00:00.000Z' });
+    expect(await screen.findByText(/May include fragments of memory, such as recent chat/)).toBeTruthy();
+  });
+
+  it('deletes what Show files wrote once the dialog closes', () => {
+    mount();
+    expect(report.discard).not.toHaveBeenCalled();
+    cleanup();
+    expect(report.discard).toHaveBeenCalledTimes(1);
   });
 
   it('sends the draft and shows the report ID', async () => {

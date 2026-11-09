@@ -171,6 +171,8 @@ export interface InvokeChannels {
   /** Writes the scrubbed bundle to a temp folder and opens it in Explorer; null when it could not. */
   'chickadee:report-preview': (draft: ReportDraft) => Promise<string | null>;
   'chickadee:report-send': (draft: ReportDraft) => Promise<{ id: string } | { error: ReportSendError }>;
+  /** Deletes what `report-preview` wrote: it holds an unscrubbed crash dump. */
+  'chickadee:report-discard': () => Promise<void>;
 
   'chickadee:get-screen-sources': () => Promise<ScreenSource[]>;
   'chickadee:set-share-source': (

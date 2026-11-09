@@ -194,11 +194,18 @@ async function buildBundle(draft: ReportDraft): Promise<Bundle> {
   return { manifest, settings: scrubText(JSON.stringify(diagnosticSettings(settings), null, 2), secrets, home), log, dump };
 }
 
+const previewDir = (): string => join(app.getPath('temp'), 'chickadee-report');
+
+/** The async rm, never rmSync, which empties a junction's target. */
+function discardPreview(): Promise<void> {
+  return rm(previewDir(), { recursive: true, force: true }).catch(() => undefined);
+}
+
 async function previewReport(draft: ReportDraft): Promise<string | null> {
   try {
     const bundle = await buildBundle(draft);
     // One fixed folder, emptied first, so a preview never leaves an older one behind.
-    const dir = join(app.getPath('temp'), 'chickadee-report');
+    const dir = previewDir();
     await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, 'manifest.json'), JSON.stringify(bundle.manifest, null, 2));
@@ -235,6 +242,9 @@ async function sendReport(draft: ReportDraft): Promise<{ id: string } | { error:
 }
 
 export function configureReports(): void {
+  // A session that ended with the dialog open left its preview behind.
+  void discardPreview();
+  handleInvoke('chickadee:report-discard', discardPreview);
   handleInvoke('chickadee:report-status', () => reportStatus());
   handleInvoke('chickadee:report-take-crash', () => takeCrash());
   handleInvoke('chickadee:report-preview', (_e, draft: ReportDraft) => previewReport(parseDraft(draft)));

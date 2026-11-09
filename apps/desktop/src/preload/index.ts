@@ -94,6 +94,7 @@ const api = {
     takeCrash: invoker('chickadee:report-take-crash'),
     preview: invoker('chickadee:report-preview'),
     send: invoker('chickadee:report-send'),
+    discard: invoker('chickadee:report-discard'),
   },
   platform: process.platform,
   /** Sandbox-safe replacement for the deprecated File.path: resolves the real filesystem path backing an OS-dragged File (e.g. dropped from Explorer). '' for a File with no backing path. */

@@ -32,6 +32,8 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }): React.
     // Puts the `[net]` and `[audio]` lines in the log this report carries.
     void checkNetwork(window.chickadee.iceServers ?? DEFAULT_ICE_SERVERS);
     logPlaybackStats();
+    // What Show files wrote holds an unscrubbed crash dump, so it goes with the dialog.
+    return () => void window.chickadee.report.discard();
   }, []);
 
   const sending = phase === 'sending';
@@ -89,7 +91,10 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }): React.
           <Toggle on={includeLogs} onClick={() => setIncludeLogs((v) => !v)} />
         </SettingsRow>
         {status?.crashAt && (
-          <SettingsRow label="Include crash report" hint={`From ${new Date(status.crashAt).toLocaleString()}`}>
+          <SettingsRow
+            label="Include crash report"
+            hint={`From ${new Date(status.crashAt).toLocaleString()} · May include fragments of memory, such as recent chat`}
+          >
             <Toggle on={includeCrash} onClick={() => setIncludeCrash((v) => !v)} />
           </SettingsRow>
         )}
