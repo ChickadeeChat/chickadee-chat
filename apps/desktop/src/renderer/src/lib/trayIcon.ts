@@ -48,7 +48,8 @@ export function generateBadgeOverlay(count: number, size = 16): string {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  // A CPU canvas: a GPU one stalls toDataURL on a readback, ~10x slower (measured), on every unread line while unfocused.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return '';
 
   // The brand orange, not the UI accent: orange owns "attention/live"; a red badge reads "error"
