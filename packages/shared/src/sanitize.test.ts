@@ -509,6 +509,28 @@ describe('sanitizeFileOffer', () => {
     const files = [{ name: 'a.bin', size }, { name: 'b.bin', size }];
     expect(sanitizeFileOffer({ name: 'a.bin', size: 2 * size, files })).toEqual({ name: 'a.bin', size: 2 * size, files });
   });
+
+  it('rejects a files array outside 2..MAX_BATCH_FILES', () => {
+    const batch = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `f${i}`, size: 1 }));
+    expect(sanitizeFileOffer({ name: 'a', size: 1, files: batch(1) })).toBeNull();
+    expect(sanitizeFileOffer({ name: 'a', size: 1, files: batch(MAX_BATCH_FILES + 1) })).toBeNull();
+    expect(sanitizeFileOffer({ name: 'a', size: 2, files: batch(2) })).not.toBeNull();
+  });
+
+  it('rejects the whole offer on one bad entry', () => {
+    expect(sanitizeFileOffer({ name: 'a', size: 3, files: [{ name: 'a', size: 1 }, { name: '', size: 2 }] })).toBeNull();
+  });
+
+  it('bounds a batch size by files.length * MAX_FILE_SIZE_BYTES', () => {
+    const files = [{ name: 'a', size: 1 }, { name: 'b', size: 1 }];
+    expect(sanitizeFileOffer({ name: 'a', size: 2 * MAX_FILE_SIZE_BYTES, files })).not.toBeNull();
+    expect(sanitizeFileOffer({ name: 'a', size: 2 * MAX_FILE_SIZE_BYTES + 1, files })).toBeNull();
+  });
+
+  it('rejects a single file with a bad name or size', () => {
+    expect(sanitizeFileOffer({ name: 'a.mp4', size: -1 })).toBeNull();
+    expect(sanitizeFileOffer({ name: '', size: 1 })).toBeNull();
+  });
 });
 
 describe('suffixedFileName', () => {

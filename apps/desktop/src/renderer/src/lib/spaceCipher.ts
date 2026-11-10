@@ -307,10 +307,10 @@ export function sealOffer(toUserId: string, transferId: string, offer: FileOffer
     .then((box) => send({ box }));
 }
 
-/** Null for a box that does not open under our Space key, and for a plain offer, which the server could have written. */
+/** Null without a Space key, and for a box that does not open under it. */
 export async function openOffer(msg: Extract<ServerMessage, { type: 'file-offer' }>, fromUserId: string): Promise<FileOffer | null> {
   const active = activeSpaceKey();
-  if (!('box' in msg) || !active) return null;
+  if (!active) return null;
   const { spaceId, spaceKey } = active;
   return openOfferBox(await spaceLineKey(spaceKey, spaceId), offerAad(spaceId, msg.transferId, fromUserId, store.getUserId()), msg.box);
 }

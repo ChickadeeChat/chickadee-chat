@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientMessage } from '@chickadee/shared';
 import { computeMeshEncoding, type MeshEncoding } from './encodingParams';
-import { createPeerLink, NO_OUTBOUND } from './peerLink';
+import { createPeerLink, NO_OUTBOUND, type PeerSignal } from './peerLink';
 import { FakeMediaStream, installRtcFakes, lastPeerConnection, type FakePeerConnection } from './rtcFakes';
 
 let restore: () => void;
@@ -10,7 +9,7 @@ beforeEach(() => { restore = installRtcFakes(); });
 afterEach(() => { restore(); vi.restoreAllMocks(); });
 
 function makeLink(polite: boolean, getEncoding?: () => MeshEncoding) {
-  const send = vi.fn<(message: ClientMessage) => void>();
+  const send = vi.fn<(signal: PeerSignal) => void>();
   const onConnectionState = vi.fn<(state: RTCPeerConnectionState) => void>();
   const link = createPeerLink({
     peerId: 'peer-1',
@@ -46,7 +45,7 @@ describe('perfect negotiation: glare', () => {
     pc.signalingState = 'have-local-offer';
     await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
     expect(pc.remoteDescription).toEqual(OFFER);
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'answer', to: 'peer-1' }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'answer' }));
   });
 
   it('an offer with no collision is answered by either role', async () => {

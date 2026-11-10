@@ -955,7 +955,7 @@ describe('the sealed handshake', () => {
     expect(JSON.parse((ofType(sent, 'ice-candidate')[0] as unknown as { box: string }).box)).toEqual({ candidate: { candidate: 'c' } });
   });
 
-  it('drops a plain signal before the link and logs it once per peer per link', async () => {
+  it('refuses a box that does not open, logging it once per peer per link', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const refused = (): number => warn.mock.calls.filter(([line]) => line === '[mesh] a handshake refused').length;
     const { deliver, setPeers } = setup();
@@ -964,11 +964,10 @@ describe('the sealed handshake', () => {
     await settle();
     const pc = lastPeerConnection();
 
-    const plain = { type: 'ice-candidate', from: 'a', candidate: { candidate: 'c' } } as unknown as ServerMessage;
-    deliver(plain);
-    deliver(plain);
-    deliver({ type: 'offer', from: 'a', sdp: { type: 'offer', sdp: 'v=0' } } as unknown as ServerMessage);
-    deliver({ type: 'ice-candidate', from: 'a', box: 'junk' } as unknown as ServerMessage);
+    const junk = { type: 'ice-candidate', from: 'a', box: 'junk' } as unknown as ServerMessage;
+    deliver(junk);
+    deliver(junk);
+    deliver({ type: 'offer', from: 'a', box: 'junk' } as unknown as ServerMessage);
     await flush();
     expect(pc.addedCandidates).toEqual([]);
     expect(pc.remoteDescription).toBeNull();
@@ -976,7 +975,8 @@ describe('the sealed handshake', () => {
 
     deliver({ type: 'relink', from: 'a' } as unknown as ServerMessage);
     await settle();
-    deliver(plain);
+    deliver(junk);
+    await flush();
     expect(refused()).toBe(2);
   });
 

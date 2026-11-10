@@ -270,8 +270,7 @@ export function sanitizeFileOfferMeta(name: unknown, size: unknown, max = MAX_FI
 export const MAX_BATCH_FILES = 32;
 
 /**
- * A batch is 2..MAX_BATCH_FILES entries (a single file uses the plain offer
- * shape). One bad entry rejects the batch rather than silently shrinking it.
+ * A batch is 2..MAX_BATCH_FILES entries (a single file is a bare name and size). One bad entry rejects the batch rather than silently shrinking it.
  */
 export function sanitizeFileOfferFiles(value: unknown): { name: string; size: number }[] | null {
   if (!Array.isArray(value) || value.length < 2 || value.length > MAX_BATCH_FILES) return null;
@@ -288,7 +287,7 @@ export function sanitizeFileOfferFiles(value: unknown): { name: string; size: nu
   return out;
 }
 
-/** An offer's names and sizes, plain on the wire or opened from a box; null rejects the whole offer. */
+/** An opened offer's names and sizes; null rejects the whole offer. */
 export function sanitizeFileOffer(m: { name?: unknown; size?: unknown; files?: unknown }): FileOffer | null {
   if (m.files === undefined) return sanitizeFileOfferMeta(m.name, m.size);
   const files = sanitizeFileOfferFiles(m.files);

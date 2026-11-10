@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SHARED_FOLDER_RATE_LIMIT } from '../config';
 import { resetState, spaceSwitches } from '../state';
-import { TEST_SPACE, deliver, member } from './deliver';
+import { TEST_BOX as BOX, TEST_SPACE, deliver, member } from './deliver';
 
 const SPACE = TEST_SPACE;
 const REV = '0123456789abcdef';
 
 const request = (to: string, extra: Record<string, unknown> = {}) => ({ type: 'shared-folder-fetch-request', to, requestId: 'req-1', ...extra });
-const signal = (to: string) => ({ type: 'shared-folder-fetch-signal', to, requestId: 'req-1', sdp: { type: 'offer', sdp: 'v=0' } });
+const signal = (to: string) => ({ type: 'shared-folder-fetch-signal', to, requestId: 'req-1', box: BOX });
 
 afterEach(() => resetState());
 
@@ -79,7 +79,7 @@ describe('the shared-folder relay', () => {
       type: 'shared-folder-fetch-signal',
       from: host.peer.id,
       requestId: 'req-1',
-      sdp: { type: 'offer', sdp: 'v=0' },
+      box: BOX,
     });
     expect(viewer.fake.of('shared-folder-fetch-cancel')[0].reason).toHaveLength(120);
   });

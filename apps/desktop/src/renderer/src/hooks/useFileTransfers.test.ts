@@ -15,8 +15,14 @@ const cipher = vi.hoisted(() => ({ linkable: true }));
 vi.mock('../lib/spaceCipher', async (original) => ({
   ...(await original<typeof import('../lib/spaceCipher')>()),
   allowsDirectLink: () => cipher.linkable,
-  sealOffer: (_to: string, _id: string, offer: object, send: (o: object) => void) => send(offer),
-  openOffer: async (msg: object) => msg,
+  sealOffer: (_to: string, _id: string, offer: object, send: (sealed: { box: string }) => void) => send({ box: JSON.stringify(offer) }),
+  openOffer: async (msg: { box: string }) => {
+    try {
+      return JSON.parse(msg.box) as object;
+    } catch {
+      return null;
+    }
+  },
   // A box is the payload's JSON, and junk opens to null.
   sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
   openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
@@ -173,10 +179,10 @@ function mount(overrides: Partial<FileTransfersArgs> = {}) {
   const deliver = (msg: Msg): void => {
     act(() => listener?.({ from: PEER.id, ...msg } as unknown as ServerMessage));
   };
-  // An offer opens before it prompts, even a plain one. Several land in one tick, before any render.
+  // An offer opens before it prompts. Several land in one tick, before any render.
   const offers = (msgs: Msg[]): Promise<void> =>
     act(async () => {
-      for (const msg of msgs) listener?.({ from: PEER.id, type: 'file-offer', ...msg } as unknown as ServerMessage);
+      for (const { transferId, ...offer } of msgs) listener?.({ from: PEER.id, type: 'file-offer', transferId, box: JSON.stringify(offer) } as unknown as ServerMessage);
     });
   const offer = (msg: Msg): Promise<void> => offers([msg]);
   return { hook, sent, deliver, offer, offers };
@@ -215,7 +221,7 @@ describe('useFileTransfers: a batch rides one link', () => {
     const files = FILES.map((f) => file(f.name, f.size));
     act(() => hook.result.current.sendFilesTo(PEER.userId, files));
     const offer = sent.find((m) => m.type === 'file-offer');
-    expect(offer).toMatchObject({ files: FILES, size: 9 });
+    expect(JSON.parse((offer as Extract<ClientMessage, { type: 'file-offer' }>).box)).toMatchObject({ files: FILES, size: 9 });
     const id = (offer as Extract<ClientMessage, { type: 'file-offer' }>).transferId;
 
     deliver(wire.accept(id));

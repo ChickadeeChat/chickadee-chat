@@ -314,7 +314,7 @@ describe('push offers', () => {
     expect(await openOfferBox(key, offerAad(SPACE, 't1', 'user-ada', 'user-cid'), box)).toBeNull();
   });
 
-  it('opens to null for a sealed offer that fails the plain rules, and for junk', async () => {
+  it('opens to null for a sealed offer that fails the offer rules, and for junk', async () => {
     const key = await offerKey();
     const at = offerAad(SPACE, 't1', 'user-ada', 'user-bob');
     expect(await openOfferBox(key, at, await sealOfferBox(key, at, { name: 'a.mp4', size: -1 }))).toBeNull();

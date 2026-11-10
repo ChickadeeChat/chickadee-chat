@@ -36,7 +36,7 @@ function client(displayName, { room = ROOM, userId = `uid-${displayName}`, space
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
     ws.on('open', () => {
-      const join = { type: 'join', spaceId, room, nameBox: nameBoxOf(displayName), userId, protocol: 2 };
+      const join = { type: 'join', spaceId, room, nameBox: nameBoxOf(displayName), userId, protocol: 3 };
       join.rooms = rooms;
       if (bannerBox !== undefined) join.bannerBox = bannerBox;
       if (uiAccentBox !== undefined) join.uiAccentBox = uiAccentBox;
@@ -733,13 +733,12 @@ const ftX = client('FtStranger', { room: 'ft-room-x', spaceId: 'ft-other-space',
 await ftX.ready;
 
 // The key new capability: delivery across DIFFERENT rooms of the same space.
-ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'tr-1', name: 'video.mp4', size: 1048576 }));
+const OFFER_BOX = 'QUJD'.repeat(20);
+ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'tr-1', box: OFFER_BOX }));
 await wait(200);
 check(
   'file-offer relayed cross-room within the space with from stamped',
-  ftB.events.some(
-    (ev) => ev.type === 'file-offer' && ev.from === wFtA.selfId && ev.transferId === 'tr-1' && ev.name === 'video.mp4' && ev.size === 1048576,
-  ),
+  ftB.events.some((ev) => ev.type === 'file-offer' && ev.from === wFtA.selfId && ev.transferId === 'tr-1' && ev.box === OFFER_BOX),
 );
 
 // A decline is a file-cancel back to the sender.
@@ -759,65 +758,22 @@ check(
 );
 
 // Never relayed across spaces.
-ftX.ws.send(JSON.stringify({ type: 'file-offer', to: wFtA.selfId, transferId: 'tr-x', name: 'x.bin', size: 1 }));
+ftX.ws.send(JSON.stringify({ type: 'file-offer', to: wFtA.selfId, transferId: 'tr-x', box: OFFER_BOX }));
 await wait(200);
 check('file-offer NOT relayed across spaces', !ftA.events.some((ev) => ev.type === 'file-offer'));
 
-// Invalid offers are dropped: bad size, empty name, missing transferId, self-send.
+// Invalid offers are dropped: missing transferId, self-send, and any plain name or size.
 const ftBOffersBefore = ftB.events.filter((ev) => ev.type === 'file-offer').length;
-ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'tr-2', name: 'x.bin', size: -1 }));
-ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'tr-3', name: '', size: 10 }));
-ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: '', name: 'x.bin', size: 10 }));
-ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtA.selfId, transferId: 'tr-4', name: 'x.bin', size: 10 }));
+ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: '', box: OFFER_BOX }));
+ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtA.selfId, transferId: 'tr-4', box: OFFER_BOX }));
+ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'tr-plain', name: 'x.bin', size: 10 }));
 await wait(200);
 check(
-  'invalid file-offers (bad size / empty name / missing id / self-send) are dropped',
+  'invalid file-offers (missing id / self-send / plain name and size) are dropped',
   ftB.events.filter((ev) => ev.type === 'file-offer').length === ftBOffersBefore && !ftA.events.some((ev) => ev.type === 'file-offer'),
 );
 
-// Over-long file name arrives clamped to 160.
-ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'tr-5', name: 'n'.repeat(300), size: 10 }));
-await wait(200);
-check(
-  'file-offer name clamped to 160',
-  ftB.events.some((ev) => ev.type === 'file-offer' && ev.transferId === 'tr-5' && ev.name.length === 160),
-);
-
-// Multi-file batch offers: a valid batch relays with `files` intact (entries
-// clamped); malformed batches are dropped whole.
-ftA.ws.send(JSON.stringify({
-  type: 'file-offer', to: wFtB.selfId, transferId: 'batch-1', name: 'a.mp4', size: 30,
-  files: [{ name: 'a.mp4', size: 10 }, { name: 'x'.repeat(300), size: 20 }],
-}));
-await wait(200);
-check(
-  'batch file-offer relays with files intact and entry names clamped',
-  ftB.events.some(
-    (ev) => ev.type === 'file-offer' && ev.transferId === 'batch-1' && Array.isArray(ev.files) &&
-      ev.files.length === 2 && ev.files[0].name === 'a.mp4' && ev.files[0].size === 10 && ev.files[1].name.length === 160,
-  ),
-);
-
-const ftBBatchesBefore = ftB.events.filter((ev) => ev.type === 'file-offer').length;
-ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'batch-2', name: 'a', size: 1, files: [{ name: 'a', size: 1 }] }));
-ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'batch-3', name: 'a', size: 1, files: [] }));
-ftA.ws.send(JSON.stringify({
-  type: 'file-offer', to: wFtB.selfId, transferId: 'batch-4', name: 'a', size: 33,
-  files: Array.from({ length: 33 }, (_, i) => ({ name: `f${i}`, size: 1 })),
-}));
-ftA.ws.send(JSON.stringify({
-  type: 'file-offer', to: wFtB.selfId, transferId: 'batch-5', name: 'a', size: 2,
-  files: [{ name: 'a', size: 1 }, { name: 'b', size: -1 }],
-}));
-await wait(200);
-check(
-  'invalid batches (1 entry / empty / 33 entries / one bad size) are dropped whole',
-  ftB.events.filter((ev) => ev.type === 'file-offer').length === ftBBatchesBefore,
-);
-
-// A keyed Space's offer is a sealed box: relayed as it is, with no name or size
-// beside it, and dropped past its bound.
-const OFFER_BOX = 'QUJD'.repeat(20);
+// An offer is a sealed box: relayed as it is, with nothing beside it, and dropped past its bound.
 ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'sealed-1', box: OFFER_BOX, name: 'leak.mp4', size: 1 }));
 ftA.ws.send(JSON.stringify({ type: 'file-offer', to: wFtB.selfId, transferId: 'sealed-2', box: 'A'.repeat(43704) }));
 await wait(200);
@@ -849,12 +805,7 @@ check(
 
 ftA.ws.send(JSON.stringify({ type: 'file-fetch-signal', to: wFtB.selfId, requestId: 'pull-1', sdp: { type: 'offer', sdp: 'v=0 fake' } }));
 await wait(200);
-check(
-  'file-fetch-signal relayed verbatim with its request id preserved',
-  ftB.events.some(
-    (ev) => ev.type === 'file-fetch-signal' && ev.from === wFtA.selfId && ev.requestId === 'pull-1' && ev.sdp && ev.sdp.type === 'offer' && ev.sdp.sdp === 'v=0 fake',
-  ),
-);
+check('a plain file-fetch-signal is not relayed', !ftB.events.some((ev) => ev.type === 'file-fetch-signal' && ev.requestId === 'pull-1'));
 
 ftA.ws.send(JSON.stringify({ type: 'file-fetch-signal', to: wFtB.selfId, requestId: 'pull-2', box: Buffer.alloc(60, 9).toString('base64') }));
 await wait(200);
@@ -904,26 +855,13 @@ check(
   ftB.events.filter((ev) => ev.type === 'soundboard-fetch-request').length === ftBFetchRequestsBefore,
 );
 
-// soundboard-fetch-signal carries the request's own id and relays sdp/candidate verbatim.
-ftB.ws.send(
-  JSON.stringify({
-    type: 'soundboard-fetch-signal',
-    to: wFtA.selfId,
-    requestId: 'req-1',
-    sdp: { type: 'answer', sdp: 'v=0 fake-answer' },
-  }),
-);
+// soundboard-fetch-signal carries the request's own id and relays its box verbatim.
+ftB.ws.send(JSON.stringify({ type: 'soundboard-fetch-signal', to: wFtA.selfId, requestId: 'req-1', box: boxOf('sb') }));
 await wait(200);
 check(
   'soundboard-fetch-signal relayed verbatim with its request id preserved',
   ftA.events.some(
-    (ev) =>
-      ev.type === 'soundboard-fetch-signal' &&
-      ev.from === wFtB.selfId &&
-      ev.requestId === 'req-1' &&
-      ev.sdp &&
-      ev.sdp.type === 'answer' &&
-      ev.sdp.sdp === 'v=0 fake-answer',
+    (ev) => ev.type === 'soundboard-fetch-signal' && ev.from === wFtB.selfId && ev.requestId === 'req-1' && ev.box === boxOf('sb'),
   ),
 );
 
@@ -993,24 +931,12 @@ check(
   ftB.events.filter((ev) => ev.type === 'chat-image-fetch-request').length === ftBImgRequestsBefore,
 );
 
-ftB.ws.send(
-  JSON.stringify({
-    type: 'chat-image-fetch-signal',
-    to: wFtA.selfId,
-    requestId: 'img-1',
-    sdp: { type: 'answer', sdp: 'v=0 fake-image-answer' },
-  }),
-);
+ftB.ws.send(JSON.stringify({ type: 'chat-image-fetch-signal', to: wFtA.selfId, requestId: 'img-1', box: boxOf('img') }));
 await wait(200);
 check(
   'chat-image-fetch-signal relayed verbatim with its request id preserved',
   ftA.events.some(
-    (ev) =>
-      ev.type === 'chat-image-fetch-signal' &&
-      ev.from === wFtB.selfId &&
-      ev.requestId === 'img-1' &&
-      ev.sdp &&
-      ev.sdp.sdp === 'v=0 fake-image-answer',
+    (ev) => ev.type === 'chat-image-fetch-signal' && ev.from === wFtB.selfId && ev.requestId === 'img-1' && ev.box === boxOf('img'),
   ),
 );
 

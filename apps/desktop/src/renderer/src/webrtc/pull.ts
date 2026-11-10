@@ -46,7 +46,7 @@ interface Addressed {
 }
 
 interface SignalMessage extends Addressed {
-  box?: string;
+  box: string;
 }
 
 interface CancelMessage extends Addressed {
@@ -402,11 +402,10 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
     console.warn(`[pull] ${opts.family} ${session.to} handshake refused`);
   };
 
-  // Cheap routing against live state comes first, so a forged id costs no open; plain is what the server could have written.
+  // Cheap routing against live state comes first, so a forged id costs no open.
   const onSignal = (msg: SignalMessage): void => {
     const session = sessionOf(msg.requestId, msg.from);
     if (!session) return;
-    if (!msg.box) return refuse(session);
     openSignal(msg.from, types.signal, msg.requestId, msg.box, (payload) => {
       // It may have ended while the box opened.
       const live = sessionOf(msg.requestId, msg.from);

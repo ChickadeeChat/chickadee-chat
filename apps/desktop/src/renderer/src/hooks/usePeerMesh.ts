@@ -126,7 +126,7 @@ function seedPeer(peers: Map<PeerId, RemotePeer>, peer: Peer, userId: string): v
   record.wants = deriveWants(peer.videoSubscriptions, peer.wantsVideo, userId);
 }
 
-/** A relayed handshake still sealed: a plain one is never queued. */
+/** A relayed handshake, still sealed. */
 type SignalMessage = { type: PeerSignal['type']; from: PeerId; box: string };
 const MAX_QUEUED_SIGNALS = 64;
 
@@ -326,11 +326,7 @@ export function usePeerMesh(
         polite: isPolite(selfIdRef.current, peerId),
         outbound: readOutbound(),
         iceServers: iceServersRef.current,
-        send: (msg) => {
-          if (msg.type !== 'offer' && msg.type !== 'answer' && msg.type !== 'ice-candidate') return send(msg);
-          const { type, to, ...payload } = msg;
-          sealSignal(peerId, type, null, payload, (box) => send({ type, to, box } as Parameters<typeof send>[0]));
-        },
+        send: ({ type, ...payload }) => sealSignal(peerId, type, null, payload, (box) => send({ type, to: peerId, box })),
         onRemoteStream: (stream) => recordRemoteStream(peerId, stream),
         onConnectionState: (connectionState) => patchRemote(peerId, { connectionState }),
         getEncoding: () => encodingRef.current,
@@ -509,11 +505,6 @@ export function usePeerMesh(
         case 'offer':
         case 'answer':
         case 'ice-candidate': {
-          // A plain one is what the server could have written.
-          if (!('box' in msg)) {
-            refuse(msg.from);
-            break;
-          }
           const signal = { type: msg.type, from: msg.from, box: msg.box };
           if (remotePeersRef.current.get(msg.from)?.link) {
             receive(signal);

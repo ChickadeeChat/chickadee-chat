@@ -1,8 +1,4 @@
-import {
-  DEFAULT_ICE_SERVERS,
-  type NonMirrorMessage,
-  type PeerId,
-} from '@chickadee/shared';
+import { DEFAULT_ICE_SERVERS, type PeerId } from '@chickadee/shared';
 import { pickCodec, type AudioEncoding, type MeshEncoding, type VideoEncoding } from './encodingParams';
 import { tuneOpusSdp } from './sdp';
 import type { SdpTuning } from './sdp';
@@ -10,7 +6,7 @@ import type { SdpTuning } from './sdp';
 /** Don't fire ICE restarts more often than this (ms) per connection. */
 const ICE_RESTART_COOLDOWN_MS = 4000;
 
-/** The subset of relayed signaling messages a peer link consumes. */
+/** A handshake half as a link sends and receives it, plain: its owner seals and opens it. */
 export type PeerSignal =
   | { type: 'offer' | 'answer'; sdp: RTCSessionDescriptionInit }
   | { type: 'ice-candidate'; candidate: RTCIceCandidateInit };
@@ -42,8 +38,8 @@ export interface PeerLinkOptions {
   outbound: Outbound;
   /** ICE servers (STUN + TURN) for this connection. */
   iceServers: RTCIceServer[];
-  /** Send a directed signaling message up to the server. */
-  send: (message: NonMirrorMessage) => void;
+  /** Hands a handshake half to the owner, which seals it and sends it to this peer. */
+  send: (signal: PeerSignal) => void;
   /** Called whenever the remote stream arrives or changes. */
   onRemoteStream: (stream: MediaStream) => void;
   /** Called on every RTCPeerConnection connection-state transition. */
@@ -192,7 +188,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       offer.sdp = tuneOpusSdp(offer.sdp ?? '', opusTuning());
       await pc.setLocalDescription(offer);
       if (pc.localDescription) {
-        send({ type: 'offer', to: peerId, sdp: pc.localDescription });
+        send({ type: 'offer', sdp: pc.localDescription });
       }
     } catch (err) {
       console.error(`[peerLink ${peerId}] negotiation failed`, err);
@@ -203,7 +199,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
 
   pc.onicecandidate = ({ candidate }) => {
     if (candidate) {
-      send({ type: 'ice-candidate', to: peerId, candidate: candidate.toJSON() });
+      send({ type: 'ice-candidate', candidate: candidate.toJSON() });
     }
   };
 
@@ -362,7 +358,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
         answer.sdp = tuneOpusSdp(answer.sdp ?? '', opusTuning());
         await pc.setLocalDescription(answer);
         if (pc.localDescription) {
-          send({ type: 'answer', to: peerId, sdp: pc.localDescription });
+          send({ type: 'answer', sdp: pc.localDescription });
         }
       }
     } catch (err) {

@@ -16,7 +16,6 @@ import {
   sanitizeBanList,
   sanitizeChatId,
   sanitizeContentHashes,
-  sanitizeFileOffer,
   sanitizeIdentityToken,
   sanitizeRoomList,
   sanitizeSealedBox,
@@ -153,39 +152,31 @@ const target = (m: Raw): string => need(id(m.to));
 /** The pull families' shared shape: a request's own id. */
 const requestId = (m: Raw): string => need(id(m.requestId));
 
-// A box is the whole handshake, sealed: it wins over any plain half, and a bad one drops the message.
-const sealedOr = <P extends object>(m: Raw, plain: () => P): P | { box: string } =>
-  m.box === undefined ? plain() : { box: need(sanitizeSealedBox(m.box, SEALED_SIGNAL_MAX_LEN)) };
+const handshakeBox = (m: Raw) => ({ box: need(sanitizeSealedBox(m.box, SEALED_SIGNAL_MAX_LEN)) });
 
 const sdpHalf = (m: Raw) => ({ sdp: description(m.sdp) });
 const iceHalf = (m: Raw) => ({ candidate: candidate(m.candidate) });
 
-/** A fetch signal carries an sdp or a candidate; one that fails is left off, and the signal still goes. */
+/** An opened fetch signal carries an sdp or a candidate: one that fails is left off, and one holding neither is not a handshake. */
 function fetchHalf(m: Raw): { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } {
   const sdp = attempt(() => description(m.sdp));
   const ice = attempt(() => candidate(m.candidate));
-  return { ...(sdp ? { sdp } : {}), ...(ice ? { candidate: ice } : {}) };
+  return need(sdp || ice ? { ...(sdp ? { sdp } : {}), ...(ice ? { candidate: ice } : {}) } : null);
 }
 
-const signal = (m: Raw) => ({ requestId: requestId(m), ...sealedOr(m, () => fetchHalf(m)) });
-
-// Plain, an empty fetch signal is tolerated; an opened box holding neither half is not a handshake.
-const openedFetchHalf = (m: Raw) => {
-  const half = fetchHalf(m);
-  return need(half.sdp || half.candidate ? half : null);
-};
+const signal = (m: Raw) => ({ requestId: requestId(m), ...handshakeBox(m) });
 
 const SIGNAL_HALVES: Record<string, (m: Raw) => { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }> = {
   offer: sdpHalf,
   answer: sdpHalf,
   'ice-candidate': iceHalf,
-  'file-fetch-signal': openedFetchHalf,
-  'soundboard-fetch-signal': openedFetchHalf,
-  'chat-image-fetch-signal': openedFetchHalf,
-  'shared-folder-fetch-signal': openedFetchHalf,
+  'file-fetch-signal': fetchHalf,
+  'soundboard-fetch-signal': fetchHalf,
+  'chat-image-fetch-signal': fetchHalf,
+  'shared-folder-fetch-signal': fetchHalf,
 };
 
-/** What an opened handshake box holds, rebuilt by the rule its plain half applies; null when it is not one. */
+/** What an opened handshake box holds, rebuilt from its known fields alone; null when it is not one. */
 export function openedSignal(type: string, value: unknown): { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } | null {
   return (Object.hasOwn(SIGNAL_HALVES, type) ? attempt(() => SIGNAL_HALVES[type]!(record(value))) : undefined) ?? null;
 }
@@ -197,10 +188,9 @@ const hashes = (value: unknown, max?: number): string[] => {
   return need(out.length ? out : null);
 };
 
-// A box is the whole offer, sealed; one bad entry drops a plain offer rather than shrinking it.
 const fileOffer = (m: Raw) => ({
   transferId: need(id(m.transferId)),
-  ...(m.box === undefined ? need(sanitizeFileOffer(m)) : { box: need(sanitizeSealedBox(m.box, SEALED_OFFER_MAX_LEN)) }),
+  box: need(sanitizeSealedBox(m.box, SEALED_OFFER_MAX_LEN)),
 });
 
 const soundboardTrigger = (m: Raw) => ({
@@ -330,9 +320,9 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     const reason = oneOf(m.reason, ['not-found', 'wrong-secret'] as const);
     return { type: 'space-status', spaceId: id(m.spaceId), exists: flag(m.exists), ...(reason ? { reason } : {}) };
   },
-  offer: (m) => ({ type: 'offer', from: sender(m), ...sealedOr(m, () => sdpHalf(m)) }),
-  answer: (m) => ({ type: 'answer', from: sender(m), ...sealedOr(m, () => sdpHalf(m)) }),
-  'ice-candidate': (m) => ({ type: 'ice-candidate', from: sender(m), ...sealedOr(m, () => iceHalf(m)) }),
+  offer: (m) => ({ type: 'offer', from: sender(m), ...handshakeBox(m) }),
+  answer: (m) => ({ type: 'answer', from: sender(m), ...handshakeBox(m) }),
+  'ice-candidate': (m) => ({ type: 'ice-candidate', from: sender(m), ...handshakeBox(m) }),
   relink: (m) => ({ type: 'relink', from: sender(m) }),
   'file-offer': (m) => ({ type: 'file-offer', from: sender(m), ...fileOffer(m) }),
   'file-cancel': (m) => ({ type: 'file-cancel', from: sender(m), transferId: need(id(m.transferId)), ...reason(m) }),
@@ -462,9 +452,9 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     protocol: Number.isSafeInteger(m.protocol) && (m.protocol as number) > 0 ? (m.protocol as number) : 0,
   }),
   'join-room': (m) => ({ type: 'join-room', room: sanitizeSpaceOrRoomId(m.room) || null }),
-  offer: (m) => ({ type: 'offer', to: target(m), ...sealedOr(m, () => sdpHalf(m)) }),
-  answer: (m) => ({ type: 'answer', to: target(m), ...sealedOr(m, () => sdpHalf(m)) }),
-  'ice-candidate': (m) => ({ type: 'ice-candidate', to: target(m), ...sealedOr(m, () => iceHalf(m)) }),
+  offer: (m) => ({ type: 'offer', to: target(m), ...handshakeBox(m) }),
+  answer: (m) => ({ type: 'answer', to: target(m), ...handshakeBox(m) }),
+  'ice-candidate': (m) => ({ type: 'ice-candidate', to: target(m), ...handshakeBox(m) }),
   relink: (m) => ({ type: 'relink', to: target(m) }),
   'file-offer': (m) => ({ type: 'file-offer', to: target(m), ...fileOffer(m) }),
   'file-cancel': (m) => ({ type: 'file-cancel', to: target(m), transferId: need(id(m.transferId)), ...reason(m) }),

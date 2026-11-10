@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FILE_OFFER_RATE_LIMIT } from '../config';
 import { resetState } from '../state';
-import { deliver, member } from './deliver';
+import { TEST_BOX as BOX, deliver, member } from './deliver';
 
 afterEach(() => resetState());
 
@@ -12,7 +12,7 @@ describe('the file-offer relay', () => {
     const bob = member('bob', null);
 
     for (let i = 0; i < FILE_OFFER_RATE_LIMIT + 5; i += 1) {
-      deliver(ada, { type: 'file-offer', to: bob.peer.id, transferId: `t${i}`, name: 'a.txt', size: 1 });
+      deliver(ada, { type: 'file-offer', to: bob.peer.id, transferId: `t${i}`, box: BOX });
     }
     deliver(ada, { type: 'file-cancel', to: bob.peer.id, transferId: 't0' });
 
@@ -25,8 +25,8 @@ describe('the file-offer relay', () => {
     const ada = member('ada', null);
     const bob = member('bob', null);
 
-    for (let i = 0; i < FILE_OFFER_RATE_LIMIT; i += 1) deliver(ada, { type: 'file-offer', to: 'nobody', transferId: `t${i}`, name: 'a.txt', size: 1 });
-    deliver(ada, { type: 'file-offer', to: bob.peer.id, transferId: 'real', name: 'a.txt', size: 1 });
+    for (let i = 0; i < FILE_OFFER_RATE_LIMIT; i += 1) deliver(ada, { type: 'file-offer', to: 'nobody', transferId: `t${i}`, box: BOX });
+    deliver(ada, { type: 'file-offer', to: bob.peer.id, transferId: 'real', box: BOX });
 
     expect(bob.fake.of('file-offer')).toHaveLength(1);
   });

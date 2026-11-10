@@ -186,21 +186,16 @@ const SERVER_SAMPLES: Corpus = {
   'peer-left': [{ type: 'peer-left', peerId: ADA }],
   'space-status': [{ type: 'space-status', spaceId: 'nope', exists: false, reason: 'wrong-secret' }, { type: 'space-status', spaceId: 'friday', exists: true }, { type: 'space-status', spaceId: 'nope', exists: false }],
   offer: [
-    { type: 'offer', from: ADA, sdp: SDP },
     { type: 'offer', from: ADA, box: BOX },
   ],
   answer: [
-    { type: 'answer', from: ADA, sdp: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' } },
     { type: 'answer', from: ADA, box: BOX },
   ],
   'ice-candidate': [
-    { type: 'ice-candidate', from: ADA, candidate: CANDIDATE },
     { type: 'ice-candidate', from: ADA, box: BOX },
   ],
   relink: [{ type: 'relink', from: ADA }],
   'file-offer': [
-    { type: 'file-offer', from: ADA, transferId: 'batch-1', name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] },
-    { type: 'file-offer', from: ADA, transferId: 'tr-1', name: 'video.mp4', size: 1048576 },
     { type: 'file-offer', from: ADA, transferId: 'tr-2', box: 'A'.repeat(SEALED_OFFER_MAX_LEN) },
   ],
   'file-cancel': [
@@ -209,9 +204,6 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'file-fetch-request': [{ type: 'file-fetch-request', from: ADA, requestId: 'req-1', transferId: 'tr-1' }],
   'file-fetch-signal': [
-    { type: 'file-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
-    { type: 'file-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP },
-    { type: 'file-fetch-signal', from: ADA, requestId: 'req-1', candidate: CANDIDATE },
     { type: 'file-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
   ],
   'file-fetch-cancel': [
@@ -239,9 +231,6 @@ const SERVER_SAMPLES: Corpus = {
   'soundboard-stop': [{ type: 'soundboard-stop', from: ADA }],
   'soundboard-fetch-request': [{ type: 'soundboard-fetch-request', from: ADA, requestId: 'req-1', hashes: ['a'.repeat(64), 'b'.repeat(64)] }],
   'soundboard-fetch-signal': [
-    { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
-    { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP },
-    { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', candidate: CANDIDATE },
     { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
   ],
   'soundboard-fetch-cancel': [
@@ -250,9 +239,6 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'chat-image-fetch-request': [{ type: 'chat-image-fetch-request', from: ADA, requestId: 'req-1', hashes: [IMAGE.hash] }],
   'chat-image-fetch-signal': [
-    { type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
-    { type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP },
-    { type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', candidate: CANDIDATE },
     { type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
   ],
   'chat-image-fetch-cancel': [
@@ -265,9 +251,6 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'shared-folder-fetch-request', from: ADA, requestId: 'dl-1', files: [{ path: 'Mods/a.txt', size: 3 }] },
   ],
   'shared-folder-fetch-signal': [
-    { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
-    { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP },
-    { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', candidate: CANDIDATE },
     { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
   ],
   'shared-folder-fetch-cancel': [
@@ -403,21 +386,16 @@ const CLIENT_SAMPLES: ClientCorpus = {
   ],
   'join-room': [{ type: 'join-room', room: 'lounge' }, { type: 'join-room', room: null }],
   offer: [
-    { type: 'offer', to: BOB, sdp: SDP },
     { type: 'offer', to: BOB, box: BOX },
   ],
   answer: [
-    { type: 'answer', to: BOB, sdp: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' } },
     { type: 'answer', to: BOB, box: BOX },
   ],
   'ice-candidate': [
-    { type: 'ice-candidate', to: BOB, candidate: CANDIDATE },
     { type: 'ice-candidate', to: BOB, box: BOX },
   ],
   relink: [{ type: 'relink', to: BOB }],
   'file-offer': [
-    { type: 'file-offer', to: BOB, transferId: 'batch-1', name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] },
-    { type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'video.mp4', size: 1048576 },
     { type: 'file-offer', to: BOB, transferId: 'tr-2', box: 'A'.repeat(SEALED_OFFER_MAX_LEN) },
   ],
   'file-cancel': [
@@ -426,9 +404,6 @@ const CLIENT_SAMPLES: ClientCorpus = {
   ],
   'file-fetch-request': [{ type: 'file-fetch-request', to: BOB, requestId: 'req-1', transferId: 'tr-1' }],
   'file-fetch-signal': [
-    { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
-    { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP },
-    { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
     { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
   ],
   'file-fetch-cancel': [
@@ -456,8 +431,6 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'soundboard-stop': [{ type: 'soundboard-stop' }],
   'soundboard-fetch-request': [{ type: 'soundboard-fetch-request', to: BOB, requestId: 'req-1', hashes: ['a'.repeat(64), 'b'.repeat(64)] }],
   'soundboard-fetch-signal': [
-    { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
-    { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
     { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
   ],
   'soundboard-fetch-cancel': [
@@ -466,8 +439,6 @@ const CLIENT_SAMPLES: ClientCorpus = {
   ],
   'chat-image-fetch-request': [{ type: 'chat-image-fetch-request', to: BOB, requestId: 'req-1', hashes: [IMAGE.hash] }],
   'chat-image-fetch-signal': [
-    { type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
-    { type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP },
     { type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
   ],
   'chat-image-fetch-cancel': [
@@ -480,8 +451,6 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', files: [{ path: 'Mods/a.txt', size: 3 }] },
   ],
   'shared-folder-fetch-signal': [
-    { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
-    { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
     { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
   ],
   'shared-folder-fetch-cancel': [
@@ -764,28 +733,23 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     });
   });
 
-  it('drops a WebRTC signal it cannot hand to a peer connection, and keeps what it can', () => {
-    expect(parse({ type: 'offer', from: ADA, sdp: 'v=0' })).toBeNull();
-    expect(parse({ type: 'answer', from: ADA, sdp: { type: 'bogus', sdp: 'v=0' } })).toBeNull();
-    expect(parse({ type: 'ice-candidate', from: ADA, candidate: { sdpMid: '0' } })).toBeNull();
+  it('drops a handshake or file offer that carries no box, whatever plain fields it has', () => {
+    const plains = [
+      { type: 'offer', sdp: SDP },
+      { type: 'answer', sdp: { type: 'answer', sdp: 'v=0' } },
+      { type: 'ice-candidate', candidate: CANDIDATE },
+      { type: 'file-offer', transferId: 'tr-1', name: 'a.mp4', size: 1 },
+      { type: 'file-offer', transferId: 'batch-1', name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] },
+      ...['file', 'soundboard', 'chat-image', 'shared-folder'].map((family) => ({ type: `${family}-fetch-signal`, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE })),
+    ];
+    for (const plain of plains) {
+      expect(parse({ ...plain, from: ADA }), `from ${plain.type}`).toBeNull();
+      expect(parseClient({ ...plain, to: BOB }), `to ${plain.type}`).toBeNull();
+    }
     expect(parse({ type: 'relink' })).toBeNull();
-    expect(parse({ type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: 'junk' })).toStrictEqual({
-      type: 'soundboard-fetch-signal',
-      from: ADA,
-      requestId: 'req-1',
-      sdp: SDP,
-    });
-    expect(parse({ type: 'ice-candidate', from: ADA, candidate: { ...CANDIDATE, evil: 'x', sdpMLineIndex: 'zero' } })).toStrictEqual({
-      type: 'ice-candidate',
-      from: ADA,
-      candidate: { ...CANDIDATE, sdpMLineIndex: null },
-    });
   });
 
   it('rebuilds the relays by the rules the server applies to them', () => {
-    const files = [{ name: 'a.mp4', size: 10 }, { name: '', size: 20 }];
-    expect(parse({ type: 'file-offer', from: ADA, transferId: 'batch-1', name: 'a.mp4', size: 30, files })).toBeNull();
-    expect(parse({ type: 'file-offer', from: ADA, transferId: 'tr-1', name: 'a.mp4', size: -1 })).toBeNull();
     expect(parse({ type: 'file-offer', from: ADA, transferId: 'tr-1', box: 'A'.repeat(SEALED_OFFER_MAX_LEN + 4) })).toBeNull();
     // A box is the whole offer: plain fields beside it are not relayed.
     expect(parse({ type: 'file-offer', from: ADA, transferId: 'tr-1', box: 'A'.repeat(40), name: 'a.mp4', size: 1 })).toStrictEqual({ type: 'file-offer', from: ADA, transferId: 'tr-1', box: 'A'.repeat(40) });
@@ -829,17 +793,15 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     for (const [type, samples] of Object.entries(CLIENT_SAMPLES)) {
       for (const sample of samples) expect(parseClient({ ...sample, evil: 'x' }), type).toStrictEqual(sample);
     }
-    expect(parseClient({ type: 'offer', to: BOB, sdp: { ...SDP, evil: 'x' } })).toStrictEqual({ type: 'offer', to: BOB, sdp: SDP });
-    expect(parseClient({ type: 'ice-candidate', to: BOB, candidate: { ...CANDIDATE, evil: 'x' } })).toStrictEqual({ type: 'ice-candidate', to: BOB, candidate: CANDIDATE });
     const polluted = parseClientMessage('{"type":"mic-state","muted":true,"__proto__":{"polluted":true}}');
     expect(Object.getPrototypeOf(polluted)).toBe(Object.prototype);
   });
 
   it('drops a message whose target or id is unusable', () => {
-    expect(parseClient({ type: 'offer', sdp: SDP })).toBeNull();
+    expect(parseClient({ type: 'offer', box: BOX })).toBeNull();
     expect(parseClient({ type: 'relink', to: 42 })).toBeNull();
     expect(parseClient({ type: 'file-cancel', to: BOB })).toBeNull();
-    expect(parseClient({ type: 'soundboard-fetch-signal', to: BOB, sdp: SDP })).toBeNull();
+    expect(parseClient({ type: 'soundboard-fetch-signal', to: BOB, box: BOX })).toBeNull();
     expect(parseClient({ type: 'shared-folder-notice', to: '  ', shared: true })).toBeNull();
     expect(parseClient({ type: 'kick-user', userId: '', scope: 'room' })).toBeNull();
     expect(parseClient({ type: 'ban-user' })).toBeNull();
@@ -873,21 +835,11 @@ describe('parseClientMessage rebuilds each message field by field', () => {
   });
 
   it('drops a relay its receiver could not use, as the server row would', () => {
-    expect(parseClient({ type: 'offer', to: BOB, sdp: 'v=0' })).toBeNull();
-    expect(parseClient({ type: 'ice-candidate', to: BOB, candidate: { sdpMid: '0' } })).toBeNull();
-    expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'a.mp4', size: -1 })).toBeNull();
     expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', box: 'not base64!' })).toBeNull();
-    expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', name: 'a.mp4', size: 3, files: [{ name: 'a.mp4', size: 1 }, { name: '', size: 2 }] })).toBeNull();
     expect(parseClient({ type: 'soundboard-fetch-request', to: BOB, requestId: 'req-1', hashes: ['nope'] })).toBeNull();
     expect(parseClient({ type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', files: [{ path: '../secret', size: 3 }] })).toBeNull();
     expect(parseClient({ type: 'soundboard-trigger', source: 'remote', clipId: 'air-horn' })).toBeNull();
     expect(parseClient({ type: 'chat', box: 42, mid: 'm1' })).toBeNull();
-    expect(parseClient({ type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: 'junk' })).toStrictEqual({
-      type: 'file-fetch-signal',
-      to: BOB,
-      requestId: 'req-1',
-      sdp: SDP,
-    });
   });
 
   it('clamps each command to the meaning its handler gives it', () => {
@@ -1031,6 +983,7 @@ describe('openedSignal', () => {
     expect(openedSignal('offer', { sdp, extra: 1 })).toEqual({ sdp });
     expect(openedSignal('answer', { sdp: { ...sdp, type: 'answer' } })).toEqual({ sdp: { ...sdp, type: 'answer' } });
     expect(openedSignal('ice-candidate', { candidate: { ...ice, junk: true } })).toEqual({ candidate: ice });
+    expect(openedSignal('ice-candidate', { candidate: { ...ice, sdpMLineIndex: 'zero' } })).toEqual({ candidate: { ...ice, sdpMLineIndex: null } });
   });
 
   it('rejects a bad mesh payload, an unknown type and a non-object', () => {

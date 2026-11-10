@@ -10,7 +10,6 @@
  * the encoding assumptions in docs/agents/media.md still hold on this Chromium.
  */
 
-import type { NonMirrorMessage } from '@chickadee/shared';
 import { tuneOpusSdp } from '../../apps/desktop/src/renderer/src/webrtc/sdp';
 import { createPeerLink, type PeerLink, type PeerSignal } from '../../apps/desktop/src/renderer/src/webrtc/peerLink';
 import {
@@ -474,7 +473,7 @@ async function micLineChecks(ctx: AudioContext, checks: Check[]): Promise<void> 
     const them = new RTCPeerConnection();
     them.addTrack(theirMic.getAudioTracks()[0], theirMic);
     let link: PeerLink | null = null;
-    const send = (m: NonMirrorMessage): void => {
+    const send = (m: PeerSignal): void => {
       if (m.type !== 'offer' && m.type !== 'answer') return;
       void (async () => {
         await them.setRemoteDescription(m.sdp);

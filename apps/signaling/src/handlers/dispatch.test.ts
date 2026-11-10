@@ -3,7 +3,6 @@ import {
   MAX_CHAT_ID_LEN,
   MAX_CHAT_IMAGE_FETCH_HASHES,
   SEALED_TEXT_MAX_LEN,
-  MAX_FILE_NAME_LEN,
   MAX_FILE_REASON_LEN,
   type ServerMessage,
 } from '@chickadee/shared';
@@ -36,69 +35,47 @@ function owner(): Member {
 afterEach(() => resetState());
 
 describe('WebRTC relays', () => {
-  it('relays an offer, answer, candidate and relink as sent, stamped with the sender', () => {
-    const ada = member('ada');
-    const bob = member('bob');
-    const to = bob.peer.id;
-    deliver(ada, { type: 'offer', to, sdp: SDP });
-    deliver(ada, { type: 'answer', to, sdp: { ...SDP, type: 'answer' } });
-    deliver(ada, { type: 'ice-candidate', to, candidate: CANDIDATE });
-    deliver(ada, { type: 'relink', to });
-    const from = ada.peer.id;
-    expect(bob.fake.sent).toEqual([
-      { type: 'offer', from, sdp: SDP },
-      { type: 'answer', from, sdp: { ...SDP, type: 'answer' } },
-      { type: 'ice-candidate', from, candidate: CANDIDATE },
-      { type: 'relink', from },
-    ]);
-  });
-
-  it('relays a sealed handshake as sent, stamped with the sender', () => {
+  it('relays a sealed handshake and a relink as sent, stamped with the sender', () => {
     const ada = member('ada');
     const bob = member('bob');
     const to = bob.peer.id;
     deliver(ada, { type: 'offer', to, box: BOX });
     deliver(ada, { type: 'answer', to, box: BOX });
-    deliver(ada, { type: 'ice-candidate', to, box: BOX, candidate: CANDIDATE });
-    deliver(ada, { type: 'file-fetch-signal', to, requestId: 'req-1', box: BOX, sdp: SDP });
+    deliver(ada, { type: 'ice-candidate', to, box: BOX });
+    deliver(ada, { type: 'file-fetch-signal', to, requestId: 'req-1', box: BOX });
+    deliver(ada, { type: 'relink', to });
     const from = ada.peer.id;
     expect(bob.fake.sent).toEqual([
       { type: 'offer', from, box: BOX },
       { type: 'answer', from, box: BOX },
       { type: 'ice-candidate', from, box: BOX },
       { type: 'file-fetch-signal', from, requestId: 'req-1', box: BOX },
+      { type: 'relink', from },
     ]);
   });
 
-  // The receiving client's parse would drop them too.
-  it('drops a signal it could not hand to a peer connection, and a bad half of a pull signal', () => {
+  it('relays no plain handshake, and builds nothing beside a box', () => {
     const ada = member('ada');
     const bob = member('bob');
     const to = bob.peer.id;
-    deliver(ada, { type: 'offer', to, sdp: 'v=0' });
-    deliver(ada, { type: 'answer', to, sdp: { type: 'bogus', sdp: 'v=0' } });
-    deliver(ada, { type: 'ice-candidate', to, candidate: { ...CANDIDATE, candidate: 7 } });
-    deliver(ada, { type: 'offer', to, sdp: { ...SDP, evil: 'x' } });
-    deliver(ada, { type: 'chat-image-fetch-signal', to, requestId: 'req-1', sdp: SDP, candidate: 'junk' });
-    expect(bob.fake.sent).toEqual([
-      { type: 'offer', from: ada.peer.id, sdp: SDP },
-      { type: 'chat-image-fetch-signal', from: ada.peer.id, requestId: 'req-1', sdp: SDP },
-    ]);
+    deliver(ada, { type: 'offer', to, sdp: SDP });
+    deliver(ada, { type: 'answer', to, sdp: { ...SDP, type: 'answer' } });
+    deliver(ada, { type: 'ice-candidate', to, candidate: CANDIDATE });
+    deliver(ada, { type: 'chat-image-fetch-signal', to, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE });
+    deliver(ada, { type: 'ice-candidate', to, box: BOX, candidate: CANDIDATE });
+    expect(bob.fake.sent).toEqual([{ type: 'ice-candidate', from: ada.peer.id, box: BOX }]);
   });
 });
 
 describe('the push and the pulls', () => {
-  it('clamps a file name, and drops an offer with no usable size, id or batch', () => {
+  it('relays an offer only as a box, and drops one with a plain name or no transfer id', () => {
     const ada = member('ada');
     const bob = member('bob', 'lounge');
     const to = bob.peer.id;
-    deliver(ada, { type: 'file-offer', to, transferId: 'tr-1', name: 'x'.repeat(300), size: 10 });
-    deliver(ada, { type: 'file-offer', to, transferId: 'tr-2', name: 'a.mp4', size: -1 });
-    deliver(ada, { type: 'file-offer', to, name: 'a.mp4', size: 1 });
-    deliver(ada, { type: 'file-offer', to, transferId: 'tr-3', name: 'a.mp4', size: 3, files: [{ name: 'a.mp4', size: 1 }, { name: '', size: 2 }] });
-    expect(bob.fake.of('file-offer')).toEqual([
-      { type: 'file-offer', from: ada.peer.id, transferId: 'tr-1', name: 'x'.repeat(MAX_FILE_NAME_LEN), size: 10 },
-    ]);
+    deliver(ada, { type: 'file-offer', to, transferId: 'tr-1', box: BOX });
+    deliver(ada, { type: 'file-offer', to, transferId: 'tr-2', name: 'a.mp4', size: 1 });
+    deliver(ada, { type: 'file-offer', to, box: BOX });
+    expect(bob.fake.of('file-offer')).toEqual([{ type: 'file-offer', from: ada.peer.id, transferId: 'tr-1', box: BOX }]);
   });
 
   it('clamps a cancel reason and leaves a blank one off', () => {
@@ -127,11 +104,12 @@ describe('the push and the pulls', () => {
     expect(bob.fake.of('chat-image-fetch-request')[0].hashes).toEqual(hashes.slice(0, MAX_CHAT_IMAGE_FETCH_HASHES));
   });
 
-  it("relays a pull's signal as sent", () => {
+  it("relays a pull's signal as sent, and not a plain one", () => {
     const ada = member('ada');
     const bob = member('bob');
-    deliver(ada, { type: 'soundboard-fetch-signal', to: bob.peer.id, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE });
-    expect(bob.fake.sent).toEqual([{ type: 'soundboard-fetch-signal', from: ada.peer.id, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE }]);
+    deliver(ada, { type: 'soundboard-fetch-signal', to: bob.peer.id, requestId: 'req-1', box: BOX });
+    deliver(ada, { type: 'soundboard-fetch-signal', to: bob.peer.id, requestId: 'req-2', sdp: SDP, candidate: CANDIDATE });
+    expect(bob.fake.sent).toEqual([{ type: 'soundboard-fetch-signal', from: ada.peer.id, requestId: 'req-1', box: BOX }]);
   });
 });
 

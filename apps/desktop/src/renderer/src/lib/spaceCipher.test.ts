@@ -322,11 +322,10 @@ describe('push offers', () => {
     expect(await openOfferBox(await spaceLineKey(KEY, SPACE), offerAad(SPACE, 't1', ME, 'user-bob'), sealed.box)).toStrictEqual(OFFER);
   });
 
-  it('opens a sealed offer only as from its sender, and drops a plain one while we hold the key', async () => {
+  it('opens a sealed offer only as from its sender', async () => {
     const box = await sealOfferBox(await spaceLineKey(KEY, SPACE), offerAad(SPACE, 't1', 'user-ada', ME), OFFER);
     expect(await cipher.openOffer(fromAda({ box }), 'user-ada')).toStrictEqual(OFFER);
     expect(await cipher.openOffer(fromAda({ box }), 'user-cid')).toBeNull();
-    expect(await cipher.openOffer(fromAda(OFFER), 'user-ada')).toBeNull();
   });
 
   it('sends nothing and drops every offer in a Space without a key', async () => {
@@ -335,7 +334,6 @@ describe('push offers', () => {
     cipher.sealOffer('user-bob', 't1', OFFER, send);
     await Promise.resolve();
     expect(send).not.toHaveBeenCalled();
-    expect(await cipher.openOffer(fromAda(OFFER), 'user-ada')).toBeNull();
     expect(await cipher.openOffer(fromAda({ box: 'A'.repeat(60) }), 'user-ada')).toBeNull();
   });
 });

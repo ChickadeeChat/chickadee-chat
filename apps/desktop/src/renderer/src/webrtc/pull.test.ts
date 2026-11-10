@@ -516,29 +516,6 @@ describe('pull: sealed signals', () => {
     }
   });
 
-  it('refuses a plain signal before any open, logging once per request', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { deliver, pull } = setup();
-    const { id } = ask(pull);
-    const plain = { type: 'chat-image-fetch-signal', requestId: id, sdp: { type: 'offer', sdp: 'x' } };
-    deliver('host', plain);
-    deliver('host', plain);
-    await flush();
-    expect(openSignal).not.toHaveBeenCalled();
-    expect(FakePeerConnection.instances).toHaveLength(0);
-    expect(warned(warn)).toHaveLength(1);
-    expect(String(warned(warn)[0][0])).toBe('[pull] chat-image host handshake refused');
-
-    deliver('p1', requestMsg('r1'));
-    await flush();
-    const pc = FakePeerConnection.instances[0];
-    deliver('p1', { type: 'chat-image-fetch-signal', requestId: 'r1', sdp: { type: 'answer', sdp: 'x' } });
-    await flush();
-    expect(pc.remoteDescription).toBeNull();
-    expect(warned(warn)).toHaveLength(2);
-    warn.mockRestore();
-  });
-
   it('refuses a box that opens to nothing, once per request', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { deliver, pull } = setup();
@@ -548,6 +525,15 @@ describe('pull: sealed signals', () => {
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(0);
     expect(warned(warn)).toHaveLength(1);
+    expect(String(warned(warn)[0][0])).toBe('[pull] chat-image host handshake refused');
+
+    deliver('p1', requestMsg('r1'));
+    await flush();
+    const pc = FakePeerConnection.instances[0];
+    deliver('p1', { type: 'chat-image-fetch-signal', requestId: 'r1', box: 'junk' });
+    await flush();
+    expect(pc.remoteDescription).toBeNull();
+    expect(warned(warn)).toHaveLength(2);
     warn.mockRestore();
   });
 

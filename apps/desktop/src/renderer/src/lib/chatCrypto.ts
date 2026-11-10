@@ -113,7 +113,7 @@ export function offerAad(spaceId: string, transferId: string, fromUserId: string
 
 export const sealOfferBox = (key: CryptoKey, aad: string, offer: FileOffer): Promise<string> => encryptBytes(key, aad, encoder.encode(JSON.stringify(offer)));
 
-/** What opens passes the plain offer's rules. */
+/** What opens passes `sanitizeFileOffer`. */
 export const openOfferBox = (key: CryptoKey, aad: string, box: string): Promise<FileOffer | null> => openJson(key, aad, box, sanitizeFileOffer);
 
 // Whispers. Each client publishes an X25519 key on its whisper-state mirror, MAC'd
