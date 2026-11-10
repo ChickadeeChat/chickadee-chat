@@ -157,7 +157,7 @@ export function AboutModal({
           </SettingsCard>
           <SettingsCard id={OPEN_SOURCE.id} title={OPEN_SOURCE.title} wide>
             <p className="legal-modal__intro">
-              Chickadee Chat is built with the following open-source software and assets.
+              Chickadee Chat is built with the following open-source software and assets. Their full licence texts are in THIRD_PARTY_NOTICES.txt in Chickadee's install folder.
             </p>
             <ul className="legal-modal__list">
               {LEGAL_NOTICES.map((entry) => (

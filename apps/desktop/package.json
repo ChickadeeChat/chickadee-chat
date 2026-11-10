@@ -4,12 +4,13 @@
   "description": "A lightweight peer-to-peer chat app for friends.",
   "author": "AshesX",
   "private": true,
+  "license": "UNLICENSED",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "dist:win": "electron-vite build && electron-builder --win",
+    "dist:win": "electron-vite build --sourcemap && node ../../scripts/third-party-notices.mjs && electron-builder --win",
     "icons": "node ../../scripts/generate-icons.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run"
