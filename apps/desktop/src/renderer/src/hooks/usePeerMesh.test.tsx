@@ -40,6 +40,15 @@ const gate = vi.hoisted(() => ({
 vi.mock('../lib/spaceCipher', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/spaceCipher')>()),
   linkVerdict: (p: { userId: string }) => gate.verdicts[p.userId] ?? 'allow',
+  // Sealing itself is proved in spaceCipher.test.ts: here a box is the payload's JSON, and junk opens to null.
+  sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
+  openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
+    try {
+      deliver(JSON.parse(box) as object);
+    } catch {
+      deliver(null);
+    }
+  },
   onLinkVerdicts: (listener: () => void) => {
     gate.listeners.add(listener);
     return () => gate.listeners.delete(listener);
@@ -403,7 +412,9 @@ async function inRoom(peers: SeenPeer[], { noMic, stageKind }: { noMic?: boolean
   return { ...room, ...devices, pcs: [...FakePeerConnection.instances] };
 }
 const offer = (from: string): ServerMessage =>
-  ({ type: 'offer', from, sdp: { type: 'offer', sdp: 'v=0\r\n' } }) as unknown as ServerMessage;
+  ({ type: 'offer', from, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'v=0\r\n' } }) }) as unknown as ServerMessage;
+const candidateFrom = (from: string, candidate = 'c'): ServerMessage =>
+  ({ type: 'ice-candidate', from, box: JSON.stringify({ candidate: { candidate } }) }) as unknown as ServerMessage;
 const sinkState = (from: string, wantsVideo: boolean): ServerMessage =>
   ({ type: 'sink-state', from, subscriptions: ['u-me'], wantsVideo }) as unknown as ServerMessage;
 
@@ -892,7 +903,7 @@ describe('what the mesh keeps of each peer', () => {
 
     act(() => leaveRoom());
     // Relayed before the server saw our leave: the socket delivers it after the mesh forgot the room.
-    deliver({ type: 'ice-candidate', from: 'a', candidate: { candidate: 'c' } } as unknown as ServerMessage);
+    deliver(candidateFrom('a'));
     await flush();
 
     expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
@@ -901,7 +912,7 @@ describe('what the mesh keeps of each peer', () => {
   it('opens no link from a signal of a peer presence puts in another room', async () => {
     const { deliver } = setup();
     act(() => writePresence((s) => ({ ...s, spacePresence: [{ peer: peer('b'), roomId: 'room-elsewhere' }] })));
-    deliver({ type: 'ice-candidate', from: 'b', candidate: { candidate: 'c' } } as unknown as ServerMessage);
+    deliver(candidateFrom('b'));
     await flush();
 
     expect(FakePeerConnection.instances).toHaveLength(0);
@@ -917,6 +928,91 @@ describe('what the mesh keeps of each peer', () => {
     await flush();
 
     expect(FakePeerConnection.instances).toHaveLength(0);
+  });
+});
+
+describe('the sealed handshake', () => {
+  const ofType = (sent: ClientMessage[], type: string): ClientMessage[] => sent.filter((m) => m.type === type);
+
+  // 'self-1' sorts before 'z': we are the polite end, which takes an offer after sending its own.
+  it("sends a link's offer, answer and candidates only as boxes", async () => {
+    const { deliver, sent, setPeers } = setup();
+    setPeers([peer('z')]);
+    deliver(welcome([peer('z')]));
+    await settle();
+    const pc = lastPeerConnection();
+    act(() => void pc.onnegotiationneeded?.());
+    await flush();
+    act(() => pc.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: 'c' }) } as RTCIceCandidate }));
+    deliver(offer('z'));
+    await flush();
+
+    for (const type of ['offer', 'answer', 'ice-candidate']) {
+      const messages = ofType(sent, type);
+      expect(messages, type).toHaveLength(1);
+      expect(messages[0], type).toEqual({ type, to: 'z', box: expect.any(String) });
+    }
+    expect(JSON.parse((ofType(sent, 'ice-candidate')[0] as unknown as { box: string }).box)).toEqual({ candidate: { candidate: 'c' } });
+  });
+
+  it('drops a plain signal before the link and logs it once per peer per link', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const refused = (): number => warn.mock.calls.filter(([line]) => line === '[mesh] a handshake refused').length;
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const pc = lastPeerConnection();
+
+    const plain = { type: 'ice-candidate', from: 'a', candidate: { candidate: 'c' } } as unknown as ServerMessage;
+    deliver(plain);
+    deliver(plain);
+    deliver({ type: 'offer', from: 'a', sdp: { type: 'offer', sdp: 'v=0' } } as unknown as ServerMessage);
+    deliver({ type: 'ice-candidate', from: 'a', box: 'junk' } as unknown as ServerMessage);
+    await flush();
+    expect(pc.addedCandidates).toEqual([]);
+    expect(pc.remoteDescription).toBeNull();
+    expect(refused()).toBe(1);
+
+    deliver({ type: 'relink', from: 'a' } as unknown as ServerMessage);
+    await settle();
+    deliver(plain);
+    expect(refused()).toBe(2);
+  });
+
+  it('gives the link what an opened box holds, in the order sent', async () => {
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const pc = lastPeerConnection();
+
+    deliver(offer('a'));
+    deliver(candidateFrom('a', 'one'));
+    deliver(candidateFrom('a', 'two'));
+    await flush();
+    expect(pc.remoteDescription).toMatchObject({ type: 'offer' });
+    expect(pc.addedCandidates).toEqual([{ candidate: 'one' }, { candidate: 'two' }]);
+  });
+
+  it('opens what was queued before the link in the order sent, once the peer is admitted', async () => {
+    gate.verdicts['u-a'] = 'pending';
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(offer('a'));
+    deliver(candidateFrom('a', 'one'));
+    deliver(candidateFrom('a', 'two'));
+    await settle();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+
+    act(() => {
+      gate.verdicts['u-a'] = 'allow';
+      for (const listener of gate.listeners) listener();
+    });
+    await flush();
+    const pc = lastPeerConnection();
+    expect(pc.remoteDescription).toMatchObject({ type: 'offer' });
+    expect(pc.addedCandidates).toEqual([{ candidate: 'one' }, { candidate: 'two' }]);
   });
 });
 

@@ -157,16 +157,31 @@ const requestId = (m: Raw): string => need(id(m.requestId));
 const sealedOr = <P extends object>(m: Raw, plain: () => P): P | { box: string } =>
   m.box === undefined ? plain() : { box: need(sanitizeSealedBox(m.box, SEALED_SIGNAL_MAX_LEN)) };
 
-/** A signal carries an sdp or a candidate; one that fails is left off, and the signal still goes. */
-function signal(m: Raw) {
-  return {
-    requestId: requestId(m),
-    ...sealedOr(m, () => {
-      const sdp = attempt(() => description(m.sdp));
-      const ice = attempt(() => candidate(m.candidate));
-      return { ...(sdp ? { sdp } : {}), ...(ice ? { candidate: ice } : {}) };
-    }),
-  };
+const sdpHalf = (m: Raw) => ({ sdp: description(m.sdp) });
+const iceHalf = (m: Raw) => ({ candidate: candidate(m.candidate) });
+
+/** A fetch signal carries an sdp or a candidate; one that fails is left off, and the signal still goes. */
+function fetchHalf(m: Raw): { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } {
+  const sdp = attempt(() => description(m.sdp));
+  const ice = attempt(() => candidate(m.candidate));
+  return { ...(sdp ? { sdp } : {}), ...(ice ? { candidate: ice } : {}) };
+}
+
+const signal = (m: Raw) => ({ requestId: requestId(m), ...sealedOr(m, () => fetchHalf(m)) });
+
+const SIGNAL_HALVES: Record<string, (m: Raw) => { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }> = {
+  offer: sdpHalf,
+  answer: sdpHalf,
+  'ice-candidate': iceHalf,
+  'file-fetch-signal': fetchHalf,
+  'soundboard-fetch-signal': fetchHalf,
+  'chat-image-fetch-signal': fetchHalf,
+  'shared-folder-fetch-signal': fetchHalf,
+};
+
+/** What an opened handshake box holds, rebuilt by the rule its plain half applies; null when it is not one. */
+export function openedSignal(type: string, value: unknown): { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } | null {
+  return (Object.hasOwn(SIGNAL_HALVES, type) ? attempt(() => SIGNAL_HALVES[type]!(record(value))) : undefined) ?? null;
 }
 
 const cancel = (m: Raw) => ({ requestId: requestId(m), ...reason(m) });
@@ -309,9 +324,9 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     const reason = oneOf(m.reason, ['not-found', 'wrong-secret'] as const);
     return { type: 'space-status', spaceId: id(m.spaceId), exists: flag(m.exists), ...(reason ? { reason } : {}) };
   },
-  offer: (m) => ({ type: 'offer', from: sender(m), ...sealedOr(m, () => ({ sdp: description(m.sdp) })) }),
-  answer: (m) => ({ type: 'answer', from: sender(m), ...sealedOr(m, () => ({ sdp: description(m.sdp) })) }),
-  'ice-candidate': (m) => ({ type: 'ice-candidate', from: sender(m), ...sealedOr(m, () => ({ candidate: candidate(m.candidate) })) }),
+  offer: (m) => ({ type: 'offer', from: sender(m), ...sealedOr(m, () => sdpHalf(m)) }),
+  answer: (m) => ({ type: 'answer', from: sender(m), ...sealedOr(m, () => sdpHalf(m)) }),
+  'ice-candidate': (m) => ({ type: 'ice-candidate', from: sender(m), ...sealedOr(m, () => iceHalf(m)) }),
   relink: (m) => ({ type: 'relink', from: sender(m) }),
   'file-offer': (m) => ({ type: 'file-offer', from: sender(m), ...fileOffer(m) }),
   'file-cancel': (m) => ({ type: 'file-cancel', from: sender(m), transferId: need(id(m.transferId)), ...reason(m) }),
@@ -441,9 +456,9 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     protocol: Number.isSafeInteger(m.protocol) && (m.protocol as number) > 0 ? (m.protocol as number) : 0,
   }),
   'join-room': (m) => ({ type: 'join-room', room: sanitizeSpaceOrRoomId(m.room) || null }),
-  offer: (m) => ({ type: 'offer', to: target(m), ...sealedOr(m, () => ({ sdp: description(m.sdp) })) }),
-  answer: (m) => ({ type: 'answer', to: target(m), ...sealedOr(m, () => ({ sdp: description(m.sdp) })) }),
-  'ice-candidate': (m) => ({ type: 'ice-candidate', to: target(m), ...sealedOr(m, () => ({ candidate: candidate(m.candidate) })) }),
+  offer: (m) => ({ type: 'offer', to: target(m), ...sealedOr(m, () => sdpHalf(m)) }),
+  answer: (m) => ({ type: 'answer', to: target(m), ...sealedOr(m, () => sdpHalf(m)) }),
+  'ice-candidate': (m) => ({ type: 'ice-candidate', to: target(m), ...sealedOr(m, () => iceHalf(m)) }),
   relink: (m) => ({ type: 'relink', to: target(m) }),
   'file-offer': (m) => ({ type: 'file-offer', to: target(m), ...fileOffer(m) }),
   'file-cancel': (m) => ({ type: 'file-cancel', to: target(m), transferId: need(id(m.transferId)), ...reason(m) }),

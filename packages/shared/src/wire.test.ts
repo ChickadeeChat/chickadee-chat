@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseClientMessage, parseServerMessage } from './wire';
+import { openedSignal, parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
 import {
   CHAT_REPLAY_MAX,
@@ -1020,5 +1020,32 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'teleport' })).toBeNull();
     expect(parseClient({ type: 'welcome', selfId: 'x', peers: [], rooms: [] })).toBeNull();
     for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) expect(parseClient({ type }), type).toBeNull();
+  });
+});
+
+describe('openedSignal', () => {
+  const sdp = { type: 'offer', sdp: 'v=0\r\n' };
+  const ice = { candidate: 'candidate:1 1 udp 1 1.2.3.4 5 typ host', sdpMid: '0', sdpMLineIndex: 0 };
+
+  it('accepts each mesh payload, rebuilt from its known fields', () => {
+    expect(openedSignal('offer', { sdp, extra: 1 })).toEqual({ sdp });
+    expect(openedSignal('answer', { sdp: { ...sdp, type: 'answer' } })).toEqual({ sdp: { ...sdp, type: 'answer' } });
+    expect(openedSignal('ice-candidate', { candidate: { ...ice, junk: true } })).toEqual({ candidate: ice });
+  });
+
+  it('rejects a bad mesh payload, an unknown type and a non-object', () => {
+    expect(openedSignal('offer', { sdp: { type: 'nonsense' } })).toBeNull();
+    expect(openedSignal('offer', {})).toBeNull();
+    expect(openedSignal('ice-candidate', { candidate: { candidate: 5 } })).toBeNull();
+    expect(openedSignal('offer', 'text')).toBeNull();
+    expect(openedSignal('offer', null)).toBeNull();
+    for (const type of ['chat', 'toString', '__proto__']) expect(openedSignal(type, { sdp }), type).toBeNull();
+  });
+
+  it('keeps a good half of a fetch signal and drops a bad one', () => {
+    for (const type of ['file-fetch-signal', 'soundboard-fetch-signal', 'chat-image-fetch-signal', 'shared-folder-fetch-signal']) {
+      expect(openedSignal(type, { sdp, candidate: { candidate: 5 } }), type).toEqual({ sdp });
+      expect(openedSignal(type, { sdp: { type: 'x' }, candidate: ice }), type).toEqual({ candidate: ice });
+    }
   });
 });

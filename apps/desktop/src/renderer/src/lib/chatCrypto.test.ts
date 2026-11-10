@@ -33,10 +33,12 @@ import {
 } from '@chickadee/shared';
 import {
   fromBase64,
+  handshakeAad,
   lineAad,
   newSpaceKey,
   offerAad,
   openInOrder,
+  openInOrderBy,
   openLine,
   openBytes,
   openOfferBox,
@@ -49,6 +51,7 @@ import {
   spaceLineKey,
   toBase64,
   whisperAad,
+  wrapAad,
 } from './chatCrypto';
 import { PEER_BOXES, PEER_BOX_KINDS, SPACE_BOXES, openedRoom, roomBytes, type PeerBox, type PeerBoxKind, type PeerBoxValue } from './peerBoxes';
 
@@ -360,6 +363,55 @@ describe('openInOrder', () => {
   });
 });
 
+describe('openInOrderBy', () => {
+  const later = <T>(value: T, ms: number) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
+  const settle = (key: string) => new Promise<void>((resolve) => openInOrderBy(key, Promise.resolve(), () => resolve()));
+
+  it('delivers in call order per key when later work resolves first', async () => {
+    const seen: string[] = [];
+    openInOrderBy('k', later('first', 30), (v) => seen.push(v));
+    openInOrderBy('k', Promise.resolve('second'), (v) => seen.push(v));
+    await settle('k');
+    expect(seen).toEqual(['first', 'second']);
+  });
+
+  it('skips only a rejected work own delivery and keeps the chain alive', async () => {
+    const seen: string[] = [];
+    const errors = console.error;
+    console.error = () => {};
+    try {
+      openInOrderBy('k', Promise.reject(new Error('x')), (v) => seen.push(`bad:${String(v)}`));
+      openInOrderBy('k', Promise.resolve('b'), (v) => seen.push(v));
+      await settle('k');
+    } finally {
+      console.error = errors;
+    }
+    expect(seen).toEqual(['b']);
+  });
+
+  it('does not make one key wait on another', async () => {
+    const seen: string[] = [];
+    openInOrderBy('slow', later('slow', 40), (v) => seen.push(v));
+    openInOrderBy('fast', Promise.resolve('fast'), (v) => seen.push(v));
+    await settle('fast');
+    expect(seen).toEqual(['fast']);
+    await settle('slow');
+    expect(seen).toEqual(['fast', 'slow']);
+  });
+
+  it('starts a fresh chain once a key has settled', async () => {
+    const order: string[] = [];
+    openInOrderBy('k', later(1, 10), () => order.push('a'));
+    openInOrderBy('k', Promise.resolve(2), () => order.push('b'));
+    await later(null, 40);
+    expect(order).toEqual(['a', 'b']);
+    // A fresh call after the chain settled starts a new chain and still delivers.
+    openInOrderBy('k', Promise.resolve(3), () => order.push('c'));
+    await later(null, 5);
+    expect(order).toEqual(['a', 'b', 'c']);
+  });
+});
+
 describe('the runtime', () => {
   it('derives a shared secret with X25519', async () => {
     const a = await crypto.subtle.generateKey({ name: 'X25519' }, false, ['deriveBits']);
@@ -433,6 +485,53 @@ describe('whispers', () => {
     const { ada, eve, box, keys } = await setup();
     expect(await openAs(eve, ada, { box, keys })).toBeNull();
     expect(await openAs(eve, ada, { box, keys, session: 'sess-bob' })).toBeNull();
+  });
+
+  describe('a call handshake', () => {
+    const payload = { sdp: { type: 'offer', sdp: 'v=0' } };
+    const hAad = handshakeAad(SPACE, 'offer', '', 'sess-ada', 'sess-bob');
+
+    async function sealedToBob(over?: Client) {
+      const ada = await client('user-ada', 'sess-ada');
+      const bob = over ?? (await client('user-bob', 'sess-bob'));
+      const box = await ada.c.sealHandshake(SPACE, (await peerOf(ada, bob))!, hAad, payload);
+      return { ada, bob, box };
+    }
+
+    it('opens at the other end under the same AAD', async () => {
+      const { ada, bob, box } = await sealedToBob();
+      expect(await bob.c.openHandshake(SPACE, (await peerOf(bob, ada))!, hAad, box)).toStrictEqual(payload);
+    });
+
+    it('does not open with any AAD element changed', async () => {
+      const { ada, bob, box } = await sealedToBob();
+      const them = (await peerOf(bob, ada))!;
+      const variants = [
+        handshakeAad(SPACE, 'answer', '', 'sess-ada', 'sess-bob'),
+        handshakeAad(SPACE, 'offer', 'r1', 'sess-ada', 'sess-bob'),
+        handshakeAad(SPACE, 'offer', '', 'sess-bob', 'sess-ada'),
+        handshakeAad(SPACE, 'offer', '', 'sess-ada', 'sess-cy'),
+        handshakeAad('other-space', 'offer', '', 'sess-ada', 'sess-bob'),
+      ];
+      for (const v of variants) expect(await bob.c.openHandshake(SPACE, them, v, box), v).toBeNull();
+    });
+
+    it('does not open under the whisper-wrap purpose, whatever the AAD', async () => {
+      const ada = await client('user-ada', 'sess-ada');
+      const bob = await client('user-bob', 'sess-bob');
+      const wrapAd = wrapAad(SPACE, 'w1', 'sess-bob');
+      const asHandshake = await ada.c.sealHandshake(SPACE, (await peerOf(ada, bob))!, wrapAd, { x: 1 });
+      expect(await bob.c.openWrapped(SPACE, 'w1', aad, body.text, { 'sess-bob': asHandshake }, 'sess-bob', (await peerOf(bob, ada))!)).toBeNull();
+      const wrapped = await ada.c.sealWhisper(SPACE, 'w1', aad, body, [{ sessionId: 'sess-bob', ...(await peerOf(ada, bob))! }]);
+      expect(await bob.c.openHandshake(SPACE, (await peerOf(bob, ada))!, wrapAd, wrapped.keys['sess-bob']!)).toBeNull();
+    });
+
+    it('does not open for a third party, and junk is null', async () => {
+      const { ada, box } = await sealedToBob();
+      const eve = await client('user-eve', 'sess-eve');
+      expect(await eve.c.openHandshake(SPACE, (await peerOf(eve, ada))!, hAad, box)).toBeNull();
+      expect(await ada.c.openHandshake(SPACE, (await peerOf(ada, eve))!, hAad, 'not a box')).toBeNull();
+    });
   });
 
   it('opens at every session of a member, each wrapped on its own', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Peer, PeerId } from '@chickadee/shared';
-import { linkVerdict, onLinkVerdicts, type LinkVerdict } from '../lib/spaceCipher';
+import { linkVerdict, onLinkVerdicts, openSignal, sealSignal, type LinkVerdict } from '../lib/spaceCipher';
 import { createPeerLink, type Outbound, type PeerLink, type PeerSignal } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import { computeMeshEncoding, softwareH264 } from '../webrtc/encodingParams';
@@ -126,7 +126,8 @@ function seedPeer(peers: Map<PeerId, RemotePeer>, peer: Peer, userId: string): v
   record.wants = deriveWants(peer.videoSubscriptions, peer.wantsVideo, userId);
 }
 
-type SignalMessage = PeerSignal & { from: PeerId };
+/** A relayed handshake still sealed: a plain one is never queued. */
+type SignalMessage = { type: PeerSignal['type']; from: PeerId; box: string };
 const MAX_QUEUED_SIGNALS = 64;
 
 /** The verdict on a peer in the roster (`known` first), null when nobody by that id is listed. */
@@ -207,6 +208,8 @@ export function usePeerMesh(
   const reconcilePendingRef = useRef<Record<string, number>>({});
   /** Signals from peers not yet allowed a link, replayed in arrival order once they are. */
   const queuedRef = useRef<Map<PeerId, SignalMessage[]>>(new Map());
+  /** Peers whose refused handshake is already logged, so a flood cannot fill the log; cleared when their link is built or closed. */
+  const refusedRef = useRef<Set<PeerId>>(new Set());
   /** Peers to admit again on the next verdict or health tick. */
   const waitingRef = useRef<Set<PeerId>>(new Set());
   /** Moved by every forgetPeers, so a welcome still awaiting the mic knows it was replaced or left. */
@@ -295,17 +298,39 @@ export function usePeerMesh(
     [recomputeRemote],
   );
 
+  const refuse = useCallback((peerId: PeerId) => {
+    if (refusedRef.current.has(peerId)) return;
+    refusedRef.current.add(peerId);
+    console.warn(`[mesh] ${peerId} handshake refused`);
+  }, []);
+
+  /** Opens a sealed handshake and gives it, in the order sent, to whichever link the peer has by then. */
+  const receive = useCallback(
+    ({ from, type, box }: SignalMessage) => {
+      openSignal(from, type, null, box, (payload) => {
+        if (!payload) return refuse(from);
+        void remotePeersRef.current.get(from)?.link?.handleSignal({ type, ...payload } as PeerSignal);
+      });
+    },
+    [refuse],
+  );
+
   const ensureLink = useCallback(
     (peerId: PeerId): PeerLink => {
       const peer = recordFor(remotePeersRef.current, peerId);
       if (peer.link) return peer.link;
 
+      refusedRef.current.delete(peerId);
       const link = createPeerLink({
         peerId,
         polite: isPolite(selfIdRef.current, peerId),
         outbound: readOutbound(),
         iceServers: iceServersRef.current,
-        send,
+        send: (msg) => {
+          if (msg.type !== 'offer' && msg.type !== 'answer' && msg.type !== 'ice-candidate') return send(msg);
+          const { type, to, ...payload } = msg;
+          sealSignal(peerId, type, null, payload, (box) => send({ type, to, box } as Parameters<typeof send>[0]));
+        },
         onRemoteStream: (stream) => recordRemoteStream(peerId, stream),
         onConnectionState: (connectionState) => patchRemote(peerId, { connectionState }),
         getEncoding: () => encodingRef.current,
@@ -326,6 +351,7 @@ export function usePeerMesh(
   );
 
   const closeLink = useCallback((peerId: PeerId) => {
+    refusedRef.current.delete(peerId);
     remotePeersRef.current.get(peerId)?.link?.close();
     remotePeersRef.current.delete(peerId);
     setRemote((prev) => {
@@ -386,10 +412,10 @@ export function usePeerMesh(
       const verdict = verdictOf(peerId, known);
       if (verdict === 'allow') {
         waitingRef.current.delete(peerId);
-        const link = ensureLink(peerId);
+        ensureLink(peerId);
         const queued = queuedRef.current.get(peerId);
         queuedRef.current.delete(peerId);
-        for (const msg of queued ?? []) void link.handleSignal(msg);
+        for (const msg of queued ?? []) receive(msg);
       } else if (verdict === null || verdict === 'pending') {
         waitingRef.current.add(peerId);
       } else {
@@ -398,7 +424,7 @@ export function usePeerMesh(
         if (remotePeersRef.current.get(peerId)?.link) closeLink(peerId);
       }
     },
-    [ensureLink, closeLink],
+    [ensureLink, closeLink, receive],
   );
 
   /** Admits every waiting peer, and closes a link whose peer now lacks the key (or we do); a pending verdict leaves a link alone. */
@@ -437,6 +463,7 @@ export function usePeerMesh(
     for (const peer of remotePeersRef.current.values()) peer.link?.close();
     remotePeersRef.current.clear();
     queuedRef.current.clear();
+    refusedRef.current.clear();
     waitingRef.current.clear();
     reconcilePendingRef.current = {};
     setRemote({});
@@ -482,10 +509,14 @@ export function usePeerMesh(
         case 'offer':
         case 'answer':
         case 'ice-candidate': {
-          if ('box' in msg) break;
-          const existing = remotePeersRef.current.get(msg.from)?.link;
-          if (existing) {
-            void existing.handleSignal(msg);
+          // A plain one is what the server could have written.
+          if (!('box' in msg)) {
+            refuse(msg.from);
+            break;
+          }
+          const signal = { type: msg.type, from: msg.from, box: msg.box };
+          if (remotePeersRef.current.get(msg.from)?.link) {
+            receive(signal);
             break;
           }
           // Relayed before the server saw us leave or switch: it lands after that room's links are gone.
@@ -493,7 +524,7 @@ export function usePeerMesh(
           const verdict = verdictOf(msg.from);
           if (verdict === 'we-lack-key' || verdict === 'they-lack-key') break;
           const queue = queuedRef.current.get(msg.from) ?? [];
-          queue.push(msg);
+          queue.push(signal);
           // Capped so a flood from a peer still being checked cannot grow memory.
           if (queue.length > MAX_QUEUED_SIGNALS) queue.shift();
           queuedRef.current.set(msg.from, queue);
@@ -544,7 +575,7 @@ export function usePeerMesh(
       }
     };
     return subscribe(handle);
-  }, [subscribe, admit, closeLink, rebuildPair, publishHealth, forgetPeers, recomputeRemote]);
+  }, [subscribe, admit, closeLink, rebuildPair, publishHealth, forgetPeers, recomputeRemote, receive, refuse]);
 
   // Health monitor: the one interval in this hook (setInterval, never rAF; it
   // must keep firing while minimized; backgroundThrottling:false protects it).

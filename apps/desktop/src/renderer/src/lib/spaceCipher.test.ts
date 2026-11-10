@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRoll, rollFromSeed, type Peer, type ServerMessage, type SpaceInfo, type SpaceOwnerField, type StatusBody } from '@chickadee/shared';
 import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, see, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer } from './peerBoxes';
-import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openBytes, openInOrder, openLine, openOfferBox, openRollBox, peerAad, publishedWhisperKey, sealBytes, sealLine, sealOfferBox, reactionAad, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
+import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openBytes, openInOrder, openInOrderBy, openLine, openOfferBox, openRollBox, peerAad, publishedWhisperKey, sealBytes, sealLine, sealOfferBox, reactionAad, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
 
@@ -804,5 +804,73 @@ describe('linkVerdict', () => {
     await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe('user-ada'));
     presence.writePresence((p) => ({ ...p, spacePresence: p.spacePresence.map((e) => ({ ...e, leftAt: 1 })) }));
     expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe('');
+  });
+});
+
+describe('call handshake boxes', () => {
+  const PAYLOAD = { sdp: { type: 'offer', sdp: 'v=0' } };
+
+  /** Two sessions that both publish this process's one identity, each MAC'd for its own userId; `selfId` says which one we are. */
+  const seatBoth = async (self: string): Promise<void> => {
+    const seat = async (id: string, userId: string) => ({
+      peer: { id, userId, displayName: userId, whisperKey: await publishedWhisperKey(KEY, SPACE, userId) } as SeenPeer,
+      roomId: null,
+    });
+    const spacePresence = [await seat('peer-a', 'user-a'), await seat('peer-b', 'user-b')];
+    presence.writePresence((p) => ({ ...p, selfId: self, spacePresence }));
+  };
+  /** Resolves once everything queued so far on that (peer, request) chain has been delivered. */
+  const settled = (kind: 'seal' | 'open', peer: string, requestId: string | null): Promise<void> =>
+    new Promise((resolve) => openInOrderBy(JSON.stringify([kind, peer, requestId]), Promise.resolve(), () => resolve()));
+  const asSelf = (selfId: string): void => presence.writePresence((p) => ({ ...p, selfId }));
+
+  /** Seals as `peer-a` for `to`, resolving the box (or undefined when nothing is sent). */
+  const sealTo = async (to: string, type = 'offer', requestId: string | null = null): Promise<string | undefined> => {
+    const sent: string[] = [];
+    cipher.sealSignal(to, type, requestId, PAYLOAD, (box) => sent.push(box));
+    await settled('seal', to, requestId);
+    return sent[0];
+  };
+
+  const openFrom = async (from: string, box: string, type = 'offer', requestId: string | null = null): Promise<unknown> => {
+    const got: unknown[] = [];
+    cipher.openSignal(from, type, requestId, box, (payload) => got.push(payload));
+    await settled('open', from, requestId);
+    return got[0];
+  };
+
+  it('opens at the other session what was sealed for it, and sends nothing without a listed peer or a Space key', async () => {
+    await seatBoth('peer-a');
+    const box = await sealTo('peer-b');
+    expect(box).toBeTypeOf('string');
+    expect(await sealTo('peer-nobody')).toBeUndefined();
+
+    asSelf('peer-b');
+    expect(await openFrom('peer-a', box!)).toEqual(PAYLOAD);
+
+    asSelf('peer-a');
+    settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
+    expect(await sealTo('peer-b')).toBeUndefined();
+  });
+
+  it('delivers null for a box sealed for another recipient session, another type or request, or junk', async () => {
+    await seatBoth('peer-a');
+    const box = (await sealTo('peer-b'))!;
+    asSelf('peer-a');
+    expect(await openFrom('peer-b', box)).toBeNull();
+    asSelf('peer-b');
+    expect(await openFrom('peer-a', box, 'answer')).toBeNull();
+    expect(await openFrom('peer-a', box, 'offer', 'r1')).toBeNull();
+    expect(await openFrom('peer-a', 'junk')).toBeNull();
+    expect(await openFrom('peer-nobody', box)).toBeNull();
+  });
+
+  it('delivers null for a box that opens to a payload its type rejects', async () => {
+    await seatBoth('peer-a');
+    const sent: string[] = [];
+    cipher.sealSignal('peer-b', 'ice-candidate', null, PAYLOAD, (b) => sent.push(b));
+    await settled('seal', 'peer-b', null);
+    asSelf('peer-b');
+    expect(await openFrom('peer-a', sent[0]!, 'ice-candidate')).toBeNull();
   });
 });

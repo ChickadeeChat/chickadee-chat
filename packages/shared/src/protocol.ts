@@ -172,7 +172,7 @@ export interface SoundboardClipMeta {
  * refuse older builds (a wire break, or retiring a build that harms other peers);
  * an additive server feature is a welcome flag like `sealedRolls` instead.
  */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 /** The lowest `protocol` a server admits; a join without one reads as 0. */
 export const MIN_PROTOCOL_VERSION = 2;
 

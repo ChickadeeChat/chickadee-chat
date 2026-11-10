@@ -4,6 +4,7 @@ import {
   ROLL_SEED_BYTES,
   isSingleEmoji,
   normalizeEndpoint,
+  openedSignal,
   rollFromSeed,
   sanitizeChatBody,
   sanitizeRollBody,
@@ -26,10 +27,13 @@ import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
   fromBase64,
+  handshakeAad,
   lineAad,
   moveAad,
   offerAad,
+  openHandshake,
   openInOrder,
+  openInOrderBy,
   openLine,
   openBytes,
   openOfferBox,
@@ -39,6 +43,7 @@ import {
   publishedWhisperKey,
   reactionAad,
   sealBytes,
+  sealHandshake,
   sealLine,
   sealOfferBox,
   sealWhisper,
@@ -809,6 +814,38 @@ export async function openSpaceMove(msg: Extract<ServerMessage, { type: 'space-m
   if (!sender || !selfId) return null;
   const key = await verifiedWhisperKey(spaceKey, spaceId, msg.userId, sender.whisperKey);
   return key ? openWrapped(spaceId, msg.mid, moveAad(spaceId, msg.mid, msg.userId), msg.box, msg.keys, selfId, { key, published: sender.whisperKey }) : null;
+}
+
+type Handshake = NonNullable<ReturnType<typeof openedSignal>>;
+
+/** The peer's verified whisper key, or null when we hold no Space key, they are unlisted, or their key does not verify. */
+async function handshakePeer(spaceKey: string, spaceId: string, peerId: PeerId): Promise<WhisperPeer | null> {
+  const peer = readPresence().spacePresence.find((p) => p.peer.id === peerId)?.peer;
+  const key = peer && (await verifiedWhisperKey(spaceKey, spaceId, peer.userId, peer.whisperKey));
+  return key && peer ? { key, published: peer.whisperKey } : null;
+}
+
+/** Seals a handshake payload for session `to` and hands the box to `send`, in call order per (`to`, `requestId`); nothing is sent when no key verifies. */
+export function sealSignal(to: PeerId, type: string, requestId: string | null, payload: object, send: (box: string) => void): void {
+  const active = activeSpaceKey();
+  const { selfId } = readPresence();
+  if (!active || !selfId) return;
+  const { spaceId, spaceKey } = active;
+  const aad = handshakeAad(spaceId, type, requestId ?? '', selfId, to);
+  const sealed = handshakePeer(spaceKey, spaceId, to).then((peer) => peer && sealHandshake(spaceId, peer, aad, payload));
+  openInOrderBy(JSON.stringify(['seal', to, requestId]), sealed, (box) => box && send(box));
+}
+
+/** Opens a box session `from` sealed for us and hands `deliver` its validated payload, in arrival order per (`from`, `requestId`); null for anything that did not open or validate. */
+export function openSignal(from: PeerId, type: string, requestId: string | null, box: string, deliver: (payload: Handshake | null) => void): void {
+  const active = activeSpaceKey();
+  const { selfId } = readPresence();
+  const opened = (async () => {
+    if (!active || !selfId) return null;
+    const peer = await handshakePeer(active.spaceKey, active.spaceId, from);
+    return peer && openedSignal(type, await openHandshake(active.spaceId, peer, handshakeAad(active.spaceId, type, requestId ?? '', from, selfId), box));
+  })();
+  openInOrderBy(JSON.stringify(['open', from, requestId]), opened, deliver);
 }
 
 /** The members of `to` with no live session that can be whispered. */

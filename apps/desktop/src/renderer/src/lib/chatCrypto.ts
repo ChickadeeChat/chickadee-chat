@@ -187,9 +187,9 @@ export async function keyMatchesMembers(spaceKey: string, spaceId: string, membe
 
 const pairKeys = new Map<string, Promise<CryptoKey>>();
 
-/** The key two members wrap message keys under; the same from either end. */
-function pairKey(spaceId: string, theirPublic: CryptoKey, theirPublished: string): Promise<CryptoKey> {
-  const id = `${spaceId}\n${theirPublished}`;
+/** The key two members share for one purpose; the same from either end. */
+function pairKey(purpose: 'whisper-wrap' | 'handshake', spaceId: string, theirPublic: CryptoKey, theirPublished: string): Promise<CryptoKey> {
+  const id = `${purpose}\n${spaceId}\n${theirPublished}`;
   let key = pairKeys.get(id);
   if (!key) {
     key = (async () => {
@@ -197,7 +197,7 @@ function pairKey(spaceId: string, theirPublic: CryptoKey, theirPublished: string
       const secret = await crypto.subtle.deriveBits({ name: 'X25519', public: theirPublic }, pair.privateKey, 256);
       const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
       return crypto.subtle.deriveKey(
-        { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: encoder.encode(`chickadee/whisper-wrap/v1:${spaceId}`) },
+        { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: encoder.encode(`chickadee/${purpose}/v1:${spaceId}`) },
         base,
         { name: 'AES-GCM', length: 256 },
         false,
@@ -241,7 +241,7 @@ export async function sealWhisper(
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const box = await encryptBytes(await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']), aad, encoder.encode(JSON.stringify(body)));
   const keys: Record<string, string> = {};
-  for (const r of recipients) keys[r.sessionId] = await encryptBytes(await pairKey(spaceId, r.key, r.published), wrapAad(spaceId, mid, r.sessionId), raw);
+  for (const r of recipients) keys[r.sessionId] = await encryptBytes(await pairKey('whisper-wrap', spaceId, r.key, r.published), wrapAad(spaceId, mid, r.sessionId), raw);
   return { box, keys };
 }
 
@@ -257,9 +257,27 @@ export async function openWrapped(
 ): Promise<unknown> {
   try {
     if (!Object.hasOwn(keys, selfSessionId)) return null;
-    const raw = await decryptBytes(await pairKey(spaceId, sender.key, sender.published), wrapAad(spaceId, mid, selfSessionId), keys[selfSessionId]!);
+    const raw = await decryptBytes(await pairKey('whisper-wrap', spaceId, sender.key, sender.published), wrapAad(spaceId, mid, selfSessionId), keys[selfSessionId]!);
     if (raw.length !== 32) return null;
     return JSON.parse(decoder.decode(await decryptBytes(await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), aad, box)));
+  } catch {
+    return null;
+  }
+}
+
+/** A call handshake box is bound to its type, request and both sessions: the pair key outlives a reconnect, so this stops the server replaying an old session's box into a new one. `requestId` is '' for the call mesh. */
+export function handshakeAad(spaceId: string, type: string, requestId: string, fromSessionId: string, toSessionId: string): string {
+  return JSON.stringify(['handshake', spaceId, type, requestId, fromSessionId, toSessionId]);
+}
+
+export async function sealHandshake(spaceId: string, peer: WhisperPeer, aad: string, payload: object): Promise<string> {
+  return encryptBytes(await pairKey('handshake', spaceId, peer.key, peer.published), aad, encoder.encode(JSON.stringify(payload)));
+}
+
+/** What `sealHandshake` sealed, still unchecked peer input; null for anything that does not open under this `aad`. */
+export async function openHandshake(spaceId: string, peer: WhisperPeer, aad: string, box: string): Promise<unknown> {
+  try {
+    return JSON.parse(decoder.decode(await decryptBytes(await pairKey('handshake', spaceId, peer.key, peer.published), aad, box)));
   } catch {
     return null;
   }
@@ -273,4 +291,18 @@ export function openInOrder<T>(work: Promise<T>, deliver: (value: T) => void): v
     .then(() => work)
     .then(deliver)
     .catch((e: unknown) => console.error('chat delivery failed', e));
+}
+
+const keyedChains = new Map<string, Promise<void>>();
+
+/** `openInOrder` with one chain per `key`, so one peer's slow open holds back only its own; a key's entry goes once its chain settles with nothing behind it. */
+export function openInOrderBy<T>(key: string, work: Promise<T>, deliver: (value: T) => void): void {
+  const chain: Promise<void> = (keyedChains.get(key) ?? Promise.resolve())
+    .then(() => work)
+    .then(deliver)
+    .catch((e: unknown) => console.error('delivery failed', e))
+    .then(() => {
+      if (keyedChains.get(key) === chain) keyedChains.delete(key);
+    });
+  keyedChains.set(key, chain);
 }
