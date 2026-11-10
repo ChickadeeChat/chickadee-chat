@@ -30,7 +30,6 @@ export const NORMAL_MIN_WIDTH = 760;
 
 export const TITLE_BAR_HEIGHT = 44;
 export const CONTROL_BAR_HEIGHT = 64;
-export const FILMSTRIP_HEIGHT = 124;
 export const BAR_BUTTON_SIZE = 48;
 export const BAR_BUTTON_GAP = 4;
 

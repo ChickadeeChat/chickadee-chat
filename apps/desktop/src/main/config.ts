@@ -53,7 +53,6 @@ export function buildConfig(): AppConfig {
   // defaults to a local server (npm run dev). Either can be overridden via env / a .env file.
   const signalingUrl =
     process.env.CHICKADEE_SIGNALING_URL ??
-    process.env.VITE_SIGNALING_URL ??
     (app.isPackaged ? 'wss://p01--signaling--mhnjql8bwzmb.code.run' : 'ws://localhost:8080');
 
   // STUN-only by default (pure P2P); a self-hosted TURN is opt-in via env.

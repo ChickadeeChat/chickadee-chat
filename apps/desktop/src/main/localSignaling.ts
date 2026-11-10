@@ -82,10 +82,6 @@ export async function stopLocalSignaling(): Promise<LocalSignalingStatus> {
   return currentStatus();
 }
 
-export function isLocalSignalingRunning(): boolean {
-  return server !== null;
-}
-
 export function registerLocalSignalingIpc(): void {
   handleInvoke('chickadee:local-signaling-start', (_e, port?: number) => startLocalSignaling(port));
   handleInvoke('chickadee:local-signaling-stop', () => stopLocalSignaling());

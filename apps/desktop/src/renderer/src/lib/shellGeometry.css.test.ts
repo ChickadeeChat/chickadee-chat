@@ -7,7 +7,6 @@ import {
   BAR_BUTTON_SIZE,
   CHAT_FONT_SIZES,
   CONTROL_BAR_HEIGHT,
-  FILMSTRIP_HEIGHT,
   MIN_ROOM_WIDTH,
   PANEL_DEFAULT_WIDTH,
   PANEL_GUTTER_PX,
@@ -46,7 +45,6 @@ describe('CSS literals the shell geometry mirrors', () => {
   it('the bar button size is --h-3', () => expect(px(decl(theme, ':root', '--h-3'))).toBe(BAR_BUTTON_SIZE));
   it('the control bar height', () => expect(px(decl(styles, '.control-bar', 'height'))).toBe(CONTROL_BAR_HEIGHT));
   it('the title bar height', () => expect(token(decl(styles, '.title-bar', 'height'))).toBe(TITLE_BAR_HEIGHT));
-  it('the filmstrip floor', () => expect(px(decl(styles, '.filmstrip-frame', 'min-height'))).toBe(FILMSTRIP_HEIGHT));
   it('the pre-script sidebar width', () => expect(fallback(decl(styles, '.sidebar', 'width'))).toBe(SIDEBAR_BASE_WIDTH));
   it('the pre-script room floor', () => expect(fallback(decl(styles, '.room-column', 'min-width'))).toBe(MIN_ROOM_WIDTH));
   it('the pre-script panel width and bounds', () => {
