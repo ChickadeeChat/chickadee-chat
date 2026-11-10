@@ -59,6 +59,21 @@ describe('display media request', () => {
   });
 
   // The picker's list is as old as its opening, and a closed window must never become the whole screen.
+  // Its audio arrives out of band, and a loopback track would add everything else the machine plays.
+  it('carries no whole-system audio for a window whose own audio is captured', async () => {
+    configureScreenShare();
+    env.finishStart = null;
+    const picked = env.handlers.get('chickadee:set-share-source')!({}, WINDOW.id, true);
+    for (let i = 0; i < 10 && !env.finishStart; i += 1) await Promise.resolve();
+    env.finishStart!();
+    expect(await picked).toBe('process');
+
+    expect(await respond(null, false, Promise.resolve([SCREEN, WINDOW]))).toEqual([[{ video: WINDOW, audio: undefined }]]);
+
+    await releaseScreenShare();
+    env.stopCapture.mockClear();
+  });
+
   it('refuses, and shares nothing else, when the picked source is gone', async () => {
     expect(await respond(WINDOW.id, false, Promise.resolve([SCREEN]))).toEqual([[null]]);
   });

@@ -298,6 +298,42 @@ describe('useSignaling with a server that goes silent', () => {
 
     expect(readPresence().status).toBe('reconnecting');
   });
+
+  it("leaves the connect that replaced one alone when the replaced one's deadline passes", () => {
+    const { result } = renderHook(() => useSignaling());
+    act(() => result.current.join({ ...JOIN }));
+    act(() => {
+      vi.advanceTimersByTime(CONNECT_TIMEOUT_MS / 2);
+    });
+    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    act(() => {
+      vi.advanceTimersByTime(CONNECT_TIMEOUT_MS / 2);
+    });
+
+    expect(readPresence().status).toBe('connected');
+    expect(MockWebSocket.instances).toHaveLength(2);
+  });
+
+  // Some platforms fire online with no outage behind it.
+  it('keeps a socket that answers the online probe', () => {
+    connected();
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    deliver({ type: 'pong' });
+    act(() => {
+      vi.advanceTimersByTime(ONLINE_PROBE_TIMEOUT_MS);
+    });
+
+    expect(readPresence().status).toBe('connected');
+    expect(MockWebSocket.instances).toHaveLength(1);
+  });
 });
 
 const deliver = (message: Record<string, unknown>) =>
