@@ -8,6 +8,19 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.9.1 - 2026-11-10
+
+- Calls, file transfers, soundboard clips, chat images and shared-folder downloads now connect through handshakes encrypted with the Space's invite code, so a signaling server can no longer listen in on a call.
+- Everyone needs this version to call each other, and a Space on a self-hosted signaling server needs that server updated first.
+- A Space made before invite codes carried a key has no calls or file transfers until its owner opens Chickadee once and shares the new invite code.
+- A crash in one panel or window no longer ends the call, a crashed window reloads itself, and every crash screen offers Report a problem.
+- A damaged settings file or sound library is restored from a backup instead of being silently reset, which used to lose your Spaces.
+- The person menu folds Mute, File sharing and Kick or Ban into submenus, and clicking your own avatar in the sidebar room list mutes your mic.
+- Speak for me and read-aloud gained a Custom voice mode, blended from two stock voices.
+- Kicking someone from a Space now asks for confirmation, and a kicked or banned member keeps their saved chat of that Space.
+- Fixed a failed update download getting stuck, a closed window's share falling back to your whole screen, and a hung server delaying the switch to the backup.
+- Dialogs keep keyboard focus inside them, and an unknown invite code now explains that no member may have been online lately.
+
 ## 0.9.0 - 2026-11-07
 
 - Chat can be read aloud with Windows voices, for every message or only your mentions, with your choice of voice and speed, per-person mute and your own pronunciation fixes, all in a new Text-to-speech settings tab.
