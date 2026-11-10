@@ -164,6 +164,14 @@ export const SEALED_MAX_LEN = 4900;
  */
 export const SEALED_OFFER_MAX_LEN = 43700;
 
+/**
+ * Base64 characters of a sealed handshake (an sdp or a candidate). Measured 2026-11-10 on Electron 45:
+ * a call link's offer re-sent with 25 gathered candidates sealed to 19,888 characters (plain JSON 14,886 B;
+ * a first offer is 12,034 B, an answer 11,101 B, a single candidate at most 206 B), so 64 KiB leaves room
+ * for machines with far more network adapters.
+ */
+export const SEALED_SIGNAL_MAX_LEN = 65536;
+
 const SEALED_BOX_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /** An opaque box only in shape: the server never opens one. */

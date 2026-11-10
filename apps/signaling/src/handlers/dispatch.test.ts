@@ -53,6 +53,23 @@ describe('WebRTC relays', () => {
     ]);
   });
 
+  it('relays a sealed handshake as sent, stamped with the sender', () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    const to = bob.peer.id;
+    deliver(ada, { type: 'offer', to, box: BOX });
+    deliver(ada, { type: 'answer', to, box: BOX });
+    deliver(ada, { type: 'ice-candidate', to, box: BOX, candidate: CANDIDATE });
+    deliver(ada, { type: 'file-fetch-signal', to, requestId: 'req-1', box: BOX, sdp: SDP });
+    const from = ada.peer.id;
+    expect(bob.fake.sent).toEqual([
+      { type: 'offer', from, box: BOX },
+      { type: 'answer', from, box: BOX },
+      { type: 'ice-candidate', from, box: BOX },
+      { type: 'file-fetch-signal', from, requestId: 'req-1', box: BOX },
+    ]);
+  });
+
   // The receiving client's parse would drop them too.
   it('drops a signal it could not hand to a peer connection, and a bad half of a pull signal', () => {
     const ada = member('ada');

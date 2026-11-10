@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Peer, PeerId, ServerMessage } from '@chickadee/shared';
+import type { Peer, PeerId } from '@chickadee/shared';
 import { linkVerdict, onLinkVerdicts, type LinkVerdict } from '../lib/spaceCipher';
-import { createPeerLink, type Outbound, type PeerLink } from '../webrtc/peerLink';
+import { createPeerLink, type Outbound, type PeerLink, type PeerSignal } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import { computeMeshEncoding, softwareH264 } from '../webrtc/encodingParams';
 import { ownStageKind } from '../lib/stage';
@@ -126,7 +126,7 @@ function seedPeer(peers: Map<PeerId, RemotePeer>, peer: Peer, userId: string): v
   record.wants = deriveWants(peer.videoSubscriptions, peer.wantsVideo, userId);
 }
 
-type SignalMessage = Extract<ServerMessage, { type: 'offer' | 'answer' | 'ice-candidate' }>;
+type SignalMessage = PeerSignal & { from: PeerId };
 const MAX_QUEUED_SIGNALS = 64;
 
 /** The verdict on a peer in the roster (`known` first), null when nobody by that id is listed. */
@@ -482,6 +482,7 @@ export function usePeerMesh(
         case 'offer':
         case 'answer':
         case 'ice-candidate': {
+          if ('box' in msg) break;
           const existing = remotePeersRef.current.get(msg.from)?.link;
           if (existing) {
             void existing.handleSignal(msg);

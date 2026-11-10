@@ -390,14 +390,12 @@ export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): vo
 
   switch (msg.type) {
     case 'offer':
-      send(target.socket, { type: 'offer', from: conn.peer.id, sdp: msg.sdp });
-      break;
     case 'answer':
-      send(target.socket, { type: 'answer', from: conn.peer.id, sdp: msg.sdp });
+    case 'ice-candidate': {
+      const { to: _to, type, ...body } = msg;
+      send(target.socket, { type, from: conn.peer.id, ...body } as ServerMessage);
       break;
-    case 'ice-candidate':
-      send(target.socket, { type: 'ice-candidate', from: conn.peer.id, candidate: msg.candidate });
-      break;
+    }
     case 'relink':
       countStat('relinks');
       send(target.socket, { type: 'relink', from: conn.peer.id });

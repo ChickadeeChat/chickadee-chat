@@ -2,7 +2,6 @@ import {
   DEFAULT_ICE_SERVERS,
   type NonMirrorMessage,
   type PeerId,
-  type ServerMessage,
 } from '@chickadee/shared';
 import { pickCodec, type AudioEncoding, type MeshEncoding, type VideoEncoding } from './encodingParams';
 import { tuneOpusSdp } from './sdp';
@@ -12,10 +11,9 @@ import type { SdpTuning } from './sdp';
 const ICE_RESTART_COOLDOWN_MS = 4000;
 
 /** The subset of relayed signaling messages a peer link consumes. */
-export type PeerSignal = Extract<
-  ServerMessage,
-  { type: 'offer' | 'answer' | 'ice-candidate' }
->;
+export type PeerSignal =
+  | { type: 'offer' | 'answer'; sdp: RTCSessionDescriptionInit }
+  | { type: 'ice-candidate'; candidate: RTCIceCandidateInit };
 
 /**
  * What we send every peer; each link applies it for its own viewer (see

@@ -6,6 +6,10 @@ import type { SpaceSwitch, SpaceSwitches } from './spaceSwitches';
 export type RoomId = string;
 export type PeerId = string;
 
+/** A handshake sealed whole, in place of its sdp or candidate. */
+export type SealedSignal = { box: string };
+type FetchSignalHalves = { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
+
 export interface Peer {
   id: PeerId;
   /** Stable across reconnects, unlike `id`: client-minted and persisted. */
@@ -180,9 +184,9 @@ export type ClientMessage =
   // Parse fills every Peer field by its rule, and an unusable token is null.
   | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; identityToken: string | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
   | { type: 'join-room'; room: RoomId | null }
-  | { type: 'offer'; to: PeerId; sdp: RTCSessionDescriptionInit }
-  | { type: 'answer'; to: PeerId; sdp: RTCSessionDescriptionInit }
-  | { type: 'ice-candidate'; to: PeerId; candidate: RTCIceCandidateInit }
+  | { type: 'offer'; to: PeerId } & ({ sdp: RTCSessionDescriptionInit } | SealedSignal)
+  | { type: 'answer'; to: PeerId } & ({ sdp: RTCSessionDescriptionInit } | SealedSignal)
+  | { type: 'ice-candidate'; to: PeerId } & ({ candidate: RTCIceCandidateInit } | SealedSignal)
   // "Drop your media-mesh link to me; the pair is rebuilt." A recreated
   // RTCPeerConnection mints a new DTLS certificate that the remote's OLD pc can
   // never accept, so both sides drop it, and the pair's impolite end builds the new one.
@@ -197,7 +201,7 @@ export type ClientMessage =
   // names, and the sender serves it from the files it holds. Like the pulls
   // below, there is no answer, and `requestId` names the request itself.
   | { type: 'file-fetch-request'; to: PeerId; requestId: string; transferId: string }
-  | { type: 'file-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'file-fetch-signal'; to: PeerId; requestId: string } & (FetchSignalHalves | SealedSignal)
   | { type: 'file-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   // Broadcast to the whole room (no `to`); server relays with `from` stamped.
   | { type: 'mic-state'; muted: boolean }
@@ -224,7 +228,7 @@ export type ClientMessage =
   // the hashes were sent, so `requestId` always names the request itself. There
   // is no "answer": the possessor opens one send link for what it has, or -cancels.
   | { type: 'soundboard-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
-  | { type: 'soundboard-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'soundboard-fetch-signal'; to: PeerId; requestId: string } & (FetchSignalHalves | SealedSignal)
   | { type: 'soundboard-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   // The same silent content-addressed pull as soundboard-fetch-*, over its own
   // family for the same reason that one isn't file-*: a chat image is neither a
@@ -232,14 +236,14 @@ export type ClientMessage =
   // pattern-matches on exact type strings. Same shape throughout: one
   // connection per request, and no "answer".
   | { type: 'chat-image-fetch-request'; to: PeerId; requestId: string; hashes: string[] }
-  | { type: 'chat-image-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'chat-image-fetch-signal'; to: PeerId; requestId: string } & (FetchSignalHalves | SealedSignal)
   | { type: 'chat-image-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   // The shared folder's pull, host = sender = offerer, on its own family for the
   // reason the two above have theirs. No `files` asks for the catalog, which
   // `rev` makes conditional (the host answers -cancel 'unchanged' with no link).
   // With `files`, one link carries them in that order. No "answer" here either.
   | { type: 'shared-folder-fetch-request'; to: PeerId; requestId: string; rev?: string; files?: SharedFolderFileRef[] }
-  | { type: 'shared-folder-fetch-signal'; to: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'shared-folder-fetch-signal'; to: PeerId; requestId: string } & (FetchSignalHalves | SealedSignal)
   | { type: 'shared-folder-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   // A Trusted Folder Viewer's private "you may browse" and its withdrawal: directed, so the
   // rest of the Space never learns the folder exists.
@@ -337,15 +341,15 @@ export type ServerMessage =
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
   | { type: 'space-status'; spaceId: string; exists: boolean; reason?: 'not-found' | 'wrong-secret' }
   // Relayed WebRTC signaling, with `from` stamped by the server.
-  | { type: 'offer'; from: PeerId; sdp: RTCSessionDescriptionInit }
-  | { type: 'answer'; from: PeerId; sdp: RTCSessionDescriptionInit }
-  | { type: 'ice-candidate'; from: PeerId; candidate: RTCIceCandidateInit }
+  | { type: 'offer'; from: PeerId } & ({ sdp: RTCSessionDescriptionInit } | SealedSignal)
+  | { type: 'answer'; from: PeerId } & ({ sdp: RTCSessionDescriptionInit } | SealedSignal)
+  | { type: 'ice-candidate'; from: PeerId } & ({ candidate: RTCIceCandidateInit } | SealedSignal)
   | { type: 'relink'; from: PeerId }
   // Relayed file-transfer handshake (space-wide, directed), `from` stamped.
   | ({ type: 'file-offer'; from: PeerId; transferId: string } & (FileOffer | { box: string }))
   | { type: 'file-cancel'; from: PeerId; transferId: string; reason?: string }
   | { type: 'file-fetch-request'; from: PeerId; requestId: string; transferId: string }
-  | { type: 'file-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'file-fetch-signal'; from: PeerId; requestId: string } & (FetchSignalHalves | SealedSignal)
   | { type: 'file-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
   | { type: 'mic-state'; from: PeerId; muted: boolean }
   | { type: 'speaking-state'; from: PeerId; speaking: boolean }
@@ -366,13 +370,13 @@ export type ServerMessage =
   | { type: 'soundboard-trigger'; from: PeerId; source: 'preset' | 'custom'; clipId: string }
   | { type: 'soundboard-stop'; from: PeerId }
   | { type: 'soundboard-fetch-request'; from: PeerId; requestId: string; hashes: string[] }
-  | { type: 'soundboard-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'soundboard-fetch-signal'; from: PeerId; requestId: string } & (FetchSignalHalves | SealedSignal)
   | { type: 'soundboard-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
   | { type: 'chat-image-fetch-request'; from: PeerId; requestId: string; hashes: string[] }
-  | { type: 'chat-image-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'chat-image-fetch-signal'; from: PeerId; requestId: string } & (FetchSignalHalves | SealedSignal)
   | { type: 'chat-image-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
   | { type: 'shared-folder-fetch-request'; from: PeerId; requestId: string; rev?: string; files?: SharedFolderFileRef[] }
-  | { type: 'shared-folder-fetch-signal'; from: PeerId; requestId: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+  | { type: 'shared-folder-fetch-signal'; from: PeerId; requestId: string } & (FetchSignalHalves | SealedSignal)
   | { type: 'shared-folder-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
   | { type: 'shared-folder-notice'; from: PeerId; shared: boolean }
   // Space-wide.

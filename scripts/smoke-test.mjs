@@ -250,7 +250,13 @@ const STAGE_ROOMS = [{ id: 'stage-room', box: boxOf('S') }];
 const sg1 = client('StageG1', { room: 'stage-room', spaceId: 'stage-space', userId: 'uid-sg1', rooms: STAGE_ROOMS });
 const wsg1 = await sg1.ready;
 const sg2 = client('StageG2', { room: 'stage-room', spaceId: 'stage-space', userId: 'uid-sg2', rooms: STAGE_ROOMS });
-await sg2.ready;
+const wsg2 = await sg2.ready;
+sg1.ws.send(JSON.stringify({ type: 'offer', to: wsg2.selfId, box: boxOf('O') }));
+await wait(150);
+check(
+  'a sealed offer relayed with its box and no sdp',
+  sg2.events.some((ev) => ev.type === 'offer' && ev.from === wsg1.selfId && ev.box === boxOf('O') && !('sdp' in ev)),
+);
 sg1.ws.send(JSON.stringify({ type: 'claim-spotlight', kind: 'screen' }));
 await wait(150);
 check('StageG2 sees StageG1 hold the stage', sg2.events.some((ev) => ev.type === 'spotlight-state' && ev.holderId === wsg1.selfId));
@@ -848,6 +854,13 @@ check(
   ftB.events.some(
     (ev) => ev.type === 'file-fetch-signal' && ev.from === wFtA.selfId && ev.requestId === 'pull-1' && ev.sdp && ev.sdp.type === 'offer' && ev.sdp.sdp === 'v=0 fake',
   ),
+);
+
+ftA.ws.send(JSON.stringify({ type: 'file-fetch-signal', to: wFtB.selfId, requestId: 'pull-2', box: Buffer.alloc(60, 9).toString('base64') }));
+await wait(200);
+check(
+  'a sealed file-fetch-signal relayed with its box and request id',
+  ftB.events.some((ev) => ev.type === 'file-fetch-signal' && ev.requestId === 'pull-2' && ev.box === Buffer.alloc(60, 9).toString('base64') && !('sdp' in ev)),
 );
 
 ftA.ws.send(JSON.stringify({ type: 'file-fetch-cancel', to: wFtB.selfId, requestId: 'pull-1', reason: 'r'.repeat(300) }));

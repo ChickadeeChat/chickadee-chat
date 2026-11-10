@@ -8,6 +8,7 @@ import {
   SEALED_AVATAR_MAX_LEN,
   SEALED_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
+  SEALED_SIGNAL_MAX_LEN,
   SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
@@ -184,9 +185,18 @@ const SERVER_SAMPLES: Corpus = {
   'peer-joined': [{ type: 'peer-joined', peer: PEER }, { type: 'peer-joined', peer: QUIET_PEER }],
   'peer-left': [{ type: 'peer-left', peerId: ADA }],
   'space-status': [{ type: 'space-status', spaceId: 'nope', exists: false, reason: 'wrong-secret' }, { type: 'space-status', spaceId: 'friday', exists: true }, { type: 'space-status', spaceId: 'nope', exists: false }],
-  offer: [{ type: 'offer', from: ADA, sdp: SDP }],
-  answer: [{ type: 'answer', from: ADA, sdp: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' } }],
-  'ice-candidate': [{ type: 'ice-candidate', from: ADA, candidate: CANDIDATE }],
+  offer: [
+    { type: 'offer', from: ADA, sdp: SDP },
+    { type: 'offer', from: ADA, box: BOX },
+  ],
+  answer: [
+    { type: 'answer', from: ADA, sdp: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' } },
+    { type: 'answer', from: ADA, box: BOX },
+  ],
+  'ice-candidate': [
+    { type: 'ice-candidate', from: ADA, candidate: CANDIDATE },
+    { type: 'ice-candidate', from: ADA, box: BOX },
+  ],
   relink: [{ type: 'relink', from: ADA }],
   'file-offer': [
     { type: 'file-offer', from: ADA, transferId: 'batch-1', name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] },
@@ -202,6 +212,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'file-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
     { type: 'file-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP },
     { type: 'file-fetch-signal', from: ADA, requestId: 'req-1', candidate: CANDIDATE },
+    { type: 'file-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
   ],
   'file-fetch-cancel': [
     { type: 'file-fetch-cancel', from: ADA, requestId: 'req-1', reason: 'cancelled' },
@@ -231,6 +242,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
     { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP },
     { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', candidate: CANDIDATE },
+    { type: 'soundboard-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
   ],
   'soundboard-fetch-cancel': [
     { type: 'soundboard-fetch-cancel', from: ADA, requestId: 'req-1', reason: 'unavailable' },
@@ -241,6 +253,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
     { type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP },
     { type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', candidate: CANDIDATE },
+    { type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
   ],
   'chat-image-fetch-cancel': [
     { type: 'chat-image-fetch-cancel', from: ADA, requestId: 'req-1', reason: 'busy' },
@@ -255,6 +268,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
     { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', sdp: SDP },
     { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', candidate: CANDIDATE },
+    { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
   ],
   'shared-folder-fetch-cancel': [
     { type: 'shared-folder-fetch-cancel', from: ADA, requestId: 'req-1', reason: 'unchanged' },
@@ -388,9 +402,18 @@ const CLIENT_SAMPLES: ClientCorpus = {
     },
   ],
   'join-room': [{ type: 'join-room', room: 'lounge' }, { type: 'join-room', room: null }],
-  offer: [{ type: 'offer', to: BOB, sdp: SDP }],
-  answer: [{ type: 'answer', to: BOB, sdp: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' } }],
-  'ice-candidate': [{ type: 'ice-candidate', to: BOB, candidate: CANDIDATE }],
+  offer: [
+    { type: 'offer', to: BOB, sdp: SDP },
+    { type: 'offer', to: BOB, box: BOX },
+  ],
+  answer: [
+    { type: 'answer', to: BOB, sdp: { type: 'answer', sdp: 'v=0\r\ns=-\r\n' } },
+    { type: 'answer', to: BOB, box: BOX },
+  ],
+  'ice-candidate': [
+    { type: 'ice-candidate', to: BOB, candidate: CANDIDATE },
+    { type: 'ice-candidate', to: BOB, box: BOX },
+  ],
   relink: [{ type: 'relink', to: BOB }],
   'file-offer': [
     { type: 'file-offer', to: BOB, transferId: 'batch-1', name: 'a.mp4', size: 30, files: [{ name: 'a.mp4', size: 10 }, { name: 'b.mp4', size: 20 }] },
@@ -406,6 +429,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
     { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP },
     { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
+    { type: 'file-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
   ],
   'file-fetch-cancel': [
     { type: 'file-fetch-cancel', to: BOB, requestId: 'req-1', reason: 'cancelled' },
@@ -434,6 +458,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'soundboard-fetch-signal': [
     { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
     { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
+    { type: 'soundboard-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
   ],
   'soundboard-fetch-cancel': [
     { type: 'soundboard-fetch-cancel', to: BOB, requestId: 'req-1', reason: 'unavailable' },
@@ -443,6 +468,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'chat-image-fetch-signal': [
     { type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
     { type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP },
+    { type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
   ],
   'chat-image-fetch-cancel': [
     { type: 'chat-image-fetch-cancel', to: BOB, requestId: 'req-1', reason: 'busy' },
@@ -456,6 +482,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'shared-folder-fetch-signal': [
     { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', sdp: SDP, candidate: CANDIDATE },
     { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', candidate: CANDIDATE },
+    { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
   ],
   'shared-folder-fetch-cancel': [
     { type: 'shared-folder-fetch-cancel', to: BOB, requestId: 'req-1', reason: 'unchanged' },
@@ -829,6 +856,20 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ ...join, room: 'b:c' })).toMatchObject({ room: null });
     expect(parseClient({ type: 'join-room', room: 'b:c' })).toStrictEqual({ type: 'join-room', room: null });
     expect(parseClient({ type: 'set-room-lock', room: 'b:c', locked: true })).toBeNull();
+  });
+
+  it('keeps a sealed handshake whole and drops one it cannot trust', () => {
+    const plain = { sdp: SDP, candidate: CANDIDATE };
+    expect(parse({ type: 'offer', from: ADA, box: BOX, ...plain })).toStrictEqual({ type: 'offer', from: ADA, box: BOX });
+    expect(parseClient({ type: 'file-fetch-signal', to: BOB, requestId: 'req-1', box: BOX, ...plain })).toStrictEqual({ type: 'file-fetch-signal', to: BOB, requestId: 'req-1', box: BOX });
+    const long = 'A'.repeat(SEALED_SIGNAL_MAX_LEN + 4);
+    for (const box of [long, 'not base64!']) {
+      expect(parse({ type: 'ice-candidate', from: ADA, box })).toBeNull();
+      expect(parseClient({ type: 'ice-candidate', to: BOB, box })).toBeNull();
+      expect(parse({ type: 'chat-image-fetch-signal', from: ADA, requestId: 'req-1', box, ...plain })).toBeNull();
+      expect(parseClient({ type: 'chat-image-fetch-signal', to: BOB, requestId: 'req-1', box, ...plain })).toBeNull();
+    }
+    expect(parse({ type: 'offer', from: ADA, box: 'A'.repeat(SEALED_SIGNAL_MAX_LEN) })).not.toBeNull();
   });
 
   it('drops a relay its receiver could not use, as the server row would', () => {

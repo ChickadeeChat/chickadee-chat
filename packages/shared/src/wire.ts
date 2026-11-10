@@ -10,6 +10,7 @@ import {
   MAX_WHISPER_RECIPIENTS,
   SEALED_BANNER_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
+  SEALED_SIGNAL_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
   clampString,
   sanitizeBanList,
@@ -152,11 +153,20 @@ const target = (m: Raw): string => need(id(m.to));
 /** The pull families' shared shape: a request's own id. */
 const requestId = (m: Raw): string => need(id(m.requestId));
 
+// A box is the whole handshake, sealed: it wins over any plain half, and a bad one drops the message.
+const sealedOr = <P extends object>(m: Raw, plain: () => P): P | { box: string } =>
+  m.box === undefined ? plain() : { box: need(sanitizeSealedBox(m.box, SEALED_SIGNAL_MAX_LEN)) };
+
 /** A signal carries an sdp or a candidate; one that fails is left off, and the signal still goes. */
 function signal(m: Raw) {
-  const sdp = attempt(() => description(m.sdp));
-  const ice = attempt(() => candidate(m.candidate));
-  return { requestId: requestId(m), ...(sdp ? { sdp } : {}), ...(ice ? { candidate: ice } : {}) };
+  return {
+    requestId: requestId(m),
+    ...sealedOr(m, () => {
+      const sdp = attempt(() => description(m.sdp));
+      const ice = attempt(() => candidate(m.candidate));
+      return { ...(sdp ? { sdp } : {}), ...(ice ? { candidate: ice } : {}) };
+    }),
+  };
 }
 
 const cancel = (m: Raw) => ({ requestId: requestId(m), ...reason(m) });
@@ -299,9 +309,9 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     const reason = oneOf(m.reason, ['not-found', 'wrong-secret'] as const);
     return { type: 'space-status', spaceId: id(m.spaceId), exists: flag(m.exists), ...(reason ? { reason } : {}) };
   },
-  offer: (m) => ({ type: 'offer', from: sender(m), sdp: description(m.sdp) }),
-  answer: (m) => ({ type: 'answer', from: sender(m), sdp: description(m.sdp) }),
-  'ice-candidate': (m) => ({ type: 'ice-candidate', from: sender(m), candidate: candidate(m.candidate) }),
+  offer: (m) => ({ type: 'offer', from: sender(m), ...sealedOr(m, () => ({ sdp: description(m.sdp) })) }),
+  answer: (m) => ({ type: 'answer', from: sender(m), ...sealedOr(m, () => ({ sdp: description(m.sdp) })) }),
+  'ice-candidate': (m) => ({ type: 'ice-candidate', from: sender(m), ...sealedOr(m, () => ({ candidate: candidate(m.candidate) })) }),
   relink: (m) => ({ type: 'relink', from: sender(m) }),
   'file-offer': (m) => ({ type: 'file-offer', from: sender(m), ...fileOffer(m) }),
   'file-cancel': (m) => ({ type: 'file-cancel', from: sender(m), transferId: need(id(m.transferId)), ...reason(m) }),
@@ -431,9 +441,9 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     protocol: Number.isSafeInteger(m.protocol) && (m.protocol as number) > 0 ? (m.protocol as number) : 0,
   }),
   'join-room': (m) => ({ type: 'join-room', room: sanitizeSpaceOrRoomId(m.room) || null }),
-  offer: (m) => ({ type: 'offer', to: target(m), sdp: description(m.sdp) }),
-  answer: (m) => ({ type: 'answer', to: target(m), sdp: description(m.sdp) }),
-  'ice-candidate': (m) => ({ type: 'ice-candidate', to: target(m), candidate: candidate(m.candidate) }),
+  offer: (m) => ({ type: 'offer', to: target(m), ...sealedOr(m, () => ({ sdp: description(m.sdp) })) }),
+  answer: (m) => ({ type: 'answer', to: target(m), ...sealedOr(m, () => ({ sdp: description(m.sdp) })) }),
+  'ice-candidate': (m) => ({ type: 'ice-candidate', to: target(m), ...sealedOr(m, () => ({ candidate: candidate(m.candidate) })) }),
   relink: (m) => ({ type: 'relink', to: target(m) }),
   'file-offer': (m) => ({ type: 'file-offer', to: target(m), ...fileOffer(m) }),
   'file-cancel': (m) => ({ type: 'file-cancel', to: target(m), transferId: need(id(m.transferId)), ...reason(m) }),

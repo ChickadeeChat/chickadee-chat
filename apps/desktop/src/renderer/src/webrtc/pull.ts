@@ -387,6 +387,7 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
   };
 
   const onSignal = (msg: SignalMessage): void => {
+    if ('box' in msg) return;
     const r = requests.get(msg.requestId);
     if (r) {
       if (!r.sent || r.to !== msg.from) return;
