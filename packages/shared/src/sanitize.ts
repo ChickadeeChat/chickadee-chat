@@ -305,11 +305,13 @@ export function suffixedFileName(name: string, n: number): string {
 // "invoice<U+202E>gpj.exe" read as "invoiceexe.jpg" in a prompt or a folder.
 // eslint-disable-next-line no-control-regex -- stripping control chars is the point
 const UNSAFE_FILENAME_CHARS_RE = /[\\/:*?"<>|\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-const WINDOWS_RESERVED_BASENAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+// Microsoft's documented set, wider than Windows 11 26200 enforces (it frees COM0, LPT0 and any name with an extension, measured), since older builds enforce more.
+const WINDOWS_RESERVED_BASENAME_RE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])$/i;
 
 /**
  * Shape an untrusted filename into a safe basename on Windows, prefixing
- * reserved device names (CON, PRN, AUX, NUL, COM1-9, LPT1-9). '' collapses to
+ * reserved device names (CON, PRN, AUX, NUL, CONIN$, CONOUT$, and COM or LPT
+ * with a digit or a superscript 1-3), also before an extension. '' collapses to
  * 'download'. It is also the name an incoming-file prompt shows, so the prompt
  * names what will actually be saved; the native Save dialog remains the final
  * guard where one opens.
@@ -318,7 +320,8 @@ export function sanitizeSaveFileName(value: unknown): string {
   let name = clampString(value, MAX_FILE_NAME_LEN).replace(UNSAFE_FILENAME_CHARS_RE, '_');
   name = name.replace(/^[. ]+/, '').replace(/[. ]+$/, '');
   if (!name) return 'download';
-  const base = name.split('.')[0] ?? '';
+  // Win32's device-name parse (RtlIsDosDeviceName) also drops the spaces before an extension: "con .txt" names CON.
+  const base = (name.split('.')[0] ?? '').trimEnd();
   return WINDOWS_RESERVED_BASENAME_RE.test(base) ? `_${name}` : name;
 }
 

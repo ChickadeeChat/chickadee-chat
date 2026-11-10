@@ -551,7 +551,7 @@ describe('sanitizeSaveFileName', () => {
   });
 
   it('is idempotent, since a prompt shows the name main sanitizes again', () => {
-    for (const raw of ['con.txt', 'a/b?.txt', ' .hidden. ', '', 'COM1', `x${String.fromCharCode(0x202e)}y`]) {
+    for (const raw of ['con.txt', 'a/b?.txt', ' .hidden. ', '', 'COM1', 'con .txt', `x${String.fromCharCode(0x202e)}y`]) {
       const once = sanitizeSaveFileName(raw);
       expect(sanitizeSaveFileName(once)).toBe(once);
     }
@@ -567,6 +567,23 @@ describe('sanitizeSaveFileName', () => {
     expect(sanitizeSaveFileName('COM1')).toBe('_COM1');
     expect(sanitizeSaveFileName('nul')).toBe('_nul');
     expect(sanitizeSaveFileName('console.txt')).toBe('console.txt');
+  });
+
+  it('escapes the console names, the zero ports and the superscript ports', () => {
+    const [one, three] = [String.fromCharCode(0xb9), String.fromCharCode(0xb3)];
+    expect(sanitizeSaveFileName('CONIN$')).toBe('_CONIN$');
+    expect(sanitizeSaveFileName('conout$.log')).toBe('_conout$.log');
+    expect(sanitizeSaveFileName('COM0')).toBe('_COM0');
+    expect(sanitizeSaveFileName('lpt0.txt')).toBe('_lpt0.txt');
+    expect(sanitizeSaveFileName(`COM${one}`)).toBe(`_COM${one}`);
+    expect(sanitizeSaveFileName(`lpt${three}.txt`)).toBe(`_lpt${three}.txt`);
+    expect(sanitizeSaveFileName('con .txt')).toBe('_con .txt');
+  });
+
+  it('leaves names that only look like devices', () => {
+    for (const name of ['COM10', `COM${String.fromCharCode(0x2074)}`, 'conin', 'CONIN$x.txt', 'lpt.txt']) {
+      expect(sanitizeSaveFileName(name)).toBe(name);
+    }
   });
 
   it('falls back to "download" when nothing survives', () => {
