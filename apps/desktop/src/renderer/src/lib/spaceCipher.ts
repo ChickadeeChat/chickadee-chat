@@ -291,10 +291,10 @@ export function sendReaction(mid: string, text: string, send: (box: string) => v
   return true;
 }
 
-/** Hands `send` the offer sealed under the active Space's key, so the server relays no file name or size; plain in a Space without one. */
-export function sealOffer(toUserId: string, transferId: string, offer: FileOffer, send: (sealed: FileOffer | { box: string }) => void): void {
+/** Hands `send` the offer sealed under the active Space's key, so the server relays no file name or size; sends nothing without one, since no plain offer exists. */
+export function sealOffer(toUserId: string, transferId: string, offer: FileOffer, send: (sealed: { box: string }) => void): void {
   const active = activeSpaceKey();
-  if (!active) return send(offer);
+  if (!active) return;
   const { spaceId, spaceKey } = active;
   const aad = offerAad(spaceId, transferId, store.getUserId(), toUserId);
   void spaceLineKey(spaceKey, spaceId)
@@ -302,11 +302,10 @@ export function sealOffer(toUserId: string, transferId: string, offer: FileOffer
     .then((box) => send({ box }));
 }
 
-/** Null for a box that does not open under our Space key, and for a plain offer while we hold one, since the server could have written it. */
+/** Null for a box that does not open under our Space key, and for a plain offer, which the server could have written. */
 export async function openOffer(msg: Extract<ServerMessage, { type: 'file-offer' }>, fromUserId: string): Promise<FileOffer | null> {
   const active = activeSpaceKey();
-  if (!('box' in msg)) return active ? null : msg;
-  if (!active) return null;
+  if (!('box' in msg) || !active) return null;
   const { spaceId, spaceKey } = active;
   return openOfferBox(await spaceLineKey(spaceKey, spaceId), offerAad(spaceId, msg.transferId, fromUserId, store.getUserId()), msg.box);
 }
@@ -669,11 +668,11 @@ export type LinkVerdict = 'allow' | 'pending' | 'we-lack-key' | 'they-lack-key';
 
 /**
  * Whether a direct connection to `peer` may open: its published whisper key is the proof it holds our
- * Space key. Neither holding a key keeps a Space that never got one working as before.
+ * Space key, and a direct connection needs both ends to hold it, so without ours nobody links.
  */
 export function linkVerdict(peer: Pick<Peer, 'userId' | 'whisperKey'>): LinkVerdict {
   const active = activeSpaceKey();
-  if (!active) return peer.whisperKey ? 'we-lack-key' : 'allow';
+  if (!active) return 'we-lack-key';
   if (!peer.whisperKey) return 'they-lack-key';
   const verdict = verdicts.get(verdictKey(active.pair, peer.userId, peer.whisperKey));
   return verdict === true ? 'allow' : verdict === false ? 'they-lack-key' : 'pending';

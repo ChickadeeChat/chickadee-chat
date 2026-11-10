@@ -10,6 +10,14 @@ import type { MessageListener } from './useSignaling';
 
 const { notify, playCue } = vi.hoisted(() => ({ notify: vi.fn(() => true), playCue: vi.fn(() => true) }));
 vi.mock('../lib/notify', () => ({ notify }));
+// Sealing, opening and the link verdict are proved in spaceCipher.test.ts; here offers travel as sent and a test sets `linkable`.
+const cipher = vi.hoisted(() => ({ linkable: true }));
+vi.mock('../lib/spaceCipher', async (original) => ({
+  ...(await original<typeof import('../lib/spaceCipher')>()),
+  allowsDirectLink: () => cipher.linkable,
+  sealOffer: (_to: string, _id: string, offer: object, send: (o: object) => void) => send(offer),
+  openOffer: async (msg: object) => msg,
+}));
 vi.mock('../lib/sfx', async (original) => ({ ...(await original<typeof import('../lib/sfx')>()), playCue }));
 
 // The settings store reads window.chickadee at module load, so the bridge is
@@ -60,6 +68,7 @@ let restoreRtc: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
+  cipher.linkable = true;
   notify.mockClear();
   playCue.mockClear();
   toasts.close.mockClear();
@@ -340,7 +349,7 @@ describe('useFileTransfers: receiving a push', () => {
 
   it('declines an offer from a sender whose Space key we do not share, with no prompt', async () => {
     const { hook, sent, offer } = mount();
-    // We hold no key, and they publish proof of one.
+    cipher.linkable = false;
     writePresence((s) => ({ ...s, spacePresence: [{ peer: { ...PEER, whisperKey: 'pk.mac' }, roomId: null } as SeenSpacePresence] }));
     await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     expect(hook.result.current.incomingOffer).toBeNull();

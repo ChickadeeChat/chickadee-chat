@@ -37,8 +37,8 @@ amends it here on purpose.
 
 Not promised:
 
-- A Space without a key (one made before keys) has no chat, and its bare Space
-  ID is enough to join its calls.
+- A Space without a key (one made before keys) has no chat, no file transfer and
+  no direct links, so no calls; its bare Space ID is enough to join its rooms.
 - A banned member keeps the Space key until the owner moves the Space.
 - The server is trusted with who may join and moderate. Right after it
   restarts, whoever claims a userId first holds it until the next restart.

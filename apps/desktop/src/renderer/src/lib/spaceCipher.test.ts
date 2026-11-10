@@ -329,12 +329,14 @@ describe('push offers', () => {
     expect(await cipher.openOffer(fromAda(OFFER), 'user-ada')).toBeNull();
   });
 
-  it('sends and takes offers plain in a Space without a key', async () => {
+  it('sends nothing and drops every offer in a Space without a key', async () => {
     settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
     const send = vi.fn();
     cipher.sealOffer('user-bob', 't1', OFFER, send);
-    expect(send).toHaveBeenCalledWith(OFFER);
-    expect(await cipher.openOffer(fromAda(OFFER), 'user-ada')).toMatchObject(OFFER);
+    await Promise.resolve();
+    expect(send).not.toHaveBeenCalled();
+    expect(await cipher.openOffer(fromAda(OFFER), 'user-ada')).toBeNull();
+    expect(await cipher.openOffer(fromAda({ box: 'A'.repeat(60) }), 'user-ada')).toBeNull();
   });
 });
 
@@ -751,9 +753,9 @@ describe('linkVerdict', () => {
     }));
   const ada = (whisperKey: string) => ({ userId: 'user-ada', whisperKey });
 
-  it('lets two clients with no Space key link, and refuses a keyless one a peer that holds it', () => {
+  it('refuses every peer while we hold no Space key, even one that publishes none', () => {
     settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
-    expect(cipher.linkVerdict(ada(''))).toBe('allow');
+    expect(cipher.linkVerdict(ada(''))).toBe('we-lack-key');
     expect(cipher.linkVerdict(ada('pk.mac'))).toBe('we-lack-key');
   });
 
