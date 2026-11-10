@@ -8,7 +8,19 @@ import { resetPresence, writePresence } from '../lib/presence';
 import type { FileTransfersArgs } from './useFileTransfers';
 import type { MessageListener } from './useSignaling';
 import { useShareActivity } from './useShareActivity';
-vi.mock('../lib/spaceCipher', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceCipher')>()), allowsDirectLink: () => true }));
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/spaceCipher')>()),
+  allowsDirectLink: () => true,
+  // Sealing is proved in spaceCipher.test.ts: here a box is the payload's JSON, and junk opens to null.
+  sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
+  openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
+    try {
+      deliver(JSON.parse(box) as object);
+    } catch {
+      deliver(null);
+    }
+  },
+}));
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
 const { throttleUpload } = vi.hoisted(() => ({ throttleUpload: vi.fn(async () => {}) }));
@@ -212,13 +224,13 @@ describe('shared folder host: limits', () => {
     deliver('peer-0', download('r0'));
     await flush();
     const pc = FakePeerConnection.instances[0];
-    deliver('peer-5', { type: 'shared-folder-fetch-signal', requestId: 'r0', sdp: { type: 'answer', sdp: 'spoof' } });
+    deliver('peer-5', { type: 'shared-folder-fetch-signal', requestId: 'r0', box: JSON.stringify({ sdp: { type: 'answer', sdp: 'spoof' } }) });
     deliver('peer-5', { type: 'shared-folder-fetch-cancel', requestId: 'r0', reason: 'cancelled' });
     await flush();
     expect(pc.remoteDescription).toBeNull();
     expect(hook.result.current.cards.read()[0].status).not.toBe('cancelled');
 
-    deliver('peer-0', { type: 'shared-folder-fetch-signal', requestId: 'r0', sdp: { type: 'answer', sdp: 'real' } });
+    deliver('peer-0', { type: 'shared-folder-fetch-signal', requestId: 'r0', box: JSON.stringify({ sdp: { type: 'answer', sdp: 'real' } }) });
     await flush();
     expect(pc.remoteDescription).toEqual({ type: 'answer', sdp: 'real' });
   });
@@ -293,13 +305,13 @@ describe('shared folder requester', () => {
     expect(request).toMatchObject({ to: 'peer-1' });
     const requestId = (request as Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>).requestId;
 
-    deliver('peer-2', { type: 'shared-folder-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'spoof' } });
+    deliver('peer-2', { type: 'shared-folder-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'spoof' } }) });
     deliver('peer-2', { type: 'shared-folder-fetch-cancel', requestId, reason: 'denied' });
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(0);
     expect(result).toBeUndefined();
 
-    deliver('peer-1', { type: 'shared-folder-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'real' } });
+    deliver('peer-1', { type: 'shared-folder-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'real' } }) });
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(1);
 
@@ -321,7 +333,7 @@ describe('shared folder requester', () => {
     expect(request).toMatchObject({ to: 'peer-1', files: [{ path: 'Mods/a.txt', size: 3 }] });
     const requestId = (request as Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>).requestId;
 
-    deliver('peer-1', { type: 'shared-folder-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'x' } });
+    deliver('peer-1', { type: 'shared-folder-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'x' } }) });
     await flush();
     const dc = new FakeDataChannel(requestId);
     act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
@@ -392,7 +404,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
 
   /** Answers the host's offer and opens the channel it would have created. */
   async function connect(deliver: (from: string, msg: Record<string, unknown>) => void, from: string, requestId: string) {
-    deliver(from, { type: 'shared-folder-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'x' } });
+    deliver(from, { type: 'shared-folder-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'x' } }) });
     await flush();
     const dc = new FakeDataChannel(requestId);
     act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
@@ -611,7 +623,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     deliver('peer-0', download('r0'));
     await flush();
     const pc = FakePeerConnection.instances[0];
-    deliver('peer-0', { type: 'file-fetch-signal', requestId: 'r0', sdp: { type: 'answer', sdp: 'via file-fetch-signal' } });
+    deliver('peer-0', { type: 'file-fetch-signal', requestId: 'r0', box: JSON.stringify({ sdp: { type: 'answer', sdp: 'via file-fetch-signal' } }) });
     await flush();
     expect(pc.remoteDescription).toBeNull();
   });

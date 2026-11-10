@@ -1046,6 +1046,8 @@ describe('openedSignal', () => {
     for (const type of ['file-fetch-signal', 'soundboard-fetch-signal', 'chat-image-fetch-signal', 'shared-folder-fetch-signal']) {
       expect(openedSignal(type, { sdp, candidate: { candidate: 5 } }), type).toEqual({ sdp });
       expect(openedSignal(type, { sdp: { type: 'x' }, candidate: ice }), type).toEqual({ candidate: ice });
+      expect(openedSignal(type, {}), type).toBeNull();
+      expect(openedSignal(type, { sdp: { type: 'x' }, candidate: { candidate: 5 } }), type).toBeNull();
     }
   });
 });

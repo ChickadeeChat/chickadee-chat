@@ -169,14 +169,20 @@ function fetchHalf(m: Raw): { sdp?: RTCSessionDescriptionInit; candidate?: RTCIc
 
 const signal = (m: Raw) => ({ requestId: requestId(m), ...sealedOr(m, () => fetchHalf(m)) });
 
+// Plain, an empty fetch signal is tolerated; an opened box holding neither half is not a handshake.
+const openedFetchHalf = (m: Raw) => {
+  const half = fetchHalf(m);
+  return need(half.sdp || half.candidate ? half : null);
+};
+
 const SIGNAL_HALVES: Record<string, (m: Raw) => { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }> = {
   offer: sdpHalf,
   answer: sdpHalf,
   'ice-candidate': iceHalf,
-  'file-fetch-signal': fetchHalf,
-  'soundboard-fetch-signal': fetchHalf,
-  'chat-image-fetch-signal': fetchHalf,
-  'shared-folder-fetch-signal': fetchHalf,
+  'file-fetch-signal': openedFetchHalf,
+  'soundboard-fetch-signal': openedFetchHalf,
+  'chat-image-fetch-signal': openedFetchHalf,
+  'shared-folder-fetch-signal': openedFetchHalf,
 };
 
 /** What an opened handshake box holds, rebuilt by the rule its plain half applies; null when it is not one. */

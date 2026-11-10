@@ -6,7 +6,19 @@ import type { SeenPeer } from '../lib/peerBoxes';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
 import { resetPresence, writePresence } from '../lib/presence';
 import { useChatImages, type ChatImagesArgs, type OwnChatImage } from './useChatImages';
-vi.mock('../lib/spaceCipher', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceCipher')>()), allowsDirectLink: () => true }));
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/spaceCipher')>()),
+  allowsDirectLink: () => true,
+  // Sealing is proved in spaceCipher.test.ts: here a box is the payload's JSON, and junk opens to null.
+  sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
+  openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
+    try {
+      deliver(JSON.parse(box) as object);
+    } catch {
+      deliver(null);
+    }
+  },
+}));
 
 const chatImages = {
   hasMany: vi.fn(),
@@ -106,7 +118,7 @@ async function pullFrom(m: ReturnType<typeof mount>, fromUserId: string, hashes:
 
 /** Answers the sender's offer and opens the channel it would have created. */
 async function connect(m: ReturnType<typeof mount>, from: string, requestId: string): Promise<FakeDataChannel> {
-  m.deliver(from, { type: 'chat-image-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'x' } });
+  m.deliver(from, { type: 'chat-image-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'x' } }) });
   await flush();
   const dc = new FakeDataChannel(requestId);
   act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
@@ -169,13 +181,13 @@ describe('chat images: pulling', () => {
   it('takes a signal or a cancel only from the sender it asked', async () => {
     const m = mount();
     const requestId = await pullFrom(m, 'user-a', ['h1']);
-    m.deliver('peer-b', { type: 'chat-image-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'spoof' } });
+    m.deliver('peer-b', { type: 'chat-image-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'spoof' } }) });
     m.deliver('peer-b', { type: 'chat-image-fetch-cancel', requestId, reason: 'unavailable' });
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(0);
     expect(m.hook.result.current.stateFor('h1')).toBe('loading');
 
-    m.deliver('peer-a', { type: 'chat-image-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'real' } });
+    m.deliver('peer-a', { type: 'chat-image-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'real' } }) });
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(1);
   });
@@ -235,13 +247,13 @@ describe('chat images: serving', () => {
     m.deliver('peer-a', request('r1'));
     await flush();
     const pc = FakePeerConnection.instances[0];
-    m.deliver('peer-b', { type: 'chat-image-fetch-signal', requestId: 'r1', sdp: { type: 'answer', sdp: 'spoof' } });
+    m.deliver('peer-b', { type: 'chat-image-fetch-signal', requestId: 'r1', box: JSON.stringify({ sdp: { type: 'answer', sdp: 'spoof' } }) });
     m.deliver('peer-b', { type: 'chat-image-fetch-cancel', requestId: 'r1', reason: 'cancelled' });
     await flush();
     expect(pc.remoteDescription).toBeNull();
     expect(pc.closed).toBe(false);
 
-    m.deliver('peer-a', { type: 'chat-image-fetch-signal', requestId: 'r1', sdp: { type: 'answer', sdp: 'real' } });
+    m.deliver('peer-a', { type: 'chat-image-fetch-signal', requestId: 'r1', box: JSON.stringify({ sdp: { type: 'answer', sdp: 'real' } }) });
     await flush();
     expect(pc.remoteDescription).toEqual({ type: 'answer', sdp: 'real' });
   });

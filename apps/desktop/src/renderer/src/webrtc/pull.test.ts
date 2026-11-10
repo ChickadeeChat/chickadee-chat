@@ -1,14 +1,34 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '@chickadee/shared';
+import { openSignal } from '../lib/spaceCipher';
 import { createPull, serveFromCache, type PullOptions, type ServeStart } from './pull';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes } from './rtcFakes';
 import type { ReceiverIo } from './transferQueue';
+
+// Sealing is proved in spaceCipher.test.ts: here a box is the payload's JSON, junk opens to null, and a test may hold opens back.
+const cipher = vi.hoisted(() => ({ held: null as (() => void)[] | null }));
+vi.mock('../lib/spaceCipher', () => ({
+  sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
+  openSignal: vi.fn((_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
+    const run = (): void => {
+      try {
+        deliver(JSON.parse(box) as object);
+      } catch {
+        deliver(null);
+      }
+    };
+    if (cipher.held) cipher.held.push(run);
+    else run();
+  }),
+}));
 
 let restore: () => void;
 beforeEach(() => {
   vi.useFakeTimers();
   restore = installRtcFakes();
+  cipher.held = null;
+  vi.mocked(openSignal).mockClear();
 });
 afterEach(() => {
   restore();
@@ -67,12 +87,12 @@ const flush = async (): Promise<void> => {
 const offer = (requestId: string, sdp = 'x') => ({
   type: 'chat-image-fetch-signal',
   requestId,
-  sdp: { type: 'offer', sdp },
+  box: JSON.stringify({ sdp: { type: 'offer', sdp } }),
 });
 const answer = (requestId: string, sdp = 'x') => ({
   type: 'chat-image-fetch-signal',
   requestId,
-  sdp: { type: 'answer', sdp },
+  box: JSON.stringify({ sdp: { type: 'answer', sdp } }),
 });
 const requestMsg = (requestId: string) => ({ type: 'chat-image-fetch-request', requestId, hashes: ['h0'] });
 const cancelMsg = (requestId: string, reason = 'cancelled') => ({ type: 'chat-image-fetch-cancel', requestId, reason });
@@ -124,7 +144,10 @@ describe('pull: the requester', () => {
     deliver('host', offer(id));
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(1);
-    expect(sent.at(-1)).toMatchObject({ type: 'chat-image-fetch-signal', to: 'host', requestId: id, sdp: { type: 'answer' } });
+    const last = sent.at(-1) as { box: string };
+    expect(last).toMatchObject({ type: 'chat-image-fetch-signal', to: 'host', requestId: id });
+    expect(JSON.parse(last.box)).toMatchObject({ sdp: { type: 'answer' } });
+    expect(last).not.toHaveProperty('sdp');
   });
 
   it('takes a cancel only from the peer it asked, and drops what it had set up for the bytes', () => {
@@ -278,7 +301,7 @@ describe('pull: the serving side', () => {
       type: 'chat-image-fetch-signal',
       to: 'peer',
       requestId: 'r1',
-      sdp: { type: 'offer', sdp: 'fake-offer' },
+      box: JSON.stringify({ sdp: { type: 'offer', sdp: 'fake-offer' } }),
     });
   });
 
@@ -472,6 +495,84 @@ describe('pull: pools, keys and withdraw', () => {
     deliver('p2', cancelMsg('r2', 'cancelled'));
     expect(on.end.mock.calls).toEqual([[{ kind: 'declined', reason: 'cancelled' }]]);
     expect(on.done).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('pull: sealed signals', () => {
+  const warned = (warn: { mock: { calls: unknown[][] } }) => warn.mock.calls.filter(([line]) => String(line).includes('handshake refused'));
+
+  it('sends every outgoing signal as a box and never as a plain half', async () => {
+    const { deliver, pull, sent } = setup();
+    const { id } = ask(pull);
+    await connect(deliver, 'host', id);
+    deliver('p1', requestMsg('r1'));
+    await flush();
+    const signals = sent.filter((m) => m.type === 'chat-image-fetch-signal');
+    expect(signals.length).toBeGreaterThanOrEqual(2);
+    for (const m of signals) {
+      expect(typeof m.box).toBe('string');
+      expect(m).not.toHaveProperty('sdp');
+      expect(m).not.toHaveProperty('candidate');
+    }
+  });
+
+  it('refuses a plain signal before any open, logging once per request', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { deliver, pull } = setup();
+    const { id } = ask(pull);
+    const plain = { type: 'chat-image-fetch-signal', requestId: id, sdp: { type: 'offer', sdp: 'x' } };
+    deliver('host', plain);
+    deliver('host', plain);
+    await flush();
+    expect(openSignal).not.toHaveBeenCalled();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+    expect(warned(warn)).toHaveLength(1);
+    expect(String(warned(warn)[0][0])).toBe('[pull] chat-image host handshake refused');
+
+    deliver('p1', requestMsg('r1'));
+    await flush();
+    const pc = FakePeerConnection.instances[0];
+    deliver('p1', { type: 'chat-image-fetch-signal', requestId: 'r1', sdp: { type: 'answer', sdp: 'x' } });
+    await flush();
+    expect(pc.remoteDescription).toBeNull();
+    expect(warned(warn)).toHaveLength(2);
+    warn.mockRestore();
+  });
+
+  it('refuses a box that opens to nothing, once per request', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { deliver, pull } = setup();
+    const { id } = ask(pull);
+    deliver('host', { type: 'chat-image-fetch-signal', requestId: id, box: 'junk' });
+    deliver('host', { type: 'chat-image-fetch-signal', requestId: id, box: 'junk' });
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+    expect(warned(warn)).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('reaches no link when the request ended while the box opened', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { deliver, pull } = setup();
+    const { id } = ask(pull);
+    cipher.held = [];
+    deliver('host', offer(id));
+    expect(cipher.held).toHaveLength(1);
+    pull.cancel(id);
+    cipher.held.forEach((run) => run());
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(0);
+    expect(warned(warn)).toHaveLength(0);
+    warn.mockRestore();
+  });
+
+  it('does not open a signal naming an unknown request or the wrong peer', async () => {
+    const { deliver, pull } = setup();
+    const { id } = ask(pull);
+    deliver('host', offer('nobody'));
+    deliver('stranger', offer(id));
+    await flush();
+    expect(openSignal).not.toHaveBeenCalled();
   });
 });
 

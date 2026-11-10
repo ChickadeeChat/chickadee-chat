@@ -17,6 +17,15 @@ vi.mock('../lib/spaceCipher', async (original) => ({
   allowsDirectLink: () => cipher.linkable,
   sealOffer: (_to: string, _id: string, offer: object, send: (o: object) => void) => send(offer),
   openOffer: async (msg: object) => msg,
+  // A box is the payload's JSON, and junk opens to null.
+  sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
+  openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
+    try {
+      deliver(JSON.parse(box) as object);
+    } catch {
+      deliver(null);
+    }
+  },
 }));
 vi.mock('../lib/sfx', async (original) => ({ ...(await original<typeof import('../lib/sfx')>()), playCue }));
 
@@ -126,7 +135,7 @@ const wire = {
   signal: (sent: Sent, id: string, sdp: RTCSessionDescriptionInit): Msg => ({
     type: 'file-fetch-signal',
     requestId: requestIdOf(sent, id),
-    sdp,
+    box: JSON.stringify({ sdp }),
   }),
   /** The other side ending this push over signaling once it is under way. */
   stop: (sent: Sent, id: string): Msg => ({ type: 'file-fetch-cancel', requestId: requestIdOf(sent, id) }),
@@ -225,7 +234,7 @@ describe('useFileTransfers: a batch rides one link', () => {
     expect(FakePeerConnection.instances).toHaveLength(1);
     expect(dc.controls().filter((c) => c.t === 'done')).toHaveLength(3);
     expect(hook.result.current.cards.read()[0]).toMatchObject({ status: 'done', bytesDone: 9 });
-    expect(wire.signals(sent, id)).toContainEqual(expect.objectContaining({ sdp: { type: 'offer', sdp: 'fake-offer' } }));
+    expect(wire.signals(sent, id)).toContainEqual(expect.objectContaining({ box: JSON.stringify({ sdp: { type: 'offer', sdp: 'fake-offer' } }) }));
   });
 
   it('a receiver saves each file of a batch into one picked folder, over one link', async () => {
@@ -241,7 +250,7 @@ describe('useFileTransfers: a batch rides one link', () => {
 
     const dc = await openReceive(mounted, 'batch-1');
     expect(wire.signals(sent, 'batch-1')).toContainEqual(
-      expect.objectContaining({ sdp: { type: 'answer', sdp: 'fake-answer' } }),
+      expect.objectContaining({ box: JSON.stringify({ sdp: { type: 'answer', sdp: 'fake-answer' } }) }),
     );
     for (const f of FILES) {
       dc.deliver(new Uint8Array(f.size).buffer);

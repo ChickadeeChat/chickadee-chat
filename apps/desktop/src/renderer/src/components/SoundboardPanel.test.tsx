@@ -14,7 +14,19 @@ import { SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy
 import { resolveSoundboardIcon } from '../lib/soundboardIcons';
 import { readOpenModal, resetModals } from '../lib/modals';
 import { SoundboardPanel } from './SoundboardPanel';
-vi.mock('../lib/spaceCipher', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceCipher')>()), allowsDirectLink: () => true }));
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/spaceCipher')>()),
+  allowsDirectLink: () => true,
+  // Sealing is proved in spaceCipher.test.ts: here a box is the payload's JSON, and junk opens to null.
+  sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
+  openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
+    try {
+      deliver(JSON.parse(box) as object);
+    } catch {
+      deliver(null);
+    }
+  },
+}));
 
 // A tile resolves its glyph on every render, so these calls are the render probe.
 vi.mock('../lib/soundboardIcons', async (importOriginal) => {
@@ -348,7 +360,7 @@ describe('SoundboardPanel over its sync', () => {
       sent.filter((m) => m.type === 'soundboard-fetch-request') as (ClientMessage & { requestId: string })[];
     // One clip over one link, the way the pull receives it.
     const land = async (requestId: string): Promise<void> => {
-      deliver({ type: 'soundboard-fetch-signal', requestId, sdp: { type: 'offer', sdp: 'x' } });
+      deliver({ type: 'soundboard-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'x' } }) });
       await flush();
       const dc = new FakeDataChannel(requestId);
       act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));

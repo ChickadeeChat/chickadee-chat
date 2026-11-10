@@ -8,6 +8,7 @@ import {
   type ReceiveLinkOptions,
   type SendLinkOptions,
 } from './fileTransferLink';
+import { openSignal, sealSignal } from '../lib/spaceCipher';
 
 /**
  * A pull: one peer asks another for content it holds, and the holder serves it
@@ -45,8 +46,7 @@ interface Addressed {
 }
 
 interface SignalMessage extends Addressed {
-  sdp?: RTCSessionDescriptionInit;
-  candidate?: RTCIceCandidateInit;
+  box?: string;
 }
 
 interface CancelMessage extends Addressed {
@@ -165,6 +165,7 @@ interface OpenRequest<F extends PullFamily> extends PullRequest<F> {
   sent: boolean;
   denied?: true;
   settled: Set<number>;
+  refused?: true;
   link?: FileLink;
   timer?: ReturnType<typeof setTimeout>;
 }
@@ -173,6 +174,7 @@ interface Serve<M> extends ServeView<M> {
   key?: string;
   state: 'queued' | 'starting' | 'active';
   start: () => ServeStart | Promise<ServeStart>;
+  refused?: true;
   link?: FileLink;
   on?: ServeHandlers;
 }
@@ -193,7 +195,7 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
   const signalTo =
     (to: PeerId, requestId: string) =>
     (payload: FileSignalPayload): void =>
-      wire({ type: types.signal, to, requestId, ...payload });
+      sealSignal(to, types.signal, requestId, payload, (box) => wire({ type: types.signal, to, requestId, box }));
 
   // A request that never got a link still holds whatever its IOs opened up
   // front: a single-file save's .part, which would refuse the retry's save.
@@ -386,18 +388,39 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
     drain();
   };
 
+  // The request or serve a signal from `from` belongs to; an id one side minted never resolves in the other's map.
+  const sessionOf = (requestId: string, from: PeerId): OpenRequest<F> | Serve<M> | null => {
+    const r = requests.get(requestId);
+    if (r) return r.sent && r.to === from ? r : null;
+    const s = serves.get(requestId);
+    return s?.to === from ? s : null;
+  };
+
+  const refuse = (session: OpenRequest<F> | Serve<M>): void => {
+    if (session.refused) return;
+    session.refused = true;
+    console.warn(`[pull] ${opts.family} ${session.to} handshake refused`);
+  };
+
+  // Cheap routing against live state comes first, so a forged id costs no open; plain is what the server could have written.
   const onSignal = (msg: SignalMessage): void => {
-    if ('box' in msg) return;
-    const r = requests.get(msg.requestId);
-    if (r) {
-      if (!r.sent || r.to !== msg.from) return;
-      arm(r);
-      r.link ??= openReceiveLink(r);
-      void r.link.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
-      return;
-    }
-    const s = serves.get(msg.requestId);
-    if (s?.to === msg.from) void s.link?.handleSignal({ sdp: msg.sdp, candidate: msg.candidate });
+    const session = sessionOf(msg.requestId, msg.from);
+    if (!session) return;
+    if (!msg.box) return refuse(session);
+    openSignal(msg.from, types.signal, msg.requestId, msg.box, (payload) => {
+      // It may have ended while the box opened.
+      const live = sessionOf(msg.requestId, msg.from);
+      if (!live) return;
+      if (!payload) return refuse(live);
+      if (requests.get(msg.requestId) === live) {
+        const r = live as OpenRequest<F>;
+        arm(r);
+        r.link ??= openReceiveLink(r);
+        void r.link.handleSignal(payload);
+      } else {
+        void (live as Serve<M>).link?.handleSignal(payload);
+      }
+    });
   };
 
   const onCancel = (msg: CancelMessage): void => {

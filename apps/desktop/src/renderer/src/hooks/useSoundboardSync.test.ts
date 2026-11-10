@@ -8,7 +8,19 @@ import { FETCH_RETRY_DELAY_MS, SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrt
 import { resetPresence, writePresence } from '../lib/presence';
 import { applyPresenceUpdate } from './presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
-vi.mock('../lib/spaceCipher', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceCipher')>()), allowsDirectLink: () => true }));
+vi.mock('../lib/spaceCipher', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/spaceCipher')>()),
+  allowsDirectLink: () => true,
+  // Sealing is proved in spaceCipher.test.ts: here a box is the payload's JSON, and junk opens to null.
+  sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
+  openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
+    try {
+      deliver(JSON.parse(box) as object);
+    } catch {
+      deliver(null);
+    }
+  },
+}));
 
 const soundboard = {
   cache: {
@@ -94,7 +106,7 @@ const request = (requestId: string, hashes: string[]) => ({ type: 'soundboard-fe
 const signal = (requestId: string, type: 'offer' | 'answer', sdp = 'x') => ({
   type: 'soundboard-fetch-signal',
   requestId,
-  sdp: { type, sdp },
+  box: JSON.stringify({ sdp: { type, sdp } }),
 });
 const cancel = (requestId: string, reason = 'cancelled') => ({ type: 'soundboard-fetch-cancel', requestId, reason });
 
