@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws';
 import { CHAT_REPLAY_MAX, ROLL_POLICY, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
+import { logTag } from './logTag';
 
 export interface Connection {
   socket: WebSocket;
@@ -394,7 +395,7 @@ export function touchStickySpace(spaceId: string, now = Date.now()): void {
   for (const evicted of planLruEvictions(stickyRecency.keys(), stickyRecency.size, MAX_STICKY_SPACES, (id) => isStickyEvictable(id, now))) {
     stickyRecency.delete(evicted);
     for (const map of STICKY_SPACE_MAPS) map.delete(evicted);
-    console.log(`[sticky-evict] space "${evicted}" empty and inactive past STICKY_IDLE_EVICT_MS; sticky state dropped`);
+    console.log(`[sticky-evict] space ${logTag(evicted)} empty and inactive past STICKY_IDLE_EVICT_MS; sticky state dropped`);
   }
   trimBanners();
   trimSpaceChats();

@@ -13,6 +13,7 @@ import {
 } from '@chickadee/shared';
 import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS, MAX_STICKY_SPACES } from '../config';
 import { countStat } from '../stats';
+import { logTag } from '../logTag';
 import {
   arrive,
   broadcast,
@@ -83,7 +84,7 @@ function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string):
     cap: MAX_SPACE_MEMBERS,
   });
   if (verdict !== 'space-full') return true;
-  console.warn(`[join] rejected: space "${spaceId}" at capacity (${memberUserIds.size}/${MAX_SPACE_MEMBERS})`);
+  console.warn(`[join] rejected: space ${logTag(spaceId)} at capacity (${memberUserIds.size}/${MAX_SPACE_MEMBERS})`);
   send(socket, { type: 'join-denied', spaceId, reason: 'space-full' });
   return false;
 }
@@ -102,7 +103,7 @@ function claimIdentity(socket: WebSocket, spaceId: string, userId: string, prese
   const identities = spaceIdentities.get(spaceId);
   const claim = evaluateIdentityClaim({ stored: identities?.get(userId), presented });
   if (claim.verdict === 'deny') {
-    console.warn(`[join] rejected: identity conflict for userId ${userId} in space "${spaceId}"`);
+    console.warn(`[join] rejected: identity conflict for user ${logTag(userId)} in space ${logTag(spaceId)}`);
     send(socket, { type: 'join-denied', spaceId, reason: 'identity-conflict' });
     return false;
   }
@@ -139,7 +140,7 @@ function evictGhosts(spaceId: string, userId: string): void {
   if (!spaceConns) return;
   const ghosts = [...spaceConns.values()].filter((conn) => conn.peer.userId === userId);
   for (const ghost of ghosts) {
-    console.log(`[join-cleanup] closing ghost connection for userId ${userId} (${ghost.peer.id})`);
+    console.log(`[join-cleanup] closing ghost connection for user ${logTag(userId)} (${ghost.peer.id})`);
     ghost.socket.close();
     handleDisconnect(ghost);
   }
@@ -311,9 +312,9 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   if (fullRoomId) {
     broadcast(fullRoomId, { type: 'peer-joined', peer }, peer.id);
-    console.log(`[join] ${peer.userId} (${peer.id}) p${msg.protocol} -> room "${fullRoomId}" (${members!.size}/${MAX_PEERS_HYBRID})`);
+    console.log(`[join] ${logTag(peer.userId)} (${peer.id}) p${msg.protocol} -> room ${logTag(fullRoomId)} (${members!.size}/${MAX_PEERS_HYBRID})`);
   } else {
-    console.log(`[join] ${peer.userId} (${peer.id}) p${msg.protocol} -> Space "${spaceId}" (no room)`);
+    console.log(`[join] ${logTag(peer.userId)} (${peer.id}) p${msg.protocol} -> Space ${logTag(spaceId)} (no room)`);
   }
   if (room && entry !== 'ok') send(socket, { type: 'kicked', scope: 'room', room, reason: entry });
 
@@ -332,7 +333,7 @@ function exitRoom(conn: Connection, fullRoomId: RoomId, tag: string): void {
   const prevMod = roomModeratorId(fullRoomId);
   members.delete(conn.peer.id);
   broadcast(fullRoomId, { type: 'peer-left', peerId: conn.peer.id });
-  console.log(`[${tag}] ${conn.peer.userId} (${conn.peer.id}) <- room "${fullRoomId}" (${members.size})`);
+  console.log(`[${tag}] ${logTag(conn.peer.userId)} (${conn.peer.id}) <- room ${logTag(fullRoomId)} (${members.size})`);
   if (members.size === 0) endRoomSession(conn.space, fullRoomId);
   else syncRoomModerator(fullRoomId, prevMod);
 }
@@ -367,7 +368,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
 
     broadcast(fullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
     countStat('roomJoins');
-    console.log(`[join-room] ${conn.peer.userId} (${conn.peer.id}) -> room "${fullRoomId}" (${members.size}/${MAX_PEERS_HYBRID})`);
+    console.log(`[join-room] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> room ${logTag(fullRoomId)} (${members.size}/${MAX_PEERS_HYBRID})`);
   } else {
     if (newRoom && entry !== 'ok') send(conn.socket, { type: 'kicked', scope: 'room', room: newRoom, reason: entry });
     conn.room = null;
@@ -375,7 +376,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     conn.peer.screenStreamId = null;
     // Empty peers, so the client tears its mesh down.
     send(conn.socket, { type: 'welcome', selfId: conn.peer.id, peers: [], rooms: spaceRooms });
-    console.log(`[leave-room-complete] ${conn.peer.userId} (${conn.peer.id}) -> no room`);
+    console.log(`[leave-room-complete] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> no room`);
   }
 
   move(conn, admittedRoom);

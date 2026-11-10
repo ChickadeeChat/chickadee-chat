@@ -22,6 +22,7 @@ import {
   spaceSwitches,
   type Connection,
 } from '../state';
+import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
 
 /**
@@ -102,12 +103,12 @@ export function handleKickUser(conn: Connection, userId: string, scope: 'room' |
     // The existing lobby-return path, so the leave re-derives the moderator like
     // any other departure.
     handleJoinRoom(target, null);
-    console.log(`[kick-room] ${conn.peer.userId} kicked ${target.peer.userId} from their room`);
+    console.log(`[kick-room] ${logTag(conn.peer.userId)} kicked ${logTag(target.peer.userId)} from their room`);
   } else {
     // Off the roster like a ban, so a locked Space treats them as the newcomer it blocks.
     evict(conn.space, userId);
     closeModerated(target, 'kicked');
-    console.log(`[kick-space] ${conn.peer.userId} kicked ${target.peer.userId} from space "${conn.space}"`);
+    console.log(`[kick-space] ${logTag(conn.peer.userId)} kicked ${logTag(target.peer.userId)} from space ${logTag(conn.space)}`);
   }
 }
 
@@ -127,7 +128,7 @@ export function handleBanUser(conn: Connection, userId: string): void {
   expelBanned(spaceId, userId);
 
   broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: banListOf(spaceId) });
-  console.log(`[ban] ${conn.peer.userId} banned userId ${userId} from space "${spaceId}"`);
+  console.log(`[ban] ${logTag(conn.peer.userId)} banned user ${logTag(userId)} from space ${logTag(spaceId)}`);
 }
 
 export function handleUnbanUser(conn: Connection, userId: string): void {
@@ -135,7 +136,7 @@ export function handleUnbanUser(conn: Connection, userId: string): void {
   const bans = spaceBans.get(conn.space);
   if (!bans?.delete(userId)) return;
   broadcastSpace(conn.space, { type: 'ban-state', spaceId: conn.space, bannedUsers: banListOf(conn.space) });
-  console.log(`[unban] ${conn.peer.userId} unbanned userId ${userId} in space "${conn.space}"`);
+  console.log(`[unban] ${logTag(conn.peer.userId)} unbanned user ${logTag(userId)} in space ${logTag(conn.space)}`);
 }
 
 export function handleSetRoomLock(conn: Connection, bare: RoomId, locked: boolean): void {
@@ -151,7 +152,7 @@ export function handleSetRoomLock(conn: Connection, bare: RoomId, locked: boolea
   // Only on the change: re-snapshotting on a repeated lock would drop anyone mid-reconnect.
   if (locked) roomLocks.set(fullRoomId, new Set([...members.values()].map((c) => c.peer.userId)));
   broadcastSpace(conn.space, { type: 'room-lock-state', spaceId: conn.space, room: bare, locked });
-  console.log(`[room-lock] ${conn.peer.userId} ${locked ? 'locked' : 'unlocked'} room "${fullRoomId}"`);
+  console.log(`[room-lock] ${logTag(conn.peer.userId)} ${locked ? 'locked' : 'unlocked'} room ${logTag(fullRoomId)}`);
 }
 
 /**
@@ -176,7 +177,7 @@ export function handleSetSoundboardMute(conn: Connection, targetUserId: string, 
   if (muted) soundboardMutes.add(key);
   if (!changed) return;
   broadcast(room, { type: 'soundboard-mute-state', room: bareRoomId(conn.space, room), userId: targetUserId, muted });
-  console.log(`[soundboard-mute] ${conn.peer.userId} ${muted ? 'muted' : 'unmuted'} userId ${targetUserId} in room "${room}"`);
+  console.log(`[soundboard-mute] ${logTag(conn.peer.userId)} ${muted ? 'muted' : 'unmuted'} user ${logTag(targetUserId)} in room ${logTag(room)}`);
 }
 
 /** What a Space switch does beyond being recorded. */
@@ -199,7 +200,7 @@ export function handleSetSpaceSwitch(conn: Connection, name: SpaceSwitch, on: bo
   if (name === 'locked') spaceLockGrace.delete(conn.space);
   recordSwitch(conn.space, name, on);
   broadcastSpace(conn.space, { type: 'space-switch-state', spaceId: conn.space, name, on });
-  console.log(`[space-switch] ${conn.peer.userId} set ${name} ${on ? 'on' : 'off'} in space "${conn.space}"`);
+  console.log(`[space-switch] ${logTag(conn.peer.userId)} set ${name} ${on ? 'on' : 'off'} in space ${logTag(conn.space)}`);
 }
 
 /**
@@ -215,7 +216,7 @@ export function handleSetSpaceFallbacks(conn: Connection, next: string[]): void 
   if (current && current.length === next.length && current.every((u, i) => u === next[i])) return;
   spaceFallbacks.set(conn.space, next);
   broadcastSpace(conn.space, { type: 'space-fallbacks-state', spaceId: conn.space, urls: next });
-  console.log(`[space-fallbacks] ${conn.peer.userId} set ${next.length} backup server(s) for space "${conn.space}"`);
+  console.log(`[space-fallbacks] ${logTag(conn.peer.userId)} set ${next.length} backup server(s) for space ${logTag(conn.space)}`);
 }
 
 export function handleTransferOwnership(conn: Connection, userId: string): void {
@@ -232,7 +233,7 @@ export function handleTransferOwnership(conn: Connection, userId: string): void 
     spaces.set(conn.space, next);
     broadcastSpace(conn.space, { type: 'rooms-updated', spaceId: conn.space, rooms: next });
   }
-  console.log(`[transfer-ownership] space "${conn.space}" owner -> userId ${userId}`);
+  console.log(`[transfer-ownership] space ${logTag(conn.space)} owner -> user ${logTag(userId)}`);
 }
 
 /**
@@ -250,7 +251,7 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
     told++;
   }
   spaceMoved.add(conn.space);
-  console.log(`[move-space] space "${conn.space}" moved by its owner, ${told} session(s) told`);
+  console.log(`[move-space] space ${logTag(conn.space)} moved by its owner, ${told} session(s) told`);
 }
 
 /**
@@ -292,6 +293,6 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
     adopted.push('name');
   }
   if (adopted.length > 0) {
-    console.log(`[seed-moderation] space "${spaceId}" restored ${adopted.join(', ')} from owner's persisted copy`);
+    console.log(`[seed-moderation] space ${logTag(spaceId)} restored ${adopted.join(', ')} from owner's persisted copy`);
   }
 }

@@ -1,6 +1,7 @@
 import type { Room } from '@chickadee/shared';
 import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, spaceNames, spaceOwners, spaces, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
+import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
 
 /**
@@ -25,7 +26,7 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[]): void {
   // A chat-off room buffers nothing new, so dropping every one's catch-up only ever drops the lines from before the switch.
   for (const room of decision.rooms) if (room.featuresOff?.includes('chat')) roomChat.delete(`${spaceId}:${room.id}`);
   broadcastSpace(spaceId, { type: 'rooms-updated', spaceId, rooms: decision.rooms });
-  console.log(`[rooms-update] space "${spaceId}" rooms updated by ${conn.peer.userId}; broadcasted to members`);
+  console.log(`[rooms-update] space ${logTag(spaceId)} rooms updated by ${logTag(conn.peer.userId)}; broadcasted to members`);
 
   for (const room of decision.removed) {
     for (const member of [...(rooms.get(`${spaceId}:${room}`)?.values() ?? [])]) {
@@ -51,7 +52,7 @@ export function handleRenameSpace(conn: Connection, box: string): void {
   if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
   spaceNames.set(spaceId, box);
   broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box }, conn);
-  console.log(`[space-rename] space "${spaceId}" renamed by ${conn.peer.userId}`);
+  console.log(`[space-rename] space ${logTag(spaceId)} renamed by ${logTag(conn.peer.userId)}`);
 }
 
 /**

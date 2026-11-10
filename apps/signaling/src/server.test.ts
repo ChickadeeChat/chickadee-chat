@@ -395,6 +395,25 @@ describe('a socket the server closed', () => {
     return { own, rooms, open, deafen, hearClose };
   }
 
+  // Two third-party hosts keep this log: a Space id is half an invite code, and a userId is the same in every Space.
+  it('logs a ban and the joins and leaves around it by tag, naming no Space, room or user', async () => {
+    const { own, open } = await realServer();
+    const owner = await open('user-owner', 'general', 'user-owner');
+    const member = await open('user-member', 'general');
+    member.ws.send(JSON.stringify({ type: 'join-room', room: null }));
+    await roundTrip(member);
+
+    owner.ws.send(JSON.stringify({ type: 'ban-user', userId: 'user-member' }));
+    await once(member.ws, 'close');
+    owner.ws.terminate();
+    await own.close();
+
+    const printed = vi.mocked(console.log).mock.calls.flat().join('\n');
+    expect(printed).toMatch(/\[join\] \S{8} \(\S+\) p1 -> room \S{8} /);
+    expect(printed).toMatch(/\[ban\] \S{8} banned user \S{8} from space \S{8}$/m);
+    for (const id of ['space-1', 'general', 'user-owner', 'user-member']) expect(printed, id).not.toContain(id);
+  });
+
   it('takes no kick from a banned moderator whose client ignores the close frame', async () => {
     const { own, open, deafen, hearClose } = await realServer();
     const owner = await open('user-owner', null, 'user-owner');
