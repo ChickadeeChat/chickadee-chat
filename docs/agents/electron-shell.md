@@ -119,7 +119,7 @@ Pure sizing lives in `main/windowSize.ts` (unit-tested; takes plain rects, never
 
 ## Releasing
 
-- **Releases ship from `.github/workflows/release.yml` on a `v<version>` tag** matching `apps/desktop/package.json`; `npm run release` is the local equivalent.
+- **Releases ship from `.github/workflows/release.yml` on a `v<version>` tag** matching `apps/desktop/package.json`; `npm run release` is the local equivalent. Its actions, and CI's, are pinned by commit SHA with the release tag in a comment, because the job holds the R2 keys that publish an update to every client and a tag can be moved to other code; bumping one means resolving the new tag's commit (`git ls-remote --tags`).
 - **Publishing is two halves, and only the second proves anything.** The build uploads nothing (the `generic` provider has no publisher); it writes `latest.yml` and bakes the feed URL into `app-update.yml`. `scripts/publish-r2.mjs` then PUTs the artifacts and re-reads the feed anonymously, as a packaged app would.
   1. **`latest.yml` uploads LAST**: it is the file clients read to decide an update exists, so publishing it first opens a window of 404ing downloads.
   2. **`artifactName` is a hyphenated literal, not `${productName}`**: electron-builder substitutes a space-free name into `latest.yml` for the github provider only, so under `generic` a space would reach every download URL as `%20` while the object key has none. The script asserts the manifest's `path:`.
