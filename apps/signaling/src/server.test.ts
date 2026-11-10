@@ -48,6 +48,14 @@ async function until(check: () => boolean): Promise<void> {
   }
 }
 
+/** Pings and waits for the pong, which arrives after everything the server sent this socket before reading the ping. */
+async function roundTrip({ ws, inbox }: { ws: WebSocket; inbox: ServerMessage[] }): Promise<void> {
+  const pongs = (): number => inbox.filter((m) => m.type === 'pong').length;
+  const before = pongs();
+  ws.send(JSON.stringify({ type: 'ping' }));
+  await until(() => pongs() > before);
+}
+
 let server: RunningSignalingServer | null = null;
 
 /** A client's join to the Space, and everything the server sent it until it was welcomed or closed. */
@@ -167,8 +175,8 @@ describe('a connection ending', () => {
     // Past maxPayload, ws emits 'error' and then 'close' on the server's socket.
     ada.ws.send('x'.repeat(MAX_WS_PAYLOAD + 1));
     await once(ada.ws, 'close');
-    await until(() => bob.inbox.some((m) => m.type === 'peer-left'));
-    await new Promise((r) => setTimeout(r, 50));
+    // The server's close of ada fires before ada's client hears it end.
+    await roundTrip(bob);
 
     expect(bob.inbox.filter((m) => m.type === 'peer-left')).toHaveLength(1);
     bob.ws.close();
@@ -298,9 +306,13 @@ describe('one abusive address', () => {
 
     const stranger = new WebSocket(`ws://127.0.0.1:${own.port}`, { headers: { 'x-forwarded-for': '203.0.113.7' } });
     let close: string | null = null;
+    let ponged = false;
     stranger.on('close', (_code, reason) => (close = String(reason)));
+    stranger.on('message', () => (ponged = true));
     await once(stranger, 'open');
-    await new Promise((r) => setTimeout(r, 200));
+    // A refusal terminates in the connection handler, before the server reads anything the socket sends.
+    stranger.send(JSON.stringify({ type: 'ping' }));
+    await until(() => close !== null || ponged);
     for (const sock of silent) sock.destroy();
     stranger.close();
     await own.close();
@@ -374,11 +386,17 @@ describe('a socket the server closed', () => {
     };
     /** A modified client: it stops reading, so it never sees or answers a close frame, and goes on sending. */
     const deafen = (ws: WebSocket) => (ws as unknown as { _socket: Socket })._socket.pause();
-    return { own, rooms, open, deafen };
+    /** Reads again and answers the close, which the server reads only after everything sent before it. */
+    const hearClose = async (ws: WebSocket) => {
+      const closed = once(ws, 'close');
+      (ws as unknown as { _socket: Socket })._socket.resume();
+      await closed;
+    };
+    return { own, rooms, open, deafen, hearClose };
   }
 
   it('keeps a banned moderator in its room, kicking others, while its client ignores the close frame', async () => {
-    const { own, open, deafen } = await realServer();
+    const { own, open, deafen, hearClose } = await realServer();
     const owner = await open('user-owner', null, 'user-owner');
     // First into the room, so its moderator.
     const mod = await open('user-mod', 'general');
@@ -388,24 +406,23 @@ describe('a socket the server closed', () => {
     owner.ws.send(JSON.stringify({ type: 'ban-user', userId: 'user-mod' }));
     await until(() => owner.inbox.some((m) => m.type === 'ban-state'));
     mod.ws.send(JSON.stringify({ type: 'kick-user', userId: 'user-bystander', scope: 'room' }));
-    await new Promise((r) => setTimeout(r, 300));
-    for (const { ws } of [owner, mod, bystander]) ws.terminate();
+    await hearClose(mod.ws);
+    await roundTrip(bystander);
+    for (const { ws } of [owner, bystander]) ws.terminate();
     await own.close();
 
     expect(bystander.inbox.some((m) => m.type === 'kicked')).toBe(false);
   });
 
   it('leaves a phantom in a room for good when an evicted ghost socket sends join-room before its close lands', async () => {
-    const { own, rooms, open, deafen } = await realServer();
+    const { own, rooms, open, deafen, hearClose } = await realServer();
     const bystander = await open('user-bystander', 'general');
     const first = await open('user-eve', null);
     deafen(first.ws);
     // The same user again: the join's ghost cleanup closes the first socket and disconnects it.
     const second = await open('user-eve', null);
     first.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
-    await new Promise((r) => setTimeout(r, 200));
-    first.ws.terminate();
-    await new Promise((r) => setTimeout(r, 200));
+    await hearClose(first.ws);
     const inside = [...(rooms.get('space-1:general')?.values() ?? [])].map((c) => c.peer.userId);
     for (const { ws } of [bystander, second]) ws.terminate();
     await own.close();
