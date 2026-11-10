@@ -10,7 +10,7 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
       ...HOW_IT_WORKS.map(({ title, line, detail }): [string, string] => [title, `${line} ${detail}`]),
       ['Your address', 'Like most peer-to-peer games, people you call or swap files with can see your IP address.'],
       ['Strict networks', 'Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network.'],
-      ['What the server sees', 'Your IP address, who is in which room, and who whispers whom. Never your messages or whispers: they are encrypted.'],
+      ['What the server sees', 'Your IP address, who is in which room, and who whispers whom. Never what you say or share: messages, calls and files are encrypted.'],
       ['Windows only', 'Friends need a Windows PC to join.'],
     ],
   },

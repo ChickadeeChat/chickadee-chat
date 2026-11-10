@@ -40,7 +40,7 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 ### Chat
 
 - **Space chat and room chat** side by side. New joiners get a short catch-up of recent messages.
-- **End-to-end encrypted**: chat and whispers are sealed with a key carried in the invite code, so the signaling server relays only ciphertext.
+- **End-to-end encrypted**: chat and whispers are sealed with a key carried in the invite code, and every call and file transfer is set up through a handshake sealed with it, so the signaling server relays only ciphertext and can't step into a call.
 - **Whispers**: private messages to one or a few people anywhere in the Space.
 - **Edit and delete** your own messages for everyone, slash commands (`/me`, `/status`, `/away`, `/sb`, `/react` and more) and `/roll` dice that neither the roller nor the server can rig, sealed like chat.
 - **Images** sent P2P (paste, drop or attach; only metadata goes through the server), **replies**, **@-mentions** with autocomplete and an OS notification, **Ctrl+F search**, linkified URLs, and history that survives room switches and restarts.

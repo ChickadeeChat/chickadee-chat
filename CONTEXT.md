@@ -18,8 +18,9 @@ amends it here on purpose.
   PC's file carries it elsewhere. Lose the PC without that file and you are a
   new person, and the Spaces you own lose their owner.
 - **Calls never pass through a server.** Voice, video, screen share and files
-  go PC to PC; the signaling server only introduces people. So there is no
-  relay: a pair on two strict networks cannot connect.
+  go PC to PC; the signaling server only introduces people, through handshakes
+  sealed under the two members' keys, so it can't read them or step into a call
+  or transfer. With no relay, a pair on two strict networks cannot connect.
 - **The server can't read your text, names or file names.** Chat lines,
   whispers, reactions, chat image details, file offers and each member's name,
   avatar, accent, voice, status and soundboard clips, and the Space's name,
@@ -29,9 +30,8 @@ amends it here on purpose.
   relays in the clear: each member's IP address, who is in which room, and
   who whispers whom.
 - **Only people with the invite code connect to you.** A direct link opens only
-  between holders of the same Space key, or between two members of a Space
-  without one. Each of them sees your public IP address, and your local network
-  addresses (LAN IPv4 and global IPv6).
+  between holders of the same Space key. Each of them sees your public IP
+  address, and your local network addresses (LAN IPv4 and global IPv6).
 - **History lives on your PC.** The server keeps a short catch-up of each
   channel, and none of whispers.
 
@@ -40,6 +40,9 @@ Not promised:
 - A Space without a key (one made before keys) has no chat, no file transfer and
   no direct links, so no calls; its bare Space ID is enough to join its rooms.
 - A banned member keeps the Space key until the owner moves the Space.
+- The server can still stop a call or transfer from connecting, by dropping or
+  replaying its handshake, and it sees who connects to whom, when and roughly
+  how much.
 - The server is trusted with who may join and moderate. Right after it
   restarts, whoever claims a userId first holds it until the next restart.
 
