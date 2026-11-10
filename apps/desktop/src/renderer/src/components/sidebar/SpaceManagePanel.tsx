@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   Check,
   Lock,
@@ -35,16 +34,6 @@ export function SpaceManagePanel({
   onCopyCode,
 }: SpaceManagePanelProps): React.JSX.Element {
   const { copied, flash } = useCopiedFlash();
-  // The panel is always in the DOM (the reveal is a 0fr grid track, not an
-  // unmount) and `loading="lazy"` does NOT save us there: measured on Chromium
-  // 148: 8/8 lazy images inside a collapsed 0fr track load anyway, because a
-  // zero-height element is not "below the viewport". So the grid exists only
-  // while the menu does. Unmounting on the COLLAPSE's transitionend rather than
-  // on `open` is what keeps the tiles on screen for that animation: dropped on
-  // the flag, they vanish on the first frame and the card collapses prematurely.
-  const [gridMounted, setGridMounted] = useState(open);
-  if (open && !gridMounted) setGridMounted(true);
-
   const locked = activeSpace?.locked ?? false;
 
   const pick = (fn: () => void) => () => {
@@ -62,9 +51,6 @@ export function SpaceManagePanel({
     <div
       className={`space-manage-panel${open ? ' space-manage-panel--open' : ''}`}
       inert={!open}
-      onTransitionEnd={(e) => {
-        if (e.propertyName === 'grid-template-rows' && !open) setGridMounted(false);
-      }}
     >
       <div className="scroll-host scroll-host--fill">
         <div className="space-manage-panel__inner">
@@ -120,7 +106,8 @@ export function SpaceManagePanel({
             </div>
           )}
 
-          {gridMounted && otherSpaces.length > 0 && (
+          {/* Lazy images in the collapsed 0fr track load anyway (measured, Chromium 148), so the grid exists only while open. */}
+          {open && otherSpaces.length > 0 && (
             <div className="scroll-host scroll-host--fill space-manage-panel__grid-host">
               <SpaceTiles
                 className="space-manage-panel__grid"

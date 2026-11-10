@@ -241,8 +241,8 @@
   margin: var(--s-1) 0 var(--s-2);
 }
 
-/* Same bar recipe as .mic-meter__track/__fill; width updates arrive throttled
-   (~4/s), so the linear width transition is a cheap catch-up, not a spring. */
+/* Same bar recipe as .mic-meter__track/__fill, a full-width fill slid by transform; updates arrive
+   throttled (~4/s), so the linear transition is a cheap catch-up, not a spring. */
 .transfer-card__track {
   height: 4px;
   background: var(--border);
@@ -252,10 +252,10 @@
 
 .transfer-card__fill {
   height: 100%;
-  width: 0%;
   background: var(--online);
   border-radius: var(--r-1);
-  transition: width var(--dur-1) linear, background-color var(--dur-1) var(--ease);
+  transform: translateX(-100%);
+  transition: transform var(--dur-1) linear, background-color var(--dur-1) var(--ease);
 }
 
 .transfer-card__fill--error {

@@ -67,7 +67,7 @@ export function UpdateCard({
         )}
         {status === 'downloading' && (
           <div className="transfer-card__track">
-            <div className="transfer-card__fill" style={{ width: `${percent}%` }} />
+            <div className="transfer-card__fill" style={{ transform: `translateX(${percent - 100}%)` }} />
           </div>
         )}
         <div className="transfer-card__foot">

@@ -39,7 +39,6 @@
   /* A no-op mask groups image and scrim so the card's rounded clip cuts them once; clipped apart, stacked
      edge pixels let the image through. */
   mask-image: linear-gradient(#000, #000);
-  transition: height var(--dur-2) var(--ease);
 }
 
 /* Compact strip (40px) with no banner or "Hide space banner image". Keep in sync with
@@ -184,15 +183,13 @@
   text-shadow: 0 1px 3px var(--scrim-legibility);
 }
 
-/* Manage Spaces: revealed in normal flow (pushes ROOMS/USERS down). A single-track grid row animates 0fr
-   -> 1fr with no JS measuring; `overflow: hidden` + `min-height: 0` on the inner wrapper let it collapse
-   to zero. Intermediate values stay linear only because css-grid clamps the flex-factor SUM to 1
-   (§12.7.1). Content-sized: the cap is the shrink chain (this `min-height: 0` plus the container's);
-   `flex-grow` is inert. */
+/* Manage Spaces: in normal flow (pushes ROOMS/USERS down), a single-track grid row that snaps 0fr -> 1fr,
+   since layout never animates; its contents pop in instead. `overflow: hidden` + `min-height: 0` on the inner
+   wrapper let it collapse to zero. Content-sized: the cap is the shrink chain (this `min-height: 0` plus the
+   container's); `flex-grow` is inert. */
 .space-manage-panel {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--dur-2) var(--ease);
   margin: 0;
   flex: 1 1 auto;
   min-height: 0;
@@ -200,6 +197,10 @@
 
 .space-manage-panel--open {
   grid-template-rows: 1fr;
+}
+
+.space-manage-panel--open .space-manage-panel__inner {
+  animation: popIn var(--dur-1) var(--ease);
 }
 
 /* The grid scrolls between the pinned action row and Add Space; this scrolls the whole menu only once the
@@ -297,11 +298,10 @@
   cursor: pointer;
   text-align: left;
   font-family: inherit;
-  transition: filter var(--dur-1) var(--ease);
 }
 
 .space-manage-grid-card:hover {
-  filter: brightness(1.08);
+  background-image: linear-gradient(var(--veil-1), var(--veil-1));
 }
 
 .space-manage-grid-card--dragging {
@@ -372,6 +372,11 @@
   inset: 0;
   background: linear-gradient(to top, var(--scrim-media-2) 0%, transparent 70%);
   pointer-events: none;
+}
+
+/* The image covers the tile's own background, so a banner tile's hover veil rides on its scrim. */
+.space-manage-grid-card--banner:hover::after {
+  background: linear-gradient(var(--veil-1), var(--veil-1)), linear-gradient(to top, var(--scrim-media-2) 0%, transparent 70%);
 }
 
 /* Name-only chip, a miniature of .sidebar__space-header--minimal; its height is a literal, not pinned to

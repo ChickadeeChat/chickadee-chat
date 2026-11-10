@@ -97,7 +97,7 @@ export function TransferTray({
               <div className="transfer-card__track">
                 <div
                   className={`transfer-card__fill${t.status === 'error' || t.status === 'cancelled' || t.status === 'declined' ? ' transfer-card__fill--error' : ''}`}
-                  style={{ width: `${pct}%` }}
+                  style={{ transform: `translateX(${pct - 100}%)` }}
                 />
               </div>
               <div className="transfer-card__foot">

@@ -98,26 +98,12 @@ describe('SpaceManagePanel: the switcher grid', () => {
     }
   });
 
-  it('keeps the tiles mounted through the closing animation, not one frame into it', () => {
-    // Dropped on the `open` flag they vanish before the box collapses: the
-    // pop this transitionend gate exists to stop.
+  it('drops the tiles as the menu closes', () => {
     const { container, rerender } = render(<SpaceManagePanel {...baseProps} />);
-    const panel = container.querySelector('.space-manage-panel')!;
 
     rerender(<SpaceManagePanel {...baseProps} open={false} />);
-    expect(container.querySelector('.space-manage-panel__grid')).not.toBeNull();
 
-    fireEvent.transitionEnd(panel, { propertyName: 'grid-template-rows' });
     expect(container.querySelector('.space-manage-panel__grid')).toBeNull();
-  });
-
-  it('ignores a transitionEnd from anything but the reveal', () => {
-    const { container, rerender } = render(<SpaceManagePanel {...baseProps} />);
-    const panel = container.querySelector('.space-manage-panel')!;
-
-    rerender(<SpaceManagePanel {...baseProps} open={false} />);
-    fireEvent.transitionEnd(panel, { propertyName: 'filter' });
-    expect(container.querySelector('.space-manage-panel__grid')).not.toBeNull();
   });
 });
 
