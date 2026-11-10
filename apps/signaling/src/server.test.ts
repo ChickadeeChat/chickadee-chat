@@ -293,7 +293,7 @@ describe('one abusive address', () => {
     vi.resetModules();
   });
 
-  it('fills the global connection cap with the sockets the per-address cap refused, so a stranger is refused at capacity', async () => {
+  it('keeps the sockets the per-address cap refused out of the global cap, so a stranger is still admitted', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.resetModules();
@@ -320,7 +320,7 @@ describe('one abusive address', () => {
     expect(close).toBeNull();
   });
 
-  it('makes the server buffer every reply to a socket that stopped reading, with no bound short of the heartbeat', async () => {
+  it('drops a socket that stopped reading rather than buffer its replies until the heartbeat', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.resetModules();
     vi.doUnmock('./handlers/dispatch');
@@ -395,7 +395,7 @@ describe('a socket the server closed', () => {
     return { own, rooms, open, deafen, hearClose };
   }
 
-  it('keeps a banned moderator in its room, kicking others, while its client ignores the close frame', async () => {
+  it('takes no kick from a banned moderator whose client ignores the close frame', async () => {
     const { own, open, deafen, hearClose } = await realServer();
     const owner = await open('user-owner', null, 'user-owner');
     // First into the room, so its moderator.
@@ -414,7 +414,7 @@ describe('a socket the server closed', () => {
     expect(bystander.inbox.some((m) => m.type === 'kicked')).toBe(false);
   });
 
-  it('leaves a phantom in a room for good when an evicted ghost socket sends join-room before its close lands', async () => {
+  it('leaves no phantom in a room when an evicted ghost socket sends join-room before its close lands', async () => {
     const { own, rooms, open, deafen, hearClose } = await realServer();
     const bystander = await open('user-bystander', 'general');
     const first = await open('user-eve', null);
@@ -430,10 +430,7 @@ describe('a socket the server closed', () => {
     expect(inside).toEqual(['user-bystander']);
   });
 
-  // seedStickySpaceState guards the seed with `msg.bannerBox !== undefined`, but the join row turns a junk
-  // (non-null, unparseable) bannerBox into null, so the guard lets null through: the opposite of its own
-  // comment ("Only a NON-NULL value seeds ... must not lock the map to 'no banner'"). The first joiner after
-  // a restart can thus pin the banner to none, and the next joiner holding the real banner is not allowed to seed it.
+  // The join row reads a junk bannerBox as null, which must not pin a restarted Space to no banner.
   it('leaves a junk join bannerBox unseeded, so a later joiner seeds the real banner', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.resetModules();
@@ -453,7 +450,6 @@ describe('a socket the server closed', () => {
     const realBanner = 'A'.repeat(200);
     // A fresh Space (as right after a restart). Eve lands first with an unparseable banner.
     const eve = await joinWith('user-eve', { bannerBox: '###not-base64###' });
-    // A member holding the actual banner joins next; seeding is now blocked because the map is already set.
     const member = await joinWith('user-m', { bannerBox: realBanner });
     const welcome = member.inbox.find((m) => m.type === 'welcome') as Extract<ServerMessage, { type: 'welcome' }>;
     for (const { ws } of [eve, member]) ws.terminate();
