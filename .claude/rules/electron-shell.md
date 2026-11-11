@@ -11,7 +11,6 @@ paths:
   - ".github/workflows/release.yml"
   - "scripts/publish-r2.mjs"
   - "scripts/free-port.mjs"
-  - ".npmrc"
   - "package.json"
 ---
 
