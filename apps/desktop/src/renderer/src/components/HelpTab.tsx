@@ -120,7 +120,7 @@ const HELP_TOPICS: Topic[] = [
       ],
       ['Friends hear themselves', `Your mic picks up your speakers. Wear headphones, or turn on Settings → ${TAB_LABELS[ROWS.echoCancellation.tab]} → ${ROWS.echoCancellation.label}.`],
       ['No sound in a share', `Tick the audio box when you pick what to share. Settings → ${TAB_LABELS[ROWS.screenShareAudio.tab]} → ${ROWS.screenShareAudio.label} sets its default.`],
-      ['Keys don’t work in a game', 'A game run as administrator hides its keys from Chickadee. Run it normally if you can.'],
+      ['Keys don’t work in a game', 'A game run as administrator hides its keys from Chickadee. Run it normally, or use voice activity or a MIDI key.'],
     ],
   },
 ];
