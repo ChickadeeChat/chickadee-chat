@@ -56,6 +56,8 @@ const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6_CANDIDATE_RE =
   /(?<![0-9a-z:])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?::(?:\d{1,3}\.){3}\d{1,3}|:\d{1,5})?(?![0-9a-z:]|\.\d)/gi;
 const SEPARATORS = '[' + String.fromCharCode(92, 92) + '/]+';
+// V8 quotes up to ~21 chars of a bad JSON input (`"…"...`, `..."…"`, `"…"`); bounded so a stray quote cannot reach a later line.
+const JSON_SNIPPET_RE = /(?:\.\.\.)?"[^]{0,32}?"(?:\.\.\.)? is not valid JSON/g;
 
 function ipv6Replacement(match: string): string {
   if (!/[0-9a-f]/i.test(match)) return match;
@@ -71,9 +73,9 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Redacts text bound for a report: home dir first (a secret may sit inside it), then exact secrets longest first, then IP literals. */
+/** Redacts text bound for a report: quoted JSON input, home dir (a secret may sit inside it), exact secrets longest first, then IP literals. */
 export function scrubText(text: string, secrets: readonly string[], homeDir: string): string {
-  let out = text;
+  let out = text.replace(JSON_SNIPPET_RE, '<json> is not valid JSON');
   const segments = homeDir.split(/[\\/]+/).filter(Boolean).map(escapeRegExp);
   if (segments.length > 0) {
     const lead = /^[\\/]/.test(homeDir) ? SEPARATORS : '';

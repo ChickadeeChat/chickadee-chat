@@ -47,7 +47,8 @@ function load(): void {
     // copy of chat text is one Clear history would have to find. Losing scrollback is survivable.
     if (existsSync(path)) store = normalizeStore(JSON.parse(readFileSync(path, 'utf8')));
   } catch (err) {
-    console.error('failed to read chat-history.json', err);
+    // Only the kind: V8's JSON errors quote the text, and this text is chat.
+    console.error('failed to read chat-history.json', (err as NodeJS.ErrnoException).code ?? (err as Error).name);
     store = emptyStore();
   }
 }

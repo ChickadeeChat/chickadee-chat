@@ -114,6 +114,29 @@ describe('scrubText', () => {
     );
   });
 
+  it('removes the input V8 quotes in a JSON error, in each of its forms', () => {
+    const errorFor = (raw: string): string => {
+      try {
+        JSON.parse(raw);
+      } catch (err) {
+        return `failed to read x.json ${String(err)}`;
+      }
+      throw new Error('parsed');
+    };
+    for (const raw of [
+      String.fromCharCode(0, 0) + '{"text":"meet me at nine"}',
+      '[1, 2, meet me at the pub tonight with the rest]',
+      '{"a":["meet me at the pub", tonight]}',
+      'meet',
+    ]) {
+      const line = errorFor(raw);
+      expect(line).toMatch(/"/);
+      const out = scrubText(`${line}\n"next" line`, none, '');
+      expect(out).not.toMatch(/meet|pub|tonight/);
+      expect(out).toContain('<json> is not valid JSON\n"next" line');
+    }
+  });
+
   it('leaves timestamps, hex ids and scope operators alone', () => {
     const stamp = '2026-10-27T12:34:56.789Z info [room] joined deadbeef12 std::string 12:34:56';
     expect(scrubText(stamp, none, '')).toBe(stamp);
