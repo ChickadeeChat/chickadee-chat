@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyBinding, KeybindEdge } from '../../../ipc/channels';
 import { KEYBIND_SETTING_KEYS, type KeybindSettingKey } from '../lib/keybindConflicts';
+import { useKeyHookBlocked, writeKeyHookBlocked } from '../lib/keyHook';
 import { writeSettings } from '../lib/settings';
 import { useKeybinds, type KeybindAction, type KeybindsArgs } from './useKeybinds';
 
@@ -140,6 +141,18 @@ describe('the dispatch', () => {
     fromKey('position:not-a-number', 'press');
     fromKey('group:', 'press');
     expect(ran).toEqual([]);
+  });
+});
+
+describe('the keyboard hook', () => {
+  it("keeps main's answer about its hook where Settings reads it", async () => {
+    window.chickadee.keybinds.set = () => Promise.resolve(true);
+    const blocked = renderHook(() => useKeyHookBlocked());
+    setup();
+    await act(async () => {});
+    expect(blocked.result.current).toBe(true);
+
+    act(() => writeKeyHookBlocked(false));
   });
 });
 

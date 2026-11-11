@@ -277,7 +277,8 @@ export interface InvokeChannels {
   'chickadee:voice-pack-download': () => Promise<void>;
   'chickadee:voice-pack-remove': () => Promise<void>;
 
-  'chickadee:set-keybinds': (bindings: KeyBinding[]) => Promise<void>;
+  /** True when a global binding has no keyboard hook, so it fires only while the window is focused. */
+  'chickadee:set-keybinds': (bindings: KeyBinding[]) => Promise<boolean>;
 
   'chickadee:local-signaling-start': (port?: number) => Promise<LocalSignalingStatus>;
   'chickadee:local-signaling-stop': () => Promise<LocalSignalingStatus>;

@@ -95,6 +95,7 @@ export function registerHotkeys(): void {
     bindings = (list ?? []).map(toBinding);
     for (const b of bindings) b.isHeld = held.has(`${b.id}\n${b.keyCode}\n${b.inputCode}`);
     updateHookState();
+    return !hookRunning && bindings.some((b) => b.keyCode !== null);
   });
 }
 

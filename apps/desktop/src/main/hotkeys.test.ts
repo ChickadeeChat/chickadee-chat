@@ -19,6 +19,8 @@ const env = vi.hoisted(() => ({
   onKey: undefined as ((e: unknown) => void) | undefined,
   /** 'start' / 'stop' on the native hook, in order. */
   hook: [] as string[],
+  /** The hook cannot install, as when its binary is quarantined. */
+  hookFails: false,
 }));
 
 vi.mock('./ipcHandle', () => ({
@@ -32,6 +34,7 @@ const KEYCODE = { F5: 63, F6: 64, F7: 65, A: 30, B: 48 };
 
 vi.mock('@chickadee/win-keyhook', () => ({
   start: (fn: (e: unknown) => void) => {
+    if (env.hookFails) throw new Error('SetWindowsHookExW(WH_KEYBOARD_LL) failed');
     env.onKey = fn;
     env.hook.push('start');
   },
@@ -65,9 +68,8 @@ async function setup() {
   setMainWindow(win);
   mod.registerHotkeys();
 
-  const set = (bindings: KeyBinding[]): void => {
-    env.handlers.get('chickadee:set-keybinds')?.(null, bindings);
-  };
+  /** Main's answer: whether a global binding has no hook. */
+  const set = (bindings: KeyBinding[]): unknown => env.handlers.get('chickadee:set-keybinds')?.(null, bindings);
   /** The system-wide path. */
   const hookDown = (code: number, m: Mods = {}): void =>
     env.onKey?.({ code, down: true, ctrl: !!m.ctrl, alt: !!m.alt, shift: !!m.shift });
@@ -153,6 +155,26 @@ describe('the binding list', () => {
     expect(taken()).toEqual([]);
     input('F5', 'keyDown');
     expect(taken()).toEqual(['position:0:press']);
+  });
+});
+
+// The renderer cannot see the hook, so this answer is the only way the user learns global keys are off.
+describe('the global hook', () => {
+  it('answers true only while a global binding has no hook, and retries on the next push', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    env.hookFails = true;
+    try {
+      const { set } = await setup();
+      expect(set([bind('muteKey', 'F5', false)])).toBe(false);
+      expect(set([bind('muteKey', 'F5')])).toBe(true);
+
+      env.hookFails = false;
+      expect(set([bind('muteKey', 'F5')])).toBe(false);
+      expect(env.hook).toEqual(['start']);
+    } finally {
+      env.hookFails = false;
+      quiet.mockRestore();
+    }
   });
 });
 

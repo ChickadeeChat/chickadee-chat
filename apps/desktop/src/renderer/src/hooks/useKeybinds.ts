@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { KEYBIND_SETTING_KEYS, parseBindingId, type KeybindSettingKey } from '../lib/keybindConflicts';
 import { collectKeyBindings, keyBindingsSignature } from '../lib/keyBindings';
+import { writeKeyHookBlocked } from '../lib/keyHook';
 import { readSetting } from '../lib/settings';
 import { isTextEntryTarget } from '../lib/textEntry';
 import { useSetting } from './useSetting';
@@ -97,7 +98,7 @@ export function useKeybinds({ actions, triggerPosition, toggleGroup }: KeybindsA
   toggleGroupRef.current = toggleGroup;
 
   useEffect(() => {
-    void window.chickadee?.keybinds.set(bindingsRef.current);
+    void window.chickadee?.keybinds.set(bindingsRef.current)?.then(writeKeyHookBlocked);
   }, [signature]);
 
   useEffect(() => {

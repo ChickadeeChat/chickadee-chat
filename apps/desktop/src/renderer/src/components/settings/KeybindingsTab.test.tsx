@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
+import { writeKeyHookBlocked } from '../../lib/keyHook';
 import { readMidiLearn, resetMidiLearn, setMidiStatus } from '../../lib/midiLearn';
 import { writeSettings } from '../../lib/settings';
 import { KeybindingsTab } from './KeybindingsTab';
@@ -50,6 +51,25 @@ async function renderTab() {
 /** The row's button titled or labelled `name`. */
 const button = (row: HTMLElement, name: string): HTMLButtonElement =>
   [...row.querySelectorAll('button')].find((b) => b.title === name || b.getAttribute('aria-label') === name)!;
+
+describe('KeybindingsTab keyboard hook', () => {
+  const FOCUS_ONLY = 'Keybinds work only while Chickadee is focused';
+
+  it("says keys work only while focused when main's hook could not start", async () => {
+    writeKeyHookBlocked(true);
+    try {
+      const { getByText } = await renderTab();
+      expect(getByText(FOCUS_ONLY)).toBeTruthy();
+    } finally {
+      act(() => writeKeyHookBlocked(false));
+    }
+  });
+
+  it('says nothing while the hook runs', async () => {
+    const { queryByText } = await renderTab();
+    expect(queryByText(FOCUS_ONLY)).toBeNull();
+  });
+});
 
 describe('KeybindingsTab soundboard', () => {
   it('links to the Positions view instead of editing positions and groups itself', async () => {
