@@ -1392,7 +1392,7 @@ body.row-dragging * {
   font-weight: var(--fw-1);
   color: var(--text-sub);
   line-height: 1;
-  transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+  transition: transform var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
 
 .soundboard-manager__color-swatch:hover:not(:disabled) {
@@ -1685,7 +1685,7 @@ body.row-dragging * {
   border: 1px solid var(--border);
   cursor: pointer;
   padding: 0;
-  transition: transform var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+  transition: transform var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
 
 .accent-swatch:hover {

@@ -321,7 +321,7 @@
      than a composited scale and cannot overflow. */
   transition: transform var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease),
     background var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
-    box-shadow var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+    color var(--dur-1) var(--ease);
   width: 100%;
   height: 38px;
   display: flex;

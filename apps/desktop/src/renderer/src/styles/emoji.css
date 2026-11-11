@@ -175,7 +175,6 @@
   align-items: flex-end;
   background: var(--panel);
   border-radius: var(--r-1);
-  transition: box-shadow var(--dur-1) var(--ease);
 }
 
 .chat-panel__input-row:has(textarea:focus) {

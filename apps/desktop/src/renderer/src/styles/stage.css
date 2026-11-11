@@ -100,7 +100,6 @@
   min-height: 0;
   overflow: hidden;
   border: none;
-  transition: border var(--dur-2) var(--ease);
 }
 
 /* `.tile`'s display would beat the UA's [hidden] rule. */
