@@ -86,7 +86,8 @@ const total =
   report('names in docs found nowhere in the tree', rows(names, (n) => !found.has(n))) +
   report('paths in docs that do not exist', rows(paths, (p) => !pathExists(p))) +
   report('relative links that do not resolve', links) +
-  report('em-dashes', gitOrEmpty('grep', '--untracked', '-I', '-n', '-F', String.fromCharCode(0x2014)).split('\n').filter(Boolean));
+  // third-party notices are upstream text reproduced verbatim
+  report('em-dashes', gitOrEmpty('grep', '--untracked', '-I', '-n', '-F', String.fromCharCode(0x2014), '--', '.', ':!apps/desktop/resources/licenses/').split('\n').filter(Boolean));
 
 console.log(total ? `\n${total} finding(s)` : 'no drift found');
 process.exitCode = total ? 1 : 0;

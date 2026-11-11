@@ -12,7 +12,7 @@ Check the docs against the tree and against one change (`git diff $1`, default `
 node .claude/skills/doc-sync/doc-drift.mjs
 ```
 
-It lists code names and file paths in backticks that exist nowhere outside the docs, relative links that do not resolve, and every em-dash in the repo. For each finding:
+It lists code names and file paths in backticks that exist nowhere outside the docs, relative links that do not resolve, and every em-dash in the repo outside the third-party notices. For each finding:
 
 - **Stale**: find what it became (`git log -S <name> --oneline`, then `git show` the hit) and rewrite the sentence for the current code, not by swapping the token blindly: a renamed table often means a merged or reshaped one.
 - **Cited on purpose** (another API's name, a placeholder, a runtime or hypothetical file): add it to `ABSENT` in the script.

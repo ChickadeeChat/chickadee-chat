@@ -45,6 +45,25 @@ describe('AboutModal', () => {
 
     expect(screen.getByRole('heading', { level: 3, name: 'Getting started' })).toBeDefined();
     expect(screen.getByText('Ctrl+F')).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'How Chickadee works' })).toBeNull();
+  });
+
+  it('shows the data facts on the Privacy tab', () => {
+    render(<AboutModal {...baseProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Privacy' }));
+
+    expect(screen.getByRole('heading', { level: 3, name: 'Who sees what' })).toBeDefined();
+    expect(screen.getByText('No analytics')).toBeDefined();
+  });
+
+  it('opens the report dialog from the Privacy tab', () => {
+    render(<AboutModal {...baseProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Privacy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Report a problem' }));
+
+    expect(readOpenModal()).toEqual({ kind: 'report' });
   });
 
   it('lists the active tab’s sections in the sidebar', () => {

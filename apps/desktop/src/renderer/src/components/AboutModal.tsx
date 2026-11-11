@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Info, Bug, CircleHelp, RefreshCw, Scale, Settings } from 'lucide-react';
+import { Info, Bug, CircleHelp, RefreshCw, Scale, Settings, ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
 import { HelpTab, HELP_SECTIONS } from './HelpTab';
+import { PrivacyTab, PRIVACY_SECTIONS } from './PrivacyTab';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
 import { SettingsCard } from './settings/SettingsCard';
 import { getAppVersion } from '../lib/appInfo';
@@ -15,23 +16,24 @@ import CHANGELOG from '../../../../../../CHANGELOG.md?raw';
 
 const RELEASES = parseChangelog(CHANGELOG);
 
-export type AboutTabId = 'about' | 'help' | 'legal';
+export type AboutTabId = 'about' | 'help' | 'privacy' | 'legal';
 
 const TAB_LABELS: Record<AboutTabId, string> = {
   about: 'About',
   help: 'Help',
+  privacy: 'Privacy',
   legal: 'Legal Information',
 };
 
 const VERSION = { id: 'about-version', title: 'Version & updates' };
 const WHATS_NEW = { id: 'about-whats-new', title: "What's new" };
-const REPORTS = { id: 'legal-reports', title: 'Problem reports' };
 const OPEN_SOURCE = { id: 'legal-open-source', title: 'Open-source software' };
 
 const TABS: NavTab<AboutTabId>[] = [
   { id: 'about', label: TAB_LABELS.about, icon: Info, sections: RELEASES.length > 0 ? [VERSION, WHATS_NEW] : [VERSION] },
   { id: 'help', label: TAB_LABELS.help, icon: CircleHelp, sections: HELP_SECTIONS },
-  { id: 'legal', label: TAB_LABELS.legal, icon: Scale, sections: [REPORTS, OPEN_SOURCE] },
+  { id: 'privacy', label: TAB_LABELS.privacy, icon: ShieldCheck, sections: PRIVACY_SECTIONS },
+  { id: 'legal', label: TAB_LABELS.legal, icon: Scale, sections: [OPEN_SOURCE] },
 ];
 
 export interface AboutModalProps {
@@ -148,13 +150,10 @@ export function AboutModal({
 
       {activeTab === 'help' && <HelpTab />}
 
+      {activeTab === 'privacy' && <PrivacyTab />}
+
       {activeTab === 'legal' && (
         <>
-          <SettingsCard id={REPORTS.id} title={REPORTS.title} wide>
-            <p className="legal-modal__intro">
-              Problem reports are sent only when you click Send. A report holds your description, the email you give, app and system versions, recent app events and your settings with names, keys and server addresses removed, and, if you include it, the last crash report. Chat messages are never included.
-            </p>
-          </SettingsCard>
           <SettingsCard id={OPEN_SOURCE.id} title={OPEN_SOURCE.title} wide>
             <p className="legal-modal__intro">
               Chickadee Chat is built with the following open-source software and assets. Their full licence texts are in THIRD_PARTY_NOTICES.txt in Chickadee's install folder.

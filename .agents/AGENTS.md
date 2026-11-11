@@ -71,7 +71,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 
 - **An escape sequence in a file write can corrupt silently.** A rewrite once turned a `\u0000-\u001f` regex range into literal control bytes and neither typecheck nor tests noticed. When rewriting a file with regex escapes, splice the line in verbatim from `git show HEAD:<file>` or build it with `String.fromCharCode`, then read the bytes back.
 - **Line endings are LF everywhere** (`.gitattributes`: `* text=auto eol=lf`).
-- **Prose joins clauses with a colon, semicolon, comma or parentheses** in code, comments, docs, UI copy and the CHANGELOG, so the repo holds no em-dash (U+2014); UI copy joins a label and its detail with ` · `.
+- **Prose joins clauses with a colon, semicolon, comma or parentheses** in code, comments, docs, UI copy and the CHANGELOG, so the repo holds no em-dash (U+2014) outside the verbatim third-party notices in `apps/desktop/resources/licenses/`; UI copy joins a label and its detail with ` · `.
 - **There is no linter**: `npm run typecheck` + `npm test` are the whole gate. `react-hooks/exhaustive-deps` was trialled and rejected: it cannot see through member expressions in dependency arrays, and its suggested fixes reintroduce known bugs (identity-keyed effects, stale refs in cleanups). The `eslint-disable-next-line react-hooks/exhaustive-deps` comments stay as markers of deliberately partial dependency arrays.
 
 ## Verification

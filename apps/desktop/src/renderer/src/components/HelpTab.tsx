@@ -1,25 +1,31 @@
 import { SettingsCard } from './settings/SettingsCard';
-import { ROWS } from './settings/settingsRows';
-import { HOW_IT_WORKS } from './HowItWorks';
+import { ROWS, TAB_LABELS } from './settings/settingsRows';
 
-const HELP_TOPICS: { id: string; title: string; items: [term: string, text: string][] }[] = [
-  {
-    id: 'help-how',
-    title: 'How Chickadee works',
-    items: [
-      ...HOW_IT_WORKS.map(({ title, line, detail }): [string, string] => [title, `${line} ${detail}`]),
-      ['Your address', 'Like most peer-to-peer games, people you call or swap files with can see your IP address.'],
-      ['Strict networks', 'Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network.'],
-      ['What the server sees', 'Your IP address, who is in which room, and who whispers whom. Never what you say or share: messages, calls and files are encrypted.'],
-      ['Windows only', 'Friends need a Windows PC to join.'],
-    ],
-  },
+export type Topic = { id: string; title: string; items: [term: string, text: string][] };
+
+export function TopicCard({ id, title, items, children }: Topic & { children?: React.ReactNode }): React.JSX.Element {
+  return (
+    <SettingsCard id={id} title={title}>
+      <dl className="help-items">
+        {items.map(([term, text]) => (
+          <div key={term}>
+            <dt>{term}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
+      {children}
+    </SettingsCard>
+  );
+}
+
+const HELP_TOPICS: Topic[] = [
   {
     id: 'help-start',
     title: 'Getting started',
     items: [
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
-      ['Invite friends', 'Click the Space banner and choose Invite Code to copy it, then send it to your friends.'],
+      ['Invite friends', 'Click the Space banner and choose Invite Code to copy it, then send it to your friends. They need a Windows PC, and the installer shows a SmartScreen warning: More info → Run anyway.'],
       ['Make a room', 'Use the + beside Rooms. Every member can make one room; the Space Owner manages them all.'],
       ['Find a setting', `Open Settings from the logo menu in the title bar (or ${ROWS.shortcutSettings.shortcut}) and type in its search box.`],
     ],
@@ -98,6 +104,16 @@ const HELP_TOPICS: { id: string; title: string; items: [term: string, text: stri
       ['Backup', 'Export or import all your settings in Settings → System.'],
     ],
   },
+  {
+    id: 'help-troubleshooting',
+    title: 'Troubleshooting',
+    items: [
+      [
+        'Can’t connect',
+        `Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network. Settings → ${TAB_LABELS[ROWS.networkCheck.tab]} → ${ROWS.networkCheck.label} tests yours.`,
+      ],
+    ],
+  },
 ];
 
 const SHORTCUTS = [
@@ -119,17 +135,8 @@ export const HELP_SECTIONS = [...HELP_TOPICS.map(({ id, title }) => ({ id, title
 export function HelpTab(): React.JSX.Element {
   return (
     <>
-      {HELP_TOPICS.map(({ id, title, items }) => (
-        <SettingsCard key={id} id={id} title={title}>
-          <dl className="help-items">
-            {items.map(([term, text]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{text}</dd>
-              </div>
-            ))}
-          </dl>
-        </SettingsCard>
+      {HELP_TOPICS.map((t) => (
+        <TopicCard key={t.id} {...t} />
       ))}
       <SettingsCard id={SHORTCUTS_SECTION.id} title={SHORTCUTS_SECTION.title} wide>
         <dl className="help-shortcuts">
