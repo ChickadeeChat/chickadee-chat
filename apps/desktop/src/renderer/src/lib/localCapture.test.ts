@@ -1024,6 +1024,32 @@ describe('the screen share', () => {
     expect(readLocalCapture().screen).toBeNull();
   });
 
+  const SOUNDLESS = "Couldn't capture this window's sound, so you're sharing video only.";
+
+  it("shares a window's video and says so when its own sound can't be captured", async () => {
+    withDevices();
+    Object.assign(window.chickadee, { stopScreenAudioCapture, setShareSource: vi.fn(() => Promise.resolve('none')) });
+    const display = vi.spyOn(navigator.mediaDevices, 'getDisplayMedia');
+    joinRoom('room-1');
+    startScreenShare('window:1:0', true);
+    await flush();
+
+    expect(display).toHaveBeenCalledWith(expect.objectContaining({ audio: false }));
+    expect(readLocalCapture().screen).not.toBeNull();
+    expect(readToasts().map((t) => t.text)).toContain(SOUNDLESS);
+  });
+
+  it('says nothing about sound that was not asked for', async () => {
+    withDevices();
+    Object.assign(window.chickadee, { stopScreenAudioCapture, setShareSource: vi.fn(() => Promise.resolve('none')) });
+    joinRoom('room-1');
+    startScreenShare('window:1:0', false);
+    await flush();
+
+    expect(readLocalCapture().screen).not.toBeNull();
+    expect(readToasts().map((t) => t.text)).not.toContain(SOUNDLESS);
+  });
+
   it('ignores a second pick while the first is in flight', async () => {
     withDevices();
     const { setShareSource, answer } = pendingPick();

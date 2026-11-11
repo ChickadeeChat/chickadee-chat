@@ -10,9 +10,9 @@ import { pushToRenderer } from './mainWindow';
  *   Architecturally cannot include Chickadee's own peer-audio mix, which lives
  *   in a different process. Delivered out-of-band as raw PCM frames, NOT as part
  *   of the getDisplayMedia() stream.
- * - 'system': whole-system loopback. Full-display shares have no single owning
- *   process to isolate; also the fallback when process activation fails.
- * - 'none': audio wasn't requested.
+ * - 'system': whole-system loopback. Full-display shares only: they have no
+ *   single owning process to isolate.
+ * - 'none': audio wasn't requested, or a window's own audio couldn't be captured.
  */
 export type ScreenAudioMode = 'process' | 'system' | 'none';
 
@@ -103,11 +103,13 @@ export function configureScreenShare(): void {
             return 'process';
           }
         } catch (err) {
-          console.warn('process-loopback capture failed, falling back to system loopback', err);
+          console.warn('process-loopback capture failed, sharing the window without audio', err);
         }
 
-        pendingShare = { sourceId, audioMode: 'system' };
-        return 'system';
+        // Never system loopback for a window: that mix carries the call and echoes it back to the room.
+        const audioMode = hwnd != null ? 'none' : 'system';
+        pendingShare = { sourceId, audioMode };
+        return audioMode;
       }),
   );
 

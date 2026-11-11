@@ -6,6 +6,8 @@ const env = vi.hoisted(() => ({
   stopCapture: vi.fn(() => Promise.resolve()),
   /** The package's binary is missing, so every call into it throws. */
   noBinary: false,
+  /** The capture activates and fails, as an activation timeout does. */
+  startFails: false,
 }));
 
 vi.mock('electron', () => ({
@@ -27,7 +29,8 @@ vi.mock('@chickadee/process-loopback', () => ({
     if (env.noBinary) throw new Error('No native build was found');
     return 42;
   },
-  startCapture: () => new Promise<void>((resolve) => (env.finishStart = resolve)),
+  startCapture: () =>
+    env.startFails ? Promise.reject(new Error('activation failed')) : new Promise<void>((resolve) => (env.finishStart = resolve)),
   stopCapture: env.stopCapture,
 }));
 
@@ -74,6 +77,21 @@ describe('display media request', () => {
     env.stopCapture.mockClear();
   });
 
+  // The whole-system mix carries the call, so a window that cannot give its own audio shares none.
+  it.each([
+    ['the capture module cannot load', 'noBinary'],
+    ['its capture fails to start', 'startFails'],
+  ] as const)('shares a window video-only when %s', async (_why, flag) => {
+    env[flag] = true;
+    try {
+      configureScreenShare();
+      expect(await env.handlers.get('chickadee:set-share-source')!({}, WINDOW.id, true)).toBe('none');
+      expect(await respond(null, false, Promise.resolve([SCREEN, WINDOW]))).toEqual([[{ video: WINDOW, audio: undefined }]]);
+    } finally {
+      env[flag] = false;
+    }
+  });
+
   it('refuses, and shares nothing else, when the picked source is gone', async () => {
     expect(await respond(WINDOW.id, false, Promise.resolve([SCREEN]))).toEqual([[null]]);
   });
@@ -114,16 +132,6 @@ describe('screen share audio capture', () => {
     await Promise.all([started, stopped]);
 
     expect(env.stopCapture).toHaveBeenCalledTimes(1);
-  });
-
-  it("shares a window's audio through whole-system loopback when the capture module cannot load", async () => {
-    configureScreenShare();
-    env.noBinary = true;
-    try {
-      expect(await env.handlers.get('chickadee:set-share-source')!({}, 'window:123:0', true)).toBe('system');
-    } finally {
-      env.noBinary = false;
-    }
   });
 
   // The renderer that was taking its frames is gone.

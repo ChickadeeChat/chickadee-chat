@@ -495,8 +495,8 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
       // audioMode reports which path actually won: 'process' (audio arrives
       // separately as PCM frames, built into a track below), 'system' (the
       // getDisplayMedia() stream below carries a normal loopback audio track:
-      // the only option for a full-display share, or if process capture failed),
-      // or 'none'.
+      // full-display shares only), or 'none' (also a window whose own audio
+      // couldn't be captured).
       const audioMode = await window.chickadee.setShareSource(sourceId, withAudio);
 
       const video = buildVideoCaptureConstraints(readSetting('screenResolution'), readSetting('screenFramerate'), '1080p');
@@ -505,7 +505,7 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
         screen = await navigator.mediaDevices.getDisplayMedia({ video, audio: audioMode === 'system' });
       } catch (audioErr) {
         if (audioMode !== 'system') throw audioErr;
-        // System-audio capture can fail (e.g. some window shares); retry video-only.
+        // System-audio capture can fail; retry video-only.
         console.warn('screen audio capture failed, retrying video-only', audioErr);
         await window.chickadee.setShareSource(sourceId, false);
         screen = await navigator.mediaDevices.getDisplayMedia({ video, audio: false });
@@ -568,6 +568,7 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
         };
         wire.addTrack(generator);
       }
+      if (withAudio && audioMode === 'none') showToast("Couldn't capture this window's sound, so you're sharing video only.", { icon: MonitorX });
 
       setOutbound({ screen: wire });
       // The OS "Stop sharing" affordance / closing the source ends the track.
