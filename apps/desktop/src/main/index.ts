@@ -82,15 +82,18 @@ loadDotEnv();
 // Without it, double-clicking again because nothing appeared to happen (see the
 // 'ready-to-show' fallback below) silently spawns a second, independently-hidden
 // instance. Scoped to userData, so the per-slot dev workflow is unaffected.
-if (!app.requestSingleInstanceLock()) {
+// Quitting before ready is asynchronous and this module runs on, so a second launch skips
+// all startup: its cache sweeps would delete the running copy's in-flight files.
+const primaryInstance = app.requestSingleInstanceLock();
+if (!primaryInstance) {
   app.quit();
+} else {
+  // Diagnostics first, so the log holds a settings file that cannot be read.
+  startDiagnostics();
+  // Loaded before ready because the switch below must precede app.whenReady().
+  loadSettings();
+  if (!getSettings().hardwareAcceleration) app.disableHardwareAcceleration();
 }
-
-// Diagnostics first, so the log holds a settings file that cannot be read.
-startDiagnostics();
-// Loaded before ready because the switch below must precede app.whenReady().
-loadSettings();
-if (!getSettings().hardwareAcceleration) app.disableHardwareAcceleration();
 
 // Deny-by-default: anything not listed is refused, so a new renderer API that
 // needs permission fails SILENTLY until it is added here. Web MIDI asks for
@@ -304,6 +307,7 @@ app.on('render-process-gone', (_e, _wc, details) => {
 app.on('second-instance', revealMainWindow);
 
 app.whenReady().then(() => {
+  if (!primaryInstance) return;
   // Required on Windows for toast notifications + taskbar overlay badges in
   // packaged builds; Electron does not set it automatically. Must match the
   // electron-builder appId.
