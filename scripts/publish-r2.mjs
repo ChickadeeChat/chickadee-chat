@@ -31,6 +31,10 @@ const MANIFEST = 'latest.yml';
 
 const { version } = JSON.parse(readFileSync(join(DESKTOP, 'package.json'), 'utf8'));
 
+// A tag pushed without the version bump would rebuild the live version and overwrite it on R2, reporting success.
+const tag = process.env.GITHUB_REF_NAME;
+if (tag && tag !== `v${version}`) fail(`tag ${tag} does not match apps/desktop/package.json version ${version}: bump it or retag`);
+
 const installer = `Chickadee-Chat-${version}-installer.exe`;
 
 // latest.yml goes LAST, deliberately. It is the only file a client reads to
