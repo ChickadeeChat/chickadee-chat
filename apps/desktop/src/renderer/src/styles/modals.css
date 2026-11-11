@@ -116,7 +116,7 @@
   margin-top: var(--s-1);
 }
 
-/* ── Legal Information modal ─────────────────────────────── */
+/* ── Legal tab ─────────────────────────────── */
 .legal-modal__intro {
   color: var(--text-sub);
   font-size: var(--fs-1);

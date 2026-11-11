@@ -77,13 +77,25 @@ describe('AboutModal', () => {
     expect(screen.getByRole('button', { name: 'Shortcuts' })).toBeDefined();
   });
 
-  it('switches to Legal Information tab on click', () => {
+  it('switches to Legal tab on click', () => {
     render(<AboutModal {...baseProps} />);
 
-    const legalTab = screen.getByRole('button', { name: 'Legal Information' });
+    const legalTab = screen.getByRole('button', { name: 'Legal' });
     fireEvent.click(legalTab);
 
+    expect(screen.getByText(/Proprietary; provided as is, without warranty/)).toBeDefined();
     expect(screen.getByText(/Chickadee Chat is built with the following open-source software/)).toBeDefined();
+  });
+
+  it('opens the full notices from the Legal tab', () => {
+    const openNotices = vi.fn();
+    window.chickadee = { openNotices } as unknown as typeof window.chickadee;
+    render(<AboutModal {...baseProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Legal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open full notices' }));
+
+    expect(openNotices).toHaveBeenCalledTimes(1);
   });
 
   it('opens Settings on the profile tab when the Settings button is clicked', () => {

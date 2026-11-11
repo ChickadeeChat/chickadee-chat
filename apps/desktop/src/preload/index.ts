@@ -79,6 +79,7 @@ const api = {
   writeClipboard: invoker('chickadee:write-clipboard'),
   edit: invoker('chickadee:edit'),
   relaunch: invoker('chickadee:relaunch'),
+  openNotices: sender('chickadee:open-notices'),
   log: sender('chickadee:log'),
   notifications: {
     show: sender('chickadee:notify'),

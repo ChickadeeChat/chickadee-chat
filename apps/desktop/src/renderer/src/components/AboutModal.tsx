@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Info, Bug, CircleHelp, RefreshCw, Scale, Settings, ShieldCheck } from 'lucide-react';
+import { Info, Bug, CircleHelp, FileText, RefreshCw, Scale, Settings, ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
 import { HelpTab, HELP_SECTIONS } from './HelpTab';
 import { PrivacyTab, PRIVACY_SECTIONS } from './PrivacyTab';
@@ -22,18 +22,19 @@ const TAB_LABELS: Record<AboutTabId, string> = {
   about: 'About',
   help: 'Help',
   privacy: 'Privacy',
-  legal: 'Legal Information',
+  legal: 'Legal',
 };
 
 const VERSION = { id: 'about-version', title: 'Version & updates' };
 const WHATS_NEW = { id: 'about-whats-new', title: "What's new" };
+const LICENCE = { id: 'legal-licence', title: 'Chickadee Chat' };
 const OPEN_SOURCE = { id: 'legal-open-source', title: 'Open-source software' };
 
 const TABS: NavTab<AboutTabId>[] = [
   { id: 'about', label: TAB_LABELS.about, icon: Info, sections: RELEASES.length > 0 ? [VERSION, WHATS_NEW] : [VERSION] },
   { id: 'help', label: TAB_LABELS.help, icon: CircleHelp, sections: HELP_SECTIONS },
   { id: 'privacy', label: TAB_LABELS.privacy, icon: ShieldCheck, sections: PRIVACY_SECTIONS },
-  { id: 'legal', label: TAB_LABELS.legal, icon: Scale, sections: [OPEN_SOURCE] },
+  { id: 'legal', label: TAB_LABELS.legal, icon: Scale, sections: [LICENCE, OPEN_SOURCE] },
 ];
 
 export interface AboutModalProps {
@@ -154,7 +155,20 @@ export function AboutModal({
 
       {activeTab === 'legal' && (
         <>
-          <SettingsCard id={OPEN_SOURCE.id} title={OPEN_SOURCE.title} wide>
+          <SettingsCard id={LICENCE.id} title={LICENCE.title} wide>
+            <p className="legal-modal__intro">© 2026 AshesX. Proprietary; provided as is, without warranty.</p>
+          </SettingsCard>
+          <SettingsCard
+            id={OPEN_SOURCE.id}
+            title={OPEN_SOURCE.title}
+            wide
+            action={
+              <button type="button" className="btn btn--secondary btn--compact" onClick={() => window.chickadee.openNotices()}>
+                <FileText size={16} />
+                Open full notices
+              </button>
+            }
+          >
             <p className="legal-modal__intro">
               Chickadee Chat is built with the following open-source software and assets. Their full licence texts are in THIRD_PARTY_NOTICES.txt in Chickadee's install folder.
             </p>

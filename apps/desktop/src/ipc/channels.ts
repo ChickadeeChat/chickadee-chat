@@ -354,6 +354,7 @@ export interface SendChannels {
   'chickadee:notify': (toast: { id?: string; title: string; body: string; actions?: string[] }) => void;
   'chickadee:notify-close': (id: string) => void;
   'chickadee:transcode-result': (id: number, result: { mp3: Uint8Array; durationMs: number } | { error: string }) => void;
+  'chickadee:open-notices': () => void;
 
   'chickadee:window-minimize': () => void;
   'chickadee:window-maximize-toggle': () => void;

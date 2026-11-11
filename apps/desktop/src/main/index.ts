@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   app,
   BrowserWindow,
@@ -343,6 +343,8 @@ app.whenReady().then(() => {
     app.relaunch();
     app.quit();
   });
+  // extraFiles puts it beside the exe; a dev build has none, so the open fails quietly there.
+  handleSend('chickadee:open-notices', () => void shell.openPath(join(dirname(app.getPath('exe')), 'THIRD_PARTY_NOTICES.txt')));
   handleInvoke('chickadee:set-badge', (_e, count: number, dataUrl: string | null) => {
     if (process.platform === 'darwin') {
       app.setBadgeCount(count);
