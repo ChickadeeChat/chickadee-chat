@@ -14,14 +14,6 @@ import { SIDEBAR_MAX_WIDTH } from '@chickadee/shared';
 export const SIDEBAR_HEADER_HEIGHT_PX = 144;
 
 /**
- * Reduced-height header strip used when no banner image is set or when the
- * "Hide space banner image" setting is on: a typographic-only title instead
- * of the full banner hero. Keep in sync with `.sidebar__space-header--minimal`'s
- * `height` in styles/spaces.css.
- */
-export const SIDEBAR_HEADER_MINIMAL_HEIGHT_PX = 40;
-
-/**
  * The header at the sidebar's widest, less the card's 8px side insets. Also a
  * literal in `.space-manage-grid-card__img`'s `width` and
  * `.space-banner-preview`'s `max-width`, for the same reason as the height above.

@@ -41,8 +41,7 @@
   mask-image: linear-gradient(#000, #000);
 }
 
-/* Compact strip (40px) with no banner or "Hide space banner image". Keep in sync with
-   SIDEBAR_HEADER_MINIMAL_HEIGHT_PX in lib/spaceHeader.ts. */
+/* Compact strip (40px) with no banner or "Hide space banner image". */
 .sidebar__space-header--minimal {
   height: 40px;
   transition: background var(--dur-1) var(--ease);
@@ -379,8 +378,8 @@
   background: linear-gradient(var(--veil-1), var(--veil-1)), linear-gradient(to top, var(--scrim-media-2) 0%, transparent 70%);
 }
 
-/* Name-only chip, a miniature of .sidebar__space-header--minimal; its height is a literal, not pinned to
-   SIDEBAR_HEADER_MINIMAL_HEIGHT_PX. `top`/`transform` keeps the name a block box so it can ellipsis. */
+/* Name-only chip, a miniature of .sidebar__space-header--minimal; its 40px is its own, not tied to that
+   strip's. `top`/`transform` keeps the name a block box so it can ellipsis. */
 .space-manage-grid-card--compact {
   height: 40px;
 }
