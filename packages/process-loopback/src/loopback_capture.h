@@ -15,3 +15,6 @@ Napi::Value StartCapture(const Napi::CallbackInfo& info);
 // stop(): Promise<void>, idempotent; resolves once the capture thread has
 // fully torn down (safe to call start() again after it resolves).
 Napi::Value StopCapture(const Napi::CallbackInfo& info);
+
+// Stops and joins a capture still running when this Node environment shuts down.
+void RegisterCaptureTeardown(Napi::Env env);

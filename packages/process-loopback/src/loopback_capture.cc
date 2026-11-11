@@ -29,7 +29,6 @@ std::atomic<bool> g_running{false};
 std::thread g_captureThread;
 HANDLE g_captureEvent = nullptr;
 HANDLE g_stopEvent = nullptr;
-HANDLE g_readyEvent = nullptr;
 std::atomic<HRESULT> g_startResult{S_OK};
 UINT32 g_blockAlign = kChannels * (kBitsPerSample / 8);
 Napi::ThreadSafeFunction g_frameTsfn;
@@ -37,6 +36,8 @@ Napi::ThreadSafeFunction g_frameTsfn;
 // deliberate stop(), so JS can notice its capture died instead of the
 // audio just silently going quiet.
 Napi::ThreadSafeFunction g_stoppedTsfn;
+// Each capture's two callbacks are released once, by whichever TearDown comes first.
+bool g_callbacksHeld = false;
 
 // Completion handler for the async `ActivateAudioInterfaceAsync` call. Only
 // ever used synchronously (we block on `WaitForCompletion` before touching
@@ -248,11 +249,12 @@ void RunCaptureLoop(IAudioClient* audioClient, IAudioCaptureClient* captureClien
 // Entry point for the dedicated capture thread: owns its own COM apartment
 // for its whole lifetime (activation, WASAPI calls, and the capture loop all
 // run here) so no COM object ever crosses threads without its own apartment.
-void CaptureThreadMain(DWORD pid, bool includeTree) {
+void CaptureThreadMain(DWORD pid, bool includeTree, HANDLE ready) {
   HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   if (FAILED(hr)) {
     g_startResult.store(hr);
-    SetEvent(g_readyEvent);
+    SetEvent(ready);
+    CloseHandle(ready);
     return;
   }
 
@@ -264,7 +266,8 @@ void CaptureThreadMain(DWORD pid, bool includeTree) {
   }
 
   g_startResult.store(hr);
-  SetEvent(g_readyEvent);
+  SetEvent(ready);
+  CloseHandle(ready);
 
   if (SUCCEEDED(hr)) {
     RunCaptureLoop(audioClient.Get(), captureClient.Get());
@@ -275,62 +278,63 @@ void CaptureThreadMain(DWORD pid, bool includeTree) {
   CoUninitialize();
 }
 
+// The one way a capture ends, whoever ends it: a stop, a start that failed, or
+// Node shutting down. Idempotent; it joins the thread before freeing anything
+// the thread uses, and runs off the JS thread except at shutdown.
+void TearDown() {
+  std::lock_guard<std::mutex> lock(g_stateMutex);
+  g_running.store(false);
+  if (g_stopEvent) SetEvent(g_stopEvent);
+  if (g_captureThread.joinable()) g_captureThread.join();
+  if (g_captureEvent) { CloseHandle(g_captureEvent); g_captureEvent = nullptr; }
+  if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
+  if (g_callbacksHeld) {
+    g_callbacksHeld = false;
+    g_frameTsfn.Release();
+    g_stoppedTsfn.Release();
+  }
+}
+
 class WaitForReadyWorker : public Napi::AsyncWorker {
  public:
-  WaitForReadyWorker(Napi::Env env, Napi::Promise::Deferred deferred)
-      : Napi::AsyncWorker(env), deferred_(deferred) {}
+  // Owns its own copy of the ready event: Node may cancel and destroy this
+  // worker at shutdown while the capture thread still has to signal its copy.
+  WaitForReadyWorker(Napi::Env env, Napi::Promise::Deferred deferred, HANDLE ready)
+      : Napi::AsyncWorker(env), deferred_(deferred), ready_(ready) {}
+  ~WaitForReadyWorker() override { CloseHandle(ready_); }
 
   void Execute() override {
-    const DWORD wait = WaitForSingleObject(g_readyEvent, 6000);
-    if (wait != WAIT_OBJECT_0) {
+    const bool ready = WaitForSingleObject(ready_, 6000) == WAIT_OBJECT_0;
+    const HRESULT hr = g_startResult.load();
+    if (ready && SUCCEEDED(hr)) return;
+    // Startup failed or timed out: free it now so a retry isn't blocked by stale state.
+    TearDown();
+    if (!ready) {
       SetError("timed out waiting for process-loopback capture to start");
       return;
     }
-    if (FAILED(g_startResult.load())) {
-      char message[96];
-      snprintf(message, sizeof(message), "process-loopback activation failed (hr=0x%08lX)",
-                static_cast<unsigned long>(g_startResult.load()));
-      SetError(message);
-    }
+    char message[96];
+    snprintf(message, sizeof(message), "process-loopback activation failed (hr=0x%08lX)",
+             static_cast<unsigned long>(hr));
+    SetError(message);
   }
 
   void OnOK() override { deferred_.Resolve(Env().Undefined()); }
 
-  void OnError(const Napi::Error& e) override {
-    // Startup failed (or timed out): the capture thread has already exited
-    // (or will momentarily); clean up so a retry isn't blocked by stale state.
-    std::lock_guard<std::mutex> lock(g_stateMutex);
-    g_running.store(false);
-    if (g_captureThread.joinable()) g_captureThread.join();
-    if (g_captureEvent) { CloseHandle(g_captureEvent); g_captureEvent = nullptr; }
-    if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
-    if (g_readyEvent) { CloseHandle(g_readyEvent); g_readyEvent = nullptr; }
-    g_frameTsfn.Release();
-    g_stoppedTsfn.Release();
-    deferred_.Reject(e.Value());
-  }
+  void OnError(const Napi::Error& e) override { deferred_.Reject(e.Value()); }
 
  private:
   Napi::Promise::Deferred deferred_;
+  HANDLE ready_;
 };
 
 class StopWorker : public Napi::AsyncWorker {
  public:
   StopWorker(Napi::Env env, Napi::Promise::Deferred deferred) : Napi::AsyncWorker(env), deferred_(deferred) {}
 
-  void Execute() override {
-    std::lock_guard<std::mutex> lock(g_stateMutex);
-    if (g_captureThread.joinable()) g_captureThread.join();
-    if (g_captureEvent) { CloseHandle(g_captureEvent); g_captureEvent = nullptr; }
-    if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
-    if (g_readyEvent) { CloseHandle(g_readyEvent); g_readyEvent = nullptr; }
-  }
+  void Execute() override { TearDown(); }
 
-  void OnOK() override {
-    g_frameTsfn.Release();
-    g_stoppedTsfn.Release();
-    deferred_.Resolve(Env().Undefined());
-  }
+  void OnOK() override { deferred_.Resolve(Env().Undefined()); }
 
   void OnError(const Napi::Error& e) override { deferred_.Reject(e.Value()); }
 
@@ -339,6 +343,12 @@ class StopWorker : public Napi::AsyncWorker {
 };
 
 }  // namespace
+
+void RegisterCaptureTeardown(Napi::Env env) {
+  // A capture still running when Node shuts down (a quit mid-start) would leave its thread joinable at
+  // unload, and std::thread's destructor then fails the process fast (measured: exit 0xC0000409).
+  napi_add_env_cleanup_hook(env, [](void*) { TearDown(); }, nullptr);
+}
 
 Napi::Value StartCapture(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
@@ -368,47 +378,28 @@ Napi::Value StartCapture(const Napi::CallbackInfo& info) {
   // ~320 ms of 10 ms packets.
   g_frameTsfn = Napi::ThreadSafeFunction::New(env, onFrame, "ProcessLoopbackFrame", 32, 1);
   g_stoppedTsfn = Napi::ThreadSafeFunction::New(env, onStopped, "ProcessLoopbackStopped", 0, 1);
+  g_callbacksHeld = true;
 
   g_captureEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
   g_stopEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-  g_readyEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  HANDLE ready = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  HANDLE waiterReady = nullptr;
+  DuplicateHandle(GetCurrentProcess(), ready, GetCurrentProcess(), &waiterReady, 0, FALSE, DUPLICATE_SAME_ACCESS);
   g_startResult.store(S_OK);
   g_running.store(true);
 
-  g_captureThread = std::thread(CaptureThreadMain, pid, includeTree);
+  g_captureThread = std::thread(CaptureThreadMain, pid, includeTree, ready);
 
   auto deferred = Napi::Promise::Deferred::New(env);
-  (new WaitForReadyWorker(env, deferred))->Queue();
+  (new WaitForReadyWorker(env, deferred, waiterReady))->Queue();
   return deferred.Promise();
 }
 
+// Always through TearDown, even with nothing running: a capture that ended
+// itself (its target process died) still has a thread to join and callbacks to release.
 Napi::Value StopCapture(const Napi::CallbackInfo& info) {
   Napi::Env env = info.Env();
   auto deferred = Napi::Promise::Deferred::New(env);
-
-  const bool wasRunning = g_running.exchange(false);
-  bool hasThreadToClean;
-  {
-    std::lock_guard<std::mutex> lock(g_stateMutex);
-    hasThreadToClean = g_captureThread.joinable();
-  }
-
-  // Nothing to do: never started, or a previous stop() already cleaned up.
-  if (!wasRunning && !hasThreadToClean) {
-    deferred.Resolve(env.Undefined());
-    return deferred.Promise();
-  }
-
-  // The capture thread can also self-stop (a WASAPI failure, or a caught
-  // fault in DrainAvailablePackets: e.g. its target process died mid-
-  // capture) without this function ever being called, in which case
-  // wasRunning is already false here. There's no thread left to wake with
-  // g_stopEvent in that case, but StopWorker must still run: skipping it
-  // would leave the thread unjoined and its handles/ThreadSafeFunction
-  // unreleased, and g_captureThread permanently "joinable", which would
-  // fail every future start() with "already running or still stopping".
-  if (wasRunning && g_stopEvent) SetEvent(g_stopEvent);
-
   (new StopWorker(env, deferred))->Queue();
   return deferred.Promise();
 }

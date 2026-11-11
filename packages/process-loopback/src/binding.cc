@@ -9,6 +9,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("resolvePidFromHwnd", Napi::Function::New(env, ResolvePidFromHwnd));
   exports.Set("start", Napi::Function::New(env, StartCapture));
   exports.Set("stop", Napi::Function::New(env, StopCapture));
+  RegisterCaptureTeardown(env);
   return exports;
 }
 
