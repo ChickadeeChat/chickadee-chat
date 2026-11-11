@@ -23,7 +23,7 @@ function parseJson(text: string): unknown {
 
 const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
-async function fileIssue(env: Env, title: string, body: string, crash: boolean): Promise<void> {
+async function fileIssue(env: Env, title: string, body: string, crash: boolean): Promise<boolean> {
   try {
     const res = await fetch(`https://api.github.com/repos/${env.REPORTS_REPO}/issues`, {
       method: 'POST',
@@ -36,8 +36,10 @@ async function fileIssue(env: Env, title: string, body: string, crash: boolean):
       body: JSON.stringify({ title, body, labels: ['needs-triage', ...(crash ? ['crash'] : [])] }),
     });
     if (!res.ok) console.error(`[report] GitHub issue failed: ${res.status}`);
+    return res.ok;
   } catch (err) {
     console.error('[report] GitHub issue failed:', err);
+    return false;
   }
 }
 
@@ -92,7 +94,12 @@ export default {
     }
 
     // One key for every sender, so a flood from rotating IPs still lands in R2 but cannot spam GitHub.
-    if (env.GITHUB_TOKEN && (await env.ISSUE_LIMITER.limit({ key: 'global' })).success) await fileIssue(env, issueTitle(manifest, id), issueBody(manifest, id), manifest.hasCrash);
+    const filed =
+      !!env.GITHUB_TOKEN &&
+      (await env.ISSUE_LIMITER.limit({ key: 'global' })).success &&
+      (await fileIssue(env, issueTitle(manifest, id), issueBody(manifest, id), manifest.hasCrash));
+    // Without an issue only a listing of unfiled/ finds the bundle before the lifecycle rule deletes it.
+    if (!filed) await env.REPORTS.put(`unfiled/${id}`, issueTitle(manifest, id), { httpMetadata: { contentType: 'text/plain; charset=utf-8' } });
     return Response.json({ id });
   },
 };

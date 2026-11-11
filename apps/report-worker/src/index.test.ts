@@ -116,9 +116,31 @@ describe('handler', () => {
     expect(res.status).toBe(200);
     const { id } = (await res.json()) as { id: string };
     expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/);
+    // No GITHUB_TOKEN, so no issue: the marker is what finds it.
     expect([...puts.keys()].sort()).toEqual(
-      ['manifest.json', 'settings.json', 'chickadee.log', 'crash.dmp.gz'].map((f) => `reports/${id}/${f}`).sort(),
+      [...['manifest.json', 'settings.json', 'chickadee.log', 'crash.dmp.gz'].map((f) => `reports/${id}/${f}`), `unfiled/${id}`].sort(),
     );
+  });
+
+  describe('a report left without an issue', () => {
+    const send = async (env: Env): Promise<string> => {
+      const res = await worker.fetch(post(base(), { 'Content-Length': '100' }), env);
+      return ((await res.json()) as { id: string }).id;
+    };
+
+    it('is marked when GitHub refuses the issue', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 500 })));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { env, puts } = makeEnv({ GITHUB_TOKEN: 'tok' });
+      expect(puts.has(`unfiled/${await send(env)}`)).toBe(true);
+    });
+
+    it('is not marked once its issue is filed', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 201 })));
+      const { env, puts } = makeEnv({ GITHUB_TOKEN: 'tok' });
+      await send(env);
+      expect([...puts.keys()].some((key) => key.startsWith('unfiled/'))).toBe(false);
+    });
   });
 
   it('files an issue, and a GitHub failure still returns 200', async () => {
@@ -139,13 +161,15 @@ describe('handler', () => {
     expect(sent.title.startsWith(`[${id}] It broke`)).toBe(true);
   });
 
-  it('stores but files no issue past the global issue cap', async () => {
+  it('stores but files no issue past the global issue cap, and marks it under unfiled/ with its title', async () => {
     const fetchStub = vi.fn(async () => new Response('{}'));
     vi.stubGlobal('fetch', fetchStub);
     const { env, puts } = makeEnv({ GITHUB_TOKEN: 'tok' }, true, false);
     const res = await worker.fetch(post(base(), { 'Content-Length': '100' }), env);
     expect(res.status).toBe(200);
-    expect(puts.size).toBe(2);
+    const { id } = (await res.json()) as { id: string };
+    expect(puts.size).toBe(3);
+    expect(puts.get(`unfiled/${id}`)).toBe(issueTitle(manifest, id));
     expect(fetchStub).not.toHaveBeenCalled();
   });
 });
