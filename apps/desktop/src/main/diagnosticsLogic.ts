@@ -48,6 +48,58 @@ export async function compressDump(raw: Uint8Array): Promise<Buffer | null> {
   return packed.length <= REPORT_LIMITS.dumpBytes ? packed : null;
 }
 
+/** A dump cut to what a stack walk needs (thread stacks, modules, contexts), or null when it cannot be parsed or holds full memory. */
+export function stripDump(raw: Uint8Array, homeDir: string): Buffer | null {
+  const src = Buffer.from(raw.buffer, raw.byteOffset, raw.length);
+  const out = Buffer.from(raw);
+  const u32 = (at: number): number => src.readUInt32LE(at);
+  const span = (at: number, size: number): [number, number] => {
+    if (at + size > src.length) throw new RangeError('span outside dump');
+    return [at, at + size];
+  };
+  const memory: [number, number][] = [];
+  const stacks: [number, number][] = [];
+  const handles: [number, number][] = [];
+  try {
+    if (u32(0) !== 0x504d444d) return null;
+    const count = u32(8);
+    const dir = u32(12);
+    for (let i = 0; i < count; i++) {
+      const entry = dir + i * 12;
+      span(entry, 12);
+      const type = u32(entry);
+      const [start, end] = span(u32(entry + 8), u32(entry + 4));
+      if (type === 9) return null;
+      if (type === 12) {
+        out.writeUInt32LE(0, entry);
+        handles.push([start, end]);
+      } else if (type === 3 || type === 5) {
+        const stride = type === 3 ? 48 : 16;
+        for (let j = 0, n = u32(start); j < n; j++) {
+          const item = start + 4 + j * stride;
+          span(item, stride);
+          if (type === 3) stacks.push(span(u32(item + 36), u32(item + 32)));
+          else memory.push(span(u32(item + 12), u32(item + 8)));
+        }
+      }
+    }
+  } catch {
+    return null;
+  }
+  for (const [s, e] of memory) out.fill(0, s, e);
+  for (const [s, e] of stacks) src.copy(out, s, s, e);
+  for (const [s, e] of handles) out.fill(0, s, e);
+  const name = homeDir.split(/[\\/]/).pop() ?? '';
+  if (name.length >= 3) {
+    for (const enc of ['utf8', 'utf16le'] as const) {
+      const needle = Buffer.from(name, enc);
+      const mask = Buffer.from('*'.repeat(name.length), enc);
+      for (let at = out.indexOf(needle); at !== -1; at = out.indexOf(needle, at + needle.length)) mask.copy(out, at);
+    }
+  }
+  return out;
+}
+
 const MIN_SECRET_LEN = 6;
 const REDACTED = '<redacted>';
 const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;

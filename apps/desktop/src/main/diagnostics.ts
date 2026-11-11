@@ -27,6 +27,7 @@ import {
   reportLog,
   scrubText,
   sendErrorFor,
+  stripDump,
   type LogLevel,
   type LogSource,
 } from './diagnosticsLogic';
@@ -176,7 +177,8 @@ async function buildBundle(draft: ReportDraft): Promise<Bundle> {
   }
 
   const newest = newestDump();
-  const dump = draft.includeCrash && newest ? await compressDump(await readFile(newest.path)) : null;
+  const stripped = draft.includeCrash && newest ? stripDump(await readFile(newest.path), home) : null;
+  const dump = stripped ? await compressDump(stripped) : null;
 
   const manifest: ReportManifest = {
     format: REPORT_FORMAT,

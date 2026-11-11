@@ -13,8 +13,76 @@ import {
   reportLog,
   scrubText,
   sendErrorFor,
+  stripDump,
   tailLines,
 } from './diagnosticsLogic';
+
+describe('stripDump', () => {
+  const STACK = Buffer.from('stack nobody here');
+  const HEAP = Buffer.from('meet me at nine');
+  const HANDLE = Buffer.from('C:\\Users\\nobody\\secret.txt', 'utf16le');
+  const MODULE = Buffer.from('C:\\Users\\nobody\\app\\chickadee.exe', 'utf16le');
+  const HOME = 'C:\\Users\\nobody';
+
+  // Layout: header 32, directory 4 x 12 at 32, thread list 100, memory list 160, then data.
+  const STACK_AT = 256;
+  const HEAP_AT = 320;
+  const HANDLE_AT = 384;
+  const MODULE_AT = 512;
+
+  function build(extraType?: number, badRva = false): Buffer {
+    const buf = Buffer.alloc(768);
+    buf.writeUInt32LE(0x504d444d, 0);
+    buf.writeUInt32LE(extraType === undefined ? 4 : 5, 8);
+    buf.writeUInt32LE(32, 12);
+    const entries = [
+      [3, 52, 100],
+      [5, 36, 160],
+      [12, HANDLE.length, badRva ? 100000 : HANDLE_AT],
+      [4, MODULE.length, MODULE_AT],
+    ];
+    if (extraType !== undefined) entries.push([extraType, 0, 700]);
+    entries.forEach(([type, size, rva], i) => {
+      buf.writeUInt32LE(type, 32 + i * 12);
+      buf.writeUInt32LE(size, 36 + i * 12);
+      buf.writeUInt32LE(rva, 40 + i * 12);
+    });
+    buf.writeUInt32LE(1, 100);
+    buf.writeUInt32LE(STACK.length, 100 + 4 + 32);
+    buf.writeUInt32LE(STACK_AT, 100 + 4 + 36);
+    buf.writeUInt32LE(2, 160);
+    buf.writeUInt32LE(STACK.length, 164 + 8);
+    buf.writeUInt32LE(STACK_AT, 164 + 12);
+    buf.writeUInt32LE(HEAP.length, 180 + 8);
+    buf.writeUInt32LE(HEAP_AT, 180 + 12);
+    STACK.copy(buf, STACK_AT);
+    HEAP.copy(buf, HEAP_AT);
+    HANDLE.copy(buf, HANDLE_AT);
+    MODULE.copy(buf, MODULE_AT);
+    return buf;
+  }
+
+  it('zeroes heap, keeps the stack, drops handles and masks the username', () => {
+    const raw = build();
+    const out = stripDump(raw, HOME)!;
+    expect(out.length).toBe(raw.length);
+    expect(out.subarray(HEAP_AT, HEAP_AT + HEAP.length).every((b) => b === 0)).toBe(true);
+    expect(out.subarray(STACK_AT, STACK_AT + STACK.length).toString()).toBe('stack ****** here');
+    expect(out.readUInt32LE(32 + 2 * 12)).toBe(0);
+    expect(out.subarray(HANDLE_AT, HANDLE_AT + HANDLE.length).every((b) => b === 0)).toBe(true);
+    expect(out.subarray(MODULE_AT, MODULE_AT + MODULE.length).toString('utf16le')).toBe(
+      'C:\\Users\\******\\app\\chickadee.exe',
+    );
+  });
+
+  it('returns null for a wrong signature, an out-of-range RVA and a full-memory list', () => {
+    const bad = build();
+    bad.writeUInt32LE(0, 0);
+    expect(stripDump(bad, HOME)).toBeNull();
+    expect(stripDump(build(undefined, true), HOME)).toBeNull();
+    expect(stripDump(build(9), HOME)).toBeNull();
+  });
+});
 
 describe('formatLogLine', () => {
   const t = new Date('2026-10-27T12:34:56.789Z');
