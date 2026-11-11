@@ -26,6 +26,9 @@ const HELP_TOPICS: Topic[] = [
     items: [
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
       ['Invite friends', 'Click the Space banner and choose Invite Code to copy it, then send it to your friends. They need a Windows PC, and the installer shows a SmartScreen warning: More info → Run anyway.'],
+      ['Make a Space', 'Click the Space banner and choose Add Space. You become its Space Owner.'],
+      ['Switch Spaces', 'Click the Space banner and pick another Space.'],
+      ['Leave a Space', 'Space banner → Space Settings → Leave Space. The Space Owner sees Delete Space instead.'],
       ['Make a room', 'Use the + beside Rooms. Every member can make one room; the Space Owner manages them all.'],
       ['Find a setting', `Open Settings from the logo menu in the title bar (or ${ROWS.shortcutSettings.shortcut}) and type in its search box.`],
     ],
@@ -58,9 +61,12 @@ const HELP_TOPICS: Topic[] = [
       ['Space and room chat', 'Space chat reaches the whole Space, room chat only your room. Toggle the panel from the title bar.'],
       ['Images', 'Paste an image, drop it on the chat, or use the + button by the message box.'],
       ['Replies and mentions', `Hover a message to reply to it; type @ to mention someone. ${ROWS.shortcutChatSearch.shortcut} searches the chat.`],
+      ['Edit or delete', 'Hover or right-click your own message.'],
+      ['Commands', 'Type / at the start of a message to see every command, like /roll for dice.'],
       ['Whispers', 'Message one or a few people privately: click or right-click someone in Users, use + → Whisper to, open the Whispers tab, or type /w to pick someone (on the Room tab, someone in your room). /r answers the last whisper.'],
       ['Reactions', 'The React button in the control bar floats an emoji over your tile.'],
       ['Read aloud', 'Have messages spoken in Settings → Text-to-speech.'],
+      ['Can’t talk?', `${ROWS.speakForMe.label} in Settings → ${TAB_LABELS[ROWS.speakForMe.tab]} speaks your room messages into the call.`],
     ],
   },
   {
@@ -112,6 +118,9 @@ const HELP_TOPICS: Topic[] = [
         'Can’t connect',
         `Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network. Settings → ${TAB_LABELS[ROWS.networkCheck.tab]} → ${ROWS.networkCheck.label} tests yours.`,
       ],
+      ['Friends hear themselves', `Your mic picks up your speakers. Wear headphones, or turn on Settings → ${TAB_LABELS[ROWS.echoCancellation.tab]} → ${ROWS.echoCancellation.label}.`],
+      ['No sound in a share', `Tick the audio box when you pick what to share. Settings → ${TAB_LABELS[ROWS.screenShareAudio.tab]} → ${ROWS.screenShareAudio.label} sets its default.`],
+      ['Keys don’t work in a game', 'A game run as administrator hides its keys from Chickadee. Run it normally if you can.'],
     ],
   },
 ];

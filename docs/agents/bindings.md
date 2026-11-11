@@ -18,7 +18,7 @@ Bindings are multi-key accelerator strings (`Shift+F1`, `Alt+G`); a bare `'F1'` 
 3. **Both loops fire EVERY matching entry** (two actions may share a key deliberately), so `selectMatchingHotkeys` drops bare-key entries whenever a modified one matches; otherwise `Shift+M` would also fire a binding on `M`.
 4. **Capture reads the physical `e.code`, never `e.key`** (`lib/accelerator.ts`). `e.key` folds modifiers (Shift+2 arrives as `'@'`) and follows the keyboard layout, while both dispatch paths are physical. Numpad keys bind with NumLock in either state.
 
-The global half is `@chickadee/win-keyhook`: `WH_KEYBOARD_LL` only, deliberately with no mouse hook, because every mouse move would otherwise wake main. It reports physical scan codes (`acceleratorToScanCode`, so Numpad binds with NumLock either way) and never consumes a key.
+The global half is `@chickadee/win-keyhook`: `WH_KEYBOARD_LL` only, deliberately with no mouse hook, because every mouse move would otherwise wake main. It reports physical scan codes (`acceleratorToScanCode`, so Numpad binds with NumLock either way) and never consumes a key. Windows withholds keys pressed in an elevated window from a non-elevated hook (UIPI; measured 2026-11-11 with Task Manager focused), so binds are dead in a game run as administrator; Help's Troubleshooting card says so.
 
 Shell-claimed combos (`Alt+F4`/`Alt+Tab`/`Alt+Space`, anything with Meta/Win) are refused at capture **with a visible reason on the button**: the hook only listens and never consumes a key, so binding `Alt+F4` would not stop it closing the app. Modifiers are read live (`GetAsyncKeyState`) at each edge, so no tracked mask can stick.
 
