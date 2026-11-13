@@ -55,6 +55,11 @@ describe('parseInviteCode', () => {
     expect(parseInviteCode(`space-1#${KEY}#more`)).toStrictEqual({ spaceId: 'space-1' });
     expect(parseInviteCode('space-1#')).toStrictEqual({ spaceId: 'space-1' });
   });
+
+  // Freeze review F4: passes once an invite code has a place for later fields that this build skips.
+  it.fails('still reads the key of a code that carries a later field after it', () => {
+    expect(parseInviteCode(`space-1#${KEY}#srv=wss://example.com`).spaceKey).toBe(KEY);
+  });
 });
 
 describe('enterInviteCode', () => {
