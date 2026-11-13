@@ -187,4 +187,26 @@ describe('useStageSlotSync', () => {
     act(() => cancelTakeover());
     expect(s.stopScreenShare).not.toHaveBeenCalled();
   });
+
+  // Lifecycle hunt L3: passes once a share whose stage went to someone else during a reconnect is stopped or claims again, as after a room switch.
+  it.fails('stops or re-claims a share whose stage went to someone else while we reconnected', () => {
+    const s = setup();
+    s.update({ sharingScreen: true });
+    s.update({ spotlightHolderId: 'self' });
+    s.update({ status: 'reconnecting' });
+    s.sent.length = 0;
+    s.update({ status: 'connected', selfId: 'self-2', spotlightHolderId: 'peer-b' });
+
+    expect(s.stopScreenShare.mock.calls.length + s.claims().length).toBeGreaterThan(0);
+  });
+
+  // Lifecycle hunt L6: passes once a busy reply that lands after its share ended opens no prompt.
+  it.fails('opens no take-over prompt when the busy reply lands after the share ended', () => {
+    const s = setup({ spotlightHolderId: 'peer-b' });
+    s.update({ sharingScreen: true });
+    s.update({ sharingScreen: false });
+    s.busy('peer-b');
+
+    expect(readPendingTakeover()).toBeNull();
+  });
 });
