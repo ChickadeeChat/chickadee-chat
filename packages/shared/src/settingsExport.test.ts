@@ -256,6 +256,11 @@ describe('readSettingsBackup', () => {
       { type: 'single', panel: 'soundboard' },
     ]);
   });
+
+  // Freeze review F3: passes once Import refuses a file whose version it does not know.
+  it.fails('refuses a settings backup written in a later format version', () => {
+    expect(readSettingsBackup({ ...buildSettingsBackup(defaultSettings()), version: 2 })).toBeNull();
+  });
 });
 
 describe('a Space key in a backup', () => {
@@ -308,6 +313,11 @@ describe('an identity backup', () => {
     expect(readIdentityBackup(file({ userId: 'user-1', tokens: { a: TOKEN_A, b: 'short' } }))).toBeNull();
     expect(readIdentityBackup(file({ userId: 'user-1', tokens: { 'a:room': TOKEN_A } }))).toBeNull();
     expect(readIdentityBackup(file({ userId: 'user-1' }))).toBeNull();
+  });
+
+  it.fails('refuses a move file written in a later format version', () => {
+    const file = { ...buildIdentityBackup({ ...defaultSettings(), userId: 'user-1' }), version: 2 };
+    expect(readIdentityBackup(file)).toBeNull();
   });
 });
 
