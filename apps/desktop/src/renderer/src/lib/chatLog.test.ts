@@ -215,6 +215,17 @@ describe('reviseLog', () => {
     for (let i = 0; i < MAX_MESSAGES; i++) all = reviseLog(all, 'room', `ghost${i}`, 'u-eve', gone);
     expect(all['room']!.messages.map((m) => m.id)).toContain('a');
   });
+
+  // Freeze review P5: passes once a deletion outlives the log's cap.
+  it.fails('keeps a deleted line deleted after its tombstone leaves the log', () => {
+    const line = (id: string, at: number): ChatMessage => ({ id, userId: 'user-ada', senderName: 'Ada', text: id, at, self: false });
+    let all: LogRecord = arrive({}, 'room', line('secret', 1), false, 1);
+    all = reviseLog(all, 'room', 'secret', 'user-ada', { text: '', rev: 1, deleted: true });
+    for (let i = 0; i < MAX_MESSAGES; i++) all = arrive(all, 'room', line(`m${i}`, 2 + i), false, 2 + i);
+    const now = 2 + MAX_MESSAGES;
+    all = arrive(all, 'room', line('secret', now), false, now);
+    expect(all.room!.messages.some((m) => m.id === 'secret' && !m.deleted)).toBe(false);
+  });
 });
 
 describe('readLog', () => {

@@ -95,6 +95,11 @@ describe('refusalOf', () => {
   it("clamps the server's words", () => {
     expect(refusalOf({ type: 'close', code: 4100, reason: 'x'.repeat(500) })!.words(null)).toBe(`Signaling server: ${'x'.repeat(123)}`);
   });
+
+  // Freeze review P4: passes once a server's word that a Space moved no longer erases its saved chat.
+  it.fails("keeps a Space's saved chat when a server says it moved", () => {
+    expect(refusalOf({ type: 'join-denied', spaceId: 'space-1', reason: 'space-moved' })!.keepsHistory).toBe(true);
+  });
 });
 
 describe('applyRefusal', () => {
