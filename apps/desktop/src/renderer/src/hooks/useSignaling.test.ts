@@ -763,4 +763,19 @@ describe('useSignaling fail-back to the primary', () => {
     elapse(FAIL_BACK_INTERVAL_MS * 2);
     expect(MockWebSocket.instances.length).toBe(count);
   });
+
+  // Lifecycle hunt L1: passes once a connection that dropped first retries the server it was on.
+  it.fails('retries the server it was connected to before walking to a backup', () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
+    act(() => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+
+    expect(latest().url).toBe(PRIMARY);
+  });
 });
