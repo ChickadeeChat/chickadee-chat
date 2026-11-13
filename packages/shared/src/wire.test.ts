@@ -973,6 +973,19 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'welcome', selfId: 'x', peers: [], rooms: [] })).toBeNull();
     for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) expect(parseClient({ type }), type).toBeNull();
   });
+
+  // Freeze review P1: passes once a download request seals what it asks for.
+  it.fails('relays a shared-folder download request without its file names', () => {
+    const raw = JSON.stringify({ type: 'shared-folder-fetch-request', to: 'peer-1', requestId: 'r1', files: [{ path: 'Taxes/2025 return.pdf', size: 3 }] });
+    expect(JSON.stringify(parseClientMessage(raw))).not.toContain('2025 return.pdf');
+  });
+
+  // Freeze review F2: passes once the wire's cap on a sealed text box leaves room above today's exact length.
+  it.fails('admits a sealed name longer than the one length this build seals', () => {
+    const box = 'A'.repeat(SEALED_TEXT_MAX_LEN + 88);
+    const parsed = parseClientMessage(JSON.stringify({ type: 'name-state', box })) as { box: string } | null;
+    expect(parsed?.box).toBe(box);
+  });
 });
 
 describe('openedSignal', () => {
