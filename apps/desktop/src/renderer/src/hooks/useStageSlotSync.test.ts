@@ -209,4 +209,17 @@ describe('useStageSlotSync', () => {
 
     expect(readPendingTakeover()).toBeNull();
   });
+
+  // Lifecycle hunt L6: passes once the prompt is raised for the kind of the claim the busy reply answers.
+  it.fails('offers a camera take-over when a spotlighted camera follows us into a room whose stage is taken', () => {
+    const s = setup({ cameraEnabled: true });
+    act(() => spotlightCamera());
+    s.update({ spotlightHolderId: 'self' });
+    s.update({ currentRoomId: 'room-2' });
+    expect(s.claims().at(-1)).toEqual({ type: 'claim-spotlight', kind: 'camera', force: undefined });
+    s.update({ spotlightHolderId: 'peer-c' });
+    s.busy('peer-c');
+
+    expect(readPendingTakeover()?.kind).toBe('camera');
+  });
 });
