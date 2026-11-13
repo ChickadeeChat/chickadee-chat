@@ -871,4 +871,13 @@ describe('call handshake boxes', () => {
     asSelf('peer-b');
     expect(await openFrom('peer-a', sent[0]!, 'ice-candidate')).toBeNull();
   });
+
+  // Lifecycle hunt L5: passes once a handshake is sealed for a peer the room's welcome names before space-presence does.
+  it.fails("seals a handshake for a peer the welcome lists while the Space's presence still holds their old session", async () => {
+    await seatBoth('peer-a');
+    const again = { ...presence.readPresence().spacePresence[1]!.peer, id: 'peer-b2' };
+    presence.writePresence((p) => ({ ...p, peers: [again] }));
+
+    expect(await sealTo('peer-b2')).toBeTypeOf('string');
+  });
 });
