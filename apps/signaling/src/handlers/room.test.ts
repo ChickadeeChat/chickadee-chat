@@ -4,6 +4,7 @@ import {
   MAX_ID_LEN,
   SEALED_TEXT_MAX_LEN,
   PEER_MIRRORS,
+  isFinalClose,
   isFreshJoinWelcome,
   type ClientMessage,
   type MirrorPayload,
@@ -510,6 +511,15 @@ describe('handleJoin: identity binding runs before ghost cleanup', () => {
     expect(live.has(second.peer.id)).toBe(true);
   });
 
+  // Lifecycle hunt L4: passes once the session a join evicts is closed with a final code, so a second device with the same identity cannot trade evictions with the first for good.
+  it.fails('closes the session a second join evicts with a final code', () => {
+    const first = socket();
+    join(first, { identityToken: ADA_TOKEN });
+    join(socket(), { identityToken: ADA_TOKEN });
+
+    expect(isFinalClose(first.closedWith ?? 0)).toBe(true);
+  });
+
   it('never evicts the owner or a connected member to make room for throwaway identities', () => {
     spaceOwners.set('space-1', 'user-owner');
     handleDisconnect(join(socket(), { userId: 'user-owner', identityToken: ADA_TOKEN, room: null })!);
@@ -700,5 +710,22 @@ describe('the Space roster', () => {
     const late = socket();
     join(late, { userId: 'user-late', room: null });
     expect(late.first('space-presence')!.presence.length).toBeLessThanOrEqual(MAX_IDENTITIES_PER_SPACE);
+  });
+});
+
+describe('a refused room switch the client clicked away from', () => {
+  // Lifecycle hunt L7: passes once a refused switch keeps what the member's own client announced, or the client says it again.
+  it.fails('leaves the camera a member announced on their Peer when they land in the next room', () => {
+    const ada = member('ada', 'general');
+    member('bob', 'lounge');
+    const cy = member('cy', 'general');
+    deliver(ada, { type: 'cam-state', on: true });
+    roomLocks.set(`${TEST_SPACE}:lounge`, new Set(['user-bob']));
+
+    deliver(ada, { type: 'join-room', room: 'lounge' });
+    deliver(ada, { type: 'join-room', room: 'general' });
+
+    expect(ada.room).toBe(`${TEST_SPACE}:general`);
+    expect(cy.fake.of('peer-joined').at(-1)?.peer.cameraOn).toBe(true);
   });
 });

@@ -104,3 +104,21 @@ describe('handleUpdateRooms: saved room features', () => {
     expect(roomChat.has(`${SPACE}:gaming`)).toBe(true);
   });
 });
+
+describe('handleUpdateRooms: two writers whose lists cross', () => {
+  // Lifecycle hunt L8: passes once a list built before another member's change no longer replaces it.
+  it.fails("keeps a room a member just created when the owner's edit was built on the list before it", () => {
+    spaces.set(SPACE, [GENERAL, GAMING]);
+    spaceOwners.set(SPACE, 'user-owner');
+    const owner = member('owner', 'general');
+    const maker = member('maker', 'general');
+    const den: Room = { id: 'den', box: 'box' };
+
+    handleUpdateRooms(maker, [GENERAL, GAMING, den]);
+    deliver(maker, { type: 'join-room', room: 'den' });
+    expect(maker.room).toBe(`${SPACE}:den`);
+    handleUpdateRooms(owner, [GENERAL, { ...GAMING, userLimit: 4 }]);
+
+    expect(spaces.get(SPACE)?.some((r) => r.id === 'den')).toBe(true);
+  });
+});
