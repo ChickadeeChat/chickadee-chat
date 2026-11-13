@@ -526,6 +526,14 @@ describe('handleJoin: identity binding runs before ghost cleanup', () => {
     // The cap still trims: the oldest throwaway binding is gone.
     expect(join(socket(), { userId: 'user-junk-0', identityToken: OTHER_TOKEN, room: null })).not.toBeNull();
   });
+
+  // Freeze review F1: passes once a join proves its userId with something a second server cannot replay.
+  it.fails('refuses a join replayed with the userId and token another server was sent', () => {
+    join(socket(), { userId: 'user-ada' });
+    const replayed = socket();
+    join(replayed, { userId: 'user-ada' });
+    expect(replayed.has('join-denied')).toBe(true);
+  });
 });
 
 describe('leaving a room, on purpose or not', () => {

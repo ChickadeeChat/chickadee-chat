@@ -50,6 +50,7 @@ import {
   spaceAad,
   spaceLineKey,
   toBase64,
+  verifiedWhisperKey,
   whisperAad,
   wrapAad,
 } from './chatCrypto';
@@ -573,5 +574,24 @@ describe('whispers', () => {
     expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', `${pub}`)).toBeNull();
     expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', `${pub}.${pub}.${mac}`)).toBeNull();
     expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', ada.published)).not.toBeNull();
+  });
+
+  // Freeze review P3: passes once a published whisper key is signed by its member's own identity key.
+  it.fails("refuses a whisper key another holder of the Space key made for a member's userId", async () => {
+    const spaceKey = newSpaceKey();
+    const spaceId = 'space-1';
+    const text = new TextEncoder();
+    const pair = (await crypto.subtle.generateKey({ name: 'X25519' }, true, ['deriveBits'])) as CryptoKeyPair;
+    const pub = toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+    const base = await crypto.subtle.importKey('raw', fromBase64(spaceKey.replaceAll('-', '+').replaceAll('_', '/')), 'HKDF', false, ['deriveKey']);
+    const macKey = await crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: text.encode(`chickadee/whisper-key-mac/v1:${spaceId}`) },
+      base,
+      { name: 'HMAC', hash: 'SHA-256', length: 256 },
+      false,
+      ['sign'],
+    );
+    const mac = toBase64(new Uint8Array(await crypto.subtle.sign('HMAC', macKey, text.encode(JSON.stringify(['user-ada', pub])))));
+    expect(await verifiedWhisperKey(spaceKey, spaceId, 'user-ada', `${pub}.${mac}`)).toBeNull();
   });
 });
