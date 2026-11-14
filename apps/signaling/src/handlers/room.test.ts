@@ -696,8 +696,7 @@ describe('the Space roster', () => {
 });
 
 describe('a refused room switch the client clicked away from', () => {
-  // Lifecycle hunt L7: passes once a refused switch keeps what the member's own client announced, or the client says it again.
-  it.fails('leaves the camera a member announced on their Peer when they land in the next room', () => {
+  it('leaves the camera a member announced on their Peer when they land in the next room', () => {
     const ada = member('ada', 'general');
     member('bob', 'lounge');
     const cy = member('cy', 'general');

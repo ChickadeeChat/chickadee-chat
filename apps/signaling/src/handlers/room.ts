@@ -348,9 +348,9 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     console.log(`[join-room] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> room ${logTag(fullRoomId)} (${members.size}/${MAX_PEERS_HYBRID})`);
   } else {
     if (newRoom && entry !== 'ok') send(conn.socket, { type: 'kicked', scope: 'room', room: newRoom, reason: entry });
+    // The camera and share stay as the member's client last said: a client that leaves its room stops both and says
+    // so, while one whose refused switch it already clicked past keeps them and never says them again.
     conn.room = null;
-    conn.peer.cameraOn = false;
-    conn.peer.screenStreamId = null;
     // Empty peers, so the client tears its mesh down.
     send(conn.socket, { type: 'welcome', selfId: conn.peer.id, peers: [], rooms: spaceRooms, roomsRev: spaceRoomsRev.get(conn.space) ?? 0 });
     console.log(`[leave-room-complete] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> no room`);
