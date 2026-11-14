@@ -105,7 +105,8 @@ The owner's Move to a new Space (`lib/spaceMove.ts`): a new id, key and name,
 sealed for everyone online, who all switch to it at once, each back in their
 room, with the record, bans and chat history carried over and the lock left
 behind. The old Space then refuses every join, so whoever was offline needs the
-new invite code. The only way a Space's id changes.
+new invite code; each mover's joins re-mark it on a server that never held the
+mark or lost it to a restart. The only way a Space's id changes.
 
 ## Space cipher
 
@@ -132,7 +133,9 @@ screen, deafened, status and custom status, avatar, accent, voice preference,
 soundboard manifest, shared-folder flag, whisper key, video subscriptions).
 
 `userId` is stable across reconnects and is what every authority decision keys
-on; the session `id` is reminted on every socket. Diff membership on `userId`,
+on: it is the install's identity public key, which every join proves by
+signing the server's challenge and every published whisper key is signed by.
+The session `id` is reminted on every socket. Diff membership on `userId`,
 never on the session id.
 
 ## Peer mirror
@@ -442,8 +445,8 @@ The server turning this client away from a Space: a denied join, a Space kick
 or ban, or a final close. It ends the session (no reconnect, no backup, no
 room), and what it means is decided once (`lib/refusal.ts`): what it says,
 whether it offers Update, its cue, and whether it removes the Space record. A
-ban, a kick or a moved Space always does (a ban or kick keeping its saved chat
-for a return); any other refusal removes only a
+ban, a kick or a moved Space always does (keeping its saved chat, since a ban or
+kick can be undone and any server can claim a move); any other refusal removes only a
 record no welcome has filled, so a refused first join leaves nothing behind.
 Every surface that says we can't connect reads one selector (`cantConnect`),
 which also covers retries that have slowed (status `error`), though that is not

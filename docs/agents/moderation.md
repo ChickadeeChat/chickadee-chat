@@ -1,6 +1,6 @@
 # Moderation & governance
 
-Space Owner and Room Moderator authority, identity binding, sticky Space state and room governance. This is Pattern 4 of the protocol: server-authorized commands over sticky Space state plus derived room state (`apps/signaling/src/handlers/moderation.ts`).
+Space Owner and Room Moderator authority, identity, sticky Space state and room governance. This is Pattern 4 of the protocol: server-authorized commands over sticky Space state plus derived room state (`apps/signaling/src/handlers/moderation.ts`).
 
 ## Roles
 
@@ -22,7 +22,7 @@ Space Owner and Room Moderator authority, identity binding, sticky Space state a
 
 ## Ownership
 
-- **Every join carries the joiner's saved `ownerId`, adopted only when the server has no record**, so a restart restores the owner everyone recorded. A Space is unowned only when nobody who connects knew one, and a `null` welcome never erases the saved owner.
+- **Every join carries the joiner's saved `ownerId`, adopted only when the server has no record and it is an identity key** ([Identity](#identity)), so a restart restores the owner everyone recorded. A Space is unowned only when nobody who connects knew one (or knew only an owner from before identity keys), and a `null` welcome never erases the saved owner.
 - **Every join reads the owner from the Space record as its socket opens** (`JoinParams.spaceFields`), never from what `join()` was given, and the record follows `welcome`/`owner-state`: replaying a pre-transfer owner into a restarted server would hand the Space back. The banner, UI accent and room list ride the join the same way, so a reconnect cannot seed a restarted server with values from before a change either.
 - **An unowned Space is strict until claimed**: nobody passes the owner checks (members can still create their one room). `claim-ownership` is the manual claim, offered only while connected to that Space, since `handleClaimOwnership` cannot act for any other.
 - **Transfer lists only online members whose name has opened** (`SpaceSettingsModal`), because nobody can tell who a `Someone` is.
