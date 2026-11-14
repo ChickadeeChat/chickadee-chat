@@ -39,6 +39,7 @@ export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readon
 export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
   const { joinSecret } = draft;
   let { customSignalingUrl } = draft;
+  let backups: string[] = [];
   const userId = store.getUserId();
   let spaceId: string;
   let spaceName: string;
@@ -55,8 +56,10 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     if (code.newer) return { ok: false, reason: 'newer' };
     ({ spaceId, spaceKey } = code);
     if (!spaceId) return { ok: false, reason: 'not-found' };
-    // A server typed in the dialog wins over the code's.
-    customSignalingUrl ??= code.serverUrl;
+    // A server typed in the dialog wins over the code's whole list; the seeded backups are replaced by the owner's at the first welcome.
+    if (customSignalingUrl === undefined) {
+      [customSignalingUrl, ...backups] = code.serverUrls ?? [];
+    }
     // Already a known (locally-persisted) space: just switch to it; the server
     // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
     // A code with a key is how a member picks up the key the owner minted later.
@@ -68,7 +71,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     }
     // Brand-new id: confirm the server knows this space before joining,
     // so a typo'd code doesn't silently spin up a new empty space.
-    const result = await verifySpace(spaceId, endpointsFor(customSignalingUrl), joinSecret);
+    const result = await verifySpace(spaceId, endpointsFor(customSignalingUrl, backups), joinSecret);
     if (result !== 'exists') return { ok: false, reason: result };
     // Nothing in the code names the Space: its name and rooms come sealed in the welcome.
     spaceName = SPACE_UNOPENED.name!;
@@ -79,6 +82,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     name: spaceName,
     rooms: draft.action === 'create' ? DEFAULT_ROOMS : [],
     customSignalingUrl,
+    ...(backups.length ? { fallbackSignalingUrls: backups } : {}),
     joinSecret,
     // No `set-banner` or `claim-ownership` send: the join payload carries the
     // record's banner and owner, and handleJoin seeds both into an empty Space.

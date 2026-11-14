@@ -1,7 +1,7 @@
 /** Input bounds + sanitizers, run on both sides of the wire: the server on intake, the client at parse (wire.ts). All pure. */
 import { clampRoomUserLimit } from './capacity';
 import { CUSTOM_SFX_SLOTS, type CustomSfxSlot } from './sfxSlots';
-import { normalizeEndpoint } from './signalingEndpoints';
+import { MAX_SIGNALING_URL_LEN, normalizeEndpoint } from './signalingEndpoints';
 // protocol.ts imports only TYPES from here, so this cycle has no runtime half.
 // Reusing the real wire type keeps the clip-meta field list in ONE place, so
 // adding a wire field can't silently miss a sanitizer return literal.
@@ -487,8 +487,6 @@ export function sanitizeRoomPolicy(e: Partial<Room>): Pick<Room, 'createdBy' | '
  * so a long list is a long stall before reaching a working host.
  */
 export const MAX_SPACE_FALLBACKS = 4;
-
-export const MAX_SIGNALING_URL_LEN = 256;
 
 /**
  * Every entry is re-normalized through `normalizeEndpoint`, whose ws:/wss:

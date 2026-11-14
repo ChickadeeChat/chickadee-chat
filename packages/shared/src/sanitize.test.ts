@@ -3,7 +3,6 @@ import {
   CHAT_MAX_LEN,
   MAX_AVATAR_DATA_URL_LEN,
   MAX_PERSON_LIST,
-  MAX_SIGNALING_URL_LEN,
   MAX_SPACE_FALLBACKS,
   MAX_BANNER_DATA_URL_LEN,
   MAX_BATCH_FILES,
@@ -68,6 +67,7 @@ import {
   suffixedFileName,
   SEALED_ROOM_MAX_LEN,
 } from './sanitize';
+import { MAX_SIGNALING_URL_LEN } from './signalingEndpoints';
 import { graphemes } from './text';
 import { MAX_SOUNDBOARD_ICON_NAME_LEN } from './soundboardIcons';
 

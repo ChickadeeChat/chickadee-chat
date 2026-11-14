@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   endpointLabel,
   isLoopbackEndpoint,
+  MAX_SIGNALING_URL_LEN,
   nextEndpointIndex,
   normalizeEndpoint,
   parseEndpointList,
@@ -85,6 +86,19 @@ describe('parseEndpointList', () => {
   it('returns an empty list for undefined or empty input', () => {
     expect(parseEndpointList(undefined)).toEqual([]);
     expect(parseEndpointList('')).toEqual([]);
+  });
+
+  it('with explicitScheme keeps only ws:// and wss:// entries, never filling a scheme in', () => {
+    expect(parseEndpointList('c.example.com:3,https://x.example,ws://a:1,WSS://b.example.com', { explicitScheme: true })).toEqual(['ws://a:1', 'wss://b.example.com']);
+  });
+
+  it('caps the kept entries at max, not counting dropped or duplicate ones', () => {
+    expect(parseEndpointList('http://x,ws://a:1,ws://a:1,ws://b:1,ws://c:1', { max: 2 })).toEqual(['ws://a:1', 'ws://b:1']);
+  });
+
+  it('drops an entry over MAX_SIGNALING_URL_LEN before it counts toward max', () => {
+    const long = `wss://${'a'.repeat(MAX_SIGNALING_URL_LEN)}.example`;
+    expect(parseEndpointList(`ws://a:1,${long},ws://b:1`, { max: 2 })).toEqual(['ws://a:1', 'ws://b:1']);
   });
 });
 

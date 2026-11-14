@@ -59,12 +59,16 @@ export function signalingUrlError(text: string): string | null {
   return !text.trim() || normalizeEndpoint(text) ? null : 'Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com';
 }
 
-/** Order preserved, duplicates collapsed, unusable entries dropped. */
-export function parseEndpointList(raw: string | undefined): string[] {
+export const MAX_SIGNALING_URL_LEN = 256;
+
+/** Order preserved, duplicates collapsed, unusable or over-long entries dropped; `explicitScheme` also drops a bare `host:port`, `max` stops after that many kept. */
+export function parseEndpointList(raw: string | undefined, { explicitScheme = false, max = Infinity } = {}): string[] {
   if (!raw) return [];
   const out: string[] = [];
   const seen = new Set<string>();
   for (const part of raw.split(',')) {
+    if (out.length >= max) break;
+    if (part.trim().length > MAX_SIGNALING_URL_LEN || (explicitScheme && !/^wss?:\/\//i.test(part.trim()))) continue;
     const normalized = normalizeEndpoint(part);
     if (!normalized || seen.has(normalized)) continue;
     seen.add(normalized);

@@ -237,9 +237,9 @@ CHICKADEE_JOIN_SECRET=friends-only-2026
 
 ## Inviting friends to your private server
 
-A Space set to your server carries its address in its invite code (the **Invite** button in the
-Space menu copies it), so a friend on a current Chickadee pastes the code and joins through your
-server. Share your **join secret** too, if you set one: it never rides the code, and a friend
+A Space set to your server carries its address, and any backups the owner added, in its invite
+code (the **Invite** button in the Space menu copies it), so a friend on a current Chickadee pastes
+the code and joins through your server. Share your **join secret** too, if you set one: it never rides the code, and a friend
 enters it under **Show Advanced Connection Settings** when they use **Join Space**.
 
 ## Keeping your server up to date

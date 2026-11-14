@@ -1,6 +1,6 @@
 import { KeyRound } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
-import { isLoopbackEndpoint, isSpaceKey, normalizeEndpoint, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
+import { isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
@@ -72,23 +72,24 @@ export function useLacksSpaceKey(): boolean {
 export interface InviteCode {
   spaceId: string;
   spaceKey?: string;
-  /** The server a Space pinned to one (custom or hosted in the app) joins through. */
-  serverUrl?: string;
+  /** The first is the server a pinned Space joins through; the rest seed its backups. */
+  serverUrls?: string[];
   /** A later format's code, which this build cannot read: its `spaceId` is ''. */
   newer?: true;
 }
 
 /**
- * An invite code is `<spaceId>#<spaceKey>#<serverUrl>`, the server only for a Space pinned to one; a bare id (an older
- * code) has no key. Fields after these are a later format's and skipped, and a code that opens with a `v<n>:` tag is a
- * later format whole. Both rules are what keep the codes this build hands out growable: v1.0 parsers stay installed.
+ * An invite code is `<spaceId>#<spaceKey>#<servers>`, the servers only for a Space pinned to one, a comma list of
+ * explicit ws:// or wss:// addresses whose unreadable entries are skipped; a bare id (an older code) has no key.
+ * Fields after these are a later format's and skipped, and a code that opens with a `v<n>:` tag is a later format
+ * whole. These rules are what keep the codes this build hands out growable: v1.0 parsers stay installed.
  */
 export function parseInviteCode(code: string): InviteCode {
   const trimmed = code.trim();
   if (/^v\d+:/i.test(trimmed)) return { spaceId: '', newer: true };
   const [spaceId = '', spaceKey = '', server = ''] = trimmed.split('#');
-  const serverUrl = /^wss?:\/\//i.test(server) ? normalizeEndpoint(server) : null;
-  return { spaceId, ...(isSpaceKey(spaceKey) ? { spaceKey } : {}), ...(serverUrl ? { serverUrl } : {}) };
+  const serverUrls = parseEndpointList(server, { explicitScheme: true, max: 1 + MAX_SPACE_FALLBACKS });
+  return { spaceId, ...(isSpaceKey(spaceKey) ? { spaceKey } : {}), ...(serverUrls.length ? { serverUrls } : {}) };
 }
 
 /** The key a code pasted into a joined Space's locked chat carries, or why it carries none. */
@@ -124,7 +125,10 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
     key = newSpaceKey();
     patchSpace(space.id, { spaceKey: key });
   }
-  const server = space.customSignalingUrl && !isLoopbackEndpoint(space.customSignalingUrl) ? `#${space.customSignalingUrl}` : '';
+  // Backups alone never ride a code: an unpinned Space means this build's default server, which its backups follow.
+  const pin = space.customSignalingUrl;
+  const urls = pin && !isLoopbackEndpoint(pin) ? [pin, ...(space.fallbackSignalingUrls ?? [])].filter((url) => !isLoopbackEndpoint(url)) : [];
+  const server = urls.length ? `#${urls.join(',')}` : '';
   return key ? `${space.id}#${key}${server}` : server ? `${space.id}#${server}` : space.id;
 }
 

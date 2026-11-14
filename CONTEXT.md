@@ -92,8 +92,8 @@ copy of a message never replaces the first.
 ## Space key
 
 The secret that seals a Space's chat lines, carried in the invite code as
-`<spaceId>#<spaceKey>` (then `#<serverUrl>` for a Space pinned to its own
-server) and stored on the Space record. It never reaches a
+`<spaceId>#<spaceKey>` (then `#<servers>` for a Space pinned to its own
+server: the pinned server, then its backups) and stored on the Space record. It never reaches a
 signaling server, which is why it is separate from the join secret. A Space
 created here gets one at creation; an older Space gets it from the owner's first
 Copy Code. A member without it cannot read or send Space and room chat, nor

@@ -275,6 +275,21 @@ describe('addSpace', () => {
     expect(stored('space-other').customSignalingUrl).toBe('ws://typed:1');
   });
 
+  it('pins the first server of a code list, keeps the rest as backups, and verifies through all of them', async () => {
+    verify.mockResolvedValue('exists');
+    await spaces.addSpace({ action: 'join', code: 'space-new##wss://a.example.com,wss://b.example.com,wss://c.example.com' });
+    expect(stored('space-new').customSignalingUrl).toBe('wss://a.example.com');
+    expect(stored('space-new').fallbackSignalingUrls).toEqual(['wss://b.example.com', 'wss://c.example.com']);
+    expect(verify).toHaveBeenLastCalledWith('space-new', expect.arrayContaining(['wss://a.example.com', 'wss://b.example.com', 'wss://c.example.com']), undefined);
+  });
+
+  it("discards the code's whole list when the dialog names a server", async () => {
+    verify.mockResolvedValue('exists');
+    await spaces.addSpace({ action: 'join', code: 'space-new##wss://a.example.com,wss://b.example.com', customSignalingUrl: 'ws://typed:1' });
+    expect(stored('space-new').customSignalingUrl).toBe('ws://typed:1');
+    expect(stored('space-new')).not.toHaveProperty('fallbackSignalingUrls');
+  });
+
   it('refuses a code from a later format, asking no server', async () => {
     expect(await spaces.addSpace({ action: 'join', code: `v2:space-new#${KEY}` })).toEqual({ ok: false, reason: 'newer' });
     expect(verify).not.toHaveBeenCalled();

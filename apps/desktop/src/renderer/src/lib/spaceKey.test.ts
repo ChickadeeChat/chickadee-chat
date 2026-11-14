@@ -57,17 +57,28 @@ describe('parseInviteCode', () => {
     expect(parseInviteCode('space-1#')).toStrictEqual({ spaceId: 'space-1' });
   });
 
-  it("reads a pinned server from the third field, only as an explicit ws:// or wss:// address", () => {
-    expect(parseInviteCode(`space-1#${KEY}#wss://Signal.Example.com/`)).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY, serverUrl: 'wss://signal.example.com' });
-    expect(parseInviteCode('space-1##ws://192.168.1.5:8080')).toStrictEqual({ spaceId: 'space-1', serverUrl: 'ws://192.168.1.5:8080' });
+  it("reads the servers from the third field, only as explicit ws:// or wss:// addresses", () => {
+    expect(parseInviteCode(`space-1#${KEY}#wss://Signal.Example.com/`)).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY, serverUrls: ['wss://signal.example.com'] });
+    expect(parseInviteCode('space-1##ws://192.168.1.5:8080')).toStrictEqual({ spaceId: 'space-1', serverUrls: ['ws://192.168.1.5:8080'] });
     for (const server of ['192.168.1.5:8080', 'https://example.com', 'wss://']) {
       expect(parseInviteCode(`space-1#${KEY}#${server}`), server).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY });
     }
   });
 
-  it('skips fields after the server, and refuses a code tagged with a later version whole', () => {
-    expect(parseInviteCode(`space-1#${KEY}#wss://example.com#later`)).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY, serverUrl: 'wss://example.com' });
+  it('reads a comma list in order, skipping an unreadable entry and reading at most five', () => {
+    expect(parseInviteCode('space-1##wss://a.example,wss://b.example').serverUrls).toEqual(['wss://a.example', 'wss://b.example']);
+    expect(parseInviteCode('space-1##wss://a.example,b.example:1,wss://c.example').serverUrls).toEqual(['wss://a.example', 'wss://c.example']);
+    const six = Array.from({ length: 6 }, (_, i) => `wss://h${i}.example`);
+    expect(parseInviteCode(`space-1##${six.join(',')}`).serverUrls).toEqual(six.slice(0, 5));
+  });
+
+  it('skips fields after the servers, and refuses a code tagged with a later version whole', () => {
+    expect(parseInviteCode(`space-1#${KEY}#wss://example.com#later`)).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY, serverUrls: ['wss://example.com'] });
     expect(parseInviteCode(`v2:space-1#${KEY}`)).toStrictEqual({ spaceId: '', newer: true });
+  });
+
+  it('reads a port-less list as separate hosts', () => {
+    expect(parseInviteCode('space-1##wss://a.example,wss://b.example').serverUrls).toHaveLength(2);
   });
 
   it('still reads the key of a code that carries a later field after it', () => {
@@ -171,6 +182,18 @@ describe('inviteCode', () => {
       writeSettings({ spaces: [{ ...stored(), customSignalingUrl: loopback }] });
       expect(inviteCode(stored(), 'u-member'), loopback).toBe(`space-1#${KEY}`);
     }
+  });
+
+  it('carries the pin then its backups in order, dropping a loopback backup', () => {
+    const space = { ...stored(), spaceKey: KEY, customSignalingUrl: 'wss://a.example', fallbackSignalingUrls: ['wss://b.example', 'ws://localhost:1', 'wss://c.example'] };
+    expect(inviteCode(space, 'u-member')).toBe(`space-1#${KEY}#wss://a.example,wss://b.example,wss://c.example`);
+    expect(parseInviteCode(inviteCode(space, 'u-member')!).serverUrls).toEqual(['wss://a.example', 'wss://b.example', 'wss://c.example']);
+  });
+
+  it('emits no server field for an absent or loopback pin, even with backups', () => {
+    const backups = { ...stored(), spaceKey: KEY, fallbackSignalingUrls: ['wss://b.example'] };
+    expect(inviteCode(backups, 'u-member')).toBe(`space-1#${KEY}`);
+    expect(inviteCode({ ...backups, customSignalingUrl: 'ws://127.0.0.1:8080' }, 'u-member')).toBe(`space-1#${KEY}`);
   });
 
   it('gives a member without the key the bare id, silently, and writes nothing', () => {
