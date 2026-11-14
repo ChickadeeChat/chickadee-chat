@@ -124,8 +124,17 @@ function mount(initial: Partial<FileTransfersArgs> = {}) {
 const download = (requestId: string) => ({
   type: 'shared-folder-fetch-request',
   requestId,
-  files: [{ path: 'a.txt', size: 3 }],
+  box: JSON.stringify({ files: [{ path: 'a.txt', size: 3 }] }),
 });
+
+const catalogRequest = (requestId: string, rev?: string) => ({
+  type: 'shared-folder-fetch-request',
+  requestId,
+  box: JSON.stringify(rev === undefined ? {} : { rev }),
+});
+
+type FetchRequest = Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>;
+const body = (m: FetchRequest) => JSON.parse(m.box) as { files?: { path: string; size: number }[]; rev?: string };
 
 const flush = (): Promise<void> =>
   act(async () => {
@@ -150,12 +159,19 @@ describe('shared folder host: who gets served', () => {
     writeSetting('trustedFolderViewers', [{ userId: 'user-2', displayName: 'P2' }]);
     const { deliver, cancels } = mount();
     deliver('peer-1', download('r1'));
-    deliver('peer-1', { type: 'shared-folder-fetch-request', requestId: 'c1' });
+    deliver('peer-1', catalogRequest('c1'));
     await flush();
     expect(cancels('r1')).toEqual([{ type: 'shared-folder-fetch-cancel', to: 'peer-1', requestId: 'r1', reason: 'denied' }]);
     expect(cancels('c1')[0]).toMatchObject({ reason: 'denied' });
     expect(FakePeerConnection.instances).toHaveLength(0);
     expect(sharedFolder.catalog).not.toHaveBeenCalled();
+  });
+
+  it('answers a request whose box does not open with denied', () => {
+    const { deliver, cancels } = mount();
+    deliver('peer-1', { type: 'shared-folder-fetch-request', requestId: 'j1', box: 'junk' });
+    expect(cancels('j1')).toEqual([{ type: 'shared-folder-fetch-cancel', to: 'peer-1', requestId: 'j1', reason: 'denied' }]);
+    expect(FakePeerConnection.instances).toHaveLength(0);
   });
 
   it('serves a Trusted Folder Viewer', () => {
@@ -329,9 +345,10 @@ describe('shared folder requester', () => {
       hook.result.current.download('user-1', 'P1', [{ ref: { path: 'Mods/a.txt', size: 3 }, name: 'a.txt', relDir: 'Mods' }], 'Mods'),
     );
     await flush();
-    const request = sent.find((m) => m.type === 'shared-folder-fetch-request' && m.files !== undefined);
-    expect(request).toMatchObject({ to: 'peer-1', files: [{ path: 'Mods/a.txt', size: 3 }] });
-    const requestId = (request as Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>).requestId;
+    const request = sent.find((m): m is FetchRequest => m.type === 'shared-folder-fetch-request' && body(m).files !== undefined) as FetchRequest;
+    expect(request.to).toBe('peer-1');
+    expect(body(request).files).toEqual([{ path: 'Mods/a.txt', size: 3 }]);
+    const requestId = request.requestId;
 
     deliver('peer-1', { type: 'shared-folder-fetch-signal', requestId, box: JSON.stringify({ sdp: { type: 'offer', sdp: 'x' } }) });
     await flush();
@@ -393,9 +410,8 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     });
   });
 
-  type Download = Extract<ClientMessage, { type: 'shared-folder-fetch-request' }>;
   const downloads = (sent: ClientMessage[]) =>
-    sent.filter((m): m is Download => m.type === 'shared-folder-fetch-request' && m.files !== undefined);
+    sent.filter((m): m is FetchRequest => m.type === 'shared-folder-fetch-request' && body(m).files !== undefined);
   const file = (path: string, size = 1, relDir = '') => ({
     ref: { path, size },
     name: path.slice(path.lastIndexOf('/') + 1),
@@ -415,8 +431,8 @@ describe('shared folder: what the pull lifecycle must keep', () => {
   it('serves a catalog over one link, and answers a repeat or an unchanged folder without one', async () => {
     sharedFolder.catalog.mockResolvedValue({ rev: '0123456789abcdef', bytes: new Uint8Array([1, 2, 3]) });
     const { deliver, cancels, sent } = mount();
-    deliver('peer-1', { type: 'shared-folder-fetch-request', requestId: 'c1' });
-    deliver('peer-1', { type: 'shared-folder-fetch-request', requestId: 'c2' });
+    deliver('peer-1', catalogRequest('c1'));
+    deliver('peer-1', catalogRequest('c2'));
     expect(cancels('c2')[0]).toMatchObject({ to: 'peer-1', reason: 'busy' });
     await flush();
     expect(sharedFolder.catalog).toHaveBeenCalledTimes(1);
@@ -424,7 +440,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     expect(sent).toContainEqual(expect.objectContaining({ type: 'shared-folder-fetch-signal', to: 'peer-1', requestId: 'c1' }));
 
     sharedFolder.catalog.mockResolvedValue({ rev: '0123456789abcdef', unchanged: true });
-    deliver('peer-2', { type: 'shared-folder-fetch-request', requestId: 'c3', rev: '0123456789abcdef' });
+    deliver('peer-2', catalogRequest('c3', '0123456789abcdef'));
     await flush();
     expect(cancels('c3')[0]).toMatchObject({ to: 'peer-2', reason: 'unchanged' });
     expect(FakePeerConnection.instances).toHaveLength(1);
@@ -510,7 +526,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     act(() => hook.result.current.download('user-1', 'P1', items, 'Mods'));
     await flush();
     const [first] = downloads(sent);
-    expect(first.files).toHaveLength(256);
+    expect(body(first).files).toHaveLength(256);
 
     const dc1 = await connect(deliver, 'peer-1', first.requestId);
     dc1.deliverControl({ t: 'skip' });
@@ -520,7 +536,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
       await flush();
     }
     const [, second] = downloads(sent);
-    expect(second.files).toEqual([{ path: 'Mods/f256.txt', size: 1 }]);
+    expect(body(second).files).toEqual([{ path: 'Mods/f256.txt', size: 1 }]);
 
     const dc2 = await connect(deliver, 'peer-1', second.requestId);
     dc2.deliver(new ArrayBuffer(1));
@@ -545,7 +561,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     act(() => hook.result.current.retry(job.id));
     await flush();
     const [, second] = downloads(sent);
-    expect(second.files).toEqual([
+    expect(body(second).files).toEqual([
       { path: 'Mods/f1.txt', size: 1 },
       { path: 'Mods/f2.txt', size: 1 },
     ]);
@@ -682,7 +698,7 @@ describe('shared folder: what the pull lifecycle must keep', () => {
     expect(first.result()).toMatchObject({ catalog: { rev: '0123456789abcdef' } });
 
     const second = load();
-    expect(second.request.rev).toBe('0123456789abcdef');
+    expect(body(second.request).rev).toBe('0123456789abcdef');
     deliver('peer-1', { type: 'shared-folder-fetch-cancel', requestId: second.request.requestId, reason: 'unchanged' });
     await flush();
     expect(second.result()).toEqual(first.result());

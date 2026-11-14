@@ -47,7 +47,7 @@ describe('parseClientMessage / parseServerMessage', () => {
 
 type Of<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
 /** No one real message carries all of these types' optional fields: they exclude each other. */
-type Exclusive = 'chat' | 'shared-folder-fetch-request' | 'roll';
+type Exclusive = 'chat' | 'roll';
 /** Each type's first sample carries every optional field, so the compiler insists on them. */
 type Corpus = {
   readonly [T in ServerMessage['type']]: readonly [T extends Exclusive ? Of<T> : Required<Of<T>>, ...Of<T>[]];
@@ -246,9 +246,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'chat-image-fetch-cancel', from: ADA, requestId: 'req-1' },
   ],
   'shared-folder-fetch-request': [
-    { type: 'shared-folder-fetch-request', from: ADA, requestId: 'cat-1', rev: '0123456789abcdef' },
-    { type: 'shared-folder-fetch-request', from: ADA, requestId: 'cat-2' },
-    { type: 'shared-folder-fetch-request', from: ADA, requestId: 'dl-1', files: [{ path: 'Mods/a.txt', size: 3 }] },
+    { type: 'shared-folder-fetch-request', from: ADA, requestId: 'dl-1', box: BOX },
   ],
   'shared-folder-fetch-signal': [
     { type: 'shared-folder-fetch-signal', from: ADA, requestId: 'req-1', box: BOX },
@@ -447,9 +445,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'chat-image-fetch-cancel', to: BOB, requestId: 'req-1' },
   ],
   'shared-folder-fetch-request': [
-    { type: 'shared-folder-fetch-request', to: BOB, requestId: 'cat-1', rev: '0123456789abcdef' },
-    { type: 'shared-folder-fetch-request', to: BOB, requestId: 'cat-2' },
-    { type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', files: [{ path: 'Mods/a.txt', size: 3 }] },
+    { type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', box: BOX },
   ],
   'shared-folder-fetch-signal': [
     { type: 'shared-folder-fetch-signal', to: BOB, requestId: 'req-1', box: BOX },
@@ -762,12 +758,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       requestId: 'req-1',
       hashes: [IMAGE.hash],
     });
-    expect(parse({ type: 'shared-folder-fetch-request', from: ADA, requestId: 'dl-1', files: [{ path: '../secret', size: 3 }] })).toBeNull();
-    expect(parse({ type: 'shared-folder-fetch-request', from: ADA, requestId: 'cat-1', rev: 'not-hex' })).toStrictEqual({
-      type: 'shared-folder-fetch-request',
-      from: ADA,
-      requestId: 'cat-1',
-    });
+    expect(parse({ type: 'shared-folder-fetch-request', from: ADA, requestId: 'dl-1', box: 'not base64!' })).toBeNull();
     expect(parse({ type: 'soundboard-trigger', from: ADA, source: 'remote', clipId: 'air-horn' })).toBeNull();
     expect(parse({ type: 'shared-folder-notice', from: ADA, shared: 'yes' })).toStrictEqual({ type: 'shared-folder-notice', from: ADA, shared: false });
   });
@@ -838,7 +829,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
   it('drops a relay its receiver could not use, as the server row would', () => {
     expect(parseClient({ type: 'file-offer', to: BOB, transferId: 'tr-1', box: 'not base64!' })).toBeNull();
     expect(parseClient({ type: 'soundboard-fetch-request', to: BOB, requestId: 'req-1', hashes: ['nope'] })).toBeNull();
-    expect(parseClient({ type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', files: [{ path: '../secret', size: 3 }] })).toBeNull();
+    expect(parseClient({ type: 'shared-folder-fetch-request', to: BOB, requestId: 'dl-1', box: 'not base64!' })).toBeNull();
     expect(parseClient({ type: 'soundboard-trigger', source: 'remote', clipId: 'air-horn' })).toBeNull();
     expect(parseClient({ type: 'chat', box: 42, mid: 'm1' })).toBeNull();
   });
@@ -975,8 +966,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     for (const type of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) expect(parseClient({ type }), type).toBeNull();
   });
 
-  // Freeze review P1: passes once a download request seals what it asks for.
-  it.fails('relays a shared-folder download request without its file names', () => {
+  it('relays a shared-folder download request without its file names', () => {
     const raw = JSON.stringify({ type: 'shared-folder-fetch-request', to: 'peer-1', requestId: 'r1', files: [{ path: 'Taxes/2025 return.pdf', size: 3 }] });
     expect(JSON.stringify(parseClientMessage(raw))).not.toContain('2025 return.pdf');
   });
@@ -1007,6 +997,15 @@ describe('openedSignal', () => {
     expect(openedSignal('offer', 'text')).toBeNull();
     expect(openedSignal('offer', null)).toBeNull();
     for (const type of ['chat', 'toString', '__proto__']) expect(openedSignal(type, { sdp }), type).toBeNull();
+  });
+
+  it('opens a shared-folder request to its files or its revision, rejecting a bad ref whole', () => {
+    expect(openedSignal('shared-folder-fetch-request', { files: [{ path: 'Mods/a.txt', size: 3 }], rev: '0123456789abcdef' })).toEqual({
+      files: [{ path: 'Mods/a.txt', size: 3 }],
+    });
+    expect(openedSignal('shared-folder-fetch-request', { rev: '0123456789abcdef' })).toEqual({ rev: '0123456789abcdef' });
+    expect(openedSignal('shared-folder-fetch-request', { rev: 'not-hex' })).toEqual({});
+    expect(openedSignal('shared-folder-fetch-request', { files: [{ path: 'Mods/a.txt', size: 3 }, { path: '../secret', size: 3 }] })).toBeNull();
   });
 
   it('keeps a good half of a fetch signal and drops a bad one', () => {

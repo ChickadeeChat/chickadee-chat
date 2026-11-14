@@ -1631,7 +1631,6 @@ await wait(100);
 // notice that never touches presence, the Everyone-mode delta, and the owner's
 // switch that silences all of it.
 const FOLDER_SPACE = 'folder-space';
-const FOLDER_REV = '0123456789abcdef';
 const folderHost = client('FolderHost', { room: 'folder-a', spaceId: FOLDER_SPACE, userId: uid('folder-host') });
 const wFolderHost = await folderHost.ready;
 const folderViewer = client('FolderViewer', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: uid('folder-viewer') });
@@ -1639,19 +1638,18 @@ const wFolderViewer = await folderViewer.ready;
 const folderOutsider = client('FolderOutsider', { room: 'folder-a', spaceId: 'folder-other-space', userId: uid('folder-out') });
 await folderOutsider.ready;
 
-const folderRequest = (from, requestId, extra = {}) =>
-  from.ws.send(JSON.stringify({ type: 'shared-folder-fetch-request', to: wFolderHost.selfId, requestId, ...extra }));
-folderRequest(folderViewer, 'cat-1', { rev: FOLDER_REV });
-folderRequest(folderViewer, 'dl-1', { files: [{ path: 'Mods/a.txt', size: 3 }] });
-folderRequest(folderViewer, 'dl-bad', { files: [{ path: 'ok.txt', size: 1 }, { path: '../x', size: 1 }] });
+// The request is a sealed box like a signal: the server relays it by shape and never sees what it asks for.
+const FOLDER_BOX = Buffer.from('sealed shared-folder request....').toString('base64');
+const folderRequest = (from, requestId, box = FOLDER_BOX) =>
+  from.ws.send(JSON.stringify({ type: 'shared-folder-fetch-request', to: wFolderHost.selfId, requestId, box }));
+folderRequest(folderViewer, 'dl-1');
+folderViewer.ws.send(JSON.stringify({ type: 'shared-folder-fetch-request', to: wFolderHost.selfId, requestId: 'dl-named', files: [{ path: 'Mods/a.txt', size: 3 }] }));
 folderRequest(folderOutsider, 'cat-x');
 await wait(200);
 const hostRequests = () => folderHost.events.filter((ev) => ev.type === 'shared-folder-fetch-request');
-check('shared-folder catalog request relayed cross-room, from stamped, revision kept',
-  hostRequests().some((ev) => ev.requestId === 'cat-1' && ev.from === wFolderViewer.selfId && ev.rev === FOLDER_REV));
-check('shared-folder download request relayed with its refs intact',
-  hostRequests().some((ev) => ev.requestId === 'dl-1' && ev.files?.length === 1 && ev.files[0].path === 'Mods/a.txt' && ev.files[0].size === 3));
-check('a download request with one bad ref is dropped whole', !hostRequests().some((ev) => ev.requestId === 'dl-bad'));
+check('shared-folder request relayed cross-room, from stamped, box intact',
+  hostRequests().some((ev) => ev.requestId === 'dl-1' && ev.from === wFolderViewer.selfId && ev.box === FOLDER_BOX));
+check('a request naming its files in the clear is dropped', !hostRequests().some((ev) => ev.requestId === 'dl-named'));
 check('shared-folder requests never cross Spaces', !hostRequests().some((ev) => ev.requestId === 'cat-x'));
 
 folderHost.ws.send(JSON.stringify({ type: 'shared-folder-notice', to: wFolderViewer.selfId, shared: true }));

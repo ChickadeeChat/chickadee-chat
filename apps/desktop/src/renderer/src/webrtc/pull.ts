@@ -1,4 +1,4 @@
-import type { ClientMessage, NonMirrorMessage, PeerId, ServerMessage } from '@chickadee/shared';
+import type { ClientMessage, NonMirrorMessage, PeerId, ServerMessage, SharedFolderRequest } from '@chickadee/shared';
 import {
   createReceiveLink,
   createSendLink,
@@ -34,11 +34,13 @@ import { openSignal, sealSignal } from '../lib/spaceCipher';
 
 export type PullFamily = 'chat-image' | 'soundboard' | 'shared-folder' | 'file';
 
-type RequestMessage<F extends PullFamily> = Extract<ServerMessage, { type: `${F}-fetch-request` }>;
-type RequestBody<F extends PullFamily> = Omit<
-  Extract<ClientMessage, { type: `${F}-fetch-request` }>,
-  'type' | 'to' | 'requestId'
->;
+// The shared folder's request travels as a box (`sealsRequest` below), so its body is what that box seals.
+type RequestMessage<F extends PullFamily> = F extends 'shared-folder'
+  ? { type: 'shared-folder-fetch-request'; from: PeerId; requestId: string } & SharedFolderRequest
+  : Extract<ServerMessage, { type: `${F}-fetch-request` }>;
+type RequestBody<F extends PullFamily> = F extends 'shared-folder'
+  ? SharedFolderRequest
+  : Omit<Extract<ClientMessage, { type: `${F}-fetch-request` }>, 'type' | 'to' | 'requestId'>;
 
 interface Addressed {
   from: PeerId;
@@ -185,6 +187,8 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
     signal: `${opts.family}-fetch-signal`,
     cancel: `${opts.family}-fetch-cancel`,
   };
+  // Only the shared folder's request names content (catalog paths, a revision), so only it is sealed like a signal.
+  const sealsRequest = opts.family === 'shared-folder';
   const requests = new Map<string, OpenRequest<F>>();
   const serves = new Map<string, Serve<M>>();
   let draining = false;
@@ -245,7 +249,8 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
         busy.add(r.to);
       }
       r.sent = true;
-      wire({ type: types.request, to: r.to, requestId: r.id, ...r.body });
+      if (sealsRequest) sealSignal(r.to, types.request, r.id, r.body, (box) => wire({ type: types.request, to: r.to, requestId: r.id, box }));
+      else wire({ type: types.request, to: r.to, requestId: r.id, ...r.body });
       arm(r);
     }
   };
@@ -450,7 +455,12 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
       startRequests();
     },
     handle(msg) {
-      if (msg.type === types.request) onRequestMessage(msg as RequestMessage<F>);
+      if (msg.type === types.request && sealsRequest) {
+        const { box, ...head } = msg as unknown as SignalMessage & { type: string };
+        openSignal(head.from, types.request, head.requestId, box, (body) =>
+          body ? onRequestMessage({ ...head, ...body } as unknown as RequestMessage<F>) : sendCancel(head.from, head.requestId, 'denied'),
+        );
+      } else if (msg.type === types.request) onRequestMessage(msg as RequestMessage<F>);
       else if (msg.type === types.signal) onSignal(msg as unknown as SignalMessage);
       else if (msg.type === types.cancel) onCancel(msg as unknown as CancelMessage);
     },

@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
-import type { ServerMessage, SharedFolderFileRef } from '@chickadee/shared';
+import type { ServerMessage, SharedFolderFileRef, SharedFolderRequest } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { readPresence } from '../lib/presence';
 import type { Pull, ServeDecision, ServeStart } from '../webrtc/pull';
@@ -12,7 +12,7 @@ import { authorizeGrant, takeCatalogSlot, type RateWindow } from '../lib/sharedF
 import { recordShareActivity } from './useShareActivity';
 import type { TransferCardStore } from './useTransferCards';
 
-type FetchRequest = Extract<ServerMessage, { type: 'shared-folder-fetch-request' }>;
+type FetchRequest = Omit<Extract<ServerMessage, { type: 'shared-folder-fetch-request' }>, 'box'> & SharedFolderRequest;
 
 /** A requester, and the Space their access was granted in: revocation re-asks that Space. */
 export interface SharedFolderGrant {

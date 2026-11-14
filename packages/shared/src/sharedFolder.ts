@@ -7,11 +7,15 @@ export const MAX_SHARED_FOLDER_DEPTH = 16;
 /** UTF-16 units across the whole relative path. */
 export const MAX_SHARED_FOLDER_PATH_LEN = 400;
 const MAX_SEGMENT_LEN = 255;
-/**
- * Files per download request: 256 of the longest paths is about 110 KB, well
- * under the signaling server's frame cap. A bigger download chains requests.
- */
+/** Files per download request; a bigger download chains requests. */
 export const MAX_SHARED_FOLDER_FETCH_FILES = 256;
+
+/**
+ * Base64 characters of a sealed worst-case request: MAX_SHARED_FOLDER_FETCH_FILES refs whose paths are
+ * MAX_SHARED_FOLDER_PATH_LEN units of 3 UTF-8 bytes each (no path holds a character JSON escapes), the JSON
+ * around each, and the iv and tag. About 420 KB, under the signaling server's frame cap.
+ */
+export const SEALED_FOLDER_REQUEST_MAX_LEN = Math.ceil((MAX_SHARED_FOLDER_FETCH_FILES * (3 * MAX_SHARED_FOLDER_PATH_LEN + 40) + 64) / 3) * 4;
 
 /** How a Space sees a shared folder; absent from the settings map = Off. */
 export type SharedFolderAudience = 'everyone' | 'trusted';
@@ -23,6 +27,16 @@ export type SharedFolderAudience = 'everyone' | 'trusted';
 export interface SharedFolderFileRef {
   path: string;
   size: number;
+}
+
+/**
+ * What a request's box seals, so the server sees neither the files asked for nor the catalog revision. No `files`
+ * asks for the catalog, which `rev` makes conditional (the host answers -cancel 'unchanged' with no link); with
+ * `files`, one link carries them in that order.
+ */
+export interface SharedFolderRequest {
+  rev?: string;
+  files?: SharedFolderFileRef[];
 }
 
 const RESERVED_PATH_CHARS = `:*?"<>|${String.fromCharCode(92)}`;

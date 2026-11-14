@@ -6,52 +6,25 @@ import { TEST_BOX as BOX, TEST_SPACE, deliver, member } from './deliver';
 const SPACE = TEST_SPACE;
 const REV = '0123456789abcdef';
 
-const request = (to: string, extra: Record<string, unknown> = {}) => ({ type: 'shared-folder-fetch-request', to, requestId: 'req-1', ...extra });
+const request = (to: string, extra: Record<string, unknown> = {}) => ({ type: 'shared-folder-fetch-request', to, requestId: 'req-1', box: BOX, ...extra });
 const signal = (to: string) => ({ type: 'shared-folder-fetch-signal', to, requestId: 'req-1', box: BOX });
 
 afterEach(() => resetState());
 
 describe('the shared-folder relay', () => {
-  it('relays a conditional catalog request across rooms, stamped with the sender', () => {
+  it('relays a request across rooms as its sealed box alone, stamped with the sender', () => {
     const host = member('host', 'general');
     const viewer = member('viewer', 'lounge');
-    deliver(viewer, request(host.peer.id, { rev: REV }));
-    expect(host.fake.sent).toEqual([{ type: 'shared-folder-fetch-request', from: viewer.peer.id, requestId: 'req-1', rev: REV }]);
+    deliver(viewer, request(host.peer.id, { rev: REV, files: [{ path: 'Mods/a.txt', size: 3 }] }));
+    expect(host.fake.sent).toEqual([{ type: 'shared-folder-fetch-request', from: viewer.peer.id, requestId: 'req-1', box: BOX }]);
   });
 
-  it('strips a malformed revision rather than dropping the request', () => {
+  it('drops a request that names what it asks for in the clear, or whose box is not one', () => {
     const host = member('host', null);
     const viewer = member('viewer', null);
-    deliver(viewer, request(host.peer.id, { rev: 'not a digest' }));
-    expect(host.fake.sent).toEqual([{ type: 'shared-folder-fetch-request', from: viewer.peer.id, requestId: 'req-1' }]);
-  });
-
-  it('relays a download request with its refs intact', () => {
-    const host = member('host', null);
-    const viewer = member('viewer', null);
-    const files = [
-      { path: 'Mods/textures/grass.png', size: 3 },
-      { path: 'readme.txt', size: 0 },
-    ];
-    deliver(viewer, request(host.peer.id, { files }));
-    expect(host.fake.of('shared-folder-fetch-request')[0].files).toEqual(files);
-  });
-
-  it('drops a download request whole when any ref is bad, so no index can shift', () => {
-    const host = member('host', null);
-    const viewer = member('viewer', null);
-    const ok = { path: 'ok.txt', size: 1 };
-    for (const bad of [
-      { path: '../escape.txt', size: 1 },
-      { path: `a${String.fromCharCode(92)}b.txt`, size: 1 },
-      { path: 'size.txt', size: -1 },
-      { path: 'size.txt', size: 1.5 },
-      null,
-    ]) {
-      deliver(viewer, request(host.peer.id, { files: [ok, bad] }));
-    }
-    deliver(viewer, request(host.peer.id, { files: [] }));
-    deliver(viewer, request(host.peer.id, { files: Array.from({ length: 257 }, () => ok) }));
+    deliver(viewer, request(host.peer.id, { box: undefined, rev: REV }));
+    deliver(viewer, request(host.peer.id, { box: undefined, files: [{ path: 'Mods/a.txt', size: 3 }] }));
+    deliver(viewer, request(host.peer.id, { box: 'not base64!' }));
     expect(host.fake.sent).toEqual([]);
   });
 

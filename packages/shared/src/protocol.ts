@@ -1,6 +1,5 @@
 import type { SoundboardIconName } from './soundboardIcons';
 import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
-import type { SharedFolderFileRef } from './sharedFolder';
 import type { SpaceSwitch, SpaceSwitches } from './spaceSwitches';
 
 export type RoomId = string;
@@ -231,10 +230,9 @@ export type ClientMessage =
   | { type: 'chat-image-fetch-signal'; to: PeerId; requestId: string; box: string }
   | { type: 'chat-image-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   // The shared folder's pull, host = sender = offerer, on its own family for the
-  // reason the two above have theirs. No `files` asks for the catalog, which
-  // `rev` makes conditional (the host answers -cancel 'unchanged' with no link).
-  // With `files`, one link carries them in that order. No "answer" here either.
-  | { type: 'shared-folder-fetch-request'; to: PeerId; requestId: string; rev?: string; files?: SharedFolderFileRef[] }
+  // reason the two above have theirs. The request is a `box` sealing its
+  // SharedFolderRequest under the pair's handshake key. No "answer" here either.
+  | { type: 'shared-folder-fetch-request'; to: PeerId; requestId: string; box: string }
   | { type: 'shared-folder-fetch-signal'; to: PeerId; requestId: string; box: string }
   | { type: 'shared-folder-fetch-cancel'; to: PeerId; requestId: string; reason?: string }
   // A Trusted Folder Viewer's private "you may browse" and its withdrawal: directed, so the
@@ -369,7 +367,7 @@ export type ServerMessage =
   | { type: 'chat-image-fetch-request'; from: PeerId; requestId: string; hashes: string[] }
   | { type: 'chat-image-fetch-signal'; from: PeerId; requestId: string; box: string }
   | { type: 'chat-image-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
-  | { type: 'shared-folder-fetch-request'; from: PeerId; requestId: string; rev?: string; files?: SharedFolderFileRef[] }
+  | { type: 'shared-folder-fetch-request'; from: PeerId; requestId: string; box: string }
   | { type: 'shared-folder-fetch-signal'; from: PeerId; requestId: string; box: string }
   | { type: 'shared-folder-fetch-cancel'; from: PeerId; requestId: string; reason?: string }
   | { type: 'shared-folder-notice'; from: PeerId; shared: boolean }

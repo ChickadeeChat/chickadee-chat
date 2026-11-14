@@ -25,7 +25,7 @@ import {
   sanitizeWhisperKey,
   sanitizeWhisperKeys,
 } from './sanitize';
-import { sanitizeSharedFolderFiles, sanitizeSharedFolderRev } from './sharedFolder';
+import { SEALED_FOLDER_REQUEST_MAX_LEN, sanitizeSharedFolderFiles, sanitizeSharedFolderRev, type SharedFolderRequest } from './sharedFolder';
 import { SPACE_SWITCH_NAMES, type SpaceSwitches } from './spaceSwitches';
 
 type Raw = Record<string, unknown>;
@@ -166,7 +166,17 @@ function fetchHalf(m: Raw): { sdp?: RTCSessionDescriptionInit; candidate?: RTCIc
 
 const signal = (m: Raw) => ({ requestId: requestId(m), ...handshakeBox(m) });
 
-const SIGNAL_HALVES: Record<string, (m: Raw) => { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }> = {
+// `files` asks for a download and `rev` conditions a catalog request, never both.
+function folderRequestHalf(m: Raw): SharedFolderRequest {
+  if (m.files !== undefined) return { files: need(sanitizeSharedFolderFiles(m.files)) };
+  const rev = sanitizeSharedFolderRev(m.rev);
+  return rev ? { rev } : {};
+}
+
+/** What an opened handshake box holds: an sdp or a candidate, or a shared-folder request. */
+export type OpenedHandshake = { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } & SharedFolderRequest;
+
+const SIGNAL_HALVES: Record<string, (m: Raw) => OpenedHandshake> = {
   offer: sdpHalf,
   answer: sdpHalf,
   'ice-candidate': iceHalf,
@@ -174,10 +184,11 @@ const SIGNAL_HALVES: Record<string, (m: Raw) => { sdp?: RTCSessionDescriptionIni
   'soundboard-fetch-signal': fetchHalf,
   'chat-image-fetch-signal': fetchHalf,
   'shared-folder-fetch-signal': fetchHalf,
+  'shared-folder-fetch-request': folderRequestHalf,
 };
 
 /** What an opened handshake box holds, rebuilt from its known fields alone; null when it is not one. */
-export function openedSignal(type: string, value: unknown): { sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit } | null {
+export function openedSignal(type: string, value: unknown): OpenedHandshake | null {
   return (Object.hasOwn(SIGNAL_HALVES, type) ? attempt(() => SIGNAL_HALVES[type]!(record(value))) : undefined) ?? null;
 }
 
@@ -198,12 +209,7 @@ const soundboardTrigger = (m: Raw) => ({
   clipId: need(id(m.clipId)),
 });
 
-// `files` asks for a download and `rev` conditions a catalog request, never both.
-function sharedFolderRequest(m: Raw) {
-  if (m.files !== undefined) return { requestId: requestId(m), files: need(sanitizeSharedFolderFiles(m.files)) };
-  const rev = sanitizeSharedFolderRev(m.rev);
-  return { requestId: requestId(m), ...(rev ? { rev } : {}) };
-}
+const sharedFolderRequest = (m: Raw) => ({ requestId: requestId(m), box: need(sanitizeSealedBox(m.box, SEALED_FOLDER_REQUEST_MAX_LEN)) });
 
 /** A reaction is an opaque box like a line, room-only. */
 const reaction = (m: Raw) => ({ reaction: true as const, box: need(sanitizeSealedBox(m.box)) });
