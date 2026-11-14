@@ -25,6 +25,7 @@ import {
   MAX_CHAT_IMAGE_DIM,
   MAX_CHAT_IMAGE_FETCH_HASHES,
   SEALED_MAX_LEN,
+  wireCap,
   clampString,
   isSpaceKey,
   sanitizeSealedBox,
@@ -1034,8 +1035,8 @@ describe('sanitizeSealedBox', () => {
   it('accepts standard base64 inside the length band, bounds included', () => {
     expect(sanitizeSealedBox('A'.repeat(40))).toBe('A'.repeat(40));
     expect(sanitizeSealedBox(`${'a+/'.repeat(10)}AAAAAAAAAA==`)).not.toBeNull();
-    expect(sanitizeSealedBox('A'.repeat(SEALED_MAX_LEN))).not.toBeNull();
-    expect(sanitizeSealedBox('A'.repeat(SEALED_MAX_LEN + 1))).toBeNull();
+    expect(sanitizeSealedBox('A'.repeat(wireCap(SEALED_MAX_LEN)))).not.toBeNull();
+    expect(sanitizeSealedBox('A'.repeat(wireCap(SEALED_MAX_LEN) + 1))).toBeNull();
     expect(sanitizeSealedBox('A'.repeat(39))).toBeNull();
   });
 
@@ -1192,7 +1193,7 @@ describe('sanitizeRoomList', () => {
       { id: 'x'.repeat(500), box: BOX },
       { id: 'a', box: BOX },
       { id: 'c', box: 'not base64!' },
-      { id: 'd', box: 'A'.repeat(SEALED_ROOM_MAX_LEN + 4) },
+      { id: 'd', box: 'A'.repeat(wireCap(SEALED_ROOM_MAX_LEN) + 4) },
     ]);
     expect(a).toEqual({ id: 'a', box: BOX, createdBy: 'uid-1' });
     expect(b!.id).toHaveLength(128);

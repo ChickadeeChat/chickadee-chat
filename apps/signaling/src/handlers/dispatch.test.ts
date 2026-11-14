@@ -3,6 +3,7 @@ import {
   MAX_CHAT_ID_LEN,
   MAX_CHAT_IMAGE_FETCH_HASHES,
   SEALED_TEXT_MAX_LEN,
+  wireCap,
   MAX_FILE_REASON_LEN,
   type ServerMessage,
 } from '@chickadee/shared';
@@ -413,7 +414,7 @@ describe('Space commands', () => {
     const ada = owner();
     const bob = member('bob');
     deliver(ada, { type: 'rename-space', spaceId: SPACE, newSpaceName: 'Plain' });
-    deliver(ada, { type: 'rename-space', spaceId: SPACE, box: 'A'.repeat(SEALED_TEXT_MAX_LEN + 4) });
+    deliver(ada, { type: 'rename-space', spaceId: SPACE, box: 'A'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4) });
     expect(spaceNames.has(SPACE)).toBe(false);
     deliver(ada, { type: 'rename-space', spaceId: SPACE, box: BOX });
     expect(bob.fake.of('space-renamed')).toEqual([{ type: 'space-renamed', spaceId: SPACE, box: BOX }]);

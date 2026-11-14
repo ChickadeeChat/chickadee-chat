@@ -8,10 +8,11 @@ import {
   SEALED_TEXT_MAX_LEN,
   clampString,
   sanitizeSealedBox,
+  wireCap,
   sanitizeWhisperKey,
 } from './sanitize';
 
-const textBox = (m: { box?: unknown }) => ({ box: sanitizeSealedBox(m.box, SEALED_TEXT_MAX_LEN) ?? '' });
+const textBox = (m: { box?: unknown }) => ({ box: sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN)) ?? '' });
 
 /**
  * How far a mirror fans out. `space-full` ships the whole `SpacePresence`;
@@ -117,7 +118,7 @@ export const PEER_MIRRORS: PeerMirrorTable = {
   'status-state': {
     scope: 'space-delta',
     // One sealed StatusBody, the dot and the line together, so they can never be applied apart; '' = none.
-    wire: (m) => ({ box: sanitizeSealedBox(m.box, SEALED_STATUS_MAX_LEN) ?? '' }),
+    wire: (m) => ({ box: sanitizeSealedBox(m.box, wireCap(SEALED_STATUS_MAX_LEN)) ?? '' }),
     patch: (p) => ({ statusBox: p.box }),
     delta: 'space-peer-status',
     join: (p) => ({ statusBox: p.box }),

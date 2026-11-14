@@ -12,6 +12,7 @@ import {
   SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
+  wireCap,
   type ChatImageMeta,
 } from './sanitize';
 
@@ -539,7 +540,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       deafened: null,
       statusBox: 'not base64!',
       avatarBox: 'data:image/png;base64,AAAA',
-      voiceBox: 'v'.repeat(SEALED_TEXT_MAX_LEN + 4),
+      voiceBox: 'v'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4),
       accentBox: 'red',
       wantsVideo: 0,
       videoSubscriptions: 'everyone',
@@ -606,7 +607,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       uiAccentBox: 'red',
       mutedSoundboards: 'all',
       lockedRooms: [1, 'lounge'],
-      bannedUsers: [{ userId: 'user-eve', nameBox: BOX }, { userId: 'user-mal', nameBox: 'x'.repeat(SEALED_TEXT_MAX_LEN + 4) }, { userId: 7 }],
+      bannedUsers: [{ userId: 'user-eve', nameBox: BOX }, { userId: 'user-mal', nameBox: 'x'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4) }, { userId: 7 }],
       fallbackSignalingUrls: [1, 'wss://ok.example', 'javascript:alert(1)'],
       spaceNameBox: '',
       spaceSwitches: { locked: 'yes', sharedFoldersOff: 1, spaceChatOff: true, everythingOff: true },
@@ -639,12 +640,12 @@ describe('parseServerMessage rebuilds each message field by field', () => {
 
   it('clamps each mirror by its PEER_MIRRORS rule', () => {
     expect(parse({ type: 'accent-state', from: ADA, box: BOX, accentColor: 'red' })).toStrictEqual({ type: 'accent-state', from: ADA, box: BOX });
-    expect(parse({ type: 'name-state', from: ADA, box: 'A'.repeat(SEALED_TEXT_MAX_LEN + 4), displayName: 'Ada' })).toStrictEqual({ type: 'name-state', from: ADA, box: '' });
+    expect(parse({ type: 'name-state', from: ADA, box: 'A'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4), displayName: 'Ada' })).toStrictEqual({ type: 'name-state', from: ADA, box: '' });
     expect(parse({ type: 'name-state', from: ADA, box: { first: 'Ada' } })).toStrictEqual({ type: 'name-state', from: ADA, box: '' });
     expect(parse({ type: 'avatar-state', from: ADA, box: 'A'.repeat(SEALED_AVATAR_MAX_LEN + 4) })).toStrictEqual({ type: 'avatar-state', from: ADA, box: '' });
     expect(parse({ type: 'avatar-state', from: ADA, box: 'javascript:x' })).toStrictEqual({ type: 'avatar-state', from: ADA, box: '' });
     expect(parse({ type: 'status-state', from: ADA, status: 'online', customStatus: { emoji: '', text: 'brb' }, box: BOX })).toStrictEqual({ type: 'status-state', from: ADA, box: BOX });
-    expect(parse({ type: 'status-state', from: ADA, box: 'A'.repeat(SEALED_STATUS_MAX_LEN + 4) })).toStrictEqual({ type: 'status-state', from: ADA, box: '' });
+    expect(parse({ type: 'status-state', from: ADA, box: 'A'.repeat(wireCap(SEALED_STATUS_MAX_LEN) + 4) })).toStrictEqual({ type: 'status-state', from: ADA, box: '' });
     expect(parse({ type: 'space-peer-status', userId: 'user-ada', box: 'not base64!' })).toStrictEqual({ type: 'space-peer-status', userId: 'user-ada', box: '' });
     expect(parse({ type: 'space-peer-soundboard', userId: 'user-ada', box: 'A'.repeat(SEALED_SOUNDBOARD_MAX_LEN + 4), clips: CLIPS })).toStrictEqual({ type: 'space-peer-soundboard', userId: 'user-ada', box: '' });
   });
@@ -662,7 +663,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       rooms: [{ id: 'a', box: BOX }],
     });
     expect(parse({ type: 'space-renamed', spaceId: 'friday', box: BOX, newSpaceName: 'Friday' })).toStrictEqual({ type: 'space-renamed', spaceId: 'friday', box: BOX });
-    expect(parse({ type: 'space-renamed', spaceId: 'friday', box: 'A'.repeat(SEALED_TEXT_MAX_LEN + 4) })).toBeNull();
+    expect(parse({ type: 'space-renamed', spaceId: 'friday', box: 'A'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4) })).toBeNull();
     expect(parse({ type: 'owner-state', spaceId: 'friday', ownerId: { id: 'x' } })).toStrictEqual({ type: 'owner-state', spaceId: 'friday', ownerId: null });
     expect(parse({ type: 'banner-state', spaceId: 'friday', box: 'https://x.example/b.png', updatedBy: 7 })).toStrictEqual({
       type: 'banner-state',
@@ -670,7 +671,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       box: null,
       updatedBy: '',
     });
-    expect(parse({ type: 'space-ui-accent-state', spaceId: 'friday', box: 'A'.repeat(SEALED_TEXT_MAX_LEN + 4), updatedBy: 'user-ada' })).toStrictEqual({
+    expect(parse({ type: 'space-ui-accent-state', spaceId: 'friday', box: 'A'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4), updatedBy: 'user-ada' })).toStrictEqual({
       type: 'space-ui-accent-state',
       spaceId: 'friday',
       box: null,
@@ -700,7 +701,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX })).toBeNull();
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', text: 'plain', mid: 'm1' })).toBeNull();
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: 'not base64!', mid: 'm1' })).toBeNull();
-    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: 'A'.repeat(SEALED_MAX_LEN + 4), mid: 'm1' })).toBeNull();
+    expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: 'A'.repeat(wireCap(SEALED_MAX_LEN) + 4), mid: 'm1' })).toBeNull();
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm1' })).toBeNull();
     expect(parse({ type: 'chat', from: ADA, userId: 'user-ada', box: BOX, mid: 'm1', room: 'general', text: 'x', replyTo: 'm0', image: IMAGE })).toStrictEqual({
       type: 'chat',
@@ -971,8 +972,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(JSON.stringify(parseClientMessage(raw))).not.toContain('2025 return.pdf');
   });
 
-  // Freeze review F2: passes once the wire's cap on a sealed text box leaves room above today's exact length.
-  it.fails('admits a sealed name longer than the one length this build seals', () => {
+  it('admits a sealed name longer than the one length this build seals', () => {
     const box = 'A'.repeat(SEALED_TEXT_MAX_LEN + 88);
     const parsed = parseClientMessage(JSON.stringify({ type: 'name-state', box })) as { box: string } | null;
     expect(parsed?.box).toBe(box);

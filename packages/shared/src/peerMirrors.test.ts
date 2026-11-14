@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
 import { PEER_MIRRORS, isPeerMirror, isSpaceDelta, spaceDelta, type PeerMirrorType } from './peerMirrors';
 import type { SpaceDeltaType } from './protocol';
-import { SEALED_AVATAR_MAX_LEN, SEALED_TEXT_MAX_LEN } from './sanitize';
+import { SEALED_AVATAR_MAX_LEN, SEALED_TEXT_MAX_LEN, wireCap } from './sanitize';
 
 /** The table is consumed through casts on both sides, so exercise it untyped the same way. */
 function wire(type: PeerMirrorType, msg: Record<string, unknown>): Record<string, unknown> {
@@ -51,7 +51,7 @@ describe('PEER_MIRRORS', () => {
   });
 
   it('relays a sealed box past its cap as none', () => {
-    expect(wire('voice-state', { box: 'v'.repeat(SEALED_TEXT_MAX_LEN + 4) }).box).toBe('');
+    expect(wire('voice-state', { box: 'v'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4) }).box).toBe('');
     expect(wire('avatar-state', { box: 'v'.repeat(SEALED_AVATAR_MAX_LEN + 4) }).box).toBe('');
   });
 

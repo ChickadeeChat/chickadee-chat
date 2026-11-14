@@ -3,6 +3,7 @@ import type { WebSocket } from 'ws';
 import {
   MAX_ID_LEN,
   SEALED_TEXT_MAX_LEN,
+  wireCap,
   PEER_MIRRORS,
   isFinalClose,
   isFreshJoinWelcome,
@@ -328,7 +329,7 @@ describe('handleJoin: every field the join carries is clamped', () => {
       nameBox: { name: 'Ada' } as never,
       statusBox: 'not base64!',
       avatarBox: 'https://tracker.example/a.png',
-      voiceBox: 'v'.repeat(SEALED_TEXT_MAX_LEN + 4),
+      voiceBox: 'v'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4),
       accentBox: 'red',
       soundboardBox: 'all' as never,
     });

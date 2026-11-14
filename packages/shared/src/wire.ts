@@ -19,6 +19,7 @@ import {
   sanitizeContentHashes,
   sanitizeRoomList,
   sanitizeSealedBox,
+  wireCap,
   sanitizeSignalingEndpoints,
   sanitizeSoundboardTriggerSource,
   sanitizeSpaceOrRoomId,
@@ -264,11 +265,11 @@ const chatReplays = (value: unknown): ChatReplay[] => list(value, chatReplay).sl
 
 /** The Space's sealed name; kept only when it is one, so a blank cannot overwrite a name someone holds. */
 const spaceNameBox = (value: unknown): { spaceNameBox?: string } => {
-  const box = sanitizeSealedBox(value, SEALED_TEXT_MAX_LEN);
+  const box = sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
   return box ? { spaceNameBox: box } : {};
 };
 const bannerBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_BANNER_MAX_LEN);
-const uiAccentBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_TEXT_MAX_LEN);
+const uiAccentBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
 
 const secret = (m: Raw): { secret?: string } => (typeof m.secret === 'string' ? { secret: m.secret } : {});
 
@@ -359,7 +360,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   },
   'spotlight-busy': (m) => ({ type: 'spotlight-busy', holderId: need(id(m.holderId)) }),
   'rooms-updated': (m) => ({ type: 'rooms-updated', spaceId: need(id(m.spaceId)), rooms: sanitizeRoomList(m.rooms) }),
-  'space-renamed': (m) => ({ type: 'space-renamed', spaceId: need(id(m.spaceId)), box: need(sanitizeSealedBox(m.box, SEALED_TEXT_MAX_LEN)) }),
+  'space-renamed': (m) => ({ type: 'space-renamed', spaceId: need(id(m.spaceId)), box: need(sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN))) }),
   'owner-state': (m) => ({ type: 'owner-state', spaceId: need(id(m.spaceId)), ownerId: idOrNull(m.ownerId) }),
   'banner-state': (m) => ({
     type: 'banner-state',
@@ -489,7 +490,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'claim-spotlight': (m) => ({ type: 'claim-spotlight', kind: m.kind === 'camera' ? 'camera' : 'screen', ...optional(m, 'force', Boolean) }),
   'release-spotlight': () => ({ type: 'release-spotlight' }),
   'update-rooms': (m) => ({ type: 'update-rooms', spaceId: id(m.spaceId), rooms: sanitizeRoomList(m.rooms) }),
-  'rename-space': (m) => ({ type: 'rename-space', spaceId: id(m.spaceId), box: need(sanitizeSealedBox(m.box, SEALED_TEXT_MAX_LEN)) }),
+  'rename-space': (m) => ({ type: 'rename-space', spaceId: id(m.spaceId), box: need(sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN))) }),
   'claim-ownership': () => ({ type: 'claim-ownership' }),
   'set-banner': (m) => ({ type: 'set-banner', box: bannerBox(m.box) }),
   'set-space-ui-accent': (m) => ({ type: 'set-space-ui-accent', box: uiAccentBox(m.box) }),

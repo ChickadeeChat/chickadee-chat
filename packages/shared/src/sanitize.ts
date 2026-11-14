@@ -174,8 +174,14 @@ export const SEALED_SIGNAL_MAX_LEN = 65536;
 
 const SEALED_BOX_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
+/**
+ * What a parse admits of a box this build seals to at most `sealed` characters: twice that, so a later build can grow
+ * a padded field without every server and client not yet updated blanking or dropping it.
+ */
+export const wireCap = (sealed: number): number => 2 * sealed;
+
 /** An opaque box only in shape: the server never opens one. */
-export function sanitizeSealedBox(value: unknown, max = SEALED_MAX_LEN): string | null {
+export function sanitizeSealedBox(value: unknown, max = wireCap(SEALED_MAX_LEN)): string | null {
   return typeof value === 'string' && value.length >= 40 && value.length <= max && SEALED_BOX_RE.test(value) ? value : null;
 }
 
@@ -418,7 +424,7 @@ export function sanitizeBanList(value: unknown): { userId: string; nameBox: stri
     const userId = clampString((entry as { userId?: unknown }).userId, MAX_ID_LEN);
     if (!userId || seen.has(userId)) continue;
     seen.add(userId);
-    out.push({ userId, nameBox: sanitizeSealedBox((entry as { nameBox?: unknown }).nameBox, SEALED_TEXT_MAX_LEN) ?? '' });
+    out.push({ userId, nameBox: sanitizeSealedBox((entry as { nameBox?: unknown }).nameBox, wireCap(SEALED_TEXT_MAX_LEN)) ?? '' });
   }
   return out;
 }
@@ -457,7 +463,7 @@ export function sanitizeRoomList(value: unknown): Room[] {
     const e = entry as Partial<Room>;
     const id = sanitizeSpaceOrRoomId(e.id);
     // A room says nothing without its box, so one without is no room at all.
-    const box = sanitizeSealedBox(e.box, SEALED_ROOM_MAX_LEN);
+    const box = sanitizeSealedBox(e.box, wireCap(SEALED_ROOM_MAX_LEN));
     if (!id || !box || seen.has(id)) continue;
     seen.add(id);
     out.push({ id, box, ...sanitizeRoomPolicy(e) });
