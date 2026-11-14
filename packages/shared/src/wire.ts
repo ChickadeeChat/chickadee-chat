@@ -7,6 +7,7 @@ import {
   MAX_CHAT_IMAGE_FETCH_HASHES,
   MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
+  MAX_MOVED_FROM,
   MAX_SPACE_MOVE_SESSIONS,
   MAX_WHISPER_RECIPIENTS,
   SEALED_BANNER_MAX_LEN,
@@ -460,6 +461,9 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     whisperKey: sanitizeWhisperKey(m.whisperKey),
     // A build from before the handshake sends none.
     protocol: Number.isSafeInteger(m.protocol) && (m.protocol as number) > 0 ? (m.protocol as number) : 0,
+    ...(Array.isArray(m.movedFrom)
+      ? { movedFrom: m.movedFrom.slice(0, MAX_MOVED_FROM).map((v) => sanitizeSpaceOrRoomId(v)).filter(Boolean) }
+      : {}),
   }),
   'join-room': (m) => ({ type: 'join-room', room: sanitizeSpaceOrRoomId(m.room) || null }),
   offer: (m) => ({ type: 'offer', to: target(m), ...handshakeBox(m) }),

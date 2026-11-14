@@ -160,6 +160,8 @@ export interface PersistedSettings {
   displayName: string;
   spaces: SpaceInfo[];
   activeSpaceId: string | null;
+  /** Ids of Spaces this client moved away from, newest first, re-seeded on every join so a server that missed the move refuses them. */
+  movedFromSpaces: string[];
   chatVisible: boolean;
   noiseSuppression: NoiseSuppression;
   echoCancellation: boolean;
@@ -654,6 +656,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   identitySeed: { default: '', reset: 'preserve', export: 'skip', report: 'omit' },
   displayName: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
   spaces: { default: [], reset: 'preserve', export: 'export', report: summarizeSpaces, entries: 'sanitized' },
+  movedFromSpaces: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
   activeSpaceId: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   chatVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
   noiseSuppression: {

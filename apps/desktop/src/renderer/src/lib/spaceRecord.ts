@@ -53,16 +53,18 @@ export function wireRooms(rooms: readonly SpaceRoom[]): Room[] | null {
 }
 
 /** The Space fields a join carries; a server holding no record of the Space seeds itself from them. */
-export type SpaceJoinFields = Pick<Extract<ClientMessage, { type: 'join' }>, 'rooms' | 'ownerId' | 'bannerBox' | 'uiAccentBox'>;
+export type SpaceJoinFields = Pick<Extract<ClientMessage, { type: 'join' }>, 'rooms' | 'ownerId' | 'bannerBox' | 'uiAccentBox' | 'movedFrom'>;
 
 export function spaceJoinFields(spaceId: string): SpaceJoinFields {
   const space = readSpace(spaceId);
   const { bannerDataUrl: bannerBox, uiAccentColor: uiAccentBox } = space?.boxes ?? {};
+  const movedFrom = readSetting('movedFromSpaces');
   return {
     rooms: wireRooms(space?.rooms ?? []) ?? [],
     ownerId: space?.ownerId ?? null,
     ...(bannerBox ? { bannerBox } : {}),
     ...(uiAccentBox ? { uiAccentBox } : {}),
+    ...(movedFrom.length ? { movedFrom } : {}),
   };
 }
 

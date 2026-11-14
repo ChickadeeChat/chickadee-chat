@@ -174,7 +174,7 @@ export const MIN_PROTOCOL_VERSION = 4;
 export type ClientMessage =
   // `userId` is an identity public key and `proof` its signature over `joinProofMessage` for this socket's
   // `challenge`, so a join cannot be replayed to another socket or host. Parse fills every Peer field by its rule.
-  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number }
+  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: string[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; box: string }
   | { type: 'answer'; to: PeerId; box: string }

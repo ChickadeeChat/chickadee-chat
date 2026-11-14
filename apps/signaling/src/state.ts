@@ -126,8 +126,18 @@ export function inLockGrace(spaceId: string): boolean {
   return (spaceLockGrace.get(spaceId) ?? 0) > Date.now();
 }
 
-/** Space ids whose owner moved everyone to a new Space, refused to every join. Nothing re-seeds it after a restart. */
+/**
+ * Space ids whose owner moved everyone to a new Space, refused to every join. Each mover's join re-seeds the marks it
+ * remembers (`movedFrom`), so a restart or the other host learns them from the first mover to connect.
+ */
 export const spaceMoved = new Set<string>();
+
+/** Marks a Space moved; past MAX_STICKY_SPACES the oldest mark goes, so re-seeded marks cannot grow without bound. */
+export function markMoved(spaceId: string): void {
+  spaceMoved.delete(spaceId);
+  spaceMoved.add(spaceId);
+  if (spaceMoved.size > MAX_STICKY_SPACES) spaceMoved.delete(spaceMoved.values().next().value!);
+}
 
 /**
  * Every sticky space map, in one place. Eviction and reset both walk this rather

@@ -3,6 +3,7 @@ import { openedSignal, parseClientMessage, parseServerMessage } from './wire';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
 import {
   CHAT_REPLAY_MAX,
+  MAX_MOVED_FROM,
   MAX_SPACE_MOVE_SESSIONS,
   MAX_WHISPER_RECIPIENTS,
   SEALED_AVATAR_MAX_LEN,
@@ -363,6 +364,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       whispersOff: true,
       whisperKey: WKEY,
       protocol: 1,
+      movedFrom: ['old-space-1'],
     },
     {
       type: 'join',
@@ -960,6 +962,13 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     const join = { type: 'join', spaceId: 'friday', userId: 'user-ada' };
     expect(parseClient({ ...join, protocol: 3 })).toMatchObject({ protocol: 3 });
     for (const protocol of [undefined, -1, 1.5, '2', Number.NaN, null]) expect(parseClient({ ...join, protocol }), String(protocol)).toMatchObject({ protocol: 0 });
+  });
+
+  it("keeps a join's moved-from list to the Space ids in it, at most MAX_MOVED_FROM, and leaves an absent one absent", () => {
+    const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', proof: 'p'.repeat(86) };
+    expect(parseClient(join)).not.toHaveProperty('movedFrom');
+    expect(parseClient({ ...join, movedFrom: ['old-1', 7, 'a:b', '', 'old-2'] })).toMatchObject({ movedFrom: ['old-1', 'old-2'] });
+    expect((parseClient({ ...join, movedFrom: Array.from({ length: 30 }, (_, i) => `old-${i}`) }) as { movedFrom: string[] }).movedFrom).toHaveLength(MAX_MOVED_FROM);
   });
 
   it("carries a join's banner and UI accent boxes only when non-null, a junk one as null", () => {

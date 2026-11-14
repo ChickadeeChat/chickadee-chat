@@ -46,7 +46,7 @@ const proofOf = (userId, nonce, spaceId, host = HOST) =>
 /** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
 const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
 
-function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
+function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, movedFrom, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
@@ -58,6 +58,7 @@ function client(displayName, { room = ROOM, userId = uid(displayName), spaceId =
         if (bannerBox !== undefined) join.bannerBox = bannerBox;
         if (uiAccentBox !== undefined) join.uiAccentBox = uiAccentBox;
         if (soundboardBox) join.soundboardBox = soundboardBox;
+        if (movedFrom) join.movedFrom = movedFrom;
         ws.send(JSON.stringify(join));
         return;
       }
@@ -1881,6 +1882,16 @@ const mvBack = client('MvOwner', { room: null, spaceId: MOVE_SPACE, userId: uid(
 const wMvBack = await mvBack.ready;
 check('the moved Space refuses even its owner -> join-denied space-moved', wMvBack.type === 'join-denied' && wMvBack.reason === 'space-moved');
 mvBack.ws.close();
+await wait(100);
+
+// A mover's join re-seeds the marks a server never held, as after a restart or on the other host.
+const reseeder = client('Reseeder', { room: null, spaceId: 'reseed-space', userId: uid('reseeder'), movedFrom: ['reseed-old-space'] });
+await reseeder.ready;
+const walkBack = client('WalkBack', { room: null, spaceId: 'reseed-old-space', userId: uid('walk-back') });
+const wWalkBack = await walkBack.ready;
+check("a mover's join re-marks a Space it left that this server never saw moved",
+  wWalkBack.type === 'join-denied' && wWalkBack.reason === 'space-moved');
+for (const cl of [reseeder, walkBack]) cl.ws.close();
 await wait(100);
 
 for (const cl of [a, c, d, e]) cl.ws.close();

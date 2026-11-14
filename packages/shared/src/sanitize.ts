@@ -26,6 +26,8 @@ export const MAX_SPACE_MOVE_SESSIONS = 200;
 export const MAX_DISPLAY_NAME_LEN = 32;
 /** userId / spaceId / roomId. */
 export const MAX_ID_LEN = 128;
+/** Spaces a mover remembers leaving, and a join carries, so a server that never saw the move can refuse them. */
+export const MAX_MOVED_FROM = 20;
 /** A 128×128 WebP/JPEG is typically 10–30 KB of base64; this is a generous ceiling that still stops amplification abuse. */
 export const MAX_AVATAR_DATA_URL_LEN = 256 * 1024;
 

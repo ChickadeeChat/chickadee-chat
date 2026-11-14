@@ -1,5 +1,5 @@
 import { MoveRight } from 'lucide-react';
-import { MAX_DISPLAY_NAME_LEN, clampString, isSpaceKey, type ServerMessage } from '@chickadee/shared';
+import { MAX_DISPLAY_NAME_LEN, MAX_MOVED_FROM, clampString, isSpaceKey, type ServerMessage } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { openModal, readOpenModal } from './modals';
 import { emit } from './outbox';
@@ -82,6 +82,7 @@ async function applyMove(oldId: string, move: SpaceMove): Promise<void> {
 
   rekeySpaceSettings(oldId, move.spaceId);
   movedFrom.set(move.spaceId, oldId);
+  writeSetting('movedFromSpaces', [oldId, ...readSetting('movedFromSpaces').filter((id) => id !== oldId)].slice(0, MAX_MOVED_FROM));
   // Before the switch too: the first join seeds the new server's rooms and banner from these boxes.
   await sealSpaceRecord(move.spaceId);
   switchSpace(move.spaceId, { keepRoom: true });

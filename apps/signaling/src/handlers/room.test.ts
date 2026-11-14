@@ -15,6 +15,7 @@ import {
 import {
   isKnownSpace,
   resetState,
+  spaceMoved,
   spaceBanners,
   spaceBans,
   spaceFallbacks,
@@ -185,6 +186,34 @@ describe('chat catch-up', () => {
     join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
     expect(fresh.first('welcome')?.recentRoomChat).toEqual([]);
     expect(fresh.first('welcome')?.recentSpaceChat?.map((l) => l.mid)).toEqual(['ua:2']);
+  });
+});
+
+describe("handleJoin: a mover's moved-from list", () => {
+  const OWNER = 'o'.repeat(43);
+
+  it('marks a Space the server holds no record of, so a later join to it is refused as moved', () => {
+    join(socket(), { movedFrom: ['old-space'] });
+    expect(spaceMoved.has('old-space')).toBe(true);
+    const late = socket();
+    expect(join(late, { userId: 'user-bo', spaceId: 'old-space' })).toBeNull();
+    expect(late.first('join-denied')?.reason).toBe('space-moved');
+  });
+
+  it("marks a Space the server knows only for its recorded owner, and never the Space being joined", () => {
+    join(socket(), { userId: 'user-bo', spaceId: 'old-space', ownerId: OWNER });
+    join(socket(), { userId: 'user-ada', movedFrom: ['old-space', 'space-1'] });
+    expect(spaceMoved.has('old-space')).toBe(false);
+    expect(spaceMoved.has('space-1')).toBe(false);
+
+    join(socket(), { userId: OWNER, movedFrom: ['old-space'] });
+    expect(spaceMoved.has('old-space')).toBe(true);
+  });
+
+  it('marks nothing for a join a gate refuses', () => {
+    spaceMoved.add('space-1');
+    join(socket(), { movedFrom: ['old-space'] });
+    expect(spaceMoved.has('old-space')).toBe(false);
   });
 });
 

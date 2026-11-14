@@ -15,6 +15,7 @@ import {
   spaceFallbacks,
   spaceLockGrace,
   spaceMoved,
+  markMoved,
   spaceNames,
   spaceOwners,
   spaceChat,
@@ -250,7 +251,7 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
     send(target.socket, { ...out, keys: { [target.peer.id]: key } });
     told++;
   }
-  spaceMoved.add(conn.space);
+  markMoved(conn.space);
   console.log(`[move-space] space ${logTag(conn.space)} moved by its owner, ${told} session(s) told`);
 }
 

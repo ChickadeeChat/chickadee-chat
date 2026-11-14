@@ -122,6 +122,7 @@ describe('receiveSpaceMove', () => {
     expect(settings.readSetting('whisperThreadPrefs')).toEqual({ [`${BODY.spaceId}\0a|b`]: { muted: true }, [`${AFTER.id}\0a|b`]: { name: 'kept' } });
     expect(move.spaceMovedFrom(BODY.spaceId)).toBe(OLD);
     expect(move.movedAway(OLD)).toBe(true);
+    expect(settings.readSetting('movedFromSpaces')).toEqual([OLD]);
     expect(clearHistory).not.toHaveBeenCalled();
     expect(modals.readOpenModal()).toEqual({ kind: 'spaceSettings', spaceId: BODY.spaceId });
   });

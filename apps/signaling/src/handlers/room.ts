@@ -40,6 +40,8 @@ import {
   spaceFallbacks,
   spaceNames,
   spaceMoved,
+  markMoved,
+  isKnownSpace,
   spaceSwitches,
   switchOn,
   spaceOwners,
@@ -245,6 +247,11 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   if (!admitStickySpace(socket, spaceId)) return null;
 
   evictGhosts(spaceId, userId);
+  // A mover's saved list re-marks the Spaces it left. One the server holds a record of is the recorded owner's to mark,
+  // and one it holds none of anyone's, as the first joiner after a restart seeds any Space's owner.
+  for (const id of msg.movedFrom ?? []) {
+    if (id !== spaceId && (!isKnownSpace(id) || spaceOwners.get(id) === userId)) markMoved(id);
+  }
 
   const entry = room ? roomEntryFor(spaceId, room, userId, spaces.get(spaceId) ?? joinRooms) : 'ok';
   const admittedRoom = entry === 'ok' ? room : null;
