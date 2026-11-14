@@ -1,6 +1,7 @@
 import {
   buildIdentityBackup,
   buildSettingsBackup,
+  isNewerBackup,
   readIdentityBackup,
   readSettingsBackup,
   type IdentityBackup,
@@ -30,6 +31,7 @@ export function importSettings(text: string): string {
   } catch {
     return 'That file is not valid JSON.';
   }
+  if (isNewerBackup(parsed)) return 'That file is from a newer Chickadee. Update to import it.';
   const restored = readSettingsBackup(parsed);
   if (!restored) return 'That file is not a Chickadee settings backup.';
   const { spaces, ...rest } = restored;

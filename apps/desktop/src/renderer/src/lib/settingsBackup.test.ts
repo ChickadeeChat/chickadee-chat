@@ -43,6 +43,13 @@ describe('importSettings', () => {
     expect(saveSettings).not.toHaveBeenCalled();
   });
 
+  it('writes nothing from a backup in a later format, and says to update', () => {
+    expect(importSettings(JSON.stringify({ ...JSON.parse(backup({ sfxVolume: 0.9 })), version: 2 }))).toBe(
+      'That file is from a newer Chickadee. Update to import it.',
+    );
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
   it('applies what the backup carries, and says how much', () => {
     expect(importSettings(backup({ sfxVolume: 0.9, reactionsEnabled: false }))).toBe('Imported 2 settings.');
     expect(readSetting('sfxVolume')).toBe(0.9);

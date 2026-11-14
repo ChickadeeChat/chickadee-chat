@@ -936,6 +936,8 @@ export function resetSettingsPatch(): Partial<PersistedSettings> {
 }
 
 export const SETTINGS_BACKUP_KIND = 'chickadee-settings-backup';
+/** The backup format this build writes; a file claiming a later one is refused rather than read as this one. */
+export const BACKUP_VERSION = 1;
 /** A backup that also carries its identity: Move to another PC's file. */
 export const IDENTITY_BACKUP_KIND = 'chickadee-identity';
 
@@ -947,7 +949,7 @@ export interface IdentityBackup {
 
 export interface SettingsBackup {
   kind: typeof SETTINGS_BACKUP_KIND | typeof IDENTITY_BACKUP_KIND;
-  version: 1;
+  version: typeof BACKUP_VERSION;
   exportedAt: string;
   settings: Partial<PersistedSettings>;
   /** Only in an IDENTITY_BACKUP_KIND file. */
@@ -997,7 +999,7 @@ export function settingsSecrets(s: PersistedSettings): string[] {
 }
 
 export function buildSettingsBackup(s: PersistedSettings, now: Date = new Date()): SettingsBackup {
-  return { kind: SETTINGS_BACKUP_KIND, version: 1, exportedAt: now.toISOString(), settings: exportableSettings(s) };
+  return { kind: SETTINGS_BACKUP_KIND, version: BACKUP_VERSION, exportedAt: now.toISOString(), settings: exportableSettings(s) };
 }
 
 /** The backup plus the identity that `exportableSettings` strips, so another PC can be this one. */
@@ -1006,8 +1008,17 @@ export function buildIdentityBackup(s: PersistedSettings, now: Date = new Date()
 }
 
 /** The identity a move file carries, or null for any other file. Only its shape is checked here; Import checks the pair signs. */
+/**
+ * A file from a format this build does not know, which read as this one would keep the keys it knows and drop the rest
+ * without a word, or adopt whatever a later identity holds. A file with no version predates the field.
+ */
+export function isNewerBackup(raw: unknown): boolean {
+  const version = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>).version : undefined;
+  return version !== undefined && !(Number.isInteger(version) && (version as number) >= 1 && (version as number) <= BACKUP_VERSION);
+}
+
 export function readIdentityBackup(raw: unknown): IdentityBackup | null {
-  if (typeof raw !== 'object' || raw === null) return null;
+  if (typeof raw !== 'object' || raw === null || isNewerBackup(raw)) return null;
   const { kind, identity } = raw as Record<string, unknown>;
   if (kind !== IDENTITY_BACKUP_KIND || typeof identity !== 'object' || identity === null) return null;
   const { userId, key } = identity as Record<string, unknown>;
@@ -1083,7 +1094,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
  * rules the wire's copies pass, since every reader trusts them unchecked.
  */
 export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | null {
-  if (typeof raw !== 'object' || raw === null) return null;
+  if (typeof raw !== 'object' || raw === null || isNewerBackup(raw)) return null;
   const envelope = raw as Record<string, unknown>;
   if (envelope.kind !== SETTINGS_BACKUP_KIND && envelope.kind !== IDENTITY_BACKUP_KIND) return null;
   if (typeof envelope.settings !== 'object' || envelope.settings === null) return null;

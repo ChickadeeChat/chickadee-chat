@@ -255,9 +255,15 @@ describe('readSettingsBackup', () => {
     ]);
   });
 
-  // Freeze review F3: passes once Import refuses a file whose version it does not know.
-  it.fails('refuses a settings backup written in a later format version', () => {
+  it('refuses a settings backup written in a later format version', () => {
     expect(readSettingsBackup({ ...buildSettingsBackup(defaultSettings()), version: 2 })).toBeNull();
+  });
+
+  it('reads a backup of this version or with none, and refuses a version that is not a format number', () => {
+    const backup = buildSettingsBackup(defaultSettings());
+    expect(readSettingsBackup(backup)).not.toBeNull();
+    expect(readSettingsBackup({ ...backup, version: undefined })).not.toBeNull();
+    for (const version of [0, 1.5, '1', null]) expect(readSettingsBackup({ ...backup, version }), String(version)).toBeNull();
   });
 });
 
@@ -310,7 +316,7 @@ describe('an identity backup', () => {
     expect(readIdentityBackup(file({ userId: ID.userId }))).toBeNull();
   });
 
-  it.fails('refuses a move file written in a later format version', () => {
+  it('refuses a move file written in a later format version', () => {
     const file = { ...buildIdentityBackup({ ...defaultSettings(), userId: ID.userId, identitySeed: ID.key }), version: 2 };
     expect(readIdentityBackup(file)).toBeNull();
   });
