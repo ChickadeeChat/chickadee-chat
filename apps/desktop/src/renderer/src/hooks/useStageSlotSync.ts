@@ -57,11 +57,17 @@ export function useStageSlotSync(subscribe: (listener: MessageListener) => () =>
   }, [currentRoomId]);
 
   // If someone else holds/took the stage, drop our own desire to hold it; if it
-  // was ours, we were taken over.
+  // was ours, we were taken over. A reconnect's welcome (a new selfId) naming
+  // someone else is neither: they took the slot the server freed with our old
+  // session, so the intent stays for the re-claim below, whose busy answer offers
+  // the take-over, rather than a share running on unseen.
+  const prevSelfRef = useRef<string | null>(null);
   useEffect(() => {
     const wasOurs = selfId != null && prevHolderRef.current === selfId;
+    const reconnected = prevSelfRef.current !== null && selfId !== prevSelfRef.current;
     prevHolderRef.current = spotlightHolderId;
-    if (spotlightHolderId != null && spotlightHolderId !== selfId) {
+    prevSelfRef.current = selfId;
+    if (spotlightHolderId != null && spotlightHolderId !== selfId && !reconnected) {
       const lostKind = readStageIntent();
       dropStageIntent();
       if (wasOurs) {

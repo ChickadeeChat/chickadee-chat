@@ -188,8 +188,7 @@ describe('useStageSlotSync', () => {
     expect(s.stopScreenShare).not.toHaveBeenCalled();
   });
 
-  // Lifecycle hunt L3: passes once a share whose stage went to someone else during a reconnect is stopped or claims again, as after a room switch.
-  it.fails('stops or re-claims a share whose stage went to someone else while we reconnected', () => {
+  it('stops or re-claims a share whose stage went to someone else while we reconnected', () => {
     const s = setup();
     s.update({ sharingScreen: true });
     s.update({ spotlightHolderId: 'self' });
