@@ -12,6 +12,7 @@ import {
   startScreenShare,
   stopScreenShare,
   subscribeLocalCapture,
+  subscribeOutbound,
   toggleCamera,
   voiceInput,
 } from './localCapture';
@@ -904,6 +905,42 @@ describe('the camera', () => {
     expect(captured.camera).toHaveLength(3);
     expect(readSetting('cameraDeviceId')).toBe('');
     expect(readLocalCapture().camera?.getVideoTracks()).toEqual([latest(captured.camera, 'video')]);
+  });
+
+  it('never publishes the camera as off across a pick, so a spotlighted camera keeps the stage', async () => {
+    withDevices();
+    joinRoom('room-1');
+    toggleCamera();
+    await flush();
+    const before = readLocalCapture().camera;
+    const seen: (MediaStream | null)[] = [];
+    const stop = subscribeLocalCapture(() => seen.push(readLocalCapture().camera));
+    const sent: (MediaStream | null)[] = [];
+    const stopOutbound = subscribeOutbound((out) => sent.push(out.camera));
+
+    writeSetting('cameraDeviceId', 'cam-b');
+    await flush();
+    stop();
+    stopOutbound();
+
+    expect(seen).not.toContain(null);
+    expect(sent).not.toContain(null);
+    expect(readLocalCapture().camera).not.toBe(before);
+    expect(before!.getVideoTracks()[0]!.stop).toHaveBeenCalled();
+  });
+
+  it('turns the camera off when the camera a pick switched to fails to open', async () => {
+    withDevices();
+    joinRoom('room-1');
+    toggleCamera();
+    await flush();
+    vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockRejectedValueOnce(new DOMException('in use', 'NotReadableError'));
+
+    writeSetting('cameraDeviceId', 'cam-b');
+    await flush();
+
+    expect(readLocalCapture().camera).toBeNull();
+    expect(readOutbound().camera).toBeNull();
   });
 
   it('opens a camera picked while the camera was opening, discarding the old device', async () => {

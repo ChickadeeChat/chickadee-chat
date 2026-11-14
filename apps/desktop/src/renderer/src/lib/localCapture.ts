@@ -400,6 +400,8 @@ function startCamera(): void {
     .catch((err) => {
       if (req !== cameraRequest) return;
       cameraOpening = false;
+      // A restart's new camera failed, and the old one is stopped already: now it goes off for real.
+      if (state.camera) stopCamera();
       console.error('camera getUserMedia failed', err);
       showToast('Could not start the camera.', { icon: CameraOff });
     });
@@ -428,10 +430,11 @@ export function toggleCamera(): void {
 
 // A pick while the camera is live or still opening restarts it (stop + start; no audio graph or
 // must-not-drop sender to preserve), compared against the id ACTUALLY opened so
-// the stale fallback, which persists '', cannot restart it twice.
+// the stale fallback, which persists '', cannot restart it twice. The old tracks stop without
+// publishing a null between: the stage reads a camera gone null as turned off, and would release it.
 onSettingChange('cameraDeviceId', (id) => {
   if (clearingStalePin || !(cameraOpening || (state.camera && id !== openedCameraId))) return;
-  stopCamera();
+  if (state.camera) stopTracks(state.camera);
   startCamera();
 });
 
