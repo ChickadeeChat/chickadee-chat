@@ -761,12 +761,22 @@ describe('useSignaling fail-back to the primary', () => {
     expect(readPresence().usingFallback).toBe(false);
   });
 
-  it('opens no probe while in a room', async () => {
+  it('opens no probe while in a room with others in it', async () => {
     await onBackup();
     act(() => void joinRoom('general'));
+    deliver({ type: 'welcome', selfId: 'me', peers: [PEER_A], rooms: [] });
     const count = MockWebSocket.instances.length;
     elapse(FAIL_BACK_INTERVAL_MS * 2);
     expect(MockWebSocket.instances.length).toBe(count);
+  });
+
+  it('probes from a room nobody else is in, since there is no call there to keep', async () => {
+    await onBackup();
+    act(() => void joinRoom('general'));
+    const count = MockWebSocket.instances.length;
+    elapse(FAIL_BACK_INTERVAL_MS);
+    expect(MockWebSocket.instances.length).toBe(count + 1);
+    expect(latest().url).toBe(PRIMARY);
   });
 
   it('stays on the backup while the primary is unreachable', async () => {
@@ -792,6 +802,12 @@ describe('useSignaling fail-back to the primary', () => {
     act(() => {
       vi.advanceTimersByTime(MAX_RECONNECT_MS);
     });
+    // The first retry goes back to the host that welcomed us; only when it fails does the walk move on.
+    expect(latest().url).toBe(PRIMARY);
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
 
     expect(latest().url).toBe(BACKUP);
   });
@@ -806,8 +822,7 @@ describe('useSignaling fail-back to the primary', () => {
     expect(MockWebSocket.instances.length).toBe(count);
   });
 
-  // Lifecycle hunt L1: passes once a connection that dropped first retries the server it was on.
-  it.fails('retries the server it was connected to before walking to a backup', async () => {
+  it('retries the server it was connected to before walking to a backup', async () => {
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
     await act(async () => latest().open());

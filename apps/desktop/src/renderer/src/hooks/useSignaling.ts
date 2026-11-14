@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL, applyPresenceUpdate } from './presenceReducer';
-import { cantConnect, writePresence } from '../lib/presence';
+import { cantConnect, readPresence, writePresence } from '../lib/presence';
 import { applyRefusal, refusalOf, type Refusal } from '../lib/refusal';
 import {
   endpointLabel,
@@ -151,6 +151,8 @@ export function useSignaling(): Signaling {
   const endpointIndexRef = useRef(0);
   const shouldReconnectRef = useRef(false);
   const attemptsRef = useRef(0);
+  // Armed by a welcome: the first retry after that socket drops goes back to the host that welcomed it.
+  const stayOnceRef = useRef(false);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const failBackTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -218,13 +220,19 @@ export function useSignaling(): Signaling {
 
   const scheduleReconnect = useCallback(() => {
     attemptsRef.current += 1;
-    // Rotate on EVERY failed attempt rather than after the burst is exhausted:
+    // Rotate on every failed attempt rather than after the burst is exhausted:
     // that burst runs ~85s, and waiting it out before trying the second host
     // would defeat the point of configuring one. Wrapping means the burst keeps
     // cycling the list, so an endpoint that recovers mid-outage gets picked up.
+    // The one exception is the first retry after a welcomed socket drops: a blip
+    // of our own (a Wi-Fi roam, a laptop waking) says nothing about that host, and
+    // landing on the backup alone would take us out of everyone else's call.
     const endpoints = endpointsRef.current();
-    endpointIndexRef.current = nextEndpointIndex(endpointIndexRef.current, endpoints.length);
-    if (endpoints.length > 1) console.info(`[signaling] failover to endpoint ${endpointIndexRef.current}/${endpoints.length}`);
+    if (stayOnceRef.current) stayOnceRef.current = false;
+    else {
+      endpointIndexRef.current = nextEndpointIndex(endpointIndexRef.current, endpoints.length);
+      if (endpoints.length > 1) console.info(`[signaling] failover to endpoint ${endpointIndexRef.current}/${endpoints.length}`);
+    }
     if (reconnectExhausted(attemptsRef.current)) {
       // Fast burst exhausted: keep retrying forever at a slow cadence rather
       // than giving up permanently (shouldReconnectRef stays true, so every
@@ -267,18 +275,20 @@ export function useSignaling(): Signaling {
   }, [scheduleReconnect]);
 
   // A client left on a backup while newcomers land on the recovered primary splits the Space,
-  // so it returns once the primary answers; never mid-call, which finishes where it is.
+  // so it returns once the primary answers; never mid-call, which finishes where it is, but from
+  // a room nobody else is in, since there is no call there to keep.
   const startFailBack = useCallback(
     (socket: WebSocket) => {
       if (failBackTimerRef.current) clearInterval(failBackTimerRef.current);
       failBackTimerRef.current = null;
       if (endpointIndexRef.current === 0) return;
+      const inCall = (): boolean => readCurrentRoom() !== null && readPresence().peers.length > 0;
       failBackTimerRef.current = setInterval(async () => {
-        if (readCurrentRoom() !== null) return;
+        if (inCall()) return;
         const primary = endpointsRef.current()[0];
         if (!primary) return;
         const result = await verifySpaceAt(spaceIdRef.current, primary, joinSecretRef.current);
-        if (result === 'unreachable' || socketRef.current !== socket || readCurrentRoom() !== null) return;
+        if (result === 'unreachable' || socketRef.current !== socket || inCall()) return;
         closeSocket();
         clearTimers();
         attemptsRef.current = 0;
@@ -381,6 +391,7 @@ export function useSignaling(): Signaling {
       // 3. Side effect: reset attempt counter on successful (re)connect.
       if (msg.type === 'welcome') {
         attemptsRef.current = 0;
+        stayOnceRef.current = true;
         startFailBack(socket);
       }
 
