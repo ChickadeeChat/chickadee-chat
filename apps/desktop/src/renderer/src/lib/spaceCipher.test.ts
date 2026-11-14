@@ -3,10 +3,23 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { formatRoll, rollFromSeed, type Peer, type ServerMessage, type SpaceInfo, type SpaceOwnerField, type StatusBody } from '@chickadee/shared';
 import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, see, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer } from './peerBoxes';
 import { fromBase64, lineAad, moveAad, newSpaceKey, offerAad, openBytes, openInOrder, openInOrderBy, openLine, openOfferBox, openRollBox, peerAad, publishedWhisperKey, sealBytes, sealLine, sealOfferBox, reactionAad, spaceLineKey, toBase64, whisperAad } from './chatCrypto';
+import { newIdentity, orderedIdentities } from './testIdentity';
+import type { Identity } from './identity';
 import { readToasts, resetToasts } from './toasts';
 import { SPACE_CHAT_KEY } from './chatTypes';
 
-const ME = 'user-me';
+const me = await newIdentity();
+const [id_a, id_ada, id_b, id_bob, id_cy, id_gus] = await orderedIdentities(6);
+const IDS = [me, id_a, id_ada, id_b, id_bob, id_cy, id_gus];
+const ME = me.userId;
+const U_ada = id_ada.userId;
+const U_bob = id_bob.userId;
+const U_cy = id_cy.userId;
+const U_gus = id_gus.userId;
+const U_a = id_a.userId;
+const U_b = id_b.userId;
+/** Every member whose whisper key must verify, by userId. */
+const IDENTITY: Record<string, Identity> = Object.fromEntries(IDS.map((id) => [id.userId, id]));
 const SPACE = 'space-1';
 const ROOMS = ['room-1', 'room-2'].map((id) => ({ id, label: id, icon: 'i' }));
 const KEY = newSpaceKey();
@@ -27,28 +40,28 @@ let others: typeof import('./chatCrypto');
 let mine: string;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   settings = await import('./settings');
   room = await import('./currentRoom');
   cipher = await import('./spaceCipher');
   presence = await import('./presence');
   vi.resetModules();
   others = await import('./chatCrypto');
-  mine = await publishedWhisperKey(KEY, SPACE, ME);
+  mine = await publishedWhisperKey(KEY, SPACE, me);
 });
 
 const toasts = (): string[] => readToasts().map((t) => t.text);
 const flush = (): Promise<void> => new Promise<void>((resolve) => openInOrder(Promise.resolve(), () => resolve()));
 
 const seal = async (mid: string, channel: string, over: { key?: string; userId?: string } = {}) => {
-  const userId = over.userId ?? 'user-ada';
+  const userId = over.userId ?? U_ada;
   const box = await sealLine(await spaceLineKey(over.key ?? KEY, SPACE), lineAad(SPACE, channel, mid, userId), { text: mid });
   return { mid, userId, box, nameBox: '', ago: 0, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }) };
 };
 
 /** A roll as the server relays it for `channel`: the roller's box under `key`, plus the nonce. */
 const sealRoll = async (mid: string, channel: string, over: { key?: string; userId?: string } = {}) => {
-  const userId = over.userId ?? 'user-ada';
+  const userId = over.userId ?? U_ada;
   const box = await sealLine(await spaceLineKey(over.key ?? KEY, SPACE), lineAad(SPACE, channel, mid, userId, 'roll'), ROLL_BODY);
   return { mid, userId, box, nonce: NONCE, nameBox: '', ago: 0, ...(channel === SPACE_CHAT_KEY ? {} : { room: channel }) };
 };
@@ -152,8 +165,8 @@ describe('receiveLine', () => {
 
 describe('receiveReplay', () => {
   it('delivers every line with a null for each failure, and reports the batch once', async () => {
-    const nameBox = await others.sealBytes(await others.spaceLineKey(KEY, SPACE), others.peerAad('name', SPACE, 'user-ada'), PEER_BOXES.name.encode('Ada')!);
-    const lines = [{ ...(await seal('a', SPACE_CHAT_KEY)), nameBox }, await seal('b', SPACE_CHAT_KEY, { key: newSpaceKey() }), { ...(await seal('c', SPACE_CHAT_KEY, { userId: 'user-bob' })), nameBox }];
+    const nameBox = await others.sealBytes(await others.spaceLineKey(KEY, SPACE), others.peerAad('name', SPACE, U_ada), PEER_BOXES.name.encode('Ada')!);
+    const lines = [{ ...(await seal('a', SPACE_CHAT_KEY)), nameBox }, await seal('b', SPACE_CHAT_KEY, { key: newSpaceKey() }), { ...(await seal('c', SPACE_CHAT_KEY, { userId: U_bob })), nameBox }];
     const deliver = vi.fn();
     cipher.receiveReplay(lines, 'space', deliver);
     await flush();
@@ -209,7 +222,7 @@ describe('receiveRoll', () => {
   });
 
   it('opens a Space roll, and carries the reply from inside the box', async () => {
-    const box = await sealLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, SPACE_CHAT_KEY, 's1', 'user-ada', 'roll'), { ...ROLL_BODY, replyTo: 'm0' });
+    const box = await sealLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, SPACE_CHAT_KEY, 's1', U_ada, 'roll'), { ...ROLL_BODY, replyTo: 'm0' });
     const deliver = vi.fn();
     cipher.receiveRoll({ ...(await roll('s1', SPACE_CHAT_KEY)), box }, 'space', deliver);
     await flush();
@@ -265,8 +278,8 @@ describe('sendRoll', () => {
 
 describe('receiveReaction', () => {
   const react = async (text: string, deliver: (text: string) => void): Promise<void> => {
-    const box = await sealLine(await spaceLineKey(KEY, SPACE), reactionAad(SPACE, 'room-1', 'x1', 'user-ada'), { text });
-    const msg = { type: 'chat', from: 'p-ada', userId: 'user-ada', mid: 'x1', reaction: true, box } as Extract<ServerMessage, { type: 'chat'; reaction: true }>;
+    const box = await sealLine(await spaceLineKey(KEY, SPACE), reactionAad(SPACE, 'room-1', 'x1', U_ada), { text });
+    const msg = { type: 'chat', from: 'p-ada', userId: U_ada, mid: 'x1', reaction: true, box } as Extract<ServerMessage, { type: 'chat'; reaction: true }>;
     cipher.receiveReaction(msg, deliver);
     await flush();
   };
@@ -315,26 +328,26 @@ describe('push offers', () => {
 
   it('seals an offer its recipient opens, naming no file on the wire', async () => {
     const send = vi.fn();
-    cipher.sealOffer('user-bob', 't1', OFFER, send);
+    cipher.sealOffer(U_bob, 't1', OFFER, send);
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     const sealed = send.mock.calls[0]![0] as { box: string };
     expect(Object.keys(sealed)).toEqual(['box']);
-    expect(await openOfferBox(await spaceLineKey(KEY, SPACE), offerAad(SPACE, 't1', ME, 'user-bob'), sealed.box)).toStrictEqual(OFFER);
+    expect(await openOfferBox(await spaceLineKey(KEY, SPACE), offerAad(SPACE, 't1', ME, U_bob), sealed.box)).toStrictEqual(OFFER);
   });
 
   it('opens a sealed offer only as from its sender', async () => {
-    const box = await sealOfferBox(await spaceLineKey(KEY, SPACE), offerAad(SPACE, 't1', 'user-ada', ME), OFFER);
-    expect(await cipher.openOffer(fromAda({ box }), 'user-ada')).toStrictEqual(OFFER);
+    const box = await sealOfferBox(await spaceLineKey(KEY, SPACE), offerAad(SPACE, 't1', U_ada, ME), OFFER);
+    expect(await cipher.openOffer(fromAda({ box }), U_ada)).toStrictEqual(OFFER);
     expect(await cipher.openOffer(fromAda({ box }), 'user-cid')).toBeNull();
   });
 
   it('sends nothing and drops every offer in a Space without a key', async () => {
     settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
     const send = vi.fn();
-    cipher.sealOffer('user-bob', 't1', OFFER, send);
+    cipher.sealOffer(U_bob, 't1', OFFER, send);
     await Promise.resolve();
     expect(send).not.toHaveBeenCalled();
-    expect(await cipher.openOffer(fromAda({ box: 'A'.repeat(60) }), 'user-ada')).toBeNull();
+    expect(await cipher.openOffer(fromAda({ box: 'A'.repeat(60) }), U_ada)).toBeNull();
   });
 });
 
@@ -357,45 +370,45 @@ describe('member boxes', () => {
   it("opens each member's boxes onto them in presence, room entry and Space entry alike, in one write", async () => {
     const writes = vi.fn();
     const stop = presence.subscribePresence(writes);
-    seat(await wire('user-ada', 'Ada', DND));
+    seat(await wire(U_ada, 'Ada', DND));
     writes.mockClear();
-    await vi.waitFor(() => expect(held('user-ada')).toMatchObject({ displayName: 'Ada', ...DND, opened: { name: true, status: true } }));
+    await vi.waitFor(() => expect(held(U_ada)).toMatchObject({ displayName: 'Ada', ...DND, opened: { name: true, status: true } }));
     expect(presence.readPresence().peers[0]).toMatchObject({ displayName: 'Ada', status: 'dnd' });
     expect(writes).toHaveBeenCalledTimes(1);
     stop();
   });
 
   it('shows the old value until a changed box opens', async () => {
-    const ada = await wire('user-ada', 'Ada', DND);
+    const ada = await wire(U_ada, 'Ada', DND);
     seat(ada);
-    await vi.waitFor(() => expect(held('user-ada').opened.name).toBe(true));
-    const renamed = see({ ...held('user-ada'), nameBox: await sealFor('user-ada', 'name', 'Ada L') }, held('user-ada'));
+    await vi.waitFor(() => expect(held(U_ada).opened.name).toBe(true));
+    const renamed = see({ ...held(U_ada), nameBox: await sealFor(U_ada, 'name', 'Ada L') }, held(U_ada));
     seat(renamed);
-    expect(held('user-ada').displayName).toBe('Ada');
-    await vi.waitFor(() => expect(held('user-ada').displayName).toBe('Ada L'));
+    expect(held(U_ada).displayName).toBe('Ada');
+    await vi.waitFor(() => expect(held(U_ada).displayName).toBe('Ada L'));
   });
 
   it('leaves a box sealed for another member or under another key unread, and opens the latter once that key is ours', async () => {
     const otherKey = newSpaceKey();
-    const ada = await wire('user-ada', 'Ada', DND);
-    const copied = see({ ...ada, id: 'peer-bob', userId: 'user-bob' });
-    const foreign = await wire('user-cy', 'Cy', DND, otherKey);
+    const ada = await wire(U_ada, 'Ada', DND);
+    const copied = see({ ...ada, id: 'peer-bob', userId: U_bob });
+    const foreign = await wire(U_cy, 'Cy', DND, otherKey);
     seat(ada, copied, foreign);
-    await vi.waitFor(() => expect(held('user-ada').opened.name).toBe(true));
+    await vi.waitFor(() => expect(held(U_ada).opened.name).toBe(true));
     await flush();
-    expect([held('user-bob').displayName, held('user-cy').displayName, held('user-cy').status]).toEqual(['Someone', 'Someone', 'online']);
+    expect([held(U_bob).displayName, held(U_cy).displayName, held(U_cy).status]).toEqual(['Someone', 'Someone', 'online']);
     settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: otherKey }]);
-    await vi.waitFor(() => expect(held('user-cy')).toMatchObject({ displayName: 'Cy', status: 'dnd' }));
-    expect(held('user-bob').displayName).toBe('Someone');
+    await vi.waitFor(() => expect(held(U_cy)).toMatchObject({ displayName: 'Cy', status: 'dnd' }));
+    expect(held(U_bob).displayName).toBe('Someone');
   });
 
   it('opens a box again after presence is reset', async () => {
-    const ada = await wire('user-ada', 'Ada', DND);
+    const ada = await wire(U_ada, 'Ada', DND);
     seat(ada);
-    await vi.waitFor(() => expect(held('user-ada').displayName).toBe('Ada'));
+    await vi.waitFor(() => expect(held(U_ada).displayName).toBe('Ada'));
     presence.resetPresence();
     seat(see(ada));
-    await vi.waitFor(() => expect(held('user-ada').displayName).toBe('Ada'));
+    await vi.waitFor(() => expect(held(U_ada).displayName).toBe('Ada'));
   });
 });
 
@@ -480,7 +493,7 @@ describe('whispers', () => {
       displayName: userId,
       status: 'online',
       whispersOff: false,
-      whisperKey: key ?? (await others.publishedWhisperKey(KEY, SPACE, userId)),
+      whisperKey: key ?? (await others.publishedWhisperKey(KEY, SPACE, IDENTITY[userId]!)),
       ...over,
     } as SeenPeer,
     roomId: null,
@@ -496,40 +509,40 @@ describe('whispers', () => {
 
   describe('whisperReach', () => {
     it('says Offline for someone absent or gone, before anything else', async () => {
-      seat([await member('user-ada', { whispersOff: true, whisperKey: '' })], 'user-ada');
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Offline'));
+      seat([await member(U_ada, { whispersOff: true, whisperKey: '' })], U_ada);
+      expect(cipher.whisperReach(U_ada)).toEqual(unreachable('Offline'));
       expect(cipher.whisperReach('user-nobody')).toEqual(unreachable('Offline'));
     });
 
     it('says Whispers are off ahead of a missing key, ours or theirs', async () => {
-      seat([await member('user-ada', { whispersOff: true, whisperKey: '' })]);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Whispers are off'));
+      seat([await member(U_ada, { whispersOff: true, whisperKey: '' })]);
+      expect(cipher.whisperReach(U_ada)).toEqual(unreachable('Whispers are off'));
       settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('Whispers are off'));
+      expect(cipher.whisperReach(U_ada)).toEqual(unreachable('Whispers are off'));
     });
 
     it('says You need the current invite code when we hold no Space key, in a room or out of one', async () => {
       settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
-      seat([{ ...(await member('user-ada')), roomId: 'room-1' }]);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('You need the current invite code'));
-      seat([await member('user-ada')]);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable('You need the current invite code'));
+      seat([{ ...(await member(U_ada)), roomId: 'room-1' }]);
+      expect(cipher.whisperReach(U_ada)).toEqual(unreachable('You need the current invite code'));
+      seat([await member(U_ada)]);
+      expect(cipher.whisperReach(U_ada)).toEqual(unreachable('You need the current invite code'));
     });
 
     it('says Needs the current invite code for an empty key, a key that fails and one still being checked', async () => {
-      const other = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-bob');
-      seat([await member('user-ada', {}, ''), await member('user-bob', {}, other), await member('user-cy')]);
-      expect(cipher.whisperReach('user-cy').reachable).toBe(false);
-      expect(cipher.whisperReach('user-ada')).toEqual(unreachable(NEEDS));
-      await verified('user-cy');
-      expect(cipher.whisperReach('user-bob')).toEqual(unreachable(NEEDS));
+      const other = await others.publishedWhisperKey(newSpaceKey(), SPACE, IDENTITY[U_bob]!);
+      seat([await member(U_ada, {}, ''), await member(U_bob, {}, other), await member(U_cy)]);
+      expect(cipher.whisperReach(U_cy).reachable).toBe(false);
+      expect(cipher.whisperReach(U_ada)).toEqual(unreachable(NEEDS));
+      await verified(U_cy);
+      expect(cipher.whisperReach(U_bob)).toEqual(unreachable(NEEDS));
     });
 
     it('bumps its version when a verification lands', async () => {
       const { renderHook } = await import('@testing-library/react');
       const { result, unmount } = renderHook(() => cipher.useWhisperReachVersion());
       const before = result.current;
-      seat([await member('user-ada')]);
+      seat([await member(U_ada)]);
       await vi.waitFor(() => expect(result.current).toBeGreaterThan(before));
       unmount();
     });
@@ -537,21 +550,21 @@ describe('whispers', () => {
 
   describe('whisper rolls', () => {
     it('seals under the whisper-roll tag, and our own echo resolves from the pending body, once', async () => {
-      seat([await member('user-ada')]);
-      await verified('user-ada');
+      seat([await member(U_ada)]);
+      await verified(U_ada);
       const send = vi.fn();
-      expect(cipher.sendRoll(SPEC, { to: ['user-ada'] }, undefined, send)).toBe(true);
+      expect(cipher.sendRoll(SPEC, { to: [U_ada] }, undefined, send)).toBe(true);
       await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
       const sent = send.mock.calls[0]![0] as { mid: string; box: string; to: string[]; keys: Record<string, string> };
-      expect(sent).toMatchObject({ type: 'roll', to: ['user-ada'] });
-      expect(Object.keys(sent.keys)).toEqual(['peer-user-ada']);
+      expect(sent).toMatchObject({ type: 'roll', to: [U_ada] });
+      expect(Object.keys(sent.keys)).toEqual([`peer-${U_ada}`]);
       const sender = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
       const open = (kind: 'whisper' | 'whisper-roll') =>
-        others.openWrapped(SPACE, sent.mid, whisperAad(SPACE, sent.mid, ME, ['user-ada'], kind), sent.box, sent.keys, 'peer-user-ada', { key: sender!, published: mine });
+        others.openWrapped(SPACE, sent.mid, whisperAad(SPACE, sent.mid, ME, [U_ada], kind), sent.box, sent.keys, `peer-${U_ada}`, { key: sender!, published: mine });
       expect(await open('whisper')).toBeNull();
       expect(await open('whisper-roll')).toMatchObject({ spec: SPEC });
 
-      const echo = { type: 'roll', from: SELF_SESSION, userId: ME, mid: sent.mid, box: sent.box, nonce: NONCE, to: ['user-ada'], keys: {} } as Extract<ServerMessage, { type: 'roll' }>;
+      const echo = { type: 'roll', from: SELF_SESSION, userId: ME, mid: sent.mid, box: sent.box, nonce: NONCE, to: [U_ada], keys: {} } as Extract<ServerMessage, { type: 'roll' }>;
       const deliver = vi.fn();
       cipher.receiveRoll(echo, 'whisper', deliver);
       await flush();
@@ -564,15 +577,15 @@ describe('whispers', () => {
     });
 
     it('opens a whisper roll wrapped for this session to the same dice as rollFromSeed', async () => {
-      seat([await member('user-ada')]);
+      seat([await member(U_ada)]);
       const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
-      const sealed = await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', 'user-ada', [ME], 'whisper-roll'), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }]);
-      const msg = { type: 'roll', from: 'peer-user-ada', userId: 'user-ada', mid: 'wr1', nonce: NONCE, to: [ME], ...sealed } as Extract<ServerMessage, { type: 'roll' }>;
+      const sealed = await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', U_ada, [ME], 'whisper-roll'), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }]);
+      const msg = { type: 'roll', from: `peer-${U_ada}`, userId: U_ada, mid: 'wr1', nonce: NONCE, to: [ME], ...sealed } as Extract<ServerMessage, { type: 'roll' }>;
       const deliver = vi.fn();
       cipher.receiveRoll(msg, 'whisper', deliver);
       await flush();
       expect(deliver).toHaveBeenCalledWith({ roll: await diceOf() }, false);
-      cipher.receiveRoll({ ...msg, box: (await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', 'user-ada', [ME]), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }])).box }, 'whisper', deliver);
+      cipher.receiveRoll({ ...msg, box: (await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', U_ada, [ME]), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }])).box }, 'whisper', deliver);
       await flush();
       expect(deliver).toHaveBeenCalledTimes(1);
       expect(toasts()).toEqual([WRONG_KEY]);
@@ -581,49 +594,49 @@ describe('whispers', () => {
 
   describe('sendWhisper', () => {
     it('returns who it could not reach, and wraps a key for each reachable session only', async () => {
-      seat([await member('user-ada'), await member('user-gus')], 'user-gus');
-      await verified('user-ada');
+      seat([await member(U_ada), await member(U_gus)], U_gus);
+      await verified(U_ada);
       const send = vi.fn();
-      expect(cipher.sendWhisper(['user-ada', 'user-gus'], 'w1', { text: 'psst' }, send)).toEqual(['user-gus']);
+      expect(cipher.sendWhisper([U_ada, U_gus], 'w1', { text: 'psst' }, send)).toEqual([U_gus]);
       await flush();
       const { box, keys } = send.mock.calls[0]![0] as { box: string; keys: Record<string, string> };
-      expect(Object.keys(keys)).toEqual(['peer-user-ada']);
+      expect(Object.keys(keys)).toEqual([`peer-${U_ada}`]);
       const sender = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
-      const aad = whisperAad(SPACE, 'w1', ME, ['user-ada', 'user-gus']);
-      expect(await others.openWrapped(SPACE, 'w1', aad, box, keys, 'peer-user-ada', { key: sender!, published: mine })).toEqual({ text: 'psst' });
+      const aad = whisperAad(SPACE, 'w1', ME, [U_ada, U_gus]);
+      expect(await others.openWrapped(SPACE, 'w1', aad, box, keys, `peer-${U_ada}`, { key: sender!, published: mine })).toEqual({ text: 'psst' });
     });
 
     it('refuses with null, sending nothing, when no one is reachable, named or keyed for', async () => {
-      const other = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-bob');
-      seat([await member('user-ada'), await member('user-bob', {}, other)]);
-      await verified('user-ada');
+      const other = await others.publishedWhisperKey(newSpaceKey(), SPACE, IDENTITY[U_bob]!);
+      seat([await member(U_ada), await member(U_bob, {}, other)]);
+      await verified(U_ada);
       const send = vi.fn();
-      expect(cipher.sendWhisper(['user-bob'], 'w1', { text: 'x' }, send)).toBeNull();
+      expect(cipher.sendWhisper([U_bob], 'w1', { text: 'x' }, send)).toBeNull();
       expect(cipher.sendWhisper([], 'w2', { text: 'x' }, send)).toBeNull();
       settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
-      expect(cipher.sendWhisper(['user-ada'], 'w3', { text: 'x' }, send)).toBeNull();
+      expect(cipher.sendWhisper([U_ada], 'w3', { text: 'x' }, send)).toBeNull();
       await flush();
       expect(send).not.toHaveBeenCalled();
     });
 
     it('wraps nothing for a session whose own key fails, even when the member has another that verifies', async () => {
-      const swapped = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-bob');
-      seat([await member('user-bob'), await member('user-bob', { id: 'peer-bob-2' }, swapped)]);
-      await verified('user-bob');
+      const swapped = await others.publishedWhisperKey(newSpaceKey(), SPACE, IDENTITY[U_bob]!);
+      seat([await member(U_bob), await member(U_bob, { id: 'peer-bob-2' }, swapped)]);
+      await verified(U_bob);
       const send = vi.fn();
-      expect(cipher.sendWhisper(['user-bob'], 'w1', { text: 'x' }, send)).toEqual([]);
+      expect(cipher.sendWhisper([U_bob], 'w1', { text: 'x' }, send)).toEqual([]);
       await flush();
-      expect(Object.keys((send.mock.calls[0]![0] as { keys: object }).keys)).toEqual(['peer-user-bob']);
+      expect(Object.keys((send.mock.calls[0]![0] as { keys: object }).keys)).toEqual([`peer-${U_bob}`]);
     });
   });
 
   describe('receiveWhisper', () => {
     type Whisper = Extract<ServerMessage, { type: 'whisper' }>;
     const whisperFrom = async (over: { to?: string[]; wrapFor?: string; from?: string } = {}): Promise<Whisper> => {
-      const { to = [ME], wrapFor = SELF_SESSION, from = 'peer-user-ada' } = over;
+      const { to = [ME], wrapFor = SELF_SESSION, from = `peer-${U_ada}` } = over;
       const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
-      const sealed = await others.sealWhisper(SPACE, 'w1', whisperAad(SPACE, 'w1', 'user-ada', to), { text: 'psst' }, [{ sessionId: wrapFor, key: me!, published: mine }]);
-      return { type: 'whisper', from, userId: 'user-ada', to, mid: 'w1', ...sealed };
+      const sealed = await others.sealWhisper(SPACE, 'w1', whisperAad(SPACE, 'w1', U_ada, to), { text: 'psst' }, [{ sessionId: wrapFor, key: me!, published: mine }]);
+      return { type: 'whisper', from, userId: U_ada, to, mid: 'w1', ...sealed };
     };
     const receive = async (msg: Whisper): Promise<unknown[]> => {
       const got: unknown[] = [];
@@ -633,7 +646,7 @@ describe('whispers', () => {
     };
 
     beforeEach(async () => {
-      seat([await member('user-ada')]);
+      seat([await member(U_ada)]);
       vi.spyOn(console, 'warn').mockImplementation(() => {});
     });
 
@@ -651,13 +664,13 @@ describe('whispers', () => {
 
     it('toasts a sender key that fails verification, and a box that does not open, as a different invite code', async () => {
       const msg = await whisperFrom();
-      seat([await member('user-ada', {}, await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-ada'))]);
+      seat([await member(U_ada, {}, await others.publishedWhisperKey(newSpaceKey(), SPACE, IDENTITY[U_ada]!))]);
       expect(await receive(msg)).toEqual([]);
       expect(toasts()).toEqual([WRONG_KEY]);
       resetToasts();
       cipher.resetUndecryptable();
-      seat([await member('user-ada')]);
-      expect(await receive({ ...msg, to: [ME, 'user-bob'] })).toEqual([]);
+      seat([await member(U_ada)]);
+      expect(await receive({ ...msg, to: [ME, U_bob] })).toEqual([]);
       expect(toasts()).toEqual([WRONG_KEY]);
     });
 
@@ -685,22 +698,22 @@ describe('whispers', () => {
     const BODY = { spaceId: 'new-abcde', spaceKey: newSpaceKey(), name: 'New' };
     const owned = (ownerId: string): void => settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS, spaceKey: KEY, ownerId }]);
     const moveFrom = async (over: { userId?: string; from?: string; wrapFor?: string } = {}) => {
-      const { userId = 'user-ada', from = 'peer-user-ada', wrapFor = SELF_SESSION } = over;
+      const { userId = U_ada, from = `peer-${U_ada}`, wrapFor = SELF_SESSION } = over;
       const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
       const sealed = await others.sealWhisper(SPACE, 'm1', moveAad(SPACE, 'm1', userId), BODY, [{ sessionId: wrapFor, key: me!, published: mine }]);
       return { type: 'space-moved' as const, from, userId, mid: 'm1', ...sealed };
     };
 
     it('seals for every other live session whose key verifies, whispers off included', async () => {
-      const failing = await others.publishedWhisperKey(newSpaceKey(), SPACE, 'user-cy');
+      const failing = await others.publishedWhisperKey(newSpaceKey(), SPACE, IDENTITY[U_cy]!);
       seat(
-        [await member(ME, { id: SELF_SESSION }), await member('user-ada', { whispersOff: true }), await member('user-bob'), await member('user-gus'), await member('user-cy', {}, failing)],
-        'user-gus',
+        [await member(ME, { id: SELF_SESSION }), await member(U_ada, { whispersOff: true }), await member(U_bob), await member(U_gus), await member(U_cy, {}, failing)],
+        U_gus,
       );
       const sealed = await cipher.sealSpaceMove('m1', BODY);
-      expect(Object.keys(sealed!.keys).sort()).toEqual(['peer-user-ada', 'peer-user-bob']);
+      expect(Object.keys(sealed!.keys).sort()).toEqual([`peer-${U_ada}`, `peer-${U_bob}`]);
       const sender = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
-      expect(await others.openWrapped(SPACE, 'm1', moveAad(SPACE, 'm1', ME), sealed!.box, sealed!.keys, 'peer-user-ada', { key: sender!, published: mine })).toEqual(BODY);
+      expect(await others.openWrapped(SPACE, 'm1', moveAad(SPACE, 'm1', ME), sealed!.box, sealed!.keys, `peer-${U_ada}`, { key: sender!, published: mine })).toEqual(BODY);
     });
 
     it('seals with no keys when nobody else is online, and refuses without a Space key', async () => {
@@ -711,15 +724,15 @@ describe('whispers', () => {
     });
 
     it("opens the owner's move wrapped for this session", async () => {
-      owned('user-ada');
-      seat([await member('user-ada')]);
+      owned(U_ada);
+      seat([await member(U_ada)]);
       expect(await cipher.openSpaceMove(await moveFrom())).toEqual(BODY);
     });
 
     it('opens nothing from a non-owner, a sender absent from presence, or a box not wrapped for us', async () => {
-      owned('user-ada');
-      seat([await member('user-ada'), await member('user-bob')]);
-      expect(await cipher.openSpaceMove(await moveFrom({ userId: 'user-bob', from: 'peer-user-bob' }))).toBeNull();
+      owned(U_ada);
+      seat([await member(U_ada), await member(U_bob)]);
+      expect(await cipher.openSpaceMove(await moveFrom({ userId: U_bob, from: `peer-${U_bob}` }))).toBeNull();
       expect(await cipher.openSpaceMove(await moveFrom({ from: 'peer-unknown' }))).toBeNull();
       expect(await cipher.openSpaceMove(await moveFrom({ wrapFor: 'peer-other' }))).toBeNull();
     });
@@ -731,25 +744,25 @@ describe('resealNames', () => {
     const to = { spaceId: 'new-abcde', spaceKey: newSpaceKey() };
     const eve = await sealBytes(await spaceLineKey(KEY, SPACE), peerAad('name', SPACE, 'user-eve'), PEER_BOXES.name.encode('Eve')!);
     const [moved, lost] = await cipher.resealNames(
-      [{ userId: 'user-eve', nameBox: eve }, { userId: 'user-cy', nameBox: eve }],
+      [{ userId: 'user-eve', nameBox: eve }, { userId: U_cy, nameBox: eve }],
       { spaceId: SPACE, spaceKey: KEY },
       to,
     );
     const bytes = await openBytes(await spaceLineKey(to.spaceKey, to.spaceId), peerAad('name', to.spaceId, 'user-eve'), moved!.nameBox);
     expect(PEER_BOXES.name.decode(bytes!)).toEqual({ displayName: 'Eve' });
-    expect(lost).toEqual({ userId: 'user-cy', nameBox: '' });
+    expect(lost).toEqual({ userId: U_cy, nameBox: '' });
   });
 });
 
 describe('linkVerdict', () => {
-  const proof = (userId: string, key = KEY) => others.publishedWhisperKey(key, SPACE, userId);
+  const proof = (userId: string, key = KEY) => others.publishedWhisperKey(key, SPACE, IDENTITY[userId]!);
   const seat = (whisperKey: string): void =>
     presence.writePresence((p) => ({
       ...p,
       selfId: 'peer-me',
-      spacePresence: [{ peer: { id: 'peer-ada', userId: 'user-ada', displayName: 'ada', whisperKey } as SeenPeer, roomId: null }],
+      spacePresence: [{ peer: { id: 'peer-ada', userId: U_ada, displayName: 'ada', whisperKey } as SeenPeer, roomId: null }],
     }));
-  const ada = (whisperKey: string) => ({ userId: 'user-ada', whisperKey });
+  const ada = (whisperKey: string) => ({ userId: U_ada, whisperKey });
 
   it('refuses every peer while we hold no Space key, even one that publishes none', () => {
     settings.writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS }]);
@@ -762,7 +775,7 @@ describe('linkVerdict', () => {
   });
 
   it('waits for the check, then allows a proof under our key', async () => {
-    const key = await proof('user-ada');
+    const key = await proof(U_ada);
     seat(key);
     expect(cipher.linkVerdict(ada(key))).toBe('pending');
     expect(cipher.linkVerdictFor('peer-ada')).toBe('pending');
@@ -771,7 +784,7 @@ describe('linkVerdict', () => {
   });
 
   it('refuses a proof under another key', async () => {
-    const key = await proof('user-ada', newSpaceKey());
+    const key = await proof(U_ada, newSpaceKey());
     seat(key);
     await vi.waitFor(() => expect(cipher.linkVerdict(ada(key))).toBe('they-lack-key'));
     expect(cipher.allowsDirectLink('peer-ada')).toBe(false);
@@ -781,7 +794,7 @@ describe('linkVerdict', () => {
     expect(cipher.linkVerdictFor('peer-ada')).toBeNull();
     const listener = vi.fn();
     const stop = cipher.onLinkVerdicts(listener);
-    seat(await proof('user-ada'));
+    seat(await proof(U_ada));
     await vi.waitFor(() => expect(listener).toHaveBeenCalled());
     stop();
   });
@@ -793,13 +806,13 @@ describe('linkVerdict', () => {
     expect(gated).toMatchObject({ linkable: '', gates: 'peer-ada\ttheirs' });
     expect(cipher.directLinkSummary(spacePresence)).toBe(gated);
 
-    seat(await proof('user-ada'));
-    await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence)).toMatchObject({ linkable: 'user-ada', gates: '' }));
+    seat(await proof(U_ada));
+    await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence)).toMatchObject({ linkable: U_ada, gates: '' }));
   });
 
   it('leaves a member who left out of who we link with', async () => {
-    seat(await proof('user-ada'));
-    await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe('user-ada'));
+    seat(await proof(U_ada));
+    await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe(U_ada));
     presence.writePresence((p) => ({ ...p, spacePresence: p.spacePresence.map((e) => ({ ...e, leftAt: 1 })) }));
     expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe('');
   });
@@ -811,10 +824,10 @@ describe('call handshake boxes', () => {
   /** Two sessions that both publish this process's one identity, each MAC'd for its own userId; `selfId` says which one we are. */
   const seatBoth = async (self: string): Promise<void> => {
     const seat = async (id: string, userId: string) => ({
-      peer: { id, userId, displayName: userId, whisperKey: await publishedWhisperKey(KEY, SPACE, userId) } as SeenPeer,
+      peer: { id, userId, displayName: userId, whisperKey: await publishedWhisperKey(KEY, SPACE, IDENTITY[userId]!) } as SeenPeer,
       roomId: null,
     });
-    const spacePresence = [await seat('peer-a', 'user-a'), await seat('peer-b', 'user-b')];
+    const spacePresence = [await seat('peer-a', U_a), await seat('peer-b', U_b)];
     presence.writePresence((p) => ({ ...p, selfId: self, spacePresence }));
   };
   /** Resolves once everything queued so far on that (peer, request) chain has been delivered. */

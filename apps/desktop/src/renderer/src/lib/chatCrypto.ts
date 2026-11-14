@@ -1,4 +1,5 @@
 import { sanitizeChatBody, sanitizeFileOffer, sanitizeRollBody, type ChatBody, type FileOffer, type RollBody } from '@chickadee/shared';
+import { signedBy, type Identity } from './identity';
 import type { PeerBoxKind, SpaceBoxKind } from './peerBoxes';
 
 /**
@@ -117,8 +118,9 @@ export const sealOfferBox = (key: CryptoKey, aad: string, offer: FileOffer): Pro
 export const openOfferBox = (key: CryptoKey, aad: string, box: string): Promise<FileOffer | null> => openJson(key, aad, box, sanitizeFileOffer);
 
 // Whispers. Each client publishes an X25519 key on its whisper-state mirror, MAC'd
-// under a key only Space members hold and bound to its userId, so a server can
-// neither read a whisper nor hand a sender a key of its own for a recipient. A
+// under a key only Space members hold and signed by its identity, so a server can
+// neither read a whisper nor hand a sender a key of its own for a recipient, and
+// a holder of the Space key cannot publish one for another member. A
 // whisper is sealed once under a one-off key, which is wrapped for each recipient
 // SESSION (a member may be connected twice) under that pair's shared secret.
 
@@ -146,27 +148,28 @@ function ownIdentity(): Promise<{ pair: CryptoKeyPair; published: string }> {
 }
 
 const macInput = (userId: string, pub: string): Uint8Array<ArrayBuffer> => encoder.encode(JSON.stringify([userId, pub]));
+const signedInput = (spaceId: string, userId: string, pub: string): string => JSON.stringify(['chickadee/whisper-key/v1', spaceId, userId, pub]);
 
-/** `<public key>.<MAC>`, what whisper-state carries. */
-export async function publishedWhisperKey(spaceKey: string, spaceId: string, userId: string): Promise<string> {
+/** `<public key>.<MAC>.<signature>`, what whisper-state carries: the MAC proves we hold the Space key, the signature who we are. */
+export async function publishedWhisperKey(spaceKey: string, spaceId: string, me: Identity): Promise<string> {
   const { published: pub } = await ownIdentity();
-  const mac = await crypto.subtle.sign('HMAC', await spaceMacKey(spaceKey, spaceId), macInput(userId, pub));
-  return `${pub}.${toBase64(new Uint8Array(mac))}`;
+  const mac = await crypto.subtle.sign('HMAC', await spaceMacKey(spaceKey, spaceId), macInput(me.userId, pub));
+  return `${pub}.${toBase64(new Uint8Array(mac))}.${await me.sign(signedInput(spaceId, me.userId, pub))}`;
 }
 
 const verified = new Map<string, Promise<CryptoKey | null>>();
 
-/** The public key a member published, or null when it was not MAC'd under this Space's key for this userId. */
+/** The public key a member published, or null unless it was MAC'd under this Space's key and signed by this userId. Fields past the third are a later format's. */
 export function verifiedWhisperKey(spaceKey: string, spaceId: string, userId: string, published: string): Promise<CryptoKey | null> {
   const id = `${spaceId}\n${userId}\n${spaceKey}\n${published}`;
   let key = verified.get(id);
   if (!key) {
     key = (async () => {
       try {
-        const parts = published.split('.');
-        if (parts.length !== 2) return null;
-        const [pub, mac] = parts as [string, string];
+        const [pub, mac, signature] = published.split('.');
+        if (!pub || !mac || !signature) return null;
         if (!(await crypto.subtle.verify('HMAC', await spaceMacKey(spaceKey, spaceId), fromBase64(mac), macInput(userId, pub)))) return null;
+        if (!(await signedBy(userId, signedInput(spaceId, userId, pub), signature))) return null;
         return await crypto.subtle.importKey('raw', fromBase64(pub), { name: 'X25519' }, true, []);
       } catch {
         return null;

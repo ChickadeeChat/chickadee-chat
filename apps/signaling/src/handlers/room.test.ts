@@ -70,7 +70,7 @@ const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
   'name-state': { box: BOX },
   'soundboard-manifest-state': { box: BOX },
   'shared-folder-state': { shared: true },
-  'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=` },
+  'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=.${'s'.repeat(86)}` },
   'sink-state': { subscriptions: ['user-b'], wantsVideo: false },
 };
 

@@ -1772,7 +1772,7 @@ check('a whisper to yourself reaches nobody', ![wTarget, wLobby, wBystander, wSe
 wSender.ws.send(JSON.stringify({ type: 'whisper', to: [uid('w-target')], mid: 'w:1', box: BOX, keys: W_KEYS, edit: true }));
 await wait(150);
 check('a whisper edit is relayed flagged', whispers(wTarget).some((ev) => ev.mid === 'w:1' && ev.edit === true));
-const W_PUBLISHED = `${Buffer.alloc(32, 1).toString('base64')}.${Buffer.alloc(32, 2).toString('base64')}`;
+const W_PUBLISHED = `${Buffer.alloc(32, 1).toString('base64')}.${Buffer.alloc(32, 2).toString('base64')}.${Buffer.alloc(64, 3).toString('base64url')}`;
 wTarget.ws.send(JSON.stringify({ type: 'whisper-state', off: true, key: W_PUBLISHED }));
 await wait(150);
 check('switching whispers off reaches the Space as a delta',

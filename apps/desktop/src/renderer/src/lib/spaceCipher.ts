@@ -68,6 +68,7 @@ import {
   type Opened, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer, type SeenSpacePresence } from './peerBoxes';
 import type { SetMirror } from './localPeer';
 import type { SignalingState } from '../hooks/useSignaling';
+import { identityOf } from './identity';
 import { onSettingChange, readSetting, store } from './settings';
 import { activeSpaceKey, onActiveSpaceKey } from './spaceKey';
 import { patchSpace, readSpace, type SpacePatch } from './spaceRecord';
@@ -345,7 +346,7 @@ export function useWhisperKeyMirror(setMirror: Signaling['setMirror'], enabled: 
       published = id;
       const mine = ++latest;
       if (!id) return;
-      void publishedWhisperKey(active!.spaceKey, active!.spaceId, userId).then((key) => {
+      void publishedWhisperKey(active!.spaceKey, active!.spaceId, identityOf(userId, readSetting('identitySeed'))).then((key) => {
         if (mine === latest) publish(key);
       });
     };

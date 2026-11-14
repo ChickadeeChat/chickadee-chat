@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { joinProofMessage, type SpaceInfo, type SpaceRoom } from '@chickadee/shared';
-import { myIdentity } from '../lib/identity';
+import { identityOf } from '../lib/identity';
+import { readSetting } from '../lib/settings';
 import { readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { subscribeOutbox } from '../lib/outbox';
 import { endpointsFor } from '../lib/spaces';
@@ -43,7 +44,7 @@ export function useSpaces(
         spaceId: currentSpaceId,
         userId,
         joinSecret,
-        prove: (nonce, host) => myIdentity().sign(joinProofMessage(nonce, host, currentSpaceId)),
+        prove: (nonce, host) => identityOf(userId, readSetting('identitySeed')).sign(joinProofMessage(nonce, host, currentSpaceId)),
         signalingUrls: () => {
           const space = readSpace(currentSpaceId);
           return endpointsFor(space?.customSignalingUrl, space?.fallbackSignalingUrls);

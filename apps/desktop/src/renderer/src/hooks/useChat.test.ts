@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { formatRoll, rollFromSeed, type ChatImageMeta, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { PEER_BOXES, type SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
+import { newIdentity, orderedIdentities } from '../lib/testIdentity';
 import { fromBase64, lineAad, newSpaceKey, openInOrder, openLine, openRollBox, peerAad, publishedWhisperKey, reactionAad, sealBytes, sealLine, spaceLineKey, toBase64, whisperAad } from '../lib/chatCrypto';
 import { resetToasts, readToasts } from '../lib/toasts';
 import type { ChatImagesArgs } from './useChatImages';
@@ -41,8 +42,13 @@ vi.mock('./useChatImages', () => ({
   },
 }));
 
-const ME = 'user-me';
-const ADA = { id: 'peer-ada', userId: 'user-ada', displayName: 'Ada', voicePreference: 'female' } as SeenPeer;
+const meId = await newIdentity();
+const [adaId, bobId, gusId] = await orderedIdentities(3);
+const ME = meId.userId;
+const ADA_U = adaId.userId;
+const BOB_U = bobId.userId;
+const GUS_U = gusId.userId;
+const ADA = { id: 'peer-ada', userId: ADA_U, displayName: 'Ada', voicePreference: 'female' } as SeenPeer;
 const IMAGE: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 10, height: 10, sizeBytes: 4 };
 const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), clear: vi.fn() };
 const setBadge = vi.fn();
@@ -61,7 +67,7 @@ let startPanelLayout: typeof import('../lib/panelLayout').startPanelLayout;
 
 beforeAll(async () => {
   window.chickadee = {
-    settings: { userId: ME },
+    settings: { userId: ME, identitySeed: meId.seed },
     saveSettings: vi.fn(),
     chatHistory: history,
     setBadge,
@@ -719,9 +725,9 @@ describe('chat: the Space channel', () => {
 });
 
 describe('chat: whispers', () => {
-  const BOB = { id: 'peer-bob', userId: 'user-bob', displayName: 'Bob', whispersOff: false } as SeenPeer;
-  const GUS = { id: 'peer-gus', userId: 'user-gus', displayName: 'Gus', whispersOff: false } as SeenPeer;
-  const ADA_KEY = JSON.stringify(['user-ada']);
+  const BOB = { id: 'peer-bob', userId: BOB_U, displayName: 'Bob', whispersOff: false } as SeenPeer;
+  const GUS = { id: 'peer-gus', userId: GUS_U, displayName: 'Gus', whispersOff: false } as SeenPeer;
+  const ADA_KEY = JSON.stringify([ADA_U]);
   const SELF_SESSION = 'peer-me';
   /** The others' clients: their own copy of the module, so their own identity, apart from the one under test. */
   let others: typeof import('../lib/chatCrypto');
@@ -731,41 +737,41 @@ describe('chat: whispers', () => {
   beforeAll(async () => {
     vi.resetModules();
     others = await import('../lib/chatCrypto');
-    mine = await publishedWhisperKey(KEY, SPACE, ME);
+    mine = await publishedWhisperKey(KEY, SPACE, meId);
   });
 
   it('keeps the To row across a channel switch, and empties it for another Space', () => {
     const { result, rerender } = mount();
-    act(() => result.current.whispers.setTo(['user-ada']));
+    act(() => result.current.whispers.setTo([ADA_U]));
     act(() => result.current.setChannel('space'));
     act(() => result.current.setChannel('room'));
-    expect(result.current.whispers.to).toEqual(['user-ada']);
+    expect(result.current.whispers.to).toEqual([ADA_U]);
     rerender({ spaceId: 'space-2' });
     expect(result.current.whispers.to).toEqual([]);
   });
 
   beforeEach(async () => {
     published = {};
-    for (const u of ['user-ada', 'user-bob', 'user-gus']) published[u] = await others.publishedWhisperKey(KEY, SPACE, u);
+    for (const id of [adaId, bobId, gusId]) published[id.userId] = await others.publishedWhisperKey(KEY, SPACE, id);
     presence.writePresence((s) => ({
       ...s,
       selfId: SELF_SESSION,
       spacePresence: [
-        { peer: { ...ADA, whispersOff: false, whisperKey: published['user-ada']!, status: 'online' }, roomId: 'room-1' },
-        { peer: { ...BOB, whisperKey: published['user-bob']!, status: 'online' }, roomId: 'room-2' },
-        { peer: { ...GUS, whisperKey: published['user-gus']!, status: 'online' }, roomId: null, leftAt: 1 },
+        { peer: { ...ADA, whispersOff: false, whisperKey: published[ADA_U]!, status: 'online' }, roomId: 'room-1' },
+        { peer: { ...BOB, whisperKey: published[BOB_U]!, status: 'online' }, roomId: 'room-2' },
+        { peer: { ...GUS, whisperKey: published[GUS_U]!, status: 'online' }, roomId: null, leftAt: 1 },
       ],
     }));
     // Reach waits on the keys' verification, which lands asynchronously.
-    await vi.waitFor(() => expect([cipher.whisperReach('user-ada').reachable, cipher.whisperReach('user-bob').reachable]).toEqual([true, true]));
+    await vi.waitFor(() => expect([cipher.whisperReach(ADA_U).reachable, cipher.whisperReach(BOB_U).reachable]).toEqual([true, true]));
   });
 
   /** A whisper as Ada's client seals it to us, and the server relays it. */
   async function whisperFromAda(fields: Record<string, unknown> = {}): Promise<ServerMessage> {
-    const { text = 'psst', replyTo, image, rev, deleted, mid = 'w1', to = [ME], userId = 'user-ada', wrapFor = SELF_SESSION, ...rest } = fields as Record<string, never>;
+    const { text = 'psst', replyTo, image, rev, deleted, mid = 'w1', to = [ME], userId = ADA_U, wrapFor = SELF_SESSION, ...rest } = fields as Record<string, never>;
     const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
     const body = { text, ...(replyTo ? { replyTo } : {}), ...(image ? { image } : {}), ...(rev ? { rev } : {}), ...(deleted ? { deleted } : {}) };
-    const sealed = await others.sealWhisper(SPACE, mid, whisperAad(SPACE, mid, 'user-ada', to), body, [{ sessionId: wrapFor, key: me!, published: mine }]);
+    const sealed = await others.sealWhisper(SPACE, mid, whisperAad(SPACE, mid, ADA_U, to), body, [{ sessionId: wrapFor, key: me!, published: mine }]);
     return { type: 'whisper', from: ADA.id, userId, to, mid, ...sealed, ...rest } as ServerMessage;
   }
   const whisper = async (fields: Record<string, unknown> = {}): Promise<void> => {
@@ -778,7 +784,7 @@ describe('chat: whispers', () => {
     const { result } = mount();
     await whisper({ image: IMAGE });
     const [thread] = result.current.whispers.threads;
-    expect(thread).toMatchObject({ key: ADA_KEY, members: ['user-ada'], unread: 1 });
+    expect(thread).toMatchObject({ key: ADA_KEY, members: [ADA_U], unread: 1 });
     expect(thread!.messages[0]).toMatchObject({ id: 'w1', senderName: 'Ada', thread: ADA_KEY, shownIn: 'room-1', text: 'psst' });
     expect(result.current.room.messages.map((m) => m.id)).toEqual(['w1']);
     expect(result.current.unread).toBe(1);
@@ -789,8 +795,8 @@ describe('chat: whispers', () => {
 
   it('keys a group whisper on everyone in it but us', async () => {
     const { result } = mount();
-    await whisper({ to: [ME, 'user-bob'] });
-    expect(result.current.whispers.threads[0]!.members).toEqual(['user-ada', 'user-bob']);
+    await whisper({ to: [ME, BOB_U] });
+    expect(result.current.whispers.threads[0]!.members).toEqual([ADA_U, BOB_U]);
   });
 
   it('counts nothing for a preview on screen as it arrives', async () => {
@@ -886,11 +892,11 @@ describe('chat: whispers', () => {
     const { result } = mount();
     await whisper({ wrapFor: 'peer-other' });
     const sealed = (await whisperFromAda({ mid: 'w2' })) as Extract<ServerMessage, { type: 'whisper' }>;
-    act(() => deliver({ ...sealed, to: [ME, 'user-bob'] }));
+    act(() => deliver({ ...sealed, to: [ME, BOB_U] }));
     await flush();
     presence.writePresence((s) => ({
       ...s,
-      spacePresence: s.spacePresence.map((p) => (p.peer.userId === 'user-ada' ? { ...p, peer: { ...p.peer, whisperKey: published['user-bob']! } } : p)),
+      spacePresence: s.spacePresence.map((p) => (p.peer.userId === ADA_U ? { ...p, peer: { ...p.peer, whisperKey: published[BOB_U]! } } : p)),
     }));
     await whisper({ mid: 'w3' });
     expect(result.current.whispers.threads).toEqual([]);
@@ -907,11 +913,11 @@ describe('chat: whispers', () => {
   it("marks a member whose whisper key fails verification undelivered on the sender's line", async () => {
     presence.writePresence((s) => ({
       ...s,
-      spacePresence: s.spacePresence.map((p) => (p.peer.userId === 'user-bob' ? { ...p, peer: { ...p.peer, whisperKey: published['user-ada']! } } : p)),
+      spacePresence: s.spacePresence.map((p) => (p.peer.userId === BOB_U ? { ...p, peer: { ...p.peer, whisperKey: published[ADA_U]! } } : p)),
     }));
     const { result } = mount();
-    act(() => result.current.whispers.send(['user-ada', 'user-bob'], 'hi'));
-    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ undelivered: ['user-bob'] });
+    act(() => result.current.whispers.send([ADA_U, BOB_U], 'hi'));
+    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ undelivered: [BOB_U] });
     await flush();
     const sent = signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'whisper');
     expect(Object.keys((sent[0] as { keys: object }).keys)).toEqual(['peer-ada']);
@@ -921,22 +927,22 @@ describe('chat: whispers', () => {
     const { result } = mount();
     const dice = await rolledDice();
     const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
-    const wrapped = await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', 'user-ada', [ME], 'whisper-roll'), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }]);
-    await emit({ type: 'roll', from: ADA.id, userId: 'user-ada', mid: 'wr1', nonce: ROLL_NONCE, to: [ME], ...wrapped });
+    const wrapped = await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', ADA_U, [ME], 'whisper-roll'), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }]);
+    await emit({ type: 'roll', from: ADA.id, userId: ADA_U, mid: 'wr1', nonce: ROLL_NONCE, to: [ME], ...wrapped });
     expect(result.current.whispers.threads[0]).toMatchObject({ key: ADA_KEY, unread: 1 });
     expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ id: 'wr1', thread: ADA_KEY, roll: dice, self: false });
     expect(result.current.whispers.lastReceived).toBe(ADA_KEY);
     expect(playCue.mock.calls).toEqual([['chat-mention']]);
     vi.clearAllMocks();
-    act(() => void result.current.roll(ROLL_SPEC, { to: ['user-ada', 'user-gus'] }));
+    act(() => void result.current.roll(ROLL_SPEC, { to: [ADA_U, GUS_U] }));
     await flush();
     const sent = signaling.send.mock.calls.map(([m]) => m).find((m) => m.type === 'roll')!;
-    expect(sent).toMatchObject({ mid: expect.any(String), to: ['user-ada', 'user-gus'], keys: { 'peer-ada': expect.any(String) } });
+    expect(sent).toMatchObject({ mid: expect.any(String), to: [ADA_U, GUS_U], keys: { 'peer-ada': expect.any(String) } });
     expect(sent).not.toHaveProperty('spec');
-    await emit({ type: 'roll', from: SELF_SESSION, userId: ME, mid: (sent as { mid: string }).mid, box: (sent as { box: string }).box, nonce: ROLL_NONCE, to: ['user-ada', 'user-gus'], keys: {} });
-    const key = JSON.stringify(['user-ada', 'user-gus']);
+    await emit({ type: 'roll', from: SELF_SESSION, userId: ME, mid: (sent as { mid: string }).mid, box: (sent as { box: string }).box, nonce: ROLL_NONCE, to: [ADA_U, GUS_U], keys: {} });
+    const key = JSON.stringify([ADA_U, GUS_U]);
     const thread = result.current.whispers.threads.find((t) => t.key === key)!;
-    expect(thread.messages[0]).toMatchObject({ id: (sent as { mid: string }).mid, self: true, roll: { spec: ROLL_SPEC }, undelivered: ['user-gus'] });
+    expect(thread.messages[0]).toMatchObject({ id: (sent as { mid: string }).mid, self: true, roll: { spec: ROLL_SPEC }, undelivered: [GUS_U] });
     expect(thread.messages[0]!.roll!.values).toHaveLength(2);
     expect(thread.unread).toBe(0);
     expect(playCue).not.toHaveBeenCalled();
@@ -944,14 +950,14 @@ describe('chat: whispers', () => {
 
   it('edits our own whisper under the same mid with edit: true, keeping undelivered, and deletes it for the thread', async () => {
     const { result } = mount();
-    act(() => result.current.whispers.send(['user-bob', 'user-gus'], 'plan B'));
+    act(() => result.current.whispers.send([BOB_U, GUS_U], 'plan B'));
     await flush();
     const [mine0] = result.current.whispers.threads[0]!.messages;
     act(() => result.current.whispers.revise(mine0!, 'plan C'));
-    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ id: mine0!.id, text: 'plan C', rev: 1, undelivered: ['user-gus'] });
+    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ id: mine0!.id, text: 'plan C', rev: 1, undelivered: [GUS_U] });
     await flush();
     const sent = signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'whisper');
-    expect(sent[1]).toMatchObject({ type: 'whisper', mid: mine0!.id, to: ['user-bob', 'user-gus'], edit: true });
+    expect(sent[1]).toMatchObject({ type: 'whisper', mid: mine0!.id, to: [BOB_U, GUS_U], edit: true });
     act(() => result.current.whispers.revise(result.current.whispers.threads[0]!.messages[0]!, null));
     expect(result.current.whispers.threads).toEqual([]);
     expect(result.current.room.messages).toEqual([]);
@@ -972,12 +978,12 @@ describe('chat: whispers', () => {
 
   it('sends one wrapped key per reachable member session, and a box only they can open', async () => {
     const { result } = mount();
-    act(() => result.current.whispers.send(['user-bob', 'user-gus'], ' plan B '));
-    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ self: true, undelivered: ['user-gus'], shownIn: 'room-1', text: 'plan B' });
+    act(() => result.current.whispers.send([BOB_U, GUS_U], ' plan B '));
+    expect(result.current.whispers.threads[0]!.messages[0]).toMatchObject({ self: true, undelivered: [GUS_U], shownIn: 'room-1', text: 'plan B' });
     expect(result.current.room.messages).toHaveLength(1);
     await flush();
     const sent = signaling.send.mock.calls.map(([m]) => m).filter((m) => m.type === 'whisper');
-    expect(sent).toEqual([{ type: 'whisper', to: ['user-bob', 'user-gus'], mid: expect.any(String), box: expect.any(String), keys: { 'peer-bob': expect.any(String) } }]);
+    expect(sent).toEqual([{ type: 'whisper', to: [BOB_U, GUS_U], mid: expect.any(String), box: expect.any(String), keys: { 'peer-bob': expect.any(String) } }]);
     const { mid, box, keys, to } = sent[0] as { mid: string; box: string; keys: Record<string, string>; to: string[] };
     const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
     expect(await others.openWrapped(SPACE, mid, whisperAad(SPACE, mid, ME, to), box, keys, 'peer-bob', { key: me!, published: mine })).toEqual({ text: 'plan B' });
@@ -985,7 +991,7 @@ describe('chat: whispers', () => {
 
   it('sends nothing when nobody in the thread can be reached', async () => {
     const { result } = mount();
-    act(() => result.current.whispers.send(['user-gus'], 'hello?'));
+    act(() => result.current.whispers.send([GUS_U], 'hello?'));
     await flush();
     expect(signaling.send.mock.calls.some(([m]) => m.type === 'whisper')).toBe(false);
     expect(result.current.whispers.threads).toEqual([]);
@@ -994,10 +1000,10 @@ describe('chat: whispers', () => {
   it('sends nothing, and keeps no line, when the only member named has a key that does not verify', async () => {
     presence.writePresence((s) => ({
       ...s,
-      spacePresence: s.spacePresence.map((p) => (p.peer.userId === 'user-bob' ? { ...p, peer: { ...p.peer, whisperKey: published['user-ada']! } } : p)),
+      spacePresence: s.spacePresence.map((p) => (p.peer.userId === BOB_U ? { ...p, peer: { ...p.peer, whisperKey: published[ADA_U]! } } : p)),
     }));
     const { result } = mount();
-    act(() => result.current.whispers.send(['user-bob'], 'hi'));
+    act(() => result.current.whispers.send([BOB_U], 'hi'));
     await flush();
     expect(signaling.send.mock.calls.some(([m]) => m.type === 'whisper')).toBe(false);
     expect(result.current.whispers.threads).toEqual([]);
@@ -1010,7 +1016,7 @@ describe('chat: whispers', () => {
     expect(result.current.whispers.openThread).toBe(ADA_KEY);
     expect(result.current.whispers.reveal).toEqual({ thread: ADA_KEY, id: 'w1' });
 
-    const bob = JSON.stringify(['user-bob']);
+    const bob = JSON.stringify([BOB_U]);
     act(() => result.current.openThread(bob));
     expect(result.current.whispers).toMatchObject({ openThread: bob, reveal: null });
   });

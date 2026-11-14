@@ -54,6 +54,7 @@ import {
   whisperAad,
   wrapAad,
 } from './chatCrypto';
+import { newIdentity } from './testIdentity';
 import { PEER_BOXES, PEER_BOX_KINDS, SPACE_BOXES, openedRoom, roomBytes, type PeerBox, type PeerBoxKind, type PeerBoxValue } from './peerBoxes';
 
 const SPACE = 'friday-night-x7k2p';
@@ -429,10 +430,11 @@ describe('whispers', () => {
   const SPACE_KEY = newSpaceKey();
 
   /** One client: its own copy of the module, so its own X25519 identity, as a separate app run has. */
-  async function client(userId: string, sessionId: string, spaceKey = SPACE_KEY) {
+  async function client(_name: string, sessionId: string, spaceKey = SPACE_KEY, identity?: Awaited<ReturnType<typeof newIdentity>>) {
     vi.resetModules();
     const c: Crypto = await import('./chatCrypto');
-    return { c, userId, sessionId, published: await c.publishedWhisperKey(spaceKey, SPACE, userId), spaceKey };
+    const me = identity ?? (await newIdentity());
+    return { c, me, userId: me.userId, sessionId, published: await c.publishedWhisperKey(spaceKey, SPACE, me), spaceKey };
   }
   type Client = Awaited<ReturnType<typeof client>>;
 
@@ -565,21 +567,26 @@ describe('whispers', () => {
 
   it('refuses a key MAC\'d under another Space key, for another userId, or tampered with', async () => {
     const { ada, bob } = await setup();
-    const other = await client('user-ada', 'sess-ada', newSpaceKey());
-    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', other.published)).toBeNull();
-    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-eve', ada.published)).toBeNull();
-    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, 'other-space', 'user-ada', ada.published)).toBeNull();
-    const [pub, mac] = ada.published.split('.') as [string, string];
-    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', `${bob.published.split('.')[0]}.${mac}`)).toBeNull();
-    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', `${pub}`)).toBeNull();
-    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', `${pub}.${pub}.${mac}`)).toBeNull();
-    expect(await bob.c.verifiedWhisperKey(bob.spaceKey, SPACE, 'user-ada', ada.published)).not.toBeNull();
+    const other = await client('user-ada', 'sess-ada', newSpaceKey(), ada.me);
+    const verify = (userId: string, published: string, spaceId = SPACE) => bob.c.verifiedWhisperKey(bob.spaceKey, spaceId, userId, published);
+    expect(await verify(ada.userId, other.published)).toBeNull();
+    expect(await verify(bob.userId, ada.published)).toBeNull();
+    expect(await verify(ada.userId, ada.published, 'other-space')).toBeNull();
+    const [pub, mac, signature] = ada.published.split('.') as [string, string, string];
+    expect(await verify(ada.userId, `${bob.published.split('.')[0]}.${mac}.${signature}`)).toBeNull();
+    expect(await verify(ada.userId, `${pub}`)).toBeNull();
+    expect(await verify(ada.userId, `${pub}.${mac}`)).toBeNull();
+    expect(await verify(ada.userId, `${pub}.${pub}.${mac}`)).toBeNull();
+    expect(await verify(ada.userId, `${pub}.${mac}.${bob.published.split('.')[2]}`)).toBeNull();
+    expect(await verify(ada.userId, ada.published)).not.toBeNull();
+    expect(await verify(ada.userId, `${ada.published}.later`)).not.toBeNull();
   });
 
-  // Freeze review P3: passes once a published whisper key is signed by its member's own identity key.
-  it.fails("refuses a whisper key another holder of the Space key made for a member's userId", async () => {
+  it("refuses a whisper key another holder of the Space key made for a member's userId", async () => {
     const spaceKey = newSpaceKey();
     const spaceId = 'space-1';
+    const ada = await newIdentity();
+    const mallory = await newIdentity();
     const text = new TextEncoder();
     const pair = (await crypto.subtle.generateKey({ name: 'X25519' }, true, ['deriveBits'])) as CryptoKeyPair;
     const pub = toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
@@ -591,7 +598,10 @@ describe('whispers', () => {
       false,
       ['sign'],
     );
-    const mac = toBase64(new Uint8Array(await crypto.subtle.sign('HMAC', macKey, text.encode(JSON.stringify(['user-ada', pub])))));
-    expect(await verifiedWhisperKey(spaceKey, spaceId, 'user-ada', `${pub}.${mac}`)).toBeNull();
+    const mac = toBase64(new Uint8Array(await crypto.subtle.sign('HMAC', macKey, text.encode(JSON.stringify([ada.userId, pub])))));
+    const signed = (who: typeof ada) => who.sign(JSON.stringify(['chickadee/whisper-key/v1', spaceId, ada.userId, pub]));
+    expect(await verifiedWhisperKey(spaceKey, spaceId, ada.userId, `${pub}.${mac}`)).toBeNull();
+    expect(await verifiedWhisperKey(spaceKey, spaceId, ada.userId, `${pub}.${mac}.${await signed(mallory)}`)).toBeNull();
+    expect(await verifiedWhisperKey(spaceKey, spaceId, ada.userId, `${pub}.${mac}.${await signed(ada)}`)).not.toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { ServerMessage, SpaceInfo } from '@chickadee/shared';
 import { PEER_BOXES, type SeenPeer } from './peerBoxes';
 import type { OutboxMessage } from './outbox';
+import { newIdentity } from './testIdentity';
 
 // The settings store reads window.chickadee at module load, so the bridge is stubbed before the dynamic imports.
 let move: typeof import('./spaceMove');
@@ -16,8 +17,9 @@ let crypto_: typeof import('./chatCrypto');
 /** The owner's client: its own copy of the module, so its own identity, apart from the one under test. */
 let others: typeof import('./chatCrypto');
 
-const ME = 'user-me';
-const OWNER = 'user-owner';
+const [me, owner, ada] = await Promise.all([newIdentity(), newIdentity(), newIdentity()]);
+const ME = me.userId;
+const OWNER = owner.userId;
 const SELF_SESSION = 'peer-me';
 const OLD = 'friday-abcde';
 const ROOMS = [{ id: 'general', label: 'General', icon: 'hash' }];
@@ -35,7 +37,7 @@ const sent: OutboxMessage[] = [];
 let stop: () => void;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn(), chatHistory: { clear: clearHistory } } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn(), chatHistory: { clear: clearHistory } } as unknown as typeof window.chickadee;
   move = await import('./spaceMove');
   settings = await import('./settings');
   room = await import('./currentRoom');
@@ -49,7 +51,7 @@ beforeAll(async () => {
 
   KEY = crypto_.newSpaceKey();
   BODY = { spaceId: 'fresh-start-vwxyz', spaceKey: crypto_.newSpaceKey(), name: 'Fresh Start' };
-  mine = await crypto_.publishedWhisperKey(KEY, OLD, ME);
+  mine = await crypto_.publishedWhisperKey(KEY, OLD, me);
   eveBox = await crypto_.sealBytes(await crypto_.spaceLineKey(KEY, OLD), crypto_.peerAad('name', OLD, 'user-eve'), PEER_BOXES.name.encode('Eve')!);
   OLD_SPACE = {
     id: OLD,
@@ -67,7 +69,7 @@ beforeAll(async () => {
 
 /** A member as their own client publishes them: their whisper key, which the module under test verifies. */
 const seatOwner = async (): Promise<void> => {
-  const peer = { id: 'peer-owner', userId: OWNER, displayName: OWNER, status: 'online', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, OLD, OWNER) } as SeenPeer;
+  const peer = { id: 'peer-owner', userId: OWNER, displayName: OWNER, status: 'online', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, OLD, owner) } as SeenPeer;
   presence.writePresence((p) => ({ ...p, status: 'connected', selfId: SELF_SESSION, spacePresence: [{ peer, roomId: null }] }));
 };
 
@@ -179,8 +181,8 @@ describe('moveSpace', () => {
 
   it('sends the sealed move, then moves the owner under the new name', async () => {
     own();
-    const ada = { id: 'peer-ada', userId: 'user-ada', displayName: 'ada', status: 'online', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, OLD, 'user-ada') } as SeenPeer;
-    presence.writePresence((p) => ({ ...p, spacePresence: [{ peer: ada, roomId: null }] }));
+    const adaPeer = { id: 'peer-ada', userId: ada.userId, displayName: 'ada', status: 'online', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, OLD, ada) } as SeenPeer;
+    presence.writePresence((p) => ({ ...p, spacePresence: [{ peer: adaPeer, roomId: null }] }));
     await move.moveSpace('  Fresh Start  ');
 
     expect(sent).toEqual([{ type: 'move-space', mid: expect.any(String), box: expect.any(String), keys: { 'peer-ada': expect.any(String) } }]);

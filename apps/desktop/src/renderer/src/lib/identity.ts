@@ -1,7 +1,6 @@
-import { readSetting } from './settings';
-
-// A userId is a raw Ed25519 public key in base64url, and `identitySeed` its private half (the JWK `d`), so whatever
-// it signs (a join, a published whisper key) anyone can check against the userId alone.
+// A userId is a raw Ed25519 public key in base64url, and the `identitySeed` setting its private half (the JWK `d`), so
+// whatever it signs (a join, a published whisper key) anyone can check against the userId alone. Settings stay out of
+// this module, which chatCrypto imports.
 
 const encoder = new TextEncoder();
 const toBase64Url = (bytes: Uint8Array): string => bytes.toBase64({ alphabet: 'base64url', omitPadding: true });
@@ -23,14 +22,6 @@ export function identityOf(userId: string, key: string): Identity {
       return toBase64Url(new Uint8Array(await crypto.subtle.sign('Ed25519', await signing, encoder.encode(message))));
     },
   };
-}
-
-let mine: Identity | undefined;
-
-/** This install's identity, read once: importing a move file restarts the app. */
-export function myIdentity(): Identity {
-  mine ??= identityOf(readSetting('userId'), readSetting('identitySeed'));
-  return mine;
 }
 
 /** Whether `signature` is `userId`'s over `message`; false for anything that is not, a malformed userId included. */

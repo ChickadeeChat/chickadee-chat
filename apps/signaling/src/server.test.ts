@@ -339,7 +339,7 @@ describe('the frame cap', () => {
         featuresOff: ['soundboard', 'chat', 'reactions'],
       })),
       soundboardBox: box(SEALED_SOUNDBOARD_MAX_LEN),
-      whisperKey: `${'A'.repeat(43)}=.${'B'.repeat(43)}=`,
+      whisperKey: `${'A'.repeat(43)}=.${'B'.repeat(43)}=.${'s'.repeat(86)}`,
     };
     expect(Buffer.byteLength(JSON.stringify({ type: 'join', spaceId: 'space-1', ...join }))).toBeLessThanOrEqual(MAX_WS_PAYLOAD);
     expect((await refusable(join)).close).toBeNull();

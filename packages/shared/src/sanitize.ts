@@ -179,11 +179,16 @@ export function sanitizeSealedBox(value: unknown, max = SEALED_MAX_LEN): string 
   return typeof value === 'string' && value.length >= 40 && value.length <= max && SEALED_BOX_RE.test(value) ? value : null;
 }
 
-const WHISPER_KEY_RE = /^[A-Za-z0-9+/]{43}=\.[A-Za-z0-9+/]{43}=$/;
+const WHISPER_KEY_RE = /^[A-Za-z0-9+/]{43}=\.[A-Za-z0-9+/]{43}=\.[A-Za-z0-9_-]{86}(\.[A-Za-z0-9+/=_-]+)*$/;
+export const MAX_WHISPER_KEY_LEN = 512;
 
-/** `<X25519 public key>.<MAC>`, each 32 bytes of standard base64; '' for anything else, which means "no key". */
+/**
+ * `<X25519 public key>.<MAC>.<signature>`: two 32-byte values in standard base64, then the identity's 64-byte signature in
+ * base64url. Fields after it are a later format's, kept so this build still relays and reads its key; '' for anything else,
+ * which means "no key".
+ */
 export function sanitizeWhisperKey(value: unknown): string {
-  return typeof value === 'string' && WHISPER_KEY_RE.test(value) ? value : '';
+  return typeof value === 'string' && value.length <= MAX_WHISPER_KEY_LEN && WHISPER_KEY_RE.test(value) ? value : '';
 }
 
 /** A wrapped message key: iv + AES-GCM of 32 bytes + tag, 60 bytes, base64 80 characters; the bound is slack. */

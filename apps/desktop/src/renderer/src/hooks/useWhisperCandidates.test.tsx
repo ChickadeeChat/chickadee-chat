@@ -3,8 +3,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { newSpaceKey } from '../lib/chatCrypto';
+import { newIdentity } from '../lib/testIdentity';
 
-const ME = 'user-me';
+const [me, bobId] = await Promise.all([newIdentity(), newIdentity()]);
+const ME = me.userId;
+const BOB = bobId.userId;
 const SPACE = 'space-1';
 const KEY = newSpaceKey();
 
@@ -17,7 +20,7 @@ let useWhisperCandidates: typeof import('./useWhisperCandidates').useWhisperCand
 let others: typeof import('../lib/chatCrypto');
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   settings = await import('../lib/settings');
   room = await import('../lib/currentRoom');
   cipher = await import('../lib/spaceCipher');
@@ -35,7 +38,7 @@ beforeEach(() => {
 });
 
 const seatBob = async (over: Partial<SeenPeer> = {}): Promise<void> => {
-  const peer = { id: 'peer-user-bob', userId: 'user-bob', displayName: 'Bob', status: 'online', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, SPACE, 'user-bob'), ...over } as SeenPeer;
+  const peer = { id: 'peer-user-bob', userId: BOB, displayName: 'Bob', status: 'online', whispersOff: false, whisperKey: await others.publishedWhisperKey(KEY, SPACE, bobId), ...over } as SeenPeer;
   presence.writePresence((p) => ({ ...p, selfId: 'peer-me', spacePresence: [{ peer, roomId: 'room-1' }] }));
 };
 
@@ -43,9 +46,9 @@ describe('useWhisperCandidates', () => {
   // The USERS row and the user menu both read reach from here, so a flip must land without a verdict change.
   it('stops counting someone reachable when they turn whispers off', async () => {
     await seatBob();
-    await vi.waitFor(() => expect(cipher.whisperReach('user-bob')).toEqual({ reachable: true }));
+    await vi.waitFor(() => expect(cipher.whisperReach(BOB)).toEqual({ reachable: true }));
     const { result } = renderHook(() => useWhisperCandidates('room-1', ME));
-    const bob = () => result.current.find((c) => c.userId === 'user-bob');
+    const bob = () => result.current.find((c) => c.userId === BOB);
     expect(bob()?.reachable).toBe(true);
     await act(async () => {
       await seatBob({ whispersOff: true });

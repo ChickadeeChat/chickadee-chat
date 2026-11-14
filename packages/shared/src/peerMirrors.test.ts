@@ -60,7 +60,7 @@ describe('PEER_MIRRORS', () => {
     expect(wire('cam-state', { on: 0 }).on).toBe(false);
     expect(wire('shared-folder-state', { shared: 'yes' }).shared).toBe(true);
     expect(wire('whisper-state', { off: 1 }).off).toBe(true);
-    const key = `${'A'.repeat(43)}=.${'B'.repeat(43)}=`;
+    const key = `${'A'.repeat(43)}=.${'B'.repeat(43)}=.${'s'.repeat(86)}`;
     expect(wire('whisper-state', { off: false, key }).key).toBe(key);
     expect(wire('whisper-state', { off: false, key: 'junk' }).key).toBe('');
     expect(wire('whisper-state', { off: false }).key).toBe('');

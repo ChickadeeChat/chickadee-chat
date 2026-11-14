@@ -2,6 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeenPeer } from './peerBoxes';
 import { newSpaceKey, publishedWhisperKey } from './chatCrypto';
+import { newIdentity } from './testIdentity';
 import { readPresence, resetPresence, writePresence } from './presence';
 import { readToasts, resetToasts } from './toasts';
 
@@ -25,6 +26,7 @@ beforeAll(async () => {
   ({ readSetting, writeSettings } = await import('./settings'));
 });
 
+const friend = await newIdentity();
 const KEY = 'k'.repeat(43);
 const stored = () => readSetting('spaces')[0]!;
 const member = (userId: string, whisperKey: string, leftAt?: number) => ({
@@ -82,7 +84,7 @@ describe('enterInviteCode', () => {
 
   it('holds the unlock for a second after the code is taken, so the field can show its check', async () => {
     const key = newSpaceKey();
-    present(member('u-friend', await publishedWhisperKey(key, 'space-1', 'u-friend')));
+    present(member(friend.userId, await publishedWhisperKey(key, 'space-1', friend)));
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     try {
       expect(await enterInviteCode(`space-1#${key}`)).toBe(true);
@@ -190,7 +192,7 @@ describe('a pasted key nobody online can vouch for', () => {
     expect(awaitingVouch('space-1')).toBe(true);
     expect(stored().spaceKey).toBeUndefined();
 
-    present(member('u-friend', await publishedWhisperKey(key, 'space-1', 'u-friend')));
+    present(member(friend.userId, await publishedWhisperKey(key, 'space-1', friend)));
     await vi.waitFor(() => expect(stored().spaceKey).toBe(key));
     expect(awaitingVouch('space-1')).toBe(false);
   });
@@ -200,7 +202,7 @@ describe('a pasted key nobody online can vouch for', () => {
     await adoptSpaceKey('space-1', key, 'u-test');
     resetToasts();
 
-    present(member('u-friend', await publishedWhisperKey(newSpaceKey(), 'space-1', 'u-friend')));
+    present(member(friend.userId, await publishedWhisperKey(newSpaceKey(), 'space-1', friend)));
     await vi.waitFor(() => expect(awaitingVouch('space-1')).toBe(false));
     expect(stored().spaceKey).toBeUndefined();
     expect(readToasts()).toHaveLength(1);
@@ -218,11 +220,11 @@ describe('a pasted key waiting for its join', () => {
   // The retries go on, and the one that lands is the join the key waits for.
   it('keeps waiting through slowed retries, then takes the key once the roster arrives', async () => {
     const key = newSpaceKey();
-    const friend = member('u-friend', await publishedWhisperKey(key, 'space-1', 'u-friend'));
+    const peer = member(friend.userId, await publishedWhisperKey(key, 'space-1', friend));
     const pending = adoptSpaceKey('space-1', key, 'u-test', true);
     writePresence({ ...readPresence(), status: 'error', error: 'Lost connection to the signaling server. Retrying…', spacePresence: [] });
     writePresence({ ...readPresence(), status: 'connecting', error: null, spacePresence: [] });
-    present(friend);
+    present(peer);
     expect(await pending).toBe(true);
     await vi.waitFor(() => expect(stored().spaceKey).toBe(key));
   });

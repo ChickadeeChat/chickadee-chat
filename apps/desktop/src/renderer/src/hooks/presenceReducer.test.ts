@@ -406,7 +406,7 @@ describe('applyPresenceUpdate: space presence deltas', () => {
     'status-state': { box: BOX },
     'soundboard-manifest-state': { box: NEW_BOX },
     'shared-folder-state': { shared: true },
-    'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=` },
+    'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=.${'s'.repeat(86)}` },
   };
 
   // A delta must never clobber what the full-update path just delivered: it patches the entry rather than replacing it.

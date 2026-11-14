@@ -1047,16 +1047,21 @@ describe('sanitizeSealedBox', () => {
 });
 
 describe('sanitizeWhisperKey', () => {
-  const key = `${'A'.repeat(43)}=.${'B'.repeat(43)}=`;
+  const key = `${'A'.repeat(43)}=.${'B'.repeat(43)}=.${'s'.repeat(86)}`;
 
-  it('is the shape of two 32-byte values in standard base64', () => {
+  it('is two 32-byte values in standard base64, then a 64-byte base64url signature', () => {
     // 32 bytes encode to 43 characters and one pad.
     expect(btoa(String.fromCharCode(...new Uint8Array(32).fill(255)))).toMatch(/^[A-Za-z0-9+/]{43}=$/);
     expect(sanitizeWhisperKey(key)).toBe(key);
   });
 
-  it('is empty for anything else', () => {
-    for (const bad of [undefined, 42, '', 'A'.repeat(43), key.replace('.', ','), key.slice(0, -1), `${key}A`, `${'A'.repeat(43)}-.${'B'.repeat(43)}=`]) {
+  it('keeps a later field after the signature', () => {
+    expect(sanitizeWhisperKey(`${key}.later`)).toBe(`${key}.later`);
+  });
+
+  it('is empty for the old two-field shape, an over-long value and anything else', () => {
+    const old = `${'A'.repeat(43)}=.${'B'.repeat(43)}=`;
+    for (const bad of [undefined, 42, '', 'A'.repeat(43), old, key.replace('.', ','), key.slice(0, -1), `${key}A`, `${key}.${'x'.repeat(512)}`, `${'A'.repeat(43)}-.${'B'.repeat(43)}=.${'s'.repeat(86)}`]) {
       expect(sanitizeWhisperKey(bad)).toBe('');
     }
   });

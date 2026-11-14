@@ -18,7 +18,7 @@ import {
 // An opaque box in shape alone: the wire never opens one.
 const BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';
 // A published whisper key and a wrapped message key, in shape alone.
-const WKEY = `${'A'.repeat(43)}=.${'B'.repeat(43)}=`;
+const WKEY = `${'A'.repeat(43)}=.${'B'.repeat(43)}=.${'s'.repeat(86)}`;
 const WRAP = 'C'.repeat(80);
 const KEYS = { 'session-bob': WRAP, 'session-cy': WRAP };
 const SPEC = { count: 2, sides: 6, modifier: 3 };
