@@ -11,7 +11,7 @@ import type {
   SendChannel,
   SendChannels,
 } from '../ipc/channels';
-import { DEFAULT_ICE_SERVERS, defaultSettings } from '@chickadee/shared';
+import { defaultSettings } from '@chickadee/shared';
 
 /**
  * A bridge member typed from its InvokeChannels row, as `subscription` and
@@ -29,7 +29,7 @@ function readConfig(): AppConfig {
     // Empty, not a guessed second host: an endpoint that isn't running is
     // worse than none, since it only slows the walk to a working one.
     fallbackSignalingUrls: [],
-    iceServers: DEFAULT_ICE_SERVERS,
+    iceServers: [],
     // Empty, not a made-up version: a URL and ICE servers are useful defaults,
     // a version number is not: inventing one here is truthy and would mask
     // getAppVersion()'s 'unknown', displaying a wrong version as if it were real.

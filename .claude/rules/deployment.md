@@ -3,7 +3,7 @@ paths:
   - "apps/signaling/**"
   - "packages/shared/src/signalingEndpoints.ts"
   - "packages/shared/src/sanitize.ts"
-  - "packages/shared/src/ice.ts"
+  - "apps/desktop/src/main/buildDefaults.ts"
   - "apps/desktop/src/main/localSignaling.ts"
   - "apps/desktop/src/main/localSignalingLogic.ts"
   - "apps/desktop/src/main/config.ts"

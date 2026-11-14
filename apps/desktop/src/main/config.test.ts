@@ -11,10 +11,76 @@ vi.mock('electron', () => ({
       return env.packaged;
     },
     getPath: () => env.exe,
+    getVersion: () => '0.0.0',
   },
 }));
 
-import { loadDotEnv, voicePackUrl } from './config';
+import { buildConfig, loadDotEnv, reportUrl, voicePackUrl } from './config';
+
+const ENV_KEYS = [
+  'CHICKADEE_SIGNALING_URL',
+  'CHICKADEE_SIGNALING_URLS',
+  'CHICKADEE_STUN_URLS',
+  'CHICKADEE_TURN_URL',
+  'CHICKADEE_TURN_USERNAME',
+  'CHICKADEE_TURN_CREDENTIAL',
+  'CHICKADEE_VOICE_PACK_URL',
+  'CHICKADEE_REPORT_URL',
+];
+
+describe('build defaults', () => {
+  const saved: Record<string, string | undefined> = {};
+
+  beforeEach(() => {
+    for (const k of ENV_KEYS) {
+      saved[k] = process.env[k];
+      delete process.env[k];
+    }
+  });
+
+  afterEach(() => {
+    for (const k of ENV_KEYS) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+
+  it('packaged: the official addresses', () => {
+    env.packaged = true;
+    const config = buildConfig();
+    expect(config.signalingUrl).toBe('wss://p01--signaling--mhnjql8bwzmb.code.run');
+    expect(config.fallbackSignalingUrls).toEqual(['wss://chickadee-signaling.onrender.com']);
+    expect(config.iceServers).toEqual([
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      { urls: 'stun:stun.nextcloud.com:443' },
+    ]);
+    expect(reportUrl()).toBe('https://chickadee-report-worker.chickadee-chat.workers.dev');
+    expect(voicePackUrl()).toBe('https://pub-58673297dc7149ee80049f93159ae0eb.r2.dev/voice');
+  });
+
+  it('dev: local signaling, no fallbacks, no report URL', () => {
+    env.packaged = false;
+    const config = buildConfig();
+    expect(config.signalingUrl).toBe('ws://localhost:8080');
+    expect(config.fallbackSignalingUrls).toEqual([]);
+    expect(reportUrl()).toBe('');
+  });
+
+  it('CHICKADEE_STUN_URLS replaces the list, keeping only stun: and stuns: entries', () => {
+    process.env.CHICKADEE_STUN_URLS = ' stun:a.example:3478, turn:b.example , STUNS:c.example:5349,junk';
+    expect(buildConfig().iceServers).toEqual([{ urls: 'stun:a.example:3478' }, { urls: 'STUNS:c.example:5349' }]);
+  });
+
+  it('an empty CHICKADEE_STUN_URLS means no STUN, and TURN still follows', () => {
+    process.env.CHICKADEE_STUN_URLS = '';
+    expect(buildConfig().iceServers).toEqual([]);
+    process.env.CHICKADEE_TURN_URL = 'turn:t.example:3478';
+    process.env.CHICKADEE_TURN_USERNAME = 'u';
+    process.env.CHICKADEE_TURN_CREDENTIAL = 'p';
+    expect(buildConfig().iceServers).toEqual([{ urls: ['turn:t.example:3478'], username: 'u', credential: 'p' }]);
+  });
+});
 
 describe('voicePackUrl', () => {
   it('sits under the update feed host in electron-builder.yml', () => {

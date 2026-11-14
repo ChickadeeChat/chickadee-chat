@@ -1,4 +1,4 @@
-import { DEFAULT_ICE_SERVERS, type PeerId } from '@chickadee/shared';
+import type { PeerId } from '@chickadee/shared';
 import { pickCodec, type AudioEncoding, type MeshEncoding, type VideoEncoding } from './encodingParams';
 import { tuneOpusSdp } from './sdp';
 import type { SdpTuning } from './sdp';
@@ -96,7 +96,7 @@ export interface PeerLink {
 export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   const { peerId, polite, send, onRemoteStream, onConnectionState } = opts;
 
-  const pc = new RTCPeerConnection({ iceServers: opts.iceServers ?? DEFAULT_ICE_SERVERS });
+  const pc = new RTCPeerConnection({ iceServers: opts.iceServers });
 
   // Perfect-negotiation bookkeeping.
   let makingOffer = false;

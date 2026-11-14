@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
-import { DEFAULT_ICE_SERVERS, endpointLabel, signalingUrlError } from '@chickadee/shared';
+import { endpointLabel, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
 import { Toggle } from './Toggle';
@@ -76,7 +76,7 @@ export function ConnectionTab(): React.JSX.Element {
   const [natChecking, setNatChecking] = useState(false);
   const runNatCheck = (): void => {
     setNatChecking(true);
-    void checkNetwork(window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS).finally(() => setNatChecking(false));
+    void checkNetwork(window.chickadee?.iceServers ?? []).finally(() => setNatChecking(false));
   };
 
   // The server lives in the main process and outlives this modal, so its state

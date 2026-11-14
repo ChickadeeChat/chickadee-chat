@@ -132,7 +132,7 @@ To build a release locally instead of via CI: `npm run release`, with `R2_ACCESS
 
 The desktop app needs a signaling server to broker the WebRTC handshake (it never relays media):
 
-- **Packaged `.exe`** connects to the hosted server `wss://p01--signaling--mhnjql8bwzmb.code.run` by default, and fails over to `wss://chickadee-signaling.onrender.com` when it is down.
+- **Packaged `.exe`** connects to the hosted server `wss://p01--signaling--mhnjql8bwzmb.code.run` by default, and fails over to `wss://chickadee-signaling.onrender.com` when it is down. These defaults live in `apps/desktop/src/main/buildDefaults.ts`; a fork edits that file.
 - **Dev** (`npm run dev`) uses a local server at `ws://localhost:8080`.
 
 To use a different default server, set **either**:
@@ -170,7 +170,7 @@ The server also caps inbound frame size, total connections, connections per IP a
 
 ### Play over the internet
 
-Mesh P2P connects peers directly. Most home networks get through with STUN alone (three independent STUN servers are always configured). A pair where both sides sit behind **symmetric NAT**, though, needs a **TURN relay** to forward media. The app ships no TURN by default: the app is pure P2P, and free public relays only slowed every connection down. If you need relay coverage, run your own TURN (e.g. [coturn](https://github.com/coturn/coturn)) and set the `CHICKADEE_TURN_*` variables above.
+Mesh P2P connects peers directly. Most home networks get through with STUN alone (three independent STUN servers are on by default; `CHICKADEE_STUN_URLS` replaces them). A pair where both sides sit behind **symmetric NAT**, though, needs a **TURN relay** to forward media. The app ships no TURN by default: the app is pure P2P, and free public relays only slowed every connection down. If you need relay coverage, run your own TURN (e.g. [coturn](https://github.com/coturn/coturn)) and set the `CHICKADEE_TURN_*` variables above.
 
 ## Testing
 

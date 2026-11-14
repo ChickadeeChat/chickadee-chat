@@ -7,7 +7,6 @@ import {
   useMemo,
 } from 'react';
 import { Bug, CircleAlert, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
-import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
@@ -128,7 +127,7 @@ const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
 };
 
 export function App(): React.JSX.Element {
-  const iceServers = useMemo(() => window.chickadee?.iceServers ?? DEFAULT_ICE_SERVERS, []);
+  const iceServers = useMemo(() => window.chickadee?.iceServers ?? [], []);
   const signaling = useSignaling();
   // Presence by slice: none of these moves on a speaking edge.
   const status = usePresence((s) => s.status);

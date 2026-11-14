@@ -1,4 +1,3 @@
-import { DEFAULT_ICE_SERVERS } from '@chickadee/shared';
 import { createPacer } from '../lib/tokenBucket';
 import {
   CHUNK_BYTES,
@@ -93,7 +92,7 @@ function createLinkCore(
   sendSignal: (payload: FileSignalPayload) => void,
   onError: (reason: string) => void,
 ): LinkCore {
-  const pc = new RTCPeerConnection({ iceServers: iceServers ?? DEFAULT_ICE_SERVERS });
+  const pc = new RTCPeerConnection({ iceServers });
 
   let settled = false;
   let closed = false;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
-import { DEFAULT_ICE_SERVERS, REPORT_LIMITS, type ReportSendError, type ReportStatus } from '@chickadee/shared';
+import { REPORT_LIMITS, type ReportSendError, type ReportStatus } from '@chickadee/shared';
 import { logPlaybackStats } from '../lib/audioContext';
 import { copyText } from '../lib/clipboard';
 import { checkNetwork } from '../lib/natCheck';
@@ -30,7 +30,7 @@ export function ReportProblemModal({ onClose }: { onClose: () => void }): React.
   useEffect(() => {
     void window.chickadee.report.status().then(setStatus);
     // Puts the `[net]` and `[audio]` lines in the log this report carries.
-    void checkNetwork(window.chickadee.iceServers ?? DEFAULT_ICE_SERVERS);
+    void checkNetwork(window.chickadee.iceServers ?? []);
     logPlaybackStats();
     // What Show files wrote holds an unscrubbed crash dump, so it goes with the dialog.
     return () => void window.chickadee.report.discard();

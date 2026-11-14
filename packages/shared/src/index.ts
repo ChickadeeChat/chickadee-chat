@@ -8,7 +8,6 @@ export * from './identity';
 export * from './peerMirrors';
 export * from './wire';
 export * from './settings';
-export * from './ice';
 export * from './signalingEndpoints';
 export * from './sfxSlots';
 export * from './soundboard';

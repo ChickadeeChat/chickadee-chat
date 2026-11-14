@@ -1,5 +1,5 @@
 import { Bug } from 'lucide-react';
-import { endpointLabel, STUN_SERVERS } from '@chickadee/shared';
+import { endpointLabel } from '@chickadee/shared';
 import { TopicCard, type Topic } from './HelpTab';
 import { HOW_IT_WORKS } from './HowItWorks';
 import { ROWS, TAB_LABELS } from './settings/settingsRows';
@@ -7,7 +7,10 @@ import { endpointsFor } from '../lib/spaces';
 import { openModal } from '../lib/modals';
 
 const SIGNALING_HOSTS = endpointsFor(undefined).map(endpointLabel).join(', ');
-const STUN_HOSTS = STUN_SERVERS.map(({ urls }) => String(urls).split(':')[1]).join(', ');
+const STUN_HOSTS = (window.chickadee?.iceServers ?? [])
+  .filter(({ urls }) => [urls].flat().every((u) => /^stuns?:/i.test(u)))
+  .map(({ urls }) => String(urls).split(':')[1])
+  .join(', ');
 
 const PRIVACY_TOPICS: Topic[] = [
   {
