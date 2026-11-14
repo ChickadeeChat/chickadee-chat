@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type NatVerdict = 'open' | 'strict' | 'blocked';
+export type NatVerdict = 'open' | 'strict' | 'blocked' | 'no-stun';
 
 /** Gathering was measured never to finish with our STUN list, so the check cuts it off. */
 const NAT_CHECK_MS = 3_000;
@@ -45,6 +45,7 @@ export function useNatVerdict(): NatVerdict | null {
 
 async function gather(iceServers: RTCIceServer[], Pc: typeof RTCPeerConnection): Promise<NatVerdict> {
   const stun = iceServers.filter((s) => [s.urls].flat().every((u) => u.startsWith('stun')));
+  if (stun.length === 0) return 'no-stun';
   const pc = new Pc({ iceServers: stun });
   const found: GatheredCandidate[] = [];
   try {

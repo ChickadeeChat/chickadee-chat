@@ -46,6 +46,25 @@ export function voicePackUrl(): string {
   return process.env.CHICKADEE_VOICE_PACK_URL ?? BUILD_DEFAULTS.voicePackUrl;
 }
 
+/** Main-only. The feed electron-builder baked into app-update.yml; empty in dev or when the build has no `publish`. */
+export function updateFeedUrl(): string {
+  if (!app.isPackaged) return '';
+  try {
+    return /^url:\s*(\S+)\s*$/m.exec(readFileSync(join(process.resourcesPath, 'app-update.yml'), 'utf8'))?.[1] ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** '' for an empty or unparseable URL. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
+}
+
 export function buildConfig(): AppConfig {
   // Packaged builds default to the hosted signaling server and its backup; dev
   // defaults to a local server (npm run dev). Either can be overridden via env / a .env file.
@@ -76,5 +95,8 @@ export function buildConfig(): AppConfig {
     iceServers,
     appVersion: app.getVersion(),
     joinSecret: process.env.CHICKADEE_JOIN_SECRET ?? '',
+    updateHost: hostOf(updateFeedUrl()),
+    voicePackHost: hostOf(voicePackUrl()),
+    reportHost: hostOf(reportUrl()),
   };
 }

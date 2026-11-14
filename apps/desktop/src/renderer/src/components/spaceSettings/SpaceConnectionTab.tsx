@@ -5,6 +5,9 @@ import { FallbackServerList } from './FallbackServerList';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
 
+// The config never changes at run time.
+const hasDefault = !!window.chickadee?.signalingUrl;
+
 interface SpaceConnectionTabProps {
   space: SpaceInfo;
   isOwner: boolean;
@@ -39,14 +42,14 @@ export function SpaceConnectionTab({
           label="Signaling server"
           hint={
             url.error ??
-            'Leave blank to use the default public server. Anyone in the Space can change this, and it applies immediately without needing a working signaling server.'
+            `${hasDefault ? 'Leave blank to use the default public server. ' : ''}Anyone in the Space can change this, and it applies immediately without needing a working signaling server.`
           }
         >
           <input
             className="input"
             aria-label="Signaling server URL"
             {...url.inputProps}
-            placeholder="Default signaling server"
+            placeholder={hasDefault ? 'Default signaling server' : 'Signaling server address'}
           />
         </SettingsRow>
 

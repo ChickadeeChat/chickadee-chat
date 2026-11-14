@@ -35,6 +35,9 @@ function readConfig(): AppConfig {
     // getAppVersion()'s 'unknown', displaying a wrong version as if it were real.
     appVersion: '',
     joinSecret: '',
+    updateHost: '',
+    voicePackHost: '',
+    reportHost: '',
   };
   const arg = process.argv.find((a) => a.startsWith('--chickadee-config='));
   if (!arg) return fallback;
@@ -67,6 +70,9 @@ const api = {
   iceServers: config.iceServers,
   /** Optional shared join secret for private signaling deployments ('' = none). */
   joinSecret: config.joinSecret,
+  updateHost: config.updateHost,
+  voicePackHost: config.voicePackHost,
+  reportHost: config.reportHost,
   /**
    * Over a synchronous IPC rather than argv, so the base64 avatar can't overflow
    * the command-line length limit and silently reset everything to defaults.

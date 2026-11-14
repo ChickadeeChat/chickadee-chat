@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { AboutModal } from './AboutModal';
 import { readOpenModal, resetModals } from '../lib/modals';
@@ -13,6 +13,9 @@ beforeAll(() => {
 });
 
 describe('AboutModal', () => {
+  beforeEach(() => {
+    window.chickadee = { updateHost: 'updates.example.com' } as unknown as typeof window.chickadee;
+  });
   afterEach(() => {
     cleanup();
     resetModals();
@@ -114,6 +117,13 @@ describe('AboutModal', () => {
     fireEvent.click(updateBtn);
 
     expect(onCheckForUpdates).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the update button when the build has no update feed', () => {
+    window.chickadee = { updateHost: '' } as unknown as typeof window.chickadee;
+    render(<AboutModal {...baseProps} />);
+
+    expect(screen.queryByRole('button', { name: 'Check for Updates' })).toBeNull();
   });
 
   it('calls onClose when Escape key is pressed', () => {

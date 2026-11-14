@@ -52,6 +52,10 @@ export interface AppConfig {
   appVersion: string;
   /** Optional shared join secret for private signaling deployments ('' = none). */
   joinSecret: string;
+  /** Host names of the update feed, the voice pack and problem reports; '' = that feature is off in this build. */
+  updateHost: string;
+  voicePackHost: string;
+  reportHost: string;
 }
 
 export interface ChatImageStorageStats {

@@ -295,6 +295,24 @@ describe('addSpace', () => {
     expect(verify).not.toHaveBeenCalled();
   });
 
+  it('with no default server, refuses a code naming none, asking no server; a code naming one still verifies', async () => {
+    const config = window.chickadee!;
+    window.chickadee = { ...config, signalingUrl: '' } as typeof config;
+    try {
+      expect(await spaces.addSpace({ action: 'join', code: 'space-new' })).toEqual({ ok: false, reason: 'no-server' });
+      expect(verify).not.toHaveBeenCalled();
+
+      await spaces.addSpace({ action: 'join', code: 'space-named##wss://code.example.com' });
+      expect(verify).toHaveBeenCalledWith('space-named', ['wss://code.example.com'], undefined);
+
+      // A known Space joins through its own record, so a code naming no server still switches to it.
+      expect(await spaces.addSpace({ action: 'join', code: 'space-1' })).toEqual({ ok: true });
+      expect(readSetting('activeSpaceId')).toBe('space-1');
+    } finally {
+      window.chickadee = config;
+    }
+  });
+
   it('joins as a placeholder Space with no rooms, its name waiting in the welcome', async () => {
     await spaces.addSpace({ action: 'join', code: 'space-new' });
 

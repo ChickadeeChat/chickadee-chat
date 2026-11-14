@@ -14,7 +14,7 @@ import { verifySpace, type SpaceVerifyResult } from './verifySpace';
 import { threadPrefKey } from './whisper';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
-export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> | 'newer' };
+export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> | 'newer' | 'no-server' };
 
 /** The banner is create-only. */
 export type SpaceDraft =
@@ -71,7 +71,10 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     }
     // Brand-new id: confirm the server knows this space before joining,
     // so a typo'd code doesn't silently spin up a new empty space.
-    const result = await verifySpace(spaceId, endpointsFor(customSignalingUrl, backups), joinSecret);
+    const endpoints = endpointsFor(customSignalingUrl, backups);
+    // A build with no default server has nothing to walk when the code names none.
+    if (endpoints.length === 0) return { ok: false, reason: 'no-server' };
+    const result = await verifySpace(spaceId, endpoints, joinSecret);
     if (result !== 'exists') return { ok: false, reason: result };
     // Nothing in the code names the Space: its name and rooms come sealed in the welcome.
     spaceName = SPACE_UNOPENED.name!;

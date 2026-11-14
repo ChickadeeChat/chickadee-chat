@@ -43,6 +43,8 @@ export function TtsTab(): React.JSX.Element {
   const pack = useSpeechStatus((s) => s?.pack ?? null);
   const engineFailed = useSpeechStatus((s) => s?.engine === 'failed');
   const packReady = pack?.state === 'ready';
+  // A pack already on disk stays removable.
+  const noPackUrl = !window.chickadee?.voicePackHost && !packReady;
   const ttsOff = !readsChatAloud(chatEnabled, chatTts);
   useEffect(() => stopSpeechPreview, []);
 
@@ -104,7 +106,9 @@ export function TtsTab(): React.JSX.Element {
           row={ROWS.chatTtsVoice}
           hint={
             !packReady
-              ? `${ROWS.chatTtsVoice.hint} Download the voice pack for more voices.`
+              ? noPackUrl
+                ? undefined
+                : `${ROWS.chatTtsVoice.hint} Download the voice pack for more voices.`
               : engineFailed && isKittenVoice(chatTtsVoice)
                 ? ENGINE_FAILED
                 : undefined
@@ -152,7 +156,7 @@ export function TtsTab(): React.JSX.Element {
       </SettingsCard>
 
       <SettingsCard id="section-tts-speak">
-        <SettingsRow row={ROWS.voicePack}>
+        <SettingsRow row={ROWS.voicePack} disabled={noPackUrl} hint={noPackUrl ? 'Not available in this build.' : undefined}>
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             {pack?.error && pack.state === 'missing' && <span className="hint">{pack.error}</span>}
             <button

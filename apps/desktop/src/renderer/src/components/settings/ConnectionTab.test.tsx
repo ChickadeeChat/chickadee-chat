@@ -23,7 +23,7 @@ vi.mock('../../lib/natCheck', async (importOriginal) => {
     }
     close(): void {}
   }
-  return { ...real, checkNetwork: (servers: RTCIceServer[]) => real.checkNetwork(servers, FakePc as unknown as typeof RTCPeerConnection) };
+  return { ...real, checkNetwork: () => real.checkNetwork([{ urls: 'stun:a' }], FakePc as unknown as typeof RTCPeerConnection) };
 });
 
 afterEach(() => {

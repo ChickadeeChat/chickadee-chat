@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { buildConfig, loadDotEnv, reportUrl, voicePackUrl } from './config';
+import { buildConfig, loadDotEnv, reportUrl, updateFeedUrl, voicePackUrl } from './config';
 
 const ENV_KEYS = [
   'CHICKADEE_SIGNALING_URL',
@@ -79,6 +79,58 @@ describe('build defaults', () => {
     process.env.CHICKADEE_TURN_USERNAME = 'u';
     process.env.CHICKADEE_TURN_CREDENTIAL = 'p';
     expect(buildConfig().iceServers).toEqual([{ urls: ['turn:t.example:3478'], username: 'u', credential: 'p' }]);
+  });
+});
+
+describe('feature hosts', () => {
+  const saved: Record<string, string | undefined> = {};
+  let resources = '';
+
+  beforeEach(() => {
+    for (const k of ENV_KEYS) {
+      saved[k] = process.env[k];
+      delete process.env[k];
+    }
+    resources = mkdtempSync(join(tmpdir(), 'chickadee-resources-'));
+    vi.stubGlobal('process', Object.assign(Object.create(process), { resourcesPath: resources }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    rmSync(resources, { recursive: true, force: true });
+    for (const k of ENV_KEYS) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  });
+
+  it('are the official hosts by default', () => {
+    env.packaged = true;
+    writeFileSync(join(resources, 'app-update.yml'), 'provider: generic\nurl: https://updates.example.com/feed\nupdaterCacheDirName: x\n');
+    const config = buildConfig();
+    expect(config.voicePackHost).toBe('pub-58673297dc7149ee80049f93159ae0eb.r2.dev');
+    expect(config.reportHost).toBe('chickadee-report-worker.chickadee-chat.workers.dev');
+    expect(config.updateHost).toBe('updates.example.com');
+  });
+
+  it('are empty when the voice pack and report URLs are set empty', () => {
+    env.packaged = true;
+    process.env.CHICKADEE_VOICE_PACK_URL = '';
+    process.env.CHICKADEE_REPORT_URL = '';
+    const config = buildConfig();
+    expect(config.voicePackHost).toBe('');
+    expect(config.reportHost).toBe('');
+    expect(config.updateHost).toBe('');
+  });
+
+  it('updateFeedUrl is empty unpackaged, and reads the url line when packaged', () => {
+    writeFileSync(join(resources, 'app-update.yml'), 'provider: generic\nurl: https://updates.example.com/feed\n');
+    env.packaged = false;
+    expect(updateFeedUrl()).toBe('');
+    env.packaged = true;
+    expect(updateFeedUrl()).toBe('https://updates.example.com/feed');
+    rmSync(join(resources, 'app-update.yml'));
+    expect(updateFeedUrl()).toBe('');
   });
 });
 

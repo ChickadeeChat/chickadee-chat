@@ -16,7 +16,11 @@ const NAT_TEXT: Record<NatVerdict, string> = {
   open: 'Direct connections should work on this network.',
   strict: 'Strict network · calls with some people may fail. Another network usually helps.',
   blocked: 'Direct connections are blocked on this network.',
+  'no-stun': 'No STUN servers configured.',
 };
+
+// The config never changes at run time.
+const hasDefault = !!window.chickadee?.signalingUrl;
 
 interface HostStatus {
   running: boolean;
@@ -168,7 +172,7 @@ export function ConnectionTab(): React.JSX.Element {
                   activeSpaceSignalingUrl && signalingStatus === 'error'
                   ? `"${activeSpaceName}" cannot reach this server.`
                   : activeSpaceSignalingUrl
-                    ? `"${activeSpaceName}" uses a custom server. Clear it to restore the default.`
+                    ? `"${activeSpaceName}" uses a custom server.${hasDefault ? ' Clear it to restore the default.' : ''}`
                     : `Set an alternate signaling server for "${activeSpaceName}". All members must use the same server to connect.`
               )
             }
@@ -176,10 +180,10 @@ export function ConnectionTab(): React.JSX.Element {
             <input
               className="input"
               {...override.inputProps}
-              placeholder="Default signaling server"
+              placeholder={hasDefault ? 'Default signaling server' : 'Signaling server address'}
               disabled={!activeSpaceName}
             />
-            {activeSpaceSignalingUrl && signalingStatus === 'error' && (
+            {hasDefault && activeSpaceSignalingUrl && signalingStatus === 'error' && (
               <button className="seg-btn" onClick={() => onChangeActiveSpaceSignalingUrl('')}>
                 Use default server
               </button>
@@ -235,7 +239,7 @@ export function ConnectionTab(): React.JSX.Element {
           {host.running && activeSpaceName && pinnedHere && (
             <SettingsRow
               label="While you're hosting"
-              hint={`"${activeSpaceName}" is pointed here. Stopping hosting switches it back to the default server and disconnects peers using yours.`}
+              hint={`"${activeSpaceName}" is pointed here. ${hasDefault ? 'Stopping hosting switches it back to the default server and disconnects peers using yours.' : 'Stopping hosting disconnects it and peers using yours.'}`}
             />
           )}
 

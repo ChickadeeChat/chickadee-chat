@@ -111,14 +111,16 @@ export function AboutModal({
               <p className="about-modal__tagline">
                 A lightweight peer-to-peer chat app for friends.
               </p>
-              <button
-                className="btn btn--secondary btn--compact about-modal__check-btn"
-                disabled={checking}
-                onClick={onCheckForUpdates}
-              >
-                <RefreshCw size={16} />
-                Check for Updates
-              </button>
+              {window.chickadee?.updateHost && (
+                <button
+                  className="btn btn--secondary btn--compact about-modal__check-btn"
+                  disabled={checking}
+                  onClick={onCheckForUpdates}
+                >
+                  <RefreshCw size={16} />
+                  Check for Updates
+                </button>
+              )}
               <button className="btn btn--secondary btn--compact" onClick={() => openModal({ kind: 'report' })}>
                 <Bug size={16} />
                 Report a problem

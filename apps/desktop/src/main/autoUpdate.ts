@@ -3,6 +3,7 @@ import { handleInvoke } from './ipcHandle';
 import { autoUpdater } from 'electron-updater';
 import type { UpdateSnapshot } from '../ipc/channels';
 import { pushToRenderer } from './mainWindow';
+import { updateFeedUrl } from './config';
 
 /** There is no "installed app" for the portable .exe to replace. electron-builder sets this env var for portable launches. */
 function isPortable(): boolean {
@@ -32,7 +33,7 @@ function checkForUpdates(): void {
 export function configureAutoUpdate(): void {
   // In every build, so the renderer's ask on mount never meets "No handler registered".
   handleInvoke('chickadee:update-state', () => found);
-  if (!app.isPackaged || isPortable()) return;
+  if (!app.isPackaged || isPortable() || !updateFeedUrl()) return;
 
   // Prompt-before-download: never pull an update over the user's connection
   // without them asking for it first (see chickadee:update-available below).

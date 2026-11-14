@@ -64,8 +64,8 @@ export function AdvancedConnectionSettings({
               }}
             />
             <span className="hint" style={{ opacity: 0.85 }}>
-              Leave blank to use the default public signaling server. Anyone in the Space can
-              change this, and it applies immediately without needing a working signaling
+              {window.chickadee?.signalingUrl ? 'Leave blank to use the default public signaling server. ' : ''}
+              Anyone in the Space can change this, and it applies immediately without needing a working signaling
               server. Use this to move everyone somewhere else if the current server is down.{' '}
               <a
                 href="https://github.com/AshesX/chickadee-chat/blob/main/docs/self-hosting-signaling-server.md"

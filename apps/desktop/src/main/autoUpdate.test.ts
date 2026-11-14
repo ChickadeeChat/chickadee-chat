@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const env = vi.hoisted(() => ({
   packaged: true,
+  feed: 'https://updates.example.com',
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   pushed: [] as unknown[][],
 }));
@@ -30,6 +31,8 @@ vi.mock('electron-updater', async () => {
     }),
   };
 });
+
+vi.mock('./config', () => ({ updateFeedUrl: () => env.feed }));
 
 vi.mock('./ipcHandle', () => ({
   handleInvoke: (channel: string, handler: (...args: unknown[]) => unknown) => {
@@ -110,6 +113,14 @@ describe('a renderer that loads later', () => {
     await setup(false);
 
     expect(await invoke('chickadee:update-state')).toBeNull();
+    expect([...env.handlers.keys()]).toEqual(['chickadee:update-state']);
+  });
+
+  it('does not update when the build has no feed', async () => {
+    env.feed = '';
+    await setup();
+    env.feed = 'https://updates.example.com';
+
     expect([...env.handlers.keys()]).toEqual(['chickadee:update-state']);
   });
 });

@@ -44,6 +44,7 @@ class FakePc {
   }
 }
 const Pc = FakePc as unknown as typeof RTCPeerConnection;
+const STUN = [{ urls: 'stun:a' }];
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 10; i += 1) await Promise.resolve();
 };
@@ -61,7 +62,7 @@ describe('checkNetwork', () => {
   });
 
   it('resolves at the cutoff when gathering never ends, and closes the connection', async () => {
-    const run = checkNetwork([], Pc);
+    const run = checkNetwork(STUN, Pc);
     await flush();
     FakePc.last.emit(cand('srflx', 40000, 5000));
     await vi.advanceTimersByTimeAsync(3_000);
@@ -81,12 +82,20 @@ describe('checkNetwork', () => {
   });
 
   it('shares one run between concurrent calls', async () => {
-    const a = checkNetwork([], Pc);
-    const b = checkNetwork([], Pc);
+    const a = checkNetwork(STUN, Pc);
+    const b = checkNetwork(STUN, Pc);
     expect(b).toBe(a);
     await flush();
     FakePc.last.emit(null);
     await a;
     expect(FakePc.made).toBe(1);
+  });
+
+  it('is no-stun, with no connection made, when the list holds no STUN entry', async () => {
+    await expect(checkNetwork([], Pc)).resolves.toBe('no-stun');
+    expect(FakePc.made).toBe(0);
+    await expect(checkNetwork([{ urls: 'turn:b' }], Pc)).resolves.toBe('no-stun');
+    expect(FakePc.made).toBe(0);
+    expect(console.info).toHaveBeenCalledWith('[net] network check: no-stun');
   });
 });

@@ -32,7 +32,16 @@ it.each<[string, PersistedSettings['chatTtsVoice'], string, string, string]>([
   ['a missing pack offers the download first', 'Rose', 'missing', 'failed', `${OWN_HINT} Download the voice pack for more voices.`],
 ])('Voice you hear: %s', (_name, voice, pack, engine, hint) => {
   writeSetting('chatTtsVoice', voice);
+  window.chickadee = { voicePackHost: 'packs.example.com' } as unknown as typeof window.chickadee;
   status.current = { pack: { state: pack }, engine };
   const { container } = render(<TtsTab />);
   expect(container.querySelector('[data-row="chatTtsVoice"] .hint')?.textContent).toBe(hint);
+});
+
+it('a build with no voice pack URL disables the pack row and drops the download suffix', () => {
+  window.chickadee = { voicePackHost: '' } as unknown as typeof window.chickadee;
+  status.current = { pack: { state: 'missing' }, engine: 'failed' };
+  const { container } = render(<TtsTab />);
+  expect(container.querySelector('[data-row="voicePack"] .hint')?.textContent).toBe('Not available in this build.');
+  expect(container.querySelector('[data-row="chatTtsVoice"] .hint')?.textContent).toBe(OWN_HINT);
 });
