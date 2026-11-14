@@ -28,7 +28,7 @@ import {
 import { abortClipWrites, configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { abortChatImageWrites, configureChatImageCache } from './chatImageCache';
-import { registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
+import { reconcileHosting, registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
 import { registerNotifications } from './notifications';
 import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
@@ -337,6 +337,7 @@ app.whenReady().then(() => {
     if (partial.alwaysOnTop !== undefined && win) win.setAlwaysOnTop(partial.alwaysOnTop);
     if (partial.autoAwayMinutes !== undefined) setIdleThreshold(partial.autoAwayMinutes);
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
+    if (partial.spaces !== undefined || partial.hostPort !== undefined) void reconcileHosting();
   });
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);
@@ -383,6 +384,8 @@ app.whenReady().then(() => {
   registerWindowControls();
   registerNotifications();
   registerLocalSignalingIpc();
+  // Before the window, so a hosted Space's first join finds its server.
+  void reconcileHosting();
   registerHotkeys();
   configureTray();
   createWindow();

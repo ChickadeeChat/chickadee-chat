@@ -284,8 +284,7 @@ export interface InvokeChannels {
   /** True when a global binding has no keyboard hook, so it fires only while the window is focused. */
   'chickadee:set-keybinds': (bindings: KeyBinding[]) => Promise<boolean>;
 
-  'chickadee:local-signaling-start': (port?: number) => Promise<LocalSignalingStatus>;
-  'chickadee:local-signaling-stop': () => Promise<LocalSignalingStatus>;
+  /** Answers once main has caught up with the settings saved before the call, so a Space just marked hosted reads as started or failed. */
   'chickadee:local-signaling-status': () => Promise<LocalSignalingStatus>;
 
   'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
@@ -320,6 +319,7 @@ export interface EventChannels {
   'chickadee:chat-image-added': (hash: string) => void;
   'chickadee:chat-image-cleared': () => void;
   'chickadee:shared-folder-changed': () => void;
+  'chickadee:local-signaling-changed': (status: LocalSignalingStatus) => void;
   'chickadee:soundboard-manifest-changed': (library: SoundboardLibrary) => void;
   'chickadee:soundboard-cache-added': (hash: string) => void;
   'chickadee:soundboard-cache-cleared': () => void;

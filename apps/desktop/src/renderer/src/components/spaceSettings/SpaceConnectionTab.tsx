@@ -42,7 +42,9 @@ export function SpaceConnectionTab({
           label="Signaling server"
           hint={
             url.error ??
-            `${hasDefault ? 'Leave blank to use the default public server. ' : ''}Anyone in the Space can change this, and it applies immediately without needing a working signaling server.`
+            (space.hosted
+              ? 'Hosted on this PC. Enter a server to move it there.'
+              : `${hasDefault ? 'Leave blank to use the default public server. ' : ''}Anyone in the Space can change this, and it applies immediately without needing a working signaling server.`)
           }
         >
           <input

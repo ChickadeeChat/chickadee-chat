@@ -263,6 +263,13 @@ otherwise, the owner's edits (name, banner, UI accent) are held for the next
 join, a room edit is only saved (a new room is refused), and connection
 settings never leave this machine.
 
+## Hosted Space
+
+A Space whose signaling server is this PC's in-app one (`SpaceInfo.hosted`,
+never with a pinned server, never exported). Main runs the server while any
+Space is hosted; the host dials it over loopback, and the Space's invite code
+carries this PC's addresses (`lib/localHost.ts`, `spaceEndpoint`).
+
 ## Stage / spotlight
 
 At most one high-quality stream per room: a spotlighted screen or camera.

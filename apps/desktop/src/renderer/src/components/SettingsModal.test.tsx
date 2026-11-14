@@ -46,7 +46,7 @@ const scrolledTo = (): Element | undefined => scrollIntoView.mock.contexts.at(-1
 describe('SettingsModal jumps', () => {
   it('shows the tabs-card pane a search result names, then scrolls to it', () => {
     renderModal();
-    searchAndOpen('firewall', 'Host a signaling server on this PC');
+    searchAndOpen('firewall', 'Hosted on this PC');
     const host = document.getElementById('section-connection-host');
     expect(host).not.toBeNull();
     expect(host!.contains(scrolledTo()!)).toBe(true);

@@ -112,7 +112,7 @@ export const SECTIONS = {
   connection: [
     { id: 'section-connection-status', title: 'Status' },
     { id: 'section-connection-override', title: 'Use a different signaling server' },
-    { id: 'section-connection-host', title: 'Host a signaling server' },
+    { id: 'section-connection-host', title: 'Hosting on this PC' },
   ],
   app: [
     { id: 'section-app-window', title: 'Startup & window' },
@@ -341,7 +341,8 @@ export const ROWS = declareRows({
   // Deliberately NOT "Signaling server for {name}": the setting is per Space, but
   // a bare name in a label reads as an acronym, so the name goes into the hint.
   spaceSignalingServer: { tab: 'connection', section: 'section-connection-override', label: 'Signaling server for this Space', keywords: ['use a different signaling server', 'server', 'signaling', 'change', 'switch', 'override', 'custom', 'url', 'down', 'outage', 'offline', 'broken', 'cant connect', 'unreachable', 'temporary', 'emergency', 'recover'] },
-  hostSignaling: { tab: 'connection', section: 'section-connection-host', label: 'Host a signaling server on this PC', hint: 'Run a local signaling server on this PC for your group during outages.', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'port', 'firewall'] },
+  hostSignaling: { tab: 'connection', section: 'section-connection-host', label: 'Hosted on this PC', hint: 'Spaces this PC runs the signaling server for. Friends can join while Chickadee is running here.', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'firewall'] },
+  hostPort: { tab: 'connection', section: 'section-connection-host', label: 'Port', hint: 'Changing it breaks invite codes already sent.', keywords: ['port', 'host', 'hosting', 'server', 'forward', 'router', 'firewall'] },
 
   launchOnStartup: { tab: 'app', section: 'section-app-window', label: 'Launch on startup', hint: 'Start app when Windows boots.', keywords: ['startup', 'autostart', 'boot', 'launch', 'windows', 'login'] },
   startMinimized: { tab: 'app', section: 'section-app-window', label: 'Start minimized', hint: 'Opens minimized to the taskbar on launch without taking focus.', keywords: ['start', 'startup', 'launch', 'minimized', 'minimised', 'taskbar', 'background', 'hidden', 'boot', 'quiet'] },

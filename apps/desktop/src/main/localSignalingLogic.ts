@@ -1,10 +1,15 @@
 /** Free of any Electron or node:net import, so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
 
-/** Default port for the embedded server: the same one the dev server uses. */
-export const DEFAULT_LOCAL_SIGNALING_PORT = 8080;
+/** Where the first start begins its scan: a quiet high port, since a mapped 8080 draws every HTTP scanner on the internet. */
+export const DEFAULT_LOCAL_SIGNALING_PORT = 28_080;
 
-/** 8080 is routinely already held (dev server, another instance), and failing outright would be a dead end for a feature whose job is to BE the fallback. */
+/** A second instance on this PC already holds the first port, and failing the first start outright would leave a new Space with no server. */
 export const PORT_SCAN_ATTEMPTS = 10;
+
+/** A saved port is tried alone, because invite codes and the router mapping name it; only a first start (0) scans. */
+export function bindCandidates(savedPort: number): number[] {
+  return isUsablePort(savedPort) ? [savedPort] : portCandidates(DEFAULT_LOCAL_SIGNALING_PORT);
+}
 
 export function portCandidates(preferred: number): number[] {
   const base = isUsablePort(preferred) ? preferred : DEFAULT_LOCAL_SIGNALING_PORT;

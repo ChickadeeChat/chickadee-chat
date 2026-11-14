@@ -172,6 +172,29 @@ describe('useSpaces: the active Space stays joined', () => {
     expect(join.mock.calls[1][0].signalingUrls()).toEqual(['ws://own']);
   });
 
+  it('rejoins once when the active Space is marked hosted, and walks only loopback', () => {
+    writeSetting('hostPort', 28_081);
+    joined();
+
+    act(() => patchSpace('space-1', { hosted: true, fallbackSignalingUrls: ['ws://backup'] }));
+
+    expect(join).toHaveBeenCalledTimes(2);
+    expect(join.mock.calls[1][0].signalingUrls()).toEqual(['ws://127.0.0.1:28081']);
+  });
+
+  it('rejoins a hosted Space when the port changes, and an unhosted one not', () => {
+    writeSetting('hostPort', 28_081);
+    patchSpace('space-1', { hosted: true });
+    joined();
+    act(() => writeSetting('hostPort', 28_082));
+    expect(join).toHaveBeenCalledTimes(2);
+
+    act(() => patchSpace('space-1', { hosted: undefined }));
+    expect(join).toHaveBeenCalledTimes(3);
+    act(() => writeSetting('hostPort', 28_083));
+    expect(join).toHaveBeenCalledTimes(3);
+  });
+
   it('joins nothing for a rename: the name travels as a mirror', () => {
     joined();
     act(() => writeSetting('displayName', 'Ada Lovelace'));

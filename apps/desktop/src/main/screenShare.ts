@@ -115,8 +115,7 @@ export function configureScreenShare(): void {
 
   handleInvoke('chickadee:stop-screen-audio-capture', (): Promise<void> => serialize(stopProcessCapture));
 
-  // Best-effort: if the app quits mid-share, let the native capture thread
-  // wind down cleanly rather than relying solely on process-exit teardown.
+  // Ends a running capture ahead of teardown; a start still in flight is the module's own cleanup hook's to end.
   app.on('will-quit', () => {
     void stopProcessCapture();
   });

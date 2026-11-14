@@ -3,13 +3,13 @@ import { CircleAlert } from 'lucide-react';
 import { endpointLabel, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
-import { Toggle } from './Toggle';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { copyText } from '../../lib/clipboard';
+import { refreshLocalHost, useLocalHost } from '../../lib/localHost';
 import { checkNetwork, useNatVerdict, type NatVerdict } from '../../lib/natCheck';
-import { patchSpace } from '../../lib/spaceRecord';
+import { setSpaceServer } from '../../lib/spaces';
 import { ROWS } from './settingsRows';
 
 const NAT_TEXT: Record<NatVerdict, string> = {
@@ -21,15 +21,6 @@ const NAT_TEXT: Record<NatVerdict, string> = {
 
 // The config never changes at run time.
 const hasDefault = !!window.chickadee?.signalingUrl;
-
-interface HostStatus {
-  running: boolean;
-  port: number | null;
-  urls: string[];
-  error: string | null;
-}
-
-const HOST_IDLE: HostStatus = { running: false, port: null, urls: [], error: null };
 
 /** Human-readable connection state for the status row. */
 function statusText(status: string, endpoint: string): string {
@@ -68,14 +59,19 @@ export function ConnectionTab(): React.JSX.Element {
   const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
   // '' = back to the app default. A connection param, so the reconnect is immediate.
   const onChangeActiveSpaceSignalingUrl = (url: string): void => {
-    if (activeSpaceId) patchSpace(activeSpaceId, { customSignalingUrl: url.trim() });
+    if (activeSpaceId) setSpaceServer(activeSpaceId, url);
   };
   const override = useDraft(activeSpaceSignalingUrl, onChangeActiveSpaceSignalingUrl, {
     allowEmpty: true,
     validate: signalingUrlError,
   });
-  const [host, setHost] = useState<HostStatus>(HOST_IDLE);
-  const [hostBusy, setHostBusy] = useState(false);
+  const host = useLocalHost();
+  const activeHosted = !!activeSpace?.hosted;
+  const hostedNames = spaces.filter((space) => space.hosted).map((space) => space.name);
+  const [hostPort, setHostPort] = useSetting('hostPort');
+  const portDraft = useDraft(hostPort ? String(hostPort) : '', (text) => setHostPort(Number(text)), {
+    validate: (text) => (/^\d+$/.test(text) && Number(text) >= 1024 && Number(text) <= 65_535 ? null : 'Enter a port from 1024 to 65535'),
+  });
   const [copied, setCopied] = useState<string | null>(null);
   // Also filled by a check the app ran itself, at report time or after a link could not connect.
   const natVerdict = useNatVerdict();
@@ -85,34 +81,8 @@ export function ConnectionTab(): React.JSX.Element {
     void checkNetwork(window.chickadee?.iceServers ?? []).finally(() => setNatChecking(false));
   };
 
-  // The server lives in the main process and outlives this modal, so its state
-  // is read on open rather than assumed: reopening Settings, or a reload,
-  // must show hosting that is actually still running.
-  useEffect(() => {
-    let cancelled = false;
-    void window.chickadee?.localSignaling?.status().then((s) => {
-      if (!cancelled) setHost(s);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const pinnedHere = activeSpaceSignalingUrl !== '' && host.urls.includes(activeSpaceSignalingUrl);
-
-  const toggleHost = async (on: boolean): Promise<void> => {
-    const bridge = window.chickadee?.localSignaling;
-    if (!bridge) return;
-    setHostBusy(true);
-    try {
-      const next = on ? await bridge.start() : await bridge.stop();
-      setHost(next);
-      // A pin to a server this PC no longer runs can only fail.
-      if (!on && !next.running && pinnedHere) onChangeActiveSpaceSignalingUrl('');
-    } finally {
-      setHostBusy(false);
-    }
-  };
+  // The server lives in the main process and outlives this modal, so its state is re-read on open.
+  useEffect(() => void refreshLocalHost(), []);
 
   const copyUrl = (url: string): void => {
     void copyText(url).then(() => {
@@ -132,7 +102,9 @@ export function ConnectionTab(): React.JSX.Element {
           hint={
             signalingUsingFallback
               ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
-              : activeSpaceSignalingUrl
+              : activeHosted
+                ? 'Hosted on this PC. Calls, video, and files stream directly between peers.'
+                : activeSpaceSignalingUrl
                 ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
                 : undefined
           }
@@ -176,7 +148,9 @@ export function ConnectionTab(): React.JSX.Element {
               override.error ??
               (!activeSpaceName
                 ? 'Join a Space first to change which signaling server it uses.'
-                : // A signaling server that stops responding (the person hosting it
+                : activeHosted
+                  ? `"${activeSpaceName}" is hosted on this PC. Enter a server to move it there.`
+                  : // A signaling server that stops responding (the person hosting it
                   // quit, or a temporary one was taken down) leaves the Space stuck
                   // pointing at nothing, with no obvious way back. Say the way back.
                   activeSpaceSignalingUrl && signalingStatus === 'error'
@@ -202,8 +176,24 @@ export function ConnectionTab(): React.JSX.Element {
         </SettingsCardTab>
 
         <SettingsCardTab id="section-connection-host">
-          <SettingsRow row={ROWS.hostSignaling} disabled={hostBusy}>
-            <Toggle on={host.running} onClick={() => void toggleHost(!host.running)} />
+          <SettingsRow row={ROWS.hostSignaling}>
+            <span className="hint">{hostedNames.join(', ') || 'None'}</span>
+            {activeSpace && !activeHosted && (
+              <button
+                className="seg-btn"
+                onClick={() => {
+                  setSpaceServer(activeSpace.id, 'here');
+                  void refreshLocalHost();
+                }}
+              >
+                Host this Space here
+              </button>
+            )}
+            {activeHosted && hasDefault && (
+              <button className="seg-btn" onClick={() => onChangeActiveSpaceSignalingUrl('')}>
+                Use a public community server
+              </button>
+            )}
           </SettingsRow>
 
           {host.error && (
@@ -212,13 +202,17 @@ export function ConnectionTab(): React.JSX.Element {
             </SettingsRow>
           )}
 
+          <SettingsRow row={ROWS.hostPort} hint={portDraft.error ?? undefined}>
+            <input className="input" {...portDraft.inputProps} placeholder="Automatic" inputMode="numeric" />
+          </SettingsRow>
+
           {host.running && (
             <SettingsRow
               label="Share this address"
               hint={
                 host.urls.length > 0
-                  ? 'Share with peers on your local network. Internet connections require port forwarding.'
-                  : 'No network address found. Connect to a network, or turn hosting off and on again.'
+                  ? 'Friends on your network can join with these. Invite codes carry them.'
+                  : 'No network address found. Connect to a network.'
               }
             >
               {host.urls.length > 0 ? (
@@ -229,28 +223,11 @@ export function ConnectionTab(): React.JSX.Element {
                       <button className="seg-btn" onClick={() => copyUrl(url)}>
                         {copied === url ? 'Copied' : 'Copy'}
                       </button>
-                      {activeSpaceName && (
-                        <button
-                          className="seg-btn"
-                          onClick={() => onChangeActiveSpaceSignalingUrl(url)}
-                          disabled={activeSpaceSignalingUrl === url}
-                          title={`Point "${activeSpaceName}" at this signaling server`}
-                        >
-                          {activeSpaceSignalingUrl === url ? 'In use' : 'Use for this Space'}
-                        </button>
-                      )}
                     </div>
                   ))}
                 </div>
               ) : null}
             </SettingsRow>
-          )}
-
-          {host.running && activeSpaceName && pinnedHere && (
-            <SettingsRow
-              label="While you're hosting"
-              hint={`"${activeSpaceName}" is pointed here. ${hasDefault ? 'Stopping hosting switches it back to the default server and disconnects peers using yours.' : 'Stopping hosting disconnects it and peers using yours.'}`}
-            />
           )}
 
           {host.running && (

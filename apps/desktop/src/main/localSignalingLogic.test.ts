@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LOCAL_SIGNALING_PORT,
   PORT_SCAN_ATTEMPTS,
+  bindCandidates,
   buildLocalSignalingUrl,
   isUsablePort,
   pickLanAddresses,
@@ -49,6 +50,17 @@ describe('portCandidates', () => {
     const candidates = portCandidates(65_530);
     expect(candidates).toEqual([65_530, 65_531, 65_532, 65_533, 65_534, 65_535]);
     expect(candidates.every(isUsablePort)).toBe(true);
+  });
+});
+
+describe('bindCandidates', () => {
+  it('tries a saved port alone', () => {
+    expect(bindCandidates(30_000)).toEqual([30_000]);
+  });
+
+  it('scans upward from the default while no port is chosen', () => {
+    expect(bindCandidates(0)).toEqual(portCandidates(DEFAULT_LOCAL_SIGNALING_PORT));
+    expect(bindCandidates(0)[0]).toBe(28_080);
   });
 });
 

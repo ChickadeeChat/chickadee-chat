@@ -295,15 +295,10 @@ const api = {
     /** Main polls powerMonitor against `autoAwayMinutes` (0 disables) and pushes transitions only; the renderer decides what they mean. */
     onSystemIdle: subscription('chickadee:system-idle'),
   },
-  /**
-   * Host a signaling server from this machine, as a backup for when the hosted
-   * one is down. Returns the bound port + shareable LAN URLs so the host can
-   * pass one to the people they're calling.
-   */
+  /** The in-app signaling server, which main runs while any Space is marked hosted on this PC; the renderer only reads it. */
   localSignaling: {
-    start: invoker('chickadee:local-signaling-start'),
-    stop: invoker('chickadee:local-signaling-stop'),
     status: invoker('chickadee:local-signaling-status'),
+    onStatus: subscription('chickadee:local-signaling-changed'),
   },
   windowControls: {
     minimize: sender('chickadee:window-minimize'),

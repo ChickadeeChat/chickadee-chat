@@ -154,7 +154,7 @@ Inside the app:
 
 - **A Space can point at its own server** (URL + join secret), set when creating or joining it, or later in Settings → Connection or Space Settings. That URL *replaces* the default rather than adding to it, so a private Space never falls back to the public server.
 - **The Space Owner can add backup servers** in Space Settings. Every member stores the list, so it still works when the main server is down.
-- **Any member can host a signaling server on their own PC** (Settings → Connection → Host a signaling server). It shows the LAN URLs to share, with a "Use for this Space" button. It runs without a join secret, and reaching it over the internet needs a port forward or tunnel.
+- **Any member can host a signaling server on their own PC** (Settings → Connection → Hosting on this PC, "Host this Space here"). It shows the LAN URLs to share, and the Space's invite code carries them. It runs without a join secret, and reaching it over the internet needs a port forward or tunnel.
 
 To self-host, deploy from `apps/signaling/` (a `Dockerfile` is provided; build it from the repo root; it runs on Bun). [.env.example](.env.example) lists the common keys. The server's capacity limits (`CHICKADEE_MAX_*`) are documented in `apps/signaling/src/config.ts`.
 

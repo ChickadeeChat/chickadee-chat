@@ -35,6 +35,16 @@ export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readon
   });
 }
 
+/** Loopback for a hosted Space, even before a port is chosen: an unconnectable pin beats no pin, which would send it to the build's default server. */
+export function spaceEndpoint(space: Pick<SpaceInfo, 'hosted' | 'customSignalingUrl'> | undefined, hostPort = readSetting('hostPort')): string | undefined {
+  return space?.hosted ? `ws://127.0.0.1:${hostPort}` : space?.customSignalingUrl;
+}
+
+/** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. '' = this build's default server. */
+export function setSpaceServer(spaceId: string, server: 'here' | string): void {
+  patchSpace(spaceId, server === 'here' ? { hosted: true, customSignalingUrl: undefined } : { hosted: undefined, customSignalingUrl: server.trim() });
+}
+
 /** Creates or joins a Space by invite code and makes it the active one. */
 export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
   const { joinSecret } = draft;
@@ -112,7 +122,7 @@ export function editSpace(spaceId: string, edit: SpaceEdit): void {
   const space = readSpace(spaceId);
   if (!space) return;
   const { patch, send } = decideSpaceEdit(space, edit, isSpaceLive(spaceId));
-  patchSpace(spaceId, patch);
+  patchSpace(spaceId, edit.customSignalingUrl !== undefined ? { ...patch, hosted: undefined } : patch);
   if (send.length === 0) return;
   void sealSpaceRecord(spaceId).then(() => {
     const sealed = readSpace(spaceId);

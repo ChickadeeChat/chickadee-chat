@@ -72,6 +72,13 @@ describe('exportableSettings', () => {
     expect(out).not.toHaveProperty('identitySeed');
   });
 
+  it('strips hosted from every Space: a backup opened elsewhere must not start a server there', () => {
+    const s = sample();
+    s.spaces = [{ ...space('a'), hosted: true }, space('b')];
+    const out = exportableSettings(s);
+    expect(out.spaces?.some((sp) => 'hosted' in sp)).toBe(false);
+  });
+
   it('strips unsent owner edits too: restoring a backup must not push stale ones', () => {
     const s = sample();
     s.spaces = [{ ...space('a'), pending: ['name', 'bannerDataUrl'] }];
@@ -89,6 +96,12 @@ describe('readSettingsBackup', () => {
     const back = readSettingsBackup(backup);
     expect(back?.displayName).toBe('Alice');
     expect(back?.spaces?.map((sp) => sp.id)).toEqual(['a', 'b']);
+  });
+
+  it('drops hosted from an imported Space', () => {
+    const back = readSettingsBackup({ kind: SETTINGS_BACKUP_KIND, settings: { spaces: [{ ...space('a'), hosted: true }] } });
+    expect(back?.spaces?.map((sp) => sp.id)).toEqual(['a']);
+    expect(back?.spaces?.[0]).not.toHaveProperty('hosted');
   });
 
   it('rejects anything that is not a backup envelope', () => {
@@ -386,7 +399,7 @@ describe('diagnosticSettings', () => {
 
   it('summarises Spaces and reduces people and content to counts', () => {
     const out = diagnosticSettings(sensitive());
-    expect(out.spaces).toEqual({ count: 2, customServer: 1, withFallbacks: 1 });
+    expect(out.spaces).toEqual({ count: 2, customServer: 1, withFallbacks: 1, hosted: 0 });
     expect(out.peerVolumes).toBe(2);
     expect(out.peerScreenVolumes).toBe(1);
     expect(out.soundboardMutedUsers).toBe(1);

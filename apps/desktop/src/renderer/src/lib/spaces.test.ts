@@ -109,6 +109,52 @@ describe('editSpace: the record decides what is sent', () => {
   });
 });
 
+describe('spaceEndpoint', () => {
+  it('is loopback on the port for a hosted Space, even before a port is chosen', () => {
+    expect(spaces.spaceEndpoint({ hosted: true }, 28_081)).toBe('ws://127.0.0.1:28081');
+    expect(spaces.spaceEndpoint({ hosted: true }, 0)).toBe('ws://127.0.0.1:0');
+  });
+
+  it('is the pin for an unhosted Space', () => {
+    expect(spaces.spaceEndpoint({ customSignalingUrl: 'ws://own' }, 28_081)).toBe('ws://own');
+    expect(spaces.spaceEndpoint({})).toBeUndefined();
+    expect(spaces.spaceEndpoint(undefined)).toBeUndefined();
+  });
+});
+
+describe('where a Space lives is one choice', () => {
+  it('hosting here clears the pin', () => {
+    patchSpace('space-1', { customSignalingUrl: 'ws://own' });
+    spaces.setSpaceServer('space-1', 'here');
+    expect(stored()).toMatchObject({ hosted: true });
+    expect(stored()).not.toHaveProperty('customSignalingUrl');
+  });
+
+  it('a server clears hosting, and an empty one is the default server', () => {
+    spaces.setSpaceServer('space-1', 'here');
+    spaces.setSpaceServer('space-1', ' ws://own ');
+    expect(stored().customSignalingUrl).toBe('ws://own');
+    expect(stored()).not.toHaveProperty('hosted');
+    spaces.setSpaceServer('space-1', 'here');
+    spaces.setSpaceServer('space-1', '');
+    expect(stored()).toMatchObject({ customSignalingUrl: '' });
+    expect(stored()).not.toHaveProperty('hosted');
+  });
+
+  it('an edit carrying a server clears hosting', () => {
+    spaces.setSpaceServer('space-1', 'here');
+    spaces.editSpace('space-1', { customSignalingUrl: 'ws://own' });
+    expect(stored().customSignalingUrl).toBe('ws://own');
+    expect(stored()).not.toHaveProperty('hosted');
+  });
+
+  it('an edit to anything else keeps hosting', () => {
+    spaces.setSpaceServer('space-1', 'here');
+    spaces.editSpace('space-1', { name: 'Den' });
+    expect(stored().hosted).toBe(true);
+  });
+});
+
 describe('claimOwnership', () => {
   it('claims only the Space it is connected to', () => {
     spaces.claimOwnership(OTHER.id);

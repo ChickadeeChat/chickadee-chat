@@ -92,7 +92,7 @@ function stubBridge(settings: Record<string, unknown>): typeof window.chickadee 
     chatHistory: { stats: resolved({ bytes: 820_000, rooms: 3 }), clear: resolved(undefined) },
     fileTransfer: { downloadDirectory: resolved('C:\Users\alex\Downloads') },
     chatImages: { storage: { stats: resolved({ bytes: 3_100_000, count: 12 }) } },
-    localSignaling: { status: resolved({ running: false, port: null, urls: [], error: null }) },
+    localSignaling: { status: resolved({ running: false, port: null, urls: [], error: null }), onStatus: unsubscribe },
     sharedFolder: {
       status: resolved({
         state: 'ready',

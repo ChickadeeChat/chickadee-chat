@@ -4,6 +4,7 @@ import { isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList,
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
+import { readLocalHost, refreshLocalHost } from './localHost';
 import { cantConnect, readPresence, subscribePresence } from './presence';
 import { playCue } from './sfx';
 import { onSettingChange, readSetting, store } from './settings';
@@ -125,15 +126,27 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
     key = newSpaceKey();
     patchSpace(space.id, { spaceKey: key });
   }
-  // Backups alone never ride a code: an unpinned Space means this build's default server, which its backups follow.
-  const pin = space.customSignalingUrl;
-  const urls = pin && !isLoopbackEndpoint(pin) ? [pin, ...(space.fallbackSignalingUrls ?? [])].filter((url) => !isLoopbackEndpoint(url)) : [];
+  let urls: string[];
+  if (space.hosted) {
+    // The record's own address is loopback; the code carries what main reports of this PC.
+    urls = readLocalHost().urls.slice(0, 1 + MAX_SPACE_FALLBACKS);
+    if (urls.length === 0) {
+      showToast("Hosting isn't running · see Settings → Connection", { icon: KeyRound });
+      return null;
+    }
+  } else {
+    // Backups alone never ride a code: an unpinned Space means this build's default server, which its backups follow.
+    const pin = space.customSignalingUrl;
+    urls = pin && !isLoopbackEndpoint(pin) ? [pin, ...(space.fallbackSignalingUrls ?? [])].filter((url) => !isLoopbackEndpoint(url)) : [];
+  }
   const server = urls.length ? `#${urls.join(',')}` : '';
   return key ? `${space.id}#${key}${server}` : server ? `${space.id}#${server}` : space.id;
 }
 
 /** Copies the invite code; resolves whether anything was copied. */
 export async function copyInviteCode(space: SpaceInfo, userId: string): Promise<boolean> {
+  // Main reports addresses only when hosting changes, and this PC's network may have changed since.
+  if (space.hosted) await refreshLocalHost();
   const code = inviteCode(space, userId);
   if (code === null) return false;
   await copyText(code);

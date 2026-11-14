@@ -196,9 +196,9 @@ you're already comfortable with a terminal:
 ## Option D: Host from inside the app (temporary)
 
 For a quick server (say, while the default one is down), you don't need any of the above:
-**Settings → Connection → Host a signaling server** runs one inside the app on your PC and shows
-the addresses to share, with a **Use for this Space** button. It has no join secret, has the same
-port-forward limits as Option C, and stops when you quit the app.
+**Settings → Connection → Hosting on this PC** runs one inside the app on your PC for each Space you
+mark **Host this Space here**, and shows the addresses to share; invite codes for that Space carry
+them. It has no join secret, has the same port-forward limits as Option C, and runs while the app does.
 
 ## Connecting the app to your server
 

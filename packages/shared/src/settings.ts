@@ -53,6 +53,8 @@ export interface SpaceInfo {
   /** Owner fields whose box came from the server and has not opened yet: their values are stale or a placeholder. */
   sealed?: SpaceOwnerField[];
   customSignalingUrl?: string;
+  /** This PC's in-app server hosts the Space: we dial it over loopback and codes carry this PC's addresses. Never set with `customSignalingUrl`, never exported. */
+  hosted?: true;
   joinSecret?: string;
   /**
    * Seals this Space's chat lines and rides the invite code (`<id>#<key>`). Unlike
@@ -162,6 +164,8 @@ export interface PersistedSettings {
   activeSpaceId: string | null;
   /** Ids of Spaces this client moved away from, newest first, re-seeded on every join so a server that missed the move refuses them. */
   movedFromSpaces: string[];
+  /** The in-app server's port, saved because invite codes and the router mapping name it; 0 = not chosen yet (the first start scans for one). */
+  hostPort: number;
   chatVisible: boolean;
   noiseSuppression: NoiseSuppression;
   echoCancellation: boolean;
@@ -594,6 +598,7 @@ const summarizeSpaces = (spaces: SpaceInfo[]) => ({
   count: spaces.length,
   customServer: spaces.filter((sp) => sp.customSignalingUrl).length,
   withFallbacks: spaces.filter((sp) => sp.fallbackSignalingUrls?.some(Boolean)).length,
+  hosted: spaces.filter((sp) => sp.hosted).length,
 });
 
 const KITTEN_STOCK_OPTIONS: Record<KittenStockVoice, true> = { Bella: true, Luna: true, Rosie: true, Kiki: true, Jasper: true, Bruno: true, Hugo: true, Leo: true };
@@ -658,6 +663,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   spaces: { default: [], reset: 'preserve', export: 'export', report: summarizeSpaces, entries: 'sanitized' },
   movedFromSpaces: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
   activeSpaceId: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
+  hostPort: { default: 0, reset: 'preserve', export: 'skip', report: 'include', range: [0, 65_535] },
   chatVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
   noiseSuppression: {
     default: 'standard', reset: 'reset', export: 'export', report: 'include',
@@ -959,12 +965,12 @@ export interface SettingsBackup {
   identity?: IdentityBackup;
 }
 
-/** Both belong to one server: a restored `pending` would push a months-old edit to everyone on the next join. */
+/** `pending` and `roomsRev` belong to one server (a restored `pending` would push a months-old edit to everyone on the next join), `hosted` to this PC (a backup opened elsewhere must not start a server there). */
 function stripLocalState(spaces: SpaceInfo[]): SpaceInfo[] {
-  return spaces.map(({ pending: _pending, roomsRev: _roomsRev, ...rest }) => rest);
+  return spaces.map(({ pending: _pending, roomsRev: _roomsRev, hosted: _hosted, ...rest }) => rest);
 }
 
-/** The exportable subset of `s`, `pending` and `roomsRev` stripped from every Space. */
+/** The exportable subset of `s`, `pending`, `roomsRev` and `hosted` stripped from every Space. */
 export function exportableSettings(s: PersistedSettings): Partial<PersistedSettings> {
   const out: Partial<PersistedSettings> = {};
   for (const key of Object.keys(s) as (keyof PersistedSettings)[]) {

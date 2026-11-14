@@ -4,7 +4,7 @@ import { identityOf } from '../lib/identity';
 import { readSetting } from '../lib/settings';
 import { readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { subscribeOutbox } from '../lib/outbox';
-import { endpointsFor } from '../lib/spaces';
+import { endpointsFor, spaceEndpoint } from '../lib/spaces';
 import { useSetting } from './useSetting';
 import type { Signaling } from './useSignaling';
 
@@ -34,8 +34,9 @@ export function useSpaces(
   // params, never on `spaces`, which every write replaces (room edits and other
   // Spaces' edits included). Its backup servers are no such param: the walk
   // reads them from the record as it goes, so the owner's edit, synced to every
-  // member, reconnects nobody.
-  const spaceUrl = activeSpace?.customSignalingUrl || '';
+  // member, reconnects nobody. A hosted Space's address is its port, so that keys too.
+  const [hostPort] = useSetting('hostPort');
+  const spaceUrl = spaceEndpoint(activeSpace, hostPort) || '';
   const joinSecret = activeSpace?.joinSecret || '';
 
   useEffect(() => {
@@ -47,7 +48,8 @@ export function useSpaces(
         prove: (nonce, host) => identityOf(userId, readSetting('identitySeed')).sign(joinProofMessage(nonce, host, currentSpaceId)),
         signalingUrls: () => {
           const space = readSpace(currentSpaceId);
-          return endpointsFor(space?.customSignalingUrl, space?.fallbackSignalingUrls);
+          // The host walks only loopback: its backups are its own addresses.
+          return endpointsFor(spaceEndpoint(space), space?.hosted ? undefined : space?.fallbackSignalingUrls);
         },
         spaceFields: () => spaceJoinFields(currentSpaceId),
       });
