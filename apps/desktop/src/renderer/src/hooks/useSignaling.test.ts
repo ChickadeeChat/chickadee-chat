@@ -502,17 +502,20 @@ describe('useSignaling join payload', () => {
   });
 
   // Rejoining it would put us back in the room with no media while we see the lobby.
-  it('names no room in the join after the reconnect burst gave up', async () => {
+  it('keeps the room and what presence said once the reconnect burst gives up, so the join that lands names it', async () => {
     await connected();
     expect(latest().sent[0]).toMatchObject({ type: 'join', room: 'general' });
+    deliver({ type: 'welcome', selfId: 'me', peers: [PEER_A], rooms: [] });
     driveToExhaustion();
-    expect(readPresence().status).toBe('error');
+    expect(readPresence()).toMatchObject({ status: 'error', selfId: 'me' });
+    expect(readPresence().peers.map((p) => p.id)).toEqual(['a']);
+    expect(readCurrentRoom()).toBe('general');
 
     act(() => {
       vi.advanceTimersByTime(COOLDOWN_RECONNECT_MS);
     });
     await act(async () => latest().open());
-    expect(latest().sent[0]).toMatchObject({ type: 'join', room: null });
+    expect(latest().sent[0]).toMatchObject({ type: 'join', room: 'general' });
   });
 
   it('leaves the room when the Space refuses us, and when it removes us', async () => {

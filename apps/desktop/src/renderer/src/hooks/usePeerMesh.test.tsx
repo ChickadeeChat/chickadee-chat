@@ -25,7 +25,7 @@ import {
 } from '../webrtc/connectionHealthPolicy';
 import { computeMeshEncoding } from '../webrtc/encodingParams';
 import { resetPresence, writePresence } from '../lib/presence';
-import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { holdMic, readLocalCapture, resetLocalCapture, startScreenShare, stopScreenShare, toggleCamera } from '../lib/localCapture';
 import { writeSetting, writeSettings } from '../lib/settings';
 import type { StageKind } from '../lib/stage';
@@ -870,6 +870,32 @@ describe('what the mesh keeps of each peer', () => {
     await tick(RELINK_VERIFY_MS * MAX_RELINK_ATTEMPTS);
     expect(relinks()).toBe(MAX_RELINK_ATTEMPTS);
     expect(view.result.current.remote.a?.health).toBe('unreachable');
+  });
+
+  it('keeps the room while a link lives once signaling has given up, and leaves it when the last one ends', async () => {
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a'), peer('b')]);
+    deliver(welcome([peer('a'), peer('b')]));
+    await settle();
+    const [a, b] = FakePeerConnection.instances;
+    act(() => {
+      a!.setConnectionState('connected');
+      b!.setConnectionState('connected');
+    });
+
+    act(() => writePresence((s) => ({ ...s, status: 'error' })));
+    act(() => a!.setConnectionState('failed'));
+    expect(readCurrentRoom()).toBe('room-1');
+    expect(b!.closed).toBe(false);
+
+    act(() => b!.setConnectionState('closed'));
+    expect(readCurrentRoom()).toBeNull();
+  });
+
+  it('leaves the room at once when signaling gives up with no link alive', () => {
+    setup();
+    act(() => writePresence((s) => ({ ...s, status: 'error' })));
+    expect(readCurrentRoom()).toBeNull();
   });
 
   it('closes every link and forgets every peer when we leave the room', async () => {

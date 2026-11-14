@@ -77,7 +77,7 @@ export function decideRoomClick(p: {
   current: string | null;
   sinceJoinMs: number;
   hasSpace: boolean;
-  /** Refused or retrying slowly, so nothing could carry the join: each failed retry leaves the room. */
+  /** Refused or retrying slowly, so nothing could carry the join. */
   refused: boolean;
   /** Keyed members are here and we hold no Space key, so a room of them would never link to us. */
   needsKey: boolean;

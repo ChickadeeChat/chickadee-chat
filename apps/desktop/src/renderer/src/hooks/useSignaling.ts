@@ -237,11 +237,12 @@ export function useSignaling(): Signaling {
       // Fast burst exhausted: keep retrying forever at a slow cadence rather
       // than giving up permanently (shouldReconnectRef stays true, so every
       // later onclose re-enters this same branch for an indefinite loop).
-      // A retry can land hours later, so it lands in the Space with no room.
+      // The room and what presence last said stay, because a call goes on peer
+      // to peer without us; the mesh leaves the room once no link is alive, so a
+      // retry hours later never drops anyone back into a call they forgot.
       const trying = endpoints[endpointIndexRef.current] ?? '';
-      leaveRoom();
-      writePresence({
-        ...INITIAL,
+      writePresence((prev) => ({
+        ...prev,
         status: 'error',
         error:
           endpoints.length > 1
@@ -249,7 +250,7 @@ export function useSignaling(): Signaling {
             : 'Lost connection to the signaling server. Retrying…',
         endpoint: trying,
         usingFallback: endpointIndexRef.current > 0,
-      });
+      }));
       reconnectTimerRef.current = setTimeout(() => connectRef.current(), COOLDOWN_RECONNECT_MS);
       return;
     }

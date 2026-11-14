@@ -24,7 +24,7 @@ import { readSetting } from '../lib/settings';
 import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
 import { useCurrentRoom } from './useCurrentRoom';
-import { readCurrentRoom } from '../lib/currentRoom';
+import { leaveRoom, readCurrentRoom } from '../lib/currentRoom';
 
 export interface RemoteMedia {
   cameraStream: MediaStream | null;
@@ -472,6 +472,13 @@ export function usePeerMesh(
       selfIdRef.current = null;
     }
   }, [roomId, forgetPeers]);
+
+  // Past the reconnect burst the room stays while its call goes on peer to peer, and is left once no link is alive:
+  // a signaling retry that lands hours later must not drop anyone back into a call they forgot.
+  useEffect(() => {
+    if (status !== 'error' || roomId === null) return;
+    if (!Object.values(remote).some((r) => r.connectionState !== 'failed' && r.connectionState !== 'closed')) leaveRoom();
+  }, [status, roomId, remote]);
 
   // React to signaling messages: set up / tear down links and route negotiation.
   useEffect(() => {
