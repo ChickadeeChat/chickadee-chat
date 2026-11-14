@@ -167,6 +167,10 @@ export function resolveClientIp(forwardedFor: string | undefined, remoteAddress:
   return remoteAddress?.trim() || 'unknown';
 }
 
+export function isLoopbackAddress(address: string | undefined): boolean {
+  return !!address && (address.startsWith('127.') || address === '::1' || address.startsWith('::ffff:127.'));
+}
+
 /**
  * An existing member always gets back in: a reconnect races its own
  * not-yet-reaped ghost, so counting them would lock people out of their own full

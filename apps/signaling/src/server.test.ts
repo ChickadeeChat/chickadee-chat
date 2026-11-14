@@ -27,6 +27,14 @@ vi.mock('@chickadee/shared', async (importOriginal) => ({
   MIN_PROTOCOL_VERSION: 1,
 }));
 
+const remote = vi.hoisted(() => ({ on: false }));
+
+// Every test socket dials 127.0.0.1; the flag makes the server see another machine.
+vi.mock('./logic', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./logic')>();
+  return { ...real, isLoopbackAddress: (address: string | undefined) => !remote.on && real.isLoopbackAddress(address) };
+});
+
 vi.mock('./handlers/dispatch', () => ({
   dispatchClientMessage: () => {
     throw new Error('handler threw');
@@ -138,6 +146,7 @@ async function refusable(fields: Record<string, unknown>): Promise<{ close: { co
 
 afterEach(async () => {
   vi.useRealTimers();
+  remote.on = false;
   await server?.close();
   server = null;
   vi.restoreAllMocks();
@@ -315,6 +324,97 @@ describe('a replayed join', () => {
     expect(first.ws.readyState).toBe(WebSocket.OPEN);
     expect([...(liveRooms.get('space-1:general')?.values() ?? [])].some((c) => c.peer.userId === userIdOf('user-ada'))).toBe(true);
     for (const { ws } of [first, replay, otherHost]) ws.close();
+  });
+
+  it('proves identity when the client dialed another host and port than the server bound', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+
+    const host = '203.0.113.7:40000';
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`, { headers: { host } });
+    const client: Client = { ws, inbox: [], host, nonce: '' };
+    ws.on('message', (data) => {
+      const msg = JSON.parse(String(data)) as ServerMessage;
+      if (msg.type === 'challenge') client.nonce = msg.nonce;
+      else client.inbox.push(msg);
+    });
+    await once(ws, 'open');
+    await until(() => client.nonce !== '');
+    ws.send(JSON.stringify(joinFor(client, 'user-ada')));
+    await until(() => client.inbox.some((m) => m.type === 'welcome' || m.type === 'join-denied'));
+
+    expect(client.inbox.some((m) => m.type === 'welcome')).toBe(true);
+    ws.close();
+  });
+});
+
+describe('a server told which Spaces it hosts', () => {
+  const hostedServer = async (hosted?: NonNullable<Parameters<typeof startSignalingServer>[0]['hosted']>): Promise<number> => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [], hosted });
+    await server.ready;
+    return server.port;
+  };
+
+  /** What `check-space` answers a socket on this port. */
+  async function statusOf(port: number, spaceId: string): Promise<ServerMessage | undefined> {
+    const client = await dial(port);
+    client.ws.send(JSON.stringify({ type: 'check-space', spaceId }));
+    await until(() => client.inbox.some((m) => m.type === 'space-status'));
+    client.ws.close();
+    return client.inbox.find((m) => m.type === 'space-status');
+  }
+
+  it('answers another machine as if a Space it does not serve were unknown, and closes a join to it', async () => {
+    const port = await hostedServer({ serves: (id) => id === 'mine', seed: [] });
+    remote.on = true;
+
+    expect(await statusOf(port, 'theirs')).toMatchObject({ exists: false, reason: 'not-found' });
+    const { close, inbox } = await (async () => {
+      let closed: { code: number; reason: string } | null = null;
+      const client = await dial(port, (code, reason) => (closed = { code, reason }));
+      client.ws.send(JSON.stringify(joinFor(client, 'user-ada', { spaceId: 'theirs', rooms: [] })));
+      await until(() => closed !== null || client.inbox.some((m) => m.type === 'welcome'));
+      return { close: closed as { code: number; reason: string } | null, inbox: client.inbox };
+    })();
+    expect(close?.code).toBe(1008);
+    expect(inbox.some((m) => m.type === 'welcome')).toBe(false);
+  });
+
+  it('knows a seeded Space with its owner before anyone joins', async () => {
+    const port = await hostedServer({ serves: (id) => id === 'mine', seed: [{ id: 'mine', ownerId: userIdOf('user-ada') }] });
+    remote.on = true;
+
+    expect(await statusOf(port, 'mine')).toMatchObject({ exists: true });
+    const { inbox } = await joinAs('user-bob', null, port, { spaceId: 'mine' });
+    expect(inbox.find((m) => m.type === 'welcome')).toMatchObject({ ownerId: userIdOf('user-ada') });
+  });
+
+  it('lets the host own loopback open any Space', async () => {
+    const port = await hostedServer({ serves: (id) => id === 'mine', seed: [] });
+
+    const { inbox } = await joinAs('user-ada', null, port, { spaceId: 'theirs' });
+    expect(inbox.some((m) => m.type === 'welcome')).toBe(true);
+  });
+
+  it('keeps a Space known but unowned when its seeded owner is not an identity key', async () => {
+    const port = await hostedServer({ serves: () => true, seed: [{ id: 'mine', ownerId: 'not-a-key' }] });
+    remote.on = true;
+
+    expect(await statusOf(port, 'mine')).toMatchObject({ exists: true });
+    const { inbox } = await joinAs('user-bob', null, port, { spaceId: 'mine' });
+    expect(inbox.find((m) => m.type === 'welcome')).toMatchObject({ ownerId: null });
+  });
+
+  it('changes nothing when unset', async () => {
+    const port = await hostedServer();
+    remote.on = true;
+
+    expect(await statusOf(port, 'new-space')).toMatchObject({ exists: false, reason: 'not-found' });
+    const { inbox } = await joinAs('user-ada', null, port, { spaceId: 'new-space' });
+    expect(inbox.some((m) => m.type === 'welcome')).toBe(true);
   });
 });
 

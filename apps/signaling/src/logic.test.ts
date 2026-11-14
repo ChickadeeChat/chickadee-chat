@@ -6,6 +6,7 @@ import {
   evaluateRoomsUpdate,
   evaluateSpaceCapacity,
   evaluateSpotlightClaim,
+  isLoopbackAddress,
   planLruEvictions,
   resolveClientIp,
   whisperRecipients,
@@ -202,6 +203,16 @@ describe('planLruEvictions', () => {
     const keys = ['a', 'b', 'c'];
     expect(planLruEvictions(keys, 3, 2)).toEqual(['a']);
     expect(keys).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('isLoopbackAddress', () => {
+  it('accepts the IPv4, IPv6 and mapped loopback forms', () => {
+    for (const address of ['127.0.0.1', '127.1.2.3', '::1', '::ffff:127.0.0.1']) expect(isLoopbackAddress(address), address).toBe(true);
+  });
+
+  it('refuses everything else, including no address', () => {
+    for (const address of [undefined, '', '192.168.1.5', '203.0.113.7', '::ffff:10.0.0.1', '2001:db8::1', '1127.0.0.1']) expect(isLoopbackAddress(address), String(address)).toBe(false);
   });
 });
 

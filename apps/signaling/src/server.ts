@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage } from '@chickadee/shared';
+import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, isIdentityKey, parseClientMessage } from '@chickadee/shared';
 import {
   JOIN_DEADLINE_MS,
   MAX_CONNECTIONS,
@@ -8,8 +8,8 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { isKnownSpace, resetState, send, serverInfo, type Connection } from './state';
-import { resolveClientIp } from './logic';
+import { isKnownSpace, resetState, send, serverInfo, spaceOwners, touchStickySpace, type Connection } from './state';
+import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
 import { handleDisconnect, handleJoin } from './handlers/room';
@@ -37,8 +37,12 @@ export interface RunningSignalingServer {
  * and restart must go through close(), which resets it.
  */
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
-  const { port, joinSecret, allowedOrigins, trustProxy = true } = config;
+  const { port, joinSecret, allowedOrigins, trustProxy = true, hosted } = config;
   serverInfo.sourceUrl = config.sourceUrl ?? SOURCE_URL;
+  for (const { id, ownerId } of hosted?.seed ?? []) {
+    touchStickySpace(id);
+    if (isIdentityKey(ownerId)) spaceOwners.set(id, ownerId);
+  }
 
   const wss = new WebSocketServer({
     port,
@@ -80,6 +84,8 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     let conn: Connection | null = null;
     const nonce = randomBytes(32).toString('base64url');
     const host = (req.headers.host ?? '').toLowerCase();
+    // The socket's address, never a header: nothing proxies the embedded server, so a header is the client's own word.
+    const reaches = (spaceId: string): boolean => !hosted || isLoopbackAddress(req.socket.remoteAddress) || hosted.serves(spaceId);
     send(socket, { type: 'challenge', nonce });
     // terminate, not close: an unanswered close frame would leave the socket holding its slot.
     const joinDeadline = setTimeout(() => socket.terminate(), JOIN_DEADLINE_MS);
@@ -111,7 +117,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         // rather than leaking existence to an unauthorized prober.
         if (msg.type === 'check-space') {
           const authorized = !joinSecret || msg.secret === joinSecret;
-          const exists = authorized && !!msg.spaceId && isKnownSpace(msg.spaceId);
+          const exists = authorized && !!msg.spaceId && reaches(msg.spaceId) && isKnownSpace(msg.spaceId);
           send(socket, {
             type: 'space-status',
             spaceId: msg.spaceId,
@@ -133,6 +139,12 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             countStat('rejectOutdated');
             console.warn(`[join] rejected: protocol ${msg.protocol} below ${MIN_PROTOCOL_VERSION}`);
             socket.close(SERVER_CLOSE_CODES.outdated, 'This server needs a newer Chickadee.');
+            return;
+          }
+          if (!reaches(msg.spaceId)) {
+            console.warn('[join] rejected: Space not hosted here');
+            // Not a final code: the client's endpoint walk moves on to the Space's next server.
+            socket.close(1008, 'This server does not host that Space.');
             return;
           }
           if (!provesIdentity({ userId: msg.userId, proof: msg.proof, nonce, host, spaceId: msg.spaceId })) {
