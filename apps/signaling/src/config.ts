@@ -20,10 +20,14 @@ export interface SignalingConfig {
 /** The largest legitimate message is a join carrying both a full avatar and a full banner; server.test.ts sends the worst one. */
 export const MAX_WS_PAYLOAD = SEALED_AVATAR_MAX_LEN + SEALED_BANNER_MAX_LEN + 128 * 1024;
 
-/** Generous: well above WebRTC ICE trickle bursts. */
-export const MSG_RATE_LIMIT = 200;
+/**
+ * Several times a full-room join: an offer or answer and every ICE candidate for seven links came to about 110 messages
+ * in its first second on a PC gathering 13 candidates a link (measured 2026-11-13), and one with more network adapters
+ * gathers twice that; a join that trips this closes 1008, reconnects and sends the same burst again.
+ */
+export const MSG_RATE_LIMIT = 1000;
 export const MSG_RATE_WINDOW_MS = 1000;
-/** Bytes per MSG_RATE_WINDOW_MS: the frame cap alone lets 200 messages carry ~150 MB a second to parse. Two worst-case joins still fit. */
+/** Bytes per MSG_RATE_WINDOW_MS: the frame cap alone lets 1000 messages carry ~780 MB a second to parse. Two worst-case joins still fit. */
 export const MSG_BYTE_RATE_LIMIT = 2 * MAX_WS_PAYLOAD;
 
 /**
