@@ -61,6 +61,7 @@ export default {
 
     const manifestPart = form.get('manifest');
     if (typeof manifestPart !== 'string') return fail(400, 'bad-manifest');
+    // Every format ever accepted must keep parsing here, since installed builds send theirs for as long as they run.
     const manifest = parseReportManifest(parseJson(manifestPart));
     if (!manifest) return fail(400, 'bad-manifest');
 

@@ -23,7 +23,7 @@ const PRIVACY_TOPICS: Topic[] = [
     title: 'Who sees what',
     items: [
       ['People you call', 'Like most peer-to-peer games, people you call or swap files with see your IP address and your local network addresses.'],
-      ['The signaling server', 'Sees your IP address, who is in which room and who whispers whom. It can’t read messages, names, avatars, file names or Space and room names, and it logs no addresses.'],
+      ['The signaling server', 'Sees your IP address, who is in which room, who talks, shares or sends files to whom, and roughly how long each message is. It can’t read messages, names, avatars, file names or Space and room names, and it logs no addresses.'],
       ['Which server', `A Space uses ours (${SIGNALING_HOSTS}) unless it was set up with its own.`],
       ['STUN servers', `${STUN_HOSTS} see your IP address while your PC looks for a direct path.`],
       ['Updates and voices', 'Cloudflare hosts updates and the voice pack, so it sees your IP address when Chickadee checks for updates or downloads the voice pack.'],

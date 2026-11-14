@@ -27,8 +27,13 @@ amends it here on purpose.
   banner, accent and room names, are sealed with the Space key, which rides
   the invite code and never reaches a server. A new Space's or room's id is
   random, so the invite code names nothing. The server still sees what it
-  relays in the clear: each member's IP address, who is in which room, and
-  who whispers whom.
+  relays in the clear: each member's IP address and one userId per install,
+  the same in every Space; who is in which room, muted, speaking, on camera,
+  sharing or on the stage, and who watches whom; who whispers, sends files to
+  or browses the folder of whom, and when; which built-in sound plays, and the
+  hash of each custom clip and chat image fetched; roughly how long each line,
+  whisper and status is; and the owner, the ban list, room limits, the Space
+  switches and the join secret.
 - **Only people with the invite code connect to you.** A direct link opens only
   between holders of the same Space key. Each of them sees your public IP
   address, and your local network addresses (LAN IPv4 and global IPv6).
@@ -45,6 +50,9 @@ Not promised:
   how much.
 - The server is trusted with who may join and moderate. Right after it
   restarts, the first member to connect says who owns the Space.
+- The server can show an older name, avatar, accent, status or Space name in
+  place of a newer one: a sealed field carries no counter, and the server
+  holds each one anyway.
 
 ## Space
 

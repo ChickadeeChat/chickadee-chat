@@ -287,7 +287,8 @@ of either cloud option) is the fix. The server also validates and rate-limits ev
 receives, and moderation actions (kicks, bans, locks) are enforced server-side, but none of this
 amounts to end-to-end authentication. Treat a server you've shared widely accordingly.
 
-What the server can and can't see: chat messages and whispers are end-to-end encrypted with a key
-carried in the invite code, so whoever runs the server can't read them. Display names, who is
-online and in which room, room names and reactions do pass through it in the clear.
+What the server can and can't see: chat, whispers, reactions, names, avatars, statuses, file
+names and Space and room names are sealed with a key carried in the invite code, so whoever runs
+the server can't read them. Who is online and in which room, who talks, shares or sends files to
+whom, and roughly how long each message is do pass through it in the clear.
 Voice, video, screen share, soundboard clips and the contents of files you send never touch it.
