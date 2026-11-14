@@ -462,15 +462,14 @@ export function usePeerMesh(
     refusedRef.current.clear();
     waitingRef.current.clear();
     reconcilePendingRef.current = {};
-    setRemote({});
+    setRemote((prev) => (Object.keys(prev).length ? {} : prev));
   }, []);
 
-  // Leaving ends the links; lib/localCapture.ts ends the camera, share and mic by itself.
+  // Leaving or switching ends the old room's links at once, not at the next welcome: on a stalled socket our mic would
+  // otherwise go on reaching the room we left. lib/localCapture.ts ends the camera, share and mic by itself on a leave.
   useEffect(() => {
-    if (roomId === null) {
-      forgetPeers();
-      selfIdRef.current = null;
-    }
+    forgetPeers();
+    if (roomId === null) selfIdRef.current = null;
   }, [roomId, forgetPeers]);
 
   // Past the reconnect burst the room stays while its call goes on peer to peer, and is left once no link is alive:

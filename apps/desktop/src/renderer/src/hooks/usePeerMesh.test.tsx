@@ -909,8 +909,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(view.result.current.remote).toEqual({});
   });
 
-  // Lifecycle hunt L2: passes once a direct room switch closes the old room's links without waiting for the server's welcome.
-  it.fails("closes the old room's links at a direct room switch, before the server answers", async () => {
+  it("closes the old room's links at a direct room switch, before the server answers", async () => {
     const { deliver, setPeers } = setup();
     setPeers([peer('a')]);
     deliver(welcome([peer('a')]));
