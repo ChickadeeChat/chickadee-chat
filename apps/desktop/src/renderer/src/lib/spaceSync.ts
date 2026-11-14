@@ -166,7 +166,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 
     case 'rooms-updated': {
       const space = ctx.findSpace(msg.spaceId);
-      return space ? forCurrent(ctx, msg.spaceId, { rooms: mergeRooms(space.rooms, msg.rooms) }) : EMPTY;
+      return space ? forCurrent(ctx, msg.spaceId, { rooms: mergeRooms(space.rooms, msg.rooms), roomsRev: msg.rev }) : EMPTY;
     }
 
     case 'kicked':
@@ -207,7 +207,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       const out: SpaceSyncResult = {};
       const known = ctx.findSpace(spaceId);
       // Both welcomes carry the room list; only a fresh Space join carries the rest.
-      const patch: SpacePatch = msg.rooms && known ? { rooms: mergeRooms(known.rooms, msg.rooms) } : {};
+      const patch: SpacePatch = msg.rooms && known ? { rooms: mergeRooms(known.rooms, msg.rooms), roomsRev: msg.roomsRev ?? 0 } : {};
 
       // Fresh space-join only: a same-space room-switch welcome omits these
       // fields entirely, so `!== undefined` (not `?? null`) is what keeps an

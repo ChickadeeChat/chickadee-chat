@@ -1,31 +1,33 @@
 import type { Room } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, spaceNames, spaceOwners, spaces, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, spaceNames, spaceOwners, spaceRoomsRev, spaces, writeRoomList, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
 
 /**
  * Always keyed on the CONNECTION's space: the wire `spaceId` is ignored, so a
- * client can never rewrite another space's rooms. On deny, the sender ALONE is
- * resynced with the authoritative list so their optimistic local update reverts;
- * everyone else never sees the attempt.
+ * client can never rewrite another space's rooms. On deny, or for a list built on
+ * an older revision (whose whole-list write would undo what changed since, a room
+ * just created included), the sender ALONE is resynced with the authoritative list
+ * so their optimistic local update reverts; everyone else never sees the attempt.
  *
  * A deleted room's live session is emptied, or whoever is inside stays in a room
  * nobody's list shows. The sender is skipped: its own client leaves by itself.
  */
-export function handleUpdateRooms(conn: Connection, roomsList: Room[]): void {
+export function handleUpdateRooms(conn: Connection, roomsList: Room[], builtOn: number): void {
   const spaceId = conn.space;
   const current = spaces.get(spaceId) ?? [];
+  const currentRev = spaceRoomsRev.get(spaceId) ?? 0;
   const isOwner = spaceOwners.get(spaceId) === conn.peer.userId;
-  const decision = evaluateRoomsUpdate(current, roomsList, isOwner, conn.peer.userId);
-  if (!decision.ok) {
-    send(conn.socket, { type: 'rooms-updated', spaceId, rooms: current });
+  const decision = builtOn === currentRev ? evaluateRoomsUpdate(current, roomsList, isOwner, conn.peer.userId) : null;
+  if (!decision?.ok) {
+    send(conn.socket, { type: 'rooms-updated', spaceId, rooms: current, rev: currentRev });
     return;
   }
-  spaces.set(spaceId, decision.rooms);
+  const rev = writeRoomList(spaceId, decision.rooms);
   // A chat-off room buffers nothing new, so dropping every one's catch-up only ever drops the lines from before the switch.
   for (const room of decision.rooms) if (room.featuresOff?.includes('chat')) roomChat.delete(`${spaceId}:${room.id}`);
-  broadcastSpace(spaceId, { type: 'rooms-updated', spaceId, rooms: decision.rooms });
+  broadcastSpace(spaceId, { type: 'rooms-updated', spaceId, rooms: decision.rooms, rev });
   console.log(`[rooms-update] space ${logTag(spaceId)} rooms updated by ${logTag(conn.peer.userId)}; broadcasted to members`);
 
   for (const room of decision.removed) {

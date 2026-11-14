@@ -245,7 +245,8 @@ export type ClientMessage =
   // `force` takes the stage over from the current holder (after a confirm).
   | { type: 'claim-spotlight'; kind: 'screen' | 'camera'; force?: boolean }
   | { type: 'release-spotlight' }
-  | { type: 'update-rooms'; spaceId: string; rooms: Room[] }
+  // `rev` is the list revision this list was built on (the last `rooms-updated` or welcome); a stale one is refused.
+  | { type: 'update-rooms'; spaceId: string; rooms: Room[]; rev: number }
   // A rename keeps the Space id (invite code); the name is sticky server-side so
   // members offline at the rename still get it from their next `welcome`.
   | { type: 'rename-space'; spaceId: string; box: string }
@@ -327,7 +328,7 @@ export type ServerMessage =
   // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/sealedRolls/spaceMove) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
@@ -380,7 +381,7 @@ export type ServerMessage =
   | { type: 'spotlight-state'; holderId: PeerId | null; kind: 'screen' | 'camera' | null }
   // Lost to the current holder (no `force`): drives the take-over prompt.
   | { type: 'spotlight-busy'; holderId: PeerId }
-  | { type: 'rooms-updated'; spaceId: string; rooms: Room[] }
+  | { type: 'rooms-updated'; spaceId: string; rooms: Room[]; rev: number }
   | { type: 'space-renamed'; spaceId: string; box: string }
   | { type: 'owner-state'; spaceId: string; ownerId: string | null }
   | { type: 'banner-state'; spaceId: string; box: string | null; updatedBy: string }

@@ -90,9 +90,13 @@ async function writeRooms(change: (rooms: SpaceRoom[]) => SpaceRoom[]): Promise<
   const { space } = readActiveSpace();
   if (!space || !patchSpace(space.id, { rooms: change(space.rooms) }) || !connected()) return false;
   await sealSpaceRecord(space.id);
-  const rooms = wireRooms(readSpace(space.id)?.rooms ?? []);
+  const record = readSpace(space.id);
+  const rooms = wireRooms(record?.rooms ?? []);
   if (!rooms || !isSpaceLive(space.id)) return false;
-  emit({ type: 'update-rooms', spaceId: space.id, rooms });
+  // Sent as built on the revision last heard; ours is the next one, so a second quick edit is built on this one.
+  const rev = record?.roomsRev ?? 0;
+  patchSpace(space.id, { roomsRev: rev + 1 });
+  emit({ type: 'update-rooms', spaceId: space.id, rooms, rev });
   return true;
 }
 

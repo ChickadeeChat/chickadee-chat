@@ -19,6 +19,7 @@ import {
   spaceOwners,
   spaceChat,
   spaces,
+  writeRoomList,
   spaceSwitches,
   type Connection,
 } from '../state';
@@ -230,8 +231,7 @@ export function handleTransferOwnership(conn: Connection, userId: string): void 
   const list = spaces.get(conn.space);
   if (list?.some((r) => r.createdBy === conn.peer.userId)) {
     const next = list.map(({ createdBy, ...r }) => (createdBy && createdBy !== conn.peer.userId ? { ...r, createdBy } : r));
-    spaces.set(conn.space, next);
-    broadcastSpace(conn.space, { type: 'rooms-updated', spaceId: conn.space, rooms: next });
+    broadcastSpace(conn.space, { type: 'rooms-updated', spaceId: conn.space, rooms: next, rev: writeRoomList(conn.space, next) });
   }
   console.log(`[transfer-ownership] space ${logTag(conn.space)} owner -> user ${logTag(userId)}`);
 }

@@ -157,7 +157,7 @@ describe('scoping', () => {
     expect(
       decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://a'] }, other).record,
     ).toBeUndefined();
-    expect(decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS }, other).record).toBeUndefined();
+    expect(decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS, rev: 1 }, other).record).toBeUndefined();
     expect(decideSpaceSync({ type: 'owner-state', spaceId: SPACE, ownerId: ME }, other)).toEqual({});
     expect(decideSpaceSync({ type: 'space-renamed', spaceId: SPACE, box: NEW_BOX }, other).record).toBeUndefined();
     expect(decideSpaceSync({ type: 'banner-state', spaceId: SPACE, box: NEW_BOX, updatedBy: 'them' }, other).record).toBeUndefined();
@@ -184,8 +184,8 @@ describe('scoping', () => {
   });
 
   it('takes the room list the server holds for the Space we are connected to, merged onto ours', () => {
-    const r = decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS }, ctx({ findSpace: () => space({ rooms: ROOMS }) }));
-    expect(r).toEqual({ record: { spaceId: SPACE, patch: { rooms: ROOMS } } });
+    const r = decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS, rev: 5 }, ctx({ findSpace: () => space({ rooms: ROOMS }) }));
+    expect(r).toEqual({ record: { spaceId: SPACE, patch: { rooms: ROOMS, roomsRev: 5 } } });
   });
 
   it("keeps a room whose id is the Space chat's key, so that room's lines share the Space channel's log and AAD", () => {
@@ -198,7 +198,7 @@ describe('scoping', () => {
 describe('welcome', () => {
   it('changes only the room list on an ordinary room switch, which omits every Space field', () => {
     expect(decideSpaceSync(welcome({ rooms: WIRE_ROOMS }), ctx({ findSpace: () => space({ rooms: ROOMS }) }))).toStrictEqual({
-      record: { spaceId: SPACE, patch: { rooms: ROOMS } },
+      record: { spaceId: SPACE, patch: { rooms: ROOMS, roomsRev: 0 } },
     });
   });
 
@@ -225,6 +225,7 @@ describe('welcome', () => {
   it('patches only the Space switches the welcome carries a record of', () => {
     expect(decideSpaceSync(welcome({ spaceSwitches: { locked: true, sharedFoldersOff: false } }), ctx()).record?.patch).toStrictEqual({
       rooms: [],
+      roomsRev: 0,
       locked: true,
       sharedFoldersOff: false,
     });
@@ -237,7 +238,7 @@ describe('welcome', () => {
 
   it("does not let a server with no copy of our banner clear one we have not sealed yet", () => {
     const unsealed = ctx({ findSpace: () => space({ bannerDataUrl: 'data:image/webp;base64,AAAA' }) });
-    expect(decideSpaceSync(welcome({ bannerBox: null }), unsealed).record?.patch).toStrictEqual({ rooms: [] });
+    expect(decideSpaceSync(welcome({ bannerBox: null }), unsealed).record?.patch).toStrictEqual({ rooms: [], roomsRev: 0 });
   });
 
   it('seeds moderation when the welcome confirms us as owner', () => {
@@ -257,25 +258,25 @@ describe('welcome: owner edits made while away', () => {
     const r = decideSpaceSync(welcome({ ownerId: ME, spaceNameBox: 'box-server' }), pending());
     expect(r.send).toEqual([{ type: 'rename-space', spaceId: SPACE, box: BOX }]);
     // The whole bug: taking the server name too would revert the rename we are sending.
-    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: undefined });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0, ownerId: ME, pending: undefined });
   });
 
   it('holds the marker for the next fresh join while the edit is not sealed yet', () => {
     const r = decideSpaceSync(welcome({ ownerId: ME, spaceNameBox: 'box-server' }), pending({ boxes: undefined }));
     expect(r.send).toBeUndefined();
-    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: ['name'] });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0, ownerId: ME, pending: ['name'] });
   });
 
   it('drops it unsent when the server says somebody else owns the Space now', () => {
     const r = decideSpaceSync(welcome({ ownerId: 'them', spaceNameBox: 'box-server' }), pending());
     expect(r.send).toBeUndefined();
-    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: 'them', pending: undefined, boxes: { name: 'box-server' }, sealed: ['name'] });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0, ownerId: 'them', pending: undefined, boxes: { name: 'box-server' }, sealed: ['name'] });
   });
 
   it('leaves it alone on an ordinary room switch', () => {
     // A room-switch welcome omits ownerId, so the marker must survive to the
     // next fresh join rather than being spent with nothing sent.
-    expect(decideSpaceSync(welcome({}), pending())).toStrictEqual({ record: { spaceId: SPACE, patch: { rooms: [] } } });
+    expect(decideSpaceSync(welcome({}), pending())).toStrictEqual({ record: { spaceId: SPACE, patch: { rooms: [], roomsRev: 0 } } });
   });
 
   it("pushes a banner and accent set while away instead of taking the server's, a clear included", () => {
@@ -285,13 +286,13 @@ describe('welcome: owner edits made while away', () => {
       { type: 'set-banner', box: 'box-banner' },
       { type: 'set-space-ui-accent', box: null },
     ]);
-    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: undefined });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0, ownerId: ME, pending: undefined });
   });
 
   it('pushes nothing the server already holds, as it does after our join seeded it', () => {
     const r = decideSpaceSync(welcome({ ownerId: ME, bannerBox: 'box-banner' }), pending({ boxes: { bannerDataUrl: 'box-banner' }, pending: ['bannerDataUrl'] }));
     expect(r.send).toBeUndefined();
-    expect(r.record?.patch).toStrictEqual({ rooms: [], ownerId: ME, pending: undefined });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0, ownerId: ME, pending: undefined });
   });
 });
 

@@ -134,6 +134,7 @@ describe('the Space record, as the wire reaches it', () => {
       bannedUsers: [],
       fallbackSignalingUrls: [],
       rooms: ROOMS,
+      roomsRev: 0,
     });
     emit(
       welcome({
@@ -159,19 +160,20 @@ describe('the Space record, as the wire reaches it', () => {
     emit(welcome({ rooms: WIRE_ROOMS }));
     expect(stored().rooms.map((r) => [r.id, r.box])).toEqual(WIRE_ROOMS.map((r) => [r.id, r.box]));
 
-    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: [WIRE_ROOMS[1]] });
+    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: [WIRE_ROOMS[1]], rev: 2 });
     expect(stored().rooms.map((r) => r.id)).toEqual(['gaming']);
+    expect(stored().roomsRev).toBe(2);
   });
 
   it('leaves another Space\'s room list alone', () => {
     mount();
-    emit({ type: 'rooms-updated', spaceId: OTHER.id, rooms: WIRE_ROOMS });
+    emit({ type: 'rooms-updated', spaceId: OTHER.id, rooms: WIRE_ROOMS, rev: 2 });
     expect(stored(OTHER.id)).toEqual(OTHER);
     expect(stored().rooms).toEqual([]);
   });
 
   it('leaves the Space fields alone on a room switch', () => {
-    mount({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', boxes: { bannerDataUrl: BANNER_BOX }, locked: true });
+    mount({ ownerId: 'them', bannerDataUrl: BANNER, uiAccentColor: '#00ff00', boxes: { bannerDataUrl: BANNER_BOX }, locked: true, roomsRev: 0 });
     const before = stored();
 
     emit(welcome());
@@ -225,7 +227,7 @@ describe('the Space record, as the wire reaches it', () => {
 
     emit({ type: 'owner-state', spaceId: SPACE, ownerId: ME });
     emit({ type: 'banner-state', spaceId: SPACE, box: BANNER_BOX, updatedBy: ME });
-    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS });
+    emit({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS, rev: 2 });
 
     expect(spaceJoinFields(SPACE)).toEqual({ rooms: WIRE_ROOMS, ownerId: ME, bannerBox: BANNER_BOX });
   });

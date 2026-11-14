@@ -104,6 +104,17 @@ export const spaceFallbacks = new Map<string, string[]>();
  */
 export const spaces = new Map<string, Room[]>();
 
+/** space id -> how many times the server has written its room list; a write built on an older count is refused. */
+export const spaceRoomsRev = new Map<string, number>();
+
+/** Replaces a Space's room list and counts the write, returning the new revision. */
+export function writeRoomList(spaceId: string, list: Room[]): number {
+  const rev = (spaceRoomsRev.get(spaceId) ?? 0) + 1;
+  spaces.set(spaceId, list);
+  spaceRoomsRev.set(spaceId, rev);
+  return rev;
+}
+
 /**
  * space id -> when a lock restored from the owner's seed stops admitting anyone.
  * The roster is empty after a restart, so without this window the owner's seed
@@ -133,6 +144,7 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceChat,
   spaceFallbacks,
   spaces,
+  spaceRoomsRev,
   spaceMoved,
   spaceLockGrace,
 ];

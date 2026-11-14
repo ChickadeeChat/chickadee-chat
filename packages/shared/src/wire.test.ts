@@ -138,6 +138,7 @@ const SERVER_SAMPLES: Corpus = {
       selfId: 'session-me',
       peers: [PEER, QUIET_PEER],
       rooms: ROOMS,
+      roomsRev: 3,
       spotlightHolderId: ADA,
       spotlightKind: 'screen',
       ownerId: 'user-ada',
@@ -269,7 +270,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'spotlight-state', holderId: null, kind: null },
   ],
   'spotlight-busy': [{ type: 'spotlight-busy', holderId: ADA }],
-  'rooms-updated': [{ type: 'rooms-updated', spaceId: 'friday', rooms: ROOMS }],
+  'rooms-updated': [{ type: 'rooms-updated', spaceId: 'friday', rooms: ROOMS, rev: 4 }],
   'space-renamed': [{ type: 'space-renamed', spaceId: 'friday', box: BOX }],
   'owner-state': [{ type: 'owner-state', spaceId: 'friday', ownerId: 'user-ada' }, { type: 'owner-state', spaceId: 'friday', ownerId: null }],
   'banner-state': [
@@ -464,7 +465,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   ],
   'claim-spotlight': [{ type: 'claim-spotlight', kind: 'camera', force: true }, { type: 'claim-spotlight', kind: 'screen' }],
   'release-spotlight': [{ type: 'release-spotlight' }],
-  'update-rooms': [{ type: 'update-rooms', spaceId: 'friday', rooms: ROOMS }],
+  'update-rooms': [{ type: 'update-rooms', spaceId: 'friday', rooms: ROOMS, rev: 4 }],
   'rename-space': [{ type: 'rename-space', spaceId: 'friday', box: BOX }],
   'claim-ownership': [{ type: 'claim-ownership' }],
   'set-banner': [{ type: 'set-banner', box: BOX }, { type: 'set-banner', box: null }],
@@ -661,7 +662,12 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       type: 'rooms-updated',
       spaceId: 'friday',
       rooms: [{ id: 'a', box: BOX }],
+      rev: 0,
     });
+    for (const rev of [-1, 1.5, '3', undefined]) {
+      expect(parse({ type: 'rooms-updated', spaceId: 'friday', rooms: [], rev })).toStrictEqual({ type: 'rooms-updated', spaceId: 'friday', rooms: [], rev: 0 });
+      if (rev !== undefined) expect(parse({ type: 'welcome', selfId: 'session-me', peers: [], rooms: [], roomsRev: rev })).toMatchObject({ roomsRev: 0 });
+    }
     expect(parse({ type: 'space-renamed', spaceId: 'friday', box: BOX, newSpaceName: 'Friday' })).toStrictEqual({ type: 'space-renamed', spaceId: 'friday', box: BOX });
     expect(parse({ type: 'space-renamed', spaceId: 'friday', box: 'A'.repeat(wireCap(SEALED_TEXT_MAX_LEN) + 4) })).toBeNull();
     expect(parse({ type: 'owner-state', spaceId: 'friday', ownerId: { id: 'x' } })).toStrictEqual({ type: 'owner-state', spaceId: 'friday', ownerId: null });
@@ -851,7 +857,11 @@ describe('parseClientMessage rebuilds each message field by field', () => {
       type: 'update-rooms',
       spaceId: '',
       rooms: [{ id: 'a', box: BOX }],
+      rev: 0,
     });
+    for (const rev of [-1, 1.5, '3', undefined]) {
+      expect(parseClient({ type: 'update-rooms', spaceId: 'friday', rooms: [], rev })).toStrictEqual({ type: 'update-rooms', spaceId: 'friday', rooms: [], rev: 0 });
+    }
     expect(parseClient({ type: 'join-room', room: { id: 'general' } })).toStrictEqual({ type: 'join-room', room: null });
     expect(parseClient({ type: 'check-space', spaceId: { id: 'friday' }, secret: 7 })).toStrictEqual({ type: 'check-space', spaceId: '' });
     expect(

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Room } from '@chickadee/shared';
-import { resetState, roomChat, spaceOwners, spaces, type Connection } from '../state';
+import { resetState, roomChat, spaceOwners, spaceRoomsRev, spaces, type Connection } from '../state';
 import { TEST_BOX as BOX, TEST_SPACE, deliver, member, type FakeSocket } from './deliver';
 import { handleUpdateRooms } from './spaceMeta';
 
@@ -10,6 +10,8 @@ const GAMING: Room = { id: 'gaming', box: 'box' };
 
 afterEach(() => resetState());
 
+const update = (conn: Connection, list: Room[]) => handleUpdateRooms(conn, list, spaceRoomsRev.get(SPACE) ?? 0);
+
 describe('handleUpdateRooms: deleting a room empties its session', () => {
   it('moves everyone inside out with a room-deleted kick, but not the sender', () => {
     spaces.set(SPACE, [GENERAL, GAMING]);
@@ -18,7 +20,7 @@ describe('handleUpdateRooms: deleting a room empties its session', () => {
     const guest = member('guest', 'gaming');
     const bystander = member('bystander', 'general');
 
-    handleUpdateRooms(owner, [GENERAL]);
+    update(owner, [GENERAL]);
 
     expect(guest.fake.first('kicked')).toMatchObject({ scope: 'room', room: 'gaming', reason: 'room-deleted' });
     expect(guest.room).toBeNull();
@@ -32,7 +34,7 @@ describe('handleUpdateRooms: deleting a room empties its session', () => {
     const plain = member('plain', null);
     const guest = member('guest', 'gaming');
 
-    handleUpdateRooms(plain, []);
+    update(plain, []);
 
     expect(guest.fake.has('kicked')).toBe(false);
     expect(guest.room).toBe(`${SPACE}:gaming`);
@@ -76,13 +78,13 @@ describe('handleUpdateRooms: saved room features', () => {
     const owner = member('owner', 'general');
     const guest = member('guest', 'general');
 
-    handleUpdateRooms(owner, [{ ...GENERAL, featuresOff: ['chat'] }]);
+    update(owner, [{ ...GENERAL, featuresOff: ['chat'] }]);
     say(owner);
     react(owner);
     expect(chats(guest, false)).toEqual([]);
     expect(chats(guest, true)).toHaveLength(1);
 
-    handleUpdateRooms(owner, [{ ...GENERAL, featuresOff: ['reactions'] }]);
+    update(owner, [{ ...GENERAL, featuresOff: ['reactions'] }]);
     say(guest);
     react(guest);
     expect(chats(owner, false)).toHaveLength(1);
@@ -97,28 +99,55 @@ describe('handleUpdateRooms: saved room features', () => {
     say(owner);
     say(gamer);
 
-    handleUpdateRooms(owner, [{ ...GENERAL, featuresOff: ['reactions'] }, GAMING]);
+    update(owner, [{ ...GENERAL, featuresOff: ['reactions'] }, GAMING]);
     expect(roomChat.has(`${SPACE}:general`)).toBe(true);
-    handleUpdateRooms(owner, [{ ...GENERAL, featuresOff: ['chat', 'reactions'] }, GAMING]);
+    update(owner, [{ ...GENERAL, featuresOff: ['chat', 'reactions'] }, GAMING]);
     expect(roomChat.has(`${SPACE}:general`)).toBe(false);
     expect(roomChat.has(`${SPACE}:gaming`)).toBe(true);
   });
 });
 
 describe('handleUpdateRooms: two writers whose lists cross', () => {
-  // Lifecycle hunt L8: passes once a list built before another member's change no longer replaces it.
-  it.fails("keeps a room a member just created when the owner's edit was built on the list before it", () => {
+  const den: Room = { id: 'den', box: 'box' };
+
+  it("keeps a room a member just created when the owner's edit was built on the list before it", () => {
     spaces.set(SPACE, [GENERAL, GAMING]);
     spaceOwners.set(SPACE, 'user-owner');
     const owner = member('owner', 'general');
     const maker = member('maker', 'general');
-    const den: Room = { id: 'den', box: 'box' };
 
-    handleUpdateRooms(maker, [GENERAL, GAMING, den]);
+    handleUpdateRooms(maker, [GENERAL, GAMING, den], 0);
     deliver(maker, { type: 'join-room', room: 'den' });
     expect(maker.room).toBe(`${SPACE}:den`);
-    handleUpdateRooms(owner, [GENERAL, { ...GAMING, userLimit: 4 }]);
+    handleUpdateRooms(owner, [GENERAL, { ...GAMING, userLimit: 4 }], 0);
 
     expect(spaces.get(SPACE)?.some((r) => r.id === 'den')).toBe(true);
+  });
+
+  it('answers the refused writer alone with the current list and revision', () => {
+    spaces.set(SPACE, [GENERAL, GAMING]);
+    spaceOwners.set(SPACE, 'user-owner');
+    const owner = member('owner', 'general');
+    const maker = member('maker', 'general');
+
+    handleUpdateRooms(maker, [GENERAL, GAMING, den], 0);
+    const before = maker.fake.of('rooms-updated').length;
+    handleUpdateRooms(owner, [GENERAL], 0);
+
+    expect(owner.fake.of('rooms-updated').at(-1)).toMatchObject({ type: 'rooms-updated', spaceId: SPACE, rooms: [GENERAL, GAMING, den], rev: 1 });
+    expect(maker.fake.of('rooms-updated')).toHaveLength(before);
+  });
+
+  it("accepts a writer's second edit once it is built on the revision its first one made", () => {
+    spaces.set(SPACE, [GENERAL, GAMING]);
+    spaceOwners.set(SPACE, 'user-owner');
+    const owner = member('owner', 'general');
+    const guest = member('guest', 'general');
+
+    handleUpdateRooms(owner, [GENERAL], 0);
+    handleUpdateRooms(owner, [GENERAL, den], 1);
+
+    expect(spaces.get(SPACE)?.map((r) => r.id)).toEqual(['general', 'den']);
+    expect(guest.fake.of('rooms-updated').at(-1)).toMatchObject({ rev: 2 });
   });
 });

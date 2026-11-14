@@ -413,7 +413,7 @@ check('C does not receive its own accent-state', !c.events.some((ev) => ev.type 
 
 // A box that is not one in shape, or past the short-text cap, relays as none.
 c.ws.send(JSON.stringify({ type: 'accent-state', box: 'red; drop table' }));
-c.ws.send(JSON.stringify({ type: 'accent-state', box: 'A'.repeat(200) }));
+c.ws.send(JSON.stringify({ type: 'accent-state', box: 'A'.repeat(400) }));
 await wait(200);
 check(
   'a junk or over-long accent box relays as ""',
@@ -1262,6 +1262,15 @@ await wait(100);
 // Phase 9: Room/space governance; update-rooms is validated server-side
 // (owner manages everything; a member holds ONE self-created room), the wire
 // spaceId is ignored, and rename-space is owner-gated. Fresh space ids again.
+// A room-list write names the revision it was built on: the latest this client heard.
+const heardRev = (cl) => {
+  for (let i = cl.events.length - 1; i >= 0; i--) {
+    const ev = cl.events[i];
+    if (ev.type === 'rooms-updated') return ev.rev;
+    if (ev.type === 'welcome' && ev.roomsRev !== undefined) return ev.roomsRev;
+  }
+  return 0;
+};
 const GOV_SPACE = 'gov-space';
 const GOV_ROOMS = [{ id: 'general', box: boxOf('General') }];
 
@@ -1272,7 +1281,7 @@ await govUser.ready;
 
 // Unowned space is strict: a member can't touch the seeded room list yet.
 const beforeUnowned = govOwner.events.length;
-govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], box: boxOf('Hax') }] }));
+govUser.ws.send(JSON.stringify({ type: 'update-rooms', rev: heardRev(govUser), spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], box: boxOf('Hax') }] }));
 await wait(150);
 check('unowned space: member rename of a seeded room is denied (strict until claimed)',
   !govOwner.events.slice(beforeUnowned).some((ev) => ev.type === 'rooms-updated'));
@@ -1296,7 +1305,7 @@ check('owner rename-space broadcasts space-renamed with the SAME space id',
 // Member creates their one room; server stamps createdBy (spoof ignored), and
 // the wire spaceId is ignored in favor of the connection's space.
 govUser.ws.send(JSON.stringify({
-  type: 'update-rooms',
+  type: 'update-rooms', rev: heardRev(govUser),
   spaceId: 'some-other-space',
   rooms: [...GOV_ROOMS, { id: 'my-room', box: boxOf('My Room'), createdBy: uid('spoofed') }],
 }));
@@ -1311,7 +1320,7 @@ check('member add of one room broadcasts, keyed to the CONNECTION space, creator
 // the seeded room or the whole list stays denied.
 const beforeSecond = govOwner.events.length;
 govUser.ws.send(JSON.stringify({
-  type: 'update-rooms', spaceId: GOV_SPACE,
+  type: 'update-rooms', rev: heardRev(govUser), spaceId: GOV_SPACE,
   rooms: [...GOV_ROOMS, { id: 'my-room', box: boxOf('My Room') }, { id: 'second', box: boxOf('Second') }],
 }));
 await wait(150);
@@ -1319,7 +1328,7 @@ check('member is limited to ONE created room (second add denied)',
   !govOwner.events.slice(beforeSecond).some((ev) => ev.type === 'rooms-updated'));
 
 govUser.ws.send(JSON.stringify({
-  type: 'update-rooms', spaceId: GOV_SPACE,
+  type: 'update-rooms', rev: heardRev(govUser), spaceId: GOV_SPACE,
   rooms: [...GOV_ROOMS, { id: 'my-room', box: boxOf('Renamed Mine') }],
 }));
 await wait(150);
@@ -1327,18 +1336,18 @@ check('member may rename their own created room',
   govOwner.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'my-room' && r.box === boxOf('Renamed Mine'))));
 
 const beforeWipe = govOwner.events.length;
-govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [] }));
+govUser.ws.send(JSON.stringify({ type: 'update-rooms', rev: heardRev(govUser), spaceId: GOV_SPACE, rooms: [] }));
 await wait(150);
 check('member cannot remove the seeded room (wipe denied)',
   !govOwner.events.slice(beforeWipe).some((ev) => ev.type === 'rooms-updated'));
 
 // The owner can remove the member's room; the freed quota lets them create again.
-govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: GOV_ROOMS }));
+govOwner.ws.send(JSON.stringify({ type: 'update-rooms', rev: heardRev(govOwner), spaceId: GOV_SPACE, rooms: GOV_ROOMS }));
 await wait(150);
 check('owner may remove a member-created room',
   govUser.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.length === 1 && ev.rooms[0].id === 'general'));
 govUser.ws.send(JSON.stringify({
-  type: 'update-rooms', spaceId: GOV_SPACE,
+  type: 'update-rooms', rev: heardRev(govUser), spaceId: GOV_SPACE,
   rooms: [...GOV_ROOMS, { id: 'my-room-2', box: boxOf('Mine Again') }],
 }));
 await wait(150);
@@ -1347,13 +1356,13 @@ check('quota frees after removal: member may create again',
 
 // User limit: saved on the room, governed like its name, enforced for everyone.
 const MINE_AGAIN = { id: 'my-room-2', box: boxOf('Mine Again') };
-govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], userLimit: 2 }, MINE_AGAIN] }));
+govOwner.ws.send(JSON.stringify({ type: 'update-rooms', rev: heardRev(govOwner), spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], userLimit: 2 }, MINE_AGAIN] }));
 await wait(150);
 check('owner sets a user limit and rooms-updated carries it',
   govUser.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'general' && r.userLimit === 2)));
 
 const beforeLimitHack = govOwner.events.length;
-govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], userLimit: 7 }, MINE_AGAIN] }));
+govUser.ws.send(JSON.stringify({ type: 'update-rooms', rev: heardRev(govUser), spaceId: GOV_SPACE, rooms: [{ ...GOV_ROOMS[0], userLimit: 7 }, MINE_AGAIN] }));
 await wait(150);
 check("member cannot change the user limit of a room they don't manage",
   !govOwner.events.slice(beforeLimitHack).some((ev) => ev.type === 'rooms-updated'));
@@ -1386,7 +1395,7 @@ const sendAll = (c) => {
 
 const beforeAllOff = [chatCount(lim2, false), chatCount(lim2, true), sbCount(lim2)];
 govOwner.ws.send(JSON.stringify({
-  type: 'update-rooms', spaceId: GOV_SPACE,
+  type: 'update-rooms', rev: heardRev(govOwner), spaceId: GOV_SPACE,
   rooms: [{ ...LIMITED, featuresOff: ['reactions', 'soundboard', 'chat', 'camera'] }, MINE_AGAIN],
 }));
 await wait(150);
@@ -1399,7 +1408,7 @@ check('with every feature off, messages, reactions and triggers are all dropped'
   JSON.stringify([chatCount(lim2, false), chatCount(lim2, true), sbCount(lim2)]) === JSON.stringify(beforeAllOff));
 
 const beforeChatOnly = [chatCount(lim2, false), chatCount(lim2, true), sbCount(lim2)];
-govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [{ ...LIMITED, featuresOff: ['chat'] }, MINE_AGAIN] }));
+govOwner.ws.send(JSON.stringify({ type: 'update-rooms', rev: heardRev(govOwner), spaceId: GOV_SPACE, rooms: [{ ...LIMITED, featuresOff: ['chat'] }, MINE_AGAIN] }));
 await wait(150);
 sendAll(lim1);
 await wait(150);
@@ -1408,7 +1417,7 @@ check('with only chat off, a message is dropped while a reaction and a trigger s
   JSON.stringify([beforeChatOnly[0], beforeChatOnly[1] + 1, beforeChatOnly[2] + 1]));
 
 const beforeFeatureHack = govOwner.events.length;
-govUser.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [LIMITED, MINE_AGAIN] }));
+govUser.ws.send(JSON.stringify({ type: 'update-rooms', rev: heardRev(govUser), spaceId: GOV_SPACE, rooms: [LIMITED, MINE_AGAIN] }));
 await wait(150);
 check("member cannot switch the features of a room they don't manage",
   !govOwner.events.slice(beforeFeatureHack).some((ev) => ev.type === 'rooms-updated'));
@@ -1416,7 +1425,7 @@ check("member cannot switch the features of a room they don't manage",
 // Deleting an occupied room moves the people inside out, rather than leaving
 // them in a room nobody's list shows any more.
 const lim1WelcomesBefore = lim1.events.filter((ev) => ev.type === 'welcome').length;
-govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rooms: [MINE_AGAIN] }));
+govOwner.ws.send(JSON.stringify({ type: 'update-rooms', rev: heardRev(govOwner), spaceId: GOV_SPACE, rooms: [MINE_AGAIN] }));
 await wait(200);
 const lim1Welcomes = lim1.events.filter((ev) => ev.type === 'welcome');
 check('deleting an occupied room sends its occupants kicked room-deleted and a lobby welcome',
@@ -1425,6 +1434,22 @@ check('deleting an occupied room sends its occupants kicked room-deleted and a l
 lim1.ws.close();
 lim2.ws.close();
 lim3.ws.close();
+
+// Two writes built on the same list: a newcomer's new room lands, and the owner's edit built before it is
+// refused and resynced, rather than deleting the room.
+const govOther = client('GovOther', { room: null, spaceId: GOV_SPACE, userId: uid('gov-other') });
+await govOther.ready;
+const crossedRev = heardRev(govOther);
+govOther.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rev: crossedRev, rooms: [MINE_AGAIN, { id: 'gov-new', box: boxOf('New') }] }));
+await wait(150);
+const ownerBeforeCrossed = govOwner.events.length;
+const otherBeforeCrossed = govOther.events.length;
+govOwner.ws.send(JSON.stringify({ type: 'update-rooms', spaceId: GOV_SPACE, rev: crossedRev, rooms: [{ ...MINE_AGAIN, userLimit: 3 }] }));
+await wait(150);
+check('a room-list write built on an older revision is refused and its writer resynced, keeping the newer room',
+  govOwner.events.slice(ownerBeforeCrossed).some((ev) => ev.type === 'rooms-updated' && ev.rev === crossedRev + 1 && ev.rooms.some((r) => r.id === 'gov-new')) &&
+  !govOther.events.slice(otherBeforeCrossed).some((ev) => ev.type === 'rooms-updated'));
+govOther.ws.close();
 
 govOwner.ws.close();
 govUser.ws.close();
@@ -1435,7 +1460,7 @@ await wait(150);
 const govBack = client('GovBack', { room: null, spaceId: GOV_SPACE, userId: uid('gov-back'), rooms: GOV_ROOMS });
 const wGovBack = await govBack.ready;
 check("the server keeps an emptied Space's room list over a joiner's stale copy",
-  wGovBack.rooms.length === 1 && wGovBack.rooms[0].id === 'my-room-2' && wGovBack.rooms[0].createdBy === uid('gov-user'));
+  wGovBack.rooms.map((r) => r.id).join() === 'my-room-2,gov-new' && wGovBack.rooms[0].createdBy === uid('gov-user'));
 govBack.ws.close();
 await wait(100);
 

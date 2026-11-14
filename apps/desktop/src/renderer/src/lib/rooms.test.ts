@@ -62,7 +62,7 @@ describe('createRoom', () => {
     expect(room.id).toMatch(/^[a-z0-9]{10}$/);
     expect(current.readCurrentRoom()).toBeNull();
     await vi.waitFor(() => expect(current.readCurrentRoom()).toBe(room.id));
-    expect(sends).toEqual([{ type: 'update-rooms', spaceId: 'space-1', rooms: wire(stored()) }]);
+    expect(sends).toEqual([{ type: 'update-rooms', spaceId: 'space-1', rooms: wire(stored()), rev: 0 }]);
     expect(stored().every((r) => r.box)).toBe(true);
   });
 
@@ -166,8 +166,21 @@ describe('room list writes', () => {
 
     expect(stored()[0]).toEqual({ id: 'general', label: 'Lobby', icon: 'hash' });
     await vi.waitFor(() => expect(sends).toHaveLength(1));
-    expect(sends).toEqual([{ type: 'update-rooms', spaceId: 'space-1', rooms: wire(stored()) }]);
+    expect(sends).toEqual([{ type: 'update-rooms', spaceId: 'space-1', rooms: wire(stored()), rev: 0 }]);
     expect(stored()[0]!.box).toBeTruthy();
+  });
+
+  it('sends an edit built on the record\'s room-list revision and then holds the next one', async () => {
+    writeSetting('spaces', [{ ...SPACE, ownerId: 'me', roomsRev: 4 }]);
+    rooms.editRoom('general', { label: 'Lobby' });
+    await vi.waitFor(() => expect(sends).toHaveLength(1));
+    expect(sends[0]).toMatchObject({ type: 'update-rooms', rev: 4 });
+    expect(readSetting('spaces')[0]!.roomsRev).toBe(5);
+
+    rooms.editRoom('gaming', { label: 'Arcade' });
+    await vi.waitFor(() => expect(sends).toHaveLength(2));
+    expect(sends[1]).toMatchObject({ type: 'update-rooms', rev: 5 });
+    expect(readSetting('spaces')[0]!.roomsRev).toBe(6);
   });
 
   it("keeps every other room's box byte for byte, so the server reads no edit of a room not ours", async () => {
@@ -225,7 +238,7 @@ describe('room list writes', () => {
     rooms.deleteRoom('general');
     expect(current.readCurrentRoom()).toBeNull();
     expect(stored()).toEqual([]);
-    await vi.waitFor(() => expect(sends.at(-1)).toEqual({ type: 'update-rooms', spaceId: 'space-1', rooms: [] }));
+    await vi.waitFor(() => expect(sends.at(-1)).toEqual({ type: 'update-rooms', spaceId: 'space-1', rooms: [], rev: 1 }));
   });
 
   it('reorders a room before another, or to the end', () => {

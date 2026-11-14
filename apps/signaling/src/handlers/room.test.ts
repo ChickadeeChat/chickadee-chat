@@ -537,6 +537,7 @@ describe('the two room welcomes', () => {
       selfId: ada.peer.id,
       peers: [],
       rooms: TEST_ROOMS,
+      roomsRev: 0,
       spotlightHolderId: null,
       spotlightKind: null,
       moderatorId: ada.peer.id,
@@ -545,10 +546,22 @@ describe('the two room welcomes', () => {
     });
   });
 
+  it('carries the room-list revision an accepted write made, to a later joiner and a room switch', () => {
+    spaceOwners.set('space-1', 'user-ada');
+    const ada = member('ada');
+    deliver(ada, { type: 'update-rooms', spaceId: 'space-1', rooms: TEST_ROOMS, rev: 0 });
+
+    const s = socket();
+    join(s, { userId: 'user-bob' });
+    expect(s.first('welcome')?.roomsRev).toBe(1);
+    deliver(ada, { type: 'join-room', room: 'lounge' });
+    expect(ada.fake.of('welcome').at(-1)?.roomsRev).toBe(1);
+  });
+
   it('leaving to no room welcomes into an empty one', () => {
     const ada = member('ada');
     deliver(ada, { type: 'join-room', room: null });
-    expect(ada.fake.first('welcome')).toEqual({ type: 'welcome', selfId: ada.peer.id, peers: [], rooms: TEST_ROOMS });
+    expect(ada.fake.first('welcome')).toEqual({ type: 'welcome', selfId: ada.peer.id, peers: [], rooms: TEST_ROOMS, roomsRev: 0 });
   });
 
   it('only a fresh join reads as one, even into a Space with no recorded owner', () => {

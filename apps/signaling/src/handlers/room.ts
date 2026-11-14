@@ -44,6 +44,7 @@ import {
   switchOn,
   spaceOwners,
   spaces,
+  spaceRoomsRev,
   spotlights,
   syncRoomModerator,
   hasStickyRoomFor,
@@ -194,6 +195,7 @@ function roomWelcome(conn: Connection, fullRoomId: RoomId | null, existingPeers:
     selfId: conn.peer.id,
     peers: existingPeers,
     rooms: spaceRooms,
+    roomsRev: spaceRoomsRev.get(conn.space) ?? 0,
     spotlightHolderId: spotlight?.holderId ?? null,
     spotlightKind: spotlight?.kind ?? null,
     moderatorId: roomModeratorId(fullRoomId),
@@ -339,7 +341,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     conn.peer.cameraOn = false;
     conn.peer.screenStreamId = null;
     // Empty peers, so the client tears its mesh down.
-    send(conn.socket, { type: 'welcome', selfId: conn.peer.id, peers: [], rooms: spaceRooms });
+    send(conn.socket, { type: 'welcome', selfId: conn.peer.id, peers: [], rooms: spaceRooms, roomsRev: spaceRoomsRev.get(conn.space) ?? 0 });
     console.log(`[leave-room-complete] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> no room`);
   }
 

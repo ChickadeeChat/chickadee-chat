@@ -51,6 +51,7 @@ function attempt<T>(build: () => T): T | undefined {
 const id = (value: unknown): string => clampString(value, MAX_ID_LEN);
 const idOrNull = (value: unknown): string | null => id(value) || null;
 const flag = (value: unknown): boolean => value === true;
+const revision = (value: unknown): number => (Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0);
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value.map(id).filter(Boolean) : []);
 const record = (value: unknown): Raw => need(typeof value === 'object' ? (value as Raw | null) : null);
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
@@ -301,6 +302,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     selfId: need(id(m.selfId)),
     peers: list(m.peers, peer),
     rooms: sanitizeRoomList(m.rooms),
+    ...optional(m, 'roomsRev', revision),
     ...optional(m, 'spotlightHolderId', idOrNull),
     ...optional(m, 'spotlightKind', (kind) => stageKind(idOrNull(m.spotlightHolderId), kind)),
     ...optional(m, 'ownerId', idOrNull),
@@ -359,7 +361,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     return { type: 'spotlight-state', holderId, kind: stageKind(holderId, m.kind) };
   },
   'spotlight-busy': (m) => ({ type: 'spotlight-busy', holderId: need(id(m.holderId)) }),
-  'rooms-updated': (m) => ({ type: 'rooms-updated', spaceId: need(id(m.spaceId)), rooms: sanitizeRoomList(m.rooms) }),
+  'rooms-updated': (m) => ({ type: 'rooms-updated', spaceId: need(id(m.spaceId)), rooms: sanitizeRoomList(m.rooms), rev: revision(m.rev) }),
   'space-renamed': (m) => ({ type: 'space-renamed', spaceId: need(id(m.spaceId)), box: need(sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN))) }),
   'owner-state': (m) => ({ type: 'owner-state', spaceId: need(id(m.spaceId)), ownerId: idOrNull(m.ownerId) }),
   'banner-state': (m) => ({
@@ -489,7 +491,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   // Like the server's slot, anything but a camera is a screen.
   'claim-spotlight': (m) => ({ type: 'claim-spotlight', kind: m.kind === 'camera' ? 'camera' : 'screen', ...optional(m, 'force', Boolean) }),
   'release-spotlight': () => ({ type: 'release-spotlight' }),
-  'update-rooms': (m) => ({ type: 'update-rooms', spaceId: id(m.spaceId), rooms: sanitizeRoomList(m.rooms) }),
+  'update-rooms': (m) => ({ type: 'update-rooms', spaceId: id(m.spaceId), rooms: sanitizeRoomList(m.rooms), rev: revision(m.rev) }),
   'rename-space': (m) => ({ type: 'rename-space', spaceId: id(m.spaceId), box: need(sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN))) }),
   'claim-ownership': () => ({ type: 'claim-ownership' }),
   'set-banner': (m) => ({ type: 'set-banner', box: bannerBox(m.box) }),

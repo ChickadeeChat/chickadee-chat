@@ -75,7 +75,7 @@ describe('useSpaces: room sends', () => {
     act(() => void createRoom({ label: 'Raid', icon: 'hash' }));
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     const [room] = stored().rooms;
-    expect(send).toHaveBeenCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: [{ id: room!.id, box: room!.box, createdBy: 'u-test' }] });
+    expect(send).toHaveBeenCalledWith({ type: 'update-rooms', spaceId: 'space-1', rooms: [{ id: room!.id, box: room!.box, createdBy: 'u-test' }], rev: 0 });
 
     send.mockClear();
     unmount();

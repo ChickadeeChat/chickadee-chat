@@ -69,6 +69,8 @@ export interface SpaceInfo {
    * sequence; in memory the edit would revert on the next launch.
    */
   pending?: SpaceOwnerField[];
+  /** The server's room-list revision as last heard, which an edit is sent as built on; meaningless off that server, so never exported. */
+  roomsRev?: number;
   /** null/undefined = unclaimed: nobody has claimed it, or its server-side record was lost across a restart. */
   ownerId?: string | null;
   /** WebP/JPEG, authored for the sidebar's widest resizable state. */
@@ -952,12 +954,12 @@ export interface SettingsBackup {
   identity?: IdentityBackup;
 }
 
-/** `pending` is an obligation this machine owes one server: restored, it would push a months-old edit to everyone on the next join. */
+/** Both belong to one server: a restored `pending` would push a months-old edit to everyone on the next join. */
 function stripLocalState(spaces: SpaceInfo[]): SpaceInfo[] {
-  return spaces.map(({ pending: _pending, ...rest }) => rest);
+  return spaces.map(({ pending: _pending, roomsRev: _roomsRev, ...rest }) => rest);
 }
 
-/** The exportable subset of `s`, `pending` stripped from every Space. */
+/** The exportable subset of `s`, `pending` and `roomsRev` stripped from every Space. */
 export function exportableSettings(s: PersistedSettings): Partial<PersistedSettings> {
   const out: Partial<PersistedSettings> = {};
   for (const key of Object.keys(s) as (keyof PersistedSettings)[]) {

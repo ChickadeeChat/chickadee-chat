@@ -45,7 +45,7 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
   } else if (msg.type === 'soundboard-stop') {
     handleSoundboardStop(conn);
   } else if (msg.type === 'update-rooms') {
-    handleUpdateRooms(conn, msg.rooms);
+    handleUpdateRooms(conn, msg.rooms, msg.rev);
   } else if (msg.type === 'rename-space') {
     handleRenameSpace(conn, msg.box);
   } else if (msg.type === 'claim-ownership') {
