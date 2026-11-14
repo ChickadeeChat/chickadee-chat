@@ -48,7 +48,7 @@ const apply = (src: RefusalSource): void => applyRefusal(SPACE, refusalOf(src)!)
 describe('refusalOf', () => {
   const rows: [string, RefusalSource, string, string, { removes?: 'always' | 'unwelcomed'; cue?: 'kicked'; updateRequired?: boolean; keepsHistory?: boolean }][] = [
     ['banned', denied('banned'), 'You are banned from this Space.', 'You are banned from Lounge.', { removes: 'always', keepsHistory: true }],
-    ['space-moved', denied('space-moved'), 'This Space moved · Ask the owner for the new code', 'Lounge moved · Ask the owner for the new code', { removes: 'always' }],
+    ['space-moved', denied('space-moved'), 'This Space moved · Ask the owner for the new code', 'Lounge moved · Ask the owner for the new code', { removes: 'always', keepsHistory: true }],
     ['space-locked', denied('space-locked'), 'This Space is locked.', 'This Space is locked.', { removes: 'unwelcomed' }],
     ['space-full', denied('space-full'), 'This Space is full. Try again once someone leaves.', 'This Space is full. Try again once someone leaves.', { removes: 'unwelcomed' }],
     [
@@ -96,8 +96,7 @@ describe('refusalOf', () => {
     expect(refusalOf({ type: 'close', code: 4100, reason: 'x'.repeat(500) })!.words(null)).toBe(`Signaling server: ${'x'.repeat(123)}`);
   });
 
-  // Freeze review P4: passes once a server's word that a Space moved no longer erases its saved chat.
-  it.fails("keeps a Space's saved chat when a server says it moved", () => {
+  it("keeps a Space's saved chat when a server says it moved", () => {
     expect(refusalOf({ type: 'join-denied', spaceId: 'space-1', reason: 'space-moved' })!.keepsHistory).toBe(true);
   });
 });
@@ -170,13 +169,9 @@ describe('applyRefusal', () => {
     }
   }
 
-  it("erases a moved Space's saved chat logs with it, for a member who was offline for the move", () => {
-    expect(clearsOn(denied('space-moved'))).toEqual([[{ spaceId: SPACE }]]);
-  });
-
-  // A kick or ban can be undone (a new invite, an unban); the Space back, its history comes back with it.
-  it("keeps the Space's saved chat logs through a kick or a ban", () => {
-    for (const src of [kicked('kicked'), kicked('banned'), denied('banned')]) expect(clearsOn(src)).toEqual([]);
+  // A kick or ban can be undone (a new invite, an unban), and any server can claim a move: the Space back, its history comes back with it.
+  it("keeps the Space's saved chat logs through a kick, a ban or a move", () => {
+    for (const src of [kicked('kicked'), kicked('banned'), denied('banned'), denied('space-moved')]) expect(clearsOn(src)).toEqual([]);
   });
 
   it("closes that Space's settings modal and not another's", () => {

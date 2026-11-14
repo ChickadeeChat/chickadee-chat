@@ -37,7 +37,7 @@ const unwelcomed = (words: string): Refusal => ({ words: () => words, updateRequ
 const DENIED: { [R in Extract<RefusalSource, { type: 'join-denied' }>['reason']]: Refusal } = {
   banned: { words: (n) => `You are banned from ${n ?? 'this Space'}.`, updateRequired: false, removes: 'always', keepsHistory: true },
   // Never coming back: the old id refuses every join.
-  'space-moved': { words: (n) => `${n ?? 'This Space'} moved · Ask the owner for the new code`, updateRequired: false, removes: 'always', keepsHistory: false },
+  'space-moved': { words: (n) => `${n ?? 'This Space'} moved · Ask the owner for the new code`, updateRequired: false, removes: 'always', keepsHistory: true },
   'space-locked': unwelcomed('This Space is locked.'),
   'space-full': unwelcomed('This Space is full. Try again once someone leaves.'),
   // The join's proof did not verify: a broken identity on this PC, or a server between us and the one we dialed.
