@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+// The Privacy tab reads the config at import, before any beforeEach.
+vi.hoisted(() => {
+  window.chickadee = { updateHost: 'updates.example.com', reportHost: 'reports.example.com' } as unknown as typeof window.chickadee;
+});
 import { AboutModal } from './AboutModal';
 import { readOpenModal, resetModals } from '../lib/modals';
 
