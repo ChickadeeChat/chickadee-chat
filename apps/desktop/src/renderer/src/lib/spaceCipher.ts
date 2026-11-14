@@ -823,7 +823,9 @@ type Handshake = NonNullable<ReturnType<typeof openedSignal>>;
 
 /** The peer's verified whisper key, or null when we hold no Space key, they are unlisted, or their key does not verify. */
 async function handshakePeer(spaceKey: string, spaceId: string, peerId: PeerId): Promise<WhisperPeer | null> {
-  const peer = readPresence().spacePresence.find((p) => p.peer.id === peerId)?.peer;
+  // The room's roster first: after a reconnect the welcome names a peer's new session before the Space roster that follows it.
+  const { peers, spacePresence } = readPresence();
+  const peer = peers.find((p) => p.id === peerId) ?? spacePresence.find((p) => p.peer.id === peerId)?.peer;
   const key = peer && (await verifiedWhisperKey(spaceKey, spaceId, peer.userId, peer.whisperKey));
   return key && peer ? { key, published: peer.whisperKey } : null;
 }
