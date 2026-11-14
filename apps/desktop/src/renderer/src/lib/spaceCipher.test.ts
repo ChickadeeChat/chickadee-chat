@@ -304,7 +304,7 @@ describe('sendLine', () => {
     expect(cipher.sendLine('room', 'm1', { text: 'hello' }, send)).toBe(true);
     await flush();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', 'm1', ME), send.mock.calls[0]![0] as string)).toEqual({ text: 'hello' });
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', 'm1', ME), send.mock.calls[0]![0] as string)).toEqual({ text: 'hello', at: expect.any(Number) });
   });
 
   it('refuses, queueing nothing, without a key, a Space or a room for a room line', async () => {
@@ -603,7 +603,7 @@ describe('whispers', () => {
       expect(Object.keys(keys)).toEqual([`peer-${U_ada}`]);
       const sender = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
       const aad = whisperAad(SPACE, 'w1', ME, [U_ada, U_gus]);
-      expect(await others.openWrapped(SPACE, 'w1', aad, box, keys, `peer-${U_ada}`, { key: sender!, published: mine })).toEqual({ text: 'psst' });
+      expect(await others.openWrapped(SPACE, 'w1', aad, box, keys, `peer-${U_ada}`, { key: sender!, published: mine })).toEqual({ text: 'psst', at: expect.any(Number) });
     });
 
     it('refuses with null, sending nothing, when no one is reachable, named or keyed for', async () => {

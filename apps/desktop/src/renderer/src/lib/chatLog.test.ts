@@ -216,8 +216,7 @@ describe('reviseLog', () => {
     expect(all['room']!.messages.map((m) => m.id)).toContain('a');
   });
 
-  // Freeze review P5: passes once a deletion outlives the log's cap.
-  it.fails('keeps a deleted line deleted after its tombstone leaves the log', () => {
+  it('keeps a deleted line deleted after its tombstone leaves the log', () => {
     const line = (id: string, at: number): ChatMessage => ({ id, userId: 'user-ada', senderName: 'Ada', text: id, at, self: false });
     let all: LogRecord = arrive({}, 'room', line('secret', 1), false, 1);
     all = reviseLog(all, 'room', 'secret', 'user-ada', { text: '', rev: 1, deleted: true });
@@ -226,6 +225,16 @@ describe('reviseLog', () => {
     all = arrive(all, 'room', line('secret', now), false, now);
     expect(all.room!.messages.some((m) => m.id === 'secret' && !m.deleted)).toBe(false);
   });
+  it('refuses a deleted id the cap dropped when a replay brings it back too', () => {
+    const line = (id: string, at: number): ChatMessage => ({ id, userId: 'user-ada', senderName: 'Ada', text: id, at, self: false });
+    let all: LogRecord = arrive({}, 'room', line('secret', 1), false, 1);
+    all = reviseLog(all, 'room', 'secret', 'user-ada', { text: '', rev: 1, deleted: true });
+    for (let i = 0; i < MAX_MESSAGES; i++) all = arrive(all, 'room', line(`m${i}`, 2 + i), false, 2 + i);
+    all = mergeLog(all, 'room', [line('secret', 3 + MAX_MESSAGES)], { unseen: true, full: false });
+    expect(all.room!.messages.some((m) => m.id === 'secret')).toBe(false);
+    expect(all.room!.unread).toEqual([]);
+  });
+
 });
 
 describe('readLog', () => {

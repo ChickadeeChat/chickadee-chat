@@ -488,6 +488,8 @@ export interface ChatBody {
   deleted?: true;
   /** Spoken into the call in its sender's own voice ("speak for me"), so a listener's read-aloud skips it. */
   voiced?: true;
+  /** The sender's clock when it sent the line (ms), sealed so a server cannot pass an old box off as new. */
+  at?: number;
 }
 
 /**

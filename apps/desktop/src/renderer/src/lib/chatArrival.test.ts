@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatImageMeta, ChatReplay, ServerMessage } from '@chickadee/shared';
 import type { SeenPeer } from './peerBoxes';
-import { arrivalOf as arrivalOrDrop, isBuiltInEndpoint, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
+import { STALE_LINE_MS, arrivalOf as arrivalOrDrop, isBuiltInEndpoint, isStaleLine, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 
 const arrivalOf = (...args: Parameters<typeof arrivalOrDrop>) => arrivalOrDrop(...args)!;
@@ -91,6 +91,25 @@ describe('arrivalOf: a line', () => {
       voicePreference: 'female',
     });
     expect(arrivalOf({ kind: 'room' }, wire, { text: 'hi', replyTo: 'm0', image }, scene()).message).toMatchObject({ replyTo: 'm0', image });
+  });
+});
+
+describe('a line sealed long before it arrives', () => {
+  const NOW = 10 * STALE_LINE_MS;
+
+  it('is dropped live, a line or a whisper, while a clock hours off or a line with no time still lands', () => {
+    const whisper: ArrivalLog = { kind: 'whisper', thread: 't', previewKey: null, openThread: null, muted: false };
+    for (const log of [{ kind: 'room' } as const, whisper]) {
+      expect(arrivalOrDrop(log, wire, { text: 'old', at: NOW - STALE_LINE_MS - 1 }, scene({ now: NOW }))).toBeNull();
+      expect(arrivalOrDrop(log, wire, { text: 'skewed', at: NOW - 5 * 60 * 60 * 1000 }, scene({ now: NOW }))).not.toBeNull();
+      expect(arrivalOrDrop(log, wire, { text: 'no time' }, scene({ now: NOW }))).not.toBeNull();
+    }
+  });
+
+  it('is judged in a catch-up against when the server says the line arrived', () => {
+    const ago = 3 * STALE_LINE_MS;
+    expect(isStaleLine({ text: 'kept', at: NOW - ago }, NOW - ago)).toBe(false);
+    expect(isStaleLine({ text: 'replayed', at: NOW - 30 * STALE_LINE_MS }, NOW - ago)).toBe(true);
   });
 });
 

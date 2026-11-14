@@ -448,7 +448,7 @@ describe('chat: our own messages', () => {
     const [sent] = signaling.send.mock.calls[0]!;
     expect(sent).toEqual({ type: 'chat', mid: echo.id, box: expect.any(String) });
     const { box } = sent as { box: string };
-    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo.id, ME), box)).toEqual({ text: 'hello', replyTo: 'm0' });
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo.id, ME), box)).toEqual({ text: 'hello', replyTo: 'm0', at: expect.any(Number) });
   });
 
   it('voices an admitted room line: flags it, queues it, and does not read it aloud too', async () => {
@@ -460,7 +460,7 @@ describe('chat: our own messages', () => {
     expect(speakChat).not.toHaveBeenCalled();
     await flush();
     const { box } = signaling.send.mock.calls[0]![0] as { box: string };
-    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo.id, ME), box)).toEqual({ text: 'hello', voiced: true });
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo.id, ME), box)).toEqual({ text: 'hello', voiced: true, at: expect.any(Number) });
   });
 
   it('never voices a Space line, which is not in the call', async () => {
@@ -529,7 +529,7 @@ describe('chat: edit and delete', () => {
     await flush();
     const [, edit] = sentChat();
     expect(edit).toEqual({ type: 'chat', mid: echo!.id, box: expect.any(String), edit: true });
-    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo!.id, ME), edit!.box)).toEqual({ text: 'fixed', replyTo: 'm0', rev: 1 });
+    expect(await openLine(await spaceLineKey(KEY, SPACE), lineAad(SPACE, 'room-1', echo!.id, ME), edit!.box)).toEqual({ text: 'fixed', replyTo: 'm0', rev: 1, at: expect.any(Number) });
   });
 
   it('refuses an empty or unchanged edit', async () => {
@@ -986,7 +986,7 @@ describe('chat: whispers', () => {
     expect(sent).toEqual([{ type: 'whisper', to: [BOB_U, GUS_U], mid: expect.any(String), box: expect.any(String), keys: { 'peer-bob': expect.any(String) } }]);
     const { mid, box, keys, to } = sent[0] as { mid: string; box: string; keys: Record<string, string>; to: string[] };
     const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
-    expect(await others.openWrapped(SPACE, mid, whisperAad(SPACE, mid, ME, to), box, keys, 'peer-bob', { key: me!, published: mine })).toEqual({ text: 'plan B' });
+    expect(await others.openWrapped(SPACE, mid, whisperAad(SPACE, mid, ME, to), box, keys, 'peer-bob', { key: me!, published: mine })).toEqual({ text: 'plan B', at: expect.any(Number) });
   });
 
   it('sends nothing when nobody in the thread can be reached', async () => {

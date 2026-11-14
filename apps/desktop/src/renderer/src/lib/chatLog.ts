@@ -11,6 +11,8 @@ export interface ChatLog {
   newFrom?: string | null;
   /** Id of a full replay's oldest line we did not hold, where "Earlier messages missed" sits; session-only. */
   gapBefore?: string;
+  /** Ids of deleted lines whose tombstones the cap has dropped, newest last, refused if they arrive again; session-only. */
+  gone?: readonly string[];
 }
 
 export const EMPTY_LOG: ChatLog = { messages: [], unread: [] };
@@ -78,12 +80,21 @@ export type LogRecord = Record<string, ChatLog>;
 
 const without = (unread: readonly string[], id: string): readonly string[] => (unread.includes(id) ? unread.filter((u) => u !== id) : unread);
 
-// A merge can drop an unread line by the cap slice, or delete it by a replayed or restored tombstone.
+// A merge can drop an unread line by the cap slice, or delete it by a replayed or restored tombstone. A deletion
+// outlives its tombstone: once the cap drops it, the line would otherwise come back as new if its box is relayed again.
 function merged(log: ChatLog, incoming: ChatMessage[], unread = log.unread): ChatLog {
+  const { gone } = log;
+  if (gone?.length) incoming = incoming.filter((m) => !gone.includes(m.id));
   const messages = mergeChatMessages(log.messages, incoming);
-  if (unread.length === 0) return { ...log, messages, unread };
+  const out: ChatLog = { ...log, messages, unread };
+  if (messages.length === MAX_MESSAGES) {
+    const kept = new Set(messages.map((m) => m.id));
+    const dropped = [...log.messages, ...incoming].flatMap((m) => (m.deleted && !kept.has(m.id) ? [m.id] : []));
+    if (dropped.length) out.gone = [...(gone ?? []), ...dropped].slice(-MAX_MESSAGES);
+  }
+  if (unread.length === 0) return out;
   const live = new Set(messages.flatMap((m) => (m.deleted ? [] : [m.id])));
-  return { ...log, messages, unread: unread.every((id) => live.has(id)) ? unread : unread.filter((id) => live.has(id)) };
+  return unread.every((id) => live.has(id)) ? out : { ...out, unread: unread.filter((id) => live.has(id)) };
 }
 
 /** A second copy of a held id never replaces the first, and counts no unread. */

@@ -1008,6 +1008,8 @@ describe('sanitizeChatBody', () => {
     expect(sanitizeChatBody({ text: '  hi  ', replyTo: 'm1', image, evil: 1 })).toStrictEqual({ text: 'hi', replyTo: 'm1', image });
     expect(sanitizeChatBody({ text: 'x'.repeat(CHAT_MAX_LEN + 9) })?.text).toHaveLength(CHAT_MAX_LEN);
     expect(sanitizeChatBody({ text: '', image })).toStrictEqual({ text: '', image });
+    expect(sanitizeChatBody({ text: 'hi', at: 1_794_600_000_000 })).toStrictEqual({ text: 'hi', at: 1_794_600_000_000 });
+    for (const at of [0, -1, 1.5, '1794600000000', Number.MAX_SAFE_INTEGER + 2]) expect(sanitizeChatBody({ text: 'hi', at }), String(at)).toStrictEqual({ text: 'hi' });
   });
 
   it('keeps a revision only as a bounded positive integer', () => {

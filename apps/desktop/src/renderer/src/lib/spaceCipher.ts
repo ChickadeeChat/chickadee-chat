@@ -269,7 +269,8 @@ export function sendLine(scope: Scope, mid: string, body: ChatBody | RollBody, s
   const { spaceId, spaceKey } = active;
   const userId = store.getUserId();
   // Through the inbound chain, so two quick lines leave in the order they were typed.
-  openInOrder(spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, lineAad(spaceId, channel, mid, userId, kind), body)), send);
+  const sealed = kind === 'line' ? { ...body, at: Date.now() } : body;
+  openInOrder(spaceLineKey(spaceKey, spaceId).then((key) => sealLine(key, lineAad(spaceId, channel, mid, userId, kind), sealed)), send);
   return true;
 }
 
@@ -748,7 +749,8 @@ export function sendWhisper(
   openInOrder(
     (async () => {
       const recipients = await wrapTargets(spaceKey, spaceId, sessions);
-      return recipients.length ? sealWhisper(spaceId, mid, whisperAad(spaceId, mid, userId, to, kind), body, recipients) : null;
+      const sealed = kind === 'whisper' ? { ...body, at: Date.now() } : body;
+      return recipients.length ? sealWhisper(spaceId, mid, whisperAad(spaceId, mid, userId, to, kind), sealed, recipients) : null;
     })(),
     (sealed) => {
       if (sealed) send(sealed);

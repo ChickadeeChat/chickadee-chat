@@ -144,6 +144,7 @@ describe('the sealed size bound', () => {
       image: { hash: 'a'.repeat(64), mime: 'image/webp', width: 4096, height: 4096, sizeBytes: 1024 * 1024 },
       rev: MAX_CHAT_REV,
       voiced: true,
+      at: Number.MAX_SAFE_INTEGER,
     };
     const key = await spaceLineKey(newSpaceKey(), SPACE);
     const box = await sealLine(key, aad, worstBody);

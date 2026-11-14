@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CHAT_REPLAY_MAX, ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type RateState } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
-import { arrivalOf, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
+import { arrivalOf, isStaleLine, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
 import { receiveLine, receiveReaction, receiveReplay, receiveRoll, resetUndecryptable, sendLine, sendReaction, sendRoll, useWhisperKeyMirror } from '../lib/spaceCipher';
 import { spawn } from '../lib/floatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
@@ -310,7 +310,7 @@ export function useChat({
           receiveReplay(entries, space ? 'space' : 'room', (bodies, names, verified) => {
             const replayed = entries.flatMap((r, i): ChatMessage[] => {
               const body = bodies[i];
-              return body ? [replayOf(r, body, names[i]!, userIdRef.current, now, verified)] : [];
+              return body && !isStaleLine(body, now - r.ago) ? [replayOf(r, body, names[i]!, userIdRef.current, now, verified)] : [];
             });
             const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
             if (key) merge(key, replayed, entries.length >= CHAT_REPLAY_MAX);

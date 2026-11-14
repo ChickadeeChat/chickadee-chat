@@ -34,6 +34,12 @@ export interface Arrival {
   mentioned: boolean;
 }
 
+/** How long before its arrival a line's sealed send time may lie: a day, because a member's clock can be hours off (a PC that also boots Linux can read UTC as local time). */
+export const STALE_LINE_MS = 24 * 60 * 60 * 1000;
+
+/** A line sealed long before it arrives is an old box a server kept and relays again: dropped, live or in a catch-up. */
+export const isStaleLine = (body: ChatBody, arrivedAt: number): boolean => body.at !== undefined && body.at < arrivedAt - STALE_LINE_MS;
+
 export function arrivalOf(
   log: ArrivalLog,
   wire: { mid: string; userId: string; from: string },
@@ -41,7 +47,7 @@ export function arrivalOf(
   scene: Scene,
 ): Arrival | null {
   // A deletion is an edit; on a fresh line it would land as an empty bubble, where its replay lands hidden.
-  if (body.deleted) return null;
+  if (body.deleted || isStaleLine(body, scene.now)) return null;
   const sender = scene.peers.find((p) => p.id === wire.from);
   const senderName = sender?.displayName ?? SOMEONE;
   const base = {
