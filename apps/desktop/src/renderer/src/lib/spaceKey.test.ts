@@ -54,12 +54,23 @@ describe('parseInviteCode', () => {
 
   it('keeps the id but drops a key that is not one', () => {
     expect(parseInviteCode('space-1#short')).toStrictEqual({ spaceId: 'space-1' });
-    expect(parseInviteCode(`space-1#${KEY}#more`)).toStrictEqual({ spaceId: 'space-1' });
     expect(parseInviteCode('space-1#')).toStrictEqual({ spaceId: 'space-1' });
   });
 
-  // Freeze review F4: passes once an invite code has a place for later fields that this build skips.
-  it.fails('still reads the key of a code that carries a later field after it', () => {
+  it("reads a pinned server from the third field, only as an explicit ws:// or wss:// address", () => {
+    expect(parseInviteCode(`space-1#${KEY}#wss://Signal.Example.com/`)).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY, serverUrl: 'wss://signal.example.com' });
+    expect(parseInviteCode('space-1##ws://192.168.1.5:8080')).toStrictEqual({ spaceId: 'space-1', serverUrl: 'ws://192.168.1.5:8080' });
+    for (const server of ['192.168.1.5:8080', 'https://example.com', 'wss://']) {
+      expect(parseInviteCode(`space-1#${KEY}#${server}`), server).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY });
+    }
+  });
+
+  it('skips fields after the server, and refuses a code tagged with a later version whole', () => {
+    expect(parseInviteCode(`space-1#${KEY}#wss://example.com#later`)).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY, serverUrl: 'wss://example.com' });
+    expect(parseInviteCode(`v2:space-1#${KEY}`)).toStrictEqual({ spaceId: '', newer: true });
+  });
+
+  it('still reads the key of a code that carries a later field after it', () => {
     expect(parseInviteCode(`space-1#${KEY}#srv=wss://example.com`).spaceKey).toBe(KEY);
   });
 });
@@ -151,6 +162,15 @@ describe('inviteCode', () => {
     expect(inviteCode(stored(), 'u-owner')).toBeNull();
     expect(readToasts()).toHaveLength(1);
     expect(stored()).not.toHaveProperty('spaceKey');
+  });
+
+  it("carries the Space's pinned server after its key, but never a loopback one", () => {
+    writeSettings({ spaces: [{ ...stored(), spaceKey: KEY, customSignalingUrl: 'ws://192.168.1.5:8080' }] });
+    expect(inviteCode(stored(), 'u-member')).toBe(`space-1#${KEY}#ws://192.168.1.5:8080`);
+    for (const loopback of ['ws://localhost:8080', 'ws://127.0.0.1:8080', 'ws://[::1]:8080']) {
+      writeSettings({ spaces: [{ ...stored(), customSignalingUrl: loopback }] });
+      expect(inviteCode(stored(), 'u-member'), loopback).toBe(`space-1#${KEY}`);
+    }
   });
 
   it('gives a member without the key the bare id, silently, and writes nothing', () => {

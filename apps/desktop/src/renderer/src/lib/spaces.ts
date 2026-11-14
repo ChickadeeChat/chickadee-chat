@@ -14,7 +14,7 @@ import { verifySpace, type SpaceVerifyResult } from './verifySpace';
 import { threadPrefKey } from './whisper';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
-export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> };
+export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> | 'newer' };
 
 /** The banner is create-only. */
 export type SpaceDraft =
@@ -37,7 +37,8 @@ export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readon
 
 /** Creates or joins a Space by invite code and makes it the active one. */
 export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
-  const { customSignalingUrl, joinSecret } = draft;
+  const { joinSecret } = draft;
+  let { customSignalingUrl } = draft;
   const userId = store.getUserId();
   let spaceId: string;
   let spaceName: string;
@@ -50,8 +51,12 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     spaceName = name;
     spaceKey = newSpaceKey();
   } else {
-    ({ spaceId, spaceKey } = parseInviteCode(draft.code));
+    const code = parseInviteCode(draft.code);
+    if (code.newer) return { ok: false, reason: 'newer' };
+    ({ spaceId, spaceKey } = code);
     if (!spaceId) return { ok: false, reason: 'not-found' };
+    // A server typed in the dialog wins over the code's.
+    customSignalingUrl ??= code.serverUrl;
     // Already a known (locally-persisted) space: just switch to it; the server
     // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
     // A code with a key is how a member picks up the key the owner minted later.

@@ -44,6 +44,16 @@ export function normalizeEndpoint(raw: string): string | null {
   return url.pathname === '/' && !url.search && !url.hash ? text.slice(0, -1) : text;
 }
 
+/** A loopback address names whichever PC dials it, so it never rides an invite code. */
+export function isLoopbackEndpoint(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === 'localhost' || host.startsWith('127.') || host === '[::1]';
+  } catch {
+    return false;
+  }
+}
+
 /** Why a typed signaling address is refused, or null. '' passes: it means the default server. */
 export function signalingUrlError(text: string): string | null {
   return !text.trim() || normalizeEndpoint(text) ? null : 'Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com';

@@ -16,6 +16,7 @@ const JOIN_ERRORS: Record<Extract<AddSpaceResult, { ok: false }>['reason'], stri
   'wrong-secret': 'This signaling server needs a join secret, and that one does not match.',
   refused: 'That Space does not exist, no one is in it, or the join secret is wrong.',
   unreachable: "Couldn't reach the signaling server. Check your connection.",
+  newer: 'This code needs a newer Chickadee. Update, then try again.',
 };
 
 interface SpaceSetupModalProps {

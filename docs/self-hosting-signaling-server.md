@@ -237,16 +237,10 @@ CHICKADEE_JOIN_SECRET=friends-only-2026
 
 ## Inviting friends to your private server
 
-A Space's invite code on its own is **not enough** if it's using a custom server: an invite
-code only identifies the Space, not where to find it. Share **all** of the following with
-whoever you want to invite:
-
-1. The **invite code** (the **Invite** button in the Space menu copies it).
-2. Your **signaling server address** (`wss://…`).
-3. Your **join secret**, if you set one.
-
-Each friend enters all three when they use **Join Space**: invite code in the main field, the
-other two under **Show Advanced Connection Settings**.
+A Space set to your server carries its address in its invite code (the **Invite** button in the
+Space menu copies it), so a friend on a current Chickadee pastes the code and joins through your
+server. Share your **join secret** too, if you set one: it never rides the code, and a friend
+enters it under **Show Advanced Connection Settings** when they use **Join Space**.
 
 ## Keeping your server up to date
 
@@ -273,9 +267,9 @@ starts over empty.
 - **"Couldn't reach the signaling server"**: double-check you used `wss://` (not `https://`),
   that the address has no typos, and, on Render's free tier, that you've waited about a minute
   if the server had been idle.
-- **A friend can't join even with the right invite code**: did they also enter your custom
-  server address (and join secret, if any) under Advanced Connection Settings? The invite code
-  alone isn't enough for a non-default server.
+- **A friend can't join even with the right invite code**: did they enter your join secret, if
+  you set one, under Advanced Connection Settings? A code copied before the Space was set to your
+  server does not carry its address; copy it again.
 - **"This server couldn't confirm who you are"**: a proxy in front of the server is rewriting
   the `Host` header; see step 6 of Option C.
 - **Something broke right after an app update** (chat, status or file sending misbehaving

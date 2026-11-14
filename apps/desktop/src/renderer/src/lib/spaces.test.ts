@@ -265,6 +265,21 @@ describe('addSpace', () => {
     expect(readSetting('spaces')).toEqual(before);
   });
 
+  it("joins through the server a code names, unless the dialog names one", async () => {
+    verify.mockResolvedValue('exists');
+    await spaces.addSpace({ action: 'join', code: 'space-new##wss://code.example.com' });
+    expect(stored('space-new').customSignalingUrl).toBe('wss://code.example.com');
+    expect(verify).toHaveBeenLastCalledWith('space-new', expect.arrayContaining(['wss://code.example.com']), undefined);
+
+    await spaces.addSpace({ action: 'join', code: 'space-other##wss://code.example.com', customSignalingUrl: 'ws://typed:1' });
+    expect(stored('space-other').customSignalingUrl).toBe('ws://typed:1');
+  });
+
+  it('refuses a code from a later format, asking no server', async () => {
+    expect(await spaces.addSpace({ action: 'join', code: `v2:space-new#${KEY}` })).toEqual({ ok: false, reason: 'newer' });
+    expect(verify).not.toHaveBeenCalled();
+  });
+
   it('joins as a placeholder Space with no rooms, its name waiting in the welcome', async () => {
     await spaces.addSpace({ action: 'join', code: 'space-new' });
 

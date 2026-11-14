@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   endpointLabel,
+  isLoopbackEndpoint,
   nextEndpointIndex,
   normalizeEndpoint,
   parseEndpointList,
@@ -54,6 +55,13 @@ describe('normalizeEndpoint', () => {
 
   it('keeps a real path, which is a distinct endpoint', () => {
     expect(normalizeEndpoint('wss://example.com/signal')).toBe('wss://example.com/signal');
+  });
+});
+
+describe('isLoopbackEndpoint', () => {
+  it('names the addresses that reach whichever PC dials them', () => {
+    for (const url of ['ws://localhost:8080', 'ws://127.0.0.1:8080', 'ws://127.5.0.1', 'ws://[::1]:8080']) expect(isLoopbackEndpoint(url), url).toBe(true);
+    for (const url of ['ws://192.168.1.5:8080', 'wss://example.com', 'not a url']) expect(isLoopbackEndpoint(url), url).toBe(false);
   });
 });
 

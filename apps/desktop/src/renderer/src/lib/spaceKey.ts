@@ -1,6 +1,6 @@
 import { KeyRound } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
-import { isSpaceKey, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
+import { isLoopbackEndpoint, isSpaceKey, normalizeEndpoint, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
@@ -69,18 +69,32 @@ export function useLacksSpaceKey(): boolean {
   return keyed && !key;
 }
 
-/** An invite code is `<spaceId>#<spaceKey>`; a bare id (an older code) has no key. */
-export function parseInviteCode(code: string): { spaceId: string; spaceKey?: string } {
+export interface InviteCode {
+  spaceId: string;
+  spaceKey?: string;
+  /** The server a Space pinned to one (custom or hosted in the app) joins through. */
+  serverUrl?: string;
+  /** A later format's code, which this build cannot read: its `spaceId` is ''. */
+  newer?: true;
+}
+
+/**
+ * An invite code is `<spaceId>#<spaceKey>#<serverUrl>`, the server only for a Space pinned to one; a bare id (an older
+ * code) has no key. Fields after these are a later format's and skipped, and a code that opens with a `v<n>:` tag is a
+ * later format whole. Both rules are what keep the codes this build hands out growable: v1.0 parsers stay installed.
+ */
+export function parseInviteCode(code: string): InviteCode {
   const trimmed = code.trim();
-  const at = trimmed.indexOf('#');
-  if (at < 0) return { spaceId: trimmed };
-  const spaceKey = trimmed.slice(at + 1);
-  return { spaceId: trimmed.slice(0, at), ...(isSpaceKey(spaceKey) ? { spaceKey } : {}) };
+  if (/^v\d+:/i.test(trimmed)) return { spaceId: '', newer: true };
+  const [spaceId = '', spaceKey = '', server = ''] = trimmed.split('#');
+  const serverUrl = /^wss?:\/\//i.test(server) ? normalizeEndpoint(server) : null;
+  return { spaceId, ...(isSpaceKey(spaceKey) ? { spaceKey } : {}), ...(serverUrl ? { serverUrl } : {}) };
 }
 
 /** The key a code pasted into a joined Space's locked chat carries, or why it carries none. */
 function spaceKeyFromCode(code: string, spaceId: string): { spaceKey: string } | { error: string } {
   const parsed = parseInviteCode(code);
+  if (parsed.newer) return { error: 'That code needs a newer Chickadee' };
   if (parsed.spaceId !== spaceId) return { error: 'That code is for a different Space' };
   if (!parsed.spaceKey) return { error: 'That code has no key. Ask the Space owner for the full code' };
   return { spaceKey: parsed.spaceKey };
@@ -110,7 +124,8 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
     key = newSpaceKey();
     patchSpace(space.id, { spaceKey: key });
   }
-  return key ? `${space.id}#${key}` : space.id;
+  const server = space.customSignalingUrl && !isLoopbackEndpoint(space.customSignalingUrl) ? `#${space.customSignalingUrl}` : '';
+  return key ? `${space.id}#${key}${server}` : server ? `${space.id}#${server}` : space.id;
 }
 
 /** Copies the invite code; resolves whether anything was copied. */
