@@ -94,7 +94,7 @@ const trimsInFlight = new Set<string>();
  * normalization at once.
  */
 function loadManifest(): void {
-  const loaded = loadJsonStore(manifestPath(), 'sound library', normalizeManifestFile);
+  const loaded = loadJsonStore(manifestPath(), 'sound library', normalizeManifestFile, app.getVersion());
   manifestDamaged = loaded.damaged;
   manifestWritable = loaded.writable;
   library = loaded.value ?? { clips: [], groups: defaultGroups() };
@@ -102,7 +102,7 @@ function loadManifest(): void {
 }
 
 function serializeManifest(): string {
-  return JSON.stringify({ clips: library.clips, groups: library.groups });
+  return JSON.stringify({ clips: library.clips, groups: library.groups, writtenBy: app.getVersion() });
 }
 
 function persistManifest(): void {

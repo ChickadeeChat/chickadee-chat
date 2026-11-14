@@ -1,4 +1,4 @@
-import { copyFileSync, readFileSync, renameSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, renameSync } from 'node:fs';
 import { basename } from 'node:path';
 
 /**
@@ -17,13 +17,38 @@ interface LoadedStore<T> {
   writable: boolean;
 }
 
-type Found<T> = { value: T; raw: string } | { failure: string } | null;
+type Found<T> = { value: T; raw: string; json: unknown } | { failure: string } | null;
 
 const notices: string[] = [];
 
 /** What went wrong at load, each once, for the window to say. */
 export function takeStoreNotices(): string[] {
   return notices.splice(0);
+}
+
+/** Whether app version `a` is later than `b`, by major.minor.patch; a prerelease suffix is ignored. */
+export function isLaterVersion(a: string, b: string): boolean {
+  const parts = (version: string) => version.split(/[.+-]/).slice(0, 3).map((n) => Number.parseInt(n, 10) || 0);
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! > y[i]!;
+  return false;
+}
+
+/**
+ * Copies a store a later build wrote (its `writtenBy`) aside once, before this build reads it: this build drops what
+ * it does not know, and its next save would lose that for good, which is what a reinstalled older installer does.
+ */
+export function keepNewerAside(path: string, json: unknown, version: string, label: string): void {
+  const writtenBy = typeof json === 'object' && json !== null ? (json as { writtenBy?: unknown }).writtenBy : undefined;
+  if (typeof writtenBy !== 'string' || !isLaterVersion(writtenBy, version)) return;
+  const aside = `${path}.newer-${writtenBy.replace(/[^0-9A-Za-z.-]/g, '')}`;
+  if (existsSync(aside)) return;
+  try {
+    copyFileSync(path, aside);
+  } catch {
+    return;
+  }
+  notices.push(`Your ${label} came from a newer Chickadee (${writtenBy}). A copy is kept as ${basename(aside)}.`);
 }
 
 /** null when there is no file. A failure names only its kind: V8's JSON errors quote the text. */
@@ -38,25 +63,30 @@ function read<T>(path: string, parse: (raw: unknown) => T | null): Found<T> {
   // A text editor's byte-order mark.
   if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
   try {
-    const value = parse(JSON.parse(raw));
-    return value === null ? { failure: 'unrecognized content' } : { value, raw };
+    const json: unknown = JSON.parse(raw);
+    const value = parse(json);
+    return value === null ? { failure: 'unrecognized content' } : { value, raw, json };
   } catch (err) {
     return { failure: (err as Error).name };
   }
 }
 
-/** `parse` returns null for content the store cannot use; `label` names the store to the user. */
-export function loadJsonStore<T>(path: string, label: string, parse: (raw: unknown) => T | null): LoadedStore<T> {
+/**
+ * `parse` returns null for content the store cannot use; `label` names the store to the user; `version` is this
+ * build's, which every save records as `writtenBy`.
+ */
+export function loadJsonStore<T>(path: string, label: string, parse: (raw: unknown) => T | null, version: string): LoadedStore<T> {
   const bak = `${path}.bak`;
   const found = read(path, parse);
   if (found === null) return { value: null, raw: null, damaged: false, writable: true };
   if ('value' in found) {
+    keepNewerAside(path, found.json, version, label);
     try {
       copyFileSync(path, bak);
     } catch {
       // The next good load copies it again.
     }
-    return { ...found, damaged: false, writable: true };
+    return { value: found.value, raw: found.raw, damaged: false, writable: true };
   }
 
   const aside = `${path}.damaged-${new Date().toISOString().replace(/:/g, '-')}`;

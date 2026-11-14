@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadJsonStore, takeStoreNotices } from './jsonStore';
+import { isLaterVersion, loadJsonStore, takeStoreNotices } from './jsonStore';
 
 const env = vi.hoisted(() => ({ locked: false }));
 
@@ -31,7 +31,7 @@ describe('loadJsonStore', () => {
   let bak: string;
   let logged: ReturnType<typeof vi.spyOn>;
 
-  const load = () => loadJsonStore(path, 'settings', parse);
+  const load = (version = '1.0.0') => loadJsonStore(path, 'settings', parse, version);
   const setAside = (): string[] =>
     readdirSync(dir)
       .filter((name) => name.includes('.damaged-'))
@@ -49,6 +49,29 @@ describe('loadJsonStore', () => {
     takeStoreNotices();
     logged.mockRestore();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('copies a store a later build wrote aside once, then reads it as usual', () => {
+    const newer = '{"name":"good","writtenBy":"1.2.0"}';
+    writeFileSync(path, newer);
+
+    expect(load('1.0.0').value).toEqual({ name: 'good', writtenBy: '1.2.0' });
+    expect(readFileSync(`${path}.newer-1.2.0`, 'utf8')).toBe(newer);
+    expect(takeStoreNotices()).toEqual(['Your settings came from a newer Chickadee (1.2.0). A copy is kept as settings.json.newer-1.2.0.']);
+
+    writeFileSync(path, '{"name":"changed","writtenBy":"1.2.0"}');
+    load('1.0.0');
+    expect(readFileSync(`${path}.newer-1.2.0`, 'utf8')).toBe(newer);
+    expect(takeStoreNotices()).toEqual([]);
+  });
+
+  it('keeps nothing aside from this build, an earlier one, or a file with no stamp', () => {
+    for (const writtenBy of ['1.0.0', '0.9.1', undefined]) {
+      writeFileSync(path, JSON.stringify({ name: 'good', writtenBy }));
+      load('1.0.0');
+    }
+    expect(readdirSync(dir).filter((name) => name.includes('.newer-'))).toEqual([]);
+    expect(takeStoreNotices()).toEqual([]);
   });
 
   it('reads a good store, backs it up and reports nothing', () => {
@@ -142,5 +165,16 @@ describe('loadJsonStore', () => {
 
     expect(takeStoreNotices()).toHaveLength(1);
     expect(takeStoreNotices()).toEqual([]);
+  });
+});
+
+describe('isLaterVersion', () => {
+  it('compares major, minor and patch as numbers, ignoring a prerelease suffix', () => {
+    expect(isLaterVersion('1.0.0', '0.9.1')).toBe(true);
+    expect(isLaterVersion('0.10.0', '0.9.9')).toBe(true);
+    expect(isLaterVersion('1.0.1-beta.2', '1.0.0')).toBe(true);
+    expect(isLaterVersion('1.0.0', '1.0.0')).toBe(false);
+    expect(isLaterVersion('0.9.1', '1.0.0')).toBe(false);
+    expect(isLaterVersion('junk', '1.0.0')).toBe(false);
   });
 });

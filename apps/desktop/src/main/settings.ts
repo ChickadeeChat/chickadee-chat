@@ -26,8 +26,11 @@ export function settingsPath(): string {
 }
 
 export function loadSettings(): void {
-  const loaded = loadJsonStore(settingsPath(), 'settings', (raw) =>
-    raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null,
+  const loaded = loadJsonStore(
+    settingsPath(),
+    'settings',
+    (raw) => (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null),
+    app.getVersion(),
   );
   writable = loaded.writable;
 
@@ -52,7 +55,7 @@ export function flushSettings(): void {
   clearTimeout(flushTimer);
   flushTimer = null;
   try {
-    atomicWriteFileSync(settingsPath(), JSON.stringify(currentSettings, null, 2));
+    atomicWriteFileSync(settingsPath(), JSON.stringify({ ...currentSettings, writtenBy: app.getVersion() }, null, 2));
   } catch (err) {
     console.error('failed to write settings.json', err);
   }

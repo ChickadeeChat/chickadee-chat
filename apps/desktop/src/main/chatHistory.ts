@@ -3,6 +3,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { app } from 'electron';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { atomicWriteFileSync } from './atomicWrite';
+import { keepNewerAside } from './jsonStore';
 import {
   type ChatLogStore,
   type SavedChatLog,
@@ -45,7 +46,11 @@ function load(): void {
     const path = historyPath();
     // "Can't parse it? start over", with no backup as settings.json keeps: a second
     // copy of chat text is one Clear history would have to find. Losing scrollback is survivable.
-    if (existsSync(path)) store = normalizeStore(JSON.parse(readFileSync(path, 'utf8')));
+    if (existsSync(path)) {
+      const json: unknown = JSON.parse(readFileSync(path, 'utf8'));
+      keepNewerAside(path, json, app.getVersion(), 'chat history');
+      store = normalizeStore(json);
+    }
   } catch (err) {
     // Only the kind: V8's JSON errors quote the text, and this text is chat.
     console.error('failed to read chat-history.json', (err as NodeJS.ErrnoException).code ?? (err as Error).name);
@@ -66,7 +71,7 @@ function flush(): void {
       rmSync(historyPath(), { force: true });
       return;
     }
-    atomicWriteFileSync(historyPath(), JSON.stringify(store));
+    atomicWriteFileSync(historyPath(), JSON.stringify({ ...store, writtenBy: app.getVersion() }));
   } catch (err) {
     console.error('failed to write chat-history.json', err);
   }

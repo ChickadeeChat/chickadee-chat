@@ -50,6 +50,7 @@ vi.mock('node:fs', async (importOriginal) => {
 vi.mock('electron', () => ({
   app: {
     getPath: () => env.userData,
+    getVersion: () => '1.0.0',
     on: (event: string, listener: () => void) => {
       if (event === 'will-quit') env.quit.push(listener);
     },
@@ -143,7 +144,11 @@ function clips(count: number, groupId: string, shared: boolean, prefix: string):
 
 const manifestPath = (): string => join(env.userData, 'soundboard-manifest.json');
 const cacheFile = (hash: string): string => join(env.userData, 'soundboard-cache', `${hash}.mp3`);
-const readManifest = (): Library => JSON.parse(readFileSync(manifestPath(), 'utf8')) as Library;
+/** The manifest as saved, less the version stamp every save adds. */
+const readManifest = (): Library => {
+  const { writtenBy: _writtenBy, ...library } = JSON.parse(readFileSync(manifestPath(), 'utf8')) as Library & { writtenBy?: string };
+  return library;
+};
 
 const pushes: Library[] = [];
 
@@ -167,7 +172,8 @@ async function setup(seed?: Library | string, prepare?: () => void) {
   pushes.length = 0;
   mkdirSync(join(env.userData, 'soundboard-cache'), { recursive: true });
   if (seed !== undefined) {
-    writeFileSync(manifestPath(), typeof seed === 'string' ? seed : JSON.stringify(seed));
+    // As this build writes it, stamp included, so a load has nothing to rewrite.
+    writeFileSync(manifestPath(), typeof seed === 'string' ? seed : JSON.stringify({ ...seed, writtenBy: '1.0.0' }));
     if (typeof seed !== 'string') {
       for (const c of seed.clips) {
         writeFileSync(cacheFile(c.hash), 'audio');
@@ -528,7 +534,7 @@ describe('loading', () => {
 
   it('backs up each good load', async () => {
     await setup(library());
-    expect(JSON.parse(readFileSync(backup(), 'utf8'))).toEqual(library());
+    expect(JSON.parse(readFileSync(backup(), 'utf8'))).toEqual({ ...library(), writtenBy: '1.0.0' });
   });
 
   it('restores a damaged manifest from the last good load', async () => {

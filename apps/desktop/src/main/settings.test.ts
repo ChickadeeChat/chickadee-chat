@@ -14,7 +14,7 @@ const ME = mintIdentity();
 
 const env = vi.hoisted(() => ({ userData: '', writes: 0, locked: false }));
 
-vi.mock('electron', () => ({ app: { getPath: () => env.userData } }));
+vi.mock('electron', () => ({ app: { getPath: () => env.userData, getVersion: () => '1.0.0' } }));
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -68,6 +68,13 @@ describe('a settings file that cannot be read', () => {
 
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  it('stamps every save with the version that wrote it', async () => {
+    const { flushSettings, saveSettings } = await setup({ ...ME });
+    saveSettings({ chatPanelWidth: 300 });
+    flushSettings();
+    expect(onDisk()).toMatchObject({ chatPanelWidth: 300, writtenBy: '1.0.0' });
   });
 
   it('backs up each good load', async () => {
