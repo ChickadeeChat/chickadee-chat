@@ -92,6 +92,12 @@ describe('refusalOf', () => {
     for (const code of [1000, 1005, 1006, 1008, 1013, 3999, 5000]) expect(refusalOf({ type: 'close', code, reason: 'server at capacity' }), String(code)).toBeNull();
   });
 
+  it("says a session another device of the same identity replaced in the server's words, and stops reconnecting", () => {
+    const r = refusalOf({ type: 'close', code: 4003, reason: 'Connected from another device' })!;
+    expect(r.words(null)).toBe('Signaling server: Connected from another device');
+    expect(r.removes).toBe('unwelcomed');
+  });
+
   it("clamps the server's words", () => {
     expect(refusalOf({ type: 'close', code: 4100, reason: 'x'.repeat(500) })!.words(null)).toBe(`Signaling server: ${'x'.repeat(123)}`);
   });

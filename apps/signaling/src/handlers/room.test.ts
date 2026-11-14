@@ -507,8 +507,7 @@ describe('handleJoin: a reconnect evicts its ghost', () => {
     expect(live.has(second.peer.id)).toBe(true);
   });
 
-  // Lifecycle hunt L4: passes once the session a join evicts is closed with a final code, so a second device with the same identity cannot trade evictions with the first for good.
-  it.fails('closes the session a second join evicts with a final code', () => {
+  it('closes the session a second join evicts with a final code', () => {
     const first = socket();
     join(first);
     join(socket());

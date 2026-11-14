@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
   MAX_PEERS_HYBRID,
+  SERVER_CLOSE_CODES,
   evaluateRoomEntry,
   isIdentityKey,
   type ClientMessage,
@@ -103,14 +104,17 @@ function admitStickySpace(socket: WebSocket, spaceId: string): boolean {
 
 /** Closes any live connection already holding this userId: a reconnect on a
  *  half-open socket the server hasn't reaped yet. Its listeners stay: the close
- *  they see later releases its address slot, and finds it already disconnected. */
+ *  they see later releases its address slot, and finds it already disconnected.
+ *  The close is final, because only a second live client of the same identity ever
+ *  reads it (a client detaches its own replaced socket first), and one that
+ *  reconnected would evict the other in turn, for good. */
 function evictGhosts(spaceId: string, userId: string): void {
   const spaceConns = spaceConnections.get(spaceId);
   if (!spaceConns) return;
   const ghosts = [...spaceConns.values()].filter((conn) => conn.peer.userId === userId);
   for (const ghost of ghosts) {
     console.log(`[join-cleanup] closing ghost connection for user ${logTag(userId)} (${ghost.peer.id})`);
-    ghost.socket.close();
+    ghost.socket.close(SERVER_CLOSE_CODES.replaced, 'Connected from another device');
     handleDisconnect(ghost);
   }
 }

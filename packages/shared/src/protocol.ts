@@ -435,7 +435,7 @@ export type ServerMessage =
  * why, the server's own reason for a code it does not know, so a new refusal
  * needs no client update.
  */
-export const SERVER_CLOSE_CODES = { moderated: 4000, outdated: 4001, joinSecret: 4002 } as const;
+export const SERVER_CLOSE_CODES = { moderated: 4000, outdated: 4001, joinSecret: 4002, replaced: 4003 } as const;
 
 export function isFinalClose(code: number): boolean {
   return code >= 4000 && code <= 4999;
