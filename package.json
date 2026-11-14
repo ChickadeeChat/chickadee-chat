@@ -2,7 +2,7 @@
   "name": "chickadee-chat",
   "version": "0.9.1",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "description": "A lightweight peer-to-peer chat app for friends.",
   "workspaces": [
     "packages/*",

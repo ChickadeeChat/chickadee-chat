@@ -2,7 +2,7 @@
   "name": "@chickadee/win-keyhook",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "description": "Windows-only native module: a listen-only system-wide keyboard hook (WH_KEYBOARD_LL, no mouse hook) for global keybinds and push-to-talk.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

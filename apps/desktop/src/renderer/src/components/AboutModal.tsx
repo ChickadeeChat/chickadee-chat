@@ -156,7 +156,7 @@ export function AboutModal({
       {activeTab === 'legal' && (
         <>
           <SettingsCard id={LICENCE.id} title={LICENCE.title} wide>
-            <p className="legal-modal__intro">© 2026 AshesX. Proprietary; provided as is, without warranty.</p>
+            <p className="legal-modal__intro">© 2026 AshesX. Licensed under the GNU AGPL, version 3 only; provided as is, without warranty.</p>
           </SettingsCard>
           <SettingsCard
             id={OPEN_SOURCE.id}

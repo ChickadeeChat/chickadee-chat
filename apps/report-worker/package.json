@@ -2,7 +2,7 @@
   "name": "@chickadee/report-worker",
   "version": "1.0.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "npx wrangler@4.149.0 dev",

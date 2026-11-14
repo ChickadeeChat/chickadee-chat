@@ -4,7 +4,7 @@
   "description": "A lightweight peer-to-peer chat app for friends.",
   "author": "AshesX",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

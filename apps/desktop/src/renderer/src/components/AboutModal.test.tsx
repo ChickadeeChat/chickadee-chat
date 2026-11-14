@@ -83,7 +83,7 @@ describe('AboutModal', () => {
     const legalTab = screen.getByRole('button', { name: 'Legal' });
     fireEvent.click(legalTab);
 
-    expect(screen.getByText(/Proprietary; provided as is, without warranty/)).toBeDefined();
+    expect(screen.getByText(/Licensed under the GNU AGPL, version 3 only; provided as is, without warranty/)).toBeDefined();
     expect(screen.getByText(/Chickadee Chat is built with the following open-source software/)).toBeDefined();
   });
 
