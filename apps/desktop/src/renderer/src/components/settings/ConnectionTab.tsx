@@ -54,6 +54,8 @@ export function ConnectionTab(): React.JSX.Element {
   const signalingEndpoint = usePresence((p) => p.endpoint);
   // Connected to something other than the first-choice endpoint.
   const signalingUsingFallback = usePresence((p) => p.usingFallback);
+  // '' when the connected server sent none.
+  const sourceUrl = usePresence((p) => p.sourceUrl);
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
@@ -148,6 +150,14 @@ export function ConnectionTab(): React.JSX.Element {
             {spaceFallbackCount > 0 ? `${spaceFallbackCount} configured` : 'None configured'}
           </span>
         </SettingsRow>
+
+        {sourceUrl && (
+          <SettingsRow label="Server source" hint="The code this signaling server runs.">
+            <a href={sourceUrl} target="_blank" rel="noreferrer">
+              {sourceUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+            </a>
+          </SettingsRow>
+        )}
 
         <SettingsRow row={ROWS.networkCheck} hint={natVerdict ? NAT_TEXT[natVerdict] : undefined}>
           <button className="seg-btn" onClick={runNatCheck} disabled={natChecking}>

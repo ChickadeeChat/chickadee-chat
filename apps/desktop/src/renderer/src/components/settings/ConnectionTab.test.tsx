@@ -49,6 +49,17 @@ describe('ConnectionTab', () => {
     expect(screen.getByText('Connected to a.example')).toBeTruthy();
   });
 
+  it('shows the server source link only when the server sent one', () => {
+    const { unmount } = render(<ConnectionTab />);
+    expect(screen.queryByText('Server source')).toBeNull();
+    unmount();
+    act(() => writePresence((s) => ({ ...s, sourceUrl: 'https://github.com/AshesX/chickadee-chat' })));
+    render(<ConnectionTab />);
+    expect(screen.getByText('Server source')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'github.com/AshesX/chickadee-chat' });
+    expect(link.getAttribute('href')).toBe('https://github.com/AshesX/chickadee-chat');
+  });
+
   it("saves the override to the active Space's record only", () => {
     render(<ConnectionTab />);
     const input = document.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!;

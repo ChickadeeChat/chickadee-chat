@@ -18,6 +18,7 @@ import {
   sanitizeBanList,
   sanitizeChatId,
   sanitizeContentHashes,
+  sanitizeExternalUrl,
   sanitizeRoomList,
   sanitizeSealedBox,
   wireCap,
@@ -270,6 +271,12 @@ const spaceNameBox = (value: unknown): { spaceNameBox?: string } => {
   const box = sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
   return box ? { spaceNameBox: box } : {};
 };
+
+/** Becomes an `<a href>`, and a Space may point at any server: http(s) only, absent otherwise. */
+const sourceUrl = (value: unknown): { sourceUrl?: string } => {
+  const url = sanitizeExternalUrl(value);
+  return url ? { sourceUrl: url } : {};
+};
 const bannerBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_BANNER_MAX_LEN);
 const uiAccentBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
 
@@ -320,6 +327,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
     ...(m.sealedRolls === true ? { sealedRolls: true as const } : {}),
     ...(m.spaceMove === true ? { spaceMove: true as const } : {}),
+    ...sourceUrl(m.sourceUrl),
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
   'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)) }),

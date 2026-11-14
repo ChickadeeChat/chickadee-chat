@@ -162,6 +162,7 @@ const SERVER_SAMPLES: Corpus = {
       ],
       sealedRolls: true,
       spaceMove: true,
+      sourceUrl: 'https://github.com/AshesX/chickadee-chat',
     },
     {
       type: 'welcome',
@@ -702,6 +703,12 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ ...roll, room: undefined, to: ['user-bob'], keys: 'all' })).toStrictEqual({ type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, to: ['user-bob'], keys: {} });
     expect(parse({ type: 'welcome', selfId: 'session-me', peers: [], rooms: [], sealedRolls: 'yes', recentRoomChat: [{ userId: 'u', mid: 'm', room: 'general', nameBox: BOX, box: BOX, nonce: 'short', ago: 1 }] }))
       .toStrictEqual({ type: 'welcome', selfId: 'session-me', peers: [], rooms: [], recentRoomChat: [] });
+  });
+
+  it('keeps a welcome sourceUrl only when it is an http(s) link', () => {
+    const welcome = { type: 'welcome', selfId: 'session-me', peers: [], rooms: [] };
+    expect(parse({ ...welcome, sourceUrl: 'https://example.com/src' })).toHaveProperty('sourceUrl', 'https://example.com/src');
+    for (const sourceUrl of ['javascript:alert(1)', 42, null]) expect(parse({ ...welcome, sourceUrl })).not.toHaveProperty('sourceUrl');
   });
 
   it('rebuilds a chat line and a reaction as opaque boxes', () => {

@@ -7,6 +7,9 @@
  * useSignaling owns the WebSocket and the timers, as it does for reconnectPolicy.
  */
 
+/** Where this app's source is published; a server offers it (AGPL-3.0 section 13) unless its operator points elsewhere. */
+export const SOURCE_URL = 'https://github.com/AshesX/chickadee-chat';
+
 /**
  * Worth enforcing rather than assuming: a Space carries its own
  * `customSignalingUrl`, so this list is user-supplied config, and an

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, parseClientMessage } from '@chickadee/shared';
+import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage } from '@chickadee/shared';
 import {
   JOIN_DEADLINE_MS,
   MAX_CONNECTIONS,
@@ -8,7 +8,7 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { isKnownSpace, resetState, send, type Connection } from './state';
+import { isKnownSpace, resetState, send, serverInfo, type Connection } from './state';
 import { resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
@@ -38,6 +38,7 @@ export interface RunningSignalingServer {
  */
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
   const { port, joinSecret, allowedOrigins, trustProxy = true } = config;
+  serverInfo.sourceUrl = config.sourceUrl ?? SOURCE_URL;
 
   const wss = new WebSocketServer({
     port,

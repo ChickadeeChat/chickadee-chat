@@ -5,6 +5,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 vi.hoisted(() => {
   window.chickadee = { updateHost: 'updates.example.com', reportHost: 'reports.example.com' } as unknown as typeof window.chickadee;
 });
+import { SOURCE_URL } from '@chickadee/shared';
 import { AboutModal } from './AboutModal';
 import { readOpenModal, resetModals } from '../lib/modals';
 
@@ -92,6 +93,15 @@ describe('AboutModal', () => {
 
     expect(screen.getByText(/Licensed under the GNU AGPL, version 3 only; provided as is, without warranty/)).toBeDefined();
     expect(screen.getByText(/Chickadee Chat is built with the following open-source software/)).toBeDefined();
+  });
+
+  it('links the app source from the Legal licence card', () => {
+    render(<AboutModal {...baseProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Legal' }));
+
+    const links = screen.getAllByRole('link', { name: 'Source' });
+    expect(links[0]!.getAttribute('href')).toBe(SOURCE_URL);
   });
 
   it('opens the full notices from the Legal tab', () => {

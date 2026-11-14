@@ -3,6 +3,7 @@ import type { WebSocket } from 'ws';
 import {
   MAX_ID_LEN,
   SEALED_TEXT_MAX_LEN,
+  SOURCE_URL,
   wireCap,
   PEER_MIRRORS,
   isFinalClose,
@@ -28,6 +29,7 @@ import {
   rooms,
   roomLocks,
   spotlights,
+  serverInfo,
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from '../config';
 import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, type Member } from './deliver';
@@ -175,6 +177,24 @@ describe('chat catch-up', () => {
 
     handleJoinRoom(ada, 'lounge');
     expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('sealedRolls');
+  });
+
+  it('offers the source address on a fresh join only, and none when the operator sets it empty', () => {
+    const ada = member('ada');
+    const fresh = socket();
+    join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
+    expect(fresh.first('welcome')?.sourceUrl).toBe(SOURCE_URL);
+    handleJoinRoom(ada, 'lounge');
+    expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('sourceUrl');
+
+    serverInfo.sourceUrl = '';
+    try {
+      const bare = socket();
+      join(bare, { userId: 'user-fay', displayName: 'Fay', room: 'general' });
+      expect(bare.first('welcome')).not.toHaveProperty('sourceUrl');
+    } finally {
+      serverInfo.sourceUrl = SOURCE_URL;
+    }
   });
 
   it("forgets the room's chat when its session ends, but not the Space's", () => {

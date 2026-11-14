@@ -74,6 +74,8 @@ export interface SignalingState {
   sealedRolls: boolean;
   /** The server relays a Space move and closes the old Space, so the owner may move; read like `sealedRolls`. */
   spaceMove: boolean;
+  /** Where the server publishes its source ('' = it sent none); read like `sealedRolls`. */
+  sourceUrl: string;
   /** The server closed us as outdated, so the refusal offers an update. */
   updateRequired: boolean;
 }

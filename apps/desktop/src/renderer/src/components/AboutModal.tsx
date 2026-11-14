@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Info, Bug, CircleHelp, FileText, RefreshCw, Scale, Settings, ShieldCheck } from 'lucide-react';
+import { SOURCE_URL } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { HelpTab, HELP_SECTIONS } from './HelpTab';
 import { PrivacyTab, PRIVACY_SECTIONS } from './PrivacyTab';
@@ -159,6 +160,9 @@ export function AboutModal({
         <>
           <SettingsCard id={LICENCE.id} title={LICENCE.title} wide>
             <p className="legal-modal__intro">© 2026 AshesX. Licensed under the GNU AGPL, version 3 only; provided as is, without warranty.</p>
+            <a className="legal-modal__entry-source" href={SOURCE_URL} target="_blank" rel="noreferrer">
+              Source
+            </a>
           </SettingsCard>
           <SettingsCard
             id={OPEN_SOURCE.id}

@@ -73,6 +73,9 @@ Without this, anyone who somehow learns your server's address and a Space's invi
 join, an unlikely but real exposure. Setting this closes it: the app will refuse anyone who
 doesn't also supply the matching secret.
 
+If you change the server's code and other people use it, also add `CHICKADEE_SOURCE_URL` with the
+address where your changed code is published. The app shows it to everyone on your server.
+
 ### Step 5: Create it and grab your server address
 
 Click **Create service**. The first build takes a few minutes. Once the service is running, its

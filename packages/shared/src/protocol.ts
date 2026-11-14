@@ -325,10 +325,10 @@ export type ServerMessage =
   | ({ type: 'space-peer-room'; userId: string } & Omit<SpacePresence, 'peer'>)
   | SpaceDeltaMessage
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/bannedUsers/
-  // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/sealedRolls/spaceMove) are populated only on a fresh Space join:
+  // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/sealedRolls/spaceMove/sourceUrl) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; sourceUrl?: string }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.

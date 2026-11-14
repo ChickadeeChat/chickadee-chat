@@ -19,6 +19,7 @@ const BASE_STATE: SignalingState = {
   usingFallback: false,
   sealedRolls: false,
   spaceMove: false,
+  sourceUrl: '',
   updateRequired: false,
 };
 const BOX = 'QUJD'.repeat(12);
@@ -308,6 +309,14 @@ describe('applyPresenceUpdate', () => {
     expect(applyPresenceUpdate(fresh, welcome({ ownerId: null, recentSpaceChat: [] }))[flag]).toBe(false);
     // A fresh join that holds no Space chat is still a fresh join.
     expect(applyPresenceUpdate(fresh, welcome({ ownerId: null }))[flag]).toBe(false);
+  });
+
+  it('sourceUrl follows a fresh-join welcome and survives a room-switch welcome', () => {
+    const welcome = (extra: object): ServerMessage => ({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ...extra }) as ServerMessage;
+    const fresh = applyPresenceUpdate(BASE_STATE, welcome({ ownerId: null, recentSpaceChat: [], sourceUrl: 'https://example.com/src' }));
+    expect(fresh.sourceUrl).toBe('https://example.com/src');
+    expect(applyPresenceUpdate(fresh, welcome({})).sourceUrl).toBe('https://example.com/src');
+    expect(applyPresenceUpdate(fresh, welcome({ ownerId: null, recentSpaceChat: [] })).sourceUrl).toBe('');
   });
 
   it('moderator-state sets the holder', () => {

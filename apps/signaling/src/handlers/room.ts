@@ -52,6 +52,7 @@ import {
   syncRoomModerator,
   hasStickyRoomFor,
   touchStickySpace,
+  serverInfo,
   type Connection,
 } from '../state';
 import { evaluateJoinGate, evaluateSpaceCapacity } from '../logic';
@@ -237,6 +238,7 @@ function sendWelcome(
     recentSpaceChat: replayOf(spaceChat.get(spaceId)),
     sealedRolls: true,
     spaceMove: true,
+    ...(serverInfo.sourceUrl ? { sourceUrl: serverInfo.sourceUrl } : {}),
   });
 }
 

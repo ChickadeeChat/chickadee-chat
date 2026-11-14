@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import { CHAT_REPLAY_MAX, ROLL_POLICY, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
+import { CHAT_REPLAY_MAX, ROLL_POLICY, SOURCE_URL, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 import { logTag } from './logTag';
@@ -24,6 +24,9 @@ export interface Connection {
   chatRate?: RateWindow;
   fileOfferRate?: RateWindow;
 }
+
+/** Set once by startSignalingServer, since handlers do not receive the config; '' sends no source address. */
+export const serverInfo = { sourceUrl: SOURCE_URL as string };
 
 /** room id -> (peer id -> connection). In-memory only; restart clears all state. */
 export const rooms = new Map<RoomId, Map<PeerId, Connection>>();

@@ -35,6 +35,7 @@ export const INITIAL: SignalingState = {
   usingFallback: false,
   sealedRolls: false,
   spaceMove: false,
+  sourceUrl: '',
   updateRequired: false,
 };
 
@@ -96,6 +97,7 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         // `??` would keep the old server's answer across a failover to an older one.
         sealedRolls: isFreshJoinWelcome(msg) ? msg.sealedRolls === true : state.sealedRolls,
         spaceMove: isFreshJoinWelcome(msg) ? msg.spaceMove === true : state.spaceMove,
+        sourceUrl: isFreshJoinWelcome(msg) ? msg.sourceUrl ?? '' : state.sourceUrl,
       };
     case 'space-presence': {
       const known = knownPeers(state.peers, state.spacePresence);

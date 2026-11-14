@@ -1,4 +1,4 @@
-import { SEALED_AVATAR_MAX_LEN, SEALED_BANNER_MAX_LEN } from '@chickadee/shared';
+import { SEALED_AVATAR_MAX_LEN, SEALED_BANNER_MAX_LEN, SOURCE_URL } from '@chickadee/shared';
 
 export const PORT = Number(process.env.PORT ?? 8080);
 
@@ -14,6 +14,8 @@ export interface SignalingConfig {
   allowedOrigins: string[];
   /** Read the client address from `x-forwarded-for`; default true, since a hosted server sits behind a proxy that appends it. */
   trustProxy?: boolean;
+  /** Where this server's source is published (AGPL-3.0 section 13); '' sends none, unset sends the public repo. */
+  sourceUrl?: string;
 }
 
 
@@ -146,5 +148,5 @@ export const MAX_STICKY_SPACE_CHATS = envCount('CHICKADEE_MAX_STICKY_SPACE_CHATS
 export const MAX_IDENTITIES_PER_SPACE = envCount('CHICKADEE_MAX_IDENTITIES_PER_SPACE', 256);
 
 export function loadConfigFromEnv(): SignalingConfig {
-  return { port: PORT, joinSecret: JOIN_SECRET, allowedOrigins: ALLOWED_ORIGINS };
+  return { port: PORT, joinSecret: JOIN_SECRET, allowedOrigins: ALLOWED_ORIGINS, sourceUrl: process.env.CHICKADEE_SOURCE_URL ?? SOURCE_URL };
 }

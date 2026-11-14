@@ -1820,6 +1820,7 @@ await rBob.ready;
 const rCy = client('RCy', { room: null, spaceId: ROLL_SPACE, userId: uid('r-cy') });
 const wRCy = await rCy.ready;
 check('a fresh-join welcome says rolls are sealed', wRAda.sealedRolls === true);
+check('a fresh-join welcome offers the server source', typeof wRAda.sourceUrl === 'string' && wRAda.sourceUrl.startsWith('https://'));
 const rolls = (cl) => cl.events.filter((ev) => ev.type === 'roll');
 rAda.ws.send(JSON.stringify({ type: 'roll', mid: 'roll:1', box: BOX, spec: SPEC, values: [6, 6], replyTo: 'x:1' }));
 await wait(200);
