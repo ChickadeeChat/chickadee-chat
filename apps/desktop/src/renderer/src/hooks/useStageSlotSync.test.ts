@@ -199,8 +199,7 @@ describe('useStageSlotSync', () => {
     expect(s.stopScreenShare.mock.calls.length + s.claims().length).toBeGreaterThan(0);
   });
 
-  // Lifecycle hunt L6: passes once a busy reply that lands after its share ended opens no prompt.
-  it.fails('opens no take-over prompt when the busy reply lands after the share ended', () => {
+  it('opens no take-over prompt when the busy reply lands after the share ended', () => {
     const s = setup({ spotlightHolderId: 'peer-b' });
     s.update({ sharingScreen: true });
     s.update({ sharingScreen: false });
@@ -209,8 +208,7 @@ describe('useStageSlotSync', () => {
     expect(readPendingTakeover()).toBeNull();
   });
 
-  // Lifecycle hunt L6: passes once the prompt is raised for the kind of the claim the busy reply answers.
-  it.fails('offers a camera take-over when a spotlighted camera follows us into a room whose stage is taken', () => {
+  it('offers a camera take-over when a spotlighted camera follows us into a room whose stage is taken', () => {
     const s = setup({ cameraEnabled: true });
     act(() => spotlightCamera());
     s.update({ spotlightHolderId: 'self' });

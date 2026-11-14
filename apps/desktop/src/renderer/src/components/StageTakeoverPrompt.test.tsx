@@ -30,6 +30,7 @@ describe('StageTakeoverPrompt', () => {
   });
 
   it('forces the claim when taking over, and closes', () => {
+    capture.set({ camera: {} as MediaStream });
     render(<StageTakeoverPrompt />);
     act(() => {
       claimStage('camera');
