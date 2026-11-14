@@ -130,10 +130,6 @@ export function claimOwnership(spaceId: string): void {
 export function deleteSpace(spaceId: string, { keepHistory = false } = {}): void {
   // Before the record goes: the sealed profile mirrors would read its key as gone and blank our name on the still-open socket.
   if (spaceId === readSetting('activeSpaceId')) switchSpace(null);
-  const token = readSpace(spaceId)?.identityToken;
-  if (token) {
-    writeSetting('removedSpaceIdentityTokens', { ...readSetting('removedSpaceIdentityTokens'), [spaceId]: token });
-  }
   writeSetting('spaces', readSetting('spaces').filter((s) => s.id !== spaceId));
   // A Space added back later must not come back already sharing a folder.
   const { [spaceId]: sharedHere, ...sharedElsewhere } = readSetting('sharedFolderSpaces');

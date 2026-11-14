@@ -16,12 +16,7 @@ import {
 } from './settings';
 import { MAX_DISPLAY_NAME_LEN } from './sanitize';
 
-const space = (id: string, token?: string): SpaceInfo => ({
-  id,
-  name: `Space ${id}`,
-  rooms: [],
-  ...(token ? { identityToken: token } : {}),
-});
+const space = (id: string): SpaceInfo => ({ id, name: `Space ${id}`, rooms: [] });
 
 function sample() {
   const s = defaultSettings();
@@ -29,7 +24,7 @@ function sample() {
   s.displayName = 'Alice';
   s.inputDeviceId = 'mic-9';
   s.downloadDirectory = 'D:/drops';
-  s.spaces = [space('a', 'tok-a'), space('b', 'tok-b')];
+  s.spaces = [space('a'), space('b')];
   s.peerVolumes = { bob: 0.5 };
   return s;
 }
@@ -68,15 +63,18 @@ describe('exportableSettings', () => {
     expect(out.peerVolumes).toEqual({ bob: 0.5 });
   });
 
-  it('strips the identity token from every Space but keeps the Space', () => {
-    const out = exportableSettings(sample());
+  it('keeps every Space and never carries the identity', () => {
+    const s = sample();
+    s.identitySeed = 'K'.repeat(43);
+    const out = exportableSettings(s);
     expect(out.spaces?.map((sp) => sp.id)).toEqual(['a', 'b']);
-    for (const sp of out.spaces ?? []) expect(sp).not.toHaveProperty('identityToken');
+    expect(out).not.toHaveProperty('userId');
+    expect(out).not.toHaveProperty('identitySeed');
   });
 
   it('strips unsent owner edits too: restoring a backup must not push stale ones', () => {
     const s = sample();
-    s.spaces = [{ ...space('a', 'tok-a'), pending: ['name', 'bannerDataUrl'] }];
+    s.spaces = [{ ...space('a'), pending: ['name', 'bannerDataUrl'] }];
     const out = exportableSettings(s);
     expect(out.spaces?.[0]).not.toHaveProperty('pending');
     expect(out.spaces?.[0].name).toBe('Space a');
@@ -128,7 +126,7 @@ describe('readSettingsBackup', () => {
   it('strips a token that somehow made it into the file, and drops malformed Spaces', () => {
     const back = readSettingsBackup({
       kind: SETTINGS_BACKUP_KIND,
-      settings: { spaces: [space('a', 'leaked'), { id: 7 }, 'junk'] },
+      settings: { spaces: [space('a'), { id: 7 }, 'junk'] },
     });
     expect(back?.spaces).toEqual([{ id: 'a', name: 'Space a', rooms: [] }]);
   });
@@ -268,7 +266,7 @@ describe('a Space key in a backup', () => {
 
   it('survives export and import, so a restored Space still decrypts', () => {
     const s = sample();
-    s.spaces = [{ ...space('a', 'tok-a'), spaceKey: KEY }];
+    s.spaces = [{ ...space('a'), spaceKey: KEY }];
     const back = readSettingsBackup(JSON.parse(JSON.stringify(buildSettingsBackup(s, new Date(0)))));
     expect(back?.spaces).toStrictEqual([{ id: 'a', name: 'Space a', rooms: [], spaceKey: KEY }]);
   });
@@ -283,54 +281,50 @@ describe('a Space key in a backup', () => {
 });
 
 describe('an identity backup', () => {
-  const TOKEN_A = 'a'.repeat(36);
-  const TOKEN_GONE = 'g'.repeat(36);
+  const ID = { userId: 'U'.repeat(43), key: 'K'.repeat(43) };
   function mover() {
     const s = sample();
-    s.spaces = [space('a', TOKEN_A), space('b')];
-    s.removedSpaceIdentityTokens = { gone: TOKEN_GONE };
+    s.userId = ID.userId;
+    s.identitySeed = ID.key;
     return s;
   }
 
-  it('carries the userId and every token, removed Spaces included, beside the ordinary backup', () => {
+  it('carries the identity key pair beside the ordinary backup', () => {
     const file = JSON.parse(JSON.stringify(buildIdentityBackup(mover(), new Date(0))));
     expect(file.kind).toBe(IDENTITY_BACKUP_KIND);
-    expect(readIdentityBackup(file)).toEqual({ userId: 'user-1', tokens: { a: TOKEN_A, gone: TOKEN_GONE } });
+    expect(readIdentityBackup(file)).toEqual(ID);
     expect(readSettingsBackup(file)?.displayName).toBe('Alice');
-    expect(readSettingsBackup(file)?.spaces?.every((sp) => sp.identityToken === undefined)).toBe(true);
+    expect(JSON.stringify(readSettingsBackup(file))).not.toContain(ID.key);
   });
 
   it('is never read from an ordinary backup', () => {
-    const file = { ...JSON.parse(JSON.stringify(buildSettingsBackup(mover()))), identity: { userId: 'user-1', tokens: {} } };
+    const file = { ...JSON.parse(JSON.stringify(buildSettingsBackup(mover()))), identity: ID };
     expect(readIdentityBackup(file)).toBeNull();
   });
 
-  it('is refused whole when any part fails the rules a join is held to', () => {
+  it('is refused unless both halves are shaped like keys', () => {
     const file = (identity: unknown) => ({ kind: IDENTITY_BACKUP_KIND, settings: {}, identity });
-    expect(readIdentityBackup(file({ userId: 'user-1', tokens: { a: TOKEN_A } }))).not.toBeNull();
-    expect(readIdentityBackup(file({ userId: '', tokens: {} }))).toBeNull();
-    expect(readIdentityBackup(file({ userId: ' user-1', tokens: {} }))).toBeNull();
-    expect(readIdentityBackup(file({ userId: 'user-1', tokens: { a: TOKEN_A, b: 'short' } }))).toBeNull();
-    expect(readIdentityBackup(file({ userId: 'user-1', tokens: { 'a:room': TOKEN_A } }))).toBeNull();
-    expect(readIdentityBackup(file({ userId: 'user-1' }))).toBeNull();
+    expect(readIdentityBackup(file(ID))).toEqual(ID);
+    expect(readIdentityBackup(file({ ...ID, userId: 'user-1' }))).toBeNull();
+    expect(readIdentityBackup(file({ ...ID, key: '' }))).toBeNull();
+    expect(readIdentityBackup(file({ userId: ID.userId }))).toBeNull();
   });
 
   it.fails('refuses a move file written in a later format version', () => {
-    const file = { ...buildIdentityBackup({ ...defaultSettings(), userId: 'user-1' }), version: 2 };
+    const file = { ...buildIdentityBackup({ ...defaultSettings(), userId: ID.userId, identitySeed: ID.key }), version: 2 };
     expect(readIdentityBackup(file)).toBeNull();
   });
 });
 
 describe('mergeImportedSpaces', () => {
-  it('keeps the local record, token included, when both sides know a Space', () => {
-    const merged = mergeImportedSpaces([space('a', 'tok-local')], [{ ...space('a'), name: 'Renamed' }]);
-    expect(merged).toEqual([space('a', 'tok-local')]);
+  it('keeps the local record when both sides know a Space', () => {
+    const merged = mergeImportedSpaces([space('a')], [{ ...space('a'), name: 'Renamed' }]);
+    expect(merged).toEqual([space('a')]);
   });
 
-  it('appends Spaces only the backup knows, without a token', () => {
-    const merged = mergeImportedSpaces([space('a', 'tok-a')], [space('b', 'foreign'), space('a')]);
-    expect(merged.map((sp) => sp.id)).toEqual(['a', 'b']);
-    expect(merged[1]).not.toHaveProperty('identityToken');
+  it('appends Spaces only the backup knows, without pending edits', () => {
+    const merged = mergeImportedSpaces([space('a')], [{ ...space('b'), pending: ['name'] }, space('a')]);
+    expect(merged).toEqual([space('a'), space('b')]);
   });
 
   it('appends a Space the backup lists twice once', () => {
@@ -339,11 +333,9 @@ describe('mergeImportedSpaces', () => {
   });
 
   it('does not mutate its inputs', () => {
-    const local = [space('a', 'tok-a')];
-    const imported = [space('b', 'x')];
-    mergeImportedSpaces(local, imported);
-    expect(local[0].identityToken).toBe('tok-a');
-    expect(imported[0].identityToken).toBe('x');
+    const imported: SpaceInfo[] = [{ ...space('b'), pending: ['name'] }];
+    mergeImportedSpaces([space('a')], imported);
+    expect(imported[0]!.pending).toEqual(['name']);
   });
 });
 
@@ -352,10 +344,10 @@ function sensitive() {
   s.avatarDataUrl = 'data:image/webp;base64,AVATARBYTES';
   s.customStatusText = 'Out hiking';
   s.customStatusEmoji = 'MOUNTAIN';
-  s.removedSpaceIdentityTokens = { old: 'removed-token-1' };
+  s.identitySeed = 'identity-key-secret';
   s.spaces = [
-    { ...space('a', 'tok-a'), id: 'friends-x7k2a', spaceKey: 'key-a-secret', joinSecret: 'join-a-secret', customSignalingUrl: 'wss://my.example', fallbackSignalingUrls: ['wss://fb1.example', 'wss://fb2.example'] },
-    space('b', 'tok-b'),
+    { ...space('a'), id: 'friends-x7k2a', spaceKey: 'key-a-secret', joinSecret: 'join-a-secret', customSignalingUrl: 'wss://my.example', fallbackSignalingUrls: ['wss://fb1.example', 'wss://fb2.example'] },
+    space('b'),
   ];
   s.activeSpaceId = 'friends-x7k2a';
   s.sharedFolderSpaces = { 'friends-x7k2a': 'everyone' };
@@ -377,9 +369,9 @@ describe('diagnosticSettings', () => {
   it('carries none of the identity, secrets, paths or other users', () => {
     const json = JSON.stringify(diagnosticSettings(sensitive()));
     for (const leak of [
-      'Alice', 'AVATARBYTES', 'Out hiking', 'MOUNTAIN', 'Space a', 'key-a-secret', 'join-a-secret', 'tok-a', 'tok-b',
+      'Alice', 'AVATARBYTES', 'Out hiking', 'MOUNTAIN', 'Space a', 'key-a-secret', 'join-a-secret', 'identity-key-secret',
       'my.example', 'fb1.example', 'bob-user-id', 'carol-user-id', 'dave-user-id', 'erin-user-id', 'Erin', 'frank-user-id',
-      'EMOJIBYTES', 'Secret Group', 'user-1', 'removed-token-1', 'friends-x7k2a', 'mic-9', 'D:/drops', 'Holiday photos',
+      'EMOJIBYTES', 'Secret Group', 'user-1', 'friends-x7k2a', 'mic-9', 'D:/drops', 'Holiday photos',
       'gina-user-id', 'Gina and me',
     ]) {
       expect(json, leak).not.toContain(leak);
@@ -410,7 +402,7 @@ describe('settingsSecrets', () => {
   it('lists every identifying and credential value', () => {
     const secrets = settingsSecrets(sensitive());
     for (const v of [
-      'user-1', 'Alice', 'Out hiking', 'removed-token-1', 'Space a', 'key-a-secret', 'join-a-secret', 'tok-a', 'tok-b',
+      'user-1', 'identity-key-secret', 'Alice', 'Out hiking', 'Space a', 'key-a-secret', 'join-a-secret',
       'wss://my.example', 'wss://fb1.example', 'wss://fb2.example', 'friends-x7k2a',
     ]) {
       expect(secrets, v).toContain(v);

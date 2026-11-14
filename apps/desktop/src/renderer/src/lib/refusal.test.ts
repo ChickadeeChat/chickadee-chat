@@ -54,8 +54,8 @@ describe('refusalOf', () => {
     [
       'identity-conflict',
       denied('identity-conflict'),
-      'This server knows you by a different key. Ask whoever runs it to restart it.',
-      'This server knows you by a different key. Ask whoever runs it to restart it.',
+      "This server couldn't confirm who you are.",
+      "This server couldn't confirm who you are.",
       { removes: 'unwelcomed' },
     ],
     ['kick ban', kicked('banned'), 'You were banned from this Space.', 'You were banned from Lounge.', { removes: 'always', cue: 'kicked', keepsHistory: true }],

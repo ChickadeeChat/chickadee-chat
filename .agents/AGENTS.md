@@ -56,7 +56,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 
 - **`signaling.join` is not idempotent**: each call opens a new socket and rebuilds the whole mesh. Key connection effects on the active Space's connection params, never on whole arrays.
 - **Every per-peer state peers see is a mirror set on the Local Peer** (`signaling.setMirror`, from the module that owns the value), described once in `PEER_MIRRORS`. Nothing else tells a new socket our state. See `protocol.md`.
-- **`userId` is bound to a per-Space identity token**, and all authority keys on `userId`. See `moderation.md`.
+- **A `userId` is an identity public key, and every join proves it** by signing the server's challenge; all authority keys on `userId`. See `moderation.md`.
 - **Presence and our own transmit state are read by slice**: `usePresence(select)`/`useTransmitting()` in render, `readPresence()`/`readTransmitting()` in handlers; nothing copies either into React state or a ref, because both change on every VAD edge.
 - **The current room has one copy** (`lib/currentRoom.ts`): `useCurrentRoom()` in render, `readCurrentRoom()` elsewhere, moved only by its `joinRoom`/`leaveRoom`/`clickRoom`; `createRoom`/`deleteRoom` in `lib/rooms.ts` enter and leave through them. Every join reads it and the wire and local capture follow it, so a second copy is what goes stale.
 - **One shared `AudioContext`, never closed; everything heard locally goes through `getMasterBus()`.** See `media.md`.
@@ -90,7 +90,7 @@ Read the matching doc before planning or editing in its area. Claude Code also l
 | Before touching… | read |
 | --- | --- |
 | a signaling message, a per-peer mirror, the Local Peer, a Space relay | [docs/agents/protocol.md](../docs/agents/protocol.md) |
-| owner/moderator authority, identity tokens, bans and locks, sticky Space state, room governance | [docs/agents/moderation.md](../docs/agents/moderation.md) |
+| owner/moderator authority, identity keys, bans and locks, sticky Space state, room governance | [docs/agents/moderation.md](../docs/agents/moderation.md) |
 | a setting, the settings store, reset, export/import, a migration | [docs/agents/settings.md](../docs/agents/settings.md) |
 | Spaces and rooms, connecting, join/leave announcements, avatar/accent/status, the sidebar | [docs/agents/spaces.md](../docs/agents/spaces.md) |
 | WebRTC links, video encoding, the stage, screen capture, audio, per-peer volume, the mic gate | [docs/agents/media.md](../docs/agents/media.md) |

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, parseClientMessage } from '@chickadee/shared';
 import {
@@ -9,6 +10,7 @@ import {
 } from './config';
 import { isKnownSpace, resetState, send, type Connection } from './state';
 import { resolveClientIp } from './logic';
+import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
 import { handleDisconnect, handleJoin } from './handlers/room';
 import { dispatchClientMessage } from './handlers/dispatch';
@@ -72,8 +74,12 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     const releaseIp = slot.release;
     observeConnections(wss.clients.size);
 
-    // A connection has no identity until it sends a valid `join`.
+    // A connection has no identity until it sends a valid `join`, which signs this nonce and the host it
+    // dialed: a join captured on another socket, or by another host, proves nothing here.
     let conn: Connection | null = null;
+    const nonce = randomBytes(32).toString('base64url');
+    const host = (req.headers.host ?? '').toLowerCase();
+    send(socket, { type: 'challenge', nonce });
     // terminate, not close: an unanswered close frame would leave the socket holding its slot.
     const joinDeadline = setTimeout(() => socket.terminate(), JOIN_DEADLINE_MS);
     alive.set(socket, true);
@@ -126,6 +132,12 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             countStat('rejectOutdated');
             console.warn(`[join] rejected: protocol ${msg.protocol} below ${MIN_PROTOCOL_VERSION}`);
             socket.close(SERVER_CLOSE_CODES.outdated, 'This server needs a newer Chickadee.');
+            return;
+          }
+          if (!provesIdentity({ userId: msg.userId, proof: msg.proof, nonce, host, spaceId: msg.spaceId })) {
+            countStat('rejectIdentity');
+            console.warn('[join] rejected: identity proof does not verify');
+            send(socket, { type: 'join-denied', spaceId: msg.spaceId, reason: 'identity-conflict' });
             return;
           }
           conn = handleJoin(socket, msg);

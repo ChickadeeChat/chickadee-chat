@@ -4,6 +4,7 @@ export * from './shellGeometry';
 export * from './text';
 export * from './sanitize';
 export * from './protocol';
+export * from './identity';
 export * from './peerMirrors';
 export * from './wire';
 export * from './settings';

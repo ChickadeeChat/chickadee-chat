@@ -317,6 +317,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, to: ['user-bob', 'user-cy'], keys: { 'session-bob': WRAP } },
     { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, to: ['user-bob'], keys: {} },
   ],
+  challenge: [{ type: 'challenge', nonce: 'n'.repeat(43) }],
   pong: [{ type: 'pong' }],
 };
 
@@ -353,7 +354,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       voiceBox: BOX,
       accentBox: BOX,
       secret: '',
-      identityToken: '11111111-2222-3333-4444-555555555555',
+      proof: 'p'.repeat(86),
       ownerId: 'user-ada',
       bannerBox: BOX,
       uiAccentBox: BOX,
@@ -375,7 +376,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       voiceBox: '',
       accentBox: '',
       secret: 'hunter2-join-secret',
-      identityToken: '99999999-8888-7777-6666-555555555555',
+      proof: 'q'.repeat(86),
       ownerId: null,
       soundboardBox: '',
       sharedFolder: false,
@@ -932,7 +933,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
   it('keeps a join it can still answer, filling each Peer field by its rule', () => {
     expect(parseClient({ type: 'join', userId: 'user-ada' })).toBeNull();
     expect(parseClient({ type: 'join', spaceId: 'friday', userId: '  ' })).toBeNull();
-    expect(parseClient({ type: 'join', spaceId: 'friday', userId: 'user-ada', identityToken: 'short', nameBox: 42, secret: 7, room: '', ownerId: 42 })).toStrictEqual({
+    expect(parseClient({ type: 'join', spaceId: 'friday', userId: 'user-ada', proof: 'short', nameBox: 42, secret: 7, room: '', ownerId: 42 })).toStrictEqual({
       type: 'join',
       spaceId: 'friday',
       room: null,
@@ -943,7 +944,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
       avatarBox: '',
       voiceBox: '',
       accentBox: '',
-      identityToken: null,
+      proof: '',
       ownerId: null,
       soundboardBox: '',
       sharedFolder: false,
@@ -960,7 +961,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
   });
 
   it("carries a join's banner and UI accent boxes only when non-null, a junk one as null", () => {
-    const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', identityToken: '11111111-2222-3333-4444-555555555555' };
+    const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', proof: 'p'.repeat(86) };
     const none = parseClient({ ...join, bannerBox: null, uiAccentBox: null });
     expect(none).not.toHaveProperty('bannerBox');
     expect(none).not.toHaveProperty('uiAccentBox');

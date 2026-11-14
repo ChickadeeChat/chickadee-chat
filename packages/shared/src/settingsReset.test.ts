@@ -35,7 +35,7 @@ describe('SETTING_RESET_POLICY', () => {
       'accentColor',
       'spaces',
       'activeSpaceId',
-      'removedSpaceIdentityTokens',
+      'identitySeed',
       'customEmojis',
       'pronunciations',
       'peerVolumes',

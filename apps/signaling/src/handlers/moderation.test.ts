@@ -149,7 +149,7 @@ describe('owner commands take effect', () => {
     const back = new FakeSocket();
     deliverJoin(back as unknown as WebSocket, {
       type: 'join', spaceId: SPACE, room: 'general', displayName: 'b', userId: 'user-b',
-      rooms: TEST_ROOMS, identityToken: 'token-of-b-0000000000',
+      rooms: TEST_ROOMS,
     });
     expect(back.first('join-denied')?.reason).toBe('space-locked');
   });
@@ -164,7 +164,7 @@ describe('owner commands take effect', () => {
     const back = new FakeSocket();
     const conn = deliverJoin(back as unknown as WebSocket, {
       type: 'join', spaceId: SPACE, room: 'general', displayName: 'b', userId: 'user-b',
-      rooms: TEST_ROOMS, identityToken: 'token-of-b-0000000000',
+      rooms: TEST_ROOMS,
     });
     expect(conn?.room).toBeNull();
     expect(back.first('kicked')?.reason).toBe('room-locked');
@@ -327,11 +327,11 @@ describe('Space switches', () => {
 
 describe("after a restart, the owner's seed", () => {
   /** A member's own client rejoining, carrying the owner it saved, as every join does. */
-  const rejoin = (name: string): { conn: ReturnType<typeof deliverJoin>; fake: FakeSocket } => {
+  const rejoin = (name: string, userId = `user-${name}`, ownerId = 'user-owner'): { conn: ReturnType<typeof deliverJoin>; fake: FakeSocket } => {
     const fake = new FakeSocket();
     const conn = deliverJoin(fake as unknown as WebSocket, {
-      type: 'join', spaceId: SPACE, room: null, nameBox: nameBoxOf(name), userId: `user-${name}`,
-      rooms: TEST_ROOMS, identityToken: `token-of-${name}-0000000000`, ownerId: 'user-owner',
+      type: 'join', spaceId: SPACE, room: null, nameBox: nameBoxOf(name), userId,
+      rooms: TEST_ROOMS, ownerId,
     });
     return { conn, fake };
   };
@@ -380,8 +380,9 @@ describe("after a restart, the owner's seed", () => {
     handleBanUser(owner, 'user-mallory');
 
     resetState(); // the server restarts; mallory, back with the invite code, is first in
-    const mallory = rejoin('mallory');
-    const back = rejoin('owner');
+    const OWNER_KEY = 'o'.repeat(43);
+    const mallory = rejoin('mallory', undefined, OWNER_KEY);
+    const back = rejoin('owner', OWNER_KEY, OWNER_KEY);
     deliver(back.conn!, { ...seed, switches: {}, bannedUsers: [{ userId: 'user-mallory', nameBox: '' }] });
 
     expect(spaceBans.get(SPACE)?.has('user-mallory')).toBe(true);
@@ -426,7 +427,6 @@ describe('Space move', () => {
         displayName: name,
         userId: `user-${name}`,
         rooms: TEST_ROOMS,
-        identityToken: `token-of-${name}-1111111111`,
       });
       expect(refused).toBeNull();
       expect(fake.first('join-denied')).toEqual({ type: 'join-denied', spaceId: SPACE, reason: 'space-moved' });

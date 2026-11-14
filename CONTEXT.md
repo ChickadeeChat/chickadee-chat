@@ -44,7 +44,7 @@ Not promised:
   replaying its handshake, and it sees who connects to whom, when and roughly
   how much.
 - The server is trusted with who may join and moderate. Right after it
-  restarts, whoever claims a userId first holds it until the next restart.
+  restarts, the first member to connect says who owns the Space.
 
 ## Space
 

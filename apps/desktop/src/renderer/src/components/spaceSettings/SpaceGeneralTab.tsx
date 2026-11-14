@@ -3,6 +3,7 @@ import { ImagePlus } from 'lucide-react';
 import {
   MAX_BANNER_DATA_URL_LEN,
   MAX_DISPLAY_NAME_LEN,
+  isIdentityKey,
   type SpaceInfo,
 } from '@chickadee/shared';
 import { AvatarCropModal } from '../AvatarCropModal';
@@ -37,6 +38,8 @@ export function SpaceGeneralTab({
   // later: a local mirror would only be a second thing to keep in step with it.
   const { bannerDataUrl, uiAccentColor } = space;
 
+  // A saved owner from before identity keys can never connect again, so the Space reads as unowned and claimable.
+  const hasOwner = isIdentityKey(space.ownerId);
   return (
     <>
       <SettingsCard title="Identity" wide>
@@ -50,14 +53,14 @@ export function SpaceGeneralTab({
           <SettingsRow
             label="Managed by the Space Owner"
             hint={
-              space.ownerId
+              hasOwner
                 ? 'Only the Space Owner can change the name, banner and accent color.'
                 : isLive
                   ? 'This Space has no owner yet. Claiming it lets you rename it, set its banner and moderate it.'
                   : 'This Space has no owner yet. Connect to it to claim ownership.'
             }
           >
-            {!space.ownerId && isLive && (
+            {!hasOwner && isLive && (
               <button className="seg-btn" onClick={() => onClaimOwnership(space.id)}>
                 Claim ownership
               </button>

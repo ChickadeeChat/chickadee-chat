@@ -68,25 +68,8 @@ export function spaceJoinFields(spaceId: string): SpaceJoinFields {
 
 /**
  * Restores Spaces from a settings backup: a union by id, the local record
- * winning, since it is fresher and holds this machine's identityToken.
+ * winning, since it is fresher.
  */
 export function importSpaces(imported: SpaceInfo[]): void {
   writeSetting('spaces', mergeImportedSpaces(readSetting('spaces'), imported));
-}
-
-/**
- * This Space's identity token: the one it had if it was removed and added back,
- * otherwise minted and persisted on first use. Synchronous because the join
- * effect puts it on the wire in the same tick; a join sent before the token
- * landed would bind the userId to an empty one.
- */
-export function ensureSpaceIdentityToken(spaceId: string): string {
-  const held = readSpace(spaceId)?.identityToken;
-  if (held) return held;
-  const { [spaceId]: removed, ...stillRemoved } = readSetting('removedSpaceIdentityTokens');
-  const token = removed ?? crypto.randomUUID();
-  patchSpace(spaceId, { identityToken: token });
-  // Only once the record holds it, so a crash in between can't lose the token.
-  if (removed) writeSetting('removedSpaceIdentityTokens', stillRemoved);
-  return token;
 }

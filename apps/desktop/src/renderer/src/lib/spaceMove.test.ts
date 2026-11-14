@@ -56,7 +56,6 @@ beforeAll(async () => {
     name: 'Friday',
     rooms: ROOMS,
     spaceKey: KEY,
-    identityToken: 'token-old',
     ownerId: OWNER,
     pending: ['name'],
     locked: true,
@@ -76,7 +75,6 @@ beforeEach(async () => {
   settings.writeSettings({
     spaces: [BEFORE, OLD_SPACE, AFTER],
     activeSpaceId: OLD,
-    removedSpaceIdentityTokens: {},
     sharedFolderSpaces: { [OLD]: 'trusted' },
     whisperThreadPrefs: { [`${OLD}\0a|b`]: { muted: true }, [`${AFTER.id}\0a|b`]: { name: 'kept' } },
   });
@@ -112,13 +110,12 @@ describe('receiveSpaceMove', () => {
     await move.receiveSpaceMove(await moveFrom(BODY));
     moved();
 
-    const { identityToken: _t, pending: _p, locked: _l, bannedUsers: _b, ...carried } = OLD_SPACE;
+    const { pending: _p, locked: _l, bannedUsers: _b, ...carried } = OLD_SPACE;
     const spaces = settings.readSetting('spaces');
     expect(spaces.map((s) => s.id)).toEqual([BEFORE.id, BODY.spaceId, AFTER.id]);
     expect(spaces[1]).toMatchObject({ ...carried, id: BODY.spaceId, name: BODY.name, spaceKey: BODY.spaceKey });
     expect(settings.readSetting('activeSpaceId')).toBe(BODY.spaceId);
     expect(room.readCurrentRoom()).toBe('general');
-    expect(settings.readSetting('removedSpaceIdentityTokens')).toEqual({ [OLD]: 'token-old' });
     expect(settings.readSetting('sharedFolderSpaces')).toEqual({ [BODY.spaceId]: 'trusted' });
     expect(settings.readSetting('whisperThreadPrefs')).toEqual({ [`${BODY.spaceId}\0a|b`]: { muted: true }, [`${AFTER.id}\0a|b`]: { name: 'kept' } });
     expect(move.spaceMovedFrom(BODY.spaceId)).toBe(OLD);

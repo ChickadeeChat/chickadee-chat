@@ -1,4 +1,5 @@
 import { sanitizeRollNonce } from './dice';
+import { sanitizeChallengeNonce, sanitizeIdentityProof } from './identity';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
@@ -16,7 +17,6 @@ import {
   sanitizeBanList,
   sanitizeChatId,
   sanitizeContentHashes,
-  sanitizeIdentityToken,
   sanitizeRoomList,
   sanitizeSealedBox,
   sanitizeSignalingEndpoints,
@@ -288,6 +288,7 @@ const SPACE_DELTAS = Object.fromEntries(
 const SERVER_WIRE: Wire<ServerMessage> = {
   ...MIRRORS,
   ...SPACE_DELTAS,
+  challenge: (m) => ({ type: 'challenge', nonce: need(sanitizeChallengeNonce(m.nonce)) }),
   welcome: (m) => ({
     type: 'welcome',
     selfId: need(id(m.selfId)),
@@ -425,7 +426,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
 const CLIENT_WIRE: Wire<ClientMessage> = {
   ...CLIENT_MIRRORS,
   // Clamps rather than drops where the server still answers or seeds: an unusable
-  // token is null (denied identity-conflict), and only a non-null banner or UI
+  // proof is '' (denied identity-conflict), and only a non-null banner or UI
   // accent seeds, so a junk one is null while an absent or null one stays off.
   join: (m) => ({
     type: 'join',
@@ -439,7 +440,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     voiceBox: mirrorWire('voice-state', { box: m.voiceBox }).box,
     accentBox: mirrorWire('accent-state', { box: m.accentBox }).box,
     ...secret(m),
-    identityToken: sanitizeIdentityToken(m.identityToken),
+    proof: sanitizeIdentityProof(m.proof),
     ...optional(m, 'ownerId', idOrNull),
     ...(m.bannerBox == null ? {} : { bannerBox: bannerBox(m.bannerBox) }),
     ...(m.uiAccentBox == null ? {} : { uiAccentBox: uiAccentBox(m.uiAccentBox) }),

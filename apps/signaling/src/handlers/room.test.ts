@@ -31,6 +31,10 @@ import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } fro
 import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, type Member } from './deliver';
 import { handleDisconnect, handleJoinRoom } from './room';
 
+const ADA = 'a'.repeat(43);
+const CY = 'c'.repeat(43);
+const OWNER = 'o'.repeat(43);
+
 const socket = (): FakeSocket => new FakeSocket();
 const asWs = (s: FakeSocket): WebSocket => s as unknown as WebSocket;
 
@@ -42,8 +46,6 @@ function joinMsg(over: Partial<Extract<ClientMessage, { type: 'join' }>> = {}): 
     room: 'general',
     nameBox: BOX,
     userId,
-    // One per user, so each user's rejoins keep matching the binding their first join made.
-    identityToken: `token-of-${userId}-0000000000`,
     rooms: [{ id: 'general', box: BOX }],
     ...over,
   } as Extract<ClientMessage, { type: 'join' }>;
@@ -260,12 +262,12 @@ describe('handleJoin: admission gates', () => {
 
   it("restores the owner from a joiner's saved copy, never over the owner the server holds", () => {
     const s = socket();
-    join(s, { userId: 'user-bob', ownerId: 'user-ada' });
-    expect(spaceOwners.get('space-1')).toBe('user-ada');
-    expect(s.first('welcome')?.ownerId).toBe('user-ada');
+    join(s, { userId: 'user-bob', ownerId: ADA });
+    expect(spaceOwners.get('space-1')).toBe(ADA);
+    expect(s.first('welcome')?.ownerId).toBe(ADA);
 
-    join(socket(), { userId: 'user-cy', ownerId: 'user-cy' });
-    expect(spaceOwners.get('space-1')).toBe('user-ada');
+    join(socket(), { userId: 'user-cy', ownerId: CY });
+    expect(spaceOwners.get('space-1')).toBe(ADA);
   });
 
   it('ignores a join without a userId, as it does one without a spaceId', () => {
@@ -278,7 +280,7 @@ describe('handleJoin: admission gates', () => {
   });
 
   it('a flood of fresh Spaces cannot evict a recently active one, and is refused once the table is full', () => {
-    const owner = join(socket(), { userId: 'user-owner', room: null, ownerId: 'user-owner' })!;
+    const owner = join(socket(), { userId: OWNER, room: null, ownerId: OWNER })!;
     handleDisconnect(owner);
     let refused = 0;
     for (let i = 0; i < MAX_STICKY_SPACES; i++) {
@@ -288,13 +290,13 @@ describe('handleJoin: admission gates', () => {
       else if (s.closedWith === 1013) refused++;
     }
     expect(refused).toBe(1);
-    expect(spaceOwners.get('space-1')).toBe('user-owner');
-    expect(join(socket(), { userId: 'user-owner', room: null })).not.toBeNull();
+    expect(spaceOwners.get('space-1')).toBe(OWNER);
+    expect(join(socket(), { userId: OWNER, room: null })).not.toBeNull();
   });
 
   it("times a Space's idle from its last connection leaving, not its last join", () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const owner = join(socket(), { userId: 'user-owner', room: null, ownerId: 'user-owner' })!;
+    const owner = join(socket(), { userId: OWNER, room: null, ownerId: OWNER })!;
     vi.setSystemTime(Date.now() + STICKY_IDLE_EVICT_MS + 1);
     handleDisconnect(owner);
     for (let i = 0; i < MAX_STICKY_SPACES; i++) {
@@ -302,7 +304,7 @@ describe('handleJoin: admission gates', () => {
       if (conn) handleDisconnect(conn);
     }
     vi.useRealTimers();
-    expect(spaceOwners.get('space-1')).toBe('user-owner');
+    expect(spaceOwners.get('space-1')).toBe(OWNER);
   });
 });
 
@@ -355,6 +357,11 @@ describe('handleJoin: every field the join carries is clamped', () => {
     join(socket(), { ownerId: 42 as never });
     expect(spaceOwners.has('space-1')).toBe(false);
   });
+
+  it('seeds no owner from an ownerId that is not an identity key', () => {
+    join(socket(), { ownerId: 'user-ada' });
+    expect(spaceOwners.has('space-1')).toBe(false);
+  });
 });
 
 describe('join-room: the room is clamped before it is stored or fanned out', () => {
@@ -398,7 +405,7 @@ describe('a room the Space does not list', () => {
     const back = socket();
     const conn = deliverJoin(asWs(back), {
       type: 'join', spaceId: TEST_SPACE, room: 'lounge', displayName: 'bob', userId: 'user-bob',
-      rooms: TEST_ROOMS, identityToken: 'token-of-bob-0000000000',
+      rooms: TEST_ROOMS,
     });
     expect(conn?.room).toBeNull();
     expect(back.first('kicked')).toMatchObject({ scope: 'room', room: 'lounge', reason: 'room-deleted' });
@@ -455,54 +462,13 @@ describe('room lock: blocks newcomers, not blips', () => {
   });
 });
 
-// Tokens are opaque bearer secrets with a 16-char floor: anything shorter is
-// sanitized to null and refused, so realistic (UUID-length) values here are
-// load-bearing, not decoration.
-const ADA_TOKEN = '11111111-2222-3333-4444-555555555555';
-const OTHER_TOKEN = '99999999-8888-7777-6666-555555555555';
-
-describe('handleJoin: identity binding runs before ghost cleanup', () => {
-  it('binds a userId to the token it first presents', () => {
-    expect(join(socket(), { identityToken: ADA_TOKEN })).not.toBeNull();
-    const impostor = socket();
-    expect(join(impostor, { identityToken: OTHER_TOKEN })).toBeNull();
-    expect(impostor.first('join-denied')?.reason).toBe('identity-conflict');
-  });
-
-  it('refuses a join with no usable token, even for a userId nobody has claimed, and binds nothing', () => {
-    const short = socket();
-    expect(join(short, { identityToken: 'short' })).toBeNull();
-    expect(short.first('join-denied')?.reason).toBe('identity-conflict');
-    const none = socket();
-    expect(join(none, { identityToken: undefined })).toBeNull();
-    expect(none.first('join-denied')?.reason).toBe('identity-conflict');
-
-    expect(join(socket(), { identityToken: ADA_TOKEN })).not.toBeNull();
-  });
-
-  /**
-   * The invariant the gate ordering exists for: a rejected claim must not reach
-   * the ghost cleanup, or an impostor could disconnect the real user at will
-   * even though their own join is refused.
-   */
-  it('leaves the real connection open when an impostor is refused', () => {
-    const real = socket();
-    const conn = join(real, { identityToken: ADA_TOKEN });
-    expect(conn).not.toBeNull();
-
-    join(socket(), { identityToken: OTHER_TOKEN });
-
-    expect(real.closed).toBe(false);
-    expect(spaceConnections.get('space-1')?.has(conn!.peer.id)).toBe(true);
-    expect(rooms.get('space-1:general')?.has(conn!.peer.id)).toBe(true);
-  });
-
-  it('a genuine reconnect presenting the right token evicts its own ghost', () => {
+describe('handleJoin: a reconnect evicts its ghost', () => {
+  it('a genuine reconnect evicts its own ghost', () => {
     const stale = socket();
-    const first = join(stale, { identityToken: ADA_TOKEN })!;
+    const first = join(stale)!;
 
     const fresh = socket();
-    const second = join(fresh, { identityToken: ADA_TOKEN })!;
+    const second = join(fresh)!;
 
     expect(stale.closed).toBe(true);
     expect(second.peer.id).not.toBe(first.peer.id);
@@ -514,35 +480,10 @@ describe('handleJoin: identity binding runs before ghost cleanup', () => {
   // Lifecycle hunt L4: passes once the session a join evicts is closed with a final code, so a second device with the same identity cannot trade evictions with the first for good.
   it.fails('closes the session a second join evicts with a final code', () => {
     const first = socket();
-    join(first, { identityToken: ADA_TOKEN });
-    join(socket(), { identityToken: ADA_TOKEN });
+    join(first);
+    join(socket());
 
     expect(isFinalClose(first.closedWith ?? 0)).toBe(true);
-  });
-
-  it('never evicts the owner or a connected member to make room for throwaway identities', () => {
-    spaceOwners.set('space-1', 'user-owner');
-    handleDisconnect(join(socket(), { userId: 'user-owner', identityToken: ADA_TOKEN, room: null })!);
-    join(socket(), { userId: 'user-bob', identityToken: ADA_TOKEN, room: null });
-    for (let i = 0; i < MAX_IDENTITIES_PER_SPACE; i++) {
-      handleDisconnect(join(socket(), { userId: `user-junk-${i}`, room: null })!);
-    }
-
-    for (const userId of ['user-owner', 'user-bob']) {
-      const impostor = socket();
-      expect(join(impostor, { userId, identityToken: OTHER_TOKEN, room: null })).toBeNull();
-      expect(impostor.first('join-denied')?.reason).toBe('identity-conflict');
-    }
-    // The cap still trims: the oldest throwaway binding is gone.
-    expect(join(socket(), { userId: 'user-junk-0', identityToken: OTHER_TOKEN, room: null })).not.toBeNull();
-  });
-
-  // Freeze review F1: passes once a join proves its userId with something a second server cannot replay.
-  it.fails('refuses a join replayed with the userId and token another server was sent', () => {
-    join(socket(), { userId: 'user-ada' });
-    const replayed = socket();
-    join(replayed, { userId: 'user-ada' });
-    expect(replayed.has('join-denied')).toBe(true);
   });
 });
 
@@ -635,7 +576,6 @@ describe('the Space roster', () => {
       displayName: name,
       userId: `user-${name}`,
       rooms: TEST_ROOMS,
-      identityToken: `token-of-${name}-0000000000`,
     });
     return { conn, fake };
   };

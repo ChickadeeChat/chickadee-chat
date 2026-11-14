@@ -186,6 +186,9 @@ you're already comfortable with a terminal:
 5. For friends outside your network to reach it, you'd need to either forward port 8080 on your
    router to this PC, or use a tunneling service (e.g. Cloudflare Tunnel, ngrok): both are
    beyond the scope of this guide, and a cloud host (Option A or B) sidesteps them entirely.
+6. A reverse proxy in front of it (nginx, Caddy) must pass the `Host` header through unchanged
+   (in nginx, `proxy_set_header Host $host;`): each join is signed for the address the app
+   dialed, and the server checks it against `Host`.
 
 ## Option D: Host from inside the app (temporary)
 
@@ -273,6 +276,8 @@ starts over empty.
 - **A friend can't join even with the right invite code**: did they also enter your custom
   server address (and join secret, if any) under Advanced Connection Settings? The invite code
   alone isn't enough for a non-default server.
+- **"This server couldn't confirm who you are"**: a proxy in front of the server is rewriting
+  the `Host` header; see step 6 of Option C.
 - **Something broke right after an app update** (chat, status or file sending misbehaving
   between friends): your server probably isn't on the app's code yet. Update it as described above.
 - **Signaling connects but voice/video never does**: a separate, rarer issue, where WebRTC itself

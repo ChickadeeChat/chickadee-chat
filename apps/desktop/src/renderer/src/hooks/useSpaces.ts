@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import type { SpaceInfo, SpaceRoom } from '@chickadee/shared';
-import { ensureSpaceIdentityToken, readSpace, spaceJoinFields } from '../lib/spaceRecord';
+import { joinProofMessage, type SpaceInfo, type SpaceRoom } from '@chickadee/shared';
+import { myIdentity } from '../lib/identity';
+import { readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { subscribeOutbox } from '../lib/outbox';
 import { endpointsFor } from '../lib/spaces';
 import { useSetting } from './useSetting';
@@ -42,9 +43,7 @@ export function useSpaces(
         spaceId: currentSpaceId,
         userId,
         joinSecret,
-        // Minted here on first join to this Space and persisted, so it's
-        // available before the socket opens and on every later reconnect.
-        identityToken: ensureSpaceIdentityToken(currentSpaceId),
+        prove: (nonce, host) => myIdentity().sign(joinProofMessage(nonce, host, currentSpaceId)),
         signalingUrls: () => {
           const space = readSpace(currentSpaceId);
           return endpointsFor(space?.customSignalingUrl, space?.fallbackSignalingUrls);

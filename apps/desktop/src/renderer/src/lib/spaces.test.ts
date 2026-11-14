@@ -17,7 +17,6 @@ let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
 let readSetting: typeof import('./settings').readSetting;
 let writeSetting: typeof import('./settings').writeSetting;
 let patchSpace: typeof import('./spaceRecord').patchSpace;
-let ensureSpaceIdentityToken: typeof import('./spaceRecord').ensureSpaceIdentityToken;
 let joinRoom: typeof import('./currentRoom').joinRoom;
 let readCurrentRoom: typeof import('./currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('./currentRoom').resetCurrentRoom;
@@ -34,7 +33,7 @@ beforeAll(async () => {
   spaces = await import('./spaces');
   ({ subscribeOutbox } = await import('./outbox'));
   ({ readSetting, writeSetting } = await import('./settings'));
-  ({ patchSpace, ensureSpaceIdentityToken } = await import('./spaceRecord'));
+  ({ patchSpace } = await import('./spaceRecord'));
   ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('./currentRoom'));
 });
 
@@ -190,15 +189,13 @@ describe('deleteSpace', () => {
     expect(stored().rooms).toEqual(ROOMS);
   });
 
-  it('forgets what this device keeps for the Space, except its identity token', () => {
-    writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY, identityToken: 'tok' }, OTHER]);
-    writeSetting('removedSpaceIdentityTokens', {});
+  it('forgets what this device keeps for the Space', () => {
+    writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY }, OTHER]);
     writeSetting('sharedFolderSpaces', { 'space-1': 'trusted', 'space-2': 'trusted' });
     writeSetting('whisperThreadPrefs', { 'space-1\0a|b': { muted: true }, 'space-10\0a|b': { muted: true }, 'space-2\0a|b': { muted: true } });
 
     spaces.deleteSpace('space-1');
 
-    expect(readSetting('removedSpaceIdentityTokens')).toEqual({ 'space-1': 'tok' });
     expect(readSetting('sharedFolderSpaces')).toEqual({ 'space-2': 'trusted' });
     expect(Object.keys(readSetting('whisperThreadPrefs'))).toEqual(['space-10\0a|b', 'space-2\0a|b']);
     expect(clearHistory).toHaveBeenCalledExactlyOnceWith({ spaceId: 'space-1' });
@@ -272,17 +269,5 @@ describe('addSpace', () => {
     await spaces.addSpace({ action: 'join', code: 'space-new' });
 
     expect(stored('space-new')).toEqual({ id: 'space-new', name: 'Space', rooms: [], sealed: ['name'], customSignalingUrl: undefined, joinSecret: undefined });
-  });
-
-  // The server keeps a userId's token binding after the Space leaves our list, so
-  // a Space added back with a freshly minted token is refused as identity-conflict.
-  it('adding a removed Space back presents the token it had', async () => {
-    const before = ensureSpaceIdentityToken('space-1');
-
-    spaces.deleteSpace('space-1');
-    await spaces.addSpace({ action: 'join', code: 'space-1' });
-
-    expect(ensureSpaceIdentityToken('space-1')).toBe(before);
-    expect(stored().identityToken).toBe(before);
   });
 });

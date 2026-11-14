@@ -641,25 +641,6 @@ export function sanitizeCustomSfxSlot(value: unknown): CustomSfxSlot | null {
   return CUSTOM_SFX_SLOTS.includes(value as CustomSfxSlot) ? (value as CustomSfxSlot) : null;
 }
 
-/** Clients mint a `crypto.randomUUID()` (36 chars); this is generous headroom, not a format assertion. */
-export const MAX_IDENTITY_TOKEN_LEN = 128;
-
-/** Anything shorter is guessable, so it's treated as absent. */
-const MIN_IDENTITY_TOKEN_LEN = 16;
-
-/**
- * Deliberately format-agnostic beyond a length band: the token is an opaque
- * bearer secret compared for equality, never parsed, so pinning it to UUID shape
- * would only make the client-side generator harder to rotate later. The floor
- * matters though: a 1-char "token" is better rejected outright than bound.
- */
-export function sanitizeIdentityToken(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const token = value.trim();
-  if (token.length < MIN_IDENTITY_TOKEN_LEN || token.length > MAX_IDENTITY_TOKEN_LEN) return null;
-  return token;
-}
-
 export const PRESENCE_STATUSES = ['online', 'away', 'dnd'] as const;
 export type PresenceStatus = (typeof PRESENCE_STATUSES)[number];
 

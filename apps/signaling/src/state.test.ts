@@ -19,7 +19,6 @@ import {
   spaceBans,
   spaceConnections,
   spaceFallbacks,
-  spaceIdentities,
   spaceSwitches,
   spaceNames,
   spaceOwners,
@@ -123,7 +122,6 @@ describe('touchStickySpace', () => {
 
   it('evicts every sticky map of a Space unjoined past STICKY_IDLE_EVICT_MS', () => {
     spaceOwners.set('old', 'user-a');
-    spaceIdentities.set('old', new Map([['user-a', 'token']]));
     spaceBans.set('old', new Map([['user-b', 'Bob']]));
     spaceSwitches.set('old', { locked: true, spaceChatOff: true });
     spaceFallbacks.set('old', ['ws://backup']);
@@ -138,7 +136,6 @@ describe('touchStickySpace', () => {
 
     for (const [label, present] of [
       ['owners', spaceOwners.has('old')],
-      ['identities', spaceIdentities.has('old')],
       ['bans', spaceBans.has('old')],
       ['switches', spaceSwitches.has('old')],
       ['fallbacks', spaceFallbacks.has('old')],
@@ -210,7 +207,6 @@ describe('chat catch-up buffers', () => {
 describe('resetState', () => {
   it('clears sticky state, which an emptied Space keeps', () => {
     spaceOwners.set('space-1', 'user-a');
-    spaceIdentities.set('space-1', new Map([['user-a', 'token']]));
     spaceBans.set('space-1', new Map());
     spaceSwitches.set('space-1', { locked: true });
     spaceFallbacks.set('space-1', ['ws://backup']);
@@ -230,7 +226,6 @@ describe('resetState', () => {
     expect(roomChat.size).toBe(0);
 
     expect(spaceOwners.size).toBe(0);
-    expect(spaceIdentities.size).toBe(0);
     expect(spaceBans.size).toBe(0);
     expect(spaceSwitches.size).toBe(0);
     expect(spaceFallbacks.size).toBe(0);

@@ -18,6 +18,8 @@ import { writeSettings } from '../lib/settings';
 import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
 import { HIDE_GRACE_MS, useVideoOptIn } from './useVideoSubscriptions';
 
+const CHALLENGE_NONCE = 'n'.repeat(43);
+
 /** Minimal controllable WebSocket stand-in: enough for connect()'s handler wiring. */
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
@@ -38,9 +40,11 @@ class MockWebSocket {
     this.sent.push(JSON.parse(data) as Record<string, unknown>);
   }
 
+  /** Connects, and the server's challenge follows; the join waits on the proof, so a test awaits an act around this. */
   open(): void {
     this.readyState = 1;
     this.onopen?.();
+    this.onmessage?.({ data: JSON.stringify({ type: 'challenge', nonce: CHALLENGE_NONCE }) });
   }
 
   /** Defaults to an abnormal drop; a test passes the code a server closes with. */
@@ -116,13 +120,13 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
     expect(MockWebSocket.instances.length).toBe(countAtSecondExhaustion + 1);
   });
 
-  it('reconnect() no-ops with no should-be-connected session', () => {
+  it('await reconnect() no-ops with no should-be-connected session', () => {
     const { result } = renderHook(() => useSignaling());
     act(() => result.current.reconnect());
     expect(MockWebSocket.instances.length).toBe(0);
   });
 
-  it('reconnect() no-ops after leave()', () => {
+  it('await reconnect() no-ops after leave()', () => {
     const { result } = renderHook(() => useSignaling());
     act(() => result.current.join(JOIN));
     act(() => result.current.leave());
@@ -131,7 +135,7 @@ describe('useSignaling reconnect-exhaustion recovery', () => {
     expect(MockWebSocket.instances.length).toBe(countAfterLeave);
   });
 
-  it('reconnect() skips the cooldown wait and retries immediately', () => {
+  it('await reconnect() skips the cooldown wait and retries immediately', () => {
     const { result } = renderHook(() => useSignaling());
     act(() => result.current.join(JOIN));
     driveToExhaustion();
@@ -156,8 +160,8 @@ describe('useSignaling with a socket it has replaced', () => {
   const listening = (): MockWebSocket[] => MockWebSocket.instances.filter((s) => s.readyState !== 3 && s.onclose);
 
   /** The server answers: every socket still connecting opens and joins as user1, the newest is welcomed, and its join's ghost cleanup closes the rest. */
-  function serverRound(): void {
-    for (const s of listening()) if (s.readyState === 0) act(() => s.open());
+  async function serverRound(): Promise<void> {
+    for (const s of listening()) if (s.readyState === 0) await act(async () => s.open());
     const live = listening();
     act(() => live.at(-1)?.onmessage?.({ data: JSON.stringify({ type: 'welcome', selfId: `s${MockWebSocket.instances.length}`, peers: [], rooms: [] }) }));
     for (const s of live.slice(0, -1)) act(() => s.close(1005));
@@ -169,10 +173,10 @@ describe('useSignaling with a socket it has replaced', () => {
   }
 
   /** Settles on one welcomed socket and opens no more. */
-  function expectSettles(): void {
-    for (let i = 0; i < 3; i++) serverRound();
+  async function expectSettles(): Promise<void> {
+    for (let i = 0; i < 3; i++) await serverRound();
     const count = MockWebSocket.instances.length;
-    for (let i = 0; i < 3; i++) serverRound();
+    for (let i = 0; i < 3; i++) await serverRound();
     expect(MockWebSocket.instances.length).toBe(count);
     expect(listening()).toHaveLength(1);
     expect(readPresence().status).toBe('connected');
@@ -181,7 +185,7 @@ describe('useSignaling with a socket it has replaced', () => {
   // Earlier tests' hooks stay mounted, and each would answer the online event below.
   beforeEach(() => cleanup());
 
-  it('keeps the slow retry that Reconnect replaced while it was connecting, so once the server is back the two sockets evict each other for good', () => {
+  it('keeps the slow retry that Reconnect replaced while it was connecting, so once the server is back the two sockets evict each other for good', async () => {
     const { result } = renderHook(() => useSignaling());
     act(() => result.current.join(JOIN));
     driveToExhaustion();
@@ -192,26 +196,29 @@ describe('useSignaling with a socket it has replaced', () => {
 
     act(() => result.current.reconnect());
 
-    expectSettles();
+    await expectSettles();
   });
 
-  it('keeps a socket the heartbeat was still closing when the OS said online, so its close reconnects over the socket that replaced it, for good', () => {
-    connected();
+  it('keeps a socket the heartbeat was still closing when the OS said online, so its close reconnects over the socket that replaced it, for good', async () => {
+    await connected();
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
     latest().readyState = 2;
 
     act(() => void window.dispatchEvent(new Event('online')));
 
-    expectSettles();
+    await expectSettles();
   });
 });
 
 const SPACE_FIELDS = { rooms: [], ownerId: 'owner1', bannerDataUrl: null, uiAccentColor: null };
 
+const PROOF = 'p'.repeat(86);
+const prove = vi.fn(async (_nonce: string, _host: string) => PROOF);
+
 const JOIN: JoinParams = {
   spaceId: 'space1',
   userId: 'user1',
-  identityToken: 'token-user1-00000000',
+  prove,
   signalingUrls: () => ['ws://localhost:8080'],
   spaceFields: () => SPACE_FIELDS,
 };
@@ -223,21 +230,21 @@ const STATUS_BOX = 'QUJD'.repeat(12);
 const latest = (): MockWebSocket => MockWebSocket.instances[MockWebSocket.instances.length - 1];
 
 /** Joined, in the room 'general', with the socket open. */
-function connected() {
+async function connected() {
   const view = renderHook(() => useSignaling());
   act(() => void joinRoom('general'));
   act(() => view.result.current.join({ ...JOIN }));
-  act(() => latest().open());
+  await act(async () => latest().open());
   return view.result;
 }
 
 /** The socket drops, the backoff runs out and the next socket opens. */
-function reconnect(): MockWebSocket {
+async function reconnect(): Promise<MockWebSocket> {
   act(() => latest().close());
   act(() => {
     vi.advanceTimersByTime(MAX_RECONNECT_MS);
   });
-  act(() => latest().open());
+  await act(async () => latest().open());
   return latest();
 }
 
@@ -270,8 +277,8 @@ describe('useSignaling with a server that goes silent', () => {
     expect(latest().url).toBe('ws://backup:2');
   });
 
-  it('reconnects as soon as the heartbeat expires, not once the dead socket closes', () => {
-    connected();
+  it('reconnects as soon as the heartbeat expires, not once the dead socket closes', async () => {
+    await connected();
     silent(latest());
     const sockets = MockWebSocket.instances.length;
 
@@ -286,8 +293,8 @@ describe('useSignaling with a server that goes silent', () => {
     expect(MockWebSocket.instances).toHaveLength(sockets + 1);
   });
 
-  it('reconnects as soon as the online probe goes unanswered', () => {
-    connected();
+  it('reconnects as soon as the online probe goes unanswered', async () => {
+    await connected();
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
     silent(latest());
 
@@ -299,14 +306,14 @@ describe('useSignaling with a server that goes silent', () => {
     expect(readPresence().status).toBe('reconnecting');
   });
 
-  it("leaves the connect that replaced one alone when the replaced one's deadline passes", () => {
+  it("leaves the connect that replaced one alone when the replaced one's deadline passes", async () => {
     const { result } = renderHook(() => useSignaling());
     act(() => result.current.join({ ...JOIN }));
     act(() => {
       vi.advanceTimersByTime(CONNECT_TIMEOUT_MS / 2);
     });
     act(() => void window.dispatchEvent(new Event('online')));
-    act(() => latest().open());
+    await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
 
     act(() => {
@@ -318,8 +325,8 @@ describe('useSignaling with a server that goes silent', () => {
   });
 
   // Some platforms fire online with no outage behind it.
-  it('keeps a socket that answers the online probe', () => {
-    connected();
+  it('keeps a socket that answers the online probe', async () => {
+    await connected();
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
 
     act(() => void window.dispatchEvent(new Event('online')));
@@ -341,8 +348,8 @@ const deliver = (message: Record<string, unknown>) =>
 const PEER_A = { id: 'a', userId: 'user-a', displayName: 'Ada', speaking: false };
 
 describe('useSignaling inbound messages', () => {
-  it('reach every listener and then the presence state', () => {
-    const signaling = connected();
+  it('reach every listener and then the presence state', async () => {
+    const signaling = await connected();
     const seen: string[] = [];
     act(() => void signaling.current.subscribe((message) => seen.push(message.type)));
 
@@ -356,14 +363,14 @@ describe('useSignaling inbound messages', () => {
   });
 
   // App holds the connection: presence it doesn't select must not re-render it.
-  it('does not re-render the component that holds it when a speaking edge arrives', () => {
+  it('does not re-render the component that holds it when a speaking edge arrives', async () => {
     let renders = 0;
     const view = renderHook(() => {
       renders += 1;
       return useSignaling();
     });
     act(() => view.result.current.join({ ...JOIN }));
-    act(() => latest().open());
+    await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [PEER_A], rooms: [] });
     const before = renders;
 
@@ -374,8 +381,8 @@ describe('useSignaling inbound messages', () => {
   });
 
   // The order the mesh and the health policy's grace window are built around.
-  it('lets a listener see presence as it was before the message it is handed', () => {
-    const signaling = connected();
+  it('lets a listener see presence as it was before the message it is handed', async () => {
+    const signaling = await connected();
     const seen: string[] = [];
     act(() => void signaling.current.subscribe(() => seen.push(readPresence().status)));
 
@@ -386,8 +393,8 @@ describe('useSignaling inbound messages', () => {
   });
 
   // Persisted onto the Space record, where App's render threw on anything but a URL list.
-  it('hands on a backup server list only as the URLs it can connect to', () => {
-    const signaling = connected();
+  it('hands on a backup server list only as the URLs it can connect to', async () => {
+    const signaling = await connected();
     const seen: ServerMessage[] = [];
     act(() => void signaling.current.subscribe((message) => seen.push(message)));
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
@@ -398,8 +405,8 @@ describe('useSignaling inbound messages', () => {
   });
 
   // Room chat's listener tokenizes the text for mentions, which threw on anything but a string.
-  it('never hands a listener a chat line whose text is not a string', () => {
-    const signaling = connected();
+  it('never hands a listener a chat line whose text is not a string', async () => {
+    const signaling = await connected();
     const seen: string[] = [];
     act(() => void signaling.current.subscribe((message) => seen.push(message.type)));
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
@@ -409,8 +416,8 @@ describe('useSignaling inbound messages', () => {
     expect(seen).toEqual(['welcome']);
   });
 
-  it('stores a peer whose name box is not one as having none, shown as Someone', () => {
-    connected();
+  it('stores a peer whose name box is not one as having none, shown as Someone', async () => {
+    await connected();
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
 
     deliver({ type: 'space-peer-update', presence: { peer: { ...PEER_A, nameBox: 42 }, roomId: null } });
@@ -420,49 +427,50 @@ describe('useSignaling inbound messages', () => {
 });
 
 describe('useSignaling join payload', () => {
-  it('opens every socket with a join carrying the connection it was given, in the current room', () => {
-    connected();
-    const { spaceFields: _fields, signalingUrls: _urls, ...connection } = JOIN;
-    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general', protocol: PROTOCOL_VERSION });
+  it('opens every socket with a join carrying the connection it was given, in the current room', async () => {
+    await connected();
+    const { spaceFields: _fields, signalingUrls: _urls, prove: _prove, ...connection } = JOIN;
+    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general', protocol: PROTOCOL_VERSION, proof: PROOF });
 
-    const next = reconnect();
-    expect(next.sent[0]).toMatchObject({ type: 'join', spaceId: 'space1', room: 'general', userId: 'user1', identityToken: JOIN.identityToken });
+    const next = await reconnect();
+    expect(next.sent[0]).toMatchObject({ type: 'join', spaceId: 'space1', room: 'general', userId: 'user1', proof: PROOF });
+    expect(prove).toHaveBeenLastCalledWith(CHALLENGE_NONCE, 'localhost:8080');
   });
 
   // A server with no record of the Space seeds itself from the first join after
   // a restart, so a value from the last join() call would revert what changed
   // since, for everyone: a room list, a banner, an owner handed on.
-  it("carries the Space's rooms, owner, banner and accent as they are when the socket opens, not as they were at join()", () => {
+  it("carries the Space's rooms, owner, banner and accent as they are when the socket opens, not as they were at join()", async () => {
     let fields = SPACE_FIELDS as ReturnType<JoinParams['spaceFields']>;
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, spaceFields: () => fields }));
-    act(() => latest().open());
+    await act(async () => latest().open());
 
     const rooms = [{ id: 'general', box: AVATAR_BOX }];
     fields = { rooms, ownerId: 'owner2', bannerBox: AVATAR_BOX, uiAccentBox: STATUS_BOX };
 
-    expect(reconnect().sent[0]).toMatchObject({ type: 'join', rooms, ownerId: 'owner2', bannerBox: AVATAR_BOX, uiAccentBox: STATUS_BOX });
+    expect((await reconnect()).sent[0]).toMatchObject({ type: 'join', rooms, ownerId: 'owner2', bannerBox: AVATAR_BOX, uiAccentBox: STATUS_BOX });
   });
 
-  it('carries the soundboard manifest and the shared-folder flag as they are when the socket opens', () => {
-    const signaling = connected();
+  it('carries the soundboard manifest and the shared-folder flag as they are when the socket opens', async () => {
+    const signaling = await connected();
     act(() => signaling.current.setMirror('soundboard-manifest-state', { box: CLIP_BOX }));
     act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
 
-    expect(reconnect().sent[0]).toMatchObject({ type: 'join', soundboardBox: CLIP_BOX, sharedFolder: true });
+    expect((await reconnect()).sent[0]).toMatchObject({ type: 'join', soundboardBox: CLIP_BOX, sharedFolder: true });
   });
 
   // The join used to carry what the last join() call was given, so a profile
   // changed since reached a reconnected socket stale, and was fanned out stale.
-  it('carries the profile and status as they are when the socket opens, not as they were at join()', () => {
-    const signaling = connected();
+  it('carries the profile and status as they are when the socket opens, not as they were at join()', async () => {
+    const signaling = await connected();
     act(() => signaling.current.setMirror('avatar-state', { box: AVATAR_BOX }));
     act(() => signaling.current.setMirror('accent-state', { box: 'accent-box' }));
     act(() => signaling.current.setMirror('voice-state', { box: 'voice-box' }));
     act(() => signaling.current.setMirror('name-state', { box: 'name-box' }));
     act(() => signaling.current.setMirror('status-state', { box: STATUS_BOX }));
 
-    expect(reconnect().sent[0]).toMatchObject({
+    expect((await reconnect()).sent[0]).toMatchObject({
       type: 'join',
       avatarBox: AVATAR_BOX,
       accentBox: 'accent-box',
@@ -474,28 +482,28 @@ describe('useSignaling join payload', () => {
 
   // The server builds the new socket's Peer with defaults for what the join does
   // not carry, so those follow it; what it carries is never sent twice.
-  it('follows every join with the mirrors it does not carry, and nothing else', () => {
-    const signaling = connected();
+  it('follows every join with the mirrors it does not carry, and nothing else', async () => {
+    const signaling = await connected();
     act(() => signaling.current.setMirror('mic-state', { muted: true }));
     act(() => signaling.current.setMirror('deafen-state', { deafened: true }));
     act(() => signaling.current.setMirror('avatar-state', { box: AVATAR_BOX }));
 
-    const next = reconnect();
+    const next = await reconnect();
     expect(next.sent.map((m) => m.type)).toEqual(['join', 'mic-state', 'deafen-state']);
     expect(next.sent[1]).toEqual({ type: 'mic-state', muted: true });
   });
 
-  it("names a room switched to over the open socket in the next socket's join", () => {
-    connected();
+  it("names a room switched to over the open socket in the next socket's join", async () => {
+    await connected();
     act(() => void joinRoom('lounge'));
     expect(ofType(latest(), 'join-room')).toEqual([{ type: 'join-room', room: 'lounge' }]);
 
-    expect(reconnect().sent[0]).toMatchObject({ type: 'join', room: 'lounge' });
+    expect((await reconnect()).sent[0]).toMatchObject({ type: 'join', room: 'lounge' });
   });
 
   // Rejoining it would put us back in the room with no media while we see the lobby.
-  it('names no room in the join after the reconnect burst gave up', () => {
-    connected();
+  it('names no room in the join after the reconnect burst gave up', async () => {
+    await connected();
     expect(latest().sent[0]).toMatchObject({ type: 'join', room: 'general' });
     driveToExhaustion();
     expect(readPresence().status).toBe('error');
@@ -503,36 +511,36 @@ describe('useSignaling join payload', () => {
     act(() => {
       vi.advanceTimersByTime(COOLDOWN_RECONNECT_MS);
     });
-    act(() => latest().open());
+    await act(async () => latest().open());
     expect(latest().sent[0]).toMatchObject({ type: 'join', room: null });
   });
 
-  it('leaves the room when the Space refuses us, and when it removes us', () => {
-    connected();
+  it('leaves the room when the Space refuses us, and when it removes us', async () => {
+    await connected();
     deliver({ type: 'join-denied', spaceId: 'space1', reason: 'banned' });
     expect(readCurrentRoom()).toBeNull();
 
-    connected();
+    await connected();
     deliver({ type: 'kicked', scope: 'space', spaceId: 'space1', reason: 'kicked' });
     expect(readCurrentRoom()).toBeNull();
   });
 
-  it('leaves the room with the Space', () => {
-    const signaling = connected();
+  it('leaves the room with the Space', async () => {
+    const signaling = await connected();
     act(() => signaling.current.leave());
     expect(readCurrentRoom()).toBeNull();
   });
 
-  it('names no room in the next join after leaving one', () => {
-    connected();
+  it('names no room in the next join after leaving one', async () => {
+    await connected();
     act(() => leaveRoom());
     expect(ofType(latest(), 'join-room')).toEqual([{ type: 'join-room', room: null }]);
 
-    expect(reconnect().sent[0]).toMatchObject({ type: 'join', room: null });
+    expect((await reconnect()).sent[0]).toMatchObject({ type: 'join', room: null });
   });
 
-  it('sends the shared-folder flag once per change', () => {
-    const signaling = connected();
+  it('sends the shared-folder flag once per change', async () => {
+    const signaling = await connected();
     act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
     act(() => signaling.current.setMirror('shared-folder-state', { shared: true }));
     act(() => signaling.current.setMirror('shared-folder-state', { shared: false }));
@@ -544,6 +552,40 @@ describe('useSignaling join payload', () => {
   });
 });
 
+describe('useSignaling join proof', () => {
+  it('sends nothing on a socket before its challenge is answered', async () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN }));
+    const socket = latest();
+    socket.readyState = 1;
+    socket.onopen?.();
+    act(() => view.result.current.setMirror('mic-state', { muted: true }));
+    expect(socket.sent).toEqual([]);
+
+    await act(async () => socket.onmessage?.({ data: JSON.stringify({ type: 'challenge', nonce: CHALLENGE_NONCE }) }));
+
+    expect(socket.sent[0]).toMatchObject({ type: 'join', proof: PROOF });
+    expect(prove).toHaveBeenLastCalledWith(CHALLENGE_NONCE, 'localhost:8080');
+  });
+
+  it('gives up a socket whose server never sends a challenge, like a failed connect', () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN }));
+    act(() => {
+      latest().readyState = 1;
+      latest().onopen?.();
+    });
+    expect(readPresence().status).toBe('connecting');
+
+    act(() => {
+      vi.advanceTimersByTime(CONNECT_TIMEOUT_MS);
+    });
+
+    expect(readPresence().status).toBe('reconnecting');
+    expect(MockWebSocket.instances[0].sent).toEqual([]);
+  });
+});
+
 describe('useSignaling final closes', () => {
   /** Long enough for the fast burst and the slow retry both to have fired. */
   const waitOut = () =>
@@ -551,8 +593,8 @@ describe('useSignaling final closes', () => {
       vi.advanceTimersByTime(MAX_RECONNECT_MS + COOLDOWN_RECONNECT_MS);
     });
 
-  it('stops at an outdated close, leaves the room and says an update is needed', () => {
-    connected();
+  it('stops at an outdated close, leaves the room and says an update is needed', async () => {
+    await connected();
     const count = MockWebSocket.instances.length;
     act(() => latest().close(4001, 'This server needs a newer Chickadee.'));
     waitOut();
@@ -563,10 +605,10 @@ describe('useSignaling final closes', () => {
   });
 
   // The backup runs the same code, and moving there alone would split the Space.
-  it('shows a wrong join secret in our own words and walks no backup', () => {
+  it('shows a wrong join secret in our own words and walks no backup', async () => {
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, signalingUrls: () => ['ws://primary:1', 'ws://backup:2'] }));
-    act(() => latest().open());
+    await act(async () => latest().open());
     act(() => latest().close(4002, 'Wrong or missing join secret.'));
     waitOut();
 
@@ -574,8 +616,8 @@ describe('useSignaling final closes', () => {
     expect(readPresence()).toMatchObject({ status: 'kicked', updateRequired: false, error: 'Wrong join secret · Ask the Space owner for it' });
   });
 
-  it('keeps retrying a refusal outside the final range', () => {
-    connected();
+  it('keeps retrying a refusal outside the final range', async () => {
+    await connected();
     const count = MockWebSocket.instances.length;
     act(() => latest().close(1013, 'server at capacity'));
     act(() => {
@@ -594,7 +636,7 @@ describe('video subscriptions follow the room', () => {
   });
 
   // The server's peer-joined carries our list as it stands, so a stale one makes the new room's peers send us video.
-  it('announces an empty list before the join-room of the room it follows', () => {
+  it('announces an empty list before the join-room of the room it follows', async () => {
     const view = renderHook(() => {
       const signaling = useSignaling();
       useVideoOptIn(signaling.setMirror, true);
@@ -602,7 +644,7 @@ describe('video subscriptions follow the room', () => {
     });
     act(() => void joinRoom('general'));
     act(() => view.result.current.join({ ...JOIN }));
-    act(() => latest().open());
+    await act(async () => latest().open());
     act(() => joinVideo('u-x'));
     expect(ofType(latest(), 'sink-state').at(-1)).toMatchObject({ subscriptions: ['u-x'] });
 
@@ -623,7 +665,7 @@ describe('video opt-in follows the window', () => {
     writeSettings({ compactMode: false });
   });
 
-  function optIn(visible: boolean) {
+  async function optIn(visible: boolean) {
     const view = renderHook(({ visible }) => {
       const signaling = useSignaling();
       useVideoOptIn(signaling.setMirror, visible);
@@ -631,13 +673,13 @@ describe('video opt-in follows the window', () => {
     }, { initialProps: { visible } });
     act(() => void joinRoom('general'));
     act(() => view.result.current.join({ ...JOIN }));
-    act(() => latest().open());
+    await act(async () => latest().open());
     return view;
   }
   const wants = () => ofType(latest(), 'sink-state').at(-1)?.wantsVideo;
 
-  it('stops wanting video once the window stays hidden past the grace', () => {
-    const view = optIn(true);
+  it('stops wanting video once the window stays hidden past the grace', async () => {
+    const view = await optIn(true);
     expect(wants()).toBe(true);
     view.rerender({ visible: false });
     act(() => void vi.advanceTimersByTime(HIDE_GRACE_MS - 1));
@@ -646,16 +688,16 @@ describe('video opt-in follows the window', () => {
     expect(wants()).toBe(false);
   });
 
-  it('wants video again the moment the window returns', () => {
-    const view = optIn(true);
+  it('wants video again the moment the window returns', async () => {
+    const view = await optIn(true);
     view.rerender({ visible: false });
     act(() => void vi.advanceTimersByTime(HIDE_GRACE_MS));
     view.rerender({ visible: true });
     expect(wants()).toBe(true);
   });
 
-  it('a hide shorter than the grace never stops the video', () => {
-    const view = optIn(true);
+  it('a hide shorter than the grace never stops the video', async () => {
+    const view = await optIn(true);
     view.rerender({ visible: false });
     act(() => void vi.advanceTimersByTime(HIDE_GRACE_MS - 1));
     view.rerender({ visible: true });
@@ -663,8 +705,8 @@ describe('video opt-in follows the window', () => {
     expect(ofType(latest(), 'sink-state').every((m) => m.wantsVideo)).toBe(true);
   });
 
-  it('a docked, visible window wants no video', () => {
-    optIn(true);
+  it('a docked, visible window wants no video', async () => {
+    await optIn(true);
     act(() => writeSettings({ compactMode: true }));
     expect(wants()).toBe(false);
   });
@@ -675,7 +717,7 @@ describe('useSignaling fail-back to the primary', () => {
   const BACKUP = 'ws://backup:2';
 
   /** Primary down, so the session lands on the backup (index 1) and is welcomed there. */
-  function onBackup(): void {
+  async function onBackup(): Promise<void> {
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
     act(() => latest().close());
@@ -683,7 +725,7 @@ describe('useSignaling fail-back to the primary', () => {
       vi.advanceTimersByTime(MAX_RECONNECT_MS);
     });
     expect(latest().url).toBe(BACKUP);
-    act(() => latest().open());
+    await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
   }
 
@@ -698,20 +740,20 @@ describe('useSignaling fail-back to the primary', () => {
     }
   }
 
-  const answer = (probe: MockWebSocket, exists: boolean) => {
-    act(() => probe.open());
+  const answer = async (probe: MockWebSocket, exists: boolean) => {
+    await act(async () => probe.open());
     act(() => probe.onmessage?.({ data: JSON.stringify({ type: 'space-status', spaceId: 'space1', exists }) }));
   };
 
   it('re-joins the primary when it answers and the client is not in a room', async () => {
-    onBackup();
+    await onBackup();
     const count = MockWebSocket.instances.length;
     elapse(FAIL_BACK_INTERVAL_MS);
     const probe = latest();
     expect(MockWebSocket.instances.length).toBe(count + 1);
     expect(probe.url).toBe(PRIMARY);
 
-    answer(probe, true);
+    await answer(probe, true);
     await act(async () => {});
 
     expect(MockWebSocket.instances.length).toBe(count + 2);
@@ -719,8 +761,8 @@ describe('useSignaling fail-back to the primary', () => {
     expect(readPresence().usingFallback).toBe(false);
   });
 
-  it('opens no probe while in a room', () => {
-    onBackup();
+  it('opens no probe while in a room', async () => {
+    await onBackup();
     act(() => void joinRoom('general'));
     const count = MockWebSocket.instances.length;
     elapse(FAIL_BACK_INTERVAL_MS * 2);
@@ -728,7 +770,7 @@ describe('useSignaling fail-back to the primary', () => {
   });
 
   it('stays on the backup while the primary is unreachable', async () => {
-    onBackup();
+    await onBackup();
     elapse(FAIL_BACK_INTERVAL_MS);
     const probe = latest();
     const count = MockWebSocket.instances.length;
@@ -738,11 +780,11 @@ describe('useSignaling fail-back to the primary', () => {
     expect(readPresence().endpoint).toBe(BACKUP);
   });
 
-  it('walks the backup list as it stands when the primary fails, not as it was at join', () => {
+  it('walks the backup list as it stands when the primary fails, not as it was at join', async () => {
     let urls = [PRIMARY];
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, signalingUrls: () => urls }));
-    act(() => latest().open());
+    await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
 
     urls = [PRIMARY, BACKUP];
@@ -754,10 +796,10 @@ describe('useSignaling fail-back to the primary', () => {
     expect(latest().url).toBe(BACKUP);
   });
 
-  it('starts no timer or probe when connected on the primary', () => {
+  it('starts no timer or probe when connected on the primary', async () => {
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
-    act(() => latest().open());
+    await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
     const count = MockWebSocket.instances.length;
     elapse(FAIL_BACK_INTERVAL_MS * 2);
@@ -765,10 +807,10 @@ describe('useSignaling fail-back to the primary', () => {
   });
 
   // Lifecycle hunt L1: passes once a connection that dropped first retries the server it was on.
-  it.fails('retries the server it was connected to before walking to a backup', () => {
+  it.fails('retries the server it was connected to before walking to a backup', async () => {
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
-    act(() => latest().open());
+    await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
 
     act(() => latest().close());

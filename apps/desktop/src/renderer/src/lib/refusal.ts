@@ -40,10 +40,8 @@ const DENIED: { [R in Extract<RefusalSource, { type: 'join-denied' }>['reason']]
   'space-moved': { words: (n) => `${n ?? 'This Space'} moved · Ask the owner for the new code`, updateRequired: false, removes: 'always', keepsHistory: false },
   'space-locked': unwelcomed('This Space is locked.'),
   'space-full': unwelcomed('This Space is full. Try again once someone leaves.'),
-  // Our userId is bound to a token this device doesn't hold: one it lost, or
-  // one presented by someone who claimed our userId while the server had no
-  // record. Nothing in the app can clear that binding; a server restart does.
-  'identity-conflict': unwelcomed('This server knows you by a different key. Ask whoever runs it to restart it.'),
+  // The join's proof did not verify: a broken identity on this PC, or a server between us and the one we dialed.
+  'identity-conflict': unwelcomed("This server couldn't confirm who you are."),
 };
 
 /** Every refusal's verdict in one table, or null for a close that is only a drop to retry. */

@@ -6,14 +6,13 @@ import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
 // stubbed before the dynamic import (jsdom's localStorage is unusable here).
 let patchSpace: typeof import('./spaceRecord').patchSpace;
 let importSpaces: typeof import('./spaceRecord').importSpaces;
-let ensureSpaceIdentityToken: typeof import('./spaceRecord').ensureSpaceIdentityToken;
 let readSetting: typeof import('./settings').readSetting;
 let writeSetting: typeof import('./settings').writeSetting;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
-  ({ patchSpace, importSpaces, ensureSpaceIdentityToken } = await import('./spaceRecord'));
+  ({ patchSpace, importSpaces } = await import('./spaceRecord'));
   ({ readSetting, writeSetting } = await import('./settings'));
 });
 
@@ -86,24 +85,13 @@ describe('patchSpace', () => {
 });
 
 describe('importSpaces', () => {
-  it('adds the Spaces it does not know and keeps the local record, token included, for the ones it does', () => {
-    patchSpace('space-1', { identityToken: 'tok-local' });
-
+  it('adds the Spaces it does not know and keeps the local record for the ones it does', () => {
     importSpaces([
       { id: 'space-1', name: 'Imported', rooms: [] },
       { id: 'space-3', name: 'Cellar', rooms: [] },
     ]);
 
-    expect(stored()).toMatchObject({ name: 'Lounge', rooms: ROOMS, identityToken: 'tok-local' });
+    expect(stored()).toMatchObject({ name: 'Lounge', rooms: ROOMS });
     expect(stored('space-3')).toEqual({ id: 'space-3', name: 'Cellar', rooms: [] });
-  });
-});
-
-describe('ensureSpaceIdentityToken', () => {
-  it('mints once and persists it, so a second call returns the same token', () => {
-    const token = ensureSpaceIdentityToken('space-1');
-
-    expect(stored().identityToken).toBe(token);
-    expect(ensureSpaceIdentityToken('space-1')).toBe(token);
   });
 });

@@ -7,7 +7,7 @@ import { readSetting, writeSettings } from '../../lib/settings';
 import { adoptIdentity, exportSettings, identityIn, importSettings, ownedSpaceNames } from '../../lib/settingsBackup';
 import { resetLayout } from '../../lib/panelLayout';
 import { resetVolumes } from '../../lib/peerVolumes';
-import { resetSettingsPatch } from '@chickadee/shared';
+import { resetSettingsPatch, type IdentityBackup } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
 import { SettingsRow } from './SettingsRow';
 import { SettingsCard, SettingsCardStack } from './SettingsCard';
@@ -38,19 +38,19 @@ export function AppTab(): React.JSX.Element {
     });
   };
   // A move file would make this PC someone else, so it asks once more before anything is written.
-  const [moving, setMoving] = useState<{ text: string; owned: string[] } | null>(null);
+  const [moving, setMoving] = useState<{ text: string; identity: IdentityBackup; owned: string[] } | null>(null);
   const runImport = (): void => {
-    void window.chickadee?.settingsBackup?.importJson?.().then((text) => {
+    void window.chickadee?.settingsBackup?.importJson?.().then(async (text) => {
       if (text == null) return;
-      if (identityIn(text)) setMoving({ text, owned: ownedSpaceNames() });
+      const identity = await identityIn(text);
+      if (identity) setMoving({ text, identity, owned: ownedSpaceNames() });
       else showNotice('import', importSettings(text));
     });
   };
   const replaceIdentity = (): void => {
     if (!moving) return;
-    const identity = identityIn(moving.text);
     importSettings(moving.text);
-    if (identity) adoptIdentity(identity);
+    adoptIdentity(moving.identity);
     void window.chickadee?.relaunch?.();
   };
   // A LIST would render raw userIds: unlike the trusted senders, these maps

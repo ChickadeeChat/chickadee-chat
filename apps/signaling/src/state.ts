@@ -37,7 +37,7 @@ export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | '
 /**
  * The SPACE maps below are sticky: deliberately NOT cleared when the last
  * connection leaves, since a Space emptying overnight is routine and must not
- * reset ownership, bans or identity bindings. Only a full server restart clears
+ * reset ownership or bans. Only a full server restart clears
  * them, which leaves a first-claim-wins window right afterwards. Each map's own
  * comment records only what is specific to it.
  */
@@ -48,15 +48,6 @@ export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | '
  * window above reaches ownership only when nobody who connects knew the owner.
  */
 export const spaceOwners = new Map<string, string>();
-
-/**
- * space id -> userId -> the token that claimed it (see evaluateIdentityClaim).
- * This is what stops one member claiming another's authority by echoing their
- * userId back in a `join`. Unlike bans, there is nothing a client could honestly
- * re-seed after a restart: any client can assert any binding, so a seed would
- * just move the race.
- */
-export const spaceIdentities = new Map<string, Map<string, string>>();
 
 /**
  * space id -> the Space's current sealed banner + who set it. Write through
@@ -134,7 +125,6 @@ export const spaceMoved = new Set<string>();
  */
 const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): void }[] = [
   spaceOwners,
-  spaceIdentities,
   spaceBanners,
   spaceUiAccents,
   spaceNames,

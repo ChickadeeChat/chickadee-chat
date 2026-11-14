@@ -76,7 +76,7 @@ async function applyMove(oldId: string, move: SpaceMove): Promise<void> {
   if (!old || spaces.some((s) => s.id === move.spaceId)) return;
   // The lock stays behind: the new Space's roster starts empty, so it would refuse every member arriving after the owner's seed.
   // Its boxes are bound to the old id and key, so everything is sealed again from what it opened to.
-  const { identityToken: _token, pending: _pending, locked: _locked, boxes: _boxes, sealed: _sealed, ...kept } = old;
+  const { pending: _pending, locked: _locked, boxes: _boxes, sealed: _sealed, ...kept } = old;
   const rooms = kept.rooms.map(({ box: _box, sealed: _roomSealed, ...room }) => room);
   writeSetting('spaces', spaces.flatMap((s) => (s === old ? [{ ...kept, rooms, id: move.spaceId, name: move.name, spaceKey: move.spaceKey, ...(bans ? { bannedUsers: bans } : {}) }, s] : [s])));
 

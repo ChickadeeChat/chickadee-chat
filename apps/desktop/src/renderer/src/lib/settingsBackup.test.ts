@@ -20,13 +20,13 @@ beforeAll(async () => {
   ({ readSetting, writeSettings, onSettingChange } = await import('./settings'));
 });
 
-const LOUNGE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [], identityToken: 'tok-local' };
+const LOUNGE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [] };
 
 const backup = (settings: object): string =>
   JSON.stringify({ kind: SETTINGS_BACKUP_KIND, version: 1, exportedAt: '2026-10-18T00:00:00.000Z', settings });
 
 beforeEach(() => {
-  writeSettings({ ...resetSettingsPatch(), userId: 'u-test', spaces: [LOUNGE], removedSpaceIdentityTokens: {} });
+  writeSettings({ ...resetSettingsPatch(), userId: 'u-test', spaces: [LOUNGE] });
   saveSettings.mockClear();
 });
 
@@ -49,9 +49,7 @@ describe('importSettings', () => {
     expect(readSetting('reactionsEnabled')).toBe(false);
   });
 
-  // A replaced record would lose its identityToken, and the server's binding
-  // would then refuse the user their own Space.
-  it("merges the backup's Spaces, keeping a known Space's local record and token", () => {
+  it("merges the backup's Spaces, keeping a known Space's local record", () => {
     importSettings(backup({ spaces: [{ id: 'space-1', name: 'Renamed', rooms: [] }, { id: 'space-3', name: 'Cellar', rooms: [] }] }));
 
     expect(readSetting('spaces')).toEqual([LOUNGE, { id: 'space-3', name: 'Cellar', rooms: [] }]);
@@ -78,35 +76,55 @@ describe('an import whose setting effect throws', () => {
 });
 
 describe('moving an identity', () => {
-  const OLD_TOKEN = 'o'.repeat(36);
-  const GONE_TOKEN = 'g'.repeat(36);
-  const NEW_PC_TOKEN = 'n'.repeat(36);
-
-  // This PC as the one moving away: u-test, a token for the Lounge and one for a Space it left.
-  const moveFile = (): string => {
-    writeSettings({ spaces: [{ ...LOUNGE, identityToken: OLD_TOKEN }], removedSpaceIdentityTokens: { 'space-gone': GONE_TOKEN } });
-    return exportSettings(true);
+  /** A real Ed25519 pair, as main mints one: the JWK `x` is the userId and `d` the key that signs as it. */
+  const mint = async (): Promise<{ userId: string; identitySeed: string }> => {
+    const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+    const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+    return { userId: jwk.x!, identitySeed: jwk.d! };
   };
 
-  it('is not offered by an ordinary backup, nor by a move file of this same identity', () => {
-    expect(identityIn(exportSettings())).toBeNull();
-    expect(identityIn(moveFile())).toBeNull();
-    expect(identityIn('{ not json')).toBeNull();
+  // This PC as the one moving away.
+  const moveFile = async (): Promise<{ text: string; old: { userId: string; identitySeed: string } }> => {
+    const old = await mint();
+    writeSettings(old);
+    return { text: exportSettings(true), old };
+  };
+
+  it('is not offered by an ordinary backup, nor by a move file of this same identity', async () => {
+    const { text } = await moveFile();
+    expect(await identityIn(exportSettings())).toBeNull();
+    expect(await identityIn(text)).toBeNull();
+    expect(await identityIn('{ not json')).toBeNull();
   });
 
-  it("makes the new PC the old one: its userId, and its tokens winning over the new PC's own", () => {
-    const text = moveFile();
-    // The new PC, which already joined the Lounge as someone else.
-    writeSettings({ userId: 'u-new', spaces: [{ ...LOUNGE, identityToken: NEW_PC_TOKEN }], removedSpaceIdentityTokens: {} });
+  it('is offered when the file holds another identity whose key signs as its userId', async () => {
+    const { text, old } = await moveFile();
+    writeSettings(await mint());
 
-    const identity = identityIn(text);
-    expect(identity?.userId).toBe('u-test');
+    expect(await identityIn(text)).toEqual({ userId: old.userId, key: old.identitySeed });
+  });
+
+  it('is not offered when the key in the file does not sign as its userId', async () => {
+    const { text, old } = await moveFile();
+    const other = await mint();
+    writeSettings(other);
+    const forged = JSON.parse(text) as { identity: { userId: string; key: string } };
+    forged.identity.key = other.identitySeed;
+
+    expect(forged.identity.userId).toBe(old.userId);
+    expect(await identityIn(JSON.stringify(forged))).toBeNull();
+  });
+
+  it("makes the new PC the old one: its userId and the key that signs as it", async () => {
+    const { text, old } = await moveFile();
+    writeSettings(await mint());
+
+    const identity = await identityIn(text);
     importSettings(text);
     adoptIdentity(identity!);
 
-    expect(readSetting('userId')).toBe('u-test');
-    expect(readSetting('spaces').map((sp) => sp.identityToken)).toEqual([OLD_TOKEN]);
-    expect(readSetting('removedSpaceIdentityTokens')).toEqual({ 'space-gone': GONE_TOKEN });
+    expect(readSetting('userId')).toBe(old.userId);
+    expect(readSetting('identitySeed')).toBe(old.identitySeed);
   });
 
   it('names the Spaces this PC owns, which the move gives up', () => {
@@ -116,10 +134,10 @@ describe('moving an identity', () => {
 });
 
 describe('exportSettings', () => {
-  it('round-trips through importSettings, without the identity tokens', () => {
+  it('round-trips through importSettings, without the identity', () => {
     writeSettings({ sfxVolume: 0.6, chatHistoryPersist: false });
     const text = exportSettings();
-    expect(text).not.toContain('tok-local');
+    expect(text).not.toContain(readSetting('identitySeed'));
 
     writeSettings(resetSettingsPatch());
     importSettings(text);

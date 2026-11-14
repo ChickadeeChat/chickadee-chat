@@ -6,8 +6,9 @@ import {
   type IdentityBackup,
   type PersistedSettings,
 } from '@chickadee/shared';
+import { isIdentityPair } from './identity';
 import { DEFAULTS, readSetting, store, writeSettings } from './settings';
-import { importSpaces, ownsSpace, patchSpace } from './spaceRecord';
+import { importSpaces, ownsSpace } from './spaceRecord';
 
 /**
  * The backup file's text, from the live store; `identity` adds who this PC is,
@@ -34,20 +35,21 @@ export function importSettings(text: string): string {
   const { spaces, ...rest } = restored;
   // Through the store, like Reset, so subscribers update live and setting effects run.
   writeSettings(rest);
-  // Merged, never written over: a replaced record loses its identityToken, and
-  // the server's binding then refuses the user their own Space.
+  // Merged, never written over: the local record is fresher.
   if (spaces) importSpaces(spaces);
   return `Imported ${Object.keys(restored).length} settings.`;
 }
 
-/** The identity a move file would give this PC, or null for any file that leaves it who it is. */
-export function identityIn(text: string): IdentityBackup | null {
+/** The identity a move file would give this PC, or null for any file that leaves it who it is, or whose key does not sign as its userId. */
+export async function identityIn(text: string): Promise<IdentityBackup | null> {
+  let identity: IdentityBackup | null;
   try {
-    const identity = readIdentityBackup(JSON.parse(text));
-    return identity && identity.userId !== store.getUserId() ? identity : null;
+    identity = readIdentityBackup(JSON.parse(text));
   } catch {
     return null;
   }
+  if (!identity || identity.userId === store.getUserId()) return null;
+  return (await isIdentityPair(identity.userId, identity.key)) ? identity : null;
 }
 
 /** The Spaces this PC owns, which taking another identity gives up. */
@@ -55,18 +57,7 @@ export function ownedSpaceNames(): string[] {
   return readSetting('spaces').filter(ownsSpace).map((sp) => sp.name);
 }
 
-/**
- * Makes this PC the one in a move file. Its token wins for every Space it names,
- * since that is the one the server bound; a Space not added here yet keeps it
- * for when it is. The caller restarts the app, which still holds the old userId
- * in memory.
- */
-export function adoptIdentity({ userId, tokens }: IdentityBackup): void {
-  const known = new Set(readSetting('spaces').map((sp) => sp.id));
-  const removed = { ...readSetting('removedSpaceIdentityTokens') };
-  for (const [spaceId, token] of Object.entries(tokens)) {
-    if (known.has(spaceId)) patchSpace(spaceId, { identityToken: token });
-    else removed[spaceId] = token;
-  }
-  writeSettings({ userId, removedSpaceIdentityTokens: removed });
+/** Makes this PC the one in a move file. The caller restarts the app, which still holds the old identity in memory. */
+export function adoptIdentity({ userId, key }: IdentityBackup): void {
+  writeSettings({ userId, identitySeed: key });
 }

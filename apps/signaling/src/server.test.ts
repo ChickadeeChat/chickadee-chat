@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { once } from 'node:events';
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,10 +13,12 @@ import {
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
   SERVER_CLOSE_CODES,
+  joinProofMessage,
   type ServerMessage,
 } from '@chickadee/shared';
 import { JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
+import { rooms as liveRooms } from './state';
 
 // A pinned floor, so a raise of the real one leaves these joins admitted and a join without a version outdated.
 vi.mock('@chickadee/shared', async (importOriginal) => ({
@@ -58,29 +61,78 @@ async function roundTrip({ ws, inbox }: { ws: WebSocket; inbox: ServerMessage[] 
 
 let server: RunningSignalingServer | null = null;
 
-/** A client's join to the Space, and everything the server sent it until it was welcomed or closed. */
-async function joinAs(userId: string, room: string | null = null): Promise<{ ws: WebSocket; inbox: ServerMessage[] }> {
-  const ws = new WebSocket(`ws://127.0.0.1:${server!.port}`);
-  const inbox: ServerMessage[] = [];
-  ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
+const identities = new Map<string, { userId: string; privateKey: KeyObject }>();
+
+/** One Ed25519 pair per label, so a label is the same user across joins; its userId is the public key. */
+function identityOf(label: string): { userId: string; privateKey: KeyObject } {
+  let identity = identities.get(label);
+  if (!identity) {
+    const { privateKey } = generateKeyPairSync('ed25519');
+    identity = { userId: privateKey.export({ format: 'jwk' }).x!, privateKey };
+    identities.set(label, identity);
+  }
+  return identity;
+}
+
+const userIdOf = (label: string): string => identityOf(label).userId;
+
+interface Client {
+  ws: WebSocket;
+  /** Everything the server sent, the challenge aside. */
+  inbox: ServerMessage[];
+  host: string;
+  nonce: string;
+}
+
+/** Opens a socket and waits for the challenge the server sends first. */
+async function dial(port: number, onClose?: (code: number, reason: string) => void): Promise<Client> {
+  const host = `127.0.0.1:${port}`;
+  const ws = new WebSocket(`ws://${host}`);
+  const client: Client = { ws, inbox: [], host, nonce: '' };
+  // Not `until`: the deadline tests dial under fake timers.
+  const challenged = new Promise<void>((resolve) =>
+    ws.on('message', (data) => {
+      const msg = JSON.parse(String(data)) as ServerMessage;
+      if (msg.type === 'challenge') {
+        client.nonce = msg.nonce;
+        resolve();
+      } else client.inbox.push(msg);
+    }),
+  );
+  if (onClose) ws.on('close', (code, reason) => onClose(code, String(reason)));
   await once(ws, 'open');
-  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, displayName: userId, userId, rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }], identityToken: `token-${userId}-0000`, protocol: 1 }));
-  await until(() => inbox.some((m) => m.type === 'welcome') || ws.readyState === WebSocket.CLOSED);
-  return { ws, inbox };
+  await challenged;
+  return client;
+}
+
+/** What a join signs: the socket's own nonce and host unless a test says otherwise. */
+function proofFor(client: Client, label: string, spaceId: string, over: { nonce?: string; host?: string } = {}): string {
+  const message = joinProofMessage(over.nonce ?? client.nonce, over.host ?? client.host, spaceId);
+  return sign(null, Buffer.from(message), identityOf(label).privateKey).toString('base64url');
+}
+
+/** A signed join by `label`; `fields` override or extend it. */
+function joinFor(client: Client, label: string, fields: Record<string, unknown> = {}): Record<string, unknown> {
+  const spaceId = typeof fields.spaceId === 'string' ? fields.spaceId : 'space-1';
+  return { type: 'join', spaceId, room: null, displayName: label, userId: userIdOf(label), rooms: [], protocol: 1, proof: proofFor(client, label, spaceId), ...fields };
+}
+
+/** A client's join to the Space, and everything the server sent it until it was welcomed or closed. */
+async function joinAs(label: string, room: string | null = null, port: number = server!.port, fields: Record<string, unknown> = {}): Promise<{ ws: WebSocket; inbox: ServerMessage[] }> {
+  const client = await dial(port);
+  client.ws.send(JSON.stringify(joinFor(client, label, { room, rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }], ...fields })));
+  await until(() => client.inbox.some((m) => m.type === 'welcome') || client.ws.readyState === WebSocket.CLOSED);
+  return { ws: client.ws, inbox: client.inbox };
 }
 
 /** A join the server may refuse: how its socket closed (null if it was welcomed instead), and what it was sent first. */
 async function refusable(fields: Record<string, unknown>): Promise<{ close: { code: number; reason: string } | null; inbox: ServerMessage[] }> {
-  const ws = new WebSocket(`ws://127.0.0.1:${server!.port}`);
-  const inbox: ServerMessage[] = [];
   let close: { code: number; reason: string } | null = null;
-  ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
-  ws.on('close', (code, reason) => (close = { code, reason: String(reason) }));
-  await once(ws, 'open');
-  ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, displayName: 'Ada', userId: 'user-ada', rooms: [], identityToken: 'token-user-ada-0000', ...fields }));
-  await until(() => close !== null || inbox.some((m) => m.type === 'welcome'));
-  ws.close();
-  return { close, inbox };
+  const client = await dial(server!.port, (code, reason) => (close = { code, reason }));
+  client.ws.send(JSON.stringify(joinFor(client, 'user-ada', { rooms: [], ...fields })));
+  await until(() => close !== null || client.inbox.some((m) => m.type === 'welcome'));
+  client.ws.close();
+  return { close, inbox: client.inbox };
 }
 
 afterEach(async () => {
@@ -97,12 +149,7 @@ describe('the socket listener', () => {
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await server.ready;
 
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
-    const inbox: ServerMessage[] = [];
-    ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
-    await once(ws, 'open');
-    ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, displayName: 'Ada', userId: 'user-ada', rooms: [], identityToken: 'token-user-ada-0000', protocol: 1 }));
-    await until(() => inbox.some((m) => m.type === 'welcome'));
+    const { ws, inbox } = await joinAs('user-ada');
 
     ws.send(JSON.stringify({ type: 'release-spotlight' }));
     ws.send(JSON.stringify({ type: 'ping' }));
@@ -117,10 +164,7 @@ describe('the socket listener', () => {
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await server.ready;
 
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
-    const inbox: ServerMessage[] = [];
-    ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
-    await once(ws, 'open');
+    const { ws, inbox } = await dial(server.port);
     ws.send(JSON.stringify({ type: 'check-space', spaceId: { id: 'space-1' } }));
     ws.send(JSON.stringify({ type: 'check-space', spaceId: 'x'.repeat(500) }));
     await until(() => inbox.length === 2);
@@ -137,10 +181,7 @@ describe('the socket listener', () => {
     server = startSignalingServer({ port: await freePort(), joinSecret: 'pw', allowedOrigins: [] });
     await server.ready;
 
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
-    const inbox: ServerMessage[] = [];
-    ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
-    await once(ws, 'open');
+    const { ws, inbox } = await dial(server.port);
     ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1', secret: 'nope' }));
     await until(() => inbox.length === 1);
 
@@ -188,10 +229,9 @@ describe('the join deadline', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await server.ready;
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
-    await once(ws, 'open');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { ws } = await dial(server.port);
     ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1' }));
     await once(ws, 'message');
     vi.advanceTimersByTime(JOIN_DEADLINE_MS);
@@ -204,11 +244,11 @@ describe('the join deadline', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await server.ready;
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
-    await once(ws, 'open');
-    ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, userId: 'user-ada', rooms: [], identityToken: 'token-user-ada-0000', protocol: 1 }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const client = await dial(server.port);
+    const { ws } = client;
+    ws.send(JSON.stringify(joinFor(client, 'user-ada')));
     await once(ws, 'message');
     vi.advanceTimersByTime(JOIN_DEADLINE_MS);
     const pong = new Promise<void>((resolve) => ws.on('message', (data) => JSON.parse(String(data)).type === 'pong' && resolve()));
@@ -246,6 +286,34 @@ describe('a refused join', () => {
       expect(close, String(secret)).toEqual({ code: SERVER_CLOSE_CODES.joinSecret, reason: 'Wrong or missing join secret.' });
     }
     expect((await refusable({ secret: 'hunter2', protocol: 1 })).close).toBeNull();
+  });
+});
+
+describe('a replayed join', () => {
+  it('refuses a join replayed with the proof another server was sent', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+
+    const first = await dial(server.port);
+    const join = joinFor(first, 'user-ada', { room: 'general', rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }] });
+    first.ws.send(JSON.stringify(join));
+    await until(() => first.inbox.some((m) => m.type === 'welcome'));
+
+    const replay = await dial(server.port);
+    replay.ws.send(JSON.stringify(join));
+    const otherHost = await dial(server.port);
+    otherHost.ws.send(JSON.stringify({ ...join, proof: proofFor(otherHost, 'user-ada', 'space-1', { host: 'other.example' }) }));
+    for (const { inbox } of [replay, otherHost]) await until(() => inbox.some((m) => m.type === 'join-denied'));
+
+    for (const { inbox } of [replay, otherHost]) {
+      expect(inbox.find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'identity-conflict' });
+    }
+    await roundTrip(first);
+    expect(first.ws.readyState).toBe(WebSocket.OPEN);
+    expect([...(liveRooms.get('space-1:general')?.values() ?? [])].some((c) => c.peer.userId === userIdOf('user-ada'))).toBe(true);
+    for (const { ws } of [first, replay, otherHost]) ws.close();
   });
 });
 
@@ -308,7 +376,7 @@ describe('one abusive address', () => {
     let close: string | null = null;
     let ponged = false;
     stranger.on('close', (_code, reason) => (close = String(reason)));
-    stranger.on('message', () => (ponged = true));
+    stranger.on('message', (data) => (ponged = JSON.parse(String(data)).type === 'pong'));
     await once(stranger, 'open');
     // A refusal terminates in the connection handler, before the server reads anything the socket sends.
     stranger.send(JSON.stringify({ type: 'ping' }));
@@ -329,13 +397,7 @@ describe('one abusive address', () => {
     const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await own.ready;
     const open = async (userId: string, room: string | null, avatarBox?: string) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${own.port}`);
-      const inbox: ServerMessage[] = [];
-      ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
-      await once(ws, 'open');
-      ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, userId, avatarBox, rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }], identityToken: `token-${userId}-0000`, protocol: 1 }));
-      await until(() => inbox.some((m) => m.type === 'welcome'));
-      return { ws, inbox };
+      return joinAs(userId, room, own.port, { avatarBox });
     };
     // Three full avatars in the room: every welcome into it carries all three.
     const inside = [];
@@ -349,7 +411,7 @@ describe('one abusive address', () => {
       toggler.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
       toggler.ws.send(JSON.stringify({ type: 'join-room', room: null }));
     }
-    const togglerConn = () => [...(spaceConnections.get('space-1')?.values() ?? [])].find((c) => c.peer.userId === 'user-t');
+    const togglerConn = () => [...(spaceConnections.get('space-1')?.values() ?? [])].find((c) => c.peer.userId === userIdOf('user-t'));
     const deadline = Date.now() + 4_000;
     while (togglerConn() && reader.inbox.filter((m) => m.type === 'peer-left').length < TOGGLES && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
     const conn = togglerConn();
@@ -375,15 +437,8 @@ describe('a socket the server closed', () => {
     const { rooms } = await import('./state');
     const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await own.ready;
-    const open = async (userId: string, room: string | null, ownerId?: string) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${own.port}`);
-      const inbox: ServerMessage[] = [];
-      ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
-      await once(ws, 'open');
-      ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room, userId, ownerId, rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }], identityToken: `token-${userId}-0000`, protocol: 1 }));
-      await until(() => inbox.some((m) => m.type === 'welcome'));
-      return { ws, inbox };
-    };
+    const open = (label: string, room: string | null, owner?: string) =>
+      joinAs(label, room, own.port, { ownerId: owner && userIdOf(owner) });
     /** A modified client: it stops reading, so it never sees or answers a close frame, and goes on sending. */
     const deafen = (ws: WebSocket) => (ws as unknown as { _socket: Socket })._socket.pause();
     /** Reads again and answers the close, which the server reads only after everything sent before it. */
@@ -403,7 +458,7 @@ describe('a socket the server closed', () => {
     member.ws.send(JSON.stringify({ type: 'join-room', room: null }));
     await roundTrip(member);
 
-    owner.ws.send(JSON.stringify({ type: 'ban-user', userId: 'user-member' }));
+    owner.ws.send(JSON.stringify({ type: 'ban-user', userId: userIdOf('user-member') }));
     await once(member.ws, 'close');
     owner.ws.terminate();
     await own.close();
@@ -411,7 +466,7 @@ describe('a socket the server closed', () => {
     const printed = vi.mocked(console.log).mock.calls.flat().join('\n');
     expect(printed).toMatch(/\[join\] \S{8} \(\S+\) p1 -> room \S{8} /);
     expect(printed).toMatch(/\[ban\] \S{8} banned user \S{8} from space \S{8}$/m);
-    for (const id of ['space-1', 'general', 'user-owner', 'user-member']) expect(printed, id).not.toContain(id);
+    for (const id of ['space-1', 'general', userIdOf('user-owner'), userIdOf('user-member')]) expect(printed, id).not.toContain(id);
   });
 
   it('takes no kick from a banned moderator whose client ignores the close frame', async () => {
@@ -422,9 +477,9 @@ describe('a socket the server closed', () => {
     const bystander = await open('user-bystander', 'general');
     deafen(mod.ws);
 
-    owner.ws.send(JSON.stringify({ type: 'ban-user', userId: 'user-mod' }));
+    owner.ws.send(JSON.stringify({ type: 'ban-user', userId: userIdOf('user-mod') }));
     await until(() => owner.inbox.some((m) => m.type === 'ban-state'));
-    mod.ws.send(JSON.stringify({ type: 'kick-user', userId: 'user-bystander', scope: 'room' }));
+    mod.ws.send(JSON.stringify({ type: 'kick-user', userId: userIdOf('user-bystander'), scope: 'room' }));
     await hearClose(mod.ws);
     await roundTrip(bystander);
     for (const { ws } of [owner, bystander]) ws.terminate();
@@ -446,7 +501,7 @@ describe('a socket the server closed', () => {
     for (const { ws } of [bystander, second]) ws.terminate();
     await own.close();
 
-    expect(inside).toEqual(['user-bystander']);
+    expect(inside).toEqual([userIdOf('user-bystander')]);
   });
 
   // The join row reads a junk bannerBox as null, which must not pin a restarted Space to no banner.
@@ -457,15 +512,7 @@ describe('a socket the server closed', () => {
     const { startSignalingServer: start } = await import('./server');
     const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await own.ready;
-    const joinWith = async (userId: string, extra: Record<string, unknown>) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${own.port}`);
-      const inbox: ServerMessage[] = [];
-      ws.on('message', (data) => inbox.push(JSON.parse(String(data)) as ServerMessage));
-      await once(ws, 'open');
-      ws.send(JSON.stringify({ type: 'join', spaceId: 'space-1', room: null, userId, rooms: [], identityToken: `token-${userId}-0000`, protocol: 1, ...extra }));
-      await until(() => inbox.some((m) => m.type === 'welcome'));
-      return { ws, inbox };
-    };
+    const joinWith = (label: string, extra: Record<string, unknown>) => joinAs(label, null, own.port, { rooms: [], ...extra });
     const realBanner = 'A'.repeat(200);
     // A fresh Space (as right after a restart). Eve lands first with an unparseable banner.
     const eve = await joinWith('user-eve', { bannerBox: '###not-base64###' });

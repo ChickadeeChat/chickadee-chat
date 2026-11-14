@@ -2,6 +2,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isIdentityPair, mintIdentity } from './identityLogic';
+
+/** A stored identity load keeps: the userId and the seed that signs as it. */
+const ME = mintIdentity();
 
 /**
  * The settings writer against a real temp userData, with Electron faked: a save
@@ -67,16 +71,16 @@ describe('a settings file that cannot be read', () => {
   });
 
   it('backs up each good load', async () => {
-    await setup({ userId: 'me', chatPanelWidth: 333 });
-    expect(JSON.parse(readFileSync(`${settingsFile()}.bak`, 'utf8'))).toMatchObject({ userId: 'me', chatPanelWidth: 333 });
+    await setup({ ...ME, chatPanelWidth: 333 });
+    expect(JSON.parse(readFileSync(`${settingsFile()}.bak`, 'utf8'))).toMatchObject({ ...ME, chatPanelWidth: 333 });
   });
 
   it('comes back from the last good load, with the identity it held, and needs no save to stay', async () => {
-    const { getSettings } = await setup('not json', { userId: 'me', chatPanelWidth: 333 });
+    const { getSettings } = await setup('not json', { ...ME, chatPanelWidth: 333 });
 
-    expect(getSettings().userId).toBe('me');
+    expect(getSettings().userId).toBe(ME.userId);
     expect(getSettings().chatPanelWidth).toBe(333);
-    expect(onDisk()).toMatchObject({ userId: 'me', chatPanelWidth: 333 });
+    expect(onDisk()).toMatchObject({ ...ME, chatPanelWidth: 333 });
     expect(setAside()).toEqual(['not json']);
   });
 
@@ -94,14 +98,14 @@ describe('a settings file that cannot be read', () => {
     ['a bare value', '7'],
     ['null', 'null'],
   ])('takes %s for damage rather than a first launch', async (_what, text) => {
-    const { getSettings } = await setup(text, { userId: 'me' });
-    expect(getSettings().userId).toBe('me');
+    const { getSettings } = await setup(text, { ...ME });
+    expect(getSettings().userId).toBe(ME.userId);
     expect(setAside()).toEqual([text]);
   });
 
   it('writes nothing this run when the file could not be moved aside, since it may be whole and only locked', async () => {
     env.locked = true;
-    const { flushSettings, getSettings, saveSettings } = await setup('not json', { userId: 'me' });
+    const { flushSettings, getSettings, saveSettings } = await setup('not json', { ...ME });
     saveSettings({ chatPanelWidth: 400 });
     flushSettings();
     vi.runAllTimers();
@@ -114,7 +118,7 @@ describe('a settings file that cannot be read', () => {
 
 describe('the settings writer', () => {
   it('takes each save into memory at once and a stream of them to disk once a second', async () => {
-    const { getSettings, saveSettings } = await setup({ userId: 'me' });
+    const { getSettings, saveSettings } = await setup({ ...ME });
     for (let px = 281; px <= 310; px++) {
       saveSettings({ chatPanelWidth: px });
       expect(getSettings().chatPanelWidth).toBe(px);
@@ -123,11 +127,11 @@ describe('the settings writer', () => {
 
     // At 1 s, 2 s and 3 s: neither once per save nor held back until the stream stops.
     expect(env.writes).toBe(3);
-    expect(onDisk()).toMatchObject({ userId: 'me', chatPanelWidth: 310 });
+    expect(onDisk()).toMatchObject({ ...ME, chatPanelWidth: 310 });
   });
 
   it('flushes what is pending at once, and only that', async () => {
-    const { flushSettings, saveSettings } = await setup({ userId: 'me' });
+    const { flushSettings, saveSettings } = await setup({ ...ME });
     flushSettings();
     expect(env.writes).toBe(0);
 
@@ -141,6 +145,17 @@ describe('the settings writer', () => {
     expect(env.writes).toBe(1);
   });
 
+  it('replaces a stored userId that has no matching identitySeed with a fresh pair', async () => {
+    const { getSettings } = await setup({ userId: ME.userId });
+    expect(getSettings().userId).not.toBe(ME.userId);
+    expect(isIdentityPair(getSettings().userId, getSettings().identitySeed)).toBe(true);
+
+    const other = mintIdentity();
+    const mismatched = await setup({ userId: ME.userId, identitySeed: other.identitySeed });
+    expect(mismatched.getSettings().userId).not.toBe(ME.userId);
+    expect(isIdentityPair(mismatched.getSettings().userId, mismatched.getSettings().identitySeed)).toBe(true);
+  });
+
   it("writes a first launch's minted userId", async () => {
     const { flushSettings, getSettings } = await setup();
     flushSettings();
@@ -148,7 +163,7 @@ describe('the settings writer', () => {
   });
 
   it('drops a stored key that is no longer a setting, so it is not saved again', async () => {
-    const { flushSettings, getSettings, saveSettings } = await setup({ userId: 'me', chatPanelWidth: 333, retiredSetting: [] });
+    const { flushSettings, getSettings, saveSettings } = await setup({ ...ME, chatPanelWidth: 333, retiredSetting: [] });
     expect(getSettings()).not.toHaveProperty('retiredSetting');
     expect(getSettings().chatPanelWidth).toBe(333);
 
@@ -160,7 +175,7 @@ describe('the settings writer', () => {
 
   it('reads a value saved under an older type as the default, and keeps what a null default allows', async () => {
     const windowBounds = { x: 10, y: 20, width: 1280, height: 800 };
-    const { getSettings } = await setup({ userId: 'me', noiseSuppression: true, windowBounds, customStatusExpiresAt: 5 });
+    const { getSettings } = await setup({ ...ME, noiseSuppression: true, windowBounds, customStatusExpiresAt: 5 });
     expect(getSettings().noiseSuppression).toBe('standard');
     expect(getSettings().windowBounds).toEqual(windowBounds);
     expect(getSettings().customStatusExpiresAt).toBe(5);
@@ -168,7 +183,7 @@ describe('the settings writer', () => {
 
   // A removed option would otherwise reach every reader, each left to guard it alone.
   it('reads a value outside its options as the default, and keeps one inside them', async () => {
-    const { getSettings } = await setup({ userId: 'me', audioQuality: 'max', theme: 'neon', status: 'busy', videoQuality: 'saver' });
+    const { getSettings } = await setup({ ...ME, audioQuality: 'max', theme: 'neon', status: 'busy', videoQuality: 'saver' });
     expect(getSettings().audioQuality).toBe('high');
     expect(getSettings().theme).toBe('dark');
     expect(getSettings().status).toBe('online');
@@ -176,7 +191,7 @@ describe('the settings writer', () => {
   });
 
   it("keeps only the strings of a damaged file's emoji list", async () => {
-    const { getSettings } = await setup({ userId: 'me', quickReactions: ['👍', { x: 1 }, null, 7, '🎉'] });
+    const { getSettings } = await setup({ ...ME, quickReactions: ['👍', { x: 1 }, null, 7, '🎉'] });
     expect(getSettings().quickReactions).toStrictEqual(['👍', '🎉']);
   });
 });

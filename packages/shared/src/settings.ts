@@ -11,7 +11,6 @@ import {
   sanitizePersonList,
   sanitizePronunciations,
   sanitizeBannerDataUrl,
-  sanitizeIdentityToken,
   sanitizeRoomPolicy,
   sanitizeSignalingEndpoints,
   sanitizeSpaceOrRoomId,
@@ -19,6 +18,7 @@ import {
   type PresenceStatus,
   type PronunciationItem,
 } from './sanitize';
+import { isIdentityKey } from './identity';
 import { signalingUrlError } from './signalingEndpoints';
 import {
   DEFAULT_PANEL_LAYOUT,
@@ -60,13 +60,6 @@ export interface SpaceInfo {
    * Space still decrypts. undefined = not yet held: the owner's first Copy Code mints it.
    */
   spaceKey?: string;
-  /**
-   * Per-space secret proving this client owns its `userId` here. Must be
-   * persisted and never regenerated: losing it means the server refuses this
-   * userId until a full signaling restart clears the binding.
-   * undefined = not yet minted; `ensureSpaceIdentityToken` mints one on join.
-   */
-  identityToken?: string;
   /**
    * Owner fields edited while this Space was not the live one, so they never
    * reached the server; the values are in their own fields. The next fresh-join
@@ -158,18 +151,13 @@ export type AudioQuality = 'high' | 'balanced' | 'saver';
 export type NoiseSuppression = 'off' | 'standard' | 'strong';
 
 export interface PersistedSettings {
-  /** Generated once in main if missing. */
+  /** The identity's public key, raw Ed25519 in base64url; generated once in main with `identitySeed`. */
   userId: string;
+  /** The identity's private key (the Ed25519 JWK `d`), which signs every join and published whisper key. */
+  identitySeed: string;
   displayName: string;
   spaces: SpaceInfo[];
   activeSpaceId: string | null;
-  /**
-   * Space id -> the `identityToken` of a Space removed from this device. The
-   * server keeps that binding after the Space leaves our list, so adding it back
-   * has to present the same token: a fresh one is refused as `identity-conflict`
-   * until the server restarts.
-   */
-  removedSpaceIdentityTokens: Record<string, string>;
   chatVisible: boolean;
   noiseSuppression: NoiseSuppression;
   echoCancellation: boolean;
@@ -584,10 +572,9 @@ export type SettingResetPolicy = 'reset' | 'preserve';
 
 /**
  * Whether a key travels in a settings backup, which is not reset's question: `peerVolumes` is preserve-on-reset and
- * should export, `userId` is preserve-on-reset and must never. `skip` is identity (`userId`), anything bound to THIS
- * machine (device ids, window geometry, the download folder), transient view state, and per-connection ordering hints.
- * `spaces` exports with every `identityToken` stripped: the token only proves you may claim a `userId` the backup does
- * not carry, so it is worthless on another machine and a credential on this one.
+ * should export, `userId` is preserve-on-reset and must never. `skip` is identity (`userId`, `identitySeed`), anything
+ * bound to THIS machine (device ids, window geometry, the download folder), transient view state, and per-connection
+ * ordering hints. Only Move to another PC's file carries the identity.
  */
 export type SettingExportPolicy = 'export' | 'skip';
 
@@ -662,10 +649,10 @@ type SettingRow<K extends keyof PersistedSettings> = {
  */
 const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   userId: { default: '', reset: 'preserve', export: 'skip', report: 'omit' },
+  identitySeed: { default: '', reset: 'preserve', export: 'skip', report: 'omit' },
   displayName: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
   spaces: { default: [], reset: 'preserve', export: 'export', report: summarizeSpaces, entries: 'sanitized' },
   activeSpaceId: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
-  removedSpaceIdentityTokens: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
   chatVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
   noiseSuppression: {
     default: 'standard', reset: 'reset', export: 'export', report: 'include',
@@ -950,10 +937,10 @@ export const SETTINGS_BACKUP_KIND = 'chickadee-settings-backup';
 /** A backup that also carries its identity: Move to another PC's file. */
 export const IDENTITY_BACKUP_KIND = 'chickadee-identity';
 
-/** Who this PC is: its userId, and its identity token for every Space it ever joined, removed ones included. */
+/** Who this PC is: its identity key pair, whose public half is its userId. */
 export interface IdentityBackup {
   userId: string;
-  tokens: Record<string, string>;
+  key: string;
 }
 
 export interface SettingsBackup {
@@ -965,23 +952,18 @@ export interface SettingsBackup {
   identity?: IdentityBackup;
 }
 
-/**
- * Both fields are obligations this machine owes one server, worthless anywhere
- * else: a token re-minted against an existing binding locks the user out of
- * their own Space, and a restored `pending` would push a months-old edit to
- * everyone on the next join.
- */
-function stripIdentity(spaces: SpaceInfo[]): SpaceInfo[] {
-  return spaces.map(({ identityToken: _token, pending: _pending, ...rest }) => rest);
+/** `pending` is an obligation this machine owes one server: restored, it would push a months-old edit to everyone on the next join. */
+function stripLocalState(spaces: SpaceInfo[]): SpaceInfo[] {
+  return spaces.map(({ pending: _pending, ...rest }) => rest);
 }
 
-/** The exportable subset of `s`, tokens stripped from every Space. */
+/** The exportable subset of `s`, `pending` stripped from every Space. */
 export function exportableSettings(s: PersistedSettings): Partial<PersistedSettings> {
   const out: Partial<PersistedSettings> = {};
   for (const key of Object.keys(s) as (keyof PersistedSettings)[]) {
     if (SETTING_EXPORT_POLICY[key] === 'export') (out as Record<string, unknown>)[key] = s[key];
   }
-  if (out.spaces) out.spaces = stripIdentity(out.spaces);
+  if (out.spaces) out.spaces = stripLocalState(out.spaces);
   return out;
 }
 
@@ -1002,12 +984,12 @@ export function diagnosticSettings(s: PersistedSettings): Record<string, unknown
 export function settingsSecrets(s: PersistedSettings): string[] {
   const secrets: (string | undefined)[] = [
     s.userId,
+    s.identitySeed,
     s.displayName,
     s.customStatusText,
-    ...Object.values(s.removedSpaceIdentityTokens),
   ];
   for (const sp of s.spaces) {
-    secrets.push(sp.id, sp.name, sp.spaceKey, sp.joinSecret, sp.identityToken, sp.customSignalingUrl, ...(sp.fallbackSignalingUrls ?? []));
+    secrets.push(sp.id, sp.name, sp.spaceKey, sp.joinSecret, sp.customSignalingUrl, ...(sp.fallbackSignalingUrls ?? []));
   }
   return secrets.filter((v): v is string => typeof v === 'string' && v !== '');
 }
@@ -1018,30 +1000,16 @@ export function buildSettingsBackup(s: PersistedSettings, now: Date = new Date()
 
 /** The backup plus the identity that `exportableSettings` strips, so another PC can be this one. */
 export function buildIdentityBackup(s: PersistedSettings, now: Date = new Date()): SettingsBackup {
-  const tokens = { ...s.removedSpaceIdentityTokens };
-  for (const sp of s.spaces) if (sp.identityToken) tokens[sp.id] = sp.identityToken;
-  return { ...buildSettingsBackup(s, now), kind: IDENTITY_BACKUP_KIND, identity: { userId: s.userId, tokens } };
+  return { ...buildSettingsBackup(s, now), kind: IDENTITY_BACKUP_KIND, identity: { userId: s.userId, key: s.identitySeed } };
 }
 
-/**
- * The identity a move file carries, or null for any other file. Held to the
- * rules a server holds a join to, and all or nothing: half an identity would
- * claim some Spaces as the user and re-mint tokens against the rest.
- */
+/** The identity a move file carries, or null for any other file. Only its shape is checked here; Import checks the pair signs. */
 export function readIdentityBackup(raw: unknown): IdentityBackup | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { kind, identity } = raw as Record<string, unknown>;
   if (kind !== IDENTITY_BACKUP_KIND || typeof identity !== 'object' || identity === null) return null;
-  const { userId, tokens } = identity as Record<string, unknown>;
-  const id = clampString(userId, MAX_ID_LEN);
-  if (!id || id !== userId || typeof tokens !== 'object' || tokens === null) return null;
-  const out: Record<string, string> = {};
-  for (const [spaceId, token] of Object.entries(tokens)) {
-    const safe = sanitizeIdentityToken(token);
-    if (!safe || sanitizeSpaceOrRoomId(spaceId) !== spaceId) return null;
-    out[spaceId] = safe;
-  }
-  return { userId: id, tokens: out };
+  const { userId, key } = identity as Record<string, unknown>;
+  return isIdentityKey(userId) && isIdentityKey(key) ? { userId, key } : null;
 }
 
 /**
@@ -1161,12 +1129,7 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
   return out;
 }
 
-/**
- * Union by id, the first record of an id winning, so the LOCAL one wins on overlap: it is fresher and holds
- * this machine's identityToken, which a backup never carries. Replacing it
- * would re-mint a token, present it against the server's existing binding, and
- * deny the user their own Space until that server restarts.
- */
+/** Union by id, the first record of an id winning, so the LOCAL one wins on overlap: it is fresher. */
 export function mergeImportedSpaces(local: SpaceInfo[], imported: SpaceInfo[]): SpaceInfo[] {
   const known = new Set(local.map((sp) => sp.id));
   const fresh: SpaceInfo[] = [];
@@ -1175,5 +1138,5 @@ export function mergeImportedSpaces(local: SpaceInfo[], imported: SpaceInfo[]): 
     known.add(sp.id);
     fresh.push(sp);
   }
-  return [...local, ...stripIdentity(fresh)];
+  return [...local, ...stripLocalState(fresh)];
 }

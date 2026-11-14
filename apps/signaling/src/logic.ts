@@ -40,29 +40,6 @@ export function bumpRateWindow(
   return { window, limited: window.count > limit };
 }
 
-export type IdentityDecision =
-  /** Bind `presented` to this userId; no prior record existed. */
-  | { verdict: 'adopt'; token: string }
-  /** The presented token matches the binding. */
-  | { verdict: 'ok' }
-  /** No usable token, or someone else holds this userId's binding. */
-  | { verdict: 'deny' };
-
-/**
- * Adopt-if-absent, enforce-if-present. The token is a client-minted opaque
- * secret, so it never travels server -> client and there is nothing on the wire
- * for another member to capture. A join without a usable one is refused even
- * for an unbound userId, since it could only be admitted unbound.
- */
-export function evaluateIdentityClaim(p: {
-  stored: string | undefined;
-  presented: string | null;
-}): IdentityDecision {
-  if (p.presented === null) return { verdict: 'deny' };
-  if (p.stored === undefined) return { verdict: 'adopt', token: p.presented };
-  return p.stored === p.presented ? { verdict: 'ok' } : { verdict: 'deny' };
-}
-
 export type JoinGateDecision = 'ok' | 'space-moved' | 'banned' | 'space-locked';
 
 /**

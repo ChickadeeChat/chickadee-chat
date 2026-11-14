@@ -135,9 +135,9 @@ export const MAX_STICKY_BANNERS = envCount('CHICKADEE_MAX_STICKY_BANNERS', 128);
 export const MAX_STICKY_SPACE_CHATS = envCount('CHICKADEE_MAX_STICKY_SPACE_CHATS', 256);
 
 /**
- * Bans are capped (MAX_PERSON_LIST, a further ban is refused) and rooms by MAX_ROOMS, but identities and
- * the roster grow with every distinct userId that joins, so one Space could
- * otherwise be inflated indefinitely by a client cycling userIds. Caps both.
+ * Bans are capped (MAX_PERSON_LIST, a further ban is refused) and rooms by MAX_ROOMS, but the roster
+ * grows with every distinct userId that joins, so one Space could otherwise be
+ * inflated indefinitely by a client cycling identities.
  */
 export const MAX_IDENTITIES_PER_SPACE = envCount('CHICKADEE_MAX_IDENTITIES_PER_SPACE', 256);
 

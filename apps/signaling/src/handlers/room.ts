@@ -3,6 +3,7 @@ import type { WebSocket } from 'ws';
 import {
   MAX_PEERS_HYBRID,
   evaluateRoomEntry,
+  isIdentityKey,
   type ClientMessage,
   type Peer,
   type PeerId,
@@ -11,7 +12,7 @@ import {
   type RoomId,
   type ServerMessage,
 } from '@chickadee/shared';
-import { MAX_IDENTITIES_PER_SPACE, MAX_SPACE_MEMBERS, MAX_STICKY_SPACES } from '../config';
+import { MAX_SPACE_MEMBERS, MAX_STICKY_SPACES } from '../config';
 import { countStat } from '../stats';
 import { logTag } from '../logTag';
 import {
@@ -36,7 +37,6 @@ import {
   spaceUiAccents,
   spaceBans,
   spaceConnections,
-  spaceIdentities,
   spaceFallbacks,
   spaceNames,
   spaceMoved,
@@ -50,7 +50,7 @@ import {
   touchStickySpace,
   type Connection,
 } from '../state';
-import { evaluateIdentityClaim, evaluateJoinGate, evaluateSpaceCapacity, planLruEvictions } from '../logic';
+import { evaluateJoinGate, evaluateSpaceCapacity } from '../logic';
 import { clearSpotlightIfHeld } from './spotlight';
 
 /**
@@ -96,40 +96,6 @@ function admitStickySpace(socket: WebSocket, spaceId: string): boolean {
   console.warn(`[join] rejected: sticky Space table full (${MAX_STICKY_SPACES}), none idle past STICKY_IDLE_EVICT_MS`);
   socket.close(1013, 'server at capacity');
   return false;
-}
-
-/** Binds userId to its per-space token: adopt-if-absent, enforce-if-present. */
-function claimIdentity(socket: WebSocket, spaceId: string, userId: string, presented: string | null): boolean {
-  const identities = spaceIdentities.get(spaceId);
-  const claim = evaluateIdentityClaim({ stored: identities?.get(userId), presented });
-  if (claim.verdict === 'deny') {
-    console.warn(`[join] rejected: identity conflict for user ${logTag(userId)} in space ${logTag(spaceId)}`);
-    send(socket, { type: 'join-denied', spaceId, reason: 'identity-conflict' });
-    return false;
-  }
-  if (claim.verdict === 'adopt') {
-    const map = identities ?? new Map<string, string>();
-    map.set(userId, claim.token);
-    spaceIdentities.set(spaceId, map);
-    // Unlike bans, this map grows with every distinct userId that has ever
-    // joined, so a client cycling userIds could inflate one Space indefinitely.
-    // Evicting a binding makes that userId claimable again, so the owner and
-    // anyone connected are never evicted: otherwise a burst of throwaway joins
-    // pushes them out and the next join under their userId takes their place.
-    const owner = spaceOwners.get(spaceId);
-    const live = new Set([...(spaceConnections.get(spaceId)?.values() ?? [])].map((c) => c.peer.userId));
-    const evictable = (uid: string) => uid !== userId && uid !== owner && !live.has(uid);
-    for (const stale of planLruEvictions(map.keys(), map.size, MAX_IDENTITIES_PER_SPACE, evictable)) {
-      map.delete(stale);
-    }
-  } else if (identities) {
-    // Refresh LRU recency, so the eviction above reaches dormant identities
-    // rather than the earliest-bound ones.
-    const token = identities.get(userId)!;
-    identities.delete(userId);
-    identities.set(userId, token);
-  }
-  return true;
 }
 
 /** Closes any live connection already holding this userId: a reconnect on a
@@ -202,7 +168,8 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
  * entries are all live would evict the sticky state of the Space being joined.
  */
 function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
-  if (!spaceOwners.has(spaceId) && msg.ownerId) spaceOwners.set(spaceId, msg.ownerId);
+  // Only an identity key can ever prove a join, so a saved owner from before identity keys seeds nobody.
+  if (!spaceOwners.has(spaceId) && isIdentityKey(msg.ownerId)) spaceOwners.set(spaceId, msg.ownerId);
   if (!spaceBanners.has(spaceId) && msg.bannerBox != null) {
     rememberBanner(spaceId, { box: msg.bannerBox, setBy: userId });
   }
@@ -269,14 +236,11 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   const { spaceId, userId, room, rooms: joinRooms } = msg;
   const isOwner = spaceOwners.get(spaceId) === userId;
 
-  // Every gate runs BEFORE evictGhosts, and that order is load-bearing rather
-  // than incidental: the cleanup closes any live connection holding this userId,
-  // so a gate running after it would let an impostor forcibly disconnect the real
-  // user on every attempt even though the join itself goes on to be rejected.
+  // Every gate runs BEFORE evictGhosts: the cleanup closes any live connection holding this
+  // userId, and a join that goes on to be refused must not cost that session its place.
   if (!admitToSpace(socket, spaceId, userId, isOwner)) return null;
   if (!admitSpaceCapacity(socket, spaceId, userId)) return null;
   if (!admitStickySpace(socket, spaceId)) return null;
-  if (!claimIdentity(socket, spaceId, userId, msg.identityToken)) return null;
 
   evictGhosts(spaceId, userId);
 

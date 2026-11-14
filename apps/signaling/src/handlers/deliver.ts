@@ -71,7 +71,6 @@ export function member(name: string, room: string | null = 'general', space = TE
     nameBox: nameBoxOf(name),
     userId: `user-${name}`,
     rooms: TEST_ROOMS,
-    identityToken: `token-of-${name}-0000000000`,
   });
   if (!conn) throw new Error(`member(${name}) was refused`);
   for (const other of spaceConnections.get(space)?.values() ?? []) {

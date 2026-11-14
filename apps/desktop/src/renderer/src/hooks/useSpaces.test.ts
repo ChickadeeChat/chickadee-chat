@@ -12,7 +12,6 @@ let useSpaces: typeof import('./useSpaces').useSpaces;
 let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let patchSpace: typeof import('../lib/spaceRecord').patchSpace;
-let ensureSpaceIdentityToken: typeof import('../lib/spaceRecord').ensureSpaceIdentityToken;
 let joinRoom: typeof import('../lib/currentRoom').joinRoom;
 let createRoom: typeof import('../lib/rooms').createRoom;
 let deleteSpace: typeof import('../lib/spaces').deleteSpace;
@@ -27,7 +26,7 @@ beforeAll(async () => {
   } as unknown as typeof window.chickadee;
   ({ useSpaces } = await import('./useSpaces'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
-  ({ patchSpace, ensureSpaceIdentityToken } = await import('../lib/spaceRecord'));
+  ({ patchSpace } = await import('../lib/spaceRecord'));
   ({ joinRoom, resetCurrentRoom } = await import('../lib/currentRoom'));
   ({ createRoom } = await import('../lib/rooms'));
   ({ deleteSpace } = await import('../lib/spaces'));
@@ -138,7 +137,7 @@ describe('useSpaces: the active Space stays joined', () => {
       spaceId: 'space-1',
       userId: 'u-test',
       joinSecret: '',
-      identityToken: ensureSpaceIdentityToken('space-1'),
+      prove: expect.any(Function),
     });
     expect(join.mock.calls[0][0].signalingUrls()).toEqual(['ws://localhost:8080']);
   });

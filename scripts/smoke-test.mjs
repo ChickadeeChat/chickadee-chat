@@ -2,15 +2,15 @@
 // unified hybrid room cap (8), the stage spotlight (claim/busy/take-over/release/
 // leave-frees), the per-peer state broadcasts, the moderation layer (room
 // moderator derivation, kick/ban, room/space locks, ownership transfer, seed, Space move),
-// identity binding (a claimed userId can only be re-claimed with its token), the
+// the identity proof (a join signs its socket's challenge and the host it dialed), the
 // sticky Space name (a rename reaches members who were offline for it), and the
 // shared-folder relay and switch, against a running signaling server on
 // ws://localhost:8080.
 //
-// The moderation, governance, identity and space-name phases all exercise STICKY
-// server maps that are never cleared short of a process restart, so run this against a
-// freshly-started server: re-running it against an already-exercised one
-// produces unrelated false failures, not real regressions.
+// The moderation, governance and space-name phases exercise STICKY server maps that are
+// never cleared short of a process restart, so run this against a freshly-started
+// server: re-running it against an already-exercised one produces unrelated false failures.
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { WebSocket } from 'ws';
 
 const URL = 'ws://localhost:8080';
@@ -26,26 +26,41 @@ const SMOKE_ROOMS = [
   'fallback-room', 'general',
 ].map((id) => ({ id, box: boxOf(id) }));
 
-// Every join carries a token, as the app's does: one per userId by default, so a
-// user's rejoins keep matching the binding their first join made. Pass null to omit it.
+// Every join proves its userId as the app's does, by signing its socket's challenge and the host it dialed.
+// One key pair per label, so a user's rejoins prove the same userId.
+const HOST = URL.replace(/^wss?:\/\//, '').split('/')[0].toLowerCase();
+const userIds = new Map();
+const privateKeys = new Map();
+function uid(label) {
+  if (!userIds.has(label)) {
+    const { privateKey } = generateKeyPairSync('ed25519');
+    const userId = privateKey.export({ format: 'jwk' }).x;
+    userIds.set(label, userId);
+    privateKeys.set(userId, privateKey);
+  }
+  return userIds.get(label);
+}
+const proofOf = (userId, nonce, spaceId, host = HOST) =>
+  sign(null, Buffer.from(JSON.stringify(['chickadee/join/v1', nonce, host, spaceId])), privateKeys.get(userId)).toString('base64url');
+
 /** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
 const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
 
-function client(displayName, { room = ROOM, userId = `uid-${displayName}`, spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, identityToken = `smoke-token:${userId}` } = {}) {
+function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
-    ws.on('open', () => {
-      const join = { type: 'join', spaceId, room, nameBox: nameBoxOf(displayName), userId, protocol: 3 };
-      join.rooms = rooms;
-      if (bannerBox !== undefined) join.bannerBox = bannerBox;
-      if (uiAccentBox !== undefined) join.uiAccentBox = uiAccentBox;
-      if (soundboardBox) join.soundboardBox = soundboardBox;
-      if (identityToken !== null) join.identityToken = identityToken;
-      ws.send(JSON.stringify(join));
-    });
     ws.on('message', (d) => {
       const msg = JSON.parse(d.toString());
+      if (msg.type === 'challenge') {
+        const join = { type: 'join', spaceId, room, nameBox: nameBoxOf(displayName), userId, proof: proof(msg.nonce), protocol: 4 };
+        join.rooms = rooms;
+        if (bannerBox !== undefined) join.bannerBox = bannerBox;
+        if (uiAccentBox !== undefined) join.uiAccentBox = uiAccentBox;
+        if (soundboardBox) join.soundboardBox = soundboardBox;
+        ws.send(JSON.stringify(join));
+        return;
+      }
       events.push(msg);
       if (msg.type === 'welcome' || msg.type === 'join-denied') resolve(msg);
     });
@@ -119,7 +134,7 @@ check(
   'welcome carries empty videoSubscriptions for existing peers',
   Array.isArray(wb.peers[0].videoSubscriptions) && wb.peers[0].videoSubscriptions.length === 0,
 );
-check('welcome carries userId for existing peers', wb.peers[0].userId === 'uid-Alpha');
+check('welcome carries userId for existing peers', wb.peers[0].userId === uid('Alpha'));
 
 await wait(150);
 check('A is notified B joined', a.events.some((e) => e.type === 'peer-joined' && e.peer.nameBox === nameBoxOf('Bravo')));
@@ -134,7 +149,7 @@ check('D is 4th peer -> welcome lists 3 existing', wd.type === 'welcome' && wd.p
 // 8-way video mesh safe). Fill peers 5..8, then a 9th is rejected.
 const fillers = [];
 for (let i = 5; i <= 8; i++) {
-  const fc = client(`Fill${i}`, { userId: `uid-fill${i}` });
+  const fc = client(`Fill${i}`, { userId: uid(`fill${i}`) });
   fc.welcome = await fc.ready;
   fillers.push(fc);
 }
@@ -143,7 +158,7 @@ check(
   'hybrid room 8th peer welcomed listing 7 existing',
   fillers[3].welcome.type === 'welcome' && fillers[3].welcome.peers.length === 7,
 );
-const e = client('Echo', { userId: 'uid-echo' });
+const e = client('Echo', { userId: uid('echo') });
 const we = await e.ready;
 await wait(100);
 check(
@@ -189,7 +204,7 @@ check('relink to unknown target is a silent no-op', !a.events.some((ev) => ev.ty
 
 // Room-scoped: a peer in another room of the same space is unreachable.
 const rlRooms = [{ id: 'relink-room', box: boxOf('R') }];
-const rl = client('RelinkFar', { room: 'relink-room', userId: 'uid-relinkfar', rooms: rlRooms });
+const rl = client('RelinkFar', { room: 'relink-room', userId: uid('relinkfar'), rooms: rlRooms });
 const wrl = await rl.ready;
 a.ws.send(JSON.stringify({ type: 'relink', to: wrl.selfId }));
 await wait(200);
@@ -247,9 +262,9 @@ check('A receives spotlight-state(null) after D releases', a.events.some((ev) =>
 
 // Spotlight frees when the holder disconnects (in a separate room).
 const STAGE_ROOMS = [{ id: 'stage-room', box: boxOf('S') }];
-const sg1 = client('StageG1', { room: 'stage-room', spaceId: 'stage-space', userId: 'uid-sg1', rooms: STAGE_ROOMS });
+const sg1 = client('StageG1', { room: 'stage-room', spaceId: 'stage-space', userId: uid('sg1'), rooms: STAGE_ROOMS });
 const wsg1 = await sg1.ready;
-const sg2 = client('StageG2', { room: 'stage-room', spaceId: 'stage-space', userId: 'uid-sg2', rooms: STAGE_ROOMS });
+const sg2 = client('StageG2', { room: 'stage-room', spaceId: 'stage-space', userId: uid('sg2'), rooms: STAGE_ROOMS });
 const wsg2 = await sg2.ready;
 sg1.ws.send(JSON.stringify({ type: 'offer', to: wsg2.selfId, box: boxOf('O') }));
 await wait(150);
@@ -289,12 +304,12 @@ check(
 // off the wire), and `mid` is an opaque client-minted string the server clamps
 // and relays verbatim, tracking nothing.
 const helloChat = c.events.find(aChat);
-check('chat carries the SERVER-stamped sender userId', helloChat?.userId === 'uid-Alpha');
+check('chat carries the SERVER-stamped sender userId', helloChat?.userId === uid('Alpha'));
 
 a.ws.send(JSON.stringify({ type: 'chat', mid: 'ua:2', box: BOX, userId: 'user-zzz', text: 'leaked', replyTo: 'ub:7', image: { hash: 'e'.repeat(64) } }));
 await wait(200);
 const spoofed = c.events.find((ev) => ev.type === 'chat' && ev.mid === 'ua:2');
-check('a client-asserted userId is ignored in favor of the connection', spoofed?.userId === 'uid-Alpha');
+check('a client-asserted userId is ignored in favor of the connection', spoofed?.userId === uid('Alpha'));
 check('a line relays nothing but its box: no text, reply or image', !!spoofed && spoofed.box === BOX &&
   spoofed.text === undefined && spoofed.replyTo === undefined && spoofed.image === undefined);
 
@@ -338,7 +353,7 @@ d.events.length = 0;
 const STATUS_BOX = Buffer.alloc(90, 9).toString('base64');
 c.ws.send(JSON.stringify({ type: 'status-state', box: STATUS_BOX, status: 'away', customStatus: { emoji: '', text: 'leak' } }));
 await wait(200);
-const cStatus = (ev) => ev.type === 'space-peer-status' && ev.userId === 'uid-Charlie' && ev.box === STATUS_BOX;
+const cStatus = (ev) => ev.type === 'space-peer-status' && ev.userId === uid('Charlie') && ev.box === STATUS_BOX;
 check('A receives C space-peer-status delta, box intact', a.events.some(cStatus));
 check('D receives C space-peer-status delta, box intact', d.events.some(cStatus));
 check(
@@ -363,18 +378,18 @@ check('a malformed status box relays as none', a.events.some((ev) => ev.type ===
 // A mid-joiner learns it from `welcome`, not just from the live mirror.
 c.ws.send(JSON.stringify({ type: 'status-state', box: STATUS_BOX }));
 await wait(200);
-const statusJoiner = client('StatusJoiner', { userId: 'uid-status-joiner' });
+const statusJoiner = client('StatusJoiner', { userId: uid('status-joiner') });
 const wStatusJoiner = await statusJoiner.ready;
 check(
   'a mid-joiner sees an existing peer status box in welcome',
-  wStatusJoiner.type === 'welcome' && wStatusJoiner.peers.some((p) => p.userId === 'uid-Charlie' && p.statusBox === STATUS_BOX),
+  wStatusJoiner.type === 'welcome' && wStatusJoiner.peers.some((p) => p.userId === uid('Charlie') && p.statusBox === STATUS_BOX),
 );
 statusJoiner.ws.close();
 await wait(100);
 
-// Opt-in video sink mirror: C joins A (subscriptions:['uid-Alpha']) and stays
+// Opt-in video sink mirror: C joins A (subscriptions:[uid('Alpha')]) and stays
 // undocked (wantsVideo:true); A/D told, C not echoed.
-c.ws.send(JSON.stringify({ type: 'sink-state', subscriptions: ['uid-Alpha'], wantsVideo: true }));
+c.ws.send(JSON.stringify({ type: 'sink-state', subscriptions: [uid('Alpha')], wantsVideo: true }));
 await wait(200);
 const cSink = (ev) =>
   ev.type === 'sink-state' &&
@@ -382,7 +397,7 @@ const cSink = (ev) =>
   ev.wantsVideo === true &&
   Array.isArray(ev.subscriptions) &&
   ev.subscriptions.length === 1 &&
-  ev.subscriptions[0] === 'uid-Alpha';
+  ev.subscriptions[0] === uid('Alpha');
 check('A receives C sink-state(subscriptions:[uid-Alpha], wantsVideo:true)', a.events.some(cSink));
 check('D receives C sink-state(subscriptions:[uid-Alpha], wantsVideo:true)', d.events.some(cSink));
 check('C does not receive its own sink-state', !c.events.some((ev) => ev.type === 'sink-state'));
@@ -458,7 +473,7 @@ check('C does not receive its own soundboard-manifest-state', !c.events.some((ev
 // suite: the checks above are satisfied by the ROOM broadcast, which fires for
 // every scope. A manifest is re-sent on every library edit, so it fans out as a
 // delta rather than as a whole SpacePresence with the sender's avatar in it.
-const cSbDelta = (ev) => ev.type === 'space-peer-soundboard' && ev.userId === 'uid-Charlie';
+const cSbDelta = (ev) => ev.type === 'space-peer-soundboard' && ev.userId === uid('Charlie');
 check(
   'A receives C space-peer-soundboard delta carrying the box',
   a.events.some((ev) => cSbDelta(ev) && ev.box === MANIFEST_BOX),
@@ -506,11 +521,11 @@ check('C does not receive its own soundboard-stop', !c.events.some((ev) => ev.ty
 // The join message itself seeds the manifest box (like the avatar box): a peer
 // who already had a library before connecting shows it correctly to the next joiner.
 const foxtrot = client('Foxtrot', {
-  userId: 'uid-foxtrot',
+  userId: uid('foxtrot'),
   soundboardBox: MANIFEST_BOX,
 });
 await foxtrot.ready;
-const golf = client('Golf', { userId: 'uid-golf' });
+const golf = client('Golf', { userId: uid('golf') });
 const wg = await golf.ready;
 const foxtrotInWelcome = wg.peers.find((p) => p.nameBox === nameBoxOf('Foxtrot'));
 check(
@@ -529,14 +544,14 @@ golf.ws.close();
 // Phase 6C: a join without a userId gets no reply, like one without a spaceId.
 const noUser = new WebSocket(URL);
 let noUserReplied = false;
-noUser.on('open', () => noUser.send(JSON.stringify({ type: 'join', spaceId: SPACE, room: 'fb', displayName: 'NoUser', identityToken: 'smoke-token:no-user' })));
-noUser.on('message', () => { noUserReplied = true; });
+noUser.on('open', () => noUser.send(JSON.stringify({ type: 'join', spaceId: SPACE, room: 'fb', displayName: 'NoUser' })));
+noUser.on('message', (d) => { if (JSON.parse(d.toString()).type !== 'challenge') noUserReplied = true; });
 await wait(200);
 check('join without userId is rejected (no reply)', noUserReplied === false);
 noUser.close();
 
 // Space presence and room switching tests
-const clientA = client('SpaceAlpha', { room: null, userId: 'uid-s-alpha' });
+const clientA = client('SpaceAlpha', { room: null, userId: uid('s-alpha') });
 const wa_space = await clientA.ready;
 check('SpaceAlpha joins space with room null -> welcome with 0 peers', wa_space.type === 'welcome' && wa_space.peers.length === 0);
 
@@ -546,7 +561,7 @@ check('SpaceAlpha receives space-presence snapshot', clientA.events.some((ev) =>
 const welcomeEvents = clientA.events.filter((ev) => ev.type === 'welcome');
 check('SpaceAlpha receives welcome for room-1 after join-room', welcomeEvents.length === 2 && welcomeEvents[1].peers.length === 0);
 
-const clientB = client('SpaceBravo', { room: 'room-1', userId: 'uid-s-bravo' });
+const clientB = client('SpaceBravo', { room: 'room-1', userId: uid('s-bravo') });
 const wb_space = await clientB.ready;
 check('SpaceBravo joins room-1 directly -> welcome lists SpaceAlpha', wb_space.type === 'welcome' && wb_space.peers.length === 1 && wb_space.peers[0].nameBox === nameBoxOf('SpaceAlpha'));
 
@@ -557,8 +572,8 @@ clientA.ws.send(JSON.stringify({ type: 'join-room', room: null }));
 await wait(150);
 check('SpaceBravo notified SpaceAlpha left room-1', clientB.events.some((ev) => ev.type === 'peer-left'));
 check('a room hop reaches the Space as space-peer-room, without the Peer',
-  clientB.events.some((ev) => ev.type === 'space-peer-room' && ev.userId === 'uid-s-alpha' && ev.roomId === null) &&
-  !clientB.events.some((ev) => ev.type === 'space-peer-update' && ev.presence.peer.userId === 'uid-s-alpha'));
+  clientB.events.some((ev) => ev.type === 'space-peer-room' && ev.userId === uid('s-alpha') && ev.roomId === null) &&
+  !clientB.events.some((ev) => ev.type === 'space-peer-update' && ev.presence.peer.userId === uid('s-alpha')));
 const welcomeEventsA = clientA.events.filter((ev) => ev.type === 'welcome');
 check('SpaceAlpha receives empty welcome after leaving room', welcomeEventsA.length === 3 && welcomeEventsA[2].peers.length === 0);
 
@@ -592,7 +607,7 @@ check(
 const noSpace = new WebSocket(URL);
 let noSpaceReplied = false;
 noSpace.on('open', () => noSpace.send(JSON.stringify({ type: 'join', room: 'x', displayName: 'NoSpace' })));
-noSpace.on('message', () => { noSpaceReplied = true; });
+noSpace.on('message', (d) => { if (JSON.parse(d.toString()).type !== 'challenge') noSpaceReplied = true; });
 await wait(200);
 check('join without spaceId is rejected (no reply)', noSpaceReplied === false);
 noSpace.close();
@@ -605,18 +620,18 @@ const OWNER_SPACE = 'owner-banner-space';
 const VALID_BANNER = boxOf('banner');
 const SPACE_ACCENT_BOX = boxOf('accent');
 
-const ownerA = client('OwnerA', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-a', bannerBox: null, uiAccentBox: null });
+const ownerA = client('OwnerA', { room: null, spaceId: OWNER_SPACE, userId: uid('owner-a'), bannerBox: null, uiAccentBox: null });
 const wOwnerA = await ownerA.ready;
 check('fresh space -> welcome ownerId is null', wOwnerA.ownerId === null);
 check('fresh space -> welcome bannerBox is null', wOwnerA.bannerBox === null);
 check('fresh space -> welcome uiAccentBox is null', wOwnerA.uiAccentBox === null);
 
-const ownerB = client('OwnerB', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-b' });
+const ownerB = client('OwnerB', { room: null, spaceId: OWNER_SPACE, userId: uid('owner-b') });
 await ownerB.ready;
 
 ownerA.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-const aIsOwner = (ev) => ev.type === 'owner-state' && ev.spaceId === OWNER_SPACE && ev.ownerId === 'uid-owner-a';
+const aIsOwner = (ev) => ev.type === 'owner-state' && ev.spaceId === OWNER_SPACE && ev.ownerId === uid('owner-a');
 check('OwnerA (self) receives owner-state confirming itself as owner', ownerA.events.some(aIsOwner));
 check('OwnerB receives owner-state naming OwnerA as owner', ownerB.events.some(aIsOwner));
 
@@ -625,7 +640,7 @@ ownerB.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 check(
   'a later claim by a non-owner does not change ownership',
-  !ownerB.events.some((ev) => ev.type === 'owner-state' && ev.ownerId === 'uid-owner-b'),
+  !ownerB.events.some((ev) => ev.type === 'owner-state' && ev.ownerId === uid('owner-b')),
 );
 
 // Non-owner set-banner is silently ignored, no banner-state broadcast at all.
@@ -650,7 +665,7 @@ check(
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 await wait(150);
 const bannerSet = (ev) =>
-  ev.type === 'banner-state' && ev.spaceId === OWNER_SPACE && ev.box === VALID_BANNER && ev.updatedBy === 'uid-owner-a';
+  ev.type === 'banner-state' && ev.spaceId === OWNER_SPACE && ev.box === VALID_BANNER && ev.updatedBy === uid('owner-a');
 check('OwnerA (self) receives banner-state after setting', ownerA.events.some(bannerSet));
 check('OwnerB receives banner-state after the owner sets it', ownerB.events.some(bannerSet));
 
@@ -658,7 +673,7 @@ check('OwnerB receives banner-state after the owner sets it', ownerB.events.some
 ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', box: SPACE_ACCENT_BOX }));
 await wait(150);
 const accentSet = (ev) =>
-  ev.type === 'space-ui-accent-state' && ev.spaceId === OWNER_SPACE && ev.box === SPACE_ACCENT_BOX && ev.updatedBy === 'uid-owner-a';
+  ev.type === 'space-ui-accent-state' && ev.spaceId === OWNER_SPACE && ev.box === SPACE_ACCENT_BOX && ev.updatedBy === uid('owner-a');
 check('OwnerA (self) receives space-ui-accent-state after setting', ownerA.events.some(accentSet));
 check('OwnerB receives space-ui-accent-state after the owner sets it', ownerB.events.some(accentSet));
 
@@ -682,9 +697,9 @@ check(
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 ownerA.ws.send(JSON.stringify({ type: 'set-space-ui-accent', box: SPACE_ACCENT_BOX }));
 await wait(150);
-const ownerC = client('OwnerC', { room: null, spaceId: OWNER_SPACE, userId: 'uid-owner-c' });
+const ownerC = client('OwnerC', { room: null, spaceId: OWNER_SPACE, userId: uid('owner-c') });
 const wOwnerC = await ownerC.ready;
-check('mid-joiner welcome reflects the claimed owner', wOwnerC.ownerId === 'uid-owner-a');
+check('mid-joiner welcome reflects the claimed owner', wOwnerC.ownerId === uid('owner-a'));
 check('mid-joiner welcome reflects the current banner', wOwnerC.bannerBox === VALID_BANNER);
 check('mid-joiner welcome reflects the current uiAccentBox', wOwnerC.uiAccentBox === SPACE_ACCENT_BOX);
 
@@ -710,9 +725,9 @@ await wait(100);
 // rejoin: this is exactly what happens after a signaling-server restart when
 // a second client reconnects before the owner does.
 const RACE_SPACE = 'banner-seed-race-space';
-const bystander = client('Bystander', { room: null, spaceId: RACE_SPACE, userId: 'uid-bystander', bannerBox: null });
+const bystander = client('Bystander', { room: null, spaceId: RACE_SPACE, userId: uid('bystander'), bannerBox: null });
 await bystander.ready;
-const raceOwner = client('RaceOwner', { room: null, spaceId: RACE_SPACE, userId: 'uid-race-owner', bannerBox: VALID_BANNER });
+const raceOwner = client('RaceOwner', { room: null, spaceId: RACE_SPACE, userId: uid('race-owner'), bannerBox: VALID_BANNER });
 const wRaceOwner = await raceOwner.ready;
 check(
   "a banner-less joiner does not lock out a later joiner's real banner",
@@ -725,11 +740,11 @@ await wait(100);
 // File-transfer relay: directed, SPACE-scoped (crosses rooms, the whole point,
 // since the sidebar USERS list is space-wide), sanitized, never cross-space.
 const FT_SPACE = 'ft-space';
-const ftA = client('FtSender', { room: 'ft-room-a', spaceId: FT_SPACE, userId: 'uid-ft-a' });
+const ftA = client('FtSender', { room: 'ft-room-a', spaceId: FT_SPACE, userId: uid('ft-a') });
 const wFtA = await ftA.ready;
-const ftB = client('FtReceiver', { room: 'ft-room-b', spaceId: FT_SPACE, userId: 'uid-ft-b' });
+const ftB = client('FtReceiver', { room: 'ft-room-b', spaceId: FT_SPACE, userId: uid('ft-b') });
 const wFtB = await ftB.ready;
-const ftX = client('FtStranger', { room: 'ft-room-x', spaceId: 'ft-other-space', userId: 'uid-ft-x' });
+const ftX = client('FtStranger', { room: 'ft-room-x', spaceId: 'ft-other-space', userId: uid('ft-x') });
 await ftX.ready;
 
 // The key new capability: delivery across DIFFERENT rooms of the same space.
@@ -973,14 +988,14 @@ const MOD_SPACE = 'mod-space';
 const MOD_ROOM = 'mod-room';
 
 // (1) Moderator = longest-present, passes on when the current mod leaves.
-const m1 = client('ModOne', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m1' });
+const m1 = client('ModOne', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: uid('m1') });
 const wm1 = await m1.ready;
 check('first joiner welcome names self as moderator', wm1.moderatorId === wm1.selfId);
 check('fresh space welcome omits spaceSwitches/bannedUsers without a record',
   !('spaceSwitches' in wm1) && !('bannedUsers' in wm1));
 check('fresh space welcome carries empty lockedRooms', Array.isArray(wm1.lockedRooms) && wm1.lockedRooms.length === 0);
 
-const m2 = client('ModTwo', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m2' });
+const m2 = client('ModTwo', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: uid('m2') });
 const wm2 = await m2.ready;
 check('second joiner welcome names the longest-present peer as moderator', wm2.moderatorId === wm1.selfId);
 
@@ -995,7 +1010,7 @@ await wait(150);
 check('mod lock-room broadcasts room-lock-state (space-wide, incl. self)',
   m2.events.some((ev) => ev.type === 'room-lock-state' && ev.room === MOD_ROOM && ev.locked === true));
 
-const m3a = client('ModThreeA', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m3' });
+const m3a = client('ModThreeA', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: uid('m3') });
 const wm3a = await m3a.ready;
 await wait(100);
 check('join into a locked room -> lobby welcome + kicked room-locked, connection kept',
@@ -1003,7 +1018,7 @@ check('join into a locked room -> lobby welcome + kicked room-locked, connection
   m3a.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === MOD_ROOM && ev.reason === 'room-locked'));
 m3a.ws.close();
 
-const m3 = client('ModThree', { room: null, spaceId: MOD_SPACE, userId: 'uid-m3' });
+const m3 = client('ModThree', { room: null, spaceId: MOD_SPACE, userId: uid('m3') });
 const wm3 = await m3.ready;
 check('lobby join of the space still works while a room is locked', wm3.type === 'welcome');
 check('lobby welcome lists the locked room', Array.isArray(wm3.lockedRooms) && wm3.lockedRooms.includes(MOD_ROOM));
@@ -1025,20 +1040,20 @@ check('room entry works again after the mod unlocks',
 // leaving on purpose gives the place up, and an emptied room announces the lift.
 // Its own room, so the flow above and below keeps its welcome counts.
 const LOCK_ROOM = 'lock-room';
-const lk1 = client('LockOne', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: 'uid-lk1' });
+const lk1 = client('LockOne', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: uid('lk1') });
 await lk1.ready;
-const lk2 = client('LockTwo', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: 'uid-lk2' });
+const lk2 = client('LockTwo', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: uid('lk2') });
 await lk2.ready;
 lk1.ws.send(JSON.stringify({ type: 'set-room-lock', room: LOCK_ROOM, locked: true }));
 await wait(150);
 
 lk2.ws.close();
 await wait(150);
-const lk2back = client('LockTwoBack', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: 'uid-lk2' });
+const lk2back = client('LockTwoBack', { room: LOCK_ROOM, spaceId: MOD_SPACE, userId: uid('lk2') });
 const wlk2back = await lk2back.ready;
 await wait(100);
 check('someone inside when the room was locked can reconnect into it',
-  wlk2back.type === 'welcome' && wlk2back.peers.some((p) => p.userId === 'uid-lk1') &&
+  wlk2back.type === 'welcome' && wlk2back.peers.some((p) => p.userId === uid('lk1')) &&
   !lk2back.events.some((ev) => ev.type === 'kicked'));
 
 lk2back.ws.send(JSON.stringify({ type: 'join-room', room: null }));
@@ -1064,9 +1079,9 @@ await wait(100);
 const sbTrigger = () => JSON.stringify({ type: 'soundboard-trigger', source: 'preset', clipId: 'air-horn' });
 const sbCount = (c) => c.events.filter((ev) => ev.type === 'soundboard-trigger').length;
 
-m2.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: 'uid-m3', muted: true }));
+m2.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: uid('m3'), muted: true }));
 await wait(150);
-const muteState = (ev) => ev.type === 'soundboard-mute-state' && ev.userId === 'uid-m3';
+const muteState = (ev) => ev.type === 'soundboard-mute-state' && ev.userId === uid('m3');
 check('mod set-soundboard-mute broadcasts soundboard-mute-state to the room',
   m2.events.some((ev) => muteState(ev) && ev.muted === true && ev.room === MOD_ROOM));
 check('the muted user is told, so their client can stop playing to itself',
@@ -1082,7 +1097,7 @@ m2.ws.send(sbTrigger());
 await wait(150);
 check('muting one user does not silence the rest of the room', sbCount(m3) === beforeModTrigger + 1);
 
-m2.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: 'uid-m3', muted: false }));
+m2.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: uid('m3'), muted: false }));
 await wait(150);
 const beforeUnmutedTrigger = sbCount(m2);
 m3.ws.send(sbTrigger());
@@ -1090,33 +1105,33 @@ await wait(150);
 check('unmuting restores the user', sbCount(m2) === beforeUnmutedTrigger + 1);
 
 const beforeM3Mute = m2.events.length;
-m3.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: 'uid-m2', muted: true }));
+m3.ws.send(JSON.stringify({ type: 'set-soundboard-mute', userId: uid('m2'), muted: true }));
 await wait(150);
 check('non-mod set-soundboard-mute is silently ignored',
   !m2.events.slice(beforeM3Mute).some((ev) => ev.type === 'soundboard-mute-state'));
 
-const m4 = client('ModFour', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: 'uid-m4' });
+const m4 = client('ModFour', { room: MOD_ROOM, spaceId: MOD_SPACE, userId: uid('m4') });
 const wm4 = await m4.ready;
 check("a mid-joiner inherits the room's soundboard mutes from welcome", Array.isArray(wm4.mutedSoundboards));
 m4.ws.close();
 await wait(150);
 
 // (3) Owner authority: claim, then a cross-room kick-from-room.
-const modOwner = client('ModOwner', { room: null, spaceId: MOD_SPACE, userId: 'uid-mod-owner' });
+const modOwner = client('ModOwner', { room: null, spaceId: MOD_SPACE, userId: uid('mod-owner') });
 await modOwner.ready;
 modOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 
 // A mod's space-scoped actions are denied (m2 is mod but not owner).
 const beforeModBan = m2.events.length;
-m2.ws.send(JSON.stringify({ type: 'ban-user', userId: 'uid-m3' }));
-m2.ws.send(JSON.stringify({ type: 'kick-user', userId: 'uid-m3', scope: 'space' }));
+m2.ws.send(JSON.stringify({ type: 'ban-user', userId: uid('m3') }));
+m2.ws.send(JSON.stringify({ type: 'kick-user', userId: uid('m3'), scope: 'space' }));
 await wait(150);
 check('mod ban-user / kick-space are silently ignored',
   !m2.events.slice(beforeModBan).some((ev) => ev.type === 'ban-state') &&
   !m3.events.some((ev) => ev.type === 'kicked'));
 
-modOwner.ws.send(JSON.stringify({ type: 'kick-user', userId: 'uid-m3', scope: 'room' }));
+modOwner.ws.send(JSON.stringify({ type: 'kick-user', userId: uid('m3'), scope: 'room' }));
 await wait(200);
 check('room-kick target receives kicked scope:room with the bare room id',
   m3.events.some((ev) => ev.type === 'kicked' && ev.scope === 'room' && ev.room === MOD_ROOM));
@@ -1127,27 +1142,27 @@ check('room broadcasts peer-left for the kicked member',
   m2.events.some((ev) => ev.type === 'peer-left' && ev.peerId === wm3.selfId));
 
 // (4) Ban: target is closed out, evicted from the roster, and denied on rejoin.
-modOwner.ws.send(JSON.stringify({ type: 'ban-user', userId: 'uid-m3' }));
+modOwner.ws.send(JSON.stringify({ type: 'ban-user', userId: uid('m3') }));
 await wait(250);
 check('ban target receives kicked scope:space reason:banned, naming the Space',
   m3.events.some((ev) => ev.type === 'kicked' && ev.scope === 'space' && ev.spaceId === MOD_SPACE && ev.reason === 'banned'));
 check('ban target socket is closed by the server', m3.ws.readyState === WebSocket.CLOSED || m3.ws.readyState === WebSocket.CLOSING);
 check('bystanders receive ban-state listing the banned user',
-  m2.events.some((ev) => ev.type === 'ban-state' && ev.bannedUsers?.some((b) => b.userId === 'uid-m3' && b.nameBox === nameBoxOf('ModThree'))));
+  m2.events.some((ev) => ev.type === 'ban-state' && ev.bannedUsers?.some((b) => b.userId === uid('m3') && b.nameBox === nameBoxOf('ModThree'))));
 check('bystanders receive space-peer-remove for the banned user',
-  m2.events.some((ev) => ev.type === 'space-peer-remove' && ev.userId === 'uid-m3'));
+  m2.events.some((ev) => ev.type === 'space-peer-remove' && ev.userId === uid('m3')));
 
-const m3banned = client('ModThreeBanned', { room: null, spaceId: MOD_SPACE, userId: 'uid-m3' });
+const m3banned = client('ModThreeBanned', { room: null, spaceId: MOD_SPACE, userId: uid('m3') });
 const wm3banned = await m3banned.ready;
 check('banned userId rejoin -> join-denied banned', wm3banned.type === 'join-denied' && wm3banned.reason === 'banned');
 m3banned.ws.close();
 
-modOwner.ws.send(JSON.stringify({ type: 'unban-user', userId: 'uid-m3' }));
+modOwner.ws.send(JSON.stringify({ type: 'unban-user', userId: uid('m3') }));
 await wait(150);
 check('unban broadcasts ban-state without the user',
-  m2.events.some((ev) => ev.type === 'ban-state' && Array.isArray(ev.bannedUsers) && !ev.bannedUsers.some((b) => b.userId === 'uid-m3')));
+  m2.events.some((ev) => ev.type === 'ban-state' && Array.isArray(ev.bannedUsers) && !ev.bannedUsers.some((b) => b.userId === uid('m3'))));
 
-const m3back = client('ModThreeBack', { room: null, spaceId: MOD_SPACE, userId: 'uid-m3' });
+const m3back = client('ModThreeBack', { room: null, spaceId: MOD_SPACE, userId: uid('m3') });
 const wm3back = await m3back.ready;
 check('unbanned userId can rejoin', wm3back.type === 'welcome');
 
@@ -1157,7 +1172,7 @@ await wait(150);
 check('space-switch-state (locked) broadcast to members',
   m2.events.some((ev) => ev.type === 'space-switch-state' && ev.spaceId === MOD_SPACE && ev.name === 'locked' && ev.on === true));
 
-const newcomer = client('Newcomer', { room: null, spaceId: MOD_SPACE, userId: 'uid-brand-new' });
+const newcomer = client('Newcomer', { room: null, spaceId: MOD_SPACE, userId: uid('brand-new') });
 const wNewcomer = await newcomer.ready;
 check('locked space rejects a brand-new userId -> join-denied space-locked',
   wNewcomer.type === 'join-denied' && wNewcomer.reason === 'space-locked');
@@ -1165,7 +1180,7 @@ newcomer.ws.close();
 
 m3back.ws.close();
 await wait(150);
-const m3return = client('ModThreeReturn', { room: null, spaceId: MOD_SPACE, userId: 'uid-m3' });
+const m3return = client('ModThreeReturn', { room: null, spaceId: MOD_SPACE, userId: uid('m3') });
 const wm3return = await m3return.ready;
 check('locked space admits a recently-present (<10 min) member', wm3return.type === 'welcome');
 check('locked space welcome carries the lock', wm3return.spaceSwitches?.locked === true);
@@ -1175,9 +1190,9 @@ modOwner.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'locked', on: 
 await wait(150);
 
 // (6) Transfer of ownership: new owner gains set-banner, old owner loses it.
-modOwner.ws.send(JSON.stringify({ type: 'transfer-ownership', toUserId: 'uid-m2' }));
+modOwner.ws.send(JSON.stringify({ type: 'transfer-ownership', toUserId: uid('m2') }));
 await wait(150);
-const m2IsOwner = (ev) => ev.type === 'owner-state' && ev.spaceId === MOD_SPACE && ev.ownerId === 'uid-m2';
+const m2IsOwner = (ev) => ev.type === 'owner-state' && ev.spaceId === MOD_SPACE && ev.ownerId === uid('m2');
 check('transfer broadcasts owner-state naming the new owner (both ends)',
   modOwner.events.some(m2IsOwner) && m2.events.some(m2IsOwner));
 
@@ -1190,7 +1205,7 @@ check('old owner set-banner is a no-op after the transfer',
 m2.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 await wait(150);
 check('new owner set-banner broadcasts banner-state',
-  modOwner.events.some((ev) => ev.type === 'banner-state' && ev.updatedBy === 'uid-m2'));
+  modOwner.events.some((ev) => ev.type === 'banner-state' && ev.updatedBy === uid('m2')));
 
 m2.ws.close();
 m3.ws.close();
@@ -1200,23 +1215,23 @@ await wait(100);
 // (7) Seed: on a fresh space, the confirmed owner's persisted bans + lock are
 // adopted (the lock admitting anyone for the roster window); a non-owner's seed is ignored.
 const SEED_SPACE = 'seed-space';
-const seedOwner = client('SeedOwner', { room: null, spaceId: SEED_SPACE, userId: 'uid-seed-owner' });
+const seedOwner = client('SeedOwner', { room: null, spaceId: SEED_SPACE, userId: uid('seed-owner') });
 await seedOwner.ready;
 seedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 seedOwner.ws.send(JSON.stringify({
   type: 'seed-moderation',
-  bannedUsers: [{ userId: 'uid-seed-banned', nameBox: nameBoxOf('Banned Guy') }],
+  bannedUsers: [{ userId: uid('seed-banned'), nameBox: nameBoxOf('Banned Guy') }],
   switches: { locked: true },
 }));
 await wait(150);
 
-const seedBanned = client('SeedBanned', { room: null, spaceId: SEED_SPACE, userId: 'uid-seed-banned' });
+const seedBanned = client('SeedBanned', { room: null, spaceId: SEED_SPACE, userId: uid('seed-banned') });
 const wSeedBanned = await seedBanned.ready;
 check('seeded ban denies the banned userId on join', wSeedBanned.type === 'join-denied' && wSeedBanned.reason === 'banned');
 seedBanned.ws.close();
 
-const seedNewcomer = client('SeedNewcomer', { room: null, spaceId: SEED_SPACE, userId: 'uid-seed-new' });
+const seedNewcomer = client('SeedNewcomer', { room: null, spaceId: SEED_SPACE, userId: uid('seed-new') });
 const wSeedNewcomer = await seedNewcomer.ready;
 check('seeded space lock is adopted, and admits a newcomer inside the roster window', wSeedNewcomer.type === 'welcome' && wSeedNewcomer.spaceSwitches?.locked === true);
 seedNewcomer.ws.close();
@@ -1224,19 +1239,19 @@ seedOwner.ws.close();
 await wait(100);
 
 const SEED2_SPACE = 'seed-space-2';
-const s2Owner = client('Seed2Owner', { room: null, spaceId: SEED2_SPACE, userId: 'uid-s2-owner' });
+const s2Owner = client('Seed2Owner', { room: null, spaceId: SEED2_SPACE, userId: uid('s2-owner') });
 await s2Owner.ready;
 s2Owner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-const s2NonOwner = client('Seed2NonOwner', { room: null, spaceId: SEED2_SPACE, userId: 'uid-s2-other' });
+const s2NonOwner = client('Seed2NonOwner', { room: null, spaceId: SEED2_SPACE, userId: uid('s2-other') });
 await s2NonOwner.ready;
 s2NonOwner.ws.send(JSON.stringify({
   type: 'seed-moderation',
-  bannedUsers: [{ userId: 'uid-s2-victim', nameBox: nameBoxOf('Victim') }],
+  bannedUsers: [{ userId: uid('s2-victim'), nameBox: nameBoxOf('Victim') }],
   switches: { locked: true },
 }));
 await wait(150);
-const s2Victim = client('Seed2Victim', { room: null, spaceId: SEED2_SPACE, userId: 'uid-s2-victim' });
+const s2Victim = client('Seed2Victim', { room: null, spaceId: SEED2_SPACE, userId: uid('s2-victim') });
 const wS2Victim = await s2Victim.ready;
 check("a non-owner's seed-moderation is ignored (victim joins fine)", wS2Victim.type === 'welcome');
 s2Owner.ws.close();
@@ -1250,9 +1265,9 @@ await wait(100);
 const GOV_SPACE = 'gov-space';
 const GOV_ROOMS = [{ id: 'general', box: boxOf('General') }];
 
-const govOwner = client('GovOwner', { room: null, spaceId: GOV_SPACE, userId: 'uid-gov-owner', rooms: GOV_ROOMS });
+const govOwner = client('GovOwner', { room: null, spaceId: GOV_SPACE, userId: uid('gov-owner'), rooms: GOV_ROOMS });
 await govOwner.ready;
-const govUser = client('GovUser', { room: null, spaceId: GOV_SPACE, userId: 'uid-gov-user' });
+const govUser = client('GovUser', { room: null, spaceId: GOV_SPACE, userId: uid('gov-user') });
 await govUser.ready;
 
 // Unowned space is strict: a member can't touch the seeded room list yet.
@@ -1283,12 +1298,12 @@ check('owner rename-space broadcasts space-renamed with the SAME space id',
 govUser.ws.send(JSON.stringify({
   type: 'update-rooms',
   spaceId: 'some-other-space',
-  rooms: [...GOV_ROOMS, { id: 'my-room', box: boxOf('My Room'), createdBy: 'uid-spoofed' }],
+  rooms: [...GOV_ROOMS, { id: 'my-room', box: boxOf('My Room'), createdBy: uid('spoofed') }],
 }));
 await wait(150);
 const myRoomAdded = (ev) =>
   ev.type === 'rooms-updated' && ev.spaceId === GOV_SPACE &&
-  ev.rooms.some((r) => r.id === 'my-room' && r.createdBy === 'uid-gov-user');
+  ev.rooms.some((r) => r.id === 'my-room' && r.createdBy === uid('gov-user'));
 check('member add of one room broadcasts, keyed to the CONNECTION space, creator-stamped (spoof ignored)',
   govOwner.events.some(myRoomAdded) && govUser.events.some(myRoomAdded));
 
@@ -1328,7 +1343,7 @@ govUser.ws.send(JSON.stringify({
 }));
 await wait(150);
 check('quota frees after removal: member may create again',
-  govOwner.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'my-room-2' && r.createdBy === 'uid-gov-user')));
+  govOwner.events.some((ev) => ev.type === 'rooms-updated' && ev.rooms.some((r) => r.id === 'my-room-2' && r.createdBy === uid('gov-user'))));
 
 // User limit: saved on the room, governed like its name, enforced for everyone.
 const MINE_AGAIN = { id: 'my-room-2', box: boxOf('Mine Again') };
@@ -1343,11 +1358,11 @@ await wait(150);
 check("member cannot change the user limit of a room they don't manage",
   !govOwner.events.slice(beforeLimitHack).some((ev) => ev.type === 'rooms-updated'));
 
-const lim1 = client('LimitOne', { room: 'general', spaceId: GOV_SPACE, userId: 'uid-lim1' });
+const lim1 = client('LimitOne', { room: 'general', spaceId: GOV_SPACE, userId: uid('lim1') });
 await lim1.ready;
-const lim2 = client('LimitTwo', { room: 'general', spaceId: GOV_SPACE, userId: 'uid-lim2' });
+const lim2 = client('LimitTwo', { room: 'general', spaceId: GOV_SPACE, userId: uid('lim2') });
 await lim2.ready;
-const lim3 = client('LimitThree', { room: null, spaceId: GOV_SPACE, userId: 'uid-lim3' });
+const lim3 = client('LimitThree', { room: null, spaceId: GOV_SPACE, userId: uid('lim3') });
 await lim3.ready;
 lim3.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
 await wait(150);
@@ -1356,7 +1371,7 @@ check('a room at its user limit refuses the next person with room-full, connecti
   lim3.ws.readyState === WebSocket.OPEN);
 const lastLim3 = govOwner.events
   .flatMap((ev) => ev.type === 'space-peer-update' ? [ev.presence] : ev.type === 'space-peer-room' ? [ev] : [])
-  .filter((ev) => (ev.peer?.userId ?? ev.userId) === 'uid-lim3').at(-1);
+  .filter((ev) => (ev.peer?.userId ?? ev.userId) === uid('lim3')).at(-1);
 check('a refused person never shows as being in that room', lastLim3?.roomId === null);
 
 // Room features: saved on the room like the user limit, and enforced for everyone
@@ -1417,77 +1432,44 @@ govUser.ws.close();
 // The room list is sticky like the name: it carries saved room settings, so a
 // joiner's stale local copy must not re-seed it once the Space has emptied.
 await wait(150);
-const govBack = client('GovBack', { room: null, spaceId: GOV_SPACE, userId: 'uid-gov-back', rooms: GOV_ROOMS });
+const govBack = client('GovBack', { room: null, spaceId: GOV_SPACE, userId: uid('gov-back'), rooms: GOV_ROOMS });
 const wGovBack = await govBack.ready;
 check("the server keeps an emptied Space's room list over a joiner's stale copy",
-  wGovBack.rooms.length === 1 && wGovBack.rooms[0].id === 'my-room-2' && wGovBack.rooms[0].createdBy === 'uid-gov-user');
+  wGovBack.rooms.length === 1 && wGovBack.rooms[0].id === 'my-room-2' && wGovBack.rooms[0].createdBy === uid('gov-user'));
 govBack.ws.close();
 await wait(100);
 
-// Phase 10: Identity binding; a userId, once claimed with a token, can only be
-// re-claimed by presenting that same token. Every member can read every other
-// member's userId off presence, and spaceOwners / the canModerate matrix / the
-// receiving client's file-transfer trust list all key on it, so without this an
-// invited member can simply assert someone else's userId to inherit their
-// authority. Sticky map (like spaceOwners/spaceBans), so this too assumes a
-// freshly-started server.
+// Phase 10: the identity proof. A userId is a public key and every join signs its socket's challenge
+// with the host it dialed, so a join seen by one server proves nothing on another socket or host,
+// and a refused one disturbs nobody.
 const ID_SPACE = 'identity-space';
 const ID_ROOM = 'identity-room';
-const ID_TOKEN = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
-const ID_OTHER_TOKEN = '11111111-2222-3333-4444-555555555555';
+const idClient = (name, proof) => client(name, { room: ID_ROOM, spaceId: ID_SPACE, userId: uid('IdOwner'), proof });
 
-const idOwner = client('IdOwner', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner', identityToken: ID_TOKEN });
+const idOwner = client('IdOwner', { room: ID_ROOM, spaceId: ID_SPACE });
 const wIdOwner = await idOwner.ready;
-check('first claim with a token is admitted', wIdOwner.type === 'welcome');
+check('a join that signs its challenge is admitted', wIdOwner.type === 'welcome');
 
-// The impersonation attempt this whole phase exists to stop.
-const impostor = client('Impostor', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner', identityToken: ID_OTHER_TOKEN });
-const wImpostor = await impostor.ready;
-check('a different token for a bound userId is denied',
-  wImpostor.type === 'join-denied' && wImpostor.reason === 'identity-conflict');
-
-// Omitting the field entirely must not slip past the binding either.
-const impostor2 = client('Impostor2', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner', identityToken: null });
-const wImpostor2 = await impostor2.ready;
-check('a bound userId claimed with NO token is denied',
-  wImpostor2.type === 'join-denied' && wImpostor2.reason === 'identity-conflict');
-
-// The rejected joins must not have disturbed the real user: this is what the
-// "gate before ghost cleanup" ordering in handleJoin buys. Before that ordering,
-// each attempt above would have force-disconnected the legitimate connection.
-check('a denied claim leaves the real user connected',
+const deniedAs = async (label, cl) => {
+  const w = await cl.ready;
+  check(label, w.type === 'join-denied' && w.reason === 'identity-conflict');
+  cl.ws.close();
+};
+await deniedAs('a proof replayed from another socket is denied', idClient('Replayed', () => proofOf(uid('IdOwner'), 'n'.repeat(43), ID_SPACE)));
+await deniedAs('a proof signed for another host is denied', idClient('Relayed', (nonce) => proofOf(uid('IdOwner'), nonce, ID_SPACE, 'other.example')));
+await deniedAs("a proof signed by someone else's key is denied", idClient('Forged', (nonce) => proofOf(uid('Forger'), nonce, ID_SPACE)));
+await deniedAs('a join with no proof is denied', idClient('Unproven', () => ''));
+await deniedAs('a userId that is not a key is denied', client('NotAKey', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'not-a-key-userid', proof: () => 'p'.repeat(86) }));
+check('a denied join leaves the real user connected',
   !idOwner.events.some((ev) => ev.type === 'peer-left' && ev.peerId === wIdOwner.selfId) &&
   idOwner.ws.readyState === WebSocket.OPEN);
 
-// A genuine reconnect still works: same token, same userId.
+// A genuine reconnect still works: the same key signs the new socket's challenge.
 idOwner.ws.close();
 await wait(150);
-const idOwnerAgain = client('IdOwner', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-id-owner', identityToken: ID_TOKEN });
-const wIdOwnerAgain = await idOwnerAgain.ready;
-check('the real owner rejoins with the same token', wIdOwnerAgain.type === 'welcome');
-
-// Bindings are per-space: the same userId is unclaimed elsewhere.
-const idElsewhere = client('IdElsewhere', {
-  room: ID_ROOM, spaceId: 'identity-space-2', userId: 'uid-id-owner', identityToken: ID_OTHER_TOKEN,
-});
-const wIdElsewhere = await idElsewhere.ready;
-check('bindings are scoped per space', wIdElsewhere.type === 'welcome');
-
-// A join with no usable token is refused even for a userId nobody has claimed,
-// and the refusal binds nothing: that userId's first real token still claims it.
-const untokened = client('Untokened', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: null });
-const wUntokened = await untokened.ready;
-check('a join with no token is denied, even for an unclaimed userId',
-  wUntokened.type === 'join-denied' && wUntokened.reason === 'identity-conflict');
-const shortTok = client('ShortTok', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: 'abc' });
-const wShortTok = await shortTok.ready;
-check('a too-short token is denied the same way',
-  wShortTok.type === 'join-denied' && wShortTok.reason === 'identity-conflict');
-const claimed = client('Claimed', { room: ID_ROOM, spaceId: ID_SPACE, userId: 'uid-untokened', identityToken: ID_TOKEN });
-const wClaimed = await claimed.ready;
-check('a refused join binds nothing, so the first real token still claims the userId', wClaimed.type === 'welcome');
-
-for (const cl of [idOwnerAgain, idElsewhere, untokened, shortTok, claimed]) cl.ws.close();
+const idOwnerAgain = client('IdOwner', { room: ID_ROOM, spaceId: ID_SPACE });
+check('the real user rejoins by signing again', (await idOwnerAgain.ready).type === 'welcome');
+idOwnerAgain.ws.close();
 await wait(100);
 
 
@@ -1498,7 +1480,7 @@ await wait(100);
 const FB_SPACE = 'fallback-space';
 const FB_ROOM = 'fallback-room';
 
-const fbOwner = client('FbOwner', { room: FB_ROOM, spaceId: FB_SPACE, userId: 'uid-fb-owner' });
+const fbOwner = client('FbOwner', { room: FB_ROOM, spaceId: FB_SPACE, userId: uid('fb-owner') });
 const wFbOwner = await fbOwner.ready;
 // Ownership is an explicit first-claim-wins claim, not implied by joining first.
 fbOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
@@ -1506,7 +1488,7 @@ await wait(150);
 check('fallback space: first joiner welcomes with no backup list',
   wFbOwner.type === 'welcome' && !('fallbackSignalingUrls' in wFbOwner));
 
-const fbMember = client('FbMember', { room: FB_ROOM, spaceId: FB_SPACE, userId: 'uid-fb-member' });
+const fbMember = client('FbMember', { room: FB_ROOM, spaceId: FB_SPACE, userId: uid('fb-member') });
 await fbMember.ready;
 await wait(100);
 
@@ -1543,26 +1525,26 @@ check('re-sending an unchanged backup list does not re-broadcast',
   !fbMember.events.slice(beforeIdempotent).some((ev) => ev.type === 'space-fallbacks-state'));
 
 // A mid-joiner learns the list from welcome, not from a broadcast it missed.
-const fbLate = client('FbLate', { room: FB_ROOM, spaceId: FB_SPACE, userId: 'uid-fb-late' });
+const fbLate = client('FbLate', { room: FB_ROOM, spaceId: FB_SPACE, userId: uid('fb-late') });
 const wFbLate = await fbLate.ready;
 check('a mid-joiner receives the current backup list in welcome',
   JSON.stringify(wFbLate.fallbackSignalingUrls) === JSON.stringify(['wss://kept.example.com']));
 
 // The list is space-scoped: an unrelated space is unaffected.
-const fbOther = client('FbOther', { room: FB_ROOM, spaceId: 'fallback-other-space', userId: 'uid-fb-other' });
+const fbOther = client('FbOther', { room: FB_ROOM, spaceId: 'fallback-other-space', userId: uid('fb-other') });
 const wFbOther = await fbOther.ready;
 check('backup lists are scoped per space',
   !('fallbackSignalingUrls' in wFbOther));
 
 // Owner seed restores the list after a restart wiped it (apply-if-absent).
 const seedSpace = 'fallback-seed-space';
-const fbSeedOwner = client('FbSeedOwner', { room: FB_ROOM, spaceId: seedSpace, userId: 'uid-fb-seed' });
+const fbSeedOwner = client('FbSeedOwner', { room: FB_ROOM, spaceId: seedSpace, userId: uid('fb-seed') });
 await fbSeedOwner.ready;
 fbSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 fbSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: ['wss://seeded.example.com'] }));
 await wait(150);
-const fbSeedWatcher = client('FbSeedWatcher', { room: FB_ROOM, spaceId: seedSpace, userId: 'uid-fb-seed-watch' });
+const fbSeedWatcher = client('FbSeedWatcher', { room: FB_ROOM, spaceId: seedSpace, userId: uid('fb-seed-watch') });
 const wFbSeedWatcher = await fbSeedWatcher.ready;
 check("the owner's seed restores a backup list the server had no record of",
   JSON.stringify(wFbSeedWatcher.fallbackSignalingUrls) === JSON.stringify(['wss://seeded.example.com']));
@@ -1577,7 +1559,7 @@ console.log('\n--- space name ---');
 const NAME_SPACE = 'name-space';
 const NAME_ROOM = 'general';
 
-const nameOwner = client('NameOwner', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-owner' });
+const nameOwner = client('NameOwner', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: uid('name-owner') });
 const wNameOwner = await nameOwner.ready;
 check('a space with no name record omits spaceNameBox entirely (omit means keep)',
   !('spaceNameBox' in wNameOwner));
@@ -1586,7 +1568,7 @@ await wait(150);
 
 // The member is present for the join, then goes offline BEFORE the rename:
 // exactly the case that used to strand them on the old name.
-const nameMember = client('NameMember', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-member' });
+const nameMember = client('NameMember', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: uid('name-member') });
 await nameMember.ready;
 await wait(100);
 nameMember.ws.close();
@@ -1595,12 +1577,12 @@ await wait(200);
 nameOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: NAME_SPACE, box: boxOf('Renamed While Away') }));
 await wait(150);
 
-const nameMemberBack = client('NameMember', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-member' });
+const nameMemberBack = client('NameMember', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: uid('name-member') });
 const wNameBack = await nameMemberBack.ready;
 check('a member offline at the rename gets the new name from their next welcome',
   wNameBack.spaceNameBox === boxOf('Renamed While Away'));
 
-const nameNewcomer = client('NameNewcomer', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-newcomer' });
+const nameNewcomer = client('NameNewcomer', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: uid('name-newcomer') });
 const wNameNewcomer = await nameNewcomer.ready;
 check('a newcomer joining by invite code gets the current name, not the code slug',
   wNameNewcomer.spaceNameBox === boxOf('Renamed While Away'));
@@ -1609,23 +1591,23 @@ check('a newcomer joining by invite code gets the current name, not the code slu
 // the record either, or the next joiner would pick it up anyway.
 nameNewcomer.ws.send(JSON.stringify({ type: 'rename-space', spaceId: NAME_SPACE, box: boxOf('Hax') }));
 await wait(150);
-const nameProbe = client('NameProbe', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: 'uid-name-probe' });
+const nameProbe = client('NameProbe', { room: NAME_ROOM, spaceId: NAME_SPACE, userId: uid('name-probe') });
 const wNameProbe = await nameProbe.ready;
 check('a non-owner rename never reaches the stored name', wNameProbe.spaceNameBox === boxOf('Renamed While Away'));
 
 check('the name is scoped per space', !('spaceNameBox' in (await client('NameOther', {
-  room: NAME_ROOM, spaceId: 'name-other-space', userId: 'uid-name-other',
+  room: NAME_ROOM, spaceId: 'name-other-space', userId: uid('name-other'),
 }).ready)));
 
 // Owner seed restores a name the server has no record of (the restart case).
 const nameSeedSpace = 'name-seed-space';
-const nameSeedOwner = client('NameSeedOwner', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed' });
+const nameSeedOwner = client('NameSeedOwner', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: uid('name-seed') });
 await nameSeedOwner.ready;
 nameSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
 nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceNameBox: boxOf('Seeded Name') }));
 await wait(150);
-const nameSeedWatcher = client('NameSeedWatcher', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed-watch' });
+const nameSeedWatcher = client('NameSeedWatcher', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: uid('name-seed-watch') });
 const wNameSeedWatcher = await nameSeedWatcher.ready;
 check("the owner's seed restores a name the server had no record of",
   wNameSeedWatcher.spaceNameBox === boxOf('Seeded Name'));
@@ -1637,7 +1619,7 @@ nameSeedOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: nameSeedSp
 await wait(150);
 nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceNameBox: boxOf('Seeded Name') }));
 await wait(150);
-const nameSeedLate = client('NameSeedLate', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: 'uid-name-seed-late' });
+const nameSeedLate = client('NameSeedLate', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: uid('name-seed-late') });
 const wNameSeedLate = await nameSeedLate.ready;
 check('a stale seed cannot undo a rename the server already recorded',
   wNameSeedLate.spaceNameBox === boxOf('Renamed After Seed'));
@@ -1650,11 +1632,11 @@ await wait(100);
 // switch that silences all of it.
 const FOLDER_SPACE = 'folder-space';
 const FOLDER_REV = '0123456789abcdef';
-const folderHost = client('FolderHost', { room: 'folder-a', spaceId: FOLDER_SPACE, userId: 'uid-folder-host' });
+const folderHost = client('FolderHost', { room: 'folder-a', spaceId: FOLDER_SPACE, userId: uid('folder-host') });
 const wFolderHost = await folderHost.ready;
-const folderViewer = client('FolderViewer', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: 'uid-folder-viewer' });
+const folderViewer = client('FolderViewer', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: uid('folder-viewer') });
 const wFolderViewer = await folderViewer.ready;
-const folderOutsider = client('FolderOutsider', { room: 'folder-a', spaceId: 'folder-other-space', userId: 'uid-folder-out' });
+const folderOutsider = client('FolderOutsider', { room: 'folder-a', spaceId: 'folder-other-space', userId: uid('folder-out') });
 await folderOutsider.ready;
 
 const folderRequest = (from, requestId, extra = {}) =>
@@ -1680,14 +1662,14 @@ check('a trusted-viewer notice reaches its target, from stamped',
 folderHost.ws.send(JSON.stringify({ type: 'shared-folder-state', shared: true }));
 await wait(150);
 check('Everyone mode reaches the Space as a delta, with no full presence fan-out',
-  folderViewer.events.some((ev) => ev.type === 'space-peer-shared-folder' && ev.userId === 'uid-folder-host' && ev.shared === true) &&
+  folderViewer.events.some((ev) => ev.type === 'space-peer-shared-folder' && ev.userId === uid('folder-host') && ev.shared === true) &&
   !folderViewer.events.some((ev) => ev.type === 'space-peer-update' && ev.presence.peer.sharedFolder === true));
-const folderLate = client('FolderLate', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: 'uid-folder-late' });
+const folderLate = client('FolderLate', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: uid('folder-late') });
 await folderLate.ready;
 await wait(100);
 check('a later joiner sees the flag in its presence snapshot',
   folderLate.events.some((ev) => ev.type === 'space-presence' &&
-    ev.presence.some((entry) => entry.peer.userId === 'uid-folder-host' && entry.peer.sharedFolder === true)));
+    ev.presence.some((entry) => entry.peer.userId === uid('folder-host') && entry.peer.sharedFolder === true)));
 
 folderViewer.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'sharedFoldersOff', on: true }));
 await wait(150);
@@ -1706,7 +1688,7 @@ await wait(150);
 check('nothing shared-folder is relayed while the switch is off',
   hostRequests().length === requestsBeforeOff &&
   !folderViewer.events.some((ev) => ev.type === 'shared-folder-notice' && ev.shared === false));
-const folderMid = client('FolderMid', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: 'uid-folder-mid' });
+const folderMid = client('FolderMid', { room: 'folder-b', spaceId: FOLDER_SPACE, userId: uid('folder-mid') });
 const wFolderMid = await folderMid.ready;
 check('a mid-joiner learns the switch from welcome', wFolderMid.spaceSwitches?.sharedFoldersOff === true);
 
@@ -1717,11 +1699,11 @@ await wait(100);
 // lobby, a room line only its room, and a later joiner's welcome replays both
 // (lines only, never reactions).
 const CHAT_SPACE = 'chat-space';
-const chatIn = client('ChatIn', { room: 'chat-a', spaceId: CHAT_SPACE, userId: 'uid-chat-in' });
+const chatIn = client('ChatIn', { room: 'chat-a', spaceId: CHAT_SPACE, userId: uid('chat-in') });
 await chatIn.ready;
-const chatOther = client('ChatOther', { room: 'chat-b', spaceId: CHAT_SPACE, userId: 'uid-chat-other' });
+const chatOther = client('ChatOther', { room: 'chat-b', spaceId: CHAT_SPACE, userId: uid('chat-other') });
 await chatOther.ready;
-const chatLobby = client('ChatLobby', { room: null, spaceId: CHAT_SPACE, userId: 'uid-chat-lobby' });
+const chatLobby = client('ChatLobby', { room: null, spaceId: CHAT_SPACE, userId: uid('chat-lobby') });
 await chatLobby.ready;
 chatLobby.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'cl:1', scope: 'space' }));
 chatIn.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'ci:1' }));
@@ -1731,7 +1713,7 @@ const sawSpaceLine = (cl) => cl.events.some((ev) => ev.type === 'chat' && ev.mid
 check('a Space line from the lobby reaches members in every room', sawSpaceLine(chatIn) && sawSpaceLine(chatOther));
 check('a room line stays in its room', !chatOther.events.some((ev) => ev.type === 'chat' && ev.mid === 'ci:1') &&
   !chatLobby.events.some((ev) => ev.type === 'chat' && ev.mid === 'ci:1'));
-const chatLate = client('ChatLate', { room: 'chat-a', spaceId: CHAT_SPACE, userId: 'uid-chat-late' });
+const chatLate = client('ChatLate', { room: 'chat-a', spaceId: CHAT_SPACE, userId: uid('chat-late') });
 const wChatLate = await chatLate.ready;
 check('a late joiner is replayed the Space chat', wChatLate.recentSpaceChat?.map((l) => l.mid).join() === 'cl:1' &&
   wChatLate.recentSpaceChat[0].nameBox === nameBoxOf('ChatLobby'));
@@ -1747,7 +1729,7 @@ await wait(200);
 const edits = (cl) => cl.events.filter((ev) => ev.type === 'chat' && ev.edit === true);
 check('an edit is relayed flagged, with its new box', edits(chatLate).some((ev) => ev.mid === 'ci:1' && ev.box === EDITED) &&
   edits(chatOther).some((ev) => ev.mid === 'cl:1' && ev.box === EDITED && ev.scope === 'space'));
-check("an edit of someone else's line is relayed stamped with its sender, for receivers to refuse", edits(chatIn).some((ev) => ev.mid === 'ci:1' && ev.userId === 'uid-chat-late'));
+check("an edit of someone else's line is relayed stamped with its sender, for receivers to refuse", edits(chatIn).some((ev) => ev.mid === 'ci:1' && ev.userId === uid('chat-late')));
 chatOther.ws.send(JSON.stringify({ type: 'join-room', room: 'chat-a' }));
 await wait(200);
 const switchWelcome = chatOther.events.filter((ev) => ev.type === 'welcome').at(-1);
@@ -1761,40 +1743,40 @@ await wait(100);
 // Whispers: delivered by userId to the named members in any room or the lobby,
 // never to anyone else, the sender included, and stamped like chat.
 const WHISPER_SPACE = 'whisper-space';
-const wSender = client('WSender', { room: 'w-a', spaceId: WHISPER_SPACE, userId: 'uid-w-sender' });
+const wSender = client('WSender', { room: 'w-a', spaceId: WHISPER_SPACE, userId: uid('w-sender') });
 const wSenderWelcome = await wSender.ready;
-const wTarget = client('WTarget', { room: 'w-b', spaceId: WHISPER_SPACE, userId: 'uid-w-target' });
+const wTarget = client('WTarget', { room: 'w-b', spaceId: WHISPER_SPACE, userId: uid('w-target') });
 const wTargetWelcome = await wTarget.ready;
-const wLobby = client('WLobby', { room: null, spaceId: WHISPER_SPACE, userId: 'uid-w-lobby' });
+const wLobby = client('WLobby', { room: null, spaceId: WHISPER_SPACE, userId: uid('w-lobby') });
 const wLobbyWelcome = await wLobby.ready;
-const wBystander = client('WBystander', { room: 'w-a', spaceId: WHISPER_SPACE, userId: 'uid-w-bystander' });
+const wBystander = client('WBystander', { room: 'w-a', spaceId: WHISPER_SPACE, userId: uid('w-bystander') });
 await wBystander.ready;
 // A whisper is a sealed box plus the message key wrapped per recipient session; the server relays the box
 // and each session's own wrapped key, unread.
 const WRAPPED = Buffer.alloc(60, 9).toString('base64');
 const W_KEYS = { [wTargetWelcome.selfId]: WRAPPED, [wLobbyWelcome.selfId]: WRAPPED, 'session-elsewhere': WRAPPED };
-wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target', 'uid-w-lobby', 'uid-w-gone'], mid: 'w:1', box: BOX, keys: W_KEYS, text: 'leaked' }));
-wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-sender'], mid: 'w:2', box: BOX, keys: W_KEYS }));
-wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target'], mid: 'w:3', text: 'plain' }));
-wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target'], box: BOX, keys: W_KEYS }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: [uid('w-target'), uid('w-lobby'), uid('w-gone')], mid: 'w:1', box: BOX, keys: W_KEYS, text: 'leaked' }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: [uid('w-sender')], mid: 'w:2', box: BOX, keys: W_KEYS }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: [uid('w-target')], mid: 'w:3', text: 'plain' }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: [uid('w-target')], box: BOX, keys: W_KEYS }));
 await wait(200);
 const whispers = (cl) => cl.events.filter((ev) => ev.type === 'whisper');
-const gotW1 = (cl, selfId) => whispers(cl).some((ev) => ev.mid === 'w:1' && ev.from === wSenderWelcome.selfId && ev.userId === 'uid-w-sender' &&
+const gotW1 = (cl, selfId) => whispers(cl).some((ev) => ev.mid === 'w:1' && ev.from === wSenderWelcome.selfId && ev.userId === uid('w-sender') &&
   ev.box === BOX && JSON.stringify(ev.keys) === JSON.stringify({ [selfId]: WRAPPED }) && ev.text === undefined &&
-  ev.to.join() === 'uid-w-target,uid-w-lobby,uid-w-gone');
+  ev.to.join() === [uid('w-target'), uid('w-lobby'), uid('w-gone')].join());
 check('a whisper reaches each named member, in another room and in the lobby, stamped, with its full group and only its own key',
   gotW1(wTarget, wTargetWelcome.selfId) && gotW1(wLobby, wLobbyWelcome.selfId));
 check("a whisper reaches nobody it doesn't name, not even the sender's room", whispers(wBystander).length === 0 && whispers(wSender).length === 0);
 check('a whisper without a box, keys or mid is dropped', whispers(wTarget).length === 1);
 check('a whisper to yourself reaches nobody', ![wTarget, wLobby, wBystander, wSender].some((cl) => whispers(cl).some((ev) => ev.mid === 'w:2')));
-wSender.ws.send(JSON.stringify({ type: 'whisper', to: ['uid-w-target'], mid: 'w:1', box: BOX, keys: W_KEYS, edit: true }));
+wSender.ws.send(JSON.stringify({ type: 'whisper', to: [uid('w-target')], mid: 'w:1', box: BOX, keys: W_KEYS, edit: true }));
 await wait(150);
 check('a whisper edit is relayed flagged', whispers(wTarget).some((ev) => ev.mid === 'w:1' && ev.edit === true));
 const W_PUBLISHED = `${Buffer.alloc(32, 1).toString('base64')}.${Buffer.alloc(32, 2).toString('base64')}`;
 wTarget.ws.send(JSON.stringify({ type: 'whisper-state', off: true, key: W_PUBLISHED }));
 await wait(150);
 check('switching whispers off reaches the Space as a delta',
-  wLobby.events.some((ev) => ev.type === 'space-peer-whispers' && ev.userId === 'uid-w-target' && ev.off === true && ev.key === W_PUBLISHED));
+  wLobby.events.some((ev) => ev.type === 'space-peer-whispers' && ev.userId === uid('w-target') && ev.off === true && ev.key === W_PUBLISHED));
 
 for (const cl of [wSender, wTarget, wLobby, wBystander]) cl.ws.close();
 await wait(100);
@@ -1807,11 +1789,11 @@ const ROLL_SPACE = 'roll-space';
 const SPEC = { count: 2, sides: 6, modifier: 3 };
 const ROLL_WRAP = Buffer.alloc(60, 7).toString('base64');
 const NONCE_RE = /^[A-Za-z0-9+/]{22}==$/;
-const rAda = client('RAda', { room: 'r-a', spaceId: ROLL_SPACE, userId: 'uid-r-ada' });
+const rAda = client('RAda', { room: 'r-a', spaceId: ROLL_SPACE, userId: uid('r-ada') });
 const wRAda = await rAda.ready;
-const rBob = client('RBob', { room: 'r-a', spaceId: ROLL_SPACE, userId: 'uid-r-bob' });
+const rBob = client('RBob', { room: 'r-a', spaceId: ROLL_SPACE, userId: uid('r-bob') });
 await rBob.ready;
-const rCy = client('RCy', { room: null, spaceId: ROLL_SPACE, userId: 'uid-r-cy' });
+const rCy = client('RCy', { room: null, spaceId: ROLL_SPACE, userId: uid('r-cy') });
 const wRCy = await rCy.ready;
 check('a fresh-join welcome says rolls are sealed', wRAda.sealedRolls === true);
 const rolls = (cl) => cl.events.filter((ev) => ev.type === 'roll');
@@ -1822,21 +1804,21 @@ check('the room and the sender get the same sealed roll, with a server nonce and
   adaRoll?.mid === 'roll:1' && adaRoll.box === BOX && NONCE_RE.test(adaRoll.nonce ?? '') && adaRoll.room === 'r-a' &&
   adaRoll.roll === undefined && adaRoll.values === undefined && adaRoll.spec === undefined && adaRoll.replyTo === undefined &&
   JSON.stringify(rolls(rBob)) === JSON.stringify([adaRoll]) && rolls(rCy).length === 0);
-const rLate = client('RLate', { room: 'r-a', spaceId: ROLL_SPACE, userId: 'uid-r-late' });
+const rLate = client('RLate', { room: 'r-a', spaceId: ROLL_SPACE, userId: uid('r-late') });
 const wRLate = await rLate.ready;
 check('a late joiner is replayed the roll as a box and a nonce',
   wRLate.recentRoomChat?.length === 1 && wRLate.recentRoomChat[0].mid === 'roll:1' &&
   wRLate.recentRoomChat[0].box === BOX && wRLate.recentRoomChat[0].nonce === adaRoll?.nonce && wRLate.recentRoomChat[0].roll === undefined);
 rAda.ws.send(JSON.stringify({ type: 'chat', box: BOX, mid: 'roll:1', edit: true }));
 rBob.ws.send(JSON.stringify({ type: 'roll', spec: SPEC }));
-rBob.ws.send(JSON.stringify({ type: 'roll', mid: 'roll:2', box: BOX, to: ['uid-r-cy'], keys: { [wRCy.selfId]: ROLL_WRAP, [wRLate.selfId]: ROLL_WRAP } }));
+rBob.ws.send(JSON.stringify({ type: 'roll', mid: 'roll:2', box: BOX, to: [uid('r-cy')], keys: { [wRCy.selfId]: ROLL_WRAP, [wRLate.selfId]: ROLL_WRAP } }));
 await wait(200);
 check('an edit naming a roll is not relayed', !rBob.events.some((ev) => ev.type === 'chat' && ev.edit === true));
 check('the old plaintext roll shape is dropped', rolls(rBob).every((ev) => ev.mid === 'roll:1' || ev.mid === 'roll:2'));
 const [bobWhisper] = rolls(rCy);
 const bobEcho = rolls(rBob).find((ev) => ev.mid === 'roll:2');
 check('a whisper roll reaches the named member with its own key and the sender with none, and nobody else',
-  bobWhisper?.to?.join() === 'uid-r-cy' && bobWhisper.box === BOX && NONCE_RE.test(bobWhisper.nonce ?? '') &&
+  bobWhisper?.to?.join() === uid('r-cy') && bobWhisper.box === BOX && NONCE_RE.test(bobWhisper.nonce ?? '') &&
   JSON.stringify(bobWhisper.keys) === JSON.stringify({ [wRCy.selfId]: ROLL_WRAP }) &&
   JSON.stringify(bobEcho?.keys) === '{}' && bobEcho.nonce === bobWhisper.nonce &&
   !rolls(rAda).some((ev) => ev.mid === 'roll:2') && !rolls(rLate).some((ev) => ev.mid === 'roll:2'));
@@ -1850,13 +1832,13 @@ await wait(100);
 // Space move: the owner's sealed move reaches each other session with its own key alone,
 // and the old Space then refuses every join, the owner's included.
 const MOVE_SPACE = 'move-space-smoke';
-const mvOwner = client('MvOwner', { room: null, spaceId: MOVE_SPACE, userId: 'uid-mv-owner' });
+const mvOwner = client('MvOwner', { room: null, spaceId: MOVE_SPACE, userId: uid('mv-owner') });
 const wMvOwner = await mvOwner.ready;
 mvOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(100);
-const mvBob = client('MvBob', { room: null, spaceId: MOVE_SPACE, userId: 'uid-mv-bob' });
+const mvBob = client('MvBob', { room: null, spaceId: MOVE_SPACE, userId: uid('mv-bob') });
 const wMvBob = await mvBob.ready;
-const mvCy = client('MvCy', { room: null, spaceId: MOVE_SPACE, userId: 'uid-mv-cy' });
+const mvCy = client('MvCy', { room: null, spaceId: MOVE_SPACE, userId: uid('mv-cy') });
 await mvCy.ready;
 check('a fresh-join welcome advertises the Space move', wMvOwner.spaceMove === true);
 const MV_WRAP = Buffer.alloc(60, 9).toString('base64');
@@ -1867,12 +1849,12 @@ mvOwner.ws.send(JSON.stringify({ type: 'move-space', mid: 'mv:1', box: BOX, keys
 await wait(200);
 const bobMoved = mvBob.events.find((ev) => ev.type === 'space-moved');
 check("the owner's move reaches a keyed session, stamped, with only its own key",
-  bobMoved?.userId === 'uid-mv-owner' && bobMoved.from === wMvOwner.selfId && bobMoved.mid === 'mv:1' &&
+  bobMoved?.userId === uid('mv-owner') && bobMoved.from === wMvOwner.selfId && bobMoved.mid === 'mv:1' &&
   JSON.stringify(bobMoved.keys) === JSON.stringify({ [wMvBob.selfId]: MV_WRAP }));
 check('a session with no wrapped key is not told', !mvCy.events.some((ev) => ev.type === 'space-moved'));
 for (const cl of [mvOwner, mvBob, mvCy]) cl.ws.close();
 await wait(100);
-const mvBack = client('MvOwner', { room: null, spaceId: MOVE_SPACE, userId: 'uid-mv-owner' });
+const mvBack = client('MvOwner', { room: null, spaceId: MOVE_SPACE, userId: uid('mv-owner') });
 const wMvBack = await mvBack.ready;
 check('the moved Space refuses even its owner -> join-denied space-moved', wMvBack.type === 'join-denied' && wMvBack.reason === 'space-moved');
 mvBack.ws.close();

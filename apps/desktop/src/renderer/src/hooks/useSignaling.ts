@@ -88,12 +88,8 @@ export interface JoinParams {
   spaceId: string;
   userId: string;
   joinSecret?: string;
-  /**
-   * Per-space secret proving this client owns `userId` (see the protocol's
-   * `join`). Replayed on every reconnect, since the join payload is rebuilt
-   * from refs on each socket open.
-   */
-  identityToken: string;
+  /** Signs a socket's `challenge` as `userId` for the host it dialed (`joinProofMessage`), once per socket. */
+  prove: (nonce: string, host: string) => Promise<string>;
   /**
    * Ordered endpoints to walk (see shared/signalingEndpoints). The first is the
    * primary; the rest are tried on failure. Read at each connect, rotation and
@@ -146,9 +142,9 @@ export function useSignaling(): Signaling {
   const spaceIdRef = useRef('');
   const userIdRef = useRef('');
   const joinSecretRef = useRef<string>('');
-  // Replayed on every socket open below, so an auto-reconnect re-proves this
-  // client's claim to userId without any extra plumbing. '' = not yet minted.
-  const identityTokenRef = useRef<string>('');
+  const proveRef = useRef<JoinParams['prove']>(async () => '');
+  // The server drops anything before a join, and the join waits for the challenge, so nothing else goes out until it has.
+  const joinedSocketRef = useRef<WebSocket | null>(null);
   const spaceFieldsRef = useRef<JoinParams['spaceFields']>(() => ({ rooms: [] }));
   /** Ordered endpoints to walk; index of the one the next connect() will use. */
   const endpointsRef = useRef<JoinParams['signalingUrls']>(() => []);
@@ -163,7 +159,7 @@ export function useSignaling(): Signaling {
 
   const send = useCallback((message: ClientMessage) => {
     const socket = socketRef.current;
-    if (socket && socket.readyState === WebSocket.OPEN) {
+    if (socket && socket === joinedSocketRef.current && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify(message));
     }
   }, []);
@@ -323,40 +319,55 @@ export function useSignaling(): Signaling {
     };
     const deadline = setTimeout(giveUp, CONNECT_TIMEOUT_MS);
 
-    socket.onopen = () => {
-      clearTimeout(deadline);
-      const { joinFields, replay } = localPeer.open();
-      socket.send(
-        JSON.stringify({
-          type: 'join',
-          spaceId: spaceIdRef.current,
-          room: readCurrentRoom(),
-          userId: userIdRef.current,
-          // Use space-specific secret if provided, else fallback to global.
-          secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
-          identityToken: identityTokenRef.current,
-          protocol: PROTOCOL_VERSION,
-          ...spaceFieldsRef.current(),
-          ...joinFields,
-        }),
-      );
-      for (const message of replay) socket.send(JSON.stringify(message));
-      // Heartbeat: ping periodically; if pongs stop, force-close → reconnect.
-      lastPongRef.current = Date.now();
-      pingTimerRef.current = setInterval(() => {
-        if (heartbeatExpired(lastPongRef.current, Date.now())) {
-          giveUp();
-          return;
-        }
-        if (socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ type: 'ping' }));
-        }
-      }, PING_INTERVAL_MS);
+    let answered = false;
+    const answer = (nonce: string): void => {
+      if (answered) return;
+      answered = true;
+      void proveRef.current(nonce, new URL(url).host.toLowerCase())
+        .catch(() => '')
+        .then((proof) => {
+          if (socketRef.current !== socket || socket.readyState !== WebSocket.OPEN) return;
+          clearTimeout(deadline);
+          joinedSocketRef.current = socket;
+          const { joinFields, replay } = localPeer.open();
+          socket.send(
+            JSON.stringify({
+              type: 'join',
+              spaceId: spaceIdRef.current,
+              room: readCurrentRoom(),
+              userId: userIdRef.current,
+              // Use space-specific secret if provided, else fallback to global.
+              secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
+              proof,
+              protocol: PROTOCOL_VERSION,
+              ...spaceFieldsRef.current(),
+              ...joinFields,
+            }),
+          );
+          for (const message of replay) socket.send(JSON.stringify(message));
+          // Heartbeat: ping periodically; if pongs stop, force-close → reconnect.
+          lastPongRef.current = Date.now();
+          pingTimerRef.current = setInterval(() => {
+            if (heartbeatExpired(lastPongRef.current, Date.now())) {
+              giveUp();
+              return;
+            }
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({ type: 'ping' }));
+            }
+          }, PING_INTERVAL_MS);
+        });
     };
 
     socket.onmessage = (event) => {
       const msg = parseServerMessage(String(event.data));
       if (!msg) return;
+
+      // 0. The challenge opens the session: the connect deadline runs until the join it signs goes out.
+      if (msg.type === 'challenge') {
+        answer(msg.nonce);
+        return;
+      }
 
       // 1. Pong: update heartbeat timestamp and return early.
       if (msg.type === 'pong') {
@@ -407,7 +418,7 @@ export function useSignaling(): Signaling {
       spaceIdRef.current = params.spaceId;
       userIdRef.current = params.userId;
       joinSecretRef.current = params.joinSecret ?? '';
-      identityTokenRef.current = params.identityToken;
+      proveRef.current = params.prove;
       spaceFieldsRef.current = params.spaceFields;
       endpointsRef.current = params.signalingUrls;
       endpointIndexRef.current = 0;
