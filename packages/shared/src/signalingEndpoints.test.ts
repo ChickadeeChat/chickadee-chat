@@ -2,13 +2,57 @@ import { describe, expect, it } from 'vitest';
 import {
   endpointLabel,
   isLoopbackEndpoint,
+  isPrivateNetworkEndpoint,
   MAX_SIGNALING_URL_LEN,
   nextEndpointIndex,
   normalizeEndpoint,
+  ownAddressUrl,
   parseEndpointList,
   resolveEndpoints,
   signalingUrlError,
 } from './signalingEndpoints';
+
+describe('isPrivateNetworkEndpoint', () => {
+  it('is true at both edges of each private range', () => {
+    for (const host of ['10.0.0.0', '10.255.255.255', '172.16.0.0', '172.31.255.255', '192.168.0.0', '192.168.255.255', '169.254.0.1', '169.254.255.255']) {
+      expect(isPrivateNetworkEndpoint(`ws://${host}:1`)).toBe(true);
+    }
+  });
+
+  it('is false just outside them', () => {
+    for (const host of ['172.15.255.255', '172.32.0.0', '192.167.255.255', '192.169.0.0', '11.0.0.0', '9.255.255.255', '169.253.0.1', '169.255.0.1']) {
+      expect(isPrivateNetworkEndpoint(`ws://${host}:1`)).toBe(false);
+    }
+  });
+
+  it('is false for loopback, names and public addresses, true for private IPv6', () => {
+    expect(isPrivateNetworkEndpoint('ws://127.0.0.1:1')).toBe(false);
+    expect(isPrivateNetworkEndpoint('wss://192.168.example.com')).toBe(false);
+    expect(isPrivateNetworkEndpoint('ws://203.0.113.7:1')).toBe(false);
+    expect(isPrivateNetworkEndpoint('ws://[fd00::1]:1')).toBe(true);
+    expect(isPrivateNetworkEndpoint('ws://[fc00::1]:1')).toBe(true);
+    expect(isPrivateNetworkEndpoint('ws://[fe80::1]:1')).toBe(true);
+    expect(isPrivateNetworkEndpoint('ws://[2001:db8::1]:1')).toBe(false);
+    expect(isPrivateNetworkEndpoint('ws://[::1]:1')).toBe(false);
+    expect(isPrivateNetworkEndpoint('not a url')).toBe(false);
+  });
+});
+
+describe('ownAddressUrl', () => {
+  it('is null for nothing and for what normalizeEndpoint refuses', () => {
+    expect(ownAddressUrl('', 28_080)).toBeNull();
+    expect(ownAddressUrl('  ', 28_080)).toBeNull();
+    expect(ownAddressUrl('junk with spaces', 28_080)).toBeNull();
+    expect(ownAddressUrl('https://home.example.com', 28_080)).toBeNull();
+  });
+
+  it('gives a bare name the port, and keeps a port or scheme that was typed', () => {
+    expect(ownAddressUrl('home.example.com', 28_080)).toBe('ws://home.example.com:28080');
+    expect(ownAddressUrl('home.example.com:1234', 28_080)).toBe('ws://home.example.com:1234');
+    expect(ownAddressUrl('wss://home.example.com', 28_080)).toBe('wss://home.example.com');
+    expect(ownAddressUrl('ws://203.0.113.7:9', 28_080)).toBe('ws://203.0.113.7:9');
+  });
+});
 
 describe('signalingUrlError', () => {
   it('passes empty (the default server) and usable addresses', () => {

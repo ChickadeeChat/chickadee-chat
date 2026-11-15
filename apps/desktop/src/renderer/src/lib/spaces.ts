@@ -1,4 +1,4 @@
-import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, resolveEndpoints, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { leaveRoom } from './currentRoom';
 import { refreshLocalHost } from './localHost';
@@ -85,8 +85,13 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     const endpoints = endpointsFor(customSignalingUrl, backups);
     // A build with no default server has nothing to walk when the code names none.
     if (endpoints.length === 0) return { ok: false, reason: 'no-server' };
-    const result = await verifySpace(spaceId, endpoints, joinSecret);
+    const { result, found } = await verifySpace(spaceId, endpoints, joinSecret);
     if (result !== 'exists') return { ok: false, reason: result };
+    // The LAN address first, so a LAN member never depends on the router looping the public one back.
+    if (code.serverUrls && draft.customSignalingUrl === undefined) {
+      customSignalingUrl = found.find(isPrivateNetworkEndpoint) ?? found[0];
+      backups = code.serverUrls.filter((url) => url !== customSignalingUrl);
+    }
     // Nothing in the code names the Space: its name and rooms come sealed in the welcome.
     spaceName = SPACE_UNOPENED.name!;
   }

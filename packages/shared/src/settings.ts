@@ -168,6 +168,8 @@ export interface PersistedSettings {
   hostPort: number;
   /** Whether hosting asks the router to forward its port, so friends outside the LAN can join. */
   hostPortMapping: boolean;
+  /** An optional name or fixed address that reaches this PC, such as a dynamic DNS name, put first in invite codes in place of the detected public address. */
+  hostAddress: string;
   chatVisible: boolean;
   noiseSuppression: NoiseSuppression;
   echoCancellation: boolean;
@@ -667,6 +669,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   activeSpaceId: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   hostPort: { default: 0, reset: 'preserve', export: 'skip', report: 'include', range: [0, 65_535] },
   hostPortMapping: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  hostAddress: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
   chatVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
   noiseSuppression: {
     default: 'standard', reset: 'reset', export: 'export', report: 'include',

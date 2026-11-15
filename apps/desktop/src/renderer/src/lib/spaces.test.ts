@@ -8,7 +8,8 @@ import type { OutboxMessage } from './outbox';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
 
 // Only the probe is faked: it opens a real socket.
-const verify = vi.hoisted(() => vi.fn<() => Promise<'exists'>>());
+type Verified = { result: 'exists'; found: string[] };
+const verify = vi.hoisted(() => vi.fn<(spaceId: string, urls: readonly string[], secret?: string) => Promise<Verified>>());
 vi.mock('./verifySpace', () => ({ verifySpace: verify }));
 
 // The settings store reads window.chickadee at module load, so the bridge is
@@ -64,7 +65,7 @@ beforeEach(() => {
   writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY }, OTHER]);
   writeSetting('activeSpaceId', 'space-1');
   clearHistory.mockClear();
-  verify.mockReset().mockResolvedValue('exists');
+  verify.mockReset().mockImplementation(async (_id, urls) => ({ result: 'exists', found: [...urls] }));
   hostStatus = RUNNING;
   order.length = 0;
   sent.length = 0;
@@ -285,12 +286,12 @@ describe('deleteSpace', () => {
 
 describe('addSpace', () => {
   it('keeps a change made while it awaits verifySpace', async () => {
-    let resolve!: (r: 'exists') => void;
-    verify.mockImplementation(() => new Promise<'exists'>((r) => { resolve = r; }));
+    let resolve!: (r: Verified) => void;
+    verify.mockImplementation(() => new Promise<Verified>((r) => { resolve = r; }));
 
     const adding = spaces.addSpace({ action: 'join', code: 'space-new' });
     patchSpace('space-1', { bannerDataUrl: BANNER });
-    resolve('exists');
+    resolve({ result: 'exists', found: [] });
     await adding;
 
     expect(stored().bannerDataUrl).toBe(BANNER);
@@ -358,7 +359,6 @@ describe('addSpace', () => {
   });
 
   it("joins through the server a code names, unless the dialog names one", async () => {
-    verify.mockResolvedValue('exists');
     await spaces.addSpace({ action: 'join', code: 'space-new##wss://code.example.com' });
     expect(stored('space-new').customSignalingUrl).toBe('wss://code.example.com');
     expect(verify).toHaveBeenLastCalledWith('space-new', expect.arrayContaining(['wss://code.example.com']), undefined);
@@ -367,16 +367,29 @@ describe('addSpace', () => {
     expect(stored('space-other').customSignalingUrl).toBe('ws://typed:1');
   });
 
-  it('pins the first server of a code list, keeps the rest as backups, and verifies through all of them', async () => {
-    verify.mockResolvedValue('exists');
+  it('pins the first answering server of a code list, keeps the rest as backups, and verifies through all of them', async () => {
     await spaces.addSpace({ action: 'join', code: 'space-new##wss://a.example.com,wss://b.example.com,wss://c.example.com' });
     expect(stored('space-new').customSignalingUrl).toBe('wss://a.example.com');
     expect(stored('space-new').fallbackSignalingUrls).toEqual(['wss://b.example.com', 'wss://c.example.com']);
     expect(verify).toHaveBeenLastCalledWith('space-new', expect.arrayContaining(['wss://a.example.com', 'wss://b.example.com', 'wss://c.example.com']), undefined);
   });
 
+  const LAN_CODE = 'space-lan##ws://203.0.113.7:28080,ws://192.168.2.5:28080';
+
+  it('pins the LAN address when both answer, so a member never depends on the router looping the public one back', async () => {
+    await spaces.addSpace({ action: 'join', code: LAN_CODE });
+    expect(stored('space-lan').customSignalingUrl).toBe('ws://192.168.2.5:28080');
+    expect(stored('space-lan').fallbackSignalingUrls).toEqual(['ws://203.0.113.7:28080']);
+  });
+
+  it('pins the public address when only it answers, keeping the LAN one as the backup', async () => {
+    verify.mockImplementation(async () => ({ result: 'exists', found: ['ws://203.0.113.7:28080'] }));
+    await spaces.addSpace({ action: 'join', code: LAN_CODE });
+    expect(stored('space-lan').customSignalingUrl).toBe('ws://203.0.113.7:28080');
+    expect(stored('space-lan').fallbackSignalingUrls).toEqual(['ws://192.168.2.5:28080']);
+  });
+
   it("discards the code's whole list when the dialog names a server", async () => {
-    verify.mockResolvedValue('exists');
     await spaces.addSpace({ action: 'join', code: 'space-new##wss://a.example.com,wss://b.example.com', customSignalingUrl: 'ws://typed:1' });
     expect(stored('space-new').customSignalingUrl).toBe('ws://typed:1');
     expect(stored('space-new')).not.toHaveProperty('fallbackSignalingUrls');

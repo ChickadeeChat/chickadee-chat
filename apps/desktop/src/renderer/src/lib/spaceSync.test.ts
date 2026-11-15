@@ -183,6 +183,11 @@ describe('scoping', () => {
     expect(r.record).toEqual({ spaceId: SPACE, patch: { fallbackSignalingUrls: ['wss://b'] } });
   });
 
+  it("never moves a member's own pin when the owner's list arrives", () => {
+    const r = decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://b'] }, ctx());
+    expect(r.record?.patch).not.toHaveProperty('customSignalingUrl');
+  });
+
   it('takes the room list the server holds for the Space we are connected to, merged onto ours', () => {
     const r = decideSpaceSync({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS, rev: 5 }, ctx({ findSpace: () => space({ rooms: ROOMS }) }));
     expect(r).toEqual({ record: { spaceId: SPACE, patch: { rooms: ROOMS, roomsRev: 5 } } });

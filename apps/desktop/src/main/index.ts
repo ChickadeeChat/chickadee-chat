@@ -337,7 +337,7 @@ app.whenReady().then(() => {
     if (partial.alwaysOnTop !== undefined && win) win.setAlwaysOnTop(partial.alwaysOnTop);
     if (partial.autoAwayMinutes !== undefined) setIdleThreshold(partial.autoAwayMinutes);
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
-    if (partial.spaces !== undefined || partial.hostPort !== undefined || partial.hostPortMapping !== undefined) void reconcileHosting();
+    if (partial.spaces !== undefined || partial.hostPort !== undefined || partial.hostPortMapping !== undefined || partial.hostAddress !== undefined) void reconcileHosting();
   });
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);

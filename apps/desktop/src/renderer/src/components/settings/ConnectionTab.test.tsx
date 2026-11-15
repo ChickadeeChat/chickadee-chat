@@ -150,6 +150,44 @@ describe('ConnectionTab: hosting on this PC', () => {
   });
 });
 
+describe('ConnectionTab: address friends use', () => {
+  const field = (): HTMLInputElement => {
+    render(<ConnectionTab />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
+    return screen.getByPlaceholderText('myhome.example.com');
+  };
+  const type = (input: HTMLInputElement, value: string): void => {
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+  };
+
+  it('saves a valid name or address, and an empty one clears it', () => {
+    writeSettings({ hostAddress: '' });
+    const input = field();
+    type(input, 'home.example.com');
+    expect(readSetting('hostAddress')).toBe('home.example.com');
+    type(input, '');
+    expect(readSetting('hostAddress')).toBe('');
+  });
+
+  it('refuses junk with a message and writes nothing', () => {
+    writeSettings({ hostAddress: '' });
+    const input = field();
+    type(input, 'https://home.example.com');
+    expect(screen.getByText('Enter an address, e.g. myhome.example.com or wss://chat.example.com')).toBeTruthy();
+    expect(readSetting('hostAddress')).toBe('');
+  });
+
+  it('says codes lead with it, unchecked, once hosting runs', async () => {
+    writeSettings({ hostAddress: 'home.example.com' });
+    bridge.status = { running: true, port: 28_080, urls: ['ws://home.example.com:28080', 'ws://192.168.2.5:28080'], error: null, reach: 'internet' };
+    render(<ConnectionTab />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
+    expect(await screen.findByText('Codes lead with home.example.com:28080 · not checked')).toBeTruthy();
+  });
+});
+
 describe('ConnectionTab: reachability', () => {
   const hostRunning = async (reach: LocalSignalingStatus['reach'], urls: string[] = []): Promise<void> => {
     bridge.status = { running: true, port: 28_080, urls, error: null, reach };

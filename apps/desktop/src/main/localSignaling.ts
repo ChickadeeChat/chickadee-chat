@@ -1,9 +1,10 @@
 import { networkInterfaces } from 'node:os';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
+import { ownAddressUrl } from '@chickadee/shared';
 import { bindCandidates, hostUrls, pickLanAddresses, reachOf } from './localSignalingLogic';
 import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
-import { RENEW_MS } from './portMappingLogic';
+import { defaultRoute, RENEW_MS } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
 import { getSettings } from './settings';
@@ -39,13 +40,29 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 
 const hostedSpaces = () => getSettings().spaces.filter((space) => space.hosted);
 
+// The interface the default route leaves by: the LAN address friends on this network reach.
+let routeAddress: string | null = null;
+// Never inside the serialize queue: `route print` takes a moment and the renderer's status() waits on that queue.
+function refreshRoute(): void {
+  void realTransport.routePrint().then(
+    (text) => {
+      const next = defaultRoute(text)?.interfaceAddress ?? null;
+      if (next === routeAddress) return;
+      routeAddress = next;
+      if (server) publish();
+    },
+    () => undefined,
+  );
+}
+
 function currentStatus(): LocalSignalingStatus {
   if (!server) return { running: false, port: null, urls: [], error: lastError, reach: 'off' };
   const port = server.port;
+  const outside = mapping?.mapped ? mapping.externalPort : port;
   return {
     running: true,
     port,
-    urls: hostUrls(pickLanAddresses(networkInterfaces()), port, mapping),
+    urls: hostUrls(pickLanAddresses(networkInterfaces()), port, mapping, ownAddressUrl(getSettings().hostAddress, outside), routeAddress),
     error: null,
     reach: reachOf(true, getSettings().hostPortMapping, mapping),
   };
@@ -74,12 +91,14 @@ function openMapping(port: number): void {
     }
     opening = false;
     mapping = result;
+    refreshRoute();
     publish();
     // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
     renewTimer = setInterval(() => {
       void (mapping?.mapped ? mapper().renew() : mapper().open(port)).then((next) => {
         if (mine !== generation) return;
         mapping = next;
+        refreshRoute();
         publish();
       });
     }, RENEW_MS);
@@ -133,6 +152,7 @@ async function start(): Promise<void> {
   try {
     server = await bindFirstFreePort(bindCandidates(saved));
     lastError = null;
+    refreshRoute();
   } catch (err) {
     server = null;
     lastError =

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
-import { endpointLabel, signalingUrlError } from '@chickadee/shared';
+import { endpointLabel, ownAddressUrl, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
@@ -81,6 +81,11 @@ export function ConnectionTab(): React.JSX.Element {
   const [hostPort, setHostPort] = useSetting('hostPort');
   const portDraft = useDraft(hostPort ? String(hostPort) : '', (text) => setHostPort(Number(text)), {
     validate: (text) => (/^\d+$/.test(text) && Number(text) >= 1024 && Number(text) <= 65_535 ? null : 'Enter a port from 1024 to 65535'),
+  });
+  const [hostAddress, setHostAddress] = useSetting('hostAddress');
+  const addressDraft = useDraft(hostAddress, setHostAddress, {
+    allowEmpty: true,
+    validate: (text) => (!text.trim() || ownAddressUrl(text, 1) ? null : 'Enter an address, e.g. myhome.example.com or wss://chat.example.com'),
   });
   const [copied, setCopied] = useState<string | null>(null);
   // Also filled by a check the app ran itself, at report time or after a link could not connect.
@@ -218,6 +223,10 @@ export function ConnectionTab(): React.JSX.Element {
 
           <ToggleRow row={ROWS.hostPortMapping} />
 
+          <SettingsRow row={ROWS.hostAddress} hint={addressDraft.error ?? undefined}>
+            <input className="input" {...addressDraft.inputProps} placeholder="myhome.example.com" />
+          </SettingsRow>
+
           {host.running && (
             <SettingsRow
               label="Reachability"
@@ -226,7 +235,9 @@ export function ConnectionTab(): React.JSX.Element {
                   ? 'Your router is behind another router or a shared address, so a forwarded port does not reach the internet.'
                   : host.reach === 'unmapped'
                     ? `Forward TCP port ${host.port} to this PC in your router, or turn on UPnP there.`
-                    : undefined
+                    : hostAddress && host.urls[0]
+                      ? `Codes lead with ${endpointLabel(host.urls[0])} · not checked`
+                      : undefined
               }
             >
               <span className="hint">{REACH_TEXT[host.reach]}</span>

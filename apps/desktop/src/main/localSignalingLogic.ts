@@ -73,10 +73,22 @@ export function buildLocalSignalingUrl(address: string, port: number): string {
   return `ws://${address}:${port}`;
 }
 
-/** The public address leads, with the port the router granted; LAN addresses keep the bound port. */
-export function hostUrls(lan: string[], port: number, mapping: PortMappingResult | null): string[] {
-  const urls = lan.map((address) => buildLocalSignalingUrl(address, port));
-  return mapping?.mapped && mapping.address ? [buildLocalSignalingUrl(mapping.address, mapping.externalPort), ...urls] : urls;
+/**
+ * The typed own address, else the public one with the port the router granted, leads; then ONE LAN address with the
+ * bound port: the route's when it is among them, else the first-ranked. Other adapters (Hyper-V, WSL, VPN) are
+ * addresses no friend reaches, and each costs members a failed attempt and a slot in the Space's backup list.
+ */
+export function hostUrls(
+  lan: string[],
+  port: number,
+  mapping: PortMappingResult | null,
+  own: string | null = null,
+  preferred: string | null = null,
+): string[] {
+  const chosen = preferred && lan.includes(preferred) ? [preferred] : lan.slice(0, 1);
+  const urls = chosen.map((address) => buildLocalSignalingUrl(address, port));
+  const lead = own ?? (mapping?.mapped && mapping.address ? buildLocalSignalingUrl(mapping.address, mapping.externalPort) : null);
+  return lead ? [lead, ...urls] : urls;
 }
 
 export function reachOf(running: boolean, mappingOn: boolean, mapping: PortMappingResult | null): HostReach {

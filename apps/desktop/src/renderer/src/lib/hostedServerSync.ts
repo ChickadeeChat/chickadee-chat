@@ -1,0 +1,42 @@
+import { MAX_SPACE_FALLBACKS, normalizeEndpoint } from '@chickadee/shared';
+import { readLocalHost, subscribeLocalHost } from './localHost';
+import { readPresence, subscribePresence } from './presence';
+import { onSettingChange } from './settings';
+import { readActiveSpace } from './spaceRecord';
+import { isSpaceLive, saveSpaceFallbacks } from './spaces';
+
+/**
+ * The host's addresses can change daily and every member's socket drops at that moment, and the new address cannot be
+ * sent through the old one: so the owner keeps every address this PC has in the Space's backup list, and a change in
+ * one leaves the others. A member's own pin is never touched (spaceSync patches only the backups).
+ */
+
+const sent = new Map<string, string[]>();
+let lastStatus = readPresence().status;
+
+const normalized = (urls: readonly string[]): string[] => urls.flatMap((url) => normalizeEndpoint(url) ?? []);
+const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((url, i) => url === b[i]);
+
+export function syncHostedServers(): void {
+  const { space, isOwner } = readActiveSpace();
+  if (!space?.hosted || !isOwner || !isSpaceLive(space.id)) return;
+  const host = readLocalHost();
+  if (!host.running) return;
+  const wanted = normalized(host.urls).slice(0, MAX_SPACE_FALLBACKS);
+  if (wanted.length === 0 || same(wanted, normalized(space.fallbackSignalingUrls ?? [])) || same(wanted, sent.get(space.id) ?? [])) return;
+  sent.set(space.id, wanted);
+  saveSpaceFallbacks(wanted);
+}
+
+subscribeLocalHost(syncHostedServers);
+onSettingChange('spaces', syncHostedServers);
+onSettingChange('activeSpaceId', syncHostedServers);
+// Presence fires on every voice edge, so only a change of connection status is worth a check.
+subscribePresence(() => {
+  const { status } = readPresence();
+  if (status === lastStatus) return;
+  lastStatus = status;
+  // A send made on a socket that has since dropped never reached the server, so it is owed again.
+  if (status !== 'connected') sent.clear();
+  syncHostedServers();
+});

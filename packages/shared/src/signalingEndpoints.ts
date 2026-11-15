@@ -57,6 +57,27 @@ export function isLoopbackEndpoint(url: string): boolean {
   }
 }
 
+/** A LAN or link-local address: reachable only from the same network, which is the path a LAN member must not lose to a router that cannot loop the public address back. */
+export function isPrivateNetworkEndpoint(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    if (host.startsWith('[')) return /^\[(f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):/i.test(host);
+    const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+    if (!m) return false;
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+  } catch {
+    return false;
+  }
+}
+
+/** The address a person typed as theirs, as an endpoint: a bare name takes `port`, a typed port or scheme stays; null when empty or refused. */
+export function ownAddressUrl(text: string, port: number): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  return normalizeEndpoint(trimmed.includes('://') || /:\d+$/.test(trimmed) ? trimmed : `ws://${trimmed}:${port}`);
+}
+
 /** Why a typed signaling address is refused, or null. '' passes: it means the default server. */
 export function signalingUrlError(text: string): string | null {
   return !text.trim() || normalizeEndpoint(text) ? null : 'Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com';

@@ -73,7 +73,7 @@ export function useLacksSpaceKey(): boolean {
 export interface InviteCode {
   spaceId: string;
   spaceKey?: string;
-  /** The first is the server a pinned Space joins through; the rest seed its backups. */
+  /** A join pins the first that answered, a private-network one before a public one; the rest seed its backups. */
   serverUrls?: string[];
   /** A later format's code, which this build cannot read: its `spaceId` is ''. */
   newer?: true;

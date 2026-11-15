@@ -92,8 +92,9 @@ copy of a message never replaces the first.
 ## Space key
 
 The secret that seals a Space's chat lines, carried in the invite code as
-`<spaceId>#<spaceKey>` (then `#<servers>` for a Space pinned to its own
-server: the pinned server, then its backups) and stored on the Space record. It never reaches a
+`<spaceId>#<spaceKey>` (then `#<servers>`: for a Space pinned to its own
+server, that server and its backups; for a hosted Space, the host's
+addresses) and stored on the Space record. It never reaches a
 signaling server, which is why it is separate from the join secret. A Space
 created here gets one at creation; an older Space gets it from the owner's first
 Copy Code. A member without it cannot read or send Space and room chat, nor
@@ -268,7 +269,9 @@ settings never leave this machine.
 A Space whose signaling server is this PC's in-app one (`SpaceInfo.hosted`,
 never with a pinned server, never exported). Main runs the server while any
 Space is hosted; the host dials it over loopback, and the Space's invite code
-carries this PC's addresses (`lib/localHost.ts`, `spaceEndpoint`).
+carries this PC's addresses: the address friends use or the public one, then
+one LAN address (`lib/localHost.ts`, `spaceEndpoint`). While the host owns
+the Space, members' backup lists follow those addresses.
 
 ## Stage / spotlight
 

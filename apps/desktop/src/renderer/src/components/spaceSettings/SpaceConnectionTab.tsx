@@ -75,6 +75,7 @@ export function SpaceConnectionTab({
           onChange={onSaveFallbacks}
           canEdit={isOwner}
           isLive={isLive}
+          managed={!!space.hosted}
         />
       </SettingsCard>
     </>

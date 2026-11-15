@@ -24,14 +24,16 @@ const VERIFY_TIMEOUT_MS = 8_000;
  * with its own timeout, and walking them one at a time would cost the full
  * VERIFY_TIMEOUT_MS per dead endpoint at exactly the moment (an outage) when
  * one is most likely to be dead.
+ *
+ * `found` is the endpoints that answered `exists`, in input order, so a join can pin one that answered.
  */
 export async function verifySpace(
   spaceId: string,
   signalingUrls: readonly string[],
   secret?: string,
-): Promise<SpaceVerifyResult> {
-  if (signalingUrls.length === 0) return 'unreachable';
-  return combineVerifyResults(await Promise.all(signalingUrls.map((url) => verifySpaceAt(spaceId, url, secret))));
+): Promise<{ result: SpaceVerifyResult; found: string[] }> {
+  const results = await Promise.all(signalingUrls.map((url) => verifySpaceAt(spaceId, url, secret)));
+  return { result: combineVerifyResults(results), found: signalingUrls.filter((_, i) => results[i] === 'exists') };
 }
 
 /**

@@ -6,7 +6,8 @@ interface FakeConfig {
 }
 
 const env = vi.hoisted(() => ({
-  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true }[], hostPort: 0, hostPortMapping: true },
+  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true }[], hostPort: 0, hostPortMapping: true, hostAddress: '' },
+  routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
   started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn> }[],
@@ -16,7 +17,13 @@ const env = vi.hoisted(() => ({
 
 vi.mock('./ipcHandle', () => ({ handleInvoke: vi.fn() }));
 vi.mock('./mainWindow', () => ({ pushToRenderer: env.push }));
-vi.mock('./portMapping', () => ({ createPortMapper: () => env.mapper, realTransport: {} }));
+vi.mock('./portMapping', () => ({ createPortMapper: () => env.mapper, realTransport: { routePrint: () => env.routePrint() } }));
+vi.mock('node:os', () => ({
+  networkInterfaces: () => ({
+    Ethernet: [{ address: '192.168.2.5', family: 'IPv4', internal: false }],
+    'vEthernet (WSL)': [{ address: '172.25.0.1', family: 'IPv4', internal: false }],
+  }),
+}));
 vi.mock('./config', () => ({ stunUrls: () => [] }));
 vi.mock('./settings', () => ({ getSettings: () => env.settings }));
 vi.mock('@chickadee/signaling/embed', () => ({
@@ -54,6 +61,8 @@ beforeEach(() => {
   env.busy.clear();
   env.settings.hostPort = 0;
   env.settings.hostPortMapping = true;
+  env.settings.hostAddress = '';
+  env.routePrint.mockReset().mockResolvedValue('');
   env.mapper.open.mockReset().mockImplementation(() => new Promise(() => {}));
   env.mapper.renew.mockReset();
   env.mapper.close.mockReset().mockResolvedValue(undefined);
@@ -125,6 +134,40 @@ describe('reconcileHosting', () => {
     await reconcileHosting();
     await reconcileHosting();
     expect(env.push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('addresses', () => {
+  const route = (address: string) => `  0.0.0.0          0.0.0.0    192.168.2.254    ${address}     25`;
+
+  it('carries only the first-ranked LAN address until the route names the interface', async () => {
+    host('a');
+    const status = await reconcileHosting();
+    expect(status.urls).toEqual(['ws://192.168.2.5:28080']);
+  });
+
+  it("carries the default route's interface address, not every adapter's", async () => {
+    env.routePrint.mockResolvedValue(route('172.25.0.1'));
+    host('a');
+    await reconcileHosting();
+    await flush();
+    expect(lastPushed().urls).toEqual(['ws://172.25.0.1:28080']);
+  });
+
+  it('leads urls with hostAddress and the granted external port when a walk changed it', async () => {
+    env.settings.hostAddress = 'home.example.com';
+    env.mapper.open.mockResolvedValue({ mapped: true, externalPort: 28_083, address: '203.0.113.7' });
+    host('a');
+    await reconcileHosting();
+    await flush();
+    expect(lastPushed().urls).toEqual(['ws://home.example.com:28083', 'ws://192.168.2.5:28080']);
+  });
+
+  it('leads with hostAddress and the bound port when nothing is mapped', async () => {
+    env.settings.hostAddress = 'home.example.com';
+    host('a');
+    const status = await reconcileHosting();
+    expect(status.urls[0]).toBe('ws://home.example.com:28080');
   });
 });
 

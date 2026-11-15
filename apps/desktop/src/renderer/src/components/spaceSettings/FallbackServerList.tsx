@@ -10,6 +10,8 @@ interface FallbackServerListProps {
   canEdit: boolean;
   /** False when the Space isn't currently connected: edits can't be broadcast. */
   isLive: boolean;
+  /** This PC hosts the Space and keeps the list itself, so it is shown read-only. */
+  managed?: boolean;
 }
 
 /**
@@ -24,11 +26,12 @@ export function FallbackServerList({
   onChange,
   canEdit,
   isLive,
+  managed = false,
 }: FallbackServerListProps): React.JSX.Element {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const editable = canEdit && isLive;
+  const editable = canEdit && isLive && !managed;
   const atCap = urls.length >= MAX_SPACE_FALLBACKS;
 
   const addUrl = (): void => {
@@ -75,10 +78,12 @@ export function FallbackServerList({
       ))}
 
       <SettingsRow
-        label={urls.length === 0 ? 'No backup servers' : 'Add a backup server'}
+        label={urls.length === 0 ? 'No backup servers' : managed ? 'Hosted here' : 'Add a backup server'}
         hint={
           error ??
-          (!canEdit
+          (managed
+            ? 'Managed while this PC hosts the Space · these are its addresses.'
+            : !canEdit
             ? 'Tried in order if the signaling server above is unreachable. Only the Space Owner can change these.'
             : !isLive
               ? "Connect to this Space to change its backup servers. They're shared through the signaling server itself, so they have to be set up in advance. To move everyone right now, change the signaling server above instead."

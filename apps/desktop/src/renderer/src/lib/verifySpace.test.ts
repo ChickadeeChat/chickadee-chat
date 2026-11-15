@@ -1,5 +1,40 @@
-import { describe, expect, it } from 'vitest';
-import { combineVerifyResults } from './verifySpace';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { combineVerifyResults, verifySpace } from './verifySpace';
+
+describe('verifySpace', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('lists exactly the endpoints that answered exists, in input order', async () => {
+    const answers: Record<string, 'exists' | 'unknown' | 'down'> = { 'ws://a:1': 'exists', 'ws://b:1': 'down', 'ws://c:1': 'unknown', 'ws://d:1': 'exists' };
+    class FakeSocket {
+      onopen: (() => void) | null = null;
+      onmessage: ((e: { data: string }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor(public url: string) {
+        queueMicrotask(() => {
+          const answer = answers[this.url];
+          if (answer === 'down') this.onerror?.();
+          else this.onopen?.();
+        });
+      }
+      send(): void {
+        const exists = answers[this.url] === 'exists';
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'space-status', spaceId: 's', exists, ...(exists ? {} : { reason: 'not-found' }) }) }));
+      }
+      close(): void {}
+    }
+    vi.stubGlobal('WebSocket', FakeSocket);
+    const { result, found } = await verifySpace('s', Object.keys(answers));
+    expect(result).toBe('exists');
+    expect(found).toEqual(['ws://a:1', 'ws://d:1']);
+  });
+
+  it('finds nothing for no endpoints', async () => {
+    expect(await verifySpace('s', [])).toEqual({ result: 'unreachable', found: [] });
+  });
+});
 
 describe('combineVerifyResults', () => {
   it('any server that knows the Space wins', () => {

@@ -146,15 +146,32 @@ describe('hostUrls', () => {
     expect(hostUrls(lan, 28_080, { mapped: true, externalPort: 28_081, address: '203.0.113.7' })).toEqual([
       'ws://203.0.113.7:28081',
       'ws://192.168.1.5:28080',
-      'ws://10.0.0.2:28080',
     ]);
   });
 
   it('has no public entry without an address or a mapping', () => {
-    const only = ['ws://192.168.1.5:28080', 'ws://10.0.0.2:28080'];
+    const only = ['ws://192.168.1.5:28080'];
     expect(hostUrls(lan, 28_080, { mapped: true, externalPort: 28_080, address: null })).toEqual(only);
     expect(hostUrls(lan, 28_080, { mapped: false })).toEqual(only);
     expect(hostUrls(lan, 28_080, null)).toEqual(only);
+  });
+
+  const twoLan = ['192.168.1.5', '172.25.0.1'];
+  const mapped = { mapped: true, externalPort: 28_081, address: '203.0.113.7' } as const;
+
+  it('keeps only the preferred LAN address when it is present, else the first-ranked', () => {
+    expect(hostUrls(twoLan, 28_080, null, null, '172.25.0.1')).toEqual(['ws://172.25.0.1:28080']);
+    expect(hostUrls(twoLan, 28_080, null, null, '10.9.9.9')).toEqual(['ws://192.168.1.5:28080']);
+    expect(hostUrls(twoLan, 28_080, null, null, null)).toEqual(['ws://192.168.1.5:28080']);
+  });
+
+  it('has no LAN entry when there is no LAN address', () => {
+    expect(hostUrls([], 28_080, mapped, null, '192.168.1.5')).toEqual(['ws://203.0.113.7:28081']);
+  });
+
+  it('leads with the own address in place of the detected public one, mapped or not', () => {
+    expect(hostUrls(twoLan, 28_080, mapped, 'ws://home.example.com:28081')).toEqual(['ws://home.example.com:28081', 'ws://192.168.1.5:28080']);
+    expect(hostUrls(twoLan, 28_080, null, 'ws://home.example.com:28080')).toEqual(['ws://home.example.com:28080', 'ws://192.168.1.5:28080']);
   });
 });
 
