@@ -31,7 +31,7 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 
 ### Spaces, rooms & moderation
 
-- **Spaces** group rooms and are shared by invite code. A new Space is hosted on the creator's PC by default, or runs on the public server or your own signaling server with a join secret.
+- **Spaces** group rooms and are shared by invite code. A new Space is hosted on the creator's PC, or on the public server when their router won't open a port for it; a Space can also use your own signaling server with a join secret.
 - **Moderation**: a transferable **Space Owner** (gold crown) can kick, ban and unban, lock rooms or the whole Space, and move everyone online to a new Space with a fresh invite code. An automatic **Room Moderator** (silver crown, the longest-present member) covers kicks, room locks and soundboard mutes while the owner is away. All authority is enforced server-side.
 - **Room governance**: the owner manages every room and their order; each member can create and manage one room of their own. A room keeps its settings (user limit, and soundboard, chat and reaction switches) across sessions.
 - **Space customization**: the owner sets the Space's name, banner image and UI accent color, and can turn Space chat or shared folders off Space-wide.
@@ -135,7 +135,7 @@ The desktop app needs a signaling server to broker the WebRTC handshake (it neve
 - **Packaged `.exe`** connects to the hosted server `wss://p01--signaling--mhnjql8bwzmb.code.run` by default, and fails over to `wss://chickadee-signaling.onrender.com` when it is down. These defaults live in `apps/desktop/src/main/buildDefaults.ts`; a fork edits that file.
 - **Dev** (`npm run dev`) uses a local server at `ws://localhost:8080`.
 
-A Space made with **Create Space** is hosted on its creator's PC by default; the build's public server is an explicit choice in the dialog, and a server typed under Advanced wins over both.
+A Space made with **Create Space** is hosted on its creator's PC when their router will open a port for it; when it won't (UPnP is off by default on many ISP routers), the dialog preselects the build's public server instead, and a server typed under Advanced wins over both.
 
 To use a different default server, set **either**:
 

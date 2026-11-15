@@ -18,7 +18,7 @@ const ABSENT = new Set([
   'oldKey', 'newKey', 'link',
   'DirectML', 'toLocale', 'MediaStreamAudioDestinationNode', 'GraphicsCapture', 'TIME_CRITICAL',
   'TotalProcessorTime', 'VideoCaptureService', 'qualityLimitationReason', 'RegisterHotKey', 'phoneRegex',
-  'RIDEV_INPUTSINK', 'uiAccess',
+  'RIDEV_INPUTSINK', 'uiAccess', 'GetFirewallStatus',
   'docs/adr/', 'userData/chat-history.json', 'index.mjs', 'resources/app-update.yml',
   '.cache/port.mjs', '.cache/voice-pack/', '.cache/ab/',
 ]);

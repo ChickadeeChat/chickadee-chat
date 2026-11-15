@@ -8,9 +8,9 @@ know how to code or use Git to follow it.
 Chickadee Chat's voice, video, and screen share always travel directly between you and your
 friends (peer-to-peer); no server ever sees or touches that media. The **signaling server**'s
 only job is the initial introduction: it tells peers "here's how to find each other," then gets
-out of the way. A Space you create is hosted on your own PC by default, so friends can join while
-Chickadee is running there; you can choose the public server shared by everyone instead, or run
-one of your own as below.
+out of the way. A Space you create is hosted on your own PC when your router will open a port for
+it, so friends can join while Chickadee is running there; when it won't, the app suggests the public
+server shared by everyone instead, or you can run one of your own as below.
 
 Reasons to run your own instead:
 
@@ -196,7 +196,7 @@ you're already comfortable with a terminal:
 
 ## Option D: Host from inside the app
 
-A Space you create is hosted this way by default, and you don't need any of the above:
+A Space you create is hosted this way when your router will open a port for it, and you don't need any of the above:
 **Settings → Connection → Hosting on this PC** runs a server inside the app for each Space marked
 **Host this Space here**, while the app runs. It has no join secret. It asks your router to forward
 its port by itself (UPnP, then NAT-PMP), and the Space's invite code carries your public address,
