@@ -1,0 +1,11 @@
+HTTP/1.1 200 OK
+CACHE-CONTROL: max-age=1800
+DATE: Sun, 15 Nov 2026 00:10:17 GMT
+EXT:
+LOCATION: http://192.168.2.254:60000/abcd1234/gatedesc.xml
+OPT: "http://schemas.upnp.org/upnp/1/0/"; ns=01
+01-NLS: 00000000-0000-0000-0000-000000000000
+SERVER: Unspecified, UPnP/1.0, Unspecified
+ST: urn:schemas-upnp-org:service:WANPPPConnection:1
+USN: uuid:00000000-0000-0000-0000-000000000000::urn:schemas-upnp-org:service:WANPPPConnection:1
+

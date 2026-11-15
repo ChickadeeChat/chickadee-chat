@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+Location: http://192.168.2.14:1495/
+Cache-Control: max-age=1800
+Server: Unspecified, UPnP/1.0, Unspecified
+EXT: 
+USN: uuid:00000000-0000-0000-0000-000000000000::upnp:rootdevice
+ST: upnp:rootdevice
+Date: Sun, 15 Nov 2026 00:10:17 GMT
+
