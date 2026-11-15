@@ -473,10 +473,11 @@ export function usePeerMesh(
   }, [roomId, forgetPeers]);
 
   // Past the reconnect burst the room stays while its call goes on peer to peer, and is left once no link is alive:
-  // a signaling retry that lands hours later must not drop anyone back into a call they forgot.
+  // a signaling retry that lands hours later must not drop anyone back into a call they forgot. A link not yet connected
+  // never gets there without signaling, while a disconnected one may still recover on its own.
   useEffect(() => {
     if (status !== 'error' || roomId === null) return;
-    if (!Object.values(remote).some((r) => r.connectionState !== 'failed' && r.connectionState !== 'closed')) leaveRoom();
+    if (!Object.values(remote).some((r) => r.connectionState === 'connected' || r.connectionState === 'disconnected')) leaveRoom();
   }, [status, roomId, remote]);
 
   // React to signaling messages: set up / tear down links and route negotiation.

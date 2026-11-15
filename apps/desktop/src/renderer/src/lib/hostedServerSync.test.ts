@@ -106,7 +106,7 @@ describe('syncHostedServers', () => {
     expect(sent).toHaveLength(2);
   });
 
-  it.fails('sends nothing on the socket of the Space being left', async () => {
+  it('sends nothing on the socket of the Space being left', async () => {
     const { onSettingChange } = await import('./settings');
     // As in the app: useSignaling closes the old Space's socket in an activeSpaceId effect registered after this module's.
     let oldSocketOpen = true;

@@ -892,7 +892,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(readCurrentRoom()).toBeNull();
   });
 
-  it.fails('leaves the room when signaling gives up and the only link never connected', async () => {
+  it('leaves the room when signaling gives up and the only link never connected', async () => {
     const { deliver, setPeers } = setup();
     setPeers([peer('a')]);
     deliver(welcome([peer('a')]));

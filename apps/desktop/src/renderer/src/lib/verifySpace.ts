@@ -1,4 +1,12 @@
-import { parseServerMessage } from '@chickadee/shared';
+import { normalizeEndpoint, parseServerMessage } from '@chickadee/shared';
+
+/** The Space's own secret, else this build's, which goes only to this build's servers: an invite code can name any server. */
+export function joinSecretFor(url: string, spaceSecret?: string): string {
+  if (spaceSecret) return spaceSecret;
+  const own = [window.chickadee?.signalingUrl ?? '', ...(window.chickadee?.fallbackSignalingUrls ?? [])].map(normalizeEndpoint);
+  const target = normalizeEndpoint(url);
+  return target && own.includes(target) ? (window.chickadee?.joinSecret ?? '') : '';
+}
 
 /** `refused` is an older server's bare `exists: false`, which cannot say whether the Space is unknown, empty or behind a secret. */
 export type SpaceVerifyResult = 'exists' | 'not-found' | 'wrong-secret' | 'refused' | 'unreachable';
@@ -79,7 +87,7 @@ export function verifySpaceAt(
     }
 
     probe.onopen = () => {
-      probe.send(JSON.stringify({ type: 'check-space', spaceId, secret: secret || (window.chickadee?.joinSecret ?? '') }));
+      probe.send(JSON.stringify({ type: 'check-space', spaceId, secret: joinSecretFor(signalingUrl, secret) }));
     };
     probe.onmessage = (event) => {
       const msg = parseServerMessage(String(event.data));

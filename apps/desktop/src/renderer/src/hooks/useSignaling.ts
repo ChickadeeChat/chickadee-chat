@@ -22,7 +22,7 @@ import {
   reconnectDelayMs,
   reconnectExhausted,
 } from '../lib/reconnectPolicy';
-import { verifySpaceAt } from '../lib/verifySpace';
+import { joinSecretFor, verifySpaceAt } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
 import { lostConnectionText } from '../lib/localHost';
@@ -346,8 +346,7 @@ export function useSignaling(): Signaling {
               spaceId: spaceIdRef.current,
               room: readCurrentRoom(),
               userId: userIdRef.current,
-              // Use space-specific secret if provided, else fallback to global.
-              secret: joinSecretRef.current || (window.chickadee?.joinSecret ?? ''),
+              secret: joinSecretFor(url, joinSecretRef.current),
               proof,
               protocol: PROTOCOL_VERSION,
               ...spaceFieldsRef.current(),

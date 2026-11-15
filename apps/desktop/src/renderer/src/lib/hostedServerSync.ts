@@ -30,7 +30,7 @@ export function syncHostedServers(): void {
 
 subscribeLocalHost(syncHostedServers);
 onSettingChange('spaces', syncHostedServers);
-onSettingChange('activeSpaceId', syncHostedServers);
+// No activeSpaceId trigger: it runs while the old Space's socket is still open, and the new one's welcome is a status edge below.
 // Presence fires on every voice edge, so only a change of connection status is worth a check.
 subscribePresence(() => {
   const { status } = readPresence();

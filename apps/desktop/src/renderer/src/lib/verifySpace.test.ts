@@ -31,8 +31,8 @@ describe('verifySpace', () => {
     expect(found).toEqual(['ws://a:1', 'ws://d:1']);
   });
 
-  it.fails("keeps this build's join secret from a server it was not set for", async () => {
-    const secrets: unknown[] = [];
+  it("keeps this build's join secret from a server it was not set for, and gives it to its own", async () => {
+    const secrets: { url: string; secret: unknown }[] = [];
     class FakeSocket {
       onopen: (() => void) | null = null;
       onmessage: ((e: { data: string }) => void) | null = null;
@@ -42,7 +42,7 @@ describe('verifySpace', () => {
         queueMicrotask(() => this.onopen?.());
       }
       send(data: string): void {
-        secrets.push(JSON.parse(data).secret);
+        secrets.push({ url: this.url, secret: JSON.parse(data).secret });
         queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'space-status', spaceId: 's', exists: true }) }));
       }
       close(): void {}
@@ -50,12 +50,13 @@ describe('verifySpace', () => {
     vi.stubGlobal('WebSocket', FakeSocket);
     window.chickadee = { signalingUrl: 'wss://ours.example', joinSecret: 'build-secret' } as unknown as typeof window.chickadee;
     try {
-      await verifySpace('s', ['ws://198.51.100.66:28080']);
+      await verifySpace('s', ['ws://198.51.100.66:28080', 'wss://ours.example/']);
     } finally {
       window.chickadee = undefined as unknown as typeof window.chickadee;
     }
-    expect(secrets).toHaveLength(1);
-    expect(secrets).not.toContain('build-secret');
+    expect(secrets).toHaveLength(2);
+    expect(secrets).toContainEqual({ url: 'ws://198.51.100.66:28080', secret: '' });
+    expect(secrets).toContainEqual({ url: 'wss://ours.example/', secret: 'build-secret' });
   });
 
   it('finds nothing for no endpoints', async () => {
