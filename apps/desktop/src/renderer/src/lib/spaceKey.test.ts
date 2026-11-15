@@ -16,18 +16,20 @@ let activeSpaceKey: typeof import('./spaceKey').activeSpaceKey;
 let onActiveSpaceKey: typeof import('./spaceKey').onActiveSpaceKey;
 let parseInviteCode: typeof import('./spaceKey').parseInviteCode;
 let inviteCode: typeof import('./spaceKey').inviteCode;
+let copyInviteCode: typeof import('./spaceKey').copyInviteCode;
 let readSetting: typeof import('./settings').readSetting;
 let writeSettings: typeof import('./settings').writeSettings;
 const saveSettings = vi.fn();
+let hostNow = { running: false, port: null as number | null, urls: [] as string[], error: null, reach: 'off', ipv6: null as string | null };
 let pushHost: (status: { running: boolean; port: number | null; urls: string[]; error: string | null; reach: string; ipv6: string | null }) => void;
 
 beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'u-test' },
     saveSettings,
-    localSignaling: { status: async () => ({ running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null }), onStatus: (listener: typeof pushHost) => void (pushHost = listener) },
+    localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => void (pushHost = listener) },
   } as unknown as typeof window.chickadee;
-  ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
+  ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, copyInviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));
 });
 
@@ -361,5 +363,37 @@ describe('activeSpaceKey', () => {
     stop();
     writeSettings({ spaces: [{ ...stored(), spaceKey: 'm'.repeat(43) }] });
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('copyInviteCode', () => {
+  const hosted = () => ({ ...stored(), spaceKey: KEY, hosted: true as const });
+  const live = (reach: string, ipv6: string | null = null) => {
+    hostNow = { running: true, port: 28_080, urls: ['ws://192.168.1.5:28080'], error: null, reach, ipv6 };
+  };
+  const LAN_ONLY = 'Copied · only people on your network can join · see Settings → Connection';
+
+  it.each(['unmapped', 'lan', 'off'])('says the code works only on the network when reach is %s', async (reach) => {
+    live(reach);
+    expect(await copyInviteCode(hosted(), 'u-owner')).toBe(true);
+    expect(readToasts().map((t) => t.text)).toEqual([LAN_ONLY]);
+  });
+
+  it.each(['internet', 'checking'])('says nothing when reach is %s', async (reach) => {
+    live(reach);
+    expect(await copyInviteCode(hosted(), 'u-owner')).toBe(true);
+    expect(readToasts()).toHaveLength(0);
+  });
+
+  it('says nothing when IPv6 is open', async () => {
+    live('unmapped', 'open');
+    await copyInviteCode(hosted(), 'u-owner');
+    expect(readToasts()).toHaveLength(0);
+  });
+
+  it('says nothing for a Space that is not hosted', async () => {
+    live('unmapped');
+    await copyInviteCode({ ...stored(), spaceKey: KEY }, 'u-owner');
+    expect(readToasts()).toHaveLength(0);
   });
 });

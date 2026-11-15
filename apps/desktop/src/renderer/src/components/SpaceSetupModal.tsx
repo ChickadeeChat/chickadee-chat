@@ -7,6 +7,7 @@ import { AvatarCropModal } from './AvatarCropModal';
 import { HowItWorksCards } from './HowItWorks';
 import { DOCK_MODAL, useOverlay } from '../lib/overlays';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../lib/spaceHeader';
+import type { HostReach } from '../../../ipc/channels';
 import { writeSetting } from '../lib/settings';
 import { addSpace, type AddSpaceResult } from '../lib/spaces';
 
@@ -19,6 +20,15 @@ const JOIN_ERRORS: Record<Extract<AddSpaceResult, { ok: false }>['reason'], stri
   newer: 'This code needs a newer Chickadee. Update, then try again.',
   'no-server': 'This code names no server. Add one under Advanced.',
   'host-failed': "Couldn't start hosting on this PC.",
+};
+
+const LAN_ONLY = 'so only people on your network could join a Space hosted here.';
+const HERE_HINTS: Record<HostReach, string> = {
+  checking: 'Checking your router…',
+  internet: 'Friends can join while Chickadee is running here.',
+  unmapped: `Your router won't open a port for this PC, ${LAN_ONLY}`,
+  lan: `Another router sits in front of yours, ${LAN_ONLY}`,
+  off: `Port opening is off in Settings, ${LAN_ONLY}`,
 };
 
 interface SpaceSetupModalProps {
@@ -55,6 +65,8 @@ export function SpaceSetupModal({
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [where, setWhere] = useState<'here' | 'community'>('here');
+  const [routerReach, setRouterReach] = useState<HostReach | null>(() => (window.chickadee?.localSignaling ? null : 'internet'));
+  const touched = useRef(false);
   // Read per render, not at load: the config never changes at run time, and a test swaps it.
   const hasDefault = !!window.chickadee?.signalingUrl;
   const typedServer = !!customSignalingUrl.trim();
@@ -75,6 +87,19 @@ export function SpaceSetupModal({
       window.removeEventListener('focus', tryFocus);
     };
   }, [step, action, bannerCropOpen]);
+
+  // Asked at mount, which is the first onboarding step, so the answer is ready by the Space step.
+  useEffect(() => {
+    let live = true;
+    void window.chickadee?.localSignaling?.probe?.().then((reach) => {
+      if (!live) return;
+      setRouterReach(reach);
+      if (reach !== 'internet' && window.chickadee?.signalingUrl && !touched.current) setWhere('community');
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -248,7 +273,10 @@ export function SpaceSetupModal({
                             <button
                               key={choice}
                               className={`seg-btn ${where === choice ? 'seg-btn--active' : ''}`}
-                              onClick={() => setWhere(choice)}
+                              onClick={() => {
+                                touched.current = true;
+                                setWhere(choice);
+                              }}
                               disabled={typedServer}
                             >
                               {choice === 'here' ? 'Host on this PC' : 'Public community server'}
@@ -262,7 +290,7 @@ export function SpaceSetupModal({
                         ? 'Using the server entered under Advanced.'
                         : hasDefault && where === 'community'
                           ? `Hosted by ${endpointLabel(window.chickadee!.signalingUrl)}.`
-                          : 'Friends can join while Chickadee is running here.'}
+                          : HERE_HINTS[routerReach ?? 'checking']}
                     </p>
                     <span className="field-label">Space Banner</span>
                     <div className="welcome__banner">

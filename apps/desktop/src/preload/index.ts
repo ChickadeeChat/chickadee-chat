@@ -298,6 +298,7 @@ const api = {
   /** The in-app signaling server, which main runs while any Space is marked hosted on this PC; the renderer only reads it. */
   localSignaling: {
     status: invoker('chickadee:local-signaling-status'),
+    probe: invoker('chickadee:local-signaling-probe'),
     onStatus: subscription('chickadee:local-signaling-changed'),
   },
   windowControls: {

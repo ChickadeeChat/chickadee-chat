@@ -67,6 +67,8 @@ export interface PortMapper {
   open(port: number, ipv6: GlobalIpv6 | null): Promise<PortMappingResult>;
   renew(ipv6: GlobalIpv6 | null): Promise<PortMappingResult>;
   close(): Promise<void>;
+  /** Read-only: what the router says about its address, without asking it to open anything. 'unmapped': it will not say. */
+  probe(): Promise<'internet' | 'lan' | 'unmapped'>;
 }
 
 const NAT_PMP_PORT = 5351;
@@ -263,7 +265,7 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
     return null;
   }
 
-  async function openUpnp(route: DefaultRoute, port: number): Promise<Held | null> {
+  async function* wanServices(route: DefaultRoute): AsyncGenerator<WanService> {
     const replies = await transport.ssdp(route.interfaceAddress, route.gateway, 2000);
     const locations = [...new Set(replies.map((reply) => ssdpLocation(reply)).filter((l): l is string => l !== null))];
     const ordered = [
@@ -273,7 +275,12 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
     for (const location of ordered) {
       const description = await transport.http({ url: location, method: 'GET' });
       const service = description?.status === 200 ? wanService(description.body, location) : null;
-      if (!service) continue;
+      if (service) yield service;
+    }
+  }
+
+  async function openUpnp(route: DefaultRoute, port: number): Promise<Held | null> {
+    for await (const service of wanServices(route)) {
       // A box that answers as a gateway but refuses every action (measured: 501) is skipped.
       const attempt = await addUpnp(service, port, route.interfaceAddress, firstMappingAttempt(port));
       if (attempt) {
@@ -366,8 +373,26 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
     return withPinhole(mapping);
   }
 
+  const reachOfAddress = (address: string): 'internet' | 'lan' | null => {
+    const kind = classifyIpv4(address);
+    return kind === 'public' ? 'internet' : kind === 'invalid' ? null : 'lan';
+  };
+
+  async function probe(): Promise<'internet' | 'lan' | 'unmapped'> {
+    const route = defaultRoute(await transport.routePrint());
+    if (!route) return 'unmapped';
+    for await (const service of wanServices(route)) {
+      const answer = await soap(service, 'GetExternalIPAddress', {});
+      const reach = answer.ok && answer.values.NewExternalIPAddress ? reachOfAddress(answer.values.NewExternalIPAddress) : null;
+      if (reach) return reach;
+    }
+    const reply = await natPmp(route.gateway, natPmpAddressRequest());
+    return (reply?.op === 'address' && reachOfAddress(reply.address)) || 'unmapped';
+  }
+
   return {
     open,
+    probe,
 
     async renew(ipv6) {
       const mapping = held;

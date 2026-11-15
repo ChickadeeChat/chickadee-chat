@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { SpaceSetupModal } from './SpaceSetupModal';
 import { HOW_IT_WORKS } from './HowItWorks';
 
@@ -134,6 +134,79 @@ describe('SpaceSetupModal', () => {
       } finally {
         window.chickadee = config;
       }
+    });
+
+    describe('router check', () => {
+      type Reach = 'internet' | 'lan' | 'unmapped' | 'off';
+      const UNMAPPED = "Your router won't open a port for this PC, so only people on your network could join a Space hosted here.";
+      let settle: (reach: Reach) => void;
+      beforeEach(() => {
+        window.chickadee = {
+          signalingUrl: 'wss://signal.example.com',
+          localSignaling: { probe: () => new Promise<Reach>((resolve) => (settle = resolve)) },
+        } as unknown as typeof window.chickadee;
+      });
+      const answer = async (reach: Reach): Promise<void> => void (await act(async () => settle(reach)));
+      const active = (name: string): boolean => screen.getByRole('button', { name }).classList.contains('seg-btn--active');
+
+      it('says it is checking while the probe is pending', () => {
+        render(<SpaceSetupModal onClose={vi.fn()} />);
+        expect(screen.getByText('Checking your router…')).toBeDefined();
+      });
+
+      it('preselects the community server when the router will not open a port', async () => {
+        addSpace.mockResolvedValue({ ok: true });
+        render(<SpaceSetupModal onClose={vi.fn()} />);
+        await answer('unmapped');
+        expect(active('Public community server')).toBe(true);
+        expect(screen.getByText('Hosted by signal.example.com.')).toBeDefined();
+        fill();
+        create();
+        await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: false })));
+      });
+
+      it('shows the unmapped hint when switching back to this PC', async () => {
+        render(<SpaceSetupModal onClose={vi.fn()} />);
+        await answer('unmapped');
+        fireEvent.click(screen.getByRole('button', { name: 'Host on this PC' }));
+        expect(screen.getByText(UNMAPPED)).toBeDefined();
+      });
+
+      it('keeps this PC and the usual hint when the router opens ports', async () => {
+        render(<SpaceSetupModal onClose={vi.fn()} />);
+        await answer('internet');
+        expect(active('Host on this PC')).toBe(true);
+        expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
+      });
+
+      it('never flips a choice clicked before the answer', async () => {
+        render(<SpaceSetupModal onClose={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Host on this PC' }));
+        await answer('unmapped');
+        expect(active('Host on this PC')).toBe(true);
+        expect(screen.getByText(UNMAPPED)).toBeDefined();
+      });
+
+      it('with no default server, shows the hint and stays hosted', async () => {
+        window.chickadee = { ...window.chickadee, signalingUrl: '' } as typeof window.chickadee;
+        addSpace.mockResolvedValue({ ok: true });
+        render(<SpaceSetupModal onClose={vi.fn()} />);
+        await answer('unmapped');
+        expect(screen.getByText(UNMAPPED)).toBeDefined();
+        fill();
+        create();
+        await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: true })));
+      });
+
+      it.each([
+        ['lan', 'Another router sits in front of yours, so only people on your network could join a Space hosted here.'],
+        ['off', 'Port opening is off in Settings, so only people on your network could join a Space hosted here.'],
+      ] as const)('says why for %s', async (reach, text) => {
+        render(<SpaceSetupModal onClose={vi.fn()} />);
+        await answer(reach);
+        fireEvent.click(screen.getByRole('button', { name: 'Host on this PC' }));
+        expect(screen.getByText(text)).toBeDefined();
+      });
     });
 
     it('says when hosting could not start', async () => {

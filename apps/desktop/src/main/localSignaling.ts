@@ -8,7 +8,7 @@ import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
 import { getSettings } from './settings';
-import type { LocalSignalingStatus } from '../ipc/channels';
+import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 
 /**
  * Signaling is only a rendezvous: it brokers the handshake and never touches
@@ -215,7 +215,15 @@ export function releaseBeforeQuit(event: { preventDefault(): void }, quit: () =>
   void Promise.race([dropMapping(), new Promise((resolve) => setTimeout(resolve, 1000))]).then(quit);
 }
 
+/** What a Space hosted here would reach, asked before any hosting runs. Never inside the serialize queue: a search takes about 2 s. */
+export function probeReach(): Promise<HostReach> {
+  if (!getSettings().hostPortMapping) return Promise.resolve('off');
+  if (server && mapping !== null) return Promise.resolve(reachOf(true, true, mapping));
+  return mapper().probe();
+}
+
 export function registerLocalSignalingIpc(): void {
   // Through the queue, so it answers after the reconcile a save just before it started.
   handleInvoke('chickadee:local-signaling-status', () => serialize(async () => currentStatus()));
+  handleInvoke('chickadee:local-signaling-probe', probeReach);
 }

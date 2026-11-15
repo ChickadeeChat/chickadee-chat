@@ -13,7 +13,7 @@ const env = vi.hoisted(() => ({
   started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
   v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
-  mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn() },
+  mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn(), probe: vi.fn() },
 }));
 
 vi.mock('./ipcHandle', () => ({ handleInvoke: vi.fn() }));
@@ -40,7 +40,7 @@ vi.mock('@chickadee/signaling/embed', () => ({
   },
 }));
 
-import { reconcileHosting, releaseBeforeQuit } from './localSignaling';
+import { probeReach, reconcileHosting, releaseBeforeQuit } from './localSignaling';
 import type { PortMappingResult } from './portMapping';
 
 type Mapping = PortMappingResult;
@@ -69,6 +69,7 @@ beforeEach(() => {
   env.mapper.open.mockReset().mockImplementation(() => new Promise(() => {}));
   env.mapper.renew.mockReset();
   env.mapper.close.mockReset().mockResolvedValue(undefined);
+  env.mapper.probe.mockReset().mockResolvedValue('unmapped');
   host();
 });
 
@@ -406,5 +407,36 @@ describe('releaseBeforeQuit', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(quit).toHaveBeenCalledTimes(1);
     env.mapper.close.mockResolvedValue(undefined);
+  });
+});
+
+describe('probeReach', () => {
+  it('is off with mapping off, asking nothing', async () => {
+    env.settings.hostPortMapping = false;
+    expect(await probeReach()).toBe('off');
+    expect(env.mapper.probe).not.toHaveBeenCalled();
+  });
+
+  it('answers from a known live mapping without probing', async () => {
+    host('a');
+    const settle = pendingOpen();
+    await reconcileHosting();
+    settle(PUBLIC);
+    await flush();
+    expect(await probeReach()).toBe('internet');
+    expect(env.mapper.probe).not.toHaveBeenCalled();
+  });
+
+  it('otherwise asks the mapper', async () => {
+    env.mapper.probe.mockResolvedValue('lan');
+    expect(await probeReach()).toBe('lan');
+    expect(env.mapper.probe).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the queue free while the probe is pending', async () => {
+    env.mapper.probe.mockImplementation(() => new Promise(() => {}));
+    void probeReach();
+    host('a');
+    expect((await reconcileHosting()).running).toBe(true);
   });
 });

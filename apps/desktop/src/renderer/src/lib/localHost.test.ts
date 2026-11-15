@@ -79,4 +79,24 @@ describe('localHost', () => {
     push(running(28_081));
     await expect(localHost.refreshLocalHost()).resolves.toEqual(running(28_081));
   });
+
+  describe('onlyLan', () => {
+    const live = (over: Partial<LocalSignalingStatus>): LocalSignalingStatus => ({ ...running(28_080), reach: 'unmapped', ...over });
+
+    it.each([
+      ['unmapped', true],
+      ['lan', true],
+      ['off', true],
+      ['internet', false],
+      ['checking', false],
+    ] as const)('reach %s is %s', (reach, expected) => {
+      expect(localHost.onlyLan(live({ reach }), '')).toBe(expected);
+    });
+
+    it('is false with an open IPv6 address, a typed host address, or nothing running', () => {
+      expect(localHost.onlyLan(live({ ipv6: 'open' }), '')).toBe(false);
+      expect(localHost.onlyLan(live({}), ' example.com ')).toBe(false);
+      expect(localHost.onlyLan({ ...IDLE, reach: 'unmapped' }, '')).toBe(false);
+    });
+  });
 });

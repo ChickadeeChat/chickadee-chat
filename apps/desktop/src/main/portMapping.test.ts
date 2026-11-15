@@ -380,3 +380,48 @@ describe('IPv6 pinhole', () => {
     expect(calls.soaps.slice(-2).map((s) => s.action)).toEqual(['DeletePinhole', 'DeletePortMapping']);
   });
 });
+
+describe('probe', () => {
+  const unwritten = (calls: ReturnType<typeof makeNet>['calls']): Soap[] => calls.soaps.filter((s) => /^(AddPortMapping|DeletePortMapping|.*Pinhole)$/.test(s.action));
+
+  it('is internet when the gateway answers a public address', async () => {
+    const { calls, transport } = makeNet();
+    expect(await createPortMapper(transport, []).probe()).toBe('internet');
+    expect(unwritten(calls)).toEqual([]);
+  });
+
+  it.each([
+    ['private', '192.168.1.2'],
+    ['shared', '100.64.0.9'],
+  ])('is lan for a %s answer', async (_kind, address) => {
+    const { transport } = makeNet({ soap: (c) => (c.action === 'GetExternalIPAddress' ? externalIp(address) : undefined) });
+    expect(await createPortMapper(transport, []).probe()).toBe('lan');
+  });
+
+  it('skips a device that answers 501 for the next', async () => {
+    const { calls, transport } = makeNet({
+      ssdp: [GATEWAY_REPLY, OTHER_REPLY],
+      soap: (c) => (c.url === GATEWAY_CONTROL ? fault(501) : undefined),
+    });
+    expect(await createPortMapper(transport, []).probe()).toBe('internet');
+    expect(calls.soaps.map((s) => s.url)).toEqual([GATEWAY_CONTROL, OTHER_CONTROL]);
+  });
+
+  it('falls back to NAT-PMP when every UPnP device refuses', async () => {
+    const { calls, transport } = makeNet({ soap: () => fault(501), udp: (_h, _p, packet) => natPmpReply(packet) });
+    expect(await createPortMapper(transport, []).probe()).toBe('internet');
+    expect(calls.udp[0]).toMatchObject({ host: '192.168.2.254', port: 5351 });
+    expect(unwritten(calls)).toEqual([]);
+  });
+
+  it('is unmapped when nothing answers', async () => {
+    const { transport } = makeNet({ ssdp: [] });
+    expect(await createPortMapper(transport, ['stun:a.example']).probe()).toBe('unmapped');
+  });
+
+  it('is unmapped, and the network is untouched, without a default route', async () => {
+    const { calls, transport } = makeNet({ route: '' });
+    expect(await createPortMapper(transport, []).probe()).toBe('unmapped');
+    expect(calls).toMatchObject({ ssdp: 0, gets: [], soaps: [], udp: [] });
+  });
+});

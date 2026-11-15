@@ -1,10 +1,10 @@
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Wifi } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
-import { HOSTING_DOWN, readLocalHost, refreshLocalHost } from './localHost';
+import { HOSTING_DOWN, onlyLan, readLocalHost, refreshLocalHost } from './localHost';
 import { cantConnect, readPresence, subscribePresence } from './presence';
 import { playCue } from './sfx';
 import { onSettingChange, readSetting, store } from './settings';
@@ -150,6 +150,9 @@ export async function copyInviteCode(space: SpaceInfo, userId: string): Promise<
   const code = inviteCode(space, userId);
   if (code === null) return false;
   await copyText(code);
+  if (space.hosted && onlyLan(readLocalHost(), readSetting('hostAddress'))) {
+    showToast('Copied · only people on your network can join · see Settings → Connection', { icon: Wifi });
+  }
   return true;
 }
 

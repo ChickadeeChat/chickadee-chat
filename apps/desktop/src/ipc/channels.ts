@@ -297,6 +297,9 @@ export interface InvokeChannels {
   /** Answers once main has caught up with the settings saved before the call, so a Space just marked hosted reads as started or failed. */
   'chickadee:local-signaling-status': () => Promise<LocalSignalingStatus>;
 
+  /** What the router would allow a Space hosted here, read-only; 'checking' never comes back. */
+  'chickadee:local-signaling-probe': () => Promise<HostReach>;
+
   'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
   'chickadee:set-tray-room': (label: string | null) => Promise<void>;
   'chickadee:set-badge': (count: number, dataUrl: string | null) => Promise<void>;

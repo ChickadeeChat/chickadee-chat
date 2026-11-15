@@ -15,6 +15,11 @@ export function lostConnectionText(endpoints: readonly string[], trying: string,
   return isLoopbackEndpoint(trying) ? HOSTING_DOWN : "Can't reach this Space's host. Retrying…";
 }
 
+/** A hosted Space whose code only people on this network can use. 'checking' is not yet known. */
+export function onlyLan(status: LocalSignalingStatus, hostAddress: string): boolean {
+  return status.running && !hostAddress.trim() && status.ipv6 !== 'open' && (status.reach === 'unmapped' || status.reach === 'lan' || status.reach === 'off');
+}
+
 const IDLE: LocalSignalingStatus = { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null };
 
 let status = IDLE;
