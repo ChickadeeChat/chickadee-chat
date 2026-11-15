@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { resetNatCheck } from '../../lib/natCheck';
 import { resetPresence, writePresence } from '../../lib/presence';
 import { readSetting, writeSettings } from '../../lib/settings';
+import type { LocalSignalingStatus } from '../../../../ipc/channels';
 import { ConnectionTab } from './ConnectionTab';
 
 // hasDefault is read when the tab module loads, so a build default is stubbed before it.
-vi.hoisted(() => {
-  window.chickadee = { signalingUrl: 'wss://default.example' } as unknown as typeof window.chickadee;
+const bridge = vi.hoisted(() => {
+  const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off' } as LocalSignalingStatus };
+  window.chickadee = {
+    signalingUrl: 'wss://default.example',
+    localSignaling: { status: async () => state.status, onStatus: () => () => {} },
+  } as unknown as typeof window.chickadee;
+  return state;
 });
 
 // jsdom has no RTCPeerConnection: gathering yields one reflexive candidate, so the check reads open.
@@ -141,5 +147,48 @@ describe('ConnectionTab: hosting on this PC', () => {
       expect(screen.getByText('Enter a port from 1024 to 65535')).toBeTruthy();
       expect(readSetting('hostPort')).toBe(0);
     }
+  });
+});
+
+describe('ConnectionTab: reachability', () => {
+  const hostRunning = async (reach: LocalSignalingStatus['reach'], urls: string[] = []): Promise<void> => {
+    bridge.status = { running: true, port: 28_080, urls, error: null, reach };
+    render(<ConnectionTab />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
+    await screen.findByText('Reachability');
+  };
+
+  it.each([
+    ['internet', 'Reachable from the internet'],
+    ['lan', 'LAN only'],
+    ['off', 'LAN only'],
+    ['unmapped', 'Port mapping unavailable'],
+    ['checking', 'Checking…'],
+  ] as const)('shows %s as %s', async (reach, text) => {
+    await hostRunning(reach);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('explains a LAN-only and an unmapped host', async () => {
+    await hostRunning('lan');
+    expect(screen.getByText('Your router is behind another router or a shared address, so a forwarded port does not reach the internet.')).toBeTruthy();
+    cleanup();
+    await hostRunning('unmapped');
+    expect(screen.getByText('Forward TCP port 28080 to this PC in your router, or turn on UPnP there.')).toBeTruthy();
+  });
+
+  it('says invite codes carry the addresses in order', async () => {
+    await hostRunning('internet', ['ws://203.0.113.7:28080']);
+    expect(screen.getByText('Invite codes carry these, in this order.')).toBeTruthy();
+  });
+
+  it('shows no reachability while the server is not running, and the toggle writes its setting', async () => {
+    bridge.status = { running: false, port: null, urls: [], error: null, reach: 'off' };
+    render(<ConnectionTab />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
+    await waitFor(() => expect(screen.queryByText('Reachability')).toBeNull());
+    expect(readSetting('hostPortMapping')).toBe(true);
+    fireEvent.click(screen.getByRole('switch'));
+    expect(readSetting('hostPortMapping')).toBe(false);
   });
 });

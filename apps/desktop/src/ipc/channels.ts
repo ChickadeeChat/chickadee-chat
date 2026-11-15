@@ -21,12 +21,20 @@ import type {
  * gives the two sides a place to share a type across the process seam, instead
  * of preload keeping a hand-copied mirror of one of main's.
  */
+/**
+ * internet: a port is mapped and this PC's public address is known. lan: mapped, but the router's own
+ * outside address is not public (another router or a shared address in front) or none could be learned.
+ * unmapped: no router answered or it refused. checking: the router is being asked. off: not running, or mapping is off.
+ */
+export type HostReach = 'internet' | 'lan' | 'unmapped' | 'checking' | 'off';
+
 export interface LocalSignalingStatus {
   running: boolean;
   port: number | null;
-  /** Shareable ws:// URLs, best LAN candidate first. Empty when not running. */
+  /** Shareable ws:// URLs: the public address first when reach is internet, then the LAN candidates best first. Empty when not running. */
   urls: string[];
   error: string | null;
+  reach: HostReach;
 }
 
 /** `fullMs` is the length of the clip being cut, which decides whether the end edge moved. */

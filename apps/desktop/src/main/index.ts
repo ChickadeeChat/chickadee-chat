@@ -28,7 +28,7 @@ import {
 import { abortClipWrites, configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { abortChatImageWrites, configureChatImageCache } from './chatImageCache';
-import { reconcileHosting, registerLocalSignalingIpc, stopLocalSignaling } from './localSignaling';
+import { reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, stopLocalSignaling } from './localSignaling';
 import { registerNotifications } from './notifications';
 import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
@@ -337,7 +337,7 @@ app.whenReady().then(() => {
     if (partial.alwaysOnTop !== undefined && win) win.setAlwaysOnTop(partial.alwaysOnTop);
     if (partial.autoAwayMinutes !== undefined) setIdleThreshold(partial.autoAwayMinutes);
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
-    if (partial.spaces !== undefined || partial.hostPort !== undefined) void reconcileHosting();
+    if (partial.spaces !== undefined || partial.hostPort !== undefined || partial.hostPortMapping !== undefined) void reconcileHosting();
   });
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);
@@ -397,8 +397,9 @@ app.whenReady().then(() => {
   console.error('Failed during app startup:', err);
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   isQuitting = true;
+  releaseBeforeQuit(event, () => app.quit());
 });
 
 app.on('will-quit', () => {

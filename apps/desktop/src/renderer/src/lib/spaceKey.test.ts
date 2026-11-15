@@ -19,13 +19,13 @@ let inviteCode: typeof import('./spaceKey').inviteCode;
 let readSetting: typeof import('./settings').readSetting;
 let writeSettings: typeof import('./settings').writeSettings;
 const saveSettings = vi.fn();
-let pushHost: (status: { running: boolean; port: number | null; urls: string[]; error: string | null }) => void;
+let pushHost: (status: { running: boolean; port: number | null; urls: string[]; error: string | null; reach: string }) => void;
 
 beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'u-test' },
     saveSettings,
-    localSignaling: { status: async () => ({ running: false, port: null, urls: [], error: null }), onStatus: (listener: typeof pushHost) => void (pushHost = listener) },
+    localSignaling: { status: async () => ({ running: false, port: null, urls: [], error: null, reach: 'off' }), onStatus: (listener: typeof pushHost) => void (pushHost = listener) },
   } as unknown as typeof window.chickadee;
   ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));
@@ -135,12 +135,12 @@ describe('inviteCode', () => {
 
   it('gives a hosted Space the addresses main reports for this PC, capped', () => {
     const urls = Array.from({ length: 7 }, (_, i) => `ws://192.168.1.${i + 1}:28080`);
-    pushHost({ running: true, port: 28_080, urls, error: null });
+    pushHost({ running: true, port: 28_080, urls, error: null, reach: 'off' });
     expect(inviteCode(hosted(), 'u-owner')).toBe(`space-1#${KEY}#${urls.slice(0, 5).join(',')}`);
   });
 
   it('gives a hosted Space no code, after a toast, while hosting is not running', () => {
-    pushHost({ running: false, port: null, urls: [], error: null });
+    pushHost({ running: false, port: null, urls: [], error: null, reach: 'off' });
     expect(inviteCode(hosted(), 'u-owner')).toBeNull();
     expect(readToasts()).toHaveLength(1);
   });

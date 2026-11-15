@@ -342,6 +342,7 @@ export const ROWS = declareRows({
   // a bare name in a label reads as an acronym, so the name goes into the hint.
   spaceSignalingServer: { tab: 'connection', section: 'section-connection-override', label: 'Signaling server for this Space', keywords: ['use a different signaling server', 'server', 'signaling', 'change', 'switch', 'override', 'custom', 'url', 'down', 'outage', 'offline', 'broken', 'cant connect', 'unreachable', 'temporary', 'emergency', 'recover'] },
   hostSignaling: { tab: 'connection', section: 'section-connection-host', label: 'Hosted on this PC', hint: 'Spaces this PC runs the signaling server for. Friends can join while Chickadee is running here.', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'firewall'] },
+  hostPortMapping: { tab: 'connection', section: 'section-connection-host', label: 'Open a port on my router', hint: 'Lets friends outside your network join Spaces you host.', keywords: ['upnp', 'nat-pmp', 'port', 'forward', 'router', 'internet', 'reachable', 'host', 'hosting'] },
   hostPort: { tab: 'connection', section: 'section-connection-host', label: 'Port', hint: 'Changing it breaks invite codes already sent.', keywords: ['port', 'host', 'hosting', 'server', 'forward', 'router', 'firewall'] },
 
   launchOnStartup: { tab: 'app', section: 'section-app-window', label: 'Launch on startup', hint: 'Start app when Windows boots.', keywords: ['startup', 'autostart', 'boot', 'launch', 'windows', 'login'] },

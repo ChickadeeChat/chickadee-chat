@@ -6,15 +6,18 @@ interface FakeConfig {
 }
 
 const env = vi.hoisted(() => ({
-  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true }[], hostPort: 0 },
+  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true }[], hostPort: 0, hostPortMapping: true },
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
   started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
+  mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn() },
 }));
 
 vi.mock('./ipcHandle', () => ({ handleInvoke: vi.fn() }));
 vi.mock('./mainWindow', () => ({ pushToRenderer: env.push }));
+vi.mock('./portMapping', () => ({ createPortMapper: () => env.mapper, realTransport: {} }));
+vi.mock('./config', () => ({ stunUrls: () => [] }));
 vi.mock('./settings', () => ({ getSettings: () => env.settings }));
 vi.mock('@chickadee/signaling/embed', () => ({
   startSignalingServer: (config: FakeConfig) => {
@@ -29,7 +32,18 @@ vi.mock('@chickadee/signaling/embed', () => ({
   },
 }));
 
-import { reconcileHosting } from './localSignaling';
+import { reconcileHosting, releaseBeforeQuit } from './localSignaling';
+
+type Mapping = { mapped: true; externalPort: number; address: string | null } | { mapped: false };
+const PUBLIC: Mapping = { mapped: true, externalPort: 28_080, address: '203.0.113.7' };
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** Makes the next mapper.open() hang until the returned function settles it. */
+function pendingOpen(): (result: Mapping) => void {
+  let settle!: (result: Mapping) => void;
+  env.mapper.open.mockImplementation(() => new Promise<Mapping>((resolve) => (settle = resolve)));
+  return (result) => settle(result);
+}
+const lastPushed = () => env.push.mock.calls.at(-1)?.[1];
 
 const host = (...ids: string[]) => {
   env.settings.spaces = ids.map((id) => ({ id, ownerId: `owner-${id}`, hosted: true as const }));
@@ -39,12 +53,17 @@ const ports = () => env.started.map((s) => s.config.port);
 beforeEach(() => {
   env.busy.clear();
   env.settings.hostPort = 0;
+  env.settings.hostPortMapping = true;
+  env.mapper.open.mockReset().mockImplementation(() => new Promise(() => {}));
+  env.mapper.renew.mockReset();
+  env.mapper.close.mockReset().mockResolvedValue(undefined);
   host();
 });
 
 afterEach(async () => {
   host();
   await reconcileHosting();
+  vi.useRealTimers();
   env.started.length = 0;
   env.push.mockClear();
 });
@@ -106,5 +125,154 @@ describe('reconcileHosting', () => {
     await reconcileHosting();
     await reconcileHosting();
     expect(env.push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('port mapping', () => {
+  it('answers checking before the router replies, then pushes internet with the public URL first', async () => {
+    const settle = pendingOpen();
+    host('a');
+    const status = await reconcileHosting();
+    expect(status.reach).toBe('checking');
+    expect(env.mapper.open).toHaveBeenCalledWith(28_080);
+    settle(PUBLIC);
+    await flush();
+    expect(lastPushed()).toMatchObject({ reach: 'internet' });
+    expect(lastPushed().urls[0]).toBe('ws://203.0.113.7:28080');
+  });
+
+  it('never opens with the setting off, and reports off', async () => {
+    env.settings.hostPortMapping = false;
+    host('a');
+    const status = await reconcileHosting();
+    expect(status).toMatchObject({ running: true, reach: 'off' });
+    expect(env.mapper.open).not.toHaveBeenCalled();
+  });
+
+  it('closes when the setting is turned off, and opens again when it is turned on', async () => {
+    env.mapper.open.mockResolvedValue(PUBLIC);
+    host('a');
+    await reconcileHosting();
+    await flush();
+    env.settings.hostPortMapping = false;
+    const status = await reconcileHosting();
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
+    expect(status.reach).toBe('off');
+    expect(status.urls).not.toContain('ws://203.0.113.7:28080');
+    env.settings.hostPortMapping = true;
+    await reconcileHosting();
+    expect(env.mapper.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes when the last hosted Space is unmarked', async () => {
+    env.mapper.open.mockResolvedValue(PUBLIC);
+    host('a');
+    await reconcileHosting();
+    await flush();
+    host();
+    await reconcileHosting();
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a result that arrives after a stop, and releases that mapping', async () => {
+    const settle = pendingOpen();
+    host('a');
+    await reconcileHosting();
+    host();
+    await reconcileHosting();
+    env.push.mockClear();
+    env.mapper.close.mockClear();
+    settle(PUBLIC);
+    await flush();
+    expect(env.push).not.toHaveBeenCalled();
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('renews on an interval and pushes the changed address', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    env.mapper.open.mockResolvedValue(PUBLIC);
+    env.mapper.renew.mockResolvedValue({ mapped: true, externalPort: 28_080, address: '203.0.113.9' });
+    host('a');
+    await reconcileHosting();
+    await flush();
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(env.mapper.renew).toHaveBeenCalledTimes(1);
+    expect(lastPushed().urls[0]).toBe('ws://203.0.113.9:28080');
+  });
+
+  it('asks the router again on the interval while nothing is mapped', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    env.mapper.open.mockResolvedValueOnce({ mapped: false }).mockResolvedValueOnce(PUBLIC);
+    host('a');
+    await reconcileHosting();
+    await flush();
+    expect(lastPushed().reach).toBe('unmapped');
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(env.mapper.open).toHaveBeenCalledTimes(2);
+    expect(env.mapper.renew).not.toHaveBeenCalled();
+    expect(lastPushed().reach).toBe('internet');
+  });
+
+  it('opens from scratch after a renewal that lost the mapping', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    env.mapper.open.mockResolvedValue(PUBLIC);
+    env.mapper.renew.mockResolvedValue({ mapped: false });
+    host('a');
+    await reconcileHosting();
+    await flush();
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(lastPushed().reach).toBe('unmapped');
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(env.mapper.open).toHaveBeenCalledTimes(2);
+    expect(lastPushed().reach).toBe('internet');
+  });
+});
+
+describe('releaseBeforeQuit', () => {
+  const event = () => ({ preventDefault: vi.fn() });
+
+  it('does nothing without a mapping', async () => {
+    host('a');
+    await reconcileHosting();
+    const e = event();
+    const quit = vi.fn();
+    releaseBeforeQuit(e, quit);
+    expect(e.preventDefault).not.toHaveBeenCalled();
+    expect(quit).not.toHaveBeenCalled();
+  });
+
+  async function mapped(): Promise<void> {
+    env.mapper.open.mockResolvedValue(PUBLIC);
+    host('a');
+    await reconcileHosting();
+    await flush();
+  }
+
+  it('holds the quit until the close settles, and holds only once', async () => {
+    await mapped();
+    const e = event();
+    const quit = vi.fn();
+    releaseBeforeQuit(e, quit);
+    expect(e.preventDefault).toHaveBeenCalledTimes(1);
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(quit).toHaveBeenCalledTimes(1);
+    const again = event();
+    releaseBeforeQuit(again, quit);
+    expect(again.preventDefault).not.toHaveBeenCalled();
+    expect(quit).toHaveBeenCalledTimes(1);
+  });
+
+  it('quits after 1000 ms when the close never settles', async () => {
+    await mapped();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    env.mapper.close.mockImplementation(() => new Promise(() => {}));
+    const quit = vi.fn();
+    releaseBeforeQuit(event(), quit);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(quit).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(quit).toHaveBeenCalledTimes(1);
+    env.mapper.close.mockResolvedValue(undefined);
   });
 });

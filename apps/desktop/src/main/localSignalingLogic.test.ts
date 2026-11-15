@@ -4,9 +4,11 @@ import {
   PORT_SCAN_ATTEMPTS,
   bindCandidates,
   buildLocalSignalingUrl,
+  hostUrls,
   isUsablePort,
   pickLanAddresses,
   portCandidates,
+  reachOf,
   type NetworkInterfaceLike,
 } from './localSignalingLogic';
 
@@ -134,5 +136,36 @@ describe('pickLanAddresses', () => {
 describe('buildLocalSignalingUrl', () => {
   it('builds a ws:// URL peers can paste as a backup server', () => {
     expect(buildLocalSignalingUrl('192.168.1.50', 8080)).toBe('ws://192.168.1.50:8080');
+  });
+});
+
+describe('hostUrls', () => {
+  const lan = ['192.168.1.5', '10.0.0.2'];
+
+  it('puts the public address first with the outside port, then the LAN with the bound one', () => {
+    expect(hostUrls(lan, 28_080, { mapped: true, externalPort: 28_081, address: '203.0.113.7' })).toEqual([
+      'ws://203.0.113.7:28081',
+      'ws://192.168.1.5:28080',
+      'ws://10.0.0.2:28080',
+    ]);
+  });
+
+  it('has no public entry without an address or a mapping', () => {
+    const only = ['ws://192.168.1.5:28080', 'ws://10.0.0.2:28080'];
+    expect(hostUrls(lan, 28_080, { mapped: true, externalPort: 28_080, address: null })).toEqual(only);
+    expect(hostUrls(lan, 28_080, { mapped: false })).toEqual(only);
+    expect(hostUrls(lan, 28_080, null)).toEqual(only);
+  });
+});
+
+describe('reachOf', () => {
+  const address = { mapped: true, externalPort: 1, address: '203.0.113.7' } as const;
+  it('covers every branch', () => {
+    expect(reachOf(false, true, address)).toBe('off');
+    expect(reachOf(true, false, address)).toBe('off');
+    expect(reachOf(true, true, null)).toBe('checking');
+    expect(reachOf(true, true, { mapped: false })).toBe('unmapped');
+    expect(reachOf(true, true, address)).toBe('internet');
+    expect(reachOf(true, true, { mapped: true, externalPort: 1, address: null })).toBe('lan');
   });
 });

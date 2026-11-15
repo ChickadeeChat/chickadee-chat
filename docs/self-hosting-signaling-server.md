@@ -199,7 +199,7 @@ you're already comfortable with a terminal:
 For a quick server (say, while the default one is down), you don't need any of the above:
 **Settings → Connection → Hosting on this PC** runs one inside the app on your PC for each Space you
 mark **Host this Space here**, and shows the addresses to share; invite codes for that Space carry
-them. It has no join secret, has the same port-forward limits as Option C, and runs while the app does.
+them. It has no join secret and runs while the app does. It asks your router to forward its port by itself (UPnP, then NAT-PMP), and the invite code carries your public address first when that works; when it does not, Settings → Connection says so, and forwarding the TCP port by hand is the fallback, as in Option C.
 
 ## Connecting the app to your server
 

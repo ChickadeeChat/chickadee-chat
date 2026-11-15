@@ -1,4 +1,6 @@
 /** Free of any Electron or node:net import, so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
+import type { HostReach } from '../ipc/channels';
+import type { PortMappingResult } from './portMapping';
 
 /** Where the first start begins its scan: a quiet high port, since a mapped 8080 draws every HTTP scanner on the internet. */
 export const DEFAULT_LOCAL_SIGNALING_PORT = 28_080;
@@ -69,4 +71,17 @@ function rankAddress(address: string): number {
 
 export function buildLocalSignalingUrl(address: string, port: number): string {
   return `ws://${address}:${port}`;
+}
+
+/** The public address leads, with the port the router granted; LAN addresses keep the bound port. */
+export function hostUrls(lan: string[], port: number, mapping: PortMappingResult | null): string[] {
+  const urls = lan.map((address) => buildLocalSignalingUrl(address, port));
+  return mapping?.mapped && mapping.address ? [buildLocalSignalingUrl(mapping.address, mapping.externalPort), ...urls] : urls;
+}
+
+export function reachOf(running: boolean, mappingOn: boolean, mapping: PortMappingResult | null): HostReach {
+  if (!running || !mappingOn) return 'off';
+  if (!mapping) return 'checking';
+  if (!mapping.mapped) return 'unmapped';
+  return mapping.address ? 'internet' : 'lan';
 }

@@ -166,6 +166,8 @@ export interface PersistedSettings {
   movedFromSpaces: string[];
   /** The in-app server's port, saved because invite codes and the router mapping name it; 0 = not chosen yet (the first start scans for one). */
   hostPort: number;
+  /** Whether hosting asks the router to forward its port, so friends outside the LAN can join. */
+  hostPortMapping: boolean;
   chatVisible: boolean;
   noiseSuppression: NoiseSuppression;
   echoCancellation: boolean;
@@ -664,6 +666,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   movedFromSpaces: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
   activeSpaceId: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   hostPort: { default: 0, reset: 'preserve', export: 'skip', report: 'include', range: [0, 65_535] },
+  hostPortMapping: { default: true, reset: 'reset', export: 'export', report: 'include' },
   chatVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
   noiseSuppression: {
     default: 'standard', reset: 'reset', export: 'export', report: 'include',

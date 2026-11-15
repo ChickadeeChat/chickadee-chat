@@ -65,6 +65,10 @@ export function hostOf(url: string): string {
   }
 }
 
+export function stunUrls(): string[] {
+  return process.env.CHICKADEE_STUN_URLS?.split(',').map((u) => u.trim()) ?? BUILD_DEFAULTS.stunUrls;
+}
+
 export function buildConfig(): AppConfig {
   // Packaged builds default to the hosted signaling server and its backup; dev
   // defaults to a local server (npm run dev). Either can be overridden via env / a .env file.
@@ -72,8 +76,7 @@ export function buildConfig(): AppConfig {
     process.env.CHICKADEE_SIGNALING_URL ??
     (app.isPackaged ? BUILD_DEFAULTS.signalingUrl : 'ws://localhost:8080');
 
-  const stunUrls = process.env.CHICKADEE_STUN_URLS?.split(',').map((u) => u.trim()) ?? BUILD_DEFAULTS.stunUrls;
-  const iceServers: RTCIceServer[] = stunUrls.filter((u) => /^stuns?:/i.test(u)).map((urls) => ({ urls }));
+  const iceServers: RTCIceServer[] = stunUrls().filter((u) => /^stuns?:/i.test(u)).map((urls) => ({ urls }));
   // No public TURN default (the old free relay is defunct and every doomed allocation cost each negotiation); self-hosted only.
   const turnUrl = process.env.CHICKADEE_TURN_URL;
   if (turnUrl) {

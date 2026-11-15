@@ -156,7 +156,7 @@ Inside the app:
 
 - **A Space can point at its own server** (URL + join secret), set when creating or joining it, or later in Settings → Connection or Space Settings. That URL *replaces* the default rather than adding to it, so a private Space never falls back to the public server.
 - **The Space Owner can add backup servers** in Space Settings. Every member stores the list, so it still works when the main server is down.
-- **Any member can host a signaling server on their own PC** (Settings → Connection → Hosting on this PC, "Host this Space here"). It shows the LAN URLs to share, and the Space's invite code carries them. It runs without a join secret, and reaching it over the internet needs a port forward or tunnel.
+- **Any member can host a signaling server on their own PC** (Settings → Connection → Hosting on this PC, "Host this Space here"). It asks your router to forward its port (UPnP, then NAT-PMP) and shows whether friends outside your network can reach it, and the Space's invite code carries the public and LAN addresses. It runs without a join secret; if the router does not cooperate, forward the TCP port by hand.
 
 To self-host, deploy from `apps/signaling/` (a `Dockerfile` is provided; build it from the repo root; it runs on Bun). [.env.example](.env.example) lists the common keys. The server's capacity limits (`CHICKADEE_MAX_*`) are documented in `apps/signaling/src/config.ts`.
 
@@ -174,6 +174,8 @@ The server also caps inbound frame size, total connections, connections per IP a
 ### Play over the internet
 
 Mesh P2P connects peers directly. Most home networks get through with STUN alone (three independent STUN servers are on by default; `CHICKADEE_STUN_URLS` replaces them). A pair where both sides sit behind **symmetric NAT**, though, needs a **TURN relay** to forward media. The app ships no TURN by default: the app is pure P2P, and free public relays only slowed every connection down. If you need relay coverage, run your own TURN (e.g. [coturn](https://github.com/coturn/coturn)) and set the `CHICKADEE_TURN_*` variables above.
+
+A Space hosted on your own PC needs no TURN: the app asks your router to forward its port (UPnP, then NAT-PMP), and Settings → Connection shows whether friends outside your network can reach it. If your router does not cooperate, forward the TCP port by hand.
 
 ## Testing
 

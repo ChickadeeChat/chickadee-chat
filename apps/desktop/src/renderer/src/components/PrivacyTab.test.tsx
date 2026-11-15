@@ -32,6 +32,12 @@ describe('PrivacyTab', () => {
     expect(screen.getByRole('button', { name: 'Report a problem' })).toBeDefined();
   });
 
+  it('says what a Space hosted on this PC exposes', async () => {
+    const text = await renderWith({});
+    expect(text).toContain('A Space you host');
+    expect(text).toContain('Friends connect straight to your PC, without encryption on the way');
+  });
+
   it('names two feed hosts together, and only what each build serves', async () => {
     expect(await renderWith({ updateHost: 'updates.example.com', voicePackHost: 'voices.example.com' })).toContain(
       'updates.example.com and voices.example.com serve updates and the voice pack, so they see',

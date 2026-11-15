@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { endpointLabel, signalingUrlError } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
+import { ToggleRow } from './ToggleRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
@@ -11,6 +12,15 @@ import { refreshLocalHost, useLocalHost } from '../../lib/localHost';
 import { checkNetwork, useNatVerdict, type NatVerdict } from '../../lib/natCheck';
 import { setSpaceServer } from '../../lib/spaces';
 import { ROWS } from './settingsRows';
+import type { HostReach } from '../../../../ipc/channels';
+
+const REACH_TEXT: Record<HostReach, string> = {
+  internet: 'Reachable from the internet',
+  lan: 'LAN only',
+  off: 'LAN only',
+  unmapped: 'Port mapping unavailable',
+  checking: 'Checking…',
+};
 
 const NAT_TEXT: Record<NatVerdict, string> = {
   open: 'Direct connections should work on this network.',
@@ -206,12 +216,29 @@ export function ConnectionTab(): React.JSX.Element {
             <input className="input" {...portDraft.inputProps} placeholder="Automatic" inputMode="numeric" />
           </SettingsRow>
 
+          <ToggleRow row={ROWS.hostPortMapping} />
+
+          {host.running && (
+            <SettingsRow
+              label="Reachability"
+              hint={
+                host.reach === 'lan'
+                  ? 'Your router is behind another router or a shared address, so a forwarded port does not reach the internet.'
+                  : host.reach === 'unmapped'
+                    ? `Forward TCP port ${host.port} to this PC in your router, or turn on UPnP there.`
+                    : undefined
+              }
+            >
+              <span className="hint">{REACH_TEXT[host.reach]}</span>
+            </SettingsRow>
+          )}
+
           {host.running && (
             <SettingsRow
               label="Share this address"
               hint={
                 host.urls.length > 0
-                  ? 'Friends on your network can join with these. Invite codes carry them.'
+                  ? 'Invite codes carry these, in this order.'
                   : 'No network address found. Connect to a network.'
               }
             >

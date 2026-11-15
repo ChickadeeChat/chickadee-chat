@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { buildConfig, loadDotEnv, reportUrl, updateFeedUrl, voicePackUrl } from './config';
+import { buildConfig, loadDotEnv, stunUrls, reportUrl, updateFeedUrl, voicePackUrl } from './config';
 
 const ENV_KEYS = [
   'CHICKADEE_SIGNALING_URL',
@@ -70,6 +70,12 @@ describe('build defaults', () => {
   it('CHICKADEE_STUN_URLS replaces the list, keeping only stun: and stuns: entries', () => {
     process.env.CHICKADEE_STUN_URLS = ' stun:a.example:3478, turn:b.example , STUNS:c.example:5349,junk';
     expect(buildConfig().iceServers).toEqual([{ urls: 'stun:a.example:3478' }, { urls: 'STUNS:c.example:5349' }]);
+  });
+
+  it('stunUrls is the env list trimmed, else the build default', () => {
+    expect(stunUrls()).toEqual(['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478', 'stun:stun.nextcloud.com:443']);
+    process.env.CHICKADEE_STUN_URLS = ' stun:a.example:3478, stun:b.example ';
+    expect(stunUrls()).toEqual(['stun:a.example:3478', 'stun:b.example']);
   });
 
   it('an empty CHICKADEE_STUN_URLS means no STUN, and TURN still follows', () => {

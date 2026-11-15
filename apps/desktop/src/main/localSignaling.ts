@@ -1,6 +1,9 @@
 import { networkInterfaces } from 'node:os';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
-import { bindCandidates, buildLocalSignalingUrl, pickLanAddresses } from './localSignalingLogic';
+import { stunUrls } from './config';
+import { bindCandidates, hostUrls, pickLanAddresses, reachOf } from './localSignalingLogic';
+import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
+import { RENEW_MS } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
 import { getSettings } from './settings';
@@ -17,6 +20,15 @@ let server: RunningSignalingServer | null = null;
 let lastError: string | null = null;
 let pushed = '';
 
+// Made on first use: the STUN list reads the environment, which a .env beside the exe fills after this module loads.
+let made: PortMapper | null = null;
+const mapper = (): PortMapper => (made ??= createPortMapper(realTransport, stunUrls()));
+// null while the router is being asked; a result from an older generation is stale and dropped.
+let mapping: PortMappingResult | null = null;
+let opening = false;
+let generation = 0;
+let renewTimer: ReturnType<typeof setInterval> | undefined;
+
 // One at a time: a save can ask for a restart while the last start is still binding.
 let ops: Promise<unknown> = Promise.resolve();
 function serialize<T>(op: () => Promise<T>): Promise<T> {
@@ -28,14 +40,58 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 const hostedSpaces = () => getSettings().spaces.filter((space) => space.hosted);
 
 function currentStatus(): LocalSignalingStatus {
-  if (!server) return { running: false, port: null, urls: [], error: lastError };
+  if (!server) return { running: false, port: null, urls: [], error: lastError, reach: 'off' };
   const port = server.port;
   return {
     running: true,
     port,
-    urls: pickLanAddresses(networkInterfaces()).map((address) => buildLocalSignalingUrl(address, port)),
+    urls: hostUrls(pickLanAddresses(networkInterfaces()), port, mapping),
     error: null,
+    reach: reachOf(true, getSettings().hostPortMapping, mapping),
   };
+}
+
+function publish(): LocalSignalingStatus {
+  const status = currentStatus();
+  // Every write to a Space record lands in reconcile, so only a change is pushed.
+  const text = JSON.stringify(status);
+  if (text !== pushed) {
+    pushed = text;
+    pushToRenderer('chickadee:local-signaling-changed', status);
+  }
+  return status;
+}
+
+// Never inside the serialize queue: a search takes seconds and the renderer's status() waits on that queue.
+function openMapping(port: number): void {
+  const mine = ++generation;
+  opening = true;
+  void mapper().open(port).then((result) => {
+    if (mine !== generation) {
+      // Stopped meanwhile: the router still holds what was just added.
+      if (result.mapped && !opening && !mapping) void mapper().close();
+      return;
+    }
+    opening = false;
+    mapping = result;
+    publish();
+    // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
+    renewTimer = setInterval(() => {
+      void (mapping?.mapped ? mapper().renew() : mapper().open(port)).then((next) => {
+        if (mine !== generation) return;
+        mapping = next;
+        publish();
+      });
+    }, RENEW_MS);
+  });
+}
+
+function dropMapping(): Promise<void> {
+  generation++;
+  opening = false;
+  clearInterval(renewTimer);
+  mapping = null;
+  return mapper().close();
 }
 
 /**
@@ -91,6 +147,7 @@ async function stop(): Promise<void> {
   const running = server;
   server = null;
   lastError = null;
+  await dropMapping();
   if (running) await running.close().catch(() => undefined);
 }
 
@@ -101,20 +158,28 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
     const port = getSettings().hostPort;
     if (server && (!wanted || (port !== 0 && port !== server.port))) await stop();
     if (wanted && !server) await start();
-    const status = currentStatus();
-    // Every write to a Space record lands here, so only a change is pushed.
-    const text = JSON.stringify(status);
-    if (text !== pushed) {
-      pushed = text;
-      pushToRenderer('chickadee:local-signaling-changed', status);
+    if (server) {
+      const open = opening || mapping !== null;
+      if (getSettings().hostPortMapping && !open) openMapping(server.port);
+      else if (!getSettings().hostPortMapping && open) await dropMapping();
     }
-    return status;
+    return publish();
   });
 }
 
 /** For will-quit, which cannot await: the OS reclaims the port either way, this closes peers cleanly when there is time. */
 export function stopLocalSignaling(): Promise<void> {
   return serialize(stop);
+}
+
+/**
+ * Deleting a UPnP mapping is an HTTP request that will-quit cannot await, so the quit is held for it (at most 1 s).
+ * The mapping is forgotten at once, which lets the quit that follows pass; the 1 h lease covers a crash.
+ */
+export function releaseBeforeQuit(event: { preventDefault(): void }, quit: () => void): void {
+  if (!mapping?.mapped) return;
+  event.preventDefault();
+  void Promise.race([dropMapping(), new Promise((resolve) => setTimeout(resolve, 1000))]).then(quit);
 }
 
 export function registerLocalSignalingIpc(): void {
