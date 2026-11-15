@@ -221,8 +221,8 @@ export const realTransport: Transport = {
 };
 
 type Held =
-  | { kind: 'upnp'; service: WanService; port: number; externalPort: number; leaseSeconds: number; client: string }
-  | { kind: 'natpmp'; gateway: string; port: number; externalPort: number };
+  | { kind: 'upnp'; service: WanService; port: number; externalPort: number; leaseSeconds: number; route: DefaultRoute }
+  | { kind: 'natpmp'; port: number; externalPort: number; route: DefaultRoute };
 
 /** Held apart from the IPv4 mapping: IGD2 authorizes a pinhole by the request's source address, so it goes over IPv6, from the client's own address. */
 interface Pinhole {
@@ -245,6 +245,7 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
   let held: Held | null = null;
   let pinhole: Pinhole | null = null;
   let gateway: string | null = null;
+  let epoch = 0;
 
   type Send = Transport['http'];
   const direct: Send = (request) => transport.http(request);
@@ -305,7 +306,7 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
     for await (const service of wanServices(route)) {
       const attempt = await addUpnp(service, port, route.interfaceAddress, firstMappingAttempt(port));
       if (attempt) {
-        return { kind: 'upnp', service, port, externalPort: attempt.externalPort, leaseSeconds: attempt.leaseSeconds, client: route.interfaceAddress };
+        return { kind: 'upnp', service, port, externalPort: attempt.externalPort, leaseSeconds: attempt.leaseSeconds, route };
       }
     }
     return null;
@@ -313,7 +314,7 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
 
   async function openNatPmp(route: DefaultRoute, port: number): Promise<Held | null> {
     const reply = await natPmp(route.gateway, natPmpMapRequest(port, port, LEASE_SECONDS));
-    return reply?.op === 'map' ? { kind: 'natpmp', gateway: route.gateway, port, externalPort: reply.externalPort } : null;
+    return reply?.op === 'map' ? { kind: 'natpmp', port, externalPort: reply.externalPort, route } : null;
   }
 
   async function stunAddress(): Promise<string | null> {
@@ -335,7 +336,7 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
       const answer = await soap(mapping.service, 'GetExternalIPAddress', {});
       reported = answer.ok ? (answer.values.NewExternalIPAddress ?? null) : null;
     } else {
-      const reply = await natPmp(mapping.gateway, natPmpAddressRequest());
+      const reply = await natPmp(mapping.route.gateway, natPmpAddressRequest());
       reported = reply?.op === 'address' ? reply.address : null;
     }
     const kind = reported ? classifyIpv4(reported) : 'invalid';
@@ -343,7 +344,7 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
     return kind === 'invalid' ? stunAddress() : null;
   }
 
-  async function addPinhole({ address, scopeId }: GlobalIpv6, port: number): Promise<void> {
+  async function addPinhole({ address, scopeId }: GlobalIpv6, port: number): Promise<Pinhole | null> {
     const replies = await transport.ssdp6(scopeId, 2000);
     const locations = [...new Set(replies.map((reply) => ssdpLocation(reply, [FIREWALL_SERVICE])).filter((l): l is string => l !== null && ipv6Location(l)))];
     for (const location of locations.slice(0, MAX_LOCATIONS)) {
@@ -354,44 +355,55 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
       if (!service) continue;
       const added = await soap(service, 'AddPinhole', addPinholeArgs({ client: address, port, leaseSeconds: LEASE_SECONDS }), send);
       const id = added.ok ? added.values.UniqueID : undefined;
-      if (id) {
-        pinhole = { ...device, service, id, address, port };
-        return;
+      if (id) return { ...device, service, id, address, port };
+    }
+    return null;
+  }
+
+  const via = (hole: Pinhole): Send => fromAddress(hole.address, hole);
+
+  const unpin = async (hole: Pinhole): Promise<void> => {
+    await soap(hole.service, 'DeletePinhole', deletePinholeArgs(hole.id), via(hole));
+  };
+
+  async function unmap(mapping: Held): Promise<void> {
+    if (mapping.kind === 'upnp') await soap(mapping.service, 'DeletePortMapping', deletePortMappingArgs(mapping.externalPort));
+    else await transport.udp(mapping.route.gateway, NAT_PMP_PORT, natPmpMapRequest(mapping.port, 0, 0), 1000);
+  }
+
+  // The pinhole that should be current: the held one when updated, else a fresh one (or none).
+  async function syncPinhole(ipv6: GlobalIpv6 | null, port: number): Promise<Pinhole | null> {
+    const current = pinhole;
+    if (current) {
+      if (ipv6?.address === current.address && port === current.port) {
+        if ((await soap(current.service, 'UpdatePinhole', updatePinholeArgs(current.id, LEASE_SECONDS), via(current))).ok) return current;
       }
+      if (pinhole === current) pinhole = null;
+      await unpin(current);
     }
-  }
-
-  const via = (held: Pinhole): Send => fromAddress(held.address, held);
-
-  async function dropPinhole(): Promise<void> {
-    const gone = pinhole;
-    pinhole = null;
-    if (gone) await soap(gone.service, 'DeletePinhole', deletePinholeArgs(gone.id), via(gone));
-  }
-
-  async function syncPinhole(ipv6: GlobalIpv6 | null, port: number): Promise<void> {
-    const held = pinhole;
-    if (held && ipv6?.address === held.address && port === held.port) {
-      if ((await soap(held.service, 'UpdatePinhole', updatePinholeArgs(held.id, LEASE_SECONDS), via(held))).ok) return;
-    }
-    await dropPinhole();
-    if (ipv6 && ipv6.scopeId > 0) await addPinhole(ipv6, port);
+    return ipv6 && ipv6.scopeId > 0 ? addPinhole(ipv6, port) : null;
   }
 
   const withPinhole = (result: PortMappingResult): PortMappingResult => (pinhole ? { ...result, pinhole: pinhole.address } : result);
 
-  async function openMapping(route: DefaultRoute | null, port: number): Promise<PortMappingResult> {
-    held = null;
-    if (!route) return { mapped: false };
-    held = (await openUpnp(route, port)) ?? (await openNatPmp(route, port));
-    return held ? { mapped: true, externalPort: held.externalPort, address: await addressOf(held) } : { mapped: false };
+  async function openMapping(route: DefaultRoute | null, port: number): Promise<{ mapping: Held; address: string | null } | null> {
+    if (!route) return null;
+    const mapping = (await openUpnp(route, port)) ?? (await openNatPmp(route, port));
+    return mapping ? { mapping, address: await addressOf(mapping) } : null;
   }
 
   async function open(port: number, ipv6: GlobalIpv6 | null): Promise<PortMappingResult> {
+    const mine = epoch;
     const route = defaultRoute(await transport.routePrint());
     gateway = route?.gateway ?? gateway;
-    const [mapping] = await Promise.all([openMapping(route, port), syncPinhole(ipv6, port)]);
-    return withPinhole(mapping);
+    const [opened, hole] = await Promise.all([openMapping(route, port), syncPinhole(ipv6, port)]);
+    if (mine !== epoch) {
+      await Promise.allSettled([opened && unmap(opened.mapping), hole && unpin(hole)]);
+      return { mapped: false };
+    }
+    held = opened?.mapping ?? null;
+    pinhole = hole;
+    return withPinhole(opened ? { mapped: true, externalPort: opened.mapping.externalPort, address: opened.address } : { mapped: false });
   }
 
   const reachOfAddress = (address: string): 'internet' | 'lan' | null => {
@@ -416,34 +428,50 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
     probe,
 
     async renew(ipv6) {
+      const mine = epoch;
       const mapping = held;
       if (!mapping) return withPinhole({ mapped: false });
+      const route = defaultRoute(await transport.routePrint());
+      if (!route || route.interfaceAddress !== mapping.route.interfaceAddress || route.gateway !== mapping.route.gateway) {
+        if (held === mapping) held = null;
+        await unmap(mapping);
+        return mine === epoch ? open(mapping.port, ipv6) : { mapped: false };
+      }
       let renewed = false;
       if (mapping.kind === 'upnp') {
         const added = await soap(
           mapping.service,
           'AddPortMapping',
-          addPortMappingArgs({ externalPort: mapping.externalPort, internalPort: mapping.port, internalClient: mapping.client, leaseSeconds: mapping.leaseSeconds }),
+          addPortMappingArgs({ externalPort: mapping.externalPort, internalPort: mapping.port, internalClient: mapping.route.interfaceAddress, leaseSeconds: mapping.leaseSeconds }),
         );
         renewed = added.ok;
       } else {
-        const reply = await natPmp(mapping.gateway, natPmpMapRequest(mapping.port, mapping.externalPort, LEASE_SECONDS));
+        const reply = await natPmp(mapping.route.gateway, natPmpMapRequest(mapping.port, mapping.externalPort, LEASE_SECONDS));
         renewed = reply?.op === 'map';
         if (reply?.op === 'map') mapping.externalPort = reply.externalPort;
       }
+      if (mine !== epoch) {
+        await unmap(mapping);
+        return { mapped: false };
+      }
       if (!renewed) return open(mapping.port, ipv6);
-      const [result] = await Promise.all([addressOf(mapping), syncPinhole(ipv6, mapping.port)]);
-      return withPinhole({ mapped: true, externalPort: mapping.externalPort, address: result });
+      const [address, hole] = await Promise.all([addressOf(mapping), syncPinhole(ipv6, mapping.port)]);
+      if (mine !== epoch) {
+        await Promise.allSettled([unmap(mapping), hole && unpin(hole)]);
+        return { mapped: false };
+      }
+      pinhole = hole;
+      return withPinhole({ mapped: true, externalPort: mapping.externalPort, address });
     },
 
     async close() {
+      epoch++;
       const mapping = held;
+      const hole = pinhole;
       held = null;
-      try {
-        await dropPinhole();
-        if (mapping?.kind === 'upnp') await soap(mapping.service, 'DeletePortMapping', deletePortMappingArgs(mapping.externalPort));
-        else if (mapping) await transport.udp(mapping.gateway, NAT_PMP_PORT, natPmpMapRequest(mapping.port, 0, 0), 1000);
-      } catch {}
+      pinhole = null;
+      // Concurrent: the quit waits at most 1 s.
+      await Promise.allSettled([hole && unpin(hole), mapping && unmap(mapping)]);
     },
   };
 }

@@ -350,11 +350,12 @@ describe('a replayed join', () => {
 });
 
 describe('a server told which Spaces it hosts', () => {
-  const hostedServer = async (hosted?: NonNullable<Parameters<typeof startSignalingServer>[0]['hosted']>): Promise<number> => {
+  const hostedServer = async (hosted?: NonNullable<Parameters<typeof startSignalingServer>[0]['hosted']>, seed: Parameters<RunningSignalingServer['seed']>[0] = []): Promise<number> => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [], hosted });
     await server.ready;
+    server.seed(seed);
     return server.port;
   };
 
@@ -368,7 +369,7 @@ describe('a server told which Spaces it hosts', () => {
   }
 
   it('answers another machine as if a Space it does not serve were unknown, and closes a join to it', async () => {
-    const port = await hostedServer({ serves: (id) => id === 'mine', seed: [] });
+    const port = await hostedServer({ serves: (id) => id === 'mine' });
     remote.on = true;
 
     expect(await statusOf(port, 'theirs')).toMatchObject({ exists: false, reason: 'not-found' });
@@ -384,7 +385,7 @@ describe('a server told which Spaces it hosts', () => {
   });
 
   it('knows a seeded Space with its owner before anyone joins', async () => {
-    const port = await hostedServer({ serves: (id) => id === 'mine', seed: [{ id: 'mine', ownerId: userIdOf('user-ada') }] });
+    const port = await hostedServer({ serves: (id) => id === 'mine' }, [{ id: 'mine', ownerId: userIdOf('user-ada') }]);
     remote.on = true;
 
     expect(await statusOf(port, 'mine')).toMatchObject({ exists: true });
@@ -393,19 +394,39 @@ describe('a server told which Spaces it hosts', () => {
   });
 
   it('lets the host own loopback open any Space', async () => {
-    const port = await hostedServer({ serves: (id) => id === 'mine', seed: [] });
+    const port = await hostedServer({ serves: (id) => id === 'mine' });
 
     const { inbox } = await joinAs('user-ada', null, port, { spaceId: 'theirs' });
     expect(inbox.some((m) => m.type === 'welcome')).toBe(true);
   });
 
   it('keeps a Space known but unowned when its seeded owner is not an identity key', async () => {
-    const port = await hostedServer({ serves: () => true, seed: [{ id: 'mine', ownerId: 'not-a-key' }] });
+    const port = await hostedServer({ serves: () => true }, [{ id: 'mine', ownerId: 'not-a-key' }]);
     remote.on = true;
 
     expect(await statusOf(port, 'mine')).toMatchObject({ exists: true });
     const { inbox } = await joinAs('user-bob', null, port, { spaceId: 'mine' });
     expect(inbox.find((m) => m.type === 'welcome')).toMatchObject({ ownerId: null });
+  });
+
+  // Only the join can claim here: this file's dispatcher throws, and a claim on an owned Space is the smoke test's first-claim-wins.
+  it('lets no joiner seed itself as owner of a Space seeded while running, before its host opens it', async () => {
+    const port = await hostedServer({ serves: (id) => id === 'mine' || id === 'later' });
+    server!.seed([{ id: 'later', ownerId: userIdOf('user-ada') }]);
+    remote.on = true;
+
+    const bob = await joinAs('user-bob', null, port, { spaceId: 'later', ownerId: userIdOf('user-bob') });
+    expect(bob.inbox.find((m) => m.type === 'welcome')).toMatchObject({ ownerId: userIdOf('user-ada') });
+    bob.ws.close();
+  });
+
+  it('keeps an owner it already holds when seeded again', async () => {
+    const port = await hostedServer({ serves: () => true }, [{ id: 'mine', ownerId: userIdOf('user-ada') }]);
+    server!.seed([{ id: 'mine', ownerId: userIdOf('user-bob') }]);
+    remote.on = true;
+
+    const { inbox } = await joinAs('user-cy', null, port, { spaceId: 'mine' });
+    expect(inbox.find((m) => m.type === 'welcome')).toMatchObject({ ownerId: userIdOf('user-ada') });
   });
 
   it('changes nothing when unset', async () => {

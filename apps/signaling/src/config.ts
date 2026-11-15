@@ -16,8 +16,8 @@ export interface SignalingConfig {
   trustProxy?: boolean;
   /** Where this server's source is published (AGPL-3.0 section 13); '' sends none, unset sends the public repo. */
   sourceUrl?: string;
-  /** Set by the desktop app's in-app server only: other machines reach just the Spaces `serves` accepts, and each `seed` entry is known with its owner before anyone joins; unset (every deployed server) changes nothing. */
-  hosted?: { serves: (spaceId: string) => boolean; seed: { id: string; ownerId?: string | null }[] };
+  /** Set by the desktop app's in-app server only: other machines reach just the Spaces `serves` accepts, and `RunningSignalingServer.seed` makes a Space known with its owner; unset (every deployed server) changes nothing. */
+  hosted?: { serves: (spaceId: string) => boolean };
 }
 
 

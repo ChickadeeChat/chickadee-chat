@@ -26,6 +26,8 @@ export interface RunningSignalingServer {
    */
   ready: Promise<void>;
   close: () => Promise<void>;
+  /** Each Space becomes known, and owned by its `ownerId` when that is an identity key and the server holds no owner yet. */
+  seed(spaces: { id: string; ownerId?: string | null }[]): void;
 }
 
 /**
@@ -39,10 +41,6 @@ export interface RunningSignalingServer {
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
   const { port, joinSecret, allowedOrigins, trustProxy = true, hosted } = config;
   serverInfo.sourceUrl = config.sourceUrl ?? SOURCE_URL;
-  for (const { id, ownerId } of hosted?.seed ?? []) {
-    touchStickySpace(id);
-    if (isIdentityKey(ownerId)) spaceOwners.set(id, ownerId);
-  }
 
   const wss = new WebSocketServer({
     port,
@@ -226,6 +224,12 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
   return {
     port,
     ready,
+    seed(spaces) {
+      for (const { id, ownerId } of spaces) {
+        touchStickySpace(id);
+        if (isIdentityKey(ownerId) && !spaceOwners.has(id)) spaceOwners.set(id, ownerId);
+      }
+    },
     close: () =>
       new Promise<void>((resolve) => {
         // terminate(), not close(): a graceful close waits on each peer's closing

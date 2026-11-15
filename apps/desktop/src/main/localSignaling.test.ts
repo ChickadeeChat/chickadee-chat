@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface FakeConfig {
   port: number;
-  hosted: { serves: (spaceId: string) => boolean; seed: { id: string; ownerId?: string }[] };
+  hosted: { serves: (spaceId: string) => boolean };
 }
 
 const env = vi.hoisted(() => ({
@@ -10,7 +10,7 @@ const env = vi.hoisted(() => ({
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
-  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn> }[],
+  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
   v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
   mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn(), probe: vi.fn() },
@@ -31,11 +31,13 @@ vi.mock('@chickadee/signaling/embed', () => ({
   startSignalingServer: (config: FakeConfig) => {
     const code = env.busy.get(config.port);
     const close = vi.fn(() => Promise.resolve());
-    env.started.push({ config, close });
+    const seed = vi.fn();
+    env.started.push({ config, close, seed });
     return {
       port: config.port,
       ready: code ? Promise.reject(Object.assign(new Error(`listen ${code}`), { code })) : Promise.resolve(),
       close,
+      seed,
     };
   },
 }));
@@ -93,9 +95,21 @@ describe('reconcileHosting', () => {
     const status = await reconcileHosting();
     expect(status).toMatchObject({ running: true, port: 28_080, error: null });
     const { hosted } = env.started[0]!.config;
-    expect(hosted.seed).toEqual([{ id: 'a', ownerId: 'owner-a' }]);
+    expect(env.started[0]!.seed).toHaveBeenCalledWith([{ id: 'a', ownerId: 'owner-a' }]);
     expect(hosted.serves('a')).toBe(true);
     expect(hosted.serves('b')).toBe(false);
+  });
+
+  it('seeds a Space marked hosted while the server runs, without a restart', async () => {
+    host('a');
+    await reconcileHosting();
+    host('a', 'b');
+    await reconcileHosting();
+    expect(env.started).toHaveLength(1);
+    expect(env.started[0]!.seed.mock.calls.at(-1)![0]).toEqual([
+      { id: 'a', ownerId: 'owner-a' },
+      { id: 'b', ownerId: 'owner-b' },
+    ]);
   });
 
   it('stops when the last hosted Space is unmarked', async () => {
@@ -272,7 +286,7 @@ describe('port mapping', () => {
     expect(lastPushed().reach).toBe('internet');
   });
 
-  it.fails('releases what a re-open on the interval adds after mapping was turned off', async () => {
+  it('releases what a re-open on the interval adds after mapping was turned off', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     env.mapper.open.mockResolvedValueOnce({ mapped: false });
     host('a');

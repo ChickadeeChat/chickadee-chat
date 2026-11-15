@@ -95,16 +95,17 @@ function publish(): LocalSignalingStatus {
   return status;
 }
 
+// Stopped meanwhile: the router still holds what was just added.
+const releaseLate = (result: PortMappingResult): void => {
+  if ((result.mapped || result.pinhole) && !opening && !mapping) void mapper().close();
+};
+
 // Never inside the serialize queue: a search takes seconds and the renderer's status() waits on that queue.
 function openMapping(port: number): void {
   const mine = ++generation;
   opening = true;
   void mapper().open(port, globalIpv6()).then((result) => {
-    if (mine !== generation) {
-      // Stopped meanwhile: the router still holds what was just added.
-      if ((result.mapped || result.pinhole) && !opening && !mapping) void mapper().close();
-      return;
-    }
+    if (mine !== generation) return releaseLate(result);
     opening = false;
     mapping = result;
     refreshRoute();
@@ -112,7 +113,7 @@ function openMapping(port: number): void {
     // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
     renewTimer = setInterval(() => {
       void (mapping?.mapped ? mapper().renew(globalIpv6()) : mapper().open(port, globalIpv6())).then((next) => {
-        if (mine !== generation) return;
+        if (mine !== generation) return releaseLate(next);
         mapping = next;
         refreshRoute();
         publish();
@@ -143,10 +144,7 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
       port,
       joinSecret: '',
       allowedOrigins: [],
-      hosted: {
-        serves: (spaceId) => hostedSpaces().some((space) => space.id === spaceId),
-        seed: hostedSpaces().map(({ id, ownerId }) => ({ id, ownerId })),
-      },
+      hosted: { serves: (spaceId) => hostedSpaces().some((space) => space.id === spaceId) },
     });
     try {
       await running.ready;
@@ -195,6 +193,8 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
     if (server && (!wanted || (port !== 0 && port !== server.port))) await stop();
     if (wanted && !server) await start();
     if (server) {
+      // A Space the server does not know is anyone's to claim.
+      server.seed(hostedSpaces().map(({ id, ownerId }) => ({ id, ownerId })));
       const open = opening || mapping !== null;
       if (getSettings().hostPortMapping && !open) openMapping(server.port);
       else if (!getSettings().hostPortMapping && open) await dropMapping();

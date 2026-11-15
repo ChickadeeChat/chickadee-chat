@@ -244,7 +244,7 @@ describe('close', () => {
     expect(calls).toMatchObject({ route: 0, ssdp: 0, soaps: [], udp: [] });
   });
 
-  it.fails('still deletes the mapping when the pinhole delete never answers', async () => {
+  it('still deletes the mapping when the pinhole delete never answers', async () => {
     const { calls, transport } = makeNet({ ssdp6: [v6Reply(V6_LOCATION)] });
     const hung: Transport = {
       ...transport,
@@ -257,7 +257,7 @@ describe('close', () => {
     expect(calls.soaps.map((s) => s.action)).toContain('DeletePortMapping');
   });
 
-  it.fails('adds no pinhole back when it lands during a renewal', async () => {
+  it('adds no pinhole back when it lands during a renewal', async () => {
     const { calls, transport } = makeNet({ ssdp6: [v6Reply(V6_LOCATION)] });
     let release = (): void => {};
     let hold = false;
@@ -276,6 +276,29 @@ describe('close', () => {
     release();
     await renewal;
     expect(calls.soaps.filter((s) => /Pinhole$/.test(s.action)).map((s) => s.action)).toEqual(['AddPinhole', 'DeletePinhole']);
+  });
+
+  it('deletes what an open overtaken by close() added, and keeps the next open', async () => {
+    const { calls, transport } = makeNet();
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const gated: Transport = {
+      ...transport,
+      http: async (request) => {
+        if (request.body?.includes('AddPortMapping') && request.body.includes(`<NewExternalPort>${PORT}<`)) await gate;
+        return transport.http(request);
+      },
+    };
+    const mapper = createPortMapper(gated, []);
+    const first = mapper.open(PORT, null);
+    await mapper.close();
+    expect(await mapper.open(PORT + 1, null)).toMatchObject({ mapped: true, externalPort: PORT + 1 });
+    release();
+    expect(await first).toEqual({ mapped: false });
+    const deletes = (): string[] => calls.soaps.filter((s) => s.action === 'DeletePortMapping').map((s) => s.args.NewExternalPort);
+    expect(deletes()).toEqual([String(PORT)]);
+    await mapper.close();
+    expect(deletes()).toEqual([String(PORT), String(PORT + 1)]);
   });
 });
 
@@ -310,7 +333,7 @@ describe('renew', () => {
     expect(await createPortMapper(transport, []).renew(null)).toEqual({ mapped: false });
   });
 
-  it.fails("forwards to this PC's current address after its LAN address changed", async () => {
+  it("forwards to this PC's current address after its LAN address changed", async () => {
     let route = fixture('route-print.txt');
     const { calls, transport } = makeNet();
     const mapper = createPortMapper({ ...transport, routePrint: async () => route }, []);
@@ -318,6 +341,17 @@ describe('renew', () => {
     route = route.split('192.168.2.5').join('192.168.2.9');
     await mapper.renew(null);
     expect(adds(calls).at(-1)!.args.NewInternalClient).toBe('192.168.2.9');
+  });
+
+  it('opens afresh, deleting the old mapping, when the gateway changed', async () => {
+    let route = fixture('route-print.txt');
+    const { calls, transport } = makeNet();
+    const mapper = createPortMapper({ ...transport, routePrint: async () => route }, []);
+    await mapper.open(PORT, null);
+    route = route.split('192.168.2.254').join('192.168.2.1');
+    expect(await mapper.renew(null)).toEqual({ mapped: false });
+    expect(calls.soaps.map((s) => s.action).filter((a) => /PortMapping$/.test(a))).toEqual(['AddPortMapping', 'DeletePortMapping']);
+    expect(calls.ssdp).toBe(2);
   });
 });
 
