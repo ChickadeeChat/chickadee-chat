@@ -3,7 +3,9 @@
 import { useSyncExternalStore } from 'react';
 import { endpointLabel, isLoopbackEndpoint, normalizeEndpoint } from '@chickadee/shared';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
+import { Power } from 'lucide-react';
 import { readSetting, writeSetting } from './settings';
+import { showToast } from './toasts';
 
 export const HOSTING_DOWN = "Hosting isn't running · see Settings → Connection";
 
@@ -48,6 +50,24 @@ export async function refreshLocalHost(): Promise<LocalSignalingStatus> {
   const next = await window.chickadee?.localSignaling?.status();
   if (next) apply(next);
   return status;
+}
+
+/** Offered when hosting starts: a hosted Space is joinable only while this PC runs Chickadee. */
+export function offerLaunchOnStartup(): void {
+  if (readSetting('launchOnStartup')) return;
+  showToast('Friends can join while Chickadee runs', {
+    info: true,
+    ms: 15_000,
+    icon: Power,
+    action: {
+      label: 'Start with Windows',
+      icon: Power,
+      run: () => {
+        writeSetting('launchOnStartup', true);
+        writeSetting('startMinimized', true);
+      },
+    },
+  });
 }
 
 window.chickadee?.localSignaling?.onStatus(apply);

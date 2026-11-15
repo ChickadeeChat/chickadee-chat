@@ -28,8 +28,8 @@ import {
 import { abortClipWrites, configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { abortChatImageWrites, configureChatImageCache } from './chatImageCache';
-import { reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, stopLocalSignaling } from './localSignaling';
-import { registerNotifications } from './notifications';
+import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, stopLocalSignaling } from './localSignaling';
+import { registerNotifications, showNotification } from './notifications';
 import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
 import { configureTts } from './tts';
@@ -112,6 +112,7 @@ function configureMediaPermissions(): void {
 
 // Lets the close-to-tray handler distinguish a real quit from an 'X' click.
 let isQuitting = false;
+let hostNoticeShown = false;
 
 function createWindow(): void {
   const config = buildConfig();
@@ -194,11 +195,16 @@ function createWindow(): void {
   window.on('hide', sendVisibility);
   window.on('show', sendVisibility);
 
-  // Hiding rather than closing keeps voice connected in the background.
+  // Hiding rather than closing keeps voice connected, and a hosted Space joinable, in the background.
   window.on('close', (e) => {
-    if (!isQuitting && getSettings().closeBehavior === 'tray') {
-      e.preventDefault();
-      window.hide();
+    if (isQuitting) return;
+    const tray = getSettings().closeBehavior === 'tray';
+    if (!tray && !isHosting()) return;
+    e.preventDefault();
+    window.hide();
+    if (!tray && !hostNoticeShown) {
+      hostNoticeShown = true;
+      showNotification({ title: 'Still hosting your Space', body: 'Quit from the tray icon.' });
     }
   });
 

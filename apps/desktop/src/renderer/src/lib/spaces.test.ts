@@ -23,6 +23,8 @@ let patchSpace: typeof import('./spaceRecord').patchSpace;
 let joinRoom: typeof import('./currentRoom').joinRoom;
 let readCurrentRoom: typeof import('./currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('./currentRoom').resetCurrentRoom;
+let readToasts: typeof import('./toasts').readToasts;
+let resetToasts: typeof import('./toasts').resetToasts;
 
 const clearHistory = vi.fn();
 const RUNNING: LocalSignalingStatus = { running: true, port: 28_081, urls: ['ws://192.168.1.5:28081'], error: null, reach: 'off', ipv6: null };
@@ -42,7 +44,11 @@ beforeAll(async () => {
   ({ readSetting, writeSetting, onSettingChange } = await import('./settings'));
   ({ patchSpace } = await import('./spaceRecord'));
   ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('./currentRoom'));
+  ({ readToasts, resetToasts } = await import('./toasts'));
 });
+
+const OFFER = 'Friends can join while Chickadee runs';
+const offered = (): boolean => readToasts().some((t) => t.text === OFFER);
 
 const ROOMS: SpaceRoom[] = [
   { id: 'general', label: 'General', icon: 'hash' },
@@ -64,6 +70,8 @@ beforeEach(() => {
   resetCurrentRoom();
   writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY }, OTHER]);
   writeSetting('activeSpaceId', 'space-1');
+  writeSetting('launchOnStartup', false);
+  resetToasts();
   clearHistory.mockClear();
   verify.mockReset().mockImplementation(async (_id, urls) => ({ result: 'exists', found: [...urls] }));
   hostStatus = RUNNING;
@@ -148,6 +156,13 @@ describe('where a Space lives is one choice', () => {
     spaces.setSpaceServer('space-1', '');
     expect(stored()).toMatchObject({ customSignalingUrl: '' });
     expect(stored()).not.toHaveProperty('hosted');
+  });
+
+  it('offers launch on startup when hosting here, not when pinning a server', () => {
+    spaces.setSpaceServer('space-1', 'ws://x');
+    expect(offered()).toBe(false);
+    spaces.setSpaceServer('space-1', 'here');
+    expect(offered()).toBe(true);
   });
 
   it('an edit carrying a server clears hosting', () => {
@@ -320,6 +335,7 @@ describe('addSpace', () => {
     expect(stored(id)).toMatchObject({ name: 'Den', hosted: true });
     expect(stored(id).customSignalingUrl).toBeUndefined();
     expect(order).toEqual(['status', 'switch']);
+    expect(offered()).toBe(true);
   });
 
   it('pins a typed server instead of hosting', async () => {
@@ -338,10 +354,12 @@ describe('addSpace', () => {
 
     expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-1', 'space-2']);
     expect(readSetting('activeSpaceId')).toBe('space-1');
+    expect(offered()).toBe(false);
   });
 
   it('leaves an unhosted create as it was', async () => {
     await spaces.addSpace({ action: 'create', name: 'Den' });
+    expect(offered()).toBe(false);
 
     const space = stored(readSetting('activeSpaceId')!);
     expect(space).not.toHaveProperty('hosted');

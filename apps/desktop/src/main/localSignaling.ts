@@ -40,6 +40,9 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 
 const hostedSpaces = () => getSettings().spaces.filter((space) => space.hosted);
 
+/** Reads saved settings (a Space marked hosted), not whether the server is running. */
+export const isHosting = (): boolean => hostedSpaces().length > 0;
+
 // The interface the default route leaves by: the LAN address friends on this network reach.
 let routeAddress: string | null = null;
 // Never inside the serialize queue: `route print` takes a moment and the renderer's status() waits on that queue.

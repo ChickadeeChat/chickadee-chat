@@ -1,7 +1,7 @@
 import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, resolveEndpoints, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { leaveRoom } from './currentRoom';
-import { refreshLocalHost } from './localHost';
+import { offerLaunchOnStartup, refreshLocalHost } from './localHost';
 import { emit } from './outbox';
 import { SPACE_UNOPENED } from './peerBoxes';
 import { readPresence } from './presence';
@@ -44,6 +44,7 @@ export function spaceEndpoint(space: Pick<SpaceInfo, 'hosted' | 'customSignaling
 /** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. '' = this build's default server. */
 export function setSpaceServer(spaceId: string, server: 'here' | string): void {
   patchSpace(spaceId, server === 'here' ? { hosted: true, customSignalingUrl: undefined } : { hosted: undefined, customSignalingUrl: server.trim() });
+  if (server === 'here') offerLaunchOnStartup();
 }
 
 /** Creates or joins a Space by invite code and makes it the active one. */
@@ -119,6 +120,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     writeSetting('spaces', readSetting('spaces').filter((s) => s.id !== spaceId));
     return { ok: false, reason: 'host-failed' };
   }
+  if (hosted) offerLaunchOnStartup();
   switchSpace(spaceId);
   return { ok: true };
 }

@@ -80,6 +80,36 @@ describe('localHost', () => {
     await expect(localHost.refreshLocalHost()).resolves.toEqual(running(28_081));
   });
 
+  describe('offerLaunchOnStartup', () => {
+    let toasts: typeof import('./toasts');
+    beforeAll(async () => {
+      toasts = await import('./toasts');
+    });
+    beforeEach(() => {
+      toasts.resetToasts();
+      writeSetting('launchOnStartup', false);
+      writeSetting('startMinimized', false);
+    });
+
+    it('offers a toast while launch on startup is off', () => {
+      localHost.offerLaunchOnStartup();
+      expect(toasts.readToasts().map((t) => t.text)).toEqual(['Friends can join while Chickadee runs']);
+    });
+
+    it('offers nothing once launch on startup is on', () => {
+      writeSetting('launchOnStartup', true);
+      localHost.offerLaunchOnStartup();
+      expect(toasts.readToasts()).toEqual([]);
+    });
+
+    it('its button turns on launch on startup and start minimized', () => {
+      localHost.offerLaunchOnStartup();
+      toasts.readToasts()[0].action!.run();
+      expect(readSetting('launchOnStartup')).toBe(true);
+      expect(readSetting('startMinimized')).toBe(true);
+    });
+  });
+
   describe('onlyLan', () => {
     const live = (over: Partial<LocalSignalingStatus>): LocalSignalingStatus => ({ ...running(28_080), reach: 'unmapped', ...over });
 
