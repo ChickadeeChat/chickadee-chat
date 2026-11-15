@@ -15,7 +15,7 @@ export function lostConnectionText(endpoints: readonly string[], trying: string,
   return isLoopbackEndpoint(trying) ? HOSTING_DOWN : "Can't reach this Space's host. Retrying…";
 }
 
-const IDLE: LocalSignalingStatus = { running: false, port: null, urls: [], error: null, reach: 'off' };
+const IDLE: LocalSignalingStatus = { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null };
 
 let status = IDLE;
 const listeners = new Set<() => void>();

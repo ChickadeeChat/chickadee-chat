@@ -12,6 +12,7 @@ const env = vi.hoisted(() => ({
   busy: new Map<number, string>(),
   started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
+  v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
   mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn() },
 }));
 
@@ -20,7 +21,7 @@ vi.mock('./mainWindow', () => ({ pushToRenderer: env.push }));
 vi.mock('./portMapping', () => ({ createPortMapper: () => env.mapper, realTransport: { routePrint: () => env.routePrint() } }));
 vi.mock('node:os', () => ({
   networkInterfaces: () => ({
-    Ethernet: [{ address: '192.168.2.5', family: 'IPv4', internal: false }],
+    Ethernet: [{ address: '192.168.2.5', family: 'IPv4', internal: false }, ...env.v6],
     'vEthernet (WSL)': [{ address: '172.25.0.1', family: 'IPv4', internal: false }],
   }),
 }));
@@ -40,8 +41,9 @@ vi.mock('@chickadee/signaling/embed', () => ({
 }));
 
 import { reconcileHosting, releaseBeforeQuit } from './localSignaling';
+import type { PortMappingResult } from './portMapping';
 
-type Mapping = { mapped: true; externalPort: number; address: string | null } | { mapped: false };
+type Mapping = PortMappingResult;
 const PUBLIC: Mapping = { mapped: true, externalPort: 28_080, address: '203.0.113.7' };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** Makes the next mapper.open() hang until the returned function settles it. */
@@ -62,6 +64,7 @@ beforeEach(() => {
   env.settings.hostPort = 0;
   env.settings.hostPortMapping = true;
   env.settings.hostAddress = '';
+  env.v6.length = 0;
   env.routePrint.mockReset().mockResolvedValue('');
   env.mapper.open.mockReset().mockImplementation(() => new Promise(() => {}));
   env.mapper.renew.mockReset();
@@ -177,7 +180,7 @@ describe('port mapping', () => {
     host('a');
     const status = await reconcileHosting();
     expect(status.reach).toBe('checking');
-    expect(env.mapper.open).toHaveBeenCalledWith(28_080);
+    expect(env.mapper.open).toHaveBeenCalledWith(28_080, null);
     settle(PUBLIC);
     await flush();
     expect(lastPushed()).toMatchObject({ reach: 'internet' });
@@ -231,6 +234,18 @@ describe('port mapping', () => {
     expect(env.mapper.close).toHaveBeenCalledTimes(1);
   });
 
+  it('releases a late pinhole the router opened without an IPv4 mapping', async () => {
+    const settle = pendingOpen();
+    host('a');
+    await reconcileHosting();
+    host();
+    await reconcileHosting();
+    env.mapper.close.mockClear();
+    settle({ mapped: false, pinhole: '2001:db8::5' });
+    await flush();
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
+  });
+
   it('renews on an interval and pushes the changed address', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     env.mapper.open.mockResolvedValue(PUBLIC);
@@ -271,6 +286,66 @@ describe('port mapping', () => {
   });
 });
 
+describe('IPv6', () => {
+  const route = '  0.0.0.0          0.0.0.0    192.168.2.254    192.168.2.5     25';
+  const global = { address: '2001:db8::5', family: 'IPv6', internal: false, cidr: '2001:db8::5/64' };
+  const linkLocal = { address: 'fe80::1', family: 'IPv6', internal: false, cidr: 'fe80::1/64', scopeid: 10 };
+  const url = 'ws://[2001:db8::5]:28080';
+
+  it('asks for a pinhole, and keeps the address out of the codes while none is open', async () => {
+    env.v6.push(linkLocal, global);
+    env.routePrint.mockResolvedValue(route);
+    env.mapper.open.mockResolvedValue({ mapped: true, externalPort: 28_083, address: '203.0.113.7' });
+    host('a');
+    await reconcileHosting();
+    await flush();
+    expect(env.mapper.open).toHaveBeenCalledWith(28_080, { address: '2001:db8::5', scopeId: 10 });
+    expect(lastPushed()).toMatchObject({ ipv6: null, urls: ['ws://203.0.113.7:28083', 'ws://192.168.2.5:28080'] });
+  });
+
+  it('rides the codes with the bound port once the router opened a pinhole for it', async () => {
+    env.v6.push(linkLocal, global);
+    env.routePrint.mockResolvedValue(route);
+    env.mapper.open.mockResolvedValue({ mapped: true, externalPort: 28_083, address: '203.0.113.7', pinhole: '2001:db8::5' });
+    host('a');
+    await reconcileHosting();
+    await flush();
+    expect(lastPushed()).toMatchObject({ ipv6: 'open', urls: ['ws://203.0.113.7:28083', url, 'ws://192.168.2.5:28080'] });
+  });
+
+  it('is open when only the pinhole was granted', async () => {
+    env.v6.push(linkLocal, global);
+    env.mapper.open.mockResolvedValue({ mapped: false, pinhole: '2001:db8::5' });
+    host('a');
+    await reconcileHosting();
+    await flush();
+    expect(lastPushed()).toMatchObject({ ipv6: 'open', reach: 'unmapped' });
+  });
+
+  it('is null, and out of the codes, with mapping off or no global address', async () => {
+    env.v6.push(linkLocal, global);
+    env.settings.hostPortMapping = false;
+    host('a');
+    expect(await reconcileHosting()).toMatchObject({ ipv6: null, urls: ['ws://192.168.2.5:28080'] });
+    env.settings.hostPortMapping = true;
+    env.v6.length = 0;
+    expect((await reconcileHosting()).ipv6).toBeNull();
+  });
+
+  it('passes the current address to each renewal', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    env.v6.push(linkLocal, global);
+    env.mapper.open.mockResolvedValue(PUBLIC);
+    env.mapper.renew.mockResolvedValue(PUBLIC);
+    host('a');
+    await reconcileHosting();
+    await flush();
+    env.v6.length = 0;
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(env.mapper.renew).toHaveBeenCalledWith(null);
+  });
+});
+
 describe('releaseBeforeQuit', () => {
   const event = () => ({ preventDefault: vi.fn() });
 
@@ -290,6 +365,20 @@ describe('releaseBeforeQuit', () => {
     await reconcileHosting();
     await flush();
   }
+
+  it('holds the quit for a pinhole held without an IPv4 mapping', async () => {
+    env.mapper.open.mockResolvedValue({ mapped: false, pinhole: '2001:db8::5' });
+    host('a');
+    await reconcileHosting();
+    await flush();
+    const e = event();
+    const quit = vi.fn();
+    releaseBeforeQuit(e, quit);
+    expect(e.preventDefault).toHaveBeenCalledTimes(1);
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(quit).toHaveBeenCalledTimes(1);
+  });
 
   it('holds the quit until the close settles, and holds only once', async () => {
     await mapped();

@@ -1,5 +1,7 @@
 export const SSDP_ADDRESS = '239.255.255.250';
 export const SSDP_PORT = 1900;
+export const SSDP6_ADDRESS = 'ff02::c';
+export const FIREWALL_SERVICE = 'urn:schemas-upnp-org:service:WANIPv6FirewallControl:1';
 /** The search targets a gateway answers under: both device versions and the three WAN connection services. */
 export const SSDP_TARGETS: readonly string[] = [
   'urn:schemas-upnp-org:device:InternetGatewayDevice:1',
@@ -20,10 +22,10 @@ const WAN_TYPES = [
 const MAX_CONFLICTS = 3;
 const STUN_COOKIE = 0x2112a442;
 
-export function ssdpSearch(target: string): string {
+export function ssdpSearch(target: string, host = `${SSDP_ADDRESS}:${SSDP_PORT}`): string {
   return [
     'M-SEARCH * HTTP/1.1',
-    `HOST: ${SSDP_ADDRESS}:${SSDP_PORT}`,
+    `HOST: ${host}`,
     'MAN: "ssdp:discover"',
     'MX: 2',
     `ST: ${target}`,
@@ -32,7 +34,7 @@ export function ssdpSearch(target: string): string {
   ].join('\r\n');
 }
 
-export function ssdpLocation(reply: string): string | null {
+export function ssdpLocation(reply: string, targets: readonly string[] = SSDP_TARGETS): string | null {
   const [status, ...lines] = reply.split(/\r?\n/);
   if (!/^HTTP\/1\.1 200\b/.test(status)) return null;
   const headers = new Map<string, string>();
@@ -41,8 +43,20 @@ export function ssdpLocation(reply: string): string | null {
     if (colon > 0) headers.set(line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim());
   }
   const location = headers.get('location');
-  if (!location?.startsWith('http://') || !SSDP_TARGETS.includes(headers.get('st') ?? '')) return null;
+  if (!location?.startsWith('http://') || !targets.includes(headers.get('st') ?? '')) return null;
   return location;
+}
+
+/** A URL cannot carry the zone a link-local host needs, so only a global (or ULA) literal is usable. */
+export function ipv6Location(location: string): boolean {
+  const host = /^http:\/\/\[([0-9a-f:]+)\]/i.exec(location)?.[1];
+  return !!host && !/^fe[89ab]/i.test(host);
+}
+
+/** A stable global IPv6 address with the scope id of its interface, which the IPv6 multicast search is sent on. */
+export interface GlobalIpv6 {
+  address: string;
+  scopeId: number;
 }
 
 export interface DefaultRoute {
@@ -72,14 +86,14 @@ export interface WanService {
 const tag = (xml: string, name: string): string | null =>
   new RegExp(`<${name}>\\s*([^<]*?)\\s*</${name}>`).exec(xml)?.[1] ?? null;
 
-export function wanService(descriptionXml: string, location: string): WanService | null {
+function serviceOf(descriptionXml: string, location: string, types: string[]): WanService | null {
   const found = new Map<string, string>();
   for (const [, block] of descriptionXml.matchAll(/<service>([\s\S]*?)<\/service>/g)) {
     const type = tag(block, 'serviceType');
     const control = tag(block, 'controlURL');
     if (type && control && !found.has(type)) found.set(type, control);
   }
-  const type = WAN_TYPES.find((t) => found.has(t));
+  const type = types.find((t) => found.has(t));
   if (!type) return null;
   try {
     const controlUrl = new URL(found.get(type)!, tag(descriptionXml, 'URLBase') || location).href;
@@ -88,6 +102,10 @@ export function wanService(descriptionXml: string, location: string): WanService
     return null;
   }
 }
+
+export const wanService = (descriptionXml: string, location: string): WanService | null => serviceOf(descriptionXml, location, WAN_TYPES);
+
+export const firewallService = (descriptionXml: string, location: string): WanService | null => serviceOf(descriptionXml, location, [FIREWALL_SERVICE]);
 
 export interface SoapRequest {
   url: string;
@@ -149,6 +167,19 @@ export function addPortMappingArgs(p: {
 
 export function deletePortMappingArgs(externalPort: number): Record<string, string | number> {
   return { NewRemoteHost: '', NewExternalPort: externalPort, NewProtocol: 'TCP' };
+}
+
+/** IGD2 AddPinhole: Protocol 6 is TCP; '' and 0 are the any-remote wildcards. */
+export function addPinholeArgs(p: { client: string; port: number; leaseSeconds: number }): Record<string, string | number> {
+  return { RemoteHost: '', RemotePort: 0, InternalClient: p.client, InternalPort: p.port, Protocol: 6, LeaseTime: p.leaseSeconds };
+}
+
+export function updatePinholeArgs(id: string, leaseSeconds: number): Record<string, string | number> {
+  return { UniqueID: id, NewLeaseTime: leaseSeconds };
+}
+
+export function deletePinholeArgs(id: string): Record<string, string | number> {
+  return { UniqueID: id };
 }
 
 export interface MappingAttempt {

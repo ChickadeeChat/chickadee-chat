@@ -28,7 +28,7 @@ beforeAll(async () => {
   await import('./hostedServerSync');
 });
 
-const hostStatus = (urls: string[], running = true): LocalSignalingStatus => ({ running, port: 28_080, urls, error: null, reach: 'off' });
+const hostStatus = (urls: string[], running = true): LocalSignalingStatus => ({ running, port: 28_080, urls, error: null, reach: 'off', ipv6: null });
 const PUBLIC = 'ws://203.0.113.7:28080';
 const LAN = 'ws://192.168.2.5:28080';
 

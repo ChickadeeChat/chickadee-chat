@@ -200,7 +200,7 @@ A Space you create is hosted this way by default, and you don't need any of the 
 **Settings → Connection → Hosting on this PC** runs a server inside the app for each Space marked
 **Host this Space here**, while the app runs. It has no join secret. It asks your router to forward
 its port by itself (UPnP, then NAT-PMP), and the Space's invite code carries your public address,
-or the one you enter under **Address friends use** (a dynamic DNS name, say), then your LAN address.
+or the one you enter under **Address friends use** (a dynamic DNS name, say), then your IPv6 address when your router opened it for the app, then your LAN address.
 When the router does not cooperate, Settings → Connection says so, and forwarding the TCP port by
 hand is the fallback, as in Option C.
 

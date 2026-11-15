@@ -6,6 +6,7 @@ import {
   buildLocalSignalingUrl,
   hostUrls,
   isUsablePort,
+  pickGlobalIpv6,
   pickLanAddresses,
   portCandidates,
   reachOf,
@@ -137,41 +138,100 @@ describe('buildLocalSignalingUrl', () => {
   it('builds a ws:// URL peers can paste as a backup server', () => {
     expect(buildLocalSignalingUrl('192.168.1.50', 8080)).toBe('ws://192.168.1.50:8080');
   });
+
+  it('brackets an IPv6 address', () => {
+    expect(buildLocalSignalingUrl('2001:db8::5', 8080)).toBe('ws://[2001:db8::5]:8080');
+  });
+});
+
+describe('pickGlobalIpv6', () => {
+  const v6 = (address: string, cidr: string | null, overrides: Partial<NetworkInterfaceLike> = {}) =>
+    iface(address, { family: 'IPv6', cidr, ...overrides });
+  const pick = (interfaces: Record<string, NetworkInterfaceLike[]>, route: string | null) => pickGlobalIpv6(interfaces, route)?.address ?? null;
+
+  it('takes the stable global address, not the /128 temporary one, ULA or link-local', () => {
+    const interfaces = {
+      Ethernet: [
+        iface('192.168.2.5'),
+        v6('fe80::1', 'fe80::1/64'),
+        v6('fd12::5', 'fd12::5/64'),
+        v6('2001:db8::99', '2001:db8::99/128'),
+        v6('2001:db8::5', '2001:db8::5/64'),
+      ],
+    };
+    expect(pick(interfaces, '192.168.2.5')).toBe('2001:db8::5');
+  });
+
+  it('accepts a 3xxx address and the numeric family, and skips internal and non-IPv6 entries', () => {
+    expect(pick({ A: [v6('3ffe::1', '3ffe::1/64', { family: 6 })] }, null)).toBe('3ffe::1');
+    expect(pick({ A: [v6('2001:db8::1', '2001:db8::1/64', { internal: true }), iface('2.2.2.2')] }, null)).toBeNull();
+  });
+
+  it('prefers the interface of the route address, else the first by address', () => {
+    const interfaces = {
+      Other: [v6('2001:db8::1', '2001:db8::1/64')],
+      Ethernet: [iface('192.168.2.5'), v6('2001:db8::9', '2001:db8::9/64')],
+    };
+    expect(pick(interfaces, '192.168.2.5')).toBe('2001:db8::9');
+    expect(pick(interfaces, null)).toBe('2001:db8::1');
+    expect(pick(interfaces, '10.9.9.9')).toBe('2001:db8::1');
+  });
+
+  it('is null with no candidate, and an entry without a cidr still counts', () => {
+    expect(pick({}, null)).toBeNull();
+    expect(pick({ A: [v6('fd00::1', 'fd00::1/64')] }, null)).toBeNull();
+    expect(pick({ A: [v6('2001:db8::1', null)] }, null)).toBe('2001:db8::1');
+  });
+
+  it('carries the scope id of the link-local entry on the same interface, 0 without one', () => {
+    const interfaces = {
+      Other: [v6('fe80::2', 'fe80::2/64', { scopeid: 4 })],
+      Ethernet: [v6('fe80::1', 'fe80::1/64', { scopeid: 10 }), v6('2001:db8::5', '2001:db8::5/64', { scopeid: 0 })],
+    };
+    expect(pickGlobalIpv6(interfaces, null)).toEqual({ address: '2001:db8::5', scopeId: 10 });
+    expect(pickGlobalIpv6({ A: [v6('2001:db8::5', '2001:db8::5/64')] }, null)).toEqual({ address: '2001:db8::5', scopeId: 0 });
+  });
 });
 
 describe('hostUrls', () => {
   const lan = ['192.168.1.5', '10.0.0.2'];
+  const twoLan = ['192.168.1.5', '172.25.0.1'];
+  const mapped = { mapped: true, externalPort: 28_081, address: '203.0.113.7' } as const;
+  const parts = { port: 28_080, mapping: null, own: null, preferredLan: null, ipv6: null };
 
   it('puts the public address first with the outside port, then the LAN with the bound one', () => {
-    expect(hostUrls(lan, 28_080, { mapped: true, externalPort: 28_081, address: '203.0.113.7' })).toEqual([
-      'ws://203.0.113.7:28081',
-      'ws://192.168.1.5:28080',
-    ]);
+    expect(hostUrls({ ...parts, lan, mapping: mapped })).toEqual(['ws://203.0.113.7:28081', 'ws://192.168.1.5:28080']);
   });
 
   it('has no public entry without an address or a mapping', () => {
     const only = ['ws://192.168.1.5:28080'];
-    expect(hostUrls(lan, 28_080, { mapped: true, externalPort: 28_080, address: null })).toEqual(only);
-    expect(hostUrls(lan, 28_080, { mapped: false })).toEqual(only);
-    expect(hostUrls(lan, 28_080, null)).toEqual(only);
+    expect(hostUrls({ ...parts, lan, mapping: { mapped: true, externalPort: 28_080, address: null } })).toEqual(only);
+    expect(hostUrls({ ...parts, lan, mapping: { mapped: false } })).toEqual(only);
+    expect(hostUrls({ ...parts, lan })).toEqual(only);
   });
 
-  const twoLan = ['192.168.1.5', '172.25.0.1'];
-  const mapped = { mapped: true, externalPort: 28_081, address: '203.0.113.7' } as const;
-
   it('keeps only the preferred LAN address when it is present, else the first-ranked', () => {
-    expect(hostUrls(twoLan, 28_080, null, null, '172.25.0.1')).toEqual(['ws://172.25.0.1:28080']);
-    expect(hostUrls(twoLan, 28_080, null, null, '10.9.9.9')).toEqual(['ws://192.168.1.5:28080']);
-    expect(hostUrls(twoLan, 28_080, null, null, null)).toEqual(['ws://192.168.1.5:28080']);
+    expect(hostUrls({ ...parts, lan: twoLan, preferredLan: '172.25.0.1' })).toEqual(['ws://172.25.0.1:28080']);
+    expect(hostUrls({ ...parts, lan: twoLan, preferredLan: '10.9.9.9' })).toEqual(['ws://192.168.1.5:28080']);
+    expect(hostUrls({ ...parts, lan: twoLan })).toEqual(['ws://192.168.1.5:28080']);
   });
 
   it('has no LAN entry when there is no LAN address', () => {
-    expect(hostUrls([], 28_080, mapped, null, '192.168.1.5')).toEqual(['ws://203.0.113.7:28081']);
+    expect(hostUrls({ ...parts, lan: [], mapping: mapped, preferredLan: '192.168.1.5' })).toEqual(['ws://203.0.113.7:28081']);
   });
 
   it('leads with the own address in place of the detected public one, mapped or not', () => {
-    expect(hostUrls(twoLan, 28_080, mapped, 'ws://home.example.com:28081')).toEqual(['ws://home.example.com:28081', 'ws://192.168.1.5:28080']);
-    expect(hostUrls(twoLan, 28_080, null, 'ws://home.example.com:28080')).toEqual(['ws://home.example.com:28080', 'ws://192.168.1.5:28080']);
+    expect(hostUrls({ ...parts, lan: twoLan, mapping: mapped, own: 'ws://home.example.com:28081' })).toEqual(['ws://home.example.com:28081', 'ws://192.168.1.5:28080']);
+    expect(hostUrls({ ...parts, lan: twoLan, own: 'ws://home.example.com:28080' })).toEqual(['ws://home.example.com:28080', 'ws://192.168.1.5:28080']);
+  });
+
+  it('puts the IPv6 address with the bound port between the public and the LAN entry', () => {
+    expect(hostUrls({ ...parts, lan, mapping: mapped, ipv6: '2001:db8::5' })).toEqual([
+      'ws://203.0.113.7:28081',
+      'ws://[2001:db8::5]:28080',
+      'ws://192.168.1.5:28080',
+    ]);
+    expect(hostUrls({ ...parts, lan: [], ipv6: '2001:db8::5' })).toEqual(['ws://[2001:db8::5]:28080']);
   });
 });
 

@@ -2,8 +2,8 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
 
-const IDLE: LocalSignalingStatus = { running: false, port: null, urls: [], error: null, reach: 'off' };
-const running = (port: number): LocalSignalingStatus => ({ running: true, port, urls: [`ws://192.168.1.5:${port}`], error: null, reach: 'off' });
+const IDLE: LocalSignalingStatus = { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null };
+const running = (port: number): LocalSignalingStatus => ({ running: true, port, urls: [`ws://192.168.1.5:${port}`], error: null, reach: 'off', ipv6: null });
 
 let push: (status: LocalSignalingStatus) => void;
 let localHost: typeof import('./localHost');

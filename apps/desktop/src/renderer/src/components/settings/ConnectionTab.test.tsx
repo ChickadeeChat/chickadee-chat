@@ -9,7 +9,7 @@ import { ConnectionTab } from './ConnectionTab';
 
 // hasDefault is read when the tab module loads, so a build default is stubbed before it.
 const bridge = vi.hoisted(() => {
-  const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off' } as LocalSignalingStatus };
+  const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null } as LocalSignalingStatus };
   window.chickadee = {
     signalingUrl: 'wss://default.example',
     localSignaling: { status: async () => state.status, onStatus: () => () => {} },
@@ -181,7 +181,7 @@ describe('ConnectionTab: address friends use', () => {
 
   it('says codes lead with it, unchecked, once hosting runs', async () => {
     writeSettings({ hostAddress: 'home.example.com' });
-    bridge.status = { running: true, port: 28_080, urls: ['ws://home.example.com:28080', 'ws://192.168.2.5:28080'], error: null, reach: 'internet' };
+    bridge.status = { running: true, port: 28_080, urls: ['ws://home.example.com:28080', 'ws://192.168.2.5:28080'], error: null, reach: 'internet', ipv6: null };
     render(<ConnectionTab />);
     fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
     expect(await screen.findByText('Codes lead with home.example.com:28080 · not checked')).toBeTruthy();
@@ -190,7 +190,7 @@ describe('ConnectionTab: address friends use', () => {
 
 describe('ConnectionTab: reachability', () => {
   const hostRunning = async (reach: LocalSignalingStatus['reach'], urls: string[] = []): Promise<void> => {
-    bridge.status = { running: true, port: 28_080, urls, error: null, reach };
+    bridge.status = { running: true, port: 28_080, urls, error: null, reach, ipv6: null };
     render(<ConnectionTab />);
     fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
     await screen.findByText('Reachability');
@@ -215,13 +215,24 @@ describe('ConnectionTab: reachability', () => {
     expect(screen.getByText('Forward TCP port 28080 to this PC in your router, or turn on UPnP there.')).toBeTruthy();
   });
 
+  it('shows IPv6 only while the router holds a pinhole for it', async () => {
+    await hostRunning('internet');
+    expect(screen.queryByText('IPv6')).toBeNull();
+    cleanup();
+    bridge.status = { ...bridge.status, running: true, ipv6: 'open' };
+    render(<ConnectionTab />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
+    expect(await screen.findByText('IPv6')).toBeTruthy();
+    expect(screen.getByText('Open')).toBeTruthy();
+  });
+
   it('says invite codes carry the addresses in order', async () => {
     await hostRunning('internet', ['ws://203.0.113.7:28080']);
     expect(screen.getByText('Invite codes carry these, in this order.')).toBeTruthy();
   });
 
   it('shows no reachability while the server is not running, and the toggle writes its setting', async () => {
-    bridge.status = { running: false, port: null, urls: [], error: null, reach: 'off' };
+    bridge.status = { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null };
     render(<ConnectionTab />);
     fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
     await waitFor(() => expect(screen.queryByText('Reachability')).toBeNull());

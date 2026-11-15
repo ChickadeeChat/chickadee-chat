@@ -136,6 +136,11 @@ describe('parseEndpointList', () => {
     expect(parseEndpointList('c.example.com:3,https://x.example,ws://a:1,WSS://b.example.com', { explicitScheme: true })).toEqual(['ws://a:1', 'wss://b.example.com']);
   });
 
+  it('keeps a bracketed IPv6 entry intact between two IPv4 ones', () => {
+    const text = 'ws://203.0.113.7:28081,ws://[2001:db8::1]:28080,ws://192.168.1.5:28080';
+    expect(parseEndpointList(text, { explicitScheme: true })).toEqual(['ws://203.0.113.7:28081', 'ws://[2001:db8::1]:28080', 'ws://192.168.1.5:28080']);
+  });
+
   it('caps the kept entries at max, not counting dropped or duplicate ones', () => {
     expect(parseEndpointList('http://x,ws://a:1,ws://a:1,ws://b:1,ws://c:1', { max: 2 })).toEqual(['ws://a:1', 'ws://b:1']);
   });

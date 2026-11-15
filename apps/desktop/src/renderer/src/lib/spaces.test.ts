@@ -25,7 +25,7 @@ let readCurrentRoom: typeof import('./currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('./currentRoom').resetCurrentRoom;
 
 const clearHistory = vi.fn();
-const RUNNING: LocalSignalingStatus = { running: true, port: 28_081, urls: ['ws://192.168.1.5:28081'], error: null, reach: 'off' };
+const RUNNING: LocalSignalingStatus = { running: true, port: 28_081, urls: ['ws://192.168.1.5:28081'], error: null, reach: 'off', ipv6: null };
 let hostStatus = RUNNING;
 const order: string[] = [];
 
@@ -332,7 +332,7 @@ describe('addSpace', () => {
   });
 
   it('removes a hosted Space the host could not start, leaving the active Space alone', async () => {
-    hostStatus = { running: false, port: null, urls: [], error: 'busy', reach: 'off' };
+    hostStatus = { running: false, port: null, urls: [], error: 'busy', reach: 'off', ipv6: null };
 
     expect(await spaces.addSpace({ action: 'create', name: 'Den', hosted: true })).toEqual({ ok: false, reason: 'host-failed' });
 

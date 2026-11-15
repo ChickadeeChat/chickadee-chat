@@ -3,14 +3,20 @@ import { createSocket } from 'node:dgram';
 import { request as httpRequest } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import {
+  FIREWALL_SERVICE,
   LEASE_SECONDS,
+  SSDP6_ADDRESS,
   SSDP_ADDRESS,
   SSDP_PORT,
   SSDP_TARGETS,
+  addPinholeArgs,
   addPortMappingArgs,
   classifyIpv4,
   defaultRoute,
+  ipv6Location,
+  deletePinholeArgs,
   deletePortMappingArgs,
+  firewallService,
   firstMappingAttempt,
   natPmpAddressRequest,
   natPmpMapRequest,
@@ -23,8 +29,10 @@ import {
   stunBindingRequest,
   stunHostPort,
   stunMappedAddress,
+  updatePinholeArgs,
   wanService,
   type DefaultRoute,
+  type GlobalIpv6,
   type MappingAttempt,
   type NatPmpReply,
   type SoapResult,
@@ -36,17 +44,28 @@ export interface Transport {
   routePrint(): Promise<string>;
   /** Every raw reply heard in `ms`. */
   ssdp(interfaceAddress: string, gateway: string, ms: number): Promise<string[]>;
+  /** Every raw reply heard in `ms` to an IPv6 search for the firewall service, on the interface with this scope id. */
+  ssdp6(scopeId: number, ms: number): Promise<string[]>;
   /** null on any network error or timeout. */
-  http(request: { url: string; method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string }): Promise<{ status: number; body: string } | null>;
+  http(request: {
+    url: string;
+    method: 'GET' | 'POST';
+    headers?: Record<string, string>;
+    body?: string;
+    /** Sent from this local address (an IPv6 pinhole request must come from the client it opens for). */
+    localAddress?: string;
+  }): Promise<{ status: number; body: string } | null>;
   /** The first datagram back, or null. */
   udp(host: string, port: number, packet: Buffer, ms: number): Promise<Buffer | null>;
 }
 
-export type PortMappingResult = { mapped: true; externalPort: number; address: string | null } | { mapped: false };
+/** `pinhole`: the IPv6 address the router opened a pinhole for. */
+export type PortMappingResult = ({ mapped: true; externalPort: number; address: string | null } | { mapped: false }) & { pinhole?: string };
 
 export interface PortMapper {
-  open(port: number): Promise<PortMappingResult>;
-  renew(): Promise<PortMappingResult>;
+  /** `ipv6` is the address to open an inbound pinhole for, null for none. */
+  open(port: number, ipv6: GlobalIpv6 | null): Promise<PortMappingResult>;
+  renew(ipv6: GlobalIpv6 | null): Promise<PortMappingResult>;
   close(): Promise<void>;
 }
 
@@ -92,6 +111,34 @@ export const realTransport: Transport = {
       }
     }),
 
+  ssdp6: (scopeId, ms) =>
+    new Promise((resolve) => {
+      const replies: string[] = [];
+      const socket = createSocket('udp6');
+      const timer = setTimeout(finish, ms);
+      function finish(): void {
+        clearTimeout(timer);
+        try {
+          socket.close();
+        } catch {}
+        resolve(replies);
+      }
+      socket.on('error', finish);
+      socket.on('message', (message) => replies.push(message.toString('utf8')));
+      try {
+        socket.bind(0, '::', () => {
+          try {
+            socket.setMulticastInterface(`::%${scopeId}`);
+            socket.send(Buffer.from(ssdpSearch(FIREWALL_SERVICE, `[FF02::C]:${SSDP_PORT}`)), SSDP_PORT, `${SSDP6_ADDRESS}%${scopeId}`);
+          } catch {
+            finish();
+          }
+        });
+      } catch {
+        finish();
+      }
+    }),
+
   // node:http rather than fetch: routers can be picky, and this keeps header-name case as written.
   http: (req) =>
     new Promise((resolve) => {
@@ -99,7 +146,15 @@ export const realTransport: Transport = {
         const url = new URL(req.url);
         const headers = { ...req.headers, ...(req.body === undefined ? {} : { 'Content-Length': String(Buffer.byteLength(req.body)) }) };
         const out = httpRequest(
-          { hostname: url.hostname, port: url.port, path: url.pathname + url.search, method: req.method, headers, timeout: 3000 },
+          {
+            hostname: url.hostname.replace(/^\[|\]$/g, ''),
+            port: url.port,
+            path: url.pathname + url.search,
+            method: req.method,
+            headers,
+            localAddress: req.localAddress,
+            timeout: 3000,
+          },
           (res) => {
             let body = '';
             res.setEncoding('utf8');
@@ -141,6 +196,15 @@ type Held =
   | { kind: 'upnp'; service: WanService; port: number; externalPort: number; leaseSeconds: number; client: string }
   | { kind: 'natpmp'; gateway: string; port: number; externalPort: number };
 
+/** Held apart from the IPv4 mapping: IGD2 authorizes a pinhole by the request's source address, so it goes over IPv6, from the client's own address. */
+interface Pinhole {
+  service: WanService;
+  id: string;
+  address: string;
+  port: number;
+  host?: string;
+}
+
 const hostOf = (location: string): string => {
   try {
     return new URL(location).hostname;
@@ -151,10 +215,29 @@ const hostOf = (location: string): string => {
 
 export function createPortMapper(transport: Transport, stunUrls: readonly string[]): PortMapper {
   let held: Held | null = null;
+  let pinhole: Pinhole | null = null;
+  let gateway: string | null = null;
 
-  async function soap(service: WanService, action: string, args: Record<string, string | number>): Promise<SoapResult> {
+  type Send = Transport['http'];
+  const direct: Send = (request) => transport.http(request);
+
+  // A measured router silently drops requests whose Host is an IPv6 literal and answers when it is its IPv4 address, so an unanswered request is retried once that way and the Host is kept.
+  function fromAddress(address: string, device: { host?: string }): Send {
+    const send = (request: Parameters<Send>[0], host?: string) =>
+      transport.http({ ...request, localAddress: address, headers: { ...request.headers, ...(host ? { Host: host } : {}) } });
+    return async (request) => {
+      const first = await send(request, device.host);
+      if (first || device.host || !gateway) return first;
+      const host = `${gateway}:${new URL(request.url).port}`;
+      const retry = await send(request, host);
+      if (retry) device.host = host;
+      return retry;
+    };
+  }
+
+  async function soap(service: WanService, action: string, args: Record<string, string | number>, send: Send = direct): Promise<SoapResult> {
     const req = soapRequest(service, action, args);
-    const res = await transport.http({ url: req.url, method: 'POST', headers: req.headers, body: req.body });
+    const res = await send({ url: req.url, method: 'POST', headers: req.headers, body: req.body });
     return res ? soapResponse(res.status, res.body) : { ok: false, code: 0 };
   }
 
@@ -182,7 +265,7 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
 
   async function openUpnp(route: DefaultRoute, port: number): Promise<Held | null> {
     const replies = await transport.ssdp(route.interfaceAddress, route.gateway, 2000);
-    const locations = [...new Set(replies.map(ssdpLocation).filter((l): l is string => l !== null))];
+    const locations = [...new Set(replies.map((reply) => ssdpLocation(reply)).filter((l): l is string => l !== null))];
     const ordered = [
       ...locations.filter((l) => hostOf(l) === route.gateway),
       ...locations.filter((l) => hostOf(l) !== route.gateway),
@@ -232,20 +315,63 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
     return kind === 'invalid' ? stunAddress() : null;
   }
 
-  async function open(port: number): Promise<PortMappingResult> {
+  async function addPinhole({ address, scopeId }: GlobalIpv6, port: number): Promise<void> {
+    const replies = await transport.ssdp6(scopeId, 2000);
+    const locations = [...new Set(replies.map((reply) => ssdpLocation(reply, [FIREWALL_SERVICE])).filter((l): l is string => l !== null && ipv6Location(l)))];
+    for (const location of locations) {
+      const device: { host?: string } = {};
+      const send = fromAddress(address, device);
+      const description = await send({ url: location, method: 'GET' });
+      const service = description?.status === 200 ? firewallService(description.body, location) : null;
+      if (!service) continue;
+      const added = await soap(service, 'AddPinhole', addPinholeArgs({ client: address, port, leaseSeconds: LEASE_SECONDS }), send);
+      const id = added.ok ? added.values.UniqueID : undefined;
+      if (id) {
+        pinhole = { ...device, service, id, address, port };
+        return;
+      }
+    }
+  }
+
+  const via = (held: Pinhole): Send => fromAddress(held.address, held);
+
+  async function dropPinhole(): Promise<void> {
+    const gone = pinhole;
+    pinhole = null;
+    if (gone) await soap(gone.service, 'DeletePinhole', deletePinholeArgs(gone.id), via(gone));
+  }
+
+  async function syncPinhole(ipv6: GlobalIpv6 | null, port: number): Promise<void> {
+    const held = pinhole;
+    if (held && ipv6?.address === held.address && port === held.port) {
+      if ((await soap(held.service, 'UpdatePinhole', updatePinholeArgs(held.id, LEASE_SECONDS), via(held))).ok) return;
+    }
+    await dropPinhole();
+    if (ipv6 && ipv6.scopeId > 0) await addPinhole(ipv6, port);
+  }
+
+  const withPinhole = (result: PortMappingResult): PortMappingResult => (pinhole ? { ...result, pinhole: pinhole.address } : result);
+
+  async function openMapping(route: DefaultRoute | null, port: number): Promise<PortMappingResult> {
     held = null;
-    const route = defaultRoute(await transport.routePrint());
     if (!route) return { mapped: false };
     held = (await openUpnp(route, port)) ?? (await openNatPmp(route, port));
     return held ? { mapped: true, externalPort: held.externalPort, address: await addressOf(held) } : { mapped: false };
   }
 
+  async function open(port: number, ipv6: GlobalIpv6 | null): Promise<PortMappingResult> {
+    const route = defaultRoute(await transport.routePrint());
+    gateway = route?.gateway ?? gateway;
+    const [mapping] = await Promise.all([openMapping(route, port), syncPinhole(ipv6, port)]);
+    return withPinhole(mapping);
+  }
+
   return {
     open,
 
-    async renew() {
+    async renew(ipv6) {
       const mapping = held;
-      if (!mapping) return { mapped: false };
+      if (!mapping) return withPinhole({ mapped: false });
       let renewed = false;
       if (mapping.kind === 'upnp') {
         const added = await soap(
@@ -259,17 +385,18 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
         renewed = reply?.op === 'map';
         if (reply?.op === 'map') mapping.externalPort = reply.externalPort;
       }
-      if (!renewed) return open(mapping.port);
-      return { mapped: true, externalPort: mapping.externalPort, address: await addressOf(mapping) };
+      if (!renewed) return open(mapping.port, ipv6);
+      const [result] = await Promise.all([addressOf(mapping), syncPinhole(ipv6, mapping.port)]);
+      return withPinhole({ mapped: true, externalPort: mapping.externalPort, address: result });
     },
 
     async close() {
       const mapping = held;
       held = null;
-      if (!mapping) return;
       try {
-        if (mapping.kind === 'upnp') await soap(mapping.service, 'DeletePortMapping', deletePortMappingArgs(mapping.externalPort));
-        else await transport.udp(mapping.gateway, NAT_PMP_PORT, natPmpMapRequest(mapping.port, 0, 0), 1000);
+        await dropPinhole();
+        if (mapping?.kind === 'upnp') await soap(mapping.service, 'DeletePortMapping', deletePortMappingArgs(mapping.externalPort));
+        else if (mapping) await transport.udp(mapping.gateway, NAT_PMP_PORT, natPmpMapRequest(mapping.port, 0, 0), 1000);
       } catch {}
     },
   };

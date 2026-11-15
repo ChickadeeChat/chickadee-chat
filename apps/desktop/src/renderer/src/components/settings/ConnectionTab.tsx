@@ -244,6 +244,12 @@ export function ConnectionTab(): React.JSX.Element {
             </SettingsRow>
           )}
 
+          {host.running && host.ipv6 && (
+            <SettingsRow label="IPv6">
+              <span className="hint">Open</span>
+            </SettingsRow>
+          )}
+
           {host.running && (
             <SettingsRow
               label="Share this address"

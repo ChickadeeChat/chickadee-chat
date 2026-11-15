@@ -1,6 +1,7 @@
 /** Free of any Electron or node:net import, so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
 import type { HostReach } from '../ipc/channels';
 import type { PortMappingResult } from './portMapping';
+import type { GlobalIpv6 } from './portMappingLogic';
 
 /** Where the first start begins its scan: a quiet high port, since a mapped 8080 draws every HTTP scanner on the internet. */
 export const DEFAULT_LOCAL_SIGNALING_PORT = 28_080;
@@ -32,6 +33,8 @@ export interface NetworkInterfaceLike {
   address: string;
   family: string | number;
   internal: boolean;
+  cidr?: string | null;
+  scopeid?: number;
 }
 
 /**
@@ -70,25 +73,52 @@ function rankAddress(address: string): number {
 }
 
 export function buildLocalSignalingUrl(address: string, port: number): string {
-  return `ws://${address}:${port}`;
+  return `ws://${address.includes(':') ? `[${address}]` : address}:${port}`;
 }
 
 /**
- * The typed own address, else the public one with the port the router granted, leads; then ONE LAN address with the
- * bound port: the route's when it is among them, else the first-ranked. Other adapters (Hyper-V, WSL, VPN) are
- * addresses no friend reaches, and each costs members a failed attempt and a slot in the Space's backup list.
+ * The stable global address: in 2000::/3, and not the /128 one Windows reports for its rotating temporary
+ * addresses. ULA and link-local never qualify, since a LAN member already has the LAN IPv4 path. The interface
+ * the route's IPv4 address sits on wins, else the first by address. `scopeId` is the interface's link-local scope id,
+ * which the IPv6 multicast search needs (0 when there is none, so no search).
  */
-export function hostUrls(
-  lan: string[],
-  port: number,
-  mapping: PortMappingResult | null,
-  own: string | null = null,
-  preferred: string | null = null,
-): string[] {
-  const chosen = preferred && lan.includes(preferred) ? [preferred] : lan.slice(0, 1);
-  const urls = chosen.map((address) => buildLocalSignalingUrl(address, port));
+export function pickGlobalIpv6(
+  interfaces: Record<string, NetworkInterfaceLike[] | undefined>,
+  onInterfaceOf: string | null,
+): GlobalIpv6 | null {
+  const global = (entry: NetworkInterfaceLike) =>
+    (entry.family === 'IPv6' || entry.family === 6) && !entry.internal && /^[23]/.test(entry.address) && !entry.cidr?.endsWith('/128');
+  const found = (entries: NetworkInterfaceLike[] | undefined) => (entries ?? []).filter(global).map((e) => e.address).sort();
+  const route = Object.values(interfaces).find((entries) => entries?.some((e) => e.address === onInterfaceOf));
+  const address = found(route)[0] ?? Object.values(interfaces).flatMap(found).sort()[0];
+  if (!address) return null;
+  const home = Object.values(interfaces).find((entries) => entries?.some((e) => e.address === address));
+  return { address, scopeId: home?.find((e) => e.address.toLowerCase().startsWith('fe80:'))?.scopeid ?? 0 };
+}
+
+export interface HostUrlParts {
+  lan: string[];
+  port: number;
+  mapping: PortMappingResult | null;
+  own: string | null;
+  preferredLan: string | null;
+  ipv6: string | null;
+}
+
+/**
+ * The typed own address, else the public one with the port the router granted, leads; then the IPv6 address with the
+ * bound port (the router does not translate IPv6); then ONE LAN address with the bound port: the route's when it is
+ * among them, else the first-ranked. Other adapters (Hyper-V, WSL, VPN) are addresses no friend reaches, and each
+ * costs members a failed attempt and a slot in the Space's backup list.
+ */
+export function hostUrls({ lan, port, mapping, own, preferredLan, ipv6 }: HostUrlParts): string[] {
+  const chosen = preferredLan && lan.includes(preferredLan) ? [preferredLan] : lan.slice(0, 1);
   const lead = own ?? (mapping?.mapped && mapping.address ? buildLocalSignalingUrl(mapping.address, mapping.externalPort) : null);
-  return lead ? [lead, ...urls] : urls;
+  return [
+    ...(lead ? [lead] : []),
+    ...(ipv6 ? [buildLocalSignalingUrl(ipv6, port)] : []),
+    ...chosen.map((address) => buildLocalSignalingUrl(address, port)),
+  ];
 }
 
 export function reachOf(running: boolean, mappingOn: boolean, mapping: PortMappingResult | null): HostReach {

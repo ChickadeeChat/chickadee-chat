@@ -2,9 +2,9 @@ import { networkInterfaces } from 'node:os';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
 import { ownAddressUrl } from '@chickadee/shared';
-import { bindCandidates, hostUrls, pickLanAddresses, reachOf } from './localSignalingLogic';
+import { bindCandidates, hostUrls, pickGlobalIpv6, pickLanAddresses, reachOf } from './localSignalingLogic';
 import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
-import { defaultRoute, RENEW_MS } from './portMappingLogic';
+import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
 import { getSettings } from './settings';
@@ -55,16 +55,29 @@ function refreshRoute(): void {
   );
 }
 
+// Only while mapping is on: that toggle is the "reach me from the internet" switch, and a global IPv6 address is the internet.
+const globalIpv6 = (): GlobalIpv6 | null => (getSettings().hostPortMapping ? pickGlobalIpv6(networkInterfaces(), routeAddress) : null);
+
 function currentStatus(): LocalSignalingStatus {
-  if (!server) return { running: false, port: null, urls: [], error: lastError, reach: 'off' };
+  if (!server) return { running: false, port: null, urls: [], error: lastError, reach: 'off', ipv6: null };
   const port = server.port;
   const outside = mapping?.mapped ? mapping.externalPort : port;
+  // Only an address the router opened: most routers drop unsolicited inbound IPv6, and an entry nothing answers on holds a member's reconnect for the whole connect deadline.
+  const ipv6 = mapping?.pinhole ?? null;
   return {
     running: true,
     port,
-    urls: hostUrls(pickLanAddresses(networkInterfaces()), port, mapping, ownAddressUrl(getSettings().hostAddress, outside), routeAddress),
+    urls: hostUrls({
+      lan: pickLanAddresses(networkInterfaces()),
+      port,
+      mapping,
+      own: ownAddressUrl(getSettings().hostAddress, outside),
+      preferredLan: routeAddress,
+      ipv6,
+    }),
     error: null,
     reach: reachOf(true, getSettings().hostPortMapping, mapping),
+    ipv6: ipv6 ? 'open' : null,
   };
 }
 
@@ -83,10 +96,10 @@ function publish(): LocalSignalingStatus {
 function openMapping(port: number): void {
   const mine = ++generation;
   opening = true;
-  void mapper().open(port).then((result) => {
+  void mapper().open(port, globalIpv6()).then((result) => {
     if (mine !== generation) {
       // Stopped meanwhile: the router still holds what was just added.
-      if (result.mapped && !opening && !mapping) void mapper().close();
+      if ((result.mapped || result.pinhole) && !opening && !mapping) void mapper().close();
       return;
     }
     opening = false;
@@ -95,7 +108,7 @@ function openMapping(port: number): void {
     publish();
     // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
     renewTimer = setInterval(() => {
-      void (mapping?.mapped ? mapper().renew() : mapper().open(port)).then((next) => {
+      void (mapping?.mapped ? mapper().renew(globalIpv6()) : mapper().open(port, globalIpv6())).then((next) => {
         if (mine !== generation) return;
         mapping = next;
         refreshRoute();
@@ -197,7 +210,7 @@ export function stopLocalSignaling(): Promise<void> {
  * The mapping is forgotten at once, which lets the quit that follows pass; the 1 h lease covers a crash.
  */
 export function releaseBeforeQuit(event: { preventDefault(): void }, quit: () => void): void {
-  if (!mapping?.mapped) return;
+  if (!mapping?.mapped && !mapping?.pinhole) return;
   event.preventDefault();
   void Promise.race([dropMapping(), new Promise((resolve) => setTimeout(resolve, 1000))]).then(quit);
 }

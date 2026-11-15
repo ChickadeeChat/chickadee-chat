@@ -35,6 +35,8 @@ export interface LocalSignalingStatus {
   urls: string[];
   error: string | null;
   reach: HostReach;
+  /** open: the router holds a pinhole for this PC's stable IPv6 address, which then rides `urls`; null otherwise. */
+  ipv6: 'open' | null;
 }
 
 /** `fullMs` is the length of the clip being cut, which decides whether the end edge moved. */

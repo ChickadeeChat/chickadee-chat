@@ -2,14 +2,20 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  FIREWALL_SERVICE,
   LEASE_SECONDS,
   MAPPING_DESCRIPTION,
+  SSDP6_ADDRESS,
   SSDP_TARGETS,
+  addPinholeArgs,
   addPortMappingArgs,
   classifyIpv4,
   defaultRoute,
+  deletePinholeArgs,
   deletePortMappingArgs,
+  firewallService,
   firstMappingAttempt,
+  ipv6Location,
   natPmpAddressRequest,
   natPmpMapRequest,
   natPmpReply,
@@ -21,6 +27,7 @@ import {
   stunBindingRequest,
   stunHostPort,
   stunMappedAddress,
+  updatePinholeArgs,
   wanService,
   type WanService,
 } from './portMappingLogic';
@@ -57,7 +64,36 @@ describe('ssdpSearch', () => {
   });
 });
 
+describe('ssdpSearch over IPv6', () => {
+  it('names the IPv6 multicast group in HOST, and the target asked for', () => {
+    expect(SSDP6_ADDRESS).toBe('ff02::c');
+    expect(ssdpSearch(FIREWALL_SERVICE, '[FF02::C]:1900')).toBe(
+      ['M-SEARCH * HTTP/1.1', 'HOST: [FF02::C]:1900', 'MAN: "ssdp:discover"', 'MX: 2', `ST: ${FIREWALL_SERVICE}`, '', ''].join(String.fromCharCode(13, 10)),
+    );
+  });
+});
+
+describe('ipv6Location', () => {
+  it.each([
+    ['http://[2001:db8::1]:60000/abcd/gatedesc.xml', true],
+    ['http://[3ffe::1]/x', true],
+    ['http://[fe80::1]:60000/x', false],
+    ['http://[FEBF::1]:60000/x', false],
+    ['http://192.168.2.254:60000/x', false],
+    ['https://[2001:db8::1]:60000/x', false],
+    ['http://example.com/x', false],
+  ])('%s is %s', (location, expected) => {
+    expect(ipv6Location(location)).toBe(expected);
+  });
+});
+
 describe('ssdpLocation', () => {
+  it('takes the targets it accepts, defaulting to the gateway ones', () => {
+    const reply = wire('ssdp-gateway.txt').replace(/^ST: .*$/m, `ST: ${FIREWALL_SERVICE}`);
+    expect(ssdpLocation(reply)).toBeNull();
+    expect(ssdpLocation(reply, [FIREWALL_SERVICE])).toBe('http://192.168.2.254:60000/abcd1234/gatedesc.xml');
+  });
+
   it('reads the LOCATION of a gateway reply', () => {
     expect(ssdpLocation(wire('ssdp-gateway.txt'))).toBe(
       'http://192.168.2.254:60000/abcd1234/gatedesc.xml',
@@ -156,6 +192,50 @@ describe('wanService', () => {
   it('returns null with no WAN connection service', () => {
     const xml = fixture('description-gateway.xml').replace(/WANPPPConnection:1/g, 'Other:1');
     expect(wanService(xml, location)).toBeNull();
+  });
+});
+
+describe('firewallService', () => {
+  const location = 'http://192.168.2.254:60000/abcd1234/gatedesc.xml';
+
+  it('finds the IPv6 firewall service and resolves its control URL', () => {
+    expect(firewallService(fixture('description-gateway.xml'), location)).toEqual({
+      type: 'urn:schemas-upnp-org:service:WANIPv6FirewallControl:1',
+      controlUrl: 'http://192.168.2.254:60000/abcd1234/upnp/control/WANIPv6FwCtrl1',
+    });
+  });
+
+  it('is null for a description without the service', () => {
+    const xml = '<root><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType><controlURL>/c</controlURL></service></root>';
+    expect(firewallService(xml, location)).toBeNull();
+  });
+});
+
+describe('pinhole actions', () => {
+  const service: WanService = {
+    type: 'urn:schemas-upnp-org:service:WANIPv6FirewallControl:1',
+    controlUrl: 'http://192.168.2.254:60000/abcd1234/upnp/control/WANIPv6FwCtrl1',
+  };
+  const body = (action: string, inner: string) =>
+    '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>' +
+    `<u:${action} xmlns:u="${service.type}">${inner}</u:${action}></s:Body></s:Envelope>`;
+
+  it('builds AddPinhole for TCP with wildcard remote host and port', () => {
+    const args = addPinholeArgs({ client: '2001:db8::5', port: 28_080, leaseSeconds: 3600 });
+    expect(soapRequest(service, 'AddPinhole', args).body).toBe(
+      body(
+        'AddPinhole',
+        '<RemoteHost></RemoteHost><RemotePort>0</RemotePort><InternalClient>2001:db8::5</InternalClient>' +
+          '<InternalPort>28080</InternalPort><Protocol>6</Protocol><LeaseTime>3600</LeaseTime>',
+      ),
+    );
+  });
+
+  it('builds UpdatePinhole and DeletePinhole', () => {
+    expect(soapRequest(service, 'UpdatePinhole', updatePinholeArgs('7', 3600)).body).toBe(
+      body('UpdatePinhole', '<UniqueID>7</UniqueID><NewLeaseTime>3600</NewLeaseTime>'),
+    );
+    expect(soapRequest(service, 'DeletePinhole', deletePinholeArgs('7')).body).toBe(body('DeletePinhole', '<UniqueID>7</UniqueID>'));
   });
 });
 
