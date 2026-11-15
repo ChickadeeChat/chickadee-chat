@@ -272,6 +272,22 @@ describe('port mapping', () => {
     expect(lastPushed().reach).toBe('internet');
   });
 
+  it.fails('releases what a re-open on the interval adds after mapping was turned off', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    env.mapper.open.mockResolvedValueOnce({ mapped: false });
+    host('a');
+    await reconcileHosting();
+    await flush();
+    const settle = pendingOpen();
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    env.settings.hostPortMapping = false;
+    await reconcileHosting();
+    env.mapper.close.mockClear();
+    settle(PUBLIC);
+    await flush();
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
+  });
+
   it('opens from scratch after a renewal that lost the mapping', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     env.mapper.open.mockResolvedValue(PUBLIC);

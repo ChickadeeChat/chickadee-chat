@@ -106,6 +106,31 @@ describe('syncHostedServers', () => {
     expect(sent).toHaveLength(2);
   });
 
+  it.fails('sends nothing on the socket of the Space being left', async () => {
+    const { onSettingChange } = await import('./settings');
+    // As in the app: useSignaling closes the old Space's socket in an activeSpaceId effect registered after this module's.
+    let oldSocketOpen = true;
+    const stopClosing = onSettingChange('activeSpaceId', () => {
+      oldSocketOpen = false;
+    });
+    const onOldSocket: OutboxMessage[] = [];
+    const stopOutbox = subscribeOutbox((m) => {
+      if (oldSocketOpen) onOldSocket.push(m);
+    });
+    writeSetting('spaces', [
+      { id: 'elsewhere', name: 'Elsewhere', rooms: [], ownerId: 'me' },
+      { id, name: 'Den', rooms: [], hosted: true, ownerId: 'me' },
+    ]);
+    writeSetting('activeSpaceId', 'elsewhere');
+    pushStatus(hostStatus([PUBLIC, LAN]));
+    oldSocketOpen = true;
+    onOldSocket.length = 0;
+    writeSetting('activeSpaceId', id);
+    stopClosing();
+    stopOutbox();
+    expect(onOldSocket).toEqual([]);
+  });
+
   it('does not re-run the check on a presence write that keeps the status', () => {
     pushStatus(hostStatus([PUBLIC, LAN]));
     vi.mocked(readLocalHost).mockClear();

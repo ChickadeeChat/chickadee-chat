@@ -1,8 +1,11 @@
+import { createSocket } from 'node:dgram';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FIREWALL_SERVICE, natPmpMapRequest } from './portMappingLogic';
-import { createPortMapper, type Transport } from './portMapping';
+import { createPortMapper, realTransport, type Transport } from './portMapping';
 
 const fixture = (name: string): string =>
   readFileSync(join(__dirname, 'portMapping', 'fixtures', name), 'utf8');
@@ -177,6 +180,16 @@ describe('open: the address', () => {
     const { transport } = makeNet({ soap: (c) => (c.action === 'GetExternalIPAddress' ? fault(501) : undefined) });
     expect(await createPortMapper(transport, ['stun:a.example']).open(PORT, null)).toEqual({ mapped: true, externalPort: PORT, address: null });
   });
+
+  it.fails('is not taken on the word of a device that is not the gateway', async () => {
+    const { transport } = makeNet({
+      ssdp: [OTHER_REPLY],
+      soap: (c) => (c.action === 'GetExternalIPAddress' ? externalIp('198.51.100.66') : undefined),
+      udp: (_h, _p, packet) => stunReply(packet),
+    });
+    const result = await createPortMapper(transport, ['stun:a.example']).open(PORT, null);
+    expect(result).not.toMatchObject({ address: '198.51.100.66' });
+  });
 });
 
 describe('open: NAT-PMP and failure', () => {
@@ -230,6 +243,40 @@ describe('close', () => {
     await createPortMapper(transport, []).close();
     expect(calls).toMatchObject({ route: 0, ssdp: 0, soaps: [], udp: [] });
   });
+
+  it.fails('still deletes the mapping when the pinhole delete never answers', async () => {
+    const { calls, transport } = makeNet({ ssdp6: [v6Reply(V6_LOCATION)] });
+    const hung: Transport = {
+      ...transport,
+      http: (request) => (request.body?.includes('DeletePinhole') ? new Promise(() => {}) : transport.http(request)),
+    };
+    const mapper = createPortMapper(hung, []);
+    await mapper.open(PORT, ME);
+    void mapper.close();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(calls.soaps.map((s) => s.action)).toContain('DeletePortMapping');
+  });
+
+  it.fails('adds no pinhole back when it lands during a renewal', async () => {
+    const { calls, transport } = makeNet({ ssdp6: [v6Reply(V6_LOCATION)] });
+    let release = (): void => {};
+    let hold = false;
+    const gated: Transport = {
+      ...transport,
+      http: async (request) => {
+        if (hold && request.body?.includes('AddPortMapping')) await new Promise<void>((resolve) => (release = resolve));
+        return transport.http(request);
+      },
+    };
+    const mapper = createPortMapper(gated, []);
+    await mapper.open(PORT, ME);
+    hold = true;
+    const renewal = mapper.renew(ME);
+    await mapper.close();
+    release();
+    await renewal;
+    expect(calls.soaps.filter((s) => /Pinhole$/.test(s.action)).map((s) => s.action)).toEqual(['AddPinhole', 'DeletePinhole']);
+  });
 });
 
 describe('renew', () => {
@@ -261,6 +308,43 @@ describe('renew', () => {
   it('is not mapped with nothing open', async () => {
     const { transport } = makeNet();
     expect(await createPortMapper(transport, []).renew(null)).toEqual({ mapped: false });
+  });
+
+  it.fails("forwards to this PC's current address after its LAN address changed", async () => {
+    let route = fixture('route-print.txt');
+    const { calls, transport } = makeNet();
+    const mapper = createPortMapper({ ...transport, routePrint: async () => route }, []);
+    await mapper.open(PORT, null);
+    route = route.split('192.168.2.5').join('192.168.2.9');
+    await mapper.renew(null);
+    expect(adds(calls).at(-1)!.args.NewInternalClient).toBe('192.168.2.9');
+  });
+});
+
+describe('realTransport', () => {
+  it.fails('does not buffer a reply of any size from a device on the LAN', async () => {
+    const server = createServer((_req, res) => res.end('x'.repeat(8 * 1024 * 1024)));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const reply = await realTransport.http({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/gatedesc.xml`, method: 'GET' });
+      expect(reply?.body.length ?? 0).toBeLessThanOrEqual(1024 * 1024);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+
+  it.fails('ignores a datagram from anyone but the host it asked', async () => {
+    const gateway = createSocket('udp4');
+    const other = createSocket('udp4');
+    await Promise.all([gateway, other].map((socket) => new Promise<void>((resolve) => socket.bind(0, '127.0.0.1', resolve))));
+    gateway.on('message', (_message, from) => other.send(Buffer.from([0, 130]), from.port, '127.0.0.1'));
+    try {
+      expect(await realTransport.udp('127.0.0.1', gateway.address().port, Buffer.alloc(2), 200)).toBeNull();
+    } finally {
+      gateway.close();
+      other.close();
+    }
   });
 });
 

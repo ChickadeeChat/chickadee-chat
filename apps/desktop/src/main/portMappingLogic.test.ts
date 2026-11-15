@@ -193,6 +193,12 @@ describe('wanService', () => {
     const xml = fixture('description-gateway.xml').replace(/WANPPPConnection:1/g, 'Other:1');
     expect(wanService(xml, location)).toBeNull();
   });
+
+  it.fails('reads a hostile 180 KB description without stalling the main process', () => {
+    const started = performance.now();
+    wanService('<service>'.repeat(20_000), location);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
 });
 
 describe('firewallService', () => {
@@ -499,5 +505,9 @@ describe('classifyIpv4', () => {
     ['', 'invalid'],
   ])('%s is %s', (address, expected) => {
     expect(classifyIpv4(address)).toBe(expected);
+  });
+
+  it.fails("does not call a DS-Lite router's 192.0.0.2 public", () => {
+    expect(classifyIpv4('192.0.0.2')).not.toBe('public');
   });
 });

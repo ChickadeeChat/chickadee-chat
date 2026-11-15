@@ -892,6 +892,17 @@ describe('what the mesh keeps of each peer', () => {
     expect(readCurrentRoom()).toBeNull();
   });
 
+  it.fails('leaves the room when signaling gives up and the only link never connected', async () => {
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    expect(FakePeerConnection.instances).toHaveLength(1);
+
+    act(() => writePresence((s) => ({ ...s, status: 'error' })));
+    expect(readCurrentRoom()).toBeNull();
+  });
+
   it('leaves the room at once when signaling gives up with no link alive', () => {
     setup();
     act(() => writePresence((s) => ({ ...s, status: 'error' })));
