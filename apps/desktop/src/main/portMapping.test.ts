@@ -118,25 +118,25 @@ function natPmpReply(packet: Buffer, externalPort = PORT): Buffer {
 }
 
 describe('open: UPnP', () => {
-  it('tries the gateway before another device, whatever order they answered in', async () => {
+  it('asks only the gateway, whatever else answered', async () => {
     const { calls, transport } = makeNet({ ssdp: [OTHER_REPLY, GATEWAY_REPLY] });
     const result = await createPortMapper(transport, []).open(PORT, null);
     expect(result).toEqual({ mapped: true, externalPort: PORT, address: '203.0.113.7' });
-    expect(calls.gets[0]).toBe('http://192.168.2.254:60000/abcd1234/gatedesc.xml');
+    expect(calls.gets).toEqual(['http://192.168.2.254:60000/abcd1234/gatedesc.xml']);
     expect(adds(calls)[0]).toMatchObject({
       url: GATEWAY_CONTROL,
       args: { NewExternalPort: String(PORT), NewInternalPort: String(PORT), NewInternalClient: '192.168.2.5' },
     });
   });
 
-  it('skips a device that refuses every action and maps through the next', async () => {
+  it('never maps through a device that is not the gateway', async () => {
     const { calls, transport } = makeNet({
       ssdp: [GATEWAY_REPLY, OTHER_REPLY],
       soap: (call) => (call.url === GATEWAY_CONTROL ? fault(501) : undefined),
     });
     const result = await createPortMapper(transport, []).open(PORT, null);
-    expect(result).toEqual({ mapped: true, externalPort: PORT, address: '203.0.113.7' });
-    expect(adds(calls).map((s) => s.url)).toEqual([GATEWAY_CONTROL, OTHER_CONTROL]);
+    expect(result).toEqual({ mapped: false });
+    expect(calls.soaps.some((s) => s.url === OTHER_CONTROL)).toBe(false);
   });
 
   it('maps on the next port after a 718 and reports that external port', async () => {
@@ -181,7 +181,7 @@ describe('open: the address', () => {
     expect(await createPortMapper(transport, ['stun:a.example']).open(PORT, null)).toEqual({ mapped: true, externalPort: PORT, address: null });
   });
 
-  it.fails('is not taken on the word of a device that is not the gateway', async () => {
+  it('is not taken on the word of a device that is not the gateway', async () => {
     const { transport } = makeNet({
       ssdp: [OTHER_REPLY],
       soap: (c) => (c.action === 'GetExternalIPAddress' ? externalIp('198.51.100.66') : undefined),
@@ -322,7 +322,22 @@ describe('renew', () => {
 });
 
 describe('realTransport', () => {
-  it.fails('does not buffer a reply of any size from a device on the LAN', async () => {
+  it('gives up at the total deadline on a reply that trickles', async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200);
+      const tick = setInterval(() => res.write('x'), 500);
+      res.on('close', () => clearInterval(tick));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      expect(await realTransport.http({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/gatedesc.xml`, method: 'GET' })).toBeNull();
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }, 10_000);
+
+  it('does not buffer a reply of any size from a device on the LAN', async () => {
     const server = createServer((_req, res) => res.end('x'.repeat(8 * 1024 * 1024)));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {
@@ -334,7 +349,7 @@ describe('realTransport', () => {
     }
   });
 
-  it.fails('ignores a datagram from anyone but the host it asked', async () => {
+  it('ignores a datagram from anyone but the host it asked', async () => {
     const gateway = createSocket('udp4');
     const other = createSocket('udp4');
     await Promise.all([gateway, other].map((socket) => new Promise<void>((resolve) => socket.bind(0, '127.0.0.1', resolve))));
@@ -482,13 +497,13 @@ describe('probe', () => {
     expect(await createPortMapper(transport, []).probe()).toBe('lan');
   });
 
-  it('skips a device that answers 501 for the next', async () => {
+  it('never asks a device that is not the gateway', async () => {
     const { calls, transport } = makeNet({
       ssdp: [GATEWAY_REPLY, OTHER_REPLY],
       soap: (c) => (c.url === GATEWAY_CONTROL ? fault(501) : undefined),
     });
-    expect(await createPortMapper(transport, []).probe()).toBe('internet');
-    expect(calls.soaps.map((s) => s.url)).toEqual([GATEWAY_CONTROL, OTHER_CONTROL]);
+    expect(await createPortMapper(transport, []).probe()).toBe('unmapped');
+    expect(calls.soaps.map((s) => s.url)).toEqual([GATEWAY_CONTROL]);
   });
 
   it('falls back to NAT-PMP when every UPnP device refuses', async () => {

@@ -175,11 +175,19 @@ describe('wanService', () => {
   it('resolves against URLBase when the description has one', () => {
     const xml = fixture('description-other.xml').replace(
       '</specVersion>',
-      '</specVersion>\n<URLBase>http://10.1.1.1:5000/</URLBase>',
+      '</specVersion>\n<URLBase>http://192.168.2.254:5000/</URLBase>',
     );
     expect(wanService(xml, location)?.controlUrl).toBe(
-      'http://10.1.1.1:5000/abcd1234/upnp/control/WANIPConn1',
+      'http://192.168.2.254:5000/abcd1234/upnp/control/WANIPConn1',
     );
+  });
+
+  it('refuses a control URL on another host than its description', () => {
+    const xml = fixture('description-other.xml').replace(
+      '</specVersion>',
+      '</specVersion>\n<URLBase>http://10.1.1.1:5000/</URLBase>',
+    );
+    expect(wanService(xml, location)).toBeNull();
   });
 
   it('prefers WANIPConnection:2 over :1 over WANPPPConnection:1', () => {
@@ -194,7 +202,7 @@ describe('wanService', () => {
     expect(wanService(xml, location)).toBeNull();
   });
 
-  it.fails('reads a hostile 180 KB description without stalling the main process', () => {
+  it('reads a hostile 180 KB description without stalling the main process', () => {
     const started = performance.now();
     wanService('<service>'.repeat(20_000), location);
     expect(performance.now() - started).toBeLessThan(100);
@@ -319,6 +327,12 @@ describe('soapResponse', () => {
 
   it('gives code 0 for an unreadable failure body', () => {
     expect(soapResponse(500, 'not xml')).toEqual({ ok: false, code: 0 });
+  });
+
+  it('reads a hostile 220 KB response without stalling', () => {
+    const started = performance.now();
+    soapResponse(200, '<aResponse>'.repeat(20_000));
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });
 
@@ -496,6 +510,9 @@ describe('classifyIpv4', () => {
     ['100.64.0.0', 'shared'],
     ['100.127.255.255', 'shared'],
     ['100.128.0.0', 'public'],
+    ['192.0.0.0', 'shared'],
+    ['192.0.0.255', 'shared'],
+    ['192.0.1.0', 'public'],
     ['203.0.113.7', 'public'],
     ['junk', 'invalid'],
     ['1.2.3', 'invalid'],
@@ -507,7 +524,7 @@ describe('classifyIpv4', () => {
     expect(classifyIpv4(address)).toBe(expected);
   });
 
-  it.fails("does not call a DS-Lite router's 192.0.0.2 public", () => {
+  it("does not call a DS-Lite router's 192.0.0.2 public", () => {
     expect(classifyIpv4('192.0.0.2')).not.toBe('public');
   });
 });

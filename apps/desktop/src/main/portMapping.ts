@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { createSocket } from 'node:dgram';
 import { request as httpRequest } from 'node:http';
 import { randomBytes } from 'node:crypto';
+import { isIP } from 'node:net';
 import {
   FIREWALL_SERVICE,
   LEASE_SECONDS,
@@ -72,6 +73,10 @@ export interface PortMapper {
 }
 
 const NAT_PMP_PORT = 5351;
+const MAX_SSDP_REPLIES = 32;
+const MAX_LOCATIONS = 4;
+const MAX_HTTP_BODY = 256 * 1024;
+const HTTP_DEADLINE_MS = 3000;
 
 /** Every method resolves, never rejects, and closes its socket. */
 export const realTransport: Transport = {
@@ -94,7 +99,9 @@ export const realTransport: Transport = {
         resolve(replies);
       }
       socket.on('error', finish);
-      socket.on('message', (message) => replies.push(message.toString('utf8')));
+      socket.on('message', (message) => {
+        if (replies.length < MAX_SSDP_REPLIES) replies.push(message.toString('utf8'));
+      });
       try {
         socket.bind(0, interfaceAddress, () => {
           try {
@@ -126,7 +133,9 @@ export const realTransport: Transport = {
         resolve(replies);
       }
       socket.on('error', finish);
-      socket.on('message', (message) => replies.push(message.toString('utf8')));
+      socket.on('message', (message) => {
+        if (replies.length < MAX_SSDP_REPLIES) replies.push(message.toString('utf8'));
+      });
       try {
         socket.bind(0, '::', () => {
           try {
@@ -144,6 +153,11 @@ export const realTransport: Transport = {
   // node:http rather than fetch: routers can be picky, and this keeps header-name case as written.
   http: (req) =>
     new Promise((resolve) => {
+      let deadline: NodeJS.Timeout | undefined;
+      const done = (value: { status: number; body: string } | null): void => {
+        clearTimeout(deadline);
+        resolve(value);
+      };
       try {
         const url = new URL(req.url);
         const headers = { ...req.headers, ...(req.body === undefined ? {} : { 'Content-Length': String(Buffer.byteLength(req.body)) }) };
@@ -158,18 +172,28 @@ export const realTransport: Transport = {
             timeout: 3000,
           },
           (res) => {
-            let body = '';
-            res.setEncoding('utf8');
-            res.on('data', (chunk: string) => (body += chunk));
-            res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
-            res.on('error', () => resolve(null));
+            const chunks: Buffer[] = [];
+            let size = 0;
+            res.on('data', (chunk: Buffer) => {
+              size += chunk.length;
+              if (size > MAX_HTTP_BODY) {
+                done(null);
+                out.destroy();
+              } else chunks.push(chunk);
+            });
+            res.on('end', () => done({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }));
+            res.on('error', () => done(null));
           },
         );
+        deadline = setTimeout(() => {
+          done(null);
+          out.destroy();
+        }, HTTP_DEADLINE_MS);
         out.on('timeout', () => out.destroy());
-        out.on('error', () => resolve(null));
+        out.on('error', () => done(null));
         out.end(req.body);
       } catch {
-        resolve(null);
+        done(null);
       }
     }),
 
@@ -185,7 +209,9 @@ export const realTransport: Transport = {
         resolve(reply);
       }
       socket.on('error', () => finish(null));
-      socket.on('message', (message) => finish(message));
+      socket.on('message', (message, from) => {
+        if (from.port === port && (!isIP(host) || from.address === host)) finish(message);
+      });
       try {
         socket.send(packet, port, host);
       } catch {
@@ -267,12 +293,8 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
 
   async function* wanServices(route: DefaultRoute): AsyncGenerator<WanService> {
     const replies = await transport.ssdp(route.interfaceAddress, route.gateway, 2000);
-    const locations = [...new Set(replies.map((reply) => ssdpLocation(reply)).filter((l): l is string => l !== null))];
-    const ordered = [
-      ...locations.filter((l) => hostOf(l) === route.gateway),
-      ...locations.filter((l) => hostOf(l) !== route.gateway),
-    ];
-    for (const location of ordered) {
+    const locations = [...new Set(replies.map((reply) => ssdpLocation(reply)).filter((l): l is string => l !== null && hostOf(l) === route.gateway))];
+    for (const location of locations.slice(0, MAX_LOCATIONS)) {
       const description = await transport.http({ url: location, method: 'GET' });
       const service = description?.status === 200 ? wanService(description.body, location) : null;
       if (service) yield service;
@@ -281,7 +303,6 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
 
   async function openUpnp(route: DefaultRoute, port: number): Promise<Held | null> {
     for await (const service of wanServices(route)) {
-      // A box that answers as a gateway but refuses every action (measured: 501) is skipped.
       const attempt = await addUpnp(service, port, route.interfaceAddress, firstMappingAttempt(port));
       if (attempt) {
         return { kind: 'upnp', service, port, externalPort: attempt.externalPort, leaseSeconds: attempt.leaseSeconds, client: route.interfaceAddress };
@@ -325,7 +346,7 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
   async function addPinhole({ address, scopeId }: GlobalIpv6, port: number): Promise<void> {
     const replies = await transport.ssdp6(scopeId, 2000);
     const locations = [...new Set(replies.map((reply) => ssdpLocation(reply, [FIREWALL_SERVICE])).filter((l): l is string => l !== null && ipv6Location(l)))];
-    for (const location of locations) {
+    for (const location of locations.slice(0, MAX_LOCATIONS)) {
       const device: { host?: string } = {};
       const send = fromAddress(address, device);
       const description = await send({ url: location, method: 'GET' });

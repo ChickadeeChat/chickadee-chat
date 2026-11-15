@@ -83,20 +83,33 @@ export interface WanService {
   controlUrl: string;
 }
 
-const tag = (xml: string, name: string): string | null =>
-  new RegExp(`<${name}>\\s*([^<]*?)\\s*</${name}>`).exec(xml)?.[1] ?? null;
+// indexOf slicing, never a lazy regex: one that rescans to the end for every unclosed tag stalls the main process on a hostile reply.
+function tag(xml: string, name: string): string | null {
+  const open = xml.indexOf(`<${name}>`);
+  if (open < 0) return null;
+  const start = open + name.length + 2;
+  const close = xml.indexOf(`</${name}>`, open);
+  if (close < 0) return null;
+  const value = xml.slice(start, close).trim();
+  return value.includes('<') ? null : value;
+}
 
 function serviceOf(descriptionXml: string, location: string, types: string[]): WanService | null {
   const found = new Map<string, string>();
-  for (const [, block] of descriptionXml.matchAll(/<service>([\s\S]*?)<\/service>/g)) {
+  for (let at = descriptionXml.indexOf('<service>'); at >= 0; ) {
+    const end = descriptionXml.indexOf('</service>', at);
+    if (end < 0) break;
+    const block = descriptionXml.slice(at + 9, end);
     const type = tag(block, 'serviceType');
     const control = tag(block, 'controlURL');
     if (type && control && !found.has(type)) found.set(type, control);
+    at = descriptionXml.indexOf('<service>', end);
   }
   const type = types.find((t) => found.has(t));
   if (!type) return null;
   try {
     const controlUrl = new URL(found.get(type)!, tag(descriptionXml, 'URLBase') || location).href;
+    if (new URL(controlUrl).hostname !== new URL(location).hostname) return null;
     return { type, controlUrl };
   } catch {
     return null;
@@ -142,7 +155,9 @@ export type SoapResult = { ok: true; values: Record<string, string> } | { ok: fa
 export function soapResponse(status: number, body: string): SoapResult {
   if (status !== 200) return { ok: false, code: Number(tag(body, 'errorCode')) || 0 };
   const values: Record<string, string> = {};
-  const response = /<(?:\w+:)?\w+Response\b[^>]*>([\s\S]*?)<\/(?:\w+:)?\w+Response>/.exec(body)?.[1] ?? '';
+  const open = /<((?:\w+:)?\w+Response)\b[^>]*>/.exec(body);
+  const close = open ? body.indexOf(`</${open[1]}>`, open.index + open[0].length) : -1;
+  const response = open && close >= 0 ? body.slice(open.index + open[0].length, close) : '';
   for (const [, name, value] of response.matchAll(/<(\w+)>([^<]*)<\/\1>/g)) values[name] = value.trim();
   return { ok: true, values };
 }
@@ -272,9 +287,9 @@ export type Ipv4Class = 'public' | 'private' | 'shared' | 'invalid';
 
 export function classifyIpv4(address: string): Ipv4Class {
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(address)) return 'invalid';
-  const [a, b] = address.split('.').map(Number);
+  const [a, b, c] = address.split('.').map(Number);
   if (address.split('.').some((o) => Number(o) > 255)) return 'invalid';
-  if (a === 100 && b >= 64 && b <= 127) return 'shared';
+  if ((a === 100 && b >= 64 && b <= 127) || (a === 192 && b === 0 && c === 0)) return 'shared';
   if (
     a === 10 ||
     a === 127 ||
