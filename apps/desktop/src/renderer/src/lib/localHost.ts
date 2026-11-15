@@ -1,8 +1,19 @@
 // The in-app signaling server as main reports it: main owns it, this is the window's one copy.
 
 import { useSyncExternalStore } from 'react';
+import { endpointLabel, isLoopbackEndpoint, normalizeEndpoint } from '@chickadee/shared';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
 import { readSetting, writeSetting } from './settings';
+
+export const HOSTING_DOWN = "Hosting isn't running · see Settings → Connection";
+
+/** What the gave-up error says: the signaling server on the build default (checked first, since dev's default is loopback too), else our own server down, else someone's host gone. */
+export function lostConnectionText(endpoints: readonly string[], trying: string, defaultUrl: string): string {
+  if (normalizeEndpoint(defaultUrl) === endpoints[0]) {
+    return endpoints.length > 1 ? `No signaling server reachable. Retrying ${endpointLabel(trying)}…` : 'Lost connection to the signaling server. Retrying…';
+  }
+  return isLoopbackEndpoint(trying) ? HOSTING_DOWN : "Can't reach this Space's host. Retrying…";
+}
 
 const IDLE: LocalSignalingStatus = { running: false, port: null, urls: [], error: null };
 

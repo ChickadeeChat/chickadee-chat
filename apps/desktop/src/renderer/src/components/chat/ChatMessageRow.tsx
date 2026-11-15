@@ -93,7 +93,7 @@ function RollRow({ roll }: { roll: DiceRoll & { verified?: true } }): React.JSX.
   const total = roll.values.reduce((a, b) => a + b, 0) + modifier;
   const mod = modifier === 0 ? '' : signed(modifier);
   return (
-    <div className="chat-roll" title={roll.verified ? "Rolled by Chickadee's server" : "Rolled by this Space's signaling server"}>
+    <div className="chat-roll" title={roll.verified ? "Rolled by Chickadee's server" : "Rolled by this Space's host"}>
       <Dice5 aria-hidden="true" />
       <span className="chat-roll__dim">{`${count}d${sides}${mod}`}</span>
       {roll.values.map((v, i) => (

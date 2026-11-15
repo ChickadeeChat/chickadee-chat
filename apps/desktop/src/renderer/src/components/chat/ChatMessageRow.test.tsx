@@ -274,7 +274,7 @@ describe('ChatMessageRow dice rolls', () => {
     const spec = { count: 1, sides: 20, modifier: 0 };
     const plain = show(rollMsg(spec, [5]));
     expect(plain.querySelectorAll('.chat-roll svg')).toHaveLength(1);
-    expect(plain.querySelector('.chat-roll')?.getAttribute('title')).toBe("Rolled by this Space's signaling server");
+    expect(plain.querySelector('.chat-roll')?.getAttribute('title')).toBe("Rolled by this Space's host");
     cleanup();
     const ok = show(rollMsg(spec, [5], { verified: true }));
     expect(ok.querySelectorAll('.chat-roll svg')).toHaveLength(2);

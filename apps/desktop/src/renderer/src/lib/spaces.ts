@@ -1,6 +1,7 @@
 import { DEFAULT_ROOMS, resolveEndpoints, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { leaveRoom } from './currentRoom';
+import { refreshLocalHost } from './localHost';
 import { emit } from './outbox';
 import { SPACE_UNOPENED } from './peerBoxes';
 import { readPresence } from './presence';
@@ -14,11 +15,11 @@ import { verifySpace, type SpaceVerifyResult } from './verifySpace';
 import { threadPrefKey } from './whisper';
 
 /** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
-export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> | 'newer' | 'no-server' };
+export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> | 'newer' | 'no-server' | 'host-failed' };
 
-/** The banner is create-only. */
+/** The banner is create-only. A typed `customSignalingUrl` wins over `hosted`. */
 export type SpaceDraft =
-  | { action: 'create'; name: string; customSignalingUrl?: string; joinSecret?: string; bannerDataUrl?: string }
+  | { action: 'create'; name: string; hosted?: boolean; customSignalingUrl?: string; joinSecret?: string; bannerDataUrl?: string }
   | { action: 'join'; code: string; customSignalingUrl?: string; joinSecret?: string };
 
 /**
@@ -104,10 +105,15 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
       ? { spaceKey, ownerId: userId, ...(draft.bannerDataUrl ? { bannerDataUrl: draft.bannerDataUrl } : {}) }
       : { sealed: ['name' as const] }),
   };
-  writeSetting('spaces', [...readSetting('spaces'), newSpace]);
+  const hosted = draft.action === 'create' && !!draft.hosted && !customSignalingUrl;
+  writeSetting('spaces', [...readSetting('spaces'), hosted ? { ...newSpace, hosted: true } : newSpace]);
   if (draft.action === 'join' && spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, true);
   // Sealed before the join, which seeds a new Space's server from these boxes.
   else await sealSpaceRecord(spaceId);
+  if (hosted && !(await refreshLocalHost()).running) {
+    writeSetting('spaces', readSetting('spaces').filter((s) => s.id !== spaceId));
+    return { ok: false, reason: 'host-failed' };
+  }
   switchSpace(spaceId);
   return { ok: true };
 }

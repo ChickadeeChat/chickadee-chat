@@ -1,6 +1,6 @@
 import { useState, useEffect, useId, useRef } from 'react';
 import { CircleAlert, ImagePlus, X } from 'lucide-react';
-import { MAX_BANNER_DATA_URL_LEN, signalingUrlError } from '@chickadee/shared';
+import { endpointLabel, MAX_BANNER_DATA_URL_LEN, signalingUrlError } from '@chickadee/shared';
 import { Logo } from './Logo';
 import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
 import { AvatarCropModal } from './AvatarCropModal';
@@ -18,6 +18,7 @@ const JOIN_ERRORS: Record<Extract<AddSpaceResult, { ok: false }>['reason'], stri
   unreachable: "Couldn't reach the signaling server. Check your connection.",
   newer: 'This code needs a newer Chickadee. Update, then try again.',
   'no-server': 'This code names no server. Add one under Advanced.',
+  'host-failed': "Couldn't start hosting on this PC.",
 };
 
 interface SpaceSetupModalProps {
@@ -53,6 +54,10 @@ export function SpaceSetupModal({
   const [joinSecret, setJoinSecret] = useState('');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [where, setWhere] = useState<'here' | 'community'>('here');
+  // Read per render, not at load: the config never changes at run time, and a test swaps it.
+  const hasDefault = !!window.chickadee?.signalingUrl;
+  const typedServer = !!customSignalingUrl.trim();
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -97,7 +102,7 @@ export function SpaceSetupModal({
     const secret = joinSecret || undefined;
     const result = await addSpace(
       action === 'create'
-        ? { action, name: val, customSignalingUrl: customUrl, joinSecret: secret, bannerDataUrl: bannerDataUrl ?? undefined }
+        ? { action, name: val, hosted: where === 'here', customSignalingUrl: customUrl, joinSecret: secret, bannerDataUrl: bannerDataUrl ?? undefined }
         : { action, code: val, customSignalingUrl: customUrl, joinSecret: secret },
     );
     if (result.ok) {
@@ -235,6 +240,30 @@ export function SpaceSetupModal({
 
                 {action === 'create' && (
                   <>
+                    {hasDefault && (
+                      <>
+                        <span className="field-label">Where it lives</span>
+                        <div className="seg-group welcome__seg">
+                          {(['here', 'community'] as const).map((choice) => (
+                            <button
+                              key={choice}
+                              className={`seg-btn ${where === choice ? 'seg-btn--active' : ''}`}
+                              onClick={() => setWhere(choice)}
+                              disabled={typedServer}
+                            >
+                              {choice === 'here' ? 'Host on this PC' : 'Public community server'}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    <p className="hint">
+                      {typedServer
+                        ? 'Using the server entered under Advanced.'
+                        : hasDefault && where === 'community'
+                          ? `Hosted by ${endpointLabel(window.chickadee!.signalingUrl)}.`
+                          : 'Friends can join while Chickadee is running here.'}
+                    </p>
                     <span className="field-label">Space Banner</span>
                     <div className="welcome__banner">
                       <button

@@ -42,7 +42,7 @@ const PRIVACY_TOPICS: Topic[] = [
     items: [
       ['People you call', 'Like most peer-to-peer games, people you call or swap files with see your IP address and your local network addresses.'],
       ['The signaling server', 'Sees your IP address, who is in which room, who talks, shares or sends files to whom, and roughly how long each message is. It can’t read messages, names, avatars, file names or Space and room names, and it logs no addresses.'],
-      ['Which server', SIGNALING_HOSTS ? `A Space uses ours (${SIGNALING_HOSTS}) unless it was set up with its own.` : 'Each Space uses the server it was set up with.'],
+      ['Which server', SIGNALING_HOSTS ? `A Space runs on its host's PC, on ours (${SIGNALING_HOSTS}), or on a server its members set.` : "A Space runs on its host's PC or on a server its members set."],
       ...(STUN_HOSTS ? [['STUN servers', `${STUN_HOSTS} see your IP address while your PC looks for a direct path.`] as [string, string]] : []),
       ...(FEED_HOSTS.length ? [FEED_ROW] : []),
     ],

@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { SpaceSetupModal } from './SpaceSetupModal';
 import { HOW_IT_WORKS } from './HowItWorks';
 
 const { addSpace, writeSetting } = vi.hoisted(() => ({ addSpace: vi.fn(), writeSetting: vi.fn() }));
 vi.mock('../lib/spaces', () => ({ addSpace }));
+
+beforeEach(() => {
+  window.chickadee = { signalingUrl: 'wss://signal.example.com' } as typeof window.chickadee;
+});
 vi.mock('../lib/settings', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/settings')>()), writeSetting }));
 
 describe('SpaceSetupModal', () => {
@@ -84,6 +88,63 @@ describe('SpaceSetupModal', () => {
     await screen.findByText('Nobody from this Space has been online lately, or the code has a typo. Ask a member to open Chickadee, then try again.');
   });
 
+  describe('where the Space lives', () => {
+    const fill = (): void => void fireEvent.change(screen.getByPlaceholderText('e.g. Midnight Lounge'), { target: { value: 'Den' } });
+    const create = (): void => void fireEvent.click(screen.getAllByRole('button', { name: 'Create Space' }).at(-1)!);
+
+    it('hosts on this PC by default', async () => {
+      addSpace.mockResolvedValue({ ok: true });
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
+      fill();
+      create();
+      await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ action: 'create', hosted: true })));
+    });
+
+    it('sends hosted false for the public community server, named in the hint', async () => {
+      addSpace.mockResolvedValue({ ok: true });
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Public community server' }));
+      expect(screen.getByText('Hosted by signal.example.com.')).toBeDefined();
+      fill();
+      create();
+      await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: false })));
+    });
+
+    it('disables the choice while a server is typed under Advanced', () => {
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      fireEvent.click(screen.getByText(/Advanced Connection Settings/));
+      fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'wss://mine.example.com' } });
+      expect((screen.getByRole('button', { name: 'Host on this PC' }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole('button', { name: 'Public community server' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(screen.getByText('Using the server entered under Advanced.')).toBeDefined();
+    });
+
+    it('shows no choice in a build with no default server, and still hosts', async () => {
+      const config = window.chickadee;
+      window.chickadee = { ...config, signalingUrl: '' } as typeof config;
+      try {
+        addSpace.mockResolvedValue({ ok: true });
+        render(<SpaceSetupModal onClose={vi.fn()} />);
+        expect(screen.queryByRole('button', { name: 'Host on this PC' })).toBeNull();
+        expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
+        fill();
+        create();
+        await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: true })));
+      } finally {
+        window.chickadee = config;
+      }
+    });
+
+    it('says when hosting could not start', async () => {
+      addSpace.mockResolvedValue({ ok: false, reason: 'host-failed' });
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      fill();
+      create();
+      await screen.findByText("Couldn't start hosting on this PC.");
+    });
+  });
+
   describe('onboarding', () => {
     async function submitCreate(): Promise<void> {
       render(<SpaceSetupModal needsName />);
@@ -98,8 +159,17 @@ describe('SpaceSetupModal', () => {
     it('commits the display name once the Space is added', async () => {
       addSpace.mockResolvedValue({ ok: true });
       await submitCreate();
-      expect(addSpace).toHaveBeenCalledWith({ action: 'create', name: 'Den', customSignalingUrl: undefined, joinSecret: undefined, bannerDataUrl: undefined });
+      expect(addSpace).toHaveBeenCalledWith({ action: 'create', name: 'Den', hosted: true, customSignalingUrl: undefined, joinSecret: undefined, bannerDataUrl: undefined });
       await waitFor(() => expect(writeSetting).toHaveBeenCalledWith('displayName', 'Birby'));
+    });
+
+    it('offers where the Space lives in onboarding too', async () => {
+      addSpace.mockResolvedValue({ ok: true });
+      render(<SpaceSetupModal needsName />);
+      fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: 'Birby' } });
+      clickNext();
+      clickNext();
+      expect(screen.getByRole('button', { name: 'Host on this PC' })).toBeDefined();
     });
 
     it('leaves the display name unwritten when the add fails', async () => {

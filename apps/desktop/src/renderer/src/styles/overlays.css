@@ -166,8 +166,17 @@
   margin-bottom: var(--s-5);
 }
 
-.welcome__field>.field-label {
+.welcome__field>.field-label,
+.welcome__field>.hint {
   text-align: left;
+}
+
+.welcome__field>.welcome__seg {
+  margin-bottom: var(--s-2);
+}
+
+.welcome__field>.hint {
+  margin-bottom: var(--s-4);
 }
 
 .welcome__actions {

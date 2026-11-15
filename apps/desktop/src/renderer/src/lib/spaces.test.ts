@@ -5,6 +5,7 @@ import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
 import { resetPresence, writePresence } from './presence';
 import type { ConnectionStatus } from '../hooks/useSignaling';
 import type { OutboxMessage } from './outbox';
+import type { LocalSignalingStatus } from '../../../ipc/channels';
 
 // Only the probe is faked: it opens a real socket.
 const verify = vi.hoisted(() => vi.fn<() => Promise<'exists'>>());
@@ -16,12 +17,16 @@ let spaces: typeof import('./spaces');
 let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
 let readSetting: typeof import('./settings').readSetting;
 let writeSetting: typeof import('./settings').writeSetting;
+let onSettingChange: typeof import('./settings').onSettingChange;
 let patchSpace: typeof import('./spaceRecord').patchSpace;
 let joinRoom: typeof import('./currentRoom').joinRoom;
 let readCurrentRoom: typeof import('./currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('./currentRoom').resetCurrentRoom;
 
 const clearHistory = vi.fn();
+const RUNNING: LocalSignalingStatus = { running: true, port: 28_081, urls: ['ws://192.168.1.5:28081'], error: null };
+let hostStatus = RUNNING;
+const order: string[] = [];
 
 beforeAll(async () => {
   window.chickadee = {
@@ -29,10 +34,11 @@ beforeAll(async () => {
     saveSettings: vi.fn(),
     chatHistory: { clear: clearHistory },
     signalingUrl: 'ws://localhost:8080',
+    localSignaling: { status: async () => { order.push('status'); return hostStatus; }, onStatus: () => {} },
   } as unknown as typeof window.chickadee;
   spaces = await import('./spaces');
   ({ subscribeOutbox } = await import('./outbox'));
-  ({ readSetting, writeSetting } = await import('./settings'));
+  ({ readSetting, writeSetting, onSettingChange } = await import('./settings'));
   ({ patchSpace } = await import('./spaceRecord'));
   ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('./currentRoom'));
 });
@@ -59,6 +65,8 @@ beforeEach(() => {
   writeSetting('activeSpaceId', 'space-1');
   clearHistory.mockClear();
   verify.mockReset().mockResolvedValue('exists');
+  hostStatus = RUNNING;
+  order.length = 0;
   sent.length = 0;
   stop = subscribeOutbox((m) => sent.push(m));
 });
@@ -299,6 +307,44 @@ describe('addSpace', () => {
     expect(space.boxes?.name).toBeTruthy();
     expect(space.rooms.length).toBeGreaterThan(0);
     expect(space.rooms.every((r) => r.box)).toBe(true);
+  });
+
+  it('hosts a created Space here, awaiting the host before it becomes the active Space', async () => {
+    const stopWatching = onSettingChange('activeSpaceId', () => void order.push('switch'));
+
+    expect(await spaces.addSpace({ action: 'create', name: 'Den', hosted: true })).toEqual({ ok: true });
+    stopWatching();
+
+    const id = readSetting('activeSpaceId')!;
+    expect(stored(id)).toMatchObject({ name: 'Den', hosted: true });
+    expect(stored(id).customSignalingUrl).toBeUndefined();
+    expect(order).toEqual(['status', 'switch']);
+  });
+
+  it('pins a typed server instead of hosting', async () => {
+    await spaces.addSpace({ action: 'create', name: 'Den', hosted: true, customSignalingUrl: 'ws://typed:1' });
+
+    const space = stored(readSetting('activeSpaceId')!);
+    expect(space.customSignalingUrl).toBe('ws://typed:1');
+    expect(space).not.toHaveProperty('hosted');
+    expect(order).toEqual([]);
+  });
+
+  it('removes a hosted Space the host could not start, leaving the active Space alone', async () => {
+    hostStatus = { running: false, port: null, urls: [], error: 'busy' };
+
+    expect(await spaces.addSpace({ action: 'create', name: 'Den', hosted: true })).toEqual({ ok: false, reason: 'host-failed' });
+
+    expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-1', 'space-2']);
+    expect(readSetting('activeSpaceId')).toBe('space-1');
+  });
+
+  it('leaves an unhosted create as it was', async () => {
+    await spaces.addSpace({ action: 'create', name: 'Den' });
+
+    const space = stored(readSetting('activeSpaceId')!);
+    expect(space).not.toHaveProperty('hosted');
+    expect(order).toEqual([]);
   });
 
   // A paste that kept only the key half would otherwise close the dialog with nothing added.

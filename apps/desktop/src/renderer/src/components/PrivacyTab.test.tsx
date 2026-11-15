@@ -24,7 +24,7 @@ describe('PrivacyTab', () => {
       voicePackHost: R2,
       reportHost: 'reports.example.com',
     });
-    expect(text).toContain('A Space uses ours (signal.example.com)');
+    expect(text).toContain("A Space runs on its host's PC, on ours (signal.example.com), or on a server its members set.");
     expect(text).toContain('stun.example.com see your IP address');
     expect(text).not.toContain('relay.example.com');
     expect(text).toContain(`Cloudflare R2 (${R2}) serves updates and the voice pack, so it sees your IP address`);
@@ -42,7 +42,7 @@ describe('PrivacyTab', () => {
 
   it('leaves out what a build without defaults never reaches', async () => {
     const text = await renderWith({ signalingUrl: '', iceServers: [] });
-    expect(text).toContain('Each Space uses the server it was set up with.');
+    expect(text).toContain("A Space runs on its host's PC or on a server its members set.");
     expect(text).not.toContain('STUN servers');
     expect(text).not.toContain('Updates and voices');
     expect(text).toContain('They stay on this PC.');

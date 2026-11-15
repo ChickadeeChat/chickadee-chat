@@ -4,7 +4,7 @@ import { isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList,
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
-import { readLocalHost, refreshLocalHost } from './localHost';
+import { HOSTING_DOWN, readLocalHost, refreshLocalHost } from './localHost';
 import { cantConnect, readPresence, subscribePresence } from './presence';
 import { playCue } from './sfx';
 import { onSettingChange, readSetting, store } from './settings';
@@ -131,7 +131,7 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
     // The record's own address is loopback; the code carries what main reports of this PC.
     urls = readLocalHost().urls.slice(0, 1 + MAX_SPACE_FALLBACKS);
     if (urls.length === 0) {
-      showToast("Hosting isn't running · see Settings → Connection", { icon: KeyRound });
+      showToast(HOSTING_DOWN, { icon: KeyRound });
       return null;
     }
   } else {

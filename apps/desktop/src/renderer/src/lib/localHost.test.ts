@@ -47,6 +47,33 @@ describe('localHost', () => {
     expect(localHost.readLocalHost()).toEqual(IDLE);
   });
 
+  describe('lostConnectionText', () => {
+    const DEFAULT = 'wss://signal.example.com';
+    const BACKUP = 'wss://backup.example.com';
+
+    it('tells a host its own server is not running', () => {
+      expect(localHost.lostConnectionText(['ws://127.0.0.1:28081'], 'ws://127.0.0.1:28081', DEFAULT)).toBe(localHost.HOSTING_DOWN);
+    });
+
+    it("tells a member of a Space pinned elsewhere that the host is gone", () => {
+      expect(localHost.lostConnectionText(['wss://friend.example.com'], 'wss://friend.example.com', DEFAULT)).toBe("Can't reach this Space's host. Retrying…");
+    });
+
+    it('keeps the signaling-server wording on the build default', () => {
+      expect(localHost.lostConnectionText([DEFAULT], DEFAULT, DEFAULT)).toBe('Lost connection to the signaling server. Retrying…');
+      expect(localHost.lostConnectionText([DEFAULT, BACKUP], BACKUP, DEFAULT)).toBe('No signaling server reachable. Retrying backup.example.com…');
+    });
+
+    it("keeps the signaling-server wording on a dev build's loopback default", () => {
+      const dev = 'ws://localhost:8080';
+      expect(localHost.lostConnectionText([dev], dev, dev)).toBe('Lost connection to the signaling server. Retrying…');
+    });
+
+    it('reads a build with no default as pinned', () => {
+      expect(localHost.lostConnectionText(['wss://friend.example.com'], 'wss://friend.example.com', '')).toBe("Can't reach this Space's host. Retrying…");
+    });
+  });
+
   it('resolves to the stored status without a bridge', async () => {
     window.chickadee = { ...window.chickadee, localSignaling: undefined } as unknown as typeof window.chickadee;
     push(running(28_081));

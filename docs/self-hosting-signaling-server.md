@@ -8,8 +8,9 @@ know how to code or use Git to follow it.
 Chickadee Chat's voice, video, and screen share always travel directly between you and your
 friends (peer-to-peer); no server ever sees or touches that media. The **signaling server**'s
 only job is the initial introduction: it tells peers "here's how to find each other," then gets
-out of the way. By default, the app uses a signaling server shared by everyone who hasn't
-configured their own.
+out of the way. A Space you create is hosted on your own PC by default, so friends can join while
+Chickadee is running there; you can choose the public server shared by everyone instead, or run
+one of your own as below.
 
 Reasons to run your own instead:
 

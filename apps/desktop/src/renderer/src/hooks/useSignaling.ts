@@ -3,7 +3,6 @@ import { INITIAL, applyPresenceUpdate } from './presenceReducer';
 import { cantConnect, readPresence, writePresence } from '../lib/presence';
 import { applyRefusal, refusalOf, type Refusal } from '../lib/refusal';
 import {
-  endpointLabel,
   nextEndpointIndex,
   parseServerMessage,
   PROTOCOL_VERSION,
@@ -26,6 +25,7 @@ import {
 import { verifySpaceAt } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
+import { lostConnectionText } from '../lib/localHost';
 import { onSettingChange, readSetting } from '../lib/settings';
 import type { SpaceJoinFields } from '../lib/spaceRecord';
 
@@ -246,10 +246,7 @@ export function useSignaling(): Signaling {
       writePresence((prev) => ({
         ...prev,
         status: 'error',
-        error:
-          endpoints.length > 1
-            ? `No signaling server reachable. Retrying ${endpointLabel(trying)}…`
-            : 'Lost connection to the signaling server. Retrying…',
+        error: lostConnectionText(endpoints, trying, window.chickadee?.signalingUrl ?? ''),
         endpoint: trying,
         usingFallback: endpointIndexRef.current > 0,
       }));
