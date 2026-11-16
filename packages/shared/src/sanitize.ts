@@ -483,10 +483,24 @@ export function sanitizeRoomPolicy(e: Partial<Room>): Pick<Room, 'createdBy' | '
 }
 
 /**
- * Deliberately small: the client walks the whole list on every reconnect burst,
- * so a long list is a long stall before reaching a working host.
+ * Four hosts of three addresses each (typed or public IPv4, IPv6, one LAN), frozen with v1.0 parsers. Not more, because
+ * a v1.0 client walks the flat list and each dead entry can cost a 15 s connect deadline.
  */
-export const MAX_SPACE_FALLBACKS = 4;
+export const MAX_SPACE_FALLBACKS = 12;
+
+/** Up to MAX_CAPS distinct short tokens; a feature a peer must support is offered only when its Peer lists it. */
+export const MAX_CAPS = 16;
+const CAP_RE = /^[a-z0-9-]{1,24}$/;
+
+export function sanitizeCaps(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const entry of value) {
+    if (out.length >= MAX_CAPS) break;
+    if (typeof entry === 'string' && CAP_RE.test(entry) && !out.includes(entry)) out.push(entry);
+  }
+  return out;
+}
 
 /**
  * Every entry is re-normalized through `normalizeEndpoint`, whose ws:/wss:

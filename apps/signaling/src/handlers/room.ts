@@ -190,6 +190,7 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
     sharedFolder: msg.sharedFolder,
     whispersOff: msg.whispersOff,
     whisperKey: msg.whisperKey,
+    caps: msg.caps ?? [],
   };
 }
 

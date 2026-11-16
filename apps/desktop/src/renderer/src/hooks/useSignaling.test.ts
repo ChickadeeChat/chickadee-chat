@@ -499,7 +499,7 @@ describe('useSignaling join payload', () => {
   it('opens every socket with a join carrying the connection it was given, in the current room', async () => {
     await connected();
     const { spaceFields: _fields, signalingUrls: _urls, prove: _prove, ...connection } = JOIN;
-    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general', protocol: PROTOCOL_VERSION, proof: PROOF });
+    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general', protocol: PROTOCOL_VERSION, proof: PROOF, caps: [] });
 
     const next = await reconnect();
     expect(next.sent[0]).toMatchObject({ type: 'join', spaceId: 'space1', room: 'general', userId: 'user1', proof: PROOF });

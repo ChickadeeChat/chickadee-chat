@@ -38,6 +38,8 @@ export interface Peer {
   whispersOff: boolean;
   /** The X25519 key whispers to them are wrapped to, MAC'd under the Space key (`publishedWhisperKey`); '' = none, so they cannot be whispered. */
   whisperKey: string;
+  /** What this peer's build supports that others may depend on (`sanitizeCaps`). Fixed per build, so it rides the join and is no mirror. */
+  caps: string[];
 }
 
 /** A room as the wire carries it: its label and icon only sealed in `box` (`spaceAad('room')`), which the server never reads. */
@@ -175,7 +177,7 @@ export const MIN_PROTOCOL_VERSION = 4;
 export type ClientMessage =
   // `userId` is an identity public key and `proof` its signature over `joinProofMessage` for this socket's
   // `challenge`, so a join cannot be replayed to another socket or host. Parse fills every Peer field by its rule.
-  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: MovedMark[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: MovedMark[]; caps?: string[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; box: string }
   | { type: 'answer'; to: PeerId; box: string }

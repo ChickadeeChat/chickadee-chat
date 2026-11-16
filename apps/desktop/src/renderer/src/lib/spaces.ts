@@ -1,4 +1,4 @@
-import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, normalizeEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { DEFAULT_ROOMS, fingerprintOf, isPrivateNetworkEndpoint, normalizeEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { identityOf } from './identity';
 import { leaveRoom } from './currentRoom';
@@ -37,9 +37,15 @@ export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readon
   });
 }
 
-/** The pin and backups a code's probed servers give: the first that answered, a LAN one first, so a LAN member never depends on the router looping the public address back; the rest are backups, in code order. */
+/**
+ * The pin and backups a code's probed servers give: an address of the code's first host that answered, a LAN one first,
+ * so a LAN member never depends on the router looping the public address back, and a later host's LAN address never
+ * outranks the first host; else the first that answered. The rest are backups, in code order.
+ */
 function pinFrom(serverUrls: readonly string[], found: readonly string[]): { customSignalingUrl: string; fallbackSignalingUrls: string[] } {
-  const pin = found.find(isPrivateNetworkEndpoint) ?? found[0]!;
+  const fp = fingerprintOf(serverUrls[0] ?? '');
+  const first = fp ? found.filter((url) => fingerprintOf(url) === fp) : found;
+  const pin = first.find(isPrivateNetworkEndpoint) ?? first[0] ?? found[0]!;
   return { customSignalingUrl: pin, fallbackSignalingUrls: serverUrls.filter((url) => url !== pin) };
 }
 

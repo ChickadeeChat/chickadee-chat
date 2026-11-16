@@ -1,4 +1,4 @@
-// Signaling smoke test: verifies presence (welcome/peer-joined/peer-left), the
+// Signaling smoke test: verifies presence (welcome/peer-joined/peer-left, with each peer's capabilities), the
 // unified hybrid room cap (8), the stage spotlight (claim/busy/take-over/release/
 // leave-frees), the per-peer state broadcasts, the moderation layer (room
 // moderator derivation, kick/ban, room/space locks, ownership transfer, seed, Space move),
@@ -50,7 +50,7 @@ const handOver = (spaceId, gen, toUserId, byUserId) => signAs(byUserId, ['chicka
 /** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
 const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
 
-function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, movedFrom, ownerId, ownerChain, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
+function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, movedFrom, ownerId, ownerChain, caps, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
@@ -65,6 +65,7 @@ function client(displayName, { room = ROOM, userId = uid(displayName), spaceId =
         if (movedFrom) join.movedFrom = movedFrom;
         if (ownerId) join.ownerId = ownerId;
         if (ownerChain) join.ownerChain = ownerChain;
+        if (caps) join.caps = caps;
         ws.send(JSON.stringify(join));
         return;
       }
@@ -128,7 +129,7 @@ a.ws.send(JSON.stringify({ type: 'ping' }));
 await wait(100);
 check('the server survives message types named after Object keys', a.events.filter((ev) => ev.type === 'pong').length === 2);
 
-const b = client('Bravo');
+const b = client('Bravo', { caps: ['future-feature', 'Not A Cap'] });
 const wb = await b.ready;
 check('B joins -> welcome lists A', wb.type === 'welcome' && wb.peers.length === 1 && wb.peers[0].nameBox === nameBoxOf('Alpha'));
 check('welcome carries muted=false for existing peers', wb.peers[0].muted === false);
@@ -142,9 +143,14 @@ check(
   Array.isArray(wb.peers[0].videoSubscriptions) && wb.peers[0].videoSubscriptions.length === 0,
 );
 check('welcome carries userId for existing peers', wb.peers[0].userId === uid('Alpha'));
+check('welcome carries caps=[] for a peer whose join named none', JSON.stringify(wb.peers[0].caps) === '[]');
 
 await wait(150);
 check('A is notified B joined', a.events.some((e) => e.type === 'peer-joined' && e.peer.nameBox === nameBoxOf('Bravo')));
+check(
+  "A is told B's capabilities, cut to the usable ones",
+  a.events.some((e) => e.type === 'peer-joined' && JSON.stringify(e.peer.caps) === '["future-feature"]'),
+);
 
 const c = client('Charlie');
 const wc = await c.ready;

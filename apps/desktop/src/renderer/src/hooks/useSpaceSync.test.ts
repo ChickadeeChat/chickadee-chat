@@ -32,7 +32,10 @@ let spaceJoinFields: typeof import('../lib/spaceRecord').spaceJoinFields;
 let joinRoom: typeof import('../lib/currentRoom').joinRoom;
 let readCurrentRoom: typeof import('../lib/currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('../lib/currentRoom').resetCurrentRoom;
+let writePresence: typeof import('../lib/presence').writePresence;
 const saveSettings = vi.fn();
+// What endpointsFor falls back to when the bridge names no default server, as here.
+const DEFAULT_SERVER = 'ws://localhost:8080';
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: ME }, saveSettings } as unknown as typeof window.chickadee;
@@ -40,6 +43,7 @@ beforeAll(async () => {
   ({ readSetting, writeSetting } = await import('../lib/settings'));
   ({ spaceJoinFields } = await import('../lib/spaceRecord'));
   ({ joinRoom, readCurrentRoom, resetCurrentRoom } = await import('../lib/currentRoom'));
+  ({ writePresence } = await import('../lib/presence'));
 });
 
 const listeners = new Set<(msg: ServerMessage) => void>();
@@ -63,8 +67,9 @@ beforeEach(() => {
  * store. Asserts on the persisted record and on what goes out, since those are
  * what the rest of the app reads.
  */
-function mount(space: Partial<SpaceInfo> = {}) {
+function mount(space: Partial<SpaceInfo> = {}, endpoint = DEFAULT_SERVER) {
   writeSetting('spaces', [{ id: SPACE, name: 'Lounge', rooms: [], ...space }, OTHER]);
+  writePresence((prev) => ({ ...prev, endpoint }));
   saveSettings.mockClear();
   return renderHook(
     ({ connected }: { connected: boolean }) =>
@@ -230,6 +235,21 @@ describe('the Space record, as the wire reaches it', () => {
     emit({ type: 'rooms-updated', spaceId: SPACE, rooms: WIRE_ROOMS, rev: 2 });
 
     expect(spaceJoinFields(SPACE)).toEqual({ rooms: WIRE_ROOMS, ownerId: ME, bannerBox: BANNER_BOX });
+  });
+
+  it("takes from a server that is not the pinned host's PC only its own backup entries", () => {
+    const A_LAN = `wss://192.168.2.5:28080/?fp=${'A'.repeat(43)}`;
+    const A_PUBLIC = `wss://203.0.113.7:28080/?fp=${'A'.repeat(43)}`;
+    const B1 = `wss://198.51.100.9:28080/?fp=${'B'.repeat(43)}`;
+    const B2 = `wss://192.168.2.9:28080/?fp=${'B'.repeat(43)}`;
+    mount({ customSignalingUrl: A_LAN, fallbackSignalingUrls: [A_PUBLIC, B1] }, B1);
+
+    emit(welcome({ ownerId: 'them', fallbackSignalingUrls: [B2, 'wss://evil.example'] }));
+    expect(stored().fallbackSignalingUrls).toEqual([A_PUBLIC, B2]);
+
+    act(() => writePresence((prev) => ({ ...prev, endpoint: A_PUBLIC })));
+    emit({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://c.example'] });
+    expect(stored().fallbackSignalingUrls).toEqual(['wss://c.example']);
   });
 
   it('returns to the lobby with a notice on a room kick', () => {

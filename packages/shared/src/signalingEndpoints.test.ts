@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  endpointHost,
   endpointLabel,
+  fingerprintOf,
   isLoopbackEndpoint,
   isPrivateNetworkEndpoint,
   MAX_SIGNALING_URL_LEN,
@@ -273,5 +275,23 @@ describe('withFingerprint / withoutFingerprint', () => {
   it('shows a person the address without the fingerprint, and leaves any other address alone', () => {
     expect(withoutFingerprint(withFingerprint('ws://203.0.113.7:28080', FP))).toBe('wss://203.0.113.7:28080');
     expect(withoutFingerprint('wss://signal.example.com')).toBe('wss://signal.example.com');
+  });
+});
+
+describe('fingerprintOf / endpointHost', () => {
+  const FP = 'RIbZNwkwNZ6daPDnWj0uMm9u1jiCcWl_ceuLFibvFTw';
+
+  it("treats every address of one hosted PC as one host, whatever its address", () => {
+    const lan = withFingerprint('ws://192.168.2.5:28080', FP);
+    const pub = withFingerprint('ws://203.0.113.7:28090', FP);
+    expect(fingerprintOf(lan)).toBe(FP);
+    expect(endpointHost(lan)).toBe(endpointHost(pub));
+    expect(endpointHost(lan)).not.toBe(endpointHost(withFingerprint('ws://192.168.2.5:28080', 'X'.repeat(43))));
+  });
+
+  it('tells any other server by its normalized address', () => {
+    expect(fingerprintOf('wss://signal.example.com')).toBeNull();
+    expect(endpointHost('WSS://Signal.Example.com/')).toBe(endpointHost('wss://signal.example.com'));
+    expect(endpointHost('wss://a.example.com')).not.toBe(endpointHost('wss://b.example.com'));
   });
 });

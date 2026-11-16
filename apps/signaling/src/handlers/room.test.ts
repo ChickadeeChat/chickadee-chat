@@ -96,6 +96,17 @@ describe('handleJoin: the mirrors the join carries', () => {
   });
 });
 
+describe('handleJoin: capabilities', () => {
+  it("relays each joiner's capabilities on its Peer, and none for a join without them", () => {
+    const ada = socket();
+    join(ada, { caps: ['future-feature'] });
+    const bob = socket();
+    join(bob, { userId: 'user-bob' });
+    expect(bob.first('welcome')?.peers.map((p) => p.caps)).toEqual([['future-feature']]);
+    expect(ada.first('peer-joined')?.peer.caps).toEqual([]);
+  });
+});
+
 describe('handleJoin: shared folders', () => {
   it("takes the joiner's shared-folder flag, and nothing but true turns it on", () => {
     expect(join(socket(), { userId: 'user-a', sharedFolder: true })?.peer.sharedFolder).toBe(true);

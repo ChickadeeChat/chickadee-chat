@@ -23,6 +23,13 @@ describe('FallbackServerList: managed', () => {
     expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2);
     expect(screen.queryByText(MANAGED_HINT)).toBeNull();
   });
+
+  it('takes no fifth typed server, below what the wire carries', () => {
+    const four = ['wss://a.example', 'wss://b.example', 'wss://c.example', 'wss://d.example'];
+    render(<FallbackServerList urls={four} onChange={vi.fn()} canEdit isLive />);
+    expect(screen.queryByLabelText('Backup signaling server')).toBeNull();
+    expect(screen.getByText(/Limit of 4 reached/)).toBeTruthy();
+  });
 });
 
 describe('SpaceConnectionTab: hosted', () => {

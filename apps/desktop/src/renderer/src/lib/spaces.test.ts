@@ -439,6 +439,35 @@ describe('addSpace', () => {
     expect(stored('space-lan').fallbackSignalingUrls).toEqual(['ws://192.168.2.5:28080']);
   });
 
+  describe("a code naming several hosts", () => {
+    const A = 'A'.repeat(43);
+    const B = 'B'.repeat(43);
+    const A_PUBLIC = `wss://203.0.113.7:28080/?fp=${A}`;
+    const A_LAN = `wss://192.168.2.5:28080/?fp=${A}`;
+    const B_PUBLIC = `wss://198.51.100.9:28080/?fp=${B}`;
+    const B_LAN = `wss://192.168.2.9:28080/?fp=${B}`;
+    const CODE = `space-hosts##${A_PUBLIC},${B_LAN},${A_LAN},${B_PUBLIC}`;
+    const answered = (found: string[]) => verify.mockImplementation(async () => ({ result: 'exists', found }));
+
+    it("pins the first host's LAN address over a later host's", async () => {
+      await spaces.addSpace({ action: 'join', code: CODE });
+      expect(stored('space-hosts').customSignalingUrl).toBe(A_LAN);
+      expect(stored('space-hosts').fallbackSignalingUrls).toEqual([A_PUBLIC, B_LAN, B_PUBLIC]);
+    });
+
+    it("pins the first host's public address when its LAN one is silent, never a later host's LAN one", async () => {
+      answered([A_PUBLIC, B_LAN, B_PUBLIC]);
+      await spaces.addSpace({ action: 'join', code: CODE });
+      expect(stored('space-hosts').customSignalingUrl).toBe(A_PUBLIC);
+    });
+
+    it('pins the first server that answered, in code order, when no address of the first host did', async () => {
+      answered([B_PUBLIC, B_LAN]);
+      await spaces.addSpace({ action: 'join', code: `space-hosts##${A_PUBLIC},${B_PUBLIC},${B_LAN}` });
+      expect(stored('space-hosts').customSignalingUrl).toBe(B_PUBLIC);
+    });
+  });
+
   it("discards the code's whole list when the dialog names a server", async () => {
     await spaces.addSpace({ action: 'join', code: 'space-new##wss://a.example.com,wss://b.example.com', customSignalingUrl: 'ws://typed:1' });
     expect(stored('space-new').customSignalingUrl).toBe('ws://typed:1');

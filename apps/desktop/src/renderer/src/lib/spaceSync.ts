@@ -1,4 +1,6 @@
 import {
+  MAX_SPACE_FALLBACKS,
+  endpointHost,
   isFreshJoinWelcome,
   type NonMirrorMessage,
   type Room,
@@ -38,6 +40,10 @@ export interface SpaceSyncContext {
   findSpace: (spaceId: string) => SpaceInfo | undefined;
   /** Whether the one-shot moderation seed has already gone out on this connection. */
   seeded: boolean;
+  /** The current Space's first address: its pin, loopback for a Space hosted here, else this build's default. */
+  home: string;
+  /** The address this connection dialed. */
+  endpoint: string;
 }
 
 /** Everything one message can ask for. Every field is optional and independent. */
@@ -66,6 +72,18 @@ function seedIfOwner(ctx: SpaceSyncContext, confirmedOwnerId: string | null): bo
 /** State the server keeps per connection is ours to record only for the Space we are connected to: a Space may point at any server, so another's word on a Space it does not hold is not taken. */
 function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): SpaceSyncResult {
   return spaceId === ctx.currentSpaceId ? { record: { spaceId, patch } } : EMPTY;
+}
+
+/**
+ * A backup list from the connected server: whole from the Space's own host, else only that server's own entries,
+ * replaced in place, because any server a Space walks could otherwise point every member anywhere for good.
+ */
+function receiveBackups(ctx: SpaceSyncContext, held: readonly string[], urls: readonly string[]): string[] {
+  const here = endpointHost(ctx.endpoint);
+  if (endpointHost(ctx.home) === here) return [...urls];
+  const own = urls.filter((url) => endpointHost(url) === here);
+  const kept = held.flatMap((url) => (endpointHost(url) !== here ? [url] : own.splice(0, 1)));
+  return [...kept, ...own].slice(0, MAX_SPACE_FALLBACKS);
 }
 
 /** Each owner field's wire: the welcome field its box re-syncs in, and the message that sends it. Total, so a new field cannot compile undecided. */
@@ -195,7 +213,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // Persisted by EVERY member, not just the owner: the list has to be on
       // disk before the outage it exists for, since it cannot be fetched from
       // the server it replaces.
-      return forCurrent(ctx, msg.spaceId, { fallbackSignalingUrls: msg.urls });
+      return forCurrent(ctx, msg.spaceId, { fallbackSignalingUrls: receiveBackups(ctx, ctx.findSpace(msg.spaceId)?.fallbackSignalingUrls ?? [], msg.urls) });
 
     case 'space-switch-state': {
       const out = forCurrent(ctx, msg.spaceId, { [msg.name]: msg.on });
@@ -260,7 +278,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
       if (msg.spaceSwitches) Object.assign(patch, msg.spaceSwitches);
-      if (msg.fallbackSignalingUrls !== undefined) patch.fallbackSignalingUrls = msg.fallbackSignalingUrls;
+      if (msg.fallbackSignalingUrls !== undefined) patch.fallbackSignalingUrls = receiveBackups(ctx, known?.fallbackSignalingUrls ?? [], msg.fallbackSignalingUrls);
       if (Object.keys(patch).length > 0) out.record = { spaceId, patch };
 
       return out;

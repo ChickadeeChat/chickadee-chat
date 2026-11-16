@@ -355,6 +355,7 @@ export function useSignaling(): Signaling {
               secret: joinSecretFor(url, joinSecretRef.current),
               proof,
               protocol: PROTOCOL_VERSION,
+              caps: [],
               ...spaceFieldsRef.current(),
               ...joinFields,
             }),

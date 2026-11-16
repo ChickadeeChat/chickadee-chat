@@ -91,6 +91,7 @@ const PEER: Peer = {
   sharedFolder: true,
   whispersOff: true,
   whisperKey: WKEY,
+  caps: ['future-feature'],
 };
 const QUIET_PEER: Peer = {
   id: 'session-bob',
@@ -111,6 +112,7 @@ const QUIET_PEER: Peer = {
   sharedFolder: false,
   whispersOff: false,
   whisperKey: '',
+  caps: [],
 };
 const ONLINE: SpacePresence = { peer: PEER, roomId: 'general' };
 const OFFLINE: SpacePresence = { peer: QUIET_PEER, roomId: null, leftAt: 1790515973076 };
@@ -373,6 +375,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       whisperKey: WKEY,
       protocol: 1,
       movedFrom: [{ spaceId: 'old-space-1', ownerId: OWNER_KEY, sig: SIG }],
+      caps: ['future-feature'],
     },
     {
       type: 'join',
@@ -559,6 +562,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       sharedFolder: 'yes',
       whispersOff: 1,
       whisperKey: 'bad',
+      caps: 'rehome',
     };
     expect(parse({ type: 'peer-joined', peer: junk })).toStrictEqual({
       type: 'peer-joined',
@@ -581,6 +585,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
         sharedFolder: true,
         whispersOff: true,
         whisperKey: '',
+        caps: [],
       },
     });
   });
@@ -993,6 +998,13 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     const junk = ['old-0', 7, mark('a:b'), mark(''), { ...mark('old-3'), ownerId: 'user-ada' }, { ...mark('old-4'), sig: 'short' }];
     expect(parseClient({ ...join, movedFrom: [mark('old-1'), ...junk, mark('old-2'), mark('old-1')] })).toMatchObject({ movedFrom: [mark('old-1'), mark('old-2')] });
     expect((parseClient({ ...join, movedFrom: Array.from({ length: 30 }, (_, i) => mark(`old-${i}`)) }) as unknown as { movedFrom: unknown[] }).movedFrom).toHaveLength(MAX_MOVED_FROM);
+  });
+
+  it("keeps a join's capabilities by their rule, and leaves an absent list absent", () => {
+    const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', proof: 'p'.repeat(86) };
+    expect(parseClient(join)).not.toHaveProperty('caps');
+    expect(parseClient({ ...join, caps: ['rehome', 'BAD', 7, 'rehome'] })).toMatchObject({ caps: ['rehome'] });
+    expect(parseClient({ ...join, caps: 'rehome' })).toMatchObject({ caps: [] });
   });
 
   it("keeps a mark's hand-overs only when they lead to its owner", () => {

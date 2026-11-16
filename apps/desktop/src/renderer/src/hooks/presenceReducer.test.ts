@@ -48,6 +48,7 @@ function makePeer(over: Partial<SeenPeer> & { id: PeerId }): SeenPeer {
       sharedFolder: false,
       whispersOff: false,
       whisperKey: '',
+      caps: [],
     }),
     displayName: String(over.id),
     ...over,

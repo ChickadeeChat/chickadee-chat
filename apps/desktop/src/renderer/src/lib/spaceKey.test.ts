@@ -72,11 +72,12 @@ describe('parseInviteCode', () => {
     }
   });
 
-  it('reads a comma list in order, skipping an unreadable entry and reading at most five', () => {
+  // Thirteen is frozen with v1.0: the pin plus four hosts of three addresses.
+  it('reads a comma list in order, skipping an unreadable entry and reading at most thirteen', () => {
     expect(parseInviteCode('space-1##wss://a.example,wss://b.example').serverUrls).toEqual(['wss://a.example', 'wss://b.example']);
     expect(parseInviteCode('space-1##wss://a.example,b.example:1,wss://c.example').serverUrls).toEqual(['wss://a.example', 'wss://c.example']);
-    const six = Array.from({ length: 6 }, (_, i) => `wss://h${i}.example`);
-    expect(parseInviteCode(`space-1##${six.join(',')}`).serverUrls).toEqual(six.slice(0, 5));
+    const many = Array.from({ length: 14 }, (_, i) => `wss://h${i}.example`);
+    expect(parseInviteCode(`space-1##${many.join(',')}`).serverUrls).toEqual(many.slice(0, 13));
   });
 
   it('skips fields after the servers, and refuses a code tagged with a later version whole', () => {
@@ -136,9 +137,9 @@ describe('inviteCode', () => {
   const hosted = () => ({ ...stored(), spaceKey: KEY, hosted: true as const });
 
   it('gives a hosted Space the addresses main reports for this PC, capped', () => {
-    const urls = Array.from({ length: 7 }, (_, i) => `ws://192.168.1.${i + 1}:28080`);
+    const urls = Array.from({ length: 15 }, (_, i) => `ws://192.168.1.${i + 1}:28080`);
     pushHost({ running: true, port: 28_080, urls, error: null, reach: 'off', ipv6: null });
-    expect(inviteCode(hosted(), 'u-owner')).toBe(`space-1#${KEY}#${urls.slice(0, 5).join(',')}`);
+    expect(inviteCode(hosted(), 'u-owner')).toBe(`space-1#${KEY}#${urls.slice(0, 13).join(',')}`);
   });
 
   it('gives a hosted Space no code, after a toast, while hosting is not running', () => {

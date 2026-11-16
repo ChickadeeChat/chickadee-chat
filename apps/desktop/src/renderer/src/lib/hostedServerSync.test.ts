@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MAX_SPACE_FALLBACKS } from '@chickadee/shared';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
 import type { OutboxMessage } from './outbox';
 import { resetPresence, writePresence } from './presence';
@@ -59,8 +60,9 @@ describe('syncHostedServers', () => {
   });
 
   it('cuts the list to the Space cap', () => {
-    pushStatus(hostStatus(['ws://a:1', 'ws://b:1', 'ws://c:1', 'ws://d:1', 'ws://e:1']));
-    expect(sent).toEqual([{ type: 'set-space-fallbacks', urls: ['ws://a:1', 'ws://b:1', 'ws://c:1', 'ws://d:1'] }]);
+    const urls = Array.from({ length: MAX_SPACE_FALLBACKS + 1 }, (_, i) => `ws://h${i}:1`);
+    pushStatus(hostStatus(urls));
+    expect(sent).toEqual([{ type: 'set-space-fallbacks', urls: urls.slice(0, MAX_SPACE_FALLBACKS) }]);
   });
 
   it.each([

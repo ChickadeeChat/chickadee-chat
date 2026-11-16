@@ -10,6 +10,7 @@ const BOX = 'box-a';
 const NEW_BOX = 'box-b';
 const WIRE_ROOMS: Room[] = [{ id: 'general', box: BOX }];
 const ROOMS: SpaceRoom[] = [{ id: 'general', box: BOX, label: 'General', icon: 'hash' }];
+const HOME = 'wss://home.example';
 
 const space = (over: Partial<SpaceInfo> = {}): SpaceInfo => ({
   id: SPACE,
@@ -24,6 +25,8 @@ const ctx = (over: Partial<SpaceSyncContext> = {}): SpaceSyncContext => ({
   userId: ME,
   findSpace: (id) => (id === SPACE ? space() : undefined),
   seeded: false,
+  home: HOME,
+  endpoint: HOME,
   ...over,
 });
 
@@ -188,6 +191,40 @@ describe('scoping', () => {
   it('persists the fallback list every member carries', () => {
     const r = decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://b'] }, ctx());
     expect(r.record).toEqual({ spaceId: SPACE, patch: { fallbackSignalingUrls: ['wss://b'] } });
+  });
+
+  describe("a backup list from a server that is not the Space's own host", () => {
+    const fp = (c: string) => `?fp=${c.repeat(43)}`;
+    const A_LAN = `wss://192.168.2.5:28080/${fp('A')}`;
+    const A_PUBLIC = `wss://203.0.113.7:28080/${fp('A')}`;
+    const B1 = `wss://198.51.100.9:28080/${fp('B')}`;
+    const B2 = `wss://192.168.2.9:28080/${fp('B')}`;
+    const B3 = `wss://[2001:db8::9]:28080/${fp('B')}`;
+    const C1 = 'wss://c.example';
+    const onB = (held: string[]) => ctx({ home: A_LAN, endpoint: B1, findSpace: () => space({ customSignalingUrl: A_LAN, fallbackSignalingUrls: held }) });
+    const backups = (urls: string[], c: SpaceSyncContext) => decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls }, c).record?.patch.fallbackSignalingUrls;
+
+    it("takes the list whole from any address of the pinned host's PC", () => {
+      expect(backups([B1], ctx({ home: A_LAN, endpoint: A_PUBLIC }))).toEqual([B1]);
+    });
+
+    it("changes only that server's own entries, in place, appending its new ones", () => {
+      expect(backups([B2, 'wss://evil.example', B3], onB([A_PUBLIC, B1, C1]))).toEqual([A_PUBLIC, B2, C1, B3]);
+    });
+
+    it('drops only its own entries when it lists fewer, and never adds another host', () => {
+      expect(backups([], onB([A_PUBLIC, B1, C1]))).toEqual([A_PUBLIC, C1]);
+      expect(backups([A_LAN, C1, 'wss://evil.example'], onB([A_PUBLIC]))).toEqual([A_PUBLIC]);
+    });
+
+    it('applies the same rule to the list a fresh welcome carries', () => {
+      expect(decideSpaceSync(welcome({ ownerId: 'them', fallbackSignalingUrls: [B2, 'wss://evil.example'] }), onB([A_PUBLIC, B1])).record?.patch.fallbackSignalingUrls).toEqual([A_PUBLIC, B2]);
+    });
+
+    it('keeps the list within MAX_SPACE_FALLBACKS', () => {
+      const others = Array.from({ length: 12 }, (_, i) => `wss://h${i}.example`);
+      expect(backups([B2], onB(others))).toEqual(others);
+    });
   });
 
   it("never moves a member's own pin when the owner's list arrives", () => {

@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { MAX_SPACE_FALLBACKS, normalizeEndpoint, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
+import { normalizeEndpoint, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
 import { SettingsRow } from '../settings/SettingsRow';
+
+// Below MAX_SPACE_FALLBACKS, which leaves room for hosts' own addresses: each typed entry is a possible dead end in every member's walk.
+const MANUAL_LIMIT = 4;
 
 interface FallbackServerListProps {
   urls: string[];
@@ -32,7 +35,7 @@ export function FallbackServerList({
   const [error, setError] = useState<string | null>(null);
 
   const editable = canEdit && isLive && !managed;
-  const atCap = urls.length >= MAX_SPACE_FALLBACKS;
+  const atCap = urls.length >= MANUAL_LIMIT;
 
   const addUrl = (): void => {
     const normalized = normalizeEndpoint(draft);
@@ -88,7 +91,7 @@ export function FallbackServerList({
             : !isLive
               ? "Connect to this Space to change its backup servers. They're shared through the signaling server itself, so they have to be set up in advance. To move everyone right now, change the signaling server above instead."
               : atCap
-                ? `Tried in order if the signaling server above is unreachable. Limit of ${MAX_SPACE_FALLBACKS} reached.`
+                ? `Tried in order if the signaling server above is unreachable. Limit of ${MANUAL_LIMIT} reached.`
                 : 'Tried in order if the signaling server above is unreachable. Shared with everyone in the Space, so you all end up in the same place.')
         }
       >

@@ -79,6 +79,18 @@ export function withFingerprint(url: string, fp: string): string {
   return parsed.toString();
 }
 
+/** The certificate fingerprint a hosted server's address names, or null. */
+export function fingerprintOf(url: string): string | null {
+  const normalized = normalizeEndpoint(url);
+  return normalized ? new URL(normalized).searchParams.get('fp') : null;
+}
+
+/** Which server an address reaches: a hosted one by its fingerprint, so all of one PC's addresses are one host; any other by its address. */
+export function endpointHost(url: string): string {
+  const fp = fingerprintOf(url);
+  return fp ? `fp:${fp}` : (normalizeEndpoint(url) ?? url);
+}
+
 /** An address as a person reads it: the fingerprint is the app's, and a copy keeps it. */
 export function withoutFingerprint(url: string): string {
   return url.replace(/\/?\?fp=[\w-]*$/, '');

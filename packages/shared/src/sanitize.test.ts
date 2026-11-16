@@ -4,6 +4,8 @@ import {
   MAX_AVATAR_DATA_URL_LEN,
   MAX_PERSON_LIST,
   MAX_SPACE_FALLBACKS,
+  MAX_CAPS,
+  sanitizeCaps,
   MAX_BANNER_DATA_URL_LEN,
   MAX_BATCH_FILES,
   MAX_DISPLAY_NAME_LEN,
@@ -1139,6 +1141,18 @@ describe('sanitizeSoundboardTriggerSource', () => {
   });
 });
 
+describe('sanitizeCaps', () => {
+  it('keeps distinct short lowercase tokens in order, dropping anything else', () => {
+    expect(sanitizeCaps(['rehome', 'Rehome', 'rehome', 'a b', '', 'x'.repeat(25), 7, 'v2-relay'])).toEqual(['rehome', 'v2-relay']);
+  });
+
+  it('keeps at most MAX_CAPS, and reads anything but a list as none', () => {
+    expect(sanitizeCaps(Array.from({ length: MAX_CAPS + 4 }, (_, i) => `cap-${i}`))).toHaveLength(MAX_CAPS);
+    expect(sanitizeCaps('rehome')).toEqual([]);
+    expect(sanitizeCaps(undefined)).toEqual([]);
+  });
+});
+
 describe('sanitizeSignalingEndpoints', () => {
   it('normalizes and preserves order', () => {
     expect(sanitizeSignalingEndpoints(['wss://a.example.com', 'b.example.com:8080'])).toEqual([
@@ -1162,6 +1176,11 @@ describe('sanitizeSignalingEndpoints', () => {
   it('caps the list', () => {
     const many = Array.from({ length: MAX_SPACE_FALLBACKS + 3 }, (_, i) => `ws://h${i}:1`);
     expect(sanitizeSignalingEndpoints(many)).toHaveLength(MAX_SPACE_FALLBACKS);
+  });
+
+  // Frozen with v1.0: every installed parser and embedded server cuts a Space's list to it.
+  it('holds four hosts of three addresses each', () => {
+    expect(MAX_SPACE_FALLBACKS).toBe(12);
   });
 
   it('drops an over-long URL before parsing it', () => {
