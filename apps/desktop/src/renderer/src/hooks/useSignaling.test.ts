@@ -388,7 +388,7 @@ describe('useSignaling owner pin', () => {
     expect(readPresence()).toMatchObject({ status: 'connected', ownerMismatch: false });
   });
 
-  it.fails('applies nothing a hand-over held back once its socket has dropped', async () => {
+  it('applies nothing a hand-over held back once its socket has dropped', async () => {
     const { creator, next, chain } = await pinned();
     const signaling = await connected();
     const seen: string[] = [];
@@ -423,10 +423,23 @@ describe('useSignaling owner pin', () => {
     act(() => writeSettings({ spaces: [{ id: 'space1', name: 'Renamed', rooms }] }));
     expect(MockWebSocket.instances.length).toBe(count);
 
-    urls = ['ws://new:2'];
-    act(() => writeSettings({ spaces: [{ id: 'space1', name: 'Renamed', rooms, customSignalingUrl: 'ws://new:2' }] }));
+    urls = ['ws://old:1', 'ws://new:2'];
+    act(() => writeSettings({ spaces: [{ id: 'space1', name: 'Renamed', rooms, fallbackSignalingUrls: ['ws://new:2'] }] }));
     expect(MockWebSocket.instances.length).toBe(count + 1);
-    expect(latest().url).toBe('ws://new:2');
+  });
+
+  it('leaves a changed pin to the rejoin, which would close a retry opened here', () => {
+    const rooms = [{ id: 'general', label: 'general', icon: 'i' }];
+    writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms }], activeSpaceId: 'space1' });
+    const view = renderHook(() => useSignaling());
+    let urls = ['ws://old:1'];
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => urls }));
+    act(() => latest().close());
+    const count = MockWebSocket.instances.length;
+
+    urls = ['ws://new:2'];
+    act(() => writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms, customSignalingUrl: 'ws://new:2' }] }));
+    expect(MockWebSocket.instances.length).toBe(count);
   });
 });
 

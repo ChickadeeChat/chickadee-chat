@@ -164,7 +164,7 @@ export function useSignaling(): Signaling {
   const lastPongRef = useRef(0);
   const connectRef = useRef<() => void>(() => {});
   // The list the last connect walked, so a record edit while a retry waits can tell whether it brought new servers.
-  const walkedRef = useRef('');
+  const walkedRef = useRef<readonly string[]>([]);
 
   const send = useCallback((message: ClientMessage) => {
     const socket = socketRef.current;
@@ -311,7 +311,7 @@ export function useSignaling(): Signaling {
     closeSocket();
     clearTimers();
     const endpoints = endpointsRef.current();
-    walkedRef.current = endpoints.join(' ');
+    walkedRef.current = endpoints;
     // The list can shrink between attempts.
     if (endpointIndexRef.current >= endpoints.length) endpointIndexRef.current = 0;
     const url = endpoints[endpointIndexRef.current];
@@ -461,6 +461,8 @@ export function useSignaling(): Signaling {
 
     socket.onclose = (event) => {
       clearTimeout(deadline);
+      // Detached, like a socket closed from here: a hand-over still being checked must not apply once it has dropped.
+      if (socketRef.current === socket) socketRef.current = null;
       // A final close skips failover too: the backup runs the same code, and moving there alone splits the Space.
       const refusal = refusalOf({ type: 'close', code: event.code, reason: event.reason });
       if (refusal) refuse(refusal);
@@ -524,8 +526,11 @@ export function useSignaling(): Signaling {
         if (socket && socket.readyState <= WebSocket.OPEN) return;
         const space = readSpace(spaceIdRef.current);
         if (!space || readSetting('activeSpaceId') !== space.id) return;
+        const urls = endpointsRef.current();
+        // A changed pin rejoins through useSpaces, and a retry here would only open a socket that join closes.
+        if (walkedRef.current[0] !== undefined && urls[0] !== walkedRef.current[0]) return;
         const unpinned = !space.ownerId && readPresence().ownerMismatch;
-        if (unpinned || endpointsRef.current().join(' ') !== walkedRef.current) reconnect();
+        if (unpinned || urls.join(' ') !== walkedRef.current.join(' ')) reconnect();
       }),
     [reconnect],
   );
