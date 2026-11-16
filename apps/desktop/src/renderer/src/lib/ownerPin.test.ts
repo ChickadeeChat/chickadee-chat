@@ -50,19 +50,19 @@ describe('the pin after a message that names the owner it already holds', () => 
     return { ...held, ...decideSpaceSync(msg, ctx).record?.patch };
   }
 
-  it.fails('still refuses a squatter after a server named no owner', async () => {
+  it('still refuses a squatter after a server named no owner', async () => {
     const held = await after(record(), says(null));
     expect(await settled(pinVerdict(SPACE, held, squatter.userId, []))).toBe('mismatch');
   });
 
-  it.fails('still refuses a replayed hand-over after a server named its owner with none', async () => {
+  it('still refuses a replayed hand-over after a server named its owner with none', async () => {
     const there = await link(1, next.userId);
     const back = await link(2, creator.userId, next);
     const held = await after(record({ ownerChain: [there, back] }), says(creator.userId));
     expect(await settled(pinVerdict(SPACE, held, next.userId, [there]))).toBe('mismatch');
   });
 
-  it.fails('still follows the next hand-over after a server named its owner with unsigned ones', async () => {
+  it('still follows the next hand-over after a server named its owner with unsigned ones', async () => {
     const held = await after(record(), says(creator.userId, [{ gen: 1, ownerId: creator.userId, sig: 'x'.repeat(86) }]));
     expect(await settled(pinVerdict(SPACE, held, next.userId, [await link(1, next.userId)]))).toBe('holds');
   });

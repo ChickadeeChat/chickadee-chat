@@ -104,12 +104,12 @@ export interface OwnerStep {
 
 /**
  * The signatures to check to get from `from` to `toOwnerId` along `chain`, each link after `from.gen` signed by the owner
- * before it: [] when `toOwnerId` is `from`'s owner, null when the chain cannot get there (a gap, or it ends elsewhere).
+ * before it: [] when the chain holds nothing past `from` and `toOwnerId` is `from`'s owner, null when the chain cannot get there (a gap, or it ends elsewhere).
  */
 export function ownerSteps(spaceId: string, from: { ownerId: string; gen: number }, chain: readonly OwnerLink[], toOwnerId: string): OwnerStep[] | null {
-  if (from.ownerId === toOwnerId) return [];
   const next = chain.filter((link) => link.gen > from.gen);
-  if (next[0]?.gen !== from.gen + 1 || next.at(-1)!.ownerId !== toOwnerId) return null;
+  if (next.length === 0) return from.ownerId === toOwnerId ? [] : null;
+  if (next[0]!.gen !== from.gen + 1 || next.at(-1)!.ownerId !== toOwnerId) return null;
   let signer = from.ownerId;
   return next.map((link) => {
     const step = { signer, message: ownerStatement(spaceId, link.gen, link.ownerId), sig: link.sig };

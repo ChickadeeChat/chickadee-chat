@@ -32,7 +32,15 @@ describe('ownerSteps', () => {
   const from = { ownerId: key('a'), gen: 0 };
 
   it('needs no signature for the owner it starts from', () => {
-    expect(ownerSteps('s', from, chain, key('a'))).toEqual([]);
+    expect(ownerSteps('s', from, [], key('a'))).toEqual([]);
+  });
+
+  it('checks newer links even when they end at the owner it starts from', () => {
+    expect(ownerSteps('s', from, [link(1, 'b'), link(2, 'a')], key('a'))).toEqual([
+      { signer: key('a'), message: ownerStatement('s', 1, key('b')), sig: SIG },
+      { signer: key('b'), message: ownerStatement('s', 2, key('a')), sig: SIG },
+    ]);
+    expect(ownerSteps('s', from, chain, key('a'))).toBeNull();
   });
 
   it('names each link after the start with the owner who had to sign it', () => {

@@ -2,7 +2,9 @@ import {
   MAX_SPACE_FALLBACKS,
   endpointHost,
   isFreshJoinWelcome,
+  ownerHead,
   type NonMirrorMessage,
+  type OwnerLink,
   type Room,
   type ServerMessage,
   type SpaceInfo,
@@ -86,6 +88,13 @@ function receiveBackups(ctx: SpaceSyncContext, held: readonly string[], urls: re
   return [...kept, ...own].slice(0, MAX_SPACE_FALLBACKS);
 }
 
+/** The owner a server named, onto the record: none changes nothing, and its hand-overs replace ours only when they reach past ours, since only those were verified (lib/ownerPin.ts). */
+function receiveOwner(space: SpaceInfo | undefined, ownerId: string | null, chain: OwnerLink[] | undefined): SpacePatch {
+  if (!ownerId) return {};
+  if (space?.ownerId === ownerId && ownerHead(ownerId, chain).gen <= ownerHead(ownerId, space.ownerChain).gen) return {};
+  return { ownerId, ownerChain: chain };
+}
+
 /** Each owner field's wire: the welcome field its box re-syncs in, and the message that sends it. Total, so a new field cannot compile undecided. */
 const OWNER_WIRE: {
   [F in SpaceOwnerField]: { welcome: 'spaceNameBox' | 'bannerBox' | 'uiAccentBox'; send: (space: SpaceInfo, box: string | null) => NonMirrorMessage | null };
@@ -166,7 +175,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 
     case 'owner-state': {
       // useSignaling applies an owner-state only once its hand-overs checked out (lib/ownerPin.ts).
-      const scoped = forCurrent(ctx, msg.spaceId, { ownerId: msg.ownerId, ownerChain: msg.ownerChain });
+      const scoped = forCurrent(ctx, msg.spaceId, receiveOwner(ctx.findSpace(msg.spaceId), msg.ownerId, msg.ownerChain));
       if (!scoped.record) return EMPTY;
       const out: SpaceSyncResult = { ...scoped };
       // A real transfer-in, not our own creation or claim confirming: the
@@ -235,8 +244,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // means nobody connected knew one, and erasing ours there is what offered
       // a restarted Space to whoever clicked Claim first.
       if (msg.ownerId) {
-        patch.ownerId = msg.ownerId;
-        patch.ownerChain = msg.ownerChain;
+        Object.assign(patch, receiveOwner(known, msg.ownerId, msg.ownerChain));
         if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       }
       // The owner's fields, re-synced: the only path by which a change we were
