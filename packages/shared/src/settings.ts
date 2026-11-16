@@ -175,6 +175,8 @@ export interface PersistedSettings {
   hostPortMapping: boolean;
   /** An optional name or fixed address that reaches this PC, such as a dynamic DNS name, put first in invite codes in place of the detected public address. */
   hostAddress: string;
+  /** The in-app server's TLS certificate, minted by main with the identity and carried by Move to another PC's file. */
+  hostTls: HostTls;
   chatVisible: boolean;
   noiseSuppression: NoiseSuppression;
   echoCancellation: boolean;
@@ -675,6 +677,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   hostPort: { default: 0, reset: 'preserve', export: 'skip', report: 'include', range: [0, 65_535] },
   hostPortMapping: { default: true, reset: 'reset', export: 'export', report: 'include' },
   hostAddress: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
+  hostTls: { default: { cert: '', key: '', fp: '' }, reset: 'preserve', export: 'skip', report: 'omit' },
   chatVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
   noiseSuppression: {
     default: 'standard', reset: 'reset', export: 'export', report: 'include',
@@ -961,10 +964,18 @@ export const BACKUP_VERSION = 1;
 /** A backup that also carries its identity: Move to another PC's file. */
 export const IDENTITY_BACKUP_KIND = 'chickadee-identity';
 
-/** Who this PC is: its identity key pair, whose public half is its userId. */
+/** The in-app server's certificate and key (PEM) and the certificate's SHA-256 in base64url, which every hosted address carries as `?fp=`. */
+export interface HostTls {
+  cert: string;
+  key: string;
+  fp: string;
+}
+
+/** Who this PC is: its identity key pair, whose public half is its userId, and the certificate its hosted Spaces' addresses name. */
 export interface IdentityBackup {
   userId: string;
   key: string;
+  hostTls?: HostTls;
 }
 
 export interface SettingsBackup {
@@ -1009,6 +1020,8 @@ export function settingsSecrets(s: PersistedSettings): string[] {
   const secrets: (string | undefined)[] = [
     s.userId,
     s.identitySeed,
+    s.hostTls?.key,
+    s.hostTls?.fp,
     s.displayName,
     s.customStatusText,
   ];
@@ -1024,7 +1037,11 @@ export function buildSettingsBackup(s: PersistedSettings, now: Date = new Date()
 
 /** The backup plus the identity that `exportableSettings` strips, so another PC can be this one. */
 export function buildIdentityBackup(s: PersistedSettings, now: Date = new Date()): SettingsBackup {
-  return { ...buildSettingsBackup(s, now), kind: IDENTITY_BACKUP_KIND, identity: { userId: s.userId, key: s.identitySeed } };
+  return {
+    ...buildSettingsBackup(s, now),
+    kind: IDENTITY_BACKUP_KIND,
+    identity: { userId: s.userId, key: s.identitySeed, ...(s.hostTls?.cert ? { hostTls: s.hostTls } : {}) },
+  };
 }
 
 /** The identity a move file carries, or null for any other file. Only its shape is checked here; Import checks the pair signs. */
@@ -1041,8 +1058,11 @@ export function readIdentityBackup(raw: unknown): IdentityBackup | null {
   if (typeof raw !== 'object' || raw === null || isNewerBackup(raw)) return null;
   const { kind, identity } = raw as Record<string, unknown>;
   if (kind !== IDENTITY_BACKUP_KIND || typeof identity !== 'object' || identity === null) return null;
-  const { userId, key } = identity as Record<string, unknown>;
-  return isIdentityKey(userId) && isIdentityKey(key) ? { userId, key } : null;
+  const { userId, key, hostTls } = identity as Record<string, unknown>;
+  if (!isIdentityKey(userId) || !isIdentityKey(key)) return null;
+  const tls = (hostTls && typeof hostTls === 'object' ? hostTls : {}) as Record<string, unknown>;
+  const carried = [tls.cert, tls.key, tls.fp].every((v) => typeof v === 'string' && v !== '');
+  return { userId, key, ...(carried ? { hostTls: { cert: tls.cert as string, key: tls.key as string, fp: tls.fp as string } } : {}) };
 }
 
 /**

@@ -316,6 +316,15 @@ describe('an identity backup', () => {
     expect(JSON.stringify(readSettingsBackup(file))).not.toContain(ID.key);
   });
 
+  it("carries this PC's host certificate with the identity, never in an ordinary backup", () => {
+    const hostTls = { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) };
+    const withTls = { ...mover(), hostTls };
+    expect(readIdentityBackup(JSON.parse(JSON.stringify(buildIdentityBackup(withTls))))).toEqual({ ...ID, hostTls });
+    expect(JSON.stringify(buildSettingsBackup(withTls))).not.toContain('KEY');
+    expect(readIdentityBackup({ kind: IDENTITY_BACKUP_KIND, settings: {}, identity: { ...ID, hostTls: { ...hostTls, fp: '' } } })).toEqual(ID);
+    expect(settingsSecrets(withTls)).toEqual(expect.arrayContaining(['KEY', hostTls.fp]));
+  });
+
   it('is never read from an ordinary backup', () => {
     const file = { ...JSON.parse(JSON.stringify(buildSettingsBackup(mover()))), identity: ID };
     expect(readIdentityBackup(file)).toBeNull();

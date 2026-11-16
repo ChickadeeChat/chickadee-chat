@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isIdentityPair, mintIdentity } from './identityLogic';
+import { isHostTls, mintHostTls } from './hostTlsLogic';
 
 /** A stored identity load keeps: the userId and the seed that signs as it. */
-const ME = mintIdentity();
+const ME = { ...mintIdentity(), hostTls: mintHostTls() };
 
 /**
  * The settings writer against a real temp userData, with Electron faked: a save
@@ -161,6 +162,15 @@ describe('the settings writer', () => {
     const mismatched = await setup({ userId: ME.userId, identitySeed: other.identitySeed });
     expect(mismatched.getSettings().userId).not.toBe(ME.userId);
     expect(isIdentityPair(mismatched.getSettings().userId, mismatched.getSettings().identitySeed)).toBe(true);
+  });
+
+  it('keeps a host certificate that checks out, and mints one for a missing or mismatched one', async () => {
+    expect((await setup({ ...ME })).getSettings().hostTls).toEqual(ME.hostTls);
+    for (const hostTls of [undefined, { ...ME.hostTls, fp: mintHostTls().fp }]) {
+      const fresh = (await setup({ ...ME, hostTls })).getSettings().hostTls;
+      expect(fresh.fp).not.toBe(ME.hostTls.fp);
+      expect(isHostTls(fresh)).toBe(true);
+    }
   });
 
   it("writes a first launch's minted userId", async () => {

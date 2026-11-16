@@ -60,6 +60,6 @@ export function ownedSpaceNames(): string[] {
 }
 
 /** Makes this PC the one in a move file. The caller restarts the app, which still holds the old identity in memory. */
-export function adoptIdentity({ userId, key }: IdentityBackup): void {
-  writeSettings({ userId, identitySeed: key });
+export function adoptIdentity({ userId, key, hostTls }: IdentityBackup): void {
+  writeSettings({ userId, identitySeed: key, ...(hostTls ? { hostTls } : {}) });
 }

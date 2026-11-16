@@ -134,6 +134,16 @@ describe('moving an identity', () => {
     expect(readSetting('identitySeed')).toBe(old.identitySeed);
   });
 
+  it("takes the old PC's host certificate with its identity, and keeps its own when the file has none", async () => {
+    const mine = { cert: 'MINE', key: 'MINE-KEY', fp: 'M'.repeat(43) };
+    const carried = { cert: 'OLD', key: 'OLD-KEY', fp: 'O'.repeat(43) };
+    writeSettings({ hostTls: mine });
+    adoptIdentity({ userId: 'U'.repeat(43), key: 'K'.repeat(43) });
+    expect(readSetting('hostTls')).toEqual(mine);
+    adoptIdentity({ userId: 'U'.repeat(43), key: 'K'.repeat(43), hostTls: carried });
+    expect(readSetting('hostTls')).toEqual(carried);
+  });
+
   it('names the Spaces this PC owns, which the move gives up', () => {
     writeSettings({ spaces: [{ ...LOUNGE, ownerId: 'u-test' }, { id: 'space-2', name: 'Cellar', rooms: [], ownerId: 'u-other' }] });
     expect(ownedSpaceNames()).toEqual(['Lounge']);

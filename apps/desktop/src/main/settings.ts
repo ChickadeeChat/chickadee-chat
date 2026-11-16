@@ -4,6 +4,7 @@ import { app, dialog } from 'electron';
 import { defaultSettings, sameShape, type PersistedSettings } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
 import { isIdentityPair, mintIdentity } from './identityLogic';
+import { isHostTls, mintHostTls } from './hostTlsLogic';
 import { handleInvoke } from './ipcHandle';
 import { loadJsonStore } from './jsonStore';
 import { getMainWindow, oneDialogAtATime } from './mainWindow';
@@ -47,6 +48,8 @@ export function loadSettings(): void {
 
   // A missing or broken pair starts a new identity: nothing else could sign as the old userId.
   if (!isIdentityPair(currentSettings.userId, currentSettings.identitySeed)) saveSettings(mintIdentity());
+  // Checked like the identity: a certificate that does not match its key or fingerprint would serve no hosted address.
+  if (!isHostTls(currentSettings.hostTls)) saveSettings({ hostTls: mintHostTls() });
 }
 
 /** Writes what the disk has not seen yet; synchronous, so `will-quit` can call it. */

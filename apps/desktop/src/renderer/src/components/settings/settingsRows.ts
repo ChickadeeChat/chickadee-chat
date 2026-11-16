@@ -374,6 +374,7 @@ export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
   'spaces',
   'activeSpaceId',
   'identitySeed',
+  'hostTls',
   'movedFromSpaces',
   'chatVisible',
   // Set from the control bar's profile popover, not Settings; the Do Not Disturb row

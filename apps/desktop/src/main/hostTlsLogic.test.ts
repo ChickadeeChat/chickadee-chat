@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
+import { createHash, createPrivateKey, X509Certificate } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { certificateAllowed } from './hostTlsLogic';
+import { certificateAllowed, isHostTls, mintHostTls } from './hostTlsLogic';
 
 const der = Buffer.from('a certificate, in shape alone');
 const FINGERPRINT = `sha256/${createHash('sha256').update(der).digest('base64')}`;
@@ -23,5 +23,43 @@ describe('certificateAllowed', () => {
     expect(certificateAllowed(`https://203.0.113.7:28080/?fp=${FP}`, FINGERPRINT)).toBe(false);
     expect(certificateAllowed(`ws://203.0.113.7:28080/?fp=${FP}`, FINGERPRINT)).toBe(false);
     expect(certificateAllowed('not a url', FINGERPRINT)).toBe(false);
+  });
+});
+
+describe('mintHostTls', () => {
+  const tls = mintHostTls(new Date('2026-11-16T12:00:00Z'));
+
+  it('issues a P-256 certificate for its own key, named by the SHA-256 every hosted address carries', () => {
+    const x509 = new X509Certificate(tls.cert);
+    expect(x509.publicKey.asymmetricKeyDetails?.namedCurve).toBe('prime256v1');
+    expect(x509.verify(x509.publicKey)).toBe(true);
+    expect(x509.checkPrivateKey(createPrivateKey(tls.key))).toBe(true);
+    expect(tls.fp).toBe(createHash('sha256').update(x509.raw).digest('base64url'));
+    expect(certificateAllowed(`wss://192.168.1.5:28081/?fp=${tls.fp}`, `sha256/${createHash('sha256').update(x509.raw).digest('base64')}`)).toBe(true);
+  });
+
+  it('runs from the day before it was minted to the last year UTCTime holds', () => {
+    const x509 = new X509Certificate(tls.cert);
+    expect(new Date(x509.validFrom).toISOString()).toBe('2026-11-15T12:00:00.000Z');
+    expect(new Date(x509.validTo).toISOString()).toBe('2049-12-31T23:59:59.000Z');
+  });
+
+  it('mints a new key and certificate each time', () => {
+    expect(mintHostTls().fp).not.toBe(tls.fp);
+  });
+});
+
+describe('isHostTls', () => {
+  const tls = mintHostTls();
+  const other = mintHostTls();
+
+  it('takes a certificate with its own key and fingerprint', () => {
+    expect(isHostTls(tls)).toBe(true);
+  });
+
+  it("refuses another fingerprint, another certificate's key, or anything not one", () => {
+    for (const value of [{ ...tls, fp: other.fp }, { ...tls, key: other.key }, { ...tls, cert: 'not a certificate' }, { cert: '', key: '', fp: '' }, undefined, 'tls']) {
+      expect(isHostTls(value)).toBe(false);
+    }
   });
 });
