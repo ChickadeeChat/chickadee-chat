@@ -86,6 +86,24 @@ describe('createPartSink', () => {
     expect(existsSync(at('a.txt'))).toBe(false);
   });
 
+  it.fails('an abort during a landing leaves the key held until the landing settles', async () => {
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    sink.open('k', at('a.txt'));
+    await sink.write('k', bytes('bytes'));
+    const landing = sink.end('k').catch(() => undefined);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const aborting = sink.abort('k');
+    const reopened = sink.open('k', at('a.txt'));
+    release();
+    await Promise.all([landing, aborting]);
+
+    expect(reopened).toBe(false);
+  });
+
   it('abortAll frees every key at once and removes every .part', async () => {
     sink.open('k1', at('a.txt'));
     sink.open('k2', at('b.txt'));

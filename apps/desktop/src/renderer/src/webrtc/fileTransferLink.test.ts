@@ -287,11 +287,52 @@ describe('createSendLink: payload sequence', () => {
     expect(dc.sent).toHaveLength(before);
     expect(cb.onDone).not.toHaveBeenCalled();
   });
+
+  it.fails('gives up on a receiver that pauses and never resumes', async () => {
+    const { cb, dc } = makeMultiSendLink([4 * CHUNK_BYTES]);
+    dc.open();
+    dc.deliverControl({ t: 'pause' });
+    await flush();
+    expect(dc.sent).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(cb.onError).toHaveBeenCalled();
+  });
 });
 
 describe('createReceiveLink: payload sequence', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
+
+  it.fails('a skip on the heels of a done settles no later payload as received', async () => {
+    const cb = makeCallbacks();
+    let landed!: () => void;
+    const landing = new Promise<void>((resolve) => { landed = resolve; });
+    const io = (finish: () => Promise<void>): ReceiverIo => ({ write: async () => {}, finish, abort: async () => {} });
+    createReceiveLink({
+      transferId: 'r1',
+      payloads: [
+        { size: 4, io: io(() => landing) },
+        { size: 4, io: io(async () => {}) },
+        { size: 4, io: io(async () => {}) },
+      ],
+      iceServers: [],
+      sendSignal: vi.fn(),
+      cb,
+    });
+    const dc = new FakeDataChannel('r1');
+    lastPeerConnection().ondatachannel?.({ channel: dc });
+    dc.readyState = 'open';
+    dc.deliver(new ArrayBuffer(4));
+    dc.deliverControl({ t: 'done' });
+    await flush(); // payload 0 is being finalized
+
+    dc.deliverControl({ t: 'skip' });
+    landed();
+    await flush();
+
+    expect(cb.onPayload).not.toHaveBeenCalledWith(1, true);
+  });
 
   /** Misrouting bytes across a boundary is the corruption failure mode, so assert it directly. */
   it('routes each payload to its own io and acks per payload', async () => {

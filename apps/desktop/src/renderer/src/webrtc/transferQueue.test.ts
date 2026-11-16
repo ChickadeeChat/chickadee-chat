@@ -241,6 +241,36 @@ describe('createReceiveQueue', () => {
     expect(writes).toHaveLength(1);
     expect(ev.error).not.toHaveBeenCalled();
   });
+
+  it.fails('an abort while the file is being finalized emits no completion', async () => {
+    const { io } = manualIo();
+    const finishing = deferred();
+    (io.finish as ReturnType<typeof vi.fn>).mockReturnValueOnce(finishing.promise);
+    const ev = events();
+    const q = createReceiveQueue(0, io, ev);
+    q.markDone();
+    await flush();
+
+    await q.abort();
+    finishing.resolve();
+    await flush();
+
+    expect(ev.complete).not.toHaveBeenCalled();
+  });
+
+  it.fails('ends a sender that keeps sending past the pause, rather than queueing without bound', async () => {
+    const eight = 8 * 1024 * 1024;
+    const { io } = manualIo(); // no write ever settles: a disk slower than the link
+    const ev = events();
+    const q = createReceiveQueue(64 * eight, io, ev);
+    const block = chunk(eight);
+
+    for (let i = 0; i < 16; i++) q.push(block); // 128 MiB against a pause sent at 16
+    await flush();
+
+    expect(ev.flow).toEqual(['pause']);
+    expect(ev.error).toHaveBeenCalled();
+  });
 });
 
 describe('createReceiveQueue with a bound instead of an exact size', () => {

@@ -104,6 +104,28 @@ describe('voice pack download', () => {
     expect(readdirSync(voicePackDir())).toEqual([]);
   });
 
+  it.fails('fails a download whose server goes silent mid-file, rather than leaving it running', async () => {
+    let body!: ReadableStreamDefaultController<Uint8Array>;
+    env.fetch.mockImplementation(async () => new Response(new ReadableStream<Uint8Array>({ start: (c) => void (body = c) })));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const settled = vi.fn();
+    const running = pack.download().then(settled);
+    try {
+      while (env.fetch.mock.calls.length === 0) await new Promise((resolve) => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+      expect(settled).toHaveBeenCalledWith(expect.objectContaining({ state: 'missing' }));
+    } finally {
+      vi.useRealTimers();
+      try {
+        body.error(new Error('test over'));
+      } catch {
+        // Already ended by a download that gave up.
+      }
+      await running;
+    }
+  });
+
   it('shares one download between concurrent calls', async () => {
     serve();
     await Promise.all([pack.download(), pack.download()]);

@@ -149,6 +149,16 @@ describe('speech IPC', () => {
     expect((await call('speech-status')) as SpeechStatus).toMatchObject({ engine: 'idle' });
   });
 
+  it.fails('a load asked for after that unload forks its own host', async () => {
+    makeReady();
+    void call('speech-load');
+    await call('speech-unload');
+    const wanted = call('speech-load');
+    await vi.waitFor(() => expect(env.children).toHaveLength(1), { timeout: 300 });
+    child().reply({ id: child().sent[0]!.id, ok: true });
+    expect(await wanted).toBe(true);
+  });
+
   it('reads an unload while the host loads as idle, not failed', async () => {
     makeReady();
     const loading = call('speech-load');

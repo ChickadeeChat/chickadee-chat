@@ -428,6 +428,24 @@ describe('retention', () => {
 
     await vi.waitFor(() => expect(listCache()).toEqual([`${sha('ours')}.webp`]));
   });
+
+  it.fails('images that keep arriving do not put the cap off until they stop', async () => {
+    const COLD = `${h('5')}.webp`;
+    await setup(() => {
+      place(COLD, 'image', 2);
+      env.sizes.set(COLD, MAX_CHAT_IMAGE_CACHE_BYTES);
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    for (let i = 0; i < 20; i++) {
+      await invoke('chickadee:chat-image-store', bytes(`ours-${i}`), WEBP);
+      await vi.advanceTimersByTimeAsync(1_500);
+    }
+    const until = Date.now() + 200;
+    while (existsSync(cachePath(COLD)) && Date.now() < until) await new Promise((resolve) => setImmediate(resolve));
+
+    expect(existsSync(cachePath(COLD))).toBe(false);
+  });
 });
 
 describe('leaving the cache', () => {
