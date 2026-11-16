@@ -455,9 +455,11 @@ The server turning this client away from a Space: a denied join, a Space kick
 or ban, or a final close. It ends the session (no reconnect, no backup, no
 room), and what it means is decided once (`lib/refusal.ts`): what it says,
 whether it offers Update, its cue, and whether it removes the Space record. A
-ban, a kick or a moved Space always does (keeping its saved chat, since a ban or
-kick can be undone and any server can claim a move); any other refusal removes only a
-record no welcome has filled, so a refused first join leaves nothing behind.
+ban or a kick always does, and a moved Space does on its owner's signature
+(keeping its saved chat, since a ban or kick can be undone); a move without
+that signature is no refusal at all but a failed attempt, so the walk moves on.
+Any other refusal removes only a record no welcome has filled, so a refused
+first join leaves nothing behind.
 Every surface that says we can't connect reads one selector (`cantConnect`),
 which also covers retries that have slowed (status `error`), though that is not
 a refusal: the retries go on. Rooms refuse entry during both.

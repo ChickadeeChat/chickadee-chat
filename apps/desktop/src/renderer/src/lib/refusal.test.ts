@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { DoorOpen } from 'lucide-react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpaceInfo } from '@chickadee/shared';
+import { moveStatement, type SpaceInfo } from '@chickadee/shared';
+import { newIdentity } from './testIdentity';
 import { readToasts, resetToasts } from './toasts';
 import type { RefusalSource } from './refusal';
 
@@ -10,10 +11,12 @@ vi.mock('./sfx', () => ({ playCue: (...a: unknown[]) => playCue(...a) }));
 
 const SPACE = 'space-1';
 const OTHER: SpaceInfo = { id: 'space-2', name: 'Attic', rooms: [] };
+const [owner, other] = await Promise.all([newIdentity(), newIdentity()]);
 const ROOMS: SpaceInfo['rooms'] = [{ id: 'general', box: 'box-general', label: 'General', icon: 'hash' }];
 
 // The settings store reads window.chickadee at module load, so the bridge is stubbed before the dynamic imports.
 let refusalOf: typeof import('./refusal').refusalOf;
+let confirmDenial: typeof import('./refusal').confirmDenial;
 let applyRefusal: typeof import('./refusal').applyRefusal;
 let readSetting: typeof import('./settings').readSetting;
 let writeSetting: typeof import('./settings').writeSetting;
@@ -23,7 +26,7 @@ let resetModals: typeof import('./modals').resetModals;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'user-me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
-  ({ refusalOf, applyRefusal } = await import('./refusal'));
+  ({ refusalOf, applyRefusal, confirmDenial } = await import('./refusal'));
   ({ readSetting, writeSetting } = await import('./settings'));
   ({ openModal, readOpenModal, resetModals } = await import('./modals'));
 });
@@ -107,6 +110,42 @@ describe('refusalOf', () => {
   });
 });
 
+describe('confirmDenial', () => {
+  const moved = async (signer = owner, statementFor = SPACE) => ({
+    type: 'join-denied' as const,
+    spaceId: SPACE,
+    reason: 'space-moved' as const,
+    ownerId: signer.userId,
+    sig: await signer.sign(moveStatement(statementFor)),
+  });
+
+  it("removes a moved Space on the signature of the owner its record holds", async () => {
+    seed({ ownerId: owner.userId });
+    expect(await confirmDenial(SPACE, await moved())).toMatchObject({ removes: 'always', keepsHistory: true });
+  });
+
+  it('is a failed attempt for a welcomed Space without that word: another signer, another Space, or none', async () => {
+    seed({ ownerId: owner.userId });
+    for (const msg of [await moved(other), await moved(owner, OTHER.id), { ...(await moved()), sig: undefined }, { type: 'join-denied' as const, spaceId: SPACE, reason: 'space-moved' as const }]) {
+      expect(await confirmDenial(SPACE, msg)).toBeNull();
+    }
+    seed();
+    expect(await confirmDenial(SPACE, await moved())).toBeNull();
+  });
+
+  it('still removes a record no welcome filled, as any refusal does', async () => {
+    seed({ name: 'Space', sealed: ['name'] });
+    expect(await confirmDenial(SPACE, await moved(other))).toMatchObject({ removes: 'unwelcomed' });
+  });
+
+  it('passes every other denial through', async () => {
+    seed();
+    for (const reason of ['banned', 'space-locked', 'space-full', 'identity-conflict'] as const) {
+      expect(await confirmDenial(SPACE, { type: 'join-denied', spaceId: SPACE, reason })).toBe(refusalOf(denied(reason)));
+    }
+  });
+});
+
 describe('applyRefusal', () => {
   it('removes the active Space on a ban, saying so with the same door as a room kick', () => {
     seed();
@@ -175,7 +214,7 @@ describe('applyRefusal', () => {
     }
   }
 
-  // A kick or ban can be undone (a new invite, an unban), and any server can claim a move: the Space back, its history comes back with it.
+  // A kick or ban can be undone (a new invite, an unban): the Space back, its history comes back with it.
   it("keeps the Space's saved chat logs through a kick, a ban or a move", () => {
     for (const src of [kicked('kicked'), kicked('banned'), denied('banned'), denied('space-moved')]) expect(clearsOn(src)).toEqual([]);
   });

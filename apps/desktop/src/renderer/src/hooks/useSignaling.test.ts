@@ -14,7 +14,7 @@ import {
 } from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
-import { writeSettings } from '../lib/settings';
+import { readSetting, writeSettings } from '../lib/settings';
 import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
 import { HIDE_GRACE_MS, useVideoOptIn } from './useVideoSubscriptions';
 
@@ -345,6 +345,8 @@ describe('useSignaling with a server that goes silent', () => {
 
 const deliver = (message: Record<string, unknown>) =>
   act(() => latest().onmessage?.({ data: JSON.stringify(message) }));
+/** Lets a verdict that waits on a signature check land. */
+const settle = () => act(async () => {});
 const PEER_A = { id: 'a', userId: 'user-a', displayName: 'Ada', speaking: false };
 
 describe('useSignaling inbound messages', () => {
@@ -521,11 +523,35 @@ describe('useSignaling join payload', () => {
   it('leaves the room when the Space refuses us, and when it removes us', async () => {
     await connected();
     deliver({ type: 'join-denied', spaceId: 'space1', reason: 'banned' });
+    await settle();
     expect(readCurrentRoom()).toBeNull();
 
     await connected();
     deliver({ type: 'kicked', scope: 'space', spaceId: 'space1', reason: 'kicked' });
     expect(readCurrentRoom()).toBeNull();
+  });
+
+  it("treats a move denial without the owner's word as a failed attempt, keeping the room and the record", async () => {
+    writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms: [{ id: 'general', label: 'general', icon: 'i' }], ownerId: 'o'.repeat(43) }], activeSpaceId: 'space1' });
+    await connected();
+    const refused = latest();
+    deliver({ type: 'join-denied', spaceId: 'space1', reason: 'space-moved', ownerId: 'o'.repeat(43) });
+    await settle();
+    expect(readPresence().status).toBe('reconnecting');
+    expect(readCurrentRoom()).toBe('general');
+    expect(readSetting('spaces').map((sp) => sp.id)).toEqual(['space1']);
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(latest()).not.toBe(refused);
+  });
+
+  it('drops the verdict on a denial the session has moved past', async () => {
+    const signaling = await connected();
+    deliver({ type: 'join-denied', spaceId: 'space1', reason: 'banned' });
+    act(() => signaling.current.join({ ...JOIN, spaceId: 'space2' }));
+    await settle();
+    expect(readPresence().status).toBe('connecting');
   });
 
   it('leaves the room with the Space', async () => {

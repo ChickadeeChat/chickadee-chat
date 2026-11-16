@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL, applyPresenceUpdate } from './presenceReducer';
 import { cantConnect, readPresence, writePresence } from '../lib/presence';
-import { applyRefusal, refusalOf, type Refusal } from '../lib/refusal';
+import { applyRefusal, confirmDenial, refusalOf, type Refusal } from '../lib/refusal';
 import {
   nextEndpointIndex,
   parseServerMessage,
@@ -397,8 +397,19 @@ export function useSignaling(): Signaling {
       // 4. Apply the presence state update.
       writePresence((prev) => applyPresenceUpdate(prev, msg));
 
-      // 5. A Space join denial and a space-scope kick/ban end the session (no reconnect).
-      if (msg.type === 'join-denied' || (msg.type === 'kicked' && msg.scope === 'space')) refuse(refusalOf(msg)!);
+      // 5. A space-scope kick/ban ends the session (no reconnect), and so does a Space join denial once its owner's word
+      // checks out. That waits on a signature check, so the socket is detached first and nothing more from it acts meanwhile.
+      if (msg.type === 'kicked' && msg.scope === 'space') refuse(refusalOf(msg)!);
+      else if (msg.type === 'join-denied') {
+        closeSocket();
+        const spaceId = spaceIdRef.current;
+        void confirmDenial(spaceId, msg).then((refusal) => {
+          // A join, a leave or a retry since owns the session now.
+          if (spaceIdRef.current !== spaceId || socketRef.current || !shouldReconnectRef.current) return;
+          if (refusal) refuse(refusal);
+          else dropped();
+        });
+      }
     };
 
     socket.onerror = () => {

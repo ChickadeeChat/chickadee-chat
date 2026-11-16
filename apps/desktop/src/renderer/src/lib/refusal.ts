@@ -1,5 +1,6 @@
 import { DoorOpen, Download } from 'lucide-react';
-import { clampString, isFinalClose, SERVER_CLOSE_CODES, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
+import { clampString, isFinalClose, moveStatement, SERVER_CLOSE_CODES, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
+import { signedBy } from './identity';
 import { closeModal, openModal, readOpenModal } from './modals';
 import { playCue, type SfxType } from './sfx';
 import { readSetting } from './settings';
@@ -36,7 +37,7 @@ const unwelcomed = (words: string): Refusal => ({ words: () => words, updateRequ
 /** Total, so a new denial reason cannot compile undecided. */
 const DENIED: { [R in Extract<RefusalSource, { type: 'join-denied' }>['reason']]: Refusal } = {
   banned: { words: (n) => `You are banned from ${n ?? 'this Space'}.`, updateRequired: false, removes: 'always', keepsHistory: true },
-  // Never coming back: the old id refuses every join.
+  // Never coming back: the old id refuses every join. Applied only once `confirmDenial` has the owner's word for it.
   'space-moved': { words: (n) => `${n ?? 'This Space'} moved · Ask the owner for the new code`, updateRequired: false, removes: 'always', keepsHistory: true },
   'space-locked': unwelcomed('This Space is locked.'),
   'space-full': unwelcomed('This Space is full. Try again once someone leaves.'),
@@ -60,6 +61,21 @@ export function refusalOf(src: RefusalSource): Refusal | null {
       return unwelcomed(said ? `Signaling server: ${said}` : 'The signaling server refused the connection.');
     }
   }
+}
+
+/**
+ * A denial's verdict once its owner's word checks out. A move removes a Space only on the signature of the owner its
+ * record holds, because a server with no record of the Space (a backup, or any server after a restart) is anyone's to
+ * claim. Unconfirmed, a record no welcome filled still goes, as for any refusal; any other is null, a failed attempt,
+ * so the walk moves on to the next server.
+ */
+export async function confirmDenial(spaceId: string, msg: Extract<RefusalSource, { type: 'join-denied' }>): Promise<Refusal | null> {
+  const refusal = DENIED[msg.reason];
+  if (msg.reason !== 'space-moved') return refusal;
+  const space = readSpace(spaceId);
+  const owner = space?.ownerId;
+  if (owner && msg.ownerId === owner && msg.sig && (await signedBy(owner, moveStatement(spaceId), msg.sig))) return refusal;
+  return space && neverWelcomed(space) ? { ...refusal, removes: 'unwelcomed' } : null;
 }
 
 /** A joined Space no welcome has filled yet: its name and rooms still wait on the server. */
