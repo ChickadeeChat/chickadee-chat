@@ -129,18 +129,34 @@ describe('confirmDenial', () => {
     for (const msg of [await moved(other), await moved(owner, OTHER.id), { ...(await moved()), sig: undefined }, { type: 'join-denied' as const, spaceId: SPACE, reason: 'space-moved' as const }]) {
       expect(await confirmDenial(SPACE, msg)).toBeNull();
     }
-    seed();
-    expect(await confirmDenial(SPACE, await moved())).toBeNull();
+  });
+
+  it('removes a banned Space only when the denial names the owner its record holds', async () => {
+    seed({ ownerId: owner.userId });
+    const ban = { type: 'join-denied' as const, spaceId: SPACE, reason: 'banned' as const };
+    expect(await confirmDenial(SPACE, { ...ban, ownerId: owner.userId })).toMatchObject({ removes: 'always', keepsHistory: true });
+    expect(await confirmDenial(SPACE, { ...ban, ownerId: other.userId })).toBeNull();
+    expect(await confirmDenial(SPACE, ban)).toBeNull();
+  });
+
+  it('trusts the owner a denial names for a record holding none, or one from before identity keys', async () => {
+    for (const ownerId of [undefined, 'user-legacy']) {
+      seed({ ownerId });
+      expect(await confirmDenial(SPACE, await moved(other))).toMatchObject({ removes: 'always' });
+      expect(await confirmDenial(SPACE, { type: 'join-denied', spaceId: SPACE, reason: 'banned', ownerId: other.userId })).toMatchObject({ removes: 'always' });
+      expect(await confirmDenial(SPACE, { type: 'join-denied', spaceId: SPACE, reason: 'banned' })).toBeNull();
+    }
   });
 
   it('still removes a record no welcome filled, as any refusal does', async () => {
     seed({ name: 'Space', sealed: ['name'] });
-    expect(await confirmDenial(SPACE, await moved(other))).toMatchObject({ removes: 'unwelcomed' });
+    expect(await confirmDenial(SPACE, { ...(await moved(other)), sig: undefined })).toMatchObject({ removes: 'unwelcomed' });
+    expect(await confirmDenial(SPACE, { type: 'join-denied', spaceId: SPACE, reason: 'banned' })).toMatchObject({ removes: 'unwelcomed' });
   });
 
   it('passes every other denial through', async () => {
     seed();
-    for (const reason of ['banned', 'space-locked', 'space-full', 'identity-conflict'] as const) {
+    for (const reason of ['space-locked', 'space-full', 'identity-conflict'] as const) {
       expect(await confirmDenial(SPACE, { type: 'join-denied', spaceId: SPACE, reason })).toBe(refusalOf(denied(reason)));
     }
   });

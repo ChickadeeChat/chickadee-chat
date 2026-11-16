@@ -65,9 +65,11 @@ import { clearSpotlightIfHeld } from './spotlight';
  * and anyone at all within that window of the owner's seed restoring the lock.
  * A mark counts under the owner the server records, else the one the join names,
  * since a restart leaves the old Space with no owner but its movers' marks.
+ * A denial that removes the Space names its owner, which a client checks against its own record.
  */
 function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean, namedOwner: string | null | undefined): boolean {
-  const mark = movedMark(spaceId, spaceOwners.get(spaceId) ?? namedOwner);
+  const owner = spaceOwners.get(spaceId);
+  const mark = movedMark(spaceId, owner ?? namedOwner);
   const gate = evaluateJoinGate({
     moved: mark !== undefined,
     isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
@@ -76,7 +78,8 @@ function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwne
     knownToPresence: rosterKnows(spaceId, userId) || inLockGrace(spaceId),
   });
   if (gate === 'ok') return true;
-  send(socket, { type: 'join-denied', spaceId, reason: gate, ...(gate === 'space-moved' ? { ownerId: mark!.ownerId, sig: mark!.sig } : {}) });
+  const named = gate === 'space-moved' ? { ownerId: mark!.ownerId, sig: mark!.sig } : gate === 'banned' && owner ? { ownerId: owner } : {};
+  send(socket, { type: 'join-denied', spaceId, reason: gate, ...named });
   return false;
 }
 

@@ -522,7 +522,7 @@ describe('useSignaling join payload', () => {
 
   it('leaves the room when the Space refuses us, and when it removes us', async () => {
     await connected();
-    deliver({ type: 'join-denied', spaceId: 'space1', reason: 'banned' });
+    deliver({ type: 'join-denied', spaceId: 'space1', reason: 'space-locked' });
     await settle();
     expect(readCurrentRoom()).toBeNull();
 

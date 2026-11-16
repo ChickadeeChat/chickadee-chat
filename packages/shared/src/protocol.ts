@@ -412,8 +412,8 @@ export type ServerMessage =
   // it names from its list.
   | { type: 'kicked'; scope: 'room'; room?: RoomId; reason: 'kicked' | 'room-deleted' | 'room-full' | 'room-locked' }
   | { type: 'kicked'; scope: 'space'; spaceId: string; reason: 'kicked' | 'banned' }
-  // Every reason here refuses the Space itself. A move names the owner whose mark refused it and carries their
-  // `sig` over `moveStatement`, so a client can tell its owner's word from any server's.
+  // Every reason here refuses the Space itself. A ban names the owner the server records, and a move the owner whose
+  // mark refused it with their `sig` over `moveStatement`, so a client can tell its owner's word from any server's.
   | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved'; ownerId?: string; sig?: string }
   // `userId` is SERVER-stamped from the identity-bound connection, never taken
   // from the client. It is what makes a message attributable at all: `from` is a

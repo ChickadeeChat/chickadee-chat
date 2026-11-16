@@ -1158,7 +1158,7 @@ check('bystanders receive space-peer-remove for the banned user',
 
 const m3banned = client('ModThreeBanned', { room: null, spaceId: MOD_SPACE, userId: uid('m3') });
 const wm3banned = await m3banned.ready;
-check('banned userId rejoin -> join-denied banned', wm3banned.type === 'join-denied' && wm3banned.reason === 'banned');
+check('banned userId rejoin -> join-denied banned, naming the owner', wm3banned.type === 'join-denied' && wm3banned.reason === 'banned' && wm3banned.ownerId === uid('mod-owner'));
 m3banned.ws.close();
 
 modOwner.ws.send(JSON.stringify({ type: 'unban-user', userId: uid('m3') }));
@@ -1232,7 +1232,7 @@ await wait(150);
 
 const seedBanned = client('SeedBanned', { room: null, spaceId: SEED_SPACE, userId: uid('seed-banned') });
 const wSeedBanned = await seedBanned.ready;
-check('seeded ban denies the banned userId on join', wSeedBanned.type === 'join-denied' && wSeedBanned.reason === 'banned');
+check('seeded ban denies the banned userId on join, naming the owner', wSeedBanned.type === 'join-denied' && wSeedBanned.reason === 'banned' && wSeedBanned.ownerId === uid('seed-owner'));
 seedBanned.ws.close();
 
 const seedNewcomer = client('SeedNewcomer', { room: null, spaceId: SEED_SPACE, userId: uid('seed-new') });

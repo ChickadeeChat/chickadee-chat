@@ -263,11 +263,16 @@ describe('handleJoin: admission gates', () => {
     expect(conn!.peer.userId).toBe('user-ada');
   });
 
-  it('denies a banned userId', () => {
+  it('denies a banned userId, naming the owner it records', () => {
     spaceBans.set('space-1', new Map([['user-ada', 'Ada']]));
     const s = socket();
     expect(join(s)).toBeNull();
-    expect(s.first('join-denied')?.reason).toBe('banned');
+    expect(s.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'space-1', reason: 'banned' });
+
+    spaceOwners.set('space-1', OWNER);
+    const named = socket();
+    expect(join(named)).toBeNull();
+    expect(named.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'space-1', reason: 'banned', ownerId: OWNER });
   });
 
   it('denies a newcomer to a locked space but admits its owner', () => {
