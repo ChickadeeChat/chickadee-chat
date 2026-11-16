@@ -15,6 +15,8 @@ interface FallbackServerListProps {
   isLive: boolean;
   /** This PC hosts the Space and keeps the list itself, so it is shown read-only. */
   managed?: boolean;
+  /** Connected to a server that is not the Space's own host: every member drops a list edited there, so it is shown read-only. */
+  onBackup?: boolean;
 }
 
 /**
@@ -30,11 +32,12 @@ export function FallbackServerList({
   canEdit,
   isLive,
   managed = false,
+  onBackup = false,
 }: FallbackServerListProps): React.JSX.Element {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const editable = canEdit && isLive && !managed;
+  const editable = canEdit && isLive && !managed && !onBackup;
   const atCap = urls.length >= MANUAL_LIMIT;
 
   const addUrl = (): void => {
@@ -90,9 +93,11 @@ export function FallbackServerList({
             ? 'Tried in order if the signaling server above is unreachable. Only the Space Owner can change these.'
             : !isLive
               ? "Connect to this Space to change its backup servers. They're shared through the signaling server itself, so they have to be set up in advance. To move everyone right now, change the signaling server above instead."
-              : atCap
-                ? `Tried in order if the signaling server above is unreachable. Limit of ${MANUAL_LIMIT} reached.`
-                : 'Tried in order if the signaling server above is unreachable. Shared with everyone in the Space, so you all end up in the same place.')
+              : onBackup
+                ? 'Connected to a backup server. Change these once back on the signaling server above.'
+                : atCap
+                  ? `Tried in order if the signaling server above is unreachable. Limit of ${MANUAL_LIMIT} reached.`
+                  : 'Tried in order if the signaling server above is unreachable. Shared with everyone in the Space, so you all end up in the same place.')
         }
       >
         {editable && !atCap && (

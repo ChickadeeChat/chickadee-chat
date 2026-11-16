@@ -76,13 +76,18 @@ function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): 
   return spaceId === ctx.currentSpaceId ? { record: { spaceId, patch } } : EMPTY;
 }
 
+/** Whether the address a connection dialed reaches the Space's own host, `home` being its first address. */
+export function onOwnHost(home: string, endpoint: string): boolean {
+  return endpointHost(home) === endpointHost(endpoint);
+}
+
 /**
  * A backup list from the connected server: whole from the Space's own host, else only that server's own entries,
  * replaced in place, because any server a Space walks could otherwise point every member anywhere for good.
  */
 function receiveBackups(ctx: SpaceSyncContext, held: readonly string[], urls: readonly string[]): string[] {
+  if (onOwnHost(ctx.home, ctx.endpoint)) return [...urls];
   const here = endpointHost(ctx.endpoint);
-  if (endpointHost(ctx.home) === here) return [...urls];
   const own = urls.filter((url) => endpointHost(url) === here);
   const kept = held.flatMap((url) => (endpointHost(url) !== here ? [url] : own.splice(0, 1)));
   return [...kept, ...own].slice(0, MAX_SPACE_FALLBACKS);

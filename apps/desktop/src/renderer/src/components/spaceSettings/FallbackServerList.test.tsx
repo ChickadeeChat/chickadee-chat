@@ -24,6 +24,13 @@ describe('FallbackServerList: managed', () => {
     expect(screen.queryByText(MANAGED_HINT)).toBeNull();
   });
 
+  it('shows the list with no controls while connected to a backup, whose edits no member would keep', () => {
+    render(<FallbackServerList urls={URLS} onChange={vi.fn()} canEdit isLive onBackup />);
+    expect(screen.getByText(/Connected to a backup server/)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByLabelText('Backup signaling server')).toBeNull();
+  });
+
   it('takes no fifth typed server, below what the wire carries', () => {
     const four = ['wss://a.example', 'wss://b.example', 'wss://c.example', 'wss://d.example'];
     render(<FallbackServerList urls={four} onChange={vi.fn()} canEdit isLive />);

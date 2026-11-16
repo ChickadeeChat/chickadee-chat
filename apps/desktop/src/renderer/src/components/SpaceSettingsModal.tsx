@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
-import { claimOwnership, deleteSpace, editSpace, saveSpaceFallbacks, setSpaceSwitch, transferOwnership, unbanUser } from '../lib/spaces';
+import { claimOwnership, deleteSpace, editSpace, endpointsFor, saveSpaceFallbacks, setSpaceSwitch, spaceEndpoint, transferOwnership, unbanUser } from '../lib/spaces';
 import { ownsSpace } from '../lib/spaceRecord';
+import { onOwnHost } from '../lib/spaceSync';
 import { moveSpace } from '../lib/spaceMove';
 import { useSetting } from '../hooks/useSetting';
 import { usePresence } from '../hooks/usePresence';
@@ -32,6 +33,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
   const [activeSpaceId] = useSetting('activeSpaceId');
   // Moderation actions ride the live socket, so they're only actionable for the space we're connected to.
   const isLive = usePresence((s) => s.status === 'connected') && activeSpaceId === spaceId;
+  const endpoint = usePresence((s) => s.endpoint);
   const canMove = usePresence((s) => s.spaceMove);
   const spacePresence = usePresence((s) => s.spacePresence);
   const space = spaces.find((s) => s.id === spaceId);
@@ -109,6 +111,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
           space={space}
           isOwner={isOwner}
           isLive={isLive}
+          onBackup={isLive && !onOwnHost(endpointsFor(spaceEndpoint(space))[0] ?? '', endpoint)}
           onEdit={(edit) => editSpace(spaceId, edit)}
           onSaveFallbacks={saveSpaceFallbacks}
         />

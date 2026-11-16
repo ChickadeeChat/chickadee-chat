@@ -12,6 +12,8 @@ interface SpaceConnectionTabProps {
   space: SpaceInfo;
   isOwner: boolean;
   isLive: boolean;
+  /** Connected to a server that is not the Space's own host, whose backup list no member takes whole. */
+  onBackup?: boolean;
   onEdit: (edit: SpaceEdit) => void;
   onSaveFallbacks: (urls: string[]) => void;
 }
@@ -26,6 +28,7 @@ export function SpaceConnectionTab({
   space,
   isOwner,
   isLive,
+  onBackup,
   onEdit,
   onSaveFallbacks,
 }: SpaceConnectionTabProps): React.JSX.Element {
@@ -75,6 +78,7 @@ export function SpaceConnectionTab({
           onChange={onSaveFallbacks}
           canEdit={isOwner}
           isLive={isLive}
+          onBackup={onBackup}
           managed={!!space.hosted}
         />
       </SettingsCard>
