@@ -1,4 +1,4 @@
-import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, ownerHead, ownerStatement, resolveEndpoints, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { identityOf } from './identity';
 import { leaveRoom } from './currentRoom';
@@ -39,7 +39,7 @@ export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readon
 
 /** Loopback for a hosted Space, even before a port is chosen: an unconnectable pin beats no pin, which would send it to the build's default server. */
 export function spaceEndpoint(space: Pick<SpaceInfo, 'hosted' | 'customSignalingUrl'> | undefined, hostPort = readSetting('hostPort')): string | undefined {
-  return space?.hosted ? `ws://127.0.0.1:${hostPort}` : space?.customSignalingUrl;
+  return space?.hosted ? withFingerprint(`wss://127.0.0.1:${hostPort}`, readSetting('hostTls').fp) : space?.customSignalingUrl;
 }
 
 /** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. '' = this build's default server. */

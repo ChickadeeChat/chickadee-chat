@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { STATUS_CODES } from 'node:http';
+import { createServer } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type OwnerLink } from '@chickadee/shared';
 import {
@@ -39,11 +41,16 @@ export interface RunningSignalingServer {
  * and restart must go through close(), which resets it.
  */
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
-  const { port, joinSecret, allowedOrigins, trustProxy = true, hosted } = config;
+  const { port, joinSecret, allowedOrigins, trustProxy = true, hosted, tls } = config;
   serverInfo.sourceUrl = config.sourceUrl ?? SOURCE_URL;
 
+  // ws forwards this server's 'listening' and 'error', so `ready` and the lifelong error listener below hold for it too.
+  // A plain request gets the 426 ws's own server answers, rather than hanging until a timeout.
+  const secure = tls
+    ? createServer({ cert: tls.cert, key: tls.key }, (_req, res) => res.writeHead(426, { 'Content-Type': 'text/plain' }).end(STATUS_CODES[426]))
+    : null;
   const wss = new WebSocketServer({
-    port,
+    ...(secure ? { server: secure } : { port }),
     maxPayload: MAX_WS_PAYLOAD,
     // Optional Origin allowlist; empty = allow all (Electron sends no Origin).
     verifyClient: allowedOrigins.length === 0
@@ -51,6 +58,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       : ({ origin }: { origin: string }) => !origin || allowedOrigins.includes(origin),
   });
 
+  secure?.listen(port);
   const alive = new WeakMap<WebSocket, boolean>();
 
   const guards = createConnectionGuards();
@@ -239,7 +247,10 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
           // Module-level state, so a restart in the same process would otherwise
           // inherit the previous run's maps and its pending cleanup timeouts.
           resetState();
-          resolve();
+          // ws closes only a server it made itself.
+          if (!secure) return resolve();
+          secure.closeAllConnections();
+          secure.close(() => resolve());
         });
       }),
   };

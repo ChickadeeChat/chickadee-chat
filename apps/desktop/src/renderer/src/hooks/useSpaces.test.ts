@@ -174,12 +174,13 @@ describe('useSpaces: the active Space stays joined', () => {
 
   it('rejoins once when the active Space is marked hosted, and walks only loopback', () => {
     writeSetting('hostPort', 28_081);
+    writeSetting('hostTls', { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) });
     joined();
 
     act(() => patchSpace('space-1', { hosted: true, fallbackSignalingUrls: ['ws://backup'] }));
 
     expect(join).toHaveBeenCalledTimes(2);
-    expect(join.mock.calls[1][0].signalingUrls()).toEqual(['ws://127.0.0.1:28081']);
+    expect(join.mock.calls[1][0].signalingUrls()).toEqual([`wss://127.0.0.1:28081/?fp=${'F'.repeat(43)}`]);
   });
 
   it('rejoins a hosted Space when the port changes, and an unhosted one not', () => {

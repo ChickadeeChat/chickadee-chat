@@ -71,6 +71,19 @@ export function isPrivateNetworkEndpoint(url: string): boolean {
   }
 }
 
+/** A hosted server's address as members dial it: `wss:` naming the certificate's fingerprint, which is all its trust (`certificateAllowed` in main). */
+export function withFingerprint(url: string, fp: string): string {
+  const parsed = new URL(url);
+  parsed.protocol = 'wss:';
+  parsed.search = `fp=${fp}`;
+  return parsed.toString();
+}
+
+/** An address as a person reads it: the fingerprint is the app's, and a copy keeps it. */
+export function withoutFingerprint(url: string): string {
+  return url.replace(/\/?\?fp=[\w-]*$/, '');
+}
+
 /** The address a person typed as theirs, as an endpoint: a bare name takes `port`, a typed port or scheme stays; null when empty or refused. */
 export function ownAddressUrl(text: string, port: number): string | null {
   const trimmed = text.trim();

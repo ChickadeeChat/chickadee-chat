@@ -129,9 +129,11 @@ describe('editSpace: the record decides what is sent', () => {
 });
 
 describe('spaceEndpoint', () => {
-  it('is loopback on the port for a hosted Space, even before a port is chosen', () => {
-    expect(spaces.spaceEndpoint({ hosted: true }, 28_081)).toBe('ws://127.0.0.1:28081');
-    expect(spaces.spaceEndpoint({ hosted: true }, 0)).toBe('ws://127.0.0.1:0');
+  it('is loopback over wss on the port for a hosted Space, naming its certificate, even before a port is chosen', () => {
+    const fp = 'F'.repeat(43);
+    writeSetting('hostTls', { cert: 'CERT', key: 'KEY', fp });
+    expect(spaces.spaceEndpoint({ hosted: true }, 28_081)).toBe(`wss://127.0.0.1:28081/?fp=${fp}`);
+    expect(spaces.spaceEndpoint({ hosted: true }, 0)).toBe(`wss://127.0.0.1:0/?fp=${fp}`);
   });
 
   it('is the pin for an unhosted Space', () => {

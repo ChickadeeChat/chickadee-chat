@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CircleAlert } from 'lucide-react';
-import { endpointLabel, ownAddressUrl, signalingUrlError } from '@chickadee/shared';
+import { endpointLabel, ownAddressUrl, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
@@ -263,7 +263,7 @@ export function ConnectionTab(): React.JSX.Element {
                 <div className="mod-banlist">
                   {host.urls.map((url) => (
                     <div key={url} className="mod-row">
-                      <span className="mod-row__label" title={url}>{url}</span>
+                      <span className="mod-row__label" title={withoutFingerprint(url)}>{withoutFingerprint(url)}</span>
                       <button className="seg-btn" onClick={() => copyUrl(url)}>
                         {copied === url ? 'Copied' : 'Copy'}
                       </button>

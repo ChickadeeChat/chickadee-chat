@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { withFingerprint } from '@chickadee/shared';
+
+/** A hosted address as members get it, naming the test certificate's fingerprint. */
+const fp = (url: string): string => withFingerprint(url, 'F'.repeat(43));
 
 interface FakeConfig {
   port: number;
@@ -6,7 +10,7 @@ interface FakeConfig {
 }
 
 const env = vi.hoisted(() => ({
-  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true }[], hostPort: 0, hostPortMapping: true, hostAddress: '' },
+  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
@@ -161,7 +165,7 @@ describe('addresses', () => {
   it('carries only the first-ranked LAN address until the route names the interface', async () => {
     host('a');
     const status = await reconcileHosting();
-    expect(status.urls).toEqual(['ws://192.168.2.5:28080']);
+    expect(status.urls).toEqual([fp('ws://192.168.2.5:28080')]);
   });
 
   it("carries the default route's interface address, not every adapter's", async () => {
@@ -169,7 +173,7 @@ describe('addresses', () => {
     host('a');
     await reconcileHosting();
     await flush();
-    expect(lastPushed().urls).toEqual(['ws://172.25.0.1:28080']);
+    expect(lastPushed().urls).toEqual([fp('ws://172.25.0.1:28080')]);
   });
 
   it('leads urls with hostAddress and the granted external port when a walk changed it', async () => {
@@ -178,14 +182,14 @@ describe('addresses', () => {
     host('a');
     await reconcileHosting();
     await flush();
-    expect(lastPushed().urls).toEqual(['ws://home.example.com:28083', 'ws://192.168.2.5:28080']);
+    expect(lastPushed().urls).toEqual([fp('ws://home.example.com:28083'), fp('ws://192.168.2.5:28080')]);
   });
 
   it('leads with hostAddress and the bound port when nothing is mapped', async () => {
     env.settings.hostAddress = 'home.example.com';
     host('a');
     const status = await reconcileHosting();
-    expect(status.urls[0]).toBe('ws://home.example.com:28080');
+    expect(status.urls[0]).toBe(fp('ws://home.example.com:28080'));
   });
 });
 
@@ -199,7 +203,7 @@ describe('port mapping', () => {
     settle(PUBLIC);
     await flush();
     expect(lastPushed()).toMatchObject({ reach: 'internet' });
-    expect(lastPushed().urls[0]).toBe('ws://203.0.113.7:28080');
+    expect(lastPushed().urls[0]).toBe(fp('ws://203.0.113.7:28080'));
   });
 
   it('never opens with the setting off, and reports off', async () => {
@@ -219,7 +223,7 @@ describe('port mapping', () => {
     const status = await reconcileHosting();
     expect(env.mapper.close).toHaveBeenCalledTimes(1);
     expect(status.reach).toBe('off');
-    expect(status.urls).not.toContain('ws://203.0.113.7:28080');
+    expect(status.urls).not.toContain(fp('ws://203.0.113.7:28080'));
     env.settings.hostPortMapping = true;
     await reconcileHosting();
     expect(env.mapper.open).toHaveBeenCalledTimes(2);
@@ -270,7 +274,7 @@ describe('port mapping', () => {
     await flush();
     await vi.advanceTimersByTimeAsync(30 * 60_000);
     expect(env.mapper.renew).toHaveBeenCalledTimes(1);
-    expect(lastPushed().urls[0]).toBe('ws://203.0.113.9:28080');
+    expect(lastPushed().urls[0]).toBe(fp('ws://203.0.113.9:28080'));
   });
 
   it('asks the router again on the interval while nothing is mapped', async () => {
@@ -321,7 +325,7 @@ describe('IPv6', () => {
   const route = '  0.0.0.0          0.0.0.0    192.168.2.254    192.168.2.5     25';
   const global = { address: '2001:db8::5', family: 'IPv6', internal: false, cidr: '2001:db8::5/64' };
   const linkLocal = { address: 'fe80::1', family: 'IPv6', internal: false, cidr: 'fe80::1/64', scopeid: 10 };
-  const url = 'ws://[2001:db8::5]:28080';
+  const url = fp('ws://[2001:db8::5]:28080');
 
   it('asks for a pinhole, and keeps the address out of the codes while none is open', async () => {
     env.v6.push(linkLocal, global);
@@ -331,7 +335,7 @@ describe('IPv6', () => {
     await reconcileHosting();
     await flush();
     expect(env.mapper.open).toHaveBeenCalledWith(28_080, { address: '2001:db8::5', scopeId: 10 });
-    expect(lastPushed()).toMatchObject({ ipv6: null, urls: ['ws://203.0.113.7:28083', 'ws://192.168.2.5:28080'] });
+    expect(lastPushed()).toMatchObject({ ipv6: null, urls: [fp('ws://203.0.113.7:28083'), fp('ws://192.168.2.5:28080')] });
   });
 
   it('rides the codes with the bound port once the router opened a pinhole for it', async () => {
@@ -341,7 +345,7 @@ describe('IPv6', () => {
     host('a');
     await reconcileHosting();
     await flush();
-    expect(lastPushed()).toMatchObject({ ipv6: 'open', urls: ['ws://203.0.113.7:28083', url, 'ws://192.168.2.5:28080'] });
+    expect(lastPushed()).toMatchObject({ ipv6: 'open', urls: [fp('ws://203.0.113.7:28083'), url, fp('ws://192.168.2.5:28080')] });
   });
 
   it('is open when only the pinhole was granted', async () => {
@@ -357,7 +361,7 @@ describe('IPv6', () => {
     env.v6.push(linkLocal, global);
     env.settings.hostPortMapping = false;
     host('a');
-    expect(await reconcileHosting()).toMatchObject({ ipv6: null, urls: ['ws://192.168.2.5:28080'] });
+    expect(await reconcileHosting()).toMatchObject({ ipv6: null, urls: [fp('ws://192.168.2.5:28080')] });
     env.settings.hostPortMapping = true;
     env.v6.length = 0;
     expect((await reconcileHosting()).ipv6).toBeNull();

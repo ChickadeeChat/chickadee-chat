@@ -10,6 +10,8 @@ import {
   parseEndpointList,
   resolveEndpoints,
   signalingUrlError,
+  withFingerprint,
+  withoutFingerprint,
 } from './signalingEndpoints';
 
 describe('isPrivateNetworkEndpoint', () => {
@@ -248,5 +250,28 @@ describe('endpointLabel', () => {
 
   it('passes unparseable input through rather than throwing', () => {
     expect(endpointLabel('not a url')).toBe('not a url');
+  });
+});
+
+describe('withFingerprint / withoutFingerprint', () => {
+  const FP = 'RIbZNwkwNZ6daPDnWj0uMm9u1jiCcWl_ceuLFibvFTw';
+
+  it('turns a hosted address into the wss one members dial, naming the certificate', () => {
+    expect(withFingerprint('ws://203.0.113.7:28080', FP)).toBe(`wss://203.0.113.7:28080/?fp=${FP}`);
+    expect(withFingerprint('ws://[2001:db8::5]:28080', FP)).toBe(`wss://[2001:db8::5]:28080/?fp=${FP}`);
+    expect(withFingerprint('wss://home.example.com:28081/?fp=old', FP)).toBe(`wss://home.example.com:28081/?fp=${FP}`);
+  });
+
+  it('keeps the address through every path that stores one: normalized, listed, and under the length cap', () => {
+    const url = withFingerprint('ws://203.0.113.7:28080', FP);
+    expect(normalizeEndpoint(url)).toBe(url);
+    expect(parseEndpointList(`${url},${url}`, { explicitScheme: true })).toEqual([url]);
+    expect(url.length).toBeLessThan(MAX_SIGNALING_URL_LEN);
+    expect(endpointLabel(url)).toBe('203.0.113.7:28080');
+  });
+
+  it('shows a person the address without the fingerprint, and leaves any other address alone', () => {
+    expect(withoutFingerprint(withFingerprint('ws://203.0.113.7:28080', FP))).toBe('wss://203.0.113.7:28080');
+    expect(withoutFingerprint('wss://signal.example.com')).toBe('wss://signal.example.com');
   });
 });

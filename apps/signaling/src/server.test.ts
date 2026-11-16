@@ -1,4 +1,5 @@
-import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import type { TLSSocket } from 'node:tls';
 import { once } from 'node:events';
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -91,13 +92,20 @@ interface Client {
   inbox: ServerMessage[];
   host: string;
   nonce: string;
+  /** The SHA-256 (base64url) of the certificate a wss server presented. */
+  fingerprint?: string;
 }
 
 /** Opens a socket and waits for the challenge the server sends first. */
-async function dial(port: number, onClose?: (code: number, reason: string) => void): Promise<Client> {
+async function dial(port: number, onClose?: (code: number, reason: string) => void, scheme: 'ws' | 'wss' = 'ws'): Promise<Client> {
   const host = `127.0.0.1:${port}`;
-  const ws = new WebSocket(`ws://${host}`);
+  // The app trusts a hosted certificate by its fingerprint, which the test reads off the handshake instead.
+  const ws = new WebSocket(`${scheme}://${host}`, { rejectUnauthorized: false });
   const client: Client = { ws, inbox: [], host, nonce: '' };
+  ws.once('upgrade', (res) => {
+    const socket = res.socket as TLSSocket;
+    if (socket.encrypted) client.fingerprint = createHash('sha256').update(socket.getPeerCertificate().raw).digest('base64url');
+  });
   // Not `until`: the deadline tests dial under fake timers.
   const challenged = new Promise<void>((resolve) =>
     ws.on('message', (data) => {
@@ -197,6 +205,51 @@ describe('the socket listener', () => {
 
     expect(inbox).toEqual([{ type: 'space-status', spaceId: 'space-1', exists: false, reason: 'wrong-secret' }]);
     ws.close();
+  });
+});
+
+// Test-only: a certificate and key minted the way main/hostTlsLogic.ts mints them, for 127.0.0.1 alone.
+const TEST_TLS = {
+  cert: [
+    '-----BEGIN CERTIFICATE-----',
+    'MIIBHjCBxQIQZ8pfIZC0FTkcaV2yAA8RbDAKBggqhkjOPQQDAjAUMRIwEAYDVQQD',
+    'DAljaGlja2FkZWUwHhcNMjYxMTE1MDAwMDAwWhcNNDkxMjMxMjM1OTU5WjAUMRIw',
+    'EAYDVQQDDAljaGlja2FkZWUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAS28qzC',
+    'VPuiwbEMmI3hdu+pI6tKlI2g5arf98rkDGWO5cUqCduohADHhldsFn8qEJkisR9C',
+    'Bg6KzE7fwVtE+mEEMAoGCCqGSM49BAMCA0gAMEUCIQCzVTWlCb9+sS3D21ot9gs4',
+    'DgL1JDQTZKwlcDtWBdT/1wIgWoGV6EPG+9QFJQnLXqXQ2agKwNeYZiNVKZ4WH7H9',
+    '51A=',
+    '-----END CERTIFICATE-----',
+  ].join('\n'),
+  key: [
+    '-----BEGIN PRIVATE KEY-----',
+    'MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgoIajpa6GhqmWmK5N',
+    'xRmfDQVwdrDrmyUk0vADcSnDEWehRANCAAS28qzCVPuiwbEMmI3hdu+pI6tKlI2g',
+    '5arf98rkDGWO5cUqCduohADHhldsFn8qEJkisR9CBg6KzE7fwVtE+mEE',
+    '-----END PRIVATE KEY-----',
+  ].join('\n'),
+};
+const TEST_FP = 'RIbZNwkwNZ6daPDnWj0uMm9u1jiCcWl_ceuLFibvFTw';
+
+describe('a server given a certificate', () => {
+  it('welcomes a join over wss, presenting the certificate its addresses name', async () => {
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [], tls: TEST_TLS });
+    await server.ready;
+    const client = await dial(server.port, undefined, 'wss');
+    client.ws.send(JSON.stringify(joinFor(client, 'user-ada')));
+    await until(() => client.inbox.some((m) => m.type === 'welcome'));
+    expect(client.fingerprint).toBe(TEST_FP);
+    client.ws.close();
+  });
+
+  it('frees its port on close, so a restart binds it again', async () => {
+    const port = await freePort();
+    server = startSignalingServer({ port, joinSecret: '', allowedOrigins: [], tls: TEST_TLS });
+    await server.ready;
+    await dial(port, undefined, 'wss');
+    await server.close();
+    server = startSignalingServer({ port, joinSecret: '', allowedOrigins: [], tls: TEST_TLS });
+    await expect(server.ready).resolves.toBeUndefined();
   });
 });
 

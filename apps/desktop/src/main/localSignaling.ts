@@ -1,7 +1,7 @@
 import { networkInterfaces } from 'node:os';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
-import { ownAddressUrl } from '@chickadee/shared';
+import { ownAddressUrl, withFingerprint } from '@chickadee/shared';
 import { bindCandidates, hostUrls, pickGlobalIpv6, pickLanAddresses, reachOf } from './localSignalingLogic';
 import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
 import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
@@ -77,7 +77,7 @@ function currentStatus(): LocalSignalingStatus {
       own: ownAddressUrl(getSettings().hostAddress, outside),
       preferredLan: routeAddress,
       ipv6,
-    }),
+    }).map((url) => withFingerprint(url, getSettings().hostTls.fp)),
     error: null,
     reach: reachOf(true, getSettings().hostPortMapping, mapping),
     ipv6: ipv6 ? 'open' : null,
@@ -145,6 +145,7 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
       joinSecret: '',
       allowedOrigins: [],
       hosted: { serves: (spaceId) => hostedSpaces().some((space) => space.id === spaceId) },
+      tls: getSettings().hostTls,
     });
     try {
       await running.ready;

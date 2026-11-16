@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MAX_SPACE_FALLBACKS, normalizeEndpoint, signalingUrlError } from '@chickadee/shared';
+import { MAX_SPACE_FALLBACKS, normalizeEndpoint, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
 import { SettingsRow } from '../settings/SettingsRow';
 
 interface FallbackServerListProps {
@@ -60,7 +60,7 @@ export function FallbackServerList({
   return (
     <>
       {urls.map((url, i) => (
-        <SettingsRow key={url} label={<span title={url}>{i + 1}. {url}</span>}>
+        <SettingsRow key={url} label={<span title={withoutFingerprint(url)}>{i + 1}. {withoutFingerprint(url)}</span>}>
           {editable && (
             <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
               <button className="seg-btn" disabled={i === 0} onClick={() => move(i, -1)}>

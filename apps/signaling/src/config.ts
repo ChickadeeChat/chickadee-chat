@@ -18,6 +18,8 @@ export interface SignalingConfig {
   sourceUrl?: string;
   /** Set by the desktop app's in-app server only: other machines reach just the Spaces `serves` accepts, and `RunningSignalingServer.seed` makes a Space known with its owner; unset (every deployed server) changes nothing. */
   hosted?: { serves: (spaceId: string) => boolean };
+  /** PEM certificate and key: set by the desktop app's in-app server only, whose addresses name the certificate's fingerprint; a deployed server sits behind a proxy that terminates TLS. */
+  tls?: { cert: string; key: string };
 }
 
 
