@@ -39,6 +39,7 @@ import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { takeStoreNotices } from './jsonStore';
 import { rendererRecovery } from './rendererRecoveryLogic';
+import { certificateAllowed } from './hostTlsLogic';
 import { getMainWindow, oneDialogAtATime, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
 import { WINDOW_BACKGROUND } from './windowSize';
@@ -312,6 +313,13 @@ app.on('render-process-gone', (_e, _wc, details) => {
 });
 
 app.on('second-instance', revealMainWindow);
+
+// Fires only after Chromium's own verification failed, so public servers never reach it.
+app.on('certificate-error', (event, _webContents, url, _error, certificate, callback) => {
+  if (!certificateAllowed(url, certificate.fingerprint)) return;
+  event.preventDefault();
+  callback(true);
+});
 
 app.whenReady().then(() => {
   if (!primaryInstance) return;
