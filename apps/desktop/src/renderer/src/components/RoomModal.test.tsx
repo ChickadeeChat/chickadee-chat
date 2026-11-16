@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newSpaceKey } from '../lib/chatCrypto';
-import { resetCurrentRoom } from '../lib/currentRoom';
+import { readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, writeSettings } from '../lib/settings';
 import { RoomModal } from './RoomModal';
@@ -25,9 +25,11 @@ const create = (name: string): void => {
   fireEvent.click(screen.getByRole('button', { name: 'Create room' }));
 };
 const rooms = () => readSetting('spaces')[0]!.rooms;
+// The room is sent and entered once sealed; awaited so that write cannot land after this file's jsdom is gone.
+const entered = (id: string) => vi.waitFor(() => expect(readCurrentRoom()).toBe(id));
 
 describe('RoomModal', () => {
-  it('creates with no limit and every feature on unless told otherwise, then closes', () => {
+  it('creates with no limit and every feature on unless told otherwise, then closes', async () => {
     const onClose = vi.fn();
     render(<RoomModal onClose={onClose} />);
 
@@ -37,14 +39,17 @@ describe('RoomModal', () => {
     expect(made.userLimit).toBeUndefined();
     expect(made.featuresOff).toBeUndefined();
     expect(onClose).toHaveBeenCalled();
+    await entered(made.id);
   });
 
-  it('saves the features switched off', () => {
+  it('saves the features switched off', async () => {
     render(<RoomModal onClose={vi.fn()} />);
 
     fireEvent.click(screen.getAllByRole('switch')[1]!);
     create('Quiet');
 
-    expect(rooms().find((r) => r.label === 'Quiet')!.featuresOff).toEqual(['chat']);
+    const made = rooms().find((r) => r.label === 'Quiet')!;
+    expect(made.featuresOff).toEqual(['chat']);
+    await entered(made.id);
   });
 });
