@@ -24,8 +24,9 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  sink.destroy();
+afterEach(async () => {
+  // Not destroy(): a stream it ends before its async open still creates its .part, mid-rmSync.
+  await sink.abortAll();
   rmSync(dir, { recursive: true, force: true });
 });
 
