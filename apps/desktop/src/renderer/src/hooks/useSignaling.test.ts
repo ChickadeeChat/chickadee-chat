@@ -396,6 +396,24 @@ describe('useSignaling owner pin', () => {
     act(() => writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms: [{ id: 'general', label: 'general', icon: 'i' }] }] }));
     expect(MockWebSocket.instances.length).toBe(count + 1);
   });
+
+  it('retries a waiting walk at once when the record brings new servers, and on no other write', () => {
+    const rooms = [{ id: 'general', label: 'general', icon: 'i' }];
+    writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms }], activeSpaceId: 'space1' });
+    const view = renderHook(() => useSignaling());
+    let urls = ['ws://old:1'];
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => urls }));
+    act(() => latest().close());
+    const count = MockWebSocket.instances.length;
+
+    act(() => writeSettings({ spaces: [{ id: 'space1', name: 'Renamed', rooms }] }));
+    expect(MockWebSocket.instances.length).toBe(count);
+
+    urls = ['ws://new:2'];
+    act(() => writeSettings({ spaces: [{ id: 'space1', name: 'Renamed', rooms, customSignalingUrl: 'ws://new:2' }] }));
+    expect(MockWebSocket.instances.length).toBe(count + 1);
+    expect(latest().url).toBe('ws://new:2');
+  });
 });
 
 describe('useSignaling inbound messages', () => {

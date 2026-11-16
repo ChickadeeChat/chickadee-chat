@@ -1,4 +1,4 @@
-import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, normalizeEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { identityOf } from './identity';
 import { leaveRoom } from './currentRoom';
@@ -15,7 +15,7 @@ import { decideSpaceEdit, ownerSend, type SpaceEdit } from './spaceSync';
 import { verifySpace, type SpaceVerifyResult } from './verifySpace';
 import { threadPrefKey } from './whisper';
 
-/** Result of a create/join attempt. `'not-found'`/`'unreachable'` only occur for new-id joins. */
+/** Result of a create/join attempt. A probe's answer (`'not-found'`, `'unreachable'`, …) comes from a new id, or a known one whose code names new servers. */
 export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> | 'newer' | 'no-server' | 'host-failed' };
 
 /** The banner is create-only. A typed `customSignalingUrl` wins over `hosted`. */
@@ -35,6 +35,31 @@ export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readon
     // Backs the app default only: a pinned private Space must never fail over to it.
     defaultFallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
   });
+}
+
+/** The pin and backups a code's probed servers give: the first that answered, a LAN one first, so a LAN member never depends on the router looping the public address back; the rest are backups, in code order. */
+function pinFrom(serverUrls: readonly string[], found: readonly string[]): { customSignalingUrl: string; fallbackSignalingUrls: string[] } {
+  const pin = found.find(isPrivateNetworkEndpoint) ?? found[0]!;
+  return { customSignalingUrl: pin, fallbackSignalingUrls: serverUrls.filter((url) => url !== pin) };
+}
+
+/**
+ * Where a pasted code (or a typed server) says a Space already held now lives, once a probe finds it there; null when
+ * it names nothing the record lacks, or the Space is hosted here, whose addresses are this PC's own.
+ */
+async function repinned(
+  known: SpaceInfo,
+  serverUrls: readonly string[] | undefined,
+  typed: string | undefined,
+  joinSecret: string | undefined,
+): Promise<{ patch: Partial<SpaceInfo> } | { reason: Exclude<SpaceVerifyResult, 'exists'> } | null> {
+  if (known.hosted) return null;
+  const held = new Set([known.customSignalingUrl, ...(known.fallbackSignalingUrls ?? [])].map((url) => normalizeEndpoint(url ?? '')));
+  const candidates = typed !== undefined ? [typed] : serverUrls ?? [];
+  if (!candidates.some((url) => !held.has(normalizeEndpoint(url)))) return null;
+  const { result, found } = await verifySpace(known.id, candidates, joinSecret ?? known.joinSecret);
+  if (result !== 'exists') return { reason: result };
+  return { patch: typed !== undefined ? { customSignalingUrl: typed } : pinFrom(candidates, found) };
 }
 
 /** Loopback for a hosted Space, even before a port is chosen: an unconnectable pin beats no pin, which would send it to the build's default server. */
@@ -73,13 +98,18 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     if (customSignalingUrl === undefined) {
       [customSignalingUrl, ...backups] = code.serverUrls ?? [];
     }
-    // Already a known (locally-persisted) space: just switch to it; the server
-    // resurrects it, seeding its room list from ours if it has none. Never gated on existence.
+    // Already a known (locally-persisted) space: switch to it; the server
+    // resurrects it, seeding its room list from ours if it has none. Gated on existence only when the code names
+    // servers the record lacks, which is how a member learns a host's new address or certificate after missing it.
     // A code with a key is how a member picks up the key the owner minted later.
     const known = readSpace(spaceId);
     if (known) {
+      const moved = await repinned(known, code.serverUrls, draft.customSignalingUrl, joinSecret);
+      if (moved && 'reason' in moved) return { ok: false, reason: moved.reason };
       // The user's word, after a server named an owner this record cannot follow: the pin resets, as on a first join.
-      if (spaceId === readSetting('activeSpaceId') && readPresence().ownerMismatch) patchSpace(spaceId, { ownerId: undefined, ownerChain: undefined });
+      const unpin = spaceId === readSetting('activeSpaceId') && readPresence().ownerMismatch ? { ownerId: undefined, ownerChain: undefined } : {};
+      // A changed pin rejoins (useSpaces), and a changed backup list retries a waiting walk at once (useSignaling).
+      patchSpace(spaceId, { ...unpin, ...moved?.patch });
       if (spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, spaceId !== readSetting('activeSpaceId'));
       switchSpace(spaceId);
       return { ok: true };
@@ -91,10 +121,8 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     if (endpoints.length === 0) return { ok: false, reason: 'no-server' };
     const { result, found } = await verifySpace(spaceId, endpoints, joinSecret);
     if (result !== 'exists') return { ok: false, reason: result };
-    // The LAN address first, so a LAN member never depends on the router looping the public one back.
     if (code.serverUrls && draft.customSignalingUrl === undefined) {
-      customSignalingUrl = found.find(isPrivateNetworkEndpoint) ?? found[0];
-      backups = code.serverUrls.filter((url) => url !== customSignalingUrl);
+      ({ customSignalingUrl, fallbackSignalingUrls: backups } = pinFrom(code.serverUrls, found));
     }
     // Nothing in the code names the Space: its name and rooms come sealed in the welcome.
     spaceName = SPACE_UNOPENED.name!;

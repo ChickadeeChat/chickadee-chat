@@ -163,6 +163,8 @@ export function useSignaling(): Signaling {
   const failBackTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastPongRef = useRef(0);
   const connectRef = useRef<() => void>(() => {});
+  // The list the last connect walked, so a record edit while a retry waits can tell whether it brought new servers.
+  const walkedRef = useRef('');
 
   const send = useCallback((message: ClientMessage) => {
     const socket = socketRef.current;
@@ -309,6 +311,7 @@ export function useSignaling(): Signaling {
     closeSocket();
     clearTimers();
     const endpoints = endpointsRef.current();
+    walkedRef.current = endpoints.join(' ');
     // The list can shrink between attempts.
     if (endpointIndexRef.current >= endpoints.length) endpointIndexRef.current = 0;
     const url = endpoints[endpointIndexRef.current];
@@ -511,12 +514,17 @@ export function useSignaling(): Signaling {
     connect();
   }, [connect]);
 
-  // A pasted code clears the owner pin a mismatch stopped on (lib/spaces.ts): retry now, not at the slowed pace.
+  // A pasted code that clears the owner pin a mismatch stopped on, or brings new servers (lib/spaces.ts), is worth a
+  // try now while a retry waits, not at the slowed pace.
   useEffect(
     () =>
       onSettingChange('spaces', () => {
+        const socket = socketRef.current;
+        if (socket && socket.readyState <= WebSocket.OPEN) return;
         const space = readSpace(spaceIdRef.current);
-        if (space && !space.ownerId && readPresence().ownerMismatch && !socketRef.current && readSetting('activeSpaceId') === space.id) reconnect();
+        if (!space || readSetting('activeSpaceId') !== space.id) return;
+        const unpinned = !space.ownerId && readPresence().ownerMismatch;
+        if (unpinned || endpointsRef.current().join(' ') !== walkedRef.current) reconnect();
       }),
     [reconnect],
   );

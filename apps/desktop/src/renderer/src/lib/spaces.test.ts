@@ -10,7 +10,7 @@ import type { OutboxMessage } from './outbox';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
 
 // Only the probe is faked: it opens a real socket.
-type Verified = { result: 'exists'; found: string[] };
+type Verified = { result: 'exists' | 'unreachable'; found: string[] };
 const verify = vi.hoisted(() => vi.fn<(spaceId: string, urls: readonly string[], secret?: string) => Promise<Verified>>());
 vi.mock('./verifySpace', () => ({ verifySpace: verify }));
 
@@ -443,6 +443,50 @@ describe('addSpace', () => {
     await spaces.addSpace({ action: 'join', code: 'space-new##wss://a.example.com,wss://b.example.com', customSignalingUrl: 'ws://typed:1' });
     expect(stored('space-new').customSignalingUrl).toBe('ws://typed:1');
     expect(stored('space-new')).not.toHaveProperty('fallbackSignalingUrls');
+  });
+
+  describe('a fresh code for a Space already held', () => {
+    const FP = 'F'.repeat(43);
+    const OLD_PIN = `wss://203.0.113.7:28080/?fp=${'O'.repeat(43)}`;
+    const PUBLIC = `wss://198.51.100.9:28090/?fp=${FP}`;
+    const LAN = `wss://192.168.2.5:28090/?fp=${FP}`;
+    const held = (over: Partial<SpaceInfo> = {}): void =>
+      writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, spaceKey: KEY, customSignalingUrl: OLD_PIN, joinSecret: 'pw', ...over }, OTHER]);
+
+    it("repins it to where a probe finds it now, a LAN address first, through the record's join secret", async () => {
+      held();
+      expect(await spaces.addSpace({ action: 'join', code: `space-1##${PUBLIC},${LAN}` })).toEqual({ ok: true });
+      expect(verify).toHaveBeenCalledWith('space-1', [PUBLIC, LAN], 'pw');
+      expect(stored()).toMatchObject({ customSignalingUrl: LAN, fallbackSignalingUrls: [PUBLIC] });
+    });
+
+    it('asks no server when the code names only what the record already holds', async () => {
+      held({ fallbackSignalingUrls: [PUBLIC] });
+      await spaces.addSpace({ action: 'join', code: `space-1##${OLD_PIN},${PUBLIC}` });
+      expect(verify).not.toHaveBeenCalled();
+      expect(stored().customSignalingUrl).toBe(OLD_PIN);
+    });
+
+    it('keeps the record and says why when no new server has the Space', async () => {
+      held();
+      verify.mockImplementation(async () => ({ result: 'unreachable', found: [] }));
+      expect(await spaces.addSpace({ action: 'join', code: `space-1##${PUBLIC}` })).toEqual({ ok: false, reason: 'unreachable' });
+      expect(stored().customSignalingUrl).toBe(OLD_PIN);
+    });
+
+    it('pins a typed server alone, keeping the backups', async () => {
+      held({ fallbackSignalingUrls: [PUBLIC] });
+      await spaces.addSpace({ action: 'join', code: 'space-1', customSignalingUrl: 'wss://typed.example.com' });
+      expect(verify).toHaveBeenCalledWith('space-1', ['wss://typed.example.com'], 'pw');
+      expect(stored()).toMatchObject({ customSignalingUrl: 'wss://typed.example.com', fallbackSignalingUrls: [PUBLIC] });
+    });
+
+    it('leaves a Space this PC hosts alone, since its addresses are this PC\'s own', async () => {
+      writeSetting('spaces', [{ id: 'space-1', name: 'Space One', rooms: ROOMS, hosted: true }, OTHER]);
+      await spaces.addSpace({ action: 'join', code: `space-1##${PUBLIC}` });
+      expect(verify).not.toHaveBeenCalled();
+      expect(stored()).not.toHaveProperty('customSignalingUrl');
+    });
   });
 
   it('refuses a code from a later format, asking no server', async () => {
