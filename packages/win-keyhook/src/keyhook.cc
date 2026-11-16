@@ -21,7 +21,8 @@ LRESULT CALLBACK KeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
     const bool down = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
     // Live state, not a tracked mask: a release missed while another window had focus cannot stick.
     const uint32_t packed = (code & 0xFFFF) | (down ? 1u << 16 : 0) | (Down(VK_CONTROL) ? 1u << 17 : 0) |
-                            (Down(VK_MENU) ? 1u << 18 : 0) | (Down(VK_SHIFT) ? 1u << 19 : 0);
+                            (Down(VK_MENU) ? 1u << 18 : 0) | (Down(VK_SHIFT) ? 1u << 19 : 0) |
+                            ((k->vkCode & 0xFF) << 20);
     g_tsfn.NonBlockingCall(reinterpret_cast<void*>(static_cast<uintptr_t>(packed)),
                            [](Napi::Env env, Napi::Function cb, void* data) {
                              cb.Call({Napi::Number::New(env, static_cast<double>(reinterpret_cast<uintptr_t>(data)))});
@@ -78,7 +79,13 @@ Napi::Value Stop(const Napi::CallbackInfo& info) {
   return info.Env().Undefined();
 }
 
+Napi::Value IsKeyDown(const Napi::CallbackInfo& info) {
+  Napi::Env env = info.Env();
+  return Napi::Boolean::New(env, info.Length() > 0 && info[0].IsNumber() && Down(info[0].As<Napi::Number>().Int32Value()));
+}
+
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
+  exports.Set("isKeyDown", Napi::Function::New(env, IsKeyDown));
   exports.Set("start", Napi::Function::New(env, Start));
   exports.Set("stop", Napi::Function::New(env, Stop));
   return exports;

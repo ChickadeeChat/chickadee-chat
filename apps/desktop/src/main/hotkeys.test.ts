@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrowserWindow, Input } from 'electron';
 import type { KeyBinding } from '../ipc/channels';
 
@@ -21,6 +21,10 @@ const env = vi.hoisted(() => ({
   hook: [] as string[],
   /** The hook cannot install, as when its binary is quarantined. */
   hookFails: false,
+  /** Virtual keys that read up. */
+  up: new Set<number>(),
+  /** Calls to isKeyDown. */
+  reads: 0,
 }));
 
 vi.mock('./ipcHandle', () => ({
@@ -39,6 +43,10 @@ vi.mock('@chickadee/win-keyhook', () => ({
     env.hook.push('start');
   },
   stop: () => env.hook.push('stop'),
+  isKeyDown: (vk: number) => {
+    env.reads += 1;
+    return !env.up.has(vk);
+  },
 }));
 
 interface Mods {
@@ -72,9 +80,9 @@ async function setup() {
   const set = (bindings: KeyBinding[]): unknown => env.handlers.get('chickadee:set-keybinds')?.(null, bindings);
   /** The system-wide path. */
   const hookDown = (code: number, m: Mods = {}): void =>
-    env.onKey?.({ code, down: true, ctrl: !!m.ctrl, alt: !!m.alt, shift: !!m.shift });
+    env.onKey?.({ code, vk: code, down: true, ctrl: !!m.ctrl, alt: !!m.alt, shift: !!m.shift });
   const hookUp = (code: number, m: Mods = {}): void =>
-    env.onKey?.({ code, down: false, ctrl: !!m.ctrl, alt: !!m.alt, shift: !!m.shift });
+    env.onKey?.({ code, vk: code, down: false, ctrl: !!m.ctrl, alt: !!m.alt, shift: !!m.shift });
   /** The focused path, which Electron drives while the window has focus. */
   const input = (code: string, type: 'keyDown' | 'keyUp', m: Mods & { isAutoRepeat?: boolean } = {}): void =>
     mod.handleBeforeInput({
@@ -92,8 +100,13 @@ async function setup() {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
   env.hook.length = 0;
+  env.up.clear();
+  env.reads = 0;
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe('the binding list', () => {
   it('answers any id it is given, on whichever accelerator carries it', async () => {
@@ -256,6 +269,77 @@ describe('edges', () => {
 
     set([bind('muteKey', 'F5')]);
     hookDown(KEYCODE.F5);
+    expect(taken()).toEqual([]);
+  });
+});
+
+describe('a release Windows withholds', () => {
+  it('releases a held key once it reads up on two polls in a row, and only once', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
+    hookDown(KEYCODE.F5);
+    taken();
+    vi.advanceTimersByTime(1000);
+    expect(taken()).toEqual([]);
+
+    env.up.add(KEYCODE.F5);
+    vi.advanceTimersByTime(100);
+    expect(taken()).toEqual([]);
+    vi.advanceTimersByTime(100);
+    expect(taken()).toEqual(['pushToTalkKey:release']);
+    vi.advanceTimersByTime(500);
+    expect(taken()).toEqual([]);
+  });
+
+  it('keeps a key that reads up only once', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
+    hookDown(KEYCODE.F5);
+    taken();
+    vi.advanceTimersByTime(100);
+
+    env.up.add(KEYCODE.F5);
+    vi.advanceTimersByTime(100);
+    env.up.clear();
+    vi.advanceTimersByTime(1000);
+    expect(taken()).toEqual([]);
+  });
+
+  it('polls only while a key is held', async () => {
+    const { set, hookDown, hookUp } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
+    vi.advanceTimersByTime(1000);
+    expect(env.reads).toBe(0);
+
+    hookDown(KEYCODE.F5);
+    hookUp(KEYCODE.F5);
+    vi.advanceTimersByTime(1000);
+    expect(env.reads).toBe(0);
+  });
+
+  it('keeps polling a key held across a re-push', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
+    hookDown(KEYCODE.F5);
+    taken();
+    vi.advanceTimersByTime(100);
+
+    set([bind('pushToTalkKey', 'F5')]);
+    env.up.add(KEYCODE.F5);
+    vi.advanceTimersByTime(200);
+    expect(taken()).toEqual(['pushToTalkKey:release']);
+  });
+
+  // Another app's hook that swallows the key after ours leaves the OS key state up for the whole hold.
+  it('never releases a key that has not once read down', async () => {
+    const { set, hookDown, taken } = await setup();
+    set([bind('pushToTalkKey', 'F5')]);
+    env.up.add(KEYCODE.F5);
+    hookDown(KEYCODE.F5);
+    taken();
+
+    vi.advanceTimersByTime(1000);
+    expect(env.reads).toBeGreaterThan(0);
     expect(taken()).toEqual([]);
   });
 });
