@@ -22,7 +22,7 @@ interface Pending {
 export function configureSpeech(manifest: VoicePackManifest = voicePackManifest): void {
   let host: UtilityProcess | null = null;
   let engine: SpeechStatus['engine'] = 'idle';
-  let loading: Promise<boolean> | null = null;
+  let loading: { gen: number; done: Promise<boolean> } | null = null;
   // Bumped by every stop, so a load still reading the pack forks nothing once unloaded.
   let gen = 0;
   let nextId = 0;
@@ -92,8 +92,9 @@ export function configureSpeech(manifest: VoicePackManifest = voicePackManifest)
 
   const load = (): Promise<boolean> => {
     if (engine === 'loaded') return Promise.resolve(true);
-    loading ??= (async () => {
-      const mine = gen;
+    if (loading?.gen === gen) return loading.done;
+    const mine = gen;
+    const done = (async () => {
       let child: UtilityProcess | null = null;
       try {
         if ((pack = await voicePack.status()).state !== 'ready' || mine !== gen) return false;
@@ -109,10 +110,11 @@ export function configureSpeech(manifest: VoicePackManifest = voicePackManifest)
         void stop('failed');
         return false;
       } finally {
-        loading = null;
+        if (loading?.gen === mine) loading = null;
       }
     })();
-    return loading;
+    loading = { gen: mine, done };
+    return done;
   };
 
   handleInvoke('chickadee:speech-status', async () => ({ pack: (pack = await voicePack.status()), engine }));

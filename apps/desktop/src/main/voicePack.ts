@@ -9,7 +9,18 @@ import { createPartSink } from './partSink';
 import { fileUrl, PACK_STAMP, packStamp, packState, strayFiles, totalBytes, type VoicePackFile, type VoicePackManifest } from './voicePackLogic';
 
 const PROGRESS_INTERVAL_MS = 250;
+// No byte for this long fails the download, which a silent server would otherwise leave `downloading` until restart.
+const STALL_MS = 30_000;
 const DOWNLOAD_FAILED = 'Download failed. Check your connection and try again.';
+
+// A body that stops mid-stream never rejects on the abort signal, so the wait itself is raced.
+function stalls<T>(wait: Promise<T>, file: VoicePackFile): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const stalled = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${file.name}: stalled`)), STALL_MS);
+  });
+  return Promise.race([wait, stalled]).finally(() => clearTimeout(timer));
+}
 
 /** Where the pack lives; the engine reads its files from here. */
 export function voicePackDir(): string {
@@ -69,17 +80,22 @@ export function createVoicePack(manifest: VoicePackManifest, onChange: (status: 
   };
 
   async function fetchFile(file: VoicePackFile): Promise<void> {
-    const res = await net.fetch(fileUrl(voicePackUrl(), file));
-    if (!res.ok || !res.body) throw new Error(`${file.name}: HTTP ${res.status}`);
-    const digest = createHash('sha256');
-    digests.set(file.name, digest);
-    if (!sink.open(file.name, join(dir, file.name))) throw new Error(`${file.name}: already being written`);
+    const abort = new AbortController();
     const before = received;
-    const reader = res.body.getReader();
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    let opened = false;
     try {
+      const res = await stalls(net.fetch(fileUrl(voicePackUrl(), file), { signal: abort.signal }), file);
+      if (!res.ok || !res.body) throw new Error(`${file.name}: HTTP ${res.status}`);
+      const digest = createHash('sha256');
+      digests.set(file.name, digest);
+      if (!sink.open(file.name, join(dir, file.name))) throw new Error(`${file.name}: already being written`);
+      opened = true;
+      reader = res.body.getReader();
       for (;;) {
-        const { done, value } = await reader.read();
+        const { done, value } = await stalls(reader.read(), file);
         if (done) break;
+        if (received - before + value.length > file.bytes) throw new Error(`${file.name}: larger than listed`);
         digest.update(value);
         await sink.write(file.name, value);
         received += value.length;
@@ -87,7 +103,9 @@ export function createVoicePack(manifest: VoicePackManifest, onChange: (status: 
       }
       await sink.end(file.name);
     } catch (err) {
-      await sink.abort(file.name);
+      abort.abort();
+      void reader?.cancel().catch(() => {});
+      if (opened) await sink.abort(file.name);
       received = before;
       throw err;
     }

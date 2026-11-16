@@ -429,7 +429,7 @@ describe('retention', () => {
     await vi.waitFor(() => expect(listCache()).toEqual([`${sha('ours')}.webp`]));
   });
 
-  it.fails('images that keep arriving do not put the cap off until they stop', async () => {
+  it('images that keep arriving do not put the cap off until they stop', async () => {
     const COLD = `${h('5')}.webp`;
     await setup(() => {
       place(COLD, 'image', 2);

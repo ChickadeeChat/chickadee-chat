@@ -104,7 +104,14 @@ describe('voice pack download', () => {
     expect(readdirSync(voicePackDir())).toEqual([]);
   });
 
-  it.fails('fails a download whose server goes silent mid-file, rather than leaving it running', async () => {
+  it('stops reading a file past its listed size', async () => {
+    const over = new Uint8Array(manifest.files[0]!.bytes + 1);
+    env.fetch.mockImplementation(async () => new Response(new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(over) })));
+    expect(await pack.download()).toMatchObject({ state: 'missing', error: expect.any(String) });
+    expect(readdirSync(voicePackDir())).toEqual([]);
+  });
+
+  it('fails a download whose server goes silent mid-file, rather than leaving it running', async () => {
     let body!: ReadableStreamDefaultController<Uint8Array>;
     env.fetch.mockImplementation(async () => new Response(new ReadableStream<Uint8Array>({ start: (c) => void (body = c) })));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
@@ -113,8 +120,7 @@ describe('voice pack download', () => {
     try {
       while (env.fetch.mock.calls.length === 0) await new Promise((resolve) => setImmediate(resolve));
       await vi.advanceTimersByTimeAsync(10 * 60_000);
-      for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
-      expect(settled).toHaveBeenCalledWith(expect.objectContaining({ state: 'missing' }));
+      await vi.waitFor(() => expect(settled).toHaveBeenCalledWith(expect.objectContaining({ state: 'missing' })));
     } finally {
       vi.useRealTimers();
       try {

@@ -1,5 +1,5 @@
-import { join } from 'node:path';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { app } from 'electron';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { atomicWriteFileSync } from './atomicWrite';
@@ -142,6 +142,14 @@ export function configureChatHistory(): void {
       // Clearing is a privacy action, so it hits the disk immediately rather
       // than waiting out the debounce.
       flush();
+      // The copy keepNewerAside made holds the lines just cleared.
+      try {
+        const dir = dirname(historyPath());
+        const prefix = `${basename(historyPath())}.newer-`;
+        for (const name of readdirSync(dir)) if (name.startsWith(prefix)) rmSync(join(dir, name), { force: true });
+      } catch {
+        /* best effort */
+      }
     },
   );
 

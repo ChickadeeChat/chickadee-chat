@@ -149,7 +149,7 @@ describe('speech IPC', () => {
     expect((await call('speech-status')) as SpeechStatus).toMatchObject({ engine: 'idle' });
   });
 
-  it.fails('a load asked for after that unload forks its own host', async () => {
+  it('a load asked for after that unload forks its own host', async () => {
     makeReady();
     void call('speech-load');
     await call('speech-unload');

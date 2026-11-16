@@ -86,7 +86,7 @@ describe('shared folder index', () => {
     expect([...env.watching]).toEqual([]);
   });
 
-  it.fails('opens no file for a request still in flight when sharing is switched off', async () => {
+  it('opens no file for a request still in flight when sharing is switched off', async () => {
     env.settings.sharedFolderPath = folder('A', 'from-a.txt');
     await catalog();
     const opening = env.handlers.get('chickadee:shared-folder-open')!(null, 'from-a.txt', 1) as Promise<string | null>;

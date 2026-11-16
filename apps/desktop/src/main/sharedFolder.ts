@@ -300,13 +300,14 @@ export function configureSharedFolder(): void {
     const idx = index ?? (await ensureIndex());
     const entry = idx?.files.get(rel);
     if (!idx || !entry || entry.size !== sizeArg) return null;
+    const gen = generation;
     let handle: FileHandle | undefined;
     try {
       const real = await realpath(join(idx.root, ...rel.split('/')));
       if (real === idx.root || !isSameOrInside(real, idx.root)) return null;
       handle = await open(real, 'r');
       const st = await handle.stat();
-      if (!st.isFile() || st.size !== entry.size || st.mtimeMs !== entry.mtimeMs) {
+      if (gen !== generation || !st.isFile() || st.size !== entry.size || st.mtimeMs !== entry.mtimeMs) {
         await handle.close();
         return null;
       }

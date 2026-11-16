@@ -84,14 +84,15 @@ export function createContentCache(
   const partition = async () => partitionCache(await scan(), exts, keep());
 
   // The startup sweep alone would let a peer flooding fresh files grow the
-  // cache until the app restarts. Debounced and single-flight because accepted
-  // files arrive in bursts and a directory scan per file would be wasteful;
-  // errors are swallowed so a locked file never surfaces as a failed transfer.
+  // cache until the app restarts. Runs 2 s after the first file of a burst, which
+  // later arrivals must not push back, and single-flight, since a scan per file
+  // would be wasteful; errors are swallowed so a locked file never surfaces as a
+  // failed transfer.
   let budgetTimer: ReturnType<typeof setTimeout> | null = null;
   let budgetRunning = false;
 
   function scheduleBudget(): void {
-    if (budgetTimer) clearTimeout(budgetTimer);
+    if (budgetTimer) return;
     budgetTimer = setTimeout(async () => {
       budgetTimer = null;
       if (budgetRunning) return;

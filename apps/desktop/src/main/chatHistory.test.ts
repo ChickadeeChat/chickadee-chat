@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(() => rmSync(env.userData, { recursive: true, force: true }));
 
 describe('clearing chat history', () => {
-  it.fails('leaves no copy of the chat text on disk, the one kept from a newer build included', async () => {
+  it('leaves no copy of the chat text on disk, the one kept from a newer build included', async () => {
     const line = { id: 'm1', userId: 'u1', senderName: 'Robin', text: 'a private line', at: 1, self: false };
     const key = chatLogKey('space', 'room');
     writeFileSync(
