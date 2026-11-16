@@ -176,10 +176,12 @@ describe('where a Space lives is one choice', () => {
     expect(stored()).not.toHaveProperty('hosted');
   });
 
-  it('an edit to anything else keeps hosting', () => {
+  it('an edit to anything else keeps hosting', async () => {
     spaces.setSpaceServer('space-1', 'here');
     spaces.editSpace('space-1', { name: 'Den' });
     expect(stored().hosted).toBe(true);
+    // The live rename goes out once sealed; awaited here so it cannot land in a later test's outbox.
+    await vi.waitFor(() => expect(sent).toEqual([{ type: 'rename-space', spaceId: 'space-1', box: stored().boxes!.name }]));
   });
 });
 
