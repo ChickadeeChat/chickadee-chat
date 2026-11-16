@@ -463,6 +463,11 @@ describe('addSpace', () => {
       expect(stored('space-hosts').customSignalingUrl).toBe(A_PUBLIC);
     });
 
+    it.fails("pins a first server that names no certificate over a later host's LAN address", async () => {
+      await spaces.addSpace({ action: 'join', code: `space-hosts##wss://signal.example.com,${B_LAN}` });
+      expect(stored('space-hosts').customSignalingUrl).toBe('wss://signal.example.com');
+    });
+
     it('pins the first server that answered, in code order, when no address of the first host did', async () => {
       answered([B_PUBLIC, B_LAN]);
       await spaces.addSpace({ action: 'join', code: `space-hosts##${A_PUBLIC},${B_PUBLIC},${B_LAN}` });
@@ -503,6 +508,16 @@ describe('addSpace', () => {
       verify.mockImplementation(async () => ({ result: 'unreachable', found: [] }));
       expect(await spaces.addSpace({ action: 'join', code: `space-1##${PUBLIC}` })).toEqual({ ok: false, reason: 'unreachable' });
       expect(stored().customSignalingUrl).toBe(OLD_PIN);
+    });
+
+    it.fails('switches to nothing when the record went while the probe ran', async () => {
+      held();
+      verify.mockImplementation(async () => {
+        spaces.deleteSpace('space-1');
+        return { result: 'exists', found: [PUBLIC] };
+      });
+      await spaces.addSpace({ action: 'join', code: `space-1##${PUBLIC}` });
+      expect(readSetting('activeSpaceId')).not.toBe('space-1');
     });
 
     it('pins a typed server alone, keeping the backups', async () => {

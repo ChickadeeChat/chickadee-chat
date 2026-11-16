@@ -74,6 +74,11 @@ describe('normalizeEndpoint', () => {
     expect(normalizeEndpoint('wss://example.com')).toBe('wss://example.com');
   });
 
+  it.fails('hands on no fragment, which the WebSocket constructor throws on', () => {
+    expect(normalizeEndpoint('wss://example.com/#x') ?? '').not.toContain('#');
+    expect(normalizeEndpoint(`wss://203.0.113.7:8080/?fp=${'A'.repeat(43)}#x`) ?? '').not.toContain('#');
+  });
+
   it('fills in ws:// for a bare host:port, the natural thing to type for a LAN server', () => {
     expect(normalizeEndpoint('192.168.1.50:8080')).toBe('ws://192.168.1.50:8080');
     expect(normalizeEndpoint('localhost:8080')).toBe('ws://localhost:8080');

@@ -325,6 +325,14 @@ describe('handleJoin: the owner and its hand-overs', () => {
     expect(s.first('welcome')?.ownerId).toBe(NEXT.userId);
   });
 
+  it.fails("records no unsigned hand-overs from a join that names the owner it already holds", () => {
+    spaceOwners.set('space-1', CREATOR.userId);
+    const bystander = member('cy');
+    join(socket(), { ownerId: CREATOR.userId, ownerChain: [{ gen: 5, ownerId: CREATOR.userId, sig: 'x'.repeat(86) }] });
+    expect(spaceOwnerChains.has('space-1')).toBe(false);
+    expect(bystander.fake.has('owner-state')).toBe(false);
+  });
+
   it('never moves an owner along hand-overs that do not start from them', () => {
     const squatter = testIdentity();
     spaceOwners.set('space-1', squatter.userId);

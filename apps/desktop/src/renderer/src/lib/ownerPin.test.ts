@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ownerStatement, type OwnerLink } from '@chickadee/shared';
+import { ownerStatement, type OwnerLink, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
 import { pinVerdict, stepsHold, type PinVerdict } from './ownerPin';
+import { decideSpaceSync } from './spaceSync';
 import { newIdentity } from './testIdentity';
 
 const SPACE = 'space-1';
@@ -33,5 +34,36 @@ describe('pinVerdict', () => {
     expect(await settled(pinVerdict(SPACE, { ownerId: creator.userId }, squatter.userId, forged))).toBe('forged');
     const otherSpace = [{ ...CHAIN[0]!, sig: await creator.sign(ownerStatement('space-2', 1, next.userId)) }];
     expect(await settled(pinVerdict(SPACE, { ownerId: creator.userId }, next.userId, otherSpace))).toBe('forged');
+  });
+});
+
+describe('the pin after a message that names the owner it already holds', () => {
+  type OwnerState = Extract<ServerMessage, { type: 'owner-state' }>;
+  const record = (over: Partial<SpaceInfo> = {}): SpaceInfo => ({ id: SPACE, name: 'S', rooms: [], ownerId: creator.userId, ...over });
+  const says = (ownerId: string | null, ownerChain?: OwnerLink[]): OwnerState => ({ type: 'owner-state', spaceId: SPACE, ownerId, ...(ownerChain ? { ownerChain } : {}) });
+
+  /** The record once `msg` went the way useSignaling takes it: the verdict first, then lib/spaceSync's write. */
+  async function after(held: SpaceInfo, msg: OwnerState): Promise<SpaceInfo> {
+    const verdict = await settled(pinVerdict(SPACE, held, msg.ownerId, msg.ownerChain ?? []));
+    if (verdict === 'mismatch' || verdict === 'forged') return held;
+    const ctx = { currentSpaceId: SPACE, currentRoomId: null, userId: 'me', findSpace: () => held, seeded: true, home: '', endpoint: '' };
+    return { ...held, ...decideSpaceSync(msg, ctx).record?.patch };
+  }
+
+  it.fails('still refuses a squatter after a server named no owner', async () => {
+    const held = await after(record(), says(null));
+    expect(await settled(pinVerdict(SPACE, held, squatter.userId, []))).toBe('mismatch');
+  });
+
+  it.fails('still refuses a replayed hand-over after a server named its owner with none', async () => {
+    const there = await link(1, next.userId);
+    const back = await link(2, creator.userId, next);
+    const held = await after(record({ ownerChain: [there, back] }), says(creator.userId));
+    expect(await settled(pinVerdict(SPACE, held, next.userId, [there]))).toBe('mismatch');
+  });
+
+  it.fails('still follows the next hand-over after a server named its owner with unsigned ones', async () => {
+    const held = await after(record(), says(creator.userId, [{ gen: 1, ownerId: creator.userId, sig: 'x'.repeat(86) }]));
+    expect(await settled(pinVerdict(SPACE, held, next.userId, [await link(1, next.userId)]))).toBe('holds');
   });
 });

@@ -388,6 +388,20 @@ describe('useSignaling owner pin', () => {
     expect(readPresence()).toMatchObject({ status: 'connected', ownerMismatch: false });
   });
 
+  it.fails('applies nothing a hand-over held back once its socket has dropped', async () => {
+    const { creator, next, chain } = await pinned();
+    const signaling = await connected();
+    const seen: string[] = [];
+    act(() => void signaling.current.subscribe((message) => seen.push(message.type)));
+    const dropped = latest();
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ownerId: next.userId, ownerChain: chain });
+    act(() => dropped.close());
+    // WebCrypto work queued after the check, so the check has answered by the time it has.
+    for (let i = 0; i < 10; i++) await act(async () => void (await creator.sign('wait')));
+    expect(seen).toEqual([]);
+    expect(readPresence().status).toBe('reconnecting');
+  });
+
   it('retries at once when a pasted code clears the pin a mismatch stopped on', async () => {
     const { next } = await pinned();
     await connected();
