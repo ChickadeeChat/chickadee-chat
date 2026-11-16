@@ -288,7 +288,7 @@ describe('createSendLink: payload sequence', () => {
     expect(cb.onDone).not.toHaveBeenCalled();
   });
 
-  it.fails('gives up on a receiver that pauses and never resumes', async () => {
+  it('gives up on a receiver that pauses and never resumes', async () => {
     const { cb, dc } = makeMultiSendLink([4 * CHUNK_BYTES]);
     dc.open();
     dc.deliverControl({ t: 'pause' });
@@ -304,7 +304,7 @@ describe('createReceiveLink: payload sequence', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it.fails('a skip on the heels of a done settles no later payload as received', async () => {
+  it('a skip on the heels of a done settles no later payload as received', async () => {
     const cb = makeCallbacks();
     let landed!: () => void;
     const landing = new Promise<void>((resolve) => { landed = resolve; });

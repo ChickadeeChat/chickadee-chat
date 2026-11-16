@@ -15,6 +15,8 @@ interface PartWrite {
   finalPath: string;
   /** First stream error (e.g. disk full); later writes fail fast on it. */
   failed: Error | null;
+  /** Its end owns the key and the cleanup; an abort must not free the key mid-landing. */
+  ending: boolean;
 }
 
 export interface PartSink {
@@ -49,7 +51,7 @@ export function createPartSink(land: (key: string, partPath: string, finalPath: 
   // Frees the key at once, so a retry right behind the abort can reopen it.
   const abort = async (key: unknown): Promise<void> => {
     const entry = writes.get(key);
-    if (!entry) return;
+    if (!entry || entry.ending) return;
     writes.delete(key);
     await destroyed(entry.stream);
     await unlink(entry.partPath).catch(() => {});
@@ -59,7 +61,7 @@ export function createPartSink(land: (key: string, partPath: string, finalPath: 
     open(key, finalPath) {
       if (writes.has(key) || holds(finalPath)) return false;
       const partPath = `${finalPath}.part`;
-      const entry: PartWrite = { stream: createWriteStream(partPath), partPath, finalPath, failed: null };
+      const entry: PartWrite = { stream: createWriteStream(partPath), partPath, finalPath, failed: null, ending: false };
       entry.stream.on('error', (err) => {
         entry.failed = err;
       });
@@ -86,6 +88,7 @@ export function createPartSink(land: (key: string, partPath: string, finalPath: 
     async end(key) {
       const entry = writes.get(key);
       if (!entry) throw new Error('unknown write');
+      entry.ending = true;
       try {
         if (entry.failed) throw entry.failed;
         await new Promise<void>((resolve, reject) => {

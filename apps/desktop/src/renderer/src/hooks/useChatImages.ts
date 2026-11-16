@@ -72,7 +72,7 @@ function createChatImages(argsRef: RefObject<ChatImagesArgs>, changed: () => voi
     // A whisper's image is asked per requester: only its thread may pull it.
     onRequest: ({ hashes, from }) =>
       hashes.some((hash) => servableTo(argsRef.current.ownImages, from).has(hash))
-        ? { start: () => serveOwnImages(hashes, servableTo(argsRef.current.ownImages, from)) }
+        ? { key: from, start: () => serveOwnImages(hashes, servableTo(argsRef.current.ownImages, from)) }
         : { decline: 'unavailable' },
   });
   const fetch = createChatImageFetch(argsRef, pull, changed);

@@ -1,4 +1,4 @@
-import { nextFlowControl } from './fileTransferPolicy';
+import { RECV_QUEUE_MAX, nextFlowControl } from './fileTransferPolicy';
 
 /**
  * Receiver-side write queue for one file transfer. DataChannel `onmessage`
@@ -94,6 +94,7 @@ export function createReceiveQueue(size: number, io: ReceiverIo, ev: ReceiveQueu
           fail('Finalize failed');
           return;
         }
+        if (settled) return; // aborted while finalizing
         settled = true;
         ev.onComplete();
       }
@@ -107,7 +108,7 @@ export function createReceiveQueue(size: number, io: ReceiverIo, ev: ReceiveQueu
       if (settled) return;
       // The channel is ordered, so data after 'done' or beyond the declared
       // size can only be a misbehaving sender.
-      if (done || bytesReceived + chunk.byteLength > size) {
+      if (done || bytesReceived + chunk.byteLength > size || queuedBytes + chunk.byteLength > RECV_QUEUE_MAX) {
         fail('Protocol violation');
         return;
       }

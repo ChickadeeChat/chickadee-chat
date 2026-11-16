@@ -242,7 +242,7 @@ describe('createReceiveQueue', () => {
     expect(ev.error).not.toHaveBeenCalled();
   });
 
-  it.fails('an abort while the file is being finalized emits no completion', async () => {
+  it('an abort while the file is being finalized emits no completion', async () => {
     const { io } = manualIo();
     const finishing = deferred();
     (io.finish as ReturnType<typeof vi.fn>).mockReturnValueOnce(finishing.promise);
@@ -258,7 +258,7 @@ describe('createReceiveQueue', () => {
     expect(ev.complete).not.toHaveBeenCalled();
   });
 
-  it.fails('ends a sender that keeps sending past the pause, rather than queueing without bound', async () => {
+  it('ends a sender that keeps sending past the pause, rather than queueing without bound', async () => {
     const eight = 8 * 1024 * 1024;
     const { io } = manualIo(); // no write ever settles: a disk slower than the link
     const ev = events();

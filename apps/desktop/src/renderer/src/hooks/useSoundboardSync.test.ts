@@ -232,6 +232,17 @@ describe('soundboard sync: serving', () => {
     expect(FakePeerConnection.instances).toHaveLength(4);
   });
 
+  it('serves one request per peer at a time, turning a second from the same peer away busy', async () => {
+    const m = mount({ activeOwnHashes: MINE });
+    m.deliver('peer-a', request('r1', ['mine']));
+    m.deliver('peer-a', request('r2', ['mine']));
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(m.ofType('soundboard-fetch-cancel')).toEqual([
+      { type: 'soundboard-fetch-cancel', to: 'peer-a', requestId: 'r2', reason: 'busy' },
+    ]);
+  });
+
   it('ends what it is sending when custom clips go off, and ignores what arrives after', async () => {
     const m = mount({ activeOwnHashes: MINE });
     m.deliver('peer-a', request('r1', ['mine']));

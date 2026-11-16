@@ -229,6 +229,17 @@ describe('chat images: serving', () => {
     expect(FakePeerConnection.instances).toHaveLength(3);
   });
 
+  it('serves one request per peer at a time, turning a second from the same peer away busy', async () => {
+    const m = mount({ ownImages: MINE });
+    m.deliver('peer-a', request('r1'));
+    m.deliver('peer-a', request('r2'));
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(m.ofType('chat-image-fetch-cancel')).toEqual([
+      { type: 'chat-image-fetch-cancel', to: 'peer-a', requestId: 'r2', reason: 'busy' },
+    ]);
+  });
+
   it('asks again when a queued request gets its link, so a retracted image is not served', async () => {
     const m = mount({ ownImages: MINE });
     for (const i of [0, 1, 2]) m.deliver(`peer-${i}`, request(`r${i}`));

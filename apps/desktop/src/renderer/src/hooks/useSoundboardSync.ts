@@ -52,9 +52,10 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
       pools: { default: { concurrency: SOUNDBOARD_FETCH_CONCURRENCY, maxQueued: SOUNDBOARD_MAX_QUEUED_SERVES } },
       // Asked again at start: a clip deactivated while its request waited is
       // no longer this device's to hand out.
-      onRequest: ({ hashes }) =>
+      onRequest: ({ hashes, from }) =>
         hashes.some((hash) => argsRef.current.activeOwnHashes.has(hash))
           ? {
+              key: from,
               start: () => {
                 const own = argsRef.current.activeOwnHashes;
                 const cache = window.chickadee.soundboard.cache;

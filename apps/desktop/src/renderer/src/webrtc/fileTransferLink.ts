@@ -346,7 +346,10 @@ export function createSendLink(opts: SendLinkOptions): FileLink {
     while (offset < source.size) {
       if (core.isSettled()) return false;
       if (shouldPauseSend(dc.bufferedAmount) || peerPaused) {
+        // A receiver that paused owes a resume; without one it would hold this serve for good.
+        const stall = peerPaused ? core.setTimer(FINISH_TIMEOUT_MS, () => core.fail('Peer stalled')) : null;
         await waitForWake();
+        if (stall) core.clearTimer(stall);
         continue;
       }
       const end = Math.min(offset + CHUNK_BYTES, source.size);

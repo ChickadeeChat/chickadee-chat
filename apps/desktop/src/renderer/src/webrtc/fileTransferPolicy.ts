@@ -17,6 +17,8 @@ export const SEND_LOW_WATER = 1 * 1024 * 1024;
 export const RECV_QUEUE_HIGH = 16 * 1024 * 1024;
 /** ...and to resume once the queue drains back down to this. */
 export const RECV_QUEUE_LOW = 4 * 1024 * 1024;
+/** A sender past this ignored our pause; 4x the pause mark because its 8 MiB SCTP buffer and bytes in flight still land after one. */
+export const RECV_QUEUE_MAX = 64 * 1024 * 1024;
 /** How long the sender waits for an accept/decline before giving up. */
 export const OFFER_TIMEOUT_MS = 60_000;
 /** The receiver's watchdog: a sender this long without signaling or progress ends the push. */
@@ -25,8 +27,8 @@ export const PUSH_IDLE_TIMEOUT_MS = 45_000;
 export const CONNECT_TIMEOUT_MS = 30_000;
 /**
  * How long either side waits for the other's next expected frame: the sender
- * after 'done' for the receiver's 'ack-done', and the receiver between payloads
- * for the next one to start. The receiver's half exists only for multi-payload
+ * after 'done' for the receiver's 'ack-done' and after a 'pause' for 'resume',
+ * and the receiver between payloads for the next one to start. The receiver's half exists only for multi-payload
  * links, and ends a sender gone quiet between payloads sooner than its pull's
  * watchdog would.
  */

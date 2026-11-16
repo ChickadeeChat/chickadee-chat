@@ -86,7 +86,7 @@ describe('createPartSink', () => {
     expect(existsSync(at('a.txt'))).toBe(false);
   });
 
-  it.fails('an abort during a landing leaves the key held until the landing settles', async () => {
+  it('an abort during a landing leaves the key held until the landing settles', async () => {
     let release!: () => void;
     hold = new Promise<void>((resolve) => {
       release = resolve;
