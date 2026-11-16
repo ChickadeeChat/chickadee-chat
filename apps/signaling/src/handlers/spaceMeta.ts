@@ -1,5 +1,5 @@
 import type { Room } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, spaceNames, spaceOwners, spaceRoomsRev, spaces, writeRoomList, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, spaceNames, spaceOwners, ownerChainOf, spaceRoomsRev, spaces, writeRoomList, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
@@ -69,7 +69,7 @@ export function handleClaimOwnership(conn: Connection): void {
   if (!spaceOwners.has(spaceId)) {
     spaceOwners.set(spaceId, conn.peer.userId);
   }
-  broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: spaceOwners.get(spaceId)! });
+  broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: spaceOwners.get(spaceId)!, ...ownerChainOf(spaceId) });
 }
 
 /** Owner-gated, silent no-op on deny: a deterrent, not a security boundary. */

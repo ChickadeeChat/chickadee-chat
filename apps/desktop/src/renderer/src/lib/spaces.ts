@@ -1,5 +1,6 @@
-import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, resolveEndpoints, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { DEFAULT_ROOMS, isPrivateNetworkEndpoint, ownerHead, ownerStatement, resolveEndpoints, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
+import { identityOf } from './identity';
 import { leaveRoom } from './currentRoom';
 import { offerLaunchOnStartup, refreshLocalHost } from './localHost';
 import { emit } from './outbox';
@@ -77,6 +78,8 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     // A code with a key is how a member picks up the key the owner minted later.
     const known = readSpace(spaceId);
     if (known) {
+      // The user's word, after a server named an owner this record cannot follow: the pin resets, as on a first join.
+      if (spaceId === readSetting('activeSpaceId') && readPresence().ownerMismatch) patchSpace(spaceId, { ownerId: undefined, ownerChain: undefined });
       if (spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, spaceId !== readSetting('activeSpaceId'));
       switchSpace(spaceId);
       return { ok: true };
@@ -206,8 +209,14 @@ export function setSpaceSwitch(name: SpaceSwitch, on: boolean): void {
   emit({ type: 'set-space-switch', name, on });
 }
 
-export function transferOwnership(toUserId: string): void {
-  emit({ type: 'transfer-ownership', toUserId });
+/** Signed for the record's next generation, which every member follows from the owner they hold. */
+export async function transferOwnership(toUserId: string): Promise<void> {
+  const spaceId = readSetting('activeSpaceId');
+  const space = readSpace(spaceId);
+  if (!spaceId || !space) return;
+  const gen = ownerHead(store.getUserId(), space.ownerChain).gen + 1;
+  const sig = await identityOf(store.getUserId(), readSetting('identitySeed')).sign(ownerStatement(spaceId, gen, toUserId));
+  if (readSetting('activeSpaceId') === spaceId) emit({ type: 'transfer-ownership', toUserId, sig });
 }
 
 export function unbanUser(userId: string): void {

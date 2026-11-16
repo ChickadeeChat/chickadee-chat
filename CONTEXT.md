@@ -49,7 +49,10 @@ Not promised:
   replaying its handshake, and it sees who connects to whom, when and roughly
   how much.
 - The server is trusted with who may join and moderate. Right after it
-  restarts, the first member to connect says who owns the Space.
+  restarts, the first member to connect says who owns the Space; members
+  follow another owner only along the owner's signed hand-overs, so someone
+  else connecting first can make that server unusable for the Space, but not
+  take it over.
 - The server can show an older name, avatar, accent, status or Space name in
   place of a newer one: a sealed field carries no counter, and the server
   holds each one anyway.
@@ -320,8 +323,9 @@ request itself, so a notice decides only whether a button shows.
 
 ## Space Owner / Room Moderator
 
-The Space Owner (gold crown) is claimed by the Space's creator, transferable,
-and restored after a server restart from the copy every member saves; it holds
+The Space Owner (gold crown) is claimed by the Space's creator, transferable
+by a numbered hand-over the owner signs and every member checks, and restored
+after a server restart from the copy every member saves; it holds
 every moderation power. The Room Moderator (silver crown) is *derived, never
 stored*: the longest-present member of a room, read off the room Map's insertion
 order. The owner outranks the moderator rather than displacing the slot. Who

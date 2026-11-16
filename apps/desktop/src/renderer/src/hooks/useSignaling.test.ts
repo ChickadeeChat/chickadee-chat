@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
-import { PROTOCOL_VERSION, type ServerMessage } from '@chickadee/shared';
+import { PROTOCOL_VERSION, ownerStatement, type ServerMessage } from '@chickadee/shared';
+import { newIdentity } from '../lib/testIdentity';
 import { useSignaling, type JoinParams } from './useSignaling';
 import {
   CONNECT_TIMEOUT_MS,
@@ -348,6 +349,54 @@ const deliver = (message: Record<string, unknown>) =>
 /** Lets a verdict that waits on a signature check land. */
 const settle = () => act(async () => {});
 const PEER_A = { id: 'a', userId: 'user-a', displayName: 'Ada', speaking: false };
+
+describe('useSignaling owner pin', () => {
+  beforeEach(() => cleanup());
+
+  const pinned = async () => {
+    const [creator, next] = await Promise.all([newIdentity(), newIdentity()]);
+    writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms: [{ id: 'general', label: 'general', icon: 'i' }], ownerId: creator.userId }], activeSpaceId: 'space1' });
+    const chain = [{ gen: 1, ownerId: next.userId, sig: await creator.sign(ownerStatement('space1', 1, next.userId)) }];
+    return { creator, next, chain };
+  };
+
+  it('applies nothing from a server naming an owner the record cannot follow, and walks on', async () => {
+    const { next } = await pinned();
+    const signaling = await connected();
+    const seen: string[] = [];
+    act(() => void signaling.current.subscribe((message) => seen.push(message.type)));
+    const refused = latest();
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ownerId: next.userId });
+    expect(seen).toEqual([]);
+    expect(readPresence()).toMatchObject({ status: 'reconnecting', ownerMismatch: true });
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(latest()).not.toBe(refused);
+  });
+
+  it('holds what follows a hand-over until it verifies, then applies it all in order', async () => {
+    const { next, chain } = await pinned();
+    const signaling = await connected();
+    const seen: string[] = [];
+    act(() => void signaling.current.subscribe((message) => seen.push(message.type)));
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ownerId: next.userId, ownerChain: chain });
+    deliver({ type: 'peer-joined', peer: PEER_A });
+    expect(seen).toEqual([]);
+    // The signature check runs on WebCrypto, which no fake timer moves.
+    await act(() => vi.waitFor(() => expect(seen).toEqual(['welcome', 'peer-joined'])));
+    expect(readPresence()).toMatchObject({ status: 'connected', ownerMismatch: false });
+  });
+
+  it('retries at once when a pasted code clears the pin a mismatch stopped on', async () => {
+    const { next } = await pinned();
+    await connected();
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ownerId: next.userId });
+    const count = MockWebSocket.instances.length;
+    act(() => writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms: [{ id: 'general', label: 'general', icon: 'i' }] }] }));
+    expect(MockWebSocket.instances.length).toBe(count + 1);
+  });
+});
 
 describe('useSignaling inbound messages', () => {
   it('reach every listener and then the presence state', async () => {

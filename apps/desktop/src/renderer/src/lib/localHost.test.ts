@@ -64,6 +64,12 @@ describe('localHost', () => {
       expect(localHost.lostConnectionText([DEFAULT, BACKUP], BACKUP, DEFAULT)).toBe('No signaling server reachable. Retrying backup.example.com…');
     });
 
+    it('says the owner changed, wherever it was trying, when the last server named one the record cannot follow', () => {
+      for (const endpoints of [[DEFAULT], ['wss://friend.example.com'], ['ws://127.0.0.1:28081']]) {
+        expect(localHost.lostConnectionText(endpoints, endpoints[0]!, DEFAULT, true)).toBe("Owner changed while you were away · Paste the Space's code again");
+      }
+    });
+
     it("keeps the signaling-server wording on a dev build's loopback default", () => {
       const dev = 'ws://localhost:8080';
       expect(localHost.lostConnectionText([dev], dev, dev)).toBe('Lost connection to the signaling server. Retrying…');

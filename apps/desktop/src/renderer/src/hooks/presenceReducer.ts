@@ -37,6 +37,7 @@ export const INITIAL: SignalingState = {
   spaceMove: false,
   sourceUrl: '',
   updateRequired: false,
+  ownerMismatch: false,
 };
 
 /**
@@ -98,6 +99,8 @@ export function applyPresenceUpdate(state: SignalingState, msg: ServerMessage): 
         sealedRolls: isFreshJoinWelcome(msg) ? msg.sealedRolls === true : state.sealedRolls,
         spaceMove: isFreshJoinWelcome(msg) ? msg.spaceMove === true : state.spaceMove,
         sourceUrl: isFreshJoinWelcome(msg) ? msg.sourceUrl ?? '' : state.sourceUrl,
+        // A welcome reaches here only once its owner checked out.
+        ownerMismatch: false,
       };
     case 'space-presence': {
       const known = knownPeers(state.peers, state.spacePresence);

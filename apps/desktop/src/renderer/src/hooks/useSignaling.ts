@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL, applyPresenceUpdate } from './presenceReducer';
 import { cantConnect, readPresence, writePresence } from '../lib/presence';
+import { ownerVerdictOf, stepsHold } from '../lib/ownerPin';
 import { applyRefusal, confirmDenial, refusalOf, type Refusal } from '../lib/refusal';
 import {
   nextEndpointIndex,
@@ -27,7 +28,7 @@ import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
 import { lostConnectionText } from '../lib/localHost';
 import { onSettingChange, readSetting } from '../lib/settings';
-import type { SpaceJoinFields } from '../lib/spaceRecord';
+import { readSpace, type SpaceJoinFields } from '../lib/spaceRecord';
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */
 export type MessageListener = (message: ServerMessage) => void;
@@ -78,6 +79,8 @@ export interface SignalingState {
   sourceUrl: string;
   /** The server closed us as outdated, so the refusal offers an update. */
   updateRequired: boolean;
+  /** The last server that answered named an owner this Space's record cannot follow; a welcome that passes clears it. */
+  ownerMismatch: boolean;
 }
 
 /**
@@ -246,7 +249,7 @@ export function useSignaling(): Signaling {
       writePresence((prev) => ({
         ...prev,
         status: 'error',
-        error: lostConnectionText(endpoints, trying, window.chickadee?.signalingUrl ?? ''),
+        error: lostConnectionText(endpoints, trying, window.chickadee?.signalingUrl ?? '', prev.ownerMismatch),
         endpoint: trying,
         usingFallback: endpointIndexRef.current > 0,
       }));
@@ -368,22 +371,14 @@ export function useSignaling(): Signaling {
         });
     };
 
-    socket.onmessage = (event) => {
-      const msg = parseServerMessage(String(event.data));
-      if (!msg) return;
+    /** A server naming an owner the record cannot follow: nothing more from it applies, and the walk moves on. */
+    const ownerUnfollowed = (): void => {
+      closeSocket();
+      writePresence((prev) => ({ ...prev, ownerMismatch: true }));
+      dropped();
+    };
 
-      // 0. The challenge opens the session: the connect deadline runs until the join it signs goes out.
-      if (msg.type === 'challenge') {
-        answer(msg.nonce);
-        return;
-      }
-
-      // 1. Pong: update heartbeat timestamp and return early.
-      if (msg.type === 'pong') {
-        lastPongRef.current = Date.now();
-        return;
-      }
-
+    const apply = (msg: ServerMessage): void => {
       // 2. Fan out to the WebRTC layer before updating presence state.
       for (const listener of listenersRef.current) listener(msg);
 
@@ -407,9 +402,53 @@ export function useSignaling(): Signaling {
           // A join, a leave or a retry since owns the session now.
           if (spaceIdRef.current !== spaceId || socketRef.current || !shouldReconnectRef.current) return;
           if (refusal) refuse(refusal);
-          else dropped();
+          else ownerUnfollowed();
         });
       }
+    };
+
+    // A message naming a new owner holds every later one until its hand-overs verify, so nothing applies under an owner
+    // the record cannot follow (lib/ownerPin.ts).
+    const queue: ServerMessage[] = [];
+    let verifying = false;
+    const pump = (): void => {
+      while (!verifying && queue.length > 0 && socketRef.current === socket) {
+        const msg = queue.shift()!;
+        const verdict = ownerVerdictOf(spaceIdRef.current, msg, readSpace);
+        if (verdict?.kind === 'mismatch') return ownerUnfollowed();
+        if (verdict?.kind === 'verify') {
+          verifying = true;
+          void stepsHold(verdict.steps).then((holds) => {
+            if (socketRef.current !== socket) return;
+            verifying = false;
+            if (!holds) return ownerUnfollowed();
+            apply(msg);
+            pump();
+          });
+          return;
+        }
+        apply(msg);
+      }
+    };
+
+    socket.onmessage = (event) => {
+      const msg = parseServerMessage(String(event.data));
+      if (!msg) return;
+
+      // 0. The challenge opens the session: the connect deadline runs until the join it signs goes out.
+      if (msg.type === 'challenge') {
+        answer(msg.nonce);
+        return;
+      }
+
+      // 1. Pong: update heartbeat timestamp and return early.
+      if (msg.type === 'pong') {
+        lastPongRef.current = Date.now();
+        return;
+      }
+
+      queue.push(msg);
+      pump();
     };
 
     socket.onerror = () => {
@@ -471,6 +510,16 @@ export function useSignaling(): Signaling {
     writePresence((prev) => ({ ...prev, status: 'reconnecting' }));
     connect();
   }, [connect]);
+
+  // A pasted code clears the owner pin a mismatch stopped on (lib/spaces.ts): retry now, not at the slowed pace.
+  useEffect(
+    () =>
+      onSettingChange('spaces', () => {
+        const space = readSpace(spaceIdRef.current);
+        if (space && !space.ownerId && readPresence().ownerMismatch && !socketRef.current && readSetting('activeSpaceId') === space.id) reconnect();
+      }),
+    [reconnect],
+  );
 
   // Clean up timers + socket if the component unmounts mid-call.
   useEffect(() => {

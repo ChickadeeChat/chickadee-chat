@@ -7,6 +7,7 @@ import {
   isIdentityKey,
   moveStatement,
   type ClientMessage,
+  type OwnerLink,
   type Peer,
   type PeerId,
   type Room,
@@ -20,6 +21,7 @@ import { logTag } from '../logTag';
 import {
   arrive,
   broadcast,
+  broadcastSpace,
   depart,
   endRoomSession,
   move,
@@ -46,6 +48,10 @@ import {
   spaceSwitches,
   switchOn,
   spaceOwners,
+  spaceOwnerChains,
+  ownerChainOf,
+  recordOwner,
+  recordedOwner,
   spaces,
   spaceRoomsRev,
   spotlights,
@@ -56,7 +62,7 @@ import {
   type Connection,
 } from '../state';
 import { evaluateJoinGate, evaluateSpaceCapacity } from '../logic';
-import { signedBy } from '../identity';
+import { chainReaches, signedBy } from '../identity';
 import { clearSpotlightIfHeld } from './spotlight';
 
 /**
@@ -78,7 +84,7 @@ function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwne
     knownToPresence: rosterKnows(spaceId, userId) || inLockGrace(spaceId),
   });
   if (gate === 'ok') return true;
-  const named = gate === 'space-moved' ? { ownerId: mark!.ownerId, sig: mark!.sig } : gate === 'banned' && owner ? { ownerId: owner } : {};
+  const named = gate === 'space-moved' ? { ownerId: mark!.ownerId, ...ownerChainOf(spaceId), sig: mark!.sig } : gate === 'banned' && owner ? { ownerId: owner, ...ownerChainOf(spaceId) } : {};
   send(socket, { type: 'join-denied', spaceId, reason: gate, ...named });
   return false;
 }
@@ -167,11 +173,32 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
 }
 
 /**
+ * Seeds an unowned Space with a member's saved owner and the hand-overs that led to them (each link after the first
+ * signed by the one before), or moves an owned one along the hand-overs it carries from the recorded owner on, telling
+ * everyone else in the Space. So a member offline across a hand-over and a restart who joins first seeds the owner before
+ * it, and the next member holding the newer chain moves it on, while a chain can never lead away from the recorded owner.
+ */
+export function adoptOwner(spaceId: string, ownerId: string | null | undefined, chain: readonly OwnerLink[], except?: Connection): void {
+  const head = recordedOwner(spaceId);
+  if (!head) {
+    // Only an identity key can ever prove a join, so a saved owner from before identity keys seeds nobody.
+    if (!isIdentityKey(ownerId)) return;
+    if (chain.length > 0 && !(chain.at(-1)!.ownerId === ownerId && chainReaches(spaceId, chain[0]!, chain, ownerId))) return;
+    recordOwner(spaceId, ownerId, chain);
+    return;
+  }
+  const last = chain.at(-1);
+  if (!last || last.gen <= head.gen || !chainReaches(spaceId, head, chain, last.ownerId)) return;
+  recordOwner(spaceId, last.ownerId, [...(spaceOwnerChains.get(spaceId) ?? []), ...chain.filter((link) => link.gen > head.gen)]);
+  broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: last.ownerId, ...ownerChainOf(spaceId) }, except);
+}
+
+/**
  * Resurrect-from-the-joining-client, the same discipline as the room-list seed.
  * Any joiner may seed these. A wrong banner or accent is a stale picture until
- * the owner re-sends. The owner is seeded too, because every member persists it:
- * left empty after a restart, the record goes to whoever claims first, while
- * seeded, a stock client can only restore the owner everyone recorded. Only a
+ * the owner re-sends. The owner is seeded too, by `adoptOwner`, because every member
+ * persists it: left empty after a restart, the record goes to whoever claims first,
+ * while seeded, a stock client can only restore the owner everyone recorded. Only a
  * NON-NULL value seeds (the join row leaves a null one off, and turns a junk one
  * into null): a joiner with no cached banner must not lock the map to
  * "no banner" ahead of the owner's rejoin, wiping a real one it never saw.
@@ -182,9 +209,10 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
  * still unregistered leaves the Space looking idle, and a full map whose older
  * entries are all live would evict the sticky state of the Space being joined.
  */
-function seedStickySpaceState(spaceId: string, msg: Extract<ClientMessage, { type: 'join' }>, userId: string): void {
-  // Only an identity key can ever prove a join, so a saved owner from before identity keys seeds nobody.
-  if (!spaceOwners.has(spaceId) && isIdentityKey(msg.ownerId)) spaceOwners.set(spaceId, msg.ownerId);
+function seedStickySpaceState(conn: Connection, msg: Extract<ClientMessage, { type: 'join' }>): void {
+  const spaceId = conn.space;
+  const userId = conn.peer.userId;
+  adoptOwner(spaceId, msg.ownerId, msg.ownerChain ?? [], conn);
   if (!spaceBanners.has(spaceId) && msg.bannerBox != null) {
     rememberBanner(spaceId, { box: msg.bannerBox, setBy: userId });
   }
@@ -232,6 +260,7 @@ function sendWelcome(
   send(conn.socket, {
     ...roomWelcome(conn, fullRoomId, existingPeers, spaceRooms),
     ownerId: spaceOwners.get(spaceId) ?? null,
+    ...ownerChainOf(spaceId),
     bannerBox: spaceBanners.get(spaceId)?.box ?? null,
     uiAccentBox: spaceUiAccents.get(spaceId) ?? null,
     lockedRooms: [...roomLocks.keys()].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
@@ -293,7 +322,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   spaceConns.set(peer.id, conn);
   spaceConnections.set(spaceId, spaceConns);
 
-  seedStickySpaceState(spaceId, msg, peer.userId);
+  seedStickySpaceState(conn, msg);
   sendWelcome(conn, spaceId, fullRoomId, existingPeers, spaceRooms);
 
   arrive(conn, admittedRoom);

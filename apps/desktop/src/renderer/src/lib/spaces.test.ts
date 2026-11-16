@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newSpaceKey } from './chatCrypto';
-import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
+import { ownerStatement, type SpaceRoom, type SpaceInfo } from '@chickadee/shared';
+import { signedBy } from './identity';
+import { newIdentity } from './testIdentity';
 import { resetPresence, writePresence } from './presence';
 import type { ConnectionStatus } from '../hooks/useSignaling';
 import type { OutboxMessage } from './outbox';
@@ -211,16 +213,31 @@ describe('rekeySpaceSettings', () => {
   });
 });
 
+describe('transferOwnership', () => {
+  it("signs the hand-over for the record's next generation", async () => {
+    const me = await newIdentity();
+    writeSetting('userId', me.userId);
+    writeSetting('identitySeed', me.seed);
+    try {
+      writeSetting('spaces', [{ id: 'space-1', name: 'Lounge', rooms: [], ownerId: me.userId, ownerChain: [{ gen: 2, ownerId: me.userId, sig: 's'.repeat(86) }] }]);
+      writeSetting('activeSpaceId', 'space-1');
+      await spaces.transferOwnership('u-2');
+      expect(sent).toEqual([{ type: 'transfer-ownership', toUserId: 'u-2', sig: expect.any(String) }]);
+      expect(await signedBy(me.userId, ownerStatement('space-1', 3, 'u-2'), (sent[0] as { sig: string }).sig)).toBe(true);
+    } finally {
+      writeSetting('userId', 'u-test');
+    }
+  });
+});
+
 describe('the owner\'s Space commands', () => {
   it('reach an outbox subscriber', () => {
     spaces.setSpaceSwitch('locked', true);
-    spaces.transferOwnership('u-2');
     spaces.unbanUser('u-3');
     spaces.saveSpaceFallbacks(['wss://backup.example']);
 
     expect(sent).toEqual([
       { type: 'set-space-switch', name: 'locked', on: true },
-      { type: 'transfer-ownership', toUserId: 'u-2' },
       { type: 'unban-user', userId: 'u-3' },
       { type: 'set-space-fallbacks', urls: ['wss://backup.example'] },
     ]);
@@ -300,6 +317,19 @@ describe('deleteSpace', () => {
 });
 
 describe('addSpace', () => {
+  it("resets the active Space's owner pin on a pasted code, only while a server names an owner it cannot follow", async () => {
+    const OWNER = 'o'.repeat(43);
+    writeSetting('spaces', [{ id: 'space-1', name: 'Lounge', rooms: [], ownerId: OWNER, ownerChain: [{ gen: 1, ownerId: OWNER, sig: 's'.repeat(86) }] }]);
+    writeSetting('activeSpaceId', 'space-1');
+    await spaces.addSpace({ action: 'join', code: 'space-1' });
+    expect(stored().ownerId).toBe(OWNER);
+
+    writePresence((s) => ({ ...s, ownerMismatch: true }));
+    await spaces.addSpace({ action: 'join', code: 'space-1' });
+    expect(stored().ownerId).toBeUndefined();
+    expect(stored().ownerChain).toBeUndefined();
+  });
+
   it('keeps a change made while it awaits verifySpace', async () => {
     let resolve!: (r: Verified) => void;
     verify.mockImplementation(() => new Promise<Verified>((r) => { resolve = r; }));

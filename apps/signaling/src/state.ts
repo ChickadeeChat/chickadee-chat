@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import { CHAT_REPLAY_MAX, ROLL_POLICY, SOURCE_URL, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
+import { CHAT_REPLAY_MAX, MAX_OWNER_CHAIN, ROLL_POLICY, SOURCE_URL, ownerHead, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type OwnerLink, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 import { logTag } from './logTag';
@@ -47,10 +47,33 @@ export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | '
 
 /**
  * space id -> owning member's stable userId. No take-over mechanic exists, unlike
- * spotlight. After a restart the first joiner's saved copy restores it, so the
- * window above reaches ownership only when nobody who connects knew the owner.
+ * spotlight. After a restart the first joiner's saved copy restores it, and a
+ * later joiner's newer signed hand-overs move it on (`adoptOwner`), so the window
+ * above reaches ownership only when nobody who connects knew the owner.
  */
 export const spaceOwners = new Map<string, string>();
+
+/** space id -> the hand-overs that led to its owner, the newest MAX_OWNER_CHAIN; absent at generation 0. */
+export const spaceOwnerChains = new Map<string, OwnerLink[]>();
+
+/** The recorded owner and its generation, or null for an unowned Space. */
+export function recordedOwner(spaceId: string): { ownerId: string; gen: number } | null {
+  const ownerId = spaceOwners.get(spaceId);
+  return ownerId ? ownerHead(ownerId, spaceOwnerChains.get(spaceId)) : null;
+}
+
+/** Records an owner with the links that led to them, so the two never disagree. */
+export function recordOwner(spaceId: string, ownerId: string, chain: readonly OwnerLink[]): void {
+  spaceOwners.set(spaceId, ownerId);
+  if (chain.length > 0) spaceOwnerChains.set(spaceId, chain.slice(-MAX_OWNER_CHAIN));
+  else spaceOwnerChains.delete(spaceId);
+}
+
+/** What a message naming the owner carries beside it. */
+export function ownerChainOf(spaceId: string): { ownerChain?: OwnerLink[] } {
+  const chain = spaceOwnerChains.get(spaceId);
+  return chain ? { ownerChain: chain } : {};
+}
 
 /**
  * space id -> the Space's current sealed banner + who set it. Write through
@@ -156,6 +179,7 @@ export function movedMark(spaceId: string, ownerId: string | null | undefined): 
  */
 const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): void }[] = [
   spaceOwners,
+  spaceOwnerChains,
   spaceBanners,
   spaceUiAccents,
   spaceNames,

@@ -147,7 +147,8 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     }
 
     case 'owner-state': {
-      const scoped = forCurrent(ctx, msg.spaceId, { ownerId: msg.ownerId });
+      // useSignaling applies an owner-state only once its hand-overs checked out (lib/ownerPin.ts).
+      const scoped = forCurrent(ctx, msg.spaceId, { ownerId: msg.ownerId, ownerChain: msg.ownerChain });
       if (!scoped.record) return EMPTY;
       const out: SpaceSyncResult = { ...scoped };
       // A real transfer-in, not our own creation or claim confirming: the
@@ -217,6 +218,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // a restarted Space to whoever clicked Claim first.
       if (msg.ownerId) {
         patch.ownerId = msg.ownerId;
+        patch.ownerChain = msg.ownerChain;
         if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       }
       // The owner's fields, re-synced: the only path by which a change we were

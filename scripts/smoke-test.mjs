@@ -44,11 +44,13 @@ const signAs = (userId, statement) => sign(null, Buffer.from(JSON.stringify(stat
 const proofOf = (userId, nonce, spaceId, host = HOST) => signAs(userId, ['chickadee/join/v1', nonce, host, spaceId]);
 /** An owner's signed mark that `spaceId` moved away. */
 const moveMark = (spaceId, ownerId) => ({ spaceId, ownerId, sig: signAs(ownerId, ['chickadee/space-moved/v1', spaceId]) });
+/** The owner `byUserId`'s hand-over of `spaceId` to `toUserId` as generation `gen`. */
+const handOver = (spaceId, gen, toUserId, byUserId) => signAs(byUserId, ['chickadee/space-owner/v1', spaceId, gen, toUserId]);
 
 /** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
 const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
 
-function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, movedFrom, ownerId, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
+function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, movedFrom, ownerId, ownerChain, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
@@ -62,6 +64,7 @@ function client(displayName, { room = ROOM, userId = uid(displayName), spaceId =
         if (soundboardBox) join.soundboardBox = soundboardBox;
         if (movedFrom) join.movedFrom = movedFrom;
         if (ownerId) join.ownerId = ownerId;
+        if (ownerChain) join.ownerChain = ownerChain;
         ws.send(JSON.stringify(join));
         return;
       }
@@ -1194,9 +1197,15 @@ modOwner.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'locked', on: 
 await wait(150);
 
 // (6) Transfer of ownership: new owner gains set-banner, old owner loses it.
-modOwner.ws.send(JSON.stringify({ type: 'transfer-ownership', toUserId: uid('m2') }));
-await wait(150);
 const m2IsOwner = (ev) => ev.type === 'owner-state' && ev.spaceId === MOD_SPACE && ev.ownerId === uid('m2');
+modOwner.ws.send(JSON.stringify({ type: 'transfer-ownership', toUserId: uid('m2'), sig: handOver(MOD_SPACE, 2, uid('m2'), uid('mod-owner')) }));
+await wait(150);
+check('a transfer signed for another generation is ignored', !m2.events.some(m2IsOwner));
+const m2Sig = handOver(MOD_SPACE, 1, uid('m2'), uid('mod-owner'));
+modOwner.ws.send(JSON.stringify({ type: 'transfer-ownership', toUserId: uid('m2'), sig: m2Sig }));
+await wait(150);
+check('the transfer names its signed hand-over',
+  m2.events.some((ev) => m2IsOwner(ev) && JSON.stringify(ev.ownerChain) === JSON.stringify([{ gen: 1, ownerId: uid('m2'), sig: m2Sig }])));
 check('transfer broadcasts owner-state naming the new owner (both ends)',
   modOwner.events.some(m2IsOwner) && m2.events.some(m2IsOwner));
 
@@ -1214,6 +1223,21 @@ check('new owner set-banner broadcasts banner-state',
 m2.ws.close();
 m3.ws.close();
 modOwner.ws.close();
+await wait(100);
+
+// A restarted server seeds the owner its first member holds, and moves on along the newer hand-overs a later one carries.
+const CHAIN_SPACE = 'chain-space';
+const chainNext = uid('chain-next');
+const chainLink = [{ gen: 1, ownerId: chainNext, sig: handOver(CHAIN_SPACE, 1, chainNext, uid('chain-creator')) }];
+const stale = client('Stale', { room: null, spaceId: CHAIN_SPACE, userId: uid('chain-stale'), ownerId: uid('chain-creator') });
+const wStale = await stale.ready;
+const fresh = client('Fresh', { room: null, spaceId: CHAIN_SPACE, userId: uid('chain-fresh'), ownerId: chainNext, ownerChain: chainLink });
+const wFresh = await fresh.ready;
+await wait(150);
+check('a stale first member seeds the owner it holds', wStale.ownerId === uid('chain-creator'));
+check('a member holding a newer hand-over moves the owner on, telling the rest',
+  wFresh.ownerId === chainNext && stale.events.some((ev) => ev.type === 'owner-state' && ev.ownerId === chainNext && ev.ownerChain?.[0]?.gen === 1));
+for (const cl of [stale, fresh]) cl.ws.close();
 await wait(100);
 
 // (7) Seed: on a fresh space, the confirmed owner's persisted bans + lock are

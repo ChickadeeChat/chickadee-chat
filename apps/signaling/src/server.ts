@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, isIdentityKey, parseClientMessage } from '@chickadee/shared';
+import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type OwnerLink } from '@chickadee/shared';
 import {
   JOIN_DEADLINE_MS,
   MAX_CONNECTIONS,
@@ -8,11 +8,11 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { isKnownSpace, resetState, send, serverInfo, spaceOwners, touchStickySpace, type Connection } from './state';
+import { isKnownSpace, resetState, send, serverInfo, touchStickySpace, type Connection } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
-import { handleDisconnect, handleJoin } from './handlers/room';
+import { adoptOwner, handleDisconnect, handleJoin } from './handlers/room';
 import { dispatchClientMessage } from './handlers/dispatch';
 import { countStat, observeConnections } from './stats';
 
@@ -26,8 +26,8 @@ export interface RunningSignalingServer {
    */
   ready: Promise<void>;
   close: () => Promise<void>;
-  /** Each Space becomes known, and owned by its `ownerId` when that is an identity key and the server holds no owner yet. */
-  seed(spaces: { id: string; ownerId?: string | null }[]): void;
+  /** Each Space becomes known, and its owner seeded or moved along its hand-overs as a member's join would (`adoptOwner`). */
+  seed(spaces: { id: string; ownerId?: string | null; ownerChain?: OwnerLink[] }[]): void;
 }
 
 /**
@@ -225,9 +225,9 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     port,
     ready,
     seed(spaces) {
-      for (const { id, ownerId } of spaces) {
+      for (const { id, ownerId, ownerChain } of spaces) {
         touchStickySpace(id);
-        if (isIdentityKey(ownerId) && !spaceOwners.has(id)) spaceOwners.set(id, ownerId);
+        adoptOwner(id, ownerId, ownerChain ?? []);
       }
     },
     close: () =>

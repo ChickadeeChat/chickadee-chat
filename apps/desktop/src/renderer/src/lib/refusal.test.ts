@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { DoorOpen } from 'lucide-react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { moveStatement, type SpaceInfo } from '@chickadee/shared';
+import { moveStatement, ownerStatement, type SpaceInfo } from '@chickadee/shared';
 import { newIdentity } from './testIdentity';
 import { readToasts, resetToasts } from './toasts';
 import type { RefusalSource } from './refusal';
@@ -129,6 +129,15 @@ describe('confirmDenial', () => {
     for (const msg of [await moved(other), await moved(owner, OTHER.id), { ...(await moved()), sig: undefined }, { type: 'join-denied' as const, spaceId: SPACE, reason: 'space-moved' as const }]) {
       expect(await confirmDenial(SPACE, msg)).toBeNull();
     }
+  });
+
+  it('follows the hand-overs a denial carries from the owner the record holds', async () => {
+    seed({ ownerId: owner.userId });
+    const ownerChain = [{ gen: 1, ownerId: other.userId, sig: await owner.sign(ownerStatement(SPACE, 1, other.userId)) }];
+    expect(await confirmDenial(SPACE, { type: 'join-denied', spaceId: SPACE, reason: 'banned', ownerId: other.userId, ownerChain })).toMatchObject({ removes: 'always' });
+    expect(await confirmDenial(SPACE, { ...(await moved(other)), ownerChain })).toMatchObject({ removes: 'always' });
+    const forged = [{ ...ownerChain[0]!, sig: await other.sign(ownerStatement(SPACE, 1, other.userId)) }];
+    expect(await confirmDenial(SPACE, { type: 'join-denied', spaceId: SPACE, reason: 'banned', ownerId: other.userId, ownerChain: forged })).toBeNull();
   });
 
   it('removes a banned Space only when the denial names the owner its record holds', async () => {

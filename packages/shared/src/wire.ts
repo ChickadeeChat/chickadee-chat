@@ -1,5 +1,5 @@
 import { sanitizeRollNonce } from './dice';
-import { isIdentityKey, sanitizeChallengeNonce, sanitizeIdentityProof, sanitizeMovedMarks } from './identity';
+import { isIdentityKey, sanitizeChallengeNonce, sanitizeIdentityProof, sanitizeMovedMarks, sanitizeOwnerChain } from './identity';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
@@ -280,6 +280,12 @@ const sourceUrl = (value: unknown): { sourceUrl?: string } => {
 const bannerBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_BANNER_MAX_LEN);
 const uiAccentBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
 
+/** The hand-overs leading to the owner a message names; absent when there are none, so a sample round-trips. */
+const ownerChain = (value: unknown) => {
+  const chain = sanitizeOwnerChain(value);
+  return chain.length > 0 ? { ownerChain: chain } : {};
+};
+
 const secret = (m: Raw): { secret?: string } => (typeof m.secret === 'string' ? { secret: m.secret } : {});
 
 const MIRRORS = Object.fromEntries(
@@ -314,6 +320,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'spotlightHolderId', idOrNull),
     ...optional(m, 'spotlightKind', (kind) => stageKind(idOrNull(m.spotlightHolderId), kind)),
     ...optional(m, 'ownerId', idOrNull),
+    ...ownerChain(m.ownerChain),
     ...optional(m, 'bannerBox', bannerBox),
     ...optional(m, 'uiAccentBox', uiAccentBox),
     ...optional(m, 'moderatorId', idOrNull),
@@ -372,7 +379,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   'spotlight-busy': (m) => ({ type: 'spotlight-busy', holderId: need(id(m.holderId)) }),
   'rooms-updated': (m) => ({ type: 'rooms-updated', spaceId: need(id(m.spaceId)), rooms: sanitizeRoomList(m.rooms), rev: revision(m.rev) }),
   'space-renamed': (m) => ({ type: 'space-renamed', spaceId: need(id(m.spaceId)), box: need(sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN))) }),
-  'owner-state': (m) => ({ type: 'owner-state', spaceId: need(id(m.spaceId)), ownerId: idOrNull(m.ownerId) }),
+  'owner-state': (m) => ({ type: 'owner-state', spaceId: need(id(m.spaceId)), ownerId: idOrNull(m.ownerId), ...ownerChain(m.ownerChain) }),
   'banner-state': (m) => ({
     type: 'banner-state',
     spaceId: need(id(m.spaceId)),
@@ -414,6 +421,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
       spaceId: need(id(m.spaceId)),
       reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full', 'space-moved'] as const)),
       ...(isIdentityKey(m.ownerId) ? { ownerId: m.ownerId } : {}),
+      ...ownerChain(m.ownerChain),
       ...(sig ? { sig } : {}),
     };
   },
@@ -466,6 +474,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     ...secret(m),
     proof: sanitizeIdentityProof(m.proof),
     ...optional(m, 'ownerId', idOrNull),
+    ...ownerChain(m.ownerChain),
     ...(m.bannerBox == null ? {} : { bannerBox: bannerBox(m.bannerBox) }),
     ...(m.uiAccentBox == null ? {} : { uiAccentBox: uiAccentBox(m.uiAccentBox) }),
     soundboardBox: mirrorWire('soundboard-manifest-state', { box: m.soundboardBox }).box,
@@ -517,7 +526,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'unban-user': (m) => ({ type: 'unban-user', userId: need(id(m.userId)) }),
   'set-room-lock': (m) => ({ type: 'set-room-lock', room: need(sanitizeSpaceOrRoomId(m.room)), locked: flag(m.locked) }),
   'set-soundboard-mute': (m) => ({ type: 'set-soundboard-mute', userId: need(id(m.userId)), muted: flag(m.muted) }),
-  'transfer-ownership': (m) => ({ type: 'transfer-ownership', toUserId: need(id(m.toUserId)) }),
+  'transfer-ownership': (m) => ({ type: 'transfer-ownership', toUserId: need(id(m.toUserId)), sig: need(sanitizeIdentityProof(m.sig)) }),
   'set-space-fallbacks': (m) => ({ type: 'set-space-fallbacks', urls: sanitizeSignalingEndpoints(m.urls) }),
   'set-space-switch': (m) => ({ type: 'set-space-switch', name: spaceSwitch(m.name), on: flag(m.on) }),
   'move-space': (m) => ({ type: 'move-space', ...moveLine(m) }),

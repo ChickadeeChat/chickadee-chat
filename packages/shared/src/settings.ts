@@ -18,7 +18,7 @@ import {
   type PresenceStatus,
   type PronunciationItem,
 } from './sanitize';
-import { isIdentityKey, sanitizeMovedMarks, type MovedMark } from './identity';
+import { isIdentityKey, sanitizeMovedMarks, sanitizeOwnerChain, type MovedMark, type OwnerLink } from './identity';
 import { signalingUrlError } from './signalingEndpoints';
 import {
   DEFAULT_PANEL_LAYOUT,
@@ -75,6 +75,11 @@ export interface SpaceInfo {
   roomsRev?: number;
   /** null/undefined = unclaimed: nobody has claimed it, or its server-side record was lost across a restart. */
   ownerId?: string | null;
+  /**
+   * The hand-overs that led to `ownerId` (the newest MAX_OWNER_CHAIN), its last link naming it; absent at generation 0.
+   * A server's owner is followed only along these, so one with no record of the Space cannot pass anyone off as its owner.
+   */
+  ownerChain?: OwnerLink[];
   /** WebP/JPEG, authored for the sidebar's widest resizable state. */
   bannerDataUrl?: string | null;
   /** Custom UI accent color for the Space (#rrggbb). null/undefined = default (Deep Amber). */
@@ -1080,6 +1085,12 @@ function importedRooms(value: unknown): SpaceRoom[] {
   return out;
 }
 
+/** A chain only when it leads to `ownerId`, which every reader assumes. */
+function ownerChainOf(ownerId: string, value: unknown): { ownerChain?: OwnerLink[] } {
+  const chain = sanitizeOwnerChain(value);
+  return chain.length > 0 && chain.at(-1)!.ownerId === ownerId ? { ownerChain: chain } : {};
+}
+
 function importedSpace(sp: SpaceInfo): SpaceInfo {
   const ownerId = clampString(sp.ownerId, MAX_ID_LEN);
   return {
@@ -1090,6 +1101,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
     ...(typeof sp.joinSecret === 'string' ? { joinSecret: sp.joinSecret } : {}),
     ...(isSpaceKey(sp.spaceKey) ? { spaceKey: sp.spaceKey } : {}),
     ...(ownerId ? { ownerId } : {}),
+    ...ownerChainOf(ownerId, sp.ownerChain),
     ...(sp.bannerDataUrl !== undefined ? { bannerDataUrl: sanitizeBannerDataUrl(sp.bannerDataUrl) } : {}),
     ...(sp.uiAccentColor !== undefined ? { uiAccentColor: sanitizeUiAccentColor(sp.uiAccentColor) } : {}),
     ...(sp.bannedUsers !== undefined ? { bannedUsers: sanitizeBanList(sp.bannedUsers) } : {}),

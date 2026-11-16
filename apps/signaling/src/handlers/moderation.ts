@@ -1,4 +1,4 @@
-import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, moveStatement, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, moveStatement, ownerStatement, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
@@ -18,6 +18,10 @@ import {
   movedMark,
   spaceNames,
   spaceOwners,
+  spaceOwnerChains,
+  ownerChainOf,
+  recordOwner,
+  recordedOwner,
   spaceChat,
   spaces,
   writeRoomList,
@@ -222,13 +226,16 @@ export function handleSetSpaceFallbacks(conn: Connection, next: string[]): void 
   console.log(`[space-fallbacks] ${logTag(conn.peer.userId)} set ${next.length} backup server(s) for space ${logTag(conn.space)}`);
 }
 
-export function handleTransferOwnership(conn: Connection, userId: string): void {
+/** Signed for the next generation by the owner handing on, so every member can follow it from the owner they hold. */
+export function handleTransferOwnership(conn: Connection, userId: string, sig: string): void {
   if (userId === conn.peer.userId) return;
   if (!allowed(conn, 'transfer', '')) return;
   // An absent (or mistyped) userId would strand the Space with an unreachable owner.
   if (!findConnByUserId(conn.space, userId)) return;
-  spaceOwners.set(conn.space, userId);
-  broadcastSpace(conn.space, { type: 'owner-state', spaceId: conn.space, ownerId: userId });
+  const gen = recordedOwner(conn.space)!.gen + 1;
+  if (!signedBy(conn.peer.userId, ownerStatement(conn.space, gen, userId), sig)) return;
+  recordOwner(conn.space, userId, [...(spaceOwnerChains.get(conn.space) ?? []), { gen, ownerId: userId, sig }]);
+  broadcastSpace(conn.space, { type: 'owner-state', spaceId: conn.space, ownerId: userId, ...ownerChainOf(conn.space) });
   // Unstamped is owner-managed: a former owner keeps no say over rooms made with the owner's hand.
   const list = spaces.get(conn.space);
   if (list?.some((r) => r.createdBy === conn.peer.userId)) {

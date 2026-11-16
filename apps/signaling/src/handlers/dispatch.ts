@@ -69,7 +69,7 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
   } else if (msg.type === 'set-space-fallbacks') {
     handleSetSpaceFallbacks(conn, msg.urls);
   } else if (msg.type === 'transfer-ownership') {
-    handleTransferOwnership(conn, msg.toUserId);
+    handleTransferOwnership(conn, msg.toUserId, msg.sig);
   } else if (msg.type === 'seed-moderation') {
     handleSeedModeration(conn, msg);
   } else if (msg.type === 'move-space') {

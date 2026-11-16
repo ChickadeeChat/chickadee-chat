@@ -57,3 +57,59 @@ export function sanitizeMovedMarks(value: unknown): MovedMark[] {
   }
   return out;
 }
+
+/** What an owner signs to hand a Space on: the owner of the next generation. Numbered, so an old hand-over replayed cannot undo a later one. */
+export function ownerStatement(spaceId: string, gen: number, ownerId: string): string {
+  return JSON.stringify(['chickadee/space-owner/v1', spaceId, gen, ownerId]);
+}
+
+/** One hand-over: generation `gen`'s owner, with the signature of the owner of `gen - 1`. A Space's creator, or its claimant, is generation 0. */
+export interface OwnerLink {
+  gen: number;
+  ownerId: string;
+  sig: string;
+}
+
+/** Hand-overs a server and every member keep per Space: a member who missed more needs the code again. */
+export const MAX_OWNER_CHAIN = 8;
+
+/** The newest MAX_OWNER_CHAIN links, in shape and consecutive; [] when any of them is not, since a broken run proves nothing. */
+export function sanitizeOwnerChain(value: unknown): OwnerLink[] {
+  const out: OwnerLink[] = [];
+  for (const entry of Array.isArray(value) ? value.slice(-MAX_OWNER_CHAIN) : []) {
+    const { gen, ownerId, sig } = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+    const proof = sanitizeIdentityProof(sig);
+    if (!Number.isSafeInteger(gen) || (gen as number) < 1 || !isIdentityKey(ownerId) || !proof) return [];
+    if (out.length > 0 && gen !== out.at(-1)!.gen + 1) return [];
+    out.push({ gen: gen as number, ownerId, sig: proof });
+  }
+  return out;
+}
+
+/** A Space's owner and its generation: the last link's, or generation 0 with no links. */
+export function ownerHead(ownerId: string, chain: readonly OwnerLink[] | undefined): { ownerId: string; gen: number } {
+  return { ownerId, gen: chain?.at(-1)?.gen ?? 0 };
+}
+
+/** One signature to check on the way along a chain. */
+export interface OwnerStep {
+  signer: string;
+  message: string;
+  sig: string;
+}
+
+/**
+ * The signatures to check to get from `from` to `toOwnerId` along `chain`, each link after `from.gen` signed by the owner
+ * before it: [] when `toOwnerId` is `from`'s owner, null when the chain cannot get there (a gap, or it ends elsewhere).
+ */
+export function ownerSteps(spaceId: string, from: { ownerId: string; gen: number }, chain: readonly OwnerLink[], toOwnerId: string): OwnerStep[] | null {
+  if (from.ownerId === toOwnerId) return [];
+  const next = chain.filter((link) => link.gen > from.gen);
+  if (next[0]?.gen !== from.gen + 1 || next.at(-1)!.ownerId !== toOwnerId) return null;
+  let signer = from.ownerId;
+  return next.map((link) => {
+    const step = { signer, message: ownerStatement(spaceId, link.gen, link.ownerId), sig: link.sig };
+    signer = link.ownerId;
+    return step;
+  });
+}

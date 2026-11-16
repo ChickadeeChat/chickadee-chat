@@ -21,6 +21,7 @@ const BASE_STATE: SignalingState = {
   spaceMove: false,
   sourceUrl: '',
   updateRequired: false,
+  ownerMismatch: false,
 };
 const BOX = 'QUJD'.repeat(12);
 const NEW_BOX = 'QUJE'.repeat(12);

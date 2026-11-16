@@ -194,7 +194,7 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
     if (wanted && !server) await start();
     if (server) {
       // A Space the server does not know is anyone's to claim.
-      server.seed(hostedSpaces().map(({ id, ownerId }) => ({ id, ownerId })));
+      server.seed(hostedSpaces().map(({ id, ownerId, ownerChain }) => ({ id, ownerId, ownerChain })));
       const open = opening || mapping !== null;
       if (getSettings().hostPortMapping && !open) openMapping(server.port);
       else if (!getSettings().hostPortMapping && open) await dropMapping();

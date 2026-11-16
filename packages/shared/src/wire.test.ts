@@ -29,6 +29,7 @@ const RMID = 'f4db15cc-bb94-442b-9f11-3851dcc39fb3';
 // An identity key and a signature, in shape alone: the wire checks shapes, never signatures.
 const OWNER_KEY = 'o'.repeat(43);
 const SIG = 's'.repeat(86);
+const CHAIN = [{ gen: 3, ownerId: OWNER_KEY, sig: SIG }, { gen: 4, ownerId: 'b'.repeat(43), sig: SIG }];
 
 describe('parseClientMessage / parseServerMessage', () => {
   it('parses a well-formed typed message', () => {
@@ -146,6 +147,7 @@ const SERVER_SAMPLES: Corpus = {
       spotlightHolderId: ADA,
       spotlightKind: 'screen',
       ownerId: 'user-ada',
+      ownerChain: CHAIN,
       bannerBox: BOX,
       uiAccentBox: BOX,
       moderatorId: ADA,
@@ -277,7 +279,7 @@ const SERVER_SAMPLES: Corpus = {
   'spotlight-busy': [{ type: 'spotlight-busy', holderId: ADA }],
   'rooms-updated': [{ type: 'rooms-updated', spaceId: 'friday', rooms: ROOMS, rev: 4 }],
   'space-renamed': [{ type: 'space-renamed', spaceId: 'friday', box: BOX }],
-  'owner-state': [{ type: 'owner-state', spaceId: 'friday', ownerId: 'user-ada' }, { type: 'owner-state', spaceId: 'friday', ownerId: null }],
+  'owner-state': [{ type: 'owner-state', spaceId: 'friday', ownerId: 'b'.repeat(43), ownerChain: CHAIN }, { type: 'owner-state', spaceId: 'friday', ownerId: null }],
   'banner-state': [
     { type: 'banner-state', spaceId: 'friday', box: BOX, updatedBy: 'user-ada' },
     { type: 'banner-state', spaceId: 'friday', box: null, updatedBy: 'user-ada' },
@@ -301,7 +303,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'kicked', scope: 'space', spaceId: 'friday', reason: 'banned' },
   ],
   'join-denied': [
-    { type: 'join-denied', spaceId: 'friday', reason: 'space-moved', ownerId: OWNER_KEY, sig: SIG },
+    { type: 'join-denied', spaceId: 'friday', reason: 'space-moved', ownerId: OWNER_KEY, ownerChain: CHAIN, sig: SIG },
     { type: 'join-denied', spaceId: 'friday', reason: 'identity-conflict' },
     { type: 'join-denied', spaceId: 'friday', reason: 'space-full' },
     { type: 'join-denied', spaceId: 'friday', reason: 'space-moved' },
@@ -362,6 +364,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       secret: '',
       proof: 'p'.repeat(86),
       ownerId: 'user-ada',
+      ownerChain: CHAIN,
       bannerBox: BOX,
       uiAccentBox: BOX,
       soundboardBox: BOX,
@@ -482,7 +485,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'unban-user': [{ type: 'unban-user', userId: 'user-eve' }],
   'set-room-lock': [{ type: 'set-room-lock', room: 'general', locked: true }],
   'set-soundboard-mute': [{ type: 'set-soundboard-mute', userId: 'user-bob', muted: true }],
-  'transfer-ownership': [{ type: 'transfer-ownership', toUserId: 'user-bob' }],
+  'transfer-ownership': [{ type: 'transfer-ownership', toUserId: 'user-bob', sig: SIG }],
   'set-space-fallbacks': [{ type: 'set-space-fallbacks', urls: URLS }, { type: 'set-space-fallbacks', urls: [] }],
   'set-space-switch': [
     { type: 'set-space-switch', name: 'sharedFoldersOff', on: true },

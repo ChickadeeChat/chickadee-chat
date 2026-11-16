@@ -1,4 +1,4 @@
-import type { MovedMark } from './identity';
+import type { MovedMark, OwnerLink } from './identity';
 import type { SoundboardIconName } from './soundboardIcons';
 import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
 import type { SpaceSwitch, SpaceSwitches } from './spaceSwitches';
@@ -175,7 +175,7 @@ export const MIN_PROTOCOL_VERSION = 4;
 export type ClientMessage =
   // `userId` is an identity public key and `proof` its signature over `joinProofMessage` for this socket's
   // `challenge`, so a join cannot be replayed to another socket or host. Parse fills every Peer field by its rule.
-  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: MovedMark[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: MovedMark[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; box: string }
   | { type: 'answer'; to: PeerId; box: string }
@@ -267,7 +267,8 @@ export type ClientMessage =
   // Unlike every other moderation command it is NOT silent on the target: see
   // soundboard-mute-state.
   | { type: 'set-soundboard-mute'; userId: string; muted: boolean }
-  | { type: 'transfer-ownership'; toUserId: string }
+  // `sig` is the owner's over `ownerStatement` for the next generation, which every member checks before following it.
+  | { type: 'transfer-ownership'; toUserId: string; sig: string }
   // Space-scoped rather than a per-user preference: failover only works if EVERY
   // member walks the same list in the same order.
   | { type: 'set-space-fallbacks'; urls: string[] }
@@ -330,7 +331,8 @@ export type ServerMessage =
   // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/sealedRolls/spaceMove/sourceUrl) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; sourceUrl?: string }
+  // `ownerChain` (absent when empty) is the hand-overs that lead to `ownerId`, as everywhere an owner is named.
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; sourceUrl?: string }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
@@ -385,7 +387,7 @@ export type ServerMessage =
   | { type: 'spotlight-busy'; holderId: PeerId }
   | { type: 'rooms-updated'; spaceId: string; rooms: Room[]; rev: number }
   | { type: 'space-renamed'; spaceId: string; box: string }
-  | { type: 'owner-state'; spaceId: string; ownerId: string | null }
+  | { type: 'owner-state'; spaceId: string; ownerId: string | null; ownerChain?: OwnerLink[] }
   | { type: 'banner-state'; spaceId: string; box: string | null; updatedBy: string }
   | { type: 'space-ui-accent-state'; spaceId: string; box: string | null; updatedBy: string }
   // null only transiently: a room that empties is deleted.
@@ -414,7 +416,7 @@ export type ServerMessage =
   | { type: 'kicked'; scope: 'space'; spaceId: string; reason: 'kicked' | 'banned' }
   // Every reason here refuses the Space itself. A ban names the owner the server records, and a move the owner whose
   // mark refused it with their `sig` over `moveStatement`, so a client can tell its owner's word from any server's.
-  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved'; ownerId?: string; sig?: string }
+  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved'; ownerId?: string; ownerChain?: OwnerLink[]; sig?: string }
   // `userId` is SERVER-stamped from the identity-bound connection, never taken
   // from the client. It is what makes a message attributable at all: `from` is a
   // session id reminted on every reconnect, so resolving the sender through the

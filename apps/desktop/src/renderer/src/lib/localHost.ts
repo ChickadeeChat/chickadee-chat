@@ -10,7 +10,9 @@ import { showToast } from './toasts';
 export const HOSTING_DOWN = "Hosting isn't running · see Settings → Connection";
 
 /** What the gave-up error says: the signaling server on the build default (checked first, since dev's default is loopback too), else our own server down, else someone's host gone. */
-export function lostConnectionText(endpoints: readonly string[], trying: string, defaultUrl: string): string {
+export function lostConnectionText(endpoints: readonly string[], trying: string, defaultUrl: string, ownerMismatch = false): string {
+  // Pasting the code again resets the owner pin (`addSpace`), as on a first join.
+  if (ownerMismatch) return "Owner changed while you were away · Paste the Space's code again";
   if (normalizeEndpoint(defaultUrl) === endpoints[0]) {
     return endpoints.length > 1 ? `No signaling server reachable. Retrying ${endpointLabel(trying)}…` : 'Lost connection to the signaling server. Retrying…';
   }

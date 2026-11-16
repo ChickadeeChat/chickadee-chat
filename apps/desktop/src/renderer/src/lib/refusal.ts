@@ -1,7 +1,8 @@
 import { DoorOpen, Download } from 'lucide-react';
-import { clampString, isFinalClose, isIdentityKey, moveStatement, SERVER_CLOSE_CODES, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
+import { clampString, isFinalClose, moveStatement, SERVER_CLOSE_CODES, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
 import { signedBy } from './identity';
 import { closeModal, openModal, readOpenModal } from './modals';
+import { pinVerdict, stepsHold } from './ownerPin';
 import { playCue, type SfxType } from './sfx';
 import { readSetting } from './settings';
 import { readSpace } from './spaceRecord';
@@ -66,18 +67,19 @@ export function refusalOf(src: RefusalSource): Refusal | null {
 
 /**
  * A denial's verdict once its owner checks out. A ban or a move removes a Space only when the denial names the owner
- * its record holds, a move only with that owner's signature, because a server with no record of the Space (a backup,
- * or any server after a restart) is anyone's to claim. A record holding no owner identity key yet (none, or one from
- * before identity keys) trusts the owner the denial names, as it trusts a welcome's. Unconfirmed, a record no welcome filled
- * still goes, as for any refusal; any other is null, a failed attempt, so the walk moves on to the next server.
+ * its record holds, or one its hand-overs lead to (`pinVerdict`), and a move only with that owner's signature, because a
+ * server with no record of the Space (a backup, or any server after a restart) is anyone's to claim. A record holding no
+ * owner identity key yet trusts the owner the denial names, as it trusts a welcome's. Unconfirmed, a record no welcome
+ * filled still goes, as for any refusal; any other is null, a failed attempt, so the walk moves on to the next server.
  */
 export async function confirmDenial(spaceId: string, msg: Extract<RefusalSource, { type: 'join-denied' }>): Promise<Refusal | null> {
   const refusal = DENIED[msg.reason];
   if (msg.reason !== 'space-moved' && msg.reason !== 'banned') return refusal;
   const space = readSpace(spaceId);
-  const owner = isIdentityKey(space?.ownerId) ? space.ownerId : msg.ownerId;
-  const named = !!owner && msg.ownerId === owner;
-  if (named && (msg.reason === 'banned' || (!!msg.sig && (await signedBy(owner, moveStatement(spaceId), msg.sig))))) return refusal;
+  const { ownerId, sig } = msg;
+  const verdict = ownerId ? pinVerdict(spaceId, space, ownerId, msg.ownerChain ?? []) : null;
+  const owned = verdict?.kind === 'same' || verdict?.kind === 'adopt' || (verdict?.kind === 'verify' && (await stepsHold(verdict.steps)));
+  if (owned && (msg.reason === 'banned' || (!!sig && (await signedBy(ownerId!, moveStatement(spaceId), sig))))) return refusal;
   return space && neverWelcomed(space) ? { ...refusal, removes: 'unwelcomed' } : null;
 }
 

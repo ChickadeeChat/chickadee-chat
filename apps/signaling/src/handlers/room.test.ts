@@ -9,6 +9,7 @@ import {
   isFinalClose,
   isFreshJoinWelcome,
   moveStatement,
+  ownerStatement,
   type ClientMessage,
   type MirrorPayload,
   type PeerMirrorType,
@@ -22,6 +23,7 @@ import {
   spaceBans,
   spaceFallbacks,
   spaceOwners,
+  spaceOwnerChains,
   spaceConnections,
   presenceOf,
   spaceSwitches,
@@ -251,6 +253,59 @@ describe("handleJoin: a mover's moved-from list", () => {
     spaceMoved.set(key, mark('space-1'));
     join(socket(), { movedFrom: [mark('old-space')] });
     expect([...spaceMoved.keys()]).toEqual([key]);
+  });
+});
+
+describe('handleJoin: the owner and its hand-overs', () => {
+  const CREATOR = testIdentity();
+  const NEXT = testIdentity();
+  const link = (gen: number, to: string, by: ReturnType<typeof testIdentity>) => ({ gen, ownerId: to, sig: by.sign(ownerStatement('space-1', gen, to)) });
+  const CHAIN = [link(1, NEXT.userId, CREATOR)];
+
+  it("seeds an unowned Space with the joiner's owner and hand-overs, and names both in the welcome", () => {
+    const s = socket();
+    join(s, { ownerId: NEXT.userId, ownerChain: CHAIN });
+    expect(spaceOwners.get('space-1')).toBe(NEXT.userId);
+    expect(s.first('welcome')).toMatchObject({ ownerId: NEXT.userId, ownerChain: CHAIN });
+  });
+
+  it('seeds nothing from hand-overs that end elsewhere or break on the way', () => {
+    join(socket(), { ownerId: CREATOR.userId, ownerChain: CHAIN });
+    const forger = testIdentity();
+    join(socket(), { userId: 'user-bo', ownerId: 'user-x'.padEnd(43, 'x'), ownerChain: [...CHAIN, link(2, 'user-x'.padEnd(43, 'x'), forger)] });
+    expect(spaceOwners.has('space-1')).toBe(false);
+  });
+
+  it("moves an owned Space on along a joiner's verified hand-overs, telling everyone else", () => {
+    spaceOwners.set('space-1', CREATOR.userId);
+    const bystander = member('cy');
+    const s = socket();
+    join(s, { ownerId: NEXT.userId, ownerChain: CHAIN });
+    expect(spaceOwners.get('space-1')).toBe(NEXT.userId);
+    expect(bystander.fake.of('owner-state')).toEqual([{ type: 'owner-state', spaceId: 'space-1', ownerId: NEXT.userId, ownerChain: CHAIN }]);
+    expect(s.has('owner-state')).toBe(false);
+    expect(s.first('welcome')?.ownerId).toBe(NEXT.userId);
+  });
+
+  it('never moves an owner along hand-overs that do not start from them', () => {
+    const squatter = testIdentity();
+    spaceOwners.set('space-1', squatter.userId);
+    join(socket(), { ownerId: NEXT.userId, ownerChain: CHAIN });
+    expect(spaceOwners.get('space-1')).toBe(squatter.userId);
+
+    spaceOwners.set('space-1', NEXT.userId);
+    spaceOwnerChains.set('space-1', CHAIN);
+    join(socket(), { userId: 'user-bo', ownerId: CREATOR.userId });
+    expect(spaceOwners.get('space-1')).toBe(NEXT.userId);
+  });
+
+  it('names the hand-overs on a denial that names the owner', () => {
+    spaceOwners.set('space-1', NEXT.userId);
+    spaceOwnerChains.set('space-1', CHAIN);
+    spaceBans.set('space-1', new Map([['user-ada', 'Ada']]));
+    const s = socket();
+    join(s);
+    expect(s.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'space-1', reason: 'banned', ownerId: NEXT.userId, ownerChain: CHAIN });
   });
 });
 

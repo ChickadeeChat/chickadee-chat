@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, moveStatement, type SpaceSwitches } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, moveStatement, ownerStatement, type SpaceSwitches } from '@chickadee/shared';
 import type { WebSocket } from 'ws';
 import {
   ROSTER_EXPIRY_MS,
@@ -9,6 +9,7 @@ import {
   spaceBans,
   spaceFallbacks,
   spaceMoved,
+  spaceOwnerChains,
   spaceOwners,
   spaceSwitches,
   spaces,
@@ -45,7 +46,7 @@ describe('authority is enforced at the call sites, not just in canModerate', () 
     handleBanUser(plain, 'user-b');
     handleSetRoomLock(plain, 'general', true);
     handleSetSpaceSwitch(plain, 'locked', true);
-    handleTransferOwnership(plain, 'user-b');
+    handleTransferOwnership(plain, 'user-b', 's'.repeat(86));
 
     expect(victim.fake.closedWith).toBeNull();
     expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
@@ -229,10 +230,43 @@ describe('owner commands take effect', () => {
     expect(spaceFallbacks.get(SPACE)).toEqual(['ws://good']);
   });
 
+  const OWNER = testIdentity();
+  const asSigningOwner = () => {
+    spaceOwners.set(SPACE, OWNER.userId);
+    return member('owner', 'general', SPACE, OWNER.userId);
+  };
+  const handOver = (gen: number, to: string, by = OWNER) => by.sign(ownerStatement(SPACE, gen, to));
+
+  it("transfers ownership only on the owner's signature for the next generation, and every member hears the hand-over", () => {
+    const owner = asSigningOwner();
+    const b = member('b');
+    for (const sig of ['', handOver(2, 'user-b'), handOver(1, 'user-c'), handOver(1, 'user-b', testIdentity())]) {
+      handleTransferOwnership(owner, 'user-b', sig);
+    }
+    expect(spaceOwners.get(SPACE)).toBe(OWNER.userId);
+    expect(b.fake.has('owner-state')).toBe(false);
+
+    const sig = handOver(1, 'user-b');
+    handleTransferOwnership(owner, 'user-b', sig);
+    expect(spaceOwners.get(SPACE)).toBe('user-b');
+    expect(b.fake.of('owner-state')).toEqual([{ type: 'owner-state', spaceId: SPACE, ownerId: 'user-b', ownerChain: [{ gen: 1, ownerId: 'user-b', sig }] }]);
+  });
+
+  it('numbers each hand-over on from the last', () => {
+    const next = testIdentity();
+    const owner = asSigningOwner();
+    const nextConn = member('next', 'general', SPACE, next.userId);
+    member('c');
+    handleTransferOwnership(owner, next.userId, handOver(1, next.userId));
+    handleTransferOwnership(nextConn, 'user-c', handOver(2, 'user-c', next));
+    expect(spaceOwners.get(SPACE)).toBe('user-c');
+    expect(spaceOwnerChains.get(SPACE)?.map((link) => [link.gen, link.ownerId])).toEqual([[1, next.userId], [2, 'user-c']]);
+  });
+
   it('transfers ownership, after which the old owner has no authority', () => {
-    const owner = asOwner();
+    const owner = asSigningOwner();
     member('b');
-    handleTransferOwnership(owner, 'user-b');
+    handleTransferOwnership(owner, 'user-b', handOver(1, 'user-b'));
     expect(spaceOwners.get(SPACE)).toBe('user-b');
 
     const victim = member('c');
@@ -241,13 +275,13 @@ describe('owner commands take effect', () => {
   });
 
   it('hands the rooms a former owner created as owner to the new owner on transfer', () => {
-    const owner = asOwner();
+    const owner = asSigningOwner();
     const b = member('b');
     const made = [...TEST_ROOMS, { id: 'a', box: TEST_BOX }, { id: 'b', box: TEST_BOX }];
     deliver(owner, { type: 'update-rooms', spaceId: SPACE, rooms: made });
-    expect(spaces.get(SPACE)?.filter((r) => r.createdBy === 'user-owner')).toHaveLength(2);
+    expect(spaces.get(SPACE)?.filter((r) => r.createdBy === OWNER.userId)).toHaveLength(2);
 
-    handleTransferOwnership(owner, 'user-b');
+    handleTransferOwnership(owner, 'user-b', handOver(1, 'user-b'));
     expect(spaces.get(SPACE)).toEqual(made);
     expect(b.fake.of('rooms-updated').at(-1)?.rooms).toEqual(made);
 
