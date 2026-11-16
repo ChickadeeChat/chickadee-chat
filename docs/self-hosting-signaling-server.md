@@ -201,6 +201,8 @@ A Space you create is hosted this way when your router will open a port for it, 
 **Host this Space here**, while the app runs. It has no join secret. It asks your router to forward
 its port by itself (UPnP, then NAT-PMP), and the Space's invite code carries your public address,
 or the one you enter under **Address friends use** (a dynamic DNS name, say), then your IPv6 address when your router opened it for the app, then your LAN address.
+It speaks TLS with a certificate the app makes for itself, and every one of those addresses names
+that certificate's fingerprint, so your friends' apps trust it without a certificate authority.
 When the router does not cooperate, Settings → Connection says so, and forwarding the TCP port by
 hand is the fallback, as in Option C.
 
