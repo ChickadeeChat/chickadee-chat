@@ -42,9 +42,11 @@ export function normalizeEndpoint(raw: string): string | null {
 
   // URL lowercases scheme + host and drops a default port, which is most of what
   // dedupe needs. It also appends a root path, and `ws://h:8080/` is not a
-  // distinct endpoint from `ws://h:8080`, so drop a lone slash.
+  // distinct endpoint from `ws://h:8080`, so drop a lone slash. A fragment is dropped
+  // too: the WebSocket constructor throws on one.
+  url.hash = '';
   const text = url.toString();
-  return url.pathname === '/' && !url.search && !url.hash ? text.slice(0, -1) : text;
+  return url.pathname === '/' && !url.search ? text.slice(0, -1) : text;
 }
 
 /** A loopback address names whichever PC dials it, so it never rides an invite code. */
@@ -79,10 +81,12 @@ export function withFingerprint(url: string, fp: string): string {
   return parsed.toString();
 }
 
-/** The certificate fingerprint a hosted server's address names, or null. */
+/** The certificate fingerprint a hosted server's `wss:` address names, or null: nothing checks one on `ws:`. */
 export function fingerprintOf(url: string): string | null {
   const normalized = normalizeEndpoint(url);
-  return normalized ? new URL(normalized).searchParams.get('fp') : null;
+  if (!normalized) return null;
+  const parsed = new URL(normalized);
+  return parsed.protocol === 'wss:' ? parsed.searchParams.get('fp') : null;
 }
 
 /** Which server an address reaches: a hosted one by its fingerprint, so all of one PC's addresses are one host; any other by its address. */

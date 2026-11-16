@@ -230,6 +230,10 @@ describe('scoping', () => {
       expect(backups([A_LAN, C1, 'wss://evil.example'], onB([A_PUBLIC]))).toEqual([A_PUBLIC]);
     });
 
+    it('never lets a backup claim a ws address by tagging it with its own fingerprint', () => {
+      expect(backups([B1, `ws://203.0.113.50:28080/${fp('B')}`], onB([A_PUBLIC, B1]))).toEqual([A_PUBLIC, B1]);
+    });
+
     it('applies the same rule to the list a fresh welcome carries', () => {
       expect(decideSpaceSync(welcome({ ownerId: 'them', fallbackSignalingUrls: [B2, 'wss://evil.example'] }), onB([A_PUBLIC, B1])).record?.patch.fallbackSignalingUrls).toEqual([A_PUBLIC, B2]);
     });

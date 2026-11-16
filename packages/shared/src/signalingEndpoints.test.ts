@@ -74,7 +74,7 @@ describe('normalizeEndpoint', () => {
     expect(normalizeEndpoint('wss://example.com')).toBe('wss://example.com');
   });
 
-  it.fails('hands on no fragment, which the WebSocket constructor throws on', () => {
+  it('hands on no fragment, which the WebSocket constructor throws on', () => {
     expect(normalizeEndpoint('wss://example.com/#x') ?? '').not.toContain('#');
     expect(normalizeEndpoint(`wss://203.0.113.7:8080/?fp=${'A'.repeat(43)}#x`) ?? '').not.toContain('#');
   });
@@ -292,6 +292,12 @@ describe('fingerprintOf / endpointHost', () => {
     expect(fingerprintOf(lan)).toBe(FP);
     expect(endpointHost(lan)).toBe(endpointHost(pub));
     expect(endpointHost(lan)).not.toBe(endpointHost(withFingerprint('ws://192.168.2.5:28080', 'X'.repeat(43))));
+  });
+
+  it('counts a fingerprint on a wss address only, since nothing checks one on ws', () => {
+    const ws = `ws://203.0.113.7:28080/?fp=${FP}`;
+    expect(fingerprintOf(ws)).toBeNull();
+    expect(endpointHost(ws)).not.toBe(endpointHost(`wss://203.0.113.7:28080/?fp=${FP}`));
   });
 
   it('tells any other server by its normalized address', () => {

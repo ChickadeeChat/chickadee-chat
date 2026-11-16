@@ -463,7 +463,7 @@ describe('addSpace', () => {
       expect(stored('space-hosts').customSignalingUrl).toBe(A_PUBLIC);
     });
 
-    it.fails("pins a first server that names no certificate over a later host's LAN address", async () => {
+    it("pins a first server that names no certificate over a later host's LAN address", async () => {
       await spaces.addSpace({ action: 'join', code: `space-hosts##wss://signal.example.com,${B_LAN}` });
       expect(stored('space-hosts').customSignalingUrl).toBe('wss://signal.example.com');
     });
@@ -510,7 +510,7 @@ describe('addSpace', () => {
       expect(stored().customSignalingUrl).toBe(OLD_PIN);
     });
 
-    it.fails('switches to nothing when the record went while the probe ran', async () => {
+    it('switches to nothing when the record went while the probe ran', async () => {
       held();
       verify.mockImplementation(async () => {
         spaces.deleteSpace('space-1');

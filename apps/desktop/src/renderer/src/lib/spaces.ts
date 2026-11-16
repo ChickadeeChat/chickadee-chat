@@ -44,7 +44,7 @@ export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readon
  */
 function pinFrom(serverUrls: readonly string[], found: readonly string[]): { customSignalingUrl: string; fallbackSignalingUrls: string[] } {
   const fp = fingerprintOf(serverUrls[0] ?? '');
-  const first = fp ? found.filter((url) => fingerprintOf(url) === fp) : found;
+  const first = found.filter((url) => fingerprintOf(url) === fp);
   const pin = first.find(isPrivateNetworkEndpoint) ?? first[0] ?? found[0]!;
   return { customSignalingUrl: pin, fallbackSignalingUrls: serverUrls.filter((url) => url !== pin) };
 }
@@ -112,6 +112,8 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     if (known) {
       const moved = await repinned(known, code.serverUrls, draft.customSignalingUrl, joinSecret);
       if (moved && 'reason' in moved) return { ok: false, reason: moved.reason };
+      // The record can go while the probe runs (a kick, a move); switching to it would join its id on the default server.
+      if (!readSpace(spaceId)) return { ok: false, reason: 'not-found' };
       // The user's word, after a server named an owner this record cannot follow: the pin resets, as on a first join.
       const unpin = spaceId === readSetting('activeSpaceId') && readPresence().ownerMismatch ? { ownerId: undefined, ownerChain: undefined } : {};
       // A changed pin rejoins (useSpaces), and a changed backup list retries a waiting walk at once (useSignaling).
