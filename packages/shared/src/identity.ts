@@ -36,15 +36,19 @@ export interface MovedMark {
   spaceId: string;
   ownerId: string;
   sig: string;
+  /** The hand-overs that led to `ownerId`, so a server recording no owner still refuses a member who missed one and names the owner before it. */
+  ownerChain?: OwnerLink[];
 }
 
-/** A mark in shape (its signature still unchecked), or null. */
+/** A mark in shape (its signatures still unchecked), or null; hand-overs that do not end at its owner are left off. */
 export function sanitizeMovedMark(value: unknown): MovedMark | null {
   if (!value || typeof value !== 'object') return null;
-  const { spaceId, ownerId, sig } = value as Record<string, unknown>;
+  const { spaceId, ownerId, sig, ownerChain } = value as Record<string, unknown>;
   const id = sanitizeSpaceOrRoomId(spaceId);
   const proof = sanitizeIdentityProof(sig);
-  return id && isIdentityKey(ownerId) && proof ? { spaceId: id, ownerId, sig: proof } : null;
+  if (!id || !isIdentityKey(ownerId) || !proof) return null;
+  const chain = sanitizeOwnerChain(ownerChain);
+  return { spaceId: id, ownerId, sig: proof, ...(chain.at(-1)?.ownerId === ownerId ? { ownerChain: chain } : {}) };
 }
 
 /** One mark per Space, the first kept, at most MAX_MOVED_FROM. */

@@ -32,6 +32,12 @@ function parseMove(value: unknown, fromId: string): SpaceMove | null {
   return { spaceId, spaceKey, name: clean };
 }
 
+/** What a mover keeps of the Space it left, with the hand-overs its record holds: a member who missed one is refused on them. */
+function markOf(spaceId: string, ownerId: string, sig: string): MovedMark {
+  const ownerChain = readSpace(spaceId)?.ownerChain;
+  return { spaceId, ownerId, sig, ...(ownerChain ? { ownerChain } : {}) };
+}
+
 // New id -> the id it moved from, for this app run: the Space's saved chat logs follow it on its first load.
 const movedFrom = new Map<string, string>();
 
@@ -56,7 +62,7 @@ export async function moveSpace(name: string): Promise<void> {
   const [sealed, sig] = await Promise.all([sealSpaceMove(mid, move), identityOf(ownerId, readSetting('identitySeed')).sign(moveStatement(oldId))]);
   if (!sealed || !isSpaceLive(oldId)) return;
   emit({ type: 'move-space', mid, ...sealed, sig });
-  await applyMove(oldId, move, { spaceId: oldId, ownerId, sig });
+  await applyMove(oldId, move, markOf(oldId, ownerId, sig));
 }
 
 export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-moved' }>): Promise<void> {
@@ -65,7 +71,7 @@ export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-move
   // openSpaceMove opens only the record owner's move, so the signature checked here is theirs.
   return Promise.all([openSpaceMove(msg), signedBy(msg.userId, moveStatement(oldId), msg.sig)]).then(([opened, signed]) => {
     const move = signed && readSetting('activeSpaceId') === oldId ? parseMove(opened, oldId) : null;
-    if (move) return applyMove(oldId, move, { spaceId: oldId, ownerId: msg.userId, sig: msg.sig });
+    if (move) return applyMove(oldId, move, markOf(oldId, msg.userId, msg.sig));
     console.warn("space move dropped: not the owner's, unsigned, not ours to open, or the Space moved on");
   });
 }

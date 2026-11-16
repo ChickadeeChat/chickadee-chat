@@ -129,6 +129,15 @@ describe('receiveSpaceMove', () => {
     expect(modals.readOpenModal()).toEqual({ kind: 'spaceSettings', spaceId: BODY.spaceId });
   });
 
+  it('keeps the hand-overs its record holds with the mark, and starts the new Space without them', async () => {
+    const ownerChain = [{ gen: 1, ownerId: OWNER, sig: 's'.repeat(86) }];
+    settings.writeSetting('spaces', [BEFORE, { ...OLD_SPACE, ownerChain }, AFTER]);
+    await move.receiveSpaceMove(await moveFrom(BODY));
+    moved();
+    expect(settings.readSetting('movedFromSpaces')).toEqual([{ spaceId: OLD, ownerId: OWNER, sig: expect.any(String), ownerChain }]);
+    expect(settings.readSetting('spaces')[1]!.ownerChain).toBeUndefined();
+  });
+
   it('seals the banned users\' names again under the new Space id and key', async () => {
     await move.receiveSpaceMove(await moveFrom(BODY));
     moved();

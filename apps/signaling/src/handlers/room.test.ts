@@ -247,6 +247,33 @@ describe("handleJoin: a mover's moved-from list", () => {
     expect(late.first('join-denied')?.reason).toBe('space-moved');
   });
 
+  describe('a member who missed a hand-over before the move', () => {
+    const BEFORE = testIdentity();
+    const handedOn = (to = MOVER, by = BEFORE) => [{ gen: 1, ownerId: to.userId, sig: by.sign(ownerStatement('old-space', 1, to.userId)) }];
+    const chained = (to = MOVER, by = BEFORE) => ({ ...mark('old-space', to), ownerChain: handedOn(to, by) });
+
+    it('is refused on a server recording no owner, with the hand-overs that lead from the owner it names', () => {
+      join(socket(), { movedFrom: [chained()] });
+      const late = socket();
+      expect(join(late, { userId: 'user-bo', spaceId: 'old-space', ownerId: BEFORE.userId })).toBeNull();
+      expect(late.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'old-space', reason: 'space-moved', ...chained() });
+    });
+
+    it('is refused where it seeded the owner before the move first, once a mover re-marks it', () => {
+      expect(join(socket(), { userId: 'user-bo', spaceId: 'old-space', ownerId: BEFORE.userId })).not.toBeNull();
+      join(socket(), { userId: 'user-ada', movedFrom: [chained()] });
+      const late = socket();
+      expect(join(late, { userId: 'user-cy', spaceId: 'old-space' })).toBeNull();
+      expect(late.first('join-denied')?.reason).toBe('space-moved');
+    });
+
+    it('is never refused on hand-overs its owner did not sign', () => {
+      const forger = testIdentity();
+      join(socket(), { movedFrom: [chained(forger, forger)] });
+      expect(join(socket(), { userId: 'user-bo', spaceId: 'old-space', ownerId: BEFORE.userId })).not.toBeNull();
+    });
+  });
+
   it('marks nothing for a join a gate refuses', () => {
     spaceOwners.set('space-1', MOVER.userId);
     const key = `space-1:${MOVER.userId}`;

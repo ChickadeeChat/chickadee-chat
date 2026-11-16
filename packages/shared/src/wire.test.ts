@@ -995,6 +995,15 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect((parseClient({ ...join, movedFrom: Array.from({ length: 30 }, (_, i) => mark(`old-${i}`)) }) as unknown as { movedFrom: unknown[] }).movedFrom).toHaveLength(MAX_MOVED_FROM);
   });
 
+  it("keeps a mark's hand-overs only when they lead to its owner", () => {
+    const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', proof: 'p'.repeat(86) };
+    const leading = [{ gen: 1, ownerId: OWNER_KEY, sig: SIG }];
+    const elsewhere = [{ gen: 1, ownerId: 'b'.repeat(43), sig: SIG }];
+    const mark = { spaceId: 'old-1', ownerId: OWNER_KEY, sig: SIG };
+    expect(parseClient({ ...join, movedFrom: [{ ...mark, ownerChain: leading }] })).toMatchObject({ movedFrom: [{ ...mark, ownerChain: leading }] });
+    expect((parseClient({ ...join, movedFrom: [{ ...mark, ownerChain: elsewhere }] }) as unknown as { movedFrom: unknown[] }).movedFrom).toStrictEqual([mark]);
+  });
+
   it("carries a join's banner and UI accent boxes only when non-null, a junk one as null", () => {
     const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', proof: 'p'.repeat(86) };
     const none = parseClient({ ...join, bannerBox: null, uiAccentBox: null });

@@ -6,7 +6,9 @@ import {
   evaluateRoomEntry,
   isIdentityKey,
   moveStatement,
+  ownerHead,
   type ClientMessage,
+  type MovedMark,
   type OwnerLink,
   type Peer,
   type PeerId,
@@ -45,6 +47,7 @@ import {
   spaceNames,
   markMoved,
   movedMark,
+  spaceMoved,
   spaceSwitches,
   switchOn,
   spaceOwners,
@@ -73,9 +76,9 @@ import { clearSpotlightIfHeld } from './spotlight';
  * since a restart leaves the old Space with no owner but its movers' marks.
  * A denial that removes the Space names its owner, which a client checks against its own record.
  */
-function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean, namedOwner: string | null | undefined): boolean {
+function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean, join: Pick<Extract<ClientMessage, { type: 'join' }>, 'ownerId' | 'ownerChain'>): boolean {
   const owner = spaceOwners.get(spaceId);
-  const mark = movedMark(spaceId, owner ?? namedOwner);
+  const mark = markFor(spaceId, recordedOwner(spaceId) ?? (isIdentityKey(join.ownerId) ? ownerHead(join.ownerId, join.ownerChain) : null));
   const gate = evaluateJoinGate({
     moved: mark !== undefined,
     isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
@@ -84,9 +87,27 @@ function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwne
     knownToPresence: rosterKnows(spaceId, userId) || inLockGrace(spaceId),
   });
   if (gate === 'ok') return true;
-  const named = gate === 'space-moved' ? { ownerId: mark!.ownerId, ...ownerChainOf(spaceId), sig: mark!.sig } : gate === 'banned' && owner ? { ownerId: owner, ...ownerChainOf(spaceId) } : {};
+  const named = gate === 'space-moved'
+    ? { ownerId: mark!.ownerId, ...(mark!.ownerChain ? { ownerChain: mark!.ownerChain } : ownerChainOf(spaceId)), sig: mark!.sig }
+    : gate === 'banned' && owner
+      ? { ownerId: owner, ...ownerChainOf(spaceId) }
+      : {};
   send(socket, { type: 'join-denied', spaceId, reason: gate, ...named });
   return false;
+}
+
+/**
+ * The mark that moved a Space away from `from`: filed under that owner, or under one the mark's hand-overs lead to
+ * from it, every link verified, since a member who missed a hand-over still names the owner before it.
+ */
+function markFor(spaceId: string, from: { ownerId: string; gen: number } | null): MovedMark | undefined {
+  if (!from) return undefined;
+  const filed = movedMark(spaceId, from.ownerId);
+  if (filed) return filed;
+  for (const mark of spaceMoved.values()) {
+    if (mark.spaceId === spaceId && mark.ownerChain && chainReaches(spaceId, from, mark.ownerChain, mark.ownerId)) return mark;
+  }
+  return undefined;
 }
 
 /**
@@ -284,16 +305,18 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   // Every gate runs BEFORE evictGhosts: the cleanup closes any live connection holding this
   // userId, and a join that goes on to be refused must not cost that session its place.
-  if (!admitToSpace(socket, spaceId, userId, isOwner, msg.ownerId)) return null;
+  if (!admitToSpace(socket, spaceId, userId, isOwner, msg)) return null;
   if (!admitSpaceCapacity(socket, spaceId, userId)) return null;
   if (!admitStickySpace(socket, spaceId)) return null;
 
   evictGhosts(spaceId, userId);
-  // A mover's saved list re-marks the Spaces it left, each on its owner's signature, and for a Space the server
-  // records an owner of, only that owner's. A mark already held is only refreshed, so a mover's every join verifies nothing twice.
+  // A mover's saved list re-marks the Spaces it left, each on its owner's signature, and for a Space the server records
+  // an owner of, only that owner's or one its hand-overs lead to. A mark already held is only refreshed, so a mover's
+  // every join verifies nothing twice; the hand-overs are verified wherever a lookup relies on them.
   for (const mark of msg.movedFrom ?? []) {
-    const owner = spaceOwners.get(mark.spaceId);
-    if (mark.spaceId === spaceId || (owner && owner !== mark.ownerId)) continue;
+    const head = recordedOwner(mark.spaceId);
+    if (mark.spaceId === spaceId) continue;
+    if (head && head.ownerId !== mark.ownerId && !(mark.ownerChain && chainReaches(mark.spaceId, head, mark.ownerChain, mark.ownerId))) continue;
     if (movedMark(mark.spaceId, mark.ownerId)?.sig === mark.sig || signedBy(mark.ownerId, moveStatement(mark.spaceId), mark.sig)) markMoved(mark);
   }
 

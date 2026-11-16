@@ -1934,6 +1934,36 @@ check("a mark signed by someone else refuses nobody who names a different owner"
 for (const cl of [reseeder, walkBack, notForged]) cl.ws.close();
 await wait(100);
 
+// A member who missed the hand-over before a move still names the owner before it: a server recording no owner refuses
+// it on the hand-overs the mover's mark carries, and so does one where such a member seeded that earlier owner first.
+const handedOn = (spaceId) => [{ gen: 1, ownerId: uid('ho-next'), sig: handOver(spaceId, 1, uid('ho-next'), uid('ho-first')) }];
+const hoMark = (spaceId) => ({ ...moveMark(spaceId, uid('ho-next')), ownerChain: handedOn(spaceId) });
+const hoMover = client('HoMover', { room: null, spaceId: 'ho-mover-space', userId: uid('ho-mover'), movedFrom: [hoMark('ho-old-space')] });
+await hoMover.ready;
+const hoStale = client('HoStale', { room: null, spaceId: 'ho-old-space', userId: uid('ho-stale'), ownerId: uid('ho-first') });
+const wHoStale = await hoStale.ready;
+check('a member who missed the hand-over before a move is refused on the hand-overs the mark carries',
+  wHoStale.type === 'join-denied' && wHoStale.reason === 'space-moved' && wHoStale.ownerId === uid('ho-next') && wHoStale.ownerChain?.[0]?.gen === 1);
+const hoSeeder = client('HoSeeder', { room: null, spaceId: 'ho-seeded-space', userId: uid('ho-seeder'), ownerId: uid('ho-first') });
+const wHoSeeder = await hoSeeder.ready;
+const hoMover2 = client('HoMover2', { room: null, spaceId: 'ho-mover-space', userId: uid('ho-mover2'), movedFrom: [hoMark('ho-seeded-space')] });
+await hoMover2.ready;
+const hoLate = client('HoLate', { room: null, spaceId: 'ho-seeded-space', userId: uid('ho-late'), ownerId: uid('ho-first') });
+const wHoLate = await hoLate.ready;
+check('where such a member seeded the earlier owner first, a mover re-marks it and the next such join is refused',
+  wHoSeeder.type === 'welcome' && wHoLate.type === 'join-denied' && wHoLate.reason === 'space-moved' && wHoLate.ownerId === uid('ho-next'));
+const hoForged = {
+  ...moveMark('ho-forged-space', uid('ho-forger')),
+  ownerChain: [{ gen: 1, ownerId: uid('ho-forger'), sig: handOver('ho-forged-space', 1, uid('ho-forger'), uid('ho-forger')) }],
+};
+const hoMover3 = client('HoMover3', { room: null, spaceId: 'ho-mover-space', userId: uid('ho-mover3'), movedFrom: [hoForged] });
+await hoMover3.ready;
+const hoSafe = client('HoSafe', { room: null, spaceId: 'ho-forged-space', userId: uid('ho-safe'), ownerId: uid('ho-first') });
+const wHoSafe = await hoSafe.ready;
+check('hand-overs the earlier owner never signed refuse nobody', wHoSafe.type === 'welcome');
+for (const cl of [hoMover, hoStale, hoSeeder, hoMover2, hoLate, hoMover3, hoSafe]) cl.ws.close();
+await wait(100);
+
 for (const cl of [a, c, d, e]) cl.ws.close();
 await wait(100);
 

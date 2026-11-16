@@ -260,7 +260,7 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
     send(target.socket, { ...out, keys: { [target.peer.id]: key } });
     told++;
   }
-  markMoved({ spaceId: conn.space, ownerId, sig: msg.sig });
+  markMoved({ spaceId: conn.space, ownerId, sig: msg.sig, ...ownerChainOf(conn.space) });
   console.log(`[move-space] space ${logTag(conn.space)} moved by its owner, ${told} session(s) told`);
 }
 
