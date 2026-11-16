@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, type SpaceSwitches } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, moveStatement, type SpaceSwitches } from '@chickadee/shared';
 import type { WebSocket } from 'ws';
 import {
   ROSTER_EXPIRY_MS,
@@ -25,7 +25,7 @@ import {
   handleTransferOwnership,
   handleUnbanUser,
 } from './moderation';
-import { FakeSocket, TEST_BOX, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, type Member } from './deliver';
+import { FakeSocket, TEST_BOX, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './deliver';
 import { handleDisconnect } from './room';
 
 const SPACE = TEST_SPACE;
@@ -394,63 +394,65 @@ describe("after a restart, the owner's seed", () => {
 describe('Space move', () => {
   const WRAP = 'C'.repeat(80);
   const MID = 'move-1';
-  const moveFor = (...sessions: Member[]) => ({
+  const OWNER = testIdentity();
+  const SIG = OWNER.sign(moveStatement(SPACE));
+  const moveFor = (sessions: Member[], sig = SIG) => ({
     type: 'move-space',
     mid: MID,
     box: TEST_BOX,
     keys: Object.fromEntries(sessions.map((s) => [s.peer.id, WRAP])),
+    sig,
   });
+  const ownerJoins = (): Member => {
+    spaceOwners.set(SPACE, OWNER.userId);
+    return member('owner', 'general', SPACE, OWNER.userId);
+  };
+  const refusedJoin = (userId: string, ownerId?: string): FakeSocket => {
+    const fake = new FakeSocket();
+    const refused = deliverJoin(fake as unknown as WebSocket, { type: 'join', spaceId: SPACE, room: null, userId, rooms: TEST_ROOMS, ownerId });
+    expect(refused).toBeNull();
+    return fake;
+  };
 
-  it("relays each other session its own key alone, then refuses every join, the owner's included", () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    const owner = member('owner');
+  it("relays each other session its own key alone with the owner's signature, then refuses every join, the owner's included", () => {
+    const owner = ownerJoins();
     const bob = member('bob', null);
     const cy = member('cy', 'lounge');
     const unkeyed = member('dee');
 
-    deliver(owner, moveFor(owner, bob, cy));
+    deliver(owner, moveFor([owner, bob, cy]));
 
     expect(bob.fake.of('space-moved')).toEqual([
-      { type: 'space-moved', from: owner.peer.id, userId: 'user-owner', mid: MID, box: TEST_BOX, keys: { [bob.peer.id]: WRAP } },
+      { type: 'space-moved', from: owner.peer.id, userId: OWNER.userId, mid: MID, box: TEST_BOX, keys: { [bob.peer.id]: WRAP }, sig: SIG },
     ]);
     expect(cy.fake.first('space-moved')?.keys).toEqual({ [cy.peer.id]: WRAP });
     expect(unkeyed.fake.has('space-moved')).toBe(false);
     expect(owner.fake.has('space-moved')).toBe(false);
-    expect(spaceMoved.has(SPACE)).toBe(true);
 
-    for (const name of ['owner', 'eve']) {
-      const fake = new FakeSocket();
-      const refused = deliverJoin(fake as unknown as WebSocket, {
-        type: 'join',
-        spaceId: SPACE,
-        room: null,
-        displayName: name,
-        userId: `user-${name}`,
-        rooms: TEST_ROOMS,
-      });
-      expect(refused).toBeNull();
-      expect(fake.first('join-denied')).toEqual({ type: 'join-denied', spaceId: SPACE, reason: 'space-moved' });
+    for (const userId of [OWNER.userId, 'user-eve']) {
+      expect(refusedJoin(userId).first('join-denied')).toEqual({ type: 'join-denied', spaceId: SPACE, reason: 'space-moved', ownerId: OWNER.userId, sig: SIG });
     }
   });
 
-  it('is a silent no-op from anyone but the owner, and happens once', () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    const owner = member('owner');
+  it('is a silent no-op from anyone but the owner, unsigned, or signed for another Space, and happens once', () => {
+    const owner = ownerJoins();
     const bob = member('bob');
 
-    deliver(bob, moveFor(owner));
+    deliver(bob, moveFor([owner]));
+    deliver(owner, moveFor([bob], ''));
+    deliver(owner, moveFor([bob], testIdentity().sign(moveStatement(SPACE))));
+    deliver(owner, moveFor([bob], OWNER.sign(moveStatement('other-space'))));
     expect(owner.fake.sent).toEqual([]);
-    expect(spaceMoved.has(SPACE)).toBe(false);
+    expect(bob.fake.has('space-moved')).toBe(false);
+    expect(spaceMoved.size).toBe(0);
 
-    deliver(owner, moveFor(bob));
-    deliver(owner, moveFor(bob));
+    deliver(owner, moveFor([bob]));
+    deliver(owner, moveFor([bob]));
     expect(bob.fake.of('space-moved')).toHaveLength(1);
   });
 
   it('an owner alone still closes the old Space', () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    const owner = member('owner');
-    deliver(owner, moveFor());
-    expect(spaceMoved.has(SPACE)).toBe(true);
+    deliver(ownerJoins(), moveFor([]));
+    expect(refusedJoin('user-eve').first('join-denied')?.reason).toBe('space-moved');
   });
 });

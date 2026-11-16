@@ -1,3 +1,5 @@
+import { MAX_MOVED_FROM, sanitizeSpaceOrRoomId } from './sanitize';
+
 const BASE64URL_43 = /^[A-Za-z0-9_-]{43}$/;
 const BASE64URL_86 = /^[A-Za-z0-9_-]{86}$/;
 
@@ -22,4 +24,36 @@ export function sanitizeChallengeNonce(value: unknown): string | null {
  */
 export function joinProofMessage(nonce: string, host: string, spaceId: string): string {
   return JSON.stringify(['chickadee/join/v1', nonce, host, spaceId]);
+}
+
+/** What an owner signs to move a Space away: only the id it leaves, since a forwarding pointer would lead anyone holding the old code to the new one. */
+export function moveStatement(spaceId: string): string {
+  return JSON.stringify(['chickadee/space-moved/v1', spaceId]);
+}
+
+/** A Space its owner moved away from, with that owner's signature over `moveStatement`. */
+export interface MovedMark {
+  spaceId: string;
+  ownerId: string;
+  sig: string;
+}
+
+/** A mark in shape (its signature still unchecked), or null. */
+export function sanitizeMovedMark(value: unknown): MovedMark | null {
+  if (!value || typeof value !== 'object') return null;
+  const { spaceId, ownerId, sig } = value as Record<string, unknown>;
+  const id = sanitizeSpaceOrRoomId(spaceId);
+  const proof = sanitizeIdentityProof(sig);
+  return id && isIdentityKey(ownerId) && proof ? { spaceId: id, ownerId, sig: proof } : null;
+}
+
+/** One mark per Space, the first kept, at most MAX_MOVED_FROM. */
+export function sanitizeMovedMarks(value: unknown): MovedMark[] {
+  const out: MovedMark[] = [];
+  for (const entry of Array.isArray(value) ? value : []) {
+    if (out.length >= MAX_MOVED_FROM) break;
+    const mark = sanitizeMovedMark(entry);
+    if (mark && !out.some((m) => m.spaceId === mark.spaceId)) out.push(mark);
+  }
+  return out;
 }

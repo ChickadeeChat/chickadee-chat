@@ -1,3 +1,4 @@
+import type { MovedMark } from './identity';
 import type { SoundboardIconName } from './soundboardIcons';
 import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
 import type { SpaceSwitch, SpaceSwitches } from './spaceSwitches';
@@ -174,7 +175,7 @@ export const MIN_PROTOCOL_VERSION = 4;
 export type ClientMessage =
   // `userId` is an identity public key and `proof` its signature over `joinProofMessage` for this socket's
   // `challenge`, so a join cannot be replayed to another socket or host. Parse fills every Peer field by its rule.
-  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: string[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: MovedMark[] }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; box: string }
   | { type: 'answer'; to: PeerId; box: string }
@@ -275,8 +276,9 @@ export type ClientMessage =
   // with Space chat off it relays and buffers no Space chat.
   | { type: 'set-space-switch'; name: SpaceSwitch; on: boolean }
   // Owner only, once per Space. `box` seals the new Space's id, key and name and `keys` wraps its key per
-  // session, as on a whisper; `keys` may be empty. The server relays, then refuses every later join here.
-  | { type: 'move-space'; mid: string; box: string; keys: Record<string, string> }
+  // session, as on a whisper; `keys` may be empty. `sig` is the owner's over `moveStatement`. The server relays,
+  // then refuses every later join here that names this owner.
+  | { type: 'move-space'; mid: string; box: string; keys: Record<string, string>; sig: string }
   // Post-restart restore from the owner's persisted copy. The server adopts each
   // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
   // is absent when the seeder has no local record to restore from.
@@ -410,8 +412,9 @@ export type ServerMessage =
   // it names from its list.
   | { type: 'kicked'; scope: 'room'; room?: RoomId; reason: 'kicked' | 'room-deleted' | 'room-full' | 'room-locked' }
   | { type: 'kicked'; scope: 'space'; spaceId: string; reason: 'kicked' | 'banned' }
-  // Terminal client-side: every reason here refuses the Space itself.
-  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved' }
+  // Every reason here refuses the Space itself. A move names the owner whose mark refused it and carries their
+  // `sig` over `moveStatement`, so a client can tell its owner's word from any server's.
+  | { type: 'join-denied'; spaceId: string; reason: 'banned' | 'space-locked' | 'identity-conflict' | 'space-full' | 'space-moved'; ownerId?: string; sig?: string }
   // `userId` is SERVER-stamped from the identity-bound connection, never taken
   // from the client. It is what makes a message attributable at all: `from` is a
   // session id reminted on every reconnect, so resolving the sender through the
@@ -424,7 +427,7 @@ export type ServerMessage =
   // `userId` and `mid` as on chat. `to` is every named recipient, so a receiver's thread is the sender plus `to`.
   | { type: 'whisper'; from: PeerId; userId: string; to: string[]; mid: string; box: string; keys: Record<string, string>; edit?: true }
   // Stamped like chat; `keys` holds the receiver's own session alone, as on a whisper.
-  | { type: 'space-moved'; from: PeerId; userId: string; mid: string; box: string; keys: Record<string, string> }
+  | { type: 'space-moved'; from: PeerId; userId: string; mid: string; box: string; keys: Record<string, string>; sig: string }
   // The sealed roll plus the server's `nonce`, which every receiver rolls the dice from; it reaches its sender too, since
   // nothing echoes it locally. Stamped like chat; `keys` as on a whisper (the sender's own copy holds none).
   | { type: 'roll'; from: PeerId; userId: string; mid: string; box: string; nonce: string; scope?: 'space'; room?: string; to?: string[]; keys?: Record<string, string> }

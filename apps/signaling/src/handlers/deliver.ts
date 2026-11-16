@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { parseClientMessage, type Room, type ServerMessage } from '@chickadee/shared';
 import { spaceConnections, type Connection } from '../state';
@@ -57,19 +58,28 @@ export const TEST_ROOMS: Room[] = [
 
 export type Member = Connection & { fake: FakeSocket };
 
+/** A real identity key pair, for what a test has to sign. */
+export function testIdentity(): { userId: string; sign: (message: string) => string } {
+  const { privateKey } = generateKeyPairSync('ed25519');
+  return {
+    userId: privateKey.export({ format: 'jwk' }).x!,
+    sign: (message) => sign(null, Buffer.from(message), privateKey).toString('base64url'),
+  };
+}
+
 /**
- * `user-<name>` joined for real, through parse and handleJoin, into a bare room
- * id. The join's traffic is cleared from every socket in its Space, so a test
- * sees only what its own actions send.
+ * `user-<name>` (or `userId`) joined for real, through parse and handleJoin, into
+ * a bare room id. The join's traffic is cleared from every socket in its Space,
+ * so a test sees only what its own actions send.
  */
-export function member(name: string, room: string | null = 'general', space = TEST_SPACE): Member {
+export function member(name: string, room: string | null = 'general', space = TEST_SPACE, userId = `user-${name}`): Member {
   const fake = new FakeSocket();
   const conn = deliverJoin(fake as unknown as WebSocket, {
     type: 'join',
     spaceId: space,
     room,
     nameBox: nameBoxOf(name),
-    userId: `user-${name}`,
+    userId,
     rooms: TEST_ROOMS,
   });
   if (!conn) throw new Error(`member(${name}) was refused`);

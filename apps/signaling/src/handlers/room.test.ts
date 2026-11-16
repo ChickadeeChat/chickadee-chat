@@ -8,6 +8,7 @@ import {
   PEER_MIRRORS,
   isFinalClose,
   isFreshJoinWelcome,
+  moveStatement,
   type ClientMessage,
   type MirrorPayload,
   type PeerMirrorType,
@@ -32,7 +33,7 @@ import {
   serverInfo,
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from '../config';
-import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, type Member } from './deliver';
+import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './deliver';
 import { handleDisconnect, handleJoinRoom } from './room';
 
 const ADA = 'a'.repeat(43);
@@ -210,30 +211,46 @@ describe('chat catch-up', () => {
 });
 
 describe("handleJoin: a mover's moved-from list", () => {
-  const OWNER = 'o'.repeat(43);
+  const MOVER = testIdentity();
+  const mark = (spaceId: string, by = MOVER) => ({ spaceId, ownerId: by.userId, sig: by.sign(moveStatement(spaceId)) });
 
-  it('marks a Space the server holds no record of, so a later join to it is refused as moved', () => {
-    join(socket(), { movedFrom: ['old-space'] });
-    expect(spaceMoved.has('old-space')).toBe(true);
+  it('marks a Space the server holds no record of, refusing a later join that names its owner, with the mark', () => {
+    join(socket(), { movedFrom: [mark('old-space')] });
     const late = socket();
-    expect(join(late, { userId: 'user-bo', spaceId: 'old-space' })).toBeNull();
+    expect(join(late, { userId: 'user-bo', spaceId: 'old-space', ownerId: MOVER.userId })).toBeNull();
+    expect(late.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'old-space', reason: 'space-moved', ...mark('old-space') });
+  });
+
+  it('a mark signed by someone else refuses nobody who names a different owner', () => {
+    const forger = testIdentity();
+    join(socket(), { movedFrom: [mark('old-space', forger)] });
+    expect(join(socket(), { userId: 'user-bo', spaceId: 'old-space', ownerId: MOVER.userId })).not.toBeNull();
+    expect(join(socket(), { userId: 'user-cy', spaceId: 'old-space' })).not.toBeNull();
+  });
+
+  it("stores no mark whose signature does not cover its Space", () => {
+    join(socket(), { movedFrom: [{ ...mark('old-space'), sig: MOVER.sign(moveStatement('other-space')) }] });
+    expect(spaceMoved.size).toBe(0);
+  });
+
+  it("marks a Space the server knows only under its recorded owner, and never the Space being joined", () => {
+    join(socket(), { userId: 'user-bo', spaceId: 'old-space', ownerId: OWNER });
+    join(socket(), { userId: 'user-ada', movedFrom: [mark('old-space'), mark('space-1')] });
+    expect(spaceMoved.size).toBe(0);
+
+    spaceOwners.set('old-space', MOVER.userId);
+    join(socket(), { userId: 'user-ada', movedFrom: [mark('old-space')] });
+    const late = socket();
+    expect(join(late, { userId: 'user-cy', spaceId: 'old-space' })).toBeNull();
     expect(late.first('join-denied')?.reason).toBe('space-moved');
   });
 
-  it("marks a Space the server knows only for its recorded owner, and never the Space being joined", () => {
-    join(socket(), { userId: 'user-bo', spaceId: 'old-space', ownerId: OWNER });
-    join(socket(), { userId: 'user-ada', movedFrom: ['old-space', 'space-1'] });
-    expect(spaceMoved.has('old-space')).toBe(false);
-    expect(spaceMoved.has('space-1')).toBe(false);
-
-    join(socket(), { userId: OWNER, movedFrom: ['old-space'] });
-    expect(spaceMoved.has('old-space')).toBe(true);
-  });
-
   it('marks nothing for a join a gate refuses', () => {
-    spaceMoved.add('space-1');
-    join(socket(), { movedFrom: ['old-space'] });
-    expect(spaceMoved.has('old-space')).toBe(false);
+    spaceOwners.set('space-1', MOVER.userId);
+    const key = `space-1:${MOVER.userId}`;
+    spaceMoved.set(key, mark('space-1'));
+    join(socket(), { movedFrom: [mark('old-space')] });
+    expect([...spaceMoved.keys()]).toEqual([key]);
   });
 });
 

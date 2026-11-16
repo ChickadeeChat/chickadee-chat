@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ServerMessage, SpaceInfo } from '@chickadee/shared';
+import { moveStatement, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
+import { signedBy } from './identity';
 import { PEER_BOXES, type SeenPeer } from './peerBoxes';
 import type { OutboxMessage } from './outbox';
 import { newIdentity } from './testIdentity';
@@ -77,6 +78,7 @@ beforeEach(async () => {
   settings.writeSettings({
     spaces: [BEFORE, OLD_SPACE, AFTER],
     activeSpaceId: OLD,
+    movedFromSpaces: [],
     sharedFolderSpaces: { [OLD]: 'trusted' },
     whisperThreadPrefs: { [`${OLD}\0a|b`]: { muted: true }, [`${AFTER.id}\0a|b`]: { name: 'kept' } },
   });
@@ -96,11 +98,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The owner's move as the server relays it: sealed by the owner's client, wrapped for this session. */
-const moveFrom = async (body: object, userId = OWNER): Promise<Extract<ServerMessage, { type: 'space-moved' }>> => {
+/** The owner's move as the server relays it: sealed by the owner's client, wrapped for this session, and signed. */
+const moveFrom = async (body: object, userId = OWNER, sig?: string): Promise<Extract<ServerMessage, { type: 'space-moved' }>> => {
   const me = await others.verifiedWhisperKey(KEY, OLD, ME, mine);
   const sealed = await others.sealWhisper(OLD, 'm1', others.moveAad(OLD, 'm1', userId), body, [{ sessionId: SELF_SESSION, key: me!, published: mine }]);
-  return { type: 'space-moved', from: 'peer-owner', userId, mid: 'm1', ...sealed };
+  return { type: 'space-moved', from: 'peer-owner', userId, mid: 'm1', ...sealed, sig: sig ?? (await owner.sign(moveStatement(OLD))) };
 };
 
 const dropped = (): void => expect(console.warn).toHaveBeenCalled();
@@ -122,7 +124,7 @@ describe('receiveSpaceMove', () => {
     expect(settings.readSetting('whisperThreadPrefs')).toEqual({ [`${BODY.spaceId}\0a|b`]: { muted: true }, [`${AFTER.id}\0a|b`]: { name: 'kept' } });
     expect(move.spaceMovedFrom(BODY.spaceId)).toBe(OLD);
     expect(move.movedAway(OLD)).toBe(true);
-    expect(settings.readSetting('movedFromSpaces')).toEqual([OLD]);
+    expect(settings.readSetting('movedFromSpaces')).toEqual([{ spaceId: OLD, ownerId: OWNER, sig: expect.any(String) }]);
     expect(clearHistory).not.toHaveBeenCalled();
     expect(modals.readOpenModal()).toEqual({ kind: 'spaceSettings', spaceId: BODY.spaceId });
   });
@@ -160,6 +162,16 @@ describe('receiveSpaceMove', () => {
     expect(settings.readSetting('spaces').map((s) => s.id)).toEqual([BEFORE.id, OLD, AFTER.id]);
   });
 
+  it("drops a move the owner's signature does not cover", async () => {
+    for (const sig of [await ada.sign(moveStatement(OLD)), await owner.sign(moveStatement(AFTER.id)), '']) {
+      vi.mocked(console.warn).mockClear();
+      await move.receiveSpaceMove(await moveFrom(BODY, OWNER, sig));
+      dropped();
+    }
+    expect(settings.readSetting('activeSpaceId')).toBe(OLD);
+    expect(settings.readSetting('movedFromSpaces')).toEqual([]);
+  });
+
   it('drops a move from a non-owner', async () => {
     await move.receiveSpaceMove(await moveFrom(BODY, 'user-bob'));
     dropped();
@@ -186,7 +198,10 @@ describe('moveSpace', () => {
     presence.writePresence((p) => ({ ...p, spacePresence: [{ peer: adaPeer, roomId: null }] }));
     await move.moveSpace('  Fresh Start  ');
 
-    expect(sent).toEqual([{ type: 'move-space', mid: expect.any(String), box: expect.any(String), keys: { 'peer-ada': expect.any(String) } }]);
+    expect(sent).toEqual([{ type: 'move-space', mid: expect.any(String), box: expect.any(String), keys: { 'peer-ada': expect.any(String) }, sig: expect.any(String) }]);
+    const { sig } = sent[0] as { sig: string };
+    expect(await signedBy(ME, moveStatement(OLD), sig)).toBe(true);
+    expect(settings.readSetting('movedFromSpaces')).toEqual([{ spaceId: OLD, ownerId: ME, sig }]);
     const next = settings.readSetting('spaces')[1]!;
     expect(next).toMatchObject({ name: 'Fresh Start', ownerId: ME });
     expect(next.id).toMatch(/^[a-z0-9]{16}$/);

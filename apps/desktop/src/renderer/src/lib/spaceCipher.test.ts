@@ -701,7 +701,8 @@ describe('whispers', () => {
       const { userId = U_ada, from = `peer-${U_ada}`, wrapFor = SELF_SESSION } = over;
       const me = await others.verifiedWhisperKey(KEY, SPACE, ME, mine);
       const sealed = await others.sealWhisper(SPACE, 'm1', moveAad(SPACE, 'm1', userId), BODY, [{ sessionId: wrapFor, key: me!, published: mine }]);
-      return { type: 'space-moved' as const, from, userId, mid: 'm1', ...sealed };
+      // openSpaceMove opens the box alone; the signature is spaceMove's to check.
+      return { type: 'space-moved' as const, from, userId, mid: 'm1', ...sealed, sig: '' };
     };
 
     it('seals for every other live session whose key verifies, whispers off included', async () => {

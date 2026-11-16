@@ -18,7 +18,7 @@ import {
   type PresenceStatus,
   type PronunciationItem,
 } from './sanitize';
-import { isIdentityKey } from './identity';
+import { isIdentityKey, sanitizeMovedMarks, type MovedMark } from './identity';
 import { signalingUrlError } from './signalingEndpoints';
 import {
   DEFAULT_PANEL_LAYOUT,
@@ -162,8 +162,8 @@ export interface PersistedSettings {
   displayName: string;
   spaces: SpaceInfo[];
   activeSpaceId: string | null;
-  /** Ids of Spaces this client moved away from, newest first, re-seeded on every join so a server that missed the move refuses them. */
-  movedFromSpaces: string[];
+  /** The Spaces this client moved away from, newest first, each with its owner's signed mark, re-seeded on every join so a server that missed the move refuses them. */
+  movedFromSpaces: MovedMark[];
   /** The in-app server's port, saved because invite codes and the router mapping name it; 0 = not chosen yet (the first start scans for one). */
   hostPort: number;
   /** Whether hosting asks the router to forward its port, so friends outside the LAN can join. */
@@ -665,7 +665,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   identitySeed: { default: '', reset: 'preserve', export: 'skip', report: 'omit' },
   displayName: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
   spaces: { default: [], reset: 'preserve', export: 'export', report: summarizeSpaces, entries: 'sanitized' },
-  movedFromSpaces: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
+  movedFromSpaces: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
   activeSpaceId: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   hostPort: { default: 0, reset: 'preserve', export: 'skip', report: 'include', range: [0, 65_535] },
   hostPortMapping: { default: true, reset: 'reset', export: 'export', report: 'include' },
@@ -1050,6 +1050,7 @@ export function sameShape(value: unknown, reference: unknown, key: keyof Persist
   if (Array.isArray(reference)) {
     if (!Array.isArray(value)) return undefined;
     if (key === 'pronunciations') return sanitizePronunciations(value);
+    if (key === 'movedFromSpaces') return sanitizeMovedMarks(value);
     return SETTING_ARRAY_ENTRIES[key as ArraySettingKey] === 'string' ? value.filter((e) => typeof e === 'string') : value;
   }
   if (value === null || typeof value !== typeof reference) return undefined;

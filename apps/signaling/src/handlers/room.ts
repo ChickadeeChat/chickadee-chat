@@ -5,6 +5,7 @@ import {
   SERVER_CLOSE_CODES,
   evaluateRoomEntry,
   isIdentityKey,
+  moveStatement,
   type ClientMessage,
   type Peer,
   type PeerId,
@@ -40,9 +41,8 @@ import {
   spaceConnections,
   spaceFallbacks,
   spaceNames,
-  spaceMoved,
   markMoved,
-  isKnownSpace,
+  movedMark,
   spaceSwitches,
   switchOn,
   spaceOwners,
@@ -56,23 +56,27 @@ import {
   type Connection,
 } from '../state';
 import { evaluateJoinGate, evaluateSpaceCapacity } from '../logic';
+import { signedBy } from '../identity';
 import { clearSpotlightIfHeld } from './spotlight';
 
 /**
  * The moved mark, ban list + space lock. A locked space still admits the owner
  * and anyone the presence roster knows (members and <10-min-offline reconnects),
  * and anyone at all within that window of the owner's seed restoring the lock.
+ * A mark counts under the owner the server records, else the one the join names,
+ * since a restart leaves the old Space with no owner but its movers' marks.
  */
-function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean): boolean {
+function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean, namedOwner: string | null | undefined): boolean {
+  const mark = movedMark(spaceId, spaceOwners.get(spaceId) ?? namedOwner);
   const gate = evaluateJoinGate({
-    moved: spaceMoved.has(spaceId),
+    moved: mark !== undefined,
     isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
     spaceLocked: switchOn(spaceId, 'locked'),
     isOwner,
     knownToPresence: rosterKnows(spaceId, userId) || inLockGrace(spaceId),
   });
   if (gate === 'ok') return true;
-  send(socket, { type: 'join-denied', spaceId, reason: gate });
+  send(socket, { type: 'join-denied', spaceId, reason: gate, ...(gate === 'space-moved' ? { ownerId: mark!.ownerId, sig: mark!.sig } : {}) });
   return false;
 }
 
@@ -248,15 +252,17 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   // Every gate runs BEFORE evictGhosts: the cleanup closes any live connection holding this
   // userId, and a join that goes on to be refused must not cost that session its place.
-  if (!admitToSpace(socket, spaceId, userId, isOwner)) return null;
+  if (!admitToSpace(socket, spaceId, userId, isOwner, msg.ownerId)) return null;
   if (!admitSpaceCapacity(socket, spaceId, userId)) return null;
   if (!admitStickySpace(socket, spaceId)) return null;
 
   evictGhosts(spaceId, userId);
-  // A mover's saved list re-marks the Spaces it left. One the server holds a record of is the recorded owner's to mark,
-  // and one it holds none of anyone's, as the first joiner after a restart seeds any Space's owner.
-  for (const id of msg.movedFrom ?? []) {
-    if (id !== spaceId && (!isKnownSpace(id) || spaceOwners.get(id) === userId)) markMoved(id);
+  // A mover's saved list re-marks the Spaces it left, each on its owner's signature, and for a Space the server
+  // records an owner of, only that owner's. A mark already held is only refreshed, so a mover's every join verifies nothing twice.
+  for (const mark of msg.movedFrom ?? []) {
+    const owner = spaceOwners.get(mark.spaceId);
+    if (mark.spaceId === spaceId || (owner && owner !== mark.ownerId)) continue;
+    if (movedMark(mark.spaceId, mark.ownerId)?.sig === mark.sig || signedBy(mark.ownerId, moveStatement(mark.spaceId), mark.sig)) markMoved(mark);
   }
 
   const entry = room ? roomEntryFor(spaceId, room, userId, spaces.get(spaceId) ?? joinRooms) : 'ok';

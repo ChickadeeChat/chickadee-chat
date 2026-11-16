@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import { CHAT_REPLAY_MAX, ROLL_POLICY, SOURCE_URL, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
+import { CHAT_REPLAY_MAX, ROLL_POLICY, SOURCE_URL, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 import { logTag } from './logTag';
@@ -130,16 +130,23 @@ export function inLockGrace(spaceId: string): boolean {
 }
 
 /**
- * Space ids whose owner moved everyone to a new Space, refused to every join. Each mover's join re-seeds the marks it
- * remembers (`movedFrom`), so a restart or the other host learns them from the first mover to connect.
+ * `${spaceId}:${ownerId}` -> that owner's signed mark: a join naming that owner, or to a Space the server records them owning,
+ * is refused as moved. Keyed by owner, so a mark anyone can sign under their own key refuses nobody else's Space. Each
+ * mover's join re-seeds the marks it remembers (`movedFrom`), so a restart or the other host learns them from the first
+ * mover to connect. Not a sticky map: those are deleted by Space id, and a mark outlives the Space it closed.
  */
-export const spaceMoved = new Set<string>();
+export const spaceMoved = new Map<string, MovedMark>();
 
-/** Marks a Space moved; past MAX_STICKY_SPACES the oldest mark goes, so re-seeded marks cannot grow without bound. */
-export function markMoved(spaceId: string): void {
-  spaceMoved.delete(spaceId);
-  spaceMoved.add(spaceId);
-  if (spaceMoved.size > MAX_STICKY_SPACES) spaceMoved.delete(spaceMoved.values().next().value!);
+/** Records a verified mark; past MAX_STICKY_SPACES the oldest goes, so re-seeded marks cannot grow without bound. */
+export function markMoved(mark: MovedMark): void {
+  const key = `${mark.spaceId}:${mark.ownerId}`;
+  spaceMoved.delete(key);
+  spaceMoved.set(key, mark);
+  if (spaceMoved.size > MAX_STICKY_SPACES) spaceMoved.delete(spaceMoved.keys().next().value!);
+}
+
+export function movedMark(spaceId: string, ownerId: string | null | undefined): MovedMark | undefined {
+  return ownerId ? spaceMoved.get(`${spaceId}:${ownerId}`) : undefined;
 }
 
 /**
@@ -158,7 +165,6 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceFallbacks,
   spaces,
   spaceRoomsRev,
-  spaceMoved,
   spaceLockGrace,
 ];
 
@@ -479,6 +485,7 @@ export function resetState(): void {
   // Sticky state survives a Space emptying, but not the server itself stopping:
   // exactly the restart boundary these maps are already documented as clearing at.
   for (const map of STICKY_SPACE_MAPS) map.clear();
+  spaceMoved.clear();
   clearStickyRecency();
 }
 

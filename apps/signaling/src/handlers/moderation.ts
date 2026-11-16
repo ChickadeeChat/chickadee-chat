@@ -1,4 +1,4 @@
-import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, moveStatement, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
@@ -14,8 +14,8 @@ import {
   spaceConnections,
   spaceFallbacks,
   spaceLockGrace,
-  spaceMoved,
   markMoved,
+  movedMark,
   spaceNames,
   spaceOwners,
   spaceChat,
@@ -24,6 +24,7 @@ import {
   spaceSwitches,
   type Connection,
 } from '../state';
+import { signedBy } from '../identity';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
 
@@ -238,12 +239,13 @@ export function handleTransferOwnership(conn: Connection, userId: string): void 
 }
 
 /**
- * Each other session gets its own wrapped key alone, as on a whisper. The Space
- * then refuses every join: whoever was offline needs the new code from a member.
+ * Each other session gets its own wrapped key alone, as on a whisper, and the owner's signature, which is all a member
+ * acts on. The Space then refuses every join: whoever was offline needs the new code from a member.
  */
 export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { type: 'move-space' }>): void {
-  if (spaceMoved.has(conn.space) || !allowed(conn, 'move-space', '')) return;
-  const out = { type: 'space-moved' as const, from: conn.peer.id, userId: conn.peer.userId, mid: msg.mid, box: msg.box };
+  const ownerId = conn.peer.userId;
+  if (movedMark(conn.space, ownerId) || !allowed(conn, 'move-space', '') || !signedBy(ownerId, moveStatement(conn.space), msg.sig)) return;
+  const out = { type: 'space-moved' as const, from: conn.peer.id, userId: ownerId, mid: msg.mid, box: msg.box, sig: msg.sig };
   let told = 0;
   for (const target of spaceConnections.get(conn.space)?.values() ?? []) {
     const key = msg.keys[target.peer.id];
@@ -251,7 +253,7 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
     send(target.socket, { ...out, keys: { [target.peer.id]: key } });
     told++;
   }
-  markMoved(conn.space);
+  markMoved({ spaceId: conn.space, ownerId, sig: msg.sig });
   console.log(`[move-space] space ${logTag(conn.space)} moved by its owner, ${told} session(s) told`);
 }
 

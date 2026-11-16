@@ -1,9 +1,10 @@
 import { MoveRight } from 'lucide-react';
-import { MAX_DISPLAY_NAME_LEN, MAX_MOVED_FROM, clampString, isSpaceKey, type ServerMessage } from '@chickadee/shared';
+import { MAX_DISPLAY_NAME_LEN, MAX_MOVED_FROM, clampString, isSpaceKey, moveStatement, type MovedMark, type ServerMessage } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
+import { identityOf, signedBy } from './identity';
 import { openModal, readOpenModal } from './modals';
 import { emit } from './outbox';
-import { readSetting, writeSetting } from './settings';
+import { readSetting, store, writeSetting } from './settings';
 import { openSpaceMove, resealNames, sealSpaceMove, sealSpaceRecord } from './spaceCipher';
 import { generateSpaceId, isGeneratedSpaceId } from './spaceOps';
 import { ownsSpace, readSpace } from './spaceRecord';
@@ -51,23 +52,25 @@ export async function moveSpace(name: string): Promise<void> {
   if (!oldId || !space?.spaceKey || !ownsSpace(space) || !isSpaceLive(oldId) || !clean) return;
   const move = { spaceId: generateSpaceId(), spaceKey: newSpaceKey(), name: clean };
   const mid = crypto.randomUUID();
-  const sealed = await sealSpaceMove(mid, move);
+  const ownerId = store.getUserId();
+  const [sealed, sig] = await Promise.all([sealSpaceMove(mid, move), identityOf(ownerId, readSetting('identitySeed')).sign(moveStatement(oldId))]);
   if (!sealed || !isSpaceLive(oldId)) return;
-  emit({ type: 'move-space', mid, ...sealed });
-  await applyMove(oldId, move);
+  emit({ type: 'move-space', mid, ...sealed, sig });
+  await applyMove(oldId, move, { spaceId: oldId, ownerId, sig });
 }
 
 export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-moved' }>): Promise<void> {
   const oldId = readSetting('activeSpaceId');
   if (!oldId) return Promise.resolve();
-  return openSpaceMove(msg).then((opened) => {
-    const move = readSetting('activeSpaceId') === oldId ? parseMove(opened, oldId) : null;
-    if (move) return applyMove(oldId, move);
-    console.warn("space move dropped: not the owner's, not ours to open, or the Space moved on");
+  // openSpaceMove opens only the record owner's move, so the signature checked here is theirs.
+  return Promise.all([openSpaceMove(msg), signedBy(msg.userId, moveStatement(oldId), msg.sig)]).then(([opened, signed]) => {
+    const move = signed && readSetting('activeSpaceId') === oldId ? parseMove(opened, oldId) : null;
+    if (move) return applyMove(oldId, move, { spaceId: oldId, ownerId: msg.userId, sig: msg.sig });
+    console.warn("space move dropped: not the owner's, unsigned, not ours to open, or the Space moved on");
   });
 }
 
-async function applyMove(oldId: string, move: SpaceMove): Promise<void> {
+async function applyMove(oldId: string, move: SpaceMove, mark: MovedMark): Promise<void> {
   // Before the switch: the owner seeds the new server's ban list from this record on joining.
   const from = readSpace(oldId);
   const bans = from?.bannedUsers && from.spaceKey ? await resealNames(from.bannedUsers, { spaceId: oldId, spaceKey: from.spaceKey }, move) : undefined;
@@ -82,7 +85,7 @@ async function applyMove(oldId: string, move: SpaceMove): Promise<void> {
 
   rekeySpaceSettings(oldId, move.spaceId);
   movedFrom.set(move.spaceId, oldId);
-  writeSetting('movedFromSpaces', [oldId, ...readSetting('movedFromSpaces').filter((id) => id !== oldId)].slice(0, MAX_MOVED_FROM));
+  writeSetting('movedFromSpaces', [mark, ...readSetting('movedFromSpaces').filter((m) => m.spaceId !== oldId)].slice(0, MAX_MOVED_FROM));
   // Before the switch too: the first join seeds the new server's rooms and banner from these boxes.
   await sealSpaceRecord(move.spaceId);
   switchSpace(move.spaceId, { keepRoom: true });

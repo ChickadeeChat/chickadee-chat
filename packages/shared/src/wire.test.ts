@@ -26,6 +26,9 @@ const KEYS = { 'session-bob': WRAP, 'session-cy': WRAP };
 const SPEC = { count: 2, sides: 6, modifier: 3 };
 const NONCE = 'AAAAAAAAAAAAAAAAAAAAAA==';
 const RMID = 'f4db15cc-bb94-442b-9f11-3851dcc39fb3';
+// An identity key and a signature, in shape alone: the wire checks shapes, never signatures.
+const OWNER_KEY = 'o'.repeat(43);
+const SIG = 's'.repeat(86);
 
 describe('parseClientMessage / parseServerMessage', () => {
   it('parses a well-formed typed message', () => {
@@ -298,6 +301,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'kicked', scope: 'space', spaceId: 'friday', reason: 'banned' },
   ],
   'join-denied': [
+    { type: 'join-denied', spaceId: 'friday', reason: 'space-moved', ownerId: OWNER_KEY, sig: SIG },
     { type: 'join-denied', spaceId: 'friday', reason: 'identity-conflict' },
     { type: 'join-denied', spaceId: 'friday', reason: 'space-full' },
     { type: 'join-denied', spaceId: 'friday', reason: 'space-moved' },
@@ -312,7 +316,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob', 'user-cy'], mid: 'ua:5', box: BOX, keys: KEYS, edit: true },
     { type: 'whisper', from: ADA, userId: 'user-ada', to: ['user-bob'], mid: 'ua:6', box: BOX, keys: { 'session-bob': WRAP } },
   ],
-  'space-moved': [{ type: 'space-moved', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, keys: { 'session-bob': WRAP } }],
+  'space-moved': [{ type: 'space-moved', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, keys: { 'session-bob': WRAP }, sig: SIG }],
   roll: [
     { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, room: 'general' },
     { type: 'roll', from: ADA, userId: 'user-ada', mid: RMID, box: BOX, nonce: NONCE, scope: 'space' },
@@ -365,7 +369,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       whispersOff: true,
       whisperKey: WKEY,
       protocol: 1,
-      movedFrom: ['old-space-1'],
+      movedFrom: [{ spaceId: 'old-space-1', ownerId: OWNER_KEY, sig: SIG }],
     },
     {
       type: 'join',
@@ -485,8 +489,8 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'set-space-switch', name: 'locked', on: false },
   ],
   'move-space': [
-    { type: 'move-space', mid: RMID, box: BOX, keys: KEYS },
-    { type: 'move-space', mid: RMID, box: BOX, keys: {} },
+    { type: 'move-space', mid: RMID, box: BOX, keys: KEYS, sig: SIG },
+    { type: 'move-space', mid: RMID, box: BOX, keys: {}, sig: SIG },
   ],
   'seed-moderation': [
     { type: 'seed-moderation', bannedUsers: BANS, switches: { locked: true, sharedFoldersOff: true, spaceChatOff: true }, fallbackUrls: URLS, spaceNameBox: BOX },
@@ -901,10 +905,18 @@ describe('parseClientMessage rebuilds each message field by field', () => {
 
   it("rebuilds a Space move with a whole Space's keys, and an empty key map for an owner alone", () => {
     const sessions = Object.fromEntries(Array.from({ length: MAX_SPACE_MOVE_SESSIONS + 5 }, (_, i) => [`session-${i}`, WRAP]));
-    expect(Object.keys((parseClient({ type: 'move-space', mid: 'm1', box: BOX, keys: sessions }) as { keys: object }).keys)).toHaveLength(MAX_SPACE_MOVE_SESSIONS);
-    expect(parseClient({ type: 'move-space', mid: 'm1', box: BOX, keys: 'all', spaceId: 'leak' })).toStrictEqual({ type: 'move-space', mid: 'm1', box: BOX, keys: {} });
-    expect(parseClient({ type: 'move-space', box: BOX, keys: KEYS })).toBeNull();
-    expect(parseClient({ type: 'move-space', mid: 'm1', keys: KEYS })).toBeNull();
+    expect(Object.keys((parseClient({ type: 'move-space', mid: 'm1', box: BOX, keys: sessions, sig: SIG }) as { keys: object }).keys)).toHaveLength(MAX_SPACE_MOVE_SESSIONS);
+    expect(parseClient({ type: 'move-space', mid: 'm1', box: BOX, keys: 'all', spaceId: 'leak', sig: SIG })).toStrictEqual({ type: 'move-space', mid: 'm1', box: BOX, keys: {}, sig: SIG });
+    expect(parseClient({ type: 'move-space', box: BOX, keys: KEYS, sig: SIG })).toBeNull();
+    expect(parseClient({ type: 'move-space', mid: 'm1', keys: KEYS, sig: SIG })).toBeNull();
+    expect(parseClient({ type: 'move-space', mid: 'm1', box: BOX, keys: KEYS })).toBeNull();
+    expect(parseClient({ type: 'move-space', mid: 'm1', box: BOX, keys: KEYS, sig: 'short' })).toBeNull();
+  });
+
+  it("keeps a move denial's owner and signature only when each is usable, never dropping the denial", () => {
+    const denial = { type: 'join-denied', spaceId: 'friday', reason: 'space-moved' };
+    expect(parseServerMessage(JSON.stringify({ ...denial, ownerId: 'user-ada', sig: 'short' }))).toStrictEqual(denial);
+    expect(parseServerMessage(JSON.stringify({ ...denial, ownerId: OWNER_KEY }))).toStrictEqual({ ...denial, ownerId: OWNER_KEY });
   });
 
   it('rebuilds a roll request as a sealed box, and never lets a bad `to` fall back to an open roll', () => {
@@ -971,11 +983,13 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     for (const protocol of [undefined, -1, 1.5, '2', Number.NaN, null]) expect(parseClient({ ...join, protocol }), String(protocol)).toMatchObject({ protocol: 0 });
   });
 
-  it("keeps a join's moved-from list to the Space ids in it, at most MAX_MOVED_FROM, and leaves an absent one absent", () => {
+  it("keeps a join's moved-from list to the marks in shape, one per Space, at most MAX_MOVED_FROM, and leaves an absent one absent", () => {
     const join = { type: 'join', spaceId: 'friday', userId: 'user-ada', proof: 'p'.repeat(86) };
+    const mark = (spaceId: string) => ({ spaceId, ownerId: OWNER_KEY, sig: SIG });
     expect(parseClient(join)).not.toHaveProperty('movedFrom');
-    expect(parseClient({ ...join, movedFrom: ['old-1', 7, 'a:b', '', 'old-2'] })).toMatchObject({ movedFrom: ['old-1', 'old-2'] });
-    expect((parseClient({ ...join, movedFrom: Array.from({ length: 30 }, (_, i) => `old-${i}`) }) as { movedFrom: string[] }).movedFrom).toHaveLength(MAX_MOVED_FROM);
+    const junk = ['old-0', 7, mark('a:b'), mark(''), { ...mark('old-3'), ownerId: 'user-ada' }, { ...mark('old-4'), sig: 'short' }];
+    expect(parseClient({ ...join, movedFrom: [mark('old-1'), ...junk, mark('old-2'), mark('old-1')] })).toMatchObject({ movedFrom: [mark('old-1'), mark('old-2')] });
+    expect((parseClient({ ...join, movedFrom: Array.from({ length: 30 }, (_, i) => mark(`old-${i}`)) }) as unknown as { movedFrom: unknown[] }).movedFrom).toHaveLength(MAX_MOVED_FROM);
   });
 
   it("carries a join's banner and UI accent boxes only when non-null, a junk one as null", () => {

@@ -106,8 +106,8 @@ The owner's Move to a new Space (`lib/spaceMove.ts`): a new id, key and name,
 sealed for everyone online, who all switch to it at once, each back in their
 room, with the record, bans and chat history carried over and the lock left
 behind. The old Space then refuses every join, so whoever was offline needs the
-new invite code; each mover's joins re-mark it on a server that never held the
-mark or lost it to a restart. The only way a Space's id changes.
+new invite code; each mover's joins re-mark it, on the owner's signature, on a
+server that never held the mark or lost it to a restart. The only way a Space's id changes.
 
 ## Space cipher
 

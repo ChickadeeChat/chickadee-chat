@@ -40,13 +40,15 @@ function uid(label) {
   }
   return userIds.get(label);
 }
-const proofOf = (userId, nonce, spaceId, host = HOST) =>
-  sign(null, Buffer.from(JSON.stringify(['chickadee/join/v1', nonce, host, spaceId])), privateKeys.get(userId)).toString('base64url');
+const signAs = (userId, statement) => sign(null, Buffer.from(JSON.stringify(statement)), privateKeys.get(userId)).toString('base64url');
+const proofOf = (userId, nonce, spaceId, host = HOST) => signAs(userId, ['chickadee/join/v1', nonce, host, spaceId]);
+/** An owner's signed mark that `spaceId` moved away. */
+const moveMark = (spaceId, ownerId) => ({ spaceId, ownerId, sig: signAs(ownerId, ['chickadee/space-moved/v1', spaceId]) });
 
 /** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
 const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
 
-function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, movedFrom, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
+function client(displayName, { room = ROOM, userId = uid(displayName), spaceId = SPACE, rooms = SMOKE_ROOMS, bannerBox, uiAccentBox, soundboardBox, movedFrom, ownerId, proof = (nonce) => proofOf(userId, nonce, spaceId) } = {}) {
   const events = [];
   const ws = new WebSocket(URL);
   const ready = new Promise((resolve) => {
@@ -59,6 +61,7 @@ function client(displayName, { room = ROOM, userId = uid(displayName), spaceId =
         if (uiAccentBox !== undefined) join.uiAccentBox = uiAccentBox;
         if (soundboardBox) join.soundboardBox = soundboardBox;
         if (movedFrom) join.movedFrom = movedFrom;
+        if (ownerId) join.ownerId = ownerId;
         ws.send(JSON.stringify(join));
         return;
       }
@@ -1867,32 +1870,44 @@ const mvCy = client('MvCy', { room: null, spaceId: MOVE_SPACE, userId: uid('mv-c
 await mvCy.ready;
 check('a fresh-join welcome advertises the Space move', wMvOwner.spaceMove === true);
 const MV_WRAP = Buffer.alloc(60, 9).toString('base64');
-mvBob.ws.send(JSON.stringify({ type: 'move-space', mid: 'mv:0', box: BOX, keys: { [wMvBob.selfId]: MV_WRAP } }));
+const MV_SIG = moveMark(MOVE_SPACE, uid('mv-owner')).sig;
+mvBob.ws.send(JSON.stringify({ type: 'move-space', mid: 'mv:0', box: BOX, keys: { [wMvBob.selfId]: MV_WRAP }, sig: moveMark(MOVE_SPACE, uid('mv-bob')).sig }));
 await wait(100);
 check("a member's move is ignored", !mvCy.events.some((ev) => ev.type === 'space-moved') && !mvOwner.events.some((ev) => ev.type === 'space-moved'));
-mvOwner.ws.send(JSON.stringify({ type: 'move-space', mid: 'mv:1', box: BOX, keys: { [wMvBob.selfId]: MV_WRAP } }));
+mvOwner.ws.send(JSON.stringify({ type: 'move-space', mid: 'mv:1', box: BOX, keys: { [wMvBob.selfId]: MV_WRAP }, sig: moveMark('other-space', uid('mv-owner')).sig }));
+await wait(100);
+check("an owner's move signed for another Space is ignored", !mvBob.events.some((ev) => ev.type === 'space-moved'));
+mvOwner.ws.send(JSON.stringify({ type: 'move-space', mid: 'mv:1', box: BOX, keys: { [wMvBob.selfId]: MV_WRAP }, sig: MV_SIG }));
 await wait(200);
 const bobMoved = mvBob.events.find((ev) => ev.type === 'space-moved');
-check("the owner's move reaches a keyed session, stamped, with only its own key",
-  bobMoved?.userId === uid('mv-owner') && bobMoved.from === wMvOwner.selfId && bobMoved.mid === 'mv:1' &&
+check("the owner's move reaches a keyed session, stamped and signed, with only its own key",
+  bobMoved?.userId === uid('mv-owner') && bobMoved.from === wMvOwner.selfId && bobMoved.mid === 'mv:1' && bobMoved.sig === MV_SIG &&
   JSON.stringify(bobMoved.keys) === JSON.stringify({ [wMvBob.selfId]: MV_WRAP }));
 check('a session with no wrapped key is not told', !mvCy.events.some((ev) => ev.type === 'space-moved'));
 for (const cl of [mvOwner, mvBob, mvCy]) cl.ws.close();
 await wait(100);
 const mvBack = client('MvOwner', { room: null, spaceId: MOVE_SPACE, userId: uid('mv-owner') });
 const wMvBack = await mvBack.ready;
-check('the moved Space refuses even its owner -> join-denied space-moved', wMvBack.type === 'join-denied' && wMvBack.reason === 'space-moved');
+check("the moved Space refuses even its owner -> join-denied space-moved, with the owner's mark",
+  wMvBack.type === 'join-denied' && wMvBack.reason === 'space-moved' && wMvBack.ownerId === uid('mv-owner') && wMvBack.sig === MV_SIG);
 mvBack.ws.close();
 await wait(100);
 
-// A mover's join re-seeds the marks a server never held, as after a restart or on the other host.
-const reseeder = client('Reseeder', { room: null, spaceId: 'reseed-space', userId: uid('reseeder'), movedFrom: ['reseed-old-space'] });
+// A mover's join re-seeds the marks a server never held, as after a restart or on the other host, each on its owner's
+// signature; a mark anyone signed under their own key refuses nobody who names another owner.
+const reseeder = client('Reseeder', {
+  room: null, spaceId: 'reseed-space', userId: uid('reseeder'),
+  movedFrom: [moveMark('reseed-old-space', uid('reseed-owner')), moveMark('forged-old-space', uid('forger'))],
+});
 await reseeder.ready;
-const walkBack = client('WalkBack', { room: null, spaceId: 'reseed-old-space', userId: uid('walk-back') });
+const walkBack = client('WalkBack', { room: null, spaceId: 'reseed-old-space', userId: uid('walk-back'), ownerId: uid('reseed-owner') });
 const wWalkBack = await walkBack.ready;
 check("a mover's join re-marks a Space it left that this server never saw moved",
-  wWalkBack.type === 'join-denied' && wWalkBack.reason === 'space-moved');
-for (const cl of [reseeder, walkBack]) cl.ws.close();
+  wWalkBack.type === 'join-denied' && wWalkBack.reason === 'space-moved' && wWalkBack.ownerId === uid('reseed-owner'));
+const notForged = client('NotForged', { room: null, spaceId: 'forged-old-space', userId: uid('not-forged'), ownerId: uid('reseed-owner') });
+const wNotForged = await notForged.ready;
+check("a mark signed by someone else refuses nobody who names a different owner", wNotForged.type === 'welcome');
+for (const cl of [reseeder, walkBack, notForged]) cl.ws.close();
 await wait(100);
 
 for (const cl of [a, c, d, e]) cl.ws.close();

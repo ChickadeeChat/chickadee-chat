@@ -1,5 +1,5 @@
 import { sanitizeRollNonce } from './dice';
-import { sanitizeChallengeNonce, sanitizeIdentityProof } from './identity';
+import { isIdentityKey, sanitizeChallengeNonce, sanitizeIdentityProof, sanitizeMovedMarks } from './identity';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
@@ -7,7 +7,6 @@ import {
   MAX_CHAT_IMAGE_FETCH_HASHES,
   MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
-  MAX_MOVED_FROM,
   MAX_SPACE_MOVE_SESSIONS,
   MAX_WHISPER_RECIPIENTS,
   SEALED_BANNER_MAX_LEN,
@@ -240,11 +239,12 @@ function whisperLine(m: Raw) {
   };
 }
 
-/** A sealed Space move; `keys` may be empty, since an owner alone still closes the old Space. */
+/** A sealed Space move and its owner's signature; `keys` may be empty, since an owner alone still closes the old Space. */
 const moveLine = (m: Raw) => ({
   mid: need(sanitizeChatId(m.mid)),
   box: need(sanitizeSealedBox(m.box)),
   keys: sanitizeWhisperKeys(m.keys, MAX_SPACE_MOVE_SESSIONS) ?? {},
+  sig: need(sanitizeIdentityProof(m.sig)),
 });
 
 /** A present `to` that is unusable drops the roll rather than letting it fall back to an open one. */
@@ -406,11 +406,17 @@ const SERVER_WIRE: Wire<ServerMessage> = {
           ...optional(m, 'room', id),
           reason: need(oneOf(m.reason, ['kicked', 'room-deleted', 'room-full', 'room-locked'] as const)),
         },
-  'join-denied': (m) => ({
-    type: 'join-denied',
-    spaceId: need(id(m.spaceId)),
-    reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full', 'space-moved'] as const)),
-  }),
+  // An unusable owner or signature is left off rather than dropping the denial: the client then cannot confirm it.
+  'join-denied': (m) => {
+    const sig = sanitizeIdentityProof(m.sig);
+    return {
+      type: 'join-denied',
+      spaceId: need(id(m.spaceId)),
+      reason: need(oneOf(m.reason, ['banned', 'space-locked', 'identity-conflict', 'space-full', 'space-moved'] as const)),
+      ...(isIdentityKey(m.ownerId) ? { ownerId: m.ownerId } : {}),
+      ...(sig ? { sig } : {}),
+    };
+  },
   // A line's and a reaction's mid are inside the box's AAD, so neither may be missing.
   chat: (m) => {
     const head = { type: 'chat' as const, from: sender(m), userId: need(id(m.userId)), mid: need(sanitizeChatId(m.mid)) };
@@ -469,9 +475,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     whisperKey: sanitizeWhisperKey(m.whisperKey),
     // A build from before the handshake sends none.
     protocol: Number.isSafeInteger(m.protocol) && (m.protocol as number) > 0 ? (m.protocol as number) : 0,
-    ...(Array.isArray(m.movedFrom)
-      ? { movedFrom: m.movedFrom.slice(0, MAX_MOVED_FROM).map((v) => sanitizeSpaceOrRoomId(v)).filter(Boolean) }
-      : {}),
+    ...(Array.isArray(m.movedFrom) ? { movedFrom: sanitizeMovedMarks(m.movedFrom) } : {}),
   }),
   'join-room': (m) => ({ type: 'join-room', room: sanitizeSpaceOrRoomId(m.room) || null }),
   offer: (m) => ({ type: 'offer', to: target(m), ...handshakeBox(m) }),
