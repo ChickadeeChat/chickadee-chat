@@ -146,7 +146,7 @@ export function ConnectionTab(): React.JSX.Element {
                   activeSpaceSignalingUrl && signalingStatus === 'error'
                   ? `"${activeSpaceName}" cannot reach this server.`
                   : activeSpaceSignalingUrl
-                    ? `"${activeSpaceName}" uses a custom server.${hasDefault ? ' Clear it to restore the default.' : ''}`
+                    ? `"${activeSpaceName}" uses a custom server.${hasDefault ? ' Clear it to use the community server.' : ''}`
                     : `Set an alternate signaling server for "${activeSpaceName}". All members must use the same server to connect.`
               )
             }
@@ -154,12 +154,12 @@ export function ConnectionTab(): React.JSX.Element {
             <input
               className="input"
               {...override.inputProps}
-              placeholder={hasDefault ? 'Default signaling server' : 'Signaling server address'}
+              placeholder={hasDefault ? 'Community server' : 'Signaling server address'}
               disabled={!activeSpaceName}
             />
             {hasDefault && activeSpaceSignalingUrl && signalingStatus === 'error' && (
               <button className="seg-btn" onClick={() => moveActiveSpace('')}>
-                Use default server
+                Use the community server
               </button>
             )}
           </SettingsRow>
