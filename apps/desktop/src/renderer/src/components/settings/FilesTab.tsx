@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 import {
   MAX_SHARED_FOLDER_FILES,
   type IncomingFilesPolicy,
@@ -43,6 +44,8 @@ const UPLOAD_OPTIONS = limitOptions('upload');
 const DOWNLOAD_OPTIONS = limitOptions('download');
 
 type DownloadProblem = Extract<DownloadFolderChoice, { ok: false }>['reason'];
+
+const DANGER_MARK = <CircleAlert size={12} className="danger-mark" aria-hidden />;
 
 const DOWNLOAD_PROBLEMS: Record<DownloadProblem, string> = {
   'overlap-share': 'That folder overlaps your shared folder, so files you receive would be shared as they arrive.',
@@ -201,22 +204,25 @@ export function FilesTab(): React.JSX.Element {
 
   const scan = status?.state === 'ready' ? status.scan : undefined;
   const folderHint = folderProblem ? (
-    FOLDER_PROBLEMS[folderProblem]
+    <>{DANGER_MARK}{FOLDER_PROBLEMS[folderProblem]}</>
   ) : !sharedFolderPath ? (
     'No folder chosen yet.'
   ) : (
     <>
       <strong className={sharing ? 'folder-path--live' : undefined}>{sharedFolderPath}</strong>
       <br />
-      {status?.state === 'error' && status.error ? `${FOLDER_PROBLEMS[status.error]} ` : ''}
+      {status?.state === 'error' && status.error && <>{DANGER_MARK}{FOLDER_PROBLEMS[status.error]} </>}
       {scan
         ? `${scan.files.toLocaleString()} files, ${formatBytes(scan.bytes)}.${
             scan.truncated ? ` Only the first ${MAX_SHARED_FOLDER_FILES.toLocaleString()} are listed.` : ''
           }${skippedNote(scan.skipped)}`
         : ''}
-      {status?.state === 'ready' && status.warning === 'broad'
-        ? ' This is a busy personal folder. A folder made just for sharing is safer.'
-        : ''}
+      {status?.state === 'ready' && status.warning === 'broad' && (
+        <>
+          <br />
+          {DANGER_MARK}This is a busy personal folder. A folder made just for sharing is safer.
+        </>
+      )}
     </>
   );
 
@@ -242,10 +248,10 @@ export function FilesTab(): React.JSX.Element {
           row={ROWS.downloadDirectory}
           hint={
             downloadProblem ? (
-              DOWNLOAD_PROBLEMS[downloadProblem]
+              <>{DANGER_MARK}{DOWNLOAD_PROBLEMS[downloadProblem]}</>
             ) : downloadDirectory && savingTo && savingTo !== downloadDirectory ? (
               <>
-                {downloadDirectory} is missing, so received files go to{' '}
+                {DANGER_MARK}{downloadDirectory} is missing, so received files go to{' '}
                 <strong className="folder-path--live">{savingTo}</strong> until it is back.
               </>
             ) : (

@@ -44,7 +44,7 @@ describe('FilesTab', () => {
     writeSettings({ downloadDirectory: 'E:/Gone' });
     const { findByText, getByText } = render(<FilesTab />);
     expect((await findByText('C:/Users/me/Downloads')).classList.contains('folder-path--live')).toBe(true);
-    expect(getByText(/E:\/Gone is missing/)).toBeTruthy();
+    expect(getByText(/E:\/Gone is missing/).querySelector('.danger-mark')).not.toBeNull();
   });
 
   it('asks again when another folder is chosen, and shows it while it is there', async () => {
@@ -77,6 +77,13 @@ describe('FilesTab', () => {
       fireEvent.click(getByText('Share this folder'));
       expect(readSetting('sharedFolderPath')).toBe('D:/New');
       expect(queryByRole('dialog')).toBeNull();
+    });
+
+    it('marks a refused folder as a problem', async () => {
+      choose.mockResolvedValue({ ok: false, reason: 'system' });
+      const { findByText, getAllByText } = render(<FilesTab />);
+      fireEvent.click(getAllByText(/^Change/).at(-1) as HTMLElement);
+      expect((await findByText('Windows and program folders cannot be shared.')).querySelector('.danger-mark')).not.toBeNull();
     });
 
     it('keeps the previous folder when the dialog is closed', async () => {
