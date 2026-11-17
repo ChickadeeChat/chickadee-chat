@@ -27,6 +27,7 @@ import {
   MAX_CHAT_IMAGE_FETCH_HASHES,
   SEALED_MAX_LEN,
   wireCap,
+  clampName,
   clampString,
   isSpaceKey,
   sanitizeSealedBox,
@@ -70,7 +71,7 @@ import {
   SEALED_ROOM_MAX_LEN,
 } from './sanitize';
 import { MAX_SIGNALING_URL_LEN } from './signalingEndpoints';
-import { graphemes } from './text';
+import { clampGraphemes, graphemes } from './text';
 import { MAX_SOUNDBOARD_ICON_NAME_LEN } from './soundboardIcons';
 
 const tinyPng = `data:image/png;base64,${'A'.repeat(64)}`;
@@ -128,6 +129,39 @@ describe('clampString', () => {
     expect(clampString(undefined, 5)).toBe('');
     expect(clampString(123, 5)).toBe('');
     expect(clampString(['x'], 5)).toBe('');
+  });
+});
+
+const RLO = String.fromCharCode(0x202e);
+const ZWJ = String.fromCharCode(0x200d);
+const FAMILY = ['\u{1F468}', '\u{1F469}', '\u{1F467}'].join(ZWJ);
+
+describe('clampName', () => {
+  it('turns a control character into a space', () => {
+    expect(clampName('a' + String.fromCharCode(10) + 'b', 32)).toBe('a b');
+  });
+
+  it('removes a bidi control', () => {
+    expect(clampName('evil' + RLO + 'txt.exe', 32)).toBe('eviltxt.exe');
+  });
+
+  it('caps after stripping', () => {
+    expect(clampName(RLO + 'x'.repeat(40), 32)).toBe('x'.repeat(32));
+  });
+
+  it('keeps a ZWJ emoji intact', () => {
+    expect(clampName(FAMILY, 32)).toBe(FAMILY);
+  });
+
+  it('returns "" for non-strings', () => {
+    expect(clampName(undefined, 5)).toBe('');
+    expect(clampName(7, 5)).toBe('');
+  });
+});
+
+describe('clampGraphemes bidi', () => {
+  it('removes a bidi control and keeps a ZWJ emoji', () => {
+    expect(clampGraphemes('hi' + RLO + 'there ' + FAMILY, 20)).toBe('hithere ' + FAMILY);
   });
 });
 

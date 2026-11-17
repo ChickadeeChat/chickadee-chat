@@ -5,6 +5,7 @@ import {
   ROOM_BOX_BYTES,
   SETTING_OPTIONS,
   TEXT_BOX_BYTES,
+  clampName,
   clampString,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
@@ -106,9 +107,9 @@ export const PEER_BOXES = {
   name: peerBox<string>({
     field: 'nameBox',
     mirror: 'name-state',
-    encode: (name) => padText(clampString(name, MAX_DISPLAY_NAME_LEN)),
+    encode: (name) => padText(clampName(name, MAX_DISPLAY_NAME_LEN)),
     decode: (bytes) => {
-      const displayName = clampString(unpadText(bytes), MAX_DISPLAY_NAME_LEN);
+      const displayName = clampName(unpadText(bytes), MAX_DISPLAY_NAME_LEN);
       return displayName ? { displayName } : null;
     },
     unopened: { displayName: SOMEONE },
@@ -208,8 +209,8 @@ export const SPACE_BOXES: Record<
 > = {
   name: {
     kind: 'space-name',
-    encode: (name) => padText(clampString(name, MAX_DISPLAY_NAME_LEN)),
-    decode: (bytes) => clampString(unpadText(bytes), MAX_DISPLAY_NAME_LEN) || null,
+    encode: (name) => padText(clampName(name, MAX_DISPLAY_NAME_LEN)),
+    decode: (bytes) => clampName(unpadText(bytes), MAX_DISPLAY_NAME_LEN) || null,
   },
   bannerDataUrl: { kind: 'space-banner', encode: imageBytes, decode: (bytes) => imageDataUrl(bytes, sanitizeBannerDataUrl) },
   uiAccentColor: { kind: 'space-accent', encode: (accent) => padText(sanitizeAccentColor(accent)), decode: (bytes) => sanitizeUiAccentColor(unpadText(bytes)) },
@@ -221,7 +222,7 @@ export const SPACE_UNOPENED: Record<SpaceOwnerField, string | null> = { name: 'S
 /** A room's label and icon, zero-padded to one length so a box says nothing of either. */
 export function roomBytes(room: Pick<SpaceRoom, 'label' | 'icon'>): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(ROOM_BOX_BYTES);
-  const json = JSON.stringify({ label: clampString(room.label, MAX_DISPLAY_NAME_LEN), icon: clampString(room.icon, MAX_ID_LEN) });
+  const json = JSON.stringify({ label: clampName(room.label, MAX_DISPLAY_NAME_LEN), icon: clampString(room.icon, MAX_ID_LEN) });
   out.set(encoder.encode(json).subarray(0, ROOM_BOX_BYTES));
   return out;
 }
@@ -229,7 +230,7 @@ export function roomBytes(room: Pick<SpaceRoom, 'label' | 'icon'>): Uint8Array<A
 /** Still peer input: null, or a throw, for a body that is not a room's. */
 export function openedRoom(bytes: Uint8Array): Pick<SpaceRoom, 'label' | 'icon'> | null {
   const room = JSON.parse(unpadText(bytes)) as { label?: unknown; icon?: unknown };
-  const label = clampString(room.label, MAX_DISPLAY_NAME_LEN);
+  const label = clampName(room.label, MAX_DISPLAY_NAME_LEN);
   return label ? { label, icon: clampString(room.icon, MAX_ID_LEN) } : null;
 }
 

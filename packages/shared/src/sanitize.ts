@@ -52,6 +52,11 @@ export function clampString(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+/** A name must not break its row or reorder the text around it: controls become spaces, bidi controls are dropped (ZWJ stays). */
+export function clampName(value: unknown, max: number): string {
+  return clampString(typeof value === 'string' ? value.replace(/\p{Cc}/gu, ' ').replace(/\p{Bidi_Control}/gu, '') : value, max);
+}
+
 /** undefined, never '', so the field stays ABSENT: the receiver distinguishes "no usable id" from a real one. */
 export function sanitizeChatId(value: unknown): string | undefined {
   const safe = clampString(value, MAX_CHAT_ID_LEN);
@@ -365,7 +370,7 @@ export function sanitizePersonList(value: unknown): { userId: string; displayNam
     seen.add(userId);
     out.push({
       userId,
-      displayName: clampString((entry as { displayName?: unknown }).displayName, MAX_DISPLAY_NAME_LEN),
+      displayName: clampName((entry as { displayName?: unknown }).displayName, MAX_DISPLAY_NAME_LEN),
     });
   }
   return out;
@@ -586,9 +591,9 @@ export function sanitizeSoundboardClipMeta(value: unknown): SoundboardClipMeta |
   if (!value || typeof value !== 'object') return null;
   const hash = sanitizeContentHash((value as { hash?: unknown }).hash);
   if (!hash) return null;
-  const name = clampString((value as { name?: unknown }).name, MAX_SOUNDBOARD_CLIP_NAME_LEN);
+  const name = clampName((value as { name?: unknown }).name, MAX_SOUNDBOARD_CLIP_NAME_LEN);
   if (!name) return null;
-  const group = clampString((value as { group?: unknown }).group, MAX_SOUNDBOARD_GROUP_NAME_LEN);
+  const group = clampName((value as { group?: unknown }).group, MAX_SOUNDBOARD_GROUP_NAME_LEN);
   if (!group) return null;
   const durationMs = (value as { durationMs?: unknown }).durationMs;
   if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs < 0 || durationMs > MAX_SOUNDBOARD_DURATION_MS) {

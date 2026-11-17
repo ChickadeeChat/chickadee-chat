@@ -3,6 +3,7 @@ import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   MAX_ROOMS,
+  clampName,
   clampString,
   isSpaceKey,
   sanitizeAccentColor,
@@ -1102,7 +1103,7 @@ function importedRooms(value: unknown): SpaceRoom[] {
     const e = entry as Partial<SpaceRoom>;
     const id = sanitizeSpaceOrRoomId(e.id);
     if (!id || out.some((r) => r.id === id)) continue;
-    out.push({ id, label: clampString(e.label, MAX_DISPLAY_NAME_LEN) || id, icon: clampString(e.icon, MAX_ID_LEN), ...sanitizeRoomPolicy(e) });
+    out.push({ id, label: clampName(e.label, MAX_DISPLAY_NAME_LEN) || id, icon: clampString(e.icon, MAX_ID_LEN), ...sanitizeRoomPolicy(e) });
   }
   return out;
 }
@@ -1117,7 +1118,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
   const ownerId = clampString(sp.ownerId, MAX_ID_LEN);
   return {
     id: sp.id,
-    name: clampString(sp.name, MAX_DISPLAY_NAME_LEN) || sp.id,
+    name: clampName(sp.name, MAX_DISPLAY_NAME_LEN) || sp.id,
     rooms: importedRooms(sp.rooms),
     ...(typeof sp.customSignalingUrl === 'string' && !signalingUrlError(sp.customSignalingUrl) ? { customSignalingUrl: sp.customSignalingUrl } : {}),
     ...(typeof sp.joinSecret === 'string' ? { joinSecret: sp.joinSecret } : {}),
@@ -1159,7 +1160,7 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
   }
   if (out.displayName !== undefined) {
     // An empty name would reopen onboarding, so it keeps the current one instead.
-    const name = clampString(out.displayName, MAX_DISPLAY_NAME_LEN);
+    const name = clampName(out.displayName, MAX_DISPLAY_NAME_LEN);
     if (name) out.displayName = name;
     else delete out.displayName;
   }

@@ -1,5 +1,5 @@
 import { MoveRight } from 'lucide-react';
-import { MAX_DISPLAY_NAME_LEN, MAX_MOVED_FROM, clampString, isSpaceKey, moveStatement, type MovedMark, type ServerMessage } from '@chickadee/shared';
+import { MAX_DISPLAY_NAME_LEN, MAX_MOVED_FROM, clampName, isSpaceKey, moveStatement, type MovedMark, type ServerMessage } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { identityOf, signedBy } from './identity';
 import { openModal, readOpenModal } from './modals';
@@ -27,7 +27,7 @@ interface SpaceMove {
 function parseMove(value: unknown, fromId: string): SpaceMove | null {
   if (!value || typeof value !== 'object') return null;
   const { spaceId, spaceKey, name } = value as Record<string, unknown>;
-  const clean = clampString(name, MAX_DISPLAY_NAME_LEN);
+  const clean = clampName(name, MAX_DISPLAY_NAME_LEN);
   if (!isGeneratedSpaceId(spaceId) || spaceId === fromId || !isSpaceKey(spaceKey) || !clean) return null;
   return { spaceId, spaceKey, name: clean };
 }
@@ -54,7 +54,7 @@ export function movedAway(spaceId: string): boolean {
 export async function moveSpace(name: string): Promise<void> {
   const oldId = readSetting('activeSpaceId');
   const space = readSpace(oldId);
-  const clean = clampString(name, MAX_DISPLAY_NAME_LEN);
+  const clean = clampName(name, MAX_DISPLAY_NAME_LEN);
   if (!oldId || !space?.spaceKey || !ownsSpace(space) || !isSpaceLive(oldId) || !clean) return;
   const move = { spaceId: generateSpaceId(), spaceKey: newSpaceKey(), name: clean };
   const mid = crypto.randomUUID();

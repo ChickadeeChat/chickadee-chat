@@ -16,12 +16,13 @@ export function graphemes(text: string): string[] {
  * people fill with emoji on purpose.
  *
  * Strips `\p{Cc}` (C0/C1 controls) so a status can't smuggle newlines or ANSI
- * escapes into a single-line row. Deliberately NOT `\p{Cf}`, which includes ZWJ
+ * escapes into a single-line row, and `\p{Bidi_Control}` so it can't reorder
+ * the text beside it. Deliberately NOT `\p{Cf}`, which includes ZWJ
  * (U+200D): stripping that would shatter every family/profession emoji.
  */
 export function clampGraphemes(value: unknown, max: number): string {
   if (typeof value !== 'string') return '';
-  const flat = value.replace(/\p{Cc}/gu, ' ').replace(/\s+/gu, ' ').trim();
+  const flat = value.replace(/\p{Cc}/gu, ' ').replace(/\p{Bidi_Control}/gu, '').replace(/\s+/gu, ' ').trim();
   if (!flat) return '';
   const glyphs = graphemes(flat);
   return glyphs.length <= max ? flat : glyphs.slice(0, max).join('').trim();

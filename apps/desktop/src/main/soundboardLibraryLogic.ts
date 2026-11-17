@@ -17,6 +17,7 @@ import {
   MAX_SOUNDBOARD_GROUP_NAME_LEN,
   MAX_SOUNDBOARD_CLIP_NAME_LEN,
   UNGROUPED_GROUP_ID,
+  clampName,
   clampString,
   defaultSharedForGroup,
   normalizeClipTrim,
@@ -780,9 +781,9 @@ export function parseExportRequest(value: unknown): SoundboardExportRequest | nu
       const meta = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>;
       const hash = sanitizeContentHash(meta.hash);
       if (!hash) return [];
-      return [{ hash, name: clampString(meta.name, MAX_SOUNDBOARD_CLIP_NAME_LEN), group: clampString(meta.group, MAX_SOUNDBOARD_GROUP_NAME_LEN) }];
+      return [{ hash, name: clampName(meta.name, MAX_SOUNDBOARD_CLIP_NAME_LEN), group: clampName(meta.group, MAX_SOUNDBOARD_GROUP_NAME_LEN) }];
     });
-    return { name: clampString(o.name, MAX_DISPLAY_NAME_LEN), clips };
+    return { name: clampName(o.name, MAX_DISPLAY_NAME_LEN), clips };
   });
   return { kind: 'synced', owners };
 }
