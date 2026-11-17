@@ -3,6 +3,7 @@ import type { ChatImageMeta, ChatReplay, ServerMessage } from '@chickadee/shared
 import type { SeenPeer } from './peerBoxes';
 import { STALE_LINE_MS, arrivalOf as arrivalOrDrop, isBuiltInEndpoint, isStaleLine, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
+import { whisperLogKey } from './whisper';
 
 const arrivalOf = (...args: Parameters<typeof arrivalOrDrop>) => arrivalOrDrop(...args)!;
 
@@ -142,7 +143,7 @@ describe('arrivalOf: a whisper', () => {
           expect(a.countUnread).toBe(!shown);
           expect(a.cue).toBe(muted ? null : shown ? 'chat' : 'chat-mention');
           expect(a.taskbar).toBe(!muted && !focused);
-          expect(a.notify).toEqual(!muted && !focused ? { kind: 'whisper', title: 'Ada whispered you', body: text } : null);
+          expect(a.notify).toEqual(!muted && !focused ? { kind: 'whisper', title: 'Ada whispered you', body: text, id: whisperLogKey('t1') } : null);
           expect(a.speak).toBe(false);
         });
       }
@@ -157,7 +158,7 @@ describe('arrivalOf: a whisper', () => {
 
   it('shows a photo-only whisper as "Photo" and names an absent sender "Someone"', () => {
     const a = arrivalOf(whisper(), wire, { text: '', image }, scene({ focused: false, peers: [] }));
-    expect(a.notify).toEqual({ kind: 'whisper', title: 'Someone whispered you', body: 'Photo' });
+    expect(a.notify).toEqual({ kind: 'whisper', title: 'Someone whispered you', body: 'Photo', id: whisperLogKey('t1') });
     expect(a.message.image).toEqual(image);
   });
 });

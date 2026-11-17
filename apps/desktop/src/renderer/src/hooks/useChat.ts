@@ -191,7 +191,7 @@ export function useChat({
       append(key, a.message, a.countUnread);
       if (a.cue) playCue(a.cue);
       if (a.taskbar) setTaskbarUnread((c) => c + 1);
-      if (a.notify) notify(a.notify.kind, a.notify.title, a.notify.body);
+      if (a.notify) notify(a.notify.kind, a.notify.title, a.notify.body, a.notify.id ? { id: a.notify.id } : undefined);
       if (a.message.image) queueFromMessage(a.message.image, a.message.userId);
       if (a.speak) speakChat(a.message, a.mentioned);
     },
@@ -224,7 +224,7 @@ export function useChat({
   });
   const { markOpenSeen, clearReveal, setOpenThread } = whispers;
 
-  // A log is seen while it is on screen and the window is focused; a whisper home with no thread open shows none.
+  // A log is seen while it is on screen and the window is focused (a whisper home with no thread open shows none), which withdraws a thread's toast.
   const chatShown = usePanelLayout(() => isPanelShown('chat'));
   const shownKey = channel === 'space' ? SPACE_CHAT_KEY : channel === 'room' ? roomId : whispers.openThread ? whisperLogKey(whispers.openThread) : null;
   const seenKey = chatShown && windowFocused ? shownKey : null;
@@ -234,6 +234,7 @@ export function useChat({
     if (seenKeyRef.current) leaveSeen(seenKeyRef.current);
     seenKeyRef.current = seenKey;
     if (seenKey) enterSeen(seenKey);
+    if (seenKey && isWhisperKey(seenKey)) window.chickadee?.notifications.close(seenKey);
   }, [seenKey, spaceId, enterSeen, leaveSeen]);
   // A reveal is read once, by the thread view's mount; leaving the tab must not replay it on return.
   useEffect(() => {

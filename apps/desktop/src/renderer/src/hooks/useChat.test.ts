@@ -7,6 +7,7 @@ import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
 import { newIdentity, orderedIdentities } from '../lib/testIdentity';
 import { fromBase64, lineAad, newSpaceKey, openInOrder, openLine, openRollBox, peerAad, publishedWhisperKey, reactionAad, sealBytes, sealLine, spaceLineKey, toBase64, whisperAad } from '../lib/chatCrypto';
 import { resetToasts, readToasts } from '../lib/toasts';
+import { whisperLogKey } from '../lib/whisper';
 import type { ChatImagesArgs } from './useChatImages';
 
 const spawnFloat = vi.hoisted(() => vi.fn());
@@ -52,6 +53,7 @@ const ADA = { id: 'peer-ada', userId: ADA_U, displayName: 'Ada', voicePreference
 const IMAGE: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 10, height: 10, sizeBytes: 4 };
 const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), clear: vi.fn() };
 const setBadge = vi.fn();
+const closeToast = vi.fn();
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
@@ -71,6 +73,7 @@ beforeAll(async () => {
     saveSettings: vi.fn(),
     chatHistory: history,
     setBadge,
+    notifications: { close: closeToast },
   } as unknown as typeof window.chickadee;
   ({ useChat } = await import('./useChat'));
   ({ readSetting, writeSetting, writeSettings } = await import('../lib/settings'));
@@ -379,7 +382,7 @@ describe('chat: badges and the mention toast', () => {
 
     setFocused(false);
     await arrive({ mid: 'm2', text: 'again @Me' });
-    expect(notify).toHaveBeenCalledWith('mention', 'Ada mentioned you', 'again @Me');
+    expect(notify).toHaveBeenCalledWith('mention', 'Ada mentioned you', 'again @Me', undefined);
   });
 
   it('resets the title-bar badge on a room change, with chat off, and on clearing the view', async () => {
@@ -828,11 +831,22 @@ describe('chat: whispers', () => {
     writeSetting('whisperThreadPrefs', {});
   });
 
-  it('toasts a whisper only while unfocused, from the opened text', async () => {
+  it("toasts a whisper only while unfocused, from the opened text, named by its thread's log", async () => {
     setFocused(false);
     mount();
     await whisper();
-    expect(notify).toHaveBeenCalledWith('whisper', 'Ada whispered you', 'psst');
+    expect(notify).toHaveBeenCalledWith('whisper', 'Ada whispered you', 'psst', { id: whisperLogKey(ADA_KEY) });
+  });
+
+  it("withdraws a thread's toast once the thread is on screen in a focused window", async () => {
+    writeSetting('chatVisible', true);
+    setFocused(false);
+    const { result, rerender } = mount({ windowFocused: false });
+    await whisper();
+    act(() => result.current.openThread(ADA_KEY));
+    expect(closeToast).not.toHaveBeenCalled();
+    rerender({ windowFocused: true });
+    expect(closeToast.mock.calls).toEqual([[whisperLogKey(ADA_KEY)]]);
   });
 
   it('drops whispers while chat is off, and tells peers it cannot be whispered while still proving its key', async () => {

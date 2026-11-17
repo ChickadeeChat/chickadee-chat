@@ -16,7 +16,7 @@ const NOTIFY_SETTING: Record<NotifyKind, keyof PersistedSettings> = {
 /**
  * Desktop notifications for events the in-app UI can't surface because the
  * window isn't focused: file-transfer offers, auto-accepted starts and failed
- * saves, someone arriving in your room, and being mentioned in chat. Main shows them (an
+ * saves, someone arriving in your room, a shared-folder download, and being mentioned or whispered in chat. Main shows them (an
  * Electron Notification under the Windows AppUserModelID) and reveals the
  * window on a click. Failure is always a silent no-op: the in-app cue
  * (transfer tray / modal, presence pulse) remains the real feedback.

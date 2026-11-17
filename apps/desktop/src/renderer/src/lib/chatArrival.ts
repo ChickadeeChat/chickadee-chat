@@ -3,6 +3,7 @@ import { SOMEONE, type SeenPeer } from './peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from './chatTypes';
 import { mentionsSelf } from './chatText';
 import type { NotifyKind } from './notify';
+import { whisperLogKey } from './whisper';
 
 export type ArrivalLog =
   | { kind: 'space' | 'room' }
@@ -28,7 +29,8 @@ export interface Arrival {
   cue: 'chat' | 'chat-mention' | null;
   countUnread: boolean;
   taskbar: boolean;
-  notify: { kind: NotifyKind; title: string; body: string } | null;
+  /** `id` is a whisper's log key: the thread's next toast replaces it, and the log being seen withdraws it. */
+  notify: { kind: NotifyKind; title: string; body: string; id?: string } | null;
   speak: boolean;
   /** It @-mentions us: what Mentions only read-aloud reads. */
   mentioned: boolean;
@@ -78,7 +80,7 @@ export function arrivalOf(
       cue: loud ? (shown ? 'chat' : 'chat-mention') : null,
       countUnread: !shown,
       taskbar: loud && !scene.focused,
-      notify: loud && !scene.focused ? { kind: 'whisper', title: `${senderName} whispered you`, body: body.text || 'Photo' } : null,
+      notify: loud && !scene.focused ? { kind: 'whisper', title: `${senderName} whispered you`, body: body.text || 'Photo', id: whisperLogKey(thread) } : null,
       speak: false,
       mentioned: false,
     };
