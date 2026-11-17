@@ -9,7 +9,7 @@ import type { ShareRootRefusal, SharedFolderSkipCounts } from '../ipc/channels';
  * Windows semantics on any OS.
  */
 
-export type PathApi =Pick<typeof path, 'isAbsolute' | 'parse' | 'relative' | 'resolve' | 'sep'>;
+export type PathApi = Pick<typeof path, 'isAbsolute' | 'parse' | 'relative' | 'resolve' | 'sep'>;
 
 export function isSameOrInside(child: string, parent: string, p: PathApi = path): boolean {
   if (!child || !parent) return false;
