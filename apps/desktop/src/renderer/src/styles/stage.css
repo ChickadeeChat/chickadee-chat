@@ -540,8 +540,8 @@
 
 .tile__leave,
 .tile__leave:hover {
-  background: var(--red-fill);
-  color: var(--badge-fg);
+  background: var(--danger-bg-hover);
+  color: var(--red);
 }
 
 
@@ -951,8 +951,8 @@
 
 .screen__leave,
 .screen__leave:hover {
-  background: var(--red-fill);
-  color: var(--badge-fg);
+  background: var(--danger-bg-hover);
+  color: var(--red);
 }
 
 .screen__unstage {
