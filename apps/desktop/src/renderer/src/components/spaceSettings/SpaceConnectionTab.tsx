@@ -6,6 +6,8 @@ import { FallbackServerList } from './FallbackServerList';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
+import { HostErrorRow, HostReachRow, SignalingStatusRow } from '../settings/ConnectionStatusRows';
+import { openModal } from '../../lib/modals';
 
 // The config never changes at run time.
 const hasDefault = !!window.chickadee?.signalingUrl;
@@ -18,6 +20,8 @@ interface SpaceConnectionTabProps {
   space: SpaceInfo;
   isOwner: boolean;
   isLive: boolean;
+  /** The Space this window is connected to, so the live signaling status is about it. */
+  isActive: boolean;
   /** Connected to a server that is not the Space's own host, whose backup list no member takes whole. */
   onBackup?: boolean;
   onEdit: (edit: SpaceEdit) => void;
@@ -35,6 +39,7 @@ export function SpaceConnectionTab({
   space,
   isOwner,
   isLive,
+  isActive,
   onBackup,
   onEdit,
   onSetServer,
@@ -65,6 +70,26 @@ export function SpaceConnectionTab({
 
   return (
     <>
+      {(isActive || space.hosted) && (
+        <SettingsCard title="Status">
+          {isActive && <SignalingStatusRow />}
+          {space.hosted && (
+            <>
+              <HostErrorRow />
+              <HostReachRow />
+              <SettingsRow label="Hosting settings" hint="Shared by every Space this PC hosts.">
+                <button
+                  className="seg-btn"
+                  onClick={() => openModal({ kind: 'settings', tab: 'connection', section: 'section-connection-host' })}
+                >
+                  Open
+                </button>
+              </SettingsRow>
+            </>
+          )}
+        </SettingsCard>
+      )}
+
       <SettingsCard title="Signaling">
         <SettingsRow
           label="Where it lives"

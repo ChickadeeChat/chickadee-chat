@@ -111,6 +111,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
           space={space}
           isOwner={isOwner}
           isLive={isLive}
+          isActive={activeSpaceId === spaceId}
           onBackup={isLive && !onOwnHost(endpointsFor(spaceEndpoint(space))[0] ?? '', endpoint)}
           onEdit={(edit) => editSpace(spaceId, edit)}
           onSetServer={(server) => setSpaceServer(spaceId, server)}

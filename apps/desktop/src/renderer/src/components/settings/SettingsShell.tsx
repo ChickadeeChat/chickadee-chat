@@ -16,6 +16,8 @@ interface SettingsShellProps<T extends string> {
   nav: readonly { title?: string; tabs: readonly NavTab<T>[] }[];
   active: T;
   onSelect: (tab: T) => void;
+  /** Opened scrolled to this section, revealing it if a control hides it. */
+  initialSection?: string;
   /** Above the nav: Settings' search, About's brand. */
   head?: React.ReactNode;
   /** Pinned under the nav. */
@@ -36,6 +38,7 @@ export function SettingsShell<T extends string>({
   nav,
   active,
   onSelect,
+  initialSection,
   head,
   footer,
   accent,
@@ -44,7 +47,7 @@ export function SettingsShell<T extends string>({
 }: SettingsShellProps<T>): React.JSX.Element {
   const wheelRef = useWheelScrollX();
   const contentRef = useRef<HTMLDivElement>(null);
-  const [target, setTarget] = useState<JumpTarget | null>(null);
+  const [target, setTarget] = useState<JumpTarget | null>(initialSection ? { tab: active, section: initialSection, seq: 0 } : null);
   const seq = useRef(0);
   const [inView, setInView] = useState<string | null>(null);
   const jumpTo = useCallback(

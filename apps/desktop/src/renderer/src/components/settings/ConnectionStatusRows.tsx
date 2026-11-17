@@ -1,0 +1,106 @@
+import { Check, CircleAlert } from 'lucide-react';
+import { endpointLabel } from '@chickadee/shared';
+import { SettingsRow } from './SettingsRow';
+import { usePresence } from '../../hooks/usePresence';
+import { useSetting } from '../../hooks/useSetting';
+import { useLocalHost } from '../../lib/localHost';
+import { ROWS } from './settingsRows';
+import type { HostReach } from '../../../../ipc/channels';
+
+// Read-only state rows shared by Settings → Connection and Space Settings → Connection, so both word it alike.
+
+const REACH_TEXT: Record<HostReach, string> = {
+  internet: 'Reachable from the internet',
+  lan: 'LAN only',
+  off: 'LAN only',
+  unmapped: 'Port mapping unavailable',
+  checking: 'Checking…',
+};
+
+/** Human-readable connection state for the status row. */
+function statusText(status: string, endpoint: string): string {
+  if (!endpoint) return 'Not connected to a Space.';
+  switch (status) {
+    case 'connected':
+      return `Connected to ${endpointLabel(endpoint)}`;
+    case 'connecting':
+      return `Connecting to ${endpointLabel(endpoint)}...`;
+    case 'reconnecting':
+      return `Reconnecting to ${endpointLabel(endpoint)}...`;
+    case 'error':
+      return `Can't reach ${endpointLabel(endpoint)}`;
+    default:
+      return `Last used ${endpointLabel(endpoint)}`;
+  }
+}
+
+export function SignalingStatusRow(): React.JSX.Element {
+  const signalingStatus = usePresence((p) => p.status);
+  // '' before the first attempt.
+  const signalingEndpoint = usePresence((p) => p.endpoint);
+  // Connected to something other than the first-choice endpoint.
+  const signalingUsingFallback = usePresence((p) => p.usingFallback);
+  const [spaces] = useSetting('spaces');
+  const [activeSpaceId] = useSetting('activeSpaceId');
+  const activeSpace = spaces.find((space) => space.id === activeSpaceId);
+  const activeHosted = !!activeSpace?.hosted;
+  const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
+  return (
+    <SettingsRow
+      row={ROWS.signalingServer}
+      hint={
+        signalingUsingFallback
+          ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
+          : activeHosted
+            ? 'Hosted on this PC. Calls, video, and files stream directly between peers.'
+            : activeSpaceSignalingUrl
+            ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
+            : undefined
+      }
+    >
+      <span className="hint" style={signalingUsingFallback ? { color: 'var(--accent-ink)' } : undefined}>
+        {signalingEndpoint && signalingStatus === 'error' && <CircleAlert size={12} className="danger-mark" aria-hidden />}
+        {statusText(signalingStatus, signalingEndpoint)}
+      </span>
+    </SettingsRow>
+  );
+}
+
+export function HostErrorRow(): React.JSX.Element | null {
+  const host = useLocalHost();
+  if (!host.error) return null;
+  return (
+    <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">
+      <span className="hint"><CircleAlert size={12} className="danger-mark" aria-hidden />{host.error}</span>
+    </SettingsRow>
+  );
+}
+
+export function HostReachRow(): React.JSX.Element | null {
+  const host = useLocalHost();
+  const [hostAddress] = useSetting('hostAddress');
+  if (!host.running) return null;
+  return (
+    <SettingsRow
+      label="Reachability"
+      hint={
+        host.reach === 'lan'
+          ? 'Your router is behind another router or a shared address, so a forwarded port does not reach the internet.'
+          : host.reach === 'unmapped'
+            ? `Forward TCP port ${host.port} to this PC in your router, or turn on UPnP there.`
+            : hostAddress && host.urls[0]
+              ? `Codes lead with ${endpointLabel(host.urls[0])} · not checked`
+              : undefined
+      }
+    >
+      <span className="hint">
+        {host.reach === 'internet' ? (
+          <Check size={12} className="ok-mark" aria-hidden />
+        ) : (
+          (host.reach === 'lan' || host.reach === 'unmapped') && <CircleAlert size={12} className="danger-mark" aria-hidden />
+        )}
+        {REACH_TEXT[host.reach]}
+      </span>
+    </SettingsRow>
+  );
+}

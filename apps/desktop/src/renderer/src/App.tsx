@@ -794,6 +794,7 @@ export function App(): React.JSX.Element {
           <Suspense fallback={null}>
             <SettingsModal
               initialTab={modal.tab}
+              initialSection={modal.section}
               onClearChatHistory={chat.clearView}
               onClose={closeModal}
             />

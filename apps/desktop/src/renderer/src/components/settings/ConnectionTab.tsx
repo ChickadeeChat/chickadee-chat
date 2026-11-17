@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, CircleAlert } from 'lucide-react';
-import { endpointLabel, ownAddressUrl, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
+import { ownAddressUrl, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
+import { HostErrorRow, HostReachRow, SignalingStatusRow } from './ConnectionStatusRows';
 import { ToggleRow } from './ToggleRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
 import { useDraft } from '../../hooks/useDraft';
@@ -12,15 +13,6 @@ import { refreshLocalHost, useLocalHost } from '../../lib/localHost';
 import { checkNetwork, useNatVerdict, type NatVerdict } from '../../lib/natCheck';
 import { setSpaceServer } from '../../lib/spaces';
 import { ROWS } from './settingsRows';
-import type { HostReach } from '../../../../ipc/channels';
-
-const REACH_TEXT: Record<HostReach, string> = {
-  internet: 'Reachable from the internet',
-  lan: 'LAN only',
-  off: 'LAN only',
-  unmapped: 'Port mapping unavailable',
-  checking: 'Checking…',
-};
 
 const NAT_LABEL: Record<NatVerdict, string> = {
   open: 'Open',
@@ -38,29 +30,8 @@ const NAT_HINT: Partial<Record<NatVerdict, string>> = {
 // The config never changes at run time.
 const hasDefault = !!window.chickadee?.signalingUrl;
 
-/** Human-readable connection state for the status row. */
-function statusText(status: string, endpoint: string): string {
-  if (!endpoint) return 'Not connected to a Space.';
-  switch (status) {
-    case 'connected':
-      return `Connected to ${endpointLabel(endpoint)}`;
-    case 'connecting':
-      return `Connecting to ${endpointLabel(endpoint)}...`;
-    case 'reconnecting':
-      return `Reconnecting to ${endpointLabel(endpoint)}...`;
-    case 'error':
-      return `Can't reach ${endpointLabel(endpoint)}`;
-    default:
-      return `Last used ${endpointLabel(endpoint)}`;
-  }
-}
-
 export function ConnectionTab(): React.JSX.Element {
   const signalingStatus = usePresence((p) => p.status);
-  // '' before the first attempt.
-  const signalingEndpoint = usePresence((p) => p.endpoint);
-  // Connected to something other than the first-choice endpoint.
-  const signalingUsingFallback = usePresence((p) => p.usingFallback);
   // '' when the connected server sent none.
   const sourceUrl = usePresence((p) => p.sourceUrl);
   const [spaces] = useSetting('spaces');
@@ -118,23 +89,7 @@ export function ConnectionTab(): React.JSX.Element {
           signaling server and its backups are one picture, so they sit together
           under Status rather than being separated by the actions. */}
       <SettingsCard id="section-connection-status" wide>
-        <SettingsRow
-          row={ROWS.signalingServer}
-          hint={
-            signalingUsingFallback
-              ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
-              : activeHosted
-                ? 'Hosted on this PC. Calls, video, and files stream directly between peers.'
-                : activeSpaceSignalingUrl
-                ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
-                : undefined
-          }
-        >
-          <span className="hint" style={signalingUsingFallback ? { color: 'var(--accent-ink)' } : undefined}>
-            {signalingEndpoint && signalingStatus === 'error' && <CircleAlert size={12} className="danger-mark" aria-hidden />}
-            {statusText(signalingStatus, signalingEndpoint)}
-          </span>
-        </SettingsRow>
+        <SignalingStatusRow />
 
         <SettingsRow
           row={ROWS.backupSignalingServers}
@@ -218,11 +173,7 @@ export function ConnectionTab(): React.JSX.Element {
             )}
           </SettingsRow>
 
-          {host.error && (
-            <SettingsRow label="Couldn't start" hint="Nothing is hosting right now.">
-              <span className="hint"><CircleAlert size={12} className="danger-mark" aria-hidden />{host.error}</span>
-            </SettingsRow>
-          )}
+          <HostErrorRow />
 
           <SettingsRow row={ROWS.hostPort} hint={portDraft.error ?? undefined}>
             <input className="input" {...portDraft.inputProps} placeholder="Automatic" inputMode="numeric" />
@@ -234,29 +185,7 @@ export function ConnectionTab(): React.JSX.Element {
             <input className="input" {...addressDraft.inputProps} placeholder="myhome.example.com" />
           </SettingsRow>
 
-          {host.running && (
-            <SettingsRow
-              label="Reachability"
-              hint={
-                host.reach === 'lan'
-                  ? 'Your router is behind another router or a shared address, so a forwarded port does not reach the internet.'
-                  : host.reach === 'unmapped'
-                    ? `Forward TCP port ${host.port} to this PC in your router, or turn on UPnP there.`
-                    : hostAddress && host.urls[0]
-                      ? `Codes lead with ${endpointLabel(host.urls[0])} · not checked`
-                      : undefined
-              }
-            >
-              <span className="hint">
-                {host.reach === 'internet' ? (
-                  <Check size={12} className="ok-mark" aria-hidden />
-                ) : (
-                  (host.reach === 'lan' || host.reach === 'unmapped') && <CircleAlert size={12} className="danger-mark" aria-hidden />
-                )}
-                {REACH_TEXT[host.reach]}
-              </span>
-            </SettingsRow>
-          )}
+          <HostReachRow />
 
           {host.running && host.ipv6 && (
             <SettingsRow label="IPv6">

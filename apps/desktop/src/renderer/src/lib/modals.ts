@@ -4,7 +4,7 @@ import type { TabId } from '../components/settings/types';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 
 export type OpenModal =
-  | { kind: 'settings'; tab: TabId }
+  | { kind: 'settings'; tab: TabId; section?: string }
   | { kind: 'about'; tab: AboutTabId }
   | { kind: 'spaceSettings'; spaceId: string }
   | { kind: 'roomSettings'; roomId: string }

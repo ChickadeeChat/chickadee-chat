@@ -45,6 +45,7 @@ describe('SpaceConnectionTab: hosted', () => {
       space={{ id: 's', name: 'Den', rooms: [], fallbackSignalingUrls: URLS, ...(hosted ? { hosted: true } : {}) }}
       isOwner
       isLive
+      isActive={false}
       onEdit={vi.fn()}
       onSetServer={vi.fn()}
       onSaveFallbacks={vi.fn()}

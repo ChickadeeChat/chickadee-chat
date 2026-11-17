@@ -8,13 +8,17 @@ vi.hoisted(() => {
 });
 
 import { SpaceConnectionTab } from './SpaceConnectionTab';
+import { readOpenModal, resetModals } from '../../lib/modals';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetModals();
+});
 
 const FRESH = 'Members follow once they paste a fresh code.';
 const COMMUNITY = 'Members follow once they pick Public community server too.';
 
-function setup(extra: Partial<SpaceInfo> = {}) {
+function setup(extra: Partial<SpaceInfo> = {}, isActive = false) {
   const onEdit = vi.fn();
   const onSetServer = vi.fn();
   render(
@@ -22,6 +26,7 @@ function setup(extra: Partial<SpaceInfo> = {}) {
       space={{ id: 's', name: 'Den', rooms: [], ...extra }}
       isOwner
       isLive
+      isActive={isActive}
       onEdit={onEdit}
       onSetServer={onSetServer}
       onSaveFallbacks={vi.fn()}
@@ -31,6 +36,27 @@ function setup(extra: Partial<SpaceInfo> = {}) {
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+describe('SpaceConnectionTab: status', () => {
+  it('has no Status card for a Space that is neither active nor hosted', () => {
+    setup();
+    expect(screen.queryByText('Status')).toBeNull();
+  });
+
+  it('shows the signaling server row for the active Space', () => {
+    setup({}, true);
+    expect(screen.getByText('Status')).toBeTruthy();
+    expect(screen.getByText('Signaling server')).toBeTruthy();
+    expect(screen.queryByText('Hosting settings')).toBeNull();
+  });
+
+  it('opens Settings on the Hosting tab from a hosted Space', () => {
+    setup({ hosted: true });
+    expect(screen.queryByText('Signaling server')).toBeNull();
+    click('Open');
+    expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'connection', section: 'section-connection-host' });
+  });
+});
 
 describe('SpaceConnectionTab: where it lives', () => {
   it('shows community active for an unpinned Space, and hosting here says to paste a fresh code', () => {
