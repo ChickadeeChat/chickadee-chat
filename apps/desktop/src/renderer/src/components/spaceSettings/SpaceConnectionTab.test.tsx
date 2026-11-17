@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 const FRESH = 'Members follow once they paste a fresh code.';
-const COMMUNITY = 'Members follow once they pick Public community server too.';
+const COMMUNITY = 'Members follow once they pick Community too.';
 
 function setup(extra: Partial<SpaceInfo> = {}, isActive = false) {
   const onEdit = vi.fn();
@@ -61,23 +61,23 @@ describe('SpaceConnectionTab: status', () => {
 describe('SpaceConnectionTab: where it lives', () => {
   it('shows community active for an unpinned Space, and hosting here says to paste a fresh code', () => {
     const { onSetServer } = setup();
-    expect(screen.getByRole('button', { name: 'Public community server' }).className).toContain('seg-btn--active');
+    expect(screen.getByRole('button', { name: 'Community' }).className).toContain('seg-btn--active');
     expect(screen.queryByLabelText('Signaling server URL')).toBeNull();
-    click('Host on this PC');
+    click('This PC');
     expect(onSetServer).toHaveBeenCalledWith('here');
     expect(screen.getByText(FRESH)).toBeTruthy();
   });
 
   it('moves a hosted Space to the community server and says members pick it too', () => {
     const { onSetServer } = setup({ hosted: true });
-    click('Public community server');
+    click('Community');
     expect(onSetServer).toHaveBeenCalledWith('');
     expect(screen.getByText(COMMUNITY)).toBeTruthy();
   });
 
-  it('opens the address field for Custom server and moves the Space when one is committed', () => {
+  it('opens the address field for Custom and moves the Space when one is committed', () => {
     const { onEdit, onSetServer } = setup({ hosted: true });
-    click('Custom server');
+    click('Custom');
     expect(onSetServer).not.toHaveBeenCalled();
     expect(onEdit).not.toHaveBeenCalled();
     const input = screen.getByLabelText('Signaling server URL');
@@ -89,9 +89,9 @@ describe('SpaceConnectionTab: where it lives', () => {
 
   it('does nothing when the active option is clicked, or when Custom is closed back to where the Space is', () => {
     const { onSetServer, onEdit } = setup();
-    click('Public community server');
-    click('Custom server');
-    click('Public community server');
+    click('Community');
+    click('Custom');
+    click('Community');
     expect(screen.queryByLabelText('Signaling server URL')).toBeNull();
     expect(onSetServer).not.toHaveBeenCalled();
     expect(onEdit).not.toHaveBeenCalled();

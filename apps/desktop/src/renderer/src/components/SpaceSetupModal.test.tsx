@@ -104,7 +104,7 @@ describe('SpaceSetupModal', () => {
     it('sends hosted false for the public community server, named in the hint', async () => {
       addSpace.mockResolvedValue({ ok: true });
       render(<SpaceSetupModal onClose={vi.fn()} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Public community server' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Community' }));
       expect(screen.getByText('Hosted by signal.example.com.')).toBeDefined();
       fill();
       create();
@@ -115,8 +115,8 @@ describe('SpaceSetupModal', () => {
       render(<SpaceSetupModal onClose={vi.fn()} />);
       fireEvent.click(screen.getByText(/Advanced Connection Settings/));
       fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'wss://mine.example.com' } });
-      expect((screen.getByRole('button', { name: 'Host on this PC' }) as HTMLButtonElement).disabled).toBe(true);
-      expect((screen.getByRole('button', { name: 'Public community server' }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole('button', { name: 'This PC' }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole('button', { name: 'Community' }) as HTMLButtonElement).disabled).toBe(true);
       expect(screen.getByText('Using the server entered under Advanced.')).toBeDefined();
     });
 
@@ -126,7 +126,7 @@ describe('SpaceSetupModal', () => {
       try {
         addSpace.mockResolvedValue({ ok: true });
         render(<SpaceSetupModal onClose={vi.fn()} />);
-        expect(screen.queryByRole('button', { name: 'Host on this PC' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'This PC' })).toBeNull();
         expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
         fill();
         create();
@@ -158,7 +158,7 @@ describe('SpaceSetupModal', () => {
         addSpace.mockResolvedValue({ ok: true });
         render(<SpaceSetupModal onClose={vi.fn()} />);
         await answer('unmapped');
-        expect(active('Public community server')).toBe(true);
+        expect(active('Community')).toBe(true);
         expect(screen.getByText('Hosted by signal.example.com.')).toBeDefined();
         fill();
         create();
@@ -168,22 +168,22 @@ describe('SpaceSetupModal', () => {
       it('shows the unmapped hint when switching back to this PC', async () => {
         render(<SpaceSetupModal onClose={vi.fn()} />);
         await answer('unmapped');
-        fireEvent.click(screen.getByRole('button', { name: 'Host on this PC' }));
+        fireEvent.click(screen.getByRole('button', { name: 'This PC' }));
         expect(screen.getByText(UNMAPPED)).toBeDefined();
       });
 
       it('keeps this PC and the usual hint when the router opens ports', async () => {
         render(<SpaceSetupModal onClose={vi.fn()} />);
         await answer('internet');
-        expect(active('Host on this PC')).toBe(true);
+        expect(active('This PC')).toBe(true);
         expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
       });
 
       it('never flips a choice clicked before the answer', async () => {
         render(<SpaceSetupModal onClose={vi.fn()} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Host on this PC' }));
+        fireEvent.click(screen.getByRole('button', { name: 'This PC' }));
         await answer('unmapped');
-        expect(active('Host on this PC')).toBe(true);
+        expect(active('This PC')).toBe(true);
         expect(screen.getByText(UNMAPPED)).toBeDefined();
       });
 
@@ -204,7 +204,7 @@ describe('SpaceSetupModal', () => {
       ] as const)('says why for %s', async (reach, text) => {
         render(<SpaceSetupModal onClose={vi.fn()} />);
         await answer(reach);
-        fireEvent.click(screen.getByRole('button', { name: 'Host on this PC' }));
+        fireEvent.click(screen.getByRole('button', { name: 'This PC' }));
         expect(screen.getByText(text)).toBeDefined();
       });
     });
@@ -242,7 +242,7 @@ describe('SpaceSetupModal', () => {
       fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: 'Birby' } });
       clickNext();
       clickNext();
-      expect(screen.getByRole('button', { name: 'Host on this PC' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'This PC' })).toBeDefined();
     });
 
     it('leaves the display name unwritten when the add fails', async () => {

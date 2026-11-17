@@ -284,7 +284,7 @@ export function SpaceSetupModal({
                               }}
                               disabled={typedServer}
                             >
-                              {choice === 'here' ? 'Host on this PC' : 'Public community server'}
+                              {choice === 'here' ? 'This PC' : 'Community'}
                             </button>
                           ))}
                         </div>

@@ -405,6 +405,11 @@
   flex-wrap: wrap;
 }
 
+/* .seg-group never shrinks, so one wider than its card wraps its buttons instead of running out. */
+.settings-card .seg-group {
+  max-width: 100%;
+}
+
 .settings-card .settings-row > .settings-row__label {
   flex: 1 1 180px;
   min-width: 0;

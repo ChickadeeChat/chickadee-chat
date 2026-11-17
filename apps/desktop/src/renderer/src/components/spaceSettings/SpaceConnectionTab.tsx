@@ -14,7 +14,7 @@ const hasDefault = !!window.chickadee?.signalingUrl;
 
 type Where = 'here' | 'community' | 'custom';
 const FRESH_CODE_HINT = 'Members follow once they paste a fresh code.';
-const COMMUNITY_HINT = 'Members follow once they pick Public community server too.';
+const COMMUNITY_HINT = 'Members follow once they pick Community too.';
 
 interface SpaceConnectionTabProps {
   space: SpaceInfo;
@@ -99,9 +99,9 @@ export function SpaceConnectionTab({
             value={where}
             onChange={choose}
             options={[
-              { value: 'here', label: 'Host on this PC' },
-              ...(hasDefault ? [{ value: 'community' as const, label: 'Public community server' }] : []),
-              { value: 'custom', label: 'Custom server' },
+              { value: 'here', label: 'This PC' },
+              ...(hasDefault ? [{ value: 'community' as const, label: 'Community' }] : []),
+              { value: 'custom', label: 'Custom' },
             ]}
           />
         </SettingsRow>
