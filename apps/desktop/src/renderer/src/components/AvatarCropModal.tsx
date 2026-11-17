@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ImagePlus } from 'lucide-react';
 import { MAX_AVATAR_DATA_URL_LEN } from '@chickadee/shared';
 import { compressToBudget } from '../lib/compressToBudget';
 import { useOverlay } from '../lib/overlays';
@@ -260,7 +261,7 @@ export function AvatarCropModal({
         </div>
 
         {!imageSrc ? (
-          <label className="avatar-crop-dropzone">
+          <label className="avatar-crop-dropzone" style={{ aspectRatio: `${outputWidth} / ${outputHeight}` }}>
             <input
               type="file"
               accept="image/*"
@@ -270,7 +271,7 @@ export function AvatarCropModal({
                 if (file) loadFile(file);
               }}
             />
-            <div className="avatar-crop-dropzone__icon">📷</div>
+            <ImagePlus size={18} />
             <div className="avatar-crop-dropzone__text">Click to choose a photo</div>
             <div className="avatar-crop-dropzone__subtext">JPG, PNG, GIF, WebP</div>
           </label>

@@ -1742,7 +1742,6 @@ body.row-dragging * {
 
 .avatar-crop-dropzone {
   width: 288px;
-  height: 288px;
   border-radius: var(--r-2);
   border: 2px dashed var(--border);
   display: flex;
@@ -1757,10 +1756,6 @@ body.row-dragging * {
 .avatar-crop-dropzone:hover {
   border-color: var(--orange);
   background: var(--veil-1);
-}
-
-.avatar-crop-dropzone__icon {
-  font-size: var(--fs-4);
 }
 
 .avatar-crop-dropzone__text {
