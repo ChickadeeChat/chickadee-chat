@@ -190,6 +190,15 @@ describe('loadDotEnv', () => {
     expect(process.env[KEY]).toBe('from-install-dir');
   });
 
+  it('reads no .env from a folder above the exe in a packaged app', () => {
+    env.packaged = true;
+    writeFileSync(join(root, 'Programs', '.env'), `${KEY}=from-parent\n`);
+
+    loadDotEnv();
+
+    expect(process.env[KEY]).toBeUndefined();
+  });
+
   it('reads the working directory in development', () => {
     env.packaged = false;
     writeFileSync(join(launchDir, '.env'), `${KEY}=from-launch-dir\n`);

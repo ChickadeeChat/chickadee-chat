@@ -8,15 +8,16 @@ import { BUILD_DEFAULTS } from './buildDefaults';
 /** Never overwrites an existing var. Lets a packaged build be configured by dropping a `.env` beside the `.exe`. */
 export function loadDotEnv(): void {
   // Packaged, only the exe's own folder (or a portable exe's launch dir, since it runs from a temp
-  // extraction): the working directory is wherever it was launched from, and a stray `.env` there
-  // could redirect signaling, TURN and where problem reports go. Dev reads cwd. First file wins.
+  // extraction), never the working directory or a parent: a stray `.env` in either could redirect
+  // signaling, TURN and where problem reports go. Dev walks up from cwd to the repo root. First file wins.
   const bases = (
     app.isPackaged ? [process.env.PORTABLE_EXECUTABLE_DIR, dirname(app.getPath('exe'))] : [process.cwd()]
   ).filter((d): d is string => Boolean(d));
+  const levels = app.isPackaged ? 1 : 4;
 
   for (const base of bases) {
     let dir = base;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < levels; i++) {
       const candidate = join(dir, '.env');
       if (existsSync(candidate)) {
         for (const line of readFileSync(candidate, 'utf8').split(/\r?\n/)) {

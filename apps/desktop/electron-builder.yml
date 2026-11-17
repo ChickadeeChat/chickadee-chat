@@ -41,14 +41,19 @@ files:
   - out/**
   - package.json
   # A symlinked workspace package is copied whole, past its own `files`: drop
-  # node-gyp's local intermediates (.ilk/.obj, 14 MB) beside the committed prebuilds.
+  # node-gyp's local intermediates (.ilk/.obj, 14 MB) and the C++/TS sources, keeping
+  # dist/ and the committed prebuilds that node-gyp-build loads.
   - "!**/node_modules/@chickadee/*/build/**"
+  - "!**/node_modules/@chickadee/*/src/**"
+  - "!**/node_modules/@chickadee/*/tsconfig.json"
   - "!**/*.map"
   - "!out/THIRD_PARTY_NOTICES.txt"
 asar: true
-# Flipped in the packaged exe only, so nothing on the machine can run its own
-# code as Chickadee (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect, a loose
-# resources/app folder). The rest stay at Electron's defaults on purpose:
+# Flipped in the packaged exe only, closing the env var, argv and loose-folder
+# ways to run other code as Chickadee (ELECTRON_RUN_AS_NODE, NODE_OPTIONS,
+# --inspect, a loose resources/app folder). A swapped app.asar or unpacked .node
+# in the writable install folder still runs until the exe is signed.
+# The rest stay at Electron's defaults on purpose:
 # grantFileProtocolExtraPrivileges because the UI and its wasm load over file://;
 # no asar integrity because the installer is unsigned (the exe's hash could be
 # patched as easily) and the LGPL LAME wasm must stay swappable; no cookie

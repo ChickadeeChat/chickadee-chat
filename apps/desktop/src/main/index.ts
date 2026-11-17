@@ -60,6 +60,12 @@ if (!app.isPackaged) {
 // property is macOS-only and a no-op on Windows. Must precede app.whenReady().
 app.commandLine.appendSwitch('disable-lcd-text');
 
+// No fuse covers these and `devTools: false` leaves the port open: an outside process could attach and run code beside the bridge.
+if (app.isPackaged) {
+  app.commandLine.removeSwitch('remote-debugging-port');
+  app.commandLine.removeSwitch('remote-debugging-pipe');
+}
+
 // Serves the content-addressed chat image cache to <img src>. A scheme
 // registered after the session exists is SILENTLY ignored, so like the switch
 // above this must precede app.whenReady().

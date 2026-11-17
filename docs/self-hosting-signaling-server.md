@@ -233,8 +233,8 @@ address under **Backup servers** on that same tab instead.
 ### The global way: make it the app's default everywhere
 
 If you'd rather every Space use your server unless told otherwise, set an environment variable
-where the app runs, or drop a `.env` file **next to the app's `.exe`** (parent folders are
-checked too):
+where the app runs, or drop a `.env` file **next to the app's `.exe`** (only that folder is
+read):
 
 ```env
 CHICKADEE_SIGNALING_URL=wss://my-chickadee-signaling.onrender.com

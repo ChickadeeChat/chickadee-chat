@@ -140,7 +140,7 @@ A Space made with **Create Space** is hosted on its creator's PC when their rout
 To use a different default server, set **either**:
 
 - a system environment variable: `CHICKADEE_SIGNALING_URL=wss://your-host`, **or**
-- a `.env` file placed **next to the `.exe`** (up to three parent folders are searched too; a real environment variable wins):
+- a `.env` file placed **next to the `.exe`** (only that folder is read; a real environment variable wins):
 
   ```env
   CHICKADEE_SIGNALING_URL=wss://your-host
