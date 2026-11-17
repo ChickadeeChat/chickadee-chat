@@ -4,7 +4,7 @@ import type { SoundboardIconName } from '@chickadee/shared';
 // build, same bytes, same hash on every peer, so presets need no P2P sync at
 // all (only custom clips do). Binary audio needs `?url` (a resolved asset URL
 // Vite emits as a separate hashed file), unlike RoomIcon.tsx's `?raw` SVGs
-// (text, inlined): proven to resolve correctly in the packaged file://
+// (text, inlined): proven to resolve correctly in the packaged
 // build the same way lib/trayIcon.ts's plain logo import already does.
 const clipModules = import.meta.glob('../assets/soundboard-presets/*.{ogg,mp3}', {
   query: '?url',

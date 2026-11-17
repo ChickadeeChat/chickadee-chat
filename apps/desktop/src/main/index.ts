@@ -1,4 +1,5 @@
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   app,
   BrowserWindow,
@@ -7,6 +8,7 @@ import {
   globalShortcut,
   Menu,
   nativeImage,
+  net,
   protocol,
   session,
   shell,
@@ -38,6 +40,7 @@ import { configureAutoUpdate } from './autoUpdate';
 import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { takeStoreNotices } from './jsonStore';
+import { rendererFile } from './rendererProtocolLogic';
 import { rendererRecovery } from './rendererRecoveryLogic';
 import { certificateAllowed } from './hostTlsLogic';
 import { getMainWindow, oneDialogAtATime, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
@@ -66,6 +69,8 @@ if (app.isPackaged) {
   app.commandLine.removeSwitch('remote-debugging-pipe');
 }
 
+const RENDERER_ROOT = join(__dirname, '../renderer');
+
 // Serves the content-addressed chat image cache to <img src>. A scheme
 // registered after the session exists is SILENTLY ignored, so like the switch
 // above this must precede app.whenReady().
@@ -77,11 +82,14 @@ if (app.isPackaged) {
 // Access-Control-Allow-Origin the handler returns. An <img> WITHOUT
 // crossOrigin, the composer's attachment chip, keeps working throughout,
 // which is what makes it read as "only the big image is broken".
+//
+// `chickadee` is the UI's own origin; codeCache keeps V8's compiled-code cache, which needs standard.
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'chickadee-img',
     privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
   },
+  { scheme: 'chickadee', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
 ]);
 
 loadDotEnv();
@@ -297,7 +305,7 @@ function createWindow(): void {
   if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     void window.loadURL(process.env['ELECTRON_RENDERER_URL']);
   } else {
-    void window.loadFile(join(__dirname, '../renderer/index.html'));
+    void window.loadURL('chickadee://app/index.html');
   }
 
   window.on('closed', () => {
@@ -393,6 +401,10 @@ app.whenReady().then(() => {
   configureSoundboard();
   configureChatHistory();
   configureChatImageCache();
+  protocol.handle('chickadee', (request) => {
+    const file = rendererFile(request.url, RENDERER_ROOT);
+    return file ? net.fetch(pathToFileURL(file).toString()) : new Response(null, { status: 404 });
+  });
   configureCustomSfx();
   configureTranscode();
   configureTts();

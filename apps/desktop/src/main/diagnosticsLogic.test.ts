@@ -168,7 +168,7 @@ describe('scrubText', () => {
   });
 
   // A renderer stack names each script by its file URL, which percent-encodes a space or a non-ASCII letter.
-  it('replaces the home dir where a renderer stack spells it as a file URL', () => {
+  it('replaces the home dir where a file URL spells it', () => {
     const frame = (folder: string): string =>
       `at Dc (file:///C:/Users/${folder}/AppData/Local/Programs/chickadee/resources/app.asar/out/renderer/assets/index.js:40:12)`;
     expect(scrubText(frame('Jane%20Doe'), none, 'C:\\Users\\Jane Doe')).not.toMatch(/Jane/);
