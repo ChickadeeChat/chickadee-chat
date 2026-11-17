@@ -1,7 +1,7 @@
 import { networkInterfaces } from 'node:os';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
-import { ownAddressUrl, withFingerprint } from '@chickadee/shared';
+import { ownAddressUrl, withFingerprint, type PersistedSettings } from '@chickadee/shared';
 import { bindCandidates, hostUrls, pickGlobalIpv6, pickLanAddresses, reachOf } from './localSignalingLogic';
 import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
 import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
@@ -42,6 +42,13 @@ const hostedSpaces = () => getSettings().spaces.filter((space) => space.hosted);
 
 /** Reads saved settings (a Space marked hosted), not whether the server is running. */
 export const isHosting = (): boolean => hostedSpaces().length > 0;
+
+// Not hostTls: once minted at load, only Move to another PC replaces it, and that relaunches the app.
+const HOSTING_SETTING_KEYS: (keyof PersistedSettings)[] = ['spaces', 'hostPort', 'hostPortMapping', 'hostAddress'];
+
+export function touchesHosting(partial: Partial<PersistedSettings>): boolean {
+  return HOSTING_SETTING_KEYS.some((key) => key in partial);
+}
 
 // The interface the default route leaves by: the LAN address friends on this network reach.
 let routeAddress: string | null = null;
