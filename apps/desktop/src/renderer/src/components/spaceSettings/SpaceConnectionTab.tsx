@@ -6,13 +6,19 @@ import { FallbackServerList } from './FallbackServerList';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
-import { HostErrorRow, HostReachRow, SignalingStatusRow, movedHint } from '../settings/ConnectionStatusRows';
+import {
+  HostErrorRow,
+  HostReachRow,
+  SignalingStatusRow,
+  WHERE_LABEL,
+  movedHint,
+  whereItLives,
+  type Where,
+} from '../settings/ConnectionStatusRows';
 import { openModal } from '../../lib/modals';
 
 // The config never changes at run time.
 const hasDefault = !!window.chickadee?.signalingUrl;
-
-type Where = 'here' | 'community' | 'custom';
 
 interface SpaceConnectionTabProps {
   space: SpaceInfo;
@@ -45,7 +51,7 @@ export function SpaceConnectionTab({
 }: SpaceConnectionTabProps): React.JSX.Element {
   const [customPicked, setCustomPicked] = useState(false);
   const [moved, setMoved] = useState<string | null>(null);
-  const saved: Where = space.hosted ? 'here' : space.customSignalingUrl || !hasDefault ? 'custom' : 'community';
+  const saved = whereItLives(space);
   const where = customPicked ? 'custom' : saved;
 
   // No allowEmpty: clearing the field reverts, so Community is the one way back to the default.
@@ -99,9 +105,9 @@ export function SpaceConnectionTab({
             value={where}
             onChange={choose}
             options={[
-              { value: 'here', label: 'This PC' },
-              ...(hasDefault ? [{ value: 'community' as const, label: 'Community' }] : []),
-              { value: 'custom', label: 'Custom' },
+              { value: 'here', label: WHERE_LABEL.here },
+              ...(hasDefault ? [{ value: 'community' as const, label: WHERE_LABEL.community }] : []),
+              { value: 'custom', label: WHERE_LABEL.custom },
             ]}
           />
         </SettingsRow>

@@ -8,7 +8,6 @@ import { readSetting, writeSettings } from '../../lib/settings';
 import type { LocalSignalingStatus } from '../../../../ipc/channels';
 import { ConnectionTab } from './ConnectionTab';
 
-// hasDefault is read when the tab module loads, so a build default is stubbed before it.
 const bridge = vi.hoisted(() => {
   const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null } as LocalSignalingStatus };
   window.chickadee = {
@@ -79,17 +78,6 @@ describe('ConnectionTab', () => {
     expect(link.getAttribute('href')).toBe('https://github.com/AshesX/chickadee-chat');
   });
 
-  it("saves the override to the active Space's record only", () => {
-    render(<ConnectionTab />);
-    const input = document.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!;
-    act(() => input.focus());
-    fireEvent.change(input, { target: { value: '  ws://192.168.1.50:8080 ' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    const spaces = readSetting('spaces');
-    expect(spaces[0].customSignalingUrl).toBe('ws://192.168.1.50:8080');
-    expect(spaces[1].customSignalingUrl).toBeUndefined();
-  });
-
   it('runs the network check on Check and shows its answer', async () => {
     render(<ConnectionTab />);
     fireEvent.click(screen.getByRole('button', { name: 'Check' }));
@@ -98,44 +86,34 @@ describe('ConnectionTab', () => {
   });
 });
 
+describe('ConnectionTab: where it lives', () => {
+  it('shows the Community server and the backup count', () => {
+    render(<ConnectionTab />);
+    expect(screen.getByText('Community · default.example')).toBeTruthy();
+    expect(screen.getByText('1 backup server · set in Space Settings')).toBeTruthy();
+  });
+
+  it('shows a custom server', () => {
+    writeSettings({ spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], customSignalingUrl: 'wss://own.example' }] });
+    render(<ConnectionTab />);
+    expect(screen.getByText('Custom · own.example')).toBeTruthy();
+    expect(screen.getByText('No backup servers · set in Space Settings')).toBeTruthy();
+  });
+
+  it('shows a hosted Space as This PC, with no way to move it from here', () => {
+    writeSettings({ spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], hosted: true }] });
+    render(<ConnectionTab />);
+    expect(screen.getByText('This PC')).toBeTruthy();
+    expect(screen.getByText('Lounge')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Host this Space here' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use the community server' })).toBeNull();
+  });
+});
+
 describe('ConnectionTab: hosting on this PC', () => {
   const openHost = (): void => {
     render(<ConnectionTab />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
   };
-  const hostedIds = (): string[] => readSetting('spaces').filter((s) => s.hosted).map((s) => s.id);
-
-  it('hosts the active Space here and clears its pin', () => {
-    writeSettings({ spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], customSignalingUrl: 'wss://own.example' }] });
-    openHost();
-    expect(screen.getByText('None')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Host this Space here' }));
-    expect(hostedIds()).toEqual(['space-1']);
-    expect(readSetting('spaces')[0]).not.toHaveProperty('customSignalingUrl');
-    expect(screen.getByText('Members follow once they paste a fresh code.')).toBeTruthy();
-  });
-
-  it('offers the community server only for a hosted Space, and that unmarks it', () => {
-    openHost();
-    expect(screen.queryByRole('button', { name: 'Use the community server' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Host this Space here' }));
-    expect(screen.getByText('Lounge')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Use the community server' }));
-    expect(hostedIds()).toEqual([]);
-    expect(readSetting('spaces')[0].customSignalingUrl).toBe('');
-    expect(screen.getByText('Members follow once they pick Community too.')).toBeTruthy();
-  });
-
-  it('unmarks a hosted Space when a server is typed as the override', () => {
-    writeSettings({ spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], hosted: true }] });
-    render(<ConnectionTab />);
-    const input = document.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!;
-    act(() => input.focus());
-    fireEvent.change(input, { target: { value: 'ws://192.168.1.50:8080' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(hostedIds()).toEqual([]);
-    expect(readSetting('spaces')[0].customSignalingUrl).toBe('ws://192.168.1.50:8080');
-  });
 
   it('saves a valid port', () => {
     openHost();
@@ -163,7 +141,6 @@ describe('ConnectionTab: hosting on this PC', () => {
 describe('ConnectionTab: address friends use', () => {
   const field = (): HTMLInputElement => {
     render(<ConnectionTab />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
     return screen.getByPlaceholderText('myhome.example.com');
   };
   const type = (input: HTMLInputElement, value: string): void => {
@@ -193,7 +170,6 @@ describe('ConnectionTab: address friends use', () => {
     writeSettings({ hostAddress: 'home.example.com' });
     bridge.status = { running: true, port: 28_080, urls: ['ws://home.example.com:28080', 'ws://192.168.2.5:28080'], error: null, reach: 'internet', ipv6: null };
     render(<ConnectionTab />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
     expect(await screen.findByText('Codes lead with home.example.com:28080 · not checked')).toBeTruthy();
   });
 });
@@ -202,7 +178,6 @@ describe('ConnectionTab: reachability', () => {
   const hostRunning = async (reach: LocalSignalingStatus['reach'], urls: string[] = []): Promise<void> => {
     bridge.status = { running: true, port: 28_080, urls, error: null, reach, ipv6: null };
     render(<ConnectionTab />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
     await screen.findByText('Reachability');
   };
 
@@ -233,7 +208,6 @@ describe('ConnectionTab: reachability', () => {
     cleanup();
     bridge.status = { ...bridge.status, running: true, ipv6: 'open' };
     render(<ConnectionTab />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
     expect(await screen.findByText('IPv6')).toBeTruthy();
     expect(screen.getByText('Open')).toBeTruthy();
   });
@@ -246,7 +220,6 @@ describe('ConnectionTab: reachability', () => {
   it('shows no reachability while the server is not running, and the toggle writes its setting', async () => {
     bridge.status = { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null };
     render(<ConnectionTab />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Hosting on this PC' }));
     await waitFor(() => expect(screen.queryByText('Reachability')).toBeNull());
     expect(readSetting('hostPortMapping')).toBe(true);
     fireEvent.click(screen.getByRole('switch'));

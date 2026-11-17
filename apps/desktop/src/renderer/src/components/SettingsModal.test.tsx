@@ -44,7 +44,7 @@ function searchAndOpen(query: string, label: string): void {
 const scrolledTo = (): Element | undefined => scrollIntoView.mock.contexts.at(-1) as Element | undefined;
 
 describe('SettingsModal jumps', () => {
-  it('opens on a section: selects its pane and scrolls to it', () => {
+  it('opens on a section and scrolls to it', () => {
     render(
       <SettingsModal
         onClearChatHistory={vi.fn()}
@@ -53,11 +53,10 @@ describe('SettingsModal jumps', () => {
         initialSection="section-connection-host"
       />,
     );
-    expect(screen.getByRole('tab', { name: 'Hosting on this PC' }).getAttribute('aria-selected')).toBe('true');
     expect(scrolledTo()).toBe(document.getElementById('section-connection-host'));
   });
 
-  it('shows the tabs-card pane a search result names, then scrolls to it', () => {
+  it('scrolls to the section a search result names', () => {
     renderModal();
     searchAndOpen('firewall', 'Hosted on this PC');
     const host = document.getElementById('section-connection-host');

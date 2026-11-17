@@ -1,6 +1,4 @@
-import { Children, isValidElement, useState } from 'react';
 import { sectionTitle } from './settingsRows';
-import { useReveal } from './settingsJump';
 
 interface SettingsCardProps {
   id?: string;
@@ -40,15 +38,6 @@ export function SettingsCard({
 /** One grid cell of cards stacked vertically, so a tall card can sit beside two short ones. */
 export function SettingsCardStack({ children }: { children: React.ReactNode }): React.JSX.Element {
   return <div className="settings-card-stack">{children}</div>;
-}
-
-/** One pane of a SettingsTabsCard; the card reads its `id` for the tab label. */
-export function SettingsCardTab({ id, children }: { id: string; children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div id={id} role="tabpanel" aria-labelledby={`tab-${id}`} className="settings-card__pane">
-      {children}
-    </div>
-  );
 }
 
 const TAB_KEYS: Record<string, (i: number, n: number) => number> = {
@@ -104,31 +93,5 @@ export function SettingsTabStrip<T extends string>({
       </div>
       {children}
     </div>
-  );
-}
-
-/** A card of tabbed panes; a jump naming one selects it. */
-export function SettingsTabsCard({
-  wide,
-  children,
-}: {
-  wide?: boolean;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  const panes = Children.toArray(children).filter(isValidElement<{ id: string }>);
-  const ids = panes.map((p) => p.props.id);
-  const [active, setActive] = useState(ids[0]);
-
-  useReveal({ sections: ids }, (j) => setActive(j.section!));
-
-  return (
-    <section className={`settings-card settings-card--tabs${wide ? ' settings-card--wide' : ''}`}>
-      <SettingsTabStrip
-        tabs={ids.map((id) => ({ value: id, label: sectionTitle(id), panel: id }))}
-        active={active}
-        onSelect={setActive}
-      />
-      {panes.find((p) => p.props.id === active)}
-    </section>
   );
 }

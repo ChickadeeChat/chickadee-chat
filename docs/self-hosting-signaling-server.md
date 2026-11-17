@@ -197,8 +197,7 @@ you're already comfortable with a terminal:
 ## Option D: Host from inside the app
 
 A Space you create is hosted this way when your router will open a port for it, and you don't need any of the above:
-the app runs a server for each Space set to **This PC** under **Where it lives** (Space Settings → **Connection**,
-or **Host this Space here** under Settings → Connection → **Hosting on this PC**), while the app runs. It has no join secret. It asks your router to forward
+the app runs a server for each Space set to **This PC** under **Where it lives** (Space Settings → **Connection**), while the app runs. It has no join secret. It asks your router to forward
 its port by itself (UPnP, then NAT-PMP), and the Space's invite code carries your public address,
 or the one you enter under **Address friends use** (a dynamic DNS name, say), then your IPv6 address when your router opened it for the app, then your LAN address.
 It speaks TLS with a certificate the app makes for itself, and every one of those addresses names

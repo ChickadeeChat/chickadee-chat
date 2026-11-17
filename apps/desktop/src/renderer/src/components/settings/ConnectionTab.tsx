@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Check, CircleAlert } from 'lucide-react';
-import { ownAddressUrl, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
+import { endpointLabel, ownAddressUrl, withoutFingerprint } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
-import { HostErrorRow, HostReachRow, SignalingStatusRow, movedHint } from './ConnectionStatusRows';
+import { HostErrorRow, HostReachRow, SignalingStatusRow, WHERE_LABEL, whereItLives } from './ConnectionStatusRows';
 import { ToggleRow } from './ToggleRow';
-import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
+import { SettingsCard } from './SettingsCard';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
@@ -12,7 +12,6 @@ import { copyText } from '../../lib/clipboard';
 import { refreshLocalHost, useLocalHost } from '../../lib/localHost';
 import { openModal } from '../../lib/modals';
 import { checkNetwork, useNatVerdict, type NatVerdict } from '../../lib/natCheck';
-import { setSpaceServer } from '../../lib/spaces';
 import { ROWS } from './settingsRows';
 
 const NAT_LABEL: Record<NatVerdict, string> = {
@@ -28,36 +27,16 @@ const NAT_HINT: Partial<Record<NatVerdict, string>> = {
   blocked: 'Direct connections are blocked on this network. Try another network.',
 };
 
-// The config never changes at run time.
-const hasDefault = !!window.chickadee?.signalingUrl;
-
 export function ConnectionTab(): React.JSX.Element {
-  const signalingStatus = usePresence((p) => p.status);
   // '' when the connected server sent none.
   const sourceUrl = usePresence((p) => p.sourceUrl);
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
-  const activeSpaceName = activeSpace?.name ?? '';
-  // The backup list is edited in Space Settings (owner-managed and synced, so
-  // the whole group fails over together); this tab only says whether one exists.
-  const spaceFallbackCount = activeSpace?.fallbackSignalingUrls?.length ?? 0;
-  // The same value Space Settings edits, here too because this is the screen
-  // opened when the connection is broken, and a local write needs no server.
-  const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
-  const [moved, setMoved] = useState<string | null>(null);
-  // '' = back to the app default. A connection param, so the reconnect is immediate.
-  const moveActiveSpace = (server: string): void => {
-    if (!activeSpaceId) return;
-    setSpaceServer(activeSpaceId, server);
-    setMoved(movedHint(server));
-  };
-  const override = useDraft(activeSpaceSignalingUrl, moveActiveSpace, {
-    allowEmpty: true,
-    validate: signalingUrlError,
-  });
+  const where = activeSpace && whereItLives(activeSpace);
+  const customUrl = activeSpace?.customSignalingUrl;
+  const backupCount = activeSpace?.fallbackSignalingUrls?.length ?? 0;
   const host = useLocalHost();
-  const activeHosted = !!activeSpace?.hosted;
   const hostedNames = spaces.filter((space) => space.hosted).map((space) => space.name);
   const [hostPort, setHostPort] = useSetting('hostPort');
   const portDraft = useDraft(hostPort ? String(hostPort) : '', (text) => setHostPort(Number(text)), {
@@ -89,22 +68,26 @@ export function ConnectionTab(): React.JSX.Element {
 
   return (
     <>
-      {/* Read-only state first, then the controls that change it. The current
-          signaling server and its backups are one picture, so they sit together
-          under Status rather than being separated by the actions. */}
       <SettingsCard id="section-connection-status" wide>
         <SignalingStatusRow />
 
-        <SettingsRow row={ROWS.backupSignalingServers}>
-          <span className="hint">
-            {spaceFallbackCount > 0 ? `${spaceFallbackCount} configured` : 'None configured'}
-          </span>
-          {activeSpace && (
+        {activeSpace && where && (
+          <SettingsRow
+            row={ROWS.spaceWhere}
+            hint={`${backupCount || 'No'} backup server${backupCount === 1 ? '' : 's'} · set in Space Settings`}
+          >
+            <span className="hint">
+              {where === 'community'
+                ? `${WHERE_LABEL.community} · ${endpointLabel(window.chickadee!.signalingUrl)}`
+                : where === 'custom' && customUrl
+                  ? `${WHERE_LABEL.custom} · ${endpointLabel(customUrl)}`
+                  : WHERE_LABEL[where]}
+            </span>
             <button className="seg-btn" onClick={() => openModal({ kind: 'spaceSettings', spaceId: activeSpace.id, tab: 'connection' })}>
               Open Space Settings
             </button>
-          )}
-        </SettingsRow>
+          </SettingsRow>
+        )}
 
         {sourceUrl && (
           <SettingsRow label="Server source" hint="The code this signaling server runs.">
@@ -127,111 +110,62 @@ export function ConnectionTab(): React.JSX.Element {
         </SettingsRow>
       </SettingsCard>
 
-      {/* Everything that CHANGES the connection sits in the tabs below: these are
-          recovery tools, not day-to-day settings. Status above only reports state. */}
-      <SettingsTabsCard wide>
-        <SettingsCardTab id="section-connection-override">
+      <SettingsCard id="section-connection-host" wide>
+        <SettingsRow row={ROWS.hostSignaling}>
+          <span className="hint">{hostedNames.join(', ') || 'None'}</span>
+        </SettingsRow>
+
+        <HostErrorRow />
+
+        <SettingsRow row={ROWS.hostPort} hint={portDraft.error ?? undefined}>
+          <input className="input" {...portDraft.inputProps} placeholder="Automatic" inputMode="numeric" />
+        </SettingsRow>
+
+        <ToggleRow row={ROWS.hostPortMapping} />
+
+        <SettingsRow row={ROWS.hostAddress} hint={addressDraft.error ?? undefined}>
+          <input className="input" {...addressDraft.inputProps} placeholder="myhome.example.com" />
+        </SettingsRow>
+
+        <HostReachRow />
+
+        {host.running && host.ipv6 && (
+          <SettingsRow label="IPv6">
+            <span className="hint">Open</span>
+          </SettingsRow>
+        )}
+
+        {host.running && (
           <SettingsRow
-            row={ROWS.spaceSignalingServer}
+            label="Addresses"
             hint={
-              override.error ??
-              moved ??
-              (!activeSpaceName
-                ? 'Join a Space first to change which signaling server it uses.'
-                : activeHosted
-                  ? `"${activeSpaceName}" is hosted on this PC. Enter a server to move it there.`
-                  : // A signaling server that stops responding (the person hosting it
-                  // quit, or a temporary one was taken down) leaves the Space stuck
-                  // pointing at nothing, with no obvious way back. Say the way back.
-                  activeSpaceSignalingUrl && signalingStatus === 'error'
-                  ? `"${activeSpaceName}" cannot reach this server.`
-                  : activeSpaceSignalingUrl
-                    ? `"${activeSpaceName}" uses a custom server.${hasDefault ? ' Clear it to use the community server.' : ''}`
-                    : `Set an alternate signaling server for "${activeSpaceName}". All members must use the same server to connect.`
-              )
+              host.urls.length > 0
+                ? 'Invite codes carry these, in this order · share the code'
+                : 'No network address found. Connect to a network.'
             }
           >
-            <input
-              className="input"
-              {...override.inputProps}
-              placeholder={hasDefault ? 'Community server' : 'Signaling server address'}
-              disabled={!activeSpaceName}
-            />
-            {hasDefault && activeSpaceSignalingUrl && signalingStatus === 'error' && (
-              <button className="seg-btn" onClick={() => moveActiveSpace('')}>
-                Use the community server
-              </button>
-            )}
+            {host.urls.length > 0 ? (
+              <div className="mod-banlist">
+                {host.urls.map((url) => (
+                  <div key={url} className="mod-row">
+                    <span className="mod-row__label" title={withoutFingerprint(url)}>{withoutFingerprint(url)}</span>
+                    <button className="seg-btn" onClick={() => copyUrl(url)}>
+                      {copied === url ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </SettingsRow>
-        </SettingsCardTab>
+        )}
 
-        <SettingsCardTab id="section-connection-host">
-          <SettingsRow row={ROWS.hostSignaling} hint={moved}>
-            <span className="hint">{hostedNames.join(', ') || 'None'}</span>
-            {activeSpace && !activeHosted && (
-              <button className="seg-btn" onClick={() => moveActiveSpace('here')}>
-                Host this Space here
-              </button>
-            )}
-            {activeHosted && hasDefault && (
-              <button className="seg-btn" onClick={() => moveActiveSpace('')}>
-                Use the community server
-              </button>
-            )}
-          </SettingsRow>
-
-          <HostErrorRow />
-
-          <SettingsRow row={ROWS.hostPort} hint={portDraft.error ?? undefined}>
-            <input className="input" {...portDraft.inputProps} placeholder="Automatic" inputMode="numeric" />
-          </SettingsRow>
-
-          <ToggleRow row={ROWS.hostPortMapping} />
-
-          <SettingsRow row={ROWS.hostAddress} hint={addressDraft.error ?? undefined}>
-            <input className="input" {...addressDraft.inputProps} placeholder="myhome.example.com" />
-          </SettingsRow>
-
-          <HostReachRow />
-
-          {host.running && host.ipv6 && (
-            <SettingsRow label="IPv6">
-              <span className="hint">Open</span>
-            </SettingsRow>
-          )}
-
-          {host.running && (
-            <SettingsRow
-              label="Addresses"
-              hint={
-                host.urls.length > 0
-                  ? 'Invite codes carry these, in this order · share the code'
-                  : 'No network address found. Connect to a network.'
-              }
-            >
-              {host.urls.length > 0 ? (
-                <div className="mod-banlist">
-                  {host.urls.map((url) => (
-                    <div key={url} className="mod-row">
-                      <span className="mod-row__label" title={withoutFingerprint(url)}>{withoutFingerprint(url)}</span>
-                      <button className="seg-btn" onClick={() => copyUrl(url)}>
-                        {copied === url ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </SettingsRow>
-          )}
-
-          {host.running && (
-            <SettingsRow
-              label="Windows Firewall"
-              hint="If peers cannot connect, verify that Chickadee is allowed through Windows Defender Firewall."
-            />
-          )}
-        </SettingsCardTab>
-      </SettingsTabsCard>
+        {host.running && (
+          <SettingsRow
+            label="Windows Firewall"
+            hint="If peers cannot connect, verify that Chickadee is allowed through Windows Defender Firewall."
+          />
+        )}
+      </SettingsCard>
     </>
   );
 }

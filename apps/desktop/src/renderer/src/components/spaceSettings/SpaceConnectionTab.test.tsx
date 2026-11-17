@@ -50,7 +50,7 @@ describe('SpaceConnectionTab: status', () => {
     expect(screen.queryByText('Hosting settings')).toBeNull();
   });
 
-  it('opens Settings on the Hosting tab from a hosted Space', () => {
+  it('opens Settings on the Hosting card from a hosted Space', () => {
     setup({ hosted: true });
     expect(screen.queryByText('Signaling server')).toBeNull();
     click('Open');

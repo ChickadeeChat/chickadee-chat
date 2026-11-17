@@ -1,5 +1,5 @@
 import { Check, CircleAlert } from 'lucide-react';
-import { endpointLabel } from '@chickadee/shared';
+import { endpointLabel, type SpaceInfo } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
@@ -14,6 +14,14 @@ export function movedHint(server: string): string | null {
   if (server) return 'Members follow once they paste a fresh code.';
   // A code for a Space on the default server names no server, so pasting it moves nobody.
   return window.chickadee?.signalingUrl ? 'Members follow once they pick Community too.' : null;
+}
+
+export type Where = 'here' | 'community' | 'custom';
+
+export const WHERE_LABEL: Record<Where, string> = { here: 'This PC', community: 'Community', custom: 'Custom' };
+
+export function whereItLives(space: SpaceInfo): Where {
+  return space.hosted ? 'here' : space.customSignalingUrl || !window.chickadee?.signalingUrl ? 'custom' : 'community';
 }
 
 const REACH_TEXT: Record<HostReach, string> = {

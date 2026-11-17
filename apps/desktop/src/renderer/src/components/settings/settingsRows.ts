@@ -111,7 +111,6 @@ export const SECTIONS = {
   ],
   connection: [
     { id: 'section-connection-status', title: 'Status' },
-    { id: 'section-connection-override', title: 'Use a different signaling server' },
     { id: 'section-connection-host', title: 'Hosting on this PC' },
   ],
   app: [
@@ -336,12 +335,9 @@ export const ROWS = declareRows({
   alwaysShowSharedFolderButton: { tab: 'ui', section: 'section-ui-display', label: 'Always show shared folder buttons', hint: 'People sharing a folder with you keep a folder button on their row in Users. Off shows it only on hover.', keywords: ['shared folder', 'folder', 'button', 'users', 'sidebar', 'row', 'hover', 'always', 'show', 'browse', 'sharing'] },
 
   signalingServer: { tab: 'connection', section: 'section-connection-status', label: 'Signaling server', hint: 'Used for connection setup. Media and files stream directly between peers.', keywords: ['signaling', 'server', 'connection', 'status', 'connected', 'endpoint', 'host', 'offline', 'down', 'outage'] },
-  backupSignalingServers: { tab: 'connection', section: 'section-connection-status', label: 'Backup signaling servers', hint: 'Tried automatically if the primary server is unreachable. Configured in Space Settings.', keywords: ['backup', 'fallback', 'failover', 'signaling', 'server', 'outage', 'down', 'offline', 'redundancy', 'alternate', 'secondary', 'cant connect', 'unreachable'] },
+  spaceWhere: { tab: 'connection', section: 'section-connection-status', label: 'Where it lives', keywords: ['backup', 'fallback', 'failover', 'signaling', 'server', 'outage', 'down', 'offline', 'redundancy', 'alternate', 'secondary', 'cant connect', 'unreachable', 'use a different signaling server', 'change', 'switch', 'override', 'custom', 'url', 'broken', 'temporary', 'emergency', 'recover'] },
   networkCheck: { tab: 'connection', section: 'section-connection-status', label: 'Network check', hint: 'Checks whether this network allows the direct connections calls and file transfers need.', keywords: ['network', 'nat', 'strict', 'firewall', 'direct', 'connection', 'cant connect', 'unreachable', 'test', 'check', 'udp', 'hotspot'] },
-  // Deliberately NOT "Signaling server for {name}": the setting is per Space, but
-  // a bare name in a label reads as an acronym, so the name goes into the hint.
-  spaceSignalingServer: { tab: 'connection', section: 'section-connection-override', label: 'Signaling server for this Space', keywords: ['use a different signaling server', 'server', 'signaling', 'change', 'switch', 'override', 'custom', 'url', 'down', 'outage', 'offline', 'broken', 'cant connect', 'unreachable', 'temporary', 'emergency', 'recover'] },
-  hostSignaling: { tab: 'connection', section: 'section-connection-host', label: 'Hosted on this PC', hint: 'Spaces this PC runs the signaling server for. Friends can join while Chickadee is running here.', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'firewall'] },
+  hostSignaling: { tab: 'connection', section: 'section-connection-host', label: 'Hosted on this PC', hint: 'Spaces set to This PC in Space Settings. Friends can join while Chickadee is running here.', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'firewall'] },
   hostPortMapping: { tab: 'connection', section: 'section-connection-host', label: 'Open a port on my router', hint: 'Lets friends outside your network join Spaces you host.', keywords: ['upnp', 'nat-pmp', 'port', 'forward', 'router', 'internet', 'reachable', 'host', 'hosting'] },
   hostAddress: { tab: 'connection', section: 'section-connection-host', label: 'Address friends use', hint: 'Optional · a name or fixed address that reaches this PC. Invite codes put it first.', keywords: ['address', 'dynamic dns', 'ddns', 'domain', 'hostname', 'public', 'ip', 'host', 'hosting', 'router'] },
   hostPort: { tab: 'connection', section: 'section-connection-host', label: 'Port', hint: 'Changing it breaks invite codes already sent.', keywords: ['port', 'host', 'hosting', 'server', 'forward', 'router', 'firewall'] },
