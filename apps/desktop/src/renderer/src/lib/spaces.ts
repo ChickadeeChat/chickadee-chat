@@ -76,7 +76,10 @@ export function spaceEndpoint(space: Pick<SpaceInfo, 'hosted' | 'customSignaling
 /** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. '' = this build's default server. */
 export function setSpaceServer(spaceId: string, server: 'here' | string): void {
   patchSpace(spaceId, server === 'here' ? { hosted: true, customSignalingUrl: undefined } : { hosted: undefined, customSignalingUrl: server.trim() });
-  if (server === 'here') offerLaunchOnStartup();
+  if (server === 'here') {
+    offerLaunchOnStartup();
+    void refreshLocalHost();
+  }
 }
 
 /** Creates or joins a Space by invite code and makes it the active one. */

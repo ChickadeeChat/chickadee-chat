@@ -207,13 +207,7 @@ export function ConnectionTab(): React.JSX.Element {
           <SettingsRow row={ROWS.hostSignaling}>
             <span className="hint">{hostedNames.join(', ') || 'None'}</span>
             {activeSpace && !activeHosted && (
-              <button
-                className="seg-btn"
-                onClick={() => {
-                  setSpaceServer(activeSpace.id, 'here');
-                  void refreshLocalHost();
-                }}
-              >
+              <button className="seg-btn" onClick={() => setSpaceServer(activeSpace.id, 'here')}>
                 Host this Space here
               </button>
             )}

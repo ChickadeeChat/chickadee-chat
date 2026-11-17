@@ -46,6 +46,7 @@ describe('SpaceConnectionTab: hosted', () => {
       isOwner
       isLive
       onEdit={vi.fn()}
+      onSetServer={vi.fn()}
       onSaveFallbacks={vi.fn()}
     />
   );

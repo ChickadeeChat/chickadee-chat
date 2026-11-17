@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
-import { claimOwnership, deleteSpace, editSpace, endpointsFor, saveSpaceFallbacks, setSpaceSwitch, spaceEndpoint, transferOwnership, unbanUser } from '../lib/spaces';
+import { claimOwnership, deleteSpace, editSpace, endpointsFor, saveSpaceFallbacks, setSpaceServer, setSpaceSwitch, spaceEndpoint, transferOwnership, unbanUser } from '../lib/spaces';
 import { ownsSpace } from '../lib/spaceRecord';
 import { onOwnHost } from '../lib/spaceSync';
 import { moveSpace } from '../lib/spaceMove';
@@ -113,6 +113,7 @@ export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps
           isLive={isLive}
           onBackup={isLive && !onOwnHost(endpointsFor(spaceEndpoint(space))[0] ?? '', endpoint)}
           onEdit={(edit) => editSpace(spaceId, edit)}
+          onSetServer={(server) => setSpaceServer(spaceId, server)}
           onSaveFallbacks={saveSpaceFallbacks}
         />
       )}
