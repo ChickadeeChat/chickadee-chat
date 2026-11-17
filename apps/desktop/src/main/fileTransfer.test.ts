@@ -34,7 +34,12 @@ async function shown<T>(result: T): Promise<T> {
 
 vi.mock('electron', () => ({
   app: {
-    getPath: () => join(env.root, 'Downloads'),
+    getPath: (name: string) =>
+      name === 'downloads'
+        ? join(env.root, 'Downloads')
+        : name === 'exe'
+          ? join(env.root, 'Programs', 'Chickadee', 'Chickadee Chat.exe')
+          : join(env.root, `os-${name}`),
     on: (event: string, listener: () => void) => {
       if (event === 'will-quit') env.quit.push(listener);
     },
@@ -60,6 +65,8 @@ const list = (dir: string): string[] => readdirSync(dir).sort();
 
 /** A fresh main process over a temp folder holding an empty Downloads. */
 async function setup(): Promise<typeof import('./fileTransfer')> {
+  // The temp folder sits under LOCALAPPDATA, which a save folder may never be inside.
+  vi.stubEnv('LOCALAPPDATA', '');
   env.root = mkdtempSync(join(tmpdir(), 'chickadee-ft-'));
   mkdirSync(downloads());
   env.handlers.clear();
@@ -92,6 +99,7 @@ async function write(id: string, text: string): Promise<string> {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const listener of env.quit) listener();
   rmSync(env.root, { recursive: true, force: true });
 });
@@ -155,6 +163,19 @@ describe('a single save', () => {
     expect(await invoke('chickadee:download-directory')).toBe(chosen);
     rmSync(chosen, { recursive: true, force: true });
     expect(await invoke('chickadee:begin-auto-save', 't2', 'a.txt')).toBe(join(downloads(), 'a.txt'));
+    expect(await invoke('chickadee:download-directory')).toBe(downloads());
+  });
+
+  it.each([
+    ['app data', ['os-appData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup']],
+    ['the install folder', ['Programs', 'Chickadee']],
+  ])('falls back to Downloads when the chosen folder is %s', async (_name, parts) => {
+    await setup();
+    const chosen = join(env.root, ...parts);
+    mkdirSync(chosen, { recursive: true });
+    env.settings.downloadDirectory = chosen;
+
+    expect(await invoke('chickadee:begin-auto-save', 't1', 'a.txt')).toBe(join(downloads(), 'a.txt'));
     expect(await invoke('chickadee:download-directory')).toBe(downloads());
   });
 
@@ -340,6 +361,21 @@ describe('the download folder picker', () => {
     expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: true, path: downloads() });
     env.folderPick = null;
     expect(await invoke('chickadee:choose-download-directory')).toBeNull();
+  });
+
+  it('refuses app data and the install folder, and accepts any other folder', async () => {
+    await setup();
+    const startup = join(env.root, 'os-appData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+    const install = join(env.root, 'Programs', 'Chickadee');
+    const plain = join(env.root, 'Received');
+    for (const dir of [startup, install, plain]) mkdirSync(dir, { recursive: true });
+
+    env.folderPick = startup;
+    expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: false, reason: 'protected' });
+    env.folderPick = install;
+    expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: false, reason: 'protected' });
+    env.folderPick = plain;
+    expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: true, path: plain });
   });
 });
 

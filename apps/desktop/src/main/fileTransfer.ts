@@ -57,15 +57,35 @@ export async function markOfTheWeb(path: string): Promise<void> {
   await writeFile(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n').catch(() => undefined);
 }
 
+/** Folders that belong to Windows or to apps, this app's install folder included. */
+export function machineFolders(): { appData: string[]; userData: string; systemRoots: string[]; install: string } {
+  const env = process.env;
+  return {
+    appData: [app.getPath('appData'), env.LOCALAPPDATA ?? ''],
+    userData: app.getPath('userData'),
+    systemRoots: [env.SystemRoot, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData].map((dir) => dir ?? ''),
+    install: dirname(app.getPath('exe')),
+  };
+}
+
+/** One direction only: a folder that merely contains one of them (the home folder) stays allowed. */
+function isProtected(dir: string): boolean {
+  const { appData, userData, systemRoots, install } = machineFolders();
+  return [...appData, userData, ...systemRoots, install].some((folder) => isSameOrInside(dir, folder));
+}
+
 /**
  * Where dialog-less saves land and where the dialogs start. The existsSync
  * fallback is load-bearing, not defensive: the chosen folder can be an
  * unplugged drive or a deleted directory, and the alternative is a silently
- * failed auto-accept for a transfer the sender believes is running.
+ * failed auto-accept for a transfer the sender believes is running. A
+ * protected folder falls back too: the setting is renderer-written, and a
+ * dialog-less save into the install folder or the Startup folder is one step
+ * from DLL sideloading or logon persistence.
  */
 export function autoSaveDir(): string {
   const dir = getSettings().downloadDirectory;
-  return dir && existsSync(dir) ? dir : app.getPath('downloads');
+  return dir && existsSync(dir) && !isProtected(dir) ? dir : app.getPath('downloads');
 }
 
 /** For a renderer that reloaded: its saves have nobody left to end them, and its cards and authorizations are gone. */
@@ -90,6 +110,7 @@ export function configureFileTransfer(): void {
     }));
     const dir = canceled ? undefined : filePaths[0];
     if (!dir) return null;
+    if (isProtected(dir)) return { ok: false, reason: 'protected' };
     // Received files landing inside the shared folder would be published the moment they arrive.
     const shared = getSettings().sharedFolderPath;
     if (shared && (isSameOrInside(dir, shared) || isSameOrInside(shared, dir))) return { ok: false, reason: 'overlap-share' };

@@ -30,7 +30,10 @@ vi.mock('./ipcHandle', () => ({
 }));
 vi.mock('./settings', () => ({ getSettings: () => env.settings }));
 vi.mock('./mainWindow', () => ({ getMainWindow: () => null, pushToRenderer: () => {} }));
-vi.mock('./fileTransfer', () => ({ autoSaveDir: () => join(env.root, 'Downloads') }));
+vi.mock('./fileTransfer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./fileTransfer')>()),
+  autoSaveDir: () => join(env.root, 'Downloads'),
+}));
 
 let shared: typeof import('./sharedFolder');
 

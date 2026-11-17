@@ -5,7 +5,7 @@ import {
   type PersistedSettings,
   type SharedFolderAudience,
 } from '@chickadee/shared';
-import type { ShareRootRefusal, SharedFolderSkipCounts } from '../../../../ipc/channels';
+import type { DownloadFolderChoice, ShareRootRefusal, SharedFolderSkipCounts } from '../../../../ipc/channels';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { useShareActivity } from '../../hooks/useShareActivity';
@@ -41,6 +41,13 @@ const limitOptions = (direction: LimitDirection) =>
   }));
 const UPLOAD_OPTIONS = limitOptions('upload');
 const DOWNLOAD_OPTIONS = limitOptions('download');
+
+type DownloadProblem = Extract<DownloadFolderChoice, { ok: false }>['reason'];
+
+const DOWNLOAD_PROBLEMS: Record<DownloadProblem, string> = {
+  'overlap-share': 'That folder overlaps your shared folder, so files you receive would be shared as they arrive.',
+  protected: 'Windows, program and app data folders cannot receive files.',
+};
 
 const FOLDER_PROBLEMS: Record<ShareRootRefusal | 'missing' | 'unreadable', string> = {
   'not-absolute': 'That folder cannot be shared.',
@@ -131,7 +138,7 @@ export function FilesTab(): React.JSX.Element {
   const status = useSharedFolderStatus(true);
   const activity = useShareActivity();
   const [timeFormat] = useSetting('timeFormat');
-  const [downloadProblem, setDownloadProblem] = useState(false);
+  const [downloadProblem, setDownloadProblem] = useState<DownloadProblem | null>(null);
   const [folderProblem, setFolderProblem] = useState<ShareRootRefusal | 'unreadable' | null>(null);
   const [candidate, setCandidate] = useState<{ path: string; catalog: Catalog } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -163,7 +170,7 @@ export function FilesTab(): React.JSX.Element {
   const chooseDownloadFolder = (): void => {
     void window.chickadee?.fileTransfer?.chooseDownloadDirectory?.().then((choice) => {
       if (!choice) return;
-      setDownloadProblem(!choice.ok);
+      setDownloadProblem(choice.ok ? null : choice.reason);
       if (choice.ok) setDownloadDirectory(choice.path);
     });
   };
@@ -235,7 +242,7 @@ export function FilesTab(): React.JSX.Element {
           row={ROWS.downloadDirectory}
           hint={
             downloadProblem ? (
-              'That folder overlaps your shared folder, so files you receive would be shared as they arrive.'
+              DOWNLOAD_PROBLEMS[downloadProblem]
             ) : downloadDirectory && savingTo && savingTo !== downloadDirectory ? (
               <>
                 {downloadDirectory} is missing, so received files go to{' '}
@@ -251,7 +258,7 @@ export function FilesTab(): React.JSX.Element {
               <button
                 className="seg-btn"
                 onClick={() => {
-                  setDownloadProblem(false);
+                  setDownloadProblem(null);
                   setDownloadDirectory('');
                 }}
               >

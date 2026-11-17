@@ -155,7 +155,7 @@ export interface SpeechStatus {
   engine: 'idle' | 'loading' | 'loaded' | 'failed';
 }
 
-export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' };
+export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' | 'protected' };
 
 /** The update main has found, for a renderer that loaded after the events about it. */
 export interface UpdateSnapshot {

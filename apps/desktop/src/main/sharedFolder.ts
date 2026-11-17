@@ -12,7 +12,7 @@ import {
   type PersistedSettings,
 } from '@chickadee/shared';
 import type { ShareRootRefusal, SharedFolderStatus } from '../ipc/channels';
-import { autoSaveDir } from './fileTransfer';
+import { autoSaveDir, machineFolders } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
 import { getSettings } from './settings';
@@ -90,11 +90,12 @@ function pathOr(name: Parameters<typeof app.getPath>[0]): string {
 
 function shareContext(): ShareRootContext {
   const env = process.env;
+  const { appData, userData, systemRoots } = machineFolders();
   return {
     home: pathOr('home'),
-    appData: [pathOr('appData'), env.LOCALAPPDATA ?? ''],
-    userData: pathOr('userData'),
-    systemRoots: [env.SystemRoot, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData].map((dir) => dir ?? ''),
+    appData,
+    userData,
+    systemRoots,
     broadFolders: [
       ...(['documents', 'desktop', 'downloads', 'pictures', 'videos', 'music'] as const).map(pathOr),
       env.OneDrive ?? '',
