@@ -187,7 +187,12 @@ export function SpaceSetupModal({
                 className="welcome__input"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && next()}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  // Step 2's Next mounts focused within this keydown; the same Enter would click it.
+                  e.preventDefault();
+                  next();
+                }}
                 aria-label="Display name"
                 placeholder="e.g. Birby"
                 maxLength={32}
