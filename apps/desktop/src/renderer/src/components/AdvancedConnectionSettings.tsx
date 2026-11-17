@@ -50,7 +50,7 @@ export function ServerFields({
           }}
         />
         <span className="hint" style={{ opacity: 0.85 }}>
-          {hint && `${hint} `}
+          {hint && <>{hint}<br /></>}
           <a
             href="https://github.com/AshesX/chickadee-chat/blob/main/docs/self-hosting-signaling-server.md"
             target="_blank"
