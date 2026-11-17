@@ -1,6 +1,5 @@
 import React from 'react';
 
-// Eagerly load all SVGs in g:\Code\chickadee-chat\apps\desktop\src\renderer\src\assets\room-icons\
 const svgModules = import.meta.glob('../assets/room-icons/*.svg', {
   query: '?raw',
   import: 'default',

@@ -90,13 +90,13 @@ function stubBridge(settings: Record<string, unknown>): typeof window.chickadee 
       { id: 'window:42:0', name: 'Game Window', thumbnail: PIXEL, appIcon: PIXEL },
     ]),
     chatHistory: { stats: resolved({ bytes: 820_000, rooms: 3 }), clear: resolved(undefined) },
-    fileTransfer: { downloadDirectory: resolved('C:\Users\alex\Downloads') },
+    fileTransfer: { downloadDirectory: resolved('C:\\Users\\alex\\Downloads') },
     chatImages: { storage: { stats: resolved({ bytes: 3_100_000, count: 12 }) } },
     localSignaling: { status: resolved({ running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null }), probe: resolved('internet'), onStatus: unsubscribe },
     sharedFolder: {
       status: resolved({
         state: 'ready',
-        path: 'C:\Users\alex\Shared',
+        path: 'C:\\Users\\alex\\Shared',
         scan: { files: 42, bytes: 1_200_000_000, truncated: false, skipped: {}, scannedAt: 0 },
       }),
       onChanged: unsubscribe,

@@ -28,7 +28,8 @@
               "VCLinkerTool": {
                 "LinkIncremental": 1,
                 "OptimizeReferences": 2,
-                "EnableCOMDATFolding": 2
+                "EnableCOMDATFolding": 2,
+                "AdditionalOptions": ["/PDBALTPATH:%_PDB%"]
               }
             }
           }

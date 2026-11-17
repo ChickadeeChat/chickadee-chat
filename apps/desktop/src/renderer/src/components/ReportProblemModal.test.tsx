@@ -94,7 +94,7 @@ describe('ReportProblemModal', () => {
   });
 
   it('Show files previews the draft', () => {
-    report.preview.mockResolvedValue('C:\tmp');
+    report.preview.mockResolvedValue('C:\\tmp');
     mount();
     describe_('it broke');
     fireEvent.click(screen.getByRole('button', { name: 'Show files' }));
