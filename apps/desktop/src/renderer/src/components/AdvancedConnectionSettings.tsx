@@ -1,3 +1,5 @@
+import { ChevronDown, ChevronRight } from 'lucide-react';
+
 interface ServerFieldsProps {
   customSignalingUrl: string;
   setCustomSignalingUrl: (url: string) => void;
@@ -104,7 +106,8 @@ export function AdvancedConnectionSettings({
         }}
         onClick={() => setAdvancedOpen(!advancedOpen)}
       >
-        {advancedOpen ? '▼ Hide' : '► Show'} Advanced Connection Settings
+        {advancedOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        {advancedOpen ? 'Hide' : 'Show'} Advanced Connection Settings
       </button>
       {advancedOpen && <ServerFields {...fields} hint="Leave blank unless you were given a server address." />}
     </div>
