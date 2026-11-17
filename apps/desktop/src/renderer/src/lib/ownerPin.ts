@@ -13,8 +13,8 @@ export type PinVerdict = { kind: 'follow'; steps: OwnerStep[]; patch: PinnedReco
 export function pinVerdict(spaceId: string, record: PinnedRecord | undefined, ownerId: string | null, chain: readonly OwnerLink[]): PinVerdict {
   // A server naming no owner changes nothing: the record keeps its own.
   if (!ownerId) return { kind: 'follow', steps: [], patch: {} };
-  // Every write names the chain, so a new owner never keeps the last one's.
-  const patch = { ownerId, ownerChain: chain.length > 0 ? [...chain] : undefined };
+  // Every write names the chain, so a new owner never keeps the last one's, and a chain only when it leads to the owner, which every reader assumes.
+  const patch = { ownerId, ownerChain: chain.at(-1)?.ownerId === ownerId ? [...chain] : undefined };
   // The record holds no identity-key owner yet (none, or one from before identity keys): the first one named stands.
   if (!isIdentityKey(record?.ownerId)) return { kind: 'follow', steps: [], patch };
   const steps = ownerSteps(spaceId, ownerHead(record.ownerId, record.ownerChain), chain, ownerId);

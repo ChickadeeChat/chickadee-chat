@@ -32,6 +32,7 @@ describe('pinVerdict', () => {
     ['hand-overs that end elsewhere', { ownerId: creator.userId }, squatter.userId, CHAIN, 'mismatch'],
     ['a record with no owner yet', {}, squatter.userId, [], { ownerId: squatter.userId, ownerChain: undefined }],
     ['a record with no owner yet, and the hand-overs that led to its first', {}, last.userId, CHAIN, { ownerId: last.userId, ownerChain: CHAIN }],
+    ['a record with no owner yet, and hand-overs that end elsewhere', {}, squatter.userId, CHAIN, { ownerId: squatter.userId, ownerChain: undefined }],
     ['a record with an owner from before identity keys', { ownerId: 'user-legacy' }, squatter.userId, [], { ownerId: squatter.userId, ownerChain: undefined }],
   ])('%s', async (_name, record, ownerId, chain, expected) => {
     expect(await settled(pinVerdict(SPACE, record, ownerId, chain))).toStrictEqual(expected);
