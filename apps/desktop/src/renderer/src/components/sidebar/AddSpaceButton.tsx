@@ -8,7 +8,7 @@ export function AddSpaceButton({ className, onPick }: { className?: string; onPi
       type="button"
       className={`seg-btn space-manage-action-btn space-manage-action-btn--labeled space-add-btn${className ? ` ${className}` : ''}`}
       onClick={() => {
-        openModal({ kind: 'spaceSetup', action: 'create' });
+        openModal({ kind: 'spaceSetup', action: 'join' });
         onPick?.();
       }}
       title="Add Space"

@@ -56,7 +56,7 @@ describe('SpaceHome', () => {
       const { container } = render(<SpaceHome />);
 
       fireEvent.click(container.querySelector<HTMLElement>('button[aria-label="Add Space"]')!);
-      expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
+      expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'join' });
       cleanup();
       modals.resetModals();
     }

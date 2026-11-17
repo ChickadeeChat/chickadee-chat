@@ -31,7 +31,7 @@ describe('SpaceSetupModal', () => {
     expect(screen.getByText(/Hi, Birby\./)).toBeDefined();
 
     clickNext();
-    expect(screen.getAllByRole('button', { name: 'Create Space' }).length).toBe(2);
+    expect(screen.getAllByRole('button', { name: 'Join Space' }).length).toBe(2);
     for (const { title } of HOW_IT_WORKS) expect(screen.queryByText(title)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -60,7 +60,7 @@ describe('SpaceSetupModal', () => {
 
   it('opens straight on Create/Join without needsName', () => {
     const { container } = render(<SpaceSetupModal onClose={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Join Space' })).toBeDefined();
+    expect(screen.getAllByRole('button', { name: 'Join Space' }).length).toBe(2);
     for (const { title } of HOW_IT_WORKS) expect(screen.queryByText(title)).toBeNull();
     expect(container.querySelector('.welcome__steps')).toBeNull();
   });
@@ -68,7 +68,7 @@ describe('SpaceSetupModal', () => {
   // resolveEndpoints reads an address it cannot use as no pin, so the Space and its join secret go to the app default.
   it('creates a Space pinned to an https:// address, which the endpoint walk ignores for the public default server', async () => {
     addSpace.mockResolvedValue({ ok: true });
-    render(<SpaceSetupModal onClose={vi.fn()} />);
+    render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
     fireEvent.change(screen.getByPlaceholderText('e.g. Midnight Lounge'), { target: { value: 'Private' } });
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
     fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'https://chickadee.example.com' } });
@@ -81,7 +81,6 @@ describe('SpaceSetupModal', () => {
   it('says a Space the server does not know may only be waiting for a member', async () => {
     addSpace.mockResolvedValue({ ok: false, reason: 'not-found' });
     render(<SpaceSetupModal onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Join Space' }));
     fireEvent.change(screen.getByPlaceholderText('Paste the invite code a friend sent you'), { target: { value: 'abcdefghijklmnop' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Join Space' }).at(-1)!);
 
@@ -94,7 +93,7 @@ describe('SpaceSetupModal', () => {
 
     it('hosts on this PC by default', async () => {
       addSpace.mockResolvedValue({ ok: true });
-      render(<SpaceSetupModal onClose={vi.fn()} />);
+      render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
       expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
       fill();
       create();
@@ -103,7 +102,7 @@ describe('SpaceSetupModal', () => {
 
     it('sends hosted false for the public community server, named in the hint', async () => {
       addSpace.mockResolvedValue({ ok: true });
-      render(<SpaceSetupModal onClose={vi.fn()} />);
+      render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: 'Community' }));
       expect(screen.getByText('Hosted by signal.example.com.')).toBeDefined();
       fill();
@@ -112,7 +111,7 @@ describe('SpaceSetupModal', () => {
     });
 
     it('offers Advanced only when joining: Create picks a server through Custom', () => {
-      render(<SpaceSetupModal onClose={vi.fn()} />);
+      render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
       expect(screen.queryByText(/Advanced Connection Settings/)).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Join Space' }));
       expect(screen.getByText(/Advanced Connection Settings/)).toBeDefined();
@@ -120,7 +119,7 @@ describe('SpaceSetupModal', () => {
 
     it('sends the server and secret entered under Custom, and needs an address first', async () => {
       addSpace.mockResolvedValue({ ok: true });
-      render(<SpaceSetupModal onClose={vi.fn()} />);
+      render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
       fill();
       fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
       const submit = screen.getAllByRole('button', { name: 'Create Space' }).at(-1) as HTMLButtonElement;
@@ -137,7 +136,7 @@ describe('SpaceSetupModal', () => {
 
     it('drops a server typed under Join when creating on this PC', async () => {
       addSpace.mockResolvedValue({ ok: true });
-      render(<SpaceSetupModal onClose={vi.fn()} />);
+      render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: 'Join Space' }));
       fireEvent.click(screen.getByText(/Advanced Connection Settings/));
       fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'wss://mine.example.com' } });
@@ -154,7 +153,7 @@ describe('SpaceSetupModal', () => {
       window.chickadee = { ...config, signalingUrl: '' } as typeof config;
       try {
         addSpace.mockResolvedValue({ ok: true });
-        render(<SpaceSetupModal onClose={vi.fn()} />);
+        render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         expect(screen.getByRole('button', { name: 'This PC' })).toBeDefined();
         expect(screen.getByRole('button', { name: 'Custom' })).toBeDefined();
         expect(screen.queryByRole('button', { name: 'Community' })).toBeNull();
@@ -181,13 +180,13 @@ describe('SpaceSetupModal', () => {
       const active = (name: string): boolean => screen.getByRole('button', { name }).classList.contains('seg-btn--active');
 
       it('says it is checking while the probe is pending', () => {
-        render(<SpaceSetupModal onClose={vi.fn()} />);
+        render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         expect(screen.getByText('Checking your router…')).toBeDefined();
       });
 
       it('preselects the community server when the router will not open a port', async () => {
         addSpace.mockResolvedValue({ ok: true });
-        render(<SpaceSetupModal onClose={vi.fn()} />);
+        render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         await answer('unmapped');
         expect(active('Community')).toBe(true);
         expect(screen.getByText('Hosted by signal.example.com.')).toBeDefined();
@@ -197,21 +196,21 @@ describe('SpaceSetupModal', () => {
       });
 
       it('shows the unmapped hint when switching back to this PC', async () => {
-        render(<SpaceSetupModal onClose={vi.fn()} />);
+        render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         await answer('unmapped');
         fireEvent.click(screen.getByRole('button', { name: 'This PC' }));
         expect(screen.getByText(UNMAPPED)).toBeDefined();
       });
 
       it('keeps this PC and the usual hint when the router opens ports', async () => {
-        render(<SpaceSetupModal onClose={vi.fn()} />);
+        render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         await answer('internet');
         expect(active('This PC')).toBe(true);
         expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
       });
 
       it('never flips a choice clicked before the answer', async () => {
-        render(<SpaceSetupModal onClose={vi.fn()} />);
+        render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         fireEvent.click(screen.getByRole('button', { name: 'This PC' }));
         await answer('unmapped');
         expect(active('This PC')).toBe(true);
@@ -221,7 +220,7 @@ describe('SpaceSetupModal', () => {
       it('with no default server, shows the hint and stays hosted', async () => {
         window.chickadee = { ...window.chickadee, signalingUrl: '' } as typeof window.chickadee;
         addSpace.mockResolvedValue({ ok: true });
-        render(<SpaceSetupModal onClose={vi.fn()} />);
+        render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         await answer('unmapped');
         expect(screen.getByText(UNMAPPED)).toBeDefined();
         fill();
@@ -233,7 +232,7 @@ describe('SpaceSetupModal', () => {
         ['lan', 'Another router sits in front of yours, so only people on your network could join a Space hosted here.'],
         ['off', 'Port opening is off in Settings, so only people on your network could join a Space hosted here.'],
       ] as const)('says why for %s', async (reach, text) => {
-        render(<SpaceSetupModal onClose={vi.fn()} />);
+        render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         await answer(reach);
         fireEvent.click(screen.getByRole('button', { name: 'This PC' }));
         expect(screen.getByText(text)).toBeDefined();
@@ -242,7 +241,7 @@ describe('SpaceSetupModal', () => {
 
     it('says when hosting could not start', async () => {
       addSpace.mockResolvedValue({ ok: false, reason: 'host-failed' });
-      render(<SpaceSetupModal onClose={vi.fn()} />);
+      render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
       fill();
       create();
       await screen.findByText("Couldn't start hosting on this PC.");
@@ -251,7 +250,7 @@ describe('SpaceSetupModal', () => {
 
   describe('onboarding', () => {
     async function submitCreate(): Promise<void> {
-      render(<SpaceSetupModal needsName />);
+      render(<SpaceSetupModal needsName initialAction="create" />);
       fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: ' Birby ' } });
       clickNext();
       clickNext();
@@ -269,7 +268,7 @@ describe('SpaceSetupModal', () => {
 
     it('offers where the Space lives in onboarding too', async () => {
       addSpace.mockResolvedValue({ ok: true });
-      render(<SpaceSetupModal needsName />);
+      render(<SpaceSetupModal needsName initialAction="create" />);
       fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: 'Birby' } });
       clickNext();
       clickNext();

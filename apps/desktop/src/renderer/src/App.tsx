@@ -750,7 +750,7 @@ export function App(): React.JSX.Element {
         >
           <SpaceSetupModal
             needsName={onboardingNeeded}
-            initialAction={modal?.kind === 'spaceSetup' ? modal.action : 'create'}
+            initialAction={modal?.kind === 'spaceSetup' ? modal.action : 'join'}
             onClose={onboardingNeeded ? undefined : closeModal}
           />
         </Suspense>

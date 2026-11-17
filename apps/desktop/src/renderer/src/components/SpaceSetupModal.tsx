@@ -49,7 +49,7 @@ interface SpaceSetupModalProps {
  */
 export function SpaceSetupModal({
   needsName = false,
-  initialAction = 'create',
+  initialAction = 'join',
   onClose,
 }: SpaceSetupModalProps): React.JSX.Element {
   const [step, setStep] = useState<1 | 2 | 3>(needsName ? 1 : 3);
@@ -209,19 +209,9 @@ export function SpaceSetupModal({
             </>
           ) : (
             <>
-              <p className="welcome__sub">Create your own Space or join an existing one.</p>
+              <p className="welcome__sub">Join an existing Space or create your own.</p>
 
               <div className="seg-group welcome__seg">
-                <button
-                  className={`seg-btn ${action === 'create' ? 'seg-btn--active' : ''}`}
-                  onClick={() => {
-                    setAction('create');
-                    setSpaceValue('');
-                    setError(null);
-                  }}
-                >
-                  Create Space
-                </button>
                 <button
                   className={`seg-btn ${action === 'join' ? 'seg-btn--active' : ''}`}
                   onClick={() => {
@@ -231,6 +221,16 @@ export function SpaceSetupModal({
                   }}
                 >
                   Join Space
+                </button>
+                <button
+                  className={`seg-btn ${action === 'create' ? 'seg-btn--active' : ''}`}
+                  onClick={() => {
+                    setAction('create');
+                    setSpaceValue('');
+                    setError(null);
+                  }}
+                >
+                  Create Space
                 </button>
               </div>
 

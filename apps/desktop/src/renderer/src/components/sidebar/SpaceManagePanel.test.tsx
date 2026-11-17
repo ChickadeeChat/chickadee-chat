@@ -200,7 +200,7 @@ describe('SpaceManagePanel: action row and Add Space', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} onClose={onClose} />);
 
     fireEvent.click(addButton(container));
-    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'create' });
+    expect(modals.readOpenModal()).toEqual({ kind: 'spaceSetup', action: 'join' });
     expect(onClose).toHaveBeenCalled();
   });
 
