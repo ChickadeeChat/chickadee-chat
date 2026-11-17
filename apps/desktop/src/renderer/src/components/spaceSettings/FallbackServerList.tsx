@@ -90,14 +90,14 @@ export function FallbackServerList({
           (managed
             ? 'Managed while this PC hosts the Space · these are its addresses.'
             : !canEdit
-            ? 'Tried in order if the signaling server above is unreachable. Only the Space Owner can change these.'
+            ? "Tried in order if this Space's server is unreachable. Only the Space Owner can change these."
             : !isLive
-              ? "Connect to this Space to change its backup servers. They're shared through the signaling server itself, so they have to be set up in advance. To move everyone right now, change the signaling server above instead."
+              ? "Connect to this Space to change its backup servers. They're shared through the signaling server itself, so they have to be set up in advance. To move right now, change where it lives above instead."
               : onBackup
-                ? 'Connected to a backup server. Change these once back on the signaling server above.'
+                ? "Connected to a backup server. Change these once back on this Space's server."
                 : atCap
-                  ? `Tried in order if the signaling server above is unreachable. Limit of ${MANUAL_LIMIT} reached.`
-                  : 'Tried in order if the signaling server above is unreachable. Shared with everyone in the Space, so you all end up in the same place.')
+                  ? `Tried in order if this Space's server is unreachable. Limit of ${MANUAL_LIMIT} reached.`
+                  : "Tried in order if this Space's server is unreachable. Shared with everyone in the Space, so you all end up in the same place.")
         }
       >
         {editable && !atCap && (

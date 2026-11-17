@@ -99,6 +99,15 @@ describe('SpaceConnectionTab: where it lives', () => {
     expect(screen.queryByText(COMMUNITY)).toBeNull();
   });
 
+  it('reverts a cleared Custom address rather than moving the Space to the default', () => {
+    const { onEdit } = setup({ customSignalingUrl: 'wss://own.example' });
+    const input = screen.getByLabelText('Signaling server URL') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(input.value).toBe('wss://own.example');
+  });
+
   it('shows the join secret on a community Space only when one is saved', () => {
     setup({ joinSecret: 'hunter2' });
     expect(screen.getByLabelText('Join secret')).toBeTruthy();

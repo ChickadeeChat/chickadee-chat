@@ -6,15 +6,13 @@ import { FallbackServerList } from './FallbackServerList';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
-import { HostErrorRow, HostReachRow, SignalingStatusRow } from '../settings/ConnectionStatusRows';
+import { HostErrorRow, HostReachRow, SignalingStatusRow, movedHint } from '../settings/ConnectionStatusRows';
 import { openModal } from '../../lib/modals';
 
 // The config never changes at run time.
 const hasDefault = !!window.chickadee?.signalingUrl;
 
 type Where = 'here' | 'community' | 'custom';
-const FRESH_CODE_HINT = 'Members follow once they paste a fresh code.';
-const COMMUNITY_HINT = 'Members follow once they pick Community too.';
 
 interface SpaceConnectionTabProps {
   space: SpaceInfo;
@@ -50,13 +48,14 @@ export function SpaceConnectionTab({
   const saved: Where = space.hosted ? 'here' : space.customSignalingUrl || !hasDefault ? 'custom' : 'community';
   const where = customPicked ? 'custom' : saved;
 
+  // No allowEmpty: clearing the field reverts, so Community is the one way back to the default.
   const url = useDraft(
     space.customSignalingUrl ?? '',
     (next) => {
       onEdit({ customSignalingUrl: next });
-      setMoved(next ? FRESH_CODE_HINT : hasDefault ? COMMUNITY_HINT : null);
+      setMoved(movedHint(next));
     },
-    { allowEmpty: true, validate: signalingUrlError },
+    { validate: signalingUrlError },
   );
   const secret = useDraft(space.joinSecret ?? '', (next) => onEdit({ joinSecret: next }), { allowEmpty: true });
 
@@ -64,8 +63,9 @@ export function SpaceConnectionTab({
     if (choice === where) return;
     setCustomPicked(choice === 'custom');
     if (choice === 'custom' || choice === saved) return;
-    onSetServer(choice === 'here' ? 'here' : '');
-    setMoved(choice === 'here' ? FRESH_CODE_HINT : COMMUNITY_HINT);
+    const server = choice === 'here' ? 'here' : '';
+    onSetServer(server);
+    setMoved(movedHint(server));
   };
 
   return (
@@ -113,14 +113,14 @@ export function SpaceConnectionTab({
               url.error ??
               (space.hosted
                 ? 'Hosted on this PC. Enter a server to move it there.'
-                : 'Anyone in the Space can change this, and it applies immediately without needing a working signaling server.')
+                : 'Moves only you, and works even while the server is down.')
             }
           >
             <input
               className="input"
               aria-label="Signaling server URL"
               {...url.inputProps}
-              placeholder={hasDefault ? 'Default signaling server' : 'Signaling server address'}
+              placeholder="wss://chat.example.com"
             />
           </SettingsRow>
         )}

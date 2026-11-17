@@ -112,16 +112,18 @@ describe('ConnectionTab: hosting on this PC', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Host this Space here' }));
     expect(hostedIds()).toEqual(['space-1']);
     expect(readSetting('spaces')[0]).not.toHaveProperty('customSignalingUrl');
+    expect(screen.getByText('Members follow once they paste a fresh code.')).toBeTruthy();
   });
 
-  it('offers a public server only for a hosted Space, and that unmarks it', () => {
+  it('offers the community server only for a hosted Space, and that unmarks it', () => {
     openHost();
-    expect(screen.queryByRole('button', { name: 'Use a public community server' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use the community server' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Host this Space here' }));
     expect(screen.getByText('Lounge')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Use a public community server' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use the community server' }));
     expect(hostedIds()).toEqual([]);
     expect(readSetting('spaces')[0].customSignalingUrl).toBe('');
+    expect(screen.getByText('Members follow once they pick Community too.')).toBeTruthy();
   });
 
   it('unmarks a hosted Space when a server is typed as the override', () => {
@@ -238,7 +240,7 @@ describe('ConnectionTab: reachability', () => {
 
   it('says invite codes carry the addresses in order', async () => {
     await hostRunning('internet', ['ws://203.0.113.7:28080']);
-    expect(screen.getByText('Invite codes carry these, in this order.')).toBeTruthy();
+    expect(screen.getByText('Invite codes carry these, in this order · share the code')).toBeTruthy();
   });
 
   it('shows no reachability while the server is not running, and the toggle writes its setting', async () => {

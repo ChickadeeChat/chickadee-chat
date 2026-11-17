@@ -7,7 +7,14 @@ import { useLocalHost } from '../../lib/localHost';
 import { ROWS } from './settingsRows';
 import type { HostReach } from '../../../../ipc/channels';
 
-// Read-only state rows shared by Settings → Connection and Space Settings → Connection, so both word it alike.
+// Rows and copy shared by Settings → Connection and Space Settings → Connection, so both word it alike.
+
+/** After this PC moves a Space to `server` ('here', an address, or '' for the default): how the other members follow. */
+export function movedHint(server: string): string | null {
+  if (server) return 'Members follow once they paste a fresh code.';
+  // A code for a Space on the default server names no server, so pasting it moves nobody.
+  return window.chickadee?.signalingUrl ? 'Members follow once they pick Community too.' : null;
+}
 
 const REACH_TEXT: Record<HostReach, string> = {
   internet: 'Reachable from the internet',

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, CircleAlert } from 'lucide-react';
 import { ownAddressUrl, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
-import { HostErrorRow, HostReachRow, SignalingStatusRow } from './ConnectionStatusRows';
+import { HostErrorRow, HostReachRow, SignalingStatusRow, movedHint } from './ConnectionStatusRows';
 import { ToggleRow } from './ToggleRow';
 import { SettingsCard, SettingsCardTab, SettingsTabsCard } from './SettingsCard';
 import { useDraft } from '../../hooks/useDraft';
@@ -45,11 +45,14 @@ export function ConnectionTab(): React.JSX.Element {
   // The same value Space Settings edits, here too because this is the screen
   // opened when the connection is broken, and a local write needs no server.
   const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
+  const [moved, setMoved] = useState<string | null>(null);
   // '' = back to the app default. A connection param, so the reconnect is immediate.
-  const onChangeActiveSpaceSignalingUrl = (url: string): void => {
-    if (activeSpaceId) setSpaceServer(activeSpaceId, url);
+  const moveActiveSpace = (server: string): void => {
+    if (!activeSpaceId) return;
+    setSpaceServer(activeSpaceId, server);
+    setMoved(movedHint(server));
   };
-  const override = useDraft(activeSpaceSignalingUrl, onChangeActiveSpaceSignalingUrl, {
+  const override = useDraft(activeSpaceSignalingUrl, moveActiveSpace, {
     allowEmpty: true,
     validate: signalingUrlError,
   });
@@ -132,6 +135,7 @@ export function ConnectionTab(): React.JSX.Element {
             row={ROWS.spaceSignalingServer}
             hint={
               override.error ??
+              moved ??
               (!activeSpaceName
                 ? 'Join a Space first to change which signaling server it uses.'
                 : activeHosted
@@ -154,7 +158,7 @@ export function ConnectionTab(): React.JSX.Element {
               disabled={!activeSpaceName}
             />
             {hasDefault && activeSpaceSignalingUrl && signalingStatus === 'error' && (
-              <button className="seg-btn" onClick={() => onChangeActiveSpaceSignalingUrl('')}>
+              <button className="seg-btn" onClick={() => moveActiveSpace('')}>
                 Use default server
               </button>
             )}
@@ -162,16 +166,16 @@ export function ConnectionTab(): React.JSX.Element {
         </SettingsCardTab>
 
         <SettingsCardTab id="section-connection-host">
-          <SettingsRow row={ROWS.hostSignaling}>
+          <SettingsRow row={ROWS.hostSignaling} hint={moved}>
             <span className="hint">{hostedNames.join(', ') || 'None'}</span>
             {activeSpace && !activeHosted && (
-              <button className="seg-btn" onClick={() => setSpaceServer(activeSpace.id, 'here')}>
+              <button className="seg-btn" onClick={() => moveActiveSpace('here')}>
                 Host this Space here
               </button>
             )}
             {activeHosted && hasDefault && (
-              <button className="seg-btn" onClick={() => onChangeActiveSpaceSignalingUrl('')}>
-                Use a public community server
+              <button className="seg-btn" onClick={() => moveActiveSpace('')}>
+                Use the community server
               </button>
             )}
           </SettingsRow>
@@ -198,10 +202,10 @@ export function ConnectionTab(): React.JSX.Element {
 
           {host.running && (
             <SettingsRow
-              label="Share this address"
+              label="Addresses"
               hint={
                 host.urls.length > 0
-                  ? 'Invite codes carry these, in this order.'
+                  ? 'Invite codes carry these, in this order · share the code'
                   : 'No network address found. Connect to a network.'
               }
             >
