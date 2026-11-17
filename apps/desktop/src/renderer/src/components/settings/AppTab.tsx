@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, CircleAlert } from 'lucide-react';
 
 import { useDismissTimeout } from '../../hooks/useDismissTimeout';
 import { useSetting } from '../../hooks/useSetting';
@@ -26,10 +26,10 @@ function resetAppSettings(): void {
 }
 
 export function AppTab(): React.JSX.Element {
-  const [notice, setNotice] = useState<{ row: 'backup' | 'move' | 'import'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ row: 'backup' | 'move' | 'import'; text: string; ok?: boolean } | null>(null);
   const clearNotice = useDismissTimeout(() => setNotice(null));
-  const showNotice = (row: 'backup' | 'move' | 'import', text: string): void => {
-    setNotice({ row, text });
+  const showNotice = (row: 'backup' | 'move' | 'import', text: string, ok?: boolean): void => {
+    setNotice({ row, text, ok });
     clearNotice.arm(4000);
   };
   const runExport = (identity: boolean) => (): void => {
@@ -44,7 +44,10 @@ export function AppTab(): React.JSX.Element {
       if (text == null) return;
       const identity = await identityIn(text);
       if (identity) setMoving({ text, identity, owned: ownedSpaceNames() });
-      else showNotice('import', importSettings(text));
+      else {
+        const result = importSettings(text);
+        showNotice('import', result.text, result.ok);
+      }
     });
   };
   const replaceIdentity = (): void => {
@@ -125,7 +128,12 @@ export function AppTab(): React.JSX.Element {
             hint={
               moving
                 ? `Replace this PC's identity with the one in this file?${moving.owned.length ? ` You stop owning ${moving.owned.join(', ')}.` : ''}`
-                : notice?.row === 'import' ? notice.text : undefined
+                : notice?.row === 'import' ? (
+                  <>
+                    {notice.ok ? <Check size={12} className="ok-mark" aria-hidden /> : <CircleAlert size={12} className="danger-mark" aria-hidden />}
+                    {notice.text}
+                  </>
+                ) : undefined
             }
           >
             {moving ? (

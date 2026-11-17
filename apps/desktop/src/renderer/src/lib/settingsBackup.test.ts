@@ -32,26 +32,28 @@ beforeEach(() => {
 
 describe('importSettings', () => {
   it('writes nothing from a file that is not JSON', () => {
-    expect(importSettings('{ not json')).toBe('That file is not valid JSON.');
+    expect(importSettings('{ not json')).toEqual({ ok: false, text: 'That file is not valid JSON.' });
     expect(saveSettings).not.toHaveBeenCalled();
   });
 
   it('writes nothing from a file that is not a backup', () => {
-    expect(importSettings(JSON.stringify({ kind: 'something-else', settings: { sfxVolume: 0.9 } }))).toBe(
-      'That file is not a Chickadee settings backup.',
-    );
+    expect(importSettings(JSON.stringify({ kind: 'something-else', settings: { sfxVolume: 0.9 } }))).toEqual({
+      ok: false,
+      text: 'That file is not a Chickadee settings backup.',
+    });
     expect(saveSettings).not.toHaveBeenCalled();
   });
 
   it('writes nothing from a backup in a later format, and says to update', () => {
-    expect(importSettings(JSON.stringify({ ...JSON.parse(backup({ sfxVolume: 0.9 })), version: 2 }))).toBe(
-      'That file is from a newer Chickadee. Update to import it.',
-    );
+    expect(importSettings(JSON.stringify({ ...JSON.parse(backup({ sfxVolume: 0.9 })), version: 2 }))).toEqual({
+      ok: false,
+      text: 'That file is from a newer Chickadee. Update to import it.',
+    });
     expect(saveSettings).not.toHaveBeenCalled();
   });
 
   it('applies what the backup carries, and says how much', () => {
-    expect(importSettings(backup({ sfxVolume: 0.9, reactionsEnabled: false }))).toBe('Imported 2 settings.');
+    expect(importSettings(backup({ sfxVolume: 0.9, reactionsEnabled: false }))).toEqual({ ok: true, text: 'Imported 2 settings.' });
     expect(readSetting('sfxVolume')).toBe(0.9);
     expect(readSetting('reactionsEnabled')).toBe(false);
   });
@@ -70,9 +72,10 @@ describe('an import whose setting effect throws', () => {
       if (scale !== 1) throw new Error('effect failed');
     });
     try {
-      let notice: string | undefined;
+      let notice: { ok: boolean; text: string } | undefined;
       expect(() => { notice = importSettings(backup({ uiScale: 1.2, spaces: [{ id: 'space-3', name: 'Cellar', rooms: [] }] })); }).not.toThrow();
-      expect(notice).toMatch(/^Imported/);
+      expect(notice?.ok).toBe(true);
+      expect(notice?.text).toMatch(/^Imported/);
       expect(readSetting('spaces').map((sp) => sp.id)).toEqual(['space-1', 'space-3']);
       expect(quiet).toHaveBeenCalled();
     } finally {

@@ -23,23 +23,23 @@ export function exportSettings(identity = false): string {
   return JSON.stringify(identity ? buildIdentityBackup(snapshot) : buildSettingsBackup(snapshot), null, 2);
 }
 
-/** Restores a backup file's text, and returns what to tell the user. */
-export function importSettings(text: string): string {
+/** Restores a backup file's text, and returns whether it did and what to tell the user. */
+export function importSettings(text: string): { ok: boolean; text: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    return 'That file is not valid JSON.';
+    return { ok: false, text: 'That file is not valid JSON.' };
   }
-  if (isNewerBackup(parsed)) return 'That file is from a newer Chickadee. Update to import it.';
+  if (isNewerBackup(parsed)) return { ok: false, text: 'That file is from a newer Chickadee. Update to import it.' };
   const restored = readSettingsBackup(parsed);
-  if (!restored) return 'That file is not a Chickadee settings backup.';
+  if (!restored) return { ok: false, text: 'That file is not a Chickadee settings backup.' };
   const { spaces, ...rest } = restored;
   // Through the store, like Reset, so subscribers update live and setting effects run.
   writeSettings(rest);
   // Merged, never written over: the local record is fresher.
   if (spaces) importSpaces(spaces);
-  return `Imported ${Object.keys(restored).length} settings.`;
+  return { ok: true, text: `Imported ${Object.keys(restored).length} settings.` };
 }
 
 /** The identity a move file would give this PC, or null for any file that leaves it who it is, or whose key does not sign as its userId. */
