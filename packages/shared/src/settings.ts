@@ -872,7 +872,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   sharedFolderIncludeHidden: { default: false, reset: 'reset', export: 'export', report: 'include' },
   sharedFolderSpaces: { default: {}, reset: 'reset', export: 'skip', report: 'omit' },
   trustedFolderViewers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
-  notifySharedFolder: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  notifySharedFolder: { default: false, reset: 'reset', export: 'export', report: 'include' },
   soundboardEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
   soundboardVolume: { default: 0.5, reset: 'reset', export: 'export', report: 'include', range: [0, 1] },
   soundboardMuted: { default: false, reset: 'reset', export: 'export', report: 'include' },
