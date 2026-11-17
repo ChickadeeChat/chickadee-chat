@@ -239,29 +239,18 @@ describe('port mapping', () => {
     expect(env.mapper.close).toHaveBeenCalledTimes(1);
   });
 
-  it('drops a result that arrives after a stop, and releases that mapping', async () => {
+  it('closes the mapper on a stop while an open is in flight, and drops its late result', async () => {
     const settle = pendingOpen();
     host('a');
     await reconcileHosting();
     host();
     await reconcileHosting();
+    // The mapper deletes what an open overtaken by close() added (portMapping.test).
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
     env.push.mockClear();
-    env.mapper.close.mockClear();
     settle(PUBLIC);
     await flush();
     expect(env.push).not.toHaveBeenCalled();
-    expect(env.mapper.close).toHaveBeenCalledTimes(1);
-  });
-
-  it('releases a late pinhole the router opened without an IPv4 mapping', async () => {
-    const settle = pendingOpen();
-    host('a');
-    await reconcileHosting();
-    host();
-    await reconcileHosting();
-    env.mapper.close.mockClear();
-    settle({ mapped: false, pinhole: '2001:db8::5' });
-    await flush();
     expect(env.mapper.close).toHaveBeenCalledTimes(1);
   });
 
@@ -290,7 +279,7 @@ describe('port mapping', () => {
     expect(lastPushed().reach).toBe('internet');
   });
 
-  it('releases what a re-open on the interval adds after mapping was turned off', async () => {
+  it('closes the mapper when mapping is turned off during a re-open on the interval, and drops its late result', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     env.mapper.open.mockResolvedValueOnce({ mapped: false });
     host('a');
@@ -300,9 +289,11 @@ describe('port mapping', () => {
     await vi.advanceTimersByTimeAsync(30 * 60_000);
     env.settings.hostPortMapping = false;
     await reconcileHosting();
-    env.mapper.close.mockClear();
+    expect(env.mapper.close).toHaveBeenCalledTimes(1);
+    env.push.mockClear();
     settle(PUBLIC);
     await flush();
+    expect(env.push).not.toHaveBeenCalled();
     expect(env.mapper.close).toHaveBeenCalledTimes(1);
   });
 

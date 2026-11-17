@@ -95,17 +95,12 @@ function publish(): LocalSignalingStatus {
   return status;
 }
 
-// Stopped meanwhile: the router still holds what was just added.
-const releaseLate = (result: PortMappingResult): void => {
-  if ((result.mapped || result.pinhole) && !opening && !mapping) void mapper().close();
-};
-
 // Never inside the serialize queue: a search takes seconds and the renderer's status() waits on that queue.
 function openMapping(port: number): void {
   const mine = ++generation;
   opening = true;
   void mapper().open(port, globalIpv6()).then((result) => {
-    if (mine !== generation) return releaseLate(result);
+    if (mine !== generation) return;
     opening = false;
     mapping = result;
     refreshRoute();
@@ -113,7 +108,7 @@ function openMapping(port: number): void {
     // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
     renewTimer = setInterval(() => {
       void (mapping?.mapped ? mapper().renew(globalIpv6()) : mapper().open(port, globalIpv6())).then((next) => {
-        if (mine !== generation) return releaseLate(next);
+        if (mine !== generation) return;
         mapping = next;
         refreshRoute();
         publish();
@@ -127,6 +122,7 @@ function dropMapping(): Promise<void> {
   opening = false;
   clearInterval(renewTimer);
   mapping = null;
+  // Even with nothing mapped yet: close() is what has an open or renewal in flight delete what it adds.
   return mapper().close();
 }
 

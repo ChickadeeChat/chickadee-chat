@@ -276,6 +276,8 @@ describe('close', () => {
     release();
     await renewal;
     expect(calls.soaps.filter((s) => /Pinhole$/.test(s.action)).map((s) => s.action)).toEqual(['AddPinhole', 'DeletePinhole']);
+    // The mapping the renewal re-added after close() is deleted again.
+    expect(calls.soaps.filter((s) => /PortMapping$/.test(s.action)).map((s) => s.action)).toEqual(['AddPortMapping', 'DeletePortMapping', 'AddPortMapping', 'DeletePortMapping']);
   });
 
   it('deletes what an open overtaken by close() added, and keeps the next open', async () => {
@@ -299,6 +301,25 @@ describe('close', () => {
     expect(deletes()).toEqual([String(PORT)]);
     await mapper.close();
     expect(deletes()).toEqual([String(PORT), String(PORT + 1)]);
+  });
+
+  it('deletes the pinhole an open overtaken by close() added', async () => {
+    const { calls, transport } = makeNet({ ssdp: [], ssdp6: [v6Reply(V6_LOCATION)] });
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const gated: Transport = {
+      ...transport,
+      http: async (request) => {
+        if (request.body?.includes('AddPinhole')) await gate;
+        return transport.http(request);
+      },
+    };
+    const mapper = createPortMapper(gated, []);
+    const first = mapper.open(PORT, ME);
+    await mapper.close();
+    release();
+    expect(await first).toEqual({ mapped: false });
+    expect(calls.soaps.filter((s) => /Pinhole$/.test(s.action)).map((s) => s.action)).toEqual(['AddPinhole', 'DeletePinhole']);
   });
 });
 
