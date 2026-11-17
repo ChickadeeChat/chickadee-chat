@@ -300,6 +300,14 @@ describe('fingerprintOf / endpointHost', () => {
     expect(endpointHost(ws)).not.toBe(endpointHost(`wss://203.0.113.7:28080/?fp=${FP}`));
   });
 
+  it("reads a fingerprint of a SHA-256's shape only, as the certificate check does, else the address is a host of its own", () => {
+    for (const fp of ['short', 'A'.repeat(42), 'A'.repeat(44), `${'A'.repeat(42)}.`]) {
+      const url = `wss://203.0.113.7:28080/?fp=${fp}`;
+      expect(fingerprintOf(url), fp).toBeNull();
+      expect(endpointHost(url), fp).toBe(normalizeEndpoint(url));
+    }
+  });
+
   it('tells any other server by its normalized address', () => {
     expect(fingerprintOf('wss://signal.example.com')).toBeNull();
     expect(endpointHost('WSS://Signal.Example.com/')).toBe(endpointHost('wss://signal.example.com'));
