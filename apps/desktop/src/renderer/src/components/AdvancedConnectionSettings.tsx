@@ -71,7 +71,6 @@ export function AdvancedConnectionSettings({
                 href="https://github.com/AshesX/chickadee-chat/blob/main/docs/self-hosting-signaling-server.md"
                 target="_blank"
                 rel="noreferrer"
-                style={{ color: 'var(--accent-ink)' }}
               >
                 How to host your own server
               </a>

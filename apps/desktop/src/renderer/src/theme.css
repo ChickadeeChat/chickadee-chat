@@ -301,6 +301,10 @@ input:focus {
 
 /* ════════════ ③ ELEMENTS: bare elements & global state ════════════ */
 
+a {
+  color: var(--accent-ink);
+}
+
 button {
   font-family: inherit;
   cursor: pointer;

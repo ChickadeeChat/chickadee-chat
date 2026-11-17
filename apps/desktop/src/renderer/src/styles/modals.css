@@ -155,7 +155,6 @@
 
 .legal-modal__entry-head a,
 .legal-modal__entry-source {
-  color: var(--accent-ink);
   font-size: var(--fs-1);
   white-space: nowrap;
 }

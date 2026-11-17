@@ -192,7 +192,6 @@
 }
 
 .chat-link {
-  color: var(--accent-ink);
   text-decoration: underline;
   text-underline-offset: 2px;
   transition: opacity var(--dur-1) var(--ease);
