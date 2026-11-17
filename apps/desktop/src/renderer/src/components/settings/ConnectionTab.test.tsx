@@ -197,14 +197,16 @@ describe('ConnectionTab: reachability', () => {
   };
 
   it.each([
-    ['internet', 'Reachable from the internet'],
-    ['lan', 'LAN only'],
-    ['off', 'LAN only'],
-    ['unmapped', 'Port mapping unavailable'],
-    ['checking', 'Checking…'],
-  ] as const)('shows %s as %s', async (reach, text) => {
+    ['internet', 'Reachable from the internet', '.ok-mark'],
+    ['lan', 'LAN only', '.danger-mark'],
+    ['off', 'LAN only', null],
+    ['unmapped', 'Port mapping unavailable', '.danger-mark'],
+    ['checking', 'Checking…', null],
+  ] as const)('shows %s as %s', async (reach, text, mark) => {
     await hostRunning(reach);
-    expect(screen.getByText(text)).toBeTruthy();
+    const glyph = screen.getByText(text).querySelector('svg');
+    if (mark) expect(glyph?.matches(mark)).toBe(true);
+    else expect(glyph).toBeNull();
   });
 
   it('explains a LAN-only and an unmapped host', async () => {

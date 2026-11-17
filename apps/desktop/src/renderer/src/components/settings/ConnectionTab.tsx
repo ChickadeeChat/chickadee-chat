@@ -131,6 +131,7 @@ export function ConnectionTab(): React.JSX.Element {
           }
         >
           <span className="hint" style={signalingUsingFallback ? { color: 'var(--accent-ink)' } : undefined}>
+            {signalingEndpoint && signalingStatus === 'error' && <CircleAlert size={12} className="danger-mark" aria-hidden />}
             {statusText(signalingStatus, signalingEndpoint)}
           </span>
         </SettingsRow>
@@ -252,7 +253,14 @@ export function ConnectionTab(): React.JSX.Element {
                       : undefined
               }
             >
-              <span className="hint">{REACH_TEXT[host.reach]}</span>
+              <span className="hint">
+                {host.reach === 'internet' ? (
+                  <Check size={12} className="ok-mark" aria-hidden />
+                ) : (
+                  (host.reach === 'lan' || host.reach === 'unmapped') && <CircleAlert size={12} className="danger-mark" aria-hidden />
+                )}
+                {REACH_TEXT[host.reach]}
+              </span>
             </SettingsRow>
           )}
 
