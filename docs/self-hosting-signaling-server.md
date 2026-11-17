@@ -219,7 +219,7 @@ everything else about the app is unchanged.
 1. Click the Space banner at the top of the sidebar to open the Space menu, then **Add Space**
    (on first run, the welcome screen opens this step for you).
 2. Choose **Create Space** (or **Join Space** if a friend already set one up, see below).
-3. Expand **Show Advanced Connection Settings**.
+3. Under **Where it lives**, pick **Custom** (to join instead, expand **Show Advanced Connection Settings**).
 4. Paste your `wss://…` address into **Signaling Server URL**.
 5. If you set a join secret on your server, paste the same value into **Join Secret / Password**.
 6. Finish creating the Space as normal.

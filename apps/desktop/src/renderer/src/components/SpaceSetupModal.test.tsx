@@ -70,7 +70,7 @@ describe('SpaceSetupModal', () => {
     addSpace.mockResolvedValue({ ok: true });
     render(<SpaceSetupModal onClose={vi.fn()} />);
     fireEvent.change(screen.getByPlaceholderText('e.g. Midnight Lounge'), { target: { value: 'Private' } });
-    fireEvent.click(screen.getByText(/Advanced Connection Settings/));
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
     fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'https://chickadee.example.com' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Create Space' }).at(-1)!);
     await screen.findByText(/Enter a WebSocket address/);
@@ -111,22 +111,53 @@ describe('SpaceSetupModal', () => {
       await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: false })));
     });
 
-    it('disables the choice while a server is typed under Advanced', () => {
+    it('offers Advanced only when joining: Create picks a server through Custom', () => {
       render(<SpaceSetupModal onClose={vi.fn()} />);
-      fireEvent.click(screen.getByText(/Advanced Connection Settings/));
-      fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'wss://mine.example.com' } });
-      expect((screen.getByRole('button', { name: 'This PC' }) as HTMLButtonElement).disabled).toBe(true);
-      expect((screen.getByRole('button', { name: 'Community' }) as HTMLButtonElement).disabled).toBe(true);
-      expect(screen.getByText('Using the server entered under Advanced.')).toBeDefined();
+      expect(screen.queryByText(/Advanced Connection Settings/)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Join Space' }));
+      expect(screen.getByText(/Advanced Connection Settings/)).toBeDefined();
     });
 
-    it('shows no choice in a build with no default server, and still hosts', async () => {
+    it('sends the server and secret entered under Custom, and needs an address first', async () => {
+      addSpace.mockResolvedValue({ ok: true });
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      fill();
+      fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+      const submit = screen.getAllByRole('button', { name: 'Create Space' }).at(-1) as HTMLButtonElement;
+      expect(submit.disabled).toBe(true);
+      fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'wss://mine.example.com' } });
+      fireEvent.change(screen.getByPlaceholderText('Leave blank for public servers'), { target: { value: 's3cret' } });
+      create();
+      await waitFor(() =>
+        expect(addSpace).toHaveBeenCalledWith(
+          expect.objectContaining({ hosted: false, customSignalingUrl: 'wss://mine.example.com', joinSecret: 's3cret' }),
+        ),
+      );
+    });
+
+    it('drops a server typed under Join when creating on this PC', async () => {
+      addSpace.mockResolvedValue({ ok: true });
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Join Space' }));
+      fireEvent.click(screen.getByText(/Advanced Connection Settings/));
+      fireEvent.change(screen.getByPlaceholderText('e.g. wss://chickadee.example.com'), { target: { value: 'wss://mine.example.com' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create Space' }));
+      fill();
+      create();
+      await waitFor(() =>
+        expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: true, customSignalingUrl: undefined, joinSecret: undefined })),
+      );
+    });
+
+    it('offers This PC and Custom in a build with no default server, and still hosts', async () => {
       const config = window.chickadee;
       window.chickadee = { ...config, signalingUrl: '' } as typeof config;
       try {
         addSpace.mockResolvedValue({ ok: true });
         render(<SpaceSetupModal onClose={vi.fn()} />);
-        expect(screen.queryByRole('button', { name: 'This PC' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'This PC' })).toBeDefined();
+        expect(screen.getByRole('button', { name: 'Custom' })).toBeDefined();
+        expect(screen.queryByRole('button', { name: 'Community' })).toBeNull();
         expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
         fill();
         create();

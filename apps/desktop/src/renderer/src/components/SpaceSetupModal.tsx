@@ -2,7 +2,8 @@ import { useState, useEffect, useId, useRef } from 'react';
 import { CircleAlert, ImagePlus, X } from 'lucide-react';
 import { endpointLabel, MAX_BANNER_DATA_URL_LEN, signalingUrlError } from '@chickadee/shared';
 import { Logo } from './Logo';
-import { AdvancedConnectionSettings } from './AdvancedConnectionSettings';
+import { AdvancedConnectionSettings, ServerFields } from './AdvancedConnectionSettings';
+import { SegmentedGroup } from './SegmentedGroup';
 import { AvatarCropModal } from './AvatarCropModal';
 import { HowItWorksCards } from './HowItWorks';
 import { DOCK_MODAL, useOverlay } from '../lib/overlays';
@@ -64,12 +65,15 @@ export function SpaceSetupModal({
   const [joinSecret, setJoinSecret] = useState('');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [where, setWhere] = useState<'here' | 'community'>('here');
+  const [where, setWhere] = useState<'here' | 'community' | 'custom'>('here');
   const [routerReach, setRouterReach] = useState<HostReach | null>(() => (window.chickadee?.localSignaling ? null : 'internet'));
   const touched = useRef(false);
   // Read per render, not at load: the config never changes at run time, and a test swaps it.
   const hasDefault = !!window.chickadee?.signalingUrl;
-  const typedServer = !!customSignalingUrl.trim();
+  // The fields are shared and kept across a Create/Join switch, so Create sends them only from Custom.
+  const sendsServer = action === 'join' || where === 'custom';
+  const server = sendsServer ? customSignalingUrl.trim() : '';
+  const missingServer = action === 'create' && where === 'custom' && !server;
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -115,16 +119,16 @@ export function SpaceSetupModal({
   async function finish(): Promise<void> {
     const name = displayName.trim();
     const val = spaceValue.trim();
-    if (!val || checking || (needsName && !name)) return;
-    const urlError = signalingUrlError(customSignalingUrl);
+    if (!val || checking || (needsName && !name) || missingServer) return;
+    const urlError = signalingUrlError(server);
     if (urlError) {
       setError(urlError);
       return;
     }
     setError(null);
     setChecking(true);
-    const customUrl = customSignalingUrl.trim() || undefined;
-    const secret = joinSecret || undefined;
+    const customUrl = server || undefined;
+    const secret = (sendsServer && joinSecret) || undefined;
     const result = await addSpace(
       action === 'create'
         ? { action, name: val, hosted: where === 'here', customSignalingUrl: customUrl, joinSecret: secret, bannerDataUrl: bannerDataUrl ?? undefined }
@@ -270,33 +274,35 @@ export function SpaceSetupModal({
 
                 {action === 'create' && (
                   <>
-                    {hasDefault && (
-                      <>
-                        <span className="field-label">Where it lives</span>
-                        <div className="seg-group welcome__seg">
-                          {(['here', 'community'] as const).map((choice) => (
-                            <button
-                              key={choice}
-                              className={`seg-btn ${where === choice ? 'seg-btn--active' : ''}`}
-                              onClick={() => {
-                                touched.current = true;
-                                setWhere(choice);
-                              }}
-                              disabled={typedServer}
-                            >
-                              {choice === 'here' ? 'This PC' : 'Community'}
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                    <p className="hint">
-                      {typedServer
-                        ? 'Using the server entered under Advanced.'
-                        : hasDefault && where === 'community'
+                    <span className="field-label">Where it lives</span>
+                    <SegmentedGroup
+                      className="welcome__seg"
+                      value={where}
+                      onChange={(choice) => {
+                        touched.current = true;
+                        setWhere(choice);
+                      }}
+                      options={[
+                        { value: 'here', label: 'This PC' },
+                        ...(hasDefault ? [{ value: 'community' as const, label: 'Community' }] : []),
+                        { value: 'custom', label: 'Custom' },
+                      ]}
+                    />
+                    {where === 'custom' ? (
+                      <ServerFields
+                        customSignalingUrl={customSignalingUrl}
+                        setCustomSignalingUrl={setCustomSignalingUrl}
+                        joinSecret={joinSecret}
+                        setJoinSecret={setJoinSecret}
+                        onEnterKeyDown={() => void finish()}
+                      />
+                    ) : (
+                      <p className="hint">
+                        {where === 'community'
                           ? `Hosted by ${endpointLabel(window.chickadee!.signalingUrl)}.`
                           : HERE_HINTS[routerReach ?? 'checking']}
-                    </p>
+                      </p>
+                    )}
                     <span className="field-label">Space Banner</span>
                     <div className="welcome__banner">
                       <button
@@ -328,15 +334,17 @@ export function SpaceSetupModal({
                   </>
                 )}
 
-                <AdvancedConnectionSettings
-                  customSignalingUrl={customSignalingUrl}
-                  setCustomSignalingUrl={setCustomSignalingUrl}
-                  joinSecret={joinSecret}
-                  setJoinSecret={setJoinSecret}
-                  advancedOpen={advancedOpen}
-                  setAdvancedOpen={setAdvancedOpen}
-                  onEnterKeyDown={() => void finish()}
-                />
+                {action === 'join' && (
+                  <AdvancedConnectionSettings
+                    customSignalingUrl={customSignalingUrl}
+                    setCustomSignalingUrl={setCustomSignalingUrl}
+                    joinSecret={joinSecret}
+                    setJoinSecret={setJoinSecret}
+                    advancedOpen={advancedOpen}
+                    setAdvancedOpen={setAdvancedOpen}
+                    onEnterKeyDown={() => void finish()}
+                  />
+                )}
               </div>
 
               <div className="welcome__actions">
@@ -355,7 +363,7 @@ export function SpaceSetupModal({
                 <button
                   className="btn btn--primary welcome__submit"
                   onClick={() => void finish()}
-                  disabled={!spaceValue.trim() || checking}
+                  disabled={!spaceValue.trim() || checking || missingServer}
                 >
                   {checking ? 'Checking…' : action === 'create' ? 'Create Space' : 'Join Space'}
                 </button>
