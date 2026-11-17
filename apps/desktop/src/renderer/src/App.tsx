@@ -803,7 +803,7 @@ export function App(): React.JSX.Element {
 
         {modal?.kind === 'spaceSettings' && (
           <Suspense fallback={null}>
-            <SpaceSettingsModal spaceId={modal.spaceId} onClose={closeModal} />
+            <SpaceSettingsModal spaceId={modal.spaceId} initialTab={modal.tab} onClose={closeModal} />
           </Suspense>
         )}
       </WindowBoundary>

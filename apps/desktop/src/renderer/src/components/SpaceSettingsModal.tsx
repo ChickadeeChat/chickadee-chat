@@ -22,11 +22,12 @@ const TAB_LABELS: Record<SpaceTabId, string> = {
 
 interface SpaceSettingsModalProps {
   spaceId: string;
+  initialTab?: SpaceTabId;
   onClose: () => void;
 }
 
-export function SpaceSettingsModal({ spaceId, onClose }: SpaceSettingsModalProps): React.JSX.Element | null {
-  const [activeTab, setActiveTab] = useState<SpaceTabId>('general');
+export function SpaceSettingsModal({ spaceId, initialTab = 'general', onClose }: SpaceSettingsModalProps): React.JSX.Element | null {
+  const [activeTab, setActiveTab] = useState<SpaceTabId>(initialTab);
   const [deleting, setDeleting] = useState(false);
   const [spaces] = useSetting('spaces');
   const [myUserId] = useSetting('userId');

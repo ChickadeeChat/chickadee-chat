@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import type { AboutTabId } from '../components/AboutModal';
 import type { TabId } from '../components/settings/types';
+import type { SpaceTabId } from '../components/spaceSettings/types';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 
 export type OpenModal =
   | { kind: 'settings'; tab: TabId; section?: string }
   | { kind: 'about'; tab: AboutTabId }
-  | { kind: 'spaceSettings'; spaceId: string }
+  | { kind: 'spaceSettings'; spaceId: string; tab?: SpaceTabId }
   | { kind: 'roomSettings'; roomId: string }
   | { kind: 'createRoom' }
   | { kind: 'report' }

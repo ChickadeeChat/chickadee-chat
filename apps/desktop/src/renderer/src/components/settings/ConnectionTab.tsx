@@ -10,6 +10,7 @@ import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { copyText } from '../../lib/clipboard';
 import { refreshLocalHost, useLocalHost } from '../../lib/localHost';
+import { openModal } from '../../lib/modals';
 import { checkNetwork, useNatVerdict, type NatVerdict } from '../../lib/natCheck';
 import { setSpaceServer } from '../../lib/spaces';
 import { ROWS } from './settingsRows';
@@ -91,13 +92,15 @@ export function ConnectionTab(): React.JSX.Element {
       <SettingsCard id="section-connection-status" wide>
         <SignalingStatusRow />
 
-        <SettingsRow
-          row={ROWS.backupSignalingServers}
-          hint={spaceFallbackCount > 0 ? undefined : 'None configured. Space owners can configure backup servers in Space Settings.'}
-        >
+        <SettingsRow row={ROWS.backupSignalingServers}>
           <span className="hint">
             {spaceFallbackCount > 0 ? `${spaceFallbackCount} configured` : 'None configured'}
           </span>
+          {activeSpace && (
+            <button className="seg-btn" onClick={() => openModal({ kind: 'spaceSettings', spaceId: activeSpace.id, tab: 'connection' })}>
+              Open Space Settings
+            </button>
+          )}
         </SettingsRow>
 
         {sourceUrl && (

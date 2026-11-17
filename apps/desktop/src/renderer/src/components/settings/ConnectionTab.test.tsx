@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { readOpenModal, resetModals } from '../../lib/modals';
 import { resetNatCheck } from '../../lib/natCheck';
 import { resetPresence, writePresence } from '../../lib/presence';
 import { readSetting, writeSettings } from '../../lib/settings';
@@ -40,6 +41,7 @@ vi.mock('../../lib/natCheck', async (importOriginal) => {
 afterEach(() => {
   cleanup();
   resetNatCheck();
+  resetModals();
 });
 
 beforeEach(() => {
@@ -54,6 +56,12 @@ beforeEach(() => {
 });
 
 describe('ConnectionTab', () => {
+  it('opens the active Space\'s Space Settings on Connection, where its backup servers are edited', () => {
+    render(<ConnectionTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Space Settings' }));
+    expect(readOpenModal()).toEqual({ kind: 'spaceSettings', spaceId: 'space-1', tab: 'connection' });
+  });
+
   it('reports the live connection from presence', () => {
     act(() => writePresence((s) => ({ ...s, status: 'connected', endpoint: 'wss://a.example', usingFallback: false })));
     render(<ConnectionTab />);

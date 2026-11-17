@@ -90,6 +90,13 @@ describe('SpaceSettingsModal: Sidebar Delete/Leave action', () => {
   });
 });
 
+describe('SpaceSettingsModal: opening tab', () => {
+  it('opens on the tab it is given', () => {
+    render(<SpaceSettingsModal spaceId={space.id} initialTab="connection" onClose={vi.fn()} />);
+    expect(screen.getByText('Where it lives')).toBeTruthy();
+  });
+});
+
 describe('SpaceSettingsModal: text fields', () => {
   it('shows a rename that lands while open, and saves a join secret alone', () => {
     mount();
