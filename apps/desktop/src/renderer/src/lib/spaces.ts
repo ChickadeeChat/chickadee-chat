@@ -116,7 +116,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
       if (!readSpace(spaceId)) return { ok: false, reason: 'not-found' };
       // The user's word, after a server named an owner this record cannot follow: the pin resets, as on a first join.
       const unpin = spaceId === readSetting('activeSpaceId') && readPresence().ownerMismatch ? { ownerId: undefined, ownerChain: undefined } : {};
-      // A changed pin rejoins (useSpaces), and a changed backup list retries a waiting walk at once (useSignaling).
+      // A changed pinned server rejoins (useSpaces), and a changed backup list retries a waiting walk at once (useSignaling).
       patchSpace(spaceId, { ...unpin, ...moved?.patch });
       if (spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, spaceId !== readSetting('activeSpaceId'));
       switchSpace(spaceId);

@@ -78,7 +78,7 @@ export async function confirmDenial(spaceId: string, msg: Extract<RefusalSource,
   const space = readSpace(spaceId);
   const { ownerId, sig } = msg;
   const verdict = ownerId ? pinVerdict(spaceId, space, ownerId, msg.ownerChain ?? []) : null;
-  const owned = verdict?.kind === 'same' || verdict?.kind === 'adopt' || (verdict?.kind === 'verify' && (await stepsHold(verdict.steps)));
+  const owned = verdict?.kind === 'follow' && (await stepsHold(verdict.steps));
   if (owned && (msg.reason === 'banned' || (!!sig && (await signedBy(ownerId!, moveStatement(spaceId), sig))))) return refusal;
   return space && neverWelcomed(space) ? { ...refusal, removes: 'unwelcomed' } : null;
 }

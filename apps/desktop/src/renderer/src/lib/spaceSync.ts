@@ -2,15 +2,14 @@ import {
   MAX_SPACE_FALLBACKS,
   endpointHost,
   isFreshJoinWelcome,
-  ownerHead,
   type NonMirrorMessage,
-  type OwnerLink,
   type Room,
   type ServerMessage,
   type SpaceInfo,
   type SpaceOwnerField,
   type SpaceRoom,
 } from '@chickadee/shared';
+import { ownerVerdictOf } from './ownerPin';
 import { unopenedRoom } from './peerBoxes';
 import type { SfxType } from './sfx';
 import type { SpacePatch } from './spaceRecord';
@@ -93,13 +92,6 @@ function receiveBackups(ctx: SpaceSyncContext, held: readonly string[], urls: re
   return [...kept, ...own].slice(0, MAX_SPACE_FALLBACKS);
 }
 
-/** The owner a server named, onto the record: none changes nothing, and its hand-overs replace ours only when they reach past ours, since only those were verified (lib/ownerPin.ts). */
-function receiveOwner(space: SpaceInfo | undefined, ownerId: string | null, chain: OwnerLink[] | undefined): SpacePatch {
-  if (!ownerId) return {};
-  if (space?.ownerId === ownerId && ownerHead(ownerId, chain).gen <= ownerHead(ownerId, space.ownerChain).gen) return {};
-  return { ownerId, ownerChain: chain };
-}
-
 /** Each owner field's wire: the welcome field its box re-syncs in, and the message that sends it. Total, so a new field cannot compile undecided. */
 const OWNER_WIRE: {
   [F in SpaceOwnerField]: { welcome: 'spaceNameBox' | 'bannerBox' | 'uiAccentBox'; send: (space: SpaceInfo, box: string | null) => NonMirrorMessage | null };
@@ -179,10 +171,10 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     }
 
     case 'owner-state': {
-      // useSignaling applies an owner-state only once its hand-overs checked out (lib/ownerPin.ts).
-      const scoped = forCurrent(ctx, msg.spaceId, receiveOwner(ctx.findSpace(msg.spaceId), msg.ownerId, msg.ownerChain));
-      if (!scoped.record) return EMPTY;
-      const out: SpaceSyncResult = { ...scoped };
+      // useSignaling applies an owner-state only once the pin follows it, its hand-overs checked (lib/ownerPin.ts).
+      const verdict = ctx.currentSpaceId ? ownerVerdictOf(ctx.currentSpaceId, msg, ctx.findSpace) : null;
+      if (verdict?.kind !== 'follow') return EMPTY;
+      const out: SpaceSyncResult = { record: { spaceId: msg.spaceId, patch: verdict.patch } };
       // A real transfer-in, not our own creation or claim confirming: the
       // locally-known owner was somebody else.
       if (msg.ownerId === ctx.userId && ctx.findSpace(msg.spaceId)?.ownerId !== ctx.userId) out.cue = 'ownership';
@@ -248,10 +240,9 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // never recorded: our join seeds the server from this record, so null
       // means nobody connected knew one, and erasing ours there is what offered
       // a restarted Space to whoever clicked Claim first.
-      if (msg.ownerId) {
-        Object.assign(patch, receiveOwner(known, msg.ownerId, msg.ownerChain));
-        if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
-      }
+      const verdict = ownerVerdictOf(spaceId, msg, ctx.findSpace);
+      if (verdict?.kind === 'follow') Object.assign(patch, verdict.patch);
+      if (msg.ownerId && seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       // The owner's fields, re-synced: the only path by which a change we were
       // offline for reaches us, since the broadcast went to the sockets open at
       // the time. Omit-means-keep, so a field the server holds no record of

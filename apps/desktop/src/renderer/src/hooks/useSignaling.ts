@@ -420,7 +420,7 @@ export function useSignaling(): Signaling {
         const msg = queue.shift()!;
         const verdict = ownerVerdictOf(spaceIdRef.current, msg, readSpace);
         if (verdict?.kind === 'mismatch') return ownerUnfollowed();
-        if (verdict?.kind === 'verify') {
+        if (verdict && verdict.steps.length > 0) {
           verifying = true;
           void stepsHold(verdict.steps).then((holds) => {
             if (socketRef.current !== socket) return;
@@ -527,7 +527,7 @@ export function useSignaling(): Signaling {
         const space = readSpace(spaceIdRef.current);
         if (!space || readSetting('activeSpaceId') !== space.id) return;
         const urls = endpointsRef.current();
-        // A changed pin rejoins through useSpaces, and a retry here would only open a socket that join closes.
+        // A changed pinned server rejoins through useSpaces, and a retry here would only open a socket that join closes.
         if (walkedRef.current[0] !== undefined && urls[0] !== walkedRef.current[0]) return;
         const unpinned = !space.ownerId && readPresence().ownerMismatch;
         if (unpinned || urls.join(' ') !== walkedRef.current.join(' ')) reconnect();

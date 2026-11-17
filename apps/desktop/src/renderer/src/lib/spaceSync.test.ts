@@ -3,7 +3,9 @@ import { parseServerMessage, type Room, type ServerMessage, type SpaceInfo, type
 import { SPACE_CHAT_KEY } from './chatTypes';
 import { decideSpaceEdit, decideSpaceSync, mergeRooms, type SpaceSyncContext } from './spaceSync';
 
-const ME = 'user-me';
+// Identity-key shaped, as every owner is: the owner pin reads any other owner as one from before identity keys.
+const ME = 'm'.repeat(43);
+const THEM = 't'.repeat(43);
 const SPACE = 'space-1';
 /** Boxes stand in for what they seal: these tests never open one. */
 const BOX = 'box-a';
@@ -95,26 +97,6 @@ describe('owner-state', () => {
     const r = decideSpaceSync(ownerState(ME), ctx({ findSpace: () => space({ ownerId: 'someone-else' }) }));
     expect(r.record).toEqual({ spaceId: SPACE, patch: { ownerId: ME } });
     expect(r.cue).toBe('ownership');
-  });
-
-  it('records the hand-overs with the owner, and clears ones a claim leaves behind', () => {
-    const chain = [{ gen: 1, ownerId: ME, sig: 's'.repeat(86) }];
-    expect(decideSpaceSync({ type: 'owner-state', spaceId: SPACE, ownerId: ME, ownerChain: chain }, ctx()).record?.patch).toEqual({ ownerId: ME, ownerChain: chain });
-    expect(decideSpaceSync(welcome({ ownerId: ME, ownerChain: chain }), ctx()).record?.patch).toMatchObject({ ownerId: ME, ownerChain: chain });
-    expect(decideSpaceSync(ownerState(ME), ctx({ findSpace: () => space({ ownerId: 'them', ownerChain: chain }) })).record?.patch).toStrictEqual({ ownerId: ME, ownerChain: undefined });
-  });
-
-  it('changes nothing when the message names no owner', () => {
-    const r = decideSpaceSync(ownerState(null), ctx({ findSpace: () => space({ ownerId: ME }) }));
-    expect(r.record?.patch).not.toHaveProperty('ownerId');
-  });
-
-  it('keeps the record\'s hand-overs unless the held owner comes with ones reaching past them', () => {
-    const held = [{ gen: 1, ownerId: ME, sig: 's'.repeat(86) }];
-    const newer = [...held, { gen: 2, ownerId: ME, sig: 't'.repeat(86) }];
-    const find = { findSpace: () => space({ ownerId: ME, ownerChain: held }) };
-    expect(decideSpaceSync(ownerState(ME), ctx(find)).record?.patch).not.toHaveProperty('ownerChain');
-    expect(decideSpaceSync({ type: 'owner-state', spaceId: SPACE, ownerId: ME, ownerChain: newer }, ctx(find)).record?.patch).toEqual({ ownerId: ME, ownerChain: newer });
   });
 
   it('stays silent when our own claim is merely confirming', () => {
@@ -334,9 +316,11 @@ describe('welcome: owner edits made while away', () => {
   });
 
   it('drops it unsent when the server says somebody else owns the Space now', () => {
-    const r = decideSpaceSync(welcome({ ownerId: 'them', spaceNameBox: 'box-server' }), pending());
+    // Signatures are the gate's to check (useSignaling), never this reducer's.
+    const handOver = [{ gen: 1, ownerId: THEM, sig: 's'.repeat(86) }];
+    const r = decideSpaceSync(welcome({ ownerId: THEM, ownerChain: handOver, spaceNameBox: 'box-server' }), pending());
     expect(r.send).toBeUndefined();
-    expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0, ownerId: 'them', ownerChain: undefined, pending: undefined, boxes: { name: 'box-server' }, sealed: ['name'] });
+    expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0, ownerId: THEM, ownerChain: handOver, pending: undefined, boxes: { name: 'box-server' }, sealed: ['name'] });
   });
 
   it('leaves it alone on an ordinary room switch', () => {

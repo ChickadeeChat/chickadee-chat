@@ -334,6 +334,15 @@ order. The owner outranks the moderator rather than displacing the slot. Who
 may do what is one matrix, `canModerate` in the shared package: the server
 enforces it, and the client's menus ask it before offering a command.
 
+## Owner pin
+
+The owner a Space record follows, with the hand-overs that led to it
+(`lib/ownerPin.ts`). A server's word on the owner is taken only along signed
+hand-overs from the one the record holds, and the pin alone says what the
+record then holds; a record with no owner yet takes the first one a server
+names, so a first join trusts its server. Not a Space's pinned server, which is
+the address it connects to.
+
 ## Space switch
 
 An owner-grade, Space-wide on/off that is saved: the Space lock, shared folders
