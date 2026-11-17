@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CircleAlert } from 'lucide-react';
+import { Check, CircleAlert } from 'lucide-react';
 import { endpointLabel, ownAddressUrl, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { ToggleRow } from './ToggleRow';
@@ -22,11 +22,17 @@ const REACH_TEXT: Record<HostReach, string> = {
   checking: 'Checking…',
 };
 
-const NAT_TEXT: Record<NatVerdict, string> = {
+const NAT_LABEL: Record<NatVerdict, string> = {
+  open: 'Open',
+  strict: 'Strict',
+  blocked: 'Blocked',
+  'no-stun': 'No STUN servers',
+};
+
+const NAT_HINT: Partial<Record<NatVerdict, string>> = {
   open: 'Direct connections should work on this network.',
-  strict: 'Strict network · calls with some people may fail. Another network usually helps.',
-  blocked: 'Direct connections are blocked on this network.',
-  'no-stun': 'No STUN servers configured.',
+  strict: 'Calls with some people may fail. Another network usually helps.',
+  blocked: 'Direct connections are blocked on this network. Try another network.',
 };
 
 // The config never changes at run time.
@@ -146,7 +152,13 @@ export function ConnectionTab(): React.JSX.Element {
           </SettingsRow>
         )}
 
-        <SettingsRow row={ROWS.networkCheck} hint={natVerdict ? NAT_TEXT[natVerdict] : undefined}>
+        <SettingsRow row={ROWS.networkCheck} hint={natVerdict && NAT_HINT[natVerdict]}>
+          {natVerdict && !natChecking && (
+            <span className="hint">
+              {natVerdict === 'open' ? <Check size={12} className="ok-mark" aria-hidden /> : <CircleAlert size={12} className="danger-mark" aria-hidden />}
+              {NAT_LABEL[natVerdict]}
+            </span>
+          )}
           <button className="seg-btn" onClick={runNatCheck} disabled={natChecking}>
             {natChecking ? 'Checking…' : 'Check'}
           </button>
