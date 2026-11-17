@@ -254,6 +254,8 @@ export function sanitizeExternalUrl(value: unknown): string | null {
     return null;
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  // A user name before the host reads as the site (google.com@evil.example) while the link opens the host after it.
+  if (parsed.username || parsed.password) return null;
   return parsed.href;
 }
 

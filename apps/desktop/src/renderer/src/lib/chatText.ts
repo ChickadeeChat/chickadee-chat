@@ -151,8 +151,11 @@ export function tokenizeMessage(
       const href = sanitizeExternalUrl(/^www\./i.test(kept) ? `https://${kept}` : kept);
       // A rejected URL (bad scheme, unparseable, over-long) degrades to plain
       // text rather than vanishing: the user still sees what was sent.
-      if (href) out.push({ t: 'link', href, label: kept });
-      else pushText(out, kept);
+      if (href) {
+        // The typed text labels the link only when it begins with the real host, so a lookalike (apple.com with a Cyrillic a) shows its xn-- form.
+        const shown = kept.toLowerCase().replace(/^https?:[/][/]/, '');
+        out.push({ t: 'link', href, label: shown.startsWith(new URL(href).host) ? kept : href });
+      } else pushText(out, kept);
       pushText(out, rest);
       continue;
     }

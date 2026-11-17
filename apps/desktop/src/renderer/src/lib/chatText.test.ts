@@ -36,6 +36,26 @@ describe('tokenizeMessage: links', () => {
     ]);
   });
 
+  it('labels a lookalike host with its real xn-- form', () => {
+    // apple.com with a Cyrillic a: its typed label would read as the real site.
+    const typed = 'https://' + String.fromCharCode(0x430) + 'pple.com/login';
+    expect(tok(typed)).toEqual([
+      { t: 'link', href: 'https://xn--pple-43d.com/login', label: 'https://xn--pple-43d.com/login' },
+    ]);
+  });
+
+  it('keeps the typed label when only the case of the host differs', () => {
+    expect(tok('https://Example.com/A')).toEqual([
+      { t: 'link', href: 'https://example.com/A', label: 'https://Example.com/A' },
+    ]);
+  });
+
+  it('leaves a link with a user name before the host as plain text', () => {
+    expect(tok('https://www.google.com@evil.example/login')).toEqual([
+      { t: 'text', v: 'https://www.google.com@evil.example/login' },
+    ]);
+  });
+
   it('hands trailing sentence punctuation back to the text stream', () => {
     expect(tok('see https://example.com/a.')).toEqual([
       { t: 'text', v: 'see ' },

@@ -201,6 +201,11 @@ describe('sanitizeExternalUrl', () => {
     expect(sanitizeExternalUrl('smb://host/share')).toBeNull();
   });
 
+  it('rejects a user name or password before the host', () => {
+    expect(sanitizeExternalUrl('https://www.google.com@evil.example/login')).toBeNull();
+    expect(sanitizeExternalUrl('https://user:pass@example.com/')).toBeNull();
+  });
+
   it('rejects unparseable, protocol-relative, empty and over-long values', () => {
     expect(sanitizeExternalUrl('//example.com')).toBeNull();
     expect(sanitizeExternalUrl('example.com')).toBeNull();
