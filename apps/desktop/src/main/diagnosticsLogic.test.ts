@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { REPORT_LIMITS } from '@chickadee/shared';
+import { REPORT_LIMITS, defaultSettings, settingsSecrets } from '@chickadee/shared';
+import { mintHostTls } from './hostTlsLogic';
 import {
   LOG_LINE_MAX,
   RENDERER_BATCH_MAX,
@@ -160,6 +161,26 @@ describe('scrubText', () => {
     expect(scrubText('C:/Users/nobody/AppData/x', none, home)).toBe('~/AppData/x');
     expect(scrubText('c:\\users\\NOBODY\\x', none, home)).toBe('~\\x');
     expect(scrubText('C:\\\\Users\\\\nobody\\\\x', none, home)).toBe('~\\\\x');
+  });
+
+  // A renderer stack names each script by its file URL, which percent-encodes a space or a non-ASCII letter.
+  it.fails('replaces the home dir where a renderer stack spells it as a file URL', () => {
+    const frame = (folder: string): string =>
+      `at Dc (file:///C:/Users/${folder}/AppData/Local/Programs/chickadee/resources/app.asar/out/renderer/assets/index.js:40:12)`;
+    expect(scrubText(frame('Jane%20Doe'), none, 'C:\\Users\\Jane Doe')).not.toMatch(/Jane/);
+    expect(scrubText(frame('Zo%C3%AB'), none, 'C:\\Users\\Zoë')).not.toMatch(/Zo/);
+  });
+
+  it.fails('replaces the home dir in its 8.3 short spelling', () => {
+    const line = "EPERM, rmdir 'C:\\Users\\JANEDO~1\\AppData\\Local\\Temp\\chickadee-report'";
+    expect(scrubText(line, none, 'C:\\Users\\Jane Doe')).not.toMatch(/JANEDO/);
+  });
+
+  it.fails('redacts the host TLS key in the escaped spelling a logged object gives it', () => {
+    const settings = { ...defaultSettings(), hostTls: mintHostTls() };
+    const body = settings.hostTls.key.split('\n').filter((row) => row && !row.startsWith('-----'));
+    const out = scrubText(`[x] ${JSON.stringify({ hostTls: settings.hostTls })}`, settingsSecrets(settings), '');
+    for (const row of body) expect(out).not.toContain(row);
   });
 
   it('replaces IPv4 literals', () => {
