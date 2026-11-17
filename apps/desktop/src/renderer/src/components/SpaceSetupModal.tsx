@@ -201,26 +201,11 @@ export function SpaceSetupModal({
                 placeholder="e.g. Birby"
                 maxLength={32}
               />
-              <button
-                className="btn btn--primary btn--block"
-                onClick={next}
-                disabled={!displayName.trim()}
-              >
-                Next
-              </button>
             </>
           ) : step === 2 ? (
             <>
               <p className="welcome__sub">Hi, {displayName.trim()}. Here’s how Chickadee works.</p>
               <HowItWorksCards />
-              <div className="welcome__actions">
-                <button className="btn btn--ghost welcome__back" onClick={() => setStep(1)}>
-                  Back
-                </button>
-                <button className="btn btn--primary welcome__submit" onClick={() => setStep(3)} autoFocus>
-                  Next
-                </button>
-              </div>
             </>
           ) : (
             <>
@@ -346,28 +331,6 @@ export function SpaceSetupModal({
                   />
                 )}
               </div>
-
-              <div className="welcome__actions">
-                {needsName && (
-                  <button
-                    className="btn btn--ghost welcome__back"
-                    onClick={() => {
-                      setStep(2);
-                      setError(null);
-                    }}
-                    disabled={checking}
-                  >
-                    Back
-                  </button>
-                )}
-                <button
-                  className="btn btn--primary welcome__submit"
-                  onClick={() => void finish()}
-                  disabled={!spaceValue.trim() || checking || missingServer}
-                >
-                  {checking ? 'Checking…' : action === 'create' ? 'Create Space' : 'Join Space'}
-                </button>
-              </div>
             </>
           )}
 
@@ -384,6 +347,44 @@ export function SpaceSetupModal({
               }}
               onCancel={() => setBannerCropOpen(false)}
             />
+          )}
+        </div>
+        <div className="welcome__actions">
+          {step === 1 ? (
+            <button className="btn btn--primary welcome__submit" onClick={next} disabled={!displayName.trim()}>
+              Next
+            </button>
+          ) : step === 2 ? (
+            <>
+              <button className="btn btn--ghost welcome__back" onClick={() => setStep(1)}>
+                Back
+              </button>
+              <button className="btn btn--primary welcome__submit" onClick={() => setStep(3)} autoFocus>
+                Next
+              </button>
+            </>
+          ) : (
+            <>
+              {needsName && (
+                <button
+                  className="btn btn--ghost welcome__back"
+                  onClick={() => {
+                    setStep(2);
+                    setError(null);
+                  }}
+                  disabled={checking}
+                >
+                  Back
+                </button>
+              )}
+              <button
+                className="btn btn--primary welcome__submit"
+                onClick={() => void finish()}
+                disabled={!spaceValue.trim() || checking || missingServer}
+              >
+                {checking ? 'Checking…' : action === 'create' ? 'Create Space' : 'Join Space'}
+              </button>
+            </>
           )}
         </div>
       </div>

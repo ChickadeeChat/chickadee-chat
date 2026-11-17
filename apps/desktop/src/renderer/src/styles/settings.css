@@ -833,6 +833,13 @@ button.space-banner-preview {
   transition: border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
+/* Empty in the setup dialog, a slim strip so its actions fit; the full shape returns with an image. */
+.welcome__banner > button.space-banner-preview:not(:has(img)) {
+  aspect-ratio: auto;
+  height: 44px;
+  grid-auto-flow: column;
+}
+
 button.space-banner-preview:hover {
   border-color: var(--orange);
   color: var(--text);
