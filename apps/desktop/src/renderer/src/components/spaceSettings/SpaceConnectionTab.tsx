@@ -147,7 +147,7 @@ export function SpaceConnectionTab({
         )}
       </SettingsCard>
 
-      <SettingsCard title="Backup servers">
+      <SettingsCard title={space.hosted ? "This PC's addresses" : 'Backup servers'}>
         <FallbackServerList
           urls={space.fallbackSignalingUrls ?? []}
           onChange={onSaveFallbacks}
