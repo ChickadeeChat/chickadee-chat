@@ -31,7 +31,7 @@ export type HostReach = 'internet' | 'lan' | 'unmapped' | 'checking' | 'off';
 export interface LocalSignalingStatus {
   running: boolean;
   port: number | null;
-  /** Shareable ws:// URLs: the public address first when reach is internet, then the LAN candidates best first. Empty when not running. */
+  /** `wss:` addresses naming this install's certificate (`?fp=`): the address friends use, else the public one, then the IPv6 address while a pinhole is open, then one LAN address. Empty when not running. */
   urls: string[];
   error: string | null;
   reach: HostReach;

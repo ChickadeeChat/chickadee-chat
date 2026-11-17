@@ -1,4 +1,5 @@
 /** Free of any Electron or node:net import, so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
+import { withFingerprint } from '@chickadee/shared';
 import type { HostReach } from '../ipc/channels';
 import type { PortMappingResult } from './portMapping';
 import type { GlobalIpv6 } from './portMappingLogic';
@@ -72,7 +73,7 @@ function rankAddress(address: string): number {
   return 3;
 }
 
-export function buildLocalSignalingUrl(address: string, port: number): string {
+function buildLocalSignalingUrl(address: string, port: number): string {
   return `ws://${address.includes(':') ? `[${address}]` : address}:${port}`;
 }
 
@@ -103,22 +104,24 @@ export interface HostUrlParts {
   own: string | null;
   preferredLan: string | null;
   ipv6: string | null;
+  fp: string;
 }
 
 /**
+ * Each address as members dial it, `wss:` naming the certificate's fingerprint `fp`.
  * The typed own address, else the public one with the port the router granted, leads; then the IPv6 address with the
  * bound port (the router does not translate IPv6); then ONE LAN address with the bound port: the route's when it is
  * among them, else the first-ranked. Other adapters (Hyper-V, WSL, VPN) are addresses no friend reaches, and each
  * costs members a failed attempt and a slot in the Space's backup list.
  */
-export function hostUrls({ lan, port, mapping, own, preferredLan, ipv6 }: HostUrlParts): string[] {
+export function hostUrls({ lan, port, mapping, own, preferredLan, ipv6, fp }: HostUrlParts): string[] {
   const chosen = preferredLan && lan.includes(preferredLan) ? [preferredLan] : lan.slice(0, 1);
   const lead = own ?? (mapping?.mapped && mapping.address ? buildLocalSignalingUrl(mapping.address, mapping.externalPort) : null);
   return [
     ...(lead ? [lead] : []),
     ...(ipv6 ? [buildLocalSignalingUrl(ipv6, port)] : []),
     ...chosen.map((address) => buildLocalSignalingUrl(address, port)),
-  ];
+  ].map((url) => withFingerprint(url, fp));
 }
 
 export function reachOf(running: boolean, mappingOn: boolean, mapping: PortMappingResult | null): HostReach {
