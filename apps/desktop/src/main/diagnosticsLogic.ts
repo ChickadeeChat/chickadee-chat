@@ -108,6 +108,11 @@ const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6_CANDIDATE_RE =
   /(?<![0-9a-z:])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?::(?:\d{1,3}\.){3}\d{1,3}|:\d{1,5})?(?![0-9a-z:]|\.\d)/gi;
 const SEPARATORS = '[' + String.fromCharCode(92, 92) + '/]+';
+// Any profile folder, in the spellings the home-dir pass cannot know: a renderer stack's file URL (Jane%20Doe) or an 8.3 short name.
+const PROFILE_RE = new RegExp(
+  `${String.fromCharCode(92)}b[a-z]:${SEPARATORS}users${SEPARATORS}[^${String.fromCharCode(92, 92)}/:*?"<>|'${String.fromCharCode(92)}s]+`,
+  'gi',
+);
 // V8 quotes up to ~21 chars of a bad JSON input (`"…"...`, `..."…"`, `"…"`); bounded so a stray quote cannot reach a later line.
 const JSON_SNIPPET_RE = /(?:\.\.\.)?"[^]{0,32}?"(?:\.\.\.)? is not valid JSON/g;
 
@@ -133,6 +138,7 @@ export function scrubText(text: string, secrets: readonly string[], homeDir: str
     const lead = /^[\\/]/.test(homeDir) ? SEPARATORS : '';
     out = out.replace(new RegExp(lead + segments.join(SEPARATORS), 'gi'), '~');
   }
+  out = out.replace(PROFILE_RE, '~');
   const usable = [...new Set(secrets)].filter((s) => s.length >= MIN_SECRET_LEN).sort((a, b) => b.length - a.length);
   for (const secret of usable) out = out.split(secret).join(REDACTED);
   return out.replace(IPV6_CANDIDATE_RE, ipv6Replacement).replace(IPV4_RE, '<ip>');

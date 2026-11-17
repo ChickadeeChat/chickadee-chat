@@ -163,20 +163,24 @@ describe('scrubText', () => {
     expect(scrubText('C:\\\\Users\\\\nobody\\\\x', none, home)).toBe('~\\\\x');
   });
 
+  it('keeps a raw home dir with a space whole', () => {
+    expect(scrubText('C:\\Users\\Jane Doe\\AppData\\x', none, 'C:\\Users\\Jane Doe')).toBe('~\\AppData\\x');
+  });
+
   // A renderer stack names each script by its file URL, which percent-encodes a space or a non-ASCII letter.
-  it.fails('replaces the home dir where a renderer stack spells it as a file URL', () => {
+  it('replaces the home dir where a renderer stack spells it as a file URL', () => {
     const frame = (folder: string): string =>
       `at Dc (file:///C:/Users/${folder}/AppData/Local/Programs/chickadee/resources/app.asar/out/renderer/assets/index.js:40:12)`;
     expect(scrubText(frame('Jane%20Doe'), none, 'C:\\Users\\Jane Doe')).not.toMatch(/Jane/);
     expect(scrubText(frame('Zo%C3%AB'), none, 'C:\\Users\\Zoë')).not.toMatch(/Zo/);
   });
 
-  it.fails('replaces the home dir in its 8.3 short spelling', () => {
+  it('replaces the home dir in its 8.3 short spelling', () => {
     const line = "EPERM, rmdir 'C:\\Users\\JANEDO~1\\AppData\\Local\\Temp\\chickadee-report'";
     expect(scrubText(line, none, 'C:\\Users\\Jane Doe')).not.toMatch(/JANEDO/);
   });
 
-  it.fails('redacts the host TLS key in the escaped spelling a logged object gives it', () => {
+  it('redacts the host TLS key in the escaped spelling a logged object gives it', () => {
     const settings = { ...defaultSettings(), hostTls: mintHostTls() };
     const body = settings.hostTls.key.split('\n').filter((row) => row && !row.startsWith('-----'));
     const out = scrubText(`[x] ${JSON.stringify({ hostTls: settings.hostTls })}`, settingsSecrets(settings), '');

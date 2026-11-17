@@ -1021,6 +1021,8 @@ export function settingsSecrets(s: PersistedSettings): string[] {
     s.userId,
     s.identitySeed,
     s.hostTls?.key,
+    // Its base64 lines too: a logged object escapes the PEM's newlines, so the whole key never matches.
+    ...(s.hostTls?.key.match(/[A-Za-z0-9+/=]{16,}/g) ?? []),
     s.hostTls?.fp,
     s.displayName,
     s.customStatusText,
