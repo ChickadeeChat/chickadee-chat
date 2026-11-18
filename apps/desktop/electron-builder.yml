@@ -97,6 +97,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  # app.asar stored uncompressed, so an update downloads only its changed blocks (numbers in electron-shell.md).
+  differentialPackage: store-asar
   # A hyphenated literal, not ${productName} ("Chickadee Chat"): this name is
   # both the R2 object key and the `url:` latest.yml points at, and
   # app-builder-lib substitutes its space-free safeArtifactName into latest.yml

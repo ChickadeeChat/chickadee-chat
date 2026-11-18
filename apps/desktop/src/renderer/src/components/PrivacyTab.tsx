@@ -12,7 +12,7 @@ const STUN_HOSTS = (window.chickadee?.iceServers ?? [])
   .map(({ urls }) => String(urls).split(':')[1])
   .join(', ');
 const { updateHost = '', voicePackHost = '', reportHost = '' } = window.chickadee ?? {};
-// Until the Domain Plan gives the bucket a readable name.
+// An r2.dev host does not name Cloudflare on its own.
 const hostLabel = (host: string): string => (host.endsWith('.r2.dev') ? `Cloudflare R2 (${host})` : host);
 const FEED_HOSTS = [...new Set([updateHost, voicePackHost].filter(Boolean))].map(hostLabel);
 const [feedTitle, feedWhat, feedWhen] =
