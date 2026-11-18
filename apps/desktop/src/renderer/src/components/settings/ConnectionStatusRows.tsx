@@ -119,7 +119,8 @@ export function HostReachRow(): React.JSX.Element | null {
                   : undefined
       }
     >
-      <span className="hint">
+      {/* Its own line whatever the text, so a short "Checking…" doesn't jump down when the longer result lands. */}
+      <span className="hint" style={{ flexBasis: '100%' }}>
         {host.reach === 'internet' ? (
           <Check size={12} className="ok-mark" aria-hidden />
         ) : (
