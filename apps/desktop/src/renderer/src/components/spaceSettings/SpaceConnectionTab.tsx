@@ -141,7 +141,7 @@ export function SpaceConnectionTab({
           </SettingsRow>
         )}
 
-        {(where === 'custom' || !!space.joinSecret) && (
+        {(where === 'custom' || !!space.joinSecret) && fingerprintOf(space.customSignalingUrl ?? '') === null && (
           <SettingsRow
             label="Join secret"
             hint="Only needed if whoever runs this signaling server set one."

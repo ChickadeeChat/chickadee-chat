@@ -198,4 +198,14 @@ describe('SpaceConnectionTab: where it lives', () => {
     setup();
     expect(screen.queryByLabelText('Join secret')).toBeNull();
   });
+
+  it('hides the join secret for an address naming a certificate, even with one saved', () => {
+    const pc = `wss://192.168.2.5:28080/?fp=${'A'.repeat(43)}`;
+    for (const joinSecret of [undefined, 'hunter2']) {
+      setup({ customSignalingUrl: pc, joinSecret });
+      expect(screen.getByLabelText('Signaling server URL')).toBeTruthy();
+      expect(screen.queryByLabelText('Join secret')).toBeNull();
+      cleanup();
+    }
+  });
 });
