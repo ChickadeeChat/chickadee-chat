@@ -3,10 +3,10 @@ import {
   endpointHost,
   endpointLabel,
   fingerprintOf,
+  hostRanks,
   isLoopbackEndpoint,
   isPrivateNetworkEndpoint,
   MAX_SIGNALING_URL_LEN,
-  nextEndpointIndex,
   normalizeEndpoint,
   ownAddressUrl,
   parseEndpointList,
@@ -228,27 +228,6 @@ describe('resolveEndpoints', () => {
   });
 });
 
-describe('nextEndpointIndex', () => {
-  it('advances one step', () => {
-    expect(nextEndpointIndex(0, 3)).toBe(1);
-    expect(nextEndpointIndex(1, 3)).toBe(2);
-  });
-
-  it('wraps, so an endpoint that recovers mid-outage is retried on the next lap', () => {
-    expect(nextEndpointIndex(2, 3)).toBe(0);
-  });
-
-  it('stays put for a single endpoint or an empty list', () => {
-    expect(nextEndpointIndex(0, 1)).toBe(0);
-    expect(nextEndpointIndex(0, 0)).toBe(0);
-  });
-
-  it('recovers from a garbage index instead of returning NaN', () => {
-    expect(nextEndpointIndex(Number.NaN, 3)).toBe(0);
-    expect(nextEndpointIndex(-5, 3)).toBe(1);
-  });
-});
-
 describe('endpointLabel', () => {
   it('reduces a URL to its host for status text', () => {
     expect(endpointLabel('wss://chickadee-signaling.onrender.com')).toBe('chickadee-signaling.onrender.com');
@@ -312,5 +291,26 @@ describe('fingerprintOf / endpointHost', () => {
     expect(fingerprintOf('wss://signal.example.com')).toBeNull();
     expect(endpointHost('WSS://Signal.Example.com/')).toBe(endpointHost('wss://signal.example.com'));
     expect(endpointHost('wss://a.example.com')).not.toBe(endpointHost('wss://b.example.com'));
+  });
+});
+
+describe('hostRanks', () => {
+  const FP = 'RIbZNwkwNZ6daPDnWj0uMm9u1jiCcWl_ceuLFibvFTw';
+  const lan = withFingerprint('ws://192.168.2.5:28080', FP);
+  const pub = withFingerprint('ws://203.0.113.7:28090', FP);
+  const cloud = 'wss://signal.example.com';
+  const other = 'wss://other.example.com';
+
+  it("groups one fingerprint's addresses into one host, in walk order", () => {
+    expect(hostRanks([lan, cloud, pub])).toEqual([[lan, pub], [cloud]]);
+  });
+
+  it("leads with the pin's host when the ledger lists none", () => {
+    expect(hostRanks([cloud, lan, other, pub])).toEqual([[cloud], [lan, pub], [other]]);
+  });
+
+  it("follows the ledger's order, then leaves an unlisted host after", () => {
+    const ledger = [{ url: other }, { userId: 'u', fp: FP }];
+    expect(hostRanks([cloud, lan, other, pub], ledger)).toEqual([[other], [lan, pub], [cloud]]);
   });
 });

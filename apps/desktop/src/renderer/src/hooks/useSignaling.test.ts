@@ -7,6 +7,7 @@ import { useSignaling, type JoinParams } from './useSignaling';
 import {
   CONNECT_TIMEOUT_MS,
   COOLDOWN_RECONNECT_MS,
+  FAILOVER_HOLD_MS,
   FAIL_BACK_INTERVAL_MS,
   MAX_RECONNECT_MS,
   ONLINE_PROBE_TIMEOUT_MS,
@@ -884,6 +885,22 @@ describe('useSignaling fail-back to the primary', () => {
     expect(readPresence().usingFallback).toBe(false);
   });
 
+  it('probes nothing once the walk ranks the host it is on first', async () => {
+    let walk = [PRIMARY, BACKUP];
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => walk }));
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    await act(async () => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+    walk = [BACKUP, PRIMARY];
+    const count = MockWebSocket.instances.length;
+    elapse(FAIL_BACK_INTERVAL_MS * 2);
+    expect(MockWebSocket.instances.length).toBe(count);
+  });
+
   it('opens no probe while in a room with others in it', async () => {
     await onBackup();
     act(() => void joinRoom('general'));
@@ -925,8 +942,9 @@ describe('useSignaling fail-back to the primary', () => {
     act(() => {
       vi.advanceTimersByTime(MAX_RECONNECT_MS);
     });
-    // The first retry goes back to the host that welcomed us; only when it fails does the walk move on.
+    // The first retry goes back to the host that welcomed us; only when it fails past the hold-down does the walk move on.
     expect(latest().url).toBe(PRIMARY);
+    vi.setSystemTime(Date.now() + FAILOVER_HOLD_MS);
     act(() => latest().close());
     act(() => {
       vi.advanceTimersByTime(MAX_RECONNECT_MS);
@@ -945,15 +963,30 @@ describe('useSignaling fail-back to the primary', () => {
     expect(MockWebSocket.instances.length).toBe(count);
   });
 
-  it("starts no fail-back probe when connected on another address of the pin's host", async () => {
-    const fp = `?fp=${'A'.repeat(43)}`;
+  const FP = `?fp=${'A'.repeat(43)}`;
+  const LAN = `wss://192.168.2.5:1/${FP}`;
+  const PUBLIC = `wss://203.0.113.7:1/${FP}`;
+
+  it("races a host's addresses and dials the one that answers", async () => {
     const view = renderHook(() => useSignaling());
-    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [`wss://192.168.2.5:1/${fp}`, `wss://203.0.113.7:1/${fp}`] }));
-    act(() => latest().close());
-    act(() => {
-      vi.advanceTimersByTime(MAX_RECONNECT_MS);
-    });
-    expect(latest().url).toBe(`wss://203.0.113.7:1/${fp}`);
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [LAN, PUBLIC] }));
+    const probes = MockWebSocket.instances.slice();
+    expect(probes.map((p) => p.url)).toEqual([LAN, PUBLIC]);
+    expect(readPresence().endpoint).toBe(LAN);
+
+    await answer(probes[1], true);
+    await act(async () => {});
+
+    expect(MockWebSocket.instances).toHaveLength(3);
+    expect(latest().url).toBe(PUBLIC);
+    expect(readPresence().endpoint).toBe(PUBLIC);
+  });
+
+  it('starts no fail-back timer while on another address of host 0', async () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [LAN, PUBLIC] }));
+    await answer(MockWebSocket.instances[1], true);
+    await act(async () => {});
     await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
     const count = MockWebSocket.instances.length;
@@ -961,26 +994,68 @@ describe('useSignaling fail-back to the primary', () => {
     expect(MockWebSocket.instances.length).toBe(count);
   });
 
-  it('stops a running fail-back when a record write makes the connected address the primary, opening no socket', async () => {
-    const rooms = [{ id: 'general', label: 'general', icon: 'i' }];
-    writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms }], activeSpaceId: 'space1' });
-    let urls = [PRIMARY, BACKUP];
+  it('dials nothing from a race that leave() superseded', async () => {
     const view = renderHook(() => useSignaling());
-    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => urls }));
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [LAN, PUBLIC] }));
+    act(() => view.result.current.leave());
+    await answer(MockWebSocket.instances[1], true);
+    await act(async () => {});
+    expect(MockWebSocket.instances).toHaveLength(2);
+  });
+
+  it('counts a race that finds nothing as one failed attempt and tries the next host', async () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [LAN, PUBLIC, BACKUP] }));
+    for (const probe of MockWebSocket.instances.slice()) act(() => probe.onerror?.());
+    await act(async () => {});
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(latest().url).toBe(BACKUP);
+  });
+
+  it('keeps retrying the host that welcomed us until the hold-down passes, then reaches the next', async () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
+    await act(async () => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    for (let i = 0; i < 3; i++) {
+      act(() => latest().close());
+      act(() => {
+        vi.advanceTimersByTime(MAX_RECONNECT_MS);
+      });
+      expect(latest().url).toBe(PRIMARY);
+    }
+
+    vi.setSystemTime(Date.now() + FAILOVER_HOLD_MS);
     act(() => latest().close());
     act(() => {
       vi.advanceTimersByTime(MAX_RECONNECT_MS);
     });
-    await act(async () => latest().open());
-    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
     expect(latest().url).toBe(BACKUP);
-    const count = MockWebSocket.instances.length;
+  });
 
-    urls = [BACKUP];
-    act(() => writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms, customSignalingUrl: BACKUP }] }));
+  it('reaches the next host at once when it never welcomed us', () => {
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(latest().url).toBe(BACKUP);
+  });
+
+  it('stays on the backup when the primary answers that the Space is not there', async () => {
+    await onBackup();
+    elapse(FAIL_BACK_INTERVAL_MS);
+    const probe = latest();
+    const count = MockWebSocket.instances.length;
+    await act(async () => probe.open());
+    act(() => probe.onmessage?.({ data: JSON.stringify({ type: 'space-status', spaceId: 'space1', exists: false, reason: 'not-found' }) }));
+    await act(async () => {});
     expect(MockWebSocket.instances.length).toBe(count);
-    elapse(FAIL_BACK_INTERVAL_MS * 2);
-    expect(MockWebSocket.instances.length).toBe(count);
+    expect(readPresence().endpoint).toBe(BACKUP);
   });
 
   it('retries the server it was connected to before walking to a backup', async () => {

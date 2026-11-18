@@ -44,6 +44,20 @@ export async function verifySpace(
   return { result: combineVerifyResults(results), found: signalingUrls.filter((_, i) => results[i] === 'exists') };
 }
 
+/** Races one host's addresses: the first that answers `exists` wins without waiting for the rest, so a dead one costs nothing; null once all answered otherwise. */
+export function firstFound(spaceId: string, urls: readonly string[], secret?: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    let pending = urls.length;
+    if (pending === 0) resolve(null);
+    for (const url of urls) {
+      void verifySpaceAt(spaceId, url, secret).then((result) => {
+        if (result === 'exists') resolve(url);
+        else if (--pending === 0) resolve(null);
+      });
+    }
+  });
+}
+
 /**
  * Non-mutating Space existence probe over a throwaway socket: deliberately
  * independent of useSignaling's persistent connection (its own WebSocket, never

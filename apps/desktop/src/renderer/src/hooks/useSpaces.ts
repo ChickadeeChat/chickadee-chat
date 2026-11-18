@@ -59,6 +59,7 @@ export function useSpaces(
           // The host walks only loopback: its backups are its own addresses.
           return endpointsFor(spaceEndpoint(space), space?.hosted ? undefined : space?.fallbackSignalingUrls);
         },
+        ledgerHosts: () => readSpace(currentSpaceId)?.ledger?.hosts ?? [],
         spaceFields: () => spaceJoinFields(currentSpaceId),
       });
     } else {

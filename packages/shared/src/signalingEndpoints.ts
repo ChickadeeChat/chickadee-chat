@@ -7,6 +7,8 @@
  * useSignaling owns the WebSocket and the timers, as it does for reconnectPolicy.
  */
 
+import type { LedgerHost } from './ledger';
+
 /** Where this app's source is published; a server offers it (AGPL-3.0 section 13) unless its operator points elsewhere. */
 export const SOURCE_URL = 'https://github.com/AshesX/chickadee-chat';
 
@@ -101,6 +103,18 @@ export function endpointHost(url: string): string {
   return fp ? `fp:${fp}` : (normalizeEndpoint(url) ?? url);
 }
 
+/** The walk grouped by host, each host's addresses in walk order; rank 0 is the primary. The ledger's hosts set the order when it lists any, else the walk's first appearance does, so the pin's host leads. */
+export function hostRanks(walk: readonly string[], ledgerHosts: readonly LedgerHost[] = []): string[][] {
+  const groups = new Map<string, string[]>();
+  for (const url of walk) {
+    const host = endpointHost(url);
+    groups.set(host, [...(groups.get(host) ?? []), url]);
+  }
+  const listed = ledgerHosts.map((h) => ('url' in h ? endpointHost(h.url) : `fp:${h.fp}`));
+  const ranked = [...new Set(listed)].filter((host) => groups.has(host));
+  return [...ranked, ...[...groups.keys()].filter((host) => !ranked.includes(host))].map((host) => groups.get(host)!);
+}
+
 /** An address as a person reads it: the fingerprint is the app's, and a copy keeps it. */
 export function withoutFingerprint(url: string): string {
   return url.replace(/\/?\?fp=[\w-]*$/, '');
@@ -176,18 +190,6 @@ export function resolveEndpoints(sources: EndpointSources): string[] {
   for (const url of sources.fallbackUrls ?? []) push(url);
   if (!pinned) for (const url of sources.defaultFallbackUrls ?? []) push(url);
   return ordered;
-}
-
-/**
- * Rotation happens on EVERY failed attempt, not after the reconnect burst is
- * exhausted: that burst runs ~85s (see reconnectPolicy), and waiting it out
- * before trying the second host would defeat the point. Wrapping is deliberate:
- * an endpoint that recovers mid-outage is picked up on the next lap.
- */
-export function nextEndpointIndex(current: number, total: number): number {
-  if (!Number.isFinite(current) || total <= 1) return 0;
-  const safe = Math.max(0, Math.floor(current));
-  return (safe + 1) % total;
 }
 
 /** Short label for status text ("Trying chickadee-signaling.onrender.com..."). */

@@ -276,6 +276,15 @@ otherwise, the owner's edits (name, banner, UI accent) are held for the next
 join, a room edit is only saved (a new room is refused), and connection
 settings never leave this machine.
 
+## Host
+
+One signaling server. A PC's server is one host whatever its addresses, named
+by its certificate (`endpointHost`); any other server is a host by its address.
+A Space's hosts are ranked, the primary first, and a client walks them by rank:
+it races one host's addresses, holds to the host that welcomed it for a while
+after a drop, and returns to a higher-ranked host only when that host answers
+that the Space exists.
+
 ## Hosted Space
 
 A Space whose signaling server is this PC's in-app one (`SpaceInfo.hosted`,

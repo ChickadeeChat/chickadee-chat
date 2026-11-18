@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { combineVerifyResults, verifySpace } from './verifySpace';
+import { combineVerifyResults, firstFound, verifySpace } from './verifySpace';
 
 describe('verifySpace', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -61,6 +61,41 @@ describe('verifySpace', () => {
 
   it('finds nothing for no endpoints', async () => {
     expect(await verifySpace('s', [])).toEqual({ result: 'unreachable', found: [] });
+  });
+});
+
+describe('firstFound', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Sockets that answer per url: 'exists', 'not-found', or never ('dead'). */
+  function stub(answers: Record<string, 'exists' | 'not-found' | 'dead'>): void {
+    class FakeSocket {
+      onopen: (() => void) | null = null;
+      onmessage: ((e: { data: string }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor(public url: string) {
+        queueMicrotask(() => this.onopen?.());
+      }
+      send(): void {
+        const answer = answers[this.url];
+        if (answer === 'dead') return;
+        queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'space-status', spaceId: 's', exists: answer === 'exists', ...(answer === 'exists' ? {} : { reason: 'not-found' }) }) }));
+      }
+      close(): void {}
+    }
+    vi.stubGlobal('WebSocket', FakeSocket);
+  }
+
+  it('resolves the first address that exists without waiting for a dead one', async () => {
+    stub({ 'ws://dead:1': 'dead', 'ws://live:1': 'exists' });
+    expect(await firstFound('s', ['ws://dead:1', 'ws://live:1'])).toBe('ws://live:1');
+  });
+
+  it('is null once every address answered otherwise, or when there are none', async () => {
+    stub({ 'ws://a:1': 'not-found', 'ws://b:1': 'not-found' });
+    expect(await firstFound('s', ['ws://a:1', 'ws://b:1'])).toBeNull();
+    expect(await firstFound('s', [])).toBeNull();
   });
 });
 
