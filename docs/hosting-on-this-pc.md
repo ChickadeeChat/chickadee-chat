@@ -36,9 +36,19 @@ Fix it one of two ways:
    - Device or address: this PC, the line under **Addresses** that starts with `192.168.`,
      `10.` or `172.`
 
+   Then enter your public address under **Address friends use** in Settings: a "what is my IP"
+   website shows it, or use a dynamic DNS name (see "Old invite codes stop working" below).
+   Without it, invite codes carry only this PC's home-network address, because the app learns
+   your public address from the router only when the router opens the port itself.
+
    Keep the port the same from then on: changing it breaks invite codes already sent and your
    forwarding rule. A router may hand this PC a different address after a restart; giving the PC
    a fixed address in the router (often "DHCP reservation") keeps the rule pointing at it.
+
+## "LAN only" with nothing about another router
+
+**Open a port on my router** is off in Settings, so the app doesn't ask the router. Turn it back
+on, or forward the port by hand as above, including **Address friends use**.
 
 ## "LAN only" with "behind another router or a shared address"
 

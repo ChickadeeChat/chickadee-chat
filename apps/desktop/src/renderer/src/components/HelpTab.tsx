@@ -116,7 +116,7 @@ const HELP_TOPICS: Topic[] = [
     items: [
       [
         'Friends can’t join your Space',
-        `Settings → ${TAB_LABELS[ROWS.hostPortMapping.tab]} → Reachability says why. Usually: turn on UPnP in your router, or forward the port shown there, and allow Chickadee through Windows Firewall.`,
+        `Settings → ${TAB_LABELS[ROWS.hostPortMapping.tab]} → Reachability says why and what to do. Usually: turn on UPnP in your router, and allow Chickadee through Windows Firewall.`,
       ],
       [
         'Can’t connect',

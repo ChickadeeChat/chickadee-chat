@@ -194,12 +194,21 @@ describe('ConnectionTab: reachability', () => {
     else expect(glyph).toBeNull();
   });
 
-  it('explains a LAN-only and an unmapped host', async () => {
+  it('explains a LAN-only host, an unmapped one and one with mapping off', async () => {
     await hostRunning('lan');
     expect(screen.getByText('Your router is behind another router or a shared address, so a forwarded port does not reach the internet.')).toBeTruthy();
     cleanup();
     await hostRunning('unmapped');
-    expect(screen.getByText('Forward TCP port 28080 to this PC in your router, or turn on UPnP there.')).toBeTruthy();
+    expect(screen.getByText('Turn on UPnP in your router, or forward TCP port 28080 to this PC and enter your public address under Address friends use.')).toBeTruthy();
+    cleanup();
+    await hostRunning('off');
+    expect(screen.getByText('Forward TCP port 28080 to this PC and enter your public address under Address friends use.')).toBeTruthy();
+  });
+
+  it('says codes lead with the entered address instead of the forwarding steps', async () => {
+    writeSettings({ hostAddress: 'home.example.com' });
+    await hostRunning('unmapped', ['ws://home.example.com:28080']);
+    expect(screen.getByText('Codes lead with home.example.com:28080 · not checked')).toBeTruthy();
   });
 
   it('shows IPv6 only while the router holds a pinhole for it', async () => {
