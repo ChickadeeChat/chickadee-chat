@@ -10,7 +10,9 @@ import { logTag } from '../logTag';
  */
 export function publishHostAddresses(msg: Extract<ClientMessage, { type: 'host-addresses' }>): boolean {
   const { spaceId, userId, fp, seq, urls, sig } = msg;
-  if (!spaceLedgers.get(spaceId)?.hosts.some((h) => 'userId' in h && h.userId === userId && h.fp === fp)) return false;
+  const granted = spaceLedgers.get(spaceId)?.hosts.flatMap((h) => ('userId' in h && h.fp === fp ? [h.userId] : [])) ?? [];
+  // A certificate granted to two members is one host, and neither may speak for it.
+  if (granted.length !== 1 || granted[0] !== userId) return false;
   if (urls.length > MAX_HOST_ADDRESSES || !urls.every((url) => fingerprintOf(url) === fp && !isLoopbackEndpoint(url))) return false;
   const held = spaceHostAddresses.get(spaceId)?.get(userId);
   if (held?.fp === fp && held.seq >= seq) return false;

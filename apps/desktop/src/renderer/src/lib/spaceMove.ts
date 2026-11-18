@@ -7,6 +7,7 @@ import { emit } from './outbox';
 import { readSetting, store, writeSetting } from './settings';
 import { openSpaceMove, resealNames, sealSpaceMove, sealSpaceRecord } from './spaceCipher';
 import { generateSpaceId, isGeneratedSpaceId } from './spaceOps';
+import { movedLedger } from './spaceLedger';
 import { ownsSpace, readSpace } from './spaceRecord';
 import { deleteSpace, isSpaceLive, rekeySpaceSettings, switchSpace } from './spaces';
 import { showToast } from './toasts';
@@ -79,17 +80,20 @@ export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-move
 async function applyMove(oldId: string, move: SpaceMove, mark: MovedMark): Promise<void> {
   // Before the switch: the owner seeds the new server's ban list from this record on joining.
   const from = readSpace(oldId);
-  const bans = from?.bannedUsers && from.spaceKey ? await resealNames(from.bannedUsers, { spaceId: oldId, spaceKey: from.spaceKey }, move) : undefined;
+  // The verified ledger's bans where it holds them: the record's list is any server's word.
+  const names = from?.ledger?.bans ?? from?.bannedUsers;
+  const bans = names && from?.spaceKey ? await resealNames(names, { spaceId: oldId, spaceKey: from.spaceKey }, move) : undefined;
+  const ledger = from ? await movedLedger(from, move.spaceId, bans ?? []) : undefined;
   const spaces = readSetting('spaces');
   const old = spaces.find((s) => s.id === oldId);
   if (!old || spaces.some((s) => s.id === move.spaceId)) return;
   // The lock stays behind: the new Space's roster starts empty, so it would refuse every member arriving after the owner's seed.
   // Its boxes are bound to the old id and key, so everything is sealed again from what it opened to, and its hand-overs
   // to the old id, so the new Space starts its owner at generation 0; the ledger is signed for the old id and generation,
-  // and the owner signs a fresh one on the new Space's first welcome.
+  // so the owner's carries its grants to one signed for the new id, which its first join seeds there.
   const { pending: _pending, locked: _locked, boxes: _boxes, sealed: _sealed, ownerChain: _chain, ledger: _ledger, ...kept } = old;
   const rooms = kept.rooms.map(({ box: _box, sealed: _roomSealed, ...room }) => room);
-  writeSetting('spaces', spaces.flatMap((s) => (s === old ? [{ ...kept, rooms, id: move.spaceId, name: move.name, spaceKey: move.spaceKey, ...(bans ? { bannedUsers: bans } : {}) }, s] : [s])));
+  writeSetting('spaces', spaces.flatMap((s) => (s === old ? [{ ...kept, rooms, id: move.spaceId, name: move.name, spaceKey: move.spaceKey, ...(bans ? { bannedUsers: bans } : {}), ...(ledger ? { ledger } : {}) }, s] : [s])));
 
   rekeySpaceSettings(oldId, move.spaceId);
   movedFrom.set(move.spaceId, oldId);

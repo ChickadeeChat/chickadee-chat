@@ -208,8 +208,10 @@ function BackupHostsCard({
     const peer = spacePresence.find((p) => p.peer.userId === userId)?.peer;
     return peer?.opened.name ? peer.displayName : 'Offline member';
   };
+  // An offer naming a certificate already listed (this PC's own included) is no new host, so it is not offered.
+  const taken = new Set([readSetting('hostTls').fp, ...hosts.flatMap((h) => ('userId' in h ? [h.fp] : []))]);
   const offers = spacePresence.flatMap((p) =>
-    p.leftAt === undefined && p.peer.hostFp && p.peer.userId !== me && !grants.some((g) => g.userId === p.peer.userId) ? [p.peer] : [],
+    p.leftAt === undefined && p.peer.hostFp && p.peer.userId !== me && !grants.some((g) => g.userId === p.peer.userId) && !taken.has(p.peer.hostFp) ? [p.peer] : [],
   );
   const full = (hosts.some((h) => 'userId' in h && h.userId === me) ? hosts.length : hosts.length + 1) >= MAX_SPACE_HOSTS;
 

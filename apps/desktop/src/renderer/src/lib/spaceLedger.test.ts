@@ -85,7 +85,7 @@ describe('syncLedger', () => {
     expect(sent[0]).toMatchObject({ type: 'set-ledger', ledger: { gen: 0, bans: [BAN], switches: { locked: true, spaceChatOff: false } } });
   });
 
-  it.fails("signs a new owner's first ledger from the last owner's signed bans and switches, not from what a server said", async () => {
+  it("signs a new owner's first ledger from the last owner's signed bans and switches, not from what a server said", async () => {
     const next = await mint();
     const sig = b64url(await crypto.subtle.sign('Ed25519', owner.key, new TextEncoder().encode(ownerStatement('s1', 1, next.userId))));
     // The last owner's ledger holds the ban and the lock; a server's ban-state and switch-state have since emptied the mirror.
@@ -145,7 +145,7 @@ describe('writeLedger', () => {
     expect(hosts(4)).toEqual([owner.userId, 'b'.repeat(43), 'c'.repeat(43)]);
   });
 
-  it.fails('refuses a grant under a fingerprint the ledger already lists', async () => {
+  it('refuses a grant under a fingerprint the ledger already lists', async () => {
     const ownFp = 'o'.repeat(43);
     setup({});
     writeSettings({ hostTls: { cert: 'c', key: 'k', fp: ownFp } });

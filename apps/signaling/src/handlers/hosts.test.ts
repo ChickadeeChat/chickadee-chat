@@ -56,6 +56,12 @@ describe('host-addresses', () => {
     expect(publish(backup, FP_BACKUP, [at('198.51.100.10', FP_BACKUP)], 100)).toBe(false);
   });
 
+  it('refuses a certificate the ledger grants to two members', () => {
+    const { boss } = owned();
+    grant(boss, [{ userId: owner.userId, fp: FP_OWNER }, { userId: backup.userId, fp: FP_OWNER }]);
+    expect(publish(backup, FP_OWNER, [at('198.51.100.9', FP_OWNER)])).toBe(false);
+  });
+
   it("drops a host's addresses when the owner removes its grant", () => {
     const { boss } = owned();
     publish(owner, FP_OWNER, [at('203.0.113.7', FP_OWNER)]);

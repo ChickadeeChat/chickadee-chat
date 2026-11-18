@@ -1,4 +1,4 @@
-import { MAX_PERSON_LIST, MAX_SPACE_HOSTS, SPACE_SWITCH_NAMES, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, type SpaceLedger } from '@chickadee/shared';
+import { MAX_PERSON_LIST, MAX_SPACE_HOSTS, SPACE_SWITCH_NAMES, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, type BannedUser, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 import { identityOf, signedBy } from './identity';
 import { emit } from './outbox';
 import { readPresence } from './presence';
@@ -64,13 +64,22 @@ export function writeGrant(userId: string, fp: string): boolean {
   return writeLedger((l) => {
     const me = store.getUserId();
     const hosts = l.hosts.some((h) => 'userId' in h && h.userId === me) ? l.hosts : [{ userId: me, fp: readSetting('hostTls').fp }, ...l.hosts];
-    if (hosts.length >= MAX_SPACE_HOSTS || hosts.some((h) => 'userId' in h && h.userId === userId)) return null;
+    // One certificate is one host: a second grant under it would race its holder's addresses as that host's.
+    if (hosts.length >= MAX_SPACE_HOSTS || hosts.some((h) => 'userId' in h && (h.userId === userId || h.fp === fp))) return null;
     return { ...l, hosts: [...hosts, { userId, fp }] };
   });
 }
 
 export function writeRevoke(userId: string): boolean {
   return writeLedger((l) => ({ ...l, hosts: l.hosts.filter((h) => !('userId' in h) || h.userId !== userId) }));
+}
+
+/** The owner's ledger for the Space it moves to, signed before the switch: the backup grants follow it, the lock stays behind. */
+export async function movedLedger(old: SpaceInfo, spaceId: string, bans: BannedUser[]): Promise<SpaceLedger | undefined> {
+  if (!old.ledger?.hosts.length || !ownsSpace(old)) return undefined;
+  const unsigned = { gen: 0, rev: Date.now(), hosts: old.ledger.hosts, bans, switches: { ...old.ledger.switches, locked: false } };
+  const sig = await identityOf(store.getUserId(), readSetting('identitySeed')).sign(ledgerStatement(spaceId, unsigned));
+  return { ...unsigned, sig };
 }
 
 function queue(spaceId: string, change: (body: LedgerBody) => LedgerBody | null): void {
@@ -81,14 +90,12 @@ async function write(spaceId: string, change: (body: LedgerBody) => LedgerBody |
   const space = readSpace(spaceId);
   const head = headOf(spaceId);
   if (!space || !head) return;
-  const base: LedgerBody =
-    space.ledger?.gen === head.gen
-      ? space.ledger
-      : {
-          hosts: space.ledger?.hosts ?? [],
-          bans: space.bannedUsers ?? [],
-          switches: Object.fromEntries(SPACE_SWITCH_NAMES.map((name) => [name, space[name] ?? false])),
-        };
+  // A new generation builds on the last verified ledger: the record's bans and switches are any server's word.
+  const base: LedgerBody = space.ledger ?? {
+    hosts: [],
+    bans: space.bannedUsers ?? [],
+    switches: Object.fromEntries(SPACE_SWITCH_NAMES.map((name) => [name, space[name] ?? false])),
+  };
   const body = change({ hosts: base.hosts, bans: base.bans, switches: base.switches });
   if (!body) return;
   // A clock floor, so an owner who lost local state can never sign below a copy some server holds.

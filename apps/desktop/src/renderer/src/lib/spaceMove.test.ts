@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { moveStatement, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
+import { ledgerStatement, moveStatement, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
 import { signedBy } from './identity';
 import { PEER_BOXES, type SeenPeer } from './peerBoxes';
 import type { OutboxMessage } from './outbox';
@@ -217,6 +217,15 @@ describe('moveSpace', () => {
     expect(next.boxes).toBeDefined();
     expect(settings.readSetting('activeSpaceId')).toBe(next.id);
     expect(clearHistory).not.toHaveBeenCalled();
+  });
+
+  it('signs the backup grants into a ledger for the new id, leaving the lock behind', async () => {
+    const hosts = [{ userId: ME, fp: 'm'.repeat(43) }, { userId: ada.userId, fp: 'a'.repeat(43) }];
+    settings.writeSetting('spaces', [BEFORE, { ...OLD_SPACE, ownerId: ME, ledger: { gen: 0, rev: 5, hosts, bans: [], switches: { locked: true }, sig: 's'.repeat(86) } }, AFTER]);
+    await move.moveSpace('Fresh Start');
+    const next = settings.readSetting('spaces')[1]!;
+    expect(next.ledger).toMatchObject({ gen: 0, hosts, switches: { locked: false } });
+    expect(await signedBy(ME, ledgerStatement(next.id, next.ledger!), next.ledger!.sig)).toBe(true);
   });
 
   it('does nothing for a non-owner, a Space not live, or a blank name', async () => {
