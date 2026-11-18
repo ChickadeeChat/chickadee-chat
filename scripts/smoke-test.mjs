@@ -1366,6 +1366,19 @@ check("an ungranted host's addresses are refused", strangerAck.accepted === fals
 for (const cl of [hOwner, hBackup]) cl.ws.close();
 await wait(100);
 
+// (10) A member moving the room's call to a higher-ranked host tells the room first, and a fresh welcome says the server relays it.
+const RH_SPACE = 'rehome-space';
+const rhA = client('RehomeA', { spaceId: RH_SPACE });
+const wRhA = await rhA.ready;
+const rhB = client('RehomeB', { spaceId: RH_SPACE });
+await rhB.ready;
+check('a fresh welcome says the server relays rehome', wRhA.rehome === true);
+rhA.ws.send(JSON.stringify({ type: 'rehome' }));
+await wait(150);
+check("a member's rehome reaches the rest of its room", rhB.events.some((ev) => ev.type === 'rehome' && ev.from === wRhA.selfId));
+for (const cl of [rhA, rhB]) cl.ws.close();
+await wait(100);
+
 // Phase 9: Room/space governance; update-rooms is validated server-side
 // (owner manages everything; a member holds ONE self-created room), the wire
 // spaceId is ignored, and rename-space is owner-gated. Fresh space ids again.

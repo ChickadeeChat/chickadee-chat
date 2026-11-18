@@ -482,6 +482,26 @@ describe('a server told which Spaces it hosts', () => {
       expect(standby).not.toHaveBeenCalled();
     });
 
+    it("starts a locked Space's grace at a backup's takeover, not at its seed", async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const port = await hostedServer({ serves: () => true, standby: async () => false, backup: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), switches: { locked: true } })]);
+      vi.setSystemTime(Date.now() + ROSTER_EXPIRY_MS + 1000);
+      remote.on = true;
+      expect((await joinAs('user-bob', null, port, { spaceId: 'mine' })).inbox.some((m) => m.type === 'welcome')).toBe(true);
+    });
+
+    it("keeps the seed's grace on a primary, so the same late stranger is refused there", async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const port = await hostedServer({ serves: () => true, standby: async () => false }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), switches: { locked: true } })]);
+      vi.setSystemTime(Date.now() + ROSTER_EXPIRY_MS + 1000);
+      remote.on = true;
+      const client = await dial(port);
+      client.ws.send(JSON.stringify(joinFor(client, 'user-bob', { spaceId: 'mine', rooms: [] })));
+      await until(() => client.inbox.some((m) => m.type === 'welcome' || m.type === 'join-denied'));
+      client.ws.close();
+      expect(client.inbox.find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'space-locked' });
+    });
+
     it("drops a Space's connections with a code that walks on", async () => {
       const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine' })]);
       let code = 0;

@@ -854,3 +854,15 @@ describe('a refused room switch the client clicked away from', () => {
     expect(cy.fake.of('peer-joined').at(-1)?.peer.cameraOn).toBe(true);
   });
 });
+
+describe('rehome', () => {
+  it("tells the rest of the room, and nobody outside it, that a member is moving the call", () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    const lounge = member('cy', null);
+    deliver(ada, { type: 'rehome' });
+    expect(bob.fake.of('rehome')).toEqual([{ type: 'rehome', from: ada.peer.id }]);
+    expect(ada.fake.has('rehome')).toBe(false);
+    expect(lounge.fake.has('rehome')).toBe(false);
+  });
+});

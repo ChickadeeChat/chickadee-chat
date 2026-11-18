@@ -1,6 +1,6 @@
 import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
 import type { Connection } from '../state';
-import { handleJoinRoom, relay } from './room';
+import { handleJoinRoom, handleRehome, relay } from './room';
 import { handleChat, handleRoll, handleWhisper } from './chat';
 import { applyPeerMirror } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
@@ -80,6 +80,8 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
     handleSeedLedger(conn, msg.ledger);
   } else if (msg.type === 'move-space') {
     handleMoveSpace(conn, msg);
+  } else if (msg.type === 'rehome') {
+    handleRehome(conn);
   } else if (msg.type === 'chat') {
     handleChat(conn, msg);
   } else if (msg.type === 'whisper') {

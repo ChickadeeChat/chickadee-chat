@@ -336,6 +336,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
     ...(m.sealedRolls === true ? { sealedRolls: true as const } : {}),
     ...(m.spaceMove === true ? { spaceMove: true as const } : {}),
+    ...(m.rehome === true ? { rehome: true as const } : {}),
     ...sourceUrl(m.sourceUrl),
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
@@ -405,6 +406,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     muted: flag(m.muted),
   }),
   'ban-state': (m) => ({ type: 'ban-state', spaceId: need(id(m.spaceId)), bannedUsers: sanitizeBanList(m.bannedUsers) }),
+  rehome: (m) => ({ type: 'rehome', from: need(id(m.from)) }),
   'ledger-state': (m) => ({ type: 'ledger-state', spaceId: need(id(m.spaceId)), ledger: need(sanitizeLedger(m.ledger)) }),
   'space-fallbacks-state': (m) => ({ type: 'space-fallbacks-state', spaceId: need(id(m.spaceId)), urls: sanitizeSignalingEndpoints(m.urls) }),
   // An unknown scope or reason drops the message: each one selects what the client does.
@@ -543,6 +545,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
     ...spaceNameBox(m.spaceNameBox),
   }),
+  rehome: () => ({ type: 'rehome' }),
   'set-ledger': (m) => ({ type: 'set-ledger', ledger: need(sanitizeLedger(m.ledger)) }),
   'seed-ledger': (m) => ({ type: 'seed-ledger', ledger: need(sanitizeLedger(m.ledger)) }),
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),

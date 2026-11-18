@@ -22,6 +22,8 @@ export interface SignalingConfig {
     joined?: (address: string) => void;
     /** A backup host's gate: true while a higher-ranked host holds the Space, so another machine's probe and join are refused unless the Space is already live here. */
     standby?: (spaceId: string) => Promise<boolean>;
+    /** Serves the Space as a backup host, below its primary: read-only for unsigned Space state, and a locked Space's grace starts at each takeover. */
+    backup?: (spaceId: string) => boolean;
   };
   /** PEM certificate and key: set by the desktop app's in-app server only, whose addresses name the certificate's fingerprint; a deployed server sits behind a proxy that terminates TLS. */
   tls?: { cert: string; key: string };

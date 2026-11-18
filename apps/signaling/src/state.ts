@@ -26,7 +26,7 @@ export interface Connection {
 }
 
 /** Set once by startSignalingServer, since handlers do not receive the config; '' sends no source address. */
-export const serverInfo = { sourceUrl: SOURCE_URL as string };
+export const serverInfo = { sourceUrl: SOURCE_URL as string, backup: (_spaceId: string): boolean => false };
 
 /** room id -> (peer id -> connection). In-memory only; restart clears all state. */
 export const rooms = new Map<RoomId, Map<PeerId, Connection>>();

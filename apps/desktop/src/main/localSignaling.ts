@@ -226,6 +226,7 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
       hosted: {
         serves: (spaceId) => servedSpaces().some((space) => space.id === spaceId),
         standby: standsBy,
+        backup: (spaceId) => servedSpaces().some((space) => space.id === spaceId && !space.hosted),
         joined: (address) => {
           if (outsideJoin) return;
           const own = { ipv4: mapping?.mapped ? mapping.address : null, ipv6: pickGlobalIpv6(networkInterfaces(), routeAddress)?.address ?? null };

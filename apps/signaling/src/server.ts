@@ -10,7 +10,7 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { isKnownSpace, resetState, send, serverInfo, spaceConnections, spaces as roomLists, touchStickySpace, type Connection } from './state';
+import { ROSTER_EXPIRY_MS, isKnownSpace, resetState, send, serverInfo, spaceConnections, spaceLockGrace, spaces as roomLists, switchOn, touchStickySpace, type Connection } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
@@ -47,6 +47,7 @@ export interface RunningSignalingServer {
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
   const { port, joinSecret, allowedOrigins, trustProxy = true, hosted, tls } = config;
   serverInfo.sourceUrl = config.sourceUrl ?? SOURCE_URL;
+  serverInfo.backup = hosted?.backup ?? (() => false);
 
   // ws forwards this server's 'listening' and 'error', so `ready` and the lifelong error listener below hold for it too.
   // A plain request gets the 426 ws's own server answers, rather than hanging until a timeout.
@@ -186,6 +187,10 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             console.warn('[join] rejected: identity proof does not verify');
             send(socket, { type: 'join-denied', spaceId: msg.spaceId, reason: 'identity-conflict' });
             return;
+          }
+          // A backup taking over starts with an empty roster: a locked Space admits its members for the roster window from that moment.
+          if (hosted?.backup?.(msg.spaceId) && !spaceConnections.get(msg.spaceId)?.size && switchOn(msg.spaceId, 'locked')) {
+            spaceLockGrace.set(msg.spaceId, Date.now() + ROSTER_EXPIRY_MS);
           }
           conn = handleJoin(socket, msg);
           if (conn) {

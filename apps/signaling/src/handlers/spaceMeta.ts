@@ -1,8 +1,11 @@
 import type { Room } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, spaceNames, spaceOwners, ownerChainOf, spaceRoomsRev, spaces, writeRoomList, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, serverInfo, spaceNames, spaceOwners, ownerChainOf, spaceRoomsRev, spaces, writeRoomList, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
+
+/** A backup host takes no unsigned whole-value write: the primary's copy would overwrite it, silently, on the group's return. */
+const onBackup = (spaceId: string): boolean => serverInfo.backup(spaceId);
 
 /**
  * Always keyed on the CONNECTION's space: the wire `spaceId` is ignored, so a
@@ -19,7 +22,7 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[], builtOn: 
   const current = spaces.get(spaceId) ?? [];
   const currentRev = spaceRoomsRev.get(spaceId) ?? 0;
   const isOwner = spaceOwners.get(spaceId) === conn.peer.userId;
-  const decision = builtOn === currentRev ? evaluateRoomsUpdate(current, roomsList, isOwner, conn.peer.userId) : null;
+  const decision = builtOn === currentRev && !onBackup(spaceId) ? evaluateRoomsUpdate(current, roomsList, isOwner, conn.peer.userId) : null;
   if (!decision?.ok) {
     send(conn.socket, { type: 'rooms-updated', spaceId, rooms: current, rev: currentRev });
     return;
@@ -51,7 +54,7 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[], builtOn: 
  */
 export function handleRenameSpace(conn: Connection, box: string): void {
   const spaceId = conn.space;
-  if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
+  if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
   spaceNames.set(spaceId, box);
   broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box }, conn);
   console.log(`[space-rename] space ${logTag(spaceId)} renamed by ${logTag(conn.peer.userId)}`);
@@ -66,7 +69,7 @@ export function handleRenameSpace(conn: Connection, box: string): void {
  */
 export function handleClaimOwnership(conn: Connection): void {
   const spaceId = conn.space;
-  if (!spaceOwners.has(spaceId)) {
+  if (!spaceOwners.has(spaceId) && !onBackup(spaceId)) {
     spaceOwners.set(spaceId, conn.peer.userId);
   }
   broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: spaceOwners.get(spaceId)!, ...ownerChainOf(spaceId) });
@@ -75,7 +78,7 @@ export function handleClaimOwnership(conn: Connection): void {
 /** Owner-gated, silent no-op on deny: a deterrent, not a security boundary. */
 export function handleSetBanner(conn: Connection, box: string | null): void {
   const spaceId = conn.space;
-  if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
+  if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
   rememberBanner(spaceId, { box, setBy: conn.peer.userId });
   broadcastSpace(spaceId, { type: 'banner-state', spaceId, box, updatedBy: conn.peer.userId });
 }
@@ -83,7 +86,7 @@ export function handleSetBanner(conn: Connection, box: string | null): void {
 /** Owner-gated, silent no-op on deny. */
 export function handleSetSpaceUiAccent(conn: Connection, box: string | null): void {
   const spaceId = conn.space;
-  if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
+  if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
   rememberUiAccent(spaceId, box);
   broadcastSpace(spaceId, { type: 'space-ui-accent-state', spaceId, box, updatedBy: conn.peer.userId });
 }

@@ -301,6 +301,7 @@ function sendWelcome(
     recentSpaceChat: replayOf(spaceChat.get(spaceId)),
     sealedRolls: true,
     spaceMove: true,
+    rehome: true,
     ...(serverInfo.sourceUrl ? { sourceUrl: serverInfo.sourceUrl } : {}),
   });
 }
@@ -462,4 +463,9 @@ export function handleDisconnect(conn: Connection): void {
   }
 
   depart(conn);
+}
+
+/** A member about to move the room's call to a higher-ranked host tells the room, so the others keep its link and follow at once. */
+export function handleRehome(conn: Connection): void {
+  broadcast(conn.room, { type: 'rehome', from: conn.peer.id }, conn.peer.id);
 }

@@ -174,6 +174,7 @@ const SERVER_SAMPLES: Corpus = {
       ],
       sealedRolls: true,
       spaceMove: true,
+      rehome: true,
       sourceUrl: 'https://github.com/AshesX/chickadee-chat',
     },
     {
@@ -306,6 +307,7 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'soundboard-mute-state': [{ type: 'soundboard-mute-state', room: 'general', userId: 'user-bob', muted: true }],
   'ban-state': [{ type: 'ban-state', spaceId: 'friday', bannedUsers: BANS }],
+  rehome: [{ type: 'rehome', from: ADA }],
   'ledger-state': [{ type: 'ledger-state', spaceId: 'friday', ledger: LEDGER }, { type: 'ledger-state', spaceId: 'friday', ledger: { gen: 0, rev: 0, hosts: [], bans: [], switches: {}, sig: SIG } }],
   'space-fallbacks-state': [{ type: 'space-fallbacks-state', spaceId: 'friday', urls: URLS }],
   kicked: [
@@ -513,6 +515,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'seed-moderation', bannedUsers: BANS, switches: { locked: true, sharedFoldersOff: true, spaceChatOff: true }, fallbackUrls: URLS, spaceNameBox: BOX },
     { type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: [] },
   ],
+  rehome: [{ type: 'rehome' }],
   'set-ledger': [{ type: 'set-ledger', ledger: LEDGER }],
   'seed-ledger': [{ type: 'seed-ledger', ledger: LEDGER }],
   'check-space': [{ type: 'check-space', spaceId: 'friday', secret: '' }],
