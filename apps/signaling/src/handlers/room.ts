@@ -42,6 +42,7 @@ import {
   spaceChat,
   spaceUiAccents,
   spaceBans,
+  spaceLedgers,
   spaceConnections,
   spaceFallbacks,
   spaceNames,
@@ -294,6 +295,8 @@ function sendWelcome(
     ...(spaceFallbacks.has(spaceId) ? { fallbackSignalingUrls: spaceFallbacks.get(spaceId)! } : {}),
     ...(spaceNames.has(spaceId) ? { spaceNameBox: spaceNames.get(spaceId)! } : {}),
     ...(spaceSwitches.has(spaceId) ? { spaceSwitches: spaceSwitches.get(spaceId)! } : {}),
+    // Always present, so a client knows this server takes ledgers even when it holds none.
+    ledger: spaceLedgers.get(spaceId) ?? null,
     recentSpaceChat: replayOf(spaceChat.get(spaceId)),
     sealedRolls: true,
     spaceMove: true,

@@ -1,4 +1,4 @@
-import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, moveStatement, ownerStatement, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceSwitch } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, ledgerAbove, ledgerStatement, moveStatement, ownerStatement, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceLedger, type SpaceSwitch } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
@@ -13,6 +13,7 @@ import {
   spaceBans,
   spaceConnections,
   spaceFallbacks,
+  spaceLedgers,
   spaceLockGrace,
   markMoved,
   movedMark,
@@ -308,4 +309,52 @@ export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientM
   if (adopted.length > 0) {
     console.log(`[seed-moderation] space ${logTag(spaceId)} restored ${adopted.join(', ')} from owner's persisted copy`);
   }
+}
+
+/**
+ * Adopts the owner's ledger only when the owner this server records signed it at their generation and it is above the
+ * one held, then applies it through the live commands' effects. `live` is the owner's own write, which ends a restored
+ * lock's grace; a member's re-seed that turns the lock on opens one, as the owner's seed does after a restart.
+ */
+export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean): boolean {
+  const head = recordedOwner(spaceId);
+  if (!head || head.gen !== ledger.gen || !ledgerAbove(ledger, spaceLedgers.get(spaceId))) return false;
+  if (!signedBy(head.ownerId, ledgerStatement(spaceId, ledger), ledger.sig)) return false;
+  spaceLedgers.set(spaceId, ledger);
+
+  const before = spaceBans.get(spaceId);
+  const bans = new Map(ledger.bans.map((b) => [b.userId, b.nameBox]));
+  spaceBans.set(spaceId, bans);
+  for (const userId of bans.keys()) if (!before?.has(userId)) expelBanned(spaceId, userId);
+  // As with the owner's seed, only a change off the default every member assumes is broadcast.
+  if ((before?.size ?? 0) !== bans.size || [...bans].some(([userId, nameBox]) => before?.get(userId) !== nameBox)) {
+    broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: ledger.bans });
+  }
+
+  for (const name of SPACE_SWITCH_NAMES) {
+    const on = ledger.switches[name];
+    const held = spaceSwitches.get(spaceId)?.[name];
+    if (on === undefined || held === on) continue;
+    if (name === 'locked') {
+      if (on && !live) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
+      else spaceLockGrace.delete(spaceId);
+    }
+    recordSwitch(spaceId, name, on);
+    if (on || held !== undefined) broadcastSpace(spaceId, { type: 'space-switch-state', spaceId, name, on });
+  }
+
+  broadcastSpace(spaceId, { type: 'ledger-state', spaceId, ledger });
+  console.log(`[ledger] space ${logTag(spaceId)} adopted gen ${ledger.gen} rev ${ledger.rev}${live ? '' : ' (re-seeded)'}`);
+  return true;
+}
+
+/** Only the recorded owner writes live; anyone else delivering the same ledger is a re-seed. */
+export function handleSetLedger(conn: Connection, ledger: SpaceLedger): void {
+  if (spaceOwners.get(conn.space) !== conn.peer.userId) return;
+  adoptLedger(conn.space, ledger, true);
+}
+
+/** Any member may carry the owner's ledger to a server holding an older one, or none: the signature is the authority. */
+export function handleSeedLedger(conn: Connection, ledger: SpaceLedger): void {
+  adoptLedger(conn.space, ledger, false);
 }

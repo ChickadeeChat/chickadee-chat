@@ -11,7 +11,9 @@ import {
   handleBanUser,
   handleKickUser,
   handleMoveSpace,
+  handleSeedLedger,
   handleSeedModeration,
+  handleSetLedger,
   handleSetRoomLock,
   handleSetSoundboardMute,
   handleSetSpaceFallbacks,
@@ -72,6 +74,10 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
     handleTransferOwnership(conn, msg.toUserId, msg.sig);
   } else if (msg.type === 'seed-moderation') {
     handleSeedModeration(conn, msg);
+  } else if (msg.type === 'set-ledger') {
+    handleSetLedger(conn, msg.ledger);
+  } else if (msg.type === 'seed-ledger') {
+    handleSeedLedger(conn, msg.ledger);
   } else if (msg.type === 'move-space') {
     handleMoveSpace(conn, msg);
   } else if (msg.type === 'chat') {

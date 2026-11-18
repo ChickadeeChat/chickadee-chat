@@ -18,5 +18,11 @@ export type SpaceSwitches = Partial<Record<SpaceSwitch, boolean>>;
 
 export const SPACE_SWITCH_NAMES = Object.keys(SPACE_SWITCHES) as SpaceSwitch[];
 
+/** Known switches with a boolean value only; anything else is no record, never off. */
+export function sanitizeSpaceSwitches(value: unknown): SpaceSwitches {
+  const m = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  return Object.fromEntries(SPACE_SWITCH_NAMES.filter((name) => typeof m[name] === 'boolean').map((name) => [name, m[name]]));
+}
+
 // Every switch must be an optional boolean field of the Space record it is saved on.
 true satisfies Pick<SpaceInfo, SpaceSwitch> extends SpaceSwitches ? true : never;

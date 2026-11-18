@@ -122,6 +122,7 @@ const ROOMS: Room[] = [
 ];
 const URLS = ['wss://backup-one.example.com', 'ws://lan.example.com:8080'];
 const BANS = [{ userId: 'user-eve', nameBox: BOX }];
+const LEDGER = { gen: 4, rev: 1_763_470_000_000, hosts: [{ userId: OWNER_KEY, fp: 'f'.repeat(43) }, { url: URLS[0] }], bans: BANS, switches: { locked: true, sharedFoldersOff: false, spaceChatOff: false }, sig: SIG };
 const IMAGE: ChatImageMeta = { hash: 'e'.repeat(64), mime: 'image/webp', width: 800, height: 600, sizeBytes: 40000 };
 
 const SERVER_SAMPLES: Corpus = {
@@ -159,6 +160,7 @@ const SERVER_SAMPLES: Corpus = {
       fallbackSignalingUrls: URLS,
       spaceNameBox: BOX,
       spaceSwitches: { locked: true, sharedFoldersOff: true, spaceChatOff: false },
+      ledger: LEDGER,
       recentSpaceChat: [
         { userId: 'user-ada', mid: 'ua:1', nameBox: BOX, box: BOX, ago: 120_000 },
         { userId: 'user-bob', mid: 'ub:8', nameBox: '', box: BOX, ago: 0 },
@@ -187,6 +189,7 @@ const SERVER_SAMPLES: Corpus = {
       bannedUsers: [],
       fallbackSignalingUrls: [],
       spaceSwitches: {},
+      ledger: null,
     },
     // A room switch: no Space fields, since absence means "no update".
     { type: 'welcome', selfId: 'session-me', peers: [PEER], rooms: ROOMS, spotlightHolderId: null, spotlightKind: null, moderatorId: 'session-me', mutedSoundboards: [] },
@@ -298,6 +301,7 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'soundboard-mute-state': [{ type: 'soundboard-mute-state', room: 'general', userId: 'user-bob', muted: true }],
   'ban-state': [{ type: 'ban-state', spaceId: 'friday', bannedUsers: BANS }],
+  'ledger-state': [{ type: 'ledger-state', spaceId: 'friday', ledger: LEDGER }, { type: 'ledger-state', spaceId: 'friday', ledger: { gen: 0, rev: 0, hosts: [], bans: [], switches: {}, sig: SIG } }],
   'space-fallbacks-state': [{ type: 'space-fallbacks-state', spaceId: 'friday', urls: URLS }],
   kicked: [
     { type: 'kicked', scope: 'room', room: 'general', reason: 'room-full' },
@@ -502,6 +506,8 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'seed-moderation', bannedUsers: BANS, switches: { locked: true, sharedFoldersOff: true, spaceChatOff: true }, fallbackUrls: URLS, spaceNameBox: BOX },
     { type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: [] },
   ],
+  'set-ledger': [{ type: 'set-ledger', ledger: LEDGER }],
+  'seed-ledger': [{ type: 'seed-ledger', ledger: LEDGER }],
   'check-space': [{ type: 'check-space', spaceId: 'friday', secret: '' }],
   chat: [
     { type: 'chat', mid: 'ua:2', box: BOX },

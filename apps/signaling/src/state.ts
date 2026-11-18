@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import { CHAT_REPLAY_MAX, MAX_OWNER_CHAIN, ROLL_POLICY, SOURCE_URL, ownerHead, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type OwnerLink, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
+import { CHAT_REPLAY_MAX, MAX_OWNER_CHAIN, ROLL_POLICY, SOURCE_URL, ownerHead, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type OwnerLink, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpaceLedger, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import { planLruEvictions, type RateWindow } from './logic';
 import { logTag } from './logTag';
@@ -95,6 +95,9 @@ export const spaceNames = new Map<string, string>();
 /** space id -> banned userId -> their sealed name box at ban time. The owner's client re-seeds it after a restart. */
 export const spaceBans = new Map<string, Map<string, string>>();
 
+/** space id -> the owner's signed ledger, replaced only by a higher one; its bans and switches are applied into the maps beside it. */
+export const spaceLedgers = new Map<string, SpaceLedger>();
+
 /**
  * space id -> the owner's Space switches. A switch absent from the record is
  * "no record" (post-restart), which must stay distinguishable from a recorded
@@ -184,6 +187,7 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceUiAccents,
   spaceNames,
   spaceBans,
+  spaceLedgers,
   spaceSwitches,
   spaceChat,
   spaceFallbacks,

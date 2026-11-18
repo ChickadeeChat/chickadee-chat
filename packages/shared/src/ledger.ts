@@ -1,0 +1,71 @@
+import { isIdentityKey, sanitizeIdentityProof } from './identity';
+import type { BannedUser } from './protocol';
+import { sanitizeBanList, sanitizeSignalingEndpoints } from './sanitize';
+import { SPACE_SWITCH_NAMES, sanitizeSpaceSwitches, type SpaceSwitches } from './spaceSwitches';
+
+/** The primary and three backups, each up to three addresses, so every host fits MAX_SPACE_FALLBACKS. */
+export const MAX_SPACE_HOSTS = 4;
+
+/** A member's PC, named by its identity and its certificate (its addresses change daily), or a fixed server by its address. */
+export type LedgerHost = { userId: string; fp: string } | { url: string };
+
+/**
+ * The owner's signed, numbered record of a Space's hosts, bans and switches. It is ordered by (`gen`, `rev`) and adopted
+ * only upward, so any member can carry it to any server, and a server can withhold it but never forge or roll it back.
+ */
+export interface SpaceLedger {
+  /** The owner generation that signed it. */
+  gen: number;
+  rev: number;
+  hosts: LedgerHost[];
+  bans: BannedUser[];
+  switches: SpaceSwitches;
+  sig: string;
+}
+
+const FINGERPRINT = /^[A-Za-z0-9_-]{43}$/;
+const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+
+function sanitizeLedgerHost(value: unknown): LedgerHost | null {
+  if (!value || typeof value !== 'object') return null;
+  const { userId, fp, url } = value as Record<string, unknown>;
+  if (url !== undefined) {
+    const [clean] = sanitizeSignalingEndpoints([url]);
+    return clean ? { url: clean } : null;
+  }
+  return isIdentityKey(userId) && typeof fp === 'string' && FINGERPRINT.test(fp) ? { userId, fp } : null;
+}
+
+/** A ledger in shape, its signature still unchecked; a dropped entry changes what it signs, so verification refuses it. */
+export function sanitizeLedger(value: unknown): SpaceLedger | null {
+  if (!value || typeof value !== 'object') return null;
+  const { gen, rev, hosts, bans, switches, sig } = value as Record<string, unknown>;
+  const proof = sanitizeIdentityProof(sig);
+  if (!count(gen) || !count(rev) || !proof) return null;
+  return {
+    gen,
+    rev,
+    hosts: (Array.isArray(hosts) ? hosts.slice(0, MAX_SPACE_HOSTS) : []).flatMap((h) => sanitizeLedgerHost(h) ?? []),
+    bans: sanitizeBanList(bans),
+    switches: sanitizeSpaceSwitches(switches),
+    sig: proof,
+  };
+}
+
+/** What the owner signs: tuples in a fixed order, so every party builds the same bytes from the same sanitized ledger. */
+export function ledgerStatement(spaceId: string, ledger: Omit<SpaceLedger, 'sig'>): string {
+  return JSON.stringify([
+    'chickadee/space-ledger/v1',
+    spaceId,
+    ledger.gen,
+    ledger.rev,
+    ledger.hosts.map((h) => ('url' in h ? [h.url] : [h.userId, h.fp])),
+    ledger.bans.map((b) => [b.userId, b.nameBox]),
+    SPACE_SWITCH_NAMES.filter((name) => ledger.switches[name] !== undefined).map((name) => [name, ledger.switches[name]]),
+  ]);
+}
+
+/** Whether `next` replaces `held`: a later owner generation, or a later revision of the same one. */
+export function ledgerAbove(next: Pick<SpaceLedger, 'gen' | 'rev'>, held: Pick<SpaceLedger, 'gen' | 'rev'> | null | undefined): boolean {
+  return !held || next.gen > held.gen || (next.gen === held.gen && next.rev > held.rev);
+}

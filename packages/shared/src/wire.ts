@@ -1,5 +1,6 @@
 import { sanitizeRollNonce } from './dice';
 import { isIdentityKey, sanitizeChallengeNonce, sanitizeIdentityProof, sanitizeMovedMarks, sanitizeOwnerChain } from './identity';
+import { sanitizeLedger } from './ledger';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
@@ -29,7 +30,7 @@ import {
   sanitizeWhisperKeys,
 } from './sanitize';
 import { SEALED_FOLDER_REQUEST_MAX_LEN, sanitizeSharedFolderFiles, sanitizeSharedFolderRev, type SharedFolderRequest } from './sharedFolder';
-import { SPACE_SWITCH_NAMES, type SpaceSwitches } from './spaceSwitches';
+import { SPACE_SWITCH_NAMES, sanitizeSpaceSwitches } from './spaceSwitches';
 
 type Raw = Record<string, unknown>;
 type Wire<U extends { type: string }> = { [T in U['type']]: (m: Raw) => Extract<U, { type: T }> };
@@ -60,11 +61,6 @@ const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | nul
   allowed.includes(value as T) ? (value as T) : null;
 
 const spaceSwitch = (value: unknown) => need(oneOf(value, SPACE_SWITCH_NAMES));
-/** Known switches with a boolean value only; anything else is no record, never off. */
-const spaceSwitches = (value: unknown): SpaceSwitches => {
-  const m = typeof value === 'object' && value !== null ? (value as Raw) : {};
-  return Object.fromEntries(SPACE_SWITCH_NAMES.filter((name) => typeof m[name] === 'boolean').map((name) => [name, m[name]]));
-};
 
 /** An entry it cannot build is dropped and the rest kept. */
 function list<T>(value: unknown, build: (entry: unknown) => T): T[] {
@@ -331,7 +327,9 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'bannedUsers', sanitizeBanList),
     ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
     ...spaceNameBox(m.spaceNameBox),
-    ...optional(m, 'spaceSwitches', spaceSwitches),
+    ...optional(m, 'spaceSwitches', sanitizeSpaceSwitches),
+    // null is a server that takes ledgers and holds none; absent, an older server.
+    ...optional(m, 'ledger', (v) => (v === null ? null : sanitizeLedger(v))),
     ...optional(m, 'recentSpaceChat', chatReplays),
     ...optional(m, 'recentRoomChat', (v) => chatReplays(v).filter((r) => r.room)),
     ...(m.sealedRolls === true ? { sealedRolls: true as const } : {}),
@@ -404,6 +402,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     muted: flag(m.muted),
   }),
   'ban-state': (m) => ({ type: 'ban-state', spaceId: need(id(m.spaceId)), bannedUsers: sanitizeBanList(m.bannedUsers) }),
+  'ledger-state': (m) => ({ type: 'ledger-state', spaceId: need(id(m.spaceId)), ledger: need(sanitizeLedger(m.ledger)) }),
   'space-fallbacks-state': (m) => ({ type: 'space-fallbacks-state', spaceId: need(id(m.spaceId)), urls: sanitizeSignalingEndpoints(m.urls) }),
   // An unknown scope or reason drops the message: each one selects what the client does.
   kicked: (m) =>
@@ -536,10 +535,12 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'seed-moderation': (m) => ({
     type: 'seed-moderation',
     bannedUsers: sanitizeBanList(m.bannedUsers),
-    switches: spaceSwitches(m.switches),
+    switches: sanitizeSpaceSwitches(m.switches),
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
     ...spaceNameBox(m.spaceNameBox),
   }),
+  'set-ledger': (m) => ({ type: 'set-ledger', ledger: need(sanitizeLedger(m.ledger)) }),
+  'seed-ledger': (m) => ({ type: 'seed-ledger', ledger: need(sanitizeLedger(m.ledger)) }),
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
   // A line and a reaction need their mid: it is inside the box's AAD.
   chat: (m) => ({ type: 'chat', mid: need(sanitizeChatId(m.mid)), ...(m.reaction === true ? reaction(m) : boxLine(m)) }),

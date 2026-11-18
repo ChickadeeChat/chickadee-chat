@@ -20,3 +20,4 @@ export * from './moderation';
 export * from './spaceSwitches';
 export * from './report';
 export * from './spaceSeed';
+export * from './ledger';

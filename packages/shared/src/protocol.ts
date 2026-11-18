@@ -1,4 +1,5 @@
 import type { MovedMark, OwnerLink } from './identity';
+import type { SpaceLedger } from './ledger';
 import type { SoundboardIconName } from './soundboardIcons';
 import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
 import type { SpaceSwitch, SpaceSwitches } from './spaceSwitches';
@@ -289,6 +290,9 @@ export type ClientMessage =
   // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
   // is absent when the seeder has no local record to restore from.
   | { type: 'seed-moderation'; bannedUsers: BannedUser[]; switches: SpaceSwitches; fallbackUrls: string[]; spaceNameBox?: string }
+  // The owner's own ledger write, and any member carrying the owner's ledger to a server that holds an older one (or none).
+  | { type: 'set-ledger'; ledger: SpaceLedger }
+  | { type: 'seed-ledger'; ledger: SpaceLedger }
   // A Space "exists" only while >=1 member is connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
   // A line is sealed on the sender's client: `box` is the opaque ciphertext of
@@ -337,7 +341,7 @@ export type ServerMessage =
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
   // `ownerChain` (absent when empty) is the hand-overs that lead to `ownerId`, as everywhere an owner is named.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; sourceUrl?: string }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; ledger?: SpaceLedger | null; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; sourceUrl?: string }
   | { type: 'peer-joined'; peer: Peer }
   | { type: 'peer-left'; peerId: PeerId }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
@@ -409,6 +413,8 @@ export type ServerMessage =
   // Full list, space-wide: every member persists it so a future owner can
   // re-seed after a server restart.
   | { type: 'ban-state'; spaceId: string; bannedUsers: BannedUser[] }
+  // Space-wide on every ledger the server adopts, so every member can carry the newest to the next server.
+  | { type: 'ledger-state'; spaceId: string; ledger: SpaceLedger }
   // Persisted by EVERY member for the same reason as ban-state, plus one of its
   // own: this list cannot be delivered through the server it exists to replace.
   | { type: 'space-fallbacks-state'; spaceId: string; urls: string[] }

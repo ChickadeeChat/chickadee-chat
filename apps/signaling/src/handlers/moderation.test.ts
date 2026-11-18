@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, moveStatement, ownerStatement, type SpaceSwitches } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, ledgerStatement, moveStatement, ownerStatement, type SpaceLedger, type SpaceSwitches } from '@chickadee/shared';
 import type { WebSocket } from 'ws';
 import {
   ROSTER_EXPIRY_MS,
@@ -8,6 +8,8 @@ import {
   rooms,
   spaceBans,
   spaceFallbacks,
+  spaceLedgers,
+  spaceLockGrace,
   spaceMoved,
   spaceOwnerChains,
   spaceOwners,
@@ -488,5 +490,69 @@ describe('Space move', () => {
   it('an owner alone still closes the old Space', () => {
     deliver(ownerJoins(), moveFor([]));
     expect(refusedJoin('user-eve').first('join-denied')?.reason).toBe('space-moved');
+  });
+});
+
+describe('the owner ledger', () => {
+  const owner = testIdentity();
+  const signed = (body: Omit<SpaceLedger, 'sig'>, by = owner, spaceId = SPACE): SpaceLedger => ({ ...body, sig: by.sign(ledgerStatement(spaceId, body)) });
+  const ledger = (rev: number, over: Partial<Omit<SpaceLedger, 'sig'>> = {}) =>
+    signed({ gen: 0, rev, hosts: [], bans: [], switches: { locked: false, sharedFoldersOff: false, spaceChatOff: false }, ...over });
+  const owned = () => {
+    spaceOwners.set(SPACE, owner.userId);
+    return { boss: member('boss', null, SPACE, owner.userId), guest: member('guest', null), eve: member('eve', null) };
+  };
+
+  it("adopts the owner's ledger, expelling a newly banned member and telling the Space", () => {
+    const { boss, guest, eve } = owned();
+    const next = ledger(1, { bans: [{ userId: 'user-eve', nameBox: TEST_BOX }], switches: { locked: false, sharedFoldersOff: false, spaceChatOff: true } });
+    deliver(boss, { type: 'set-ledger', ledger: next });
+
+    expect(spaceLedgers.get(SPACE)).toEqual(next);
+    expect(eve.fake.closedWith).not.toBeNull();
+    expect(guest.fake.first('ban-state')?.bannedUsers).toEqual([{ userId: 'user-eve', nameBox: TEST_BOX }]);
+    expect(guest.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name: 'spaceChatOff', on: true }]);
+    expect(guest.fake.first('ledger-state')).toEqual({ type: 'ledger-state', spaceId: SPACE, ledger: next });
+  });
+
+  it('refuses a forged, foreign, other-generation or not-newer ledger', () => {
+    const { boss } = owned();
+    deliver(boss, { type: 'set-ledger', ledger: ledger(5) });
+    const forged = signed({ gen: 0, rev: 6, hosts: [], bans: [], switches: {} }, testIdentity());
+    const foreign = signed({ gen: 0, rev: 6, hosts: [], bans: [], switches: {} }, owner, 'space-other');
+    const laterGen = signed({ gen: 1, rev: 6, hosts: [], bans: [], switches: {} });
+    for (const refused of [forged, foreign, laterGen, ledger(5), ledger(4)]) deliver(boss, { type: 'set-ledger', ledger: refused });
+    expect(spaceLedgers.get(SPACE)?.rev).toBe(5);
+  });
+
+  it("takes a member's re-seed on the owner's signature alone, but a live write only from the owner", () => {
+    const { guest } = owned();
+    deliver(guest, { type: 'set-ledger', ledger: ledger(1) });
+    expect(spaceLedgers.has(SPACE)).toBe(false);
+    deliver(guest, { type: 'seed-ledger', ledger: ledger(1) });
+    expect(spaceLedgers.get(SPACE)?.rev).toBe(1);
+  });
+
+  it('opens the lock grace on a re-seed that locks, and a live write ends it', () => {
+    const { boss, guest } = owned();
+    deliver(guest, { type: 'seed-ledger', ledger: ledger(1, { switches: { locked: true } }) });
+    expect(switchOn(SPACE, 'locked')).toBe(true);
+    expect(spaceLockGrace.has(SPACE)).toBe(true);
+    deliver(boss, { type: 'set-ledger', ledger: ledger(2, { switches: { locked: false } }) });
+    deliver(boss, { type: 'set-ledger', ledger: ledger(3, { switches: { locked: true } }) });
+    expect(switchOn(SPACE, 'locked')).toBe(true);
+    expect(spaceLockGrace.has(SPACE)).toBe(false);
+  });
+
+  it('is in every fresh welcome, null while none is held', () => {
+    const { boss } = owned();
+    const before = new FakeSocket();
+    deliverJoin(before as unknown as WebSocket, { type: 'join', spaceId: SPACE, room: null, nameBox: nameBoxOf('cy'), userId: 'user-cy', rooms: TEST_ROOMS });
+    expect(before.first('welcome')?.ledger).toBeNull();
+
+    deliver(boss, { type: 'set-ledger', ledger: ledger(1) });
+    const after = new FakeSocket();
+    deliverJoin(after as unknown as WebSocket, { type: 'join', spaceId: SPACE, room: null, nameBox: nameBoxOf('dee'), userId: 'user-dee', rooms: TEST_ROOMS });
+    expect(after.first('welcome')?.ledger).toEqual(ledger(1));
   });
 });

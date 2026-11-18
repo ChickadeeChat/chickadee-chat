@@ -1293,6 +1293,36 @@ s2NonOwner.ws.close();
 s2Victim.ws.close();
 await wait(100);
 
+// (8) The owner's signed ledger: the owner's write bans and reaches every member, and a ledger the
+// owner did not sign is refused even when it is newer. Every fresh welcome says the server takes ledgers.
+const LEDGER_SPACE = 'ledger-space';
+const OFF = { locked: false, sharedFoldersOff: false, spaceChatOff: false };
+const ledgerOf = (rev, bans, by = uid('ledger-owner')) => ({
+  gen: 0, rev, hosts: [], bans, switches: OFF,
+  sig: signAs(by, ['chickadee/space-ledger/v1', LEDGER_SPACE, 0, rev, [], bans.map((b) => [b.userId, b.nameBox]), Object.entries(OFF)]),
+});
+const lOwner = client('LedgerOwner', { room: null, spaceId: LEDGER_SPACE, userId: uid('ledger-owner') });
+const wLOwner = await lOwner.ready;
+check('a fresh welcome says the server takes ledgers, holding none', wLOwner.ledger === null);
+lOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
+await wait(150);
+const lMember = client('LedgerMember', { room: null, spaceId: LEDGER_SPACE, userId: uid('ledger-member') });
+await lMember.ready;
+lOwner.ws.send(JSON.stringify({ type: 'set-ledger', ledger: ledgerOf(1, [{ userId: uid('ledger-banned'), nameBox: nameBoxOf('Banned Gal') }]) }));
+await wait(150);
+check("the owner's ledger reaches every member", lMember.events.some((ev) => ev.type === 'ledger-state' && ev.ledger.rev === 1));
+const lBanned = client('LedgerBanned', { room: null, spaceId: LEDGER_SPACE, userId: uid('ledger-banned') });
+const wLBanned = await lBanned.ready;
+check('a ledger ban denies the banned userId', wLBanned.type === 'join-denied' && wLBanned.reason === 'banned');
+lBanned.ws.close();
+lMember.ws.send(JSON.stringify({ type: 'seed-ledger', ledger: ledgerOf(2, [], uid('ledger-member')) }));
+await wait(150);
+const lLate = client('LedgerLate', { room: null, spaceId: LEDGER_SPACE, userId: uid('ledger-late') });
+const wLLate = await lLate.ready;
+check('a newer ledger the owner did not sign is refused', wLLate.ledger?.rev === 1 && wLLate.ledger.bans.length === 1);
+for (const cl of [lOwner, lMember, lLate]) cl.ws.close();
+await wait(100);
+
 // Phase 9: Room/space governance; update-rooms is validated server-side
 // (owner manages everything; a member holds ONE self-created room), the wire
 // spaceId is ignored, and rename-space is owner-gated. Fresh space ids again.
