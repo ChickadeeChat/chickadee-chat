@@ -44,6 +44,8 @@ export interface Peer {
   whisperKey: string;
   /** What this peer's build supports that others may depend on (`sanitizeCaps`). Fixed per build, so it rides the join and is no mirror. */
   caps: string[];
+  /** The certificate fingerprint of this member's in-app server while they offer to back up the Space; '' = no offer. */
+  hostFp: string;
 }
 
 /** A room as the wire carries it: its label and icon only sealed in `box` (`spaceAad('room')`), which the server never reads. */
@@ -181,7 +183,7 @@ export const MIN_PROTOCOL_VERSION = 4;
 export type ClientMessage =
   // `userId` is an identity public key and `proof` its signature over `joinProofMessage` for this socket's
   // `challenge`, so a join cannot be replayed to another socket or host. Parse fills every Peer field by its rule.
-  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: MovedMark[]; caps?: string[] }
+  | { type: 'join'; spaceId: string; room: RoomId | null; nameBox: string; userId: string; rooms: Room[]; statusBox: string; avatarBox: string; voiceBox: string; accentBox: string; secret?: string; proof: string; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; soundboardBox: string; sharedFolder: boolean; whispersOff: boolean; whisperKey: string; protocol: number; movedFrom?: MovedMark[]; caps?: string[]; hostFp?: string }
   | { type: 'join-room'; room: RoomId | null }
   | { type: 'offer'; to: PeerId; box: string }
   | { type: 'answer'; to: PeerId; box: string }
@@ -248,6 +250,7 @@ export type ClientMessage =
   // Everyone mode, space-wide like the manifest.
   | { type: 'shared-folder-state'; shared: boolean }
   | { type: 'whisper-state'; off: boolean; key: string }
+  | { type: 'host-state'; fp: string }
   | { type: 'sink-state'; subscriptions: string[]; wantsVideo: boolean }
   // `force` takes the stage over from the current holder (after a confirm).
   | { type: 'claim-spotlight'; kind: 'screen' | 'camera'; force?: boolean }
@@ -295,6 +298,8 @@ export type ClientMessage =
   | { type: 'seed-ledger'; ledger: SpaceLedger }
   // A Space "exists" only while >=1 member is connected (the server is in-memory).
   | { type: 'check-space'; spaceId: string; secret?: string }
+  // A granted host's own addresses, signed by it and sent before any join: it is rarely live in a Space it backs up.
+  | { type: 'host-addresses'; spaceId: string; userId: string; fp: string; seq: number; urls: string[]; sig: string }
   // A line is sealed on the sender's client: `box` is the opaque ciphertext of
   // its ChatBody, which the server relays and buffers without reading (see
   // ChatReplay), and each client persists its own log. `mid` is chosen by the
@@ -323,7 +328,8 @@ export type SpaceDeltaMessage =
   | { type: 'space-peer-status'; userId: string; box: string }
   | { type: 'space-peer-soundboard'; userId: string; box: string }
   | { type: 'space-peer-shared-folder'; userId: string; shared: boolean }
-  | { type: 'space-peer-whispers'; userId: string; off: boolean; key: string };
+  | { type: 'space-peer-whispers'; userId: string; off: boolean; key: string }
+  | { type: 'space-peer-host'; userId: string; fp: string };
 
 export type SpaceDeltaType = SpaceDeltaMessage['type'];
 
@@ -346,6 +352,8 @@ export type ServerMessage =
   | { type: 'peer-left'; peerId: PeerId }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
   | { type: 'space-status'; spaceId: string; exists: boolean; reason?: 'not-found' | 'wrong-secret' }
+  // Whether this server kept a host's published addresses; a host tries the next one when not.
+  | { type: 'host-addresses-ack'; spaceId: string; accepted: boolean }
   // Relayed WebRTC signaling, with `from` stamped by the server.
   | { type: 'offer'; from: PeerId; box: string }
   | { type: 'answer'; from: PeerId; box: string }
@@ -388,6 +396,7 @@ export type ServerMessage =
   // Space-wide.
   | { type: 'shared-folder-state'; from: PeerId; shared: boolean }
   | { type: 'whisper-state'; from: PeerId; off: boolean; key: string }
+  | { type: 'host-state'; from: PeerId; fp: string }
   // Room-scoped, like the mesh it drives.
   | { type: 'sink-state'; from: PeerId; subscriptions: string[]; wantsVideo: boolean }
   // holderId null = stage free.

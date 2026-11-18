@@ -49,6 +49,7 @@ function makePeer(over: Partial<SeenPeer> & { id: PeerId }): SeenPeer {
       whispersOff: false,
       whisperKey: '',
       caps: [],
+      hostFp: '',
     }),
     displayName: String(over.id),
     ...over,
@@ -418,6 +419,7 @@ describe('applyPresenceUpdate: space presence deltas', () => {
     'soundboard-manifest-state': { box: NEW_BOX },
     'shared-folder-state': { shared: true },
     'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=.${'s'.repeat(86)}` },
+    'host-state': { fp: 'f'.repeat(43) },
   };
 
   // A delta must never clobber what the full-update path just delivered: it patches the entry rather than replacing it.

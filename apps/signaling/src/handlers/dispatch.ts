@@ -23,7 +23,7 @@ import {
 } from './moderation';
 
 /** What a joined socket may send: the pre-join cases (ping, check-space, join) stay in server.ts, answered without a Connection. */
-export type JoinedMessage = Exclude<ClientMessage, { type: 'ping' | 'check-space' | 'join' }>;
+export type JoinedMessage = Exclude<ClientMessage, { type: 'ping' | 'check-space' | 'host-addresses' | 'join' }>;
 
 /** Routes one message from a JOINED connection to its handler; a type with no arm fails the build. */
 export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): void {

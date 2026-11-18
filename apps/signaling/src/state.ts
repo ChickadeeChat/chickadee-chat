@@ -126,6 +126,9 @@ export const spaceChat = new Map<string, ChatEntry[]>();
  */
 export const spaceFallbacks = new Map<string, string[]>();
 
+/** space id -> a granted host's userId -> the addresses it last published, signed, with the highest `seq` kept. */
+export const spaceHostAddresses = new Map<string, Map<string, { fp: string; seq: number; urls: string[] }>>();
+
 /**
  * space id -> Room[] list. Sticky like the name, because a room's saved settings
  * live on it: a joiner's local copy seeds it only when there is no record, so a
@@ -191,6 +194,7 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceSwitches,
   spaceChat,
   spaceFallbacks,
+  spaceHostAddresses,
   spaces,
   spaceRoomsRev,
   spaceLockGrace,

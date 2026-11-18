@@ -78,6 +78,7 @@ const SAMPLES: { [T in PeerMirrorType]: MirrorPayload<T> } = {
   'soundboard-manifest-state': { box: BOX },
   'shared-folder-state': { shared: true },
   'whisper-state': { off: true, key: `${'A'.repeat(43)}=.${'B'.repeat(43)}=.${'s'.repeat(86)}` },
+  'host-state': { fp: 'f'.repeat(43) },
   'sink-state': { subscriptions: ['user-b'], wantsVideo: false },
 };
 

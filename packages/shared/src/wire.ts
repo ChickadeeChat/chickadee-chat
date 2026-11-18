@@ -1,6 +1,7 @@
 import { sanitizeRollNonce } from './dice';
 import { isIdentityKey, sanitizeChallengeNonce, sanitizeIdentityProof, sanitizeMovedMarks, sanitizeOwnerChain } from './identity';
 import { sanitizeLedger } from './ledger';
+import { sanitizeFingerprint } from './signalingEndpoints';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
@@ -102,6 +103,7 @@ function peer(value: unknown): Peer {
     whispersOff: Boolean(p.whispersOff),
     whisperKey: sanitizeWhisperKey(p.whisperKey),
     caps: sanitizeCaps(p.caps),
+    hostFp: mirrorWire('host-state', { fp: p.hostFp }).fp,
   };
 }
 
@@ -342,6 +344,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   'space-peer-update': (m) => ({ type: 'space-peer-update', presence: spacePresence(m.presence) }),
   'space-peer-remove': (m) => ({ type: 'space-peer-remove', userId: need(id(m.userId)) }),
   'space-peer-room': (m) => ({ type: 'space-peer-room', userId: need(id(m.userId)), ...whereabouts(m) }),
+  'host-addresses-ack': (m) => ({ type: 'host-addresses-ack', spaceId: id(m.spaceId), accepted: flag(m.accepted) }),
   'space-status': (m) => {
     const reason = oneOf(m.reason, ['not-found', 'wrong-secret'] as const);
     return { type: 'space-status', spaceId: id(m.spaceId), exists: flag(m.exists), ...(reason ? { reason } : {}) };
@@ -487,6 +490,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     protocol: Number.isSafeInteger(m.protocol) && (m.protocol as number) > 0 ? (m.protocol as number) : 0,
     ...(Array.isArray(m.movedFrom) ? { movedFrom: sanitizeMovedMarks(m.movedFrom) } : {}),
     ...optional(m, 'caps', sanitizeCaps),
+    ...optional(m, 'hostFp', (fp) => mirrorWire('host-state', { fp }).fp),
   }),
   'join-room': (m) => ({ type: 'join-room', room: sanitizeSpaceOrRoomId(m.room) || null }),
   offer: (m) => ({ type: 'offer', to: target(m), ...handshakeBox(m) }),
@@ -542,6 +546,15 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'set-ledger': (m) => ({ type: 'set-ledger', ledger: need(sanitizeLedger(m.ledger)) }),
   'seed-ledger': (m) => ({ type: 'seed-ledger', ledger: need(sanitizeLedger(m.ledger)) }),
   'check-space': (m) => ({ type: 'check-space', spaceId: id(m.spaceId), ...secret(m) }),
+  'host-addresses': (m) => ({
+    type: 'host-addresses',
+    spaceId: need(id(m.spaceId)),
+    userId: need(id(m.userId)),
+    fp: need(sanitizeFingerprint(m.fp) || null),
+    seq: revision(m.seq),
+    urls: sanitizeSignalingEndpoints(m.urls),
+    sig: need(sanitizeIdentityProof(m.sig) || null),
+  }),
   // A line and a reaction need their mid: it is inside the box's AAD.
   chat: (m) => ({ type: 'chat', mid: need(sanitizeChatId(m.mid)), ...(m.reaction === true ? reaction(m) : boxLine(m)) }),
   whisper: (m) => ({ type: 'whisper', ...whisperLine(m) }),

@@ -81,13 +81,18 @@ export function withFingerprint(url: string, fp: string): string {
   return parsed.toString();
 }
 
-/** The certificate fingerprint (a SHA-256, base64url) a hosted server's `wss:` address names, or null: nothing checks one on `ws:`, nor one of another shape. */
+/** A certificate fingerprint (a SHA-256, base64url) in shape, else ''. */
+export function sanitizeFingerprint(value: unknown): string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value) ? value : '';
+}
+
+/** The certificate fingerprint a hosted server's `wss:` address names, or null: nothing checks one on `ws:`, nor one of another shape. */
 export function fingerprintOf(url: string): string | null {
   const normalized = normalizeEndpoint(url);
   if (!normalized) return null;
   const parsed = new URL(normalized);
-  const fp = parsed.searchParams.get('fp') ?? '';
-  return parsed.protocol === 'wss:' && /^[A-Za-z0-9_-]{43}$/.test(fp) ? fp : null;
+  const fp = sanitizeFingerprint(parsed.searchParams.get('fp'));
+  return parsed.protocol === 'wss:' && fp ? fp : null;
 }
 
 /** Which server an address reaches: a hosted one by its fingerprint, so all of one PC's addresses are one host; any other by its address. */

@@ -77,6 +77,22 @@ function client(displayName, { room = ROOM, userId = uid(displayName), spaceId =
 }
 
 /** One-shot non-mutating existence probe over a throwaway socket. */
+/** A granted host's own addresses, sent on a throwaway socket before any join, as the app sends them; resolves to the ack. */
+function publishHost(spaceId, userId, fp, urls, seq = Date.now()) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(URL);
+    const sig = signAs(userId, ['chickadee/host-addresses/v1', spaceId, fp, seq, urls]);
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'host-addresses', spaceId, userId, fp, seq, urls, sig })));
+    ws.on('message', (d) => {
+      const msg = JSON.parse(d.toString());
+      if (msg.type === 'host-addresses-ack' && msg.spaceId === spaceId) {
+        ws.close();
+        resolve(msg);
+      }
+    });
+  });
+}
+
 function checkSpace(spaceId) {
   return new Promise((resolve) => {
     const ws = new WebSocket(URL);
@@ -1321,6 +1337,33 @@ const lLate = client('LedgerLate', { room: null, spaceId: LEDGER_SPACE, userId: 
 const wLLate = await lLate.ready;
 check('a newer ledger the owner did not sign is refused', wLLate.ledger?.rev === 1 && wLLate.ledger.bans.length === 1);
 for (const cl of [lOwner, lMember, lLate]) cl.ws.close();
+await wait(100);
+
+// (9) Granted hosts: a member's offer to back up the Space reaches it as a delta; a granted host's
+// signed addresses, sent before any join, become the Space's backup list; an ungranted host's are refused.
+const HOSTS_SPACE = 'hosts-space';
+const HOST_FP = 'h'.repeat(43);
+const HOST_URLS = [`wss://198.51.100.9:28080/?fp=${HOST_FP}`];
+const hOwner = client('HostsOwner', { room: null, spaceId: HOSTS_SPACE, userId: uid('hosts-owner') });
+await hOwner.ready;
+hOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
+await wait(150);
+const hBackup = client('HostsBackup', { room: null, spaceId: HOSTS_SPACE, userId: uid('hosts-backup') });
+await hBackup.ready;
+hBackup.ws.send(JSON.stringify({ type: 'host-state', fp: HOST_FP }));
+await wait(150);
+check("a member's offer to back up the Space reaches its owner as a delta",
+  hOwner.events.some((ev) => ev.type === 'space-peer-host' && ev.userId === uid('hosts-backup') && ev.fp === HOST_FP));
+const hostLedger = { gen: 0, rev: 1, hosts: [{ userId: uid('hosts-backup'), fp: HOST_FP }], bans: [], switches: OFF };
+hOwner.ws.send(JSON.stringify({ type: 'set-ledger', ledger: { ...hostLedger, sig: signAs(uid('hosts-owner'), ['chickadee/space-ledger/v1', HOSTS_SPACE, 0, 1, [[uid('hosts-backup'), HOST_FP]], [], Object.entries(OFF)]) } }));
+await wait(150);
+const hAck = await publishHost(HOSTS_SPACE, uid('hosts-backup'), HOST_FP, HOST_URLS);
+await wait(150);
+check("a granted host's signed addresses are kept and become the backup list",
+  hAck.accepted === true && hOwner.events.some((ev) => ev.type === 'space-fallbacks-state' && JSON.stringify(ev.urls) === JSON.stringify(HOST_URLS)));
+const strangerAck = await publishHost(HOSTS_SPACE, uid('hosts-stranger'), HOST_FP, HOST_URLS);
+check("an ungranted host's addresses are refused", strangerAck.accepted === false);
+for (const cl of [hOwner, hBackup]) cl.ws.close();
 await wait(100);
 
 // Phase 9: Room/space governance; update-rooms is validated server-side

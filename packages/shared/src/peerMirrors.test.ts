@@ -17,7 +17,7 @@ const ALL_TYPES = Object.keys(PEER_MIRRORS) as PeerMirrorType[];
 
 describe('PEER_MIRRORS', () => {
   it('every entry declares a scope, a wire shaper and a patch', () => {
-    expect(ALL_TYPES).toHaveLength(14);
+    expect(ALL_TYPES).toHaveLength(15);
     for (const type of ALL_TYPES) {
       const spec = PEER_MIRRORS[type];
       expect(['room', 'space-full', 'space-delta']).toContain(spec.scope);
@@ -129,6 +129,7 @@ describe('PEER_MIRRORS', () => {
       'space-peer-soundboard': true,
       'space-peer-shared-folder': true,
       'space-peer-whispers': true,
+      'space-peer-host': true,
     } satisfies Record<SpaceDeltaType, true>;
     const rows = ALL_TYPES.map((type) => PEER_MIRRORS[type].delta).filter((d) => d !== undefined);
     expect([...rows].sort()).toEqual(Object.keys(named).sort());

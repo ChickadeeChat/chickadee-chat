@@ -1,10 +1,13 @@
 import { isIdentityKey, sanitizeIdentityProof } from './identity';
 import type { BannedUser } from './protocol';
 import { sanitizeBanList, sanitizeSignalingEndpoints } from './sanitize';
+import { sanitizeFingerprint } from './signalingEndpoints';
 import { SPACE_SWITCH_NAMES, sanitizeSpaceSwitches, type SpaceSwitches } from './spaceSwitches';
 
 /** The primary and three backups, each up to three addresses, so every host fits MAX_SPACE_FALLBACKS. */
 export const MAX_SPACE_HOSTS = 4;
+/** A host's own addresses: its typed or public IPv4 one, its IPv6 one and one LAN one. */
+export const MAX_HOST_ADDRESSES = 3;
 
 /** A member's PC, named by its identity and its certificate (its addresses change daily), or a fixed server by its address. */
 export type LedgerHost = { userId: string; fp: string } | { url: string };
@@ -23,7 +26,6 @@ export interface SpaceLedger {
   sig: string;
 }
 
-const FINGERPRINT = /^[A-Za-z0-9_-]{43}$/;
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 function sanitizeLedgerHost(value: unknown): LedgerHost | null {
@@ -33,7 +35,8 @@ function sanitizeLedgerHost(value: unknown): LedgerHost | null {
     const [clean] = sanitizeSignalingEndpoints([url]);
     return clean ? { url: clean } : null;
   }
-  return isIdentityKey(userId) && typeof fp === 'string' && FINGERPRINT.test(fp) ? { userId, fp } : null;
+  const cert = sanitizeFingerprint(fp);
+  return isIdentityKey(userId) && cert ? { userId, fp: cert } : null;
 }
 
 /** A ledger in shape, its signature still unchecked; a dropped entry changes what it signs, so verification refuses it. */
@@ -68,4 +71,9 @@ export function ledgerStatement(spaceId: string, ledger: Omit<SpaceLedger, 'sig'
 /** Whether `next` replaces `held`: a later owner generation, or a later revision of the same one. */
 export function ledgerAbove(next: Pick<SpaceLedger, 'gen' | 'rev'>, held: Pick<SpaceLedger, 'gen' | 'rev'> | null | undefined): boolean {
   return !held || next.gen > held.gen || (next.gen === held.gen && next.rev > held.rev);
+}
+
+/** What a granted host signs to publish its own addresses (sanitized, as the server parses them); `seq` is a millisecond clock, the highest kept. */
+export function hostAddressStatement(spaceId: string, fp: string, seq: number, urls: readonly string[]): string {
+  return JSON.stringify(['chickadee/host-addresses/v1', spaceId, fp, seq, urls]);
 }

@@ -92,6 +92,7 @@ const PEER: Peer = {
   whispersOff: true,
   whisperKey: WKEY,
   caps: ['future-feature'],
+  hostFp: 'f'.repeat(43),
 };
 const QUIET_PEER: Peer = {
   id: 'session-bob',
@@ -113,6 +114,7 @@ const QUIET_PEER: Peer = {
   whispersOff: false,
   whisperKey: '',
   caps: [],
+  hostFp: '',
 };
 const ONLINE: SpacePresence = { peer: PEER, roomId: 'general' };
 const OFFLINE: SpacePresence = { peer: QUIET_PEER, roomId: null, leftAt: 1790515973076 };
@@ -139,6 +141,7 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'space-peer-soundboard': [{ type: 'space-peer-soundboard', userId: 'user-ada', box: BOX }],
   'space-peer-shared-folder': [{ type: 'space-peer-shared-folder', userId: 'user-ada', shared: true }],
+  'space-peer-host': [{ type: 'space-peer-host', userId: 'user-ada', fp: 'f'.repeat(43) }, { type: 'space-peer-host', userId: 'user-ada', fp: '' }],
   'space-peer-whispers': [{ type: 'space-peer-whispers', userId: 'user-ada', off: true, key: WKEY }, { type: 'space-peer-whispers', userId: 'user-ada', off: false, key: '' }],
   welcome: [
     {
@@ -198,6 +201,7 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'peer-joined': [{ type: 'peer-joined', peer: PEER }, { type: 'peer-joined', peer: QUIET_PEER }],
   'peer-left': [{ type: 'peer-left', peerId: ADA }],
+  'host-addresses-ack': [{ type: 'host-addresses-ack', spaceId: 'friday', accepted: true }, { type: 'host-addresses-ack', spaceId: 'friday', accepted: false }],
   'space-status': [{ type: 'space-status', spaceId: 'nope', exists: false, reason: 'wrong-secret' }, { type: 'space-status', spaceId: 'friday', exists: true }, { type: 'space-status', spaceId: 'nope', exists: false }],
   offer: [
     { type: 'offer', from: ADA, box: BOX },
@@ -271,6 +275,7 @@ const SERVER_SAMPLES: Corpus = {
   ],
   'shared-folder-notice': [{ type: 'shared-folder-notice', from: ADA, shared: true }, { type: 'shared-folder-notice', from: ADA, shared: false }],
   'shared-folder-state': [{ type: 'shared-folder-state', from: ADA, shared: true }],
+  'host-state': [{ type: 'host-state', from: ADA, fp: 'f'.repeat(43) }, { type: 'host-state', from: ADA, fp: '' }],
   'whisper-state': [{ type: 'whisper-state', from: ADA, off: true, key: WKEY }, { type: 'whisper-state', from: ADA, off: false, key: '' }],
   'sink-state': [
     { type: 'sink-state', from: ADA, subscriptions: ['user-bob'], wantsVideo: true },
@@ -380,6 +385,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
       protocol: 1,
       movedFrom: [{ spaceId: 'old-space-1', ownerId: OWNER_KEY, sig: SIG }],
       caps: ['future-feature'],
+      hostFp: 'f'.repeat(43),
     },
     {
       type: 'join',
@@ -475,6 +481,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   ],
   'shared-folder-notice': [{ type: 'shared-folder-notice', to: BOB, shared: true }, { type: 'shared-folder-notice', to: BOB, shared: false }],
   'shared-folder-state': [{ type: 'shared-folder-state', shared: true }],
+  'host-state': [{ type: 'host-state', fp: 'f'.repeat(43) }, { type: 'host-state', fp: '' }],
   'whisper-state': [{ type: 'whisper-state', off: true, key: WKEY }, { type: 'whisper-state', off: false, key: '' }],
   'sink-state': [
     { type: 'sink-state', subscriptions: ['user-bob'], wantsVideo: true },
@@ -509,6 +516,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'set-ledger': [{ type: 'set-ledger', ledger: LEDGER }],
   'seed-ledger': [{ type: 'seed-ledger', ledger: LEDGER }],
   'check-space': [{ type: 'check-space', spaceId: 'friday', secret: '' }],
+  'host-addresses': [{ type: 'host-addresses', spaceId: 'friday', userId: OWNER_KEY, fp: 'f'.repeat(43), seq: 1_763_470_000_000, urls: [`wss://203.0.113.7:28080/?fp=${'f'.repeat(43)}`], sig: SIG }],
   chat: [
     { type: 'chat', mid: 'ua:2', box: BOX },
     { type: 'chat', mid: 'ua:3', reaction: true, box: BOX },
@@ -569,6 +577,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
       whispersOff: 1,
       whisperKey: 'bad',
       caps: 'rehome',
+      hostFp: 'not-a-fingerprint',
     };
     expect(parse({ type: 'peer-joined', peer: junk })).toStrictEqual({
       type: 'peer-joined',
@@ -592,6 +601,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
         whispersOff: true,
         whisperKey: '',
         caps: [],
+        hostFp: '',
       },
     });
   });

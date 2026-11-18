@@ -32,6 +32,7 @@ import {
 import { signedBy } from '../identity';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
+import { composeBackups } from './hosts';
 
 /**
  * Every entry point opens with the pure `canModerate` matrix and is a silent
@@ -218,6 +219,8 @@ export function handleSetSpaceSwitch(conn: Connection, name: SpaceSwitch, on: bo
  */
 export function handleSetSpaceFallbacks(conn: Connection, next: string[]): void {
   if (!allowed(conn, 'set-fallbacks', '')) return;
+  // A Space with granted hosts has one writer for its backup list: the composition of their own addresses.
+  if (spaceLedgers.get(conn.space)?.hosts.length) return;
   const current = spaceFallbacks.get(conn.space);
   // The owner's client re-sends on reconnect, so an unchanged list must not fan
   // out to the whole Space for nothing.
@@ -343,6 +346,7 @@ export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean)
     if (on || held !== undefined) broadcastSpace(spaceId, { type: 'space-switch-state', spaceId, name, on });
   }
 
+  composeBackups(spaceId);
   broadcastSpace(spaceId, { type: 'ledger-state', spaceId, ledger });
   console.log(`[ledger] space ${logTag(spaceId)} adopted gen ${ledger.gen} rev ${ledger.rev}${live ? '' : ' (re-seeded)'}`);
   return true;

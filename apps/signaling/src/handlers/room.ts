@@ -192,6 +192,7 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
     whispersOff: msg.whispersOff,
     whisperKey: msg.whisperKey,
     caps: msg.caps ?? [],
+    hostFp: msg.hostFp ?? '',
   };
 }
 

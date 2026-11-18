@@ -17,6 +17,7 @@ import { createConnectionGuards } from './guards';
 import { adoptOwner, adoptSpaceBoxes, handleDisconnect, handleJoin } from './handlers/room';
 import { adoptLedger, adoptModerationSeed } from './handlers/moderation';
 import { dispatchClientMessage } from './handlers/dispatch';
+import { publishHostAddresses } from './handlers/hosts';
 import { countStat, observeConnections } from './stats';
 
 export interface RunningSignalingServer {
@@ -131,6 +132,11 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             exists,
             ...(exists ? {} : { reason: authorized ? 'not-found' : 'wrong-secret' }),
           });
+          return;
+        }
+
+        if (msg.type === 'host-addresses') {
+          send(socket, { type: 'host-addresses-ack', spaceId: msg.spaceId, accepted: reaches(msg.spaceId) && publishHostAddresses(msg) });
           return;
         }
 

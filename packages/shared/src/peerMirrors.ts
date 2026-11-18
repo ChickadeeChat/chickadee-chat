@@ -1,5 +1,6 @@
 import { MAX_SINK_SUBSCRIPTIONS } from './capacity';
 import type { ClientMessage, Peer, SpaceDeltaMessage, SpaceDeltaType } from './protocol';
+import { sanitizeFingerprint } from './signalingEndpoints';
 import {
   MAX_ID_LEN,
   SEALED_AVATAR_MAX_LEN,
@@ -36,6 +37,7 @@ export type PeerMirrorType =
   | 'soundboard-manifest-state'
   | 'shared-folder-state'
   | 'whisper-state'
+  | 'host-state'
   | 'sink-state';
 
 /** What travels: the message minus its discriminant, which the relay re-stamps. */
@@ -177,6 +179,14 @@ export const PEER_MIRRORS: PeerMirrorTable = {
     patch: (p) => ({ whispersOff: p.off, whisperKey: p.key }),
     delta: 'space-peer-whispers',
     join: (p) => ({ whispersOff: p.off, whisperKey: p.key }),
+  },
+  'host-state': {
+    // A delta: an offer to back up the Space reaches its owner in any room without re-fanning the avatar.
+    scope: 'space-delta',
+    wire: (m) => ({ fp: sanitizeFingerprint(m.fp) }),
+    patch: (p) => ({ hostFp: p.fp }),
+    delta: 'space-peer-host',
+    join: (p) => ({ hostFp: p.fp }),
   },
   'sink-state': {
     scope: 'room',
