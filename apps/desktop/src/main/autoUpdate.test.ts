@@ -92,6 +92,15 @@ describe('the update card', () => {
 
     expect(pushedOn('chickadee:update-error')).toEqual([]);
   });
+
+  it('installs silently and relaunches on Restart & Update', async () => {
+    await setup();
+    const { autoUpdater } = await import('electron-updater');
+
+    await invoke('chickadee:install-update');
+
+    expect(autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
 });
 
 describe('a renderer that loads later', () => {

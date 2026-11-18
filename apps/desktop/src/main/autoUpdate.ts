@@ -100,7 +100,8 @@ export function configureAutoUpdate(): void {
     });
   });
   handleInvoke('chickadee:install-update', () => {
-    autoUpdater.quitAndInstall();
+    // Silent, or the assisted installer shows its progress and Finish pages and ignores --force-run.
+    autoUpdater.quitAndInstall(true, true);
   });
 
   setTimeout(checkForUpdates, STARTUP_CHECK_DELAY_MS);
