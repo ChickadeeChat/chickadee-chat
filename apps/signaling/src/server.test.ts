@@ -502,7 +502,7 @@ describe('a server told which Spaces it hosts', () => {
       expect(client.inbox.find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'space-locked' });
     });
 
-    it.fails('handles what a client sends right after a join that waits on the gate', async () => {
+    it('handles what a client sends right after a join that waits on the gate', async () => {
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
       // A real probe answers over the network, so the join waits on it.
       const standby = (): Promise<boolean> => new Promise((resolve) => setTimeout(() => resolve(false), 50));

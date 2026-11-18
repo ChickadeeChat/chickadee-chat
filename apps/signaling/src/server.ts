@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { STATUS_CODES } from 'node:http';
 import { createServer } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type SpaceSeed } from '@chickadee/shared';
+import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type ClientMessage, type SpaceSeed } from '@chickadee/shared';
 import {
   JOIN_DEADLINE_MS,
   MAX_CONNECTIONS,
@@ -100,13 +100,15 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     // Asked only of another machine, for a Space nobody is live in here: this PC's own client reaches it only after failing every higher host itself.
     const gated = (spaceId: string): boolean => !!hosted?.standby && !isLoopbackAddress(req.socket.remoteAddress) && !spaceConnections.get(spaceId)?.size;
     let joining = false;
+    // What the client sent behind a join that waits on the gate (its Local Peer's replay): handled in order once the join lands.
+    const held: ClientMessage[] = [];
     send(socket, { type: 'challenge', nonce });
     // terminate, not close: an unanswered close frame would leave the socket holding its slot.
     const joinDeadline = setTimeout(() => socket.terminate(), JOIN_DEADLINE_MS);
     alive.set(socket, true);
     socket.on('pong', () => alive.set(socket, true));
 
-    socket.on('message', async (data) => {
+    socket.on('message', (data) => {
       // A socket the server closed (ban, kick, ghost eviction) keeps delivering until its close lands; it has already been disconnected.
       if (socket.readyState !== socket.OPEN) return;
       // Before any parsing work.
@@ -119,7 +121,11 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
 
       const msg = parseClientMessage(data.toString());
       if (!msg) return;
+      if (joining && msg.type !== 'ping') held.push(msg);
+      else void handle(msg);
+    });
 
+    const handle = async (msg: ClientMessage): Promise<void> => {
       // Uncaught, a throw here exits the process, and every Space's in-memory state with it.
       try {
         if (msg.type === 'ping') {
@@ -172,7 +178,6 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             return;
           }
           if (gated(msg.spaceId)) {
-            if (joining) return;
             joining = true;
             const standby = await hosted!.standby!(msg.spaceId).catch(() => false);
             joining = false;
@@ -198,6 +203,8 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             countStat('joins');
             hosted?.joined?.(req.socket.remoteAddress ?? '');
           }
+          // Each runs to its first await before the next starts, so they keep the order they were sent in.
+          for (const queued of held.splice(0)) void handle(queued);
           return;
         }
 
@@ -207,7 +214,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       } catch (err) {
         console.error(`[message] "${msg.type}" threw and was dropped:`, err);
       }
-    });
+    };
 
     socket.on('close', () => {
       clearTimeout(joinDeadline);
