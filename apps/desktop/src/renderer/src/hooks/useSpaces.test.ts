@@ -43,7 +43,8 @@ const KEY = newSpaceKey();
 const send = vi.fn<(msg: NonMirrorMessage) => void>();
 const join = vi.fn<(params: JoinParams) => void>();
 const leave = vi.fn();
-const signaling = () => ({ send, join, leave });
+const setMirror = vi.fn();
+const signaling = () => ({ send, join, leave, setMirror });
 
 const mount = (status: ConnectionStatus = 'connected') => {
   writePresence((s) => ({ ...s, status }));

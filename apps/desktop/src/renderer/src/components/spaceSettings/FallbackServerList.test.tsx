@@ -49,6 +49,9 @@ describe('SpaceConnectionTab: hosted', () => {
       onEdit={vi.fn()}
       onSetServer={vi.fn()}
       onSaveFallbacks={vi.fn()}
+      onSetBackupHost={vi.fn()}
+      onAllow={vi.fn()}
+      onRemove={vi.fn()}
     />
   );
 

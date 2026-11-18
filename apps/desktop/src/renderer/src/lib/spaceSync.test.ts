@@ -226,6 +226,24 @@ describe('scoping', () => {
     });
   });
 
+  describe("a backup list under the owner's ledger", () => {
+    const fp = (c: string) => `?fp=${c.repeat(43)}`;
+    const GRANTED = `wss://198.51.100.9:28080/${fp('B')}`;
+    const UNGRANTED = `wss://198.51.100.10:28080/${fp('C')}`;
+    const FIXED = 'wss://fixed.example';
+    const ledger = (hosts: NonNullable<SpaceInfo['ledger']>['hosts']): SpaceInfo['ledger'] => ({ gen: 0, rev: 1, hosts, bans: [], switches: {}, sig: 'x' });
+    const own = (hosts: NonNullable<SpaceInfo['ledger']>['hosts']) => ctx({ findSpace: () => space({ ledger: ledger(hosts) }) });
+    const backups = (urls: string[], c: SpaceSyncContext) => decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls }, c).record?.patch.fallbackSignalingUrls;
+
+    it('keeps only granted fingerprints and granted addresses', () => {
+      expect(backups([GRANTED, UNGRANTED, FIXED, 'wss://other.example'], own([{ userId: THEM, fp: 'B'.repeat(43) }, { url: FIXED }]))).toEqual([GRANTED, FIXED]);
+    });
+
+    it('filters nothing while the ledger holds no hosts', () => {
+      expect(backups([GRANTED, UNGRANTED], own([]))).toEqual([GRANTED, UNGRANTED]);
+    });
+  });
+
   describe('the pin follows its own host', () => {
     const fp = (c: string) => `?fp=${c.repeat(43)}`;
     const PIN = `wss://192.168.2.5:28080/${fp('A')}`;

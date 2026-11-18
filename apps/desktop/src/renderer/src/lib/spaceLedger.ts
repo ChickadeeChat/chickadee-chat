@@ -1,4 +1,4 @@
-import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, type SpaceLedger } from '@chickadee/shared';
+import { MAX_PERSON_LIST, MAX_SPACE_HOSTS, SPACE_SWITCH_NAMES, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, type SpaceLedger } from '@chickadee/shared';
 import { identityOf, signedBy } from './identity';
 import { emit } from './outbox';
 import { readPresence } from './presence';
@@ -57,6 +57,20 @@ export function writeBan(userId: string): boolean {
     const nameBox = spacePresence.find((p) => p.peer.userId === userId)?.peer.nameBox ?? peers.find((p) => p.userId === userId)?.nameBox ?? '';
     return { ...l, bans: [...l.bans, { userId, nameBox }], hosts: l.hosts.filter((h) => !('userId' in h) || h.userId !== userId) };
   });
+}
+
+/** Allows a member's PC as a backup host; the owner's own host heads the list (rank 0) once anyone is allowed. */
+export function writeGrant(userId: string, fp: string): boolean {
+  return writeLedger((l) => {
+    const me = store.getUserId();
+    const hosts = l.hosts.some((h) => 'userId' in h && h.userId === me) ? l.hosts : [{ userId: me, fp: readSetting('hostTls').fp }, ...l.hosts];
+    if (hosts.length >= MAX_SPACE_HOSTS || hosts.some((h) => 'userId' in h && h.userId === userId)) return null;
+    return { ...l, hosts: [...hosts, { userId, fp }] };
+  });
+}
+
+export function writeRevoke(userId: string): boolean {
+  return writeLedger((l) => ({ ...l, hosts: l.hosts.filter((h) => !('userId' in h) || h.userId !== userId) }));
 }
 
 function queue(spaceId: string, change: (body: LedgerBody) => LedgerBody | null): void {

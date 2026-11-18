@@ -20,7 +20,7 @@ const NO_ROOMS: SpaceRoom[] = [];
 
 /** Also keeps the active Space's socket joined. */
 export function useSpaces(
-  signaling: Pick<Signaling, 'send' | 'join' | 'leave'>,
+  signaling: Pick<Signaling, 'send' | 'join' | 'leave' | 'setMirror'>,
   userId: string,
 ): UseSpacesResult {
   const [spaces] = useSetting('spaces');
@@ -69,6 +69,9 @@ export function useSpaces(
   }, [currentSpaceId, userId, hasName, spaceUrl, joinSecret]);
 
   useEffect(() => subscribeOutbox(signaling.send), [signaling.send]);
+
+  const offerFp = activeSpace?.backupHost ? readSetting('hostTls').fp : '';
+  useEffect(() => signaling.setMirror('host-state', { fp: offerFp }), [offerFp, signaling.setMirror]);
 
   return {
     spaces,

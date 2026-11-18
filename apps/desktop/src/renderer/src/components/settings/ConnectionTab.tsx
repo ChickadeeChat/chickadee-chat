@@ -37,7 +37,10 @@ export function ConnectionTab(): React.JSX.Element {
   const customUrl = activeSpace?.customSignalingUrl;
   const backupCount = activeSpace?.fallbackSignalingUrls?.length ?? 0;
   const host = useLocalHost();
-  const hostedNames = spaces.filter((space) => space.hosted).map((space) => space.name);
+  const hostedNames = [
+    ...spaces.filter((space) => space.hosted).map((space) => space.name),
+    ...spaces.filter((space) => space.backupHost).map((space) => `${space.name} (backup)`),
+  ];
   const [hostPort, setHostPort] = useSetting('hostPort');
   const portDraft = useDraft(hostPort ? String(hostPort) : '', (text) => setHostPort(Number(text)), {
     validate: (text) => (/^\d+$/.test(text) && Number(text) >= 1024 && Number(text) <= 65_535 ? null : 'Enter a port from 1024 to 65535'),

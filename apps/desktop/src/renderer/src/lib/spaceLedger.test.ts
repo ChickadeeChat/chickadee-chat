@@ -7,6 +7,8 @@ let receiveLedger: typeof import('./spaceLedger').receiveLedger;
 let syncLedger: typeof import('./spaceLedger').syncLedger;
 let writeLedger: typeof import('./spaceLedger').writeLedger;
 let writeBan: typeof import('./spaceLedger').writeBan;
+let writeGrant: typeof import('./spaceLedger').writeGrant;
+let writeRevoke: typeof import('./spaceLedger').writeRevoke;
 let readSpace: typeof import('./spaceRecord').readSpace;
 let writeSettings: typeof import('./settings').writeSettings;
 let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
@@ -15,7 +17,7 @@ let resetPresence: typeof import('./presence').resetPresence;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings: () => {} } as unknown as typeof window.chickadee;
-  ({ receiveLedger, syncLedger, writeLedger, writeBan } = await import('./spaceLedger'));
+  ({ receiveLedger, syncLedger, writeLedger, writeBan, writeGrant, writeRevoke } = await import('./spaceLedger'));
   ({ readSpace } = await import('./spaceRecord'));
   ({ writeSettings } = await import('./settings'));
   ({ subscribeOutbox } = await import('./outbox'));
@@ -111,6 +113,24 @@ describe('writeLedger', () => {
     expect(first!.ledger.bans).toEqual([BAN]);
     expect(second!.ledger).toMatchObject({ bans: [BAN], switches: { locked: true } });
     expect(second!.ledger.rev).toBeGreaterThan(first!.ledger.rev);
+  });
+
+  it('puts the owner first on the first grant, caps the list at the host limit and drops a revoked entry', async () => {
+    const fp = (c: string) => c.repeat(43);
+    setup({});
+    await syncLedger('s1', null);
+    await expect.poll(() => sent.length).toBe(1);
+    expect(writeGrant('a'.repeat(43), fp('a'))).toBe(true);
+    expect(writeGrant('b'.repeat(43), fp('b'))).toBe(true);
+    expect(writeGrant('c'.repeat(43), fp('c'))).toBe(true);
+    // The owner's own host counts, so a fourth grant is refused and sends nothing.
+    expect(writeGrant('d'.repeat(43), fp('d'))).toBe(true);
+    expect(writeRevoke('a'.repeat(43))).toBe(true);
+    await expect.poll(() => sent.length).toBe(5);
+    const hosts = (i: number) => (sent[i] as { ledger: SpaceLedger }).ledger.hosts.map((h) => ('userId' in h ? h.userId : h.url));
+    expect(hosts(1)).toEqual([owner.userId, 'a'.repeat(43)]);
+    expect(hosts(3)).toEqual([owner.userId, 'a'.repeat(43), 'b'.repeat(43), 'c'.repeat(43)]);
+    expect(hosts(4)).toEqual([owner.userId, 'b'.repeat(43), 'c'.repeat(43)]);
   });
 
   it("drops the target's host grant with a ban", async () => {

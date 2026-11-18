@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { SpaceInfo } from '@chickadee/shared';
+import { withFingerprint, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 
 vi.hoisted(() => {
   (window as unknown as { chickadee: unknown }).chickadee = { signalingUrl: 'wss://default.example' };
@@ -9,6 +9,9 @@ vi.hoisted(() => {
 
 import { SpaceConnectionTab } from './SpaceConnectionTab';
 import { readOpenModal, resetModals } from '../../lib/modals';
+import type { SeenPeer, SeenSpacePresence } from '../../lib/peerBoxes';
+import { resetPresence, writePresence } from '../../lib/presence';
+import { readSetting, writeSetting } from '../../lib/settings';
 
 afterEach(() => {
   cleanup();
@@ -18,21 +21,27 @@ afterEach(() => {
 const FRESH = 'Members follow once they paste a fresh code.';
 const COMMUNITY = 'Members follow once they pick Community too.';
 
-function setup(extra: Partial<SpaceInfo> = {}, isActive = false) {
+function setup(extra: Partial<SpaceInfo> = {}, isActive = false, isOwner = true) {
   const onEdit = vi.fn();
   const onSetServer = vi.fn();
+  const onSetBackupHost = vi.fn();
+  const onAllow = vi.fn();
+  const onRemove = vi.fn();
   render(
     <SpaceConnectionTab
       space={{ id: 's', name: 'Den', rooms: [], ...extra }}
-      isOwner
+      isOwner={isOwner}
       isLive
       isActive={isActive}
       onEdit={onEdit}
       onSetServer={onSetServer}
       onSaveFallbacks={vi.fn()}
+      onSetBackupHost={onSetBackupHost}
+      onAllow={onAllow}
+      onRemove={onRemove}
     />,
   );
-  return { onEdit, onSetServer };
+  return { onEdit, onSetServer, onSetBackupHost, onAllow, onRemove };
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -55,6 +64,80 @@ describe('SpaceConnectionTab: status', () => {
     expect(screen.queryByText('Signaling server')).toBeNull();
     click('Open');
     expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'connection', section: 'section-connection-host' });
+  });
+});
+
+describe('SpaceConnectionTab: backup hosts', () => {
+  const OWNER = 'A'.repeat(43);
+  const ME = 'M'.repeat(43);
+  const OTHER = 'O'.repeat(43);
+  const MY_FP = 'F'.repeat(43);
+  const HOST_FP = 'H'.repeat(43);
+  const PIN = withFingerprint('wss://host.example:28080', HOST_FP);
+
+  beforeEach(() => {
+    resetPresence();
+    writeSetting('userId', ME);
+    writeSetting('hostTls', { ...readSetting('hostTls'), fp: MY_FP });
+  });
+
+  const member = (extra: Partial<SpaceInfo> = {}) => setup({ ownerId: OWNER, customSignalingUrl: PIN, ...extra }, false, false);
+  const ledger = (hosts: SpaceLedger['hosts']): SpaceLedger => ({ gen: 0, rev: 1, hosts, bans: [], switches: {}, sig: 'x' });
+  const offer = (userId: string, name: string, hostFp: string, leftAt?: number) =>
+    ({ peer: { id: `s-${userId}`, userId, displayName: name, hostFp, opened: { name: true } } as unknown as SeenPeer, roomId: null, leftAt }) as SeenSpacePresence;
+  const present = (...entries: SeenSpacePresence[]) => writePresence((s) => ({ ...s, spacePresence: entries }));
+
+  it('lets a member offer, and says whether the owner has allowed it', () => {
+    const { onSetBackupHost } = member();
+    expect(screen.getByText('Your PC keeps it open while its host is away.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Back up this Space here' }));
+    expect(onSetBackupHost).toHaveBeenCalledWith(true);
+    cleanup();
+    member({ backupHost: true });
+    expect(screen.getByText('Waiting for the owner')).toBeTruthy();
+    cleanup();
+    member({ backupHost: true, ledger: ledger([{ userId: OWNER, fp: HOST_FP }, { userId: ME, fp: MY_FP }]) });
+    expect(screen.getByText('Allowed · keep Chickadee running')).toBeTruthy();
+  });
+
+  it('shows an owner an offer to allow and a granted host to remove', () => {
+    writeSetting('userId', OWNER);
+    present(offer(OTHER, 'Robin', 'R'.repeat(43)), offer(ME, 'Sam', MY_FP));
+    const { onAllow, onRemove } = setup({ ownerId: OWNER, hosted: true, ledger: ledger([{ userId: OWNER, fp: HOST_FP }, { userId: ME, fp: MY_FP }]) });
+    expect(screen.getByText('Sam')).toBeTruthy();
+    // A second press inside 300 ms reads as a double-click and is ignored.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const confirm = (name: string): void => {
+      fireEvent.click(screen.getByRole('button', { name }));
+      vi.setSystemTime(Date.now() + 400);
+      fireEvent.click(screen.getByRole('button', { name: `${name}?` }));
+    };
+    confirm('Remove');
+    expect(onRemove).toHaveBeenCalledWith(ME);
+    confirm('Allow');
+    vi.useRealTimers();
+    expect(onAllow).toHaveBeenCalledWith(OTHER, 'R'.repeat(43));
+  });
+
+  it('disables Allow when the list is full, and says what the card is for when there is nothing to list', () => {
+    writeSetting('userId', OWNER);
+    present(offer(OTHER, 'Robin', 'R'.repeat(43)));
+    const full = [OWNER, 'B'.repeat(43), 'C'.repeat(43), 'D'.repeat(43)].map((userId) => ({ userId, fp: HOST_FP }));
+    setup({ ownerId: OWNER, hosted: true, ledger: ledger(full) });
+    expect((screen.getByRole('button', { name: 'Allow' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('At most 3 backup hosts')).toBeTruthy();
+    cleanup();
+    present();
+    setup({ ownerId: OWNER, hosted: true });
+    expect(screen.getByText('Members can offer in their Space Settings.')).toBeTruthy();
+  });
+
+  it('is absent for a Space not hosted on a PC', () => {
+    setup({ ownerId: OWNER });
+    expect(screen.queryByText('Backup hosts')).toBeNull();
+    cleanup();
+    member({ customSignalingUrl: 'wss://plain.example' });
+    expect(screen.queryByText('Backup hosts')).toBeNull();
   });
 });
 

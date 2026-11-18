@@ -1,4 +1,4 @@
-import { normalizeEndpoint, parseServerMessage } from '@chickadee/shared';
+import { normalizeEndpoint, parseServerMessage, type ClientMessage } from '@chickadee/shared';
 
 /** The Space's own secret, else this build's, which goes only to this build's servers: an invite code can name any server. */
 export function joinSecretFor(url: string, spaceSecret?: string): string {
@@ -97,5 +97,46 @@ export function verifySpaceAt(
     };
     probe.onerror = () => finish('unreachable');
     probe.onclose = () => finish('unreachable');
+  });
+}
+
+/** Sends a host's signed addresses over a throwaway socket, like `verifySpaceAt`; true only when the server's ack accepted them. */
+export function publishHostAt(url: string, msg: Extract<ClientMessage, { type: 'host-addresses' }>): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let socket: WebSocket;
+    const finish = (accepted: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      try {
+        socket.close();
+      } catch {
+        /* already closing */
+      }
+      resolve(accepted);
+    };
+
+    const timer = setTimeout(() => finish(false), VERIFY_TIMEOUT_MS);
+
+    try {
+      socket = new WebSocket(url);
+    } catch {
+      clearTimeout(timer);
+      resolve(false);
+      return;
+    }
+
+    socket.onopen = () => socket.send(JSON.stringify(msg));
+    socket.onmessage = (event) => {
+      const reply = parseServerMessage(String(event.data));
+      if (reply && reply.type === 'host-addresses-ack' && reply.spaceId === msg.spaceId) finish(reply.accepted);
+    };
+    socket.onerror = () => finish(false);
+    socket.onclose = () => finish(false);
   });
 }

@@ -287,6 +287,15 @@ and names the certificate fingerprint (`?fp=`) of this install's own TLS
 certificate, which is all that certificate's trust. While the host owns
 the Space, members' backup lists follow those addresses.
 
+## Backup host
+
+A member's PC that offers to keep a Space open while its owner's host is away
+(`SpaceInfo.backupHost`, this PC's own, never exported). It offers in its Space
+Settings, which shows the owner its certificate fingerprint; the owner allows or
+removes it there, which puts it in the Space's signed ledger. A granted host
+publishes its own signed addresses so the server composes the backup list, and
+members keep only granted entries. A backup host does not serve the Space yet.
+
 ## Stage / spotlight
 
 At most one high-quality stream per room: a spotlighted screen or camera.

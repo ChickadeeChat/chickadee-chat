@@ -35,7 +35,8 @@ describe('PrivacyTab', () => {
   it('says what a Space hosted on this PC exposes', async () => {
     const text = await renderWith({});
     expect(text).toContain('A Space you host');
-    expect(text).toContain('Friends connect straight to your PC, without encryption on the way');
+    expect(text).toContain('Friends connect straight to your PC over an encrypted connection');
+    expect(text).toContain('Backup hosts');
   });
 
   it('names two feed hosts together, and only what each build serves', async () => {

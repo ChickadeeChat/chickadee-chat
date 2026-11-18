@@ -83,6 +83,12 @@ export function setSpaceServer(spaceId: string, server: 'here' | string): void {
   }
 }
 
+/** This PC's offer to back the Space up; like hosting, it helps only while Chickadee runs. */
+export function setBackupHost(spaceId: string, on: boolean): void {
+  patchSpace(spaceId, { backupHost: on ? true : undefined });
+  if (on) offerLaunchOnStartup();
+}
+
 /** Creates or joins a Space by invite code and makes it the active one. */
 export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
   const { joinSecret } = draft;

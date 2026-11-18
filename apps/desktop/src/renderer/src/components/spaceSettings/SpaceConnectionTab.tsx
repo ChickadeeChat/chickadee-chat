@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { endpointLabel, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
+import { MAX_SPACE_HOSTS, endpointLabel, fingerprintOf, isIdentityKey, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
 import { useDraft } from '../../hooks/useDraft';
+import { usePresence } from '../../hooks/usePresence';
+import { readSetting, store } from '../../lib/settings';
 import type { SpaceEdit } from '../../lib/spaceSync';
+import { ConfirmButton } from '../ConfirmButton';
+import { Toggle } from '../settings/Toggle';
 import { FallbackServerList } from './FallbackServerList';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SettingsRow } from '../settings/SettingsRow';
@@ -31,6 +35,9 @@ interface SpaceConnectionTabProps {
   onEdit: (edit: SpaceEdit) => void;
   onSetServer: (server: 'here' | string) => void;
   onSaveFallbacks: (urls: string[]) => void;
+  onSetBackupHost: (on: boolean) => void;
+  onAllow: (userId: string, fp: string) => void;
+  onRemove: (userId: string) => void;
 }
 
 /**
@@ -48,6 +55,9 @@ export function SpaceConnectionTab({
   onEdit,
   onSetServer,
   onSaveFallbacks,
+  onSetBackupHost,
+  onAllow,
+  onRemove,
 }: SpaceConnectionTabProps): React.JSX.Element {
   const [customPicked, setCustomPicked] = useState(false);
   const [moved, setMoved] = useState<string | null>(null);
@@ -157,6 +167,75 @@ export function SpaceConnectionTab({
           managed={!!space.hosted}
         />
       </SettingsCard>
+
+      {isLive && isIdentityKey(space.ownerId) && (isOwner ? space.hosted : fingerprintOf(space.customSignalingUrl ?? '')) && (
+        <BackupHostsCard space={space} isOwner={isOwner} onSetBackupHost={onSetBackupHost} onAllow={onAllow} onRemove={onRemove} />
+      )}
     </>
+  );
+}
+
+const FULL_HINT = 'At most 3 backup hosts';
+
+function BackupHostsCard({
+  space,
+  isOwner,
+  onSetBackupHost,
+  onAllow,
+  onRemove,
+}: Pick<SpaceConnectionTabProps, 'space' | 'isOwner' | 'onSetBackupHost' | 'onAllow' | 'onRemove'>): React.JSX.Element {
+  const spacePresence = usePresence((s) => s.spacePresence);
+  const me = store.getUserId();
+  const hosts = space.ledger?.hosts ?? [];
+
+  if (!isOwner) {
+    const granted = hosts.some((h) => 'userId' in h && h.userId === me && h.fp === readSetting('hostTls').fp);
+    const on = !!space.backupHost;
+    return (
+      <SettingsCard title="Backup hosts">
+        <SettingsRow
+          label="Back up this Space here"
+          hint={!on ? 'Your PC keeps it open while its host is away.' : granted ? 'Allowed · keep Chickadee running' : 'Waiting for the owner'}
+        >
+          <Toggle on={on} label="Back up this Space here" onClick={() => onSetBackupHost(!on)} />
+        </SettingsRow>
+      </SettingsCard>
+    );
+  }
+
+  const grants = hosts.flatMap((h) => ('userId' in h && h.userId !== me ? [h] : []));
+  const nameOf = (userId: string): string => {
+    const peer = spacePresence.find((p) => p.peer.userId === userId)?.peer;
+    return peer?.opened.name ? peer.displayName : 'Offline member';
+  };
+  const offers = spacePresence.flatMap((p) =>
+    p.leftAt === undefined && p.peer.hostFp && p.peer.userId !== me && !grants.some((g) => g.userId === p.peer.userId) ? [p.peer] : [],
+  );
+  const full = (hosts.some((h) => 'userId' in h && h.userId === me) ? hosts.length : hosts.length + 1) >= MAX_SPACE_HOSTS;
+
+  return (
+    <SettingsCard title="Backup hosts">
+      <SettingsRow
+        hint={
+          grants.length + offers.length === 0
+            ? 'Members can offer in their Space Settings.'
+            : "Their PCs see members' addresses and rooms while they serve. One on your own network adds little."
+        }
+      />
+      {grants.map((g) => (
+        <SettingsRow key={g.userId} label={nameOf(g.userId)}>
+          <ConfirmButton className="seg-btn" confirmLabel="Remove?" onConfirm={() => onRemove(g.userId)}>
+            Remove
+          </ConfirmButton>
+        </SettingsRow>
+      ))}
+      {offers.map((peer) => (
+        <SettingsRow key={peer.userId} label={peer.opened.name ? peer.displayName : 'Member'} hint={full ? FULL_HINT : undefined}>
+          <ConfirmButton className="seg-btn" confirmLabel="Allow?" disabled={full} onConfirm={() => onAllow(peer.userId, peer.hostFp)}>
+            Allow
+          </ConfirmButton>
+        </SettingsRow>
+      ))}
+    </SettingsCard>
   );
 }

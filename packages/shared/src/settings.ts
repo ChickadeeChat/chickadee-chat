@@ -57,6 +57,8 @@ export interface SpaceInfo {
   customSignalingUrl?: string;
   /** This PC's in-app server hosts the Space: we dial it over loopback and codes carry this PC's addresses. Never set with `customSignalingUrl`, never exported. */
   hosted?: true;
+  /** This PC offers to back the Space up, which its owner hosts on a PC. This PC's own, so never exported. */
+  backupHost?: true;
   joinSecret?: string;
   /**
    * Seals this Space's chat lines and rides the invite code (`<id>#<key>`). Unlike
@@ -991,12 +993,12 @@ export interface SettingsBackup {
   identity?: IdentityBackup;
 }
 
-/** `pending` and `roomsRev` belong to one server (a restored `pending` would push a months-old edit to everyone on the next join), `hosted` to this PC (a backup opened elsewhere must not start a server there). */
+/** `pending` and `roomsRev` belong to one server (a restored `pending` would push a months-old edit to everyone on the next join), `hosted` and `backupHost` to this PC (a backup opened elsewhere must not start a server there). */
 function stripLocalState(spaces: SpaceInfo[]): SpaceInfo[] {
-  return spaces.map(({ pending: _pending, roomsRev: _roomsRev, hosted: _hosted, ...rest }) => rest);
+  return spaces.map(({ pending: _pending, roomsRev: _roomsRev, hosted: _hosted, backupHost: _backupHost, ...rest }) => rest);
 }
 
-/** The exportable subset of `s`, `pending`, `roomsRev` and `hosted` stripped from every Space. */
+/** The exportable subset of `s`, `pending`, `roomsRev`, `hosted` and `backupHost` stripped from every Space. */
 export function exportableSettings(s: PersistedSettings): Partial<PersistedSettings> {
   const out: Partial<PersistedSettings> = {};
   for (const key of Object.keys(s) as (keyof PersistedSettings)[]) {

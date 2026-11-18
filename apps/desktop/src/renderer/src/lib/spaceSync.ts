@@ -7,6 +7,7 @@ import {
   type Room,
   type ServerMessage,
   type SpaceInfo,
+  type SpaceLedger,
   type SpaceOwnerField,
   type SpaceRoom,
 } from '@chickadee/shared';
@@ -92,7 +93,11 @@ export function repinWithinHost(pin: string | undefined, endpoint: string, book:
  * A backup list from the connected server: whole from the Space's own host, else only that server's own entries,
  * replaced in place, because any server a Space walks could otherwise point every member anywhere for good.
  */
-function receiveBackups(ctx: SpaceSyncContext, held: readonly string[], urls: readonly string[]): string[] {
+function receiveBackups(ctx: SpaceSyncContext, held: readonly string[], received: readonly string[], ledger?: SpaceLedger): string[] {
+  // Under the owner's verified ledger only a granted host's addresses count, so a hostile server adds dead ends only under a fingerprint the owner granted.
+  const urls = ledger?.hosts.length
+    ? received.filter((url) => ledger.hosts.some((h) => ('url' in h ? h.url === url : h.fp === fingerprintOf(url))))
+    : received;
   if (onOwnHost(ctx.home, ctx.endpoint)) return [...urls];
   const here = endpointHost(ctx.endpoint);
   const own = urls.filter((url) => endpointHost(url) === here);
@@ -230,7 +235,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       const record = ctx.findSpace(msg.spaceId);
       const repin = repinWithinHost(record?.customSignalingUrl, ctx.endpoint, msg.urls);
       return forCurrent(ctx, msg.spaceId, {
-        fallbackSignalingUrls: receiveBackups(ctx, record?.fallbackSignalingUrls ?? [], msg.urls),
+        fallbackSignalingUrls: receiveBackups(ctx, record?.fallbackSignalingUrls ?? [], msg.urls, record?.ledger),
         ...(repin ? { customSignalingUrl: repin } : {}),
       });
     }
@@ -297,7 +302,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
       if (msg.spaceSwitches) Object.assign(patch, msg.spaceSwitches);
       if (msg.fallbackSignalingUrls !== undefined) {
-        patch.fallbackSignalingUrls = receiveBackups(ctx, known?.fallbackSignalingUrls ?? [], msg.fallbackSignalingUrls);
+        patch.fallbackSignalingUrls = receiveBackups(ctx, known?.fallbackSignalingUrls ?? [], msg.fallbackSignalingUrls, known?.ledger);
         const repin = repinWithinHost(known?.customSignalingUrl, ctx.endpoint, msg.fallbackSignalingUrls);
         if (repin) patch.customSignalingUrl = repin;
       }

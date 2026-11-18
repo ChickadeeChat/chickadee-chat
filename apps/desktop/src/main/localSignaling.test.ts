@@ -118,6 +118,14 @@ describe('reconcileHosting', () => {
     env.settings.spaces[0]!.locked = undefined;
   });
 
+  it('starts for a backed-up Space but serves and seeds only hosted ones', async () => {
+    env.settings.spaces = [{ id: 'b', ownerId: 'owner-b', backupHost: true } as never];
+    const status = await reconcileHosting();
+    expect(status.running).toBe(true);
+    expect(env.started[0]!.config.hosted.serves('b')).toBe(false);
+    expect(env.started[0]!.seed).toHaveBeenCalledWith([]);
+  });
+
   it('seeds a Space marked hosted while the server runs, without a restart', async () => {
     host('a');
     await reconcileHosting();

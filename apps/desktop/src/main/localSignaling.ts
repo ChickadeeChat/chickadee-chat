@@ -13,7 +13,7 @@ import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 /**
  * Signaling is only a rendezvous: it brokers the handshake and never touches
  * media, so the in-app server is enough for a Space, PROVIDED every member can
- * reach it. It runs while any Space is marked hosted on this PC, which the
+ * reach it. It runs while any Space is marked hosted or backed up on this PC, which the
  * saved settings say, so it comes back with the app.
  */
 
@@ -40,11 +40,14 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
   return run;
 }
 
+// serves() and the seeds stay hosted-only: a backup serves only behind the standby gate, a later slice.
 const hostedSpaces = () => getSettings().spaces.filter((space) => space.hosted);
 const hostSeeds = (): SpaceSeed[] => hostedSpaces().map(spaceSeedOf);
+// A backed-up Space needs the server running for its addresses to exist.
+const needsServer = (): boolean => getSettings().spaces.some((space) => space.hosted || space.backupHost);
 
-/** Reads saved settings (a Space marked hosted), not whether the server is running. */
-export const isHosting = (): boolean => hostedSpaces().length > 0;
+/** Reads saved settings (a Space marked hosted or backed up here), not whether the server is running. */
+export const isHosting = needsServer;
 
 // Not hostTls: once minted at load, only Move to another PC replaces it, and that relaunches the app.
 const HOSTING_SETTING_KEYS: (keyof PersistedSettings)[] = ['spaces', 'hostPort', 'hostPortMapping', 'hostAddress'];
@@ -206,10 +209,10 @@ async function stop(): Promise<void> {
   if (running) await running.close().catch(() => undefined);
 }
 
-/** Brings the server in line with the saved settings: running while a Space is hosted here, on the saved port. */
+/** Brings the server in line with the saved settings: running while a Space is hosted or backed up here, on the saved port. */
 export function reconcileHosting(): Promise<LocalSignalingStatus> {
   return serialize(async () => {
-    const wanted = hostedSpaces().length > 0;
+    const wanted = needsServer();
     const port = getSettings().hostPort;
     if (server && (!wanted || (port !== 0 && port !== server.port))) await stop();
     if (wanted && !server) await start();

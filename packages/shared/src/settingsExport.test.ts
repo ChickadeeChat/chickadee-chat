@@ -79,6 +79,12 @@ describe('exportableSettings', () => {
     expect(out.spaces?.some((sp) => 'hosted' in sp)).toBe(false);
   });
 
+  it('strips backupHost from every Space: the offer is this PC\'s own', () => {
+    const s = sample();
+    s.spaces = [{ ...space('a'), backupHost: true }];
+    expect(exportableSettings(s).spaces?.some((sp) => 'backupHost' in sp)).toBe(false);
+  });
+
   it('strips unsent owner edits too: restoring a backup must not push stale ones', () => {
     const s = sample();
     s.spaces = [{ ...space('a'), pending: ['name', 'bannerDataUrl'] }];
