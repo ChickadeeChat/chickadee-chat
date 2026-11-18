@@ -6,7 +6,7 @@ name: Release
 # apps/desktop/src/main/autoUpdate.ts (electron-updater) checks against: this
 # workflow is what makes in-app auto-update work.
 #
-# Nothing is published to GitHub. The repo is private, so it serves no releases
+# Nothing is published to GitHub. The repo serves no releases
 # and no downloads; R2 is the only distribution channel, first installs included.
 on:
   push:

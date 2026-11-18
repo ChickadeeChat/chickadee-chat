@@ -3,7 +3,7 @@
 // then prove (anonymously, the way a packaged app does) that the update is
 // actually reachable.
 //
-// The GitHub repo is private, so it serves nothing: R2 is the only distribution
+// The GitHub repo serves no releases: R2 is the only distribution
 // channel, for first-time downloads as well as updates. electron-builder's
 // `generic` provider has no publisher of its own (it only writes latest.yml and
 // bakes the feed URL into app-update.yml), so this is the upload half.

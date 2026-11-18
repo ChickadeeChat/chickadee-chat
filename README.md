@@ -108,7 +108,7 @@ Notes:
 
 ## Releasing & auto-update
 
-The **installer build** auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking a **Cloudflare R2** feed. The GitHub repo is private and distributes nothing, so R2 is the only channel, first-time downloads included. To ship a release:
+The **installer build** auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking a **Cloudflare R2** feed. GitHub serves no releases, so R2 is the only channel, first-time downloads included. To ship a release:
 
 1. Draft the patch notes. `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**: it is what users see in the update prompt.
 2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a dated section for that version, so a release can't ship with a blank update prompt.
@@ -120,7 +120,7 @@ The **installer build** auto-updates in place via [electron-updater](https://www
 
 Installed apps check for updates ~10 s after launch and every 4 hours. A newer version shows an **"Update available (v…)"** card with its release notes and a **Download** button; once downloaded it offers **Restart & Update**. Nothing is pulled before the user clicks Download. A manual **Check for Updates** button lives in About (click the title-bar logo). `publish-r2.mjs` prints the direct installer link when it finishes.
 
-**The bucket's public access must stay on.** electron-updater checks anonymously and never ships a credential, which is why the repo can be private. The day `r2.dev` public access is turned off, auto-update breaks invisibly for every installed client. (`r2.dev` is Cloudflare's rate-limited dev endpoint; attach a custom domain if download volume ever outgrows it.)
+**The bucket's public access must stay on.** electron-updater checks anonymously and never ships a credential. The day `r2.dev` public access is turned off, auto-update breaks invisibly for every installed client. (`r2.dev` is Cloudflare's rate-limited dev endpoint; attach a custom domain if download volume ever outgrows it.)
 
 To build a release locally instead of via CI: `npm run release`, with `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the environment (an R2 API token with Object Read & Write on the bucket). No tag needs to exist first: the version comes from `apps/desktop/package.json`, and the upload verifies itself. Unlike CI, the local run doesn't typecheck or test first.
 
