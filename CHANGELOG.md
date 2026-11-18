@@ -8,6 +8,15 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.10.1 - 2026-11-18
+
+- The owner of a Space hosted on their PC can let members back it up from Space Settings → Connection, so the Space keeps running on a member's PC while the owner's is away.
+- When the main host comes back, a call on a backup host moves back to it together, and rooms and Space edits wait until it does.
+- A call now carries on through a switch to another signaling host, instead of every connection rebuilding.
+- A host restarting, for instance to install an update, no longer splits the group onto a backup host.
+- Bans and Space switches are now signed by the owner, so a server or backup host cannot undo them.
+- Restart & Update now installs silently and reopens Chickadee on its own, updates download much less, and a dismissed update can be reopened from a green arrow in the title bar.
+
 ## 0.10.0 - 2026-11-18
 
 - A Space can now be hosted on your own PC: Chickadee opens a router port, tells you whether friends can reach you, and keeps the Space running from the tray when you close the window.
