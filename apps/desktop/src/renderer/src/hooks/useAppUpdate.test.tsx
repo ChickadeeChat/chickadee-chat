@@ -79,4 +79,38 @@ describe('useAppUpdate', () => {
 
     expect(result.current).toMatchObject({ status: 'available', version: '1.0.1' });
   });
+
+  it('keeps a dismissed update, so the title bar can bring its card back', async () => {
+    const on = stubBridge();
+    const { result } = await mount();
+    fire(on.available, { version: '1.0.0', releaseNotes: null });
+
+    act(() => result.current.dismiss());
+    expect(result.current).toMatchObject({ hidden: true, status: 'available', version: '1.0.0' });
+
+    act(() => result.current.show());
+    expect(result.current.hidden).toBe(false);
+  });
+
+  it('shows the card again when a check finds the update again', async () => {
+    const on = stubBridge();
+    const { result } = await mount();
+    fire(on.available, { version: '1.0.0', releaseNotes: null });
+    act(() => result.current.dismiss());
+
+    fire(on.available, { version: '1.0.0', releaseNotes: null });
+
+    expect(result.current.hidden).toBe(false);
+  });
+
+  it('cannot hide a download in progress', async () => {
+    const on = stubBridge();
+    const { result } = await mount();
+    fire(on.available, { version: '1.0.0', releaseNotes: null });
+    act(() => result.current.download());
+
+    act(() => result.current.dismiss());
+
+    expect(result.current.hidden).toBe(false);
+  });
 });

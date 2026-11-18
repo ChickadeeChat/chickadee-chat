@@ -123,6 +123,11 @@ body:has(.backdrop--onboarding) .title-bar__action-btn {
   color: var(--orange);
 }
 
+.title-bar__update-btn,
+.title-bar__update-btn:hover {
+  color: var(--green);
+}
+
 /* `position: relative` anchors the unread badge; only chat carries one. */
 .title-bar__toggle-btn {
   position: relative;

@@ -549,6 +549,8 @@ export function App(): React.JSX.Element {
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onCheckForUpdates={appUpdate.check}
+        pendingUpdate={appUpdate.hidden && (appUpdate.status === 'available' || appUpdate.status === 'downloaded') ? appUpdate.status : null}
+        onShowUpdate={appUpdate.show}
       />
 
       <div className={`app-body${columns.length > 0 ? ' app-body--panels' : ''}${stageChat ? ' app-body--stage-chat' : ''}`}>
@@ -733,16 +735,18 @@ export function App(): React.JSX.Element {
 
       {!compactMode && transferTray}
 
-      <UpdateCard
-        status={appUpdate.status}
-        version={appUpdate.version}
-        percent={appUpdate.percent}
-        error={appUpdate.error}
-        releaseNotes={appUpdate.releaseNotes}
-        onDownload={appUpdate.download}
-        onInstall={appUpdate.install}
-        onDismiss={appUpdate.dismiss}
-      />
+      {!appUpdate.hidden && (
+        <UpdateCard
+          status={appUpdate.status}
+          version={appUpdate.version}
+          percent={appUpdate.percent}
+          error={appUpdate.error}
+          releaseNotes={appUpdate.releaseNotes}
+          onDownload={appUpdate.download}
+          onInstall={appUpdate.install}
+          onDismiss={appUpdate.dismiss}
+        />
+      )}
 
       {(onboardingNeeded || modal?.kind === 'spaceSetup') && (
         <Suspense

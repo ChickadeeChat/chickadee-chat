@@ -239,7 +239,7 @@ describe('style snapshot surfaces', () => {
     await shot('logo', 200, 200, <Logo size={96} staticLogo />);
 
     const { TitleBar } = await import('./components/TitleBar');
-    await shot('title-bar', 1280, 40, <TitleBar chatUnreadCount={3} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} />);
+    await shot('title-bar', 1280, 40, <TitleBar chatUnreadCount={3} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={null} onShowUpdate={noop} />);
 
     const { Sidebar } = await import('./components/Sidebar');
     const sidebarProps = {
@@ -590,7 +590,7 @@ describe('style snapshot surfaces', () => {
     await shot('soundboard-trim-editor', 1280, 800, <SoundboardTrimEditor clip={LIBRARY.clips[0]!} onClose={noop} />);
     const { togglePanel } = await import('./lib/panelLayout');
     togglePanel('chat');
-    await shot('title-bar-chat-open', 1280, 40, <TitleBar chatUnreadCount={0} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} />);
+    await shot('title-bar-chat-open', 1280, 40, <TitleBar chatUnreadCount={0} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={null} onShowUpdate={noop} />);
     togglePanel('chat');
 
     const out = path.resolve(__dirname, '../../../../../.style-snapshot');

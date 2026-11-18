@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw, Bug } from 'lucide-react';
+import { MessageCircleText, ChevronsLeft, Settings, Info, CircleHelp, RefreshCw, Bug, ArrowBigDown } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
 import { panelScreenOrder, panelState, type PanelState } from '../lib/bentoLayout';
 import { togglePanel } from '../lib/panelLayout';
@@ -19,6 +19,9 @@ interface TitleBarProps {
   compact: boolean;
   onToggleCompact: () => void;
   onCheckForUpdates: () => void;
+  /** An update whose card was dismissed, or null. */
+  pendingUpdate: 'available' | 'downloaded' | null;
+  onShowUpdate: () => void;
 }
 
 export function TitleBar({
@@ -26,6 +29,8 @@ export function TitleBar({
   compact,
   onToggleCompact,
   onCheckForUpdates,
+  pendingUpdate,
+  onShowUpdate,
 }: TitleBarProps): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
   const [panelLayout] = useSetting('panelLayout');
@@ -128,6 +133,16 @@ export function TitleBar({
 
       <div className="title-bar__right">
         {sidebarRight ? collapseBtn : toggles}
+        {pendingUpdate && (
+          <button
+            className="icon-btn title-bar__action-btn title-bar__update-btn"
+            onClick={onShowUpdate}
+            title={pendingUpdate === 'downloaded' ? 'Update ready' : 'Update available'}
+            aria-label={pendingUpdate === 'downloaded' ? 'Update ready' : 'Update available'}
+          >
+            <ArrowBigDown size={18} />
+          </button>
+        )}
         <WindowControls showMaximize={!compact} />
       </div>
 

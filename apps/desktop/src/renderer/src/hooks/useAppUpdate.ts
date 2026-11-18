@@ -30,25 +30,28 @@ export interface AppUpdateActions {
   check: () => void;
   download: () => void;
   install: () => void;
-  /** Hides the floating card for this update (available/downloaded only, not mid-download). */
+  /** Hides the floating card, keeping the update (available/downloaded only, not mid-download). */
   dismiss: () => void;
+  show: () => void;
 }
 
 /**
  * A no-op on portable/dev builds: preload always defines window.chickadee.update
  * but main never emits there, so status simply stays 'idle' forever.
  */
-export function useAppUpdate(): AppUpdateState & AppUpdateActions {
+export function useAppUpdate(): AppUpdateState & AppUpdateActions & { hidden: boolean } {
   const [state, setState] = useState<AppUpdateState>(IDLE_STATE);
+  const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
     const update = window.chickadee?.update;
     if (!update) return;
     const unsubs = [
       update.onChecking(() => setState((s) => ({ ...s, status: 'checking', error: null }))),
-      update.onAvailable(({ version, releaseNotes }) =>
-        setState((s) => ({ ...s, status: 'available', version, error: null, releaseNotes })),
-      ),
+      update.onAvailable(({ version, releaseNotes }) => {
+        setState((s) => ({ ...s, status: 'available', version, error: null, releaseNotes }));
+        setHidden(false);
+      }),
       update.onNotAvailable(() => setState((s) => ({ ...s, status: 'not-available', error: null }))),
       // A failed download goes back to its card, whose Download tries again; a failed check is About's.
       update.onError((message) =>
@@ -70,12 +73,16 @@ export function useAppUpdate(): AppUpdateState & AppUpdateActions {
 
   return {
     ...state,
+    hidden,
     check: () => window.chickadee?.update?.check(),
     download: () => {
       setState((s) => ({ ...s, status: 'downloading', percent: 0, error: null }));
       void window.chickadee?.update?.download();
     },
     install: () => window.chickadee?.update?.install(),
-    dismiss: () => setState((s) => (s.status === 'downloading' ? s : IDLE_STATE)),
+    dismiss: () => {
+      if (state.status !== 'downloading') setHidden(true);
+    },
+    show: () => setHidden(false),
   };
 }
