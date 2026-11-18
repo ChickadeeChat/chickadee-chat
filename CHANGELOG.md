@@ -8,6 +8,19 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.10.0 - 2026-11-18
+
+- A Space can now be hosted on your own PC: Chickadee opens a router port, tells you whether friends can reach you, and keeps the Space running from the tray when you close the window.
+- Space Settings has a Connection tab where you choose where a Space lives (this PC, the community server or a custom server) and see its connection status, and members follow the switch on their own.
+- Everyone needs this version to call each other, and a Space on a self-hosted signaling server needs that server updated first.
+- Every join is now proven with your own identity key, and a Space's ownership hand-overs and moves are signed by its owner, so nobody can pose as you or take over a Space.
+- Your mic, camera and speaker choices reset once with this update, so pick them again in Settings.
+- A call now survives the signaling server going down, instead of ending after about a minute and a half.
+- Sharing a window whose sound cannot be captured now shares it without sound and says so, instead of echoing the whole call back to the room.
+- Whispers raise one notification per conversation, and shared-folder download notifications are off by default.
+- The About window gained a Privacy tab, and Help gained troubleshooting, including a guide to hosting on your PC.
+- Fixed a camera switch losing the stage, a second launch breaking transfers in progress, and push-to-talk silently working only while Chickadee is focused; a .env file for self-hosting is now read only from the app's own folder.
+
 ## 0.9.1 - 2026-11-10
 
 - Calls, file transfers, soundboard clips, chat images and shared-folder downloads now connect through handshakes encrypted with the Space's invite code, so a signaling server can no longer listen in on a call.
