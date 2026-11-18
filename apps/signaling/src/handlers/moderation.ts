@@ -271,19 +271,22 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
  * part off its default is broadcast, since members already assume the default.
  */
 export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessage, { type: 'seed-moderation' }>): void {
-  const spaceId = conn.space;
-  if (spaceOwners.get(spaceId) !== conn.peer.userId) return;
+  if (spaceOwners.get(conn.space) !== conn.peer.userId) return;
+  adoptModerationSeed(conn.space, msg);
+}
+
+export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientMessage, { type: 'seed-moderation' }>, 'bannedUsers' | 'switches' | 'fallbackUrls' | 'spaceNameBox'>): void {
   const adopted: string[] = [];
   if (!spaceBans.has(spaceId)) {
-    spaceBans.set(spaceId, new Map(msg.bannedUsers.map((b) => [b.userId, b.nameBox])));
+    spaceBans.set(spaceId, new Map(parts.bannedUsers.map((b) => [b.userId, b.nameBox])));
     // Whoever got back in before the owner re-seeded is out, as on a live ban.
-    for (const b of msg.bannedUsers) expelBanned(spaceId, b.userId);
-    if (msg.bannedUsers.length > 0) broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: msg.bannedUsers });
+    for (const b of parts.bannedUsers) expelBanned(spaceId, b.userId);
+    if (parts.bannedUsers.length > 0) broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: parts.bannedUsers });
     adopted.push('bans');
   }
   for (const name of SPACE_SWITCH_NAMES) {
     if (spaceSwitches.get(spaceId)?.[name] !== undefined) continue;
-    const on = msg.switches[name] ?? false;
+    const on = parts.switches[name] ?? false;
     recordSwitch(spaceId, name, on);
     // The same window the roster keeps a reconnect for, since a restart emptied the roster.
     if (name === 'locked' && on) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
@@ -291,15 +294,15 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
     adopted.push(name);
   }
   if (!spaceFallbacks.has(spaceId)) {
-    spaceFallbacks.set(spaceId, msg.fallbackUrls);
-    if (msg.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: msg.fallbackUrls });
+    spaceFallbacks.set(spaceId, parts.fallbackUrls);
+    if (parts.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: parts.fallbackUrls });
     adopted.push('fallbacks');
   }
   // Owner-only, unlike the banner's any-joiner reseed: the owner set the name,
   // so the owner's copy is the one that cannot be a joiner's placeholder.
-  if (!spaceNames.has(spaceId) && msg.spaceNameBox) {
-    spaceNames.set(spaceId, msg.spaceNameBox);
-    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box: msg.spaceNameBox });
+  if (!spaceNames.has(spaceId) && parts.spaceNameBox) {
+    spaceNames.set(spaceId, parts.spaceNameBox);
+    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box: parts.spaceNameBox });
     adopted.push('name');
   }
   if (adopted.length > 0) {

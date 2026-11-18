@@ -1,4 +1,4 @@
-import { mergeImportedSpaces, type ClientMessage, type Room, type SpaceInfo, type SpaceRoom } from '@chickadee/shared';
+import { mergeImportedSpaces, spaceJoinFieldsOf, type SpaceInfo, type SpaceJoinFields } from '@chickadee/shared';
 import { readSetting, store, writeSetting } from './settings';
 
 /**
@@ -46,28 +46,7 @@ export function patchSpace(spaceId: string, patch: SpacePatch): boolean {
   return true;
 }
 
-/** The record's rooms as the wire carries them; null while one has no box, since a list without it would delete it. */
-export function wireRooms(rooms: readonly SpaceRoom[]): Room[] | null {
-  if (rooms.some((r) => !r.box)) return null;
-  return rooms.map(({ label: _label, icon: _icon, sealed: _sealed, box, ...room }) => ({ ...room, box: box! }));
-}
-
-/** The Space fields a join carries; a server holding no record of the Space seeds itself from them. */
-export type SpaceJoinFields = Pick<Extract<ClientMessage, { type: 'join' }>, 'rooms' | 'ownerId' | 'ownerChain' | 'bannerBox' | 'uiAccentBox' | 'movedFrom'>;
-
-export function spaceJoinFields(spaceId: string): SpaceJoinFields {
-  const space = readSpace(spaceId);
-  const { bannerDataUrl: bannerBox, uiAccentColor: uiAccentBox } = space?.boxes ?? {};
-  const movedFrom = readSetting('movedFromSpaces');
-  return {
-    rooms: wireRooms(space?.rooms ?? []) ?? [],
-    ownerId: space?.ownerId ?? null,
-    ...(space?.ownerChain ? { ownerChain: space.ownerChain } : {}),
-    ...(bannerBox ? { bannerBox } : {}),
-    ...(uiAccentBox ? { uiAccentBox } : {}),
-    ...(movedFrom.length ? { movedFrom } : {}),
-  };
-}
+export const spaceJoinFields = (spaceId: string): SpaceJoinFields => spaceJoinFieldsOf(readSpace(spaceId), readSetting('movedFromSpaces'));
 
 /**
  * Restores Spaces from a settings backup: a union by id, the local record

@@ -1,7 +1,7 @@
 import { networkInterfaces } from 'node:os';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
-import { ownAddressUrl, type PersistedSettings } from '@chickadee/shared';
+import { ownAddressUrl, spaceSeedOf, type PersistedSettings, type SpaceSeed } from '@chickadee/shared';
 import { bindCandidates, hostUrls, isOutsideAddress, pickGlobalIpv6, pickLanAddresses, reachOf } from './localSignalingLogic';
 import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
 import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
@@ -41,6 +41,7 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 }
 
 const hostedSpaces = () => getSettings().spaces.filter((space) => space.hosted);
+const hostSeeds = (): SpaceSeed[] => hostedSpaces().map(spaceSeedOf);
 
 /** Reads saved settings (a Space marked hosted), not whether the server is running. */
 export const isHosting = (): boolean => hostedSpaces().length > 0;
@@ -163,6 +164,8 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
       },
       tls: getSettings().hostTls,
     });
+    // State is module-level and close() resets it: seeded before the bind completes, no socket is ever ahead of the bans, and a failed attempt's close() drops it for the next to seed again.
+    running.seed(hostSeeds());
     try {
       await running.ready;
       return running;
@@ -211,8 +214,8 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
     if (server && (!wanted || (port !== 0 && port !== server.port))) await stop();
     if (wanted && !server) await start();
     if (server) {
-      // A Space the server does not know is anyone's to claim.
-      server.seed(hostedSpaces().map(({ id, ownerId, ownerChain }) => ({ id, ownerId, ownerChain })));
+      // Adopt-if-absent, so a repeat is free; it catches a Space marked hosted while the server already ran.
+      server.seed(hostSeeds());
       const open = opening || mapping !== null;
       if (getSettings().hostPortMapping && !open) openMapping(server.port);
       else if (!getSettings().hostPortMapping && open) await dropMapping();

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { STATUS_CODES } from 'node:http';
 import { createServer } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type OwnerLink } from '@chickadee/shared';
+import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type SpaceSeed } from '@chickadee/shared';
 import {
   JOIN_DEADLINE_MS,
   MAX_CONNECTIONS,
@@ -10,11 +10,12 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { isKnownSpace, resetState, send, serverInfo, touchStickySpace, type Connection } from './state';
+import { isKnownSpace, resetState, send, serverInfo, spaces as roomLists, touchStickySpace, type Connection } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
-import { adoptOwner, handleDisconnect, handleJoin } from './handlers/room';
+import { adoptOwner, adoptSpaceBoxes, handleDisconnect, handleJoin } from './handlers/room';
+import { adoptModerationSeed } from './handlers/moderation';
 import { dispatchClientMessage } from './handlers/dispatch';
 import { countStat, observeConnections } from './stats';
 
@@ -28,8 +29,8 @@ export interface RunningSignalingServer {
    */
   ready: Promise<void>;
   close: () => Promise<void>;
-  /** Each Space becomes known, and its owner seeded or moved along its hand-overs as a member's join would (`adoptOwner`). */
-  seed(spaces: { id: string; ownerId?: string | null; ownerChain?: OwnerLink[] }[]): void;
+  /** Each Space becomes known with what its host recorded (owner, bans, switches, backups, name, rooms, banner, accent), each adopted only if the server holds none, as a join or the owner's seed would. */
+  seed(spaces: SpaceSeed[]): void;
 }
 
 /**
@@ -234,9 +235,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     port,
     ready,
     seed(spaces) {
-      for (const { id, ownerId, ownerChain } of spaces) {
+      for (const seed of spaces) {
+        const { id, ownerId, ownerChain, rooms } = seed;
         touchStickySpace(id);
         adoptOwner(id, ownerId, ownerChain ?? []);
+        adoptModerationSeed(id, seed);
+        if (!roomLists.has(id) && rooms.length > 0) roomLists.set(id, rooms);
+        adoptSpaceBoxes(id, seed.bannerBox, seed.uiAccentBox, ownerId ?? '');
       }
     },
     close: () =>

@@ -17,10 +17,11 @@ import {
   SERVER_CLOSE_CODES,
   joinProofMessage,
   type ServerMessage,
+  type SpaceSeed,
 } from '@chickadee/shared';
 import { JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
-import { rooms as liveRooms } from './state';
+import { ROSTER_EXPIRY_MS, rooms as liveRooms } from './state';
 
 // A pinned floor, so a raise of the real one leaves these joins admitted and a join without a version outdated.
 vi.mock('@chickadee/shared', async (importOriginal) => ({
@@ -70,6 +71,8 @@ async function roundTrip({ ws, inbox }: { ws: WebSocket; inbox: ServerMessage[] 
 }
 
 let server: RunningSignalingServer | null = null;
+
+const seedOf = (over: Partial<SpaceSeed> & { id: string }): SpaceSeed => ({ rooms: [], ownerId: null, bannedUsers: [], switches: {}, fallbackUrls: [], ...over });
 
 const identities = new Map<string, { userId: string; privateKey: KeyObject }>();
 
@@ -403,7 +406,7 @@ describe('a replayed join', () => {
 });
 
 describe('a server told which Spaces it hosts', () => {
-  const hostedServer = async (hosted?: NonNullable<Parameters<typeof startSignalingServer>[0]['hosted']>, seed: Parameters<RunningSignalingServer['seed']>[0] = []): Promise<number> => {
+  const hostedServer = async (hosted?: NonNullable<Parameters<typeof startSignalingServer>[0]['hosted']>, seed: SpaceSeed[] = []): Promise<number> => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [], hosted });
@@ -452,7 +455,7 @@ describe('a server told which Spaces it hosts', () => {
   });
 
   it('knows a seeded Space with its owner before anyone joins', async () => {
-    const port = await hostedServer({ serves: (id) => id === 'mine' }, [{ id: 'mine', ownerId: userIdOf('user-ada') }]);
+    const port = await hostedServer({ serves: (id) => id === 'mine' }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada') })]);
     remote.on = true;
 
     expect(await statusOf(port, 'mine')).toMatchObject({ exists: true });
@@ -468,7 +471,7 @@ describe('a server told which Spaces it hosts', () => {
   });
 
   it('keeps a Space known but unowned when its seeded owner is not an identity key', async () => {
-    const port = await hostedServer({ serves: () => true }, [{ id: 'mine', ownerId: 'not-a-key' }]);
+    const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: 'not-a-key' })]);
     remote.on = true;
 
     expect(await statusOf(port, 'mine')).toMatchObject({ exists: true });
@@ -479,7 +482,7 @@ describe('a server told which Spaces it hosts', () => {
   // Only the join can claim here: this file's dispatcher throws, and a claim on an owned Space is the smoke test's first-claim-wins.
   it('lets no joiner seed itself as owner of a Space seeded while running, before its host opens it', async () => {
     const port = await hostedServer({ serves: (id) => id === 'mine' || id === 'later' });
-    server!.seed([{ id: 'later', ownerId: userIdOf('user-ada') }]);
+    server!.seed([seedOf({ id: 'later', ownerId: userIdOf('user-ada') })]);
     remote.on = true;
 
     const bob = await joinAs('user-bob', null, port, { spaceId: 'later', ownerId: userIdOf('user-bob') });
@@ -488,12 +491,56 @@ describe('a server told which Spaces it hosts', () => {
   });
 
   it('keeps an owner it already holds when seeded again', async () => {
-    const port = await hostedServer({ serves: () => true }, [{ id: 'mine', ownerId: userIdOf('user-ada') }]);
-    server!.seed([{ id: 'mine', ownerId: userIdOf('user-bob') }]);
+    const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada') })]);
+    server!.seed([seedOf({ id: 'mine', ownerId: userIdOf('user-bob') })]);
     remote.on = true;
 
     const { inbox } = await joinAs('user-cy', null, port, { spaceId: 'mine' });
     expect(inbox.find((m) => m.type === 'welcome')).toMatchObject({ ownerId: userIdOf('user-ada') });
+  });
+
+  describe("seeded from the host's own record", () => {
+    const BOX = 'QUJD'.repeat(12);
+
+    /** A join the server may deny: what it sent until a welcome or a denial. */
+    async function tryJoin(label: string, port: number): Promise<ServerMessage[]> {
+      const client = await dial(port);
+      client.ws.send(JSON.stringify(joinFor(client, label, { spaceId: 'mine', rooms: [] })));
+      await until(() => client.inbox.some((m) => m.type === 'welcome' || m.type === 'join-denied'));
+      client.ws.close();
+      return client.inbox;
+    }
+
+    it('denies a banned user before any owner has connected', async () => {
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), bannedUsers: [{ userId: userIdOf('user-bob'), nameBox: BOX }] })]);
+
+      expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
+      expect((await tryJoin('user-cy', port)).some((m) => m.type === 'welcome')).toBe(true);
+    });
+
+    it('admits a stranger to a seeded lock within the grace window of the seed and refuses after it', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), switches: { locked: true } })]);
+
+      expect((await tryJoin('user-bob', port)).some((m) => m.type === 'welcome')).toBe(true);
+      vi.setSystemTime(Date.now() + ROSTER_EXPIRY_MS + 1000);
+      expect((await tryJoin('user-cy', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'space-locked' });
+    });
+
+    it('overwrites nothing when seeded again', async () => {
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), bannedUsers: [{ userId: userIdOf('user-bob'), nameBox: BOX }], spaceNameBox: 'first', rooms: [{ id: 'general', box: BOX }] })]);
+      server!.seed([seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), bannedUsers: [], spaceNameBox: 'second', rooms: [{ id: 'other', box: BOX }] })]);
+
+      expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
+      const welcome = (await tryJoin('user-cy', port)).find((m) => m.type === 'welcome');
+      expect(welcome).toMatchObject({ spaceNameBox: 'first', rooms: [{ id: 'general' }] });
+    });
+
+    it("puts the seeded rooms, name, banner and accent in a fresh joiner's welcome", async () => {
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), rooms: [{ id: 'general', box: BOX }], spaceNameBox: 'NAME', bannerBox: 'BANNER', uiAccentBox: 'ACCENT' })]);
+
+      expect((await tryJoin('user-bob', port)).find((m) => m.type === 'welcome')).toMatchObject({ rooms: [{ id: 'general' }], spaceNameBox: 'NAME', bannerBox: 'BANNER', uiAccentBox: 'ACCENT' });
+    });
   });
 
   it('changes nothing when unset', async () => {

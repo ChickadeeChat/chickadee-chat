@@ -215,6 +215,12 @@ export function adoptOwner(spaceId: string, ownerId: string | null | undefined, 
   broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: last.ownerId, ...ownerChainOf(spaceId) }, except);
 }
 
+/** Adopt-if-absent, and only a non-null box. */
+export function adoptSpaceBoxes(spaceId: string, bannerBox: string | null | undefined, uiAccentBox: string | null | undefined, setBy: string): void {
+  if (!spaceBanners.has(spaceId) && bannerBox != null) rememberBanner(spaceId, { box: bannerBox, setBy });
+  if (!spaceUiAccents.has(spaceId) && uiAccentBox != null) rememberUiAccent(spaceId, uiAccentBox);
+}
+
 /**
  * Resurrect-from-the-joining-client, the same discipline as the room-list seed.
  * Any joiner may seed these. A wrong banner or accent is a stale picture until
@@ -235,12 +241,7 @@ function seedStickySpaceState(conn: Connection, msg: Extract<ClientMessage, { ty
   const spaceId = conn.space;
   const userId = conn.peer.userId;
   adoptOwner(spaceId, msg.ownerId, msg.ownerChain ?? [], conn);
-  if (!spaceBanners.has(spaceId) && msg.bannerBox != null) {
-    rememberBanner(spaceId, { box: msg.bannerBox, setBy: userId });
-  }
-  if (!spaceUiAccents.has(spaceId) && msg.uiAccentBox != null) {
-    rememberUiAccent(spaceId, msg.uiAccentBox);
-  }
+  adoptSpaceBoxes(spaceId, msg.bannerBox, msg.uiAccentBox, userId);
   // Demonstrably in use: refresh recency and evict a Space idle past STICKY_IDLE_EVICT_MS if over the cap.
   touchStickySpace(spaceId);
 }

@@ -10,7 +10,7 @@ interface FakeConfig {
 }
 
 const env = vi.hoisted(() => ({
-  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
+  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
@@ -99,9 +99,23 @@ describe('reconcileHosting', () => {
     const status = await reconcileHosting();
     expect(status).toMatchObject({ running: true, port: 28_080, error: null });
     const { hosted } = env.started[0]!.config;
-    expect(env.started[0]!.seed).toHaveBeenCalledWith([{ id: 'a', ownerId: 'owner-a' }]);
+    expect(env.started[0]!.seed).toHaveBeenCalledWith([expect.objectContaining({ id: 'a', ownerId: 'owner-a' })]);
     expect(hosted.serves('a')).toBe(true);
     expect(hosted.serves('b')).toBe(false);
+  });
+
+  it("seeds the hosted Space's bans and switches before the bind completes", async () => {
+    host('a');
+    env.settings.spaces[0]!.bannedUsers = [{ userId: 'bad', nameBox: 'NB' }];
+    env.settings.spaces[0]!.locked = true;
+    env.busy.set(28_080, 'EADDRINUSE');
+    await reconcileHosting();
+    expect(ports()).toEqual([28_080, 28_081]);
+    for (const started of env.started) {
+      expect(started.seed).toHaveBeenCalledWith([expect.objectContaining({ id: 'a', bannedUsers: [{ userId: 'bad', nameBox: 'NB' }], switches: expect.objectContaining({ locked: true }) })]);
+    }
+    env.settings.spaces[0]!.bannedUsers = undefined;
+    env.settings.spaces[0]!.locked = undefined;
   });
 
   it('seeds a Space marked hosted while the server runs, without a restart', async () => {
@@ -111,8 +125,8 @@ describe('reconcileHosting', () => {
     await reconcileHosting();
     expect(env.started).toHaveLength(1);
     expect(env.started[0]!.seed.mock.calls.at(-1)![0]).toEqual([
-      { id: 'a', ownerId: 'owner-a' },
-      { id: 'b', ownerId: 'owner-b' },
+      expect.objectContaining({ id: 'a', ownerId: 'owner-a' }),
+      expect.objectContaining({ id: 'b', ownerId: 'owner-b' }),
     ]);
   });
 

@@ -1,12 +1,12 @@
 import { DoorClosed, DoorOpen, KeyRound, WifiOff, type LucideIcon } from 'lucide-react';
-import { canManageRoom, canModerate, MAX_ROOMS, withRoomFeature, type RoomFeature, type SpaceRoom } from '@chickadee/shared';
+import { canManageRoom, canModerate, MAX_ROOMS, wireRooms, withRoomFeature, type RoomFeature, type SpaceRoom } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { emit } from './outbox';
 import { othersInRoom, readPresence } from './presence';
 import { sealSpaceRecord } from './spaceCipher';
 import { activeSpaceKey } from './spaceKey';
 import { moveById, randomId } from './spaceOps';
-import { patchSpace, readActiveSpace, readSpace, wireRooms } from './spaceRecord';
+import { patchSpace, readActiveSpace, readSpace } from './spaceRecord';
 import { isSpaceLive } from './spaces';
 import { showToast } from './toasts';
 

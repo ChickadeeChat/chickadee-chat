@@ -11,6 +11,7 @@ import {
   type NonMirrorMessage,
   type PeerId,
   type ServerMessage,
+  type SpaceJoinFields,
 } from '@chickadee/shared';
 import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import {
@@ -28,7 +29,7 @@ import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
 import { lostConnectionText } from '../lib/localHost';
 import { onSettingChange, readSetting } from '../lib/settings';
-import { readSpace, type SpaceJoinFields } from '../lib/spaceRecord';
+import { readSpace } from '../lib/spaceRecord';
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */
 export type MessageListener = (message: ServerMessage) => void;
