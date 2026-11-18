@@ -115,6 +115,10 @@ const HELP_TOPICS: Topic[] = [
     title: 'Troubleshooting',
     items: [
       [
+        'Friends can’t join your Space',
+        `Settings → ${TAB_LABELS[ROWS.hostPortMapping.tab]} → Reachability says why. Usually: turn on UPnP in your router, or forward the port shown there, and allow Chickadee through Windows Firewall.`,
+      ],
+      [
         'Can’t connect',
         `Some networks block direct connections. If someone shows “can’t connect”, one of you can try another network. Settings → ${TAB_LABELS[ROWS.networkCheck.tab]} → ${ROWS.networkCheck.label} tests yours.`,
       ],

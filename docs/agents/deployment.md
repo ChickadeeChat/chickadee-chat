@@ -1,6 +1,6 @@
 # Deployment, ICE & hardening
 
-The signaling server's deployment, failover endpoints, the embeddable local server, ICE, server hardening and resource bounds. Self-hosting for users: [docs/self-hosting-signaling-server.md](../self-hosting-signaling-server.md).
+The signaling server's deployment, failover endpoints, the embeddable local server, ICE, server hardening and resource bounds. Self-hosting for users: [docs/self-hosting-signaling-server.md](../self-hosting-signaling-server.md); troubleshooting a Space hosted on this PC: [docs/hosting-on-this-pc.md](../hosting-on-this-pc.md).
 
 ## Production
 

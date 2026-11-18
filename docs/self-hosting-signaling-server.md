@@ -203,7 +203,8 @@ or the one you enter under **Address friends use** (a dynamic DNS name, say), th
 It speaks TLS with a certificate the app makes for itself, and every one of those addresses names
 that certificate's fingerprint, so your friends' apps trust it without a certificate authority.
 When the router does not cooperate, Settings → Connection says so, and forwarding the TCP port by
-hand is the fallback, as in Option C.
+hand is the fallback, as in Option C. When friends can't join, see
+[Hosting a Space on this PC](hosting-on-this-pc.md).
 
 ## Connecting the app to your server
 

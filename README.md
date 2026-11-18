@@ -135,7 +135,7 @@ The desktop app needs a signaling server to broker the WebRTC handshake (it neve
 - **Packaged `.exe`** connects to the hosted server `wss://p01--signaling--mhnjql8bwzmb.code.run` by default, and fails over to `wss://chickadee-signaling.onrender.com` when it is down. These defaults live in `apps/desktop/src/main/buildDefaults.ts`; a fork edits that file.
 - **Dev** (`npm run dev`) uses a local server at `ws://localhost:8080`.
 
-A Space made with **Create Space** is hosted on its creator's PC when their router will open a port for it; when it won't (UPnP is off by default on many ISP routers), the dialog preselects the build's public server instead, and **Custom** takes a server of your own.
+A Space made with **Create Space** is hosted on its creator's PC when their router will open a port for it; when it won't (UPnP is off by default on many ISP routers), the dialog preselects the build's public server instead, and **Custom** takes a server of your own. When friends can't join a hosted Space, see [Hosting a Space on this PC](docs/hosting-on-this-pc.md).
 
 To use a different default server, set **either**:
 
