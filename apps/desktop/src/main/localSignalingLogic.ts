@@ -1,8 +1,9 @@
-/** Free of any Electron or node:net import, so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
+/** Free of any Electron import (BlockList is pure), so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
+import { BlockList } from 'node:net';
 import { withFingerprint } from '@chickadee/shared';
 import type { HostReach } from '../ipc/channels';
 import type { PortMappingResult } from './portMapping';
-import type { GlobalIpv6 } from './portMappingLogic';
+import { classifyIpv4, type GlobalIpv6 } from './portMappingLogic';
 
 /** Where the first start begins its scan: a quiet high port, since a mapped 8080 draws every HTTP scanner on the internet. */
 export const DEFAULT_LOCAL_SIGNALING_PORT = 28_080;
@@ -95,6 +96,17 @@ export function pickGlobalIpv6(
   if (!address) return null;
   const home = Object.values(interfaces).find((entries) => entries?.some((e) => e.address === address));
   return { address, scopeId: home?.find((e) => e.address.toLowerCase().startsWith('fe80:'))?.scopeid ?? 0 };
+}
+
+/** A join counts as a friend from outside only when its source is a public address that is not ours (a router can loop a LAN friend back through our own public one). */
+export function isOutsideAddress(address: string, own: { ipv4: string | null; ipv6: string | null }): boolean {
+  const bare = address.replace(/^::ffff:/i, '');
+  if (classifyIpv4(bare) !== 'invalid') return classifyIpv4(bare) === 'public' && bare !== own.ipv4;
+  if (!/^[23]/.test(bare)) return false;
+  if (!own.ipv6) return true;
+  const sameNetwork = new BlockList();
+  sameNetwork.addSubnet(own.ipv6, 64, 'ipv6');
+  return !sameNetwork.check(bare, 'ipv6');
 }
 
 export interface HostUrlParts {

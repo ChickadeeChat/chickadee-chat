@@ -16,8 +16,9 @@ Open **Settings** → **Connection** and look at the **Hosting on this PC** card
 - **Port**: the TCP port your Space uses.
 - **Addresses**: what invite codes carry, in order.
 
-"Reachable from the internet" means the router agreed to open the port, not that a friend got
-in. Ask one to join to be sure; if they can't, read "Windows Firewall" below.
+Once a friend joins from outside your network, the row adds "Confirmed · a friend joined from
+outside your network". Until then, "Reachable from the internet" only means the router agreed to
+open the port; if a friend can't join, read "Windows Firewall" below.
 
 ## "Port mapping unavailable"
 

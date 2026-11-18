@@ -99,15 +99,17 @@ export function HostReachRow(): React.JSX.Element | null {
     <SettingsRow
       label="Reachability"
       hint={
-        host.reach === 'lan'
-          ? 'Your router is behind another router or a shared address, so a forwarded port does not reach the internet.'
-          : hostAddress && host.urls[0]
-            ? `Codes lead with ${endpointLabel(host.urls[0])} · not checked`
-            : host.reach === 'unmapped'
-              ? `Turn on UPnP in your router, or forward TCP port ${host.port} to this PC and enter your public address under ${ROWS.hostAddress.label}.`
-              : host.reach === 'off'
-                ? `Forward TCP port ${host.port} to this PC and enter your public address under ${ROWS.hostAddress.label}.`
-                : undefined
+        host.outsideJoin
+          ? 'Confirmed · a friend joined from outside your network'
+          : host.reach === 'lan'
+            ? 'Your router is behind another router or a shared address, so a forwarded port does not reach the internet.'
+            : hostAddress && host.urls[0]
+              ? `Codes lead with ${endpointLabel(host.urls[0])} · not checked`
+              : host.reach === 'unmapped'
+                ? `Turn on UPnP in your router, or forward TCP port ${host.port} to this PC and enter your public address under ${ROWS.hostAddress.label}.`
+                : host.reach === 'off'
+                  ? `Forward TCP port ${host.port} to this PC and enter your public address under ${ROWS.hostAddress.label}.`
+                  : undefined
       }
     >
       <span className="hint">

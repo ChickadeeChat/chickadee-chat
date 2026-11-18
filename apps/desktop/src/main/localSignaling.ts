@@ -2,7 +2,7 @@ import { networkInterfaces } from 'node:os';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
 import { ownAddressUrl, type PersistedSettings } from '@chickadee/shared';
-import { bindCandidates, hostUrls, pickGlobalIpv6, pickLanAddresses, reachOf } from './localSignalingLogic';
+import { bindCandidates, hostUrls, isOutsideAddress, pickGlobalIpv6, pickLanAddresses, reachOf } from './localSignalingLogic';
 import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
 import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
@@ -27,6 +27,8 @@ const mapper = (): PortMapper => (made ??= createPortMapper(realTransport, stunU
 // null while the router is being asked; a result from an older generation is stale and dropped.
 let mapping: PortMappingResult | null = null;
 let opening = false;
+// A join from a real internet address has reached this run of the server; only that proves friends get past the firewall and ISP.
+let outsideJoin = false;
 let generation = 0;
 let renewTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -87,8 +89,9 @@ function currentStatus(): LocalSignalingStatus {
       fp: getSettings().hostTls.fp,
     }),
     error: null,
-    reach: reachOf(true, getSettings().hostPortMapping, mapping),
+    reach: outsideJoin ? 'internet' : reachOf(true, getSettings().hostPortMapping, mapping),
     ipv6: ipv6 ? 'open' : null,
+    outsideJoin,
   };
 }
 
@@ -148,7 +151,16 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
       port,
       joinSecret: '',
       allowedOrigins: [],
-      hosted: { serves: (spaceId) => hostedSpaces().some((space) => space.id === spaceId) },
+      hosted: {
+        serves: (spaceId) => hostedSpaces().some((space) => space.id === spaceId),
+        joined: (address) => {
+          if (outsideJoin) return;
+          const own = { ipv4: mapping?.mapped ? mapping.address : null, ipv6: pickGlobalIpv6(networkInterfaces(), routeAddress)?.address ?? null };
+          if (!isOutsideAddress(address, own)) return;
+          outsideJoin = true;
+          publish();
+        },
+      },
       tls: getSettings().hostTls,
     });
     try {
@@ -186,6 +198,7 @@ async function stop(): Promise<void> {
   const running = server;
   server = null;
   lastError = null;
+  outsideJoin = false;
   await dropMapping();
   if (running) await running.close().catch(() => undefined);
 }

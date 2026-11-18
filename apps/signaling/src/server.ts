@@ -163,6 +163,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
           if (conn) {
             clearTimeout(joinDeadline);
             countStat('joins');
+            hosted?.joined?.(req.socket.remoteAddress ?? '');
           }
           return;
         }

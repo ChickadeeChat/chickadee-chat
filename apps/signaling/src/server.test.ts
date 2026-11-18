@@ -437,6 +437,20 @@ describe('a server told which Spaces it hosts', () => {
     expect(inbox.some((m) => m.type === 'welcome')).toBe(false);
   });
 
+  it('reports a successful join to `joined`, and a refused one not at all', async () => {
+    const joined = vi.fn();
+    const port = await hostedServer({ serves: (id) => id === 'mine', joined });
+    remote.on = true;
+
+    await joinAs('user-ada', null, port, { spaceId: 'theirs' });
+    expect(joined).not.toHaveBeenCalled();
+
+    const { ws } = await joinAs('user-bob', null, port, { spaceId: 'mine' });
+    expect(joined).toHaveBeenCalledTimes(1);
+    expect(joined).toHaveBeenCalledWith(expect.any(String));
+    ws.close();
+  });
+
   it('knows a seeded Space with its owner before anyone joins', async () => {
     const port = await hostedServer({ serves: (id) => id === 'mine' }, [{ id: 'mine', ownerId: userIdOf('user-ada') }]);
     remote.on = true;

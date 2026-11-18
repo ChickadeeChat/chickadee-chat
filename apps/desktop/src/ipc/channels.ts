@@ -37,6 +37,8 @@ export interface LocalSignalingStatus {
   reach: HostReach;
   /** open: the router holds a pinhole for this PC's stable IPv6 address, which then rides `urls`; null otherwise. */
   ipv6: 'open' | null;
+  /** True once a join from outside every private network reached this run of the server (optional so the not-running status need not name it). */
+  outsideJoin?: boolean;
 }
 
 /** `fullMs` is the length of the clip being cut, which decides whether the end edge moved. */

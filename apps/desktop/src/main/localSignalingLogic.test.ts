@@ -4,6 +4,7 @@ import {
   PORT_SCAN_ATTEMPTS,
   bindCandidates,
   hostUrls,
+  isOutsideAddress,
   isUsablePort,
   pickGlobalIpv6,
   pickLanAddresses,
@@ -236,5 +237,29 @@ describe('reachOf', () => {
     expect(reachOf(true, true, { mapped: false })).toBe('unmapped');
     expect(reachOf(true, true, address)).toBe('internet');
     expect(reachOf(true, true, { mapped: true, externalPort: 1, address: null })).toBe('lan');
+  });
+});
+
+describe('isOutsideAddress', () => {
+  const none = { ipv4: null, ipv6: null };
+
+  it('accepts a public IPv4 address, plain or mapped', () => {
+    expect(isOutsideAddress('203.0.113.9', none)).toBe(true);
+    expect(isOutsideAddress('::ffff:203.0.113.9', none)).toBe(true);
+  });
+
+  it.each(['192.168.2.9', '::ffff:10.0.0.4', '100.64.1.2', '127.0.0.1', '::1', 'fd00::1', 'fe80::1'])('rejects %s', (address) => {
+    expect(isOutsideAddress(address, none)).toBe(false);
+  });
+
+  it('rejects our own public IPv4 address, which a looping router writes in', () => {
+    expect(isOutsideAddress('203.0.113.9', { ipv4: '203.0.113.9', ipv6: null })).toBe(false);
+  });
+
+  it('accepts a global IPv6 address outside our /64 only', () => {
+    const own = { ipv4: null, ipv6: '2001:db8:1:2::5' };
+    expect(isOutsideAddress('2001:db8:1:2:a:b:c:d', own)).toBe(false);
+    expect(isOutsideAddress('2001:db8:9:9::1', own)).toBe(true);
+    expect(isOutsideAddress('2001:db8:9:9::1', none)).toBe(true);
   });
 });

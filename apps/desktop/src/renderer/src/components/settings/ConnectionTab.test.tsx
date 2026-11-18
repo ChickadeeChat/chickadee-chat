@@ -226,6 +226,12 @@ describe('ConnectionTab: reachability', () => {
     expect(screen.getByText('Invite codes carry these, in this order · share the code')).toBeTruthy();
   });
 
+  it('confirms reachability once a friend joined from outside', async () => {
+    bridge.status = { running: true, port: 28_080, urls: [], error: null, reach: 'internet', ipv6: null, outsideJoin: true };
+    render(<ConnectionTab />);
+    expect(await screen.findByText('Confirmed · a friend joined from outside your network')).toBeTruthy();
+  });
+
   it('shows no reachability while the server is not running, and the toggle writes its setting', async () => {
     bridge.status = { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null };
     render(<ConnectionTab />);

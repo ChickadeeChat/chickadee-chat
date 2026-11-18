@@ -6,7 +6,7 @@ const fp = (url: string): string => withFingerprint(url, 'F'.repeat(43));
 
 interface FakeConfig {
   port: number;
-  hosted: { serves: (spaceId: string) => boolean };
+  hosted: { serves: (spaceId: string) => boolean; joined?: (address: string) => void };
 }
 
 const env = vi.hoisted(() => ({
@@ -463,5 +463,25 @@ describe('probeReach', () => {
     void probeReach();
     host('a');
     expect((await reconcileHosting()).running).toBe(true);
+  });
+});
+
+describe('a join from outside the network', () => {
+  it('confirms reach once, ignores LAN joins, and starts over with the next run', async () => {
+    host('a');
+    await reconcileHosting();
+    const { joined } = env.started[0]!.config.hosted;
+    env.push.mockClear();
+    joined!('::ffff:192.168.2.9');
+    expect(env.push).not.toHaveBeenCalled();
+    joined!('198.51.100.4');
+    expect(lastPushed()).toMatchObject({ reach: 'internet', outsideJoin: true });
+
+    host();
+    await reconcileHosting();
+    host('a');
+    const status = await reconcileHosting();
+    expect(status).toMatchObject({ outsideJoin: false });
+    expect(status.reach).not.toBe('internet');
   });
 });
