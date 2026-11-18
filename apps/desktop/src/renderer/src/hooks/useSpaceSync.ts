@@ -2,7 +2,7 @@ import { DoorOpen } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { SPACE_SWITCH_NAMES, isFreshJoinWelcome, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { leaveRoom, readCurrentRoom } from '../lib/currentRoom';
-import { readPresence } from '../lib/presence';
+import { onBackupHost, readPresence } from '../lib/presence';
 import { playCue } from '../lib/sfx';
 import { endpointsFor, spaceEndpoint } from '../lib/spaces';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
@@ -54,6 +54,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
         seeded: seededRef.current,
         home: endpointsFor(spaceEndpoint(readSpace(opts.currentSpaceId)))[0] ?? '',
         endpoint: readPresence().endpoint,
+        onBackupHost: onBackupHost(readPresence()),
       });
 
       if (r.cue) playCue(r.cue);

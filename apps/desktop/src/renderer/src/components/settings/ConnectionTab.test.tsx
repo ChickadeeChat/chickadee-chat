@@ -67,6 +67,24 @@ describe('ConnectionTab', () => {
     expect(screen.getByText('Connected to a.example')).toBeTruthy();
   });
 
+  it('names the member whose PC is the backup host the connection is on', () => {
+    const FP = 'A'.repeat(43);
+    const owner = 'o'.repeat(43);
+    const space = { id: 'space-1', name: 'Lounge', rooms: [], ledger: { gen: 0, rev: 1, hosts: [{ userId: owner, fp: FP }], bans: [], switches: {}, sig: 'x' } };
+    writeSettings({ spaces: [space] });
+    act(() =>
+      writePresence((s) => ({
+        ...s,
+        status: 'connected',
+        endpoint: `wss://192.168.2.5:1/?fp=${FP}`,
+        usingFallback: true,
+        spacePresence: [{ peer: { id: 'p1', userId: owner, displayName: 'Ada' }, roomId: null }] as unknown as typeof s.spacePresence,
+      })),
+    );
+    render(<ConnectionTab />);
+    expect(screen.getByText('On backup host · Ada')).toBeTruthy();
+  });
+
   it('shows the server source link only when the server sent one', () => {
     const { unmount } = render(<ConnectionTab />);
     expect(screen.queryByText('Server source')).toBeNull();

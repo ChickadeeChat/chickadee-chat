@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isFreshJoinWelcome, type Peer, type PeerId } from '@chickadee/shared';
+import { REHOME_CAP, isFreshJoinWelcome, type Peer, type PeerId } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { linkVerdict, onLinkVerdicts, openSignal, sealSignal, type LinkVerdict } from '../lib/spaceCipher';
 import { createPeerLink, type Outbound, type PeerLink, type PeerSignal } from '../webrtc/peerLink';
@@ -231,6 +231,8 @@ export function usePeerMesh(
   const waitingRef = useRef<Set<PeerId>>(new Set());
   /** Moved by every forgetPeers, so a welcome still awaiting the mic knows it was replaced or left. */
   const rosterGenRef = useRef(0);
+  /** Peers that announced `rehome`: their next `peer-left` carries the link instead of closing it. */
+  const movingRef = useRef<Set<PeerId>>(new Set());
 
   // Every change to what we send reaches the live links, and cam-state and
   // screen-state are set from the same value, so what we announce is what we send.
@@ -497,6 +499,7 @@ export function usePeerMesh(
   /** Every link closed and every peer forgotten, except the ids in `keep`: a welcome's fresh roster, or the call's end. */
   const forgetPeers = useCallback((keep?: ReadonlySet<PeerId>) => {
     rosterGenRef.current += 1;
+    movingRef.current.clear();
     for (const [id, peer] of remotePeersRef.current) {
       if (keep?.has(id)) continue;
       peer.link?.close();
@@ -588,11 +591,22 @@ export function usePeerMesh(
           admit(msg.peer.id, msg.peer);
           break;
         }
-        case 'peer-left':
+        case 'rehome':
+          movingRef.current.add(msg.from);
+          break;
+        case 'peer-left': {
           queuedRef.current.delete(msg.peerId);
           waitingRef.current.delete(msg.peerId);
-          closeLink(msg.peerId);
+          const record = remotePeersRef.current.get(msg.peerId);
+          // A peer that announced `rehome` is moving the call, not leaving it: its link is carried to where it arrives.
+          if (movingRef.current.delete(msg.peerId) && record?.link?.pc.connectionState === 'connected' && record.caps.includes(REHOME_CAP)) {
+            record.carriedUntil = Date.now() + REHOME_GRACE_MS;
+            // Listeners run before presence, so the roster still lists it.
+            const known = readPresence().peers.find((p) => p.id === msg.peerId);
+            if (known) setCarried((prev) => [...prev.filter((c) => c.id !== msg.peerId), { ...known, speaking: false }]);
+          } else closeLink(msg.peerId);
           break;
+        }
         case 'offer':
         case 'answer':
         case 'ice-candidate': {

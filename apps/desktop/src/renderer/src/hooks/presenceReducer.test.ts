@@ -19,6 +19,7 @@ const BASE_STATE: SignalingState = {
   usingFallback: false,
   sealedRolls: false,
   spaceMove: false,
+  rehome: false,
   sourceUrl: '',
   updateRequired: false,
   ownerMismatch: false,
@@ -303,7 +304,7 @@ describe('applyPresenceUpdate', () => {
     expect(switched.lockedRooms).toEqual(['gaming']);
   });
 
-  it.each(['sealedRolls', 'spaceMove'] as const)('%s follows a fresh-join welcome and survives a room-switch welcome', (flag) => {
+  it.each(['sealedRolls', 'spaceMove', 'rehome'] as const)('%s follows a fresh-join welcome and survives a room-switch welcome', (flag) => {
     const welcome = (extra: object): ServerMessage => ({ type: 'welcome', selfId: 'me', peers: [], rooms: [], ...extra }) as ServerMessage;
     const fresh = applyPresenceUpdate(BASE_STATE, welcome({ ownerId: null, recentSpaceChat: [], [flag]: true }));
     expect(fresh[flag]).toBe(true);

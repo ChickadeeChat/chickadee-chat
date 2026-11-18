@@ -5,7 +5,7 @@ import { leaveRoom } from './currentRoom';
 import { offerLaunchOnStartup, refreshLocalHost } from './localHost';
 import { emit } from './outbox';
 import { SPACE_UNOPENED } from './peerBoxes';
-import { readPresence } from './presence';
+import { onBackupHost, readPresence } from './presence';
 import { readSetting, store, writeSetting } from './settings';
 import { generateSpaceId, moveById } from './spaceOps';
 import { sealSpaceRecord } from './spaceCipher';
@@ -191,7 +191,7 @@ export function isSpaceLive(spaceId: string): boolean {
 export function editSpace(spaceId: string, edit: SpaceEdit): void {
   const space = readSpace(spaceId);
   if (!space) return;
-  const { patch, send } = decideSpaceEdit(space, edit, isSpaceLive(spaceId));
+  const { patch, send } = decideSpaceEdit(space, edit, isSpaceLive(spaceId) && !onBackupHost(readPresence()));
   patchSpace(spaceId, edit.customSignalingUrl !== undefined ? { ...patch, hosted: undefined } : patch);
   if (send.length === 0) return;
   void sealSpaceRecord(spaceId).then(() => {

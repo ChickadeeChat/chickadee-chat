@@ -81,6 +81,8 @@ export interface SignalingState {
   sealedRolls: boolean;
   /** The server relays a Space move and closes the old Space, so the owner may move; read like `sealedRolls`. */
   spaceMove: boolean;
+  /** The server relays `rehome`, so a call may move between hosts together; read like `sealedRolls`. */
+  rehome: boolean;
   /** Where the server publishes its source ('' = it sent none); read like `sealedRolls`. */
   sourceUrl: string;
   /** The server closed us as outdated, so the refusal offers an update. */
@@ -178,6 +180,7 @@ export function useSignaling(): Signaling {
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const failBackTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const failBackProbingRef = useRef(false);
   const lastPongRef = useRef(0);
   const connectRef = useRef<() => void>(() => {});
   // The list the last connect walked, so a record edit while a retry waits can tell whether it brought new servers.
@@ -301,32 +304,48 @@ export function useSignaling(): Signaling {
   }, [scheduleReconnect]);
 
   // A client left on a backup while newcomers land on the recovered primary splits the Space,
-  // so it returns to a higher-ranked host once that host says the Space exists there; never mid-call, which finishes where it is, but from
-  // a room nobody else is in, since there is no call there to keep.
-  const startFailBack = useCallback(
-    (socket: WebSocket) => {
-      if (failBackTimerRef.current) clearInterval(failBackTimerRef.current);
-      failBackTimerRef.current = null;
-      if (welcomedRank(hostRanks(endpointsRef.current(), ledgerHostsRef.current())) <= 0) return;
+  // so it returns to a higher-ranked host once that host says the Space exists there. A call moves only when the server relays
+  // `rehome` and every member lists the cap (the mover announces it first, so the room follows); any other call finishes where it is.
+  // A room nobody else is in has no call to keep.
+  const tryFailBack = useCallback(
+    async (socket: WebSocket) => {
+      if (failBackProbingRef.current) return;
       const inCall = (): boolean => readCurrentRoom() !== null && readPresence().peers.length > 0;
-      failBackTimerRef.current = setInterval(async () => {
-        if (inCall()) return;
+      const canMoveCall = (): boolean => readPresence().rehome && readPresence().peers.every((p) => p.caps.includes(REHOME_CAP));
+      if (inCall() && !canMoveCall()) return;
+      failBackProbingRef.current = true;
+      try {
         const hosts = hostRanks(endpointsRef.current(), ledgerHostsRef.current());
         const above = hosts.slice(0, Math.max(welcomedRank(hosts), 0));
         const answers = await Promise.all(above.map((urls) => verifySpace(spaceIdRef.current, urls, joinSecretRef.current)));
         const better = answers.findIndex((answer) => answer.result === 'exists');
-        if (better < 0 || socketRef.current !== socket || inCall()) return;
+        if (better < 0 || socketRef.current !== socket || (inCall() && !canMoveCall())) return;
+        const withCall = inCall();
+        if (withCall) send({ type: 'rehome' });
         closeSocket();
         clearTimers();
         attemptsRef.current = 0;
         stayOnceRef.current = false;
         hostIndexRef.current = better;
         console.info(`[signaling] fail-back to host ${better}`);
-        writePresence({ ...INITIAL, status: 'connecting' });
+        // Peers kept and status reconnecting: the mesh carries the call's links across only after a non-connected status.
+        writePresence(withCall ? (prev) => ({ ...prev, status: 'reconnecting' }) : { ...INITIAL, status: 'connecting' });
         connectRef.current();
-      }, FAIL_BACK_INTERVAL_MS);
+      } finally {
+        failBackProbingRef.current = false;
+      }
     },
-    [closeSocket, clearTimers],
+    [closeSocket, clearTimers, send],
+  );
+
+  const startFailBack = useCallback(
+    (socket: WebSocket) => {
+      if (failBackTimerRef.current) clearInterval(failBackTimerRef.current);
+      failBackTimerRef.current = null;
+      if (welcomedRank(hostRanks(endpointsRef.current(), ledgerHostsRef.current())) <= 0) return;
+      failBackTimerRef.current = setInterval(() => void tryFailBack(socket), FAIL_BACK_INTERVAL_MS);
+    },
+    [tryFailBack],
   );
 
   const connect = useCallback(() => {
@@ -425,6 +444,9 @@ export function useSignaling(): Signaling {
         // 4. Apply the presence state update.
         writePresence((prev) => applyPresenceUpdate(prev, msg));
 
+        // A room member is moving the call: follow at once rather than on our own timer.
+        if (msg.type === 'rehome') void tryFailBack(socket);
+
         // 5. A space-scope kick/ban ends the session (no reconnect), and so does a Space join denial once its owner's word
         // checks out. That waits on a signature check, so the socket is detached first and nothing more from it acts meanwhile.
         if (msg.type === 'kicked' && msg.scope === 'space') refuse(refusalOf(msg)!);
@@ -509,7 +531,7 @@ export function useSignaling(): Signaling {
       if (found) dial(found);
       else scheduleReconnect();
     });
-  }, [closeSocket, clearTimers, dropped, refuse, scheduleReconnect, localPeer, startFailBack]);
+  }, [closeSocket, clearTimers, dropped, refuse, scheduleReconnect, localPeer, startFailBack, tryFailBack]);
 
   // Keep the ref pointing at the latest connect for scheduleReconnect to call.
   useEffect(() => {

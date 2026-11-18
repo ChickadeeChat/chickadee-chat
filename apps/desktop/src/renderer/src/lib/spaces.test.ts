@@ -113,6 +113,14 @@ describe('editSpace: the record decides what is sent', () => {
     expect(stored()).toMatchObject({ name: 'Den', pending: ['name'] });
   });
 
+  it('holds a rename made on a PC backup host, which takes no unsigned write', () => {
+    writePresence((s) => ({ ...s, usingFallback: true, endpoint: `wss://192.168.2.5:1/?fp=${'A'.repeat(43)}` }));
+    spaces.editSpace('space-1', { name: 'Den' });
+
+    expect(sent).toEqual([]);
+    expect(stored()).toMatchObject({ name: 'Den', pending: ['name'] });
+  });
+
   it('holds a banner set for a Space it is not connected to', () => {
     spaces.editSpace(OTHER.id, { bannerDataUrl: BANNER });
 

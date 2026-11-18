@@ -130,6 +130,19 @@ describe('createRoom', () => {
     expect(sends).toEqual([]);
   });
 
+  it('refuses on a PC backup host, where rooms change on the main host', async () => {
+    writeSetting('spaces', [{ ...SPACE, ownerId: 'me' }]);
+    writePresence((s) => ({ ...s, usingFallback: true, endpoint: `wss://192.168.2.5:1/?fp=${'A'.repeat(43)}` }));
+    expect(rooms.mayCreateRoom()).toBe(false);
+    expect(rooms.createRoom({ label: 'Raid Night', icon: 'sword' })).toBe(false);
+    rooms.editRoom('general', { label: 'Lobby' });
+    rooms.reorderRoom('gaming', 'general');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(stored().map((r) => r.label)).toEqual(['General', 'Gaming']);
+    expect(sends).toEqual([]);
+    expect(readToasts().map((t) => t.text)).toContain(rooms.ROOM_BACKUP_NOTICE);
+  });
+
   // Rooms reach the server only sealed, so one made without the key would stay ours alone.
   it('refuses without the Space key, in a Space others hold it for or one nobody does', () => {
     writeSetting('spaces', [{ ...SPACE, spaceKey: undefined }]);
@@ -239,6 +252,14 @@ describe('room list writes', () => {
     expect(current.readCurrentRoom()).toBeNull();
     expect(stored()).toEqual([]);
     await vi.waitFor(() => expect(sends.at(-1)).toEqual({ type: 'update-rooms', spaceId: 'space-1', rooms: [], rev: 1 }));
+  });
+
+  it('keeps us in the current room when a backup host refuses its delete', () => {
+    current.joinRoom('general');
+    writePresence((p) => ({ ...p, usingFallback: true, endpoint: `wss://192.168.2.5:1/?fp=${'A'.repeat(43)}` }));
+    rooms.deleteRoom('general');
+    expect(current.readCurrentRoom()).toBe('general');
+    expect(stored().map((r) => r.id)).toEqual(['general', 'gaming']);
   });
 
   it('reorders a room before another, or to the end', () => {

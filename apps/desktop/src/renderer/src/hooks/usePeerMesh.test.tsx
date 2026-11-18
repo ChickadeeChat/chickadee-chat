@@ -1347,6 +1347,46 @@ describe('re-home across a signaling host change', () => {
     expect(view.result.current.remote).toEqual({});
   });
 
+  describe('a peer that moves the call', () => {
+    const inCall = async (peers: SeenPeer[]) => {
+      const mesh = setup();
+      mesh.setPeers(peers);
+      mesh.deliver(welcome(peers));
+      await settle();
+      for (const pc of FakePeerConnection.instances) connect(pc);
+      return mesh;
+    };
+    const left = (peerId: string): ServerMessage => ({ type: 'peer-left', peerId }) as unknown as ServerMessage;
+
+    it('keeps its connected link as carried across its peer-left, and re-keys it when it arrives', async () => {
+      const { view, deliver, setPeers } = await inCall([rh('a')]);
+      const pc = FakePeerConnection.instances[0]!;
+
+      deliver({ type: 'rehome', from: 'a' } as unknown as ServerMessage);
+      deliver(left('a'));
+      setPeers([]);
+      expect(pc.closed).toBe(false);
+      expect(view.result.current.carried.map((c) => c.id)).toEqual(['a']);
+
+      deliver({ type: 'peer-joined', peer: moved('a', 'a2') } as unknown as ServerMessage);
+      setPeers([moved('a', 'a2')]);
+      await settle();
+      expect(pc.closed).toBe(false);
+      expect(view.result.current.carried).toEqual([]);
+      expect(Object.keys(view.result.current.remote)).toEqual(['a2']);
+    });
+
+    it('closes the link of a peer that left without announcing it', async () => {
+      const { view, deliver, setPeers } = await inCall([rh('a')]);
+      const pc = FakePeerConnection.instances[0]!;
+
+      deliver(left('a'));
+      setPeers([]);
+      expect(pc.closed).toBe(true);
+      expect(view.result.current.carried).toEqual([]);
+    });
+  });
+
   it('rebuilds when a carried peer returns without the cap', async () => {
     const { deliver } = await connectedThenLost([rh('a')]);
     const pc = FakePeerConnection.instances[0]!;

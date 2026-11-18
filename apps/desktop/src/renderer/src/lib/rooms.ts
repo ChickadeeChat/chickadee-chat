@@ -2,7 +2,7 @@ import { DoorClosed, DoorOpen, KeyRound, WifiOff, type LucideIcon } from 'lucide
 import { canManageRoom, canModerate, MAX_ROOMS, wireRooms, withRoomFeature, type RoomFeature, type SpaceRoom } from '@chickadee/shared';
 import { joinRoom, leaveRoom, readCurrentRoom } from './currentRoom';
 import { emit } from './outbox';
-import { othersInRoom, readPresence } from './presence';
+import { onBackupHost, othersInRoom, readPresence } from './presence';
 import { sealSpaceRecord } from './spaceCipher';
 import { activeSpaceKey } from './spaceKey';
 import { moveById, randomId } from './spaceOps';
@@ -17,6 +17,7 @@ export const ROOM_QUOTA_NOTICE = 'You already manage a room. Delete it to create
 export const ROOM_CAP_NOTICE = `This Space is full at ${MAX_ROOMS} rooms. Delete one to create another.`;
 export const ROOM_OFFLINE_NOTICE = 'Not connected to this Space';
 export const ROOM_KEY_NOTICE = 'Rooms here need the full invite code';
+export const ROOM_BACKUP_NOTICE = 'Rooms change on the main host';
 
 const connected = (): boolean => readPresence().status === 'connected';
 
@@ -86,7 +87,15 @@ export function mayReorderRooms(): boolean {
  * next join; it is never held for later, since a whole list pushed then would undo other members' edits.
  * Resolves whether it was sent.
  */
+/** True, with a toast, on a backup host, which takes no room-list write. */
+function refusedOnBackup(): boolean {
+  if (!onBackupHost(readPresence())) return false;
+  showToast(ROOM_BACKUP_NOTICE, { ms: 4000, icon: DoorClosed });
+  return true;
+}
+
 async function writeRooms(change: (rooms: SpaceRoom[]) => SpaceRoom[]): Promise<boolean> {
+  if (refusedOnBackup()) return false;
   const { space } = readActiveSpace();
   if (!space || !patchSpace(space.id, { rooms: change(space.rooms) }) || !connected()) return false;
   await sealSpaceRecord(space.id);
@@ -115,13 +124,15 @@ export function mayCreateRoom(): boolean {
   const refusal: [string, LucideIcon] | null =
     !space || !isSpaceLive(space.id)
       ? [ROOM_OFFLINE_NOTICE, WifiOff]
-      : !activeSpaceKey()
-        ? [ROOM_KEY_NOTICE, KeyRound]
-        : atRoomQuota()
-          ? [ROOM_QUOTA_NOTICE, DoorOpen]
-          : space.rooms.length >= MAX_ROOMS
-            ? [ROOM_CAP_NOTICE, DoorClosed]
-            : null;
+      : onBackupHost(readPresence())
+        ? [ROOM_BACKUP_NOTICE, DoorClosed]
+        : !activeSpaceKey()
+          ? [ROOM_KEY_NOTICE, KeyRound]
+          : atRoomQuota()
+            ? [ROOM_QUOTA_NOTICE, DoorOpen]
+            : space.rooms.length >= MAX_ROOMS
+              ? [ROOM_CAP_NOTICE, DoorClosed]
+              : null;
   if (refusal) showToast(refusal[0], { ms: 4000, icon: refusal[1] });
   return !refusal;
 }
@@ -178,7 +189,8 @@ export function reorderRoom(id: string, beforeId: string | null): void {
 }
 
 export function deleteRoom(id: string): void {
-  if (!readRoomAuthority(id).canManage) return;
+  // Before the leave: a delete the backup refuses must not take us out of the room either.
+  if (!readRoomAuthority(id).canManage || refusedOnBackup()) return;
   void writeRooms((current) => current.filter((r) => r.id !== id));
   if (id === readCurrentRoom()) leaveRoom();
 }

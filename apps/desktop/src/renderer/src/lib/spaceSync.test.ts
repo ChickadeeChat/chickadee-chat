@@ -29,6 +29,7 @@ const ctx = (over: Partial<SpaceSyncContext> = {}): SpaceSyncContext => ({
   seeded: false,
   home: HOME,
   endpoint: HOME,
+  onBackupHost: false,
   ...over,
 });
 
@@ -356,6 +357,12 @@ describe('welcome: owner edits made while away', () => {
     const r = decideSpaceSync(welcome({ ownerId: ME, spaceNameBox: 'box-server' }), pending({ boxes: undefined }));
     expect(r.send).toBeUndefined();
     expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0, pending: ['name'] });
+  });
+
+  it('neither pushes nor clears it on a backup host, nor takes the server box over the held edit', () => {
+    const r = decideSpaceSync(welcome({ ownerId: ME, spaceNameBox: 'box-server' }), { ...pending(), onBackupHost: true });
+    expect(r.send).toBeUndefined();
+    expect(r.record?.patch).toStrictEqual({ rooms: [], roomsRev: 0 });
   });
 
   it('drops it unsent when the server says somebody else owns the Space now', () => {

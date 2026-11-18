@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeenSpacePresence } from './peerBoxes';
 import { INITIAL } from '../hooks/presenceReducer';
 import type { SignalingState } from '../hooks/useSignaling';
-import { cantConnect, othersInRoom, readCantConnect, readPresence, resetPresence, subscribePresence, writePresence } from './presence';
+import { cantConnect, onBackupHost, othersInRoom, readCantConnect, readPresence, resetPresence, subscribePresence, writePresence } from './presence';
 
 beforeEach(() => resetPresence());
 
@@ -46,6 +46,16 @@ describe('cantConnect', () => {
   // The status decides, as every reader decided before it; every writer sets the words.
   it('follows the status even without words', () => {
     expect(cantConnect(at('kicked'))).toEqual({ words: '', remedy: null, final: true });
+  });
+});
+
+describe('onBackupHost', () => {
+  const PC = `wss://192.168.2.5:1/?fp=${'A'.repeat(43)}`;
+
+  it('is true only below the primary on an address naming a certificate', () => {
+    expect(onBackupHost({ usingFallback: true, endpoint: PC })).toBe(true);
+    expect(onBackupHost({ usingFallback: false, endpoint: PC })).toBe(false);
+    expect(onBackupHost({ usingFallback: true, endpoint: 'wss://cloud.example' })).toBe(false);
   });
 });
 

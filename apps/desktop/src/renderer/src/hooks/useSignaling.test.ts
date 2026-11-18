@@ -910,6 +910,53 @@ describe('useSignaling fail-back to the primary', () => {
     expect(MockWebSocket.instances.length).toBe(count);
   });
 
+  describe('with a call', () => {
+    /** On the backup, in 'general' with PEER_A, whose caps and the server's `rehome` flag are given. */
+    async function inCall(caps: string[], rehome: boolean): Promise<MockWebSocket> {
+      const view = renderHook(() => useSignaling());
+      act(() => void joinRoom('general'));
+      act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));
+      act(() => latest().close());
+      act(() => {
+        vi.advanceTimersByTime(MAX_RECONNECT_MS);
+      });
+      await act(async () => latest().open());
+      deliver({ type: 'welcome', selfId: 'me', peers: [{ ...PEER_A, caps }], rooms: [], ownerId: null, ...(rehome ? { rehome: true } : {}) });
+      return latest();
+    }
+
+    it('finishes where it is when a peer lacks the cap or the server relays no rehome', async () => {
+      for (const [caps, rehome] of [[[], true], [['rehome'], false]] as const) {
+        const backup = await inCall([...caps], rehome);
+        const count = MockWebSocket.instances.length;
+        elapse(FAIL_BACK_INTERVAL_MS * 2);
+        expect(MockWebSocket.instances.length).toBe(count);
+        expect(ofType(backup, 'rehome')).toEqual([]);
+        cleanup();
+      }
+    });
+
+    it('announces rehome, then moves with the roster kept, once every peer lists the cap', async () => {
+      const backup = await inCall(['rehome'], true);
+      elapse(FAIL_BACK_INTERVAL_MS);
+      await answer(latest(), true);
+      await act(async () => {});
+
+      expect(ofType(backup, 'rehome')).toEqual([{ type: 'rehome' }]);
+      expect(latest().url).toBe(PRIMARY);
+      expect(readPresence()).toMatchObject({ status: 'reconnecting', selfId: 'me' });
+      expect(readPresence().peers.map((p) => p.id)).toEqual(['a']);
+    });
+
+    it('probes at once when a room member announces it is moving', async () => {
+      await inCall(['rehome'], true);
+      const count = MockWebSocket.instances.length;
+      deliver({ type: 'rehome', from: 'a' });
+      expect(MockWebSocket.instances.length).toBe(count + 1);
+      expect(latest().url).toBe(PRIMARY);
+    });
+  });
+
   it('probes from a room nobody else is in, since there is no call there to keep', async () => {
     await onBackup();
     act(() => void joinRoom('general'));

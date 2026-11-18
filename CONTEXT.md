@@ -209,7 +209,9 @@ connected link to a peer is kept when both builds support it and the peer is
 back on the new server under a new session. The link, tile and audio carry on
 with no gap. A peer back under its old session rebuilds, since it dropped its
 half when it saw us leave, and so does one whose build lacks support. A peer not
-back yet keeps its tile for up to 90 seconds.
+back yet keeps its tile for up to 90 seconds. A call on a backup host moves back
+to the returned primary together when every member supports it: the first to
+move announces it, and the others keep its link and follow.
 
 ## Relink
 

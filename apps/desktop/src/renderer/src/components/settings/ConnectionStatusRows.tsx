@@ -1,5 +1,6 @@
 import { Check, CircleAlert } from 'lucide-react';
-import { endpointLabel, type SpaceInfo } from '@chickadee/shared';
+import { endpointLabel, fingerprintOf, type SpaceInfo } from '@chickadee/shared';
+import { onBackupHost } from '../../lib/presence';
 import { SettingsRow } from './SettingsRow';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
@@ -55,16 +56,22 @@ export function SignalingStatusRow(): React.JSX.Element {
   const signalingEndpoint = usePresence((p) => p.endpoint);
   // Connected to something other than the first-choice endpoint.
   const signalingUsingFallback = usePresence((p) => p.usingFallback);
+  const backupHost = usePresence(onBackupHost);
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
   const activeHosted = !!activeSpace?.hosted;
   const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
+  const fp = fingerprintOf(signalingEndpoint);
+  const hostUserId = activeSpace?.ledger?.hosts.flatMap((h) => ('fp' in h && h.fp === fp ? [h.userId] : []))[0];
+  const hostName = usePresence((p) => p.spacePresence.find((m) => m.peer.userId === hostUserId)?.peer.displayName);
   return (
     <SettingsRow
       row={ROWS.signalingServer}
       hint={
-        signalingUsingFallback
+        backupHost
+          ? `On backup host · ${hostName ?? 'a member'}`
+          : signalingUsingFallback
           ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
           : activeHosted
             ? 'Hosted on this PC. Calls, video, and files stream directly between peers.'

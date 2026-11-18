@@ -47,6 +47,8 @@ export interface SpaceSyncContext {
   home: string;
   /** The address this connection dialed. */
   endpoint: string;
+  /** Connected to a PC backup host (`onBackupHost`), which refuses the owner's writes. */
+  onBackupHost: boolean;
 }
 
 /** Everything one message can ask for. Every field is optional and independent. */
@@ -271,7 +273,9 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // never reached the server, so it PUSHES and that field's re-sync is
       // dropped: emitting both would revert the edit we are about to send.
       // A room-switch welcome carries no Space fields, and must not spend the markers.
-      const pending: SpaceOwnerField[] = (isFreshJoinWelcome(msg) && known?.pending) || [];
+      const held: SpaceOwnerField[] = (isFreshJoinWelcome(msg) && known?.pending) || [];
+      // A backup host takes no unsigned write: the edits wait, and keep their fields, for the next primary welcome.
+      const pending = ctx.onBackupHost ? [] : held;
       // Spent even when dropped: left standing they would suppress every future
       // change by whoever owns the Space now.
       if (pending.length > 0) patch.pending = undefined;
@@ -294,7 +298,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
           patch,
           receiveOwnerBoxes(
             { ...known, ...patch },
-            sent.filter((e): e is [SpaceOwnerField, string | null] => e[1] !== undefined && !pushing.includes(e[0])),
+            sent.filter((e): e is [SpaceOwnerField, string | null] => e[1] !== undefined && !pushing.includes(e[0]) && !(ctx.onBackupHost && held.includes(e[0]))),
           ),
         );
       }

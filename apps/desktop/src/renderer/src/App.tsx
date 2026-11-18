@@ -30,6 +30,7 @@ import { useSetting } from './hooks/useSetting';
 import type { KeybindSettingKey } from './lib/keybindConflicts';
 import { useSpaces } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
+import { useRelock } from './hooks/useRelock';
 import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
@@ -165,6 +166,7 @@ export function App(): React.JSX.Element {
     userId,
     onHealthChange: onLinkHealthChange,
   });
+  useRelock(signaling.subscribe, mesh.carried);
   // A carried peer keeps its tile until it arrives on the new server or its grace ends.
   const tileMembers = useMemo(
     () => [...members, ...mesh.carried.filter((c) => !members.some((m) => m.userId === c.userId)).map(({ id, userId }) => ({ id, userId }))],

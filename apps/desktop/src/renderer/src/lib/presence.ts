@@ -1,3 +1,4 @@
+import { fingerprintOf } from '@chickadee/shared';
 import { INITIAL } from '../hooks/presenceReducer';
 import type { SeenSpacePresence } from './peerBoxes';
 import type { SignalingState } from '../hooks/useSignaling';
@@ -66,6 +67,10 @@ export function cantConnect(s: SignalingState): CantConnect | null {
 }
 
 export const readCantConnect = (): CantConnect | null => cantConnect(readPresence());
+
+/** Connected below the primary on a PC host, which takes no unsigned Space write; a cloud backup, naming no certificate, keeps today's rules. Callers needing "live" add `isSpaceLive`. */
+export const onBackupHost = (s: Pick<SignalingState, 'usingFallback' | 'endpoint'>): boolean =>
+  s.usingFallback && fingerprintOf(s.endpoint) !== null;
 
 /** Both null, or flat objects holding the same values under the same keys. */
 export function sameFields<T extends object>(a: T | null, b: T | null): boolean {
