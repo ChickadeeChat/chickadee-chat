@@ -6,7 +6,7 @@ Thanks for helping with Chickadee Chat.
 
 Chickadee Chat is licensed under the [GNU AGPL, version 3 only](LICENSE) (`AGPL-3.0-only`), and every contribution comes in under that same licence. There is no contributor agreement to sign.
 
-By contributing, you agree that your contribution may be packaged and distributed in official binary builds, including through storefronts such as the Microsoft Store.
+By contributing, you agree that your contribution may be packaged and distributed in official binary builds.
 
 ## Sign off your commits
 
