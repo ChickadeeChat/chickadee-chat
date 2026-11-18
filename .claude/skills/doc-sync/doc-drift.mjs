@@ -17,6 +17,7 @@ const ABSENT = new Set([
   'MediaCapabilities', 'encodingInfo', 'restrictOwnAudio', 'rmdirSync',
   'oldKey', 'newKey', 'link',
   'DirectML', 'toLocale', 'MediaStreamAudioDestinationNode', 'GraphicsCapture', 'TIME_CRITICAL',
+  'contentAlignment',
   'TotalProcessorTime', 'VideoCaptureService', 'qualityLimitationReason', 'RegisterHotKey', 'phoneRegex',
   'RIDEV_INPUTSINK', 'uiAccess', 'GetFirewallStatus', 'setCertificateVerifyProc', 'clearCache',
   'docs/adr/', 'userData/chat-history.json', 'index.mjs', 'resources/app-update.yml',

@@ -291,12 +291,12 @@ that the Space exists.
 
 A Space whose signaling server is this PC's in-app one (`SpaceInfo.hosted`,
 never with a pinned server, never exported). Main runs the server while any
-Space is hosted; the host dials it over loopback, and the Space's invite code
-carries this PC's addresses: the address friends use or the public one, then
-one LAN address (`lib/localHost.ts`, `spaceEndpoint`). Every one is `wss://`
-and names the certificate fingerprint (`?fp=`) of this install's own TLS
-certificate, which is all that certificate's trust. While the host owns
-the Space, members' backup lists follow those addresses.
+Space is hosted or backed up here; the host dials it over loopback, and the
+Space's invite code carries this PC's addresses: the address friends use or
+the public one, then one LAN address (`lib/localHost.ts`, `spaceEndpoint`).
+Every one is `wss://` and names the certificate fingerprint (`?fp=`) of this
+install's own TLS certificate, which is all that certificate's trust. While
+the host owns the Space, members' backup lists follow those addresses.
 
 ## Backup host
 
