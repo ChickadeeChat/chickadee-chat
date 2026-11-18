@@ -165,6 +165,11 @@ export function App(): React.JSX.Element {
     userId,
     onHealthChange: onLinkHealthChange,
   });
+  // A carried peer keeps its tile until it arrives on the new server or its grace ends.
+  const tileMembers = useMemo(
+    () => [...members, ...mesh.carried.filter((c) => !members.some((m) => m.userId === c.userId)).map(({ id, userId }) => ({ id, userId }))],
+    [members, mesh.carried],
+  );
 
   const [displayName] = useSetting('displayName');
   const currentRoomId = useCurrentRoom();
@@ -401,11 +406,11 @@ export function App(): React.JSX.Element {
   const hiddenTiles = useMemo(
     () => hiddenTileIds({
       selfVideo: cameraSelf,
-      peers: members.map(({ id }) => ({ id, video: cameraPeerIds.includes(id) })),
+      peers: tileMembers.map(({ id }) => ({ id, video: cameraPeerIds.includes(id) })),
       showOwnTile,
       showNonVideoTiles,
     }),
-    [cameraSelf, members, cameraPeerIds, showOwnTile, showNonVideoTiles],
+    [cameraSelf, tileMembers, cameraPeerIds, showOwnTile, showNonVideoTiles],
   );
 
   // Camera tiles (self + peers), reused in grid and filmstrip layouts.
@@ -417,12 +422,13 @@ export function App(): React.JSX.Element {
         windowVisible={mediaVisible}
         hidden={hiddenTiles.has('self')}
       />
-      {members.map(({ id, userId: peerUserId }) => {
+      {tileMembers.map(({ id, userId: peerUserId }) => {
         const media = mesh.remote[id];
         return (
           <PeerTile
-            key={id}
+            key={peerUserId}
             peerId={id}
+            carried={mesh.carried.find((c) => c.id === id)}
             cameraStream={media?.cameraStream ?? null}
             cameraVideoId={media?.cameraVideoId ?? null}
             cameraAudioId={media?.cameraAudioId ?? null}
@@ -598,7 +604,7 @@ export function App(): React.JSX.Element {
                   />
                 ) : null
               }
-              count={members.length + 1 - hiddenTiles.size}
+              count={tileMembers.length + 1 - hiddenTiles.size}
               tiles={tiles}
               toasts={!compactMode && toasts}
             />

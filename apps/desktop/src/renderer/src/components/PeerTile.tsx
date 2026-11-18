@@ -5,6 +5,7 @@ import { useWatching } from '../hooks/useVideoSubscriptions';
 import { useRole } from '../lib/roles';
 import { usePeerVolume } from '../lib/peerVolumes';
 import { isWatchable } from '../lib/videoSubscriptions';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { resolveAccentColor } from '../lib/userColors';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
@@ -33,6 +34,8 @@ type PeerTileProps = Omit<
   | 'onStage'
 > & {
   peerId: string;
+  /** The peer's last known state while it has not arrived on the new signaling server; presence wins once it has. */
+  carried?: SeenPeer;
   /** Our own deafen, which silences every peer whatever their level. */
   selfDeafened: boolean;
 };
@@ -41,8 +44,8 @@ type PeerTileProps = Omit<
  * One remote participant's tile. It selects its own peer, and the reducer keeps
  * every other peer's object as it was, so a speaking edge re-renders this tile alone.
  */
-export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerTileProps) {
-  const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId));
+export const PeerTile = memo(function PeerTile({ selfDeafened, carried, ...props }: PeerTileProps) {
+  const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId)) ?? carried;
   const [normalize] = useSetting('normalizeVoices');
   const [soundboardMutedUsers] = useSetting('soundboardMutedUsers');
   const level = usePeerVolume('voice', peer?.userId ?? '');

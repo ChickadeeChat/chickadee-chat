@@ -24,6 +24,7 @@ import {
   STALL_AFTER_MS,
 } from '../webrtc/connectionHealthPolicy';
 import { computeMeshEncoding } from '../webrtc/encodingParams';
+import { REHOME_GRACE_MS } from '../webrtc/meshLogic';
 import { resetPresence, writePresence } from '../lib/presence';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { holdMic, readLocalCapture, resetLocalCapture, startScreenShare, stopScreenShare, toggleCamera } from '../lib/localCapture';
@@ -148,6 +149,10 @@ function setup(
 const welcome = (peers: SeenPeer[], selfId = 'self-1'): ServerMessage =>
   ({ type: 'welcome', selfId, peers, rooms: [] }) as unknown as ServerMessage;
 
+/** A welcome of a fresh Space join, the only kind a re-home follows. */
+const freshWelcome = (peers: SeenPeer[], selfId = 'self-1'): ServerMessage =>
+  ({ type: 'welcome', selfId, peers, rooms: [], ownerId: null }) as unknown as ServerMessage;
+
 /** Let the awaited micSettled() settle so links are actually built. */
 const settle = async (): Promise<void> => {
   await act(async () => {
@@ -208,14 +213,14 @@ describe('link lifecycle', () => {
     expect(pc.closed).toBe(true);
   });
 
-  it('rebuilds every link on a reconnect welcome, since our id is fresh', async () => {
+  it('rebuilds every link on a fresh-join welcome that follows no reconnect, since our id is fresh', async () => {
     const { deliver, setPeers } = setup();
     setPeers([peer('a'), peer('b')]);
     deliver(welcome([peer('a'), peer('b')]));
     await settle();
     const first = [...FakePeerConnection.instances];
 
-    deliver(welcome([peer('a'), peer('b')], 'self-2'));
+    deliver(freshWelcome([peer('a'), peer('b')], 'self-2'));
     await settle();
 
     expect(first.every((pc) => pc.closed)).toBe(true);
@@ -772,7 +777,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(sending(lastPeerConnection())).not.toContain(latest(captured.camera, 'video'));
   });
 
-  it('forgets every peer on a reconnect welcome, its share id and health pill included', async () => {
+  it('forgets every peer on a welcome that is not a re-home, its share id and health pill included', async () => {
     vi.useFakeTimers();
     const onHealthChange = vi.fn();
     const share = theirShare();
@@ -790,7 +795,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(onHealthChange).toHaveBeenLastCalledWith('a', 'recovering');
     onHealthChange.mockClear();
 
-    deliver(welcome([peer('a')], 'self-2'));
+    deliver(freshWelcome([peer('a')], 'self-2'));
     await settle();
     expect(view.result.current.remote).toEqual({
       a: expect.objectContaining({ cameraStream: null, screenStream: null, health: 'ok' }),
@@ -1232,5 +1237,124 @@ describe('a relink between the two ends', () => {
     // The rebuilt link has carried nothing yet when the restart's deadline passes.
     await tick(HEALTH_TICK_MS * 2);
     expect(relinks(sent)).toBe(0);
+  });
+});
+
+describe('re-home across a signaling host change', () => {
+  const rh = (id: string, over: object = {}): SeenPeer => ({ ...peer(id), caps: ['rehome'], ...over }) as SeenPeer;
+  const moved = (id: string, to: string): SeenPeer => ({ ...rh(id), id: to });
+  const plain = (id: string, over: object = {}): SeenPeer => ({ ...peer(id), caps: [], ...over }) as SeenPeer;
+  const setStatus = (status: ConnectionStatus): void => act(() => writePresence((s) => ({ ...s, status })));
+  const connect = (pc: FakePeerConnection): void => act(() => pc.setConnectionState('connected'));
+  const tick = async (ms: number): Promise<void> => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  };
+
+  /** One connected link per peer, then the signaling server is lost. */
+  async function connectedThenLost(peers: SeenPeer[]) {
+    const mesh = setup();
+    mesh.setPeers(peers);
+    mesh.deliver(welcome(peers));
+    await settle();
+    for (const pc of FakePeerConnection.instances) connect(pc);
+    setStatus('reconnecting');
+    return mesh;
+  }
+
+  it('keeps the link of a rehome peer that returns under a new id, and moves its media', async () => {
+    const { view, deliver, setPeers, sent } = await connectedThenLost([rh('a')]);
+    const pc = FakePeerConnection.instances[0]!;
+
+    deliver(freshWelcome([moved('a', 'a2')], 'self-2'));
+    await settle();
+    setPeers([moved('a', 'a2')]);
+
+    expect(pc.closed).toBe(false);
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(Object.keys(view.result.current.remote)).toEqual(['a2']);
+    expect(view.result.current.carried).toEqual([]);
+
+    deliver(offer('a2'));
+    await flush();
+    expect(sent).toContainEqual(expect.objectContaining({ type: 'answer', to: 'a2' }));
+  });
+
+  it('rebuilds a peer under an unchanged id and a peer without the cap', async () => {
+    const { deliver, setPeers } = await connectedThenLost([rh('a'), plain('b')]);
+    const first = [...FakePeerConnection.instances];
+
+    deliver(freshWelcome([rh('a'), plain('b', { id: 'b2' })], 'self-2'));
+    await settle();
+    setPeers([rh('a'), plain('b', { id: 'b2' })]);
+
+    expect(first.every((pc) => pc.closed)).toBe(true);
+    expect(FakePeerConnection.instances).toHaveLength(4);
+  });
+
+  it('rebuilds everything when the welcome follows a deliberate join', async () => {
+    const { deliver } = await connectedThenLost([rh('a')]);
+    setStatus('connecting');
+    const pc = FakePeerConnection.instances[0]!;
+
+    deliver(freshWelcome([moved('a', 'a2')], 'self-2'));
+    await settle();
+
+    expect(pc.closed).toBe(true);
+    expect(FakePeerConnection.instances).toHaveLength(2);
+  });
+
+  it('carries a link whose peer is absent, re-keys it when the peer arrives, and sends to the new id', async () => {
+    vi.useFakeTimers();
+    const { view, deliver, setPeers, sent } = await connectedThenLost([rh('a')]);
+    const pc = FakePeerConnection.instances[0]!;
+
+    deliver(freshWelcome([], 'self-2'));
+    await settle();
+    setStatus('connected');
+    expect(view.result.current.carried.map((c) => c.id)).toEqual(['a']);
+    expect(view.result.current.carried[0]!.speaking).toBe(false);
+
+    // Neither the reconcile backstop nor the health monitor reaches a carried link.
+    await tick(PRESENCE_GRACE_MS + HEALTH_TICK_MS * 2);
+    expect(pc.closed).toBe(false);
+
+    deliver({ type: 'peer-joined', peer: moved('a', 'a2') } as unknown as ServerMessage);
+    setPeers([moved('a', 'a2')]);
+    await settle();
+    expect(pc.closed).toBe(false);
+    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(view.result.current.carried).toEqual([]);
+    expect(Object.keys(view.result.current.remote)).toEqual(['a2']);
+
+    deliver(offer('a2'));
+    await flush();
+    expect(sent).toContainEqual(expect.objectContaining({ type: 'answer', to: 'a2' }));
+  });
+
+  it('closes a carried link once the grace passes', async () => {
+    vi.useFakeTimers();
+    const { view, deliver } = await connectedThenLost([rh('a')]);
+    const pc = FakePeerConnection.instances[0]!;
+    deliver(freshWelcome([], 'self-2'));
+    await settle();
+    setStatus('connected');
+
+    await tick(REHOME_GRACE_MS + HEALTH_TICK_MS * 2);
+    expect(pc.closed).toBe(true);
+    expect(view.result.current.carried).toEqual([]);
+    expect(view.result.current.remote).toEqual({});
+  });
+
+  it('rebuilds when a carried peer returns without the cap', async () => {
+    const { deliver } = await connectedThenLost([rh('a')]);
+    const pc = FakePeerConnection.instances[0]!;
+    deliver(freshWelcome([], 'self-2'));
+    await settle();
+
+    deliver({ type: 'peer-joined', peer: plain('a', { id: 'a2' }) } as unknown as ServerMessage);
+    await settle();
+    expect(pc.closed).toBe(true);
   });
 });

@@ -13,7 +13,7 @@ function makeLink(polite: boolean, getEncoding?: () => MeshEncoding) {
   const onConnectionState = vi.fn<(state: RTCPeerConnectionState) => void>();
   const link = createPeerLink({
     peerId: 'peer-1',
-    polite,
+    polite: () => polite,
     outbound: NO_OUTBOUND,
     iceServers: [],
     send,
@@ -46,6 +46,27 @@ describe('perfect negotiation: glare', () => {
     await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
     expect(pc.remoteDescription).toEqual(OFFER);
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'answer' }));
+  });
+
+  it('reads the polite getter at each collision', async () => {
+    let polite = false;
+    const send = vi.fn<(signal: PeerSignal) => void>();
+    const link = createPeerLink({
+      peerId: 'peer-1',
+      polite: () => polite,
+      outbound: NO_OUTBOUND,
+      iceServers: [],
+      send,
+      onRemoteStream: vi.fn<(stream: MediaStream) => void>(),
+      onConnectionState: vi.fn<(state: RTCPeerConnectionState) => void>(),
+    });
+    const pc = lastPeerConnection() as FakePeerConnection;
+    pc.signalingState = 'have-local-offer';
+    await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
+    expect(pc.remoteDescription).toBeNull();
+    polite = true;
+    await link.handleSignal({ type: 'offer', sdp: OFFER } as never);
+    expect(pc.remoteDescription).toEqual(OFFER);
   });
 
   it('an offer with no collision is answered by either role', async () => {

@@ -6,6 +6,9 @@ import type { SpaceSwitch, SpaceSwitches } from './spaceSwitches';
 export type RoomId = string;
 export type PeerId = string;
 
+/** A build that keeps a live link across a signaling host change. */
+export const REHOME_CAP = 'rehome';
+
 export interface Peer {
   id: PeerId;
   /** Stable across reconnects, unlike `id`: client-minted and persisted. */

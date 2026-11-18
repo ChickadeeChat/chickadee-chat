@@ -202,6 +202,15 @@ settings hold it for the mic test; the camera and the share start only in a
 room and end when we leave it, so a direct switch to another room keeps them.
 Not the Local Peer, which is what the server holds about us.
 
+## Re-home
+
+A call's links kept across a signaling host change: after a reconnect, a
+connected link to a peer is kept when both builds support it and the peer is
+back on the new server under a new session. The link, tile and audio carry on
+with no gap. A peer back under its old session rebuilds, since it dropped its
+half when it saw us leave, and so does one whose build lacks support. A peer not
+back yet keeps its tile for up to 90 seconds.
+
 ## Relink
 
 One pair's link rebuilt from scratch: the step after an in-place ICE restart

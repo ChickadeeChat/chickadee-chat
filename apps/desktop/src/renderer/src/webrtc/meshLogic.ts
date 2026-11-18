@@ -4,6 +4,39 @@
  * booleans): the imperative hook keeps the MediaStream objects and refs.
  */
 
+import { REHOME_CAP, type Peer, type PeerId } from '@chickadee/shared';
+
+/** How long a carried peer keeps its tile; longer than one full reconnect walk. */
+export const REHOME_GRACE_MS = 90_000;
+
+export interface RehomeLink {
+  id: PeerId;
+  userId: string;
+  caps: readonly string[];
+  connected: boolean;
+}
+
+/**
+ * Which links survive a signaling host change. `keep` pairs a link's id with the id its peer now
+ * has; `carry` lists links whose peer has not arrived yet. Every other link is closed by the caller.
+ * A peer back under its UNCHANGED id is not kept: it stayed on a live server, saw our `peer-left`
+ * and dropped its half, so that pair must rebuild.
+ */
+export function planRehome(
+  links: readonly RehomeLink[],
+  peers: readonly Pick<Peer, 'id' | 'userId' | 'caps'>[],
+): { keep: [PeerId, PeerId][]; carry: PeerId[] } {
+  const keep: [PeerId, PeerId][] = [];
+  const carry: PeerId[] = [];
+  for (const link of links) {
+    if (!link.connected || !link.caps.includes(REHOME_CAP)) continue;
+    const peer = peers.find((p) => p.userId === link.userId);
+    if (!peer) carry.push(link.id);
+    else if (peer.id !== link.id && peer.caps.includes(REHOME_CAP)) keep.push([link.id, peer.id]);
+  }
+  return { keep, carry };
+}
+
 /**
  * What a viewer wants from us, derived from their opt-in state against our own
  * userId: screen audio while they're subscribed to us; video while subscribed

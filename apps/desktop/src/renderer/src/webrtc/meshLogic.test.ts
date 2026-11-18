@@ -1,5 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { deriveWants, classifyPeerStreams, stageWatcherNames } from './meshLogic';
+import { deriveWants, classifyPeerStreams, planRehome, stageWatcherNames } from './meshLogic';
+
+describe('planRehome', () => {
+  const link = (over: Partial<Parameters<typeof planRehome>[0][number]> = {}) => ({ id: 'old', userId: 'u', caps: ['rehome'], connected: true, ...over });
+  const peer = (over: { id?: string; userId?: string; caps?: string[] } = {}) => ({ id: 'new', userId: 'u', caps: ['rehome'], ...over });
+
+  it('keeps a connected rehome link whose peer reappears under a new id', () => {
+    expect(planRehome([link()], [peer()])).toEqual({ keep: [['old', 'new']], carry: [] });
+  });
+
+  it('rebuilds a peer under the same id, one without the cap on either side, and one not connected', () => {
+    expect(planRehome([link()], [peer({ id: 'old' })])).toEqual({ keep: [], carry: [] });
+    expect(planRehome([link({ caps: [] })], [peer()])).toEqual({ keep: [], carry: [] });
+    expect(planRehome([link()], [peer({ caps: [] })])).toEqual({ keep: [], carry: [] });
+    expect(planRehome([link({ connected: false })], [peer()])).toEqual({ keep: [], carry: [] });
+  });
+
+  it('carries a connected rehome link whose peer is absent', () => {
+    expect(planRehome([link()], [])).toEqual({ keep: [], carry: ['old'] });
+    expect(planRehome([link({ connected: false })], [])).toEqual({ keep: [], carry: [] });
+  });
+});
 
 describe('deriveWants', () => {
   it('wants nothing when not subscribed to us', () => {

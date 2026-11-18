@@ -32,8 +32,9 @@ export interface PeerLinkOptions {
   /**
    * Politeness for perfect negotiation. Must be the opposite value on each
    * end of the connection (we derive it deterministically from peer ids).
+   * Read at each offer collision, so a re-keyed link follows the current session ids.
    */
-  polite: boolean;
+  polite: () => boolean;
   /** What we send from the start; later changes come through setOutbound. */
   outbound: Outbound;
   /** ICE servers (STUN + TURN) for this connection. */
@@ -346,7 +347,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
         !makingOffer && (pc.signalingState === 'stable' || isSettingRemoteAnswerPending);
       const offerCollision = description.type === 'offer' && !readyForOffer;
 
-      ignoreOffer = !polite && offerCollision;
+      ignoreOffer = !polite() && offerCollision;
       if (ignoreOffer) return; // impolite peer keeps its own offer
 
       isSettingRemoteAnswerPending = description.type === 'answer';
