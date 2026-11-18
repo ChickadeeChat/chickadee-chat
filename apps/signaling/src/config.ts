@@ -17,7 +17,12 @@ export interface SignalingConfig {
   /** Where this server's source is published (AGPL-3.0 section 13); '' sends none, unset sends the public repo. */
   sourceUrl?: string;
   /** Set by the desktop app's in-app server only: other machines reach just the Spaces `serves` accepts, and `RunningSignalingServer.seed` makes a Space known with the host's own record of it; unset (every deployed server) changes nothing; `joined` gets each successful join's socket address (`req.socket.remoteAddress`, never a header). */
-  hosted?: { serves: (spaceId: string) => boolean; joined?: (address: string) => void };
+  hosted?: {
+    serves: (spaceId: string) => boolean;
+    joined?: (address: string) => void;
+    /** A backup host's gate: true while a higher-ranked host holds the Space, so another machine's probe and join are refused unless the Space is already live here. */
+    standby?: (spaceId: string) => Promise<boolean>;
+  };
   /** PEM certificate and key: set by the desktop app's in-app server only, whose addresses name the certificate's fingerprint; a deployed server sits behind a proxy that terminates TLS. */
   tls?: { cert: string; key: string };
 }

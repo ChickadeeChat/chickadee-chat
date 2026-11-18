@@ -441,6 +441,59 @@ describe('a server told which Spaces it hosts', () => {
     expect(inbox.some((m) => m.type === 'welcome')).toBe(false);
   });
 
+  describe('a backup host standing by', () => {
+    /** Whether a probe socket got an answer or was closed without one. */
+    async function probe(port: number, spaceId: string): Promise<'answered' | 'closed'> {
+      let closed = false;
+      const client = await dial(port, () => (closed = true));
+      client.ws.send(JSON.stringify({ type: 'check-space', spaceId }));
+      await until(() => closed || client.inbox.some((m) => m.type === 'space-status'));
+      client.ws.close();
+      return closed ? 'closed' : 'answered';
+    }
+
+    it("refuses another machine's probe and join while a higher host holds the Space", async () => {
+      const standby = vi.fn(async () => true);
+      const port = await hostedServer({ serves: () => true, standby }, [seedOf({ id: 'mine' })]);
+      remote.on = true;
+
+      expect(await probe(port, 'mine')).toBe('closed');
+      const { ws, inbox } = await joinAs('user-ada', null, port, { spaceId: 'mine' });
+      expect(inbox.some((m) => m.type === 'welcome')).toBe(false);
+      expect(ws.readyState).toBe(WebSocket.CLOSED);
+      expect(standby).toHaveBeenCalledWith('mine');
+    });
+
+    it('serves another machine once no higher host holds the Space', async () => {
+      const port = await hostedServer({ serves: () => true, standby: async () => false }, [seedOf({ id: 'mine' })]);
+      remote.on = true;
+
+      expect(await probe(port, 'mine')).toBe('answered');
+      expect((await joinAs('user-ada', null, port, { spaceId: 'mine' })).inbox.some((m) => m.type === 'welcome')).toBe(true);
+    });
+
+    it("never asks for this PC's own client, and admits anyone once the Space is live here", async () => {
+      const standby = vi.fn(async () => true);
+      const port = await hostedServer({ serves: () => true, standby }, [seedOf({ id: 'mine' })]);
+
+      expect((await joinAs('user-ada', null, port, { spaceId: 'mine' })).inbox.some((m) => m.type === 'welcome')).toBe(true);
+      remote.on = true;
+      expect((await joinAs('user-bob', null, port, { spaceId: 'mine' })).inbox.some((m) => m.type === 'welcome')).toBe(true);
+      expect(standby).not.toHaveBeenCalled();
+    });
+
+    it("drops a Space's connections with a code that walks on", async () => {
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine' })]);
+      let code = 0;
+      const client = await dial(port, (c) => (code = c));
+      client.ws.send(JSON.stringify(joinFor(client, 'user-ada', { spaceId: 'mine', rooms: [] })));
+      await until(() => client.inbox.some((m) => m.type === 'welcome'));
+      server!.drop('mine');
+      await until(() => code !== 0);
+      expect(code).toBe(1008);
+    });
+  });
+
   it('reports a successful join to `joined`, and a refused one not at all', async () => {
     const joined = vi.fn();
     const port = await hostedServer({ serves: (id) => id === 'mine', joined });

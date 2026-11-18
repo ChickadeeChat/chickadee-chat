@@ -143,6 +143,18 @@ describe('spaceEndpoint', () => {
   });
 });
 
+describe('ownHostOnLoopback', () => {
+  it("replaces this PC's own addresses with one loopback address, in place, and keeps every other", () => {
+    const fp = 'F'.repeat(43);
+    const other = `wss://203.0.113.7:28080/?fp=${'A'.repeat(43)}`;
+    writeSetting('hostTls', { cert: 'CERT', key: 'KEY', fp });
+    writeSetting('hostPort', 28_081);
+    const own = (ip: string) => `wss://${ip}:28080/?fp=${fp}`;
+    expect(spaces.ownHostOnLoopback([other, own('198.51.100.9'), own('192.168.1.9')])).toEqual([other, `wss://127.0.0.1:28081/?fp=${fp}`]);
+    expect(spaces.ownHostOnLoopback([other])).toEqual([other]);
+  });
+});
+
 describe('where a Space lives is one choice', () => {
   it('hosting here clears the pin', () => {
     patchSpace('space-1', { customSignalingUrl: 'ws://own' });

@@ -1,8 +1,22 @@
+import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
+import type { TLSSocket } from 'node:tls';
+import { WebSocket } from 'ws';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
-import { ownAddressUrl, spaceSeedOf, type PersistedSettings, type SpaceSeed } from '@chickadee/shared';
-import { bindCandidates, hostUrls, isOutsideAddress, pickGlobalIpv6, pickLanAddresses, reachOf } from './localSignalingLogic';
+import { fingerprintOf, ownAddressUrl, parseServerMessage, spaceSeedOf, type PersistedSettings, type SpaceSeed } from '@chickadee/shared';
+import {
+  bindCandidates,
+  grantsHost,
+  higherHostAddresses,
+  hostUrls,
+  isOutsideAddress,
+  pickGlobalIpv6,
+  pickLanAddresses,
+  reachOf,
+  STANDBY_CACHE_MS,
+  STANDBY_PROBE_MS,
+} from './localSignalingLogic';
 import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
 import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
@@ -40,9 +54,63 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
   return run;
 }
 
-// serves() and the seeds stay hosted-only: a backup serves only behind the standby gate, a later slice.
-const hostedSpaces = () => getSettings().spaces.filter((space) => space.hosted);
-const hostSeeds = (): SpaceSeed[] => hostedSpaces().map(spaceSeedOf);
+// A Space this PC hosts, or backs up once its owner's ledger grants this PC; a backup serves only behind the standby gate.
+const servedSpaces = () => {
+  const { spaces, userId, hostTls } = getSettings();
+  return spaces.filter((space) => space.hosted || (space.backupHost && grantsHost(space, userId, hostTls.fp)));
+};
+const hostSeeds = (): SpaceSeed[] => servedSpaces().map(spaceSeedOf);
+// The Spaces served after the last reconcile, so one whose grant or hosting ended has its sockets dropped.
+let lastServed = new Set<string>();
+// Per Space, whether a host ranked above this PC holds it, and when that was asked.
+const standbyAnswers = new Map<string, { at: number; answer: Promise<boolean> }>();
+
+/** A backup stands by while any host ranked above it says the Space exists there; a Space this PC hosts never does. */
+function standsBy(spaceId: string): Promise<boolean> {
+  const space = getSettings().spaces.find((s) => s.id === spaceId);
+  if (!space || space.hosted) return Promise.resolve(false);
+  const held = standbyAnswers.get(spaceId);
+  if (held && Date.now() - held.at < STANDBY_CACHE_MS) return held.answer;
+  const urls = higherHostAddresses(space, getSettings().hostTls.fp);
+  const answer = Promise.all(urls.map((url) => spaceAnswersAt(url, spaceId))).then((answers) => answers.includes(true));
+  standbyAnswers.set(spaceId, { at: Date.now(), answer });
+  return answer;
+}
+
+/** Whether the server at `url` says the Space exists there, over a throwaway socket; a hosted address passes only with its own certificate. */
+function spaceAnswersAt(url: string, spaceId: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const fp = fingerprintOf(url);
+    let settled = false;
+    let socket: WebSocket;
+    const done = (exists: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      socket?.terminate();
+      resolve(exists);
+    };
+    const timer = setTimeout(() => done(false), STANDBY_PROBE_MS);
+    try {
+      // A hosted certificate is self-signed: it is trusted by the fingerprint its address names, checked on the handshake below.
+      socket = new WebSocket(url, fp ? { rejectUnauthorized: false } : {});
+    } catch {
+      done(false);
+      return;
+    }
+    socket.once('upgrade', (res) => {
+      const der = (res.socket as TLSSocket).getPeerCertificate().raw;
+      if (fp && (!der || createHash('sha256').update(der).digest('base64url') !== fp)) done(false);
+    });
+    socket.once('open', () => socket.send(JSON.stringify({ type: 'check-space', spaceId })));
+    socket.on('message', (data) => {
+      const msg = parseServerMessage(data.toString());
+      if (msg?.type === 'space-status' && msg.spaceId === spaceId) done(msg.exists);
+    });
+    socket.once('error', () => done(false));
+    socket.once('close', () => done(false));
+  });
+}
 // A backed-up Space needs the server running for its addresses to exist.
 const needsServer = (): boolean => getSettings().spaces.some((space) => space.hosted || space.backupHost);
 
@@ -156,7 +224,8 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
       joinSecret: '',
       allowedOrigins: [],
       hosted: {
-        serves: (spaceId) => hostedSpaces().some((space) => space.id === spaceId),
+        serves: (spaceId) => servedSpaces().some((space) => space.id === spaceId),
+        standby: standsBy,
         joined: (address) => {
           if (outsideJoin) return;
           const own = { ipv4: mapping?.mapped ? mapping.address : null, ipv6: pickGlobalIpv6(networkInterfaces(), routeAddress)?.address ?? null };
@@ -205,6 +274,8 @@ async function stop(): Promise<void> {
   server = null;
   lastError = null;
   outsideJoin = false;
+  lastServed = new Set();
+  standbyAnswers.clear();
   await dropMapping();
   if (running) await running.close().catch(() => undefined);
 }
@@ -219,6 +290,9 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
     if (server) {
       // Adopt-if-absent, so a repeat is free; it catches a Space marked hosted while the server already ran.
       server.seed(hostSeeds());
+      const served = new Set(servedSpaces().map((space) => space.id));
+      for (const id of lastServed) if (!served.has(id)) server.drop(id);
+      lastServed = served;
       const open = opening || mapping !== null;
       if (getSettings().hostPortMapping && !open) openMapping(server.port);
       else if (!getSettings().hostPortMapping && open) await dropMapping();

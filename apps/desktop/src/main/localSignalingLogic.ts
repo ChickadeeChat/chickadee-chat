@@ -1,9 +1,26 @@
 /** Free of any Electron import (BlockList is pure), so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
 import { BlockList } from 'node:net';
-import { withFingerprint } from '@chickadee/shared';
+import { fingerprintOf, hostRanks, withFingerprint, type SpaceInfo } from '@chickadee/shared';
 import type { HostReach } from '../ipc/channels';
 import type { PortMappingResult } from './portMapping';
 import { classifyIpv4, type GlobalIpv6 } from './portMappingLogic';
+
+/** How long a backup waits for the hosts above it to answer, and how long it trusts their answer: an idle backup does nothing, and strangers' probes cost one round per window. */
+export const STANDBY_PROBE_MS = 3_000;
+export const STANDBY_CACHE_MS = 30_000;
+
+/** Whether the Space's ledger grants this PC, by its identity and its certificate, as one of the Space's hosts. */
+export function grantsHost(space: SpaceInfo, userId: string, fp: string): boolean {
+  return !!space.ledger?.hosts.some((h) => 'userId' in h && h.userId === userId && h.fp === fp);
+}
+
+/** Every address of the hosts ranked above this PC's in the Space's walk; every host's while the walk does not list this PC yet. */
+export function higherHostAddresses(space: SpaceInfo, fp: string): string[] {
+  const walk = [space.customSignalingUrl, ...(space.fallbackSignalingUrls ?? [])].filter((url): url is string => !!url);
+  const hosts = hostRanks(walk, space.ledger?.hosts);
+  const mine = hosts.findIndex((addresses) => addresses.some((url) => fingerprintOf(url) === fp));
+  return hosts.slice(0, mine < 0 ? hosts.length : mine).flat();
+}
 
 /** Where the first start begins its scan: a quiet high port, since a mapped 8080 draws every HTTP scanner on the internet. */
 export const DEFAULT_LOCAL_SIGNALING_PORT = 28_080;

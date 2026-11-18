@@ -303,7 +303,9 @@ A member's PC that offers to keep a Space open while its owner's host is away
 Settings, which shows the owner its certificate fingerprint; the owner allows or
 removes it there, which puts it in the Space's signed ledger. A granted host
 publishes its own signed addresses so the server composes the backup list, and
-members keep only granted entries. A backup host does not serve the Space yet.
+members keep only granted entries. Its server then serves the Space only while
+no host ranked above it says it holds the Space, and stands by otherwise, so
+the Space never splits while its primary is up.
 
 ## Stage / spotlight
 

@@ -10,7 +10,7 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { isKnownSpace, resetState, send, serverInfo, spaces as roomLists, touchStickySpace, type Connection } from './state';
+import { isKnownSpace, resetState, send, serverInfo, spaceConnections, spaces as roomLists, touchStickySpace, type Connection } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
@@ -30,6 +30,8 @@ export interface RunningSignalingServer {
    */
   ready: Promise<void>;
   close: () => Promise<void>;
+  /** Closes every connection of a Space this server no longer hosts with 1008, which is no refusal, so each client walks on. */
+  drop(spaceId: string): void;
   /** Each Space becomes known with what its host recorded (owner, bans, switches, backups, name, rooms, banner, accent), each adopted only if the server holds none, as a join or the owner's seed would. */
   seed(spaces: SpaceSeed[]): void;
 }
@@ -94,13 +96,16 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     const host = (req.headers.host ?? '').toLowerCase();
     // The socket's address, never a header: nothing proxies the embedded server, so a header is the client's own word.
     const reaches = (spaceId: string): boolean => !hosted || isLoopbackAddress(req.socket.remoteAddress) || hosted.serves(spaceId);
+    // Asked only of another machine, for a Space nobody is live in here: this PC's own client reaches it only after failing every higher host itself.
+    const gated = (spaceId: string): boolean => !!hosted?.standby && !isLoopbackAddress(req.socket.remoteAddress) && !spaceConnections.get(spaceId)?.size;
+    let joining = false;
     send(socket, { type: 'challenge', nonce });
     // terminate, not close: an unanswered close frame would leave the socket holding its slot.
     const joinDeadline = setTimeout(() => socket.terminate(), JOIN_DEADLINE_MS);
     alive.set(socket, true);
     socket.on('pong', () => alive.set(socket, true));
 
-    socket.on('message', (data) => {
+    socket.on('message', async (data) => {
       // A socket the server closed (ban, kick, ghost eviction) keeps delivering until its close lands; it has already been disconnected.
       if (socket.readyState !== socket.OPEN) return;
       // Before any parsing work.
@@ -126,6 +131,11 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         if (msg.type === 'check-space') {
           const authorized = !joinSecret || msg.secret === joinSecret;
           const exists = authorized && !!msg.spaceId && reaches(msg.spaceId) && isKnownSpace(msg.spaceId);
+          // A standby answers a probe with no answer, which every client version reads as unreachable.
+          if (exists && gated(msg.spaceId) && (await hosted!.standby!(msg.spaceId).catch(() => false))) {
+            socket.close(1008, 'Standing by for a higher-ranked host.');
+            return;
+          }
           send(socket, {
             type: 'space-status',
             spaceId: msg.spaceId,
@@ -159,6 +169,17 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             // Not a final code: the client's endpoint walk moves on to the Space's next server.
             socket.close(1008, 'This server does not host that Space.');
             return;
+          }
+          if (gated(msg.spaceId)) {
+            if (joining) return;
+            joining = true;
+            const standby = await hosted!.standby!(msg.spaceId).catch(() => false);
+            joining = false;
+            if (socket.readyState !== socket.OPEN || conn) return;
+            if (standby) {
+              socket.close(1008, 'Standing by for a higher-ranked host.');
+              return;
+            }
           }
           if (!provesIdentity({ userId: msg.userId, proof: msg.proof, nonce, host, spaceId: msg.spaceId })) {
             countStat('rejectIdentity');
@@ -240,6 +261,9 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
   return {
     port,
     ready,
+    drop(spaceId) {
+      for (const c of [...(spaceConnections.get(spaceId)?.values() ?? [])]) c.socket.close(1008, 'This server does not host that Space.');
+    },
     seed(spaces) {
       for (const seed of spaces) {
         const { id, ownerId, ownerChain, rooms } = seed;

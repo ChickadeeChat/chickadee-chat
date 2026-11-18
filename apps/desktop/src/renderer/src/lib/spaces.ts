@@ -74,6 +74,14 @@ export function spaceEndpoint(space: Pick<SpaceInfo, 'hosted' | 'customSignaling
   return space?.hosted ? withFingerprint(`wss://127.0.0.1:${hostPort}`, readSetting('hostTls').fp) : space?.customSignalingUrl;
 }
 
+/** A Space this PC backs up reaches its own host over loopback, as a hosted one does, never through the router. */
+export function ownHostOnLoopback(urls: readonly string[]): string[] {
+  const fp = readSetting('hostTls').fp;
+  const loopback = withFingerprint(`wss://127.0.0.1:${readSetting('hostPort')}`, fp);
+  let placed = false;
+  return urls.flatMap((url) => (fingerprintOf(url) !== fp ? [url] : placed ? [] : ((placed = true), [loopback])));
+}
+
 /** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. '' = this build's default server. */
 export function setSpaceServer(spaceId: string, server: 'here' | string): void {
   patchSpace(spaceId, server === 'here' ? { hosted: true, customSignalingUrl: undefined } : { hosted: undefined, customSignalingUrl: server.trim() });

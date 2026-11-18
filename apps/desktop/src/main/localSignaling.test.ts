@@ -6,15 +6,15 @@ const fp = (url: string): string => withFingerprint(url, 'F'.repeat(43));
 
 interface FakeConfig {
   port: number;
-  hosted: { serves: (spaceId: string) => boolean; joined?: (address: string) => void };
+  hosted: { serves: (spaceId: string) => boolean; joined?: (address: string) => void; standby?: (spaceId: string) => Promise<boolean> };
 }
 
 const env = vi.hoisted(() => ({
-  settings: { spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
+  settings: { userId: 'me'.padEnd(43, 'e'), spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
-  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn> }[],
+  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
   v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
   mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn(), probe: vi.fn() },
@@ -36,12 +36,14 @@ vi.mock('@chickadee/signaling/embed', () => ({
     const code = env.busy.get(config.port);
     const close = vi.fn(() => Promise.resolve());
     const seed = vi.fn();
-    env.started.push({ config, close, seed });
+    const drop = vi.fn();
+    env.started.push({ config, close, seed, drop });
     return {
       port: config.port,
       ready: code ? Promise.reject(Object.assign(new Error(`listen ${code}`), { code })) : Promise.resolve(),
       close,
       seed,
+      drop,
     };
   },
 }));
@@ -118,12 +120,30 @@ describe('reconcileHosting', () => {
     env.settings.spaces[0]!.locked = undefined;
   });
 
-  it('starts for a backed-up Space but serves and seeds only hosted ones', async () => {
-    env.settings.spaces = [{ id: 'b', ownerId: 'owner-b', backupHost: true } as never];
-    const status = await reconcileHosting();
-    expect(status.running).toBe(true);
-    expect(env.started[0]!.config.hosted.serves('b')).toBe(false);
-    expect(env.started[0]!.seed).toHaveBeenCalledWith([]);
+  it("serves and seeds a backed-up Space only once its ledger grants this PC, and drops it when the grant ends", async () => {
+    const grant = { userId: env.settings.userId, fp: env.settings.hostTls.fp };
+    const backup = (hosts: (typeof grant)[]) => [{ id: 'b', ownerId: 'owner-b', backupHost: true, ledger: { gen: 0, rev: 1, hosts, bans: [], switches: {}, sig: 's' } } as never];
+    env.settings.spaces = backup([]);
+    expect((await reconcileHosting()).running).toBe(true);
+    const started = env.started[0]!;
+    expect(started.config.hosted.serves('b')).toBe(false);
+
+    env.settings.spaces = backup([grant]);
+    await reconcileHosting();
+    expect(started.config.hosted.serves('b')).toBe(true);
+    expect(started.seed.mock.calls.at(-1)![0]).toEqual([expect.objectContaining({ id: 'b' })]);
+
+    env.settings.spaces = backup([]);
+    await reconcileHosting();
+    expect(started.drop).toHaveBeenCalledWith('b');
+  });
+
+  it('never stands by for a Space this PC hosts, nor for a backup with no host above it', async () => {
+    host('a');
+    await reconcileHosting();
+    expect(await env.started[0]!.config.hosted.standby!('a')).toBe(false);
+    env.settings.spaces.push({ id: 'b', backupHost: true } as never);
+    expect(await env.started[0]!.config.hosted.standby!('b')).toBe(false);
   });
 
   it('seeds a Space marked hosted while the server runs, without a restart', async () => {

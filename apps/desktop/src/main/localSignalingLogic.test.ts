@@ -3,6 +3,8 @@ import {
   DEFAULT_LOCAL_SIGNALING_PORT,
   PORT_SCAN_ATTEMPTS,
   bindCandidates,
+  grantsHost,
+  higherHostAddresses,
   hostUrls,
   isOutsideAddress,
   isUsablePort,
@@ -261,5 +263,32 @@ describe('isOutsideAddress', () => {
     expect(isOutsideAddress('2001:db8:1:2:a:b:c:d', own)).toBe(false);
     expect(isOutsideAddress('2001:db8:9:9::1', own)).toBe(true);
     expect(isOutsideAddress('2001:db8:9:9::1', none)).toBe(true);
+  });
+});
+
+describe('higherHostAddresses', () => {
+  const at = (ip: string, fp: string) => `wss://${ip}:28080/?fp=${fp}`;
+  const A = 'a'.repeat(43);
+  const B = 'b'.repeat(43);
+  const C = 'c'.repeat(43);
+  const space = (over: object) => ({ id: 's', name: 'S', rooms: [], customSignalingUrl: at('192.168.1.5', A), fallbackSignalingUrls: [at('203.0.113.7', A), at('198.51.100.9', B), at('198.51.100.10', C)], ...over }) as never;
+  const ledger = (hosts: { userId: string; fp: string }[]) => ({ gen: 0, rev: 1, hosts, bans: [], switches: {}, sig: 's' });
+
+  it("lists every address of the hosts ranked above this PC's, the primary's first", () => {
+    expect(higherHostAddresses(space({}), C)).toEqual([at('192.168.1.5', A), at('203.0.113.7', A), at('198.51.100.9', B)]);
+    expect(higherHostAddresses(space({}), A)).toEqual([]);
+  });
+
+  it("ranks by the ledger when it lists hosts, and asks every host while the walk does not list this PC", () => {
+    const ranked = space({ ledger: ledger([{ userId: 'u1', fp: B }, { userId: 'u0', fp: A }, { userId: 'u2', fp: C }]) });
+    expect(higherHostAddresses(ranked, A)).toEqual([at('198.51.100.9', B)]);
+    expect(higherHostAddresses(space({}), 'd'.repeat(43))).toHaveLength(4);
+  });
+
+  it('grants a host only by both its identity and its certificate', () => {
+    const granted = space({ ledger: ledger([{ userId: 'me', fp: C }]) });
+    expect(grantsHost(granted, 'me', C)).toBe(true);
+    expect(grantsHost(granted, 'me', B)).toBe(false);
+    expect(grantsHost(granted, 'you', C)).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { readPresence } from '../lib/presence';
 import { readSetting } from '../lib/settings';
 import { readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { subscribeOutbox } from '../lib/outbox';
-import { endpointsFor, spaceEndpoint } from '../lib/spaces';
+import { endpointsFor, ownHostOnLoopback, spaceEndpoint } from '../lib/spaces';
 import { useSetting } from './useSetting';
 import type { Signaling } from './useSignaling';
 
@@ -57,7 +57,8 @@ export function useSpaces(
         signalingUrls: () => {
           const space = readSpace(currentSpaceId);
           // The host walks only loopback: its backups are its own addresses.
-          return endpointsFor(spaceEndpoint(space), space?.hosted ? undefined : space?.fallbackSignalingUrls);
+          const urls = endpointsFor(spaceEndpoint(space), space?.hosted ? undefined : space?.fallbackSignalingUrls);
+          return space?.backupHost ? ownHostOnLoopback(urls) : urls;
         },
         ledgerHosts: () => readSpace(currentSpaceId)?.ledger?.hosts ?? [],
         spaceFields: () => spaceJoinFields(currentSpaceId),
