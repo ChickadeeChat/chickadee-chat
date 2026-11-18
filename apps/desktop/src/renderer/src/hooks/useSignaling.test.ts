@@ -885,7 +885,7 @@ describe('useSignaling fail-back to the primary', () => {
     expect(readPresence().usingFallback).toBe(false);
   });
 
-  it.fails('keeps the session when the primary refuses a fail-back join as locked', async () => {
+  it('keeps the session when the primary refuses a fail-back join as locked, and fails back no more', async () => {
     await onBackup();
     elapse(FAIL_BACK_INTERVAL_MS);
     await answer(latest(), true);
@@ -897,6 +897,27 @@ describe('useSignaling fail-back to the primary', () => {
     deliver({ type: 'join-denied', spaceId: 'space1', reason: 'space-locked' });
     await settle();
     expect(readPresence().status).not.toBe('kicked');
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(latest().url).toBe(BACKUP);
+    await act(async () => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+    const count = MockWebSocket.instances.length;
+    elapse(FAIL_BACK_INTERVAL_MS * 2);
+    expect(MockWebSocket.instances.length).toBe(count);
+  });
+
+  it('still takes a lock refusal of an ordinary join as final', async () => {
+    await onBackup();
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    await act(async () => latest().open());
+    deliver({ type: 'join-denied', spaceId: 'space1', reason: 'space-locked' });
+    await settle();
+    expect(readPresence().status).toBe('kicked');
   });
 
   it('probes nothing once the walk ranks the host it is on first', async () => {

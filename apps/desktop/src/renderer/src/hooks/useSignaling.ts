@@ -181,6 +181,10 @@ export function useSignaling(): Signaling {
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const failBackTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const failBackProbingRef = useRef(false);
+  // Set while a fail-back join is under way; a primary whose lock refuses it (its roster forgot us while we were on a
+  // backup) sends us back there, and no fail-back is tried again this session, since every one would be refused the same way.
+  const failingBackRef = useRef(false);
+  const lockedAboveRef = useRef(false);
   const lastPongRef = useRef(0);
   const connectRef = useRef<() => void>(() => {});
   // The list the last connect walked, so a record edit while a retry waits can tell whether it brought new servers.
@@ -309,7 +313,7 @@ export function useSignaling(): Signaling {
   // A room nobody else is in has no call to keep.
   const tryFailBack = useCallback(
     async (socket: WebSocket) => {
-      if (failBackProbingRef.current) return;
+      if (failBackProbingRef.current || lockedAboveRef.current) return;
       const inCall = (): boolean => readCurrentRoom() !== null && readPresence().peers.length > 0;
       const canMoveCall = (): boolean => readPresence().rehome && readPresence().peers.every((p) => p.caps.includes(REHOME_CAP));
       if (inCall() && !canMoveCall()) return;
@@ -328,6 +332,7 @@ export function useSignaling(): Signaling {
         stayOnceRef.current = false;
         hostIndexRef.current = better;
         console.info(`[signaling] fail-back to host ${better}`);
+        failingBackRef.current = true;
         // Peers kept and status reconnecting: the mesh carries the call's links across only after a non-connected status.
         writePresence(withCall ? (prev) => ({ ...prev, status: 'reconnecting' }) : { ...INITIAL, status: 'connecting' });
         connectRef.current();
@@ -437,6 +442,7 @@ export function useSignaling(): Signaling {
           attemptsRef.current = 0;
           welcomedUrlRef.current = url;
           droppedAtRef.current = null;
+          failingBackRef.current = false;
           stayOnceRef.current = true;
           startFailBack(socket);
         }
@@ -452,6 +458,14 @@ export function useSignaling(): Signaling {
         if (msg.type === 'kicked' && msg.scope === 'space') refuse(refusalOf(msg)!);
         else if (msg.type === 'join-denied') {
           closeSocket();
+          if (msg.reason === 'space-locked' && failingBackRef.current) {
+            failingBackRef.current = false;
+            lockedAboveRef.current = true;
+            console.info('[signaling] fail-back refused by the lock, back to the backup');
+            hostIndexRef.current = Math.max(welcomedRank(hostRanks(endpointsRef.current(), ledgerHostsRef.current())), 0);
+            stayOnceRef.current = true;
+            return dropped();
+          }
           const spaceId = spaceIdRef.current;
           void confirmDenial(spaceId, msg).then((refusal) => {
             // A join, a leave or a retry since owns the session now.
@@ -555,6 +569,8 @@ export function useSignaling(): Signaling {
       welcomedUrlRef.current = '';
       droppedAtRef.current = null;
       stayOnceRef.current = false;
+      failingBackRef.current = false;
+      lockedAboveRef.current = false;
       writePresence({ ...INITIAL, status: 'connecting' });
       connect();
     },
