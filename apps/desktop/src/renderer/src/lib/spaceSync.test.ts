@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseServerMessage, type Room, type ServerMessage, type SpaceInfo, type SpaceRoom, type SpaceSwitch } from '@chickadee/shared';
 import { SPACE_CHAT_KEY } from './chatTypes';
-import { decideSpaceEdit, decideSpaceSync, mergeRooms, type SpaceSyncContext } from './spaceSync';
+import { decideSpaceEdit, decideSpaceSync, mergeRooms, repinWithinHost, type SpaceSyncContext } from './spaceSync';
 
 // Identity-key shaped, as every owner is: the owner pin reads any other owner as one from before identity keys.
 const ME = 'm'.repeat(43);
@@ -226,6 +226,31 @@ describe('scoping', () => {
     });
   });
 
+  describe('the pin follows its own host', () => {
+    const fp = (c: string) => `?fp=${c.repeat(43)}`;
+    const PIN = `wss://192.168.2.5:28080/${fp('A')}`;
+    const NOW = `wss://203.0.113.7:28080/${fp('A')}`;
+    const FOREIGN = `wss://198.51.100.9:28080/${fp('B')}`;
+    const on = (endpoint: string, over: Partial<SpaceInfo> = {}) =>
+      ctx({ home: PIN, endpoint, findSpace: () => space({ customSignalingUrl: PIN, ...over }) });
+
+    it('moves to the connected address when its own list drops the pin', () => {
+      expect(decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: [NOW] }, on(NOW)).record?.patch.customSignalingUrl).toBe(NOW);
+      expect(decideSpaceSync(welcome({ ownerId: 'them', fallbackSignalingUrls: [NOW] }), on(NOW)).record?.patch.customSignalingUrl).toBe(NOW);
+    });
+
+    it("never moves on another host's list", () => {
+      const urls = [FOREIGN];
+      expect(decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls }, on(FOREIGN)).record?.patch).not.toHaveProperty('customSignalingUrl');
+      expect(decideSpaceSync(welcome({ fallbackSignalingUrls: urls }), on(FOREIGN)).record?.patch).not.toHaveProperty('customSignalingUrl');
+    });
+
+    it('never moves a Space hosted here, which has no pin', () => {
+      const hosted = on(NOW, { customSignalingUrl: undefined, hosted: true });
+      expect(decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: [NOW] }, hosted).record?.patch).not.toHaveProperty('customSignalingUrl');
+    });
+  });
+
   it("never moves a member's own pin when the owner's list arrives", () => {
     const r = decideSpaceSync({ type: 'space-fallbacks-state', spaceId: SPACE, urls: ['wss://b'] }, ctx());
     expect(r.record?.patch).not.toHaveProperty('customSignalingUrl');
@@ -395,5 +420,26 @@ describe('decideSpaceEdit', () => {
     const bannered = space({ bannerDataUrl: BANNER });
     expect(decideSpaceEdit(bannered, { bannerDataUrl: BANNER, uiAccentColor: null }, true).send).toEqual([]);
     expect(decideSpaceEdit(bannered, { bannerDataUrl: BANNER, uiAccentColor: null }, false).patch).not.toHaveProperty('pending');
+  });
+});
+
+describe('repinWithinHost', () => {
+  const fp = (c: string) => `?fp=${c.repeat(43)}`;
+  const PIN = `wss://192.168.2.5:28080/${fp('A')}`;
+  const OTHER = `wss://203.0.113.7:28080/${fp('A')}`;
+  const FOREIGN = `wss://198.51.100.9:28080/${fp('B')}`;
+
+  it('moves the pin to the connected address of its host when that host dropped the pin from its list', () => {
+    expect(repinWithinHost(PIN, OTHER, [OTHER])).toBe(OTHER);
+  });
+
+  it('moves nothing for a pin without a fingerprint, another host, the pin itself, or a list that holds the pin or none of the host', () => {
+    expect(repinWithinHost('wss://plain.example', 'wss://plain2.example', ['wss://plain2.example'])).toBeNull();
+    expect(repinWithinHost(undefined, OTHER, [OTHER])).toBeNull();
+    expect(repinWithinHost(PIN, FOREIGN, [FOREIGN])).toBeNull();
+    expect(repinWithinHost(PIN, PIN, [OTHER])).toBeNull();
+    expect(repinWithinHost(PIN, OTHER, [PIN, OTHER])).toBeNull();
+    expect(repinWithinHost(PIN, OTHER, [FOREIGN])).toBeNull();
+    expect(repinWithinHost(PIN, OTHER, [])).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { cantConnect, readPresence, writePresence } from '../lib/presence';
 import { ownerVerdictOf, stepsHold } from '../lib/ownerPin';
 import { applyRefusal, confirmDenial, refusalOf, type Refusal } from '../lib/refusal';
 import {
+  endpointHost,
   nextEndpointIndex,
   parseServerMessage,
   PROTOCOL_VERSION,
@@ -288,6 +289,8 @@ export function useSignaling(): Signaling {
       if (failBackTimerRef.current) clearInterval(failBackTimerRef.current);
       failBackTimerRef.current = null;
       if (endpointIndexRef.current === 0) return;
+      // Connected on another address of the pin's own host: there is no better host to return to.
+      if (endpointHost(endpointsRef.current()[0] ?? '') === endpointHost(readPresence().endpoint)) return;
       const inCall = (): boolean => readCurrentRoom() !== null && readPresence().peers.length > 0;
       failBackTimerRef.current = setInterval(async () => {
         if (inCall()) return;
@@ -524,6 +527,13 @@ export function useSignaling(): Signaling {
     () =>
       onSettingChange('spaces', () => {
         const socket = socketRef.current;
+        if (socket && socket.readyState === WebSocket.OPEN && endpointIndexRef.current !== 0 && endpointsRef.current()[0] === readPresence().endpoint) {
+          // The pin moved onto the address this socket holds (useSpaces keeps it): it is the primary now, so nothing is left to fail back to.
+          endpointIndexRef.current = 0;
+          walkedRef.current = endpointsRef.current();
+          if (failBackTimerRef.current) clearInterval(failBackTimerRef.current);
+          failBackTimerRef.current = null;
+        }
         if (socket && socket.readyState <= WebSocket.OPEN) return;
         const space = readSpace(spaceIdRef.current);
         if (!space || readSetting('activeSpaceId') !== space.id) return;

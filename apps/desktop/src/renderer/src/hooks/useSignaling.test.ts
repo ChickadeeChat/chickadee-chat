@@ -945,6 +945,44 @@ describe('useSignaling fail-back to the primary', () => {
     expect(MockWebSocket.instances.length).toBe(count);
   });
 
+  it("starts no fail-back probe when connected on another address of the pin's host", async () => {
+    const fp = `?fp=${'A'.repeat(43)}`;
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [`wss://192.168.2.5:1/${fp}`, `wss://203.0.113.7:1/${fp}`] }));
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    expect(latest().url).toBe(`wss://203.0.113.7:1/${fp}`);
+    await act(async () => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+    const count = MockWebSocket.instances.length;
+    elapse(FAIL_BACK_INTERVAL_MS * 2);
+    expect(MockWebSocket.instances.length).toBe(count);
+  });
+
+  it('stops a running fail-back when a record write makes the connected address the primary, opening no socket', async () => {
+    const rooms = [{ id: 'general', label: 'general', icon: 'i' }];
+    writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms }], activeSpaceId: 'space1' });
+    let urls = [PRIMARY, BACKUP];
+    const view = renderHook(() => useSignaling());
+    act(() => view.result.current.join({ ...JOIN, signalingUrls: () => urls }));
+    act(() => latest().close());
+    act(() => {
+      vi.advanceTimersByTime(MAX_RECONNECT_MS);
+    });
+    await act(async () => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+    expect(latest().url).toBe(BACKUP);
+    const count = MockWebSocket.instances.length;
+
+    urls = [BACKUP];
+    act(() => writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms, customSignalingUrl: BACKUP }] }));
+    expect(MockWebSocket.instances.length).toBe(count);
+    elapse(FAIL_BACK_INTERVAL_MS * 2);
+    expect(MockWebSocket.instances.length).toBe(count);
+  });
+
   it('retries the server it was connected to before walking to a backup', async () => {
     const view = renderHook(() => useSignaling());
     act(() => view.result.current.join({ ...JOIN, signalingUrls: () => [PRIMARY, BACKUP] }));

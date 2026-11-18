@@ -172,6 +172,18 @@ describe('useSpaces: the active Space stays joined', () => {
     expect(join.mock.calls[1][0].signalingUrls()).toEqual(['ws://own']);
   });
 
+  it('joins nothing when the pin moves to the address it is connected on, and rejoins for one it is not', () => {
+    patchSpace('space-1', { customSignalingUrl: 'ws://old' });
+    joined();
+    act(() => writePresence((s) => ({ ...s, endpoint: 'ws://new' })));
+
+    act(() => patchSpace('space-1', { customSignalingUrl: 'ws://new' }));
+    expect(join).toHaveBeenCalledTimes(1);
+
+    act(() => patchSpace('space-1', { customSignalingUrl: 'ws://elsewhere' }));
+    expect(join).toHaveBeenCalledTimes(2);
+  });
+
   it('rejoins once when the active Space is marked hosted, and walks only loopback', () => {
     writeSetting('hostPort', 28_081);
     writeSetting('hostTls', { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) });

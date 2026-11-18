@@ -1,6 +1,7 @@
 import {
   MAX_SPACE_FALLBACKS,
   endpointHost,
+  fingerprintOf,
   isFreshJoinWelcome,
   type NonMirrorMessage,
   type Room,
@@ -78,6 +79,13 @@ function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): 
 /** Whether the address a connection dialed reaches the Space's own host, `home` being its first address. */
 export function onOwnHost(home: string, endpoint: string): boolean {
   return endpointHost(home) === endpointHost(endpoint);
+}
+
+/** The pin follows its host: only between addresses of one certificate, and only on that host's own word that the pin is gone from its list. */
+export function repinWithinHost(pin: string | undefined, endpoint: string, book: readonly string[]): string | null {
+  if (!pin || fingerprintOf(pin) === null || endpoint === pin || endpointHost(endpoint) !== endpointHost(pin)) return null;
+  const host = endpointHost(pin);
+  return book.some((url) => endpointHost(url) === host) && !book.includes(pin) ? endpoint : null;
 }
 
 /**
@@ -215,11 +223,17 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
         ? { cue: msg.locked ? 'locked' : 'unlocked' }
         : EMPTY;
 
-    case 'space-fallbacks-state':
+    case 'space-fallbacks-state': {
       // Persisted by EVERY member, not just the owner: the list has to be on
       // disk before the outage it exists for, since it cannot be fetched from
       // the server it replaces.
-      return forCurrent(ctx, msg.spaceId, { fallbackSignalingUrls: receiveBackups(ctx, ctx.findSpace(msg.spaceId)?.fallbackSignalingUrls ?? [], msg.urls) });
+      const record = ctx.findSpace(msg.spaceId);
+      const repin = repinWithinHost(record?.customSignalingUrl, ctx.endpoint, msg.urls);
+      return forCurrent(ctx, msg.spaceId, {
+        fallbackSignalingUrls: receiveBackups(ctx, record?.fallbackSignalingUrls ?? [], msg.urls),
+        ...(repin ? { customSignalingUrl: repin } : {}),
+      });
+    }
 
     case 'space-switch-state': {
       const out = forCurrent(ctx, msg.spaceId, { [msg.name]: msg.on });
@@ -282,7 +296,11 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 
       if (msg.bannedUsers !== undefined) patch.bannedUsers = msg.bannedUsers;
       if (msg.spaceSwitches) Object.assign(patch, msg.spaceSwitches);
-      if (msg.fallbackSignalingUrls !== undefined) patch.fallbackSignalingUrls = receiveBackups(ctx, known?.fallbackSignalingUrls ?? [], msg.fallbackSignalingUrls);
+      if (msg.fallbackSignalingUrls !== undefined) {
+        patch.fallbackSignalingUrls = receiveBackups(ctx, known?.fallbackSignalingUrls ?? [], msg.fallbackSignalingUrls);
+        const repin = repinWithinHost(known?.customSignalingUrl, ctx.endpoint, msg.fallbackSignalingUrls);
+        if (repin) patch.customSignalingUrl = repin;
+      }
       if (Object.keys(patch).length > 0) out.record = { spaceId, patch };
 
       return out;

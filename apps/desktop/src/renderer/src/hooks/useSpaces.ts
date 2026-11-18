@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { joinProofMessage, type SpaceInfo, type SpaceRoom } from '@chickadee/shared';
 import { identityOf } from '../lib/identity';
+import { readPresence } from '../lib/presence';
 import { readSetting } from '../lib/settings';
 import { readSpace, spaceJoinFields } from '../lib/spaceRecord';
 import { subscribeOutbox } from '../lib/outbox';
@@ -39,8 +40,15 @@ export function useSpaces(
   const spaceUrl = spaceEndpoint(activeSpace, hostPort) || '';
   const joinSecret = activeSpace?.joinSecret || '';
 
+  const joinedKeyRef = useRef('');
+
   useEffect(() => {
     if (currentSpaceId && hasName && userId) {
+      const key = JSON.stringify([currentSpaceId, userId, joinSecret]);
+      const { endpoint, status } = readPresence();
+      // A pin moved onto the address this connection already reached keeps the socket, since a join rebuilds every link.
+      if (key === joinedKeyRef.current && spaceUrl && spaceUrl === endpoint && status === 'connected') return;
+      joinedKeyRef.current = key;
       signaling.join({
         spaceId: currentSpaceId,
         userId,
@@ -54,6 +62,7 @@ export function useSpaces(
         spaceFields: () => spaceJoinFields(currentSpaceId),
       });
     } else {
+      joinedKeyRef.current = '';
       signaling.leave();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
