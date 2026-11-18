@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in Chickadee Chat doesn't work.
+labels: [needs-triage]
+body:
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: About (click the title-bar logo) → Version & updates.
+      placeholder: 0.10.1
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows version
+      description: Windows Settings → System → About.
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: report-id
+    attributes:
+      label: Report ID
+      description: If you sent one from About → Report a problem.
