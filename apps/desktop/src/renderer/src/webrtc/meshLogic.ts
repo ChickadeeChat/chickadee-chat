@@ -8,6 +8,8 @@ import { REHOME_CAP, type Peer, type PeerId } from '@chickadee/shared';
 
 /** How long a carried peer keeps its tile; longer than one full reconnect walk. */
 export const REHOME_GRACE_MS = 90_000;
+/** How long an announced mover's link waits for us to follow it; above the 8 s deadline of our own fail-back probe. */
+export const REHOME_FOLLOW_MS = 10_000;
 
 export interface RehomeLink {
   id: PeerId;

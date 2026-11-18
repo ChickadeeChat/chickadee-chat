@@ -24,7 +24,7 @@ import {
   STALL_AFTER_MS,
 } from '../webrtc/connectionHealthPolicy';
 import { computeMeshEncoding } from '../webrtc/encodingParams';
-import { REHOME_GRACE_MS } from '../webrtc/meshLogic';
+import { REHOME_FOLLOW_MS, REHOME_GRACE_MS } from '../webrtc/meshLogic';
 import { resetPresence, writePresence } from '../lib/presence';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { holdMic, readLocalCapture, resetLocalCapture, startScreenShare, stopScreenShare, toggleCamera } from '../lib/localCapture';
@@ -1348,12 +1348,14 @@ describe('re-home across a signaling host change', () => {
   });
 
   describe('a peer that moves the call', () => {
-    const inCall = async (peers: SeenPeer[]) => {
+    /** In a call on a backup host, so a host above ours exists to follow a mover to; `onBackup: false` is the primary. */
+    const inCall = async (peers: SeenPeer[], onBackup = true) => {
       const mesh = setup();
       mesh.setPeers(peers);
       mesh.deliver(welcome(peers));
       await settle();
       for (const pc of FakePeerConnection.instances) connect(pc);
+      act(() => writePresence((s) => ({ ...s, usingFallback: onBackup })));
       return mesh;
     };
     const left = (peerId: string): ServerMessage => ({ type: 'peer-left', peerId }) as unknown as ServerMessage;
@@ -1376,7 +1378,30 @@ describe('re-home across a signaling host change', () => {
       expect(Object.keys(view.result.current.remote)).toEqual(['a2']);
     });
 
-    it.fails('closes the link of a peer that leaves long after a rehome it never followed', async () => {
+    it('closes the link of a mover on the primary, where no host above exists to follow it to', async () => {
+      const { view, deliver, setPeers } = await inCall([rh('a')], false);
+      const pc = FakePeerConnection.instances[0]!;
+      deliver({ type: 'rehome', from: 'a' } as unknown as ServerMessage);
+      deliver(left('a'));
+      setPeers([]);
+      expect(pc.closed).toBe(true);
+      expect(view.result.current.carried).toEqual([]);
+    });
+
+    it("closes a mover's carried link once the follow window passes without us following", async () => {
+      vi.useFakeTimers();
+      const { view, deliver, setPeers } = await inCall([rh('a')]);
+      const pc = FakePeerConnection.instances[0]!;
+      deliver({ type: 'rehome', from: 'a' } as unknown as ServerMessage);
+      deliver(left('a'));
+      setPeers([]);
+      expect(pc.closed).toBe(false);
+      await tick(REHOME_FOLLOW_MS + HEALTH_TICK_MS * 2);
+      expect(pc.closed).toBe(true);
+      expect(view.result.current.carried).toEqual([]);
+    });
+
+    it('closes the link of a peer that leaves long after a rehome it never followed', async () => {
       vi.useFakeTimers();
       const { view, deliver, setPeers } = await inCall([rh('a')]);
       const pc = FakePeerConnection.instances[0]!;

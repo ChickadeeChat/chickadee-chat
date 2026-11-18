@@ -6,7 +6,7 @@ import { createPeerLink, type Outbound, type PeerLink, type PeerSignal } from '.
 import type { MessageListener, Signaling } from './useSignaling';
 import { computeMeshEncoding, softwareH264 } from '../webrtc/encodingParams';
 import { ownStageKind } from '../lib/stage';
-import { REHOME_GRACE_MS, deriveWants, classifyPeerStreams, planRehome, stageWatcherNames } from '../webrtc/meshLogic';
+import { REHOME_FOLLOW_MS, REHOME_GRACE_MS, deriveWants, classifyPeerStreams, planRehome, stageWatcherNames } from '../webrtc/meshLogic';
 import {
   HEALTH_TICK_MS,
   deriveHealthUi,
@@ -231,8 +231,8 @@ export function usePeerMesh(
   const waitingRef = useRef<Set<PeerId>>(new Set());
   /** Moved by every forgetPeers, so a welcome still awaiting the mic knows it was replaced or left. */
   const rosterGenRef = useRef(0);
-  /** Peers that announced `rehome`: their next `peer-left` carries the link instead of closing it. */
-  const movingRef = useRef<Set<PeerId>>(new Set());
+  /** Peers that announced `rehome`, and when: a `peer-left` soon after may carry the link instead of closing it. */
+  const movingRef = useRef<Map<PeerId, number>>(new Map());
 
   // Every change to what we send reaches the live links, and cam-state and
   // screen-state are set from the same value, so what we announce is what we send.
@@ -592,15 +592,20 @@ export function usePeerMesh(
           break;
         }
         case 'rehome':
-          movingRef.current.add(msg.from);
+          movingRef.current.set(msg.from, Date.now());
           break;
         case 'peer-left': {
           queuedRef.current.delete(msg.peerId);
           waitingRef.current.delete(msg.peerId);
           const record = remotePeersRef.current.get(msg.peerId);
-          // A peer that announced `rehome` is moving the call, not leaving it: its link is carried to where it arrives.
-          if (movingRef.current.delete(msg.peerId) && record?.link?.pc.connectionState === 'connected' && record.caps.includes(REHOME_CAP)) {
-            record.carriedUntil = Date.now() + REHOME_GRACE_MS;
+          const announced = movingRef.current.get(msg.peerId);
+          movingRef.current.delete(msg.peerId);
+          // A peer that just announced `rehome` is moving the call, not leaving it, but any member can announce one: its link is
+          // carried only while a host above ours exists to follow it to, and only until we follow, which the fresh welcome
+          // carries on; one we do not follow is closed by the health tick, so a kick or ban cannot be outlasted.
+          const moving = announced !== undefined && Date.now() - announced < REHOME_FOLLOW_MS && readPresence().usingFallback;
+          if (moving && record?.link?.pc.connectionState === 'connected' && record.caps.includes(REHOME_CAP)) {
+            record.carriedUntil = Date.now() + REHOME_FOLLOW_MS;
             // Listeners run before presence, so the roster still lists it.
             const known = readPresence().peers.find((p) => p.id === msg.peerId);
             if (known) setCarried((prev) => [...prev.filter((c) => c.id !== msg.peerId), { ...known, speaking: false }]);
