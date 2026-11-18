@@ -85,8 +85,9 @@ async function applyMove(oldId: string, move: SpaceMove, mark: MovedMark): Promi
   if (!old || spaces.some((s) => s.id === move.spaceId)) return;
   // The lock stays behind: the new Space's roster starts empty, so it would refuse every member arriving after the owner's seed.
   // Its boxes are bound to the old id and key, so everything is sealed again from what it opened to, and its hand-overs
-  // to the old id, so the new Space starts its owner at generation 0.
-  const { pending: _pending, locked: _locked, boxes: _boxes, sealed: _sealed, ownerChain: _chain, ...kept } = old;
+  // to the old id, so the new Space starts its owner at generation 0; the ledger is signed for the old id and generation,
+  // and the owner signs a fresh one on the new Space's first welcome.
+  const { pending: _pending, locked: _locked, boxes: _boxes, sealed: _sealed, ownerChain: _chain, ledger: _ledger, ...kept } = old;
   const rooms = kept.rooms.map(({ box: _box, sealed: _roomSealed, ...room }) => room);
   writeSetting('spaces', spaces.flatMap((s) => (s === old ? [{ ...kept, rooms, id: move.spaceId, name: move.name, spaceKey: move.spaceKey, ...(bans ? { bannedUsers: bans } : {}) }, s] : [s])));
 

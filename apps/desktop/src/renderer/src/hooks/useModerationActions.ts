@@ -2,6 +2,7 @@ import { useCallback, useState, type Dispatch, type SetStateAction } from 'react
 import { canModerate, type ModAction, type NonMirrorMessage } from '@chickadee/shared';
 import { playCue } from '../lib/sfx';
 import { selectModeratorUserId } from '../lib/roles';
+import { writeBan } from '../lib/spaceLedger';
 import { usePresence } from './usePresence';
 import type { UserMenuTarget } from '../components/UserContextMenu';
 
@@ -62,7 +63,9 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   const kickFromRoom = useCallback((targetUserId: string) => kickUser(targetUserId, 'room'), [kickUser]);
   const kickFromSpace = useCallback((targetUserId: string) => kickUser(targetUserId, 'space'), [kickUser]);
   const banUser = useCallback(
-    (targetUserId: string) => send({ type: 'ban-user', userId: targetUserId }),
+    (targetUserId: string) => {
+      if (!writeBan(targetUserId)) send({ type: 'ban-user', userId: targetUserId });
+    },
     [send],
   );
   const toggleSoundboardMute = useCallback(

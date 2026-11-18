@@ -9,6 +9,7 @@ import { readPresence } from './presence';
 import { readSetting, store, writeSetting } from './settings';
 import { generateSpaceId, moveById } from './spaceOps';
 import { sealSpaceRecord } from './spaceCipher';
+import { writeLedger } from './spaceLedger';
 import { adoptSpaceKey, parseInviteCode } from './spaceKey';
 import { patchSpace, readSpace } from './spaceRecord';
 import { decideSpaceEdit, ownerSend, type SpaceEdit } from './spaceSync';
@@ -245,7 +246,7 @@ export function reorderSpace(id: string, beforeId: string | null): void {
 }
 
 export function setSpaceSwitch(name: SpaceSwitch, on: boolean): void {
-  emit({ type: 'set-space-switch', name, on });
+  if (!writeLedger((l) => ({ ...l, switches: { ...l.switches, [name]: on } }))) emit({ type: 'set-space-switch', name, on });
 }
 
 /** Signed for the record's next generation, which every member follows from the owner they hold. */
@@ -259,7 +260,7 @@ export async function transferOwnership(toUserId: string): Promise<void> {
 }
 
 export function unbanUser(userId: string): void {
-  emit({ type: 'unban-user', userId });
+  if (!writeLedger((l) => ({ ...l, bans: l.bans.filter((b) => b.userId !== userId) }))) emit({ type: 'unban-user', userId });
 }
 
 export function saveSpaceFallbacks(urls: string[]): void {

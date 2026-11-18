@@ -16,6 +16,7 @@ import {
   wireCap,
   SERVER_CLOSE_CODES,
   joinProofMessage,
+  ledgerStatement,
   type ServerMessage,
   type SpaceSeed,
 } from '@chickadee/shared';
@@ -513,6 +514,15 @@ describe('a server told which Spaces it hosts', () => {
 
     it('denies a banned user before any owner has connected', async () => {
       const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), bannedUsers: [{ userId: userIdOf('user-bob'), nameBox: BOX }] })]);
+
+      expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
+      expect((await tryJoin('user-cy', port)).some((m) => m.type === 'welcome')).toBe(true);
+    });
+
+    it("bans from a seeded ledger the seeded owner signed", async () => {
+      const body = { gen: 0, rev: 1, hosts: [], bans: [{ userId: userIdOf('user-bob'), nameBox: BOX }], switches: {} };
+      const sig = sign(null, Buffer.from(ledgerStatement('mine', body)), identityOf('user-ada').privateKey).toString('base64url');
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: { ...body, sig } })]);
 
       expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
       expect((await tryJoin('user-cy', port)).some((m) => m.type === 'welcome')).toBe(true);

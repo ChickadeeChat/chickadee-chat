@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ledgerStatement, resetSettingsPatch, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
+import type { OutboxMessage } from './outbox';
+
+let receiveLedger: typeof import('./spaceLedger').receiveLedger;
+let syncLedger: typeof import('./spaceLedger').syncLedger;
+let writeLedger: typeof import('./spaceLedger').writeLedger;
+let writeBan: typeof import('./spaceLedger').writeBan;
+let readSpace: typeof import('./spaceRecord').readSpace;
+let writeSettings: typeof import('./settings').writeSettings;
+let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
+let writePresence: typeof import('./presence').writePresence;
+let resetPresence: typeof import('./presence').resetPresence;
+
+beforeAll(async () => {
+  window.chickadee = { settings: { userId: 'u-test' }, saveSettings: () => {} } as unknown as typeof window.chickadee;
+  ({ receiveLedger, syncLedger, writeLedger, writeBan } = await import('./spaceLedger'));
+  ({ readSpace } = await import('./spaceRecord'));
+  ({ writeSettings } = await import('./settings'));
+  ({ subscribeOutbox } = await import('./outbox'));
+  ({ writePresence, resetPresence } = await import('./presence'));
+});
+
+async function mint(): Promise<{ userId: string; identitySeed: string; key: CryptoKey }> {
+  const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+  return { userId: jwk.x!, identitySeed: jwk.d!, key: pair.privateKey };
+}
+
+const b64url = (bytes: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+type Pair = Awaited<ReturnType<typeof mint>>;
+
+async function signed(owner: Pair, rev: number, over: Partial<SpaceLedger> = {}): Promise<SpaceLedger> {
+  const body = { gen: 0, rev, hosts: [], bans: [], switches: {}, ...over };
+  const sig = b64url(await crypto.subtle.sign('Ed25519', owner.key, new TextEncoder().encode(ledgerStatement('s1', body))));
+  return { ...body, sig };
+}
+
+const BAN = { userId: 'bad', nameBox: 'NB' };
+let owner: Pair;
+let sent: OutboxMessage[];
+let unsubscribe: () => void;
+
+function setup(space: Partial<SpaceInfo>, me: Pair = owner): void {
+  writeSettings({ ...resetSettingsPatch(), userId: me.userId, identitySeed: me.identitySeed, activeSpaceId: 's1', spaces: [{ id: 's1', name: 'S', rooms: [], ownerId: owner.userId, ...space }] });
+}
+
+beforeEach(async () => {
+  owner = await mint();
+  sent = [];
+  unsubscribe = subscribeOutbox((m) => sent.push(m));
+  resetPresence();
+  writePresence((s) => ({ ...s, status: 'connected' }));
+});
+
+afterEach(() => unsubscribe());
+
+describe('receiveLedger', () => {
+  it("keeps a higher ledger the record's owner signed and refuses forged, other-generation and lower ones", async () => {
+    setup({});
+    const forged = await signed(await mint(), 5);
+    await receiveLedger('s1', forged);
+    await receiveLedger('s1', await signed(owner, 5, { gen: 1 }));
+    expect(readSpace('s1')?.ledger).toBeUndefined();
+
+    const good = await signed(owner, 5);
+    await receiveLedger('s1', good);
+    expect(readSpace('s1')?.ledger).toEqual(good);
+    await receiveLedger('s1', await signed(owner, 4));
+    expect(readSpace('s1')?.ledger).toEqual(good);
+  });
+});
+
+describe('syncLedger', () => {
+  it("has the owner sign a ledger from the record's bans and switches when none is held", async () => {
+    setup({ bannedUsers: [BAN], locked: true });
+    // As inside the welcome's listener, which runs before presence takes the welcome.
+    writePresence((s) => ({ ...s, status: 'reconnecting' }));
+    await syncLedger('s1', null);
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ type: 'set-ledger', ledger: { gen: 0, bans: [BAN], switches: { locked: true, spaceChatOff: false } } });
+  });
+
+  it('has a member carry a higher ledger than the welcome held', async () => {
+    const member = await mint();
+    setup({}, member);
+    const mine = await signed(owner, 9);
+    await receiveLedger('s1', mine);
+    await syncLedger('s1', await signed(owner, 3));
+    expect(sent).toEqual([{ type: 'seed-ledger', ledger: mine }]);
+  });
+});
+
+describe('writeLedger', () => {
+  it('is refused by a server that takes no ledgers', async () => {
+    setup({});
+    await syncLedger('s1', undefined);
+    expect(writeLedger((l) => l)).toBe(false);
+  });
+
+  it('builds each write on the one before it', async () => {
+    setup({});
+    await syncLedger('s1', null);
+    await expect.poll(() => sent.length).toBe(1);
+    expect(writeLedger((l) => ({ ...l, bans: [...l.bans, BAN] }))).toBe(true);
+    expect(writeLedger((l) => ({ ...l, switches: { ...l.switches, locked: true } }))).toBe(true);
+    await expect.poll(() => sent.length).toBe(3);
+    const [, first, second] = sent as { ledger: SpaceLedger }[];
+    expect(first!.ledger.bans).toEqual([BAN]);
+    expect(second!.ledger).toMatchObject({ bans: [BAN], switches: { locked: true } });
+    expect(second!.ledger.rev).toBeGreaterThan(first!.ledger.rev);
+  });
+
+  it("drops the target's host grant with a ban", async () => {
+    const grant = { userId: 'bad', fp: 'A'.repeat(43) };
+    setup({});
+    await syncLedger('s1', await signed(owner, 1, { hosts: [grant, { url: 'wss://h.example' }] }));
+    expect(writeBan('bad')).toBe(true);
+    await expect.poll(() => sent.length).toBe(1);
+    expect((sent[0] as { ledger: SpaceLedger }).ledger).toMatchObject({ bans: [{ userId: 'bad', nameBox: '' }], hosts: [{ url: 'wss://h.example' }] });
+  });
+});

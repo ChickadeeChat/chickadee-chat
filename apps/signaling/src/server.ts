@@ -15,7 +15,7 @@ import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
 import { adoptOwner, adoptSpaceBoxes, handleDisconnect, handleJoin } from './handlers/room';
-import { adoptModerationSeed } from './handlers/moderation';
+import { adoptLedger, adoptModerationSeed } from './handlers/moderation';
 import { dispatchClientMessage } from './handlers/dispatch';
 import { countStat, observeConnections } from './stats';
 
@@ -239,6 +239,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         const { id, ownerId, ownerChain, rooms } = seed;
         touchStickySpace(id);
         adoptOwner(id, ownerId, ownerChain ?? []);
+        if (seed.ledger) adoptLedger(id, seed.ledger, false);
         adoptModerationSeed(id, seed);
         if (!roomLists.has(id) && rooms.length > 0) roomLists.set(id, rooms);
         adoptSpaceBoxes(id, seed.bannerBox, seed.uiAccentBox, ownerId ?? '');

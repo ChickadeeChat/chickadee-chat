@@ -1,5 +1,6 @@
 import type { ClientMessage, Room } from './protocol';
 import type { MovedMark } from './identity';
+import type { SpaceLedger } from './ledger';
 import type { SpaceInfo, SpaceRoom } from './settings';
 import { SPACE_SWITCH_NAMES } from './spaceSwitches';
 
@@ -25,7 +26,7 @@ export function spaceJoinFieldsOf(space: SpaceInfo | undefined, movedFrom: Moved
 }
 
 /** What a host's in-app server adopts for a Space before anyone connects: the join fields plus the owner's `seed-moderation`. */
-export type SpaceSeed = { id: string } & Omit<SpaceJoinFields, 'movedFrom'> & Omit<Extract<ClientMessage, { type: 'seed-moderation' }>, 'type'>;
+export type SpaceSeed = { id: string } & Omit<SpaceJoinFields, 'movedFrom'> & Omit<Extract<ClientMessage, { type: 'seed-moderation' }>, 'type'> & { ledger?: SpaceLedger };
 
 /** Moved marks are not seeded: a moved Space's old id is not served by the in-app server. */
 export function spaceSeedOf(space: SpaceInfo): SpaceSeed {
@@ -37,5 +38,6 @@ export function spaceSeedOf(space: SpaceInfo): SpaceSeed {
     switches: Object.fromEntries(SPACE_SWITCH_NAMES.map((name) => [name, space[name] ?? false])),
     fallbackUrls: space.fallbackSignalingUrls ?? [],
     ...(space.boxes?.name ? { spaceNameBox: space.boxes.name } : {}),
+    ...(space.ledger ? { ledger: space.ledger } : {}),
   };
 }

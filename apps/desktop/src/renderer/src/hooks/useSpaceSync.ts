@@ -1,11 +1,12 @@
 import { DoorOpen } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { SPACE_SWITCH_NAMES, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
+import { SPACE_SWITCH_NAMES, isFreshJoinWelcome, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { leaveRoom, readCurrentRoom } from '../lib/currentRoom';
 import { readPresence } from '../lib/presence';
 import { playCue } from '../lib/sfx';
 import { endpointsFor, spaceEndpoint } from '../lib/spaces';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
+import { receiveLedger, syncLedger } from '../lib/spaceLedger';
 import { receiveSpaceMove } from '../lib/spaceMove';
 import { decideSpaceSync } from '../lib/spaceSync';
 import { showToast } from '../lib/toasts';
@@ -69,6 +70,8 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
         });
         seededRef.current = true;
       }
+      if (msg.type === 'welcome' && isFreshJoinWelcome(msg) && opts.currentSpaceId) void syncLedger(opts.currentSpaceId, msg.ledger);
+      else if (msg.type === 'ledger-state' && msg.spaceId === opts.currentSpaceId) void receiveLedger(msg.spaceId, msg.ledger);
       if (r.roomKickNotice) {
         leaveRoom();
         showToast(r.roomKickNotice, { ms: 4000, icon: DoorOpen });

@@ -56,6 +56,12 @@ describe('spaceSeedOf', () => {
     });
   });
 
+  it('carries the ledger when the record holds one', () => {
+    const ledger = { gen: 0, rev: 1, hosts: [], bans: [], switches: {}, sig: 'sig' };
+    expect(spaceSeedOf({ ...full, ledger })).toMatchObject({ ledger });
+    expect('ledger' in spaceSeedOf(full)).toBe(false);
+  });
+
   it('defaults a bare record and leaves the name box off', () => {
     const seed = spaceSeedOf(bare);
     expect(seed).toMatchObject({ bannedUsers: [], fallbackUrls: [], switches: { locked: false, sharedFoldersOff: false, spaceChatOff: false } });

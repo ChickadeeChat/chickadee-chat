@@ -352,6 +352,17 @@ record then holds; a record with no owner yet takes the first one a server
 names, so a first join trusts its server. Not a Space's pinned server, which is
 the address it connects to.
 
+## Owner ledger
+
+The owner's signed, numbered record of a Space's hosts, bans and switches. Each
+member keeps the newest one it verified against the owner its record pins, and
+carries it to any server holding an older one or none, so a server can withhold
+it but never forge or roll it back. Where a server takes ledgers, the owner's
+ban, unban and switch changes are signed ledger writes; elsewhere they are the
+old commands. A Space move drops it, and the owner signs a fresh one on the new
+Space's first welcome. Not the moderation seed, which is the unsigned re-seed
+of the same state.
+
 ## Space switch
 
 An owner-grade, Space-wide on/off that is saved: the Space lock, shared folders

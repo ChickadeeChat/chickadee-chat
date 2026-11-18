@@ -1,4 +1,5 @@
 import type { BannedUser, Room } from './protocol';
+import type { SpaceLedger } from './ledger';
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
@@ -103,6 +104,8 @@ export interface SpaceInfo {
    * to already be on disk. undefined = never seen ([]).
    */
   fallbackSignalingUrls?: string[];
+  /** The newest owner-signed ledger this member verified, carried to any server holding an older one; Import never copies it. */
+  ledger?: SpaceLedger;
 }
 
 export type ThemeName = 'light' | 'dark';
