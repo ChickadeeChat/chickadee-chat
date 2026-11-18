@@ -4,8 +4,6 @@ import { cantConnect, readPresence, writePresence } from '../lib/presence';
 import { ownerVerdictOf, stepsHold } from '../lib/ownerPin';
 import { applyRefusal, confirmDenial, refusalOf, type Refusal } from '../lib/refusal';
 import {
-  endpointHost,
-  hostRanks,
   parseServerMessage,
   PROTOCOL_VERSION,
   REHOME_CAP,
@@ -20,15 +18,14 @@ import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import {
   CONNECT_TIMEOUT_MS,
   COOLDOWN_RECONNECT_MS,
-  FAILOVER_HOLD_MS,
   FAIL_BACK_INTERVAL_MS,
   ONLINE_PROBE_TIMEOUT_MS,
   PING_INTERVAL_MS,
   heartbeatExpired,
-  nextHostIndex,
   reconnectDelayMs,
   reconnectExhausted,
 } from '../lib/reconnectPolicy';
+import { createHostWalk } from '../lib/hostWalk';
 import { firstFound, joinSecretFor, verifySpace } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
@@ -161,34 +158,17 @@ export function useSignaling(): Signaling {
   // The server drops anything before a join, and the join waits for the challenge, so nothing else goes out until it has.
   const joinedSocketRef = useRef<WebSocket | null>(null);
   const spaceFieldsRef = useRef<JoinParams['spaceFields']>(() => ({ rooms: [] }));
-  /** Ordered endpoints to walk, grouped into ranked hosts (hostRanks); index of the host the next connect() uses. */
-  const endpointsRef = useRef<JoinParams['signalingUrls']>(() => []);
-  const ledgerHostsRef = useRef<NonNullable<JoinParams['ledgerHosts']>>(() => []);
-  const hostIndexRef = useRef(0);
-  // The address that last welcomed this session ('' after join), and when that socket dropped: the hold-down runs from the drop.
-  const welcomedUrlRef = useRef('');
-  const droppedAtRef = useRef<number | null>(null);
+  const [walk] = useState(createHostWalk);
   // Bumped by clearTimers: an address race still running when it changes must never dial.
   const probeGenRef = useRef(0);
-  // The welcomed address's host in the walk as it stands now, -1 before a welcome: a re-pin or a newer ledger can re-rank it.
-  const welcomedRank = (hosts: readonly (readonly string[])[]): number =>
-    hosts.findIndex((addresses) => addresses.some((address) => endpointHost(address) === endpointHost(welcomedUrlRef.current)));
   const shouldReconnectRef = useRef(false);
   const attemptsRef = useRef(0);
-  // Armed by a welcome, spent by the next connect: the first retry after that socket drops dials the address that welcomed it.
-  const stayOnceRef = useRef(false);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const failBackTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const failBackProbingRef = useRef(false);
-  // Set while a fail-back join is under way; a primary whose lock refuses it (its roster forgot us while we were on a
-  // backup) sends us back there, and no fail-back is tried again this session, since every one would be refused the same way.
-  const failingBackRef = useRef(false);
-  const lockedAboveRef = useRef(false);
   const lastPongRef = useRef(0);
   const connectRef = useRef<() => void>(() => {});
-  // The list the last connect walked, so a record edit while a retry waits can tell whether it brought new servers.
-  const walkedRef = useRef<readonly string[]>([]);
 
   const send = useCallback((message: ClientMessage) => {
     const socket = socketRef.current;
@@ -252,21 +232,8 @@ export function useSignaling(): Signaling {
 
   const scheduleReconnect = useCallback(() => {
     attemptsRef.current += 1;
-    // Rotate on every failed attempt rather than after the burst is exhausted:
-    // that burst runs ~85s, and waiting it out before trying the second host
-    // would defeat the point of configuring one. Wrapping means the burst keeps
-    // cycling the list, so a host that recovers mid-outage gets picked up.
-    // Two exceptions keep us with the host that welcomed us, since a blip of our own
-    // (a Wi-Fi roam, a laptop waking) or its restart says nothing against it, and landing
-    // on a backup alone would take us out of everyone else's call: the first retry dials
-    // its address (stayOnceRef, spent by connect), and for FAILOVER_HOLD_MS no lower-ranked host is tried.
-    const hosts = hostRanks(endpointsRef.current(), ledgerHostsRef.current());
-    if (!stayOnceRef.current) {
-      const welcomed = welcomedRank(hosts);
-      const held = welcomed >= 0 && droppedAtRef.current !== null && Date.now() - droppedAtRef.current < FAILOVER_HOLD_MS;
-      hostIndexRef.current = nextHostIndex(hostIndexRef.current, hosts.length, held ? welcomed : hosts.length - 1);
-      if (hosts.length > 1) console.info(`[signaling] failover to host ${hostIndexRef.current}/${hosts.length}`);
-    }
+    const { trying, all, usingFallback, rotated } = walk.retry(Date.now());
+    if (rotated) console.info(`[signaling] failover to host ${rotated.host}/${rotated.of}`);
     if (reconnectExhausted(attemptsRef.current)) {
       // Fast burst exhausted: keep retrying forever at a slow cadence rather
       // than giving up permanently (shouldReconnectRef stays true, so every
@@ -274,13 +241,12 @@ export function useSignaling(): Signaling {
       // The room and what presence last said stay, because a call goes on peer
       // to peer without us; the mesh leaves the room once no link is alive, so a
       // retry hours later never drops anyone back into a call they forgot.
-      const trying = hosts[hostIndexRef.current]?.[0] ?? '';
       writePresence((prev) => ({
         ...prev,
         status: 'error',
-        error: lostConnectionText(hosts.flat(), trying, window.chickadee?.signalingUrl ?? '', prev.ownerMismatch),
+        error: lostConnectionText(all, trying, window.chickadee?.signalingUrl ?? '', prev.ownerMismatch),
         endpoint: trying,
-        usingFallback: hostIndexRef.current > 0,
+        usingFallback,
       }));
       reconnectTimerRef.current = setTimeout(() => connectRef.current(), COOLDOWN_RECONNECT_MS);
       return;
@@ -290,7 +256,7 @@ export function useSignaling(): Signaling {
       () => connectRef.current(),
       reconnectDelayMs(attemptsRef.current),
     );
-  }, []);
+  }, [walk]);
 
   /** A socket lost for no refusal. A timeout calls it with the socket detached, not waiting for onclose, which a silent server sends 60 s late (measured). */
   const dropped = useCallback(() => {
@@ -302,10 +268,10 @@ export function useSignaling(): Signaling {
       clearInterval(failBackTimerRef.current);
       failBackTimerRef.current = null;
     }
-    if (stayOnceRef.current && droppedAtRef.current === null) droppedAtRef.current = Date.now();
+    walk.dropped(Date.now());
     if (shouldReconnectRef.current) scheduleReconnect();
     else writePresence((prev) => (cantConnect(prev) ? prev : { ...INITIAL, status: 'closed' }));
-  }, [scheduleReconnect]);
+  }, [scheduleReconnect, walk]);
 
   // A client left on a backup while newcomers land on the recovered primary splits the Space,
   // so it returns to a higher-ranked host once that host says the Space exists there. A call moves only when the server relays
@@ -313,14 +279,13 @@ export function useSignaling(): Signaling {
   // A room nobody else is in has no call to keep.
   const tryFailBack = useCallback(
     async (socket: WebSocket) => {
-      if (failBackProbingRef.current || lockedAboveRef.current) return;
+      const above = walk.above();
+      if (failBackProbingRef.current || above.length === 0) return;
       const inCall = (): boolean => readCurrentRoom() !== null && readPresence().peers.length > 0;
       const canMoveCall = (): boolean => readPresence().rehome && readPresence().peers.every((p) => p.caps.includes(REHOME_CAP));
       if (inCall() && !canMoveCall()) return;
       failBackProbingRef.current = true;
       try {
-        const hosts = hostRanks(endpointsRef.current(), ledgerHostsRef.current());
-        const above = hosts.slice(0, Math.max(welcomedRank(hosts), 0));
         const answers = await Promise.all(above.map((urls) => verifySpace(spaceIdRef.current, urls, joinSecretRef.current)));
         const better = answers.findIndex((answer) => answer.result === 'exists');
         if (better < 0 || socketRef.current !== socket || (inCall() && !canMoveCall())) return;
@@ -329,10 +294,8 @@ export function useSignaling(): Signaling {
         closeSocket();
         clearTimers();
         attemptsRef.current = 0;
-        stayOnceRef.current = false;
-        hostIndexRef.current = better;
+        walk.failBack(better);
         console.info(`[signaling] fail-back to host ${better}`);
-        failingBackRef.current = true;
         // Peers kept and status reconnecting: the mesh carries the call's links across only after a non-connected status.
         writePresence(withCall ? (prev) => ({ ...prev, status: 'reconnecting' }) : { ...INITIAL, status: 'connecting' });
         connectRef.current();
@@ -340,29 +303,25 @@ export function useSignaling(): Signaling {
         failBackProbingRef.current = false;
       }
     },
-    [closeSocket, clearTimers, send],
+    [closeSocket, clearTimers, send, walk],
   );
 
   const startFailBack = useCallback(
     (socket: WebSocket) => {
       if (failBackTimerRef.current) clearInterval(failBackTimerRef.current);
       failBackTimerRef.current = null;
-      if (welcomedRank(hostRanks(endpointsRef.current(), ledgerHostsRef.current())) <= 0) return;
+      if (walk.above().length === 0) return;
       failBackTimerRef.current = setInterval(() => void tryFailBack(socket), FAIL_BACK_INTERVAL_MS);
     },
-    [tryFailBack],
+    [tryFailBack, walk],
   );
 
   const connect = useCallback(() => {
     // Whatever this replaces (a retry still connecting, a socket still closing) must never act again.
     closeSocket();
     clearTimers();
-    const hosts = hostRanks(endpointsRef.current(), ledgerHostsRef.current());
-    walkedRef.current = hosts.flat();
-    // The list can shrink between attempts.
-    if (hostIndexRef.current >= hosts.length) hostIndexRef.current = 0;
-    const addresses = hosts[hostIndexRef.current];
-    if (!addresses) {
+    const next = walk.next();
+    if (!next) {
       writePresence((prev) => ({
         ...prev,
         status: 'error',
@@ -370,9 +329,7 @@ export function useSignaling(): Signaling {
       }));
       return;
     }
-    const usingFallback = hostIndexRef.current > 0;
-    const stayUrl = stayOnceRef.current && addresses.includes(welcomedUrlRef.current) ? welcomedUrlRef.current : '';
-    stayOnceRef.current = false;
+    const { addresses, stayUrl, usingFallback } = next;
 
     const dial = (url: string): void => {
       writePresence((prev) => ({ ...prev, endpoint: url, usingFallback }));
@@ -440,10 +397,7 @@ export function useSignaling(): Signaling {
         // 3. Side effect: reset attempt counter on successful (re)connect.
         if (msg.type === 'welcome') {
           attemptsRef.current = 0;
-          welcomedUrlRef.current = url;
-          droppedAtRef.current = null;
-          failingBackRef.current = false;
-          stayOnceRef.current = true;
+          walk.welcomed(url);
           startFailBack(socket);
         }
 
@@ -458,12 +412,8 @@ export function useSignaling(): Signaling {
         if (msg.type === 'kicked' && msg.scope === 'space') refuse(refusalOf(msg)!);
         else if (msg.type === 'join-denied') {
           closeSocket();
-          if (msg.reason === 'space-locked' && failingBackRef.current) {
-            failingBackRef.current = false;
-            lockedAboveRef.current = true;
+          if (msg.reason === 'space-locked' && walk.lockRefused()) {
             console.info('[signaling] fail-back refused by the lock, back to the backup');
-            hostIndexRef.current = Math.max(welcomedRank(hostRanks(endpointsRef.current(), ledgerHostsRef.current())), 0);
-            stayOnceRef.current = true;
             return dropped();
           }
           const spaceId = spaceIdRef.current;
@@ -545,7 +495,7 @@ export function useSignaling(): Signaling {
       if (found) dial(found);
       else scheduleReconnect();
     });
-  }, [closeSocket, clearTimers, dropped, refuse, scheduleReconnect, localPeer, startFailBack, tryFailBack]);
+  }, [closeSocket, clearTimers, dropped, refuse, scheduleReconnect, localPeer, startFailBack, tryFailBack, walk]);
 
   // Keep the ref pointing at the latest connect for scheduleReconnect to call.
   useEffect(() => {
@@ -563,18 +513,11 @@ export function useSignaling(): Signaling {
       joinSecretRef.current = params.joinSecret ?? '';
       proveRef.current = params.prove;
       spaceFieldsRef.current = params.spaceFields;
-      endpointsRef.current = params.signalingUrls;
-      ledgerHostsRef.current = params.ledgerHosts ?? (() => []);
-      hostIndexRef.current = 0;
-      welcomedUrlRef.current = '';
-      droppedAtRef.current = null;
-      stayOnceRef.current = false;
-      failingBackRef.current = false;
-      lockedAboveRef.current = false;
+      walk.start(params.signalingUrls, params.ledgerHosts ?? (() => []));
       writePresence({ ...INITIAL, status: 'connecting' });
       connect();
     },
-    [closeSocket, clearTimers, connect],
+    [closeSocket, clearTimers, connect, walk],
   );
 
   // A room change travels over the open socket; `send` drops it on any other, whose join reads the room.
@@ -609,13 +552,13 @@ export function useSignaling(): Signaling {
         if (socket && socket.readyState <= WebSocket.OPEN) return;
         const space = readSpace(spaceIdRef.current);
         if (!space || readSetting('activeSpaceId') !== space.id) return;
-        const urls = hostRanks(endpointsRef.current(), ledgerHostsRef.current()).flat();
+        const change = walk.changed();
         // A changed pinned server rejoins through useSpaces, and a retry here would only open a socket that join closes.
-        if (walkedRef.current[0] !== undefined && urls[0] !== walkedRef.current[0]) return;
+        if (change === 'pin') return;
         const unpinned = !space.ownerId && readPresence().ownerMismatch;
-        if (unpinned || urls.join(' ') !== walkedRef.current.join(' ')) reconnect();
+        if (unpinned || change === 'list') reconnect();
       }),
-    [reconnect],
+    [reconnect, walk],
   );
 
   // Clean up timers + socket if the component unmounts mid-call.

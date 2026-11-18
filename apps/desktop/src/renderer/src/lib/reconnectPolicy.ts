@@ -44,12 +44,6 @@ export const FAIL_BACK_INTERVAL_MS = 60_000;
 // Above a host's restart (an update install took 19-25 s from quit to the next start, four installs in the local log 2026-10-31..11-18) and well under the ~85 s burst.
 export const FAILOVER_HOLD_MS = 40_000;
 
-/** The next host to try, wrapping within 0..min(ceiling, count - 1). */
-export function nextHostIndex(current: number, count: number, ceiling: number): number {
-  const top = Math.min(ceiling, count - 1);
-  return top <= 0 || current >= top ? 0 : current + 1;
-}
-
 /**
  * Equal-jitter exponential backoff for reconnect attempt `attempt` (1-based):
  * half the capped exponential step is fixed, half randomized, so clients
