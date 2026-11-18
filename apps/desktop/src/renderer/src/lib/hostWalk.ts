@@ -2,7 +2,7 @@ import { endpointHost, hostRanks, type LedgerHost } from '@chickadee/shared';
 import { FAILOVER_HOLD_MS } from './reconnectPolicy';
 
 /** The next host to try, wrapping within 0..min(ceiling, count - 1). */
-export function nextHostIndex(current: number, count: number, ceiling: number): number {
+function nextHostIndex(current: number, count: number, ceiling: number): number {
   const top = Math.min(ceiling, count - 1);
   return top <= 0 || current >= top ? 0 : current + 1;
 }
