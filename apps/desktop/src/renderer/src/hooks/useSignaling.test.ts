@@ -885,6 +885,20 @@ describe('useSignaling fail-back to the primary', () => {
     expect(readPresence().usingFallback).toBe(false);
   });
 
+  it.fails('keeps the session when the primary refuses a fail-back join as locked', async () => {
+    await onBackup();
+    elapse(FAIL_BACK_INTERVAL_MS);
+    await answer(latest(), true);
+    await act(async () => {});
+    expect(latest().url).toBe(PRIMARY);
+
+    // The primary's roster forgot us while we were on the backup (gone past its window), so its lock reads us as a newcomer.
+    await act(async () => latest().open());
+    deliver({ type: 'join-denied', spaceId: 'space1', reason: 'space-locked' });
+    await settle();
+    expect(readPresence().status).not.toBe('kicked');
+  });
+
   it('probes nothing once the walk ranks the host it is on first', async () => {
     let walk = [PRIMARY, BACKUP];
     const view = renderHook(() => useSignaling());

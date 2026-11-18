@@ -1376,6 +1376,20 @@ describe('re-home across a signaling host change', () => {
       expect(Object.keys(view.result.current.remote)).toEqual(['a2']);
     });
 
+    it.fails('closes the link of a peer that leaves long after a rehome it never followed', async () => {
+      vi.useFakeTimers();
+      const { view, deliver, setPeers } = await inCall([rh('a')]);
+      const pc = FakePeerConnection.instances[0]!;
+
+      // Any member may announce a move; a kick or ban that comes later is a departure, not that move.
+      deliver({ type: 'rehome', from: 'a' } as unknown as ServerMessage);
+      await tick(60_000);
+      deliver(left('a'));
+      setPeers([]);
+      expect(pc.closed).toBe(true);
+      expect(view.result.current.carried).toEqual([]);
+    });
+
     it('closes the link of a peer that left without announcing it', async () => {
       const { view, deliver, setPeers } = await inCall([rh('a')]);
       const pc = FakePeerConnection.instances[0]!;

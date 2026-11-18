@@ -502,6 +502,23 @@ describe('a server told which Spaces it hosts', () => {
       expect(client.inbox.find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'space-locked' });
     });
 
+    it.fails('handles what a client sends right after a join that waits on the gate', async () => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      // A real probe answers over the network, so the join waits on it.
+      const standby = (): Promise<boolean> => new Promise((resolve) => setTimeout(() => resolve(false), 50));
+      const port = await hostedServer({ serves: () => true, standby }, [seedOf({ id: 'mine' })]);
+      remote.on = true;
+      const client = await dial(port);
+      client.ws.send(JSON.stringify(joinFor(client, 'user-ada', { spaceId: 'mine', rooms: [] })));
+      // What the Local Peer replays after every join: each mirror the join does not carry.
+      client.ws.send(JSON.stringify({ type: 'mic-state', muted: true }));
+      await until(() => client.inbox.some((m) => m.type === 'welcome'));
+      await roundTrip(client);
+      // The dispatcher is mocked to throw, so a message that reached it is logged and a dropped one is not.
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('mic-state'), expect.any(Error));
+      client.ws.close();
+    });
+
     it("drops a Space's connections with a code that walks on", async () => {
       const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine' })]);
       let code = 0;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ledgerStatement, resetSettingsPatch, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
+import { ledgerStatement, ownerStatement, resetSettingsPatch, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 import type { OutboxMessage } from './outbox';
 
 let receiveLedger: typeof import('./spaceLedger').receiveLedger;
@@ -85,6 +85,18 @@ describe('syncLedger', () => {
     expect(sent[0]).toMatchObject({ type: 'set-ledger', ledger: { gen: 0, bans: [BAN], switches: { locked: true, spaceChatOff: false } } });
   });
 
+  it.fails("signs a new owner's first ledger from the last owner's signed bans and switches, not from what a server said", async () => {
+    const next = await mint();
+    const sig = b64url(await crypto.subtle.sign('Ed25519', owner.key, new TextEncoder().encode(ownerStatement('s1', 1, next.userId))));
+    // The last owner's ledger holds the ban and the lock; a server's ban-state and switch-state have since emptied the mirror.
+    const last = await signed(owner, 7, { bans: [BAN], switches: { locked: true } });
+    setup({ ownerId: next.userId, ownerChain: [{ gen: 1, ownerId: next.userId, sig }], ledger: last, bannedUsers: [], locked: false }, next);
+    writePresence((s) => ({ ...s, status: 'reconnecting' }));
+    await syncLedger('s1', null);
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ type: 'set-ledger', ledger: { gen: 1, bans: [BAN], switches: { locked: true } } });
+  });
+
   it('has a member carry a higher ledger than the welcome held', async () => {
     const member = await mint();
     setup({}, member);
@@ -131,6 +143,18 @@ describe('writeLedger', () => {
     expect(hosts(1)).toEqual([owner.userId, 'a'.repeat(43)]);
     expect(hosts(3)).toEqual([owner.userId, 'a'.repeat(43), 'b'.repeat(43), 'c'.repeat(43)]);
     expect(hosts(4)).toEqual([owner.userId, 'b'.repeat(43), 'c'.repeat(43)]);
+  });
+
+  it.fails('refuses a grant under a fingerprint the ledger already lists', async () => {
+    const ownFp = 'o'.repeat(43);
+    setup({});
+    writeSettings({ hostTls: { cert: 'c', key: 'k', fp: ownFp } });
+    await syncLedger('s1', null);
+    await expect.poll(() => sent.length).toBe(1);
+    // A member's offer names the fingerprint every address of the owner's own PC carries.
+    writeGrant('m'.repeat(43), ownFp);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(sent).toHaveLength(1);
   });
 
   it("drops the target's host grant with a ban", async () => {
