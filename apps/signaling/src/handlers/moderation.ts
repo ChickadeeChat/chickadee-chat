@@ -225,7 +225,7 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
 }
 
 /**
- * Apply-if-absent, part by part: owners, bans and switches are sticky and only
+ * Apply-if-absent, part by part (an empty backup list counts as absent): owners, bans and switches are sticky and only
  * vanish together on a full server restart, so "no record" precisely identifies
  * the restart case, and duplicate or late seeds are harmless no-ops. Only a
  * part off its default is broadcast, since members already assume the default.
@@ -237,7 +237,9 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
 
 export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientMessage, { type: 'seed-moderation' }>, 'fallbackUrls' | 'spaceNameBox'>): void {
   const adopted: string[] = [];
-  if (!spaceFallbacks.has(spaceId)) {
+  const heldFallbacks = spaceFallbacks.get(spaceId);
+  // An empty list fills too: a Space pinned off the old build default gains backups its earlier seed of [] lacked.
+  if (!heldFallbacks || (heldFallbacks.length === 0 && parts.fallbackUrls.length > 0)) {
     spaceFallbacks.set(spaceId, parts.fallbackUrls);
     if (parts.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: parts.fallbackUrls });
     adopted.push('fallbacks');

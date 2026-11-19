@@ -489,4 +489,16 @@ describe('moderation commands', () => {
     expect(spaceFallbacks.get(SPACE)).toEqual(['wss://ok.example']);
     expect(spaceNames.has(SPACE)).toBe(false);
   });
+
+  it("fills a held empty backup list from the owner's seed, and leaves a held list alone", () => {
+    const ada = owner();
+    const bob = member('bob');
+    const seed = { type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: ['wss://b.example'] };
+    spaceFallbacks.set(SPACE, []);
+    deliver(ada, seed);
+    expect(spaceFallbacks.get(SPACE)).toEqual(['wss://b.example']);
+    expect(bob.fake.of('space-fallbacks-state').at(-1)?.urls).toEqual(['wss://b.example']);
+    deliver(ada, { ...seed, fallbackUrls: ['wss://c.example'] });
+    expect(spaceFallbacks.get(SPACE)).toEqual(['wss://b.example']);
+  });
 });
