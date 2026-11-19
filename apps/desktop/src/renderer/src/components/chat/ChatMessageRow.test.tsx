@@ -242,10 +242,10 @@ describe('ChatMessageRow edit and delete', () => {
 });
 
 describe('ChatMessageRow dice rolls', () => {
-  const rollMsg = (spec: { count: number; sides: number; modifier: number }, values: number[], extra: Partial<ChatMessage['roll'] & object> = {}): ChatMessage => ({
+  const rollMsg = (spec: { count: number; sides: number; modifier: number }, values: number[]): ChatMessage => ({
     ...msg,
     text: 'rolled',
-    roll: { spec, values, ...extra },
+    roll: { spec, values },
   });
   const show = (m: ChatMessage, props: Partial<ChatRowProps> = {}) => render(<ChatMessageRow {...baseProps} msg={m} {...props} />).container;
   const parts = (c: HTMLElement) => Array.from(c.querySelectorAll('.chat-roll > span'), (e) => e.textContent);
@@ -270,15 +270,10 @@ describe('ChatMessageRow dice rolls', () => {
     expect(c.querySelector('.chat-msg__text')?.textContent).toBe('🎲 rolled 2d6: 6 + 6 = 12');
   });
 
-  it('marks only a verified roll, and the title follows', () => {
-    const spec = { count: 1, sides: 20, modifier: 0 };
-    const plain = show(rollMsg(spec, [5]));
-    expect(plain.querySelectorAll('.chat-roll svg')).toHaveLength(1);
-    expect(plain.querySelector('.chat-roll')?.getAttribute('title')).toBe("Rolled by this Space's host");
-    cleanup();
-    const ok = show(rollMsg(spec, [5], { verified: true }));
-    expect(ok.querySelectorAll('.chat-roll svg')).toHaveLength(2);
-    expect(ok.querySelector('.chat-roll')?.getAttribute('title')).toBe("Rolled by Chickadee's server");
+  it('renders every roll alike, with one icon and the host title', () => {
+    const c = show(rollMsg({ count: 1, sides: 20, modifier: 0 }, [5]));
+    expect(c.querySelectorAll('.chat-roll svg')).toHaveLength(1);
+    expect(c.querySelector('.chat-roll')?.getAttribute('title')).toBe("Rolled by this Space's host");
   });
 
   it('offers our own roll only Delete for me, even when it could be revised', () => {

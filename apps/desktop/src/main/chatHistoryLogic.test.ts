@@ -117,10 +117,9 @@ describe('roll', () => {
   const roll = { spec: { count: 2, sides: 6, modifier: 1 }, values: [3, 5] };
   const text = '🎲 rolled 2d6+1: 3 + 5 (+1) = 9';
 
-  it('round-trips, keeping verified only when literally true', () => {
-    expect(normalizeStoredMessage(msg('r', { text, roll: { ...roll, verified: true } }))).toMatchObject({ text, roll: { ...roll, verified: true } });
-    expect(normalizeStoredMessage(msg('r', { text, roll }))!.roll).toEqual(roll);
-    expect(normalizeStoredMessage({ ...msg('r', { text }), roll: { ...roll, verified: 1 } })!.roll).toEqual(roll);
+  it('round-trips, and an old entry loses its verified mark', () => {
+    expect(normalizeStoredMessage(msg('r', { text, roll }))).toMatchObject({ text, roll });
+    expect(normalizeStoredMessage({ ...msg('r', { text }), roll: { ...roll, verified: true } })!.roll).toEqual(roll);
   });
 
   it('drops the whole message for impossible dice', () => {

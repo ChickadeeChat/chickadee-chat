@@ -119,8 +119,8 @@ export function useWhispers({
           muted: !!readSetting('whisperThreadPrefs')[threadPrefKey(spaceId, key)]?.muted,
         });
         if (msg.type === 'roll') {
-          cipher.receiveRoll(msg, 'whisper', (opened, verified) => {
-            const arrival = rollArrival(logOf(), msg, opened, latest.current.scene(), latest.current.userId, verified);
+          cipher.receiveRoll(msg, 'whisper', (opened) => {
+            const arrival = rollArrival(logOf(), msg, opened, latest.current.scene(), latest.current.userId);
             const unsent = arrival.message.self ? cipher.undelivered(threadMembers(key)) : [];
             land(whisperLogKey(key), unsent.length ? { ...arrival, message: { ...arrival.message, undelivered: unsent } } : arrival);
             if (!arrival.message.self) setLastReceived(key);

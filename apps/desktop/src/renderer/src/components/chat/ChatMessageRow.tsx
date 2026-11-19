@@ -1,7 +1,7 @@
 import { Fragment, memo } from 'react';
 import { useArmThenConfirm } from '../../hooks/useArmThenConfirm';
 import type { DiceRoll, TimeFormat } from '@chickadee/shared';
-import { Copy, CornerUpLeft, Dice5, Download, ImageOff, ImageIcon, MessageCircle, Pencil, ShieldCheck, Trash2 } from 'lucide-react';
+import { Copy, CornerUpLeft, Dice5, Download, ImageOff, ImageIcon, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { chatImageUrl } from '../../lib/chatImageUrl';
 import { Avatar } from '../Avatar';
 import { formatBytes } from '../../webrtc/fileTransferPolicy';
@@ -88,12 +88,12 @@ function DeleteForAll({ onConfirm }: { onConfirm: () => void }): React.JSX.Eleme
 
 const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
 
-function RollRow({ roll }: { roll: DiceRoll & { verified?: true } }): React.JSX.Element {
+function RollRow({ roll }: { roll: DiceRoll }): React.JSX.Element {
   const { count, sides, modifier } = roll.spec;
   const total = roll.values.reduce((a, b) => a + b, 0) + modifier;
   const mod = modifier === 0 ? '' : signed(modifier);
   return (
-    <div className="chat-roll" title={roll.verified ? "Rolled by Chickadee's server" : "Rolled by this Space's host"}>
+    <div className="chat-roll" title="Rolled by this Space's host">
       <Dice5 aria-hidden="true" />
       <span className="chat-roll__dim">{`${count}d${sides}${mod}`}</span>
       {roll.values.map((v, i) => (
@@ -103,7 +103,6 @@ function RollRow({ roll }: { roll: DiceRoll & { verified?: true } }): React.JSX.
       ))}
       {mod && <span className="chat-roll__dim">{mod}</span>}
       {(count > 1 || modifier !== 0) && <span className="chat-roll__total">= {total}</span>}
-      {roll.verified && <ShieldCheck className="chat-roll__mark" aria-hidden="true" />}
     </div>
   );
 }

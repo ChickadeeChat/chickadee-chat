@@ -109,9 +109,6 @@ export function arrivalOf(
 
 type Roll = Extract<ServerMessage, { type: 'roll' }>;
 
-/** True when `endpoint` is one of the app's own servers, the only ones whose dice a roll can be trusted from. */
-export const isBuiltInEndpoint = (endpoint: string, builtIn: readonly string[]): boolean => endpoint !== '' && builtIn.includes(endpoint);
-
 /** What a sealed roll opened to: the dice rolled from its seed and the server's nonce, and the line it replies to. */
 export type OpenedRoll = { roll: DiceRoll; replyTo?: string };
 
@@ -122,9 +119,9 @@ export const rollBody = (r: OpenedRoll): ChatBody => ({
 });
 
 /** A sealed roll as it lands: `arrivalOf` over its plain-text form, with the roll attached; our own is silent. */
-export function rollArrival(log: ArrivalLog, msg: Roll, opened: OpenedRoll, scene: Scene, selfUserId: string, verified: boolean): Arrival {
+export function rollArrival(log: ArrivalLog, msg: Roll, opened: OpenedRoll, scene: Scene, selfUserId: string): Arrival {
   const a = arrivalOf(log, msg, rollBody(opened), scene)!;
-  const roll = { ...opened.roll, ...(verified ? { verified: true as const } : {}) };
+  const roll = opened.roll;
   if (msg.userId !== selfUserId) return { ...a, message: { ...a.message, roll } };
   return {
     message: { ...a.message, roll, self: true, senderName: scene.selfName },
@@ -145,7 +142,6 @@ export function replayOf(
   name: string,
   selfUserId: string,
   now: number,
-  verified = false,
 ): ChatMessage {
   const self = r.userId === selfUserId;
   return {
@@ -159,7 +155,7 @@ export function replayOf(
     ...(body.image ? { image: body.image } : {}),
     ...(body.rev ? { rev: body.rev } : {}),
     ...(body.deleted ? { deleted: true as const } : {}),
-    ...(body.roll ? { roll: { ...body.roll, ...(verified ? { verified: true as const } : {}) } } : {}),
+    ...(body.roll ? { roll: body.roll } : {}),
   };
 }
 

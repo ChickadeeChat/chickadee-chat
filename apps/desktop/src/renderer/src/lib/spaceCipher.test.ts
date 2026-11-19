@@ -171,7 +171,7 @@ describe('receiveReplay', () => {
     cipher.receiveReplay(lines, 'space', deliver);
     await flush();
     // Bob's line carries Ada's name box, which does not open as his.
-    expect(deliver).toHaveBeenCalledWith([{ text: 'a' }, null, { text: 'c' }], ['Ada', 'Someone', 'Someone'], false);
+    expect(deliver).toHaveBeenCalledWith([{ text: 'a' }, null, { text: 'c' }], ['Ada', 'Someone', 'Someone']);
     expect(toasts()).toEqual([WRONG_KEY]);
   });
 
@@ -190,7 +190,7 @@ describe('receiveReplay', () => {
     const deliver = vi.fn();
     cipher.receiveReplay([await seal('a', 'room-2'), await sealRoll('r9', 'room-2'), await sealRoll('r1', 'room-1')], 'room', deliver);
     await flush();
-    expect(deliver).toHaveBeenCalledWith([null, null, { text: formatRoll(dice.spec, dice.values), roll: dice }], ['Someone', 'Someone', 'Someone'], false);
+    expect(deliver).toHaveBeenCalledWith([null, null, { text: formatRoll(dice.spec, dice.values), roll: dice }], ['Someone', 'Someone', 'Someone']);
     expect(toasts()).toEqual([]);
   });
 
@@ -198,7 +198,7 @@ describe('receiveReplay', () => {
     const deliver = vi.fn();
     cipher.receiveReplay([await sealRoll('r1', 'room-1', { key: newSpaceKey() })], 'room', deliver);
     await flush();
-    expect(deliver).toHaveBeenCalledWith([null], ['Someone'], false);
+    expect(deliver).toHaveBeenCalledWith([null], ['Someone']);
     expect(toasts()).toEqual([WRONG_KEY]);
   });
 });
@@ -217,7 +217,7 @@ describe('receiveRoll', () => {
     cipher.receiveRoll(await roll('r2', 'room-2'), 'room', deliver);
     await flush();
     expect(deliver).toHaveBeenCalledTimes(1);
-    expect(deliver).toHaveBeenCalledWith({ roll: await diceOf() }, false);
+    expect(deliver).toHaveBeenCalledWith({ roll: await diceOf() });
     expect(toasts()).toEqual([]);
   });
 
@@ -226,7 +226,7 @@ describe('receiveRoll', () => {
     const deliver = vi.fn();
     cipher.receiveRoll({ ...(await roll('s1', SPACE_CHAT_KEY)), box }, 'space', deliver);
     await flush();
-    expect(deliver).toHaveBeenCalledWith({ roll: await diceOf(), replyTo: 'm0' }, false);
+    expect(deliver).toHaveBeenCalledWith({ roll: await diceOf(), replyTo: 'm0' });
   });
 
   it('reports a roll under another Space key as a different invite code, and a keyless Space as needing one', async () => {
@@ -584,7 +584,7 @@ describe('whispers', () => {
       const deliver = vi.fn();
       cipher.receiveRoll(msg, 'whisper', deliver);
       await flush();
-      expect(deliver).toHaveBeenCalledWith({ roll: await diceOf() }, false);
+      expect(deliver).toHaveBeenCalledWith({ roll: await diceOf() });
       cipher.receiveRoll({ ...msg, box: (await others.sealWhisper(SPACE, 'wr1', whisperAad(SPACE, 'wr1', U_ada, [ME]), ROLL_BODY, [{ sessionId: SELF_SESSION, key: me!, published: mine }])).box }, 'whisper', deliver);
       await flush();
       expect(deliver).toHaveBeenCalledTimes(1);

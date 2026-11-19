@@ -73,7 +73,7 @@ export function normalizeStoredMessage(value: unknown): StoredChatMessage | null
       : {}),
     ...(Number.isSafeInteger(v.rev) && (v.rev as number) > 0 ? { rev: v.rev as number } : {}),
     ...(deleted ? { deleted: true as const } : {}),
-    ...(roll ? { roll: { ...roll, ...((v.roll as { verified?: unknown }).verified === true ? { verified: true as const } : {}) } } : {}),
+    ...(roll ? { roll } : {}),
   };
 }
 

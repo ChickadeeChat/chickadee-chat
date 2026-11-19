@@ -308,10 +308,10 @@ export function useChat({
         const now = Date.now();
         for (const [entries, space] of [[msg.recentSpaceChat, true], [msg.recentRoomChat, false]] as const) {
           if (!entries) continue;
-          receiveReplay(entries, space ? 'space' : 'room', (bodies, names, verified) => {
+          receiveReplay(entries, space ? 'space' : 'room', (bodies, names) => {
             const replayed = entries.flatMap((r, i): ChatMessage[] => {
               const body = bodies[i];
-              return body && !isStaleLine(body, now - r.ago) ? [replayOf(r, body, names[i]!, userIdRef.current, now, verified)] : [];
+              return body && !isStaleLine(body, now - r.ago) ? [replayOf(r, body, names[i]!, userIdRef.current, now)] : [];
             });
             const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
             if (key) merge(key, replayed, entries.length >= CHAT_REPLAY_MAX);
@@ -323,10 +323,10 @@ export function useChat({
       if (msg.type === 'roll' && !msg.to) {
         if (!enabledRef.current) return;
         const space = msg.scope === 'space';
-        receiveRoll(msg, space ? 'space' : 'room', (opened, verified) => {
+        receiveRoll(msg, space ? 'space' : 'room', (opened) => {
           const key = space ? SPACE_CHAT_KEY : roomIdRef.current;
           if (!key) return;
-          land(key, rollArrival({ kind: space ? 'space' : 'room' }, msg, opened, sceneOf(space), userIdRef.current, verified));
+          land(key, rollArrival({ kind: space ? 'space' : 'room' }, msg, opened, sceneOf(space), userIdRef.current));
         });
         return;
       }

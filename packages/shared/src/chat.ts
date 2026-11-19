@@ -31,5 +31,5 @@ export interface StoredChatMessage {
   undelivered?: string[];
   rev?: number;
   deleted?: true;
-  roll?: DiceRoll & { verified?: true };
+  roll?: DiceRoll;
 }

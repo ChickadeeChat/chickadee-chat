@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatImageMeta, ChatReplay, ServerMessage } from '@chickadee/shared';
 import type { SeenPeer } from './peerBoxes';
-import { STALE_LINE_MS, arrivalOf as arrivalOrDrop, isBuiltInEndpoint, isStaleLine, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
+import { STALE_LINE_MS, arrivalOf as arrivalOrDrop, isStaleLine, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import { whisperLogKey } from './whisper';
 
@@ -201,41 +201,30 @@ describe('rollArrival', () => {
   const text = '🎲 rolled 1d6: 4';
 
   it('lands our own roll silent, as ours, under our current name', () => {
-    const a = rollArrival({ kind: 'room' }, { ...msg, userId: 'u-me', from: 'p-me' }, opened, scene({ focused: false, chatVisible: false }), 'u-me', false);
+    const a = rollArrival({ kind: 'room' }, { ...msg, userId: 'u-me', from: 'p-me' }, opened, scene({ focused: false, chatVisible: false }), 'u-me');
     expect(a).toMatchObject({ cue: null, countUnread: false, taskbar: false, notify: null, speak: true });
     expect(a.message).toMatchObject({ self: true, senderName: 'Me', text, roll });
-    expect(rollArrival(whisper, { ...msg, userId: 'u-me' }, opened, scene(), 'u-me', false).speak).toBe(false);
+    expect(rollArrival(whisper, { ...msg, userId: 'u-me' }, opened, scene(), 'u-me').speak).toBe(false);
   });
 
   it('treats a room roll from another as a line and a whisper roll as a whisper', () => {
     const s = scene({ channel: 'space' });
-    const line = rollArrival({ kind: 'room' }, msg, opened, s, 'u-me', false);
+    const line = rollArrival({ kind: 'room' }, msg, opened, s, 'u-me');
     const base = arrivalOf({ kind: 'room' }, wire, { text }, s);
     expect(line).toEqual({ ...base, message: { ...base.message, roll } });
-    const w = rollArrival(whisper, msg, opened, scene({ focused: false }), 'u-me', false);
+    const w = rollArrival(whisper, msg, opened, scene({ focused: false }), 'u-me');
     expect(w).toMatchObject({ cue: 'chat-mention', countUnread: true, speak: false, notify: { kind: 'whisper', title: 'Ada whispered you' } });
     expect(w.message.thread).toBe('t1');
   });
 
-  it('attaches verified only when true, and carries the reply', () => {
-    expect(rollArrival({ kind: 'room' }, msg, opened, scene(), 'u-me', true).message.roll).toEqual({ ...roll, verified: true });
-    expect(rollArrival({ kind: 'room' }, msg, opened, scene(), 'u-me', false).message.roll).not.toHaveProperty('verified');
-    expect(rollArrival({ kind: 'room' }, msg, { ...opened, replyTo: 'm0' }, scene(), 'u-me', false).message.replyTo).toBe('m0');
+  it('carries the reply', () => {
+    expect(rollArrival({ kind: 'room' }, msg, { ...opened, replyTo: 'm0' }, scene(), 'u-me').message.replyTo).toBe('m0');
   });
 
-  it('replayOf attaches a replayed roll, verified or not', () => {
+  it('replayOf attaches a replayed roll', () => {
     const entry: ChatReplay = { userId: 'u-ada', mid: 'm1', nameBox: '', ago: 1000, box: 'b', nonce: 'n' };
-    expect(replayOf(entry, { text, roll }, 'Ada', 'u-me', 5000, true).roll).toEqual({ ...roll, verified: true });
     expect(replayOf(entry, { text, roll }, 'Ada', 'u-me', 5000).roll).toEqual(roll);
     expect(replayOf(entry, { text }, 'Ada', 'u-me', 5000)).not.toHaveProperty('roll');
-  });
-});
-
-describe('isBuiltInEndpoint', () => {
-  it('matches a built-in server and never the empty endpoint', () => {
-    expect(isBuiltInEndpoint('wss://a.example', ['wss://b.example', 'wss://a.example'])).toBe(true);
-    expect(isBuiltInEndpoint('wss://evil.example', ['wss://a.example'])).toBe(false);
-    expect(isBuiltInEndpoint('', [''])).toBe(false);
   });
 });
 

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ROLL_SEED_BYTES,
   isSingleEmoji,
-  normalizeEndpoint,
   openedSignal,
   rollFromSeed,
   sanitizeChatBody,
@@ -22,7 +21,7 @@ import {
   type SpaceInfo,
   type SpaceOwnerField,
 } from '@chickadee/shared';
-import { isBuiltInEndpoint, rollBody, type OpenedRoll } from './chatArrival';
+import { rollBody, type OpenedRoll } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import type { Signaling } from '../hooks/useSignaling';
 import {
@@ -140,13 +139,6 @@ export function receiveLine(line: Line, scope: Scope, deliver: (body: ChatBody) 
 
 type Roll = Extract<ServerMessage, { type: 'roll' }>;
 
-/** Whether the connected server is one the app ships with, whose dice a roll can be trusted from. */
-function onBuiltInServer(): boolean {
-  const config = window.chickadee;
-  const builtIn = [config?.signalingUrl, ...(config?.fallbackSignalingUrls ?? [])].flatMap((url) => (url ? [normalizeEndpoint(url) ?? ''] : []));
-  return isBuiltInEndpoint(readPresence().endpoint, builtIn);
-}
-
 /** Our own whisper rolls' bodies by mid: we cannot unwrap our own whisper, so the echo is read from here. */
 const pendingRolls = new Map<string, RollBody>();
 
@@ -174,14 +166,13 @@ async function openRollBody(at: Arrival, scope: Scope | 'whisper', r: Roll | Rol
 }
 
 /** A roll that fails to open, or whose Space or room moved on meanwhile, is dropped; only a real failure toasts. */
-export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (opened: OpenedRoll, verified: boolean) => void): void {
+export function receiveRoll(msg: Roll, scope: Scope | 'whisper', deliver: (opened: OpenedRoll) => void): void {
   const checked = scope === 'whisper' ? 'space' : scope;
   const at = arrival(checked);
-  const verified = onBuiltInServer();
   openInOrder(openRoll(at, scope, msg), (result) => {
     if (movedOn(at, checked)) return;
     if (typeof result === 'string') return report(at.spaceId, result);
-    deliver(result, verified);
+    deliver(result);
   });
 }
 
@@ -200,10 +191,9 @@ async function openName(spaceKey: string | undefined, spaceId: string | null, us
 export function receiveReplay(
   entries: readonly ChatReplay[],
   scope: Scope,
-  deliver: (bodies: ((ChatBody & { roll?: DiceRoll }) | null)[], names: string[], verified: boolean) => void,
+  deliver: (bodies: ((ChatBody & { roll?: DiceRoll }) | null)[], names: string[]) => void,
 ): void {
   const at = arrival(scope);
-  const verified = onBuiltInServer();
   const spaceKey = readSpace(at.spaceId)?.spaceKey;
   const names = new Map<string, Promise<string>>();
   const nameOf = (entry: ChatReplay): Promise<string> => {
@@ -224,7 +214,6 @@ export function receiveReplay(
     deliver(
       results.map((r) => (typeof r === 'string' ? null : r)),
       senders,
-      verified,
     );
   });
 }
