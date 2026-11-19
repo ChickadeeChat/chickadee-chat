@@ -14,6 +14,8 @@ interface PanelHeadProps {
   onCloseSearch: () => void;
   onStartDrag?: (e: React.PointerEvent) => void;
   className?: string;
+  /** Buttons ahead of the ⋮ while the search is folded. */
+  actions?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -52,6 +54,7 @@ export function PanelHead({
   onCloseSearch,
   onStartDrag,
   className,
+  actions,
   children,
 }: PanelHeadProps): React.JSX.Element {
   const label = PANEL_LABEL[panel];
@@ -92,6 +95,7 @@ export function PanelHead({
           <>
             {children}
             <div className="panel-head__actions">
+              {actions}
               {onOpenSearch && (
                 <button
                   type="button"

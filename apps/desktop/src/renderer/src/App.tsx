@@ -807,6 +807,7 @@ export function App(): React.JSX.Element {
             <SettingsModal
               initialTab={modal.tab}
               initialSection={modal.section}
+              initialRow={modal.row}
               onClearChatHistory={chat.clearView}
               onClose={closeModal}
             />

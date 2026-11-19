@@ -43,6 +43,8 @@ interface GroupGroupProps extends RowContext {
   onToggleCollapse: (collapsed?: boolean) => void;
 }
 
+export const groupRow = (id: string): string => `soundboard-group-${id}`;
+
 export function GroupGroup({
   addError,
   group,
@@ -77,6 +79,7 @@ export function GroupGroup({
     <div
       className={`soundboard-manager__group${isGroupDragging ? ' soundboard-manager__group--dragging' : ''}${isGroupDropTarget ? ' soundboard-manager__group--drop' : ''}${dragOverKey === `above:${group.id}` ? ' soundboard-manager__group--drop-before' : ''}${dragOverKey === `below:${group.id}` ? ' soundboard-manager__group--drop-after' : ''}`}
       data-soundboard-group-row={group.id}
+      data-row={groupRow(group.id)}
       data-soundboard-group={group.id}
     >
       <div

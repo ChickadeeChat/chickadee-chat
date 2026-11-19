@@ -1,12 +1,12 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus, Settings } from 'lucide-react';
 import { groupShareState } from '@chickadee/shared';
-import { useSoundboardLibrary } from '../hooks/useSoundboardLibrary';
+import { useSoundboardLibrary, useSoundboardLibraryStatus } from '../hooks/useSoundboardLibrary';
 import { useSoundboardBindings } from '../hooks/useSoundboardBindings';
 import { usePositionColors, useSoundboardTileSlots } from '../hooks/useSoundboardTileSlots';
 import type { Soundboard } from '../hooks/useSoundboard';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
-import { groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
+import { addFiles, groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
 import {
   buildSoundboardSections,
   collectPeerGroups,
@@ -21,6 +21,9 @@ import { SoundboardTileButton } from './soundboard/SoundboardTileButton';
 import { SoundboardBar } from './soundboard/SoundboardBar';
 import { SidePanel } from './SidePanel';
 import { PanelHead } from './PanelHead';
+import { ContextMenu, contextMenuAnchor } from './ContextMenu';
+import { openModal } from '../lib/modals';
+import { groupRow } from './settings/SoundboardGroupRow';
 import { PanelSearch } from './PanelSearch';
 import { BeamedNote, BeamedNoteOff } from './featureIcons';
 import { useSetting } from '../hooks/useSetting';
@@ -81,6 +84,8 @@ export function SoundboardPanel({
   // Only the ACTIVE clips become tiles, but the bank chips read the whole
   // library: which groups hold anything is something the active set cannot say.
   const { active: ownClips, clips: allOwnClips, groups: ownGroups } = useSoundboardLibrary();
+  const { adding } = useSoundboardLibraryStatus();
+  const [chipMenu, setChipMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const peers = usePresence((s) => s.peers, samePeerGroupInputs);
   const peerGroups = useMemo(() => collectPeerGroups(peers), [peers]);
   // ownClips IS the positional list (the same array the bindings index into),
@@ -158,6 +163,13 @@ export function SoundboardPanel({
         onStartDrag={onStartDrag}
         onOpenSearch={() => setSearchOpen(true)}
         onCloseSearch={closeSearch}
+        actions={
+          customEnabled && (
+            <button type="button" className="icon-btn icon-btn--32" title="Add sound…" aria-label="Add sound…" disabled={adding} onClick={() => addFiles()}>
+              <Plus size={16} />
+            </button>
+          )
+        }
         search={
           searchOpen ? (
             <PanelSearch
@@ -183,6 +195,11 @@ export function SoundboardPanel({
                     aria-pressed={!turnsOn}
                     title={`${turnsOn ? 'Activate' : 'Deactivate'} "${bank.name}"${groupKey ? ` (${groupKey})` : ''}`}
                     onClick={() => toggleGroup(bank.id)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setChipMenu({ id: bank.id, ...contextMenuAnchor(e) });
+                    }}
                   >
                     {bank.name}
                   </button>
@@ -192,6 +209,31 @@ export function SoundboardPanel({
           </div>
         )}
       </PanelHead>
+      {chipMenu && (
+        <ContextMenu x={chipMenu.x} y={chipMenu.y} onClose={() => setChipMenu(null)}>
+          <button
+            className="menu-item"
+            disabled={adding}
+            onClick={() => {
+              addFiles(chipMenu.id);
+              setChipMenu(null);
+            }}
+          >
+            <Plus size={14} />
+            Add sound…
+          </button>
+          <button
+            className="menu-item"
+            onClick={() => {
+              openModal({ kind: 'settings', tab: 'soundboard', row: groupRow(chipMenu.id) });
+              setChipMenu(null);
+            }}
+          >
+            <Settings size={14} />
+            Edit in Settings…
+          </button>
+        </ContextMenu>
+      )}
 
       {block !== null && (
         <div className="soundboard-panel__notice" role="status">

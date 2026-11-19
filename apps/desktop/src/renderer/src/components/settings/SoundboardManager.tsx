@@ -19,7 +19,7 @@ import {
 import { ContextMenu } from '../ContextMenu';
 import { SoundboardAppearancePicker } from './SoundboardAppearancePicker';
 import { SoundboardTrimEditor } from './SoundboardTrimEditor';
-import { GroupGroup } from './SoundboardGroupRow';
+import { GroupGroup, groupRow } from './SoundboardGroupRow';
 import { RowMessage } from './SoundboardClipDropZone';
 import { SoundboardPositionsView } from './SoundboardPositionsView';
 import { resolveDropTarget, type DragStart, type DragTarget } from './soundboardDragTargets';
@@ -113,9 +113,11 @@ export function SoundboardManager({
   const { notice, addError, adding } = useSoundboardLibraryStatus();
   const [view, setView] = useState<'sounds' | 'positions'>('sounds');
   const jumpTo = useJump();
-  useReveal({ sections: [CATALOG_SECTION, POSITIONS_SECTION] }, (j) =>
-    setView(j.section === POSITIONS_SECTION ? 'positions' : 'sounds'),
-  );
+  useReveal({ sections: [CATALOG_SECTION, POSITIONS_SECTION], rows: groups.map((g) => groupRow(g.id)) }, (j) => {
+    setView(j.section === POSITIONS_SECTION ? 'positions' : 'sounds');
+    const group = groups.find((g) => groupRow(g.id) === j.row);
+    if (group) onToggleCollapseGroup(group.id, false);
+  });
   const [newGroupName, setNewGroupName] = useState('');
   const [trimEditHash, setTrimEditHash] = useState<string | null>(null);
   const [menu, setMenu] = useState<RowMenu | null>(null);

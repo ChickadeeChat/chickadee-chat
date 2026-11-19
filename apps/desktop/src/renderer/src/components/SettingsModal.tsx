@@ -68,6 +68,7 @@ export function SettingsModal(props: SettingsModalProps): React.JSX.Element {
       active={activeTab}
       onSelect={setActiveTab}
       initialSection={props.initialSection}
+      initialRow={props.initialRow}
       head={<SettingsSearch />}
       onClose={onClose}
       accent={accent}

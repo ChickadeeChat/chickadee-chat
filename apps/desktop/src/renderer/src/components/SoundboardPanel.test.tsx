@@ -290,6 +290,27 @@ describe('SoundboardPanel', () => {
     expect(banks[1].classList.contains('seg-btn--soundboard-partial')).toBe(false);
   });
 
+  it('right-clicking a bank chip offers Add sound and Edit in Settings, and the latter opens that group', () => {
+    const ownClips: SoundboardLibraryClip[] = ['g1', 'g2'].map((g) => ({
+      hash: `h-${g}`,
+      name: `Clip ${g}`,
+      durationMs: 1000,
+      sizeBytes: 1024,
+      groupId: g,
+      shared: true,
+    }));
+    act(() => pushLibrary({ clips: ownClips, groups: [{ id: 'g1', name: 'Group 1' }, { id: 'g2', name: 'Group 2' }] }));
+
+    const { container } = render(<SoundboardPanel {...baseProps} />);
+    fireEvent.contextMenu(container.querySelectorAll('.soundboard-panel__bank')[1]);
+
+    expect(screen.getByText('Add sound…', { selector: 'button' })).toBeTruthy();
+    expect(screen.queryByText('Soundboard settings')).toBeNull();
+    fireEvent.click(screen.getByText('Edit in Settings…'));
+    expect(readOpenModal()).toEqual({ kind: 'settings', tab: 'soundboard', row: 'soundboard-group-g2' });
+    expect(screen.queryByText('Edit in Settings…')).toBeNull();
+  });
+
   it("commits nothing when a peer's speaking changes", () => {
     bobInTheRoom();
     let commits = 0;

@@ -3,6 +3,7 @@ export type TabId = 'profile' | 'audio' | 'video' | 'sfx' | 'chat' | 'reactions'
 export interface SettingsModalProps {
   initialTab?: TabId;
   initialSection?: string;
+  initialRow?: string;
   /** Empty the live chat buffer alongside the stored logs. */
   onClearChatHistory: () => void;
   onClose: () => void;
