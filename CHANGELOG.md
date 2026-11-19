@@ -8,6 +8,16 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.11.0 - 2026-11-19
+
+- Creating or moving a Space can now use a server from the community list under Community.
+- The soundboard can add a sound from its panel header, a bank's chip menu and a group's right-click menu.
+- Fixed a locked Space turning everyone away when its main server came back after an outage.
+- Fixed members joining a Space hosted on a PC sometimes showing the wrong mic, camera or screen share state for the whole session.
+- Closed a way for a kicked or banned member to keep their audio and video flowing for up to 90 seconds.
+- Bans and the Space lock now survive a change of owner, and a moved Space keeps its backup hosts.
+- The join secret field no longer shows for a Space hosted on a PC, and the Reachability status stays on one line while checking.
+
 ## 0.10.1 - 2026-11-18
 
 - The owner of a Space hosted on their PC can let members back it up from Space Settings → Connection, so the Space keeps running on a member's PC while the owner's is away.
