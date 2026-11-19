@@ -238,7 +238,7 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
 export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientMessage, { type: 'seed-moderation' }>, 'fallbackUrls' | 'spaceNameBox'>): void {
   const adopted: string[] = [];
   const heldFallbacks = spaceFallbacks.get(spaceId);
-  // An empty list fills too: a Space pinned off the old build default gains backups its earlier seed of [] lacked.
+  // An empty list fills too: an owner who added backups after an earlier seed of [] still gets them taken.
   if (!heldFallbacks || (heldFallbacks.length === 0 && parts.fallbackUrls.length > 0)) {
     spaceFallbacks.set(spaceId, parts.fallbackUrls);
     if (parts.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: parts.fallbackUrls });

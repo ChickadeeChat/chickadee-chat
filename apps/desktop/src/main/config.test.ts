@@ -166,7 +166,7 @@ describe('loadDotEnv', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  // Wherever the app was launched from is not ours: a stray .env there could redirect signaling, TURN and problem reports.
+  // Wherever the app was launched from is not ours: a stray .env there could redirect the community list, TURN and problem reports.
   it('reads no .env from the working directory in a packaged app', () => {
     env.packaged = true;
     writeFileSync(join(launchDir, '.env'), `${KEY}=from-launch-dir\n`);

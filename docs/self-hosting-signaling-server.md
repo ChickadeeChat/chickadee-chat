@@ -9,15 +9,15 @@ Chickadee Chat's voice, video, and screen share always travel directly between y
 friends (peer-to-peer); no server ever sees or touches that media. The **signaling server**'s
 only job is the initial introduction: it tells peers "here's how to find each other," then gets
 out of the way. A Space you create is hosted on your own PC when your router will open a port for
-it, so friends can join while Chickadee is running there; when it won't, the app suggests the public
-server shared by everyone instead, or you can run one of your own as below.
+it, so friends can join while Chickadee is running there; when it won't, the app suggests a public
+server from its **Community** list instead, or you can run one of your own as below.
 
 Reasons to run your own instead:
 
-- **You don't want to depend on someone else's server.** If the shared default server ever goes
-  down or is retired, your Spaces stop working until you point them elsewhere.
+- **You don't want to depend on someone else's server.** If the community server you picked ever
+  goes down or is retired, your Space stops working until you point it elsewhere.
 - **You can lock it down.** A private server can require a shared password (a "join secret") so
-  only people you've told can connect: the default public server has no such gate.
+  only people you've told can connect: community servers have no such gate.
 - **It's free**: both cloud hosts below have a free plan.
 
 You'll end up with two pieces of information: a **server address** (something like
@@ -28,8 +28,8 @@ this guide.
 ## Option A: Free, always-on hosting on Northflank (recommended)
 
 [Northflank](https://northflank.com) is a cloud hosting service whose free **Sandbox** plan stays
-on around the clock, so nobody waits for a sleeping server. Chickadee Chat's own default server
-runs there.
+on around the clock, so nobody waits for a sleeping server. The first community server runs
+there.
 
 ### Step 1: Create a Northflank account
 
@@ -208,13 +208,7 @@ hand is the fallback, as in Option C. When friends can't join, see
 
 ## Connecting the app to your server
 
-You have two ways to do this. **Use the first one** unless you specifically want your server to
-be the app's default for every Space.
-
-### The easy way: a custom server for one Space
-
-This needs no files, and is what most people want: your own Space uses your own server, while
-everything else about the app is unchanged.
+Each Space names its own server, so you point a Space at yours; nothing else in the app changes.
 
 1. Click the Space banner at the top of the sidebar to open the Space menu, then **Add Space**
    (on first run, the welcome screen opens this step for you).
@@ -228,22 +222,15 @@ You can change these later too: open **Space Settings** for that Space (gear ico
 menu) → **Connection**, and pick **Custom** under **Where it lives**: the same two fields
 appear, as **Signaling server** and **Join secret**.
 
-Rather keep the default server and use yours only when it is down? The Space Owner can list your
+Rather keep a community server and use yours only when it is down? The Space Owner can list your
 address under **Backup servers** on that same tab instead.
 
-### The global way: make it the app's default everywhere
+### Offering your server to everyone
 
-If you'd rather every Space use your server unless told otherwise, set an environment variable
-where the app runs, or drop a `.env` file **next to the app's `.exe`** (only that folder is
-read):
-
-```env
-CHICKADEE_SIGNALING_URL=wss://my-chickadee-signaling.onrender.com
-CHICKADEE_JOIN_SECRET=friends-only-2026
-```
-
-`CHICKADEE_JOIN_SECRET` here must be set on **both** the server and every client's
-`.env`/environment for the same reason as above.
+To have your server show up under **Community** in everyone's app, add it to `servers.json` in
+[ChickadeeChat/chickadee-community-servers](https://github.com/ChickadeeChat/chickadee-community-servers)
+with a pull request. Leave the join secret off a server you list there, and keep its main address
+stable: Spaces already on it follow a new main address only when their members paste a fresh code.
 
 ## Inviting friends to your private server
 

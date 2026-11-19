@@ -132,20 +132,16 @@ To build a release locally instead of via CI: `npm run release`, with `R2_ACCESS
 
 The desktop app needs a signaling server to broker the WebRTC handshake (it never relays media):
 
-- **Packaged `.exe`** connects to the hosted server `wss://p01--signaling--mhnjql8bwzmb.code.run` by default, and fails over to `wss://chickadee-signaling.onrender.com` when it is down. These defaults live in `apps/desktop/src/main/buildDefaults.ts`; a fork edits that file.
-- **Dev** (`npm run dev`) uses a local server at `ws://localhost:8080`.
+- **The app ships no server of its own.** Each Space runs on its creator's PC (**This PC**), on a public server picked from the **Community** list, or on a server you enter (**Custom**). The list is `servers.json` in [ChickadeeChat/chickadee-community-servers](https://github.com/ChickadeeChat/chickadee-community-servers); open a pull request there to list a server you run. Its address lives in `apps/desktop/src/main/buildDefaults.ts`; a fork edits that file.
+- **Dev** (`npm run dev`) also starts a local server at `ws://localhost:8080`: pick **Custom** with that address, or **This PC**.
 
-A Space made with **Create Space** is hosted on its creator's PC when their router will open a port for it; when it won't (UPnP is off by default on many ISP routers), the dialog preselects **Community**, a list of public servers to pick from, and **Custom** takes a server of your own. When friends can't join a hosted Space, see [Hosting a Space on this PC](docs/hosting-on-this-pc.md).
+A Space made with **Create Space** is hosted on its creator's PC when their router will open a port for it; when it won't (UPnP is off by default on many ISP routers), the dialog preselects **Community**. A Space's invite code carries its server and backups, so a friend who joins needs no list. When friends can't join a hosted Space, see [Hosting a Space on this PC](docs/hosting-on-this-pc.md).
 
-To use a different default server, set **either**:
-
-- a system environment variable: `CHICKADEE_SIGNALING_URL=wss://your-host`, **or**
-- a `.env` file placed **next to the `.exe`** (only that folder is read; a real environment variable wins):
+A system environment variable, or a `.env` file placed **next to the `.exe`** (only that folder is read; a real environment variable wins), can point the app at another community list or add TURN:
 
   ```env
-  CHICKADEE_SIGNALING_URL=wss://your-host
-  # optional comma-separated backups, tried in order when the main server is down
-  CHICKADEE_SIGNALING_URLS=wss://backup-1,wss://backup-2
+  # optional: another community server list
+  CHICKADEE_COMMUNITY_LIST_URL=https://example.com/servers.json
   # optional TURN for symmetric-NAT / internet play (see below)
   CHICKADEE_TURN_URL=turns:your-turn-host:5349
   CHICKADEE_TURN_USERNAME=user
@@ -154,7 +150,7 @@ To use a different default server, set **either**:
 
 Inside the app:
 
-- **A Space can point at its own server** (URL + join secret), set when creating or joining it, or later in Space Settings → Connection. That URL *replaces* the default rather than adding to it, so a private Space never falls back to the public server.
+- **A Space can point at its own server** (URL + join secret), set when creating or joining it, or later in Space Settings → Connection. A Space walks only its own server and backups, so a private Space never falls back to a public one.
 - **The Space Owner can add backup servers** in Space Settings. Every member stores the list, so it still works when the main server is down.
 - **Any member can host a signaling server on their own PC** (Space Settings → Connection → Where it lives → "This PC"). It asks your router to forward its port (UPnP, then NAT-PMP) and shows whether friends outside your network can reach it, and the Space's invite code carries the public and LAN addresses. It speaks TLS with a certificate the app makes for itself, and every address in the code names that certificate's fingerprint, so friends' apps trust it with no certificate authority. It runs without a join secret; if the router does not cooperate, forward the TCP port by hand.
 
@@ -164,7 +160,7 @@ To self-host, deploy from `apps/signaling/` (a `Dockerfile` is provided; build i
 
 The signaling server only brokers the WebRTC handshake and presence; it never sees media. By design it is **open**: any client that knows a `spaceId` (generated locally and **not a secret**) can join that Space's rooms. For casual use among friends this is fine. For a private deployment, lock it down with these **server-side** env vars:
 
-- `CHICKADEE_JOIN_SECRET`: require every client to present a matching shared secret when it joins (clients read it from the same `.env` / `CHICKADEE_JOIN_SECRET`, or from a Space's own join secret). Mismatches are rejected.
+- `CHICKADEE_JOIN_SECRET`: require every client to present a matching shared secret when it joins (members enter it as the Space's join secret). Mismatches are rejected.
 - `CHICKADEE_ALLOWED_ORIGINS`: a comma-separated `Origin` allowlist (the desktop client sends none, so an empty value allows all).
 - `CHICKADEE_SOURCE_URL`: where the server's source is published, shown to its users in Settings → Connection (default: this repo; set it to your fork when you run a modified server for others, as AGPL-3.0 section 13 asks; empty sends none).
 - `PORT`: the listen port (default 8080).

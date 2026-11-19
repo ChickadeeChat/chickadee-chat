@@ -8,7 +8,7 @@ import { BUILD_DEFAULTS } from './buildDefaults';
 export function loadDotEnv(): void {
   // Packaged, only the exe's own folder (or a portable exe's launch dir, since it runs from a temp
   // extraction), never the working directory or a parent: a stray `.env` in either could redirect
-  // signaling, TURN and where problem reports go. Dev walks up from cwd to the repo root. First file wins.
+  // the community list, TURN and where problem reports go. Dev walks up from cwd to the repo root. First file wins.
   const bases = (
     app.isPackaged ? [process.env.PORTABLE_EXECUTABLE_DIR, dirname(app.getPath('exe'))] : [process.cwd()]
   ).filter((d): d is string => Boolean(d));
