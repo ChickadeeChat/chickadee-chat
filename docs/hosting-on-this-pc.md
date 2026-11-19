@@ -112,6 +112,7 @@ can try another network, such as a phone hotspot.
 ## When nothing works
 
 Move the Space off this PC: open **Space Settings** → **Connection** and, under **Where it
-lives**, pick **Community**, or **Custom** with a server you run (see
-[Setting up your own signaling server](self-hosting-signaling-server.md)). A friend whose app still
-points at your PC can pick Community in their own Space Settings → Connection.
+lives**, pick **Community** and a server from its list, or **Custom** with a server you run (see
+[Setting up your own signaling server](self-hosting-signaling-server.md)). Then copy a fresh invite
+code for your friends: their app points at your PC until they paste it, or until they pick the same
+Community server in their own Space Settings → Connection.

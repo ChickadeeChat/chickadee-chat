@@ -299,6 +299,14 @@ Every one is `wss://` and names the certificate fingerprint (`?fp=`) of this
 install's own TLS certificate, which is all that certificate's trust. While
 the host owns the Space, members' backup lists follow those addresses.
 
+## Community server
+
+A public signaling server named in the community list, a JSON file on GitHub
+that main fetches (`communityListUrl`). Picking one pins the Space to its
+address and makes its listed backups the Space's own backup list, so the invite
+code carries them and a joiner needs no list; an edit to the list moves no
+Space that already picked.
+
 ## Backup host
 
 A member's PC that offers to keep a Space open while its owner's host is away
