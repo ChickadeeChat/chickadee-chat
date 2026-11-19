@@ -1,22 +1,15 @@
-import type { ModAction } from './moderation';
 import type { SpaceInfo } from './settings';
 
 /**
- * Each Space switch, named by the Space record field that saves it, and the
- * action that may set it. Off by default; on restricts the Space. The name is
- * the same on the wire, in the record and in the server's map.
+ * Each Space switch, named by the Space record field that saves it; only the owner sets one, in the ledger. Off by
+ * default; on restricts the Space. The name is the same on the wire, in the record and in the server's map, and this
+ * order is the one the ledger signs.
  */
-export const SPACE_SWITCHES = {
-  locked: 'lock-space',
-  sharedFoldersOff: 'shared-folders',
-  spaceChatOff: 'space-chat',
-} as const satisfies Record<string, ModAction>;
+export const SPACE_SWITCH_NAMES = ['locked', 'sharedFoldersOff', 'spaceChatOff'] as const;
 
-export type SpaceSwitch = keyof typeof SPACE_SWITCHES;
+export type SpaceSwitch = (typeof SPACE_SWITCH_NAMES)[number];
 /** Only the switches a side holds a record of; an absent one means "no record", not off. */
 export type SpaceSwitches = Partial<Record<SpaceSwitch, boolean>>;
-
-export const SPACE_SWITCH_NAMES = Object.keys(SPACE_SWITCHES) as SpaceSwitch[];
 
 /** Known switches with a boolean value only; anything else is no record, never off. */
 export function sanitizeSpaceSwitches(value: unknown): SpaceSwitches {

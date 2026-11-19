@@ -267,8 +267,6 @@ export type ClientMessage =
   // Moderation commands are server-authorized: a denied one is a silent no-op.
   // Room kick = owner, or the room's own moderator; space kick = owner only.
   | { type: 'kick-user'; userId: string; scope: 'room' | 'space' }
-  | { type: 'ban-user'; userId: string }
-  | { type: 'unban-user'; userId: string }
   // Owner any room; moderator their own. `room` is the bare id (the server
   // composes the spaceId itself).
   | { type: 'set-room-lock'; room: RoomId; locked: boolean }
@@ -281,10 +279,6 @@ export type ClientMessage =
   // Space-scoped rather than a per-user preference: failover only works if EVERY
   // member walks the same list in the same order.
   | { type: 'set-space-fallbacks'; urls: string[] }
-  // Owner only. A locked Space still admits presence-roster members and the
-  // owner; with shared folders off the server relays no shared-folder message;
-  // with Space chat off it relays and buffers no Space chat.
-  | { type: 'set-space-switch'; name: SpaceSwitch; on: boolean }
   // Owner only, once per Space. `box` seals the new Space's id, key and name and `keys` wraps its key per
   // session, as on a whisper; `keys` may be empty. `sig` is the owner's over `moveStatement`. The server relays,
   // then refuses every later join here that names this owner.

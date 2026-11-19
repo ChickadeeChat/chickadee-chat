@@ -237,9 +237,9 @@ describe('chat', () => {
     const ada = owner();
     const bob = member('bob');
     deliver(bob, { type: 'chat', box: BOX, mid: 'ub:1', scope: 'space' });
-    deliver(bob, { type: 'set-space-switch', name: 'spaceChatOff', on: true });
+    deliver(bob, { type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: true }, fallbackUrls: [] });
     expect(spaceSwitches.has(SPACE)).toBe(false);
-    deliver(ada, { type: 'set-space-switch', name: 'spaceChatOff', on: true });
+    deliver(ada, { type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: true }, fallbackUrls: [] });
     expect(spaceChat.has(SPACE)).toBe(false);
     expect(bob.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name: 'spaceChatOff', on: true }]);
     deliver(bob, { type: 'chat', box: BOX, mid: 'ub:2', scope: 'space' });
@@ -361,7 +361,7 @@ describe('roll', () => {
     const lobby = member('cy', null);
     spaces.set(SPACE, [{ id: 'general', box: BOX, featuresOff: ['chat'] }]);
     deliver(bob, roll);
-    deliver(ada, { type: 'set-space-switch', name: 'spaceChatOff', on: true });
+    deliver(ada, { type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: true }, fallbackUrls: [] });
     deliver(bob, { ...roll, scope: 'space' });
     deliver(lobby, roll);
     expect([ada, bob, lobby].flatMap((m) => m.fake.of('roll'))).toEqual([]);
@@ -439,7 +439,7 @@ describe('moderation commands', () => {
     expect(bob.fake.readyState).toBe(1);
   });
 
-  it('takes a lock, mute or switch sent as anything but true as off', () => {
+  it('takes a lock or mute sent as anything but true as off', () => {
     const ada = owner();
     member('bob');
     deliver(ada, { type: 'set-room-lock', room: 'general', locked: true });
@@ -449,11 +449,6 @@ describe('moderation commands', () => {
     deliver(ada, { type: 'set-soundboard-mute', userId: 'user-bob', muted: true });
     deliver(ada, { type: 'set-soundboard-mute', userId: 'user-bob', muted: 1 });
     expect(soundboardMutes.size).toBe(0);
-
-    deliver(ada, { type: 'set-space-switch', name: 'locked', on: 'yes' });
-    deliver(ada, { type: 'set-space-switch', name: 'sharedFoldersOff', on: 1 });
-    deliver(ada, { type: 'set-space-switch', name: 'everythingOff', on: true });
-    expect(spaceSwitches.get(SPACE)).toEqual({ locked: false, sharedFoldersOff: false });
   });
 
   it('ignores a lock or transfer naming no usable id', () => {

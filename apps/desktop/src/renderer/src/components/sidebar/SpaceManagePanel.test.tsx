@@ -8,7 +8,7 @@ import type { SpaceInfo } from '@chickadee/shared';
 let SpaceManagePanel: typeof import('./SpaceManagePanel').SpaceManagePanel;
 let writeSetting: typeof import('../../lib/settings').writeSetting;
 let readSetting: typeof import('../../lib/settings').readSetting;
-let outbox: typeof import('../../lib/outbox');
+let ledger: typeof import('../../lib/spaceLedger');
 let modals: typeof import('../../lib/modals');
 
 beforeAll(async () => {
@@ -19,7 +19,7 @@ beforeAll(async () => {
   } as unknown as typeof window.chickadee;
   ({ SpaceManagePanel } = await import('./SpaceManagePanel'));
   ({ writeSetting, readSetting } = await import('../../lib/settings'));
-  outbox = await import('../../lib/outbox');
+  ledger = await import('../../lib/spaceLedger');
   modals = await import('../../lib/modals');
 });
 
@@ -148,8 +148,7 @@ describe('SpaceManagePanel: action row and Add Space', () => {
   });
 
   it('toggles the lock in place without closing the panel', () => {
-    const sent: unknown[] = [];
-    const unsubscribe = outbox.subscribeOutbox((m) => sent.push(m));
+    const write = vi.spyOn(ledger, 'writeLedger').mockImplementation(() => {});
     const onClose = vi.fn();
     const { container } = render(
       <SpaceManagePanel
@@ -160,8 +159,9 @@ describe('SpaceManagePanel: action row and Add Space', () => {
     );
 
     fireEvent.click(container.querySelector('button[aria-label="Lock space"]')!);
-    unsubscribe();
-    expect(sent).toEqual([{ type: 'set-space-switch', name: 'locked', on: true }]);
+    const change = write.mock.calls[0]![0];
+    write.mockRestore();
+    expect(change({ hosts: [], bans: [], switches: {} })?.switches.locked).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
   });
 

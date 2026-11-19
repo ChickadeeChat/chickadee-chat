@@ -254,17 +254,11 @@ describe('transferOwnership', () => {
   });
 });
 
-describe('the owner\'s Space commands', () => {
-  it('reach an outbox subscriber', () => {
-    spaces.setSpaceSwitch('locked', true);
-    spaces.unbanUser('u-3');
+describe('the owner\'s backup list', () => {
+  it('reaches an outbox subscriber', () => {
     spaces.saveSpaceFallbacks(['wss://backup.example']);
 
-    expect(sent).toEqual([
-      { type: 'set-space-switch', name: 'locked', on: true },
-      { type: 'unban-user', userId: 'u-3' },
-      { type: 'set-space-fallbacks', urls: ['wss://backup.example'] },
-    ]);
+    expect(sent).toEqual([{ type: 'set-space-fallbacks', urls: ['wss://backup.example'] }]);
   });
 });
 

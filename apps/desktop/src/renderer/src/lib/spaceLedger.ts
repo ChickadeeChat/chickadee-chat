@@ -41,17 +41,16 @@ export async function syncLedger(spaceId: string, held: SpaceLedger | null | und
   } else if (ownsSpace(space)) queue(spaceId, (body) => body);
 }
 
-/** Signs and sends a change as the owner; false when this connection cannot take a ledger, and the caller sends its legacy command. */
-export function writeLedger(change: (body: LedgerBody) => LedgerBody | null): boolean {
+/** Signs and sends a change as the owner; nothing while this connection cannot take a ledger. */
+export function writeLedger(change: (body: LedgerBody) => LedgerBody | null): void {
   const spaceId = readSetting('activeSpaceId');
-  if (!spaceId || ledgerSpace !== spaceId || readPresence().status !== 'connected' || !headOf(spaceId) || !ownsSpace(readSpace(spaceId))) return false;
+  if (!spaceId || ledgerSpace !== spaceId || readPresence().status !== 'connected' || !headOf(spaceId) || !ownsSpace(readSpace(spaceId))) return;
   queue(spaceId, change);
-  return true;
 }
 
 /** The owner's ban as a ledger write, at the server's own cap; a ban removes a backup host's grant in the same write. */
-export function writeBan(userId: string): boolean {
-  return writeLedger((l) => {
+export function writeBan(userId: string): void {
+  writeLedger((l) => {
     if (l.bans.length >= MAX_PERSON_LIST || l.bans.some((b) => b.userId === userId)) return null;
     const { spacePresence, peers } = readPresence();
     const nameBox = spacePresence.find((p) => p.peer.userId === userId)?.peer.nameBox ?? peers.find((p) => p.userId === userId)?.nameBox ?? '';
@@ -60,8 +59,8 @@ export function writeBan(userId: string): boolean {
 }
 
 /** Allows a member's PC as a backup host; the owner's own host heads the list (rank 0) once anyone is allowed. */
-export function writeGrant(userId: string, fp: string): boolean {
-  return writeLedger((l) => {
+export function writeGrant(userId: string, fp: string): void {
+  writeLedger((l) => {
     const me = store.getUserId();
     const hosts = l.hosts.some((h) => 'userId' in h && h.userId === me) ? l.hosts : [{ userId: me, fp: readSetting('hostTls').fp }, ...l.hosts];
     // One certificate is one host: a second grant under it would race its holder's addresses as that host's.
@@ -70,8 +69,8 @@ export function writeGrant(userId: string, fp: string): boolean {
   });
 }
 
-export function writeRevoke(userId: string): boolean {
-  return writeLedger((l) => ({ ...l, hosts: l.hosts.filter((h) => !('userId' in h) || h.userId !== userId) }));
+export function writeRevoke(userId: string): void {
+  writeLedger((l) => ({ ...l, hosts: l.hosts.filter((h) => !('userId' in h) || h.userId !== userId) }));
 }
 
 /** The owner's ledger for the Space it moves to, signed before the switch: the backup grants follow it, the lock stays behind. */

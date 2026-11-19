@@ -46,6 +46,13 @@ const proofOf = (userId, nonce, spaceId, host = HOST) => signAs(userId, ['chicka
 const moveMark = (spaceId, ownerId) => ({ spaceId, ownerId, sig: signAs(ownerId, ['chickadee/space-moved/v1', spaceId]) });
 /** The owner `byUserId`'s hand-over of `spaceId` to `toUserId` as generation `gen`. */
 const handOver = (spaceId, gen, toUserId, byUserId) => signAs(byUserId, ['chickadee/space-owner/v1', spaceId, gen, toUserId]);
+/** `byUserId`'s signed generation-0 ledger for `spaceId` at `rev`, holding no hosts; switches sign in the protocol's name order. */
+const ledgerFor = (spaceId, byUserId, rev, { bans = [], switches = {} } = {}) => ({
+  gen: 0, rev, hosts: [], bans, switches,
+  sig: signAs(byUserId, ['chickadee/space-ledger/v1', spaceId, 0, rev, [], bans.map((b) => [b.userId, b.nameBox]),
+    ['locked', 'sharedFoldersOff', 'spaceChatOff'].filter((name) => switches[name] !== undefined).map((name) => [name, switches[name]])]),
+});
+const setLedger = (c, ledger) => c.ws.send(JSON.stringify({ type: 'set-ledger', ledger }));
 
 /** A sealed name in shape alone, one per member: the server relays and stamps it, never reads it. */
 const nameBoxOf = (name) => Buffer.from(`name:${name}`.padEnd(30, '.').slice(0, 30)).toString('base64');
@@ -1153,10 +1160,10 @@ await wait(150);
 
 // A mod's space-scoped actions are denied (m2 is mod but not owner).
 const beforeModBan = m2.events.length;
-m2.ws.send(JSON.stringify({ type: 'ban-user', userId: uid('m3') }));
+setLedger(m2, ledgerFor(MOD_SPACE, uid('m2'), 1, { bans: [{ userId: uid('m3'), nameBox: '' }] }));
 m2.ws.send(JSON.stringify({ type: 'kick-user', userId: uid('m3'), scope: 'space' }));
 await wait(150);
-check('mod ban-user / kick-space are silently ignored',
+check("a mod's ledger ban / kick-space are silently ignored",
   !m2.events.slice(beforeModBan).some((ev) => ev.type === 'ban-state') &&
   !m3.events.some((ev) => ev.type === 'kicked'));
 
@@ -1171,7 +1178,8 @@ check('room broadcasts peer-left for the kicked member',
   m2.events.some((ev) => ev.type === 'peer-left' && ev.peerId === wm3.selfId));
 
 // (4) Ban: target is closed out, evicted from the roster, and denied on rejoin.
-modOwner.ws.send(JSON.stringify({ type: 'ban-user', userId: uid('m3') }));
+const M3_BAN = { userId: uid('m3'), nameBox: nameBoxOf('ModThree') };
+setLedger(modOwner, ledgerFor(MOD_SPACE, uid('mod-owner'), 1, { bans: [M3_BAN] }));
 await wait(250);
 check('ban target receives kicked scope:space reason:banned, naming the Space',
   m3.events.some((ev) => ev.type === 'kicked' && ev.scope === 'space' && ev.spaceId === MOD_SPACE && ev.reason === 'banned'));
@@ -1186,7 +1194,7 @@ const wm3banned = await m3banned.ready;
 check('banned userId rejoin -> join-denied banned, naming the owner', wm3banned.type === 'join-denied' && wm3banned.reason === 'banned' && wm3banned.ownerId === uid('mod-owner'));
 m3banned.ws.close();
 
-modOwner.ws.send(JSON.stringify({ type: 'unban-user', userId: uid('m3') }));
+setLedger(modOwner, ledgerFor(MOD_SPACE, uid('mod-owner'), 2));
 await wait(150);
 check('unban broadcasts ban-state without the user',
   m2.events.some((ev) => ev.type === 'ban-state' && Array.isArray(ev.bannedUsers) && !ev.bannedUsers.some((b) => b.userId === uid('m3'))));
@@ -1196,7 +1204,7 @@ const wm3back = await m3back.ready;
 check('unbanned userId can rejoin', wm3back.type === 'welcome');
 
 // (5) Space lock: newcomers denied; recently-present members and the owner get in.
-modOwner.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'locked', on: true }));
+setLedger(modOwner, ledgerFor(MOD_SPACE, uid('mod-owner'), 3, { switches: { locked: true } }));
 await wait(150);
 check('space-switch-state (locked) broadcast to members',
   m2.events.some((ev) => ev.type === 'space-switch-state' && ev.spaceId === MOD_SPACE && ev.name === 'locked' && ev.on === true));
@@ -1215,7 +1223,7 @@ check('locked space admits a recently-present (<10 min) member', wm3return.type 
 check('locked space welcome carries the lock', wm3return.spaceSwitches?.locked === true);
 m3return.ws.close();
 
-modOwner.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'locked', on: false }));
+setLedger(modOwner, ledgerFor(MOD_SPACE, uid('mod-owner'), 4, { switches: { locked: false } }));
 await wait(150);
 
 // (6) Transfer of ownership: new owner gains set-banner, old owner loses it.
@@ -1814,13 +1822,13 @@ check('a later joiner sees the flag in its presence snapshot',
   folderLate.events.some((ev) => ev.type === 'space-presence' &&
     ev.presence.some((entry) => entry.peer.userId === uid('folder-host') && entry.peer.sharedFolder === true)));
 
-folderViewer.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'sharedFoldersOff', on: true }));
+setLedger(folderViewer, ledgerFor(FOLDER_SPACE, uid('folder-viewer'), 1, { switches: { sharedFoldersOff: true } }));
 await wait(150);
 check('a non-owner (even a room moderator) cannot switch shared folders off',
   !folderHost.events.some((ev) => ev.type === 'space-switch-state'));
 folderHost.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-folderHost.ws.send(JSON.stringify({ type: 'set-space-switch', name: 'sharedFoldersOff', on: true }));
+setLedger(folderHost, ledgerFor(FOLDER_SPACE, uid('folder-host'), 1, { switches: { sharedFoldersOff: true } }));
 await wait(150);
 check("the owner's switch is broadcast space-wide",
   folderViewer.events.some((ev) => ev.type === 'space-switch-state' && ev.spaceId === FOLDER_SPACE && ev.name === 'sharedFoldersOff' && ev.on === true));

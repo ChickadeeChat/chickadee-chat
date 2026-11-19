@@ -530,13 +530,10 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'set-banner': (m) => ({ type: 'set-banner', box: bannerBox(m.box) }),
   'set-space-ui-accent': (m) => ({ type: 'set-space-ui-accent', box: uiAccentBox(m.box) }),
   'kick-user': (m) => ({ type: 'kick-user', userId: need(id(m.userId)), scope: m.scope === 'space' ? 'space' : 'room' }),
-  'ban-user': (m) => ({ type: 'ban-user', userId: need(id(m.userId)) }),
-  'unban-user': (m) => ({ type: 'unban-user', userId: need(id(m.userId)) }),
   'set-room-lock': (m) => ({ type: 'set-room-lock', room: need(sanitizeSpaceOrRoomId(m.room)), locked: flag(m.locked) }),
   'set-soundboard-mute': (m) => ({ type: 'set-soundboard-mute', userId: need(id(m.userId)), muted: flag(m.muted) }),
   'transfer-ownership': (m) => ({ type: 'transfer-ownership', toUserId: need(id(m.toUserId)), sig: need(sanitizeIdentityProof(m.sig)) }),
   'set-space-fallbacks': (m) => ({ type: 'set-space-fallbacks', urls: sanitizeSignalingEndpoints(m.urls) }),
-  'set-space-switch': (m) => ({ type: 'set-space-switch', name: spaceSwitch(m.name), on: flag(m.on) }),
   'move-space': (m) => ({ type: 'move-space', ...moveLine(m) }),
   'seed-moderation': (m) => ({
     type: 'seed-moderation',

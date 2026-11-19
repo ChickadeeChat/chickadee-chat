@@ -62,12 +62,7 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   );
   const kickFromRoom = useCallback((targetUserId: string) => kickUser(targetUserId, 'room'), [kickUser]);
   const kickFromSpace = useCallback((targetUserId: string) => kickUser(targetUserId, 'space'), [kickUser]);
-  const banUser = useCallback(
-    (targetUserId: string) => {
-      if (!writeBan(targetUserId)) send({ type: 'ban-user', userId: targetUserId });
-    },
-    [send],
-  );
+  const banUser = useCallback((targetUserId: string) => writeBan(targetUserId), []);
   const toggleSoundboardMute = useCallback(
     (targetUserId: string, muted: boolean) => {
       send({ type: 'set-soundboard-mute', userId: targetUserId, muted });

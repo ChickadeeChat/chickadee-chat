@@ -260,7 +260,7 @@ export function reorderSpace(id: string, beforeId: string | null): void {
 }
 
 export function setSpaceSwitch(name: SpaceSwitch, on: boolean): void {
-  if (!writeLedger((l) => ({ ...l, switches: { ...l.switches, [name]: on } }))) emit({ type: 'set-space-switch', name, on });
+  writeLedger((l) => ({ ...l, switches: { ...l.switches, [name]: on } }));
 }
 
 /** Signed for the record's next generation, which every member follows from the owner they hold. */
@@ -274,7 +274,7 @@ export async function transferOwnership(toUserId: string): Promise<void> {
 }
 
 export function unbanUser(userId: string): void {
-  if (!writeLedger((l) => ({ ...l, bans: l.bans.filter((b) => b.userId !== userId) }))) emit({ type: 'unban-user', userId });
+  writeLedger((l) => ({ ...l, bans: l.bans.filter((b) => b.userId !== userId) }));
 }
 
 export function saveSpaceFallbacks(urls: string[]): void {

@@ -5,27 +5,19 @@ export type ModAction =
   | 'kick-room'
   | 'kick-space'
   | 'ban'
-  | 'unban'
   | 'lock-room'
-  | 'lock-space'
   | 'transfer'
   | 'set-fallbacks'
-  | 'shared-folders'
-  | 'space-chat'
   | 'mute-soundboard'
   | 'move-space';
 
 const OWNER_ONLY_ACTIONS: ReadonlySet<ModAction> = new Set([
   'kick-space',
   'ban',
-  'unban',
-  'lock-space',
   'transfer',
   // Owner-only because this list decides which servers every member's client
   // connects to when the primary is unreachable.
   'set-fallbacks',
-  'shared-folders',
-  'space-chat',
   'move-space',
 ]);
 /** Aimed at a specific user, vs. a room/space toggle. */
@@ -36,7 +28,7 @@ const TARGETED_ACTIONS: ReadonlySet<ModAction> = new Set(['kick-room', 'kick-spa
  * the client's menus ask before offering a command. Owner: everything, but
  * never against themselves. Moderator: kick-room, lock-room and
  * mute-soundboard, confined to their own room, never against the owner or
- * themselves. `unban`/`transfer`/locks are untargeted; handlers enforce operand
+ * themselves. `transfer` and the room lock are untargeted; handlers enforce operand
  * validity separately.
  */
 export function canModerate(

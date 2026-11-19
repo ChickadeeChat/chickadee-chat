@@ -1,10 +1,9 @@
-import { MAX_PERSON_LIST, SERVER_CLOSE_CODES, SPACE_SWITCHES, SPACE_SWITCH_NAMES, canModerate, ledgerAbove, ledgerStatement, moveStatement, ownerStatement, type BannedUser, type ClientMessage, type ModAction, type RoomId, type SpaceLedger, type SpaceSwitch } from '@chickadee/shared';
+import { SERVER_CLOSE_CODES, SPACE_SWITCH_NAMES, canModerate, ledgerAbove, ledgerStatement, moveStatement, ownerStatement, type ClientMessage, type ModAction, type RoomId, type SpaceLedger, type SpaceSwitch } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
   ROSTER_EXPIRY_MS,
   evict,
-  presenceOf,
   roomLocks,
   roomModeratorId,
   rooms,
@@ -76,12 +75,6 @@ function bareRoomId(spaceId: string, fullRoomId: string): string {
   return fullRoomId.slice(spaceId.length + 1);
 }
 
-function banListOf(spaceId: string): BannedUser[] {
-  const bans = spaceBans.get(spaceId);
-  if (!bans) return [];
-  return [...bans.entries()].map(([userId, nameBox]) => ({ userId, nameBox }));
-}
-
 /** A normal close: the socket's own 'close' runs handleDisconnect's full cleanup. */
 function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
   // A deliberate exit like a room kick, which handleDisconnect would read as a blip.
@@ -119,33 +112,6 @@ export function handleKickUser(conn: Connection, userId: string, scope: 'room' |
     closeModerated(target, 'kicked');
     console.log(`[kick-space] ${logTag(conn.peer.userId)} kicked ${logTag(target.peer.userId)} from space ${logTag(conn.space)}`);
   }
-}
-
-export function handleBanUser(conn: Connection, userId: string): void {
-  const grant = allowed(conn, 'ban', userId);
-  if (!grant) return;
-  const spaceId = conn.space;
-  const bans = spaceBans.get(spaceId) ?? new Map<string, string>();
-  // Every client and seed cuts the list to MAX_PERSON_LIST, so a longer one would never round-trip.
-  if (bans.size >= MAX_PERSON_LIST && !bans.has(userId)) return;
-
-  // Capture the best sealed name we have before the target vanishes.
-  const nameBox = grant.target?.peer.nameBox ?? presenceOf(spaceId, userId)?.peer.nameBox ?? '';
-  bans.set(userId, nameBox);
-  spaceBans.set(spaceId, bans);
-
-  expelBanned(spaceId, userId);
-
-  broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: banListOf(spaceId) });
-  console.log(`[ban] ${logTag(conn.peer.userId)} banned user ${logTag(userId)} from space ${logTag(spaceId)}`);
-}
-
-export function handleUnbanUser(conn: Connection, userId: string): void {
-  if (!allowed(conn, 'unban', userId)) return;
-  const bans = spaceBans.get(conn.space);
-  if (!bans?.delete(userId)) return;
-  broadcastSpace(conn.space, { type: 'ban-state', spaceId: conn.space, bannedUsers: banListOf(conn.space) });
-  console.log(`[unban] ${logTag(conn.peer.userId)} unbanned user ${logTag(userId)} in space ${logTag(conn.space)}`);
 }
 
 export function handleSetRoomLock(conn: Connection, bare: RoomId, locked: boolean): void {
@@ -200,16 +166,6 @@ const SWITCH_EFFECTS: Partial<Record<SpaceSwitch, (spaceId: string, on: boolean)
 function recordSwitch(spaceId: string, name: SpaceSwitch, on: boolean): void {
   spaceSwitches.set(spaceId, { ...spaceSwitches.get(spaceId), [name]: on });
   SWITCH_EFFECTS[name]?.(spaceId, on);
-}
-
-/** Every member persists the switch, so the owner can re-seed it after a restart. */
-export function handleSetSpaceSwitch(conn: Connection, name: SpaceSwitch, on: boolean): void {
-  if (!allowed(conn, SPACE_SWITCHES[name], '')) return;
-  if (spaceSwitches.get(conn.space)?.[name] === on) return;
-  if (name === 'locked') spaceLockGrace.delete(conn.space);
-  recordSwitch(conn.space, name, on);
-  broadcastSpace(conn.space, { type: 'space-switch-state', spaceId: conn.space, name, on });
-  console.log(`[space-switch] ${logTag(conn.peer.userId)} set ${name} ${on ? 'on' : 'off'} in space ${logTag(conn.space)}`);
 }
 
 /**
@@ -316,7 +272,7 @@ export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientM
 
 /**
  * Adopts the owner's ledger only when the owner this server records signed it at their generation and it is above the
- * one held, then applies it through the live commands' effects. `live` is the owner's own write, which ends a restored
+ * one held, then applies its bans and switches. `live` is the owner's own write, which ends a restored
  * lock's grace; a member's re-seed that turns the lock on opens one, as the owner's seed does after a restart.
  */
 export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean): boolean {

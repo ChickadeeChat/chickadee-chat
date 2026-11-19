@@ -108,18 +108,20 @@ describe('syncLedger', () => {
 });
 
 describe('writeLedger', () => {
-  it('is refused by a server that takes no ledgers', async () => {
+  it('sends nothing to a server that takes no ledgers', async () => {
     setup({});
     await syncLedger('s1', undefined);
-    expect(writeLedger((l) => l)).toBe(false);
+    writeLedger((l) => l);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(sent).toEqual([]);
   });
 
   it('builds each write on the one before it', async () => {
     setup({});
     await syncLedger('s1', null);
     await expect.poll(() => sent.length).toBe(1);
-    expect(writeLedger((l) => ({ ...l, bans: [...l.bans, BAN] }))).toBe(true);
-    expect(writeLedger((l) => ({ ...l, switches: { ...l.switches, locked: true } }))).toBe(true);
+    writeLedger((l) => ({ ...l, bans: [...l.bans, BAN] }));
+    writeLedger((l) => ({ ...l, switches: { ...l.switches, locked: true } }));
     await expect.poll(() => sent.length).toBe(3);
     const [, first, second] = sent as { ledger: SpaceLedger }[];
     expect(first!.ledger.bans).toEqual([BAN]);
@@ -132,12 +134,12 @@ describe('writeLedger', () => {
     setup({});
     await syncLedger('s1', null);
     await expect.poll(() => sent.length).toBe(1);
-    expect(writeGrant('a'.repeat(43), fp('a'))).toBe(true);
-    expect(writeGrant('b'.repeat(43), fp('b'))).toBe(true);
-    expect(writeGrant('c'.repeat(43), fp('c'))).toBe(true);
+    writeGrant('a'.repeat(43), fp('a'));
+    writeGrant('b'.repeat(43), fp('b'));
+    writeGrant('c'.repeat(43), fp('c'));
     // The owner's own host counts, so a fourth grant is refused and sends nothing.
-    expect(writeGrant('d'.repeat(43), fp('d'))).toBe(true);
-    expect(writeRevoke('a'.repeat(43))).toBe(true);
+    writeGrant('d'.repeat(43), fp('d'));
+    writeRevoke('a'.repeat(43));
     await expect.poll(() => sent.length).toBe(5);
     const hosts = (i: number) => (sent[i] as { ledger: SpaceLedger }).ledger.hosts.map((h) => ('userId' in h ? h.userId : h.url));
     expect(hosts(1)).toEqual([owner.userId, 'a'.repeat(43)]);
@@ -157,11 +159,22 @@ describe('writeLedger', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("signs the owner's unban and Space switch as ledger writes", async () => {
+    const { setSpaceSwitch, unbanUser } = await import('./spaces');
+    setup({});
+    await syncLedger('s1', await signed(owner, 1, { bans: [BAN] }));
+    unbanUser('bad');
+    setSpaceSwitch('locked', true);
+    await expect.poll(() => sent.length).toBe(2);
+    expect((sent[0] as { ledger: SpaceLedger }).ledger.bans).toEqual([]);
+    expect((sent[1] as { ledger: SpaceLedger }).ledger).toMatchObject({ bans: [], switches: { locked: true } });
+  });
+
   it("drops the target's host grant with a ban", async () => {
     const grant = { userId: 'bad', fp: 'A'.repeat(43) };
     setup({});
     await syncLedger('s1', await signed(owner, 1, { hosts: [grant, { url: 'wss://h.example' }] }));
-    expect(writeBan('bad')).toBe(true);
+    writeBan('bad');
     await expect.poll(() => sent.length).toBe(1);
     expect((sent[0] as { ledger: SpaceLedger }).ledger).toMatchObject({ bans: [{ userId: 'bad', nameBox: '' }], hosts: [{ url: 'wss://h.example' }] });
   });

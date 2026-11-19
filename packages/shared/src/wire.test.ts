@@ -497,16 +497,10 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'set-banner': [{ type: 'set-banner', box: BOX }, { type: 'set-banner', box: null }],
   'set-space-ui-accent': [{ type: 'set-space-ui-accent', box: BOX }, { type: 'set-space-ui-accent', box: null }],
   'kick-user': [{ type: 'kick-user', userId: 'user-bob', scope: 'room' }, { type: 'kick-user', userId: 'user-bob', scope: 'space' }],
-  'ban-user': [{ type: 'ban-user', userId: 'user-eve' }],
-  'unban-user': [{ type: 'unban-user', userId: 'user-eve' }],
   'set-room-lock': [{ type: 'set-room-lock', room: 'general', locked: true }],
   'set-soundboard-mute': [{ type: 'set-soundboard-mute', userId: 'user-bob', muted: true }],
   'transfer-ownership': [{ type: 'transfer-ownership', toUserId: 'user-bob', sig: SIG }],
   'set-space-fallbacks': [{ type: 'set-space-fallbacks', urls: URLS }, { type: 'set-space-fallbacks', urls: [] }],
-  'set-space-switch': [
-    { type: 'set-space-switch', name: 'sharedFoldersOff', on: true },
-    { type: 'set-space-switch', name: 'locked', on: false },
-  ],
   'move-space': [
     { type: 'move-space', mid: RMID, box: BOX, keys: KEYS, sig: SIG },
     { type: 'move-space', mid: RMID, box: BOX, keys: {}, sig: SIG },
@@ -720,6 +714,7 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(parse({ type: 'ban-state', spaceId: 'friday', bannedUsers: 'everyone' })).toStrictEqual({ type: 'ban-state', spaceId: 'friday', bannedUsers: [] });
     expect(parse({ type: 'space-switch-state', spaceId: 'friday', name: 'locked', on: 'yes' })).toStrictEqual({ type: 'space-switch-state', spaceId: 'friday', name: 'locked', on: false });
     expect(parse({ type: 'space-switch-state', spaceId: 'friday', name: 'everythingOff', on: true })).toBeNull();
+    expect(parse({ type: 'space-switch-state', spaceId: 'friday', name: 'toString', on: true })).toBeNull();
   });
 
   it('keeps a roll only with a sealed box and a full-length nonce, and its room unless it has a scope or recipients', () => {
@@ -843,7 +838,6 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'soundboard-fetch-signal', to: BOB, box: BOX })).toBeNull();
     expect(parseClient({ type: 'shared-folder-notice', to: '  ', shared: true })).toBeNull();
     expect(parseClient({ type: 'kick-user', userId: '', scope: 'room' })).toBeNull();
-    expect(parseClient({ type: 'ban-user' })).toBeNull();
     expect(parseClient({ type: 'set-room-lock', room: ['general'], locked: true })).toBeNull();
     expect(parseClient({ type: 'set-soundboard-mute', userId: 7, muted: true })).toBeNull();
     expect(parseClient({ type: 'transfer-ownership', toUserId: null })).toBeNull();
@@ -885,8 +879,6 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'kick-user', userId: 'user-bob', scope: 'galaxy' })).toStrictEqual({ type: 'kick-user', userId: 'user-bob', scope: 'room' });
     expect(parseClient({ type: 'claim-spotlight', kind: 'hologram', force: 'yes' })).toStrictEqual({ type: 'claim-spotlight', kind: 'screen', force: true });
     expect(parseClient({ type: 'set-room-lock', room: 'general', locked: 'yes' })).toStrictEqual({ type: 'set-room-lock', room: 'general', locked: false });
-    expect(parseClient({ type: 'set-space-switch', name: 'sharedFoldersOff', on: 1 })).toStrictEqual({ type: 'set-space-switch', name: 'sharedFoldersOff', on: false });
-    expect(parseClient({ type: 'set-space-switch', name: 'toString', on: true })).toBeNull();
     expect(parseClient({ type: 'set-banner', box: 'data:image/png;base64,AAAA' })).toStrictEqual({ type: 'set-banner', box: null });
     expect(parseClient({ type: 'set-space-ui-accent', box: 'red', uiAccentColor: '#ff0000' })).toStrictEqual({ type: 'set-space-ui-accent', box: null });
     expect(parseClient({ type: 'set-space-fallbacks', urls: [1, 'wss://ok.example', 'javascript:alert(1)'] })).toStrictEqual({

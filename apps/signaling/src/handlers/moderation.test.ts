@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, ledgerStatement, moveStatement, ownerStatement, type SpaceLedger, type SpaceSwitches } from '@chickadee/shared';
+import { SPACE_SWITCH_NAMES, ledgerStatement, moveStatement, ownerStatement, type SpaceLedger, type SpaceSwitches } from '@chickadee/shared';
 import type { WebSocket } from 'ws';
 import {
   ROSTER_EXPIRY_MS,
@@ -19,14 +19,11 @@ import {
   switchOn,
 } from '../state';
 import {
-  handleBanUser,
   handleKickUser,
   handleSetRoomLock,
   handleSeedModeration,
   handleSetSpaceFallbacks,
-  handleSetSpaceSwitch,
   handleTransferOwnership,
-  handleUnbanUser,
 } from './moderation';
 import { FakeSocket, TEST_BOX, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './deliver';
 import { handleDisconnect } from './room';
@@ -36,8 +33,18 @@ const ROOM = 'space-1:general';
 
 afterEach(() => resetState());
 
+const LEDGER_OWNER = testIdentity();
+const signed = (body: Omit<SpaceLedger, 'sig'>, by = LEDGER_OWNER, spaceId = SPACE): SpaceLedger => ({ ...body, sig: by.sign(ledgerStatement(spaceId, body)) });
+const ledger = (rev: number, over: Partial<Omit<SpaceLedger, 'sig'>> = {}) =>
+  signed({ gen: 0, rev, hosts: [], bans: [], switches: { locked: false, sharedFoldersOff: false, spaceChatOff: false }, ...over });
+/** The Space owned by LEDGER_OWNER, whose client `boss` writes its ledger. */
+const ledgerOwned = () => {
+  spaceOwners.set(SPACE, LEDGER_OWNER.userId);
+  return { boss: member('boss', null, SPACE, LEDGER_OWNER.userId), guest: member('guest', null), eve: member('eve', null) };
+};
+
 describe('authority is enforced at the call sites, not just in canModerate', () => {
-  it('a plain member cannot kick, ban, lock or transfer', () => {
+  it('a plain member cannot kick, lock or transfer', () => {
     // The room's FIRST member is its moderator by derivation, so a genuinely
     // plain member has to join behind someone else.
     member('mod');
@@ -45,15 +52,11 @@ describe('authority is enforced at the call sites, not just in canModerate', () 
     const victim = member('b');
 
     handleKickUser(plain, 'user-b', 'space');
-    handleBanUser(plain, 'user-b');
     handleSetRoomLock(plain, 'general', true);
-    handleSetSpaceSwitch(plain, 'locked', true);
     handleTransferOwnership(plain, 'user-b', 's'.repeat(86));
 
     expect(victim.fake.closedWith).toBeNull();
-    expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
     expect(roomLocks.size).toBe(0);
-    expect(spaceSwitches.has(SPACE)).toBe(false);
     expect(spaceOwners.get(SPACE)).toBeUndefined();
   });
 
@@ -61,7 +64,7 @@ describe('authority is enforced at the call sites, not just in canModerate', () 
   it('a denied command answers nothing at all', () => {
     const plain = member('a');
     member('b');
-    handleBanUser(plain, 'user-b');
+    handleKickUser(plain, 'user-b', 'space');
     expect(plain.fake.sent).toEqual([]);
   });
 
@@ -69,9 +72,7 @@ describe('authority is enforced at the call sites, not just in canModerate', () 
     spaceOwners.set(SPACE, 'user-a');
     const owner = member('a');
     handleKickUser(owner, 'user-a', 'space');
-    handleBanUser(owner, 'user-a');
     expect(owner.fake.closedWith).toBeNull();
-    expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
   });
 
   it('a room moderator cannot touch the owner', () => {
@@ -127,24 +128,10 @@ describe('owner commands take effect', () => {
     expect(other.fake.closedWith).toBe(4000);
   });
 
-  it('ban records the display name, evicts presence, and broadcasts the list', () => {
-    const owner = asOwner();
-    const victim = member('b');
-    handleBanUser(owner, 'user-b');
-
-    expect(spaceBans.get(SPACE)?.get('user-b')).toBe(nameBoxOf('b'));
-    // Evicted before the close, so the disconnect can't re-announce them.
-    expect(rosterKnows(SPACE, 'user-b')).toBe(false);
-    expect(victim.fake.closedWith).toBe(4000);
-    expect(owner.fake.first('ban-state')?.bannedUsers).toEqual([
-      { userId: 'user-b', nameBox: nameBoxOf('b') },
-    ]);
-  });
-
   it('kick-space drops the target from the roster, so a locked Space refuses them', () => {
     const owner = asOwner();
     const victim = member('b');
-    handleSetSpaceSwitch(owner, 'locked', true);
+    spaceSwitches.set(SPACE, { locked: true });
     handleKickUser(owner, 'user-b', 'space');
     handleDisconnect(victim); // the close the kick causes
     expect(owner.fake.of('space-peer-remove')).toEqual([{ type: 'space-peer-remove', userId: 'user-b' }]);
@@ -173,35 +160,12 @@ describe('owner commands take effect', () => {
     expect(back.first('kicked')?.reason).toBe('room-locked');
   });
 
-  it("ban cancels an offline target's pending expiry", () => {
-    vi.useFakeTimers();
-    const owner = asOwner();
-    handleDisconnect(member('b'));
-    handleBanUser(owner, 'user-b');
-    vi.advanceTimersByTime(10 * 60 * 1000);
-    expect(owner.fake.of('space-peer-remove')).toHaveLength(1);
-    vi.useRealTimers();
-  });
-
-  it('unban only broadcasts when it actually removed someone', () => {
-    const owner = asOwner();
-    handleUnbanUser(owner, 'user-ghost');
-    expect(owner.fake.has('ban-state')).toBe(false);
-
-    spaceBans.set(SPACE, new Map([['user-b', 'Bob']]));
-    handleUnbanUser(owner, 'user-b');
-    expect(owner.fake.first('ban-state')?.bannedUsers).toEqual([]);
-  });
-
-  it('locks the room and the space', () => {
+  it('locks and unlocks the room', () => {
     const owner = asOwner();
     handleSetRoomLock(owner, 'general', true);
     expect(roomLocks.has(ROOM)).toBe(true);
     handleSetRoomLock(owner, 'general', false);
     expect(roomLocks.has(ROOM)).toBe(false);
-
-    handleSetSpaceSwitch(owner, 'locked', true);
-    expect(switchOn(SPACE, 'locked')).toBe(true);
   });
 
   it('locks any occupied room, never an empty one', () => {
@@ -297,17 +261,9 @@ describe('owner commands take effect', () => {
     const victim = member('b');
     deliver(owner, { type: 'kick-user', userId: '', scope: 'space' });
     deliver(owner, { type: 'kick-user', userId: ['user-b'], scope: 'space' });
-    deliver(owner, { type: 'ban-user' });
-    deliver(owner, { type: 'ban-user', userId: '   ' });
     expect(victim.fake.closedWith).toBeNull();
-    expect(spaceBans.get(SPACE)?.size ?? 0).toBe(0);
   });
 
-  it('bans any number of made-up userIds, past the MAX_PERSON_LIST every client and seed is cut to', () => {
-    const owner = asOwner();
-    for (let i = 0; i <= MAX_PERSON_LIST; i++) deliver(owner, { type: 'ban-user', userId: `user-made-up-${i}` });
-    expect(spaceBans.get(SPACE)!.size).toBeLessThanOrEqual(MAX_PERSON_LIST);
-  });
 });
 
 describe('Space switches', () => {
@@ -318,24 +274,20 @@ describe('Space switches', () => {
   };
 
   describe.each(SPACE_SWITCH_NAMES)('%s', (name) => {
-    it('lets only the owner set it, broadcasting each change once', () => {
-      const { owner, guest } = owned();
-      handleSetSpaceSwitch(guest, name, true);
-      expect(spaceSwitches.get(SPACE)?.[name]).toBeUndefined();
-
-      handleSetSpaceSwitch(owner, name, true);
-      handleSetSpaceSwitch(owner, name, true);
+    it("follows the owner's ledger, broadcasting each change once", () => {
+      const { boss, guest } = ledgerOwned();
+      deliver(boss, { type: 'set-ledger', ledger: ledger(1, { switches: { [name]: true } }) });
+      deliver(boss, { type: 'set-ledger', ledger: ledger(2, { switches: { [name]: true } }) });
       expect(switchOn(SPACE, name)).toBe(true);
       expect(guest.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name, on: true }]);
     });
 
-    it('records a first switch to off, so a later seed cannot turn it on', () => {
-      const { owner, guest } = owned();
-      handleSetSpaceSwitch(owner, name, false);
+    it("records a ledger's switch to off, so a later seed cannot turn it on", () => {
+      const { boss } = ledgerOwned();
+      deliver(boss, { type: 'set-ledger', ledger: ledger(1, { switches: { [name]: false } }) });
       expect(spaceSwitches.get(SPACE)?.[name]).toBe(false);
-      expect(guest.fake.of('space-switch-state')).toHaveLength(1);
 
-      handleSeedModeration(owner, seed({ [name]: true }));
+      handleSeedModeration(boss, seed({ [name]: true }));
       expect(switchOn(SPACE, name)).toBe(false);
     });
 
@@ -377,7 +329,7 @@ describe("after a restart, the owner's seed", () => {
     spaceOwners.set(SPACE, 'user-owner');
     const owner = member('owner', null);
     member('bob', null);
-    handleSetSpaceSwitch(owner, 'locked', true);
+    spaceSwitches.set(SPACE, { locked: true });
 
     resetState(); // the server restarts; every client reconnects
     const back = rejoin('owner');
@@ -400,20 +352,11 @@ describe("after a restart, the owner's seed", () => {
     }
   });
 
-  it('gives a lock the owner sets live no window, even inside the seeded one', () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    const back = rejoin('owner');
-    deliver(back.conn!, { ...seed, bannedUsers: [] });
-    handleSetSpaceSwitch(back.conn!, 'locked', false);
-    handleSetSpaceSwitch(back.conn!, 'locked', true);
-    expect(rejoin('eve').fake.first('join-denied')?.reason).toBe('space-locked');
-  });
-
   it('closes a banned member who got back in before the owner re-seeded the ban', () => {
     spaceOwners.set(SPACE, 'user-owner');
     const owner = member('owner', null);
     member('mallory', null);
-    handleBanUser(owner, 'user-mallory');
+    spaceBans.set(SPACE, new Map([['user-mallory', '']]));
 
     resetState(); // the server restarts; mallory, back with the invite code, is first in
     const OWNER_KEY = 'o'.repeat(43);
@@ -494,14 +437,8 @@ describe('Space move', () => {
 });
 
 describe('the owner ledger', () => {
-  const owner = testIdentity();
-  const signed = (body: Omit<SpaceLedger, 'sig'>, by = owner, spaceId = SPACE): SpaceLedger => ({ ...body, sig: by.sign(ledgerStatement(spaceId, body)) });
-  const ledger = (rev: number, over: Partial<Omit<SpaceLedger, 'sig'>> = {}) =>
-    signed({ gen: 0, rev, hosts: [], bans: [], switches: { locked: false, sharedFoldersOff: false, spaceChatOff: false }, ...over });
-  const owned = () => {
-    spaceOwners.set(SPACE, owner.userId);
-    return { boss: member('boss', null, SPACE, owner.userId), guest: member('guest', null), eve: member('eve', null) };
-  };
+  const owner = LEDGER_OWNER;
+  const owned = ledgerOwned;
 
   it("adopts the owner's ledger, expelling a newly banned member and telling the Space", () => {
     const { boss, guest, eve } = owned();
@@ -509,10 +446,43 @@ describe('the owner ledger', () => {
     deliver(boss, { type: 'set-ledger', ledger: next });
 
     expect(spaceLedgers.get(SPACE)).toEqual(next);
-    expect(eve.fake.closedWith).not.toBeNull();
+    // Evicted before the close, so the disconnect can't re-announce them.
+    expect(rosterKnows(SPACE, 'user-eve')).toBe(false);
+    expect(eve.fake.closedWith).toBe(4000);
     expect(guest.fake.first('ban-state')?.bannedUsers).toEqual([{ userId: 'user-eve', nameBox: TEST_BOX }]);
     expect(guest.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name: 'spaceChatOff', on: true }]);
     expect(guest.fake.first('ledger-state')).toEqual({ type: 'ledger-state', spaceId: SPACE, ledger: next });
+  });
+
+  it("cancels an offline banned member's pending expiry", () => {
+    vi.useFakeTimers();
+    try {
+      const { boss, eve } = owned();
+      handleDisconnect(eve);
+      deliver(boss, { type: 'set-ledger', ledger: ledger(1, { bans: [{ userId: 'user-eve', nameBox: '' }] }) });
+      vi.advanceTimersByTime(ROSTER_EXPIRY_MS);
+      expect(boss.fake.of('space-peer-remove')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('broadcasts the ban list only when a ledger changes it', () => {
+    const { boss, guest } = owned();
+    deliver(boss, { type: 'set-ledger', ledger: ledger(1) });
+    expect(guest.fake.has('ban-state')).toBe(false);
+    deliver(boss, { type: 'set-ledger', ledger: ledger(2, { bans: [{ userId: 'user-b', nameBox: '' }] }) });
+    deliver(boss, { type: 'set-ledger', ledger: ledger(3) });
+    expect(guest.fake.of('ban-state').map((m) => m.bannedUsers)).toEqual([[{ userId: 'user-b', nameBox: '' }], []]);
+  });
+
+  it('gives a lock the owner writes live no window, even inside a seeded one', () => {
+    const { boss } = owned();
+    deliver(boss, { type: 'seed-moderation', bannedUsers: [], switches: { locked: true }, fallbackUrls: [] });
+    expect(spaceLockGrace.has(SPACE)).toBe(true);
+    deliver(boss, { type: 'set-ledger', ledger: ledger(1, { switches: { locked: false } }) });
+    deliver(boss, { type: 'set-ledger', ledger: ledger(2, { switches: { locked: true } }) });
+    expect(spaceLockGrace.has(SPACE)).toBe(false);
   });
 
   it('refuses a forged, foreign, other-generation or not-newer ledger', () => {

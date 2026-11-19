@@ -777,43 +777,49 @@ describe('a socket the server closed', () => {
       joinAs(label, room, own.port, { ownerId: owner && userIdOf(owner) });
     /** A modified client: it stops reading, so it never sees or answers a close frame, and goes on sending. */
     const deafen = (ws: WebSocket) => (ws as unknown as { _socket: Socket })._socket.pause();
+    /** The owner's signed ledger banning `label`, as its client writes one. */
+    const banning = (label: string): string => {
+      const body = { gen: 0, rev: 1, hosts: [], bans: [{ userId: userIdOf(label), nameBox: '' }], switches: {} };
+      const sig = sign(null, Buffer.from(ledgerStatement('space-1', body)), identityOf('user-owner').privateKey).toString('base64url');
+      return JSON.stringify({ type: 'set-ledger', ledger: { ...body, sig } });
+    };
     /** Reads again and answers the close, which the server reads only after everything sent before it. */
     const hearClose = async (ws: WebSocket) => {
       const closed = once(ws, 'close');
       (ws as unknown as { _socket: Socket })._socket.resume();
       await closed;
     };
-    return { own, rooms, open, deafen, hearClose };
+    return { own, rooms, open, deafen, hearClose, banning };
   }
 
   // Two third-party hosts keep this log: a Space id is half an invite code, and a userId is the same in every Space.
   it('logs a ban and the joins and leaves around it by tag, naming no Space, room or user', async () => {
-    const { own, open } = await realServer();
+    const { own, open, banning } = await realServer();
     const owner = await open('user-owner', 'general', 'user-owner');
     const member = await open('user-member', 'general');
     member.ws.send(JSON.stringify({ type: 'join-room', room: null }));
     await roundTrip(member);
 
-    owner.ws.send(JSON.stringify({ type: 'ban-user', userId: userIdOf('user-member') }));
+    owner.ws.send(banning('user-member'));
     await once(member.ws, 'close');
     owner.ws.terminate();
     await own.close();
 
     const printed = vi.mocked(console.log).mock.calls.flat().join('\n');
     expect(printed).toMatch(/\[join\] \S{8} \(\S+\) p1 -> room \S{8} /);
-    expect(printed).toMatch(/\[ban\] \S{8} banned user \S{8} from space \S{8}$/m);
+    expect(printed).toMatch(/\[ledger\] space \S{8} adopted gen 0 rev 1$/m);
     for (const id of ['space-1', 'general', userIdOf('user-owner'), userIdOf('user-member')]) expect(printed, id).not.toContain(id);
   });
 
   it('takes no kick from a banned moderator whose client ignores the close frame', async () => {
-    const { own, open, deafen, hearClose } = await realServer();
+    const { own, open, deafen, hearClose, banning } = await realServer();
     const owner = await open('user-owner', null, 'user-owner');
     // First into the room, so its moderator.
     const mod = await open('user-mod', 'general');
     const bystander = await open('user-bystander', 'general');
     deafen(mod.ws);
 
-    owner.ws.send(JSON.stringify({ type: 'ban-user', userId: userIdOf('user-mod') }));
+    owner.ws.send(banning('user-mod'));
     await until(() => owner.inbox.some((m) => m.type === 'ban-state'));
     mod.ws.send(JSON.stringify({ type: 'kick-user', userId: userIdOf('user-bystander'), scope: 'room' }));
     await hearClose(mod.ws);

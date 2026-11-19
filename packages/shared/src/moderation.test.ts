@@ -3,7 +3,7 @@ import { canManageRoom, canModerate, evaluateRoomEntry, type ModAction } from '.
 import type { Room } from './protocol';
 
 describe('canModerate', () => {
-  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'unban', 'lock-room', 'lock-space', 'transfer', 'set-fallbacks', 'shared-folders', 'space-chat', 'mute-soundboard'];
+  const ALL_ACTIONS: ModAction[] = ['kick-room', 'kick-space', 'ban', 'lock-room', 'transfer', 'set-fallbacks', 'mute-soundboard', 'move-space'];
   const nobody = { isOwner: false, isModerator: false, inActorRoom: true, targetIsOwner: false, targetIsSelf: false };
   const owner = { ...nobody, isOwner: true };
   const mod = { ...nobody, isModerator: true };
@@ -16,19 +16,10 @@ describe('canModerate', () => {
 
   it('lets only the owner set the Space backup servers, never a room moderator', () => {
     // The list decides where every member's client connects on failover, so it
-    // is owner-grade like ban/lock-space, not moderator-grade like lock-room.
+    // is owner-grade like ban, not moderator-grade like lock-room.
     expect(canModerate('set-fallbacks', owner)).toBe(true);
     expect(canModerate('set-fallbacks', mod)).toBe(false);
     expect(canModerate('set-fallbacks', nobody)).toBe(false);
-  });
-
-  it('lets only the owner switch shared folders off for the Space', () => {
-    expect(canModerate('shared-folders', owner)).toBe(true);
-    expect(canModerate('shared-folders', mod)).toBe(false);
-    expect(canModerate('shared-folders', nobody)).toBe(false);
-    expect(canModerate('space-chat', owner)).toBe(true);
-    expect(canModerate('space-chat', mod)).toBe(false);
-    expect(canModerate('space-chat', nobody)).toBe(false);
   });
 
   it('grants the owner everything (targets included), except acting on self', () => {
@@ -52,8 +43,6 @@ describe('canModerate', () => {
     expect(canModerate('mute-soundboard', mod)).toBe(true);
     expect(canModerate('kick-space', mod)).toBe(false);
     expect(canModerate('ban', mod)).toBe(false);
-    expect(canModerate('unban', mod)).toBe(false);
-    expect(canModerate('lock-space', mod)).toBe(false);
     expect(canModerate('transfer', mod)).toBe(false);
   });
 

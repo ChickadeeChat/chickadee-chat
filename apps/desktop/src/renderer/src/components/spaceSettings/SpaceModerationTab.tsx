@@ -32,7 +32,7 @@ interface SwitchRow {
   off: string;
 }
 
-// `satisfies` fails the typecheck for a switch added to SPACE_SWITCHES without a row here.
+// `satisfies` fails the typecheck for a switch added to SPACE_SWITCH_NAMES without a row here.
 const SWITCH_ROWS = {
   locked: {
     label: 'Lock Space',

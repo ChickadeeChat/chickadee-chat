@@ -8,7 +8,6 @@ import { handleSoundboardStop, handleSoundboardTrigger } from './soundboard';
 import { isSpaceRelay, relaySpaceMessage } from './spaceRelay';
 import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
 import {
-  handleBanUser,
   handleKickUser,
   handleMoveSpace,
   handleSeedLedger,
@@ -17,9 +16,7 @@ import {
   handleSetRoomLock,
   handleSetSoundboardMute,
   handleSetSpaceFallbacks,
-  handleSetSpaceSwitch,
   handleTransferOwnership,
-  handleUnbanUser,
 } from './moderation';
 
 /** What a joined socket may send: the pre-join cases (ping, check-space, join) stay in server.ts, answered without a Connection. */
@@ -58,14 +55,8 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
     handleSetSpaceUiAccent(conn, msg.box);
   } else if (msg.type === 'kick-user') {
     handleKickUser(conn, msg.userId, msg.scope);
-  } else if (msg.type === 'ban-user') {
-    handleBanUser(conn, msg.userId);
-  } else if (msg.type === 'unban-user') {
-    handleUnbanUser(conn, msg.userId);
   } else if (msg.type === 'set-room-lock') {
     handleSetRoomLock(conn, msg.room, msg.locked);
-  } else if (msg.type === 'set-space-switch') {
-    handleSetSpaceSwitch(conn, msg.name, msg.on);
   } else if (msg.type === 'set-soundboard-mute') {
     handleSetSoundboardMute(conn, msg.userId, msg.muted);
   } else if (msg.type === 'set-space-fallbacks') {
