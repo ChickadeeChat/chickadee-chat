@@ -35,10 +35,9 @@ const order: string[] = [];
 
 beforeAll(async () => {
   window.chickadee = {
-    settings: { userId: 'u-test', signalingUrl: 'ws://localhost:8080' },
+    settings: { userId: 'u-test' },
     saveSettings: vi.fn(),
     chatHistory: { clear: clearHistory },
-    signalingUrl: 'ws://localhost:8080',
     localSignaling: { status: async () => { order.push('status'); return hostStatus; }, onStatus: () => {} },
   } as unknown as typeof window.chickadee;
   spaces = await import('./spaces');
@@ -352,7 +351,7 @@ describe('addSpace', () => {
     let resolve!: (r: Verified) => void;
     verify.mockImplementation(() => new Promise<Verified>((r) => { resolve = r; }));
 
-    const adding = spaces.addSpace({ action: 'join', code: 'space-new' });
+    const adding = spaces.addSpace({ action: 'join', code: 'space-new', customSignalingUrl: 'ws://typed:1' });
     patchSpace('space-1', { bannerDataUrl: BANNER });
     resolve({ result: 'exists', found: [] });
     await adding;
@@ -554,27 +553,21 @@ describe('addSpace', () => {
     expect(verify).not.toHaveBeenCalled();
   });
 
-  it('with no default server, refuses a code naming none, asking no server; a code naming one still verifies', async () => {
-    const config = window.chickadee!;
-    window.chickadee = { ...config, signalingUrl: '' } as typeof config;
-    try {
-      expect(await spaces.addSpace({ action: 'join', code: 'space-new' })).toEqual({ ok: false, reason: 'no-server' });
-      expect(verify).not.toHaveBeenCalled();
+  it('refuses a code naming no server, asking no server; a code naming one still verifies', async () => {
+    expect(await spaces.addSpace({ action: 'join', code: 'space-new' })).toEqual({ ok: false, reason: 'no-server' });
+    expect(verify).not.toHaveBeenCalled();
 
-      await spaces.addSpace({ action: 'join', code: 'space-named##wss://code.example.com' });
-      expect(verify).toHaveBeenCalledWith('space-named', ['wss://code.example.com'], undefined);
+    await spaces.addSpace({ action: 'join', code: 'space-named##wss://code.example.com' });
+    expect(verify).toHaveBeenCalledWith('space-named', ['wss://code.example.com'], undefined);
 
-      // A known Space joins through its own record, so a code naming no server still switches to it.
-      expect(await spaces.addSpace({ action: 'join', code: 'space-1' })).toEqual({ ok: true });
-      expect(readSetting('activeSpaceId')).toBe('space-1');
-    } finally {
-      window.chickadee = config;
-    }
+    // A known Space joins through its own record, so a code naming no server still switches to it.
+    expect(await spaces.addSpace({ action: 'join', code: 'space-1' })).toEqual({ ok: true });
+    expect(readSetting('activeSpaceId')).toBe('space-1');
   });
 
   it('joins as a placeholder Space with no rooms, its name waiting in the welcome', async () => {
-    await spaces.addSpace({ action: 'join', code: 'space-new' });
+    await spaces.addSpace({ action: 'join', code: 'space-new', customSignalingUrl: 'ws://typed:1' });
 
-    expect(stored('space-new')).toEqual({ id: 'space-new', name: 'Space', rooms: [], sealed: ['name'], customSignalingUrl: undefined, joinSecret: undefined });
+    expect(stored('space-new')).toEqual({ id: 'space-new', name: 'Space', rooms: [], sealed: ['name'], customSignalingUrl: 'ws://typed:1', joinSecret: undefined });
   });
 });

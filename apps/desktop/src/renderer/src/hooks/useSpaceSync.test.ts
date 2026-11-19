@@ -98,7 +98,7 @@ const welcome = (fields: Record<string, unknown> = {}): ServerMessage =>
 
 describe('the Space record, as the wire reaches it', () => {
   it('takes every Space field a fresh welcome carries, together, the sealed ones as boxes to open', () => {
-    mount();
+    mount({ customSignalingUrl: DEFAULT_SERVER });
     emit(
       welcome({
         ownerId: 'them',

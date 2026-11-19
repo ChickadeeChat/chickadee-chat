@@ -25,16 +25,10 @@ function invoker<C extends InvokeChannel>(channel: C): (...args: InvokeArgs<C>) 
 
 function readConfig(): AppConfig {
   const fallback: AppConfig = {
-    signalingUrl: 'ws://localhost:8080',
-    // Empty, not a guessed second host: an endpoint that isn't running is
-    // worse than none, since it only slows the walk to a working one.
-    fallbackSignalingUrls: [],
     iceServers: [],
-    // Empty, not a made-up version: a URL and ICE servers are useful defaults,
-    // a version number is not: inventing one here is truthy and would mask
+    // Empty, not a made-up version: inventing one here is truthy and would mask
     // getAppVersion()'s 'unknown', displaying a wrong version as if it were real.
     appVersion: '',
-    joinSecret: '',
     updateHost: '',
     voicePackHost: '',
     reportHost: '',
@@ -66,11 +60,7 @@ function sender<C extends SendChannel>(channel: C): (...args: SendArgs<C>) => vo
 
 /** The whole API surface exposed to the renderer over the context bridge. */
 const api = {
-  signalingUrl: config.signalingUrl,
-  fallbackSignalingUrls: config.fallbackSignalingUrls,
   iceServers: config.iceServers,
-  /** Optional shared join secret for private signaling deployments ('' = none). */
-  joinSecret: config.joinSecret,
   updateHost: config.updateHost,
   voicePackHost: config.voicePackHost,
   reportHost: config.reportHost,

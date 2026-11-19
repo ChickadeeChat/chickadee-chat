@@ -18,8 +18,6 @@ vi.mock('electron', () => ({
 import { buildConfig, communityListUrl, loadDotEnv, stunUrls, reportUrl, updateFeedUrl, voicePackUrl } from './config';
 
 const ENV_KEYS = [
-  'CHICKADEE_SIGNALING_URL',
-  'CHICKADEE_SIGNALING_URLS',
   'CHICKADEE_STUN_URLS',
   'CHICKADEE_TURN_URL',
   'CHICKADEE_TURN_USERNAME',
@@ -49,8 +47,6 @@ describe('build defaults', () => {
   it('packaged: the official addresses', () => {
     env.packaged = true;
     const config = buildConfig();
-    expect(config.signalingUrl).toBe('wss://p01--signaling--mhnjql8bwzmb.code.run');
-    expect(config.fallbackSignalingUrls).toEqual(['wss://chickadee-signaling.onrender.com']);
     expect(config.iceServers).toEqual([
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun.cloudflare.com:3478' },
@@ -62,11 +58,8 @@ describe('build defaults', () => {
     expect(config.communityListHost).toBe('raw.githubusercontent.com');
   });
 
-  it('dev: local signaling, no fallbacks, no report URL', () => {
+  it('dev: no report URL', () => {
     env.packaged = false;
-    const config = buildConfig();
-    expect(config.signalingUrl).toBe('ws://localhost:8080');
-    expect(config.fallbackSignalingUrls).toEqual([]);
     expect(reportUrl()).toBe('');
   });
 

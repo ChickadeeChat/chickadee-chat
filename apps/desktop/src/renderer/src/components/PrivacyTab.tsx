@@ -1,12 +1,9 @@
 import { Bug } from 'lucide-react';
-import { endpointLabel } from '@chickadee/shared';
 import { TopicCard, type Topic } from './HelpTab';
 import { HOW_IT_WORKS } from './HowItWorks';
 import { ROWS, TAB_LABELS } from './settings/settingsRows';
-import { endpointsFor } from '../lib/spaces';
 import { openModal } from '../lib/modals';
 
-const SIGNALING_HOSTS = endpointsFor(undefined).map(endpointLabel).join(', ');
 const STUN_HOSTS = (window.chickadee?.iceServers ?? [])
   .filter(({ urls }) => [urls].flat().every((u) => /^stuns?:/i.test(u)))
   .map(({ urls }) => String(urls).split(':')[1])
@@ -42,7 +39,7 @@ const PRIVACY_TOPICS: Topic[] = [
     items: [
       ['People you call', 'Like most peer-to-peer games, people you call or swap files with see your IP address and your local network addresses.'],
       ['The signaling server', 'Sees your IP address, who is in which room, who talks, shares or sends files to whom, and roughly how long each message is. It can’t read messages, names, avatars, file names or Space and room names, and it logs no addresses.'],
-      ['Which server', SIGNALING_HOSTS ? `A Space runs on its host's PC, on ours (${SIGNALING_HOSTS}), or on a server its members set.` : "A Space runs on its host's PC or on a server its members set."],
+      ['Which server', "A Space runs on its host's PC, on a community server, or on a server its members set."],
       ['A Space you host', 'Friends connect straight to your PC over an encrypted connection: networks in between see that they connect, not to which Space or room. Its invite code holds your PC’s addresses.'],
       ['Backup hosts', "Members a Space's owner lets keep it open. While one's PC serves the Space, it sees your IP address and which room you are in."],
       ...(STUN_HOSTS ? [['STUN servers', `${STUN_HOSTS} see your IP address while your PC looks for a direct path.`] as [string, string]] : []),

@@ -10,7 +10,6 @@ const SERVERS = vi.hoisted(() => [
 
 vi.hoisted(() => {
   (window as unknown as { chickadee: unknown }).chickadee = {
-    signalingUrl: 'wss://default.example',
     communityListHost: 'list.example',
     communityServers: async () => SERVERS,
   };
@@ -29,7 +28,6 @@ afterEach(() => {
 });
 
 const FRESH = 'Members follow once they paste a fresh code.';
-const COMMUNITY = 'Members follow once they pick Community too.';
 
 function setup(extra: Partial<SpaceInfo> = {}, isActive = false, isOwner = true) {
   const onEdit = vi.fn();
@@ -63,7 +61,7 @@ describe('SpaceConnectionTab: status', () => {
   });
 
   it('shows the signaling server row for the active Space', () => {
-    setup({}, true);
+    setup({ customSignalingUrl: 'wss://alpha.example' }, true);
     expect(screen.getByText('Status')).toBeTruthy();
     expect(screen.getByText('Signaling server')).toBeTruthy();
     expect(screen.queryByText('Hosting settings')).toBeNull();
@@ -154,18 +152,19 @@ describe('SpaceConnectionTab: backup hosts', () => {
 describe('whereItLives', () => {
   const space = (extra: Partial<SpaceInfo> = {}): SpaceInfo => ({ id: 's', name: 'Den', rooms: [], ...extra });
 
-  it('reads a listed pin as community, an unlisted one as custom, and an unpinned one as the build default', () => {
+  it('reads a listed pin as community, and an unlisted or unpinned one as custom', () => {
     expect(whereItLives(space({ customSignalingUrl: 'wss://alpha.example/' }), SERVERS)).toBe('community');
     expect(whereItLives(space({ customSignalingUrl: 'wss://own.example' }), SERVERS)).toBe('custom');
     expect(whereItLives(space({ customSignalingUrl: 'wss://alpha.example' }), null)).toBe('custom');
-    expect(whereItLives(space())).toBe('community');
+    expect(whereItLives(space())).toBe('custom');
     expect(whereItLives(space({ hosted: true }), SERVERS)).toBe('here');
   });
 });
 
 describe('SpaceConnectionTab: where it lives', () => {
-  it('shows community active for an unpinned Space, and hosting here says to paste a fresh code', () => {
-    const { onSetServer } = setup();
+  it('hosting here says to paste a fresh code', async () => {
+    const { onSetServer } = setup({ customSignalingUrl: 'wss://alpha.example' });
+    await screen.findByText('Alpha');
     expect(screen.getByRole('button', { name: 'Community' }).className).toContain('seg-btn--active');
     expect(screen.queryByLabelText('Signaling server URL')).toBeNull();
     click('This PC');
@@ -215,15 +214,14 @@ describe('SpaceConnectionTab: where it lives', () => {
   });
 
   it('does nothing when the active option is clicked, or when Custom is closed back to where the Space is', () => {
-    const { onSetServer, onEdit } = setup();
-    click('Community');
+    const { onSetServer, onEdit } = setup({ customSignalingUrl: 'wss://own.example' });
     click('Custom');
     click('Community');
-    expect(screen.queryByLabelText('Signaling server URL')).toBeNull();
+    click('Custom');
+    expect(screen.getByLabelText('Signaling server URL')).toBeTruthy();
     expect(onSetServer).not.toHaveBeenCalled();
     expect(onEdit).not.toHaveBeenCalled();
     expect(screen.queryByText(FRESH)).toBeNull();
-    expect(screen.queryByText(COMMUNITY)).toBeNull();
   });
 
   it('reverts a cleared Custom address rather than moving the Space to the default', () => {
@@ -235,11 +233,14 @@ describe('SpaceConnectionTab: where it lives', () => {
     expect(input.value).toBe('wss://own.example');
   });
 
-  it('shows the join secret on a community Space only when one is saved', () => {
-    setup({ joinSecret: 'hunter2' });
+  it('shows the join secret on a community Space only when one is saved', async () => {
+    const pin = 'wss://alpha.example';
+    setup({ customSignalingUrl: pin, joinSecret: 'hunter2' });
+    await screen.findByText('Alpha');
     expect(screen.getByLabelText('Join secret')).toBeTruthy();
     cleanup();
-    setup();
+    setup({ customSignalingUrl: pin });
+    await screen.findByText('Alpha');
     expect(screen.queryByLabelText('Join secret')).toBeNull();
   });
 

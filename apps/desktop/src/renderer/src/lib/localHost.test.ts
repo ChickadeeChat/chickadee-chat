@@ -48,35 +48,18 @@ describe('localHost', () => {
   });
 
   describe('lostConnectionText', () => {
-    const DEFAULT = 'wss://signal.example.com';
-    const BACKUP = 'wss://backup.example.com';
-
     it('tells a host its own server is not running', () => {
-      expect(localHost.lostConnectionText(['ws://127.0.0.1:28081'], 'ws://127.0.0.1:28081', DEFAULT)).toBe(localHost.HOSTING_DOWN);
+      expect(localHost.lostConnectionText('ws://127.0.0.1:28081')).toBe(localHost.HOSTING_DOWN);
     });
 
-    it("tells a member of a Space pinned elsewhere that the host is gone", () => {
-      expect(localHost.lostConnectionText(['wss://friend.example.com'], 'wss://friend.example.com', DEFAULT)).toBe("Can't reach this Space's host. Retrying…");
-    });
-
-    it('keeps the signaling-server wording on the build default', () => {
-      expect(localHost.lostConnectionText([DEFAULT], DEFAULT, DEFAULT)).toBe('Lost connection to the signaling server. Retrying…');
-      expect(localHost.lostConnectionText([DEFAULT, BACKUP], BACKUP, DEFAULT)).toBe('No signaling server reachable. Retrying backup.example.com…');
+    it('tells a member of a Space pinned elsewhere that the host is gone', () => {
+      expect(localHost.lostConnectionText('wss://friend.example.com')).toBe("Can't reach this Space's host. Retrying…");
     });
 
     it('says the owner changed, wherever it was trying, when the last server named one the record cannot follow', () => {
-      for (const endpoints of [[DEFAULT], ['wss://friend.example.com'], ['ws://127.0.0.1:28081']]) {
-        expect(localHost.lostConnectionText(endpoints, endpoints[0]!, DEFAULT, true)).toBe("Owner changed while you were away · Paste the Space's code again");
+      for (const trying of ['wss://friend.example.com', 'ws://127.0.0.1:28081']) {
+        expect(localHost.lostConnectionText(trying, true)).toBe("Owner changed while you were away · Paste the Space's code again");
       }
-    });
-
-    it("keeps the signaling-server wording on a dev build's loopback default", () => {
-      const dev = 'ws://localhost:8080';
-      expect(localHost.lostConnectionText([dev], dev, dev)).toBe('Lost connection to the signaling server. Retrying…');
-    });
-
-    it('reads a build with no default as pinned', () => {
-      expect(localHost.lostConnectionText(['wss://friend.example.com'], 'wss://friend.example.com', '')).toBe("Can't reach this Space's host. Retrying…");
     });
   });
 

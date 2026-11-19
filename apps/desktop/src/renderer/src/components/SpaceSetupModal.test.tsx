@@ -14,7 +14,7 @@ const communityServers = vi.hoisted(() => vi.fn());
 beforeEach(() => {
   communityServers.mockReset().mockResolvedValue(servers);
   resetCommunityServers();
-  window.chickadee = { signalingUrl: 'wss://signal.example.com', communityListHost: 'list.example', communityServers } as unknown as typeof window.chickadee;
+  window.chickadee = { communityListHost: 'list.example', communityServers } as unknown as typeof window.chickadee;
 });
 vi.mock('../lib/settings', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/settings')>()), writeSetting }));
 
@@ -71,8 +71,7 @@ describe('SpaceSetupModal', () => {
     expect(container.querySelector('.welcome__steps')).toBeNull();
   });
 
-  // resolveEndpoints reads an address it cannot use as no pin, so the Space and its join secret go to the app default.
-  it('creates a Space pinned to an https:// address, which the endpoint walk ignores for the public default server', async () => {
+  it('refuses a Space pinned to an https:// address', async () => {
     addSpace.mockResolvedValue({ ok: true });
     render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
     fireEvent.change(screen.getByPlaceholderText('e.g. Midnight Lounge'), { target: { value: 'Private' } });
@@ -202,7 +201,6 @@ describe('SpaceSetupModal', () => {
       let settle: (reach: Reach) => void;
       beforeEach(() => {
         window.chickadee = {
-          signalingUrl: 'wss://signal.example.com',
           communityListHost: 'list.example',
           communityServers,
           localSignaling: { probe: () => new Promise<Reach>((resolve) => (settle = resolve)) },

@@ -59,7 +59,7 @@ describe('ownAddressUrl', () => {
 });
 
 describe('signalingUrlError', () => {
-  it('passes empty (the default server) and usable addresses', () => {
+  it('passes empty (nothing typed) and usable addresses', () => {
     for (const ok of ['', '  ', 'ws://a:1', '192.168.1.50:8080']) expect(signalingUrlError(ok)).toBeNull();
   });
 
@@ -161,70 +161,22 @@ describe('parseEndpointList', () => {
 });
 
 describe('resolveEndpoints', () => {
-  it('uses the app default as primary, then fallbacks in order', () => {
-    expect(
-      resolveEndpoints({ defaultUrl: 'wss://default:2', fallbackUrls: ['ws://fallback:3', 'ws://fallback:4'] }),
-    ).toEqual(['wss://default:2', 'ws://fallback:3', 'ws://fallback:4']);
+  it("is the Space's pin, then its backups in order", () => {
+    expect(resolveEndpoints({ spaceUrl: 'ws://private:1', fallbackUrls: ['ws://mine:3', 'ws://mine:4'] })).toEqual(['ws://private:1', 'ws://mine:3', 'ws://mine:4']);
   });
 
-  it("a Space's pinned URL REPLACES the default, so a private deployment never leaks to the public server", () => {
-    expect(
-      resolveEndpoints({ spaceUrl: 'ws://private:1', defaultUrl: 'wss://public:2' }),
-    ).toEqual(['ws://private:1']);
+  it('dedupes a backup that repeats the pin', () => {
+    expect(resolveEndpoints({ spaceUrl: 'wss://a:1', fallbackUrls: ['wss://a:1/', 'ws://b:2'] })).toEqual(['wss://a:1', 'ws://b:2']);
   });
 
-  it('still appends user-configured fallbacks to a pinned Space', () => {
-    expect(
-      resolveEndpoints({ spaceUrl: 'ws://private:1', defaultUrl: 'wss://public:2', fallbackUrls: ['ws://mine:3'] }),
-    ).toEqual(['ws://private:1', 'ws://mine:3']);
+  it('skips an unusable pin or backup rather than the whole list', () => {
+    expect(resolveEndpoints({ spaceUrl: 'http://nope', fallbackUrls: ['http://bad', 'ws://good:1'] })).toEqual(['ws://good:1']);
   });
 
-  it('falls back to the default when the pinned URL is unusable', () => {
-    expect(
-      resolveEndpoints({ spaceUrl: 'http://nope', defaultUrl: 'wss://default:2' }),
-    ).toEqual(['wss://default:2']);
-  });
-
-  it('treats an empty pinned URL as unset', () => {
-    expect(resolveEndpoints({ spaceUrl: '', defaultUrl: 'wss://default:2' })).toEqual(['wss://default:2']);
-  });
-
-  it('dedupes a fallback that repeats the primary', () => {
-    expect(
-      resolveEndpoints({ defaultUrl: 'wss://a:1', fallbackUrls: ['wss://a:1/', 'ws://b:2'] }),
-    ).toEqual(['wss://a:1', 'ws://b:2']);
-  });
-
-  it('drops invalid fallbacks rather than the whole list', () => {
-    expect(
-      resolveEndpoints({ defaultUrl: 'wss://a:1', fallbackUrls: ['http://bad', 'ws://good:1'] }),
-    ).toEqual(['wss://a:1', 'ws://good:1']);
-  });
-
-  it('returns an empty list when nothing usable is configured', () => {
+  it('is empty when the Space names no server', () => {
     expect(resolveEndpoints({})).toEqual([]);
+    expect(resolveEndpoints({ spaceUrl: '' })).toEqual([]);
     expect(resolveEndpoints({ spaceUrl: 'http://nope' })).toEqual([]);
-  });
-
-  it('gives a pinned Space no app-level fallbacks, but keeps its own list', () => {
-    expect(
-      resolveEndpoints({
-        spaceUrl: 'ws://private:1',
-        defaultUrl: 'wss://public:2',
-        fallbackUrls: ['ws://mine:3'],
-        defaultFallbackUrls: ['wss://backup:4'],
-      }),
-    ).toEqual(['ws://private:1', 'ws://mine:3']);
-  });
-
-  it('orders an unpinned Space: primary, its own list, then the app list, deduped', () => {
-    expect(
-      resolveEndpoints({
-        defaultUrl: 'wss://public:2',
-        fallbackUrls: ['ws://mine:3', 'wss://public:2/'],
-        defaultFallbackUrls: ['wss://backup:4', 'ws://mine:3'],
-      }),
-    ).toEqual(['wss://public:2', 'ws://mine:3', 'wss://backup:4']);
   });
 });
 

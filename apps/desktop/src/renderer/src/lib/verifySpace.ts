@@ -1,12 +1,4 @@
-import { normalizeEndpoint, parseServerMessage, type ClientMessage, type ServerMessage } from '@chickadee/shared';
-
-/** The Space's own secret, else this build's, which goes only to this build's servers: an invite code can name any server. */
-export function joinSecretFor(url: string, spaceSecret?: string): string {
-  if (spaceSecret) return spaceSecret;
-  const own = [window.chickadee?.signalingUrl ?? '', ...(window.chickadee?.fallbackSignalingUrls ?? [])].map(normalizeEndpoint);
-  const target = normalizeEndpoint(url);
-  return target && own.includes(target) ? (window.chickadee?.joinSecret ?? '') : '';
-}
+import { parseServerMessage, type ClientMessage, type ServerMessage } from '@chickadee/shared';
 
 /** `refused` is an older server's bare `exists: false`, which cannot say whether the Space is unknown, empty or behind a secret. */
 export type SpaceVerifyResult = 'exists' | 'not-found' | 'wrong-secret' | 'refused' | 'unreachable';
@@ -109,7 +101,7 @@ function askOnce<T>(url: string, message: ClientMessage, read: (reply: ServerMes
 export function verifySpaceAt(spaceId: string, signalingUrl: string, secret?: string): Promise<SpaceVerifyResult> {
   return askOnce<SpaceVerifyResult>(
     signalingUrl,
-    { type: 'check-space', spaceId, secret: joinSecretFor(signalingUrl, secret) },
+    { type: 'check-space', spaceId, secret: secret ?? '' },
     (reply) => (reply.type === 'space-status' && reply.spaceId === spaceId ? (reply.exists ? 'exists' : (reply.reason ?? 'refused')) : undefined),
     'unreachable',
   );

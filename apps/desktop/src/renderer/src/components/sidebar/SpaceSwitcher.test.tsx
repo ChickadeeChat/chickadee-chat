@@ -10,9 +10,8 @@ let writeSetting: typeof import('../../lib/settings').writeSetting;
 
 beforeAll(async () => {
   window.chickadee = {
-    settings: { userId: 'u-me', signalingUrl: 'ws://localhost:8080' },
+    settings: { userId: 'u-me' },
     saveSettings: vi.fn(),
-    signalingUrl: 'ws://localhost:8080',
   } as unknown as typeof window.chickadee;
   ({ SpaceSwitcher } = await import('./SpaceSwitcher'));
   ({ writeSetting } = await import('../../lib/settings'));

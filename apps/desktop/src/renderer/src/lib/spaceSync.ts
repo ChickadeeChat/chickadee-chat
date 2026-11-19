@@ -43,7 +43,7 @@ export interface SpaceSyncContext {
   findSpace: (spaceId: string) => SpaceInfo | undefined;
   /** Whether the one-shot moderation seed has already gone out on this connection. */
   seeded: boolean;
-  /** The current Space's first address: its pin, loopback for a Space hosted here, else this build's default. */
+  /** The current Space's first address: its pin, loopback for a Space hosted here, else none. */
   home: string;
   /** The address this connection dialed. */
   endpoint: string;

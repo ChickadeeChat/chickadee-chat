@@ -25,7 +25,6 @@ beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'me' },
     saveSettings: vi.fn(),
-    signalingUrl: 'ws://localhost:8080',
     localSignaling: { status: async () => hostStatus(['ws://x']), onStatus: (cb: typeof pushStatus) => { pushStatus = cb; } },
   } as unknown as typeof window.chickadee;
   ({ writeSetting, readSetting } = await import('./settings'));

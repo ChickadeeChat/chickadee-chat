@@ -135,7 +135,7 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
       return null;
     }
   } else {
-    // Backups alone never ride a code: an unpinned Space means this build's default server, which its backups follow.
+    // A loopback pin names whoever dials it, so it and its backups ride no code.
     const pin = space.customSignalingUrl;
     urls = pin && !isLoopbackEndpoint(pin) ? [pin, ...(space.fallbackSignalingUrls ?? [])].filter((url) => !isLoopbackEndpoint(url)) : [];
   }

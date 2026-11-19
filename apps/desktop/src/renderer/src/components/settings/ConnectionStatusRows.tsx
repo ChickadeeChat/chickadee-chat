@@ -11,12 +11,8 @@ import type { HostReach } from '../../../../ipc/channels';
 
 // Rows and copy shared by Settings → Connection and Space Settings → Connection, so both word it alike.
 
-/** After this PC moves a Space to `server` ('here', an address, or '' for the default): how the other members follow. */
-export function movedHint(server: string): string | null {
-  if (server) return 'Members follow once they paste a fresh code.';
-  // A code for a Space on the default server names no server, so pasting it moves nobody.
-  return window.chickadee?.signalingUrl ? 'Members follow once they pick Community too.' : null;
-}
+/** Shown after this PC moves a Space: how the other members follow. */
+export const MOVED_HINT = 'Members follow once they paste a fresh code.';
 
 export type Where = 'here' | 'community' | 'custom';
 
@@ -24,9 +20,7 @@ export const WHERE_LABEL: Record<Where, string> = { here: 'This PC', community: 
 
 export function whereItLives(space: SpaceInfo, servers?: readonly CommunityServer[] | null): Where {
   if (space.hosted) return 'here';
-  // An unpinned Space is on this build's default until main pins it.
-  if (!space.customSignalingUrl) return window.chickadee?.signalingUrl ? 'community' : 'custom';
-  return servers?.some((s) => s.url === normalizeEndpoint(space.customSignalingUrl!)) ? 'community' : 'custom';
+  return servers?.some((s) => s.url === normalizeEndpoint(space.customSignalingUrl ?? '')) ? 'community' : 'custom';
 }
 
 const REACH_TEXT: Record<HostReach, string> = {

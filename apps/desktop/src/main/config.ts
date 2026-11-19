@@ -1,7 +1,6 @@
 import { dirname, join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { app } from 'electron';
-import { parseEndpointList } from '@chickadee/shared';
 import type { AppConfig } from '../ipc/channels';
 import { BUILD_DEFAULTS } from './buildDefaults';
 
@@ -76,12 +75,6 @@ export function stunUrls(): string[] {
 }
 
 export function buildConfig(): AppConfig {
-  // Packaged builds default to the hosted signaling server and its backup; dev
-  // defaults to a local server (npm run dev). Either can be overridden via env / a .env file.
-  const signalingUrl =
-    process.env.CHICKADEE_SIGNALING_URL ??
-    (app.isPackaged ? BUILD_DEFAULTS.signalingUrl : 'ws://localhost:8080');
-
   const iceServers: RTCIceServer[] = stunUrls().filter((u) => /^stuns?:/i.test(u)).map((urls) => ({ urls }));
   // No public TURN default (the old free relay is defunct and every doomed allocation cost each negotiation); self-hosted only.
   const turnUrl = process.env.CHICKADEE_TURN_URL;
@@ -96,14 +89,8 @@ export function buildConfig(): AppConfig {
   // `chickadee:get-settings` IPC instead, because the full settings object includes
   // the base64 avatar and argv has a hard length limit (~32 KB on Windows).
   return {
-    signalingUrl,
-    fallbackSignalingUrls: parseEndpointList(
-      process.env.CHICKADEE_SIGNALING_URLS ??
-        (app.isPackaged ? BUILD_DEFAULTS.fallbackSignalingUrls.join(',') : undefined),
-    ),
     iceServers,
     appVersion: app.getVersion(),
-    joinSecret: process.env.CHICKADEE_JOIN_SECRET ?? '',
     updateHost: hostOf(updateFeedUrl()),
     voicePackHost: hostOf(voicePackUrl()),
     reportHost: hostOf(reportUrl()),

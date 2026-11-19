@@ -20,9 +20,8 @@ const saveSettings = vi.fn();
 
 beforeAll(async () => {
   window.chickadee = {
-    settings: { userId: 'u-test', signalingUrl: 'ws://localhost:8080' },
+    settings: { userId: 'u-test' },
     saveSettings,
-    signalingUrl: 'ws://localhost:8080',
   } as unknown as typeof window.chickadee;
   ({ useSpaces } = await import('./useSpaces'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
@@ -131,6 +130,7 @@ describe('useSpaces: the active Space stays joined', () => {
   const joined = () => renderHook(() => useSpaces(signaling(), 'u-test'));
 
   it('joins the active Space once it has a name', () => {
+    patchSpace('space-1', { customSignalingUrl: 'ws://localhost:8080' });
     joined();
 
     expect(join).toHaveBeenCalledTimes(1);
@@ -155,6 +155,7 @@ describe('useSpaces: the active Space stays joined', () => {
 
   // The owner's edit reaches every member at once, so a rejoin would drop the whole Space's calls.
   it('joins nothing for a change to its backup servers, which the walk reads as it goes', () => {
+    patchSpace('space-1', { customSignalingUrl: 'ws://localhost:8080' });
     joined();
 
     act(() => patchSpace('space-1', { fallbackSignalingUrls: ['ws://backup'] }));

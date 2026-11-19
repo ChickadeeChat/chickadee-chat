@@ -26,7 +26,7 @@ import {
   reconnectExhausted,
 } from '../lib/reconnectPolicy';
 import { createHostWalk } from '../lib/hostWalk';
-import { firstFound, joinSecretFor, verifySpace } from '../lib/verifySpace';
+import { firstFound, verifySpace } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
 import { lostConnectionText } from '../lib/localHost';
@@ -232,7 +232,7 @@ export function useSignaling(): Signaling {
 
   const scheduleReconnect = useCallback(() => {
     attemptsRef.current += 1;
-    const { trying, all, usingFallback, rotated } = walk.retry(Date.now());
+    const { trying, usingFallback, rotated } = walk.retry(Date.now());
     if (rotated) console.info(`[signaling] failover to host ${rotated.host}/${rotated.of}`);
     if (reconnectExhausted(attemptsRef.current)) {
       // Fast burst exhausted: keep retrying forever at a slow cadence rather
@@ -244,7 +244,7 @@ export function useSignaling(): Signaling {
       writePresence((prev) => ({
         ...prev,
         status: 'error',
-        error: lostConnectionText(all, trying, window.chickadee?.signalingUrl ?? '', prev.ownerMismatch),
+        error: lostConnectionText(trying, prev.ownerMismatch),
         endpoint: trying,
         usingFallback,
       }));
@@ -325,7 +325,7 @@ export function useSignaling(): Signaling {
       writePresence((prev) => ({
         ...prev,
         status: 'error',
-        error: 'No signaling server configured. Set one in Settings → Connection.',
+        error: 'This Space names no server · paste a fresh code',
       }));
       return;
     }
@@ -360,7 +360,7 @@ export function useSignaling(): Signaling {
                 spaceId: spaceIdRef.current,
                 room: readCurrentRoom(),
                 userId: userIdRef.current,
-                secret: joinSecretFor(url, joinSecretRef.current),
+                secret: joinSecretRef.current,
                 proof,
                 protocol: PROTOCOL_VERSION,
                 caps: [REHOME_CAP],

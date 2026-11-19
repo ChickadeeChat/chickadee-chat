@@ -1,17 +1,8 @@
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { app, dialog } from 'electron';
-import {
-  MAX_SPACE_FALLBACKS,
-  defaultSettings,
-  normalizeEndpoint,
-  resolveEndpoints,
-  sameShape,
-  type PersistedSettings,
-  type SpaceInfo,
-} from '@chickadee/shared';
+import { defaultSettings, sameShape, type PersistedSettings } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
-import { buildConfig } from './config';
 import { isIdentityPair, mintIdentity } from './identityLogic';
 import { isHostTls, mintHostTls } from './hostTlsLogic';
 import { handleInvoke } from './ipcHandle';
@@ -59,25 +50,6 @@ export function loadSettings(): void {
   if (!isIdentityPair(currentSettings.userId, currentSettings.identitySeed)) saveSettings(mintIdentity());
   // Checked like the identity: a certificate that does not match its key or fingerprint would serve no hosted address.
   if (!isHostTls(currentSettings.hostTls)) saveSettings({ hostTls: mintHostTls() });
-  const { signalingUrl, fallbackSignalingUrls } = buildConfig();
-  const pinned = pinToDefault(currentSettings.spaces, signalingUrl, fallbackSignalingUrls);
-  if (pinned) saveSettings({ spaces: pinned });
-}
-
-/**
- * Pins each Space on this build's default server to the walk it takes today, so its invite code names those servers
- * before a build ships without a default. Delete with the build default, in the release after the one that adds it.
- */
-export function pinToDefault(spaces: readonly SpaceInfo[], defaultUrl: string, defaultFallbackUrls: readonly string[]): SpaceInfo[] | null {
-  let changed = false;
-  const next = spaces.map((space) => {
-    if (space.hosted || normalizeEndpoint(space.customSignalingUrl ?? '')) return space;
-    const [pin, ...backups] = resolveEndpoints({ defaultUrl, fallbackUrls: space.fallbackSignalingUrls, defaultFallbackUrls });
-    if (!pin) return space;
-    changed = true;
-    return { ...space, customSignalingUrl: pin, fallbackSignalingUrls: backups.slice(0, MAX_SPACE_FALLBACKS) };
-  });
-  return changed ? next : null;
 }
 
 /** Writes what the disk has not seen yet; synchronous, so `will-quit` can call it. */

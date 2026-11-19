@@ -11,7 +11,6 @@ import { ConnectionTab } from './ConnectionTab';
 const bridge = vi.hoisted(() => {
   const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null } as LocalSignalingStatus };
   window.chickadee = {
-    signalingUrl: 'wss://default.example',
     localSignaling: { status: async () => state.status, onStatus: () => () => {} },
   } as unknown as typeof window.chickadee;
   return state;
@@ -48,7 +47,7 @@ beforeEach(() => {
   writeSettings({
     activeSpaceId: 'space-1',
     spaces: [
-      { id: 'space-1', name: 'Lounge', rooms: [], fallbackSignalingUrls: ['wss://b.example'] },
+      { id: 'space-1', name: 'Lounge', rooms: [], customSignalingUrl: 'wss://default.example', fallbackSignalingUrls: ['wss://b.example'] },
       { id: 'space-2', name: 'Other', rooms: [] },
     ],
   });
@@ -105,9 +104,9 @@ describe('ConnectionTab', () => {
 });
 
 describe('ConnectionTab: where it lives', () => {
-  it('shows the Community server and the backup count', () => {
+  it('shows the server and the backup count', () => {
     render(<ConnectionTab />);
-    expect(screen.getByText('Community · default.example')).toBeTruthy();
+    expect(screen.getByText('Custom · default.example')).toBeTruthy();
     expect(screen.getByText('1 backup server · set in Space Settings')).toBeTruthy();
   });
 

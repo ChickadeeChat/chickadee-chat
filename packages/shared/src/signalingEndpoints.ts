@@ -127,7 +127,7 @@ export function ownAddressUrl(text: string, port: number): string | null {
   return normalizeEndpoint(trimmed.includes('://') || /:\d+$/.test(trimmed) ? trimmed : `ws://${trimmed}:${port}`);
 }
 
-/** Why a typed signaling address is refused, or null. '' passes: it means the default server. */
+/** Why a typed signaling address is refused, or null. '' passes: nothing was typed. */
 export function signalingUrlError(text: string): string | null {
   return !text.trim() || normalizeEndpoint(text) ? null : 'Enter a WebSocket address, e.g. ws://192.168.1.50:8080 or wss://example.com';
 }
@@ -151,45 +151,20 @@ export function parseEndpointList(raw: string | undefined, { explicitScheme = fa
 }
 
 export interface EndpointSources {
-  /** '' / undefined = use the app default. */
   spaceUrl?: string;
-  defaultUrl?: string;
-  /** The Space's owner-managed backups: follow the primary, pinned or not. */
+  /** The Space's owner-managed backups. */
   fallbackUrls?: readonly string[];
-  /** App-level backups: back the app default only, never a pinned `spaceUrl`. */
-  defaultFallbackUrls?: readonly string[];
 }
 
 /**
- * The primary is the Space's pinned URL when it has one, otherwise the app
- * default; deliberately alternatives rather than both being tried: a Space
- * pinned to a private deployment must never quietly fail over to the public
- * server, which would send its join (and its join secret) somewhere that accepts
- * anything, and resurrect the Space there under the same id. For the same
- * reason the app-level `defaultFallbackUrls` follow only a primary that came
- * from `defaultUrl`.
+ * The Space's own pin, then its backups, normalized and deduped; an unusable entry is skipped.
+ * No server is ever added from outside the Space: a private deployment must never quietly fail over
+ * to a server that accepts anything, which would receive its join secret and resurrect the Space there.
  *
- * An empty result means nothing usable is configured at all: the caller must
- * decide, rather than being handed a silently-broken default.
+ * An empty result means the Space names no server: the caller must decide.
  */
-export function resolveEndpoints(sources: EndpointSources): string[] {
-  const ordered: string[] = [];
-  const seen = new Set<string>();
-
-  const push = (raw: string | undefined): void => {
-    if (!raw) return;
-    const normalized = normalizeEndpoint(raw);
-    if (!normalized || seen.has(normalized)) return;
-    seen.add(normalized);
-    ordered.push(normalized);
-  };
-
-  // A Space's pinned URL REPLACES the default rather than preceding it.
-  const pinned = normalizeEndpoint(sources.spaceUrl ?? '') !== null;
-  push(pinned ? sources.spaceUrl : sources.defaultUrl);
-  for (const url of sources.fallbackUrls ?? []) push(url);
-  if (!pinned) for (const url of sources.defaultFallbackUrls ?? []) push(url);
-  return ordered;
+export function resolveEndpoints({ spaceUrl, fallbackUrls = [] }: EndpointSources): string[] {
+  return [...new Set([spaceUrl ?? '', ...fallbackUrls].map((raw) => normalizeEndpoint(raw)).filter((url): url is string => url !== null))];
 }
 
 /** Short label for status text ("Trying chickadee-signaling.onrender.com..."). */

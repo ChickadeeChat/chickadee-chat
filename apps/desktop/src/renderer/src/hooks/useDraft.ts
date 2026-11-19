@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 
 export interface DraftOptions {
-  /** '' commits instead of reverting: where empty means something (the default server, no secret, a cleared status or name). */
+  /** '' commits instead of reverting: where empty means something (no secret, a cleared status or name). */
   allowEmpty?: boolean;
   /** A message refuses the trimmed draft: it stays on screen under the message and nothing commits. */
   validate?: (text: string) => string | null;

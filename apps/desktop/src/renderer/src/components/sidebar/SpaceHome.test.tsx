@@ -12,9 +12,8 @@ let modals: typeof import('../../lib/modals');
 
 beforeAll(async () => {
   window.chickadee = {
-    settings: { userId: 'u-me', signalingUrl: 'ws://localhost:8080' },
+    settings: { userId: 'u-me' },
     saveSettings: vi.fn(),
-    signalingUrl: 'ws://localhost:8080',
   } as unknown as typeof window.chickadee;
   ({ SpaceHome } = await import('./SpaceHome'));
   ({ readSetting, writeSetting } = await import('../../lib/settings'));

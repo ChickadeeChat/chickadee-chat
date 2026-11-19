@@ -4,15 +4,11 @@
  * Env vars (CHICKADEE_*) override each at run time.
  */
 export const BUILD_DEFAULTS: {
-  signalingUrl: string;
-  fallbackSignalingUrls: string[];
   communityListUrl: string;
   stunUrls: string[];
   voicePackUrl: string;
   reportUrl: string;
 } = {
-  signalingUrl: 'wss://p01--signaling--mhnjql8bwzmb.code.run',
-  fallbackSignalingUrls: ['wss://chickadee-signaling.onrender.com'],
   communityListUrl: 'https://raw.githubusercontent.com/ChickadeeChat/chickadee-community-servers/main/servers.json',
   // Two independent anycast providers so one outage cannot sink gathering; the :443 one only helps
   // networks that block arbitrary UDP during gathering. Keep it short (each adds binding chatter)

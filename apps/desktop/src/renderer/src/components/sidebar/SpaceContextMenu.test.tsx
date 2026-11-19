@@ -15,9 +15,8 @@ beforeAll(async () => {
   writeClipboard = vi.fn().mockResolvedValue(undefined);
   window.chickadee = {
     writeClipboard,
-    settings: { userId: 'u-me', signalingUrl: 'ws://localhost:8080' },
+    settings: { userId: 'u-me' },
     saveSettings: vi.fn(),
-    signalingUrl: 'ws://localhost:8080',
   } as unknown as typeof window.chickadee;
   ({ SpaceContextMenu } = await import('./SpaceContextMenu'));
   ({ readSetting, writeSetting } = await import('../../lib/settings'));

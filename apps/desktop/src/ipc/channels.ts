@@ -54,17 +54,8 @@ export type TranscodeProfile = 'soundboard' | 'sfx' | TrimProfile;
 
 /** What main hands preload as JSON on `--chickadee-config=` argv. */
 export interface AppConfig {
-  signalingUrl: string;
-  /**
-   * CHICKADEE_SIGNALING_URLS, comma-separated. Env-configurable specifically so a
-   * `.env` beside the exe can add a backup MID-OUTAGE without shipping a build;
-   * the Space's own list is merged on top of this in the renderer.
-   */
-  fallbackSignalingUrls: string[];
   iceServers: RTCIceServer[];
   appVersion: string;
-  /** Optional shared join secret for private signaling deployments ('' = none). */
-  joinSecret: string;
   /** Host names of the update feed, the voice pack, problem reports and the community server list; '' = that feature is off in this build. */
   updateHost: string;
   voicePackHost: string;

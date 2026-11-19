@@ -36,7 +36,7 @@ export function ConnectionTab(): React.JSX.Element {
   const [activeSpaceId] = useSetting('activeSpaceId');
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
   const where = activeSpace && whereItLives(activeSpace, servers);
-  const addr = activeSpace?.customSignalingUrl || (where === 'community' ? window.chickadee?.signalingUrl : '');
+  const addr = activeSpace?.customSignalingUrl;
   const backupCount = activeSpace?.fallbackSignalingUrls?.length ?? 0;
   const host = useLocalHost();
   const hostedNames = [

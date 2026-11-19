@@ -24,18 +24,9 @@ export type SpaceDraft =
   | { action: 'create'; name: string; hosted?: boolean; customSignalingUrl?: string; fallbackSignalingUrls?: string[]; joinSecret?: string; bannerDataUrl?: string }
   | { action: 'join'; code: string; customSignalingUrl?: string; joinSecret?: string };
 
-/**
- * The ordered walk (see shared/resolveEndpoints). A not-yet-known Space has no
- * backups of its own: they arrive once joined.
- */
+/** The ordered walk (see shared/resolveEndpoints); empty when the Space names no server. A not-yet-known Space has no backups: they arrive once joined. */
 export function endpointsFor(spaceUrl: string | undefined, fallbackUrls?: readonly string[]): string[] {
-  return resolveEndpoints({
-    spaceUrl,
-    defaultUrl: window.chickadee?.signalingUrl ?? 'ws://localhost:8080',
-    fallbackUrls,
-    // Backs the app default only: a pinned private Space must never fail over to it.
-    defaultFallbackUrls: window.chickadee?.fallbackSignalingUrls ?? [],
-  });
+  return resolveEndpoints({ spaceUrl, fallbackUrls });
 }
 
 /**
@@ -69,7 +60,7 @@ async function repinned(
   return { patch: typed !== undefined ? { customSignalingUrl: typed } : pinFrom(candidates, found) };
 }
 
-/** Loopback for a hosted Space, even before a port is chosen: an unconnectable pin beats no pin, which would send it to the build's default server. */
+/** Loopback for a hosted Space, even before a port is chosen: an unconnectable pin beats no pin, which names no server. */
 export function spaceEndpoint(space: Pick<SpaceInfo, 'hosted' | 'customSignalingUrl'> | undefined, hostPort = readSetting('hostPort')): string | undefined {
   return space?.hosted ? withFingerprint(`wss://127.0.0.1:${hostPort}`, readSetting('hostTls').fp) : space?.customSignalingUrl;
 }
@@ -82,7 +73,7 @@ export function ownHostOnLoopback(urls: readonly string[]): string[] {
   return urls.flatMap((url) => (fingerprintOf(url) !== fp ? [url] : placed ? [] : ((placed = true), [loopback])));
 }
 
-/** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. '' = this build's default server. `backups` replace the Space's list for a server picked from Community. */
+/** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. `backups` replace the Space's list for a server picked from Community. */
 export function setSpaceServer(spaceId: string, server: 'here' | string, backups?: string[]): void {
   patchSpace(
     spaceId,
@@ -136,7 +127,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     if (known) {
       const moved = await repinned(known, code.serverUrls, draft.customSignalingUrl, joinSecret);
       if (moved && 'reason' in moved) return { ok: false, reason: moved.reason };
-      // The record can go while the probe runs (a kick, a move); switching to it would join its id on the default server.
+      // The record can go while the probe runs (a kick, a move); switching to it would join its id with no way to reach it.
       if (!readSpace(spaceId)) return { ok: false, reason: 'not-found' };
       // The user's word, after a server named an owner this record cannot follow: the pin resets, as on a first join.
       const unpin = spaceId === readSetting('activeSpaceId') && readPresence().ownerMismatch ? { ownerId: undefined, ownerChain: undefined } : {};
@@ -149,7 +140,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     // Brand-new id: confirm the server knows this space before joining,
     // so a typo'd code doesn't silently spin up a new empty space.
     const endpoints = endpointsFor(customSignalingUrl, backups);
-    // A build with no default server has nothing to walk when the code names none.
+    // A code that names no server leaves nothing to walk.
     if (endpoints.length === 0) return { ok: false, reason: 'no-server' };
     const { result, found } = await verifySpace(spaceId, endpoints, joinSecret);
     if (result !== 'exists') return { ok: false, reason: result };

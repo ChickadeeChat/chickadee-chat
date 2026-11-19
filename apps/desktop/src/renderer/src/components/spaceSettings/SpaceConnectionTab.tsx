@@ -17,7 +17,7 @@ import {
   HostReachRow,
   SignalingStatusRow,
   WHERE_LABEL,
-  movedHint,
+  MOVED_HINT,
   whereItLives,
   type Where,
 } from '../settings/ConnectionStatusRows';
@@ -72,7 +72,7 @@ export function SpaceConnectionTab({
     space.customSignalingUrl ?? '',
     (next) => {
       onEdit({ customSignalingUrl: next });
-      setMoved(movedHint(next));
+      setMoved(MOVED_HINT);
     },
     { validate: signalingUrlError },
   );
@@ -83,7 +83,7 @@ export function SpaceConnectionTab({
     setPicked(choice === 'here' || choice === saved ? null : choice);
     if (choice === 'here' && saved !== 'here') {
       onSetServer('here');
-      setMoved(movedHint('here'));
+      setMoved(MOVED_HINT);
     }
   };
 
@@ -92,7 +92,7 @@ export function SpaceConnectionTab({
     if (!entry) return;
     onSetServer(entry.url, entry.backups);
     setPicked(null);
-    setMoved(movedHint(entry.url));
+    setMoved(MOVED_HINT);
   };
 
   return (
