@@ -15,7 +15,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { buildConfig, loadDotEnv, stunUrls, reportUrl, updateFeedUrl, voicePackUrl } from './config';
+import { buildConfig, communityListUrl, loadDotEnv, stunUrls, reportUrl, updateFeedUrl, voicePackUrl } from './config';
 
 const ENV_KEYS = [
   'CHICKADEE_SIGNALING_URL',
@@ -26,6 +26,7 @@ const ENV_KEYS = [
   'CHICKADEE_TURN_CREDENTIAL',
   'CHICKADEE_VOICE_PACK_URL',
   'CHICKADEE_REPORT_URL',
+  'CHICKADEE_COMMUNITY_LIST_URL',
 ];
 
 describe('build defaults', () => {
@@ -57,6 +58,8 @@ describe('build defaults', () => {
     ]);
     expect(reportUrl()).toBe('https://chickadee-report-worker.chickadee-chat.workers.dev');
     expect(voicePackUrl()).toBe('https://pub-58673297dc7149ee80049f93159ae0eb.r2.dev/voice');
+    expect(communityListUrl()).toBe('https://raw.githubusercontent.com/ChickadeeChat/chickadee-community-servers/main/servers.json');
+    expect(config.communityListHost).toBe('raw.githubusercontent.com');
   });
 
   it('dev: local signaling, no fallbacks, no report URL', () => {

@@ -1,5 +1,6 @@
 import type {
   ChatImageMime,
+  CommunityServer,
   CustomSfxSlot,
   PersistedSettings,
   ReportDraft,
@@ -64,10 +65,11 @@ export interface AppConfig {
   appVersion: string;
   /** Optional shared join secret for private signaling deployments ('' = none). */
   joinSecret: string;
-  /** Host names of the update feed, the voice pack and problem reports; '' = that feature is off in this build. */
+  /** Host names of the update feed, the voice pack, problem reports and the community server list; '' = that feature is off in this build. */
   updateHost: string;
   voicePackHost: string;
   reportHost: string;
+  communityListHost: string;
 }
 
 export interface ChatImageStorageStats {
@@ -180,6 +182,9 @@ export interface InvokeChannels {
   /** Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard. */
   'chickadee:edit': (action: 'cut' | 'copy' | 'paste') => Promise<void>;
   'chickadee:relaunch': () => Promise<void>;
+
+  /** null when the list could not be fetched. */
+  'chickadee:community-servers': () => Promise<CommunityServer[] | null>;
 
   'chickadee:report-status': () => Promise<ReportStatus>;
   /** True once per new crash dump: the call marks it announced. */

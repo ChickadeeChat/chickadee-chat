@@ -38,6 +38,7 @@ function readConfig(): AppConfig {
     updateHost: '',
     voicePackHost: '',
     reportHost: '',
+    communityListHost: '',
   };
   const arg = process.argv.find((a) => a.startsWith('--chickadee-config='));
   if (!arg) return fallback;
@@ -73,6 +74,8 @@ const api = {
   updateHost: config.updateHost,
   voicePackHost: config.voicePackHost,
   reportHost: config.reportHost,
+  communityListHost: config.communityListHost,
+  communityServers: invoker('chickadee:community-servers'),
   /**
    * Over a synchronous IPC rather than argv, so the base64 avatar can't overflow
    * the command-line length limit and silently reset everything to defaults.

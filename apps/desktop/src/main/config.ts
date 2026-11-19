@@ -47,6 +47,11 @@ export function voicePackUrl(): string {
   return process.env.CHICKADEE_VOICE_PACK_URL ?? BUILD_DEFAULTS.voicePackUrl;
 }
 
+/** Main-only. The community server list Create offers, in dev and packaged alike; empty hides Community. */
+export function communityListUrl(): string {
+  return process.env.CHICKADEE_COMMUNITY_LIST_URL ?? BUILD_DEFAULTS.communityListUrl;
+}
+
 /** Main-only. The feed electron-builder baked into app-update.yml; empty in dev or when the build has no `publish`. */
 export function updateFeedUrl(): string {
   if (!app.isPackaged) return '';
@@ -102,5 +107,6 @@ export function buildConfig(): AppConfig {
     updateHost: hostOf(updateFeedUrl()),
     voicePackHost: hostOf(voicePackUrl()),
     reportHost: hostOf(reportUrl()),
+    communityListHost: hostOf(communityListUrl()),
   };
 }
