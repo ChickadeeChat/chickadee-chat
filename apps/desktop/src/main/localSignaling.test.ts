@@ -1,5 +1,9 @@
+import { createServer, type Server } from 'node:https';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocketServer } from 'ws';
 import { withFingerprint } from '@chickadee/shared';
+import { mintHostTls } from './hostTlsLogic';
 
 /** A hosted address as members get it, naming the test certificate's fingerprint. */
 const fp = (url: string): string => withFingerprint(url, 'F'.repeat(43));
@@ -198,6 +202,64 @@ describe('reconcileHosting', () => {
     await reconcileHosting();
     await reconcileHosting();
     expect(env.push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the standby probe', () => {
+  const tls = mintHostTls();
+  let server: Server;
+  let wss: WebSocketServer;
+  let port = 0;
+  /** How many `check-space` the host above has been asked. */
+  let asked = 0;
+
+  beforeEach(async () => {
+    asked = 0;
+    server = createServer({ cert: tls.cert, key: tls.key });
+    wss = new WebSocketServer({ server });
+    wss.on('connection', (socket) =>
+      socket.on('message', (data) => {
+        const msg = JSON.parse(data.toString()) as { type: string; spaceId: string };
+        if (msg.type !== 'check-space') return;
+        asked += 1;
+        socket.send(JSON.stringify({ type: 'space-status', spaceId: msg.spaceId, exists: true }));
+      }),
+    );
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    port = (server.address() as AddressInfo).port;
+  });
+
+  afterEach(async () => {
+    for (const client of wss.clients) client.terminate();
+    await new Promise((resolve) => wss.close(resolve));
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  /** The standby gate for a backed-up Space whose primary is the test server, at an address naming certificate `cert`. */
+  async function gateFor(id: string, cert: string): Promise<(spaceId: string) => Promise<boolean>> {
+    env.settings.spaces = [{ id, ownerId: 'owner', backupHost: true, customSignalingUrl: `wss://127.0.0.1:${port}/?fp=${cert}` } as never];
+    await reconcileHosting();
+    return env.started.at(-1)!.config.hosted.standby!;
+  }
+
+  it('stands by while the host above, under the certificate its address names, says the Space holds there', async () => {
+    const standby = await gateFor('b1', tls.fp);
+    expect(await standby('b1')).toBe(true);
+    expect(asked).toBe(1);
+  });
+
+  it('asks nothing of a server whose certificate is not the one its address names', async () => {
+    const standby = await gateFor('b2', 'Z'.repeat(43));
+    expect(await standby('b2')).toBe(false);
+    expect(asked).toBe(0);
+  });
+
+  it('answers a second ask inside the cache window without asking again', async () => {
+    const standby = await gateFor('b3', tls.fp);
+    expect(await standby('b3')).toBe(true);
+    expect(await standby('b3')).toBe(true);
+    expect(asked).toBe(1);
   });
 });
 
