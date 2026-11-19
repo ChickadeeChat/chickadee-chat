@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, FolderOutput, GripVertical, Palette, Pencil, Scissors, Trash2, X } from 'lucide-react';
+import { AlertTriangle, FolderOutput, GripVertical, Palette, Pencil, Plus, Scissors, Trash2, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, MAX_LOCAL_SOUNDBOARD_CLIPS } from '@chickadee/shared';
 import { ConfirmButton } from '../ConfirmButton';
 import { setPositionColor, usePositionColors } from '../../hooks/useSoundboardTileSlots';
 import { useSoundboardLibrary, useSoundboardLibraryStatus } from '../../hooks/useSoundboardLibrary';
 import {
+  addFiles,
   clearAddError,
   createGroup,
   deleteGroup,
@@ -109,7 +110,7 @@ export function SoundboardManager({
   const positionColors = usePositionColors();
   // Transient feedback for the last action, shown in place of the header's
   // counts; the header is always one line, so it can never shift the list.
-  const { notice, addError } = useSoundboardLibraryStatus();
+  const { notice, addError, adding } = useSoundboardLibraryStatus();
   const [view, setView] = useState<'sounds' | 'positions'>('sounds');
   const jumpTo = useJump();
   useReveal({ sections: [CATALOG_SECTION, POSITIONS_SECTION] }, (j) =>
@@ -392,6 +393,11 @@ export function SoundboardManager({
           groupId={menuGroup.id}
           soundCount={clipsInGroup(clips, menuGroup.id).length}
           isLastGroup={groups.length === 1}
+          adding={adding}
+          onAdd={() => {
+            onToggleCollapseGroup(menuGroup.id, false);
+            addFiles(menuGroup.id);
+          }}
           onRename={() => setRenamingGroupId(menuGroup.id)}
           onAppearance={() => setAppearanceEdit({ kind: 'group', id: menuGroup.id })}
           onClose={() => setMenu(null)}
@@ -463,15 +469,39 @@ interface GroupMenuProps {
   soundCount: number;
   /** The last group has nowhere to move its sounds to, so only deleting them with it is offered. */
   isLastGroup: boolean;
+  adding: boolean;
+  onAdd: () => void;
   onRename: () => void;
   onAppearance: () => void;
   onClose: () => void;
 }
 
-function GroupMenu({ x, y, groupId, soundCount, isLastGroup, onRename, onAppearance, onClose }: GroupMenuProps): React.JSX.Element {
+function GroupMenu({
+  x,
+  y,
+  groupId,
+  soundCount,
+  isLastGroup,
+  adding,
+  onAdd,
+  onRename,
+  onAppearance,
+  onClose,
+}: GroupMenuProps): React.JSX.Element {
   const sounds = `${soundCount} sound${soundCount === 1 ? '' : 's'}`;
   return (
     <ContextMenu x={x} y={y} nested onClose={onClose}>
+      <button
+        className="menu-item"
+        disabled={adding}
+        onClick={() => {
+          onAdd();
+          onClose();
+        }}
+      >
+        <Plus size={14} />
+        Add sound…
+      </button>
       <button
         className="menu-item"
         onClick={() => {
