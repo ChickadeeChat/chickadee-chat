@@ -3,7 +3,6 @@ import {
   DEFAULT_LOCAL_SIGNALING_PORT,
   PORT_SCAN_ATTEMPTS,
   bindCandidates,
-  grantsHost,
   higherHostAddresses,
   hostUrls,
   isOutsideAddress,
@@ -283,12 +282,5 @@ describe('higherHostAddresses', () => {
     const ranked = space({ ledger: ledger([{ userId: 'u1', fp: B }, { userId: 'u0', fp: A }, { userId: 'u2', fp: C }]) });
     expect(higherHostAddresses(ranked, A)).toEqual([at('198.51.100.9', B)]);
     expect(higherHostAddresses(space({}), 'd'.repeat(43))).toHaveLength(4);
-  });
-
-  it('grants a host only by both its identity and its certificate', () => {
-    const granted = space({ ledger: ledger([{ userId: 'me', fp: C }]) });
-    expect(grantsHost(granted, 'me', C)).toBe(true);
-    expect(grantsHost(granted, 'me', B)).toBe(false);
-    expect(grantsHost(granted, 'you', C)).toBe(false);
   });
 });

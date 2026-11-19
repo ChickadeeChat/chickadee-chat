@@ -9,11 +9,6 @@ import { classifyIpv4, type GlobalIpv6 } from './portMappingLogic';
 export const STANDBY_PROBE_MS = 3_000;
 export const STANDBY_CACHE_MS = 30_000;
 
-/** Whether the Space's ledger grants this PC, by its identity and its certificate, as one of the Space's hosts. */
-export function grantsHost(space: SpaceInfo, userId: string, fp: string): boolean {
-  return !!space.ledger?.hosts.some((h) => 'userId' in h && h.userId === userId && h.fp === fp);
-}
-
 /** Every address of the hosts ranked above this PC's in the Space's walk; every host's while the walk does not list this PC yet. */
 export function higherHostAddresses(space: SpaceInfo, fp: string): string[] {
   const walk = [space.customSignalingUrl, ...(space.fallbackSignalingUrls ?? [])].filter((url): url is string => !!url);

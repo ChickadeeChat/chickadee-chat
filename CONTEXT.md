@@ -382,8 +382,9 @@ member keeps the newest one it verified against the owner its record pins, and
 carries it to any server holding an older one or none, so a server can withhold
 it but never forge or roll it back. Where a server takes ledgers, the owner's
 ban, unban and switch changes are signed ledger writes; elsewhere they are the
-old commands. A Space move drops it, and the owner signs a fresh one on the new
-Space's first welcome. Not the moderation seed, which is the unsigned re-seed
+old commands. A Space move carries it to the new id when it grants backup hosts,
+signed before the switch with the grants and bans and without the lock; otherwise
+the owner signs a fresh one on the new Space's first welcome. Not the moderation seed, which is the unsigned re-seed
 of the same state.
 
 ## Space switch

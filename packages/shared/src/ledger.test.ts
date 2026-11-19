@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SPACE_HOSTS, ledgerAbove, ledgerStatement, sanitizeLedger, type SpaceLedger } from './ledger';
+import { MAX_SPACE_HOSTS, ledgerAbove, ledgerGrants, ledgerStatement, sanitizeLedger, type SpaceLedger } from './ledger';
 
 const SIG = 's'.repeat(86);
 const HOST = { userId: 'u'.repeat(43), fp: 'f'.repeat(43) };
@@ -38,6 +38,15 @@ describe('ledgerStatement', () => {
 
   it('names the Space, so a ledger cannot be replayed into another', () => {
     expect(ledgerStatement('friday', LEDGER)).not.toBe(ledgerStatement('saturday', LEDGER));
+  });
+});
+
+describe('ledgerGrants', () => {
+  it('grants a host only by both its identity and its certificate', () => {
+    expect(ledgerGrants(LEDGER, HOST.userId, HOST.fp)).toBe(true);
+    expect(ledgerGrants(LEDGER, HOST.userId, 'g'.repeat(43))).toBe(false);
+    expect(ledgerGrants(LEDGER, 'v'.repeat(43), HOST.fp)).toBe(false);
+    expect(ledgerGrants(undefined, HOST.userId, HOST.fp)).toBe(false);
   });
 });
 

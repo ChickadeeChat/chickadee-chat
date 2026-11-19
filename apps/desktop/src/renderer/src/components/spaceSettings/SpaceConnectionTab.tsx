@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MAX_SPACE_HOSTS, endpointLabel, fingerprintOf, isIdentityKey, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
+import { MAX_SPACE_HOSTS, endpointLabel, fingerprintOf, isIdentityKey, ledgerGrants, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { readSetting, store } from '../../lib/settings';
@@ -189,7 +189,7 @@ function BackupHostsCard({
   const hosts = space.ledger?.hosts ?? [];
 
   if (!isOwner) {
-    const granted = hosts.some((h) => 'userId' in h && h.userId === me && h.fp === readSetting('hostTls').fp);
+    const granted = ledgerGrants(space.ledger, me, readSetting('hostTls').fp);
     const on = !!space.backupHost;
     return (
       <SettingsCard title="Backup hosts">

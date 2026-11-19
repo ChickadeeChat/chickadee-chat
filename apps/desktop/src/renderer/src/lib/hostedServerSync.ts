@@ -1,4 +1,4 @@
-import { MAX_HOST_ADDRESSES, MAX_SPACE_FALLBACKS, fingerprintOf, hostAddressStatement, normalizeEndpoint, sanitizeSignalingEndpoints, type SpaceInfo } from '@chickadee/shared';
+import { MAX_HOST_ADDRESSES, MAX_SPACE_FALLBACKS, fingerprintOf, hostAddressStatement, ledgerGrants, normalizeEndpoint, sanitizeSignalingEndpoints, type SpaceInfo } from '@chickadee/shared';
 import { identityOf } from './identity';
 import { readLocalHost, subscribeLocalHost } from './localHost';
 import { readPresence, subscribePresence } from './presence';
@@ -24,9 +24,6 @@ let lastStatus = readPresence().status;
 const normalized = (urls: readonly string[]): string[] => urls.flatMap((url) => normalizeEndpoint(url) ?? []);
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((url, i) => url === b[i]);
 
-const grantsMe = (space: SpaceInfo): boolean =>
-  !!space.ledger?.hosts.some((h) => 'userId' in h && h.userId === store.getUserId() && h.fp === readSetting('hostTls').fp);
-
 async function publishAddresses(space: SpaceInfo, urls: string[]): Promise<void> {
   const fp = readSetting('hostTls').fp;
   const seq = Date.now();
@@ -41,9 +38,11 @@ async function publishAddresses(space: SpaceInfo, urls: string[]): Promise<void>
 export function syncHostedServers(): void {
   const host = readLocalHost();
   if (!host.running) return;
+  const me = store.getUserId();
+  const fp = readSetting('hostTls').fp;
   for (const space of readSetting('spaces')) {
     // A grant the owner removed is published again in full if it ever comes back.
-    if (!grantsMe(space) || !((space.hosted && ownsSpace(space)) || space.backupHost)) {
+    if (!ledgerGrants(space.ledger, me, fp) || !((space.hosted && ownsSpace(space)) || space.backupHost)) {
       published.delete(space.id);
       continue;
     }
@@ -55,7 +54,7 @@ export function syncHostedServers(): void {
   }
 
   const { space, isOwner } = readActiveSpace();
-  if (!space?.hosted || !isOwner || grantsMe(space) || !isSpaceLive(space.id)) return;
+  if (!space?.hosted || !isOwner || ledgerGrants(space.ledger, me, fp) || !isSpaceLive(space.id)) return;
   const wanted = normalized(host.urls).slice(0, MAX_SPACE_FALLBACKS);
   if (wanted.length === 0 || same(wanted, normalized(space.fallbackSignalingUrls ?? [])) || same(wanted, sent.get(space.id) ?? [])) return;
   sent.set(space.id, wanted);

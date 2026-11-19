@@ -26,6 +26,11 @@ export interface SpaceLedger {
   sig: string;
 }
 
+/** Whether the ledger grants this `{ userId, fp }` as one of the Space's hosts: identity and certificate both. */
+export function ledgerGrants(ledger: SpaceLedger | undefined, userId: string, fp: string): boolean {
+  return !!ledger?.hosts.some((h) => 'userId' in h && h.userId === userId && h.fp === fp);
+}
+
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 function sanitizeLedgerHost(value: unknown): LedgerHost | null {

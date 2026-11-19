@@ -4,10 +4,9 @@ import type { TLSSocket } from 'node:tls';
 import { WebSocket } from 'ws';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
-import { fingerprintOf, ownAddressUrl, parseServerMessage, spaceSeedOf, type PersistedSettings, type SpaceSeed } from '@chickadee/shared';
+import { fingerprintOf, ledgerGrants, ownAddressUrl, parseServerMessage, spaceSeedOf, type PersistedSettings, type SpaceSeed } from '@chickadee/shared';
 import {
   bindCandidates,
-  grantsHost,
   higherHostAddresses,
   hostUrls,
   isOutsideAddress,
@@ -57,7 +56,7 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 // A Space this PC hosts, or backs up once its owner's ledger grants this PC; a backup serves only behind the standby gate.
 const servedSpaces = () => {
   const { spaces, userId, hostTls } = getSettings();
-  return spaces.filter((space) => space.hosted || (space.backupHost && grantsHost(space, userId, hostTls.fp)));
+  return spaces.filter((space) => space.hosted || (space.backupHost && ledgerGrants(space.ledger, userId, hostTls.fp)));
 };
 const hostSeeds = (): SpaceSeed[] => servedSpaces().map(spaceSeedOf);
 // The Spaces served after the last reconcile, so one whose grant or hosting ended has its sockets dropped.
