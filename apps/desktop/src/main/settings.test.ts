@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isIdentityPair, mintIdentity } from './identityLogic';
 import { isHostTls, mintHostTls } from './hostTlsLogic';
+import { pinToDefault } from './settings';
+import type { SpaceInfo } from '@chickadee/shared';
 
 /** A stored identity load keeps: the userId and the seed that signs as it. */
 const ME = { ...mintIdentity(), hostTls: mintHostTls() };
@@ -210,5 +212,36 @@ describe('the settings writer', () => {
   it("keeps only the strings of a damaged file's emoji list", async () => {
     const { getSettings } = await setup({ ...ME, quickReactions: ['👍', { x: 1 }, null, 7, '🎉'] });
     expect(getSettings().quickReactions).toStrictEqual(['👍', '🎉']);
+  });
+});
+
+describe('the pin to the build default', () => {
+  const space = (fields: Partial<SpaceInfo> = {}): SpaceInfo => ({ id: 's1', name: 'A', rooms: [], ...fields });
+
+  it("pins a Space with no server to the walk it takes today: the default, its own backups, then the build's", () => {
+    const pinned = pinToDefault([space({ fallbackSignalingUrls: ['wss://own.example', 'wss://b.example'] })], 'wss://d.example', ['wss://b.example', 'wss://c.example']);
+    expect(pinned?.[0]).toMatchObject({ customSignalingUrl: 'wss://d.example', fallbackSignalingUrls: ['wss://own.example', 'wss://b.example', 'wss://c.example'] });
+  });
+
+  it('leaves a hosted or pinned Space alone, and changes nothing without a default', () => {
+    const kept = [space({ hosted: true }), space({ id: 's2', customSignalingUrl: 'wss://p.example' })];
+    expect(pinToDefault(kept, 'wss://d.example', [])).toBeNull();
+    expect(pinToDefault([space()], '', [])).toBeNull();
+  });
+
+  it('is saved at load, and a load that finds nothing to pin writes nothing', async () => {
+    process.env.CHICKADEE_SIGNALING_URL = 'wss://d.example';
+    process.env.CHICKADEE_SIGNALING_URLS = 'wss://b.example';
+    try {
+      const { flushSettings } = await setup({ ...ME, spaces: [space()] });
+      flushSettings();
+      expect((onDisk().spaces as SpaceInfo[])[0]).toMatchObject({ customSignalingUrl: 'wss://d.example', fallbackSignalingUrls: ['wss://b.example'] });
+      await setup(onDisk());
+      vi.runAllTimers();
+      expect(env.writes).toBe(0);
+    } finally {
+      delete process.env.CHICKADEE_SIGNALING_URL;
+      delete process.env.CHICKADEE_SIGNALING_URLS;
+    }
   });
 });
