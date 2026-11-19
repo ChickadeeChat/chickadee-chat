@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { combineVerifyResults, firstFound, verifySpace } from './verifySpace';
+import { combineVerifyResults, firstFound, publishHostAt, verifySpace } from './verifySpace';
 
 describe('verifySpace', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -96,6 +96,67 @@ describe('firstFound', () => {
     stub({ 'ws://a:1': 'not-found', 'ws://b:1': 'not-found' });
     expect(await firstFound('s', ['ws://a:1', 'ws://b:1'])).toBeNull();
     expect(await firstFound('s', [])).toBeNull();
+  });
+});
+
+describe('publishHostAt', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const MSG = { type: 'host-addresses' as const, spaceId: 's', userId: 'u', fp: 'f', seq: 1, urls: [] as string[], sig: 'x' };
+
+  /** A socket that opens, answers the send with `reply` and closes, or errors before opening. */
+  function stub(reply: 'error' | object[]): void {
+    class FakeSocket {
+      onopen: (() => void) | null = null;
+      onmessage: ((e: { data: string }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor(public url: string) {
+        queueMicrotask(() => (reply === 'error' ? this.onerror?.() : this.onopen?.()));
+      }
+      send(): void {
+        if (reply === 'error') return;
+        queueMicrotask(() => {
+          for (const data of reply) this.onmessage?.({ data: JSON.stringify(data) });
+          this.onclose?.();
+        });
+      }
+      close(): void {}
+    }
+    vi.stubGlobal('WebSocket', FakeSocket);
+  }
+
+  it('is true only when the ack for its Space accepts the addresses', async () => {
+    stub([{ type: 'host-addresses-ack', spaceId: 's', accepted: true }]);
+    expect(await publishHostAt('ws://h:1', MSG)).toBe(true);
+    stub([{ type: 'host-addresses-ack', spaceId: 's', accepted: false }]);
+    expect(await publishHostAt('ws://h:1', MSG)).toBe(false);
+    stub([{ type: 'host-addresses-ack', spaceId: 'other', accepted: true }]);
+    expect(await publishHostAt('ws://h:1', MSG)).toBe(false);
+    stub('error');
+    expect(await publishHostAt('ws://h:1', MSG)).toBe(false);
+  });
+
+  it('gives up on a server that opens and never answers', async () => {
+    vi.useFakeTimers();
+    class Silent {
+      onopen: (() => void) | null = null;
+      onmessage: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      constructor() {
+        queueMicrotask(() => this.onopen?.());
+      }
+      send(): void {}
+      close(): void {}
+    }
+    vi.stubGlobal('WebSocket', Silent);
+    const answer = publishHostAt('ws://h:1', MSG);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(await answer).toBe(false);
   });
 });
 

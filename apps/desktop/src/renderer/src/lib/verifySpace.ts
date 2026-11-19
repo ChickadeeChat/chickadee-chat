@@ -1,4 +1,4 @@
-import { normalizeEndpoint, parseServerMessage, type ClientMessage } from '@chickadee/shared';
+import { normalizeEndpoint, parseServerMessage, type ClientMessage, type ServerMessage } from '@chickadee/shared';
 
 /** The Space's own secret, else this build's, which goes only to this build's servers: an invite code can name any server. */
 export function joinSecretFor(url: string, spaceSecret?: string): string {
@@ -59,70 +59,19 @@ export function firstFound(spaceId: string, urls: readonly string[], secret?: st
 }
 
 /**
- * Non-mutating Space existence probe over a throwaway socket: deliberately
- * independent of useSignaling's persistent connection (its own WebSocket, never
- * socketRef) so probing can't disturb an active call. Resolves from the
- * server's `space-status` reply, or 'unreachable' if the server can't be
- * reached within the timeout.
+ * One request over a throwaway socket: deliberately independent of useSignaling's persistent connection (its own
+ * WebSocket, never socketRef) so a probe can't disturb an active call. Resolves with what `read` takes from the first
+ * reply it recognizes, or `failed` if the server can't be reached, closes, or stays silent past the timeout.
  */
-export function verifySpaceAt(
-  spaceId: string,
-  signalingUrl: string,
-  secret?: string,
-): Promise<SpaceVerifyResult> {
+function askOnce<T>(url: string, message: ClientMessage, read: (reply: ServerMessage) => T | undefined, failed: T): Promise<T> {
   return new Promise((resolve) => {
     let settled = false;
-    let probe: WebSocket;
-    const finish = (result: SpaceVerifyResult): void => {
+    let socket: WebSocket;
+    const finish = (result: T): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       // Detach handlers before closing so a late close/error can't re-resolve.
-      probe.onopen = null;
-      probe.onmessage = null;
-      probe.onerror = null;
-      probe.onclose = null;
-      try {
-        probe.close();
-      } catch {
-        /* already closing */
-      }
-      resolve(result);
-    };
-
-    const timer = setTimeout(() => finish('unreachable'), VERIFY_TIMEOUT_MS);
-
-    try {
-      probe = new WebSocket(signalingUrl);
-    } catch {
-      clearTimeout(timer);
-      resolve('unreachable');
-      return;
-    }
-
-    probe.onopen = () => {
-      probe.send(JSON.stringify({ type: 'check-space', spaceId, secret: joinSecretFor(signalingUrl, secret) }));
-    };
-    probe.onmessage = (event) => {
-      const msg = parseServerMessage(String(event.data));
-      if (msg && msg.type === 'space-status' && msg.spaceId === spaceId) {
-        finish(msg.exists ? 'exists' : (msg.reason ?? 'refused'));
-      }
-    };
-    probe.onerror = () => finish('unreachable');
-    probe.onclose = () => finish('unreachable');
-  });
-}
-
-/** Sends a host's signed addresses over a throwaway socket, like `verifySpaceAt`; true only when the server's ack accepted them. */
-export function publishHostAt(url: string, msg: Extract<ClientMessage, { type: 'host-addresses' }>): Promise<boolean> {
-  return new Promise((resolve) => {
-    let settled = false;
-    let socket: WebSocket;
-    const finish = (accepted: boolean): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
       socket.onopen = null;
       socket.onmessage = null;
       socket.onerror = null;
@@ -132,25 +81,41 @@ export function publishHostAt(url: string, msg: Extract<ClientMessage, { type: '
       } catch {
         /* already closing */
       }
-      resolve(accepted);
+      resolve(result);
     };
 
-    const timer = setTimeout(() => finish(false), VERIFY_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(failed), VERIFY_TIMEOUT_MS);
 
     try {
       socket = new WebSocket(url);
     } catch {
       clearTimeout(timer);
-      resolve(false);
+      resolve(failed);
       return;
     }
 
-    socket.onopen = () => socket.send(JSON.stringify(msg));
+    socket.onopen = () => socket.send(JSON.stringify(message));
     socket.onmessage = (event) => {
       const reply = parseServerMessage(String(event.data));
-      if (reply && reply.type === 'host-addresses-ack' && reply.spaceId === msg.spaceId) finish(reply.accepted);
+      const result = reply ? read(reply) : undefined;
+      if (result !== undefined) finish(result);
     };
-    socket.onerror = () => finish(false);
-    socket.onclose = () => finish(false);
+    socket.onerror = () => finish(failed);
+    socket.onclose = () => finish(failed);
   });
+}
+
+/** Non-mutating Space existence probe: the server's `space-status` reply, or 'unreachable'. */
+export function verifySpaceAt(spaceId: string, signalingUrl: string, secret?: string): Promise<SpaceVerifyResult> {
+  return askOnce<SpaceVerifyResult>(
+    signalingUrl,
+    { type: 'check-space', spaceId, secret: joinSecretFor(signalingUrl, secret) },
+    (reply) => (reply.type === 'space-status' && reply.spaceId === spaceId ? (reply.exists ? 'exists' : (reply.reason ?? 'refused')) : undefined),
+    'unreachable',
+  );
+}
+
+/** Sends a host's signed addresses; true only when the server's ack accepted them. */
+export function publishHostAt(url: string, msg: Extract<ClientMessage, { type: 'host-addresses' }>): Promise<boolean> {
+  return askOnce(url, msg, (reply) => (reply.type === 'host-addresses-ack' && reply.spaceId === msg.spaceId ? reply.accepted : undefined), false);
 }
