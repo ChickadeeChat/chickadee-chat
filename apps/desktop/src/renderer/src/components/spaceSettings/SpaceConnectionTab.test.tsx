@@ -3,11 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { withFingerprint, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 
+const SERVERS = vi.hoisted(() => [
+  { name: 'Alpha', url: 'wss://alpha.example', backups: ['wss://alpha-b.example'] },
+  { name: 'Beta', url: 'wss://beta.example', backups: [] as string[] },
+]);
+
 vi.hoisted(() => {
-  (window as unknown as { chickadee: unknown }).chickadee = { signalingUrl: 'wss://default.example' };
+  (window as unknown as { chickadee: unknown }).chickadee = {
+    signalingUrl: 'wss://default.example',
+    communityListHost: 'list.example',
+    communityServers: async () => SERVERS,
+  };
 });
 
 import { SpaceConnectionTab } from './SpaceConnectionTab';
+import { whereItLives } from '../settings/ConnectionStatusRows';
 import { readOpenModal, resetModals } from '../../lib/modals';
 import type { SeenPeer, SeenSpacePresence } from '../../lib/peerBoxes';
 import { resetPresence, writePresence } from '../../lib/presence';
@@ -141,6 +151,18 @@ describe('SpaceConnectionTab: backup hosts', () => {
   });
 });
 
+describe('whereItLives', () => {
+  const space = (extra: Partial<SpaceInfo> = {}): SpaceInfo => ({ id: 's', name: 'Den', rooms: [], ...extra });
+
+  it('reads a listed pin as community, an unlisted one as custom, and an unpinned one as the build default', () => {
+    expect(whereItLives(space({ customSignalingUrl: 'wss://alpha.example/' }), SERVERS)).toBe('community');
+    expect(whereItLives(space({ customSignalingUrl: 'wss://own.example' }), SERVERS)).toBe('custom');
+    expect(whereItLives(space({ customSignalingUrl: 'wss://alpha.example' }), null)).toBe('custom');
+    expect(whereItLives(space())).toBe('community');
+    expect(whereItLives(space({ hosted: true }), SERVERS)).toBe('here');
+  });
+});
+
 describe('SpaceConnectionTab: where it lives', () => {
   it('shows community active for an unpinned Space, and hosting here says to paste a fresh code', () => {
     const { onSetServer } = setup();
@@ -151,11 +173,33 @@ describe('SpaceConnectionTab: where it lives', () => {
     expect(screen.getByText(FRESH)).toBeTruthy();
   });
 
-  it('moves a hosted Space to the community server and says members pick it too', () => {
+  it('shows a Space pinned to a listed server as Community with that entry selected', async () => {
+    setup({ customSignalingUrl: 'wss://alpha.example' });
+    expect(await screen.findByText('Alpha')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Community' }).className).toContain('seg-btn--active');
+    expect(screen.queryByLabelText('Signaling server URL')).toBeNull();
+  });
+
+  it('shows a Space pinned to an unlisted server as Custom', async () => {
+    setup({ customSignalingUrl: 'wss://own.example' });
+    expect(screen.getByRole('button', { name: 'Custom' }).className).toContain('seg-btn--active');
+  });
+
+  it('moves nothing on a click of Community, then pins the entry picked and its backups', async () => {
     const { onSetServer } = setup({ hosted: true });
     click('Community');
-    expect(onSetServer).toHaveBeenCalledWith('');
-    expect(screen.getByText(COMMUNITY)).toBeTruthy();
+    expect(onSetServer).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick a server' }));
+    fireEvent.click(screen.getByRole('button', { name: /Alpha/ }));
+    expect(onSetServer).toHaveBeenCalledWith('wss://alpha.example', ['wss://alpha-b.example']);
+    expect(screen.getByText(FRESH)).toBeTruthy();
+  });
+
+  it('pins another entry from a Space already on Community', async () => {
+    const { onSetServer } = setup({ customSignalingUrl: 'wss://alpha.example' });
+    fireEvent.click(await screen.findByText('Alpha'));
+    fireEvent.click(screen.getByRole('button', { name: /Beta/ }));
+    expect(onSetServer).toHaveBeenCalledWith('wss://beta.example', []);
   });
 
   it('opens the address field for Custom and moves the Space when one is committed', () => {

@@ -1,5 +1,6 @@
 import { Check, CircleAlert } from 'lucide-react';
-import { endpointLabel, fingerprintOf, type SpaceInfo } from '@chickadee/shared';
+import { endpointLabel, fingerprintOf, normalizeEndpoint, type CommunityServer, type SpaceInfo } from '@chickadee/shared';
+import { useCommunityServers } from '../../lib/communityServers';
 import { onBackupHost } from '../../lib/presence';
 import { SettingsRow } from './SettingsRow';
 import { usePresence } from '../../hooks/usePresence';
@@ -21,8 +22,11 @@ export type Where = 'here' | 'community' | 'custom';
 
 export const WHERE_LABEL: Record<Where, string> = { here: 'This PC', community: 'Community', custom: 'Custom' };
 
-export function whereItLives(space: SpaceInfo): Where {
-  return space.hosted ? 'here' : space.customSignalingUrl || !window.chickadee?.signalingUrl ? 'custom' : 'community';
+export function whereItLives(space: SpaceInfo, servers?: readonly CommunityServer[] | null): Where {
+  if (space.hosted) return 'here';
+  // An unpinned Space is on this build's default until main pins it.
+  if (!space.customSignalingUrl) return window.chickadee?.signalingUrl ? 'community' : 'custom';
+  return servers?.some((s) => s.url === normalizeEndpoint(space.customSignalingUrl!)) ? 'community' : 'custom';
 }
 
 const REACH_TEXT: Record<HostReach, string> = {
@@ -62,6 +66,8 @@ export function SignalingStatusRow(): React.JSX.Element {
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
   const activeHosted = !!activeSpace?.hosted;
   const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
+  const servers = useCommunityServers();
+  const where = activeSpace && whereItLives(activeSpace, servers);
   const fp = fingerprintOf(signalingEndpoint);
   const hostUserId = activeSpace?.ledger?.hosts.flatMap((h) => ('fp' in h && h.fp === fp ? [h.userId] : []))[0];
   const hostName = usePresence((p) => p.spacePresence.find((m) => m.peer.userId === hostUserId)?.peer.displayName);
@@ -75,7 +81,7 @@ export function SignalingStatusRow(): React.JSX.Element {
           ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
           : activeHosted
             ? 'Hosted on this PC. Calls, video, and files stream directly between peers.'
-            : activeSpaceSignalingUrl
+            : where === 'custom' && activeSpaceSignalingUrl
             ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
             : undefined
       }

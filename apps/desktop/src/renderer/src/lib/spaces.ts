@@ -21,7 +21,7 @@ export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVe
 
 /** The banner is create-only. A typed `customSignalingUrl` wins over `hosted`. */
 export type SpaceDraft =
-  | { action: 'create'; name: string; hosted?: boolean; customSignalingUrl?: string; joinSecret?: string; bannerDataUrl?: string }
+  | { action: 'create'; name: string; hosted?: boolean; customSignalingUrl?: string; fallbackSignalingUrls?: string[]; joinSecret?: string; bannerDataUrl?: string }
   | { action: 'join'; code: string; customSignalingUrl?: string; joinSecret?: string };
 
 /**
@@ -82,9 +82,14 @@ export function ownHostOnLoopback(urls: readonly string[]): string[] {
   return urls.flatMap((url) => (fingerprintOf(url) !== fp ? [url] : placed ? [] : ((placed = true), [loopback])));
 }
 
-/** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. '' = this build's default server. */
-export function setSpaceServer(spaceId: string, server: 'here' | string): void {
-  patchSpace(spaceId, server === 'here' ? { hosted: true, customSignalingUrl: undefined } : { hosted: undefined, customSignalingUrl: server.trim() });
+/** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. '' = this build's default server. `backups` replace the Space's list for a server picked from Community. */
+export function setSpaceServer(spaceId: string, server: 'here' | string, backups?: string[]): void {
+  patchSpace(
+    spaceId,
+    server === 'here'
+      ? { hosted: true, customSignalingUrl: undefined }
+      : { hosted: undefined, customSignalingUrl: server.trim(), ...(backups && { fallbackSignalingUrls: backups }) },
+  );
   if (server === 'here') {
     offerLaunchOnStartup();
     void refreshLocalHost();
@@ -113,6 +118,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     spaceId = generateSpaceId();
     spaceName = name;
     spaceKey = newSpaceKey();
+    backups = draft.fallbackSignalingUrls ?? [];
   } else {
     const code = parseInviteCode(draft.code);
     if (code.newer) return { ok: false, reason: 'newer' };

@@ -116,7 +116,7 @@ export function SpaceSettingsModal({ spaceId, initialTab = 'general', onClose }:
           isActive={activeSpaceId === spaceId}
           onBackup={isLive && !onOwnHost(endpointsFor(spaceEndpoint(space))[0] ?? '', endpoint)}
           onEdit={(edit) => editSpace(spaceId, edit)}
-          onSetServer={(server) => setSpaceServer(spaceId, server)}
+          onSetServer={(server, backups) => setSpaceServer(spaceId, server, backups)}
           onSaveFallbacks={saveSpaceFallbacks}
           onSetBackupHost={(on) => setBackupHost(spaceId, on)}
           onAllow={writeGrant}

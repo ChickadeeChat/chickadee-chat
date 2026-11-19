@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { MAX_SPACE_HOSTS, endpointLabel, fingerprintOf, isIdentityKey, ledgerGrants, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
+import { MAX_SPACE_HOSTS, fingerprintOf, isIdentityKey, ledgerGrants, normalizeEndpoint, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
+import { useCommunityServers } from '../../lib/communityServers';
+import { CommunityServerSelect } from '../CommunityServerSelect';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { readSetting, store } from '../../lib/settings';
@@ -22,7 +24,7 @@ import {
 import { openModal } from '../../lib/modals';
 
 // The config never changes at run time.
-const hasDefault = !!window.chickadee?.signalingUrl;
+const hasCommunity = !!window.chickadee?.communityListHost;
 
 interface SpaceConnectionTabProps {
   space: SpaceInfo;
@@ -33,7 +35,7 @@ interface SpaceConnectionTabProps {
   /** Connected to a server that is not the Space's own host, whose backup list no member takes whole. */
   onBackup?: boolean;
   onEdit: (edit: SpaceEdit) => void;
-  onSetServer: (server: 'here' | string) => void;
+  onSetServer: (server: 'here' | string, backups?: string[]) => void;
   onSaveFallbacks: (urls: string[]) => void;
   onSetBackupHost: (on: boolean) => void;
   onAllow: (userId: string, fp: string) => void;
@@ -59,12 +61,13 @@ export function SpaceConnectionTab({
   onAllow,
   onRemove,
 }: SpaceConnectionTabProps): React.JSX.Element {
-  const [customPicked, setCustomPicked] = useState(false);
+  const [picked, setPicked] = useState<'community' | 'custom' | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
-  const saved = whereItLives(space);
-  const where = customPicked ? 'custom' : saved;
+  const servers = useCommunityServers();
+  const saved = whereItLives(space, servers);
+  const where = picked ?? saved;
 
-  // No allowEmpty: clearing the field reverts, so Community is the one way back to the default.
+  // No allowEmpty: clearing the field reverts, so Community or This PC is the way to leave a pin.
   const url = useDraft(
     space.customSignalingUrl ?? '',
     (next) => {
@@ -77,11 +80,19 @@ export function SpaceConnectionTab({
 
   const choose = (choice: Where): void => {
     if (choice === where) return;
-    setCustomPicked(choice === 'custom');
-    if (choice === 'custom' || choice === saved) return;
-    const server = choice === 'here' ? 'here' : '';
-    onSetServer(server);
-    setMoved(movedHint(server));
+    setPicked(choice === 'here' || choice === saved ? null : choice);
+    if (choice === 'here' && saved !== 'here') {
+      onSetServer('here');
+      setMoved(movedHint('here'));
+    }
+  };
+
+  const pick = (url: string): void => {
+    const entry = servers?.find((s) => s.url === url);
+    if (!entry) return;
+    onSetServer(entry.url, entry.backups);
+    setPicked(null);
+    setMoved(movedHint(entry.url));
   };
 
   return (
@@ -107,20 +118,27 @@ export function SpaceConnectionTab({
       )}
 
       <SettingsCard title="Signaling">
-        <SettingsRow
-          label="Where it lives"
-          hint={moved ?? (where === 'community' ? `Hosted by ${endpointLabel(window.chickadee!.signalingUrl)}.` : undefined)}
-        >
+        <SettingsRow label="Where it lives" hint={moved ?? undefined}>
           <SegmentedGroup
             value={where}
             onChange={choose}
             options={[
               { value: 'here', label: WHERE_LABEL.here },
-              ...(hasDefault ? [{ value: 'community' as const, label: WHERE_LABEL.community }] : []),
+              ...(hasCommunity ? [{ value: 'community' as const, label: WHERE_LABEL.community }] : []),
               { value: 'custom', label: WHERE_LABEL.custom },
             ]}
           />
         </SettingsRow>
+
+        {where === 'community' && (
+          <SettingsRow label="Server">
+            <CommunityServerSelect
+              servers={servers}
+              value={saved === 'community' ? normalizeEndpoint(space.customSignalingUrl ?? '') ?? '' : ''}
+              onChange={pick}
+            />
+          </SettingsRow>
+        )}
 
         {where === 'custom' && (
           <SettingsRow

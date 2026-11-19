@@ -11,7 +11,7 @@ const STUN_HOSTS = (window.chickadee?.iceServers ?? [])
   .filter(({ urls }) => [urls].flat().every((u) => /^stuns?:/i.test(u)))
   .map(({ urls }) => String(urls).split(':')[1])
   .join(', ');
-const { updateHost = '', voicePackHost = '', reportHost = '' } = window.chickadee ?? {};
+const { updateHost = '', voicePackHost = '', reportHost = '', communityListHost = '' } = window.chickadee ?? {};
 // An r2.dev host does not name Cloudflare on its own.
 const hostLabel = (host: string): string => (host.endsWith('.r2.dev') ? `Cloudflare R2 (${host})` : host);
 const FEED_HOSTS = [...new Set([updateHost, voicePackHost].filter(Boolean))].map(hostLabel);
@@ -47,6 +47,7 @@ const PRIVACY_TOPICS: Topic[] = [
       ['Backup hosts', "Members a Space's owner lets keep it open. While one's PC serves the Space, it sees your IP address and which room you are in."],
       ...(STUN_HOSTS ? [['STUN servers', `${STUN_HOSTS} see your IP address while your PC looks for a direct path.`] as [string, string]] : []),
       ...(FEED_HOSTS.length ? [FEED_ROW] : []),
+      ...(communityListHost ? [['Community list', `${communityListHost} serves the community server list, so it sees your IP address when Chickadee loads it.`] as [string, string]] : []),
     ],
   },
   {

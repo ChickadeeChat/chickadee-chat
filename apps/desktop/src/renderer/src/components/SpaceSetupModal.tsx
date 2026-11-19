@@ -1,7 +1,9 @@
 import { useState, useEffect, useId, useRef } from 'react';
 import { CircleAlert, ImagePlus, X } from 'lucide-react';
-import { endpointLabel, MAX_BANNER_DATA_URL_LEN, signalingUrlError } from '@chickadee/shared';
+import { MAX_BANNER_DATA_URL_LEN, signalingUrlError } from '@chickadee/shared';
 import { Logo } from './Logo';
+import { CommunityServerSelect } from './CommunityServerSelect';
+import { useCommunityServers } from '../lib/communityServers';
 import { AdvancedConnectionSettings, ServerFields } from './AdvancedConnectionSettings';
 import { SegmentedGroup } from './SegmentedGroup';
 import { AvatarCropModal } from './AvatarCropModal';
@@ -69,11 +71,14 @@ export function SpaceSetupModal({
   const [routerReach, setRouterReach] = useState<HostReach | null>(() => (window.chickadee?.localSignaling ? null : 'internet'));
   const touched = useRef(false);
   // Read per render, not at load: the config never changes at run time, and a test swaps it.
-  const hasDefault = !!window.chickadee?.signalingUrl;
+  const hasCommunity = !!window.chickadee?.communityListHost;
+  const [communityUrl, setCommunityUrl] = useState('');
+  const servers = useCommunityServers(action === 'create' && where === 'community');
+  const entry = servers?.find((s) => s.url === communityUrl);
   // The fields are shared and kept across a Create/Join switch, so Create sends them only from Custom.
   const sendsServer = action === 'join' || where === 'custom';
   const server = sendsServer ? customSignalingUrl.trim() : '';
-  const missingServer = action === 'create' && where === 'custom' && !server;
+  const missingServer = action === 'create' && ((where === 'custom' && !server) || (where === 'community' && !entry));
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -98,7 +103,7 @@ export function SpaceSetupModal({
     void window.chickadee?.localSignaling?.probe?.().then((reach) => {
       if (!live) return;
       setRouterReach(reach);
-      if (reach !== 'internet' && window.chickadee?.signalingUrl && !touched.current) setWhere('community');
+      if (reach !== 'internet' && window.chickadee?.communityListHost && !touched.current) setWhere('community');
     });
     return () => {
       live = false;
@@ -127,11 +132,19 @@ export function SpaceSetupModal({
     }
     setError(null);
     setChecking(true);
-    const customUrl = server || undefined;
+    const customUrl = (where === 'community' && action === 'create' ? entry?.url : server) || undefined;
     const secret = (sendsServer && joinSecret) || undefined;
     const result = await addSpace(
       action === 'create'
-        ? { action, name: val, hosted: where === 'here', customSignalingUrl: customUrl, joinSecret: secret, bannerDataUrl: bannerDataUrl ?? undefined }
+        ? {
+            action,
+            name: val,
+            hosted: where === 'here',
+            customSignalingUrl: customUrl,
+            fallbackSignalingUrls: where === 'community' ? entry?.backups : undefined,
+            joinSecret: secret,
+            bannerDataUrl: bannerDataUrl ?? undefined,
+          }
         : { action, code: val, customSignalingUrl: customUrl, joinSecret: secret },
     );
     if (result.ok) {
@@ -269,7 +282,7 @@ export function SpaceSetupModal({
                       }}
                       options={[
                         { value: 'here', label: 'This PC' },
-                        ...(hasDefault ? [{ value: 'community' as const, label: 'Community' }] : []),
+                        ...(hasCommunity ? [{ value: 'community' as const, label: 'Community' }] : []),
                         { value: 'custom', label: 'Custom' },
                       ]}
                     />
@@ -281,12 +294,10 @@ export function SpaceSetupModal({
                         setJoinSecret={setJoinSecret}
                         onEnterKeyDown={() => void finish()}
                       />
+                    ) : where === 'community' ? (
+                      <CommunityServerSelect servers={servers} value={communityUrl} onChange={setCommunityUrl} />
                     ) : (
-                      <p className="hint">
-                        {where === 'community'
-                          ? `Hosted by ${endpointLabel(window.chickadee!.signalingUrl)}.`
-                          : HERE_HINTS[routerReach ?? 'checking']}
-                      </p>
+                      <p className="hint">{HERE_HINTS[routerReach ?? 'checking']}</p>
                     )}
                     <span className="field-label">Space Banner</span>
                     <div className="welcome__banner">

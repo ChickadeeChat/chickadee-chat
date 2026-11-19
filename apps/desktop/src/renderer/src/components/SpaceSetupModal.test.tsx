@@ -3,12 +3,18 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { SpaceSetupModal } from './SpaceSetupModal';
 import { HOW_IT_WORKS } from './HowItWorks';
+import { resetCommunityServers } from '../lib/communityServers';
 
 const { addSpace, writeSetting } = vi.hoisted(() => ({ addSpace: vi.fn(), writeSetting: vi.fn() }));
 vi.mock('../lib/spaces', () => ({ addSpace }));
 
+const servers = vi.hoisted(() => [{ name: 'Alpha', url: 'wss://alpha.example', backups: ['wss://alpha-b.example'] }]);
+const communityServers = vi.hoisted(() => vi.fn());
+
 beforeEach(() => {
-  window.chickadee = { signalingUrl: 'wss://signal.example.com' } as typeof window.chickadee;
+  communityServers.mockReset().mockResolvedValue(servers);
+  resetCommunityServers();
+  window.chickadee = { signalingUrl: 'wss://signal.example.com', communityListHost: 'list.example', communityServers } as unknown as typeof window.chickadee;
 });
 vi.mock('../lib/settings', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/settings')>()), writeSetting }));
 
@@ -100,14 +106,38 @@ describe('SpaceSetupModal', () => {
       await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ action: 'create', hosted: true })));
     });
 
-    it('sends hosted false for the public community server, named in the hint', async () => {
+    it('pins the community server picked, with its backups, and needs one first', async () => {
       addSpace.mockResolvedValue({ ok: true });
       render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
       fireEvent.click(screen.getByRole('button', { name: 'Community' }));
-      expect(screen.getByText('Hosted by signal.example.com.')).toBeDefined();
       fill();
+      const submit = screen.getAllByRole('button', { name: 'Create Space' }).at(-1) as HTMLButtonElement;
+      fireEvent.click(await screen.findByRole('button', { name: 'Pick a server' }));
+      expect(submit.disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: /Alpha/ }));
+      expect(submit.disabled).toBe(false);
       create();
-      await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: false })));
+      await waitFor(() =>
+        expect(addSpace).toHaveBeenCalledWith(
+          expect.objectContaining({ hosted: false, customSignalingUrl: 'wss://alpha.example', fallbackSignalingUrls: ['wss://alpha-b.example'] }),
+        ),
+      );
+    });
+
+    it('offers a retry when the list failed to load', async () => {
+      communityServers.mockResolvedValueOnce(null);
+      render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Community' }));
+      await screen.findByText("Couldn't load the list");
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(communityServers).toHaveBeenCalledTimes(2);
+      expect(await screen.findByRole('button', { name: 'Pick a server' })).toBeDefined();
+    });
+
+    it('hides Community when the build has no list', () => {
+      window.chickadee = { ...window.chickadee, communityListHost: '' } as typeof window.chickadee;
+      render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: 'Community' })).toBeNull();
     });
 
     it('offers Advanced only when joining: Create picks a server through Custom', () => {
@@ -148,9 +178,9 @@ describe('SpaceSetupModal', () => {
       );
     });
 
-    it('offers This PC and Custom in a build with no default server, and still hosts', async () => {
+    it('offers This PC and Custom in a build with no community list, and still hosts', async () => {
       const config = window.chickadee;
-      window.chickadee = { ...config, signalingUrl: '' } as typeof config;
+      window.chickadee = { ...config, communityListHost: '' } as typeof config;
       try {
         addSpace.mockResolvedValue({ ok: true });
         render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
@@ -173,6 +203,8 @@ describe('SpaceSetupModal', () => {
       beforeEach(() => {
         window.chickadee = {
           signalingUrl: 'wss://signal.example.com',
+          communityListHost: 'list.example',
+          communityServers,
           localSignaling: { probe: () => new Promise<Reach>((resolve) => (settle = resolve)) },
         } as unknown as typeof window.chickadee;
       });
@@ -184,15 +216,14 @@ describe('SpaceSetupModal', () => {
         expect(screen.getByText('Checking your router…')).toBeDefined();
       });
 
-      it('preselects the community server when the router will not open a port', async () => {
-        addSpace.mockResolvedValue({ ok: true });
+      it('preselects the Community tab, with no entry picked, when the router will not open a port', async () => {
         render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         await answer('unmapped');
         expect(active('Community')).toBe(true);
-        expect(screen.getByText('Hosted by signal.example.com.')).toBeDefined();
         fill();
-        create();
-        await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: false })));
+        expect(await screen.findByRole('button', { name: 'Pick a server' })).toBeDefined();
+        expect((screen.getAllByRole('button', { name: 'Create Space' }).at(-1) as HTMLButtonElement).disabled).toBe(true);
+        expect(addSpace).not.toHaveBeenCalled();
       });
 
       it('shows the unmapped hint when switching back to this PC', async () => {
@@ -217,8 +248,8 @@ describe('SpaceSetupModal', () => {
         expect(screen.getByText(UNMAPPED)).toBeDefined();
       });
 
-      it('with no default server, shows the hint and stays hosted', async () => {
-        window.chickadee = { ...window.chickadee, signalingUrl: '' } as typeof window.chickadee;
+      it('with no community list, shows the hint and stays hosted', async () => {
+        window.chickadee = { ...window.chickadee, communityListHost: '' } as typeof window.chickadee;
         addSpace.mockResolvedValue({ ok: true });
         render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         await answer('unmapped');

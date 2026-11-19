@@ -5,6 +5,7 @@ import { SettingsRow } from './SettingsRow';
 import { HostErrorRow, HostReachRow, SignalingStatusRow, WHERE_LABEL, whereItLives } from './ConnectionStatusRows';
 import { ToggleRow } from './ToggleRow';
 import { SettingsCard } from './SettingsCard';
+import { useCommunityServers } from '../../lib/communityServers';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
@@ -28,13 +29,14 @@ const NAT_HINT: Partial<Record<NatVerdict, string>> = {
 };
 
 export function ConnectionTab(): React.JSX.Element {
+  const servers = useCommunityServers();
   // '' when the connected server sent none.
   const sourceUrl = usePresence((p) => p.sourceUrl);
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
-  const where = activeSpace && whereItLives(activeSpace);
-  const customUrl = activeSpace?.customSignalingUrl;
+  const where = activeSpace && whereItLives(activeSpace, servers);
+  const addr = activeSpace?.customSignalingUrl || (where === 'community' ? window.chickadee?.signalingUrl : '');
   const backupCount = activeSpace?.fallbackSignalingUrls?.length ?? 0;
   const host = useLocalHost();
   const hostedNames = [
@@ -80,11 +82,7 @@ export function ConnectionTab(): React.JSX.Element {
             hint={`${backupCount || 'No'} backup server${backupCount === 1 ? '' : 's'} · set in Space Settings`}
           >
             <span className="hint">
-              {where === 'community'
-                ? `${WHERE_LABEL.community} · ${endpointLabel(window.chickadee!.signalingUrl)}`
-                : where === 'custom' && customUrl
-                  ? `${WHERE_LABEL.custom} · ${endpointLabel(customUrl)}`
-                  : WHERE_LABEL[where]}
+              {where !== 'here' && addr ? `${WHERE_LABEL[where]} · ${endpointLabel(addr)}` : WHERE_LABEL[where]}
             </span>
             <button className="seg-btn" onClick={() => openModal({ kind: 'spaceSettings', spaceId: activeSpace.id, tab: 'connection' })}>
               Open Space Settings

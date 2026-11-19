@@ -1,0 +1,43 @@
+// The community server list as main fetched it: main owns the fetch, this is the window's one copy.
+
+import { useEffect, useSyncExternalStore } from 'react';
+import type { CommunityServer } from '@chickadee/shared';
+
+// undefined: not loaded or loading; null: the fetch failed.
+let list: CommunityServer[] | null | undefined;
+let asking = false;
+const listeners = new Set<() => void>();
+
+const set = (next: CommunityServer[] | null | undefined): void => {
+  list = next;
+  for (const listener of listeners) listener();
+};
+
+export function loadCommunityServers(): void {
+  if (Array.isArray(list) || asking || !window.chickadee?.communityListHost) return;
+  asking = true;
+  set(undefined);
+  void window.chickadee.communityServers().then((next) => {
+    asking = false;
+    set(next);
+  });
+}
+
+const subscribe = (listener: () => void): (() => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+export function useCommunityServers(load = true): CommunityServer[] | null | undefined {
+  useEffect(() => {
+    if (load) loadCommunityServers();
+  }, [load]);
+  return useSyncExternalStore(subscribe, () => list);
+}
+
+export function resetCommunityServers(): void {
+  asking = false;
+  set(undefined);
+}
