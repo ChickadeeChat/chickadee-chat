@@ -9,6 +9,7 @@ export * from './peerMirrors';
 export * from './wire';
 export * from './settings';
 export * from './signalingEndpoints';
+export * from './communityServers';
 export * from './sfxSlots';
 export * from './soundboard';
 export * from './sharedFolder';
