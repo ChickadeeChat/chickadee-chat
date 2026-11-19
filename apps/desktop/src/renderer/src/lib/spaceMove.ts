@@ -87,7 +87,7 @@ async function applyMove(oldId: string, move: SpaceMove, mark: MovedMark): Promi
   const spaces = readSetting('spaces');
   const old = spaces.find((s) => s.id === oldId);
   if (!old || spaces.some((s) => s.id === move.spaceId)) return;
-  // The lock stays behind: the new Space's roster starts empty, so it would refuse every member arriving after the owner's seed.
+  // The lock stays behind: the new Space's roster starts empty, so it would refuse every member arriving after the owner's first join.
   // Its boxes are bound to the old id and key, so everything is sealed again from what it opened to, and its hand-overs
   // to the old id, so the new Space starts its owner at generation 0; the ledger is signed for the old id and generation,
   // so the owner's carries its grants to one signed for the new id, which its first join seeds there.

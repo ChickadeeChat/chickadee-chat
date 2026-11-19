@@ -18,6 +18,7 @@ import {
   joinProofMessage,
   ledgerStatement,
   type ServerMessage,
+  type SpaceLedger,
   type SpaceSeed,
 } from '@chickadee/shared';
 import { JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
@@ -73,9 +74,15 @@ async function roundTrip({ ws, inbox }: { ws: WebSocket; inbox: ServerMessage[] 
 
 let server: RunningSignalingServer | null = null;
 
-const seedOf = (over: Partial<SpaceSeed> & { id: string }): SpaceSeed => ({ rooms: [], ownerId: null, bannedUsers: [], switches: {}, fallbackUrls: [], ...over });
+const seedOf = (over: Partial<SpaceSeed> & { id: string }): SpaceSeed => ({ rooms: [], ownerId: null, fallbackUrls: [], ...over });
 
 const identities = new Map<string, { userId: string; privateKey: KeyObject }>();
+
+/** user-ada's signed ledger for the Space 'mine', as a host seed carries it from her record. */
+function adaLedger(over: { rev?: number; bans?: { userId: string; nameBox: string }[]; switches?: Record<string, boolean> } = {}): SpaceLedger {
+  const body = { gen: 0, rev: over.rev ?? 1, hosts: [], bans: over.bans ?? [], switches: over.switches ?? {} };
+  return { ...body, sig: sign(null, Buffer.from(ledgerStatement('mine', body)), identityOf('user-ada').privateKey).toString('base64url') };
+}
 
 /** One Ed25519 pair per label, so a label is the same user across joins; its userId is the public key. */
 function identityOf(label: string): { userId: string; privateKey: KeyObject } {
@@ -484,7 +491,7 @@ describe('a server told which Spaces it hosts', () => {
 
     it("starts a locked Space's grace at a backup's takeover, not at its seed", async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
-      const port = await hostedServer({ serves: () => true, standby: async () => false, backup: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), switches: { locked: true } })]);
+      const port = await hostedServer({ serves: () => true, standby: async () => false, backup: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger({ switches: { locked: true } }) })]);
       vi.setSystemTime(Date.now() + ROSTER_EXPIRY_MS + 1000);
       remote.on = true;
       expect((await joinAs('user-bob', null, port, { spaceId: 'mine' })).inbox.some((m) => m.type === 'welcome')).toBe(true);
@@ -492,7 +499,7 @@ describe('a server told which Spaces it hosts', () => {
 
     it("keeps the seed's grace on a primary, so the same late stranger is refused there", async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
-      const port = await hostedServer({ serves: () => true, standby: async () => false }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), switches: { locked: true } })]);
+      const port = await hostedServer({ serves: () => true, standby: async () => false }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger({ switches: { locked: true } }) })]);
       vi.setSystemTime(Date.now() + ROSTER_EXPIRY_MS + 1000);
       remote.on = true;
       const client = await dial(port);
@@ -602,17 +609,8 @@ describe('a server told which Spaces it hosts', () => {
       return client.inbox;
     }
 
-    it('denies a banned user before any owner has connected', async () => {
-      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), bannedUsers: [{ userId: userIdOf('user-bob'), nameBox: BOX }] })]);
-
-      expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
-      expect((await tryJoin('user-cy', port)).some((m) => m.type === 'welcome')).toBe(true);
-    });
-
-    it("bans from a seeded ledger the seeded owner signed", async () => {
-      const body = { gen: 0, rev: 1, hosts: [], bans: [{ userId: userIdOf('user-bob'), nameBox: BOX }], switches: {} };
-      const sig = sign(null, Buffer.from(ledgerStatement('mine', body)), identityOf('user-ada').privateKey).toString('base64url');
-      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: { ...body, sig } })]);
+    it('denies a user the seeded ledger bans before any owner has connected', async () => {
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger({ bans: [{ userId: userIdOf('user-bob'), nameBox: BOX }] }) })]);
 
       expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
       expect((await tryJoin('user-cy', port)).some((m) => m.type === 'welcome')).toBe(true);
@@ -620,7 +618,7 @@ describe('a server told which Spaces it hosts', () => {
 
     it('admits a stranger to a seeded lock within the grace window of the seed and refuses after it', async () => {
       vi.useFakeTimers({ toFake: ['Date'] });
-      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), switches: { locked: true } })]);
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger({ switches: { locked: true } }) })]);
 
       expect((await tryJoin('user-bob', port)).some((m) => m.type === 'welcome')).toBe(true);
       vi.setSystemTime(Date.now() + ROSTER_EXPIRY_MS + 1000);
@@ -628,8 +626,8 @@ describe('a server told which Spaces it hosts', () => {
     });
 
     it('overwrites nothing when seeded again', async () => {
-      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), bannedUsers: [{ userId: userIdOf('user-bob'), nameBox: BOX }], spaceNameBox: 'first', rooms: [{ id: 'general', box: BOX }] })]);
-      server!.seed([seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), bannedUsers: [], spaceNameBox: 'second', rooms: [{ id: 'other', box: BOX }] })]);
+      const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger({ bans: [{ userId: userIdOf('user-bob'), nameBox: BOX }] }), spaceNameBox: 'first', rooms: [{ id: 'general', box: BOX }] })]);
+      server!.seed([seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger(), spaceNameBox: 'second', rooms: [{ id: 'other', box: BOX }] })]);
 
       expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
       const welcome = (await tryJoin('user-cy', port)).find((m) => m.type === 'welcome');

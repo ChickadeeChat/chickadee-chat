@@ -148,8 +148,8 @@ export function writeRoomList(spaceId: string, list: Room[]): number {
 }
 
 /**
- * space id -> when a lock restored from the owner's seed stops admitting anyone.
- * The roster is empty after a restart, so without this window the owner's seed
+ * space id -> when a lock a re-seeded ledger restored stops admitting anyone.
+ * The roster is empty after a restart, so without this window the re-seed
  * would lock out every member who was inside the Space when it went down.
  */
 export const spaceLockGrace = new Map<string, number>();

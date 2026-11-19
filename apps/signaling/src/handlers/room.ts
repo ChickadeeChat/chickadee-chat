@@ -72,7 +72,7 @@ import { clearSpotlightIfHeld } from './spotlight';
 /**
  * The moved mark, ban list + space lock. A locked space still admits the owner
  * and anyone the presence roster knows (members and <10-min-offline reconnects),
- * and anyone at all within that window of the owner's seed restoring the lock.
+ * and anyone at all within that window of a re-seeded ledger restoring the lock.
  * A mark counts under the owner the server records, else the one the join names,
  * since a restart leaves the old Space with no owner but its movers' marks.
  * A denial that removes the Space names its owner, which a client checks against its own record.
@@ -291,7 +291,7 @@ function sendWelcome(
     lockedRooms: [...roomLocks.keys()].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
     // From here on each field is omitted when the server holds no record: the
     // client saves a welcome before seeding from its record, so a post-restart
-    // default would overwrite the very value the owner's seed has to restore.
+    // default would overwrite the very value a re-seed has to restore.
     ...(spaceBanList ? { bannedUsers: [...spaceBanList.entries()].map(([uid, nameBox]) => ({ userId: uid, nameBox })) } : {}),
     ...(spaceFallbacks.has(spaceId) ? { fallbackSignalingUrls: spaceFallbacks.get(spaceId)! } : {}),
     ...(spaceNames.has(spaceId) ? { spaceNameBox: spaceNames.get(spaceId)! } : {}),

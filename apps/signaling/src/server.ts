@@ -32,7 +32,7 @@ export interface RunningSignalingServer {
   close: () => Promise<void>;
   /** Closes every connection of a Space this server no longer hosts with 1008, which is no refusal, so each client walks on. */
   drop(spaceId: string): void;
-  /** Each Space becomes known with what its host recorded (owner, bans, switches, backups, name, rooms, banner, accent), each adopted only if the server holds none, as a join or the owner's seed would. */
+  /** Each Space becomes known with what its host recorded (owner, ledger, backups, name, rooms, banner, accent), each adopted only if the server holds none, as a join or a re-seed would. */
   seed(spaces: SpaceSeed[]): void;
 }
 

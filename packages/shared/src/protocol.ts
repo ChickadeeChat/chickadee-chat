@@ -286,7 +286,7 @@ export type ClientMessage =
   // Post-restart restore from the owner's persisted copy. The server adopts each
   // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
   // is absent when the seeder has no local record to restore from.
-  | { type: 'seed-moderation'; bannedUsers: BannedUser[]; switches: SpaceSwitches; fallbackUrls: string[]; spaceNameBox?: string }
+  | { type: 'seed-moderation'; fallbackUrls: string[]; spaceNameBox?: string }
   // The owner's own ledger write, and any member carrying the owner's ledger to a server that holds an older one (or none).
   | { type: 'set-ledger'; ledger: SpaceLedger }
   // Before moving the room's call back to a higher-ranked host, so the room keeps this member's link and follows (relayed as `rehome`).

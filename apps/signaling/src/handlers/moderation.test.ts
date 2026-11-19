@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SPACE_SWITCH_NAMES, ledgerStatement, moveStatement, ownerStatement, type SpaceLedger, type SpaceSwitches } from '@chickadee/shared';
+import { SPACE_SWITCH_NAMES, ledgerStatement, moveStatement, ownerStatement, type SpaceLedger } from '@chickadee/shared';
 import type { WebSocket } from 'ws';
 import {
   ROSTER_EXPIRY_MS,
@@ -21,7 +21,6 @@ import {
 import {
   handleKickUser,
   handleSetRoomLock,
-  handleSeedModeration,
   handleSetSpaceFallbacks,
   handleTransferOwnership,
 } from './moderation';
@@ -267,12 +266,6 @@ describe('owner commands take effect', () => {
 });
 
 describe('Space switches', () => {
-  const seed = (switches: SpaceSwitches) => ({ type: 'seed-moderation' as const, bannedUsers: [], switches, fallbackUrls: [] });
-  const owned = () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    return { owner: member('owner', null), guest: member('guest', null) };
-  };
-
   describe.each(SPACE_SWITCH_NAMES)('%s', (name) => {
     it("follows the owner's ledger, broadcasting each change once", () => {
       const { boss, guest } = ledgerOwned();
@@ -282,40 +275,25 @@ describe('Space switches', () => {
       expect(guest.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name, on: true }]);
     });
 
-    it("records a ledger's switch to off, so a later seed cannot turn it on", () => {
-      const { boss } = ledgerOwned();
-      deliver(boss, { type: 'set-ledger', ledger: ledger(1, { switches: { [name]: false } }) });
-      expect(spaceSwitches.get(SPACE)?.[name]).toBe(false);
-
-      handleSeedModeration(boss, seed({ [name]: true }));
-      expect(switchOn(SPACE, name)).toBe(false);
+    it("is restored from a member's re-seeded ledger, and broadcast only when on", () => {
+      const { guest, eve } = ledgerOwned();
+      deliver(guest, { type: 'seed-ledger', ledger: ledger(1, { switches: { [name]: true } }) });
+      expect(switchOn(SPACE, name)).toBe(true);
+      expect(eve.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name, on: true }]);
     });
 
-    it("is restored from the owner's seed only without a record, and broadcast only when on", () => {
-      const { owner, guest } = owned();
-      handleSeedModeration(guest, seed({ [name]: true }));
-      expect(spaceSwitches.has(SPACE)).toBe(false);
-
-      handleSeedModeration(owner, seed({ [name]: true }));
-      expect(switchOn(SPACE, name)).toBe(true);
-      expect(guest.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name, on: true }]);
-
-      handleSeedModeration(owner, seed({ [name]: false }));
-      expect(switchOn(SPACE, name)).toBe(true);
-    });
-
-    it('is recorded off, silently, from a seed that leaves it out', () => {
-      const { owner, guest } = owned();
-      handleSeedModeration(owner, seed({}));
+    it('is recorded off, silently, from a re-seeded ledger that holds it off', () => {
+      const { guest, eve } = ledgerOwned();
+      deliver(guest, { type: 'seed-ledger', ledger: ledger(1) });
       expect(spaceSwitches.get(SPACE)?.[name]).toBe(false);
-      expect(guest.fake.of('space-switch-state')).toEqual([]);
+      expect(eve.fake.of('space-switch-state')).toEqual([]);
     });
   });
 });
 
-describe("after a restart, the owner's seed", () => {
+describe('after a restart, the ledger a member carries back', () => {
   /** A member's own client rejoining, carrying the owner it saved, as every join does. */
-  const rejoin = (name: string, userId = `user-${name}`, ownerId = 'user-owner'): { conn: ReturnType<typeof deliverJoin>; fake: FakeSocket } => {
+  const rejoin = (name: string, userId = `user-${name}`, ownerId = LEDGER_OWNER.userId): { conn: ReturnType<typeof deliverJoin>; fake: FakeSocket } => {
     const fake = new FakeSocket();
     const conn = deliverJoin(fake as unknown as WebSocket, {
       type: 'join', spaceId: SPACE, room: null, nameBox: nameBoxOf(name), userId,
@@ -323,17 +301,11 @@ describe("after a restart, the owner's seed", () => {
     });
     return { conn, fake };
   };
-  const seed = { type: 'seed-moderation', switches: { locked: true }, fallbackUrls: [] };
+  const locked = { type: 'seed-ledger', ledger: ledger(1, { switches: { locked: true } }) };
 
   it('readmits a member who was inside the locked Space when the server restarted, once the owner is back first', () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    const owner = member('owner', null);
-    member('bob', null);
-    spaceSwitches.set(SPACE, { locked: true });
-
-    resetState(); // the server restarts; every client reconnects
-    const back = rejoin('owner');
-    deliver(back.conn!, { ...seed, bannedUsers: [] });
+    const back = rejoin('owner', LEDGER_OWNER.userId);
+    deliver(back.conn!, locked);
     const bob = rejoin('bob');
 
     expect(bob.fake.first('join-denied')?.reason).toBeUndefined();
@@ -342,9 +314,8 @@ describe("after a restart, the owner's seed", () => {
   it('refuses a newcomer once the roster window after the seed has passed', () => {
     vi.useFakeTimers();
     try {
-      spaceOwners.set(SPACE, 'user-owner');
-      const back = rejoin('owner');
-      deliver(back.conn!, { ...seed, bannedUsers: [] });
+      const back = rejoin('owner', LEDGER_OWNER.userId);
+      deliver(back.conn!, locked);
       vi.advanceTimersByTime(ROSTER_EXPIRY_MS);
       expect(rejoin('eve').fake.first('join-denied')?.reason).toBe('space-locked');
     } finally {
@@ -352,17 +323,11 @@ describe("after a restart, the owner's seed", () => {
     }
   });
 
-  it('closes a banned member who got back in before the owner re-seeded the ban', () => {
-    spaceOwners.set(SPACE, 'user-owner');
-    const owner = member('owner', null);
-    member('mallory', null);
-    spaceBans.set(SPACE, new Map([['user-mallory', '']]));
-
-    resetState(); // the server restarts; mallory, back with the invite code, is first in
-    const OWNER_KEY = 'o'.repeat(43);
-    const mallory = rejoin('mallory', undefined, OWNER_KEY);
-    const back = rejoin('owner', OWNER_KEY, OWNER_KEY);
-    deliver(back.conn!, { ...seed, switches: {}, bannedUsers: [{ userId: 'user-mallory', nameBox: '' }] });
+  it('closes a banned member who got back in before anyone carried the ban back', () => {
+    // The server restarted; mallory, back with the invite code, is first in.
+    const mallory = rejoin('mallory');
+    const back = rejoin('bob');
+    deliver(back.conn!, { type: 'seed-ledger', ledger: ledger(1, { bans: [{ userId: 'user-mallory', nameBox: '' }] }) });
 
     expect(spaceBans.get(SPACE)?.has('user-mallory')).toBe(true);
     expect(mallory.fake.closedWith).toBe(4000);
@@ -474,15 +439,6 @@ describe('the owner ledger', () => {
     deliver(boss, { type: 'set-ledger', ledger: ledger(2, { bans: [{ userId: 'user-b', nameBox: '' }] }) });
     deliver(boss, { type: 'set-ledger', ledger: ledger(3) });
     expect(guest.fake.of('ban-state').map((m) => m.bannedUsers)).toEqual([[{ userId: 'user-b', nameBox: '' }], []]);
-  });
-
-  it('gives a lock the owner writes live no window, even inside a seeded one', () => {
-    const { boss } = owned();
-    deliver(boss, { type: 'seed-moderation', bannedUsers: [], switches: { locked: true }, fallbackUrls: [] });
-    expect(spaceLockGrace.has(SPACE)).toBe(true);
-    deliver(boss, { type: 'set-ledger', ledger: ledger(1, { switches: { locked: false } }) });
-    deliver(boss, { type: 'set-ledger', ledger: ledger(2, { switches: { locked: true } }) });
-    expect(spaceLockGrace.has(SPACE)).toBe(false);
   });
 
   it('refuses a forged, foreign, other-generation or not-newer ledger', () => {

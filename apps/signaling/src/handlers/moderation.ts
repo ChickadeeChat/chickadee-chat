@@ -235,24 +235,8 @@ export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessag
   adoptModerationSeed(conn.space, msg);
 }
 
-export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientMessage, { type: 'seed-moderation' }>, 'bannedUsers' | 'switches' | 'fallbackUrls' | 'spaceNameBox'>): void {
+export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientMessage, { type: 'seed-moderation' }>, 'fallbackUrls' | 'spaceNameBox'>): void {
   const adopted: string[] = [];
-  if (!spaceBans.has(spaceId)) {
-    spaceBans.set(spaceId, new Map(parts.bannedUsers.map((b) => [b.userId, b.nameBox])));
-    // Whoever got back in before the owner re-seeded is out, as on a live ban.
-    for (const b of parts.bannedUsers) expelBanned(spaceId, b.userId);
-    if (parts.bannedUsers.length > 0) broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: parts.bannedUsers });
-    adopted.push('bans');
-  }
-  for (const name of SPACE_SWITCH_NAMES) {
-    if (spaceSwitches.get(spaceId)?.[name] !== undefined) continue;
-    const on = parts.switches[name] ?? false;
-    recordSwitch(spaceId, name, on);
-    // The same window the roster keeps a reconnect for, since a restart emptied the roster.
-    if (name === 'locked' && on) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
-    if (on) broadcastSpace(spaceId, { type: 'space-switch-state', spaceId, name, on });
-    adopted.push(name);
-  }
   if (!spaceFallbacks.has(spaceId)) {
     spaceFallbacks.set(spaceId, parts.fallbackUrls);
     if (parts.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: parts.fallbackUrls });
@@ -273,7 +257,7 @@ export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientM
 /**
  * Adopts the owner's ledger only when the owner this server records signed it at their generation and it is above the
  * one held, then applies its bans and switches. `live` is the owner's own write, which ends a restored
- * lock's grace; a member's re-seed that turns the lock on opens one, as the owner's seed does after a restart.
+ * lock's grace; a re-seed that turns the lock on opens one, since a restart emptied the roster.
  */
 export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean): boolean {
   const head = recordedOwner(spaceId);
@@ -285,7 +269,7 @@ export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean)
   const bans = new Map(ledger.bans.map((b) => [b.userId, b.nameBox]));
   spaceBans.set(spaceId, bans);
   for (const userId of bans.keys()) if (!before?.has(userId)) expelBanned(spaceId, userId);
-  // As with the owner's seed, only a change off the default every member assumes is broadcast.
+  // Only a change off the default every member assumes is broadcast.
   if ((before?.size ?? 0) !== bans.size || [...bans].some(([userId, nameBox]) => before?.get(userId) !== nameBox)) {
     broadcastSpace(spaceId, { type: 'ban-state', spaceId, bannedUsers: ledger.bans });
   }

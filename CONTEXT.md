@@ -384,7 +384,8 @@ it but never forge or roll it back. The owner's ban, unban and switch changes
 are signed ledger writes. A Space move carries it to the new id when it grants
 backup hosts, signed before the switch with the grants and bans and without the
 lock; otherwise the owner signs a fresh one on the new Space's first welcome.
-Not the moderation seed, which is the unsigned re-seed of the same state.
+Not the moderation seed, the owner's unsigned re-seed of the backup list and the
+Space name.
 
 ## Space switch
 
@@ -392,10 +393,9 @@ An owner-grade, Space-wide on/off that is saved: the Space lock, shared folders
 off, Space chat off. Each is off by default, and on restricts the Space. Every
 member saves its value on the Space record; only the owner changes one, in the
 owner ledger. The server holds it until a restart and re-learns it from the
-ledger any member carries, or from the owner's moderation seed, which adopts
-only a switch it holds no record of. A welcome leaves a switch out when the
-server holds no record, so a restarted server can't overwrite the saved value
-before the seed restores it. One list, `SPACE_SWITCH_NAMES`, names them all, by
+ledger any member carries back. A welcome leaves a switch out when the server
+holds no record, so a restarted server can't overwrite the saved value before
+a ledger restores it. One list, `SPACE_SWITCH_NAMES`, names them all, by
 their Space record fields. Not a room's feature switch, which is saved on the room itself.
 
 ## Cue

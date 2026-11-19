@@ -110,18 +110,14 @@ describe('reconcileHosting', () => {
     expect(hosted.serves('b')).toBe(false);
   });
 
-  it("seeds the hosted Space's bans and switches before the bind completes", async () => {
+  it("seeds the hosted Space's ledger, and with it its bans and switches, before the bind completes", async () => {
     host('a');
-    env.settings.spaces[0]!.bannedUsers = [{ userId: 'bad', nameBox: 'NB' }];
-    env.settings.spaces[0]!.locked = true;
+    const ledger = { gen: 0, rev: 1, hosts: [], bans: [{ userId: 'bad', nameBox: 'NB' }], switches: { locked: true }, sig: 's' };
+    (env.settings.spaces[0] as { ledger?: typeof ledger }).ledger = ledger;
     env.busy.set(28_080, 'EADDRINUSE');
     await reconcileHosting();
     expect(ports()).toEqual([28_080, 28_081]);
-    for (const started of env.started) {
-      expect(started.seed).toHaveBeenCalledWith([expect.objectContaining({ id: 'a', bannedUsers: [{ userId: 'bad', nameBox: 'NB' }], switches: expect.objectContaining({ locked: true }) })]);
-    }
-    env.settings.spaces[0]!.bannedUsers = undefined;
-    env.settings.spaces[0]!.locked = undefined;
+    for (const started of env.started) expect(started.seed).toHaveBeenCalledWith([expect.objectContaining({ id: 'a', ledger })]);
   });
 
   it("serves and seeds a backed-up Space only once its ledger grants this PC, and drops it when the grant ends", async () => {

@@ -2,7 +2,6 @@ import type { ClientMessage, Room } from './protocol';
 import type { MovedMark } from './identity';
 import type { SpaceLedger } from './ledger';
 import type { SpaceInfo, SpaceRoom } from './settings';
-import { SPACE_SWITCH_NAMES } from './spaceSwitches';
 
 /** The record's rooms as the wire carries them; null while one has no box, since a list without it would delete it. */
 export function wireRooms(rooms: readonly SpaceRoom[]): Room[] | null {
@@ -25,7 +24,7 @@ export function spaceJoinFieldsOf(space: SpaceInfo | undefined, movedFrom: Moved
   };
 }
 
-/** What a host's in-app server adopts for a Space before anyone connects: the join fields plus the owner's `seed-moderation`. */
+/** What a host's in-app server adopts for a Space before anyone connects: the join fields, the owner's `seed-moderation` and the record's ledger. */
 export type SpaceSeed = { id: string } & Omit<SpaceJoinFields, 'movedFrom'> & Omit<Extract<ClientMessage, { type: 'seed-moderation' }>, 'type'> & { ledger?: SpaceLedger };
 
 /** Moved marks are not seeded: a moved Space's old id is not served by the in-app server. */
@@ -34,8 +33,6 @@ export function spaceSeedOf(space: SpaceInfo): SpaceSeed {
   return {
     id: space.id,
     ...fields,
-    bannedUsers: space.bannedUsers ?? [],
-    switches: Object.fromEntries(SPACE_SWITCH_NAMES.map((name) => [name, space[name] ?? false])),
     fallbackUrls: space.fallbackSignalingUrls ?? [],
     ...(space.boxes?.name ? { spaceNameBox: space.boxes.name } : {}),
     ...(space.ledger ? { ledger: space.ledger } : {}),

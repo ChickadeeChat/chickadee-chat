@@ -41,7 +41,7 @@ describe('spaceJoinFieldsOf', () => {
 });
 
 describe('spaceSeedOf', () => {
-  it('carries bans, every switch, backups and the name box', () => {
+  it("carries backups and the name box, and leaves the record's bans and switches to the ledger", () => {
     expect(spaceSeedOf(full)).toEqual({
       id: 's',
       rooms: [{ id: 'general', box: 'BOX' }],
@@ -49,8 +49,6 @@ describe('spaceSeedOf', () => {
       ownerChain: full.ownerChain,
       bannerBox: 'BANNER',
       uiAccentBox: 'ACCENT',
-      bannedUsers: [{ userId: 'bad', nameBox: 'NB' }],
-      switches: { locked: true, sharedFoldersOff: false, spaceChatOff: false },
       fallbackUrls: ['wss://b'],
       spaceNameBox: 'NAME',
     });
@@ -64,7 +62,7 @@ describe('spaceSeedOf', () => {
 
   it('defaults a bare record and leaves the name box off', () => {
     const seed = spaceSeedOf(bare);
-    expect(seed).toMatchObject({ bannedUsers: [], fallbackUrls: [], switches: { locked: false, sharedFoldersOff: false, spaceChatOff: false } });
+    expect(seed).toMatchObject({ fallbackUrls: [] });
     expect('spaceNameBox' in seed).toBe(false);
     expect('movedFrom' in seed).toBe(false);
   });

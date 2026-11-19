@@ -47,7 +47,7 @@ export type JoinGateDecision = 'ok' | 'space-moved' | 'banned' | 'space-locked';
  * Ban beats lock, so a banned user gets the honest reason even when the space is
  * also locked. A locked space still admits the owner and anyone the presence
  * roster knows (members and <10-min-offline reconnects; anyone in that window
- * after the owner's seed restored the lock): Lock Space blocks newcomers, not blips.
+ * after a re-seeded ledger restored the lock): Lock Space blocks newcomers, not blips.
  */
 export function evaluateJoinGate(p: {
   moved: boolean;

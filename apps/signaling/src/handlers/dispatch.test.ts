@@ -5,6 +5,7 @@ import {
   SEALED_TEXT_MAX_LEN,
   wireCap,
   MAX_FILE_REASON_LEN,
+  ledgerStatement,
   type ServerMessage,
 } from '@chickadee/shared';
 import {
@@ -21,7 +22,7 @@ import {
   spaces,
   spotlights,
 } from '../state';
-import { TEST_BOX as BOX, deliver, member, nameBoxOf, type Member } from './deliver';
+import { TEST_BOX as BOX, deliver, member, nameBoxOf, testIdentity, type Member } from './deliver';
 
 const SPACE = 'space-1';
 const SDP = { type: 'offer', sdp: 'v=0\r\ns=-\r\n' };
@@ -31,6 +32,19 @@ const IMAGE = { hash: 'e'.repeat(64), mime: 'image/webp', width: 800, height: 60
 function owner(): Member {
   spaceOwners.set(SPACE, 'user-ada');
   return member('ada');
+}
+
+/** Space chat off in a ledger `by` signed for the Space, carried by `conn`; the server takes it only once `by` is its owner. */
+function chatOffLedger(conn: Member, by = testIdentity()): void {
+  const body = { gen: 0, rev: 1, hosts: [], bans: [], switches: { spaceChatOff: true } };
+  deliver(conn, { type: 'seed-ledger', ledger: { ...body, sig: by.sign(ledgerStatement(SPACE, body)) } });
+}
+
+/** The owner's own Space chat off: the Space's owner becomes an identity that signs it, and `conn` carries it. */
+function ownerChatOff(conn: Member): void {
+  const boss = testIdentity();
+  spaceOwners.set(SPACE, boss.userId);
+  chatOffLedger(conn, boss);
 }
 
 afterEach(() => resetState());
@@ -237,9 +251,9 @@ describe('chat', () => {
     const ada = owner();
     const bob = member('bob');
     deliver(bob, { type: 'chat', box: BOX, mid: 'ub:1', scope: 'space' });
-    deliver(bob, { type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: true }, fallbackUrls: [] });
+    chatOffLedger(bob);
     expect(spaceSwitches.has(SPACE)).toBe(false);
-    deliver(ada, { type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: true }, fallbackUrls: [] });
+    ownerChatOff(ada);
     expect(spaceChat.has(SPACE)).toBe(false);
     expect(bob.fake.of('space-switch-state')).toEqual([{ type: 'space-switch-state', spaceId: SPACE, name: 'spaceChatOff', on: true }]);
     deliver(bob, { type: 'chat', box: BOX, mid: 'ub:2', scope: 'space' });
@@ -248,11 +262,11 @@ describe('chat', () => {
     expect(spaceChat.has(SPACE)).toBe(false);
   });
 
-  it("drops the catch-up when the owner's seed restores Space chat off", () => {
+  it("drops the catch-up when a re-seeded ledger restores Space chat off", () => {
     const ada = owner();
     deliver(ada, { type: 'chat', box: BOX, mid: 'ua:1', scope: 'space' });
     expect(spaceChat.has(SPACE)).toBe(true);
-    deliver(ada, { type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: true }, fallbackUrls: [] });
+    ownerChatOff(ada);
     expect(spaceChat.has(SPACE)).toBe(false);
   });
 });
@@ -361,7 +375,7 @@ describe('roll', () => {
     const lobby = member('cy', null);
     spaces.set(SPACE, [{ id: 'general', box: BOX, featuresOff: ['chat'] }]);
     deliver(bob, roll);
-    deliver(ada, { type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: true }, fallbackUrls: [] });
+    ownerChatOff(ada);
     deliver(bob, { ...roll, scope: 'space' });
     deliver(lobby, roll);
     expect([ada, bob, lobby].flatMap((m) => m.fake.of('roll'))).toEqual([]);
@@ -460,7 +474,7 @@ describe('moderation commands', () => {
     expect(spaceOwners.get(SPACE)).toBe('user-ada');
   });
 
-  it("clamps the owner's seed part by part", () => {
+  it("clamps the owner's seed part by part, and takes no bans or switches from it", () => {
     const ada = owner();
     deliver(ada, {
       type: 'seed-moderation',
@@ -470,8 +484,8 @@ describe('moderation commands', () => {
       spaceNameBox: '   ',
       spaceName: 'Plain',
     });
-    expect([...spaceBans.get(SPACE)!]).toEqual([['user-eve', BOX]]);
-    expect(spaceSwitches.get(SPACE)).toEqual({ locked: false, sharedFoldersOff: false, spaceChatOff: true });
+    expect(spaceBans.has(SPACE)).toBe(false);
+    expect(spaceSwitches.has(SPACE)).toBe(false);
     expect(spaceFallbacks.get(SPACE)).toEqual(['wss://ok.example']);
     expect(spaceNames.has(SPACE)).toBe(false);
   });

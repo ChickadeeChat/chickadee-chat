@@ -1270,29 +1270,31 @@ check('a member holding a newer hand-over moves the owner on, telling the rest',
 for (const cl of [stale, fresh]) cl.ws.close();
 await wait(100);
 
-// (7) Seed: on a fresh space, the confirmed owner's persisted bans + lock are
-// adopted (the lock admitting anyone for the roster window); a non-owner's seed is ignored.
+// (7) Re-seed: on a fresh space, the owner's ledger a member carries back restores its bans and
+// lock (the lock admitting anyone for the roster window); an unsigned seed bans and locks nothing.
 const SEED_SPACE = 'seed-space';
 const seedOwner = client('SeedOwner', { room: null, spaceId: SEED_SPACE, userId: uid('seed-owner') });
 await seedOwner.ready;
 seedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-seedOwner.ws.send(JSON.stringify({
-  type: 'seed-moderation',
-  bannedUsers: [{ userId: uid('seed-banned'), nameBox: nameBoxOf('Banned Guy') }],
-  switches: { locked: true },
+const seedCarrier = client('SeedCarrier', { room: null, spaceId: SEED_SPACE, userId: uid('seed-carrier') });
+await seedCarrier.ready;
+seedCarrier.ws.send(JSON.stringify({
+  type: 'seed-ledger',
+  ledger: ledgerFor(SEED_SPACE, uid('seed-owner'), 1, { bans: [{ userId: uid('seed-banned'), nameBox: nameBoxOf('Banned Guy') }], switches: { locked: true } }),
 }));
 await wait(150);
 
 const seedBanned = client('SeedBanned', { room: null, spaceId: SEED_SPACE, userId: uid('seed-banned') });
 const wSeedBanned = await seedBanned.ready;
-check('seeded ban denies the banned userId on join, naming the owner', wSeedBanned.type === 'join-denied' && wSeedBanned.reason === 'banned' && wSeedBanned.ownerId === uid('seed-owner'));
+check("a member's re-seeded ledger ban denies the banned userId on join, naming the owner", wSeedBanned.type === 'join-denied' && wSeedBanned.reason === 'banned' && wSeedBanned.ownerId === uid('seed-owner'));
 seedBanned.ws.close();
 
 const seedNewcomer = client('SeedNewcomer', { room: null, spaceId: SEED_SPACE, userId: uid('seed-new') });
 const wSeedNewcomer = await seedNewcomer.ready;
-check('seeded space lock is adopted, and admits a newcomer inside the roster window', wSeedNewcomer.type === 'welcome' && wSeedNewcomer.spaceSwitches?.locked === true);
+check("a re-seeded ledger's space lock is adopted, and admits a newcomer inside the roster window", wSeedNewcomer.type === 'welcome' && wSeedNewcomer.spaceSwitches?.locked === true);
 seedNewcomer.ws.close();
+seedCarrier.ws.close();
 seedOwner.ws.close();
 await wait(100);
 
@@ -1301,19 +1303,18 @@ const s2Owner = client('Seed2Owner', { room: null, spaceId: SEED2_SPACE, userId:
 await s2Owner.ready;
 s2Owner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-const s2NonOwner = client('Seed2NonOwner', { room: null, spaceId: SEED2_SPACE, userId: uid('s2-other') });
-await s2NonOwner.ready;
-s2NonOwner.ws.send(JSON.stringify({
+// A 0.10.1 owner's client still sends bans and a lock in its seed.
+s2Owner.ws.send(JSON.stringify({
   type: 'seed-moderation',
   bannedUsers: [{ userId: uid('s2-victim'), nameBox: nameBoxOf('Victim') }],
   switches: { locked: true },
+  fallbackUrls: [],
 }));
 await wait(150);
 const s2Victim = client('Seed2Victim', { room: null, spaceId: SEED2_SPACE, userId: uid('s2-victim') });
 const wS2Victim = await s2Victim.ready;
-check("a non-owner's seed-moderation is ignored (victim joins fine)", wS2Victim.type === 'welcome');
+check("an owner's unsigned seed bans and locks nothing (victim joins fine, no lock)", wS2Victim.type === 'welcome' && wS2Victim.spaceSwitches?.locked !== true);
 s2Owner.ws.close();
-s2NonOwner.ws.close();
 s2Victim.ws.close();
 await wait(100);
 
@@ -1695,7 +1696,7 @@ const fbSeedOwner = client('FbSeedOwner', { room: FB_ROOM, spaceId: seedSpace, u
 await fbSeedOwner.ready;
 fbSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-fbSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: ['wss://seeded.example.com'] }));
+fbSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', fallbackUrls: ['wss://seeded.example.com'] }));
 await wait(150);
 const fbSeedWatcher = client('FbSeedWatcher', { room: FB_ROOM, spaceId: seedSpace, userId: uid('fb-seed-watch') });
 const wFbSeedWatcher = await fbSeedWatcher.ready;
@@ -1758,7 +1759,7 @@ const nameSeedOwner = client('NameSeedOwner', { room: NAME_ROOM, spaceId: nameSe
 await nameSeedOwner.ready;
 nameSeedOwner.ws.send(JSON.stringify({ type: 'claim-ownership' }));
 await wait(150);
-nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceNameBox: boxOf('Seeded Name') }));
+nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', spaceNameBox: boxOf('Seeded Name') }));
 await wait(150);
 const nameSeedWatcher = client('NameSeedWatcher', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: uid('name-seed-watch') });
 const wNameSeedWatcher = await nameSeedWatcher.ready;
@@ -1770,7 +1771,7 @@ check('the seed announces the name it restored as space-renamed',
 // Apply-if-absent: a later seed carrying a stale name must not undo a rename.
 nameSeedOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: nameSeedSpace, box: boxOf('Renamed After Seed') }));
 await wait(150);
-nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', bannedUsers: [], switches: {}, spaceNameBox: boxOf('Seeded Name') }));
+nameSeedOwner.ws.send(JSON.stringify({ type: 'seed-moderation', spaceNameBox: boxOf('Seeded Name') }));
 await wait(150);
 const nameSeedLate = client('NameSeedLate', { room: NAME_ROOM, spaceId: nameSeedSpace, userId: uid('name-seed-late') });
 const wNameSeedLate = await nameSeedLate.ready;

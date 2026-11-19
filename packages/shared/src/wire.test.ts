@@ -506,8 +506,8 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'move-space', mid: RMID, box: BOX, keys: {}, sig: SIG },
   ],
   'seed-moderation': [
-    { type: 'seed-moderation', bannedUsers: BANS, switches: { locked: true, sharedFoldersOff: true, spaceChatOff: true }, fallbackUrls: URLS, spaceNameBox: BOX },
-    { type: 'seed-moderation', bannedUsers: [], switches: {}, fallbackUrls: [] },
+    { type: 'seed-moderation', fallbackUrls: URLS, spaceNameBox: BOX },
+    { type: 'seed-moderation', fallbackUrls: [] },
   ],
   rehome: [{ type: 'rehome' }],
   'set-ledger': [{ type: 'set-ledger', ledger: LEDGER }],
@@ -898,7 +898,7 @@ describe('parseClientMessage rebuilds each message field by field', () => {
     expect(parseClient({ type: 'check-space', spaceId: { id: 'friday' }, secret: 7 })).toStrictEqual({ type: 'check-space', spaceId: '' });
     expect(
       parseClient({ type: 'seed-moderation', bannedUsers: 'everyone', switches: { locked: 'yes', spaceChatOff: false }, fallbackUrls: 42, spaceNameBox: '   ', spaceName: 'Plain' }),
-    ).toStrictEqual({ type: 'seed-moderation', bannedUsers: [], switches: { spaceChatOff: false }, fallbackUrls: [] });
+    ).toStrictEqual({ type: 'seed-moderation', fallbackUrls: [] });
   });
 
   it('rebuilds a whisper as a sealed box, deduping and capping its recipients', () => {

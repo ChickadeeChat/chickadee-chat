@@ -537,8 +537,6 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'move-space': (m) => ({ type: 'move-space', ...moveLine(m) }),
   'seed-moderation': (m) => ({
     type: 'seed-moderation',
-    bannedUsers: sanitizeBanList(m.bannedUsers),
-    switches: sanitizeSpaceSwitches(m.switches),
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
     ...spaceNameBox(m.spaceNameBox),
   }),
