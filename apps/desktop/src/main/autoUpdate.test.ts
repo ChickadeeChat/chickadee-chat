@@ -11,6 +11,7 @@ const env = vi.hoisted(() => ({
   feed: 'https://updates.example.com',
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   pushed: [] as unknown[][],
+  toast: null as EventEmitter | null,
 }));
 
 vi.mock('electron', () => ({
@@ -45,6 +46,11 @@ vi.mock('./mainWindow', () => ({
     env.pushed.push(args);
   },
 }));
+
+vi.mock('./notifications', async () => {
+  const { EventEmitter } = await import('node:events');
+  return { showNotification: () => (env.toast = new EventEmitter()) };
+});
 
 const FOUND = { version: '1.0.0', releaseNotes: '## 1.0.0\n- New things' };
 
@@ -93,11 +99,15 @@ describe('the update card', () => {
     expect(pushedOn('chickadee:update-error')).toEqual([]);
   });
 
-  it('installs silently and relaunches on Restart & Update', async () => {
+  it('installs silently and relaunches on Restart & Update, once Windows shows the toast', async () => {
     await setup();
     const { autoUpdater } = await import('electron-updater');
 
-    await invoke('chickadee:install-update');
+    const installing = invoke('chickadee:install-update');
+    await Promise.resolve();
+    expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+    env.toast!.emit('show');
+    await installing;
 
     expect(autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);
   });

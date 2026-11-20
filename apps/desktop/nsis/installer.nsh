@@ -15,6 +15,8 @@
 # list, and the whole soundboard clip cache (including clips synced from other
 # people). electron-builder's `deleteAppDataOnUninstall` would flip that to
 # "always wipe", which is just as unilateral in the other direction. This asks.
+# It also swaps the stock PowerShell running-app check for a fast exe-lock wait
+# during an update (customCheckAppRunning, at the end of this file).
 
 !include nsDialogs.nsh
 !include LogicLib.nsh
@@ -109,4 +111,31 @@
       ${endif}
     ${EndIf}
   ${endif}
+!macroend
+
+# Defining customCheckAppRunning makes allowOnlyOneInstallerInstance.nsh skip
+# these two, but the fallback below re-uses the stock check, which needs them.
+!include "getProcessInfo.nsh"
+Var pid
+
+# An update's app quits on its own; a running exe cannot be opened for writing, so wait on that instead of the stock PowerShell polls.
+!macro customCheckAppRunning
+  StrCpy $R0 ""
+  ${if} ${isUpdated}
+  ${andIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+    ${for} $R1 1 50
+      ClearErrors
+      FileOpen $R0 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" a
+      ${ifNot} ${Errors}
+        FileClose $R0
+        StrCpy $R0 "free"
+        ${break}
+      ${endIf}
+      Sleep 100
+    ${next}
+  ${endIf}
+  ${if} $R0 != "free"
+    !insertmacro IS_POWERSHELL_AVAILABLE
+    !insertmacro _CHECK_APP_RUNNING
+  ${endIf}
 !macroend

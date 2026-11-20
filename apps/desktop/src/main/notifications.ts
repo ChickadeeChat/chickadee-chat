@@ -7,7 +7,7 @@ import { pushToRenderer, revealMainWindow } from './mainWindow';
 /** Held until dismissed or used: an unreferenced Notification is collected and its click is lost. */
 const live = new Map<string, Notification>();
 
-export function showNotification({ id: named, title, body, actions }: SendArgs<'chickadee:notify'>[0]): void {
+export function showNotification({ id: named, title, body, actions }: SendArgs<'chickadee:notify'>[0]): Notification {
   const id = named ?? randomUUID();
   live.get(id)?.close();
   const toast = new Notification({ title, body, actions: actions?.map((text) => ({ type: 'button', text })) });
@@ -29,6 +29,7 @@ export function showNotification({ id: named, title, body, actions }: SendArgs<'
   });
   live.set(id, toast);
   toast.show();
+  return toast;
 }
 
 export function registerNotifications(): void {

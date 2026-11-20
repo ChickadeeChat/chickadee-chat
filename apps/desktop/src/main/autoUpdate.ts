@@ -1,5 +1,8 @@
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { app } from 'electron';
 import { handleInvoke } from './ipcHandle';
+import { showNotification } from './notifications';
 import { autoUpdater } from 'electron-updater';
 import type { UpdateSnapshot } from '../ipc/channels';
 import { pushToRenderer } from './mainWindow';
@@ -99,7 +102,10 @@ export function configureAutoUpdate(): void {
       console.error('autoUpdater: downloadUpdate failed', err);
     });
   });
-  handleInvoke('chickadee:install-update', () => {
+  handleInvoke('chickadee:install-update', async () => {
+    const toast = showNotification({ id: 'update', title: 'Updating Chickadee Chat', body: 'It reopens on its own when done.' });
+    // A shown toast outlives the app and covers the installer's windowless gap; quitting first can drop it.
+    await Promise.race([once(toast, 'show'), once(toast, 'failed'), delay(1000)]);
     // Silent, or the assisted installer shows its progress and Finish pages and ignores --force-run.
     autoUpdater.quitAndInstall(true, true);
   });
