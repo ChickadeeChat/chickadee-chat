@@ -14,6 +14,8 @@ let writeSettings: typeof import('./settings').writeSettings;
 let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
 let writePresence: typeof import('./presence').writePresence;
 let resetPresence: typeof import('./presence').resetPresence;
+let readToasts: typeof import('./toasts').readToasts;
+let resetToasts: typeof import('./toasts').resetToasts;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings: () => {} } as unknown as typeof window.chickadee;
@@ -22,6 +24,7 @@ beforeAll(async () => {
   ({ writeSettings } = await import('./settings'));
   ({ subscribeOutbox } = await import('./outbox'));
   ({ writePresence, resetPresence } = await import('./presence'));
+  ({ readToasts, resetToasts } = await import('./toasts'));
 });
 
 async function mint(): Promise<{ userId: string; identitySeed: string; key: CryptoKey }> {
@@ -54,6 +57,7 @@ beforeEach(async () => {
   sent = [];
   unsubscribe = subscribeOutbox((m) => sent.push(m));
   resetPresence();
+  resetToasts();
   writePresence((s) => ({ ...s, status: 'connected' }));
 });
 
@@ -108,12 +112,24 @@ describe('syncLedger', () => {
 });
 
 describe('writeLedger', () => {
-  it('sends nothing to a server that takes no ledgers', async () => {
+  it('sends nothing to a server that takes no ledgers, and says so', async () => {
     setup({});
     await syncLedger('s1', undefined);
     writeLedger((l) => l);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sent).toEqual([]);
+    expect(readToasts().map((t) => t.text)).toEqual(["Not saved · this Space's server is out of date"]);
+  });
+
+  it('sends nothing while reconnecting, and says so', async () => {
+    setup({});
+    await syncLedger('s1', null);
+    await expect.poll(() => sent.length).toBe(1);
+    writePresence((s) => ({ ...s, status: 'reconnecting' }));
+    writeLedger((l) => l);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(sent).toHaveLength(1);
+    expect(readToasts().map((t) => t.text)).toEqual(['Not saved · reconnecting']);
   });
 
   it('builds each write on the one before it', async () => {

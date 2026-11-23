@@ -4,6 +4,8 @@ import { emit } from './outbox';
 import { readPresence } from './presence';
 import { readSetting, store } from './settings';
 import { ownsSpace, patchSpace, readSpace } from './spaceRecord';
+import { showToast } from './toasts';
+import { CloudOff } from 'lucide-react';
 
 type LedgerBody = Pick<SpaceLedger, 'hosts' | 'bans' | 'switches'>;
 
@@ -41,10 +43,12 @@ export async function syncLedger(spaceId: string, held: SpaceLedger | null | und
   } else if (ownsSpace(space)) queue(spaceId, (body) => body);
 }
 
-/** Signs and sends a change as the owner; nothing while this connection cannot take a ledger. */
+/** Signs and sends a change as the owner; while this connection cannot take a ledger, says so instead. */
 export function writeLedger(change: (body: LedgerBody) => LedgerBody | null): void {
   const spaceId = readSetting('activeSpaceId');
-  if (!spaceId || ledgerSpace !== spaceId || readPresence().status !== 'connected' || !headOf(spaceId) || !ownsSpace(readSpace(spaceId))) return;
+  if (!spaceId || !ownsSpace(readSpace(spaceId))) return;
+  if (readPresence().status !== 'connected') return showToast('Not saved · reconnecting', { icon: CloudOff });
+  if (ledgerSpace !== spaceId || !headOf(spaceId)) return showToast("Not saved · this Space's server is out of date", { icon: CloudOff });
   queue(spaceId, change);
 }
 
