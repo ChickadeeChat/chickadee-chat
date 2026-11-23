@@ -34,6 +34,8 @@ const env = vi.hoisted(() => ({
   revealed: [] as string[],
   /** Makes renameSync fail like a file another process holds. */
   locked: false,
+  /** Holds every temp-file unlink until released. */
+  tempUnlinkGate: null as Promise<void> | null,
 }));
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -107,6 +109,10 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     unlink: async (path: string) => {
       const hash = /([0-9a-f]{64})\.mp3$/.exec(path)?.[1];
       if (hash) env.events.push(`unlink:${hash}`);
+      else if (env.tempUnlinkGate) {
+        env.events.push('unlink-temp');
+        await env.tempUnlinkGate;
+      }
       return actual.unlink(path);
     },
     stat: async (path: string) => {
@@ -168,6 +174,7 @@ async function setup(seed?: Library | string, prepare?: () => void) {
   env.picked = null;
   env.saved = null;
   env.gate = null;
+  env.tempUnlinkGate = null;
   env.revealed = [];
   pushes.length = 0;
   mkdirSync(join(env.userData, 'soundboard-cache'), { recursive: true });
@@ -462,6 +469,27 @@ describe('ingest', () => {
     env.picked = ['C:/x/air-horn.wav'];
     await invoke('chickadee:soundboard-add-files', 'g2');
     expect(readManifest().clips.map((c) => c.groupId)).toEqual(['g2']);
+  });
+});
+
+// Race hunt 2026-11-23: a fix flips it to plain `it`.
+describe('race hunt findings', () => {
+  it.fails('S4: a pick whose bytes are already cached as a peer clip keeps its file through a Clear synced sounds mid-ingest', async () => {
+    const HORN = sha('ingest:air-horn.wav');
+    await setup({ clips: [], groups: [group('g1')] }, () => writeFileSync(cacheFile(HORN), 'ingest:air-horn.wav'));
+    let release!: () => void;
+    env.tempUnlinkGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const batch = invoke('chickadee:soundboard-add-files-from-paths', ['C:/x/air-horn.wav'], 'g1');
+    await vi.waitFor(() => expect(env.events).toContain('unlink-temp'));
+    await invoke('chickadee:soundboard-clear-synced');
+    release();
+    await batch;
+
+    expect(readManifest().clips.map((c) => c.hash)).toEqual([HORN]);
+    expect(existsSync(cacheFile(HORN))).toBe(true);
   });
 });
 

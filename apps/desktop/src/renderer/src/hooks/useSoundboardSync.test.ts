@@ -14,9 +14,10 @@ import {
 import { resetPresence, writePresence } from '../lib/presence';
 import { applyPresenceUpdate } from './presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
+const link = vi.hoisted(() => ({ allowed: true }));
 vi.mock('../lib/spaceCipher', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/spaceCipher')>()),
-  allowsDirectLink: () => true,
+  allowsDirectLink: () => link.allowed,
   // Sealing is proved in spaceCipher.test.ts: here a box is the payload's JSON, and junk opens to null.
   sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
   openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
@@ -47,6 +48,7 @@ beforeAll(() => {
 let restoreRtc: () => void;
 beforeEach(() => {
   resetPresence();
+  link.allowed = true;
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
   vi.clearAllMocks();
@@ -214,6 +216,59 @@ describe('soundboard sync: pulling', () => {
     m.deliver('peer-a', signal(req.requestId, 'offer'));
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(1);
+  });
+});
+
+// Race hunt 2026-11-23: a fix flips each to plain `it`.
+describe('soundboard sync: race hunt findings', () => {
+  it.fails('S1: asks again once a link the key gate refused is allowed, though every attempt went on the refusals', async () => {
+    link.allowed = false;
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    for (let attempt = 1; attempt <= MAX_FETCH_ATTEMPTS; attempt += 1) {
+      await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+      await flush(FETCH_RETRY_DELAY_MS);
+    }
+    expect(m.ofType('soundboard-fetch-request')).toEqual([]);
+
+    link.allowed = true;
+    await flush(FETCH_RETRY_DELAY_MS);
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a']);
+  });
+
+  it.fails('S2: a request to a peer who left frees its slot before the idle timeout', async () => {
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1']), peer('peer-b', 'user-b', ['h2'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a', 'peer-b']);
+
+    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-c', 'user-c', ['h3'])] })));
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    await flush(5_000);
+    expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toContain('peer-c');
+  });
+
+  it.fails('S3: Clear synced sounds mid-pull does not ask the possessor again for a clip already on its way', async () => {
+    let cleared = (): void => {};
+    soundboard.storage.onCleared.mockImplementation((listener: () => void) => {
+      cleared = listener;
+      return () => {};
+    });
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [req] = m.ofType('soundboard-fetch-request');
+
+    act(() => cleared());
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    m.deliver('peer-a', signal(req.requestId, 'offer'));
+    await flush();
+    const dc = new FakeDataChannel(req.requestId);
+    act(() => lastPeerConnection().ondatachannel?.({ channel: dc }));
+    dc.readyState = 'open';
+    dc.deliver(new ArrayBuffer(4));
+    dc.deliverControl({ t: 'done' });
+    await flush();
+
+    expect(m.ofType('soundboard-fetch-request')).toHaveLength(1);
   });
 });
 
