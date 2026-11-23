@@ -78,8 +78,10 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
   const { cached, requested, changed } = store;
   /** Bytes pulled from each peer in the current window: the SYNC_BYTE_BUDGET_PER_PEER ledger. */
   const budgetRef = useRef<Map<string, PeerByteBudget>>(new Map());
-  /** Failed fetches per hash: at MAX_FETCH_ATTEMPTS the planner abandons it for the session. */
+  /** Failed fetches per hash: at MAX_FETCH_ATTEMPTS the planner abandons it until the room advertises it afresh. */
   const attemptsByHashRef = useRef<Map<string, number>>(new Map());
+  /** Every hash the room advertised when the planner last ran. */
+  const advertisedRef = useRef<ReadonlySet<string>>(new Set());
   /** Bumped to force the planning effect to re-run: the synced cache was cleared, or a dead request freed its hashes. */
   const [replanNonce, setReplanNonce] = useState(0);
   const replanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -110,11 +112,14 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
     if (!enabled || !customEnabled) return;
     let cancelled = false;
 
+    const advertised = new Set(readPresence().peers.flatMap((p) => p.soundboardClips.map((c) => c.hash)));
+    // A clip advertised afresh (switched back on, its owner back in the room) gets fresh tries: the cap is for a clip nobody can serve.
+    for (const hash of advertised) if (!advertisedRef.current.has(hash)) attemptsByHashRef.current.delete(hash);
+    advertisedRef.current = advertised;
+
     // Probed at once, so a clip already on disk lights as soon as it is
     // advertised; only the pull waits out the mesh's own negotiation.
-    const toCheck = [...new Set(readPresence().peers.flatMap((p) => p.soundboardClips.map((c) => c.hash)))].filter(
-      (hash) => !cached.has(hash) && !requested.has(hash),
-    );
+    const toCheck = [...advertised].filter((hash) => !cached.has(hash) && !requested.has(hash));
     const probed =
       toCheck.length === 0
         ? Promise.resolve()

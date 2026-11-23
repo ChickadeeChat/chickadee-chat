@@ -96,10 +96,11 @@ export function chargeSyncBudget(
 }
 
 /**
- * A hash this many failures deep is abandoned for the session. Load-bearing
- * rather than tidy: retrying a dead request at all (which the planner now does)
- * means a possessor that can never serve (an old build, a broken cache) would
- * otherwise be asked again for as long as it stays in the room.
+ * A hash this many failures deep is abandoned until the room advertises it
+ * afresh. Load-bearing rather than tidy: retrying a dead request at all (which
+ * the planner now does) means a possessor that can never serve (an old build,
+ * a broken cache) would otherwise be asked again for as long as it stays in
+ * the room.
  */
 export const MAX_FETCH_ATTEMPTS = 3;
 

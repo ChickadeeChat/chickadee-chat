@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { ClientMessage, ServerMessage, SoundboardClipMeta } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
-import { FETCH_RETRY_DELAY_MS, SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
+import { FETCH_RETRY_DELAY_MS, MAX_FETCH_ATTEMPTS, SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
 import { resetPresence, writePresence } from '../lib/presence';
 import { applyPresenceUpdate } from './presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
@@ -147,6 +147,24 @@ describe('soundboard sync: pulling', () => {
     await flush(FETCH_RETRY_DELAY_MS);
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
     expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a', 'peer-a']);
+  });
+
+  it('gives up on a clip after its last attempt, and tries again once its owner shares it again', async () => {
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    for (let attempt = 1; attempt <= MAX_FETCH_ATTEMPTS; attempt += 1) {
+      const requests = m.ofType('soundboard-fetch-request');
+      expect(requests).toHaveLength(attempt);
+      m.deliver('peer-a', cancel(requests[attempt - 1].requestId, 'busy'));
+      await flush(FETCH_RETRY_DELAY_MS);
+      await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    }
+    expect(m.ofType('soundboard-fetch-request')).toHaveLength(MAX_FETCH_ATTEMPTS);
+
+    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-a', 'user-a', [])] })));
+    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-a', 'user-a', ['h1'])] })));
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request')).toHaveLength(MAX_FETCH_ATTEMPTS + 1);
   });
 
   // A speaking edge rebuilds `peers`; keyed on it, the wait would restart forever in a busy room.
