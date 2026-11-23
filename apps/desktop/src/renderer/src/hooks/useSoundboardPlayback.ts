@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NonMirrorMessage, ServerMessage, SoundboardIconName } from '@chickadee/shared';
 import { createTriggerGate, type RestListener, type TriggerConditions } from '../lib/soundboardTriggers';
-import { activeVoices, clearDecodedCache, playClip, stopAllClips, stopCount, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { activeVoices, clearDecodedCache, playClip, stopClips, stopCount, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { clipRef } from '../lib/soundboardRefs';
 import { noteRecentClip } from '../lib/soundboardRecents';
 import { STOP_COLOR, STOP_GLYPH, clipIcon, pickNoteGlyph } from '../lib/floatReactions';
 import { resolveAccentColor } from '../lib/userColors';
 import { readPresence } from '../lib/presence';
-import { readSetting } from '../lib/settings';
+import { onSettingChange, readSetting } from '../lib/settings';
+import { readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
 import { spawn } from '../lib/floatParticles';
 import { PRESET_BY_ID } from '../lib/soundboardAssets';
 import { readSoundboardLibrary } from '../lib/soundboardLibrary';
@@ -85,8 +86,10 @@ function pressIcon(source: SoundboardClipSource, clipId: string, fromPeerId: str
  * the gate: a visual for a sound nobody hears is worse than no visual.
  */
 export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardPlayback {
-  const { subscribe, send, enabled, selfColor } = args;
+  const { subscribe, send, enabled, customEnabled, roomOff, selfColor } = args;
   const [gate] = useState(createTriggerGate);
+  /** The userId behind each clipRef's latest peer press, so muting that peer can silence it. */
+  const [pressedBy] = useState(() => new Map<string, string>());
   // Read at press time, so the subscriptions below never re-subscribe on a setting change.
   const argsRef = useRef(args);
   argsRef.current = args;
@@ -107,8 +110,39 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   // module-level: without this it holds megabytes for a feature the user has
   // switched off, until the app closes.
   useEffect(() => {
-    if (!enabled) clearDecodedCache();
+    if (!enabled) {
+      clearDecodedCache();
+      stopClips();
+    }
   }, [enabled]);
+
+  // Off, muted or gone means silent now, not once the clip ends: up to 10 s of a sound the user just turned away.
+  useEffect(() => {
+    if (!customEnabled) stopClips((ref) => ref.startsWith(clipRef('custom', '')));
+  }, [customEnabled]);
+
+  useEffect(
+    () => onSettingChange('soundboardMutedUsers', (muted) => stopClips((ref) => muted.includes(pressedBy.get(ref) ?? ''))),
+    [pressedBy],
+  );
+
+  // A moderator switching the room's soundboard off silences it for the room, which the server enforces only for new presses.
+  useEffect(() => {
+    if (!roomOff) return;
+    stopClips();
+    gate.dropHeld();
+  }, [roomOff, gate]);
+
+  // A clip belongs to the room it was pressed in, and so does a press still waiting for its bytes.
+  useEffect(() => {
+    let room = readCurrentRoom();
+    return subscribeCurrentRoom(() => {
+      if (readCurrentRoom() === room) return;
+      room = readCurrentRoom();
+      stopClips();
+      gate.dropHeld();
+    });
+  }, [gate]);
 
   // "Clear synced sounds" deletes peer clips from disk; a retained buffer would
   // otherwise keep a cleared clip playable. Deliberately drops own and preset
@@ -123,7 +157,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     return subscribe((msg) => {
       if (msg.type === 'soundboard-stop') {
         if (!argsRef.current.enabled) return;
-        stopAllClips();
+        stopClips();
         gate.dropHeld();
         spawn(STOP_GLYPH, msg.from, 'stop', STOP_COLOR);
         return;
@@ -134,6 +168,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
       // is no worse than keying the sender's bucket on it throughout.
       const fromUserId = readPresence().peers.find((p) => p.id === from)?.userId ?? from;
       if (!gate.inbound(source, clipId, fromUserId, conditionsOf(argsRef.current), Date.now())) return;
+      pressedBy.set(clipRef(source, clipId), fromUserId);
       const stops = stopCount();
       void playClip(clipId, source).then((played) => {
         // Sync is a background pull, so a peer can fire a clip before this
@@ -153,6 +188,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     return window.chickadee?.soundboard.cache.onAdded((hash) => {
       const press = gate.replay(hash, conditionsOf(argsRef.current), Date.now());
       if (!press) return;
+      pressedBy.set(clipRef('custom', hash), press.fromUserId);
       void playClip(hash, 'custom');
       spawnNoteFor(press.fromPeerId, 'custom', hash);
     });
@@ -161,6 +197,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   const triggerClip = useCallback(
     (source: SoundboardClipSource, clipId: string): void => {
       if (!gate.local(source, clipId, conditionsOf(argsRef.current), Date.now())) return;
+      pressedBy.delete(clipRef(source, clipId));
       void playClip(clipId, source);
       noteRecentClip(clipRef(source, clipId));
       // The server never echoes a trigger back to its sender, so this is the
@@ -175,7 +212,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   const stopAll = useCallback((): void => {
     const { enabled, roomOff } = argsRef.current;
     if (!enabled || roomOff || !gate.stop(Date.now())) return;
-    stopAllClips();
+    stopClips();
     // As with a trigger, the server never echoes a stop, so this is our only ■.
     spawn(STOP_GLYPH, 'self', 'stop', STOP_COLOR);
     send({ type: 'soundboard-stop' });

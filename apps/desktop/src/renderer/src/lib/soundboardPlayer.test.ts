@@ -8,7 +8,7 @@ import {
   evictOldest,
   playClip,
   previewingClipId,
-  stopAllClips,
+  stopClips,
   stopClipPreview,
   stopCount,
   subscribeClipPreview,
@@ -315,16 +315,24 @@ describe('playClip', () => {
   it('stops every triggered clip and leaves a preview playing', async () => {
     await playClip('clip-1', 'custom');
     await playClip('clip-2', 'custom', true);
-    stopAllClips();
+    stopClips();
     expect(createdSources[0].stop).toHaveBeenCalledTimes(1);
     expect(createdSources[1].stop).not.toHaveBeenCalled();
   });
 
-  it('never starts a triggered clip still decoding when stopAllClips ran, and releases its voice', async () => {
+  it('stops only the triggered clips a match names', async () => {
+    await playClip('clip-1', 'custom');
+    await playClip('clip-2', 'custom');
+    stopClips((ref) => ref === 'custom:clip-2');
+    expect(createdSources[0].stop).not.toHaveBeenCalled();
+    expect(createdSources[1].stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('never starts a triggered clip still decoding when stopClips ran, and releases its voice', async () => {
     const base = activeVoices();
     const before = stopCount();
     const started = playClip('clip-1', 'custom');
-    stopAllClips();
+    stopClips();
     expect(await started).toBe(false);
     expect(stopCount()).toBe(before + 1);
     expect(createdSources).toHaveLength(0);

@@ -38,7 +38,7 @@ const previewListeners = new Set<() => void>();
 // Bumped on every stop, so a preview whose decode resolves after a newer click
 // (or after the manager unmounts) is discarded instead of starting late.
 let previewSeq = 0;
-// previewSeq's twin for triggered clips: bumped by stopAllClips, so one still decoding never starts.
+// previewSeq's twin for triggered clips: bumped by stopClips, so one still decoding never starts.
 let stops = 0;
 // Shared rather than per clip, so the volume and mute reach clips already sounding.
 let volumeBus: GainNode | null = null;
@@ -98,15 +98,16 @@ export function previewingClipId(): string | null {
   return activePreview?.clipId ?? null;
 }
 
-/** How many times `stopAllClips` has run: a press whose clip failed after a stop is not worth holding. */
+/** How many times `stopClips` has run: a press whose clip failed after a stop is not worth holding. */
 export function stopCount(): number {
   return stops;
 }
 
-/** Silences every triggered clip, sounding or still decoding. A preview plays on. */
-export function stopAllClips(): void {
+/** Silences the triggered clips whose `clipRef` `match` names (every one when omitted), sounding or still decoding. A preview plays on. */
+export function stopClips(match: (ref: string) => boolean = () => true): void {
+  // Any stop drops every clip still decoding, matched or not: a decode lasts milliseconds, not worth tracking per press.
   stops += 1;
-  for (const src of playing.values()) src.stop();
+  for (const [ref, src] of playing) if (match(ref)) src.stop();
 }
 
 export function stopClipPreview(): void {
