@@ -451,6 +451,15 @@ describe('the owner ledger', () => {
     expect(spaceLedgers.get(SPACE)?.rev).toBe(5);
   });
 
+  it('takes one re-seed per connection, so a member cannot spend signature checks on a stream of forged ones', () => {
+    const { guest, eve } = owned();
+    deliver(guest, { type: 'seed-ledger', ledger: signed({ gen: 0, rev: 9, hosts: [], bans: [], switches: {} }, testIdentity()) });
+    deliver(guest, { type: 'seed-ledger', ledger: ledger(1) });
+    expect(spaceLedgers.has(SPACE)).toBe(false);
+    deliver(eve, { type: 'seed-ledger', ledger: ledger(1) });
+    expect(spaceLedgers.get(SPACE)?.rev).toBe(1);
+  });
+
   it("takes a member's re-seed on the owner's signature alone, but a live write only from the owner", () => {
     const { guest } = owned();
     deliver(guest, { type: 'set-ledger', ledger: ledger(1) });

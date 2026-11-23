@@ -299,7 +299,15 @@ export function handleSetLedger(conn: Connection, ledger: SpaceLedger): void {
   adoptLedger(conn.space, ledger, true);
 }
 
-/** Any member may carry the owner's ledger to a server holding an older one, or none: the signature is the authority. */
+const seededBy = new WeakSet<Connection>();
+
+/**
+ * Any member may carry the owner's ledger to a server holding an older one, or none: the signature is the authority.
+ * Once per connection, because a client re-seeds only on its welcome, and a forged ledger with a rising `rev` reaches
+ * the signature check every time (measured: one member held 86% of a core).
+ */
 export function handleSeedLedger(conn: Connection, ledger: SpaceLedger): void {
+  if (seededBy.has(conn)) return;
+  seededBy.add(conn);
   adoptLedger(conn.space, ledger, false);
 }
