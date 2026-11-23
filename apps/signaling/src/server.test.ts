@@ -390,6 +390,21 @@ describe('a replayed join', () => {
     for (const { ws } of [first, replay, otherHost]) ws.close();
   });
 
+  it.fails('E1: closes a socket whose join proof fails, so its next join costs no second signature check', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+
+    const forger = await dial(server.port);
+    const forged = { ...joinFor(forger, 'user-ada'), proof: 'A'.repeat(86) };
+    forger.ws.send(JSON.stringify(forged));
+    forger.ws.send(JSON.stringify(forged));
+    await until(() => forger.ws.readyState === WebSocket.CLOSED || forger.inbox.filter((m) => m.type === 'join-denied').length === 2);
+
+    expect(forger.ws.readyState).toBe(WebSocket.CLOSED);
+  });
+
   it('proves identity when the client dialed another host and port than the server bound', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });

@@ -45,6 +45,12 @@ describe('createConnectionGuards / admitIp', () => {
     expect(guards.admitIp('b').admitted).toBe(true);
   });
 
+  it.fails('E3: counts one IPv6 /64 as one address, since a home connection holds every address in it', () => {
+    const guards = createConnectionGuards();
+    for (let i = 0; i < MAX_CONNECTIONS_PER_IP; i++) expect(guards.admitIp(`2001:db8:1:2::${(i + 1).toString(16)}`).admitted).toBe(true);
+    expect(guards.admitIp('2001:db8:1:2::ffff').admitted).toBe(false);
+  });
+
   it('two servers in one process do not share a counter', () => {
     const first = createConnectionGuards();
     const second = createConnectionGuards();
