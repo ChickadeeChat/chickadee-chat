@@ -8,6 +8,7 @@ import {
   type ReceiveLinkOptions,
   type SendLinkOptions,
 } from './fileTransferLink';
+import { readPresence, subscribePresence } from '../lib/presence';
 import { openSignal, sealSignal } from '../lib/spaceCipher';
 
 /**
@@ -29,7 +30,9 @@ import { openSignal, sealSignal } from '../lib/spaceCipher';
  * no signal and no progress; the link's own timers cannot see a connected peer
  * that simply stops sending. Accepted: a peer trickling one chunk per window
  * holds one request slot until it leaves, bounded by what the family's payload
- * caps and budgets let it cost.
+ * caps and budgets let it cost. `abandon` is that watchdog firing early: the
+ * server drops a relay to a session it no longer has, so nothing else would end
+ * a request to a gone session before the watchdog.
  */
 
 export type PullFamily = 'chat-image' | 'soundboard' | 'shared-folder' | 'file';
@@ -126,8 +129,29 @@ export interface Pull<F extends PullFamily, M = unknown> {
    * owner may have something of its own to settle.
    */
   withdraw: (reasonFor: (serve: ServeView<M>) => string | null) => ServeView<M>[];
+  /** Ends as a timeout every sent request still without a link whose peer `isGone`, telling no one. */
+  abandon: (isGone: (peerId: PeerId) => boolean) => void;
   /** Ends everything, tells every peer, calls nothing back. The pull stays usable. */
   reset: () => void;
+}
+
+/**
+ * Abandons requests to sessions that left presence or, once our own session id
+ * changes, to every session. The Space roster is checked beside the room roster:
+ * after a reconnect the welcome names a peer's new session before the Space roster does.
+ * Presence changes on every speaking edge, which keeps both `spacePresence` and `selfId`, so those edges cost nothing.
+ */
+export function watchGoneSessions(...pulls: Pick<Pull<PullFamily, never>, 'abandon'>[]): () => void {
+  let last = readPresence();
+  return subscribePresence(() => {
+    const now = readPresence();
+    const selfChanged = now.selfId !== last.selfId;
+    if (now.spacePresence === last.spacePresence && !selfChanged) return;
+    last = now;
+    const isGone = (id: PeerId): boolean =>
+      selfChanged || !(now.peers.some((p) => p.id === id) || now.spacePresence.some((p) => p.peer.id === id && p.leftAt === undefined));
+    for (const pull of pulls) pull.abandon(isGone);
+  });
 }
 
 /**
@@ -478,6 +502,9 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
       }
       drain();
       return started;
+    },
+    abandon(isGone) {
+      for (const r of [...requests.values()]) if (r.sent && !r.link && isGone(r.to)) end(r, { kind: 'timeout' }, false);
     },
     reset() {
       for (const r of requests.values()) {

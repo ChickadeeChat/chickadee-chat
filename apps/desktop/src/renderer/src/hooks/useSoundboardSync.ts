@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
-import { createPull, serveFromCache } from '../webrtc/pull';
+import { createPull, serveFromCache, watchGoneSessions } from '../webrtc/pull';
 import {
   SOUNDBOARD_FETCH_CONCURRENCY,
   SOUNDBOARD_MAX_QUEUED_SERVES,
@@ -79,6 +79,8 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
       }),
     [subscribe, pull],
   );
+
+  useEffect(() => watchGoneSessions(pull), [pull]);
 
   const teardown = (): void => {
     pull.reset();

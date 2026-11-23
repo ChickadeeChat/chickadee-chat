@@ -131,6 +131,41 @@ describe('pull: the link gate', () => {
   });
 });
 
+describe('pull: abandon', () => {
+  it('ends a sent request without a link as a timeout, tells no one, and lets the next one go out', async () => {
+    const { pull, sent, cancels, asked } = setup({ requestConcurrency: 1 });
+    const a = ask(pull, 'a');
+    const b = ask(pull, 'b');
+    expect(asked()).toEqual([a.id]);
+
+    pull.abandon((id) => id === 'a');
+    expect(a.on.fail).toHaveBeenCalledWith({ kind: 'timeout' }, [0, 1]);
+    for (const io of a.ios) expect(io.abort).toHaveBeenCalled();
+    expect(cancels(a.id)).toEqual([]);
+    expect(asked()).toEqual([a.id, b.id]);
+    expect(sent.filter((m) => m.type === 'chat-image-fetch-cancel')).toEqual([]);
+  });
+
+  it('leaves alone a request not yet sent and one whose link exists', async () => {
+    const { pull, deliver } = setup({ requestConcurrency: 1 });
+    const a = ask(pull, 'a');
+    const b = ask(pull, 'b');
+    deliver('a', offer(a.id));
+    await flush();
+
+    pull.abandon(() => true);
+    expect(a.on.fail).not.toHaveBeenCalled();
+    expect(b.on.fail).not.toHaveBeenCalled();
+  });
+
+  it('ends nothing when no peer is gone', () => {
+    const { pull } = setup();
+    const a = ask(pull, 'a');
+    pull.abandon(() => false);
+    expect(a.on.fail).not.toHaveBeenCalled();
+  });
+});
+
 describe('pull: the requester', () => {
   it('asks once, and opens one link on the first signal from the peer it asked', async () => {
     const { pull, sent, deliver } = setup();

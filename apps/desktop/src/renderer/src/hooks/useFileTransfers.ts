@@ -8,7 +8,7 @@ import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
 import { allowsDirectLink, openOffer } from '../lib/spaceCipher';
 import { PUSH_IDLE_TIMEOUT_MS, type TransferStatus } from '../webrtc/fileTransferPolicy';
-import { createPull } from '../webrtc/pull';
+import { createPull, watchGoneSessions } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
 import {
   CATALOG_CONCURRENCY,
@@ -85,9 +85,9 @@ export interface FileTransfers {
  * A push is an offer its receiver accepts by pulling: one dedicated WebRTC link
  * carries all of its files in lock-step, so a batch connects once and the first
  * failure ends the rest. Every message after the offer is bound to the session
- * it came from, so a peer reconnecting mid-handshake times out by design
- * (accepted). An already-open DataChannel is unaffected by signaling churn: the
- * point of the dedicated link.
+ * it came from, so a peer reconnecting mid-handshake fails fast as a timeout
+ * (its old session left presence). An already-open DataChannel is unaffected
+ * by signaling churn: the point of the dedicated link.
  */
 export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const { send, subscribe, iceServers, onSettled, setMirror } = args;
@@ -252,6 +252,8 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
       }
     });
   }, [subscribe, isKnownOffer, receiveOffer, handleSenderCancel, handleDecline, pushPull, folderPull]);
+
+  useEffect(() => watchGoneSessions(pushPull, folderPull), [pushPull, folderPull]);
 
   // Teardown on unmount: every link lives in a pull, and a receive aborts its
   // .part as its link closes.

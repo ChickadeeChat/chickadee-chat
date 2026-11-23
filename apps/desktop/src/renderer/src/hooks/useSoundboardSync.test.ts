@@ -249,15 +249,27 @@ describe('soundboard sync: race hunt findings', () => {
     expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a']);
   });
 
-  it.fails('S2: a request to a peer who left frees its slot before the idle timeout', async () => {
+  it('S2: a request to a peer who left frees its slot before the idle timeout', async () => {
     const m = mount({ peers: [peer('peer-a', 'user-a', ['h1']), peer('peer-b', 'user-b', ['h2'])] });
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
     expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a', 'peer-b']);
 
-    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-c', 'user-c', ['h3'])] })));
+    // Leaving the Space rewrites the Space roster too, which is what the watcher keys on.
+    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-c', 'user-c', ['h3'])], spacePresence: [] })));
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
     await flush(5_000);
     expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toContain('peer-c');
+  });
+
+  it('S2: a request goes out again after our own session id changes', async () => {
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request')).toHaveLength(1);
+
+    act(() => writePresence((s) => ({ ...s, selfId: 'me-2' })));
+    await flush(FETCH_RETRY_DELAY_MS);
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a', 'peer-a']);
   });
 
   it.fails('S3: Clear synced sounds mid-pull does not ask the possessor again for a clip already on its way', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ChatImageMeta, ChatImageMime, NonMirrorMessage, ServerMessage } from '@chickadee/shared';
-import { createPull, serveFromCache, type ServeStart } from '../webrtc/pull';
+import { createPull, serveFromCache, watchGoneSessions, type ServeStart } from '../webrtc/pull';
 import {
   CHAT_IMAGE_FETCH_CONCURRENCY,
   CHAT_IMAGE_MAX_QUEUED_SERVES,
@@ -121,6 +121,8 @@ export function useChatImages(args: ChatImagesArgs): ChatImages {
   useEffect(() => images.reset, [spaceId, images]);
 
   useEffect(() => images.fetch.watchCache(), [images]);
+
+  useEffect(() => watchGoneSessions(images.pull), [images]);
 
   const stateFor = useCallback(
     (hash: string) => images.fetch.stateFor(hash),
