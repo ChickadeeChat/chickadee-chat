@@ -78,7 +78,7 @@ export function receiveSpaceMove(msg: Extract<ServerMessage, { type: 'space-move
 }
 
 async function applyMove(oldId: string, move: SpaceMove, mark: MovedMark): Promise<void> {
-  // Before the switch: the owner seeds the new server's ban list from this record on joining.
+  // Before the switch: the owner's first join signs the new Space's first ledger from this record's bans.
   const from = readSpace(oldId);
   // The verified ledger's bans where it holds them: the record's list is any server's word.
   const names = from?.ledger?.bans ?? from?.bannedUsers;

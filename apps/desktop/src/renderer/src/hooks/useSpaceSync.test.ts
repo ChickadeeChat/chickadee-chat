@@ -34,8 +34,8 @@ let readCurrentRoom: typeof import('../lib/currentRoom').readCurrentRoom;
 let resetCurrentRoom: typeof import('../lib/currentRoom').resetCurrentRoom;
 let writePresence: typeof import('../lib/presence').writePresence;
 const saveSettings = vi.fn();
-// What endpointsFor falls back to when the bridge names no default server, as here.
-const DEFAULT_SERVER = 'ws://localhost:8080';
+// The server these tests pin the Space to and connect through.
+const SERVER = 'ws://localhost:8080';
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: ME }, saveSettings } as unknown as typeof window.chickadee;
@@ -67,7 +67,7 @@ beforeEach(() => {
  * store. Asserts on the persisted record and on what goes out, since those are
  * what the rest of the app reads.
  */
-function mount(space: Partial<SpaceInfo> = {}, endpoint = DEFAULT_SERVER) {
+function mount(space: Partial<SpaceInfo> = {}, endpoint = SERVER) {
   writeSetting('spaces', [{ id: SPACE, name: 'Lounge', rooms: [], ...space }, OTHER]);
   writePresence((prev) => ({ ...prev, endpoint }));
   saveSettings.mockClear();
@@ -98,7 +98,7 @@ const welcome = (fields: Record<string, unknown> = {}): ServerMessage =>
 
 describe('the Space record, as the wire reaches it', () => {
   it('takes every Space field a fresh welcome carries, together, the sealed ones as boxes to open', () => {
-    mount({ customSignalingUrl: DEFAULT_SERVER });
+    mount({ customSignalingUrl: SERVER });
     emit(
       welcome({
         ownerId: 'them',

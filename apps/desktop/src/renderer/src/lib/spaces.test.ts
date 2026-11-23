@@ -170,7 +170,7 @@ describe('where a Space lives is one choice', () => {
     expect(stored()).not.toHaveProperty('customSignalingUrl');
   });
 
-  it('a server clears hosting, and an empty one is the default server', () => {
+  it('a server clears hosting, and an empty one leaves no pin', () => {
     spaces.setSpaceServer('space-1', 'here');
     spaces.setSpaceServer('space-1', ' ws://own ');
     expect(stored().customSignalingUrl).toBe('ws://own');

@@ -258,13 +258,15 @@ export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientM
 
 /**
  * Adopts the owner's ledger only when the owner this server records signed it at their generation and it is above the
- * one held, then applies its bans and switches. `live` is the owner's own write, which ends a restored
- * lock's grace; a re-seed that turns the lock on opens one, since a restart emptied the roster.
+ * one held, then applies its bans and switches. A re-seed onto a server holding no ledger, as after a restart that emptied
+ * the roster, opens the lock's grace; `live` is the owner's own write, whose change to the lock ends it.
  */
 export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean): boolean {
   const head = recordedOwner(spaceId);
   if (!head || head.gen !== ledger.gen || !ledgerAbove(ledger, spaceLedgers.get(spaceId))) return false;
   if (!signedBy(head.ownerId, ledgerStatement(spaceId, ledger), ledger.sig)) return false;
+  // Whatever its lock: a later re-seed that locks shares this window, and a server already holding a ledger kept its roster.
+  if (!live && !spaceLedgers.has(spaceId)) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
   spaceLedgers.set(spaceId, ledger);
 
   const before = spaceBans.get(spaceId);
@@ -280,10 +282,7 @@ export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean)
     const on = ledger.switches[name];
     const held = spaceSwitches.get(spaceId)?.[name];
     if (on === undefined || held === on) continue;
-    if (name === 'locked') {
-      if (on && !live) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
-      else spaceLockGrace.delete(spaceId);
-    }
+    if (name === 'locked' && live) spaceLockGrace.delete(spaceId);
     recordSwitch(spaceId, name, on);
     if (on || held !== undefined) broadcastSpace(spaceId, { type: 'space-switch-state', spaceId, name, on });
   }

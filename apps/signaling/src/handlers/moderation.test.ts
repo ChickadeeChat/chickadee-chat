@@ -470,15 +470,27 @@ describe('the owner ledger', () => {
     expect(spaceLockGrace.has(SPACE)).toBe(false);
   });
 
-  it.fails('N1: a member carrying a newer locking ledger to a live server opens no grace, since its roster survived', () => {
+  const stranger = (): string | undefined => {
+    const fake = new FakeSocket();
+    deliverJoin(fake as unknown as WebSocket, { type: 'join', spaceId: SPACE, room: null, nameBox: nameBoxOf('stranger'), userId: 'user-stranger', rooms: TEST_ROOMS });
+    return fake.first('join-denied')?.reason;
+  };
+
+  it('N1: a member carrying a newer locking ledger to a live server opens no grace, since its roster survived', () => {
     const { boss, guest } = owned();
     deliver(boss, { type: 'set-ledger', ledger: ledger(1) });
     // The owner locked on another host; guest carries that ledger here.
     deliver(guest, { type: 'seed-ledger', ledger: ledger(2, { switches: { locked: true } }) });
     expect(switchOn(SPACE, 'locked')).toBe(true);
-    const fake = new FakeSocket();
-    deliverJoin(fake as unknown as WebSocket, { type: 'join', spaceId: SPACE, room: null, nameBox: nameBoxOf('stranger'), userId: 'user-stranger', rooms: TEST_ROOMS });
-    expect(fake.first('join-denied')?.reason).toBe('space-locked');
+    expect(stranger()).toBe('space-locked');
+  });
+
+  it("keeps a restart's window for a later re-seed that locks, though the first one back carried an older unlocked ledger", () => {
+    const { guest, eve } = owned();
+    deliver(eve, { type: 'seed-ledger', ledger: ledger(1) });
+    deliver(guest, { type: 'seed-ledger', ledger: ledger(2, { switches: { locked: true } }) });
+    expect(switchOn(SPACE, 'locked')).toBe(true);
+    expect(stranger()).toBeUndefined();
   });
 
   it('is in every fresh welcome, null while none is held', () => {
