@@ -188,21 +188,26 @@ describe('the socket listener', () => {
     ws.close();
   });
 
-  it('answers a check-space for a junk or over-long Space id with the id clamped', async () => {
+  it('answers a check-space for a junk or over-long Space id with the id clamped, once per socket', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await server.ready;
 
-    const { ws, inbox } = await dial(server.port);
-    ws.send(JSON.stringify({ type: 'check-space', spaceId: { id: 'space-1' } }));
-    ws.send(JSON.stringify({ type: 'check-space', spaceId: 'x'.repeat(500) }));
-    await until(() => inbox.length === 2);
+    const answers: ServerMessage[][] = [];
+    for (const spaceId of [{ id: 'space-1' }, 'x'.repeat(500)]) {
+      let code = 0;
+      const { ws, inbox } = await dial(server.port, (c) => (code = c));
+      ws.send(JSON.stringify({ type: 'check-space', spaceId }));
+      ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1' }));
+      await until(() => code !== 0);
+      expect(code).toBe(1000);
+      answers.push(inbox);
+    }
 
-    expect(inbox).toEqual([
-      { type: 'space-status', spaceId: '', exists: false, reason: 'not-found' },
-      { type: 'space-status', spaceId: 'x'.repeat(MAX_ID_LEN), exists: false, reason: 'not-found' },
+    expect(answers).toEqual([
+      [{ type: 'space-status', spaceId: '', exists: false, reason: 'not-found' }],
+      [{ type: 'space-status', spaceId: 'x'.repeat(MAX_ID_LEN), exists: false, reason: 'not-found' }],
     ]);
-    ws.close();
   });
 
   it('tells a check-space with the wrong join secret so, without saying whether the Space exists', async () => {
@@ -306,7 +311,7 @@ describe('the join deadline', () => {
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { ws } = await dial(server.port);
-    ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1' }));
+    ws.send(JSON.stringify({ type: 'ping' }));
     await once(ws, 'message');
     vi.advanceTimersByTime(JOIN_DEADLINE_MS);
     const [code] = await once(ws, 'close');
@@ -390,7 +395,7 @@ describe('a replayed join', () => {
     for (const { ws } of [first, replay, otherHost]) ws.close();
   });
 
-  it.fails('E1: closes a socket whose join proof fails, so its next join costs no second signature check', async () => {
+  it('E1: closes a socket whose join proof fails, so its next join costs no second signature check', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
@@ -471,7 +476,8 @@ describe('a server told which Spaces it hosts', () => {
       client.ws.send(JSON.stringify({ type: 'check-space', spaceId }));
       await until(() => closed || client.inbox.some((m) => m.type === 'space-status'));
       client.ws.close();
-      return closed ? 'closed' : 'answered';
+      // An answered probe is closed right after its answer too.
+      return client.inbox.some((m) => m.type === 'space-status') ? 'answered' : 'closed';
     }
 
     it("refuses another machine's probe and join while a higher host holds the Space", async () => {

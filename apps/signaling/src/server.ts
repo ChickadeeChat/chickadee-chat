@@ -134,7 +134,9 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         }
 
         // Answerable before/without joining. On a secret mismatch, report `false`
-        // rather than leaking existence to an unauthorized prober.
+        // rather than leaking existence to an unauthorized prober. A socket that has not joined gets one answer and
+        // is closed, here and on a refused join: every further request would cost another check (a signature on
+        // `host-addresses` and `join`), and an honest prober or joiner sends one.
         if (msg.type === 'check-space') {
           const authorized = !joinSecret || msg.secret === joinSecret;
           const exists = authorized && !!msg.spaceId && reaches(msg.spaceId) && isKnownSpace(msg.spaceId);
@@ -149,11 +151,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             exists,
             ...(exists ? {} : { reason: authorized ? 'not-found' : 'wrong-secret' }),
           });
+          if (!conn) socket.close(1000);
           return;
         }
 
         if (msg.type === 'host-addresses') {
           send(socket, { type: 'host-addresses-ack', spaceId: msg.spaceId, accepted: reaches(msg.spaceId) && publishHostAddresses(msg) });
+          if (!conn) socket.close(1000);
           return;
         }
 
@@ -191,6 +195,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             countStat('rejectIdentity');
             console.warn('[join] rejected: identity proof does not verify');
             send(socket, { type: 'join-denied', spaceId: msg.spaceId, reason: 'identity-conflict' });
+            socket.close(1008, 'Join refused.');
             return;
           }
           // A backup taking over starts with an empty roster: a locked Space admits its members for the roster window from that moment.
@@ -198,11 +203,14 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
             spaceLockGrace.set(msg.spaceId, Date.now() + ROSTER_EXPIRY_MS);
           }
           conn = handleJoin(socket, msg);
-          if (conn) {
-            clearTimeout(joinDeadline);
-            countStat('joins');
-            hosted?.joined?.(req.socket.remoteAddress ?? '');
+          if (!conn) {
+            // ws ignores this on a socket the refusal already closed (a full sticky table).
+            socket.close(1008, 'Join refused.');
+            return;
           }
+          clearTimeout(joinDeadline);
+          countStat('joins');
+          hosted?.joined?.(req.socket.remoteAddress ?? '');
           // Each runs to its first await before the next starts, so they keep the order they were sent in.
           for (const queued of held.splice(0)) void handle(queued);
           return;
