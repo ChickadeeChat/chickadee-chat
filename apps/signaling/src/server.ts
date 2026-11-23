@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { STATUS_CODES } from 'node:http';
+import type { Socket } from 'node:net';
 import { createServer } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type ClientMessage, type SpaceSeed } from '@chickadee/shared';
@@ -66,6 +67,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
   const alive = new WeakMap<WebSocket, boolean>();
 
   const guards = createConnectionGuards();
+  // Before TLS, so a refused connection costs a socket destroy, not a handshake. Only the in-app server terminates TLS;
+  // a deployed one sits behind a proxy whose address every socket would share.
+  secure?.on('connection', (tcp: Socket) => {
+    if (isLoopbackAddress(tcp.remoteAddress) || guards.admitConnection(tcp.remoteAddress ?? 'unknown')) return;
+    countStat('rejectConnRate');
+    tcp.destroy();
+  });
 
   wss.on('connection', (socket, req) => {
     // Refuse rather than degrade: everyone already connected keeps working

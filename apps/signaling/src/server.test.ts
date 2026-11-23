@@ -1,5 +1,5 @@
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import type { TLSSocket } from 'node:tls';
+import { connect as connectTls, type TLSSocket } from 'node:tls';
 import { once } from 'node:events';
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +21,7 @@ import {
   type SpaceLedger,
   type SpaceSeed,
 } from '@chickadee/shared';
-import { JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
+import { CONNECTION_RATE_LIMIT, JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
 import { ROSTER_EXPIRY_MS, rooms as liveRooms } from './state';
 
@@ -256,6 +256,26 @@ describe('a server given a certificate', () => {
     await until(() => client.inbox.some((m) => m.type === 'welcome'));
     expect(client.fingerprint).toBe(TEST_FP);
     client.ws.close();
+  });
+
+  it("drops another machine's connections past its rate before any TLS handshake, and keeps serving the rest", async () => {
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [], tls: TEST_TLS });
+    await server.ready;
+    remote.on = true;
+    const port = server.port;
+    const raw = await Promise.all(Array.from({ length: CONNECTION_RATE_LIMIT + 1 }, async () => {
+      const tcp = connect(port, '127.0.0.1');
+      await once(tcp, 'connect');
+      return tcp;
+    }));
+    const dropped = (): number => raw.filter((tcp) => tcp.destroyed || tcp.readableEnded).length;
+    raw.forEach((tcp) => tcp.on('end', () => tcp.destroy()).on('error', () => {}));
+    await until(() => dropped() === 1);
+    // A completed handshake on every other socket is the barrier: none of them was dropped behind the first.
+    await Promise.all(raw.filter((tcp) => !tcp.destroyed).map((socket) => once(connectTls({ socket, rejectUnauthorized: false }), 'secureConnect')));
+
+    expect(dropped()).toBe(1);
+    raw.forEach((tcp) => tcp.destroy());
   });
 
   it('frees its port on close, so a restart binds it again', async () => {

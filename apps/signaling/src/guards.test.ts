@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
+import { CONNECTION_RATE_LIMIT, CONNECTION_RATE_WINDOW_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
 import { createConnectionGuards } from './guards';
 
 describe('createConnectionGuards / admitIp', () => {
@@ -57,6 +57,16 @@ describe('createConnectionGuards / admitIp', () => {
     for (let i = 0; i < MAX_CONNECTIONS_PER_IP; i++) first.admitIp('ip');
     expect(first.admitIp('ip').admitted).toBe(false);
     expect(second.admitIp('ip').admitted).toBe(true);
+  });
+});
+
+describe('createConnectionGuards / admitConnection', () => {
+  it('admits up to the rate per address in one window, counting a /64 once, and again once it lapses', () => {
+    const guards = createConnectionGuards();
+    for (let i = 0; i < CONNECTION_RATE_LIMIT; i++) expect(guards.admitConnection(`2001:db8:1:2::${i + 1}`, 1000)).toBe(true);
+    expect(guards.admitConnection('2001:db8:1:2::ffff', 1000)).toBe(false);
+    expect(guards.admitConnection('203.0.113.7', 1000)).toBe(true);
+    expect(guards.admitConnection('2001:db8:1:2::1', 1000 + CONNECTION_RATE_WINDOW_MS + 1)).toBe(true);
   });
 });
 

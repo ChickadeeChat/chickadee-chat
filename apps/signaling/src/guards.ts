@@ -1,4 +1,4 @@
-import { MAX_CONNECTIONS_PER_IP, MSG_BYTE_RATE_LIMIT, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
+import { CONNECTION_RATE_LIMIT, CONNECTION_RATE_WINDOW_MS, MAX_CONNECTIONS_PER_IP, MSG_BYTE_RATE_LIMIT, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
 import { addressKey, bumpRateWindow, type RateWindow } from './logic';
 
 export interface IpSlot {
@@ -11,6 +11,8 @@ export interface ConnectionGuards {
   /** True once this socket exceeds the message or the byte rate window. */
   isRateLimited: (socket: object, bytes: number, now?: number) => boolean;
   admitIp: (ip: string) => IpSlot;
+  /** Whether a new connection from this address fits its CONNECTION_RATE_LIMIT. */
+  admitConnection: (address: string, now?: number) => boolean;
   /** Live slot count for an address; test seam, not used by the server. */
   ipCount: (ip: string) => number;
 }
@@ -27,6 +29,9 @@ export function createConnectionGuards(): ConnectionGuards {
   const rate = new WeakMap<object, RateWindow>();
   const byteRate = new WeakMap<object, RateWindow>();
   const connectionsByIp = new Map<string, number>();
+  // One window for every address, emptied as it lapses, so a scan from many addresses holds entries for a window at most.
+  const fresh = new Map<string, number>();
+  let freshResetAt = 0;
 
   return {
     isRateLimited(socket, bytes, now = Date.now()) {
@@ -61,6 +66,17 @@ export function createConnectionGuards(): ConnectionGuards {
           else connectionsByIp.delete(ip);
         },
       };
+    },
+
+    admitConnection(address, now = Date.now()) {
+      if (now > freshResetAt) {
+        fresh.clear();
+        freshResetAt = now + CONNECTION_RATE_WINDOW_MS;
+      }
+      const key = addressKey(address);
+      const count = (fresh.get(key) ?? 0) + 1;
+      fresh.set(key, count);
+      return count <= CONNECTION_RATE_LIMIT;
     },
 
     ipCount: (address) => connectionsByIp.get(addressKey(address)) ?? 0,

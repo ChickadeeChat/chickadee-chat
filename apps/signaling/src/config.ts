@@ -115,6 +115,14 @@ function envCount(name: string, fallback: number): number {
 /** Past this the server refuses new sockets outright rather than degrading for everyone already connected. */
 export const MAX_CONNECTIONS = envCount('CHICKADEE_MAX_CONNECTIONS', 2_000);
 
+/**
+ * New connections per address per CONNECTION_RATE_WINDOW_MS, checked by the in-app server before its TLS handshake: a
+ * household reconnecting after a host restart (a probe and a join each) stays under it, while a handshake flood ran at
+ * about 700 a second from one address and held most of a core.
+ */
+export const CONNECTION_RATE_LIMIT = envCount('CHICKADEE_CONNECTION_RATE_PER_IP', 20);
+export const CONNECTION_RATE_WINDOW_MS = 1000;
+
 /** Generous on purpose: a household (or anyone behind CGNAT) shares one address, so this is anti-flood, not a fairness quota. */
 export const MAX_CONNECTIONS_PER_IP = envCount('CHICKADEE_MAX_CONNECTIONS_PER_IP', 25);
 
