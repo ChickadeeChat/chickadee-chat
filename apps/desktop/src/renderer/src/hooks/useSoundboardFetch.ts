@@ -207,14 +207,14 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
   // A link verdict landing changes nothing the planning effect keys on.
   useEffect(() => onLinkVerdicts(() => setReplanNonce((n) => n + 1)), []);
 
-  // The user cleared the synced cache from Settings. Both hash sets are pure
-  // in-memory shortcuts around the cache probe, so they now claim clips that no
-  // longer exist on disk: drop them and re-plan, or every cleared clip reads
-  // ready and is never pulled again until the app restarts.
+  // The user cleared the synced cache from Settings. `cached` is a pure
+  // in-memory shortcut around the cache probe, so it now claims clips that no
+  // longer exist on disk: drop it and re-plan, or every cleared clip reads
+  // ready and is never pulled again until the app restarts. `requested` stays:
+  // a clip in flight lands after the Clear, and dropping it would ask for it twice.
   useEffect(() => {
     return window.chickadee.soundboard.storage.onCleared(() => {
       cached.clear();
-      requested.clear();
       // Reset the budget and the attempt counts too: the user explicitly asked
       // for the synced cache to be emptied, and everything charged against them
       // is now gone, so holding either would silently stop legitimate clips

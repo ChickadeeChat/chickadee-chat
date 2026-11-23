@@ -149,7 +149,8 @@ async function transcodeIntoCache(
     const finalPath = clips.path(hash);
     const created = !existsSync(finalPath);
     if (created) await rename(tempOutputPath, finalPath);
-    else await unlink(tempOutputPath).catch(() => {});
+    // Not awaited: until the caller lists this hash, a peer's copy of it is evictable by Clear or the byte cap.
+    else void unlink(tempOutputPath).catch(() => {});
     return { hash, durationMs: result.durationMs, sizeBytes: bytes.length, created };
   } catch (err) {
     await unlink(tempOutputPath).catch(() => {});

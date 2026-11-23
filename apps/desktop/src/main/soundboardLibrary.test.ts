@@ -472,9 +472,8 @@ describe('ingest', () => {
   });
 });
 
-// Race hunt 2026-11-23: a fix flips it to plain `it`.
 describe('race hunt findings', () => {
-  it.fails('S4: a pick whose bytes are already cached as a peer clip keeps its file through a Clear synced sounds mid-ingest', async () => {
+  it('S4: a pick whose bytes are already cached as a peer clip keeps its file through a Clear synced sounds mid-ingest', async () => {
     const HORN = sha('ingest:air-horn.wav');
     await setup({ clips: [], groups: [group('g1')] }, () => writeFileSync(cacheFile(HORN), 'ingest:air-horn.wav'));
     let release!: () => void;

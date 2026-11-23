@@ -113,7 +113,7 @@ The clip cache is a content cache (`createContentCache` in `soundboardLibrary.ts
 - **mtime IS last-used**: `cache-read` touches it on every playback decode and every serve.
 - **A hard size cap backs the TTL** (`MAX_SYNCED_CACHE_BYTES`, 256 MB): age cannot bound a hostile peer streaming fresh hashes. The coldest synced clips go until the bucket fits, at startup and after each accepted clip. Own clips are exempt from both passes.
 - **Clear synced sounds unlinks only the synced clips**, never debris (a receive may be in flight).
-- **Clear synced sounds pushes `chickadee:soundboard-cache-cleared`**. `useSoundboardFetch` must forget what it holds and what it asked for and bump its re-plan nonce on it, or cleared clips read ready and are never pulled again until restart.
+- **Clear synced sounds pushes `chickadee:soundboard-cache-cleared`**. `useSoundboardFetch` must forget what it holds and bump its re-plan nonce on it, or cleared clips read ready and are never pulled again until restart. It keeps what it asked for: a clip in flight lands after the Clear, and forgetting it asked the possessor for it a second time.
 
 ## Export
 

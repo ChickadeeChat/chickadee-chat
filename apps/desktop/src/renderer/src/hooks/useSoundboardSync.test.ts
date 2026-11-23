@@ -231,7 +231,6 @@ describe('soundboard sync: pulling', () => {
   });
 });
 
-// Race hunt 2026-11-23: a fix flips each to plain `it`.
 describe('soundboard sync: race hunt findings', () => {
   it('S1: asks again once a link the key gate refused is allowed, though every attempt went on the refusals', async () => {
     link.allowed = false;
@@ -272,7 +271,7 @@ describe('soundboard sync: race hunt findings', () => {
     expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a', 'peer-a']);
   });
 
-  it.fails('S3: Clear synced sounds mid-pull does not ask the possessor again for a clip already on its way', async () => {
+  it('S3: Clear synced sounds mid-pull does not ask the possessor again for a clip already on its way', async () => {
     let cleared = (): void => {};
     soundboard.storage.onCleared.mockImplementation((listener: () => void) => {
       cleared = listener;
