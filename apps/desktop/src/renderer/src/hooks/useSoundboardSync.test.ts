@@ -14,10 +14,14 @@ import {
 import { resetPresence, writePresence } from '../lib/presence';
 import { applyPresenceUpdate } from './presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
-const link = vi.hoisted(() => ({ allowed: true }));
+const link = vi.hoisted(() => ({ allowed: true, refused: new Set<string>(), verdictListeners: new Set<() => void>() }));
 vi.mock('../lib/spaceCipher', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/spaceCipher')>()),
-  allowsDirectLink: () => link.allowed,
+  allowsDirectLink: (peerId: string) => link.allowed && !link.refused.has(peerId),
+  onLinkVerdicts: (listener: () => void) => {
+    link.verdictListeners.add(listener);
+    return () => link.verdictListeners.delete(listener);
+  },
   // Sealing is proved in spaceCipher.test.ts: here a box is the payload's JSON, and junk opens to null.
   sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
   openSignal: (_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
@@ -49,6 +53,7 @@ let restoreRtc: () => void;
 beforeEach(() => {
   resetPresence();
   link.allowed = true;
+  link.refused.clear();
   vi.useFakeTimers();
   restoreRtc = installRtcFakes();
   vi.clearAllMocks();
@@ -203,6 +208,13 @@ describe('soundboard sync: pulling', () => {
     expect(m.ofType('soundboard-fetch-request')).toHaveLength(1);
   });
 
+  it('asks the next owner of a clip when the key gate refuses the first', async () => {
+    link.refused.add('peer-a');
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1']), peer('peer-b', 'user-b', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-b']);
+  });
+
   it('takes a signal or a cancel only from the peer it asked', async () => {
     const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
@@ -221,7 +233,7 @@ describe('soundboard sync: pulling', () => {
 
 // Race hunt 2026-11-23: a fix flips each to plain `it`.
 describe('soundboard sync: race hunt findings', () => {
-  it.fails('S1: asks again once a link the key gate refused is allowed, though every attempt went on the refusals', async () => {
+  it('S1: asks again once a link the key gate refused is allowed, though every attempt went on the refusals', async () => {
     link.allowed = false;
     const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
     for (let attempt = 1; attempt <= MAX_FETCH_ATTEMPTS; attempt += 1) {
@@ -231,6 +243,7 @@ describe('soundboard sync: race hunt findings', () => {
     expect(m.ofType('soundboard-fetch-request')).toEqual([]);
 
     link.allowed = true;
+    act(() => link.verdictListeners.forEach((listener) => listener()));
     await flush(FETCH_RETRY_DELAY_MS);
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
     expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a']);

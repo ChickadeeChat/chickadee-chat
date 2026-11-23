@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cacheWriteIo } from '../lib/saveIo';
 import { readPresence } from '../lib/presence';
+import { allowsDirectLink, onLinkVerdicts } from '../lib/spaceCipher';
 import { usePresence } from './usePresence';
 import type { ClipAvailability } from '../lib/soundboardSections';
 import type { Pull } from '../webrtc/pull';
@@ -135,7 +136,8 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
     const timer = setTimeout(() => {
       void probed.then(() => {
         if (cancelled) return;
-        const eligiblePeers = readPresence().peers;
+        // A peer the key gate refuses would spend each clip's attempts on refusals; its clips fall to the next owner, or wait for its verdict.
+        const eligiblePeers = readPresence().peers.filter((p) => allowsDirectLink(p.id));
         const exclude = new Set([...cached, ...requested]);
         const now = Date.now();
         const plan = planMissingClipFetches(eligiblePeers, exclude, {
@@ -175,8 +177,16 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
                 if (!ok) scheduleReplan();
               },
               // What did land is already cached; the untried tail goes back on the plan.
-              fail: (_failure, outstanding) => {
-                for (const index of outstanding) requested.delete(clips[index].hash);
+              fail: (failure, outstanding) => {
+                // A refused link is the gate's answer, not the possessor failing: it costs no attempt.
+                const refused = failure.kind === 'declined' && failure.reason === 'denied';
+                for (const index of outstanding) {
+                  const { hash } = clips[index];
+                  requested.delete(hash);
+                  const tries = attemptsByHashRef.current.get(hash) ?? 0;
+                  if (refused && tries > 1) attemptsByHashRef.current.set(hash, tries - 1);
+                  else if (refused) attemptsByHashRef.current.delete(hash);
+                }
                 changed();
                 scheduleReplan();
               },
@@ -193,6 +203,9 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
       clearTimeout(lapseTimer);
     };
   }, [advertisedKey, enabled, customEnabled, replanNonce]);
+
+  // A link verdict landing changes nothing the planning effect keys on.
+  useEffect(() => onLinkVerdicts(() => setReplanNonce((n) => n + 1)), []);
 
   // The user cleared the synced cache from Settings. Both hash sets are pure
   // in-memory shortcuts around the cache probe, so they now claim clips that no
