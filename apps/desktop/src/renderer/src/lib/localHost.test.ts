@@ -56,6 +56,12 @@ describe('localHost', () => {
       expect(localHost.lostConnectionText('wss://friend.example.com')).toBe("Can't reach this Space's host. Retrying…");
     });
 
+    it('points an owner whose Space names no server at Where it lives, wherever it was trying', () => {
+      for (const trying of ['wss://friend.example.com', 'ws://127.0.0.1:28081']) {
+        expect(localHost.lostConnectionText(trying, false, true)).toBe(localHost.UNHOMED);
+      }
+    });
+
     it('says the owner changed, wherever it was trying, when the last server named one the record cannot follow', () => {
       for (const trying of ['wss://friend.example.com', 'ws://127.0.0.1:28081']) {
         expect(localHost.lostConnectionText(trying, true)).toBe("Owner changed while you were away · Paste the Space's code again");

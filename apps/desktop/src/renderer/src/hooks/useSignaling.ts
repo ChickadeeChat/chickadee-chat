@@ -29,9 +29,14 @@ import { createHostWalk } from '../lib/hostWalk';
 import { firstFound, verifySpace } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
 import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/currentRoom';
-import { lostConnectionText } from '../lib/localHost';
+import { UNHOMED, lostConnectionText } from '../lib/localHost';
 import { onSettingChange, readSetting } from '../lib/settings';
-import { readSpace } from '../lib/spaceRecord';
+import { ownsSpace, readSpace } from '../lib/spaceRecord';
+
+const unhomed = (spaceId: string): boolean => {
+  const space = readSpace(spaceId);
+  return ownsSpace(space) && !space!.hosted && !space!.customSignalingUrl;
+};
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */
 export type MessageListener = (message: ServerMessage) => void;
@@ -244,7 +249,7 @@ export function useSignaling(): Signaling {
       writePresence((prev) => ({
         ...prev,
         status: 'error',
-        error: lostConnectionText(trying, prev.ownerMismatch),
+        error: lostConnectionText(trying, prev.ownerMismatch, unhomed(spaceIdRef.current)),
         endpoint: trying,
         usingFallback,
       }));
@@ -325,7 +330,7 @@ export function useSignaling(): Signaling {
       writePresence((prev) => ({
         ...prev,
         status: 'error',
-        error: 'This Space names no server · paste a fresh code',
+        error: unhomed(spaceIdRef.current) ? UNHOMED : 'This Space names no server · paste a fresh code',
       }));
       return;
     }

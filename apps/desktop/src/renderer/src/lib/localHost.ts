@@ -9,10 +9,14 @@ import { showToast } from './toasts';
 
 export const HOSTING_DOWN = "Hosting isn't running · see Settings → Connection";
 
+/** A Space we own that is neither hosted here nor pinned, as a hosted one comes back from Import: no code can fix that. */
+export const UNHOMED = 'This Space names no server · pick Where it lives in Space Settings';
+
 /** What the gave-up error says: our own server down, else someone's host gone. */
-export function lostConnectionText(trying: string, ownerMismatch = false): string {
+export function lostConnectionText(trying: string, ownerMismatch = false, unhomed = false): string {
   // Pasting the code again resets the owner pin (`addSpace`), as on a first join.
   if (ownerMismatch) return "Owner changed while you were away · Paste the Space's code again";
+  if (unhomed) return UNHOMED;
   return isLoopbackEndpoint(trying) ? HOSTING_DOWN : "Can't reach this Space's host. Retrying…";
 }
 

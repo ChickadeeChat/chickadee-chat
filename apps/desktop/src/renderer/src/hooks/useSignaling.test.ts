@@ -14,6 +14,7 @@ import {
   PONG_TIMEOUT_MS,
 } from '../lib/reconnectPolicy';
 import { readPresence, resetPresence } from '../lib/presence';
+import { UNHOMED } from '../lib/localHost';
 import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { readSetting, writeSettings } from '../lib/settings';
 import { joinVideo, keepWatchable } from '../lib/videoSubscriptions';
@@ -1054,5 +1055,18 @@ describe('useSignaling fail-back to the primary', () => {
     await act(async () => {});
     expect(MockWebSocket.instances.length).toBe(count);
     expect(readPresence().endpoint).toBe(BACKUP);
+  });
+});
+
+describe('a Space that names no server', () => {
+  it('tells a member to paste a fresh code, and its owner to pick where it lives', () => {
+    const { result } = renderHook(() => useSignaling());
+    writeSettings({ userId: 'me-owner', spaces: [{ id: 'space1', name: 'S', rooms: [] }], activeSpaceId: 'space1' });
+    act(() => result.current.join({ ...JOIN, signalingUrls: () => [] }));
+    expect(readPresence().error).toBe('This Space names no server · paste a fresh code');
+
+    writeSettings({ spaces: [{ id: 'space1', name: 'S', rooms: [], ownerId: 'me-owner' }] });
+    act(() => result.current.join({ ...JOIN, signalingUrls: () => [] }));
+    expect(readPresence().error).toBe(UNHOMED);
   });
 });
