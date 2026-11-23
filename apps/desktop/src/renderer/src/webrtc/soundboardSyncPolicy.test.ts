@@ -6,6 +6,7 @@ import {
   advertisedManifestKey,
   canFetchMoreFrom,
   chargeSyncBudget,
+  nextBudgetLapse,
   planMissingClipFetches,
   type PeerByteBudget,
 } from './soundboardSyncPolicy';
@@ -157,6 +158,28 @@ describe('canFetchMoreFrom', () => {
   it('honors a custom cap', () => {
     expect(canFetchMoreFrom('u1', ledger('u1', 1), NOW, 2)).toBe(true);
     expect(canFetchMoreFrom('u1', ledger('u1', 2), NOW, 2)).toBe(false);
+  });
+});
+
+describe('nextBudgetLapse', () => {
+  it('is the earliest window end among peers over budget', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }]), peer('2', [{ hash: hash2, sizeBytes: 100 }])];
+    const budget = new Map([
+      ['u1', { bytes: SYNC_BYTE_BUDGET_PER_PEER, windowStart: NOW }],
+      ['u2', { bytes: SYNC_BYTE_BUDGET_PER_PEER, windowStart: NOW - 1000 }],
+    ]);
+    expect(nextBudgetLapse(peers, new Set(), budget, NOW)).toBe(NOW - 1000 + SYNC_BUDGET_WINDOW_MS);
+  });
+
+  it('is null when every peer is within budget, or its window has lapsed', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }])];
+    expect(nextBudgetLapse(peers, new Set(), ledger('u1', SYNC_BYTE_BUDGET_PER_PEER - 1), NOW)).toBeNull();
+    expect(nextBudgetLapse(peers, new Set(), ledger('u1', SYNC_BYTE_BUDGET_PER_PEER), NOW + SYNC_BUDGET_WINDOW_MS)).toBeNull();
+  });
+
+  it('ignores a peer over budget whose clips are all here or on their way', () => {
+    const peers = [peer('1', [{ hash: hash1, sizeBytes: 100 }])];
+    expect(nextBudgetLapse(peers, new Set([hash1]), ledger('u1', SYNC_BYTE_BUDGET_PER_PEER), NOW)).toBeNull();
   });
 });
 

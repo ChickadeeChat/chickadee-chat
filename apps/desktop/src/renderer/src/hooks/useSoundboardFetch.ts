@@ -10,6 +10,7 @@ import {
   SOUNDBOARD_SYNC_STARTUP_DELAY_MS,
   advertisedManifestKey,
   chargeSyncBudget,
+  nextBudgetLapse,
   planMissingClipFetches,
   type PeerByteBudget,
 } from '../webrtc/soundboardSyncPolicy';
@@ -82,7 +83,7 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
   const attemptsByHashRef = useRef<Map<string, number>>(new Map());
   /** Every hash the room advertised when the planner last ran. */
   const advertisedRef = useRef<ReadonlySet<string>>(new Set());
-  /** Bumped to force the planning effect to re-run: the synced cache was cleared, or a dead request freed its hashes. */
+  /** Bumped to force the planning effect to re-run: the synced cache was cleared, a dead request freed its hashes, or a skipped peer's budget window lapsed. */
   const [replanNonce, setReplanNonce] = useState(0);
   const replanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -130,6 +131,7 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
             if (found.length > 0) changed();
           });
 
+    let lapseTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       void probed.then(() => {
         if (cancelled) return;
@@ -141,6 +143,8 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
           attempts: attemptsByHashRef.current,
           now,
         });
+        const lapse = nextBudgetLapse(eligiblePeers, exclude, budgetRef.current, now);
+        if (lapse !== null) lapseTimer = setTimeout(() => setReplanNonce((n) => n + 1), lapse - now);
         if (plan.length === 0) return;
 
         // Mark hashes requested as soon as they're QUEUED (not once actually
@@ -186,6 +190,7 @@ export function useSoundboardFetch({ pull, enabled, customEnabled }: SoundboardF
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      clearTimeout(lapseTimer);
     };
   }, [advertisedKey, enabled, customEnabled, replanNonce]);
 

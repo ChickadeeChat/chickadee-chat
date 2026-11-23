@@ -96,6 +96,27 @@ export function chargeSyncBudget(
 }
 
 /**
+ * When a peer the planner skips over budget can be asked again: the earliest
+ * window end among those still advertising a clip outside `excludeHashes`, or
+ * null. The caller re-plans then, because nothing else would: the planning
+ * effect keys on what peers advertise, and a lapsing window changes none of it.
+ */
+export function nextBudgetLapse(
+  peers: readonly MissingClipPeer[],
+  excludeHashes: ReadonlySet<string>,
+  budget: ReadonlyMap<string, PeerByteBudget>,
+  now: number,
+): number | null {
+  let at: number | null = null;
+  for (const peer of peers) {
+    if (canFetchMoreFrom(peer.userId, budget, now) || peer.soundboardClips.every((c) => excludeHashes.has(c.hash))) continue;
+    const end = budget.get(peer.userId)!.windowStart + SYNC_BUDGET_WINDOW_MS;
+    at = at === null ? end : Math.min(at, end);
+  }
+  return at;
+}
+
+/**
  * A hash this many failures deep is abandoned until the room advertises it
  * afresh. Load-bearing rather than tidy: retrying a dead request at all (which
  * the planner now does) means a possessor that can never serve (an old build,

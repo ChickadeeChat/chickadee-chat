@@ -4,7 +4,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { ClientMessage, ServerMessage, SoundboardClipMeta } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes, lastPeerConnection } from '../webrtc/rtcFakes';
-import { FETCH_RETRY_DELAY_MS, MAX_FETCH_ATTEMPTS, SOUNDBOARD_SYNC_STARTUP_DELAY_MS } from '../webrtc/soundboardSyncPolicy';
+import {
+  FETCH_RETRY_DELAY_MS,
+  MAX_FETCH_ATTEMPTS,
+  SOUNDBOARD_SYNC_STARTUP_DELAY_MS,
+  SYNC_BUDGET_WINDOW_MS,
+  SYNC_BYTE_BUDGET_PER_PEER,
+} from '../webrtc/soundboardSyncPolicy';
 import { resetPresence, writePresence } from '../lib/presence';
 import { applyPresenceUpdate } from './presenceReducer';
 import { useSoundboardSync, type SoundboardSyncArgs } from './useSoundboardSync';
@@ -165,6 +171,21 @@ describe('soundboard sync: pulling', () => {
     act(() => writePresence((s) => ({ ...s, peers: [peer('peer-a', 'user-a', ['h1'])] })));
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
     expect(m.ofType('soundboard-fetch-request')).toHaveLength(MAX_FETCH_ATTEMPTS + 1);
+  });
+
+  it('asks a peer it skipped over its byte budget again once the window lapses', async () => {
+    const whole = { id: 'peer-a', userId: 'user-a', soundboardClips: [{ ...clip('h1'), sizeBytes: SYNC_BYTE_BUDGET_PER_PEER }] };
+    const m = mount({ peers: [whole as unknown as SeenPeer] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    const [first] = m.ofType('soundboard-fetch-request');
+    m.deliver('peer-a', cancel(first.requestId, 'busy'));
+    await flush(FETCH_RETRY_DELAY_MS);
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request')).toHaveLength(1);
+
+    await flush(SYNC_BUDGET_WINDOW_MS);
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(m.ofType('soundboard-fetch-request')).toHaveLength(2);
   });
 
   // A speaking edge rebuilds `peers`; keyed on it, the wait would restart forever in a busy room.
