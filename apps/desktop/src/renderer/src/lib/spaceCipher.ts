@@ -674,10 +674,12 @@ export function linkVerdict(peer: Pick<Peer, 'userId' | 'whisperKey'>): LinkVerd
   return verdict === true ? 'allow' : verdict === false ? 'they-lack-key' : 'pending';
 }
 
-/** Null when no Space member has this session id. */
+/** Null when no member has this session id. */
 export function linkVerdictFor(peerId: PeerId): LinkVerdict | null {
-  const found = readPresence().spacePresence.find((p) => p.peer.id === peerId);
-  return found ? linkVerdict(found.peer) : null;
+  // The room's roster first, as in handshakePeer: after a reconnect the welcome names a peer's new session before the Space roster.
+  const { peers, spacePresence } = readPresence();
+  const peer = peers.find((p) => p.id === peerId) ?? spacePresence.find((p) => p.peer.id === peerId)?.peer;
+  return peer ? linkVerdict(peer) : null;
 }
 
 export const allowsDirectLink = (peerId: PeerId): boolean => linkVerdictFor(peerId) === 'allow';

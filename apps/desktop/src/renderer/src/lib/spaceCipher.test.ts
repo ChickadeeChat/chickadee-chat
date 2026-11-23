@@ -791,6 +791,14 @@ describe('linkVerdict', () => {
     expect(cipher.allowsDirectLink('peer-ada')).toBe(false);
   });
 
+  it("allows a peer the room's welcome lists while the Space's presence still holds their old session", async () => {
+    seat(await proof(U_ada));
+    await vi.waitFor(() => expect(cipher.allowsDirectLink('peer-ada')).toBe(true));
+    const again = { ...presence.readPresence().spacePresence[0]!.peer, id: 'peer-ada2' };
+    presence.writePresence((p) => ({ ...p, peers: [again] }));
+    expect(cipher.allowsDirectLink('peer-ada2')).toBe(true);
+  });
+
   it('notifies listeners when a verdict lands, and knows no one it has not seen', async () => {
     expect(cipher.linkVerdictFor('peer-ada')).toBeNull();
     const listener = vi.fn();
