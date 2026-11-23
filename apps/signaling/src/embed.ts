@@ -9,7 +9,10 @@ import type { SignalingConfig } from './config';
 
 export type { RunningSignalingServer, SignalingConfig };
 
+/** A home host serves a few Spaces of up to MAX_SPACE_MEMBERS (100) each; every spare slot is one a stranger can fill. */
+const EMBEDDED_MAX_CONNECTIONS = 256;
+
 /** Nothing proxies the embedded server, so `x-forwarded-for` is whatever the client wrote. */
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
-  return start({ ...config, trustProxy: false });
+  return start({ maxConnections: EMBEDDED_MAX_CONNECTIONS, ...config, trustProxy: false });
 }

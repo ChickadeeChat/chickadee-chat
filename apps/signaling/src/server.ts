@@ -44,7 +44,7 @@ export interface RunningSignalingServer {
  * and restart must go through close(), which resets it.
  */
 export function startSignalingServer(config: SignalingConfig): RunningSignalingServer {
-  const { port, joinSecret, allowedOrigins, trustProxy = true, hosted, tls } = config;
+  const { port, joinSecret, allowedOrigins, trustProxy = true, hosted, tls, maxConnections = MAX_CONNECTIONS } = config;
   serverInfo.sourceUrl = config.sourceUrl ?? SOURCE_URL;
   serverInfo.backup = hosted?.backup ?? (() => false);
 
@@ -71,7 +71,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     // Refuse rather than degrade: everyone already connected keeps working
     // instead of the whole process sliding into swap/OOM. Both refusals terminate:
     // a closed-but-unanswered socket stays in wss.clients and fills the cap itself.
-    if (wss.clients.size > MAX_CONNECTIONS) {
+    if (wss.clients.size > maxConnections) {
       countStat('rejectCapacity');
       socket.terminate();
       return;

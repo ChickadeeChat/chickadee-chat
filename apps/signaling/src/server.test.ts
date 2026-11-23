@@ -761,6 +761,19 @@ describe('one abusive address', () => {
     expect(close).toBeNull();
   });
 
+  it('refuses sockets past the cap its config sets, as the in-app server sets a far lower one', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const own = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [], maxConnections: 1 });
+    await own.ready;
+    const first = await dial(own.port);
+    const second = new WebSocket(`ws://127.0.0.1:${own.port}`);
+    const [code] = await once(second, 'close');
+    first.ws.close();
+    await own.close();
+
+    expect(code).toBe(1006);
+  });
+
   it('drops a socket that stopped reading rather than buffer its replies until the heartbeat', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.resetModules();

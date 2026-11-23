@@ -1,5 +1,5 @@
 import { MAX_CONNECTIONS_PER_IP, MSG_BYTE_RATE_LIMIT, MSG_RATE_LIMIT, MSG_RATE_WINDOW_MS } from './config';
-import { bumpRateWindow, type RateWindow } from './logic';
+import { addressKey, bumpRateWindow, type RateWindow } from './logic';
 
 export interface IpSlot {
   admitted: boolean;
@@ -44,7 +44,8 @@ export function createConnectionGuards(): ConnectionGuards {
      * afterwards. Admitting the socket and closing it immediately costs one
      * handshake, bounded by the global cap in the server.
      */
-    admitIp(ip) {
+    admitIp(address) {
+      const ip = addressKey(address);
       const count = (connectionsByIp.get(ip) ?? 0) + 1;
       if (count > MAX_CONNECTIONS_PER_IP) return { admitted: false, release: () => {} };
       connectionsByIp.set(ip, count);
@@ -62,6 +63,6 @@ export function createConnectionGuards(): ConnectionGuards {
       };
     },
 
-    ipCount: (ip) => connectionsByIp.get(ip) ?? 0,
+    ipCount: (address) => connectionsByIp.get(addressKey(address)) ?? 0,
   };
 }

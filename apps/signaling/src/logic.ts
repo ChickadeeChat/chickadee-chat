@@ -167,6 +167,21 @@ export function resolveClientIp(forwardedFor: string | undefined, remoteAddress:
   return remoteAddress?.trim() || 'unknown';
 }
 
+/**
+ * What the per-address cap counts by: an IPv6 address by its /64, because one home connection holds every address in
+ * it, and an IPv4-mapped one by its IPv4, so one client counts once on a dual-stack socket.
+ */
+export function addressKey(ip: string): string {
+  const mapped = /^::ffff:([\d.]+)$/i.exec(ip);
+  if (mapped) return mapped[1]!;
+  if (!ip.includes(':')) return ip;
+  const [head = '', tail] = ip.split('%')[0]!.toLowerCase().split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}
+
 export function isLoopbackAddress(address: string | undefined): boolean {
   return !!address && (address.startsWith('127.') || address === '::1' || address.startsWith('::ffff:127.'));
 }

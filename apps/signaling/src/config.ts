@@ -5,8 +5,8 @@ export const PORT = Number(process.env.PORT ?? 8080);
 /**
  * Separated from the resource bounds below because these are the only settings
  * an EMBEDDED server needs to override: the desktop app runs this same server
- * in-process as a local backup and picks its own port (8080 is routinely taken),
- * while the MAX_* bounds are fine at their defaults there.
+ * in-process and picks its own port (8080 is routinely taken) and a far lower
+ * connection cap, while the other MAX_* bounds are fine at their defaults there.
  */
 export interface SignalingConfig {
   port: number;
@@ -27,6 +27,8 @@ export interface SignalingConfig {
   };
   /** PEM certificate and key: set by the desktop app's in-app server only, whose addresses name the certificate's fingerprint; a deployed server sits behind a proxy that terminates TLS. */
   tls?: { cert: string; key: string };
+  /** Sockets past which new ones are refused; default `MAX_CONNECTIONS`. */
+  maxConnections?: number;
 }
 
 
