@@ -17,7 +17,7 @@ import {
   type RoomId,
   type ServerMessage,
 } from '@chickadee/shared';
-import { MAX_SPACE_MEMBERS, MAX_STICKY_SPACES } from '../config';
+import { MAX_SPACE_MEMBERS } from '../config';
 import { countStat } from '../stats';
 import { logTag } from '../logTag';
 import {
@@ -124,7 +124,7 @@ function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string):
     cap: MAX_SPACE_MEMBERS,
   });
   if (verdict !== 'space-full') return true;
-  console.warn(`[join] rejected: space ${logTag(spaceId)} at capacity (${memberUserIds.size}/${MAX_SPACE_MEMBERS})`);
+  countStat('rejectSpaceFull');
   send(socket, { type: 'join-denied', spaceId, reason: 'space-full' });
   return false;
 }
@@ -133,7 +133,6 @@ function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string):
 function admitStickySpace(socket: WebSocket, spaceId: string): boolean {
   if (hasStickyRoomFor(spaceId)) return true;
   countStat('rejectCapacity');
-  console.warn(`[join] rejected: sticky Space table full (${MAX_STICKY_SPACES}), none idle past STICKY_IDLE_EVICT_MS`);
   socket.close(1013, 'server at capacity');
   return false;
 }

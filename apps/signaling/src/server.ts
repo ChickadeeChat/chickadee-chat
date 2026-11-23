@@ -6,7 +6,6 @@ import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessag
 import {
   JOIN_DEADLINE_MS,
   MAX_CONNECTIONS,
-  MAX_CONNECTIONS_PER_IP,
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
@@ -18,7 +17,7 @@ import { adoptOwner, adoptSpaceBoxes, handleDisconnect, handleJoin } from './han
 import { adoptLedger, adoptModerationSeed } from './handlers/moderation';
 import { dispatchClientMessage } from './handlers/dispatch';
 import { publishHostAddresses } from './handlers/hosts';
-import { countStat, observeConnections } from './stats';
+import { countStat, observeConnections, startStatsLog } from './stats';
 
 export interface RunningSignalingServer {
   port: number;
@@ -74,7 +73,6 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     // a closed-but-unanswered socket stays in wss.clients and fills the cap itself.
     if (wss.clients.size > MAX_CONNECTIONS) {
       countStat('rejectCapacity');
-      console.warn(`[connection] rejected: server at capacity (${MAX_CONNECTIONS})`);
       socket.terminate();
       return;
     }
@@ -83,7 +81,6 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     const slot = guards.admitIp(ip);
     if (!slot.admitted) {
       countStat('rejectPerIp');
-      console.warn(`[connection] rejected: ${MAX_CONNECTIONS_PER_IP} concurrent connections already from one address`);
       socket.terminate();
       return;
     }
@@ -165,18 +162,16 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
           if (conn) return; // already joined; ignore duplicate joins
           if (joinSecret && msg.secret !== joinSecret) {
             countStat('rejectSecret');
-            console.warn('[join] rejected: missing/incorrect join secret');
             socket.close(SERVER_CLOSE_CODES.joinSecret, 'Wrong or missing join secret.');
             return;
           }
           if (msg.protocol < MIN_PROTOCOL_VERSION) {
             countStat('rejectOutdated');
-            console.warn(`[join] rejected: protocol ${msg.protocol} below ${MIN_PROTOCOL_VERSION}`);
             socket.close(SERVER_CLOSE_CODES.outdated, 'This server needs a newer Chickadee.');
             return;
           }
           if (!reaches(msg.spaceId)) {
-            console.warn('[join] rejected: Space not hosted here');
+            countStat('rejectNotHosted');
             // Not a final code: the client's endpoint walk moves on to the Space's next server.
             socket.close(1008, 'This server does not host that Space.');
             return;
@@ -193,7 +188,6 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
           }
           if (!provesIdentity({ userId: msg.userId, proof: msg.proof, nonce, host, spaceId: msg.spaceId })) {
             countStat('rejectIdentity');
-            console.warn('[join] rejected: identity proof does not verify');
             send(socket, { type: 'join-denied', spaceId: msg.spaceId, reason: 'identity-conflict' });
             socket.close(1008, 'Join refused.');
             return;
@@ -272,7 +266,11 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     }
   }, 10_000);
 
-  wss.on('close', () => clearInterval(heartbeat));
+  const stopStats = startStatsLog();
+  wss.on('close', () => {
+    clearInterval(heartbeat);
+    stopStats();
+  });
 
   void ready.then(() => console.log(`Chickadee signaling server listening on :${port}`)).catch(() => {
     /* the caller owns the failure via `ready` */

@@ -10,11 +10,13 @@ export interface StatsSnapshot {
   rejectSecret: number;
   rejectOutdated: number;
   rejectIdentity: number;
+  rejectNotHosted: number;
+  rejectSpaceFull: number;
   peakConnections: number;
   lastConnections: number;
 }
 
-const zero = { joins: 0, roomJoins: 0, relinks: 0, rejectCapacity: 0, rejectPerIp: 0, rejectRateLimit: 0, rejectSecret: 0, rejectOutdated: 0, rejectIdentity: 0 };
+const zero = { joins: 0, roomJoins: 0, relinks: 0, rejectCapacity: 0, rejectPerIp: 0, rejectRateLimit: 0, rejectSecret: 0, rejectOutdated: 0, rejectIdentity: 0, rejectNotHosted: 0, rejectSpaceFull: 0 };
 const stats: StatsSnapshot = { ...zero, peakConnections: 0, lastConnections: 0 };
 
 export function countStat(key: keyof typeof zero): void {
@@ -29,7 +31,7 @@ export function observeConnections(n: number): void {
 export function formatStats(s: StatsSnapshot): string {
   return (
     `[stats] 1h joins=${s.joins} roomJoins=${s.roomJoins} relinks=${s.relinks} ` +
-    `rejected capacity=${s.rejectCapacity} perIp=${s.rejectPerIp} rateLimit=${s.rejectRateLimit} secret=${s.rejectSecret} outdated=${s.rejectOutdated} identity=${s.rejectIdentity} ` +
+    `rejected capacity=${s.rejectCapacity} perIp=${s.rejectPerIp} rateLimit=${s.rejectRateLimit} secret=${s.rejectSecret} outdated=${s.rejectOutdated} identity=${s.rejectIdentity} notHosted=${s.rejectNotHosted} spaceFull=${s.rejectSpaceFull} ` +
     `connections now=${s.lastConnections} peak=${s.peakConnections}`
   );
 }
@@ -39,7 +41,12 @@ export function tickStats(): void {
   Object.assign(stats, zero, { peakConnections: stats.lastConnections });
 }
 
-/** Standalone entry only: the desktop app's embedded server must never print. */
-export function startStatsLog(): void {
-  setInterval(tickStats, HOUR_MS).unref();
+/**
+ * Every server prints it, the in-app one too, because refusals are counted here and never logged one by one: a line per
+ * refusal let one address replace the app's 2 MB log in under a second. Returns the stop.
+ */
+export function startStatsLog(): () => void {
+  const timer = setInterval(tickStats, HOUR_MS);
+  timer.unref();
+  return () => clearInterval(timer);
 }

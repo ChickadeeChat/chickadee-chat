@@ -410,6 +410,24 @@ describe('a replayed join', () => {
     expect(forger.ws.readyState).toBe(WebSocket.CLOSED);
   });
 
+  it('E2: counts a refused join instead of logging it, so a flood cannot replace the log', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    await server.ready;
+    log.mockClear();
+
+    for (const fields of [{ proof: 'A'.repeat(86) }, { protocol: 0 }]) {
+      let closed = false;
+      const client = await dial(server.port, () => (closed = true));
+      client.ws.send(JSON.stringify({ ...joinFor(client, 'user-ada'), ...fields }));
+      await until(() => closed);
+    }
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it('proves identity when the client dialed another host and port than the server bound', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
