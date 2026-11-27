@@ -8,6 +8,10 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.12.1 - 2026-11-27
+
+- Fixed Chickadee sometimes not reopening by itself after Restart & Update.
+
 ## 0.12.0 - 2026-11-27
 
 - The app no longer comes with a built-in server: every Space is hosted on a PC or names its own server, an invite code that names none is refused, and sealed rolls no longer show a verified mark.
