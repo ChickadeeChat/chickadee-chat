@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues on `AshesX/chickadee-chat`. Use the `gh` CLI for all operations.
+Issues and specs for this repo live as GitHub issues on `ChickadeeChat/chickadee-chat`. Use the `gh` CLI for all operations.
 
 ## Conventions
 

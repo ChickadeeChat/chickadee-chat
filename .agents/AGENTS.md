@@ -107,7 +107,7 @@ Read the matching doc before planning or editing in its area. Claude Code also l
 
 ## Agent skills
 
-- **Issue tracker**: GitHub issues on `AshesX/chickadee-chat` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+- **Issue tracker**: GitHub issues on `ChickadeeChat/chickadee-chat` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 - **Triage labels**: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
 - **Domain docs**: `CONTEXT.md` (the glossary: Space, Room, Peer, peer mirror, mirror scope, stage, setting) and `docs/adr/` (created lazily). See `docs/agents/domain.md`.
 

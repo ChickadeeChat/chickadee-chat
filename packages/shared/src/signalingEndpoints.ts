@@ -10,7 +10,7 @@
 import type { LedgerHost } from './ledger';
 
 /** Where this app's source is published; a server offers it (AGPL-3.0 section 13) unless its operator points elsewhere. */
-export const SOURCE_URL = 'https://github.com/AshesX/chickadee-chat';
+export const SOURCE_URL = 'https://github.com/ChickadeeChat/chickadee-chat';
 
 /**
  * Worth enforcing rather than assuming: a Space carries its own

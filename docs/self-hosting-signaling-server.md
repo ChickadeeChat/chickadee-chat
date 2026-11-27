@@ -49,7 +49,7 @@ like this:
 | Field | Value |
 |---|---|
 | **Service name** | anything you like, e.g. `my-signaling` |
-| **Repository** | paste `https://github.com/AshesX/chickadee-chat` |
+| **Repository** | paste `https://github.com/ChickadeeChat/chickadee-chat` |
 | **Branch** | `main` |
 | **Build type** | **Dockerfile** |
 | **Dockerfile location** | `/apps/signaling/Dockerfile` |
@@ -107,7 +107,7 @@ Repository** (Render's own wording is "deploy a public repository you don't belo
 our case). Paste in:
 
 ```
-https://github.com/AshesX/chickadee-chat
+https://github.com/ChickadeeChat/chickadee-chat
 ```
 
 and continue.

@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub: **Security → Report a vulnerability** on this repo ([new advisory](https://github.com/AshesX/chickadee-chat/security/advisories/new)). Please don't open a public issue for it.
+Report it privately through GitHub: **Security → Report a vulnerability** on this repo ([new advisory](https://github.com/ChickadeeChat/chickadee-chat/security/advisories/new)). Please don't open a public issue for it.
 
 ## Scope
 

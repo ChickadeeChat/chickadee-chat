@@ -175,7 +175,7 @@ const SERVER_SAMPLES: Corpus = {
       sealedRolls: true,
       spaceMove: true,
       rehome: true,
-      sourceUrl: 'https://github.com/AshesX/chickadee-chat',
+      sourceUrl: 'https://github.com/ChickadeeChat/chickadee-chat',
     },
     {
       type: 'welcome',

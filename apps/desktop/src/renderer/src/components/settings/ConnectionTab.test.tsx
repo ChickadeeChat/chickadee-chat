@@ -88,11 +88,11 @@ describe('ConnectionTab', () => {
     const { unmount } = render(<ConnectionTab />);
     expect(screen.queryByText('Server source')).toBeNull();
     unmount();
-    act(() => writePresence((s) => ({ ...s, sourceUrl: 'https://github.com/AshesX/chickadee-chat' })));
+    act(() => writePresence((s) => ({ ...s, sourceUrl: 'https://github.com/ChickadeeChat/chickadee-chat' })));
     render(<ConnectionTab />);
     expect(screen.getByText('Server source')).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'github.com/AshesX/chickadee-chat' });
-    expect(link.getAttribute('href')).toBe('https://github.com/AshesX/chickadee-chat');
+    const link = screen.getByRole('link', { name: 'github.com/ChickadeeChat/chickadee-chat' });
+    expect(link.getAttribute('href')).toBe('https://github.com/ChickadeeChat/chickadee-chat');
   });
 
   it('runs the network check on Check and shows its answer', async () => {
