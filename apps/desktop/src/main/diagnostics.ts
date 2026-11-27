@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, release } from 'node:os';
 import { join } from 'node:path';
@@ -100,6 +100,16 @@ export function startDiagnostics(): void {
   process.on('uncaughtExceptionMonitor', (err, origin) => console.error('uncaughtException', origin, err));
   process.on('unhandledRejection', (reason) => console.error('unhandledRejection', reason));
   app.on('child-process-gone', (_e, details) => console.error('child-process-gone', details));
+}
+
+/** A launch that lost the single-instance lock opens no log of its own, since the running copy owns rotation. */
+export function logLostLock(): void {
+  const text = `[diagnostics] second launch v${app.getVersion()} quit: lock held updated=${process.argv.includes('--updated')}`;
+  try {
+    appendFileSync(join(logsDir(), 'chickadee.log'), `${formatLogLine(new Date(), 'info', 'main', text)}\n`);
+  } catch {
+    // No log folder yet: nothing worth creating one for.
+  }
 }
 
 const SEND_TIMEOUT_MS = 20_000;

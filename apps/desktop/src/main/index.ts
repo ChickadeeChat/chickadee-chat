@@ -14,7 +14,7 @@ import {
   shell,
 } from 'electron';
 import { type PersistedSettings } from '@chickadee/shared';
-import { configureReports, startDiagnostics, stopDiagnostics, writeRendererLines } from './diagnostics';
+import { configureReports, logLostLock, startDiagnostics, stopDiagnostics, writeRendererLines } from './diagnostics';
 import { configureCommunityServers } from './communityServers';
 import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings } from './settings';
 import { loadDotEnv, buildConfig } from './config';
@@ -102,6 +102,7 @@ loadDotEnv();
 // all startup: its cache sweeps would delete the running copy's in-flight files.
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) {
+  logLostLock();
   app.quit();
 } else {
   // Diagnostics first, so the log holds a settings file that cannot be read.

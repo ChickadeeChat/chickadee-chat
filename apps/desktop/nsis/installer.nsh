@@ -16,7 +16,8 @@
 # people). electron-builder's `deleteAppDataOnUninstall` would flip that to
 # "always wipe", which is just as unilateral in the other direction. This asks.
 # It also swaps the stock PowerShell running-app check for a fast exe-lock wait
-# during an update (customCheckAppRunning, at the end of this file).
+# during an update (customCheckAppRunning) and relaunches an unelevated silent
+# update directly (customInstall), both at the end of this file.
 
 !include nsDialogs.nsh
 !include LogicLib.nsh
@@ -137,5 +138,20 @@ Var pid
   ${if} $R0 != "free"
     !insertmacro IS_POWERSHELL_AVAILABLE
     !insertmacro _CHECK_APP_RUNNING
+  ${endIf}
+!macroend
+
+# The stock relaunch goes through Explorer so an elevated installer never starts the app as admin; unelevated, start it directly.
+!macro customInstall
+  ${if} ${isUpdated}
+  ${andIf} ${isForceRun}
+  ${andIf} ${Silent}
+  ${andIfNot} ${UAC_IsAdmin}
+    ClearErrors
+    Exec '"$appExe" --updated'
+    # Quitting here skips only the stock launch that follows customInstall; a failed Exec falls through to it.
+    ${ifNot} ${Errors}
+      !insertmacro quitSuccess
+    ${endIf}
   ${endIf}
 !macroend
