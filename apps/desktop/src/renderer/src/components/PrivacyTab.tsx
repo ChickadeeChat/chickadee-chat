@@ -72,7 +72,7 @@ const PRIVACY_TOPICS: Topic[] = [
     id: 'privacy-contact',
     title: 'Contact',
     items: [
-      ['Who runs Chickadee', 'AshesX.'],
+      ['Who runs Chickadee', 'The Chickadee Chat contributors.'],
       ...(reportHost ? [['Questions or deletion requests', 'Use Report a problem.'] as [string, string]] : []),
     ],
   },

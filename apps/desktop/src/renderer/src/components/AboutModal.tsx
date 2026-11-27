@@ -159,7 +159,7 @@ export function AboutModal({
       {activeTab === 'legal' && (
         <>
           <SettingsCard id={LICENCE.id} title={LICENCE.title} wide>
-            <p className="legal-modal__intro">© 2026 AshesX. Licensed under the GNU AGPL, version 3 only; provided as is, without warranty.</p>
+            <p className="legal-modal__intro">© 2026 The Chickadee Chat contributors. Licensed under the GNU AGPL, version 3 only; provided as is, without warranty.</p>
             <a className="legal-modal__entry-source" href={SOURCE_URL} target="_blank" rel="noreferrer">
               Source
             </a>
