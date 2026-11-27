@@ -8,6 +8,18 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.12.0 - 2026-11-27
+
+- The app no longer comes with a built-in server: every Space is hosted on a PC or names its own server, an invite code that names none is refused, and sealed rolls no longer show a verified mark.
+- Restart & Update is faster and shows an "Updating Chickadee Chat" toast while the update installs.
+- Banning, unbanning, the Space switches and backup host changes now say why they were not saved instead of silently snapping back.
+- A sounding soundboard clip now stops when you turn the soundboard off, mute its sender, change rooms, or a moderator switches the room's soundboard off.
+- Fixed synced soundboard clips staying dim until Clear synced sounds after a reconnect, a busy or refused peer, or an owner sharing a clip again.
+- Fixed soundboard clips, chat images and shared folder files stalling for up to 90 seconds when the other person left or reconnected mid-transfer.
+- Fixed a locked Space briefly letting newcomers in after its lock was carried over from another server.
+- A PC hosting a Space now stays responsive, and keeps its log readable, when one address floods it with connections.
+- The owner of a Space restored from a backup without a server is now pointed at Where it lives in Space Settings.
+
 ## 0.11.0 - 2026-11-19
 
 - Creating or moving a Space can now use a server from the community list under Community.
