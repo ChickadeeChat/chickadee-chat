@@ -30,7 +30,7 @@ export interface ReportStatus {
   crashAt: string | null;
 }
 
-export type ReportSendError = 'not-configured' | 'offline' | 'rate-limited' | 'too-large' | 'failed';
+export type ReportSendError = 'not-configured' | 'offline' | 'rate-limited' | 'too-large' | 'closed' | 'failed';
 
 export interface ReportManifest {
   format: number;

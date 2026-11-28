@@ -173,6 +173,10 @@ export function gpuSummary(info: unknown): string {
   return parts.join(' ');
 }
 
-export function sendErrorFor(status: number): 'too-large' | 'rate-limited' | 'failed' {
-  return status === 413 ? 'too-large' : status === 429 ? 'rate-limited' : 'failed';
+export function sendErrorFor(status: number): 'too-large' | 'rate-limited' | 'closed' | 'failed' {
+  if (status === 413) return 'too-large';
+  if (status === 429) return 'rate-limited';
+  // 404: the Worker was deleted; 410: it was closed. Installed builds outlive it, so neither may read as "try again later".
+  if (status === 404 || status === 410) return 'closed';
+  return 'failed';
 }

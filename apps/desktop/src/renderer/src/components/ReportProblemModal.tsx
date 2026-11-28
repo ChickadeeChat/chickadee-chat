@@ -13,6 +13,7 @@ const ERROR_COPY: Record<ReportSendError, string> = {
   offline: "Couldn't reach the report server. Check your connection and try again.",
   'rate-limited': 'Too many reports from this network. Try again in a minute.',
   'too-large': 'The report is too large. Try again without the crash report.',
+  closed: 'Problem reports are closed. Open an issue on GitHub instead.',
   failed: "The report server didn't accept it. Try again later.",
 };
 
