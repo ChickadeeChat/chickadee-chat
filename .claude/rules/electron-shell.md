@@ -9,7 +9,7 @@ paths:
   - "apps/desktop/src/renderer/src/lib/sidePanels.ts"
   - "apps/desktop/src/renderer/src/components/TitleBar.tsx"
   - ".github/workflows/release.yml"
-  - "scripts/publish-r2.mjs"
+  - "scripts/assets-release.mjs"
   - "scripts/free-port.mjs"
   - "package.json"
 ---
