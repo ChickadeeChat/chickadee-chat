@@ -70,6 +70,9 @@ export function useLacksSpaceKey(): boolean {
   return keyed && !key;
 }
 
+// The invite page, its own repo ChickadeeChat/chickadeechat.github.io.
+const JOIN_PAGE_URL = 'https://chickadeechat.github.io/';
+
 export interface InviteCode {
   spaceId: string;
   spaceKey?: string;
@@ -84,9 +87,10 @@ export interface InviteCode {
  * explicit ws:// or wss:// addresses whose unreadable entries are skipped; a bare id (an older code) has no key.
  * Fields after these are a later format's and skipped, and a code that opens with a `v<n>:` tag is a later format
  * whole. These rules are what keep the codes this build hands out growable: v1.0 parsers stay installed.
+ * Text with spaces is a whole invite message, which ends with its code (a code holds no whitespace).
  */
 export function parseInviteCode(code: string): InviteCode {
-  const trimmed = code.trim();
+  const trimmed = code.trim().split(/\s+/).at(-1) ?? '';
   if (/^v\d+:/i.test(trimmed)) return { spaceId: '', newer: true };
   const [spaceId = '', spaceKey = '', server = ''] = trimmed.split('#');
   const serverUrls = parseEndpointList(server, { explicitScheme: true, max: 1 + MAX_SPACE_FALLBACKS });
@@ -143,13 +147,13 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
   return key ? `${space.id}#${key}${server}` : server ? `${space.id}#${server}` : space.id;
 }
 
-/** Copies the invite code; resolves whether anything was copied. */
-export async function copyInviteCode(space: SpaceInfo, userId: string): Promise<boolean> {
+/** Copies the invite code, or with `withPage` a message naming the Space and the invite page above it; resolves whether anything was copied. */
+export async function copyInviteCode(space: SpaceInfo, userId: string, withPage = false): Promise<boolean> {
   // Main reports addresses only when hosting changes, and this PC's network may have changed since.
   if (space.hosted) await refreshLocalHost();
   const code = inviteCode(space, userId);
   if (code === null) return false;
-  await copyText(code);
+  await copyText(withPage ? `Join “${space.name}” on Chickadee Chat (Windows): ${JOIN_PAGE_URL}\nInvite code: ${code}` : code);
   if (space.hosted && onlyLan(readLocalHost(), readSetting('hostAddress'))) {
     showToast('Copied · only people on your network can join · see Settings → Connection', { icon: Wifi });
   }

@@ -61,7 +61,7 @@ export function SpaceSwitcher({
     if (mini || modal) setMenuOpen(false);
   }, [mini, modal]);
 
-  const copyActive = (): Promise<boolean> => (activeSpace ? copyInviteCode(activeSpace, store.getUserId()) : Promise.resolve(false));
+  const copyActive = (withPage?: boolean): Promise<boolean> => (activeSpace ? copyInviteCode(activeSpace, store.getUserId(), withPage) : Promise.resolve(false));
 
   function toggleMenu(e: React.MouseEvent): void {
     e.stopPropagation();

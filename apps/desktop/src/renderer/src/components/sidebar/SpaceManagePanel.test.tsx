@@ -135,7 +135,18 @@ describe('SpaceManagePanel: action row and Add Space', () => {
   it('shows Invite, Space Settings and Disconnect to a member', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} />);
 
-    expect(rowLabels(container)).toEqual(['Invite Code', 'Space Settings', 'Disconnect']);
+    expect(rowLabels(container)).toEqual(['Invite Code', 'Copy invite message', 'Space Settings', 'Disconnect']);
+  });
+
+  it('copies the code bare from Invite Code and the message from the send button', () => {
+    const onCopyCode = vi.fn().mockResolvedValue(true);
+    const { container } = render(<SpaceManagePanel {...baseProps} onCopyCode={onCopyCode} />);
+    const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+
+    fireEvent.click(button('Invite Code'));
+    expect(onCopyCode).toHaveBeenLastCalledWith(undefined);
+    fireEvent.click(button('Copy invite message'));
+    expect(onCopyCode).toHaveBeenLastCalledWith(true);
   });
 
   it('adds Lock for the owner, between Invite and Space Settings', () => {
@@ -143,7 +154,7 @@ describe('SpaceManagePanel: action row and Add Space', () => {
       <SpaceManagePanel {...baseProps} activeSpace={{ ...active, ownerId: 'u-me' }} />,
     );
 
-    expect(rowLabels(container)).toEqual(['Invite Code', 'Lock space', 'Space Settings', 'Disconnect']);
+    expect(rowLabels(container)).toEqual(['Invite Code', 'Copy invite message', 'Lock space', 'Space Settings', 'Disconnect']);
   });
 
   it('toggles the lock in place without closing the panel', () => {

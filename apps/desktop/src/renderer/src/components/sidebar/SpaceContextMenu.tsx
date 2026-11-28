@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, LogOut, Settings } from 'lucide-react';
+import { Check, Copy, LogOut, Send, Settings } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
 import { ContextMenu } from '../ContextMenu';
 import { ConfirmButton } from '../ConfirmButton';
@@ -15,20 +15,20 @@ interface SpaceContextMenuProps {
   onClose: () => void;
 }
 
-/** Right-click menu for a Space tile: Space Settings, Copy Invite Code, and Leave Space for non-owners. */
+/** Right-click menu for a Space tile: Space Settings, Copy Invite Code, Copy Invite Message, and Leave Space for non-owners. */
 export function SpaceContextMenu({
   menu,
   onClose,
 }: SpaceContextMenuProps): React.JSX.Element {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'code' | 'message' | null>(null);
   const { arm: armClose } = useDismissTimeout(onClose);
 
   const { space } = menu;
   const isOwned = ownsSpace(space);
 
-  const handleCopy = async (): Promise<void> => {
-    if (!(await copyInviteCode(space, store.getUserId()))) return onClose();
-    setCopied(true);
+  const handleCopy = async (withPage: boolean): Promise<void> => {
+    if (!(await copyInviteCode(space, store.getUserId(), withPage))) return onClose();
+    setCopied(withPage ? 'message' : 'code');
     armClose(900);
   };
 
@@ -46,8 +46,8 @@ export function SpaceContextMenu({
           Space Settings
         </button>
 
-        <button className="menu-item" onClick={handleCopy}>
-          {copied ? (
+        <button className="menu-item" onClick={() => handleCopy(false)}>
+          {copied === 'code' ? (
             <>
               <Check size={14} />
               Copied!
@@ -56,6 +56,20 @@ export function SpaceContextMenu({
             <>
               <Copy size={14} />
               Copy Invite Code
+            </>
+          )}
+        </button>
+
+        <button className="menu-item" onClick={() => handleCopy(true)}>
+          {copied === 'message' ? (
+            <>
+              <Check size={14} />
+              Copied!
+            </>
+          ) : (
+            <>
+              <Send size={14} />
+              Copy Invite Message
             </>
           )}
         </button>

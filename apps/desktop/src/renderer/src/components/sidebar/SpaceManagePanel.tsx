@@ -2,6 +2,7 @@ import {
   Check,
   Lock,
   LockOpen,
+  Send,
   Settings,
   Unplug,
   UserPlus,
@@ -21,8 +22,8 @@ interface SpaceManagePanelProps {
   otherSpaces: SpaceInfo[];
   /** Every action here closes the panel behind it. */
   onClose: () => void;
-  /** Copies the invite code; resolves whether it copied. */
-  onCopyCode: () => Promise<boolean>;
+  /** Copies the invite code, or with `withPage` the invite message; resolves whether it copied. */
+  onCopyCode: (withPage?: boolean) => Promise<boolean>;
 }
 
 /** Unified space dropdown below the banner: action row for the active Space, the switcher grid, then Add Space. */
@@ -34,6 +35,7 @@ export function SpaceManagePanel({
   onCopyCode,
 }: SpaceManagePanelProps): React.JSX.Element {
   const { copied, flash } = useCopiedFlash();
+  const { copied: messageCopied, flash: flashMessage } = useCopiedFlash();
   const locked = activeSpace?.locked ?? false;
 
   const pick = (fn: () => void) => () => {
@@ -41,10 +43,10 @@ export function SpaceManagePanel({
     onClose();
   };
 
-  function handleCopy(e: React.MouseEvent): void {
+  function handleCopy(e: React.MouseEvent, withPage?: boolean): void {
     e.stopPropagation();
     if (!activeSpace) return;
-    void flash(onCopyCode());
+    void (withPage ? flashMessage : flash)(onCopyCode(withPage));
   }
 
   return (
@@ -60,12 +62,22 @@ export function SpaceManagePanel({
                 <button
                   type="button"
                   className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
-                  onClick={handleCopy}
+                  onClick={(e) => handleCopy(e)}
                   title={copied ? 'Copied!' : 'Copy invite code'}
                   aria-label="Invite Code"
                 >
                   {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <UserPlus size={16} />}
                   <span>{copied ? 'Copied' : 'Invite Code'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
+                  onClick={(e) => handleCopy(e, true)}
+                  title={messageCopied ? 'Copied!' : 'Copy invite message'}
+                  aria-label="Copy invite message"
+                >
+                  {messageCopied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <Send size={16} />}
                 </button>
               </div>
 

@@ -52,7 +52,7 @@ const itemNamed = (c: HTMLElement, text: string): HTMLButtonElement =>
 describe('SpaceContextMenu', () => {
   it('omits Delete Space for owners, offering Settings and Copy', () => {
     const { container } = render(<SpaceContextMenu {...propsFor(mine)} />);
-    expect(labels(container)).toEqual(['Space Settings', 'Copy Invite Code']);
+    expect(labels(container)).toEqual(['Space Settings', 'Copy Invite Code', 'Copy Invite Message']);
   });
 
   it('offers Leave Space when we do not own the Space', () => {
@@ -80,6 +80,15 @@ describe('SpaceContextMenu', () => {
     fireEvent.click(itemNamed(container, 'Copy Invite Code'));
     await waitFor(() => expect(labels(container)).toContain('Copied!'));
     expect(writeClipboard).toHaveBeenCalledWith('space-2');
+  });
+
+  it('copies the invite message under its own confirmation', async () => {
+    const { container } = render(<SpaceContextMenu {...propsFor(theirs)} />);
+
+    fireEvent.click(itemNamed(container, 'Copy Invite Message'));
+    await waitFor(() => expect(labels(container)).toContain('Copied!'));
+    expect(labels(container)).toContain('Copy Invite Code');
+    expect(writeClipboard).toHaveBeenCalledWith(expect.stringMatching(/Invite code: space-2$/));
   });
 
   it('closes without confirming when nothing was copied', async () => {

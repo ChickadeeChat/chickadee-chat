@@ -25,7 +25,7 @@ const HELP_TOPICS: Topic[] = [
     title: 'Getting started',
     items: [
       ['Join a Space', 'Click the Space banner, choose Join and paste the invite code a friend sent you. No account needed.'],
-      ['Invite friends', 'Click the Space banner and choose Invite Code to copy it, then send it to your friends. They need a Windows PC, and the installer shows a SmartScreen warning: More info → Run anyway.'],
+      ['Invite friends', 'Click the Space banner and choose Invite Code to copy it, or the send button beside it for a message with the download page, then send it to your friends. They need a Windows PC, and the installer shows a SmartScreen warning: More info → Run anyway.'],
       ['Make a Space', 'Click the Space banner and choose Add Space. You become its Space Owner.'],
       ['Switch Spaces', 'Click the Space banner and pick another Space.'],
       ['Leave a Space', 'Space banner → Space Settings → Leave Space. The Space Owner sees Delete Space instead.'],

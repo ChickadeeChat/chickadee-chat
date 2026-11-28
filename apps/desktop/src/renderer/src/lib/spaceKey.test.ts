@@ -20,6 +20,7 @@ let copyInviteCode: typeof import('./spaceKey').copyInviteCode;
 let readSetting: typeof import('./settings').readSetting;
 let writeSettings: typeof import('./settings').writeSettings;
 const saveSettings = vi.fn();
+const writeClipboard = vi.fn().mockResolvedValue(undefined);
 let hostNow = { running: false, port: null as number | null, urls: [] as string[], error: null, reach: 'off', ipv6: null as string | null };
 let pushHost: (status: { running: boolean; port: number | null; urls: string[]; error: string | null; reach: string; ipv6: string | null }) => void;
 
@@ -27,6 +28,7 @@ beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'u-test' },
     saveSettings,
+    writeClipboard,
     localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => void (pushHost = listener) },
   } as unknown as typeof window.chickadee;
   ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, copyInviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
@@ -91,6 +93,12 @@ describe('parseInviteCode', () => {
 
   it('still reads the key of a code that carries a later field after it', () => {
     expect(parseInviteCode(`space-1#${KEY}#srv=wss://example.com`).spaceKey).toBe(KEY);
+  });
+
+  it('reads the code at the end of a whole invite message', () => {
+    const message = (code: string) => `Join “Lounge” on Chickadee Chat (Windows): https://chickadeechat.github.io/\nInvite code: ${code}`;
+    expect(parseInviteCode(message(`space-1#${KEY}#wss://a.example`))).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY, serverUrls: ['wss://a.example'] });
+    expect(parseInviteCode(message(`v2:space-1#${KEY}`))).toStrictEqual({ spaceId: '', newer: true });
   });
 });
 
@@ -390,6 +398,17 @@ describe('copyInviteCode', () => {
     live('unmapped', 'open');
     await copyInviteCode(hosted(), 'u-owner');
     expect(readToasts()).toHaveLength(0);
+  });
+
+  it('copies the bare code by default and a message naming the invite page with withPage', async () => {
+    const space = { ...stored(), spaceKey: KEY };
+    writeClipboard.mockClear();
+    await copyInviteCode(space, 'u-owner');
+    expect(writeClipboard).toHaveBeenLastCalledWith(`space-1#${KEY}`);
+    await copyInviteCode(space, 'u-owner', true);
+    const text = writeClipboard.mock.calls.at(-1)![0] as string;
+    expect(text).toContain('https://chickadeechat.github.io/');
+    expect(text.endsWith(`\nInvite code: space-1#${KEY}`)).toBe(true);
   });
 
   it('says nothing for a Space that is not hosted', async () => {
