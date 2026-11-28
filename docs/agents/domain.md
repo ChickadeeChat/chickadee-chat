@@ -12,7 +12,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 
 ## File structure
 
-**This repo is single-context**: one root `CONTEXT.md`, one root `docs/adr/`. The four npm workspaces (`apps/desktop`, `apps/signaling`, `packages/shared`, `packages/process-loopback`) are layers of one app sharing one protocol vocabulary, not separate bounded contexts:
+**This repo is single-context**: one root `CONTEXT.md`, one root `docs/adr/`. The npm workspaces (the desktop app, the signaling server, the report Worker, `packages/shared` and the native modules) are layers of one app sharing one protocol vocabulary, not separate bounded contexts:
 
 ```
 /
