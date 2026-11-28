@@ -5,7 +5,7 @@ import { useOverlay } from '../lib/overlays';
 /**
  * Centers a popover over its anchor button (above by default, below when
  * `placement: 'below'`, or to the left when `placement: 'left'`), clamped to
- * stay 8px inside the viewport. Pure (viewport dims passed in) so it's
+ * stay 8px inside the viewport; above/below flips when only the other side fits. Pure (viewport dims passed in) so it's
  * unit-testable in node.
  */
 export function computeChevronPosition(
@@ -27,7 +27,10 @@ export function computeChevronPosition(
   }
   const rawLeft = anchorRect.left + anchorRect.width / 2 - width / 2;
   const left = Math.max(8, Math.min(rawLeft, viewportWidth - width - 8));
-  if (placement === 'below') return { left, top: anchorRect.bottom + gap };
+  const fitsAbove = anchorRect.top - gap - height >= 8;
+  const fitsBelow = anchorRect.bottom + gap + height <= viewportHeight - 8;
+  const below = placement === 'below' ? fitsBelow || !fitsAbove : !fitsAbove && fitsBelow;
+  if (below) return { left, top: anchorRect.bottom + gap };
   return { left, bottom: viewportHeight - anchorRect.top + gap };
 }
 
