@@ -148,7 +148,7 @@ const render = (e) =>
 
 entries.sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0));
 const sections = [
-  'THIRD-PARTY NOTICES\n\nChickadee Chat itself is under the licence in LICENSE.txt. The software and assets below\nship with it, or are downloaded by it, under their own licences.\n',
+  'THIRD-PARTY NOTICES\n\nCopyright (c) 2026 The Chickadee Chat contributors. Chickadee Chat is licensed under the\nGNU Affero General Public License, version 3 only (AGPL-3.0-only); its text is in LICENSE.txt.\nThe software and assets below ship with it, or are downloaded by it, under their own licences.\n',
   `${band}\nnpm packages\n${band}\n`,
   ...entries.map(render),
 ];
