@@ -50,7 +50,7 @@ Print the drafted section and these remaining steps verbatim:
 
 1. Edit `CHANGELOG.md`: this draft ships to users unread otherwise.
 2. Bump the version in `package.json`, `apps/desktop/package.json` and `package-lock.json` (3 version strings in the lock).
-3. `git commit -m "chore(release): v<version>"`
-4. `git tag v<version> && git push origin v<version>`
+3. `git commit -m "chore(release): v<version>"`, then merge `dev` to `main` (with `[skip render]` when no server code changed since the last deploy).
+4. On `main`: `git tag v<version> && git push origin v<version>`
 
 `npm test` fails until `CHANGELOG.md` has a section matching the bumped version, so step 2 cannot silently ship a release whose update prompt is blank.
