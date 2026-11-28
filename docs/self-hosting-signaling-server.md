@@ -90,7 +90,7 @@ wss://p01--my-signaling--abc123xyz.code.run
 ## Option B: Free hosting on Render.com
 
 [Render](https://render.com) is a cloud hosting service with a free tier and a web dashboard:
-Chickadee Chat's own backup server runs there too. Its free tier sleeps when idle (see the note
+the first community server's backup runs there. Its free tier sleeps when idle (see the note
 below), which is why Northflank comes first.
 
 ### Step 1: Create a Render account
