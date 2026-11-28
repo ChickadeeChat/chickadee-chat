@@ -21,6 +21,7 @@ type PeerTileProps = Omit<
   | 'avatarUrl'
   | 'deafened'
   | 'watchable'
+  | 'sharingScreen'
   | 'userId'
   | 'statusEmoji'
   | 'statusText'
@@ -72,6 +73,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, carried, ...props
       avatarUrl={peer.avatarDataUrl ?? null}
       deafened={peer.deafened}
       watchable={isWatchable(peer)}
+      sharingScreen={!!peer.screenStreamId}
       userId={peer.userId}
       statusEmoji={peer.customStatus?.emoji ?? ''}
       statusText={peer.customStatus?.text ?? ''}

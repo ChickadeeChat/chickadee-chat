@@ -46,6 +46,13 @@ describe('computeChevronPosition', () => {
     expect(left).toBe(8);
   });
 
+  it('flips below when there is no room above, and back above when there is none below', () => {
+    const high = { top: 100, bottom: 132, left: 460, width: 80 } as DOMRect;
+    expect(computeChevronPosition(high, 280, 1000, 1000, 'above', 320)).toEqual({ left: 360, top: 140 });
+    const low = { top: 900, bottom: 932, left: 460, width: 80 } as DOMRect;
+    expect(computeChevronPosition(low, 280, 1000, 1000, 'below', 320)).toEqual({ left: 360, bottom: 108 });
+  });
+
   it('opens to the left and vertically centers on the anchor when placement is "left"', () => {
     const anchorRect = { top: 400, height: 40, left: 600, width: 32 } as DOMRect;
     const { left, top, bottom } = computeChevronPosition(anchorRect, 272, 1000, 1000, 'left', 300);

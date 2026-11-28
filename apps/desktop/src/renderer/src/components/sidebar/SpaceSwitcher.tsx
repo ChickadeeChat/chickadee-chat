@@ -44,7 +44,8 @@ export function SpaceSwitcher({
     if (!menuOpen) return;
 
     function handleOutsideClick(e: MouseEvent): void {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      // composedPath, not contains: the invite menu's backdrop unmounts in its own click before this runs.
+      if (containerRef.current && !e.composedPath().includes(containerRef.current)) {
         setMenuOpen(false);
       }
     }
