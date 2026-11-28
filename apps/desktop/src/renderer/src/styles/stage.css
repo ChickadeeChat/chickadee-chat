@@ -523,7 +523,8 @@
   opacity: 1;
 }
 
-/* Always shown, unlike the hover controls: whether we watch someone is state, not an action on offer. */
+/* Always shown, unlike the hover controls: whether we watch someone is state, not an action on offer.
+   Except a camera-only Stop watching: the camera playing on the tile already shows that state. */
 .tile__watch,
 .tile__leave {
   position: absolute;
@@ -542,6 +543,17 @@
 .tile__leave:hover {
   background: var(--danger-bg-hover);
   color: var(--red);
+}
+
+.tile__leave--hover {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tile:hover .tile__leave--hover,
+.tile__leave--hover:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 

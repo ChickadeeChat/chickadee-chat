@@ -64,6 +64,8 @@ export interface ParticipantTileProps {
   avatarUrl?: string | null;
   /** Whether this participant has anything to watch (`isWatchable`): feeds Watch and Stop watching. */
   watchable?: boolean;
+  /** Remote only: a screen is shared; without one, Stop watching shows only on hover. */
+  sharingScreen?: boolean;
   /** What this participant has on the room stage, if anything: a live chip in the tile's top-right corner. */
   onStage?: 'screen' | 'camera' | null;
   /** False while the window is minimized/hidden; detaches video to stop decode. */
@@ -125,6 +127,7 @@ function ParticipantTileImpl({
   avatarUrl,
   normalize,
   watchable = false,
+  sharingScreen = false,
   onStage = null,
   windowVisible = true,
   subscribed = false,
@@ -354,7 +357,7 @@ function ParticipantTileImpl({
       {!isSelf && subscribed && watchable && !connNote && userId != null && (
         <button
           type="button"
-          className="media-btn tile__leave"
+          className={`media-btn tile__leave${sharingScreen ? '' : ' tile__leave--hover'}`}
           onClick={() => leaveVideo(userId)}
           title={`Stop watching ${displayName}`}
           aria-label={`Stop watching ${displayName}`}
