@@ -8,9 +8,9 @@ export function randomId(length: number): string {
 
 export const generateSpaceId = (): string => randomId(16);
 
-/** Whether `value` has the shape `generateSpaceId` makes, or the name-slug shape Spaces made before it keep. */
+/** Whether `value` has the shape `generateSpaceId` makes (up to 64 long, for a later key-derived id), or the name-slug shape older Spaces keep. */
 export const isGeneratedSpaceId = (value: unknown): value is string =>
-  typeof value === 'string' && /^(?:[a-z0-9]{16}|[a-z0-9-]{1,64}-[a-z0-9]{5})$/.test(value);
+  typeof value === 'string' && /^(?:[a-z0-9]{16,64}|[a-z0-9-]{1,64}-[a-z0-9]{5})$/.test(value);
 
 /** Moves item `id` before `beforeId` (null = end); the SAME array when nothing would change. */
 export function moveById<T extends { id: string }>(items: T[], id: string, beforeId: string | null): T[] {

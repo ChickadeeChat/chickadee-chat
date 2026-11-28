@@ -13,8 +13,11 @@ describe('generateSpaceId', () => {
 });
 
 describe('isGeneratedSpaceId', () => {
-  it('takes a new id and the name-slug shape older Spaces keep, and nothing else', () => {
+  it('takes a new id, a longer key-derived one and the name-slug shape older Spaces keep, and nothing else', () => {
     expect(isGeneratedSpaceId(generateSpaceId())).toBe(true);
+    expect(isGeneratedSpaceId('a'.repeat(64))).toBe(true);
+    expect(isGeneratedSpaceId('a'.repeat(65))).toBe(false);
+    expect(isGeneratedSpaceId('a'.repeat(15))).toBe(false);
     expect(isGeneratedSpaceId('midnight-lounge-7f8a3')).toBe(true);
     expect(isGeneratedSpaceId('Midnight')).toBe(false);
     expect(isGeneratedSpaceId(42)).toBe(false);
