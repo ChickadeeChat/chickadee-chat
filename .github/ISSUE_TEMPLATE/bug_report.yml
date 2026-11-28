@@ -7,7 +7,7 @@ body:
     attributes:
       label: App version
       description: About (click the title-bar logo) → Version & updates.
-      placeholder: 0.10.1
+      placeholder: 0.13.0
     validations:
       required: true
   - type: input

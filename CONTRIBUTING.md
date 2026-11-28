@@ -20,6 +20,7 @@ A pull request with an unsigned commit is not merged until it is signed off.
 
 ## Before you open a pull request
 
+- Open it against `dev`, not `main`: a merge to `main` redeploys the signaling servers, so `main` only takes merges from `dev`.
 - Run `npm run typecheck` and `npm test`. Both must pass; the pre-commit hook runs them too.
 - If you changed the signaling protocol, also run `node scripts/smoke-test.mjs` against a freshly started server (`npm run dev:signaling`).
 - Read [.agents/AGENTS.md](.agents/AGENTS.md) for the project's conventions and the topic doc for the area you touched.
