@@ -135,18 +135,21 @@ describe('SpaceManagePanel: action row and Add Space', () => {
   it('shows Invite, Space Settings and Disconnect to a member', () => {
     const { container } = render(<SpaceManagePanel {...baseProps} />);
 
-    expect(rowLabels(container)).toEqual(['Invite Code', 'Copy invite message', 'Space Settings', 'Disconnect']);
+    expect(rowLabels(container)).toEqual(['Invite', 'More invite options', 'Space Settings', 'Disconnect']);
   });
 
-  it('copies the code bare from Invite Code and the message from the send button', () => {
+  it('copies the code bare from Invite and the message from its dropdown', () => {
     const onCopyCode = vi.fn().mockResolvedValue(true);
-    const { container } = render(<SpaceManagePanel {...baseProps} onCopyCode={onCopyCode} />);
+    const { container, getByText } = render(<SpaceManagePanel {...baseProps} onCopyCode={onCopyCode} />);
     const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 
-    fireEvent.click(button('Invite Code'));
+    fireEvent.click(button('Invite'));
     expect(onCopyCode).toHaveBeenLastCalledWith(undefined);
-    fireEvent.click(button('Copy invite message'));
+    fireEvent.click(button('More invite options'));
+    expect(container.querySelector('.ctx-menu')).not.toBeNull();
+    fireEvent.click(getByText('Copy Invite Message'));
     expect(onCopyCode).toHaveBeenLastCalledWith(true);
+    expect(container.querySelector('.ctx-menu')).toBeNull();
   });
 
   it('adds Lock for the owner, between Invite and Space Settings', () => {
@@ -154,7 +157,7 @@ describe('SpaceManagePanel: action row and Add Space', () => {
       <SpaceManagePanel {...baseProps} activeSpace={{ ...active, ownerId: 'u-me' }} />,
     );
 
-    expect(rowLabels(container)).toEqual(['Invite Code', 'Copy invite message', 'Lock space', 'Space Settings', 'Disconnect']);
+    expect(rowLabels(container)).toEqual(['Invite', 'More invite options', 'Lock space', 'Space Settings', 'Disconnect']);
   });
 
   it('toggles the lock in place without closing the panel', () => {

@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Lock,
   LockOpen,
   Send,
@@ -8,6 +10,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import type { SpaceInfo } from '@chickadee/shared';
+import { ContextMenu } from '../ContextMenu';
 import { SpaceTiles } from './SpaceTiles';
 import { useCopiedFlash } from '../../hooks/useCopiedFlash';
 import { openModal } from '../../lib/modals';
@@ -35,7 +38,7 @@ export function SpaceManagePanel({
   onCopyCode,
 }: SpaceManagePanelProps): React.JSX.Element {
   const { copied, flash } = useCopiedFlash();
-  const { copied: messageCopied, flash: flashMessage } = useCopiedFlash();
+  const [inviteMenu, setInviteMenu] = useState<{ x: number; y: number } | null>(null);
   const locked = activeSpace?.locked ?? false;
 
   const pick = (fn: () => void) => () => {
@@ -46,7 +49,7 @@ export function SpaceManagePanel({
   function handleCopy(e: React.MouseEvent, withPage?: boolean): void {
     e.stopPropagation();
     if (!activeSpace) return;
-    void (withPage ? flashMessage : flash)(onCopyCode(withPage));
+    void flash(onCopyCode(withPage));
   }
 
   return (
@@ -59,26 +62,48 @@ export function SpaceManagePanel({
           {activeSpace && (
             <div className="space-manage-panel__actions">
               <div className="space-manage-panel__actions-group">
-                <button
-                  type="button"
-                  className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
-                  onClick={(e) => handleCopy(e)}
-                  title={copied ? 'Copied!' : 'Copy invite code'}
-                  aria-label="Invite Code"
-                >
-                  {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <UserPlus size={16} />}
-                  <span>{copied ? 'Copied' : 'Invite Code'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="seg-btn space-manage-action-btn space-manage-action-btn--icon"
-                  onClick={(e) => handleCopy(e, true)}
-                  title={messageCopied ? 'Copied!' : 'Copy invite message'}
-                  aria-label="Copy invite message"
-                >
-                  {messageCopied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <Send size={16} />}
-                </button>
+                <div className="space-manage-split">
+                  <button
+                    type="button"
+                    className="seg-btn space-manage-action-btn space-manage-action-btn--labeled"
+                    onClick={(e) => handleCopy(e)}
+                    title={copied ? 'Copied!' : 'Copy invite code'}
+                    aria-label="Invite"
+                  >
+                    {copied ? <Check size={16} style={{ color: 'var(--green)' }} /> : <UserPlus size={16} />}
+                    <span>{copied ? 'Copied' : 'Invite'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="seg-btn space-manage-action-btn space-manage-split__chevron"
+                    aria-label="More invite options"
+                    title="More invite options"
+                    aria-haspopup="menu"
+                    aria-expanded={!!inviteMenu}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const r = e.currentTarget.parentElement!.getBoundingClientRect();
+                      setInviteMenu(inviteMenu ? null : { x: r.left, y: r.bottom + 4 });
+                    }}
+                  >
+                    <ChevronDown size={12} />
+                  </button>
+                  {/* In place, not ChevronMenu: its portal sits outside the container, so SpaceSwitcher would close the panel on a click in it. */}
+                  {open && inviteMenu && (
+                    <ContextMenu x={inviteMenu.x} y={inviteMenu.y} onClose={() => setInviteMenu(null)} compact>
+                      <button
+                        className="menu-item"
+                        onClick={(e) => {
+                          setInviteMenu(null);
+                          handleCopy(e, true);
+                        }}
+                      >
+                        <Send size={14} />
+                        Copy Invite Message
+                      </button>
+                    </ContextMenu>
+                  )}
+                </div>
               </div>
 
               <div className="space-manage-panel__actions-group">

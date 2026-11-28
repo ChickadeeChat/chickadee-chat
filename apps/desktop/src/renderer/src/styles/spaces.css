@@ -257,6 +257,42 @@
   font-size: var(--fs-2);
 }
 
+/* The 1px gap keeps the two --recess halves apart. */
+.space-manage-split {
+  display: flex;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+
+.space-manage-split .space-manage-action-btn--labeled {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.space-manage-split__chevron {
+  width: 20px;
+  flex-shrink: 0;
+  padding: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+/* The button's own fill: .menu-surface re-points --recess at --card, so name the global value. */
+.space-manage-split .ctx-menu {
+  background: var(--panel);
+  border-radius: var(--r-1);
+  padding: 0;
+}
+
+.space-manage-split__chevron svg {
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.space-manage-split__chevron[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
 .space-manage-action-btn--icon {
   width: var(--h-2);
   flex-shrink: 0;
