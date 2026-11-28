@@ -300,6 +300,8 @@ describe('sendErrorFor', () => {
   it('maps the Worker statuses', () => {
     expect(sendErrorFor(413)).toBe('too-large');
     expect(sendErrorFor(429)).toBe('rate-limited');
+    expect(sendErrorFor(404)).toBe('closed');
+    expect(sendErrorFor(410)).toBe('closed');
     expect(sendErrorFor(400)).toBe('failed');
     expect(sendErrorFor(500)).toBe('failed');
   });
