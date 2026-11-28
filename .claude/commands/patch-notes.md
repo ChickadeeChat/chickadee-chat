@@ -8,7 +8,7 @@ Draft the patch notes for `$1` (default: the `version` in `apps/desktop/package.
 ## Gather
 
 ```bash
-git describe --tags --abbrev=0          # last release tag
+git describe --tags --abbrev=0 --match 'v*'   # last release tag, never the `assets` prerelease
 git log <tag>..HEAD --format='%s%n%b'   # subjects + bodies
 git log <tag>..HEAD --stat              # which areas actually moved
 date +%F                                # today, ISO 8601
