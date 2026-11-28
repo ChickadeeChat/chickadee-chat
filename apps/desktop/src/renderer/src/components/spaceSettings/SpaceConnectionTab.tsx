@@ -136,6 +136,7 @@ export function SpaceConnectionTab({
               servers={servers}
               value={saved === 'community' ? normalizeEndpoint(space.customSignalingUrl ?? '') ?? '' : ''}
               onChange={pick}
+              className="settings-select"
             />
           </SettingsRow>
         )}

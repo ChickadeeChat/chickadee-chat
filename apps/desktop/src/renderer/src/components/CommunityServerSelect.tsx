@@ -7,9 +7,10 @@ interface CommunityServerSelectProps {
   servers: CommunityServer[] | null | undefined;
   value: string;
   onChange: (url: string) => void;
+  className?: string;
 }
 
-export function CommunityServerSelect({ servers, value, onChange }: CommunityServerSelectProps): React.JSX.Element {
+export function CommunityServerSelect({ servers, value, onChange, className }: CommunityServerSelectProps): React.JSX.Element {
   if (servers === undefined) return <p className="hint">Loading servers…</p>;
   if (servers === null) {
     return (
@@ -28,6 +29,7 @@ export function CommunityServerSelect({ servers, value, onChange }: CommunitySer
     <CustomSelect
       value={value}
       onChange={onChange}
+      className={className}
       options={[{ value: '', label: 'Pick a server' }, ...servers.map((s) => ({ value: s.url, label: s.name, detail: endpointLabel(s.url) }))]}
     />
   );
