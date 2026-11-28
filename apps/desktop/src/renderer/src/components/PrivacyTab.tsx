@@ -1,4 +1,5 @@
 import { Bug } from 'lucide-react';
+import { SOURCE_URL } from '@chickadee/shared';
 import { TopicCard, type Topic } from './HelpTab';
 import { HOW_IT_WORKS } from './HowItWorks';
 import { ROWS, TAB_LABELS } from './settings/settingsRows';
@@ -74,6 +75,7 @@ const PRIVACY_TOPICS: Topic[] = [
     items: [
       ['Who runs Chickadee', 'The Chickadee Chat contributors.'],
       ...(reportHost ? [['Questions or deletion requests', 'Use Report a problem.'] as [string, string]] : []),
+      ['Source and issues', `${SOURCE_URL.replace(/^https:\/\//, '')}; report security issues privately there.`],
     ],
   },
 ];
