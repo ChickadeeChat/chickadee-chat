@@ -6,6 +6,8 @@ Voice, video, screen share, text chat and file sharing for small groups, **up to
 
 Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server that only relays handshakes and presence.
 
+**Download** the Windows installer from the [latest release](https://github.com/ChickadeeChat/chickadee-chat/releases/latest). It is unsigned, so SmartScreen asks first: **More info → Run anyway**.
+
 > Architecture and conventions live in [.agents/AGENTS.md](.agents/AGENTS.md), with each area in [docs/agents/](docs/agents/).
 
 ## Features
@@ -31,7 +33,7 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 
 ### Spaces, rooms & moderation
 
-- **Spaces** group rooms and are shared by invite code. A new Space is hosted on the creator's PC, or on the public server when their router won't open a port for it; a Space can also use your own signaling server with a join secret.
+- **Spaces** group rooms and are shared by invite code. A new Space is hosted on the creator's PC, or on a Community server when their router won't open a port for it; a Space can also use your own signaling server with a join secret.
 - **Moderation**: a transferable **Space Owner** (gold crown) can kick, ban and unban, lock rooms or the whole Space, and move everyone online to a new Space with a fresh invite code. An automatic **Room Moderator** (silver crown, the longest-present member) covers kicks, room locks and soundboard mutes while the owner is away. All authority is enforced server-side.
 - **Room governance**: the owner manages every room and their order; each member can create and manage one room of their own. A room keeps its settings (user limit, and soundboard, chat and reaction switches) across sessions.
 - **Space customization**: the owner sets the Space's name, banner image and UI accent color, and can turn Space chat or shared folders off Space-wide.
