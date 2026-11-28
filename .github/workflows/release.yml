@@ -2,12 +2,9 @@ name: Release
 
 # Tag-triggered: push a version tag (e.g. `v0.4.2`, matching the version you
 # just bumped apps/desktop/package.json to) and this builds the Windows
-# installer and uploads it to the Cloudflare R2 bucket that
-# apps/desktop/src/main/autoUpdate.ts (electron-updater) checks against: this
-# workflow is what makes in-app auto-update work.
-#
-# Nothing is published to GitHub. The repo serves no releases
-# and no downloads; R2 is the only distribution channel, first installs included.
+# installer and publishes it as a GitHub Release of this repo, which is what
+# apps/desktop/src/main/autoUpdate.ts (electron-updater, github provider) checks
+# against: this workflow is what makes in-app auto-update work.
 on:
   push:
     tags:
@@ -18,9 +15,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
-      contents: read
+      contents: write
     steps:
-      # Pinned by commit, not tag: this job holds the R2 keys that publish to every client, and a tag can be moved.
+      # Pinned by commit, not tag: this job holds the token and R2 keys that publish to every client, and a tag can be moved.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -39,12 +36,48 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      # `npm run release` builds, then runs scripts/publish-r2.mjs, which uploads
-      # the artifacts and re-reads the feed ANONYMOUSLY: the only check that
-      # proves a packaged app (which ships no credentials) can see the update at
-      # all. A red step here means the release is not live.
-      - name: Build & publish to R2
+      - name: Check tag
+        shell: bash
+        run: |
+          v=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match apps/desktop/package.json version $v: bump it or retag"
+            exit 1
+          fi
+
+      - name: Build
+        shell: bash
+        run: npm run dist
+
+      # A draft is invisible, so clients never see latest.yml before the installer
+      # and blockmap exist. The blockmap must be in every release: electron-updater
+      # finds the OLD installer's blockmap by swapping the version into the new URL,
+      # tag folder included.
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./apps/desktop/package.json').version")
+          cd apps/desktop/release
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Chickadee Chat $v" --notes-file ../release-notes.md \
+            "Chickadee-Chat-$v-installer.exe" "Chickadee-Chat-$v-installer.exe.blockmap" latest.yml
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+
+      # Anonymous, the way a packaged app reads it. A red step means the release is not live.
+      - name: Verify the feed anonymously
+        shell: bash
+        run: |
+          v=$(node -p "require('./apps/desktop/package.json').version")
+          base="https://github.com/$GITHUB_REPOSITORY/releases"
+          curl -fsSL "$base/latest/download/latest.yml" | tr -d '\r' | grep -qx "version: $v" || { echo "::error::latest.yml does not declare version $v"; exit 1; }
+          curl -fsIL -o /dev/null "$base/download/$GITHUB_REF_NAME/Chickadee-Chat-$v-installer.exe"
+          curl -fsIL -o /dev/null "$base/download/$GITHUB_REF_NAME/Chickadee-Chat-$v-installer.exe.blockmap"
+
+      # Bridge release only: installs older than it read R2. This step is removed once the bridge ships.
+      - name: Bridge copy on R2
+        shell: bash
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: npm run release
+        run: node scripts/publish-r2.mjs

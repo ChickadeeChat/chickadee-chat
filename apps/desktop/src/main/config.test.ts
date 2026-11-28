@@ -53,7 +53,7 @@ describe('build defaults', () => {
       { urls: 'stun:stun.nextcloud.com:443' },
     ]);
     expect(reportUrl()).toBe('https://chickadee-report-worker.chickadee-chat.workers.dev');
-    expect(voicePackUrl()).toBe('https://pub-58673297dc7149ee80049f93159ae0eb.r2.dev/voice');
+    expect(voicePackUrl()).toBe('https://github.com/ChickadeeChat/chickadee-chat/releases/download/assets');
     expect(communityListUrl()).toBe('https://raw.githubusercontent.com/ChickadeeChat/chickadee-community-servers/main/servers.json');
     expect(config.communityListHost).toBe('raw.githubusercontent.com');
   });
@@ -110,7 +110,7 @@ describe('feature hosts', () => {
     env.packaged = true;
     writeFileSync(join(resources, 'app-update.yml'), 'provider: generic\nurl: https://updates.example.com/feed\nupdaterCacheDirName: x\n');
     const config = buildConfig();
-    expect(config.voicePackHost).toBe('pub-58673297dc7149ee80049f93159ae0eb.r2.dev');
+    expect(config.voicePackHost).toBe('github.com');
     expect(config.reportHost).toBe('chickadee-report-worker.chickadee-chat.workers.dev');
     expect(config.updateHost).toBe('updates.example.com');
   });
@@ -134,13 +134,21 @@ describe('feature hosts', () => {
     rmSync(join(resources, 'app-update.yml'));
     expect(updateFeedUrl()).toBe('');
   });
+
+  it('updateFeedUrl is the repo page for the github provider, and updateHost its host', () => {
+    env.packaged = true;
+    writeFileSync(join(resources, 'app-update.yml'), 'owner: ChickadeeChat\nrepo: chickadee-chat\nprovider: github\nupdaterCacheDirName: x\n');
+    expect(updateFeedUrl()).toBe('https://github.com/ChickadeeChat/chickadee-chat');
+    expect(buildConfig().updateHost).toBe('github.com');
+  });
 });
 
 describe('voicePackUrl', () => {
-  it('sits under the update feed host in electron-builder.yml', () => {
+  it('lives where the update feed lives, in electron-builder.yml', () => {
     const yml = readFileSync(join(__dirname, '../../electron-builder.yml'), 'utf8');
-    const feed = yml.match(/^ {2}url:\s*(\S+)\s*$/m)?.[1];
-    expect(voicePackUrl()).toBe(`${feed}/voice`);
+    const owner = yml.match(/^ {2}owner:\s*(\S+)\s*$/m)?.[1];
+    const repo = yml.match(/^ {2}repo:\s*(\S+)\s*$/m)?.[1];
+    expect(voicePackUrl()).toBe(`https://github.com/${owner}/${repo}/releases/download/assets`);
   });
 });
 

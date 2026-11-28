@@ -108,21 +108,19 @@ Notes:
 
 ## Releasing & auto-update
 
-The **installer build** auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking a **Cloudflare R2** feed. GitHub serves no releases, so R2 is the only channel, first-time downloads included. To ship a release:
+The **installer build** auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking this repo's **GitHub Releases**, which are also where first-time downloads come from. To ship a release:
 
 1. Draft the patch notes. `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**: it is what users see in the update prompt.
 2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a dated section for that version, so a release can't ship with a blank update prompt.
    - **Merging to `main` redeploys the signaling server on Northflank and Render.** Server changes must be live before you tag a client that depends on them. If no server code changed since the last deploy, put `[skip render]` in the release commit's body to skip a pointless restart (never `[skip ci]`).
 3. Tag that commit `v<version>` (e.g. `v0.7.0`) and push the tag.
-4. `.github/workflows/release.yml` typechecks, runs the tests, builds the Windows installer and runs `scripts/publish-r2.mjs`. That script stops if the tag isn't `v` plus the `apps/desktop/package.json` version, then uploads the installer, its `.blockmap` (which makes a delta update possible) and, last, `latest.yml` (the file electron-updater reads to detect a newer version). It then re-fetches the feed anonymously to prove installed clients can see the release.
+4. `.github/workflows/release.yml` stops if the tag isn't `v` plus the `apps/desktop/package.json` version, typechecks, runs the tests and builds the Windows installer. It then creates the GitHub Release as a draft with the installer, its `.blockmap` (which makes a delta update possible and must be in every release) and `latest.yml` (the file electron-updater reads to detect a newer version), and publishes it only once all three are attached, so clients never see `latest.yml` before the installer. It finally re-fetches the feed anonymously to prove installed clients can see the release. The bridge release (the first to read GitHub) is also copied to the old R2 bucket by `scripts/publish-r2.mjs`, so installs older than it find it.
 
 `scripts/release-notes.mjs` (the root `predist` hook) extracts the version's CHANGELOG section into `apps/desktop/release-notes.md`. electron-builder's `releaseInfo.releaseNotesFile` turns that into `latest.yml`'s `releaseNotes`, so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
 
-Installed apps check for updates ~10 s after launch and every 4 hours. A newer version shows an **"Update available (v…)"** card with its release notes and a **Download** button; once downloaded it offers **Restart & Update**. Nothing is pulled before the user clicks Download. A manual **Check for Updates** button lives in About (click the title-bar logo). `publish-r2.mjs` prints the direct installer link when it finishes.
+Installed apps check for updates ~10 s after launch and every 4 hours. A newer version shows an **"Update available (v…)"** card with its release notes and a **Download** button; once downloaded it offers **Restart & Update**. Nothing is pulled before the user clicks Download. A manual **Check for Updates** button lives in About (click the title-bar logo).
 
-**The bucket's public access must stay on.** electron-updater checks anonymously and never ships a credential. The day `r2.dev` public access is turned off, auto-update breaks invisibly for every installed client. (`r2.dev` is Cloudflare's rate-limited dev endpoint; attach a custom domain if download volume ever outgrows it.)
-
-To build a release locally instead of via CI: `npm run release`, with `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the environment (an R2 API token with Object Read & Write on the bucket). No tag needs to exist first: the version comes from `apps/desktop/package.json`, and the upload verifies itself. Unlike CI, the local run doesn't typecheck or test first.
+The voice pack and the LAME source live in a prerelease tagged `assets` in the same repo (a prerelease, because the updater reads only the latest full release); publish them with `scripts/publish-voice-pack.mjs` and `scripts/publish-lame-source.mjs`, which need `gh` logged in with write access. Releases are built by CI only: `npm run dist` builds the installer locally and uploads nothing.
 
 ## Connecting to a signaling server
 

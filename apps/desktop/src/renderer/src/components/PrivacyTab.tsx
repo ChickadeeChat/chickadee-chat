@@ -10,9 +10,7 @@ const STUN_HOSTS = (window.chickadee?.iceServers ?? [])
   .map(({ urls }) => String(urls).split(':')[1])
   .join(', ');
 const { updateHost = '', voicePackHost = '', reportHost = '', communityListHost = '' } = window.chickadee ?? {};
-// An r2.dev host does not name Cloudflare on its own.
-const hostLabel = (host: string): string => (host.endsWith('.r2.dev') ? `Cloudflare R2 (${host})` : host);
-const FEED_HOSTS = [...new Set([updateHost, voicePackHost].filter(Boolean))].map(hostLabel);
+const FEED_HOSTS = [...new Set([updateHost, voicePackHost].filter(Boolean))];
 const [feedTitle, feedWhat, feedWhen] =
   updateHost && voicePackHost
     ? ['Updates and voices', 'updates and the voice pack', 'checks for updates or downloads the voice pack']

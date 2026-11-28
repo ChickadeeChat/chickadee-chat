@@ -1,6 +1,6 @@
 /**
- * Every address a packaged build reaches by default. A fork edits this file and `publish.url` in
- * electron-builder.yml (the update feed, which scripts/r2.mjs parses); '' or [] turns that feature off.
+ * Every address a packaged build reaches by default. A fork edits this file and `publish` in
+ * electron-builder.yml (the update feed); '' or [] turns that feature off.
  * Env vars (CHICKADEE_*) override each at run time.
  */
 export const BUILD_DEFAULTS: {
@@ -14,6 +14,6 @@ export const BUILD_DEFAULTS: {
   // networks that block arbitrary UDP during gathering. Keep it short (each adds binding chatter)
   // and re-verify reachability: public STUN disappears without notice.
   stunUrls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478', 'stun:stun.nextcloud.com:443'],
-  voicePackUrl: 'https://pub-58673297dc7149ee80049f93159ae0eb.r2.dev/voice',
+  voicePackUrl: 'https://github.com/ChickadeeChat/chickadee-chat/releases/download/assets',
   reportUrl: 'https://chickadee-report-worker.chickadee-chat.workers.dev',
 };

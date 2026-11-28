@@ -324,7 +324,7 @@ const api = {
   /** Adjust the UI zoom factor */
   setZoomFactor: (factor: number): void => webFrame.setZoomFactor(factor),
   /**
-   * electron-updater against the R2 update feed (NSIS-installed builds only:
+   * electron-updater against the GitHub Releases feed (NSIS-installed builds only:
    * main is a silent no-op for portable/dev, so these calls/events just never
    * fire there). Prompt-before-download: checking never pulls bytes on its
    * own, only `download()` does.

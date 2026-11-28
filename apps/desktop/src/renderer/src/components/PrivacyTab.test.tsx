@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 
-const R2 = 'pub-1.r2.dev';
+const GITHUB = 'github.com';
 
 // The tab reads the build's config once, at import, as the app does.
 async function renderWith(config: Partial<typeof window.chickadee>): Promise<string> {
@@ -16,17 +16,17 @@ async function renderWith(config: Partial<typeof window.chickadee>): Promise<str
 afterEach(() => cleanup());
 
 describe('PrivacyTab', () => {
-  it('names every host the official build reaches, R2 by its provider', async () => {
+  it('names every host the official build reaches', async () => {
     const text = await renderWith({
       iceServers: [{ urls: 'stun:stun.example.com:3478' }, { urls: 'turn:relay.example.com:3478' }],
-      updateHost: R2,
-      voicePackHost: R2,
+      updateHost: GITHUB,
+      voicePackHost: GITHUB,
       reportHost: 'reports.example.com',
     });
     expect(text).toContain("A Space runs on its host's PC, on a community server, or on a server its members set.");
     expect(text).toContain('stun.example.com see your IP address');
     expect(text).not.toContain('relay.example.com');
-    expect(text).toContain(`Cloudflare R2 (${R2}) serves updates and the voice pack, so it sees your IP address`);
+    expect(text).toContain(`${GITHUB} serves updates and the voice pack, so it sees your IP address`);
     expect(screen.getByRole('heading', { name: 'Problem reports' })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Report a problem' })).toBeDefined();
   });

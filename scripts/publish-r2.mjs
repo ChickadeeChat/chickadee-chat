@@ -1,12 +1,8 @@
 #!/usr/bin/env node
-// Upload a built release to the Cloudflare R2 bucket electron-updater reads,
-// then prove (anonymously, the way a packaged app does) that the update is
-// actually reachable.
-//
-// The GitHub repo serves no releases: R2 is the only distribution
-// channel, for first-time downloads as well as updates. electron-builder's
-// `generic` provider has no publisher of its own (it only writes latest.yml and
-// bakes the feed URL into app-update.yml), so this is the upload half.
+// Put the BRIDGE release on the Cloudflare R2 bucket, so installs older than it
+// (whose app-update.yml names this bucket) find it, then prove (anonymously, the
+// way a packaged app does) that it is reachable. release.yml runs it after the
+// GitHub Release is live.
 //
 // SigV4 is hand-rolled against node:crypto rather than pulled from an SDK: it is
 // three PUTs of a well-specified HMAC chain whose failure mode is an immediate,
@@ -15,13 +11,13 @@
 //
 // Usage: node scripts/publish-r2.mjs
 //   Needs $R2_ACCESS_KEY_ID and $R2_SECRET_ACCESS_KEY (an R2 API token with
-//   Object Read & Write on the bucket below). Run after a build: the root
-//   `npm run release` does both.
+//   Object Read & Write on the bucket below). Run after a build.
 
 import { readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fail, publicUrl, putObject, settled } from './r2.mjs';
+import { fail, settled } from './assets-release.mjs';
+import { publicUrl, putObject } from './r2.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DESKTOP = join(ROOT, 'apps', 'desktop');

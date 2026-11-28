@@ -7,6 +7,6 @@ describe('LEGAL_NOTICES', () => {
   it('links the LAME source archive for the wasm-media-encoders version we ship', () => {
     const pin = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')).devDependencies['wasm-media-encoders'];
     const lame = LEGAL_NOTICES.find((n) => n.name === 'LAME');
-    expect(lame?.sourceUrl).toMatch(new RegExp(`/source/wasm-media-encoders-${pin.replace(/\./g, '\\.')}\\.tar\\.gz$`));
+    expect(lame?.sourceUrl).toMatch(new RegExp(`/assets/wasm-media-encoders-${pin.replace(/\./g, '\\.')}\\.tar\\.gz$`));
   });
 });

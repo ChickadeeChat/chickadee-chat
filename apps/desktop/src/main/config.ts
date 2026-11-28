@@ -41,7 +41,7 @@ export function reportUrl(): string {
   return process.env.CHICKADEE_REPORT_URL ?? (app.isPackaged ? BUILD_DEFAULTS.reportUrl : '');
 }
 
-/** Main-only. The same public R2 bucket as the update feed (config.test.ts pins that), in dev and packaged alike. */
+/** Main-only. The `assets` release of the repo the update feed reads (config.test.ts pins that), in dev and packaged alike. */
 export function voicePackUrl(): string {
   return process.env.CHICKADEE_VOICE_PACK_URL ?? BUILD_DEFAULTS.voicePackUrl;
 }
@@ -51,11 +51,16 @@ export function communityListUrl(): string {
   return process.env.CHICKADEE_COMMUNITY_LIST_URL ?? BUILD_DEFAULTS.communityListUrl;
 }
 
-/** Main-only. The feed electron-builder baked into app-update.yml; empty in dev or when the build has no `publish`. */
+/** Main-only. The feed electron-builder baked into app-update.yml: a generic `url:`, else the github provider's repo page; empty in dev or when the build has no `publish`. */
 export function updateFeedUrl(): string {
   if (!app.isPackaged) return '';
   try {
-    return /^url:\s*(\S+)\s*$/m.exec(readFileSync(join(process.resourcesPath, 'app-update.yml'), 'utf8'))?.[1] ?? '';
+    const yml = readFileSync(join(process.resourcesPath, 'app-update.yml'), 'utf8');
+    const url = /^url:\s*(\S+)\s*$/m.exec(yml)?.[1];
+    if (url) return url;
+    const owner = /^owner:\s*(\S+)\s*$/m.exec(yml)?.[1];
+    const repo = /^repo:\s*(\S+)\s*$/m.exec(yml)?.[1];
+    return /^provider:\s*github\s*$/m.test(yml) && owner && repo ? `https://github.com/${owner}/${repo}` : '';
   } catch {
     return '';
   }

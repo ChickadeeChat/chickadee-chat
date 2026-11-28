@@ -8,26 +8,15 @@ electronVersion: 45.3.4
 directories:
   output: release
 # electron-updater (NSIS-installed builds only, see main/autoUpdate.ts) reads
-# this to find updates. `generic` has no publisher in electron-builder
-# (PublishManager.createPublisher returns null for it, and scheduleUpload
-# short-circuits before that), so building never uploads anything: it only
-# writes latest.yml and bakes this block into the app's app-update.yml.
-# scripts/publish-r2.mjs is what puts the artifacts on R2.
+# this to find updates. The build never uploads (dist:win passes `--publish
+# never`: on a CI tag build electron-builder would otherwise publish to GitHub
+# itself, a second uploader racing release.yml's `gh` step, the duplicate-release
+# race early releases hit). It only writes latest.yml and bakes this block into
+# the app's app-update.yml; release.yml creates the GitHub Release with `gh`.
 publish:
-  provider: generic
-  # The Cloudflare R2 bucket's public URL, and the single source of truth for
-  # it: publish-r2.mjs parses this same line, so its post-upload verification
-  # can never check a different host from the one clients read.
-  url: https://pub-58673297dc7149ee80049f93159ae0eb.r2.dev
-  # electron-updater assumes multi-range support for every generic URL except a
-  # literal s3.amazonaws.com one (providerFactory.isUrlProbablySupportMultiRange
-  # Requests), while hardcoding it OFF for every object-storage-backed provider
-  # it ships: s3, spaces, github, gitlab, bitbucket, keygen. R2 behind
-  # Cloudflare's CDN is that same class of host. Left on, a differential update
-  # logs "Cannot download differentially" and silently re-pulls the whole
-  # ~130 MB installer: a slow update rather than a broken one, which is exactly
-  # why it would never get noticed.
-  useMultipleRangeRequest: false
+  provider: github
+  owner: ChickadeeChat
+  repo: chickadee-chat
 releaseInfo:
   # The CHANGELOG.md section for this version, written by
   # scripts/release-notes.mjs (root predist): this is what the in-app
@@ -100,10 +89,8 @@ nsis:
   # app.asar stored uncompressed, so an update downloads only its changed blocks (numbers in electron-shell.md).
   differentialPackage: store-asar
   # A hyphenated literal, not ${productName} ("Chickadee Chat"): this name is
-  # both the R2 object key and the `url:` latest.yml points at, and
-  # app-builder-lib substitutes its space-free safeArtifactName into latest.yml
-  # for the github provider ONLY (updateInfoBuilder). Under generic a space
-  # would survive into the manifest and every download URL as %20.
+  # both the release asset's name and the url latest.yml points at, and a
+  # space would be rewritten to a dot by GitHub on upload, breaking that url.
   artifactName: Chickadee-Chat-${version}-installer.${ext}
   # Adds the uninstaller's "Also delete my personal data" page (opt-in, default
   # off). Pointed at explicitly rather than relying on electron-builder's
