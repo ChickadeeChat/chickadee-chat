@@ -8,6 +8,15 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.13.0 - 2026-11-28
+
+- Updates and the voice pack now come from Chickadee Chat's public GitHub page.
+- Invite's new arrow copies a ready-to-send invite message with a link to the download page, and pasting that whole message into Join works.
+- About now credits the Chickadee Chat contributors and links the public source code, where issues and security problems can be reported.
+- On a camera-only tile, Stop watching now appears when you hover it.
+- Fixed the status emoji picker running off the top of the window.
+- Fixed the server picker in Space Settings being narrower than the other settings.
+
 ## 0.12.1 - 2026-11-27
 
 - Fixed Chickadee sometimes not reopening by itself after Restart & Update.
