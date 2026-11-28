@@ -42,8 +42,9 @@ amends it here on purpose.
 
 Not promised:
 
-- A Space without a key (one made before keys) has no chat, no file transfer and
-  no direct links, so no calls; its bare Space ID is enough to join its rooms.
+- A Space without a key (joined from a code missing its `#key` part) has no
+  chat, no file transfer and no direct links, so no calls; its bare Space ID is
+  enough to join its rooms.
 - A banned member keeps the Space key until the owner moves the Space.
 - The server can still stop a call or transfer from connecting, by dropping or
   replaying its handshake, and it sees who connects to whom, when and roughly
@@ -99,8 +100,8 @@ The secret that seals a Space's chat lines, carried in the invite code as
 server, that server and its backups; for a hosted Space, the host's
 addresses) and stored on the Space record. It never reaches a
 signaling server, which is why it is separate from the join secret. A Space
-created here gets one at creation; an older Space gets it from the owner's first
-Copy Code. A member without it cannot read or send Space and room chat, nor
+created here gets one at creation; one without a key gets it from its owner's
+first Copy Code. A member without it cannot read or send Space and room chat, nor
 link with the members who hold it.
 
 ## Space move
