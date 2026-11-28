@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      # Pinned by commit, not tag: this job holds the token and R2 keys that publish to every client, and a tag can be moved.
+      # Pinned by commit, not tag: this job holds the token that publishes to every client, and a tag can be moved.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -73,11 +73,3 @@ jobs:
           curl -fsSL "$base/latest/download/latest.yml" | tr -d '\r' | grep -qx "version: $v" || { echo "::error::latest.yml does not declare version $v"; exit 1; }
           curl -fsIL -o /dev/null "$base/download/$GITHUB_REF_NAME/Chickadee-Chat-$v-installer.exe"
           curl -fsIL -o /dev/null "$base/download/$GITHUB_REF_NAME/Chickadee-Chat-$v-installer.exe.blockmap"
-
-      # Bridge release only: installs older than it read R2. This step is removed once the bridge ships.
-      - name: Bridge copy on R2
-        shell: bash
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: node scripts/publish-r2.mjs

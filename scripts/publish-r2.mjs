@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Put the BRIDGE release on the Cloudflare R2 bucket, so installs older than it
 // (whose app-update.yml names this bucket) find it, then prove (anonymously, the
-// way a packaged app does) that it is reachable. release.yml runs it after the
-// GitHub Release is live.
+// way a packaged app does) that it is reachable. It put 0.13.0 there; no later
+// release goes to R2.
 //
 // SigV4 is hand-rolled against node:crypto rather than pulled from an SDK: it is
 // three PUTs of a well-specified HMAC chain whose failure mode is an immediate,
