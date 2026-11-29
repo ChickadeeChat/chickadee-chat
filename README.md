@@ -6,7 +6,7 @@ Voice, video, screen share, text chat and file sharing for small groups, **up to
 
 Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server that only relays handshakes and presence.
 
-**Download** the Windows installer from the [latest release](https://github.com/ChickadeeChat/chickadee-chat/releases/latest). It is unsigned, so SmartScreen asks first: **More info → Run anyway**.
+**Download** the Windows installer from the [latest release](https://github.com/ChickadeeChat/chickadee-chat/releases/latest), or send friends to [chickadeechat.github.io](https://chickadeechat.github.io/), which walks them through installing and joining a Space. It is unsigned, so SmartScreen asks first: **More info → Run anyway**.
 
 > Architecture and conventions live in [.agents/AGENTS.md](.agents/AGENTS.md), with each area in [docs/agents/](docs/agents/).
 
