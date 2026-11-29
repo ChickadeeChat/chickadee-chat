@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Plus, Settings } from 'lucide-react';
 import { groupShareState } from '@chickadee/shared';
 import { useSoundboardLibrary, useSoundboardLibraryStatus } from '../hooks/useSoundboardLibrary';
@@ -6,7 +6,7 @@ import { useSoundboardBindings } from '../hooks/useSoundboardBindings';
 import { usePositionColors, useSoundboardTileSlots } from '../hooks/useSoundboardTileSlots';
 import type { Soundboard } from '../hooks/useSoundboard';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
-import { addFiles, groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
+import { addDroppedFiles, addFiles, groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
 import {
   buildSoundboardSections,
   collectPeerGroups,
@@ -101,6 +101,10 @@ export function SoundboardPanel({
   const [searchOpen, setSearchOpen] = useState(false);
   // Read here rather than passed down, exactly like hiddenSections above.
   const [mutedUsers] = useSetting('soundboardMutedUsers');
+  const [dropActive, setDropActive] = useState(false);
+  // dragenter/dragleave fire per child element; the depth turns them into one pair.
+  const dragDepth = useRef(0);
+  const acceptsDrop = (e: React.DragEvent): boolean => customEnabled && !adding && e.dataTransfer.types.includes('Files');
 
   function closeSearch(): void {
     setSearchOpen(false);
@@ -156,7 +160,28 @@ export function SoundboardPanel({
     <SidePanel
       panel="soundboard"
       embedded={embedded}
-      className="soundboard-panel bento-tile"
+      className={`soundboard-panel bento-tile${dropActive ? ' soundboard-panel--drop' : ''}`}
+      onDragEnter={(e) => {
+        if (!acceptsDrop(e)) return;
+        dragDepth.current += 1;
+        setDropActive(true);
+      }}
+      onDragOver={(e) => {
+        if (!acceptsDrop(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDropActive(false);
+      }}
+      onDrop={(e) => {
+        dragDepth.current = 0;
+        setDropActive(false);
+        if (!acceptsDrop(e)) return;
+        e.preventDefault();
+        addDroppedFiles(e.dataTransfer.files);
+      }}
     >
       <PanelHead
         panel="soundboard"

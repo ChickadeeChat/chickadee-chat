@@ -225,3 +225,13 @@ export const addFiles = (groupId?: string): void => ingest(groupId, () => window
 export const addFilesFromPaths = (paths: string[], groupId?: string): void => {
   if (paths.length > 0) ingest(groupId, () => window.chickadee?.soundboard.addFilesFromPaths(paths, groupId));
 };
+
+/** OS drops carry File objects; the ingest path needs real filesystem paths. */
+export function addDroppedFiles(files: FileList, groupId?: string): void {
+  const paths: string[] = [];
+  for (const file of Array.from(files)) {
+    const path = window.chickadee?.getPathForFile(file);
+    if (path) paths.push(path);
+  }
+  addFilesFromPaths(paths, groupId);
+}

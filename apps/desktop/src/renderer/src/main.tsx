@@ -20,9 +20,13 @@ import './lib/focusModality';
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element #root not found');
 
-// A drop that misses a USERS row must never navigate the window (Electron's
+// A drop that misses every drop target must never navigate the window (Electron's
 // default opens the dropped file); main's will-navigate guard is the backstop.
-window.addEventListener('dragover', (e) => e.preventDefault());
+// Unclaimed, it shows no-drop: a bare preventDefault shows Copy over spots that ignore the drop.
+window.addEventListener('dragover', (e) => {
+  if (!e.defaultPrevented && e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+  e.preventDefault();
+});
 window.addEventListener('drop', (e) => e.preventDefault());
 
 createRoot(container).render(
