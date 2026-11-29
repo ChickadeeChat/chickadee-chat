@@ -78,7 +78,7 @@ export interface ParticipantTileProps {
   /** Authority badge beside the name: Space Owner (gold) / Room Moderator (silver) / none. */
   role?: 'owner' | 'moderator' | null;
   /** Remote only: open the moderation context menu for this user (tile right-click). */
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
+  onUserContextMenu?: (userId: string, name: string, x: number, y: number, flipY?: number) => void;
   /**
    * Just arrived in the room: briefly highlights the tile. One-shot, so it's
    * deliberately outside the .app--unfocused freeze (that's for infinite
@@ -335,7 +335,7 @@ function ParticipantTileImpl({
           className="tile__more"
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
-            onUserContextMenu(userId, displayName, r.left, r.bottom);
+            onUserContextMenu(userId, displayName, r.left, r.bottom, r.top);
           }}
           title="More"
           aria-label={`More actions for ${displayName}`}

@@ -18,11 +18,12 @@ export function computeContextMenuPosition(
   viewportWidth: number,
   viewportHeight: number,
   margin = 8,
+  flipY = y,
 ): { left: number; top: number } {
   // Prefer down-right; flip to the other side of the cursor if it wouldn't fit,
   // then clamp so a menu taller than the viewport still starts on screen.
   const left = x + width + margin > viewportWidth ? Math.max(margin, x - width) : x;
-  const top = y + height + margin > viewportHeight ? Math.max(margin, y - height) : y;
+  const top = y + height + margin > viewportHeight ? Math.max(margin, flipY - height) : y;
   return {
     left: Math.max(margin, Math.min(left, viewportWidth - width - margin)),
     top: Math.max(margin, Math.min(top, viewportHeight - height - margin)),
@@ -143,6 +144,8 @@ interface ContextMenuProps {
   /** Cursor position the menu hangs from. */
   x: number;
   y: number;
+  /** Where a flipped-up menu ends: a menu button's top, so the menu never opens over the button and its pointer. */
+  flipY?: number;
   onClose: () => void;
   /** Layer above a modal (`--z-nested`) instead of at `--z-dropdown`, which sits under Settings. */
   nested?: boolean;
@@ -165,7 +168,7 @@ interface ContextMenuProps {
  *   bottom edge, which is exactly where you right-click).
  * - **Escape to close**, from the overlay stack (`useOverlay`).
  */
-export function ContextMenu({ x, y, onClose, nested = false, compact = false, children }: ContextMenuProps): React.JSX.Element {
+export function ContextMenu({ x, y, flipY, onClose, nested = false, compact = false, children }: ContextMenuProps): React.JSX.Element {
   useOverlay({ onClose });
   const menuRef = useRef<HTMLDivElement>(null);
   // Hidden for the first frame so the menu can be measured before it's placed:
@@ -182,9 +185,9 @@ export function ContextMenu({ x, y, onClose, nested = false, compact = false, ch
     const el = menuRef.current;
     if (!el) return;
     const { width, height } = el.getBoundingClientRect();
-    setPos(computeContextMenuPosition(x, y, width, height, window.innerWidth, window.innerHeight));
+    setPos(computeContextMenuPosition(x, y, width, height, window.innerWidth, window.innerHeight, undefined, flipY));
     el.focus();
-  }, [x, y]);
+  }, [x, y, flipY]);
 
   const switchSub = (next: string | null): void => {
     window.clearTimeout(stall.current);

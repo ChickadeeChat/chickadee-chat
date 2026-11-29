@@ -19,6 +19,7 @@ export interface UserMenuTarget {
   name: string;
   x: number;
   y: number;
+  flipY?: number;
 }
 
 interface UserContextMenuProps {
@@ -80,7 +81,7 @@ export function UserContextMenu({
   const anyMuted = voiceMuted || (soundboardOn && sbMuted) || (readAloudOn && ttsMuted) || (can.modMute && modMuted);
 
   return (
-    <ContextMenu x={menu.x} y={menu.y} onClose={onClose}>
+    <ContextMenu x={menu.x} y={menu.y} flipY={menu.flipY} onClose={onClose}>
       <>
         {inRoom && (
           <div className="ctx-menu__volume">

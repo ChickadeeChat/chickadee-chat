@@ -42,6 +42,10 @@ describe('computeContextMenuPosition', () => {
     expect(tall.top).toBe(8);
   });
 
+  it('flips up to end at flipY, so a menu button stays uncovered', () => {
+    expect(computeContextMenuPosition(100, 760, 160, 120, VW, VH, 8, 728).top).toBe(608);
+  });
+
   it('honors a custom margin', () => {
     expect(computeContextMenuPosition(0, 0, 160, 120, VW, VH, 20)).toEqual({ left: 20, top: 20 });
   });

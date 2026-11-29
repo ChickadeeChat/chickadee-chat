@@ -167,7 +167,7 @@ describe('the More button', () => {
     const onUserContextMenu = vi.fn();
     const { container } = render(<ParticipantTile {...PEER} onUserContextMenu={onUserContextMenu} />);
     fireEvent.click(container.querySelector('.tile__more')!);
-    expect(onUserContextMenu).toHaveBeenCalledWith('u1', 'Them', expect.any(Number), expect.any(Number));
+    expect(onUserContextMenu).toHaveBeenCalledWith('u1', 'Them', expect.any(Number), expect.any(Number), expect.any(Number));
   });
 
   it('is absent on the self tile', () => {

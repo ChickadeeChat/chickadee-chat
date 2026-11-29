@@ -19,7 +19,7 @@ export interface ModerationActions {
   moderatorUserId: string | null;
   userMenu: UserMenuTarget | null;
   setUserMenu: Dispatch<SetStateAction<UserMenuTarget | null>>;
-  openUserMenu: (targetUserId: string, name: string, x: number, y: number) => void;
+  openUserMenu: (targetUserId: string, name: string, x: number, y: number, flipY?: number) => void;
   kickFromRoom: (targetUserId: string) => void;
   kickFromSpace: (targetUserId: string) => void;
   banUser: (targetUserId: string) => void;
@@ -46,10 +46,10 @@ export function useModerationActions(args: ModerationActionsArgs): ModerationAct
   // The user menu's target (a USERS row or a participant tile); the menu decides its own items.
   const [userMenu, setUserMenu] = useState<UserMenuTarget | null>(null);
   const openUserMenu = useCallback(
-    (targetUserId: string, name: string, x: number, y: number) => {
+    (targetUserId: string, name: string, x: number, y: number, flipY?: number) => {
       // Everyone else is offered the local mutes, so self is the one target with nothing to offer.
       if (targetUserId === userId) return;
-      setUserMenu({ userId: targetUserId, name, x, y });
+      setUserMenu({ userId: targetUserId, name, x, y, flipY });
     },
     [userId],
   );
