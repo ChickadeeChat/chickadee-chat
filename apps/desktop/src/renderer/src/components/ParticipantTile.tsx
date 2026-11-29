@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiOff, KeyRound, Monitor, Video, Volume2, VolumeX } from 'lucide-react';
+import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
 import type { PresenceStatus } from '@chickadee/shared';
 import type { HealthUi } from '../webrtc/connectionHealthPolicy';
 import { useChangeFlash } from '../hooks/useChangeFlash';
@@ -326,6 +326,21 @@ function ParticipantTileImpl({
           aria-pressed={pvMuted}
         >
           {pvMuted ? <VolumeX size={16} strokeWidth={2.5} /> : <Volume2 size={16} />}
+        </button>
+      )}
+
+      {!isSelf && onUserContextMenu && userId != null && (
+        <button
+          type="button"
+          className="tile__more"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            onUserContextMenu(userId, displayName, r.left, r.bottom);
+          }}
+          title="More"
+          aria-label={`More actions for ${displayName}`}
+        >
+          <MoreHorizontal size={16} />
         </button>
       )}
 

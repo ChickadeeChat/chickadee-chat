@@ -162,6 +162,20 @@ describe('the voice-mute button', () => {
   });
 });
 
+describe('the More button', () => {
+  it('opens the user menu that right-click opens', () => {
+    const onUserContextMenu = vi.fn();
+    const { container } = render(<ParticipantTile {...PEER} onUserContextMenu={onUserContextMenu} />);
+    fireEvent.click(container.querySelector('.tile__more')!);
+    expect(onUserContextMenu).toHaveBeenCalledWith('u1', 'Them', expect.any(Number), expect.any(Number));
+  });
+
+  it('is absent on the self tile', () => {
+    const { container } = render(<ParticipantTile {...SELF} onUserContextMenu={vi.fn()} />);
+    expect(container.querySelector('.tile__more')).toBeNull();
+  });
+});
+
 describe('watching', () => {
   afterEach(() => keepWatchable([]));
 
