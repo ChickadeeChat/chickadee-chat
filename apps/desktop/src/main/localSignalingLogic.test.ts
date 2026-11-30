@@ -4,6 +4,7 @@ import {
   PORT_SCAN_ATTEMPTS,
   bindCandidates,
   higherHostAddresses,
+  hostStatusLine,
   hostUrls,
   isOutsideAddress,
   isUsablePort,
@@ -14,6 +15,7 @@ import {
   reachOf,
   type NetworkInterfaceLike,
 } from './localSignalingLogic';
+import type { LocalSignalingStatus } from '../ipc/channels';
 
 function iface(
   address: string,
@@ -305,5 +307,19 @@ describe('publishTargets', () => {
 
   it('is the walk in order minus any address naming this PC certificate', () => {
     expect(publishTargets(walked as never, false, A, 'wss://own')).toEqual([at('198.51.100.1', B), 'wss://c.example']);
+  });
+});
+
+describe('hostStatusLine', () => {
+  const status = (over: Partial<LocalSignalingStatus>): LocalSignalingStatus => ({ running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null, ...over });
+
+  it('counts the Spaces while running', () => {
+    expect(hostStatusLine(status({ running: true, port: 1 }), 1)).toBe('Hosting 1 Space');
+    expect(hostStatusLine(status({ running: true, port: 1 }), 3)).toBe('Hosting 3 Spaces');
+  });
+
+  it('says why it is not running, else that there is nothing to host', () => {
+    expect(hostStatusLine(status({ error: 'Port 28080 is in use' }), 2)).toBe('Port 28080 is in use');
+    expect(hostStatusLine(status({}), 0)).toBe('Nothing to host');
   });
 });

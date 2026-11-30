@@ -324,6 +324,14 @@ Space the owner's PC no longer ranks first among them. A backup serves the Space
 only while no host ranked above it says it holds the Space, and stands by
 otherwise, so the Space never splits while its primary is up.
 
+## Host-only mode
+
+The setting `hostOnly`: the app can run with no window, only the main process
+hosting signaling behind a tray icon. A launch with `--background` (the login
+item) or `--updated` (the installer's relaunch) opens none; closing the window
+destroys it and keeps hosting; the tray or a second launch opens the full window
+again, and updates install unattended while there is none.
+
 ## Stage / spotlight
 
 At most one high-quality stream per room: a spotlighted screen or camera.

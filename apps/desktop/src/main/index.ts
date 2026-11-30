@@ -9,6 +9,7 @@ import {
   Menu,
   nativeImage,
   net,
+  powerMonitor,
   protocol,
   session,
   shell,
@@ -19,7 +20,7 @@ import { configureCommunityServers } from './communityServers';
 import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings } from './settings';
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
-import { configureTray, destroyTray } from './tray';
+import { configureTray, destroyTray, showHostTray } from './tray';
 import { configureScreenShare, releaseScreenShare } from './screenShare';
 import { configureFileTransfer, releaseFileSaves } from './fileTransfer';
 import {
@@ -31,13 +32,13 @@ import {
 import { abortClipWrites, configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { abortChatImageWrites, configureChatImageCache } from './chatImageCache';
-import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, stopLocalSignaling, touchesHosting } from './localSignaling';
+import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, resumeHosting, stopLocalSignaling, syncServedRecords, touchesHosting } from './localSignaling';
 import { registerNotifications, showNotification } from './notifications';
 import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
 import { configureTts } from './tts';
-import { configureSpeech } from './speech';
-import { configureAutoUpdate } from './autoUpdate';
+import { configureSpeech, stopSpeechHost } from './speech';
+import { configureAutoUpdate, resumeUnattendedUpdate } from './autoUpdate';
 import { configureIdle, setIdleThreshold } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { takeStoreNotices } from './jsonStore';
@@ -47,6 +48,7 @@ import { certificateAllowed } from './hostTlsLogic';
 import { getMainWindow, oneDialogAtATime, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
 import { WINDOW_BACKGROUND } from './windowSize';
+import { closeAction, startsWindowless } from './windowLifecycleLogic';
 
 // A fixed dir per "instance slot", so settings persist across restarts while a
 // second instance (CHICKADEE_INSTANCE=1) stays isolated. A per-pid dir would
@@ -131,7 +133,20 @@ function configureMediaPermissions(): void {
 let isQuitting = false;
 let hostNoticeShown = false;
 
-function createWindow(): void {
+// The args make a login-item launch a background one: with host-only it opens no window.
+const LOGIN_ITEM_ARGS = ['--background'];
+
+/** What a new document, and a window that is gone, both leave open in main. */
+function releaseRendererHolds(): void {
+  closeSharedFolderHandles();
+  void releaseScreenShare();
+  void releaseFileSaves();
+  void abortChatImageWrites();
+  void abortClipWrites();
+}
+
+/** A tray open is never minimized, whatever `startMinimized` says. */
+function createWindow({ minimize = getSettings().startMinimized }: { minimize?: boolean } = {}): void {
   const config = buildConfig();
 
   const { startCompact, bounds, minWidth, minHeight, maxWidth, restoreMaximized } = resolveInitialWindow();
@@ -176,11 +191,11 @@ function createWindow(): void {
 
   // Minimize, never hide: the Tray is created lazily on the renderer's first
   // set-tray-icon, so a window hidden this early would have nothing to come back
-  // from: minimizing leaves the taskbar button. Applies to EVERY launch (no
-  // --hidden login-item arg), so boot-launch and a manual launch behave alike.
+  // from: minimizing leaves the taskbar button. Applies to every window that opens,
+  // boot-launch and manual alike; a background launch under host-only opens none.
   const initialReveal = (): void => {
     if (window.isDestroyed()) return;
-    if (getSettings().startMinimized) {
+    if (minimize) {
       window.showInactive();
       window.minimize();
       return;
@@ -214,9 +229,8 @@ function createWindow(): void {
 
   // Hiding rather than closing keeps voice connected, and a hosted Space joinable, in the background.
   window.on('close', (e) => {
-    if (isQuitting) return;
     const tray = getSettings().closeBehavior === 'tray';
-    if (!tray && !isHosting()) return;
+    if (closeAction({ quitting: isQuitting, hostOnly: getSettings().hostOnly, closeToTray: tray, hosting: isHosting() }) === 'close') return;
     e.preventDefault();
     window.hide();
     if (!tray && !hostNoticeShown) {
@@ -268,13 +282,7 @@ function createWindow(): void {
 
   // A new document (a reload, a crash recovery) knows nothing the last one left open here.
   // Not did-start-loading: it also fires on a hash change, an iframe and a navigation will-navigate blocks (measured).
-  window.webContents.on('did-navigate', () => {
-    closeSharedFolderHandles();
-    void releaseScreenShare();
-    void releaseFileSaves();
-    void abortChatImageWrites();
-    void abortClipWrites();
-  });
+  window.webContents.on('did-navigate', releaseRendererHolds);
 
   // Scheme-allowlisted because shell.openExternal hands the URL to the OS, which
   // would otherwise launch anything it knows how to handle (file://, smb://,
@@ -313,6 +321,15 @@ function createWindow(): void {
   window.on('closed', () => {
     clearTimeout(readyToShowFallback);
     setMainWindow(null);
+    if (isQuitting || !getSettings().hostOnly) return;
+    // Only hosting is left: nothing here may keep holding what the window held.
+    releaseRendererHolds();
+    // The next window's set-keybinds starts the hook again (updateHookState).
+    stopHotkeys();
+    void stopSpeechHost();
+    syncServedRecords();
+    void showHostTray();
+    resumeUnattendedUpdate();
   });
 
   // On the first show, so the box sits over the window it belongs to.
@@ -328,7 +345,19 @@ app.on('render-process-gone', (_e, _wc, details) => {
   console.error('render-process-gone', details);
 });
 
-app.on('second-instance', revealMainWindow);
+/** The tray and a second launch both come here: the window if there is one, else a full one, never minimized. */
+function openWindow(): void {
+  if (getMainWindow()) {
+    revealMainWindow();
+    return;
+  }
+  if (!app.isReady()) return;
+  // The window's renderer owns the Space records from here on, so this PC's own server hands over what it learned first.
+  syncServedRecords();
+  createWindow({ minimize: false });
+}
+
+app.on('second-instance', openWindow);
 
 // Fires only after Chromium's own verification failed, so public servers never reach it.
 app.on('certificate-error', (event, _webContents, url, _error, certificate, callback) => {
@@ -345,7 +374,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.chickadee.chat');
 
   // Reconcile OS-level prefs with the persisted settings on launch.
-  app.setLoginItemSettings({ openAtLogin: getSettings().launchOnStartup });
+  app.setLoginItemSettings({ openAtLogin: getSettings().launchOnStartup, args: LOGIN_ITEM_ARGS });
 
   // Electron's default menu binds Ctrl+R (a renderer reload drops the call) and
   // zoom keys that bypass UI Scale. Dev keeps it for reload and DevTools.
@@ -363,7 +392,7 @@ app.whenReady().then(() => {
     const win = getMainWindow();
     // Applied on the save every writer sends, so Reset and Import reach the OS too.
     if (partial.uiScale !== undefined && win) applyUiScale(win);
-    if (partial.launchOnStartup !== undefined) app.setLoginItemSettings({ openAtLogin: partial.launchOnStartup });
+    if (partial.launchOnStartup !== undefined) app.setLoginItemSettings({ openAtLogin: partial.launchOnStartup, args: LOGIN_ITEM_ARGS });
     if (partial.alwaysOnTop !== undefined && win) win.setAlwaysOnTop(partial.alwaysOnTop);
     if (partial.autoAwayMinutes !== undefined) setIdleThreshold(partial.autoAwayMinutes);
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
@@ -422,8 +451,10 @@ app.whenReady().then(() => {
   // Before the window, so a hosted Space's first join finds its server.
   void reconcileHosting();
   registerHotkeys();
-  configureTray();
-  createWindow();
+  configureTray(openWindow);
+  powerMonitor.on('resume', resumeHosting);
+  if (startsWindowless({ hostOnly: getSettings().hostOnly, argv: process.argv })) void showHostTray();
+  else createWindow();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -434,6 +465,8 @@ app.whenReady().then(() => {
 
 app.on('before-quit', (event) => {
   isQuitting = true;
+  // A windowless host's last changes would otherwise die with the process.
+  if (!getMainWindow()) syncServedRecords();
   releaseBeforeQuit(event, () => app.quit());
 });
 
@@ -452,5 +485,5 @@ app.on('will-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  if (process.platform !== 'darwin' && !getSettings().hostOnly) app.quit();
 });

@@ -1,7 +1,7 @@
 /** Free of any Electron import (BlockList is pure), so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
 import { BlockList } from 'node:net';
 import { fingerprintOf, hostRanks, withFingerprint, type SpaceInfo } from '@chickadee/shared';
-import type { HostReach } from '../ipc/channels';
+import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 import type { PortMappingResult } from './portMapping';
 import { classifyIpv4, type GlobalIpv6 } from './portMappingLogic';
 
@@ -158,6 +158,12 @@ export function hostUrls({ lan, port, mapping, own, preferredLan, ipv6, fp }: Ho
     ...(ipv6 ? [buildLocalSignalingUrl(ipv6, port)] : []),
     ...chosen.map((address) => buildLocalSignalingUrl(address, port)),
   ].map((url) => withFingerprint(url, fp));
+}
+
+/** The windowless tray's first menu line. */
+export function hostStatusLine(status: LocalSignalingStatus, served: number): string {
+  if (status.running) return `Hosting ${served} ${served === 1 ? 'Space' : 'Spaces'}`;
+  return status.error ?? 'Nothing to host';
 }
 
 export function reachOf(running: boolean, mappingOn: boolean, mapping: PortMappingResult | null): HostReach {

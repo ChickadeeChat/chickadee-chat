@@ -21,6 +21,7 @@ const env = vi.hoisted(() => ({
   busy: new Map<number, string>(),
   started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn>; snapshot: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
+  trayStatus: vi.fn(),
   window: null as object | null,
   save: vi.fn(),
   /** What the fake server answers `snapshot` with, per Space. */
@@ -38,6 +39,7 @@ vi.mock('node:os', () => ({
     'vEthernet (WSL)': [{ address: '172.25.0.1', family: 'IPv4', internal: false }],
   }),
 }));
+vi.mock('./tray', () => ({ setTrayStatus: env.trayStatus }));
 vi.mock('./config', () => ({ stunUrls: () => [] }));
 vi.mock('./settings', () => ({ getSettings: () => env.settings, saveSettings: env.save }));
 vi.mock('@chickadee/signaling/embed', () => ({
@@ -61,7 +63,7 @@ vi.mock('@chickadee/signaling/embed', () => ({
   },
 }));
 
-import { probeReach, reconcileHosting, releaseBeforeQuit, syncServedRecords } from './localSignaling';
+import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, syncServedRecords } from './localSignaling';
 import type { PortMappingResult } from './portMapping';
 
 type Mapping = PortMappingResult;
@@ -502,6 +504,70 @@ describe('publishing the granted addresses', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await settle();
     expect(own.got).toHaveLength(2);
+  });
+});
+
+describe('resumeHosting', () => {
+  const tls = mintHostTls();
+  const me = mintIdentity();
+  const saved = { ...env.settings };
+  afterEach(() => Object.assign(env.settings, saved));
+
+  it('publishes every grant again and reconciles, though nothing changed', async () => {
+    const server = createServer(tls);
+    const wss = new WebSocketServer({ server });
+    const got: string[] = [];
+    wss.on('connection', (socket) =>
+      socket.on('message', (data) => {
+        const msg = JSON.parse(data.toString()) as { type: string; spaceId: string };
+        if (msg.type !== 'host-addresses') return;
+        got.push(msg.spaceId);
+        socket.send(JSON.stringify({ type: 'host-addresses-ack', spaceId: msg.spaceId, accepted: true }));
+      }),
+    );
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    Object.assign(env.settings, { userId: me.userId, identitySeed: me.identitySeed, hostTls: tls, hostPort: (server.address() as AddressInfo).port });
+    env.settings.spaces = [{ id: 'h', ownerId: me.userId, hosted: true, ledger: { gen: 0, rev: 1, hosts: [{ userId: me.userId, fp: tls.fp }], bans: [], switches: {}, sig: 's' } } as never];
+    await reconcileHosting();
+    const until = async (done: () => boolean): Promise<void> => {
+      for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setImmediate(resolve));
+      expect(done()).toBe(true);
+    };
+    await until(() => got.length === 1);
+
+    resumeHosting();
+    await until(() => got.length === 2);
+
+    for (const client of wss.clients) client.terminate();
+    await new Promise((resolve) => wss.close(resolve));
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('renews the port mapping now, and does nothing to a mapping that is not there', async () => {
+    env.mapper.open.mockResolvedValue(PUBLIC);
+    env.mapper.renew.mockResolvedValue({ mapped: true, externalPort: 28_080, address: '203.0.113.9' });
+    resumeHosting();
+    expect(env.mapper.renew).not.toHaveBeenCalled();
+
+    host('a');
+    await reconcileHosting();
+    await flush();
+    resumeHosting();
+    await flush();
+    expect(env.mapper.renew).toHaveBeenCalledTimes(1);
+    expect(lastPushed().urls[0]).toBe(fp('ws://203.0.113.9:28080'));
+  });
+});
+
+describe('the tray status line', () => {
+  it('follows what is being hosted', async () => {
+    host('a', 'b');
+    await reconcileHosting();
+    expect(env.trayStatus).toHaveBeenLastCalledWith('Hosting 2 Spaces');
+    host();
+    await reconcileHosting();
+    expect(env.trayStatus).toHaveBeenLastCalledWith('Nothing to host');
   });
 });
 

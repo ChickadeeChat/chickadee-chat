@@ -26,6 +26,7 @@ import { signAs } from './identityLogic';
 import {
   bindCandidates,
   higherHostAddresses,
+  hostStatusLine,
   hostUrls,
   isOutsideAddress,
   pickGlobalIpv6,
@@ -42,6 +43,7 @@ import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, pushToRenderer } from './mainWindow';
 import { getSettings, saveSettings } from './settings';
+import { setTrayStatus } from './tray';
 import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 
 /**
@@ -54,6 +56,7 @@ import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 let server: RunningSignalingServer | null = null;
 let lastError: string | null = null;
 let pushed = '';
+let trayLine = '';
 type HostAddressesMessage = Extract<ClientMessage, { type: 'host-addresses' }>;
 
 // Made on first use: the STUN list reads the environment, which a .env beside the exe fills after this module loads.
@@ -288,6 +291,11 @@ function publish(): LocalSignalingStatus {
     pushed = text;
     pushToRenderer('chickadee:local-signaling-changed', status);
   }
+  const line = hostStatusLine(status, servedSpaces().length);
+  if (line !== trayLine) {
+    trayLine = line;
+    setTrayStatus(line);
+  }
   // Never awaited: the serialize queue must not wait on a remote server.
   if (status.running) void sendHostAddresses(status.urls);
   return status;
@@ -304,14 +312,16 @@ function openMapping(port: number): void {
     refreshRoute();
     publish();
     // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
-    renewTimer = setInterval(() => {
-      void (mapping?.mapped ? mapper().renew(globalIpv6()) : mapper().open(port, globalIpv6())).then((next) => {
-        if (mine !== generation) return;
-        mapping = next;
-        refreshRoute();
-        publish();
-      });
-    }, RENEW_MS);
+    renewTimer = setInterval(() => renew(port, mine), RENEW_MS);
+  });
+}
+
+function renew(port: number, mine: number): void {
+  void (mapping?.mapped ? mapper().renew(globalIpv6()) : mapper().open(port, globalIpv6())).then((next) => {
+    if (mine !== generation) return;
+    mapping = next;
+    refreshRoute();
+    publish();
   });
 }
 
@@ -428,6 +438,14 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
     }
     return publish();
   });
+}
+
+/** After the PC wakes: the router may have forgotten the mapping, the route may differ and every host list may have lapsed, so ask again now rather than at the next timer. */
+export function resumeHosting(): void {
+  refreshRoute();
+  if (server && !opening && mapping !== null) renew(server.port, generation);
+  published.clear();
+  void reconcileHosting();
 }
 
 /** For will-quit, which cannot await: the OS reclaims the port either way, this closes peers cleanly when there is time. */

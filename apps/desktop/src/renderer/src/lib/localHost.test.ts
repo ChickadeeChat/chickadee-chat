@@ -105,6 +105,14 @@ describe('localHost', () => {
     });
   });
 
+  it('turns on launch on startup with host only, and leaves it on when host only turns off', () => {
+    writeSetting('launchOnStartup', false);
+    writeSetting('hostOnly', true);
+    expect(readSetting('launchOnStartup')).toBe(true);
+    writeSetting('hostOnly', false);
+    expect(readSetting('launchOnStartup')).toBe(true);
+  });
+
   describe('onlyLan', () => {
     const live = (over: Partial<LocalSignalingStatus>): LocalSignalingStatus => ({ ...running(28_080), reach: 'unmapped', ...over });
 
