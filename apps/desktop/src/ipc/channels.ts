@@ -243,11 +243,15 @@ export interface InvokeChannels {
   'chickadee:shared-folder-read': (handle: string, offset: number, length: number) => Promise<Uint8Array>;
   'chickadee:shared-folder-close': (handle: string) => Promise<void>;
 
-  'chickadee:soundboard-add-files': (groupId?: string) => Promise<{ errors: string[] }>;
+  'chickadee:soundboard-add-files': (
+    groupId?: string,
+    activate?: boolean,
+  ) => Promise<{ errors: string[]; capped: number }>;
   'chickadee:soundboard-add-files-from-paths': (
     paths: string[],
     groupId?: string,
-  ) => Promise<{ errors: string[] }>;
+    activate?: boolean,
+  ) => Promise<{ errors: string[]; capped: number }>;
   'chickadee:soundboard-list-library': () => Promise<SoundboardLibrary>;
   'chickadee:soundboard-edit': (edit: SoundboardLibraryEdit) => Promise<SoundboardEditResult>;
   'chickadee:soundboard-trim-clip': (

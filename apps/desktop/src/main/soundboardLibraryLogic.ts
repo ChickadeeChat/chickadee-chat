@@ -235,16 +235,18 @@ export function addIngestedClip(
   library: SoundboardLibrary,
   clip: { hash: string; name: string; durationMs: number; sizeBytes: number },
   groupId: unknown,
-): LibraryStep<'added' | 'duplicate' | 'full'> {
+  activate = false,
+): LibraryStep<'added' | 'capped' | 'duplicate' | 'full'> {
   const groups = library.groups.length > 0 ? library.groups : defaultGroups();
   const target = typeof groupId === 'string' && groups.some((g) => g.id === groupId) ? groupId : groups[0]!.id;
   const groupOn = defaultSharedForGroup(library.clips, target);
-  const shared = groupOn && remainingActiveSlots(library.clips) > 0;
+  const wanted = activate || groupOn;
+  const shared = wanted && remainingActiveSlots(library.clips) > 0;
   // Into a group that is off but remembers a set, the clip joins the set, so it returns with the group.
-  const entry = !groupOn && remembers(library.clips, target) ? { ...clip, parkedIn: target } : clip;
+  const entry = !groupOn && !shared && remembers(library.clips, target) ? { ...clip, parkedIn: target } : clip;
   const added = addManifestClip(library.clips, entry, MAX_LOCAL_SOUNDBOARD_CLIPS, target, shared);
   if (!added.changed) return { library, result: added.error === 'cap' ? 'full' : 'duplicate', unlink: [] };
-  return { library: { clips: added.manifest, groups }, result: 'added', unlink: [] };
+  return { library: { clips: added.manifest, groups }, result: wanted && !shared ? 'capped' : 'added', unlink: [] };
 }
 
 /**

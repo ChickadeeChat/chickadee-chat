@@ -91,7 +91,7 @@ describe('catalog messages', () => {
   const groupEl = (container: HTMLElement, id: string): Element => container.querySelector(`[data-soundboard-group-row="${id}"]`)!;
 
   it('shows an import error inside the target group, one line per file', async () => {
-    window.chickadee.soundboard.addFiles = vi.fn(() => Promise.resolve({ errors: ['a.wav: bad', 'b.wav: bad'] }));
+    window.chickadee.soundboard.addFiles = vi.fn(() => Promise.resolve({ errors: ['a.wav: bad', 'b.wav: bad'], capped: 0 }));
     const { container } = render(<SoundboardTab />);
     await act(async () => {});
     await act(async () => addFiles('g2'));

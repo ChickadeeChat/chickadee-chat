@@ -208,30 +208,43 @@ export function toggleGroup(id: string): void {
   setGroupShared(id, groupToggleTurnsOn(groupShareState(library.clips, id)));
 }
 
-function ingest(groupId: string | undefined, pick: () => Promise<{ errors: string[] }> | undefined): void {
+/** The top bank the panel currently shows: the first group holding an active clip, or undefined for main's first group. */
+export function panelAddTarget(lib: SoundboardLibrary = library): string | undefined {
+  return lib.groups.find((g) => lib.clips.some((c) => c.groupId === g.id && c.shared))?.id;
+}
+
+function ingest(
+  groupId: string | undefined,
+  activate: boolean | undefined,
+  pick: () => Promise<{ errors: string[]; capped: number }> | undefined,
+): void {
   if (!readSetting('soundboardEnabled') || !readSetting('soundboardCustomEnabled') || status.adding) return;
   const picking = pick();
   if (!picking) return;
   setStatus({ adding: true, addError: null });
-  void picking.then(({ errors }) => {
+  void picking.then(({ errors, capped }) => {
     setStatus({ adding: false, ...(errors.length ? { addError: { groupId, lines: errors } } : {}) });
+    if (activate && capped > 0) {
+      showToast(`${capped} clip${capped === 1 ? '' : 's'} added inactive (${MAX_ACTIVE_SOUNDBOARD_CLIPS}-clip limit)`, { info: true });
+    }
   });
 }
 
-/** Opens the native picker and ingests into `groupId` (the first group if omitted). */
-export const addFiles = (groupId?: string): void => ingest(groupId, () => window.chickadee?.soundboard.addFiles(groupId));
+/** Opens the native picker and ingests into `groupId` (the first group if omitted); `activate` lands each clip active. */
+export const addFiles = (groupId?: string, activate?: boolean): void =>
+  ingest(groupId, activate, () => window.chickadee?.soundboard.addFiles(groupId, activate));
 
 /** The same ingest, skipping the picker, for files dropped straight onto a group. */
-export const addFilesFromPaths = (paths: string[], groupId?: string): void => {
-  if (paths.length > 0) ingest(groupId, () => window.chickadee?.soundboard.addFilesFromPaths(paths, groupId));
+export const addFilesFromPaths = (paths: string[], groupId?: string, activate?: boolean): void => {
+  if (paths.length > 0) ingest(groupId, activate, () => window.chickadee?.soundboard.addFilesFromPaths(paths, groupId, activate));
 };
 
 /** OS drops carry File objects; the ingest path needs real filesystem paths. */
-export function addDroppedFiles(files: FileList, groupId?: string): void {
+export function addDroppedFiles(files: FileList, groupId?: string, activate?: boolean): void {
   const paths: string[] = [];
   for (const file of Array.from(files)) {
     const path = window.chickadee?.getPathForFile(file);
     if (path) paths.push(path);
   }
-  addFilesFromPaths(paths, groupId);
+  addFilesFromPaths(paths, groupId, activate);
 }

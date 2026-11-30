@@ -1165,8 +1165,29 @@ describe('addIngestedClip', () => {
   it('lands inactive, rather than being refused, once the active cap is reached', () => {
     const full = library(Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(nth(100 + i), 'g1', 'Clip', true)));
     const step = addIngestedClip(full, ingested(A), 'g1');
-    expect(step.result).toBe('added');
+    expect(step.result).toBe('capped');
     expect(step.library.clips.at(-1)!.shared).toBe(false);
+  });
+
+  it('activates into a fully inactive group, with no parkedIn even when the off group remembers a set', () => {
+    const off = addIngestedClip(library([clip(B, 'g1')]), ingested(A), 'g1', true);
+    expect(off.result).toBe('added');
+    expect(off.library.clips.at(-1)).toEqual({ ...ingested(A), groupId: 'g1', shared: true });
+    const remembering = library([{ ...clip(B, 'g1'), parkedIn: 'g1' }]);
+    const step = addIngestedClip(remembering, ingested(A), 'g1', true);
+    expect(step.result).toBe('added');
+    expect(step.library.clips.at(-1)).toEqual({ ...ingested(A), groupId: 'g1', shared: true });
+  });
+
+  it('activating at the cap lands inactive as capped, parked only into an off group that remembers a set', () => {
+    const actives = Array.from({ length: MAX_ACTIVE_SOUNDBOARD_CLIPS }, (_, i) => clip(nth(100 + i), 'g2', 'Clip', true));
+    const plain = addIngestedClip(library([...actives, clip(B, 'g1')], [group('g1'), group('g2')]), ingested(A), 'g1', true);
+    expect(plain.result).toBe('capped');
+    expect(plain.library.clips.at(-1)).toEqual({ ...ingested(A), groupId: 'g1', shared: false });
+    const parked = library([...actives, { ...clip(B, 'g1'), parkedIn: 'g1' }], [group('g1'), group('g2')]);
+    const step = addIngestedClip(parked, ingested(A), 'g1', true);
+    expect(step.result).toBe('capped');
+    expect(step.library.clips.at(-1)).toEqual({ ...ingested(A), groupId: 'g1', shared: false, parkedIn: 'g1' });
   });
 
   it('reports content already in the library, and a full library, changing nothing', () => {
