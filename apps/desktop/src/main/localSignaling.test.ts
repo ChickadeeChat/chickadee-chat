@@ -11,7 +11,7 @@ const fp = (url: string): string => withFingerprint(url, 'F'.repeat(43));
 
 interface FakeConfig {
   port: number;
-  hosted: { serves: (spaceId: string) => boolean; joined?: (address: string) => void; standby?: (spaceId: string) => Promise<boolean> };
+  hosted: { serves: (spaceId: string) => boolean; joined?: (address: string) => void; standby?: (spaceId: string) => Promise<boolean>; changed?: (spaceId: string) => void };
 }
 
 const env = vi.hoisted(() => ({
@@ -19,14 +19,18 @@ const env = vi.hoisted(() => ({
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
-  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn> }[],
+  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn>; snapshot: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
+  window: null as object | null,
+  save: vi.fn(),
+  /** What the fake server answers `snapshot` with, per Space. */
+  snapshots: new Map<string, unknown>(),
   v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
   mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn(), probe: vi.fn() },
 }));
 
 vi.mock('./ipcHandle', () => ({ handleInvoke: vi.fn() }));
-vi.mock('./mainWindow', () => ({ pushToRenderer: env.push }));
+vi.mock('./mainWindow', () => ({ pushToRenderer: env.push, getMainWindow: () => env.window }));
 vi.mock('./portMapping', () => ({ createPortMapper: () => env.mapper, realTransport: { routePrint: () => env.routePrint() } }));
 vi.mock('node:os', () => ({
   networkInterfaces: () => ({
@@ -35,7 +39,7 @@ vi.mock('node:os', () => ({
   }),
 }));
 vi.mock('./config', () => ({ stunUrls: () => [] }));
-vi.mock('./settings', () => ({ getSettings: () => env.settings }));
+vi.mock('./settings', () => ({ getSettings: () => env.settings, saveSettings: env.save }));
 vi.mock('@chickadee/signaling/embed', () => ({
   startSignalingServer: (config: FakeConfig) => {
     const code = env.busy.get(config.port);
@@ -43,7 +47,8 @@ vi.mock('@chickadee/signaling/embed', () => ({
     const seed = vi.fn();
     const drop = vi.fn();
     const forget = vi.fn();
-    env.started.push({ config, close, seed, drop, forget });
+    const snapshot = vi.fn((id: string) => env.snapshots.get(id) ?? null);
+    env.started.push({ config, close, seed, drop, forget, snapshot });
     return {
       port: config.port,
       ready: code ? Promise.reject(Object.assign(new Error(`listen ${code}`), { code })) : Promise.resolve(),
@@ -51,11 +56,12 @@ vi.mock('@chickadee/signaling/embed', () => ({
       seed,
       drop,
       forget,
+      snapshot,
     };
   },
 }));
 
-import { probeReach, reconcileHosting, releaseBeforeQuit } from './localSignaling';
+import { probeReach, reconcileHosting, releaseBeforeQuit, syncServedRecords } from './localSignaling';
 import type { PortMappingResult } from './portMapping';
 
 type Mapping = PortMappingResult;
@@ -85,6 +91,9 @@ beforeEach(() => {
   env.mapper.renew.mockReset();
   env.mapper.close.mockReset().mockResolvedValue(undefined);
   env.mapper.probe.mockReset().mockResolvedValue('unmapped');
+  env.window = null;
+  env.snapshots.clear();
+  env.save.mockReset().mockImplementation((partial: object) => Object.assign(env.settings, partial));
   host();
 });
 
@@ -220,6 +229,71 @@ describe('reconcileHosting', () => {
     await reconcileHosting();
     await reconcileHosting();
     expect(env.push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('keeping the saved records in step with the server', () => {
+  const ledgerOf = (rev: number, hosts: { userId: string; fp: string }[] = []) => ({ gen: 0, rev, hosts, bans: [], switches: {}, sig: 's' });
+  const snapOf = (id: string, over: object = {}) => ({ id, ownerId: `owner-${id}`, fallbackUrls: [], rooms: [], ...over });
+  const settled = async (done: () => boolean): Promise<void> => {
+    for (let i = 0; i < 50 && !done(); i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+
+  it('saves the patched record once and reconciles, when a change arrives with no window', async () => {
+    host('a');
+    await reconcileHosting();
+    const started = env.started[0]!;
+    const seeded = started.seed.mock.calls.length;
+    env.snapshots.set('a', snapOf('a', { ledger: ledgerOf(2) }));
+    started.config.hosted.changed!('a');
+    started.config.hosted.changed!('a');
+    await settled(() => env.save.mock.calls.length > 0);
+    expect(env.save).toHaveBeenCalledOnce();
+    expect(env.save.mock.calls[0]![0].spaces[0]).toMatchObject({ id: 'a', ledger: ledgerOf(2) });
+    await settled(() => started.seed.mock.calls.length > seeded);
+    expect(started.seed).toHaveBeenCalledTimes(seeded + 1);
+  });
+
+  it('saves nothing while a window exists', async () => {
+    host('a');
+    await reconcileHosting();
+    env.window = {};
+    env.snapshots.set('a', snapOf('a', { ledger: ledgerOf(2) }));
+    env.started[0]!.config.hosted.changed!('a');
+    await settled(() => false);
+    expect(env.save).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing for a snapshot the record already holds', async () => {
+    host('a');
+    await reconcileHosting();
+    env.snapshots.set('a', snapOf('a'));
+    env.started[0]!.config.hosted.changed!('a');
+    await settled(() => false);
+    expect(env.save).not.toHaveBeenCalled();
+  });
+
+  it('drops a Space whose grant a ledger from the server revoked', async () => {
+    const mine = { userId: env.settings.userId, fp: env.settings.hostTls.fp };
+    env.settings.spaces = [{ id: 'b', ownerId: 'owner-b', backupHost: true, ledger: ledgerOf(1, [mine]) } as never];
+    await reconcileHosting();
+    const started = env.started[0]!;
+    expect(started.config.hosted.serves('b')).toBe(true);
+    env.snapshots.set('b', snapOf('b', { ledger: ledgerOf(2) }));
+    started.config.hosted.changed!('b');
+    await settled(() => started.drop.mock.calls.length > 0);
+    expect(started.drop).toHaveBeenCalledWith('b');
+    expect(started.config.hosted.serves('b')).toBe(false);
+  });
+
+  it('syncServedRecords flushes every served Space at once', async () => {
+    host('a', 'b');
+    await reconcileHosting();
+    env.snapshots.set('a', snapOf('a', { ledger: ledgerOf(2) }));
+    env.snapshots.set('b', snapOf('b', { ledger: ledgerOf(3) }));
+    syncServedRecords();
+    expect(env.save).toHaveBeenCalledOnce();
+    expect(env.save.mock.calls[0]![0].spaces).toMatchObject([{ ledger: ledgerOf(2) }, { ledger: ledgerOf(3) }]);
   });
 });
 

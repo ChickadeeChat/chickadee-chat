@@ -3,16 +3,16 @@ import {
   endpointHost,
   fingerprintOf,
   isFreshJoinWelcome,
+  mergeRooms,
+  receiveOwnerBox,
+  receiveOwnerBoxes,
   type NonMirrorMessage,
-  type Room,
   type ServerMessage,
   type SpaceInfo,
   type SpaceLedger,
   type SpaceOwnerField,
-  type SpaceRoom,
 } from '@chickadee/shared';
 import { ownerVerdictOf } from './ownerPin';
-import { unopenedRoom } from './peerBoxes';
 import type { SfxType } from './sfx';
 import type { SpacePatch } from './spaceRecord';
 
@@ -124,49 +124,6 @@ const OWNER_FIELDS = Object.keys(OWNER_WIRE) as SpaceOwnerField[];
 export function ownerSend(space: SpaceInfo, field: SpaceOwnerField): NonMirrorMessage | null {
   const box = space.boxes?.[field];
   return box === undefined ? null : OWNER_WIRE[field].send(space, box);
-}
-
-/**
- * A box for an owner field from the server, onto the record: one we already hold changes nothing, a new
- * one is held and marked for opening while the field keeps showing what it did, and null clears it.
- */
-function receiveOwnerBox(space: SpaceInfo, field: SpaceOwnerField, box: string | null): SpacePatch {
-  const held = space.boxes?.[field];
-  if (box === held) return {};
-  // Our own value, not sealed yet: a server holding no copy of it answers null, which must not clear it.
-  if (box === null && held === undefined && space[field] != null) return {};
-  const others = (space.sealed ?? []).filter((f) => f !== field);
-  const sealed = box === null ? others : [...others, field];
-  return { boxes: { ...space.boxes, [field]: box }, sealed: sealed.length ? sealed : undefined, ...(box === null ? { [field]: null } : {}) };
-}
-
-/** Each owner field's box from the server onto the record, in turn. */
-function receiveOwnerBoxes(space: SpaceInfo, boxes: [SpaceOwnerField, string | null][]): SpacePatch {
-  let next = space;
-  const patch: SpacePatch = {};
-  for (const [field, box] of boxes) {
-    const step = receiveOwnerBox(next, field, box);
-    next = { ...next, ...step };
-    Object.assign(patch, step);
-  }
-  return patch;
-}
-
-/**
- * The server's room list onto ours. A room keeps what it opened to while its box is the one we hold;
- * a new box is marked for opening and shows our label meanwhile, or its place in the list.
- */
-export function mergeRooms(held: readonly SpaceRoom[], wire: readonly Room[]): SpaceRoom[] {
-  return wire.map((room, i) => {
-    const mine = held.find((r) => r.id === room.id);
-    if (mine && mine.box === room.box) {
-      // The held object itself when nothing changed: the record compares by JSON, so a rebuilt room in another key order would save again.
-      const same = mine.createdBy === room.createdBy && mine.userLimit === room.userLimit && String(mine.featuresOff) === String(room.featuresOff);
-      return same ? mine : { ...room, label: mine.label, icon: mine.icon, ...(mine.sealed ? { sealed: true as const } : {}) };
-    }
-    const shown = mine ?? unopenedRoom(i);
-    return { ...room, label: shown.label, icon: shown.icon, sealed: true as const };
-  });
 }
 
 /**

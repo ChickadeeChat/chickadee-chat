@@ -24,6 +24,8 @@ export interface SignalingConfig {
     standby?: (spaceId: string) => Promise<boolean>;
     /** Serves the Space as a backup host, below its primary: read-only for unsigned Space state, and a locked Space's grace starts at each takeover. */
     backup?: (spaceId: string) => boolean;
+    /** The embedder is told a Space's sticky state changed (owner, ledger, backups, rooms, name, banner, accent), even with nobody connected. */
+    changed?: (spaceId: string) => void;
   };
   /** PEM certificate and key: set by the desktop app's in-app server only, whose addresses name the certificate's fingerprint; a deployed server sits behind a proxy that terminates TLS. */
   tls?: { cert: string; key: string };

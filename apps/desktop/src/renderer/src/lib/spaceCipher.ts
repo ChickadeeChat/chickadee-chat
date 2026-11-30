@@ -7,6 +7,7 @@ import {
   rollFromSeed,
   sanitizeChatBody,
   sanitizeRollBody,
+  unopenedRoom,
   type ChatBody,
   type ChatReplay,
   type ClientMessage,
@@ -63,7 +64,6 @@ import {
   SPACE_UNOPENED,
   openedRoom,
   roomBytes,
-  unopenedRoom,
   type Opened, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer, type SeenSpacePresence } from './peerBoxes';
 import type { SetMirror } from './localPeer';
 import type { SignalingState } from '../hooks/useSignaling';

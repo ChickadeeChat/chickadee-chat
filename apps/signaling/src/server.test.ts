@@ -23,7 +23,7 @@ import {
 } from '@chickadee/shared';
 import { CONNECTION_RATE_LIMIT, JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
-import { ROSTER_EXPIRY_MS, rooms as liveRooms } from './state';
+import { ROSTER_EXPIRY_MS, broadcastSpace, rooms as liveRooms } from './state';
 
 // A pinned floor, so a raise of the real one leaves these joins admitted and a join without a version outdated.
 vi.mock('@chickadee/shared', async (importOriginal) => ({
@@ -704,6 +704,23 @@ describe('a server told which Spaces it hosts', () => {
       expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
       const welcome = (await tryJoin('user-dee', port)).find((m) => m.type === 'welcome');
       expect(welcome).toMatchObject({ ownerId: userIdOf('user-ada'), spaceNameBox: 'second', bannerBox: 'B2', uiAccentBox: 'A2', rooms: [{ id: 'other' }] });
+    });
+
+    it('snapshots what a seed put in, and nothing for an unknown Space', async () => {
+      const seed = seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger(), fallbackUrls: ['wss://b'], rooms: [{ id: 'general', box: BOX }], spaceNameBox: 'NAME', bannerBox: 'BANNER' });
+      await hostedServer({ serves: () => true }, [seed]);
+
+      expect(server!.snapshot('nope')).toBeNull();
+      const snap = server!.snapshot('mine')!;
+      expect(snap).toMatchObject({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: seed.ledger, fallbackUrls: ['wss://b'], rooms: seed.rooms, spaceNameBox: 'NAME', bannerBox: 'BANNER' });
+      expect(snap.uiAccentBox).toBeUndefined();
+    });
+
+    it('tells the embedder when a Space state changes', async () => {
+      const changed = vi.fn();
+      await hostedServer({ serves: () => true, changed });
+      broadcastSpace('mine', { type: 'space-renamed', spaceId: 'mine', box: 'B' });
+      expect(changed).toHaveBeenCalledWith('mine');
     });
 
     it("puts the seeded rooms, name, banner and accent in a fresh joiner's welcome", async () => {

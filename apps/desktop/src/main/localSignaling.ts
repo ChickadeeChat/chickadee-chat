@@ -13,6 +13,7 @@ import {
   ownAddressUrl,
   parseServerMessage,
   sanitizeSignalingEndpoints,
+  seedOntoRecord,
   spaceSeedOf,
   withFingerprint,
   type ClientMessage,
@@ -39,8 +40,8 @@ import {
 import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
 import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
-import { pushToRenderer } from './mainWindow';
-import { getSettings } from './settings';
+import { getMainWindow, pushToRenderer } from './mainWindow';
+import { getSettings, saveSettings } from './settings';
 import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 
 /**
@@ -85,6 +86,42 @@ const isPrimary = (space: SpaceInfo): boolean => {
   const { userId, hostTls } = getSettings();
   return isPrimaryHost(space.ledger, !!space.hosted, userId, hostTls.fp);
 };
+// Served Spaces whose sticky state changed since the last flush.
+const dirty = new Set<string>();
+let flushScheduled: ReturnType<typeof setImmediate> | undefined;
+
+/** The server's word on a Space onto this PC's own record; with no window only, because the renderer owns record writes while one lives and two writers would clobber. */
+function flushRecords(): void {
+  flushScheduled = undefined;
+  const ids = [...dirty];
+  dirty.clear();
+  if (!server || getMainWindow()) return;
+  const patches = new Map<string, Partial<SpaceInfo>>();
+  const served = new Set(servedSpaces().map((space) => space.id));
+  for (const space of getSettings().spaces) {
+    if (!ids.includes(space.id) || !served.has(space.id)) continue;
+    const snap = server.snapshot(space.id);
+    const patch = snap && seedOntoRecord(space, snap, isPrimary(space));
+    if (patch) patches.set(space.id, patch);
+  }
+  if (patches.size === 0) return;
+  saveSettings({ spaces: getSettings().spaces.map((space) => ({ ...space, ...patches.get(space.id) })) });
+  // Main's own save skips the IPC handler that reconciles, and that reconcile drops a Space whose grant a ledger revoked.
+  void reconcileHosting();
+}
+
+function onSpaceChanged(spaceId: string): void {
+  if (getMainWindow()) return;
+  dirty.add(spaceId);
+  flushScheduled ??= setImmediate(flushRecords);
+}
+
+/** Marks every served Space changed and writes the records now: for the moments a window closes or loads, when no `changed` would say so. */
+export function syncServedRecords(): void {
+  for (const space of servedSpaces()) dirty.add(space.id);
+  flushRecords();
+}
+
 // The Spaces served after the last reconcile, so one whose grant or hosting ended has its sockets dropped.
 let lastServed = new Set<string>();
 // The served Spaces this PC led after the last reconcile, to see which one was promoted since.
@@ -305,6 +342,7 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
         serves: (spaceId) => servedSpaces().some((space) => space.id === spaceId),
         standby: standsBy,
         backup: (spaceId) => servedSpaces().some((space) => space.id === spaceId && !isPrimary(space)),
+        changed: onSpaceChanged,
         joined: (address) => {
           if (outsideJoin) return;
           const own = { ipv4: mapping?.mapped ? mapping.address : null, ipv6: pickGlobalIpv6(networkInterfaces(), routeAddress)?.address ?? null };
@@ -351,6 +389,9 @@ async function start(): Promise<void> {
 async function stop(): Promise<void> {
   const running = server;
   server = null;
+  dirty.clear();
+  clearImmediate(flushScheduled);
+  flushScheduled = undefined;
   lastError = null;
   outsideJoin = false;
   lastServed = new Set();

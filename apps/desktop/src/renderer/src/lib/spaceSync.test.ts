@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseServerMessage, type Room, type ServerMessage, type SpaceInfo, type SpaceRoom, type SpaceSwitch } from '@chickadee/shared';
 import { SPACE_CHAT_KEY } from './chatTypes';
-import { decideSpaceEdit, decideSpaceSync, mergeRooms, repinWithinHost, type SpaceSyncContext } from './spaceSync';
+import { decideSpaceEdit, decideSpaceSync, repinWithinHost, type SpaceSyncContext } from './spaceSync';
 
 // Identity-key shaped, as every owner is: the owner pin reads any other owner as one from before identity keys.
 const ME = 'm'.repeat(43);
@@ -63,30 +63,6 @@ describe('banner-state and space-ui-accent-state', () => {
     const marked = ctx({ findSpace: () => space({ uiAccentColor: '#00ff00', boxes: { uiAccentColor: BOX }, sealed: ['uiAccentColor'] }) });
     const r = decideSpaceSync({ type: 'space-ui-accent-state', spaceId: SPACE, box: null, updatedBy: 'them' }, marked);
     expect(r.record?.patch).toEqual({ boxes: { uiAccentColor: null }, sealed: undefined, uiAccentColor: null });
-  });
-});
-
-describe('mergeRooms', () => {
-  it("keeps what a room opened to while its box is ours, and marks a changed box, showing our label meanwhile", () => {
-    const held: SpaceRoom[] = [
-      { id: 'general', box: BOX, label: 'General', icon: 'hash' },
-      { id: 'gaming', box: BOX, label: 'Gaming', icon: 'dice' },
-    ];
-    expect(mergeRooms(held, [{ id: 'general', box: BOX, userLimit: 4 }, { id: 'gaming', box: NEW_BOX }])).toEqual([
-      { id: 'general', box: BOX, userLimit: 4, label: 'General', icon: 'hash' },
-      { id: 'gaming', box: NEW_BOX, label: 'Gaming', icon: 'dice', sealed: true },
-    ]);
-  });
-
-  it('shows a room new to us as its place in the list until it opens', () => {
-    expect(mergeRooms([], [{ id: 'a', box: BOX }, { id: 'b', box: BOX }])).toEqual([
-      { id: 'a', box: BOX, label: 'Room 1', icon: expect.any(String), sealed: true },
-      { id: 'b', box: BOX, label: 'Room 2', icon: expect.any(String), sealed: true },
-    ]);
-  });
-
-  it('keeps a room marked while the box it holds has not opened yet', () => {
-    expect(mergeRooms([{ id: 'a', box: BOX, label: 'Room 1', icon: 'i', sealed: true }], [{ id: 'a', box: BOX }])[0]).toMatchObject({ sealed: true });
   });
 });
 

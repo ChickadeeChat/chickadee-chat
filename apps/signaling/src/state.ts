@@ -26,7 +26,7 @@ export interface Connection {
 }
 
 /** Set once by startSignalingServer, since handlers do not receive the config; '' sends no source address. */
-export const serverInfo = { sourceUrl: SOURCE_URL as string, backup: (_spaceId: string): boolean => false };
+export const serverInfo = { sourceUrl: SOURCE_URL as string, backup: (_spaceId: string): boolean => false, changed: (_spaceId: string): void => {} };
 
 /** room id -> (peer id -> connection). In-memory only; restart clears all state. */
 export const rooms = new Map<RoomId, Map<PeerId, Connection>>();
@@ -533,7 +533,11 @@ export function broadcast(room: RoomId | null, message: ServerMessage, exceptId?
   }
 }
 
+const STATE_MESSAGES = new Set<ServerMessage['type']>(['owner-state', 'ledger-state', 'space-fallbacks-state', 'rooms-updated', 'space-renamed', 'banner-state', 'space-ui-accent-state']);
+
 export function broadcastSpace(spaceId: string, message: ServerMessage, exceptConn?: Connection): void {
+  // Before the no-connections return: a host publishing to a Space nobody is connected to still changes its backup list.
+  if (STATE_MESSAGES.has(message.type)) serverInfo.changed(spaceId);
   const conns = spaceConnections.get(spaceId);
   if (!conns) return;
   let payload: string | undefined;
