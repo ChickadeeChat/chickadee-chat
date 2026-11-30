@@ -150,6 +150,29 @@ describe('spaceEndpoint', () => {
   });
 });
 
+describe('homeOf', () => {
+  const fp = 'F'.repeat(43);
+  const boxFp = 'A'.repeat(43);
+  const box = [`wss://203.0.113.7:28080/?fp=${boxFp}`, `wss://192.168.1.7:28080/?fp=${boxFp}`];
+  const hosts = (...fps: string[]) => ({ gen: 0, rev: 1, hosts: fps.map((f) => ({ userId: f.slice(0, 1).repeat(43), fp: f })), bans: [], switches: {}, sig: 's'.repeat(86) });
+
+  it("is the pin's host while the Space has no ledger, loopback for a hosted one", () => {
+    writeSetting('hostTls', { cert: 'CERT', key: 'KEY', fp });
+    writeSetting('hostPort', 28_081);
+    expect(spaces.homeOf({ id: 's', name: 'S', rooms: [], customSignalingUrl: 'ws://own', fallbackSignalingUrls: box })).toBe('ws://own');
+    expect(spaces.homeOf({ id: 's', name: 'S', rooms: [], hosted: true, fallbackSignalingUrls: box })).toBe(`wss://127.0.0.1:28081/?fp=${fp}`);
+    expect(spaces.homeOf(undefined)).toBe('');
+  });
+
+  it('is the first address of the host the ledger ranks first', () => {
+    writeSetting('hostTls', { cert: 'CERT', key: 'KEY', fp });
+    writeSetting('hostPort', 28_081);
+    const own = `wss://198.51.100.9:28080/?fp=${fp}`;
+    expect(spaces.homeOf({ id: 's', name: 'S', rooms: [], hosted: true, fallbackSignalingUrls: [own, ...box], ledger: hosts(boxFp, fp) })).toBe(box[0]);
+    expect(spaces.homeOf({ id: 's', name: 'S', rooms: [], hosted: true, fallbackSignalingUrls: [own, ...box], ledger: hosts(fp, boxFp) })).toBe(`wss://127.0.0.1:28081/?fp=${fp}`);
+  });
+});
+
 describe('ownHostOnLoopback', () => {
   it("replaces this PC's own addresses with one loopback address, in place, and keeps every other", () => {
     const fp = 'F'.repeat(43);

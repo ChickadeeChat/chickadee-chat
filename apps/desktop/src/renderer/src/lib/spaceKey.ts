@@ -1,6 +1,6 @@
 import { KeyRound, Wifi } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
-import { isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
+import { fingerprintOf, hostRanks, isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
@@ -132,17 +132,24 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
   }
   let urls: string[];
   if (space.hosted) {
-    // The record's own address is loopback; the code carries what main reports of this PC.
-    urls = readLocalHost().urls.slice(0, 1 + MAX_SPACE_FALLBACKS);
+    // The record's own address is loopback; the code carries what main reports of this PC, then the granted backups once a ledger ranks hosts.
+    urls = readLocalHost().urls;
     if (urls.length === 0) {
       showToast(HOSTING_DOWN, { icon: KeyRound });
       return null;
+    }
+    if (space.ledger?.hosts.length) {
+      const own = readSetting('hostTls').fp;
+      urls = [...urls, ...(space.fallbackSignalingUrls ?? []).filter((url) => fingerprintOf(url) !== own && !isLoopbackEndpoint(url))];
     }
   } else {
     // A loopback pin names whoever dials it, so it and its backups ride no code.
     const pin = space.customSignalingUrl;
     urls = pin && !isLoopbackEndpoint(pin) ? [pin, ...(space.fallbackSignalingUrls ?? [])].filter((url) => !isLoopbackEndpoint(url)) : [];
   }
+  // Ranked by the ledger, so a newcomer pins the rank-0 host.
+  urls = hostRanks(urls, space.ledger?.hosts).flat();
+  if (space.hosted) urls = urls.slice(0, 1 + MAX_SPACE_FALLBACKS);
   const server = urls.length ? `#${urls.join(',')}` : '';
   return key ? `${space.id}#${key}${server}` : server ? `${space.id}#${server}` : space.id;
 }

@@ -31,6 +31,19 @@ export function ledgerGrants(ledger: SpaceLedger | undefined, userId: string, fp
   return !!ledger?.hosts.some((h) => 'userId' in h && h.userId === userId && h.fp === fp);
 }
 
+/** Whether this `{ userId, fp }` is the Space's primary host, rank 0 of the ledger; a Space whose ledger lists none is primary on whichever PC hosts it. */
+export function isPrimaryHost(ledger: SpaceLedger | undefined, hosted: boolean, userId: string, fp: string): boolean {
+  if (!ledger?.hosts.length) return hosted;
+  const first = ledger.hosts[0]!;
+  return 'userId' in first && first.userId === userId && first.fp === fp;
+}
+
+/** The hosts with this member's PC first and the rest in order; null when it is not listed or already leads. */
+export function promoteHost(hosts: readonly LedgerHost[], userId: string): LedgerHost[] | null {
+  const at = hosts.findIndex((h) => 'userId' in h && h.userId === userId);
+  return at <= 0 ? null : [hosts[at]!, ...hosts.slice(0, at), ...hosts.slice(at + 1)];
+}
+
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 function sanitizeLedgerHost(value: unknown): LedgerHost | null {

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
-import { writeGrant, writeRevoke } from '../lib/spaceLedger';
-import { claimOwnership, deleteSpace, editSpace, endpointsFor, saveSpaceFallbacks, setBackupHost, setSpaceServer, setSpaceSwitch, spaceEndpoint, transferOwnership, unbanUser } from '../lib/spaces';
+import { writeGrant, writePrimary, writeRevoke } from '../lib/spaceLedger';
+import { claimOwnership, deleteSpace, editSpace, homeOf, saveSpaceFallbacks, setBackupHost, setSpaceServer, setSpaceSwitch, transferOwnership, unbanUser } from '../lib/spaces';
 import { ownsSpace } from '../lib/spaceRecord';
 import { onOwnHost } from '../lib/spaceSync';
 import { moveSpace } from '../lib/spaceMove';
@@ -114,12 +114,13 @@ export function SpaceSettingsModal({ spaceId, initialTab = 'general', onClose }:
           isOwner={isOwner}
           isLive={isLive}
           isActive={activeSpaceId === spaceId}
-          onBackup={isLive && !onOwnHost(endpointsFor(spaceEndpoint(space))[0] ?? '', endpoint)}
+          onBackup={isLive && !onOwnHost(homeOf(space), endpoint)}
           onEdit={(edit) => editSpace(spaceId, edit)}
           onSetServer={(server, backups) => setSpaceServer(spaceId, server, backups)}
           onSaveFallbacks={saveSpaceFallbacks}
           onSetBackupHost={(on) => setBackupHost(spaceId, on)}
           onAllow={writeGrant}
+          onMakePrimary={writePrimary}
           onRemove={writeRevoke}
         />
       )}

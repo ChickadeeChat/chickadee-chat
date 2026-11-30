@@ -9,6 +9,7 @@ let writeLedger: typeof import('./spaceLedger').writeLedger;
 let writeBan: typeof import('./spaceLedger').writeBan;
 let writeGrant: typeof import('./spaceLedger').writeGrant;
 let writeRevoke: typeof import('./spaceLedger').writeRevoke;
+let writePrimary: typeof import('./spaceLedger').writePrimary;
 let readSpace: typeof import('./spaceRecord').readSpace;
 let writeSettings: typeof import('./settings').writeSettings;
 let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
@@ -19,7 +20,7 @@ let resetToasts: typeof import('./toasts').resetToasts;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings: () => {} } as unknown as typeof window.chickadee;
-  ({ receiveLedger, syncLedger, writeLedger, writeBan, writeGrant, writeRevoke } = await import('./spaceLedger'));
+  ({ receiveLedger, syncLedger, writeLedger, writeBan, writeGrant, writePrimary, writeRevoke } = await import('./spaceLedger'));
   ({ readSpace } = await import('./spaceRecord'));
   ({ writeSettings } = await import('./settings'));
   ({ subscribeOutbox } = await import('./outbox'));
@@ -161,6 +162,21 @@ describe('writeLedger', () => {
     expect(hosts(1)).toEqual([owner.userId, 'a'.repeat(43)]);
     expect(hosts(3)).toEqual([owner.userId, 'a'.repeat(43), 'b'.repeat(43), 'c'.repeat(43)]);
     expect(hosts(4)).toEqual([owner.userId, 'b'.repeat(43), 'c'.repeat(43)]);
+  });
+
+  it('signs a promotion that moves a granted host to rank 0, and sends nothing for one already there', async () => {
+    const box = { userId: 'a'.repeat(43), fp: 'a'.repeat(43) };
+    const me = { userId: owner.userId, fp: 'o'.repeat(43) };
+    setup({});
+    await syncLedger('s1', await signed(owner, 1, { hosts: [me, box] }));
+    writePrimary(box.userId);
+    await expect.poll(() => sent.length).toBe(1);
+    expect((sent[0] as { ledger: SpaceLedger }).ledger.hosts).toEqual([box, me]);
+    expect(readSpace('s1')?.ledger?.hosts).toEqual([box, me]);
+    writePrimary(box.userId);
+    writePrimary('z'.repeat(43));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(sent).toHaveLength(1);
   });
 
   it('refuses a grant under a fingerprint the ledger already lists', async () => {

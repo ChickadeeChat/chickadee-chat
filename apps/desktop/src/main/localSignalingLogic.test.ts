@@ -284,6 +284,13 @@ describe('higherHostAddresses', () => {
     expect(higherHostAddresses(ranked, A)).toEqual([at('198.51.100.9', B)]);
     expect(higherHostAddresses(space({}), 'd'.repeat(43))).toHaveLength(4);
   });
+
+  it("ranks this PC by the ledger though the walk lacks its addresses, so it never waits on hosts ranked below it", () => {
+    const D = 'd'.repeat(43);
+    const ranked = space({ ledger: ledger([{ userId: 'u1', fp: B }, { userId: 'u0', fp: D }, { userId: 'u2', fp: C }]) });
+    expect(higherHostAddresses(ranked, D)).toEqual([at('198.51.100.9', B)]);
+    expect(higherHostAddresses(ranked, D).some((url) => url.includes('127.0.0.1'))).toBe(false);
+  });
 });
 
 describe('publishTargets', () => {
@@ -292,11 +299,11 @@ describe('publishTargets', () => {
   const B = 'b'.repeat(43);
   const walked = { id: 's', name: 'S', rooms: [], customSignalingUrl: at('198.51.100.1', B), fallbackSignalingUrls: [at('198.51.100.2', A), 'wss://c.example'] };
 
-  it('is its own server for a Space this PC hosts', () => {
-    expect(publishTargets({ ...walked, hosted: true } as never, A, 'wss://own')).toEqual(['wss://own']);
+  it('is its own server while this PC is the Space\'s primary host', () => {
+    expect(publishTargets(walked as never, true, A, 'wss://own')).toEqual(['wss://own']);
   });
 
   it('is the walk in order minus any address naming this PC certificate', () => {
-    expect(publishTargets(walked as never, A, 'wss://own')).toEqual([at('198.51.100.1', B), 'wss://c.example']);
+    expect(publishTargets(walked as never, false, A, 'wss://own')).toEqual([at('198.51.100.1', B), 'wss://c.example']);
   });
 });

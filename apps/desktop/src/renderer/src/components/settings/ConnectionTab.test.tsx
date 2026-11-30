@@ -84,6 +84,32 @@ describe('ConnectionTab', () => {
     expect(screen.getByText('On backup host · Ada')).toBeTruthy();
   });
 
+  it('says a hosted Space is on a member\'s host while the connection is on that PC, and on this PC otherwise', () => {
+    const own = 'F'.repeat(43);
+    const FP = 'A'.repeat(43);
+    const owner = 'o'.repeat(43);
+    const box = 'b'.repeat(43);
+    const ledger = { gen: 0, rev: 1, hosts: [{ userId: box, fp: FP }, { userId: owner, fp: own }], bans: [], switches: {}, sig: 'x' };
+    writeSettings({ hostTls: { cert: 'C', key: 'K', fp: own }, userId: owner, spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], hosted: true, ledger }] });
+    const connect = (endpoint: string): void =>
+      act(() =>
+        writePresence((s) => ({
+          ...s,
+          status: 'connected',
+          endpoint,
+          spacePresence: [{ peer: { id: 'p1', userId: box, displayName: 'Ada' }, roomId: null }] as unknown as typeof s.spacePresence,
+        })),
+      );
+    connect(`wss://192.168.2.5:1/?fp=${FP}`);
+    const { unmount } = render(<ConnectionTab />);
+    expect(screen.getByText('On host · Ada')).toBeTruthy();
+    expect(screen.getByText('Lounge (backup)')).toBeTruthy();
+    unmount();
+    connect(`wss://127.0.0.1:1/?fp=${own}`);
+    render(<ConnectionTab />);
+    expect(screen.getByText('Hosted on this PC. Calls, video, and files stream directly between peers.')).toBeTruthy();
+  });
+
   it('shows the server source link only when the server sent one', () => {
     const { unmount } = render(<ConnectionTab />);
     expect(screen.queryByText('Server source')).toBeNull();

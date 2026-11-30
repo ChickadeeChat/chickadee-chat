@@ -298,7 +298,9 @@ Space's invite code carries this PC's addresses: the address friends use or
 the public one, then one LAN address (`lib/localHost.ts`, `spaceEndpoint`).
 Every one is `wss://` and names the certificate fingerprint (`?fp=`) of this
 install's own TLS certificate, which is all that certificate's trust. While
-the host owns the Space, members' backup lists follow those addresses.
+the host owns the Space, members' backup lists follow those addresses. Once the
+owner ranks another host first, this PC is that host's backup and the owner's
+client walks to the primary like every member.
 
 ## Community server
 
@@ -310,14 +312,17 @@ Space that already picked.
 
 ## Backup host
 
-A member's PC that offers to keep a Space open while its owner's host is away
+A member's PC that offers to keep a Space open while its primary host is away
 (`SpaceInfo.backupHost`, this PC's own, never exported). It offers in its Space
 Settings, which shows the owner its certificate fingerprint; the owner allows or
 removes it there, which puts it in the Space's signed ledger. A granted host
 publishes its own signed addresses so the server composes the backup list, and
-members keep only granted entries. Its server then serves the Space only while
-no host ranked above it says it holds the Space, and stands by otherwise, so
-the Space never splits while its primary is up.
+members keep only granted entries. The ledger's order ranks the hosts: rank 0
+is the **primary host**, which the owner can set to any granted host (Make
+primary), their own PC included; every other served PC is a backup, a hosted
+Space the owner's PC no longer ranks first among them. A backup serves the Space
+only while no host ranked above it says it holds the Space, and stands by
+otherwise, so the Space never splits while its primary is up.
 
 ## Stage / spotlight
 

@@ -1,4 +1,4 @@
-import { DEFAULT_ROOMS, fingerprintOf, isPrivateNetworkEndpoint, normalizeEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { DEFAULT_ROOMS, fingerprintOf, hostRanks, isPrivateNetworkEndpoint, normalizeEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { identityOf } from './identity';
 import { leaveRoom } from './currentRoom';
@@ -63,6 +63,11 @@ async function repinned(
 /** Loopback for a hosted Space, even before a port is chosen: an unconnectable pin beats no pin, which names no server. */
 export function spaceEndpoint(space: Pick<SpaceInfo, 'hosted' | 'customSignalingUrl'> | undefined, hostPort = readSetting('hostPort')): string | undefined {
   return space?.hosted ? withFingerprint(`wss://127.0.0.1:${hostPort}`, readSetting('hostTls').fp) : space?.customSignalingUrl;
+}
+
+/** The first address of the Space's rank-0 host: the one `receiveBackups` takes a whole list from. */
+export function homeOf(space: SpaceInfo | undefined): string {
+  return hostRanks(endpointsFor(spaceEndpoint(space), space?.fallbackSignalingUrls), space?.ledger?.hosts)[0]?.[0] ?? '';
 }
 
 /** A Space this PC backs up reaches its own host over loopback, as a hosted one does, never through the router. */

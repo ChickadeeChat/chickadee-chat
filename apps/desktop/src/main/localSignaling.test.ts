@@ -19,7 +19,7 @@ const env = vi.hoisted(() => ({
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
-  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn> }[],
+  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
   v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
   mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn(), probe: vi.fn() },
@@ -42,13 +42,15 @@ vi.mock('@chickadee/signaling/embed', () => ({
     const close = vi.fn(() => Promise.resolve());
     const seed = vi.fn();
     const drop = vi.fn();
-    env.started.push({ config, close, seed, drop });
+    const forget = vi.fn();
+    env.started.push({ config, close, seed, drop, forget });
     return {
       port: config.port,
       ready: code ? Promise.reject(Object.assign(new Error(`listen ${code}`), { code })) : Promise.resolve(),
       close,
       seed,
       drop,
+      forget,
     };
   },
 }));
@@ -147,6 +149,25 @@ describe('reconcileHosting', () => {
     expect(await env.started[0]!.config.hosted.standby!('b')).toBe(false);
   });
 
+  it('forgets the unsigned state of a Space promoted to primary, before it re-seeds, and only on that edge', async () => {
+    const mine = { userId: env.settings.userId, fp: env.settings.hostTls.fp };
+    const box = { userId: 'b'.repeat(43), fp: 'B'.repeat(43) };
+    const ranked = (...hosts: (typeof mine)[]) => [{ id: 'p', ownerId: 'owner-p', backupHost: true, ledger: { gen: 0, rev: 1, hosts, bans: [], switches: {}, sig: 's' } } as never];
+    env.settings.spaces = ranked(box, mine);
+    await reconcileHosting();
+    const started = env.started[0]!;
+    expect(started.forget).not.toHaveBeenCalled();
+
+    env.settings.spaces = ranked(mine, box);
+    await reconcileHosting();
+    expect(started.forget).toHaveBeenCalledOnce();
+    expect(started.forget).toHaveBeenCalledWith('p');
+    expect(started.forget.mock.invocationCallOrder[0]!).toBeLessThan(started.seed.mock.invocationCallOrder.at(-1)!);
+
+    await reconcileHosting();
+    expect(started.forget).toHaveBeenCalledOnce();
+  });
+
   it('seeds a Space marked hosted while the server runs, without a restart', async () => {
     host('a');
     await reconcileHosting();
@@ -239,6 +260,28 @@ describe('the standby probe', () => {
     await reconcileHosting();
     return env.started.at(-1)!.config.hosted.standby!;
   }
+
+  const ledgerOf = (...hosts: { userId: string; fp: string }[]) => ({ gen: 0, rev: 1, hosts, bans: [], switches: {}, sig: 's' });
+  const box = () => ({ userId: 'b'.repeat(43), fp: tls.fp });
+  const mine = () => ({ userId: env.settings.userId, fp: env.settings.hostTls.fp });
+
+  it('stands by, and reports a backup, for a hosted Space the ledger ranks second', async () => {
+    env.settings.spaces = [{ id: 'h', ownerId: 'owner', hosted: true, fallbackSignalingUrls: [`wss://127.0.0.1:${port}/?fp=${tls.fp}`], ledger: ledgerOf(box(), mine()) } as never];
+    await reconcileHosting();
+    const { hosted } = env.started.at(-1)!.config as unknown as { hosted: { standby: (id: string) => Promise<boolean>; backup: (id: string) => boolean } };
+    expect(hosted.backup('h')).toBe(true);
+    expect(await hosted.standby('h')).toBe(true);
+    expect(asked).toBe(1);
+  });
+
+  it('neither stands by nor reports a backup for a granted backup the ledger ranks first', async () => {
+    env.settings.spaces = [{ id: 'g', ownerId: 'owner', backupHost: true, fallbackSignalingUrls: [`wss://127.0.0.1:${port}/?fp=${tls.fp}`], ledger: ledgerOf(mine(), box()) } as never];
+    await reconcileHosting();
+    const { hosted } = env.started.at(-1)!.config as unknown as { hosted: { standby: (id: string) => Promise<boolean>; backup: (id: string) => boolean } };
+    expect(hosted.backup('g')).toBe(false);
+    expect(await hosted.standby('g')).toBe(false);
+    expect(asked).toBe(0);
+  });
 
   it('stands by while the host above, under the certificate its address names, says the Space holds there', async () => {
     const standby = await gateFor('b1', tls.fp);
@@ -337,7 +380,8 @@ describe('publishing the granted addresses', () => {
         backupHost: true,
         customSignalingUrl: at(refuses, peers[0]!.fp),
         fallbackSignalingUrls: [at(own, tls.fp), at(accepts, peers[1]!.fp), at(later, peers[1]!.fp)],
-        ledger: ledger([tls.fp]),
+        // Another host ranks first, so this PC is a backup and walks.
+        ledger: ledger([peers[0]!.fp, tls.fp]),
       } as never,
     ];
     await reconcileHosting();

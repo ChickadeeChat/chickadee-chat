@@ -16,15 +16,17 @@ export const PUBLISH_RETRY_MS = 60_000;
 /** The Space's servers in the order every member walks them. */
 export const walkOf = (space: SpaceInfo): string[] => [space.customSignalingUrl, ...(space.fallbackSignalingUrls ?? [])].filter((url): url is string => !!url);
 
-/** Where this PC's signed addresses go: its own server for a Space it hosts, else the walk minus any address naming its own certificate. */
-export const publishTargets = (space: SpaceInfo, fp: string, ownUrl: string): string[] =>
-  space.hosted ? [ownUrl] : walkOf(space).filter((url) => fingerprintOf(url) !== fp);
+/** Where this PC's signed addresses go: its own server while it is the Space's primary host, else the walk minus any address naming its own certificate. */
+export const publishTargets = (space: SpaceInfo, primary: boolean, fp: string, ownUrl: string): string[] =>
+  primary ? [ownUrl] : walkOf(space).filter((url) => fingerprintOf(url) !== fp);
 
-/** Every address of the hosts ranked above this PC's in the Space's walk; every host's while the walk does not list this PC yet. */
+/** Every address of the hosts ranked above this PC in the Space's ledger order; a walk that lacks this PC's addresses still ranks it. */
 export function higherHostAddresses(space: SpaceInfo, fp: string): string[] {
-  const hosts = hostRanks(walkOf(space), space.ledger?.hosts);
+  // Without it a PC whose own addresses are missing from its walk would stand by for hosts ranked below it.
+  const own = withFingerprint('wss://127.0.0.1', fp);
+  const hosts = hostRanks([...walkOf(space), own], space.ledger?.hosts);
   const mine = hosts.findIndex((addresses) => addresses.some((url) => fingerprintOf(url) === fp));
-  return hosts.slice(0, mine < 0 ? hosts.length : mine).flat();
+  return hosts.slice(0, mine).flat();
 }
 
 /** Where the first start begins its scan: a quiet high port, since a mapped 8080 draws every HTTP scanner on the internet. */

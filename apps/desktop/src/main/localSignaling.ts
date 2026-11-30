@@ -8,6 +8,7 @@ import {
   MAX_HOST_ADDRESSES,
   fingerprintOf,
   hostAddressStatement,
+  isPrimaryHost,
   ledgerGrants,
   ownAddressUrl,
   parseServerMessage,
@@ -17,6 +18,7 @@ import {
   type ClientMessage,
   type PersistedSettings,
   type ServerMessage,
+  type SpaceInfo,
   type SpaceSeed,
 } from '@chickadee/shared';
 import { signAs } from './identityLogic';
@@ -78,15 +80,22 @@ const servedSpaces = () => {
   return spaces.filter((space) => space.hosted || (space.backupHost && ledgerGrants(space.ledger, userId, hostTls.fp)));
 };
 const hostSeeds = (): SpaceSeed[] => servedSpaces().map(spaceSeedOf);
+/** Whether this PC is the Space's primary host: rank 0 of its ledger, else whichever PC hosts it. */
+const isPrimary = (space: SpaceInfo): boolean => {
+  const { userId, hostTls } = getSettings();
+  return isPrimaryHost(space.ledger, !!space.hosted, userId, hostTls.fp);
+};
 // The Spaces served after the last reconcile, so one whose grant or hosting ended has its sockets dropped.
 let lastServed = new Set<string>();
+// The served Spaces this PC led after the last reconcile, to see which one was promoted since.
+let lastPrimary = new Set<string>();
 // Per Space, whether a host ranked above this PC holds it, and when that was asked.
 const standbyAnswers = new Map<string, { at: number; answer: Promise<boolean> }>();
 
-/** A backup stands by while any host ranked above it says the Space exists there; a Space this PC hosts never does. */
+/** A non-primary host stands by while any host ranked above it says the Space exists there; the primary never does. */
 function standsBy(spaceId: string): Promise<boolean> {
   const space = getSettings().spaces.find((s) => s.id === spaceId);
-  if (!space || space.hosted) return Promise.resolve(false);
+  if (!space || isPrimary(space)) return Promise.resolve(false);
   const held = standbyAnswers.get(spaceId);
   if (held && Date.now() - held.at < STANDBY_CACHE_MS) return held.answer;
   const urls = higherHostAddresses(space, getSettings().hostTls.fp);
@@ -154,7 +163,7 @@ async function sendHostAddresses(urls: string[]): Promise<void> {
   let refused = false;
   await Promise.all(
     granted.map(async (space) => {
-      const targets = publishTargets(space, hostTls.fp, own);
+      const targets = publishTargets(space, isPrimary(space), hostTls.fp, own);
       const key = JSON.stringify([list, targets]);
       if (published.get(space.id) === key) return;
       published.set(space.id, key);
@@ -295,7 +304,7 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
       hosted: {
         serves: (spaceId) => servedSpaces().some((space) => space.id === spaceId),
         standby: standsBy,
-        backup: (spaceId) => servedSpaces().some((space) => space.id === spaceId && !space.hosted),
+        backup: (spaceId) => servedSpaces().some((space) => space.id === spaceId && !isPrimary(space)),
         joined: (address) => {
           if (outsideJoin) return;
           const own = { ipv4: mapping?.mapped ? mapping.address : null, ipv6: pickGlobalIpv6(networkInterfaces(), routeAddress)?.address ?? null };
@@ -345,6 +354,7 @@ async function stop(): Promise<void> {
   lastError = null;
   outsideJoin = false;
   lastServed = new Set();
+  lastPrimary = new Set();
   standbyAnswers.clear();
   published.clear();
   clearTimeout(retryTimer);
@@ -361,11 +371,16 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
     if (server && (!wanted || (port !== 0 && port !== server.port))) await stop();
     if (wanted && !server) await start();
     if (server) {
+      const spaces = servedSpaces();
+      const served = new Set(spaces.map((space) => space.id));
+      const primary = new Set(spaces.filter(isPrimary).map((space) => space.id));
+      // A backup adopted rooms, name, banner and accent only at its first seed and refused edits since, so a promoted host re-seeds them from its record.
+      for (const id of primary) if (lastServed.has(id) && !lastPrimary.has(id)) server.forget(id);
       // Adopt-if-absent, so a repeat is free; it catches a Space marked hosted while the server already ran.
       server.seed(hostSeeds());
-      const served = new Set(servedSpaces().map((space) => space.id));
       for (const id of lastServed) if (!served.has(id)) server.drop(id);
       lastServed = served;
+      lastPrimary = primary;
       const open = opening || mapping !== null;
       if (getSettings().hostPortMapping && !open) openMapping(server.port);
       else if (!getSettings().hostPortMapping && open) await dropMapping();

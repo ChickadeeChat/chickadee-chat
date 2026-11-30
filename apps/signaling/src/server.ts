@@ -10,7 +10,7 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { ROSTER_EXPIRY_MS, isKnownSpace, resetState, send, serverInfo, spaceConnections, spaceLockGrace, spaces as roomLists, switchOn, touchStickySpace, type Connection } from './state';
+import { ROSTER_EXPIRY_MS, isKnownSpace, resetState, send, serverInfo, spaceBanners, spaceConnections, spaceLockGrace, spaceNames, spaceRoomsRev, spaceUiAccents, spaces as roomLists, switchOn, touchStickySpace, type Connection } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
@@ -32,6 +32,8 @@ export interface RunningSignalingServer {
   close: () => Promise<void>;
   /** Closes every connection of a Space this server no longer hosts with 1008, which is no refusal, so each client walks on. */
   drop(spaceId: string): void;
+  /** Clears the unsigned Space state a seed fills (rooms, name, banner, accent), so the next seed adopts the record's; owner, ledger, bans and connections stay. */
+  forget(spaceId: string): void;
   /** Each Space becomes known with what its host recorded (owner, ledger, backups, name, rooms, banner, accent), each adopted only if the server holds none, as a join or a re-seed would. */
   seed(spaces: SpaceSeed[]): void;
 }
@@ -289,6 +291,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     ready,
     drop(spaceId) {
       for (const c of [...(spaceConnections.get(spaceId)?.values() ?? [])]) c.socket.close(1008, 'This server does not host that Space.');
+    },
+    forget(spaceId) {
+      roomLists.delete(spaceId);
+      spaceRoomsRev.delete(spaceId);
+      spaceNames.delete(spaceId);
+      spaceBanners.delete(spaceId);
+      spaceUiAccents.delete(spaceId);
     },
     seed(spaces) {
       for (const seed of spaces) {

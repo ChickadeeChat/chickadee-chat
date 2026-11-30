@@ -693,6 +693,19 @@ describe('a server told which Spaces it hosts', () => {
       expect(welcome).toMatchObject({ spaceNameBox: 'first', rooms: [{ id: 'general' }] });
     });
 
+    it('adopts the next seed after forget, keeping the owner and the ledger', async () => {
+      const ban = { userId: userIdOf('user-bob'), nameBox: BOX };
+      const port = await hostedServer({ serves: () => true }, [
+        seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger({ bans: [ban] }), spaceNameBox: 'first', bannerBox: 'B1', uiAccentBox: 'A1', rooms: [{ id: 'general', box: BOX }] }),
+      ]);
+      server!.forget('mine');
+      server!.seed([seedOf({ id: 'mine', ownerId: userIdOf('user-cy'), ledger: adaLedger(), spaceNameBox: 'second', bannerBox: 'B2', uiAccentBox: 'A2', rooms: [{ id: 'other', box: BOX }] })]);
+
+      expect((await tryJoin('user-bob', port)).find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'banned' });
+      const welcome = (await tryJoin('user-dee', port)).find((m) => m.type === 'welcome');
+      expect(welcome).toMatchObject({ ownerId: userIdOf('user-ada'), spaceNameBox: 'second', bannerBox: 'B2', uiAccentBox: 'A2', rooms: [{ id: 'other' }] });
+    });
+
     it("puts the seeded rooms, name, banner and accent in a fresh joiner's welcome", async () => {
       const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), rooms: [{ id: 'general', box: BOX }], spaceNameBox: 'NAME', bannerBox: 'BANNER', uiAccentBox: 'ACCENT' })]);
 

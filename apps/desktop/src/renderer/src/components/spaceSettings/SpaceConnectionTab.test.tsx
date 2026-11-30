@@ -35,6 +35,7 @@ function setup(extra: Partial<SpaceInfo> = {}, isActive = false, isOwner = true)
   const onSetBackupHost = vi.fn();
   const onAllow = vi.fn();
   const onRemove = vi.fn();
+  const onMakePrimary = vi.fn();
   render(
     <SpaceConnectionTab
       space={{ id: 's', name: 'Den', rooms: [], ...extra }}
@@ -46,10 +47,11 @@ function setup(extra: Partial<SpaceInfo> = {}, isActive = false, isOwner = true)
       onSaveFallbacks={vi.fn()}
       onSetBackupHost={onSetBackupHost}
       onAllow={onAllow}
+      onMakePrimary={onMakePrimary}
       onRemove={onRemove}
     />,
   );
-  return { onEdit, onSetServer, onSetBackupHost, onAllow, onRemove };
+  return { onEdit, onSetServer, onSetBackupHost, onAllow, onMakePrimary, onRemove };
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -125,6 +127,36 @@ describe('SpaceConnectionTab: backup hosts', () => {
     confirm('Allow');
     vi.useRealTimers();
     expect(onAllow).toHaveBeenCalledWith(OTHER, 'R'.repeat(43));
+  });
+
+  it('ranks the granted hosts, marks the primary and lets the owner promote one that is online with an address', () => {
+    writeSetting('userId', OWNER);
+    const box = { userId: ME, fp: MY_FP };
+    const boxAddress = withFingerprint('wss://192.168.1.7:28080', MY_FP);
+    const hosts = [{ userId: OWNER, fp: HOST_FP }, box];
+    const props = { ownerId: OWNER, hosted: true as const, ledger: ledger(hosts), fallbackSignalingUrls: [boxAddress] };
+    present();
+    setup(props);
+    // The Where it lives option and this PC's own row.
+    expect(screen.getAllByText('This PC')).toHaveLength(2);
+    expect(screen.getByText('Primary')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Make primary' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Open Chickadee on that PC first')).toBeTruthy();
+    cleanup();
+
+    present(offer(ME, 'Sam', MY_FP));
+    const { onMakePrimary } = setup(props);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Make primary' }));
+    vi.setSystemTime(Date.now() + 400);
+    fireEvent.click(screen.getByRole('button', { name: 'Make primary?' }));
+    vi.useRealTimers();
+    expect(onMakePrimary).toHaveBeenCalledWith(ME);
+    cleanup();
+
+    setup({ ...props, ledger: ledger([box, hosts[0]!]) });
+    expect(screen.getByRole('button', { name: 'Make primary' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeTruthy();
   });
 
   it('disables Allow when the list is full, and says what the card is for when there is nothing to list', () => {
