@@ -3,14 +3,14 @@ import { STATUS_CODES } from 'node:http';
 import type { Socket } from 'node:net';
 import { createServer } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type ClientMessage, type SpaceSeed } from '@chickadee/shared';
+import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, SOURCE_URL, parseClientMessage, type ClientMessage, type SpaceSeed, type SpaceSnapshot } from '@chickadee/shared';
 import {
   JOIN_DEADLINE_MS,
   MAX_CONNECTIONS,
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { ROSTER_EXPIRY_MS, isKnownSpace, resetState, send, serverInfo, spaceConnections, spaceLockGrace, spaces as roomLists, switchOn, touchStickySpace, type Connection } from './state';
+import { ROSTER_EXPIRY_MS, isKnownSpace, resetState, send, serverInfo, spaceBanners, spaceConnections, spaceFallbacks, spaceLedgers, spaceLockGrace, spaceNames, spaceOwnerChains, spaceOwners, spaceRoomsRev, spaceUiAccents, spaces as roomLists, switchOn, touchStickySpace, type Connection } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
@@ -32,8 +32,12 @@ export interface RunningSignalingServer {
   close: () => Promise<void>;
   /** Closes every connection of a Space this server no longer hosts with 1008, which is no refusal, so each client walks on. */
   drop(spaceId: string): void;
+  /** Clears the unsigned Space state a seed fills (rooms, name, banner, accent), so the next seed adopts the record's; owner, ledger, bans and connections stay. */
+  forget(spaceId: string): void;
   /** Each Space becomes known with what its host recorded (owner, ledger, backups, name, rooms, banner, accent), each adopted only if the server holds none, as a join or a re-seed would. */
   seed(spaces: SpaceSeed[]): void;
+  /** What the server holds of a Space now, null when it knows nothing of it; the host's record follows it. */
+  snapshot(spaceId: string): SpaceSnapshot | null;
 }
 
 /**
@@ -48,6 +52,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
   const { port, joinSecret, allowedOrigins, trustProxy = true, hosted, tls, maxConnections = MAX_CONNECTIONS } = config;
   serverInfo.sourceUrl = config.sourceUrl ?? SOURCE_URL;
   serverInfo.backup = hosted?.backup ?? (() => false);
+  serverInfo.changed = hosted?.changed ?? (() => {});
 
   // ws forwards this server's 'listening' and 'error', so `ready` and the lifelong error listener below hold for it too.
   // A plain request gets the 426 ws's own server answers, rather than hanging until a timeout.
@@ -290,6 +295,13 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     drop(spaceId) {
       for (const c of [...(spaceConnections.get(spaceId)?.values() ?? [])]) c.socket.close(1008, 'This server does not host that Space.');
     },
+    forget(spaceId) {
+      roomLists.delete(spaceId);
+      spaceRoomsRev.delete(spaceId);
+      spaceNames.delete(spaceId);
+      spaceBanners.delete(spaceId);
+      spaceUiAccents.delete(spaceId);
+    },
     seed(spaces) {
       for (const seed of spaces) {
         const { id, ownerId, ownerChain, rooms } = seed;
@@ -300,6 +312,22 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         if (!roomLists.has(id) && rooms.length > 0) roomLists.set(id, rooms);
         adoptSpaceBoxes(id, seed.bannerBox, seed.uiAccentBox, ownerId ?? '');
       }
+    },
+    snapshot(id) {
+      if (!isKnownSpace(id)) return null;
+      const ownerChain = spaceOwnerChains.get(id);
+      const ledger = spaceLedgers.get(id);
+      return {
+        id,
+        ownerId: spaceOwners.get(id) ?? null,
+        ...(ownerChain ? { ownerChain } : {}),
+        ...(ledger ? { ledger } : {}),
+        fallbackUrls: spaceFallbacks.get(id) ?? [],
+        rooms: roomLists.get(id) ?? [],
+        spaceNameBox: spaceNames.get(id),
+        bannerBox: spaceBanners.get(id)?.box,
+        uiAccentBox: spaceUiAccents.has(id) ? spaceUiAccents.get(id)! : undefined,
+      };
     },
     close: () =>
       new Promise<void>((resolve) => {

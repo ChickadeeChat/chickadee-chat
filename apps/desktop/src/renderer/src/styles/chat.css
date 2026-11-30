@@ -1036,7 +1036,8 @@
 /* Drop target: the whole panel, composer included, since that is where a drag
    instinctively lands. An overlay rather than a border, so nothing inside the
    panel shifts while a file is dragged over it. */
-.chat-panel--drop::after {
+.chat-panel--drop::after,
+.soundboard-panel--drop::after {
   content: '';
   position: absolute;
   inset: var(--s-1);

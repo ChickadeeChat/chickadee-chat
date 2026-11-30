@@ -56,9 +56,9 @@ export function useSpaces(
         prove: (nonce, host) => identityOf(userId, readSetting('identitySeed')).sign(joinProofMessage(nonce, host, currentSpaceId)),
         signalingUrls: () => {
           const space = readSpace(currentSpaceId);
-          // The host walks only loopback: its backups are its own addresses.
-          const urls = endpointsFor(spaceEndpoint(space), space?.hosted ? undefined : space?.fallbackSignalingUrls);
-          return space?.backupHost ? ownHostOnLoopback(urls) : urls;
+          // Once a ledger ranks hosts the owner walks to the rank-0 host like every member, or it sits alone on its own server; before, its backups are its own addresses.
+          const urls = endpointsFor(spaceEndpoint(space), space?.hosted && !space.ledger?.hosts.length ? undefined : space?.fallbackSignalingUrls);
+          return space?.hosted || space?.backupHost ? ownHostOnLoopback(urls) : urls;
         },
         ledgerHosts: () => readSpace(currentSpaceId)?.ledger?.hosts ?? [],
         spaceFields: () => spaceJoinFields(currentSpaceId),

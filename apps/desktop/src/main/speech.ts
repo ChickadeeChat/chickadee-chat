@@ -14,6 +14,10 @@ interface Pending {
   reject: (err: Error) => void;
 }
 
+let stopHost: () => Promise<void> = () => Promise.resolve();
+/** For a window that closed under host-only: nothing is left to speak, and the engine's memory is not worth holding. */
+export const stopSpeechHost = (): Promise<void> => stopHost();
+
 /**
  * Speak-for-me's engine: Kitten nano in a utilityProcess (`speechHost.ts`), so a CPU-bound synthesis never blocks
  * main. One host at a time, forked by the first load and killed on unload, pack removal or quit; a crash rejects what
@@ -89,6 +93,8 @@ export function configureSpeech(manifest: VoicePackManifest = voicePackManifest)
     const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
     return child.kill() ? exited : Promise.resolve();
   };
+
+  stopHost = () => stop();
 
   const load = (): Promise<boolean> => {
     if (engine === 'loaded') return Promise.resolve(true);

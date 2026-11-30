@@ -1,4 +1,4 @@
-import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
 import { isIdentityKey } from '@chickadee/shared';
 
 export interface IdentityPair {
@@ -21,4 +21,10 @@ export function isIdentityPair(userId: string, identitySeed: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The base64url Ed25519 signature of `text`, as the renderer's `identityOf(...).sign` writes it (no padding). */
+export function signAs(userId: string, identitySeed: string, text: string): string {
+  const key = createPrivateKey({ key: { kty: 'OKP', crv: 'Ed25519', d: identitySeed, x: userId }, format: 'jwk' });
+  return sign(null, Buffer.from(text), key).toString('base64url');
 }

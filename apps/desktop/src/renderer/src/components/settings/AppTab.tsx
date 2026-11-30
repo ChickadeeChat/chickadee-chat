@@ -90,6 +90,10 @@ export function AppTab(): React.JSX.Element {
         />
 
         <ToggleRow
+          row={ROWS.hostOnly}
+        />
+
+        <ToggleRow
           row={ROWS.alwaysOnTop}
         />
 

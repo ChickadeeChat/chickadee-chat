@@ -310,12 +310,14 @@ export interface PersistedSettings {
   /** Packaged builds only. */
   launchOnStartup: boolean;
   /**
-   * Every launch opens minimized to the taskbar, MINIMIZED, never hidden: the
-   * Tray is created lazily on the renderer's first set-tray-icon, so a window
-   * hidden that early would have nothing to come back from.
+   * Every window that opens does so minimized to the taskbar, MINIMIZED, never
+   * hidden: the Tray is created lazily on the renderer's first set-tray-icon, so a
+   * window hidden that early would have nothing to come back from.
    */
   startMinimized: boolean;
   closeBehavior: 'quit' | 'tray';
+  /** Read by main: a background launch opens no window, and closing the window leaves only hosting running. */
+  hostOnly: boolean;
   alwaysOnTop: boolean;
   /** Read by main before `ready`, so a change applies at the next launch. */
   hardwareAcceleration: boolean;
@@ -764,6 +766,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   uiScale: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0.8, 1.5] },
   launchOnStartup: { default: false, reset: 'reset', export: 'export', report: 'include' },
   startMinimized: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  hostOnly: { default: false, reset: 'reset', export: 'skip', report: 'include' },
   closeBehavior: { default: 'quit', reset: 'reset', export: 'export', report: 'include', options: { quit: true, tray: true } },
   alwaysOnTop: { default: false, reset: 'reset', export: 'export', report: 'include' },
   // Backups skip it: a GPU driver problem belongs to one machine.

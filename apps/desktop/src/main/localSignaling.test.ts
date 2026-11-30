@@ -4,28 +4,34 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
 import { withFingerprint } from '@chickadee/shared';
 import { mintHostTls } from './hostTlsLogic';
+import { mintIdentity } from './identityLogic';
 
 /** A hosted address as members get it, naming the test certificate's fingerprint. */
 const fp = (url: string): string => withFingerprint(url, 'F'.repeat(43));
 
 interface FakeConfig {
   port: number;
-  hosted: { serves: (spaceId: string) => boolean; joined?: (address: string) => void; standby?: (spaceId: string) => Promise<boolean> };
+  hosted: { serves: (spaceId: string) => boolean; joined?: (address: string) => void; standby?: (spaceId: string) => Promise<boolean>; changed?: (spaceId: string) => void };
 }
 
 const env = vi.hoisted(() => ({
-  settings: { userId: 'me'.padEnd(43, 'e'), spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
+  settings: { userId: 'me'.padEnd(43, 'e'), identitySeed: '', spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
-  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn> }[],
+  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn>; snapshot: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
+  trayStatus: vi.fn(),
+  window: null as object | null,
+  save: vi.fn(),
+  /** What the fake server answers `snapshot` with, per Space. */
+  snapshots: new Map<string, unknown>(),
   v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
   mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn(), probe: vi.fn() },
 }));
 
 vi.mock('./ipcHandle', () => ({ handleInvoke: vi.fn() }));
-vi.mock('./mainWindow', () => ({ pushToRenderer: env.push }));
+vi.mock('./mainWindow', () => ({ pushToRenderer: env.push, getMainWindow: () => env.window }));
 vi.mock('./portMapping', () => ({ createPortMapper: () => env.mapper, realTransport: { routePrint: () => env.routePrint() } }));
 vi.mock('node:os', () => ({
   networkInterfaces: () => ({
@@ -33,26 +39,31 @@ vi.mock('node:os', () => ({
     'vEthernet (WSL)': [{ address: '172.25.0.1', family: 'IPv4', internal: false }],
   }),
 }));
+vi.mock('./tray', () => ({ setTrayStatus: env.trayStatus }));
 vi.mock('./config', () => ({ stunUrls: () => [] }));
-vi.mock('./settings', () => ({ getSettings: () => env.settings }));
+vi.mock('./settings', () => ({ getSettings: () => env.settings, saveSettings: env.save }));
 vi.mock('@chickadee/signaling/embed', () => ({
   startSignalingServer: (config: FakeConfig) => {
     const code = env.busy.get(config.port);
     const close = vi.fn(() => Promise.resolve());
     const seed = vi.fn();
     const drop = vi.fn();
-    env.started.push({ config, close, seed, drop });
+    const forget = vi.fn();
+    const snapshot = vi.fn((id: string) => env.snapshots.get(id) ?? null);
+    env.started.push({ config, close, seed, drop, forget, snapshot });
     return {
       port: config.port,
       ready: code ? Promise.reject(Object.assign(new Error(`listen ${code}`), { code })) : Promise.resolve(),
       close,
       seed,
       drop,
+      forget,
+      snapshot,
     };
   },
 }));
 
-import { probeReach, reconcileHosting, releaseBeforeQuit } from './localSignaling';
+import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, syncServedRecords } from './localSignaling';
 import type { PortMappingResult } from './portMapping';
 
 type Mapping = PortMappingResult;
@@ -82,6 +93,9 @@ beforeEach(() => {
   env.mapper.renew.mockReset();
   env.mapper.close.mockReset().mockResolvedValue(undefined);
   env.mapper.probe.mockReset().mockResolvedValue('unmapped');
+  env.window = null;
+  env.snapshots.clear();
+  env.save.mockReset().mockImplementation((partial: object) => Object.assign(env.settings, partial));
   host();
 });
 
@@ -146,6 +160,25 @@ describe('reconcileHosting', () => {
     expect(await env.started[0]!.config.hosted.standby!('b')).toBe(false);
   });
 
+  it('forgets the unsigned state of a Space promoted to primary, before it re-seeds, and only on that edge', async () => {
+    const mine = { userId: env.settings.userId, fp: env.settings.hostTls.fp };
+    const box = { userId: 'b'.repeat(43), fp: 'B'.repeat(43) };
+    const ranked = (...hosts: (typeof mine)[]) => [{ id: 'p', ownerId: 'owner-p', backupHost: true, ledger: { gen: 0, rev: 1, hosts, bans: [], switches: {}, sig: 's' } } as never];
+    env.settings.spaces = ranked(box, mine);
+    await reconcileHosting();
+    const started = env.started[0]!;
+    expect(started.forget).not.toHaveBeenCalled();
+
+    env.settings.spaces = ranked(mine, box);
+    await reconcileHosting();
+    expect(started.forget).toHaveBeenCalledOnce();
+    expect(started.forget).toHaveBeenCalledWith('p');
+    expect(started.forget.mock.invocationCallOrder[0]!).toBeLessThan(started.seed.mock.invocationCallOrder.at(-1)!);
+
+    await reconcileHosting();
+    expect(started.forget).toHaveBeenCalledOnce();
+  });
+
   it('seeds a Space marked hosted while the server runs, without a restart', async () => {
     host('a');
     await reconcileHosting();
@@ -201,6 +234,71 @@ describe('reconcileHosting', () => {
   });
 });
 
+describe('keeping the saved records in step with the server', () => {
+  const ledgerOf = (rev: number, hosts: { userId: string; fp: string }[] = []) => ({ gen: 0, rev, hosts, bans: [], switches: {}, sig: 's' });
+  const snapOf = (id: string, over: object = {}) => ({ id, ownerId: `owner-${id}`, fallbackUrls: [], rooms: [], ...over });
+  const settled = async (done: () => boolean): Promise<void> => {
+    for (let i = 0; i < 50 && !done(); i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+
+  it('saves the patched record once and reconciles, when a change arrives with no window', async () => {
+    host('a');
+    await reconcileHosting();
+    const started = env.started[0]!;
+    const seeded = started.seed.mock.calls.length;
+    env.snapshots.set('a', snapOf('a', { ledger: ledgerOf(2) }));
+    started.config.hosted.changed!('a');
+    started.config.hosted.changed!('a');
+    await settled(() => env.save.mock.calls.length > 0);
+    expect(env.save).toHaveBeenCalledOnce();
+    expect(env.save.mock.calls[0]![0].spaces[0]).toMatchObject({ id: 'a', ledger: ledgerOf(2) });
+    await settled(() => started.seed.mock.calls.length > seeded);
+    expect(started.seed).toHaveBeenCalledTimes(seeded + 1);
+  });
+
+  it('saves nothing while a window exists', async () => {
+    host('a');
+    await reconcileHosting();
+    env.window = {};
+    env.snapshots.set('a', snapOf('a', { ledger: ledgerOf(2) }));
+    env.started[0]!.config.hosted.changed!('a');
+    await settled(() => false);
+    expect(env.save).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing for a snapshot the record already holds', async () => {
+    host('a');
+    await reconcileHosting();
+    env.snapshots.set('a', snapOf('a'));
+    env.started[0]!.config.hosted.changed!('a');
+    await settled(() => false);
+    expect(env.save).not.toHaveBeenCalled();
+  });
+
+  it('drops a Space whose grant a ledger from the server revoked', async () => {
+    const mine = { userId: env.settings.userId, fp: env.settings.hostTls.fp };
+    env.settings.spaces = [{ id: 'b', ownerId: 'owner-b', backupHost: true, ledger: ledgerOf(1, [mine]) } as never];
+    await reconcileHosting();
+    const started = env.started[0]!;
+    expect(started.config.hosted.serves('b')).toBe(true);
+    env.snapshots.set('b', snapOf('b', { ledger: ledgerOf(2) }));
+    started.config.hosted.changed!('b');
+    await settled(() => started.drop.mock.calls.length > 0);
+    expect(started.drop).toHaveBeenCalledWith('b');
+    expect(started.config.hosted.serves('b')).toBe(false);
+  });
+
+  it('syncServedRecords flushes every served Space at once', async () => {
+    host('a', 'b');
+    await reconcileHosting();
+    env.snapshots.set('a', snapOf('a', { ledger: ledgerOf(2) }));
+    env.snapshots.set('b', snapOf('b', { ledger: ledgerOf(3) }));
+    syncServedRecords();
+    expect(env.save).toHaveBeenCalledOnce();
+    expect(env.save.mock.calls[0]![0].spaces).toMatchObject([{ ledger: ledgerOf(2) }, { ledger: ledgerOf(3) }]);
+  });
+});
+
 describe('the standby probe', () => {
   const tls = mintHostTls();
   let server: Server;
@@ -239,6 +337,28 @@ describe('the standby probe', () => {
     return env.started.at(-1)!.config.hosted.standby!;
   }
 
+  const ledgerOf = (...hosts: { userId: string; fp: string }[]) => ({ gen: 0, rev: 1, hosts, bans: [], switches: {}, sig: 's' });
+  const box = () => ({ userId: 'b'.repeat(43), fp: tls.fp });
+  const mine = () => ({ userId: env.settings.userId, fp: env.settings.hostTls.fp });
+
+  it('stands by, and reports a backup, for a hosted Space the ledger ranks second', async () => {
+    env.settings.spaces = [{ id: 'h', ownerId: 'owner', hosted: true, fallbackSignalingUrls: [`wss://127.0.0.1:${port}/?fp=${tls.fp}`], ledger: ledgerOf(box(), mine()) } as never];
+    await reconcileHosting();
+    const { hosted } = env.started.at(-1)!.config as unknown as { hosted: { standby: (id: string) => Promise<boolean>; backup: (id: string) => boolean } };
+    expect(hosted.backup('h')).toBe(true);
+    expect(await hosted.standby('h')).toBe(true);
+    expect(asked).toBe(1);
+  });
+
+  it('neither stands by nor reports a backup for a granted backup the ledger ranks first', async () => {
+    env.settings.spaces = [{ id: 'g', ownerId: 'owner', backupHost: true, fallbackSignalingUrls: [`wss://127.0.0.1:${port}/?fp=${tls.fp}`], ledger: ledgerOf(mine(), box()) } as never];
+    await reconcileHosting();
+    const { hosted } = env.started.at(-1)!.config as unknown as { hosted: { standby: (id: string) => Promise<boolean>; backup: (id: string) => boolean } };
+    expect(hosted.backup('g')).toBe(false);
+    expect(await hosted.standby('g')).toBe(false);
+    expect(asked).toBe(0);
+  });
+
   it('stands by while the host above, under the certificate its address names, says the Space holds there', async () => {
     const standby = await gateFor('b1', tls.fp);
     expect(await standby('b1')).toBe(true);
@@ -256,6 +376,198 @@ describe('the standby probe', () => {
     expect(await standby('b3')).toBe(true);
     expect(await standby('b3')).toBe(true);
     expect(asked).toBe(1);
+  });
+});
+
+describe('publishing the granted addresses', () => {
+  const tls = mintHostTls();
+  const peers = [mintHostTls(), mintHostTls()];
+  const me = mintIdentity();
+  const saved = { ...env.settings };
+  interface Fake { port: number; got: { spaceId: string; urls: string[]; sig: string }[]; accept: boolean; stop: () => Promise<void> }
+  let fakes: Fake[] = [];
+
+  /** A real wss server under `cert` that answers every host-addresses with an ack. */
+  async function fake(cert: { cert: string; key: string }): Promise<Fake> {
+    const server = createServer(cert);
+    const wss = new WebSocketServer({ server });
+    const out: Fake = { port: 0, got: [], accept: true, stop: async () => {
+      for (const client of wss.clients) client.terminate();
+      await new Promise((resolve) => wss.close(resolve));
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    } };
+    wss.on('connection', (socket) =>
+      socket.on('message', (data) => {
+        const msg = JSON.parse(data.toString()) as { type: string; spaceId: string; urls: string[]; sig: string };
+        if (msg.type !== 'host-addresses') return;
+        out.got.push(msg);
+        socket.send(JSON.stringify({ type: 'host-addresses-ack', spaceId: msg.spaceId, accepted: out.accept }));
+      }),
+    );
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    out.port = (server.address() as AddressInfo).port;
+    fakes.push(out);
+    return out;
+  }
+  const at = (f: Fake, certFp: string) => `wss://127.0.0.1:${f.port}/?fp=${certFp}`;
+  const until = async (done: () => boolean): Promise<void> => {
+    for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setImmediate(resolve));
+    expect(done()).toBe(true);
+  };
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 30; i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  const ledger = (fps: string[]) => ({ gen: 0, rev: 1, hosts: fps.map((f) => ({ userId: me.userId, fp: f })), bans: [], switches: {}, sig: 's' });
+
+  beforeEach(() => {
+    Object.assign(env.settings, { userId: me.userId, identitySeed: me.identitySeed, hostTls: tls });
+  });
+
+  afterEach(async () => {
+    Object.assign(env.settings, saved);
+    await Promise.all(fakes.map((f) => f.stop()));
+    fakes = [];
+  });
+
+  it('sends a hosted granted Space to this PC own server, signed, once', async () => {
+    const own = await fake(tls);
+    env.settings.hostPort = own.port;
+    env.settings.spaces = [{ id: 'h', ownerId: me.userId, hosted: true, ledger: ledger([tls.fp]) } as never];
+    await reconcileHosting();
+    await until(() => own.got.length === 1);
+    expect(own.got[0]).toMatchObject({ spaceId: 'h', urls: [`wss://192.168.2.5:${own.port}/?fp=${tls.fp}`] });
+    expect(own.got[0]!.sig).toHaveLength(86);
+    await reconcileHosting();
+    await settle();
+    expect(own.got).toHaveLength(1);
+  });
+
+  it('sends a backed-up Space down its walk minus its own address, the first server that accepts winning', async () => {
+    const refuses = await fake(peers[0]!);
+    refuses.accept = false;
+    const own = await fake(tls);
+    const accepts = await fake(peers[1]!);
+    const later = await fake(peers[1]!);
+    env.settings.spaces = [
+      {
+        id: 'b',
+        ownerId: 'owner',
+        backupHost: true,
+        customSignalingUrl: at(refuses, peers[0]!.fp),
+        fallbackSignalingUrls: [at(own, tls.fp), at(accepts, peers[1]!.fp), at(later, peers[1]!.fp)],
+        // Another host ranks first, so this PC is a backup and walks.
+        ledger: ledger([peers[0]!.fp, tls.fp]),
+      } as never,
+    ];
+    await reconcileHosting();
+    await until(() => accepts.got.length === 1);
+    expect(refuses.got).toHaveLength(1);
+    expect(own.got).toHaveLength(0);
+    expect(later.got).toHaveLength(0);
+  });
+
+  it('sends nothing for a Space whose ledger does not grant this PC', async () => {
+    const own = await fake(tls);
+    env.settings.hostPort = own.port;
+    env.settings.spaces = [{ id: 'n', ownerId: me.userId, hosted: true, ledger: ledger([peers[0]!.fp]) } as never];
+    await reconcileHosting();
+    await settle();
+    expect(own.got).toHaveLength(0);
+  });
+
+  it('sends a changed address list again', async () => {
+    const own = await fake(tls);
+    env.settings.hostPort = own.port;
+    env.settings.spaces = [{ id: 'h', ownerId: me.userId, hosted: true, ledger: ledger([tls.fp]) } as never];
+    await reconcileHosting();
+    await until(() => own.got.length === 1);
+    env.settings.hostAddress = 'home.example.com';
+    await reconcileHosting();
+    await until(() => own.got.length === 2);
+    expect(own.got[1]!.urls).not.toEqual(own.got[0]!.urls);
+    env.settings.hostAddress = '';
+  });
+
+  it('retries a refused publish after 60 s, once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const own = await fake(tls);
+    own.accept = false;
+    env.settings.hostPort = own.port;
+    env.settings.spaces = [{ id: 'h', ownerId: me.userId, hosted: true, ledger: ledger([tls.fp]) } as never];
+    await reconcileHosting();
+    await until(() => own.got.length === 1);
+    await settle();
+    own.accept = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    await until(() => own.got.length === 2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(own.got).toHaveLength(2);
+  });
+});
+
+describe('resumeHosting', () => {
+  const tls = mintHostTls();
+  const me = mintIdentity();
+  const saved = { ...env.settings };
+  afterEach(() => Object.assign(env.settings, saved));
+
+  it('publishes every grant again and reconciles, though nothing changed', async () => {
+    const server = createServer(tls);
+    const wss = new WebSocketServer({ server });
+    const got: string[] = [];
+    wss.on('connection', (socket) =>
+      socket.on('message', (data) => {
+        const msg = JSON.parse(data.toString()) as { type: string; spaceId: string };
+        if (msg.type !== 'host-addresses') return;
+        got.push(msg.spaceId);
+        socket.send(JSON.stringify({ type: 'host-addresses-ack', spaceId: msg.spaceId, accepted: true }));
+      }),
+    );
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    Object.assign(env.settings, { userId: me.userId, identitySeed: me.identitySeed, hostTls: tls, hostPort: (server.address() as AddressInfo).port });
+    env.settings.spaces = [{ id: 'h', ownerId: me.userId, hosted: true, ledger: { gen: 0, rev: 1, hosts: [{ userId: me.userId, fp: tls.fp }], bans: [], switches: {}, sig: 's' } } as never];
+    await reconcileHosting();
+    const until = async (done: () => boolean): Promise<void> => {
+      for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setImmediate(resolve));
+      expect(done()).toBe(true);
+    };
+    await until(() => got.length === 1);
+
+    resumeHosting();
+    await until(() => got.length === 2);
+
+    for (const client of wss.clients) client.terminate();
+    await new Promise((resolve) => wss.close(resolve));
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  it('renews the port mapping now, and does nothing to a mapping that is not there', async () => {
+    env.mapper.open.mockResolvedValue(PUBLIC);
+    env.mapper.renew.mockResolvedValue({ mapped: true, externalPort: 28_080, address: '203.0.113.9' });
+    resumeHosting();
+    expect(env.mapper.renew).not.toHaveBeenCalled();
+
+    host('a');
+    await reconcileHosting();
+    await flush();
+    resumeHosting();
+    await flush();
+    expect(env.mapper.renew).toHaveBeenCalledTimes(1);
+    expect(lastPushed().urls[0]).toBe(fp('ws://203.0.113.9:28080'));
+  });
+});
+
+describe('the tray status line', () => {
+  it('follows what is being hosted', async () => {
+    host('a', 'b');
+    await reconcileHosting();
+    expect(env.trayStatus).toHaveBeenLastCalledWith('Hosting 2 Spaces');
+    host();
+    await reconcileHosting();
+    expect(env.trayStatus).toHaveBeenLastCalledWith('Nothing to host');
   });
 });
 

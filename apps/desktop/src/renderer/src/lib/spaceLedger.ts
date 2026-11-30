@@ -1,4 +1,4 @@
-import { MAX_PERSON_LIST, MAX_SPACE_HOSTS, SPACE_SWITCH_NAMES, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, type BannedUser, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
+import { MAX_PERSON_LIST, MAX_SPACE_HOSTS, SPACE_SWITCH_NAMES, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, promoteHost, type BannedUser, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 import { identityOf, signedBy } from './identity';
 import { emit } from './outbox';
 import { readPresence } from './presence';
@@ -62,7 +62,7 @@ export function writeBan(userId: string): void {
   });
 }
 
-/** Allows a member's PC as a backup host; the owner's own host heads the list (rank 0) once anyone is allowed. */
+/** Allows a member's PC as a backup host; the owner's own host enters at the head of the list (rank 0) once anyone is allowed, until `writePrimary` ranks another first. */
 export function writeGrant(userId: string, fp: string): void {
   writeLedger((l) => {
     const me = store.getUserId();
@@ -70,6 +70,14 @@ export function writeGrant(userId: string, fp: string): void {
     // One certificate is one host: a second grant under it would race its holder's addresses as that host's.
     if (hosts.length >= MAX_SPACE_HOSTS || hosts.some((h) => 'userId' in h && (h.userId === userId || h.fp === fp))) return null;
     return { ...l, hosts: [...hosts, { userId, fp }] };
+  });
+}
+
+/** Makes a granted member's PC the Space's primary host (rank 0). */
+export function writePrimary(userId: string): void {
+  writeLedger((l) => {
+    const hosts = promoteHost(l.hosts, userId);
+    return hosts ? { ...l, hosts } : null;
   });
 }
 

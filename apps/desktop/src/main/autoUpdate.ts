@@ -5,7 +5,8 @@ import { handleInvoke } from './ipcHandle';
 import { showNotification } from './notifications';
 import { autoUpdater } from 'electron-updater';
 import type { UpdateSnapshot } from '../ipc/channels';
-import { pushToRenderer } from './mainWindow';
+import { getMainWindow, pushToRenderer } from './mainWindow';
+import { getSettings } from './settings';
 import { updateFeedUrl } from './config';
 
 /** There is no "installed app" for the portable .exe to replace. electron-builder sets this env var for portable launches. */
@@ -25,6 +26,29 @@ let manualCheckPending = false;
 let updateFound = false;
 // Kept for a renderer that loads later: the polls above stop, so nothing would tell it again.
 let found: UpdateSnapshot | null = null;
+
+// Host-only with no window: nobody is there to click Download or Restart & Update.
+const unattended = (): boolean => getSettings().hostOnly && !getMainWindow();
+
+function startDownload(): void {
+  if (found) found = { ...found, status: 'downloading' };
+  // A failure also arrives as 'error' (electron-updater dispatches it before rejecting), which tells the card.
+  autoUpdater.downloadUpdate().catch((err: unknown) => {
+    console.error('autoUpdater: downloadUpdate failed', err);
+  });
+}
+
+// Silent, or the assisted installer shows its progress and Finish pages and ignores --force-run.
+function installUpdate(): void {
+  autoUpdater.quitAndInstall(true, true);
+}
+
+/** A window that closed after the update was found never answers its card, so this carries it on. */
+export function resumeUnattendedUpdate(): void {
+  if (!unattended()) return;
+  if (found?.status === 'available') startDownload();
+  else if (found?.status === 'downloaded') installUpdate();
+}
 
 function checkForUpdates(): void {
   if (updateFound) return;
@@ -65,6 +89,7 @@ export function configureAutoUpdate(): void {
     };
     pushToRenderer('chickadee:update-available', { version: found.version, releaseNotes: found.releaseNotes });
     manualCheckPending = false;
+    if (unattended()) startDownload();
   });
   autoUpdater.on('update-not-available', () => {
     if (manualCheckPending) pushToRenderer('chickadee:update-not-available');
@@ -77,6 +102,8 @@ export function configureAutoUpdate(): void {
     if (manualCheckPending || downloading) pushToRenderer('chickadee:update-error', err.message);
     if (found && downloading) found = { ...found, status: 'available' };
     manualCheckPending = false;
+    // Else the poll stays stopped and a failed unattended download is never retried.
+    if (unattended()) updateFound = false;
   });
   autoUpdater.on('download-progress', (progress) => {
     pushToRenderer('chickadee:update-download-progress', { percent: progress.percent });
@@ -84,6 +111,7 @@ export function configureAutoUpdate(): void {
   autoUpdater.on('update-downloaded', (info) => {
     if (found) found = { ...found, status: 'downloaded' };
     pushToRenderer('chickadee:update-downloaded', { version: info.version });
+    if (unattended()) installUpdate();
   });
 
   handleInvoke('chickadee:check-for-updates', () => {
@@ -96,18 +124,13 @@ export function configureAutoUpdate(): void {
     });
   });
   handleInvoke('chickadee:download-update', () => {
-    if (found) found = { ...found, status: 'downloading' };
-    // A failure also arrives as 'error' (electron-updater dispatches it before rejecting), which tells the card.
-    autoUpdater.downloadUpdate().catch((err: unknown) => {
-      console.error('autoUpdater: downloadUpdate failed', err);
-    });
+    startDownload();
   });
   handleInvoke('chickadee:install-update', async () => {
     const toast = showNotification({ id: 'update', title: 'Updating Chickadee Chat', body: 'It reopens on its own when done.' });
     // A shown toast outlives the app and covers the installer's windowless gap; quitting first can drop it.
     await Promise.race([once(toast, 'show'), once(toast, 'failed'), delay(1000)]);
-    // Silent, or the assisted installer shows its progress and Finish pages and ignores --force-run.
-    autoUpdater.quitAndInstall(true, true);
+    installUpdate();
   });
 
   setTimeout(checkForUpdates, STARTUP_CHECK_DELAY_MS);

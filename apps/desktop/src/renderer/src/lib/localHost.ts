@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { isLoopbackEndpoint } from '@chickadee/shared';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
 import { Power } from 'lucide-react';
-import { readSetting, writeSetting } from './settings';
+import { onSettingChange, readSetting, writeSetting } from './settings';
 import { showToast } from './toasts';
 
 export const HOSTING_DOWN = "Hosting isn't running · see Settings → Connection";
@@ -72,6 +72,11 @@ export function offerLaunchOnStartup(): void {
     },
   });
 }
+
+// A host-only PC comes back windowless after a reboot only through the login item.
+onSettingChange('hostOnly', (on) => {
+  if (on) writeSetting('launchOnStartup', true);
+});
 
 window.chickadee?.localSignaling?.onStatus(apply);
 void refreshLocalHost();

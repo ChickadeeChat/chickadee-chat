@@ -106,8 +106,3 @@ export function verifySpaceAt(spaceId: string, signalingUrl: string, secret?: st
     'unreachable',
   );
 }
-
-/** Sends a host's signed addresses; true only when the server's ack accepted them. */
-export function publishHostAt(url: string, msg: Extract<ClientMessage, { type: 'host-addresses' }>): Promise<boolean> {
-  return askOnce(url, msg, (reply) => (reply.type === 'host-addresses-ack' && reply.spaceId === msg.spaceId ? reply.accepted : undefined), false);
-}

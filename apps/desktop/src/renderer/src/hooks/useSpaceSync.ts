@@ -4,7 +4,7 @@ import { isFreshJoinWelcome, type NonMirrorMessage, type ServerMessage } from '@
 import { leaveRoom, readCurrentRoom } from '../lib/currentRoom';
 import { onBackupHost, readPresence } from '../lib/presence';
 import { playCue } from '../lib/sfx';
-import { endpointsFor, spaceEndpoint } from '../lib/spaces';
+import { homeOf } from '../lib/spaces';
 import { patchSpace, readSpace } from '../lib/spaceRecord';
 import { receiveLedger, syncLedger } from '../lib/spaceLedger';
 import { receiveSpaceMove } from '../lib/spaceMove';
@@ -52,7 +52,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
         userId: opts.userId,
         findSpace: readSpace,
         seeded: seededRef.current,
-        home: endpointsFor(spaceEndpoint(readSpace(opts.currentSpaceId)))[0] ?? '',
+        home: homeOf(readSpace(opts.currentSpaceId)),
         endpoint: readPresence().endpoint,
         onBackupHost: onBackupHost(readPresence()),
       });

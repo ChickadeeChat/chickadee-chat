@@ -150,6 +150,17 @@ describe('inviteCode', () => {
     expect(inviteCode(hosted(), 'u-owner')).toBe(`space-1#${KEY}#${urls.slice(0, 13).join(',')}`);
   });
 
+  it('leads a hosted Space\'s code with the host its ledger ranks first, then this PC', () => {
+    const own = 'F'.repeat(43);
+    const box = [`wss://203.0.113.7:28080/?fp=${'A'.repeat(43)}`, `wss://192.168.1.7:28080/?fp=${'A'.repeat(43)}`];
+    const mine = [`wss://198.51.100.9:28080/?fp=${own}`, `wss://192.168.1.9:28080/?fp=${own}`];
+    writeSettings({ hostTls: { cert: 'C', key: 'K', fp: own } });
+    pushHost({ running: true, port: 28_080, urls: mine, error: null, reach: 'off', ipv6: null });
+    const ledger = { gen: 0, rev: 1, hosts: [{ userId: 'a'.repeat(43), fp: 'A'.repeat(43) }, { userId: 'o'.repeat(43), fp: own }], bans: [], switches: {}, sig: 's'.repeat(86) };
+    const space = { ...hosted(), fallbackSignalingUrls: [...mine, ...box, 'wss://127.0.0.1:28080/'], ledger };
+    expect(inviteCode(space, 'u-owner')).toBe(`space-1#${KEY}#${[...box, ...mine].join(',')}`);
+  });
+
   it('gives a hosted Space no code, after a toast, while hosting is not running', () => {
     pushHost({ running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null });
     expect(inviteCode(hosted(), 'u-owner')).toBeNull();

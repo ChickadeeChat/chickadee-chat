@@ -12,6 +12,8 @@ const env = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   pushed: [] as unknown[][],
   toast: null as EventEmitter | null,
+  hostOnly: false,
+  window: null as object | null,
 }));
 
 vi.mock('electron', () => ({
@@ -41,7 +43,10 @@ vi.mock('./ipcHandle', () => ({
   },
 }));
 
+vi.mock('./settings', () => ({ getSettings: () => ({ hostOnly: env.hostOnly }) }));
+
 vi.mock('./mainWindow', () => ({
+  getMainWindow: () => env.window,
   pushToRenderer: (...args: unknown[]) => {
     env.pushed.push(args);
   },
@@ -59,9 +64,14 @@ async function setup(packaged = true): Promise<EventEmitter> {
   env.packaged = packaged;
   env.handlers.clear();
   env.pushed = [];
+  env.hostOnly = false;
+  env.window = null;
   vi.resetModules();
   const { configureAutoUpdate } = await import('./autoUpdate');
   const { autoUpdater } = await import('electron-updater');
+  (autoUpdater as unknown as EventEmitter).removeAllListeners();
+  vi.mocked(autoUpdater.downloadUpdate).mockClear();
+  vi.mocked(autoUpdater.quitAndInstall).mockClear();
   configureAutoUpdate();
   return autoUpdater as unknown as EventEmitter;
 }
@@ -109,6 +119,70 @@ describe('the update card', () => {
     env.toast!.emit('show');
     await installing;
 
+    expect(autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
+});
+
+describe('unattended, with host only on and no window', () => {
+  it('downloads what it finds and installs what it downloaded', async () => {
+    const updater = await setup();
+    const { autoUpdater } = await import('electron-updater');
+    env.hostOnly = true;
+
+    updater.emit('update-available', FOUND);
+    expect(autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
+    expect(await invoke('chickadee:update-state')).toEqual({ status: 'downloading', ...FOUND });
+
+    updater.emit('update-downloaded', { version: FOUND.version });
+    expect(autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
+
+  it('waits for the user while a window is open, or host only is off', async () => {
+    const updater = await setup();
+    const { autoUpdater } = await import('electron-updater');
+    env.hostOnly = true;
+    env.window = {};
+    updater.emit('update-available', FOUND);
+    updater.emit('update-downloaded', { version: FOUND.version });
+    env.window = null;
+    env.hostOnly = false;
+    updater.emit('update-available', FOUND);
+    updater.emit('update-downloaded', { version: FOUND.version });
+
+    expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  it('polls again after a failure', async () => {
+    const updater = await setup();
+    const { autoUpdater } = await import('electron-updater');
+    env.hostOnly = true;
+    updater.emit('update-available', FOUND);
+    updater.emit('error', new Error('offline'));
+    vi.mocked(autoUpdater.checkForUpdates).mockClear();
+
+    await vi.advanceTimersByTimeAsync(4 * 60 * 60 * 1000);
+
+    expect(autoUpdater.checkForUpdates).toHaveBeenCalled();
+  });
+
+  it('carries on what the window left undecided when it closes', async () => {
+    const updater = await setup();
+    const { resumeUnattendedUpdate } = await import('./autoUpdate');
+    const { autoUpdater } = await import('electron-updater');
+    env.window = {};
+    updater.emit('update-available', FOUND);
+    env.hostOnly = true;
+    resumeUnattendedUpdate();
+    expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+
+    env.window = null;
+    resumeUnattendedUpdate();
+    expect(autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
+
+    updater.emit('update-downloaded', { version: FOUND.version });
+    vi.mocked(autoUpdater.quitAndInstall).mockClear();
+    resumeUnattendedUpdate();
     expect(autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);
   });
 });

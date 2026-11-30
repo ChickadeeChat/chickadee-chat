@@ -197,6 +197,24 @@ describe('useSpaces: the active Space stays joined', () => {
     expect(join.mock.calls[1][0].signalingUrls()).toEqual([`wss://127.0.0.1:28081/?fp=${'F'.repeat(43)}`]);
   });
 
+  it('walks the backups of a hosted Space once its ledger lists hosts, this PC still on loopback', () => {
+    const own = 'F'.repeat(43);
+    const box = `wss://203.0.113.7:28080/?fp=${'A'.repeat(43)}`;
+    writeSetting('hostPort', 28_081);
+    writeSetting('hostTls', { cert: 'CERT', key: 'KEY', fp: own });
+    joined();
+
+    act(() =>
+      patchSpace('space-1', {
+        hosted: true,
+        fallbackSignalingUrls: [`wss://192.168.1.9:28081/?fp=${own}`, box],
+        ledger: { gen: 0, rev: 1, hosts: [{ userId: 'A'.repeat(43), fp: 'A'.repeat(43) }], bans: [], switches: {}, sig: 's'.repeat(86) },
+      }),
+    );
+
+    expect(join.mock.calls[1][0].signalingUrls()).toEqual([`wss://127.0.0.1:28081/?fp=${own}`, box]);
+  });
+
   it('rejoins a hosted Space when the port changes, and an unhosted one not', () => {
     writeSetting('hostPort', 28_081);
     patchSpace('space-1', { hosted: true });

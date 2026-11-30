@@ -1,5 +1,4 @@
 import {
-  DEFAULT_ROOMS,
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
   ROOM_BOX_BYTES,
@@ -233,6 +232,3 @@ export function openedRoom(bytes: Uint8Array): Pick<SpaceRoom, 'label' | 'icon'>
   const label = clampName(room.label, MAX_DISPLAY_NAME_LEN);
   return label ? { label, icon: clampString(room.icon, MAX_ID_LEN) } : null;
 }
-
-/** What a room shows while its box has not opened: its place in the list. */
-export const unopenedRoom = (index: number): Pick<SpaceRoom, 'label' | 'icon'> => ({ label: `Room ${index + 1}`, icon: DEFAULT_ROOMS[0]!.icon });

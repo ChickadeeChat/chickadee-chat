@@ -1,18 +1,32 @@
-import { Menu, nativeImage, Tray, app } from 'electron';
+import { Menu, nativeImage, Tray, app, type NativeImage } from 'electron';
 import { handleInvoke } from './ipcHandle';
-import { pushToRenderer, revealMainWindow } from './mainWindow';
+import { getMainWindow, pushToRenderer } from './mainWindow';
 
 let tray: Tray | null = null;
 let trayRoom: string | null = null;
+let statusLine = 'Nothing to host';
+let open: () => void = () => {};
 
 function rebuildTrayMenu(): void {
   if (!tray) return;
+  if (!getMainWindow()) {
+    tray.setToolTip('Chickadee Chat');
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: statusLine, enabled: false },
+        { type: 'separator' },
+        { label: 'Open Chickadee', click: open },
+        { label: 'Quit', click: () => app.quit() },
+      ]),
+    );
+    return;
+  }
   tray.setToolTip(trayRoom ? `Chickadee · ${trayRoom}` : 'Chickadee Chat');
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
         label: 'Show Chickadee',
-        click: revealMainWindow,
+        click: open,
       },
       { label: trayRoom ? `Room: ${trayRoom}` : 'Not in a room', enabled: false },
       { type: 'separator' },
@@ -24,21 +38,42 @@ function rebuildTrayMenu(): void {
   );
 }
 
-export function configureTray(): void {
+function makeTray(image: NativeImage): void {
+  tray = new Tray(image);
+  rebuildTrayMenu();
+  tray.on('click', open);
+  tray.on('double-click', open);
+}
+
+/** `openWindow` is passed in because index.ts owns window creation and this module must not import it. */
+export function configureTray(openWindow: () => void): void {
+  open = openWindow;
   handleInvoke('chickadee:set-tray-icon', (_e, dataUrl: string) => {
     const image = nativeImage.createFromDataURL(dataUrl);
-    if (tray) tray.setImage(image);
-    else {
-      tray = new Tray(image);
+    if (tray) {
+      tray.setImage(image);
       rebuildTrayMenu();
-      tray.on('click', revealMainWindow);
-      tray.on('double-click', revealMainWindow);
-    }
+    } else makeTray(image);
   });
   handleInvoke('chickadee:set-tray-room', (_e, label: string | null) => {
     trayRoom = label;
     rebuildTrayMenu();
   });
+}
+
+/** The tray while no window exists, or its windowless menu again once the window is gone. */
+export async function showHostTray(): Promise<void> {
+  if (!tray) {
+    // resources/icon.ico is not packaged, so the exe's own icon is the one there is.
+    const image = await app.getFileIcon(process.execPath);
+    if (!tray) makeTray(image);
+  }
+  rebuildTrayMenu();
+}
+
+export function setTrayStatus(line: string): void {
+  statusLine = line;
+  rebuildTrayMenu();
 }
 
 export function destroyTray(): void {

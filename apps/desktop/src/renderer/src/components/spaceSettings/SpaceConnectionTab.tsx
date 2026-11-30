@@ -39,6 +39,7 @@ interface SpaceConnectionTabProps {
   onSaveFallbacks: (urls: string[]) => void;
   onSetBackupHost: (on: boolean) => void;
   onAllow: (userId: string, fp: string) => void;
+  onMakePrimary: (userId: string) => void;
   onRemove: (userId: string) => void;
 }
 
@@ -59,6 +60,7 @@ export function SpaceConnectionTab({
   onSaveFallbacks,
   onSetBackupHost,
   onAllow,
+  onMakePrimary,
   onRemove,
 }: SpaceConnectionTabProps): React.JSX.Element {
   const [picked, setPicked] = useState<'community' | 'custom' | null>(null);
@@ -188,7 +190,7 @@ export function SpaceConnectionTab({
       </SettingsCard>
 
       {isLive && isIdentityKey(space.ownerId) && (isOwner ? space.hosted : fingerprintOf(space.customSignalingUrl ?? '')) && (
-        <BackupHostsCard space={space} isOwner={isOwner} onSetBackupHost={onSetBackupHost} onAllow={onAllow} onRemove={onRemove} />
+        <BackupHostsCard space={space} isOwner={isOwner} onSetBackupHost={onSetBackupHost} onAllow={onAllow} onMakePrimary={onMakePrimary} onRemove={onRemove} />
       )}
     </>
   );
@@ -201,8 +203,9 @@ function BackupHostsCard({
   isOwner,
   onSetBackupHost,
   onAllow,
+  onMakePrimary,
   onRemove,
-}: Pick<SpaceConnectionTabProps, 'space' | 'isOwner' | 'onSetBackupHost' | 'onAllow' | 'onRemove'>): React.JSX.Element {
+}: Pick<SpaceConnectionTabProps, 'space' | 'isOwner' | 'onSetBackupHost' | 'onAllow' | 'onMakePrimary' | 'onRemove'>): React.JSX.Element {
   const spacePresence = usePresence((s) => s.spacePresence);
   const me = store.getUserId();
   const hosts = space.ledger?.hosts ?? [];
@@ -222,7 +225,8 @@ function BackupHostsCard({
     );
   }
 
-  const grants = hosts.flatMap((h) => ('userId' in h && h.userId !== me ? [h] : []));
+  const listed = hosts.flatMap((h) => ('userId' in h ? [h] : []));
+  const grants = listed.filter((h) => h.userId !== me);
   const nameOf = (userId: string): string => {
     const peer = spacePresence.find((p) => p.peer.userId === userId)?.peer;
     return peer?.opened.name ? peer.displayName : 'Offline member';
@@ -243,13 +247,28 @@ function BackupHostsCard({
             : "Their PCs see members' addresses and rooms while they serve. One on your own network adds little."
         }
       />
-      {grants.map((g) => (
-        <SettingsRow key={g.userId} label={nameOf(g.userId)}>
-          <ConfirmButton className="seg-btn" confirmLabel="Remove?" onConfirm={() => onRemove(g.userId)}>
-            Remove
-          </ConfirmButton>
-        </SettingsRow>
-      ))}
+      {listed.map((g, rank) => {
+        const mine = g.userId === me;
+        // The new primary must already hold the ledger that ranks it first and have published an address, or it would serve a Space nobody can reach.
+        const ready =
+          mine ||
+          (spacePresence.some((p) => p.leftAt === undefined && p.peer.userId === g.userId) &&
+            (space.fallbackSignalingUrls ?? []).some((url) => fingerprintOf(url) === g.fp));
+        return (
+          <SettingsRow key={g.userId} label={mine ? 'This PC' : nameOf(g.userId)} hint={rank === 0 ? 'Primary' : ready ? undefined : 'Open Chickadee on that PC first'}>
+            {rank > 0 && (
+              <ConfirmButton className="seg-btn" confirmLabel="Make primary?" disabled={!ready} onConfirm={() => onMakePrimary(g.userId)}>
+                Make primary
+              </ConfirmButton>
+            )}
+            {!mine && (
+              <ConfirmButton className="seg-btn" confirmLabel="Remove?" onConfirm={() => onRemove(g.userId)}>
+                Remove
+              </ConfirmButton>
+            )}
+          </SettingsRow>
+        );
+      })}
       {offers.map((peer) => (
         <SettingsRow key={peer.userId} label={peer.opened.name ? peer.displayName : 'Member'} hint={full ? FULL_HINT : undefined}>
           <ConfirmButton className="seg-btn" confirmLabel="Allow?" disabled={full} onConfirm={() => onAllow(peer.userId, peer.hostFp)}>

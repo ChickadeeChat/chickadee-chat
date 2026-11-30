@@ -429,7 +429,8 @@
 }
 
 /* Instant reveal on tile hover; a muted peer stays marked without hover. */
-.tile__mute {
+.tile__mute,
+.tile__more {
   position: absolute;
   bottom: var(--inset);
   left: var(--inset);
@@ -448,11 +449,22 @@
   pointer-events: none;
 }
 
-.tile:hover .tile__mute,
-.tile__mute:focus-visible,
+.tile:hover :is(.tile__mute, .tile__more),
+:is(.tile__mute, .tile__more):focus-visible,
 .tile__mute--on {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* The right-click menu, for whoever does not know to right-click. Stacked above the mute, not beside it:
+   that column is the status line's 44px gutter. */
+.tile__more {
+  bottom: calc(var(--inset) + 32px + var(--s-2));
+}
+
+/* A filmstrip tile is too short to stack two buttons; right-click still opens the menu there. */
+.filmstrip .tile__more {
+  display: none;
 }
 
 /* A camera tile's avatar hides whenever the mute (or own spotlight) button in its corner shows: stacked
@@ -646,7 +658,12 @@
     --row-conn: 0;
     --row-watch: 0;
     --row-live: 0;
-    --row-text-right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live)) * var(--row-slot));
+    --row-more: 0;
+    --row-text-right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live) + var(--row-more)) * var(--row-slot));
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video):is(:hover, :focus-within):has(.tile__more) {
+    --row-more: 1;
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video):is(:hover, :focus-within):has(.tile__mute),
@@ -737,6 +754,14 @@
     top: 50%;
     right: var(--inset);
     bottom: auto;
+    left: auto;
+    transform: translateY(-50%);
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video) .tile__more {
+    top: 50%;
+    bottom: auto;
+    right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live)) * var(--row-slot));
     left: auto;
     transform: translateY(-50%);
   }

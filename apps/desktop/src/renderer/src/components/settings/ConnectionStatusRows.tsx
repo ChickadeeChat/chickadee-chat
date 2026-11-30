@@ -62,6 +62,7 @@ export function SignalingStatusRow(): React.JSX.Element {
   const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
   const servers = useCommunityServers();
   const where = activeSpace && whereItLives(activeSpace, servers);
+  const [{ fp: ownFp }] = useSetting('hostTls');
   const fp = fingerprintOf(signalingEndpoint);
   const hostUserId = activeSpace?.ledger?.hosts.flatMap((h) => ('fp' in h && h.fp === fp ? [h.userId] : []))[0];
   const hostName = usePresence((p) => p.spacePresence.find((m) => m.peer.userId === hostUserId)?.peer.displayName);
@@ -73,6 +74,8 @@ export function SignalingStatusRow(): React.JSX.Element {
           ? `On backup host · ${hostName ?? 'a member'}`
           : signalingUsingFallback
           ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
+          : activeHosted && hostUserId && fp !== ownFp
+            ? `On host · ${hostName ?? 'a member'}`
           : activeHosted
             ? 'Hosted on this PC. Calls, video, and files stream directly between peers.'
             : where === 'custom' && activeSpaceSignalingUrl

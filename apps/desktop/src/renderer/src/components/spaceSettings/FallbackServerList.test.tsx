@@ -51,6 +51,7 @@ describe('SpaceConnectionTab: hosted', () => {
       onSaveFallbacks={vi.fn()}
       onSetBackupHost={vi.fn()}
       onAllow={vi.fn()}
+      onMakePrimary={vi.fn()}
       onRemove={vi.fn()}
     />
   );

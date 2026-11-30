@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SPACE_HOSTS, ledgerAbove, ledgerGrants, ledgerStatement, sanitizeLedger, type SpaceLedger } from './ledger';
+import { MAX_SPACE_HOSTS, isPrimaryHost, ledgerAbove, ledgerGrants, ledgerStatement, promoteHost, sanitizeLedger, type SpaceLedger } from './ledger';
 
 const SIG = 's'.repeat(86);
 const HOST = { userId: 'u'.repeat(43), fp: 'f'.repeat(43) };
@@ -47,6 +47,43 @@ describe('ledgerGrants', () => {
     expect(ledgerGrants(LEDGER, HOST.userId, 'g'.repeat(43))).toBe(false);
     expect(ledgerGrants(LEDGER, 'v'.repeat(43), HOST.fp)).toBe(false);
     expect(ledgerGrants(undefined, HOST.userId, HOST.fp)).toBe(false);
+  });
+});
+
+describe('isPrimaryHost', () => {
+  const other = { userId: 'w'.repeat(43), fp: 'h'.repeat(43) };
+  it('is rank 0 of the ledger, both identity and certificate', () => {
+    expect(isPrimaryHost(LEDGER, false, HOST.userId, HOST.fp)).toBe(true);
+    expect(isPrimaryHost(LEDGER, true, HOST.userId, 'g'.repeat(43))).toBe(false);
+  });
+
+  it('is not rank 1, even for the PC that hosts the Space', () => {
+    expect(isPrimaryHost({ ...LEDGER, hosts: [other, HOST] }, true, HOST.userId, HOST.fp)).toBe(false);
+  });
+
+  it('falls back to hosted while the ledger lists no host', () => {
+    expect(isPrimaryHost(undefined, true, HOST.userId, HOST.fp)).toBe(true);
+    expect(isPrimaryHost({ ...LEDGER, hosts: [] }, false, HOST.userId, HOST.fp)).toBe(false);
+  });
+});
+
+describe('promoteHost', () => {
+  const a = { userId: 'a'.repeat(43), fp: 'a'.repeat(43) };
+  const b = { userId: 'b'.repeat(43), fp: 'b'.repeat(43) };
+  const c = { userId: 'c'.repeat(43), fp: 'c'.repeat(43) };
+  const url = { url: 'wss://backup.example.com' };
+
+  it('puts that member first and keeps the rest in order', () => {
+    expect(promoteHost([a, url, b, c], b.userId)).toStrictEqual([b, a, url, c]);
+  });
+
+  it('is null when the member is absent or already first', () => {
+    expect(promoteHost([a, b], c.userId)).toBeNull();
+    expect(promoteHost([a, b], a.userId)).toBeNull();
+  });
+
+  it('never matches a url host', () => {
+    expect(promoteHost([a, url], 'wss://backup.example.com')).toBeNull();
   });
 });
 

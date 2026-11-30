@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState } from 'react';
 import { CircleAlert, X } from 'lucide-react';
 import type { SoundboardLibraryClip } from '@chickadee/shared';
-import { addFilesFromPaths } from '../../lib/soundboardLibrary';
+import { addDroppedFiles } from '../../lib/soundboardLibrary';
 import { ClipRow } from './SoundboardClipRow';
 import type { RowContext } from './SoundboardGroupRow';
 
@@ -22,16 +22,6 @@ export function RowMessage({ lines, title, onDismiss }: { lines: string[]; title
       )}
     </p>
   );
-}
-
-/** OS drops carry File objects; the ingest path needs real filesystem paths. */
-function resolveDroppedPaths(files: FileList): string[] {
-  const paths: string[] = [];
-  for (const file of Array.from(files)) {
-    const path = window.chickadee?.getPathForFile(file);
-    if (path) paths.push(path);
-  }
-  return paths;
 }
 
 interface ClipDropZoneProps extends RowContext {
@@ -100,8 +90,7 @@ export function ClipDropZone({
               e.preventDefault();
               osDragDepthRef.current = 0;
               setOsDragOver(false);
-              const paths = resolveDroppedPaths(e.dataTransfer.files);
-              if (paths.length > 0) addFilesFromPaths(paths, dropKey);
+              addDroppedFiles(e.dataTransfer.files, dropKey);
             }
       }
     >

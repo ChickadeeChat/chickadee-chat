@@ -1,7 +1,7 @@
 /** Free of any Electron import (BlockList is pure), so it is testable on the vitest/Linux CI side. The wiring lives in localSignaling.ts. */
 import { BlockList } from 'node:net';
 import { fingerprintOf, hostRanks, withFingerprint, type SpaceInfo } from '@chickadee/shared';
-import type { HostReach } from '../ipc/channels';
+import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 import type { PortMappingResult } from './portMapping';
 import { classifyIpv4, type GlobalIpv6 } from './portMappingLogic';
 
@@ -9,12 +9,24 @@ import { classifyIpv4, type GlobalIpv6 } from './portMappingLogic';
 export const STANDBY_PROBE_MS = 3_000;
 export const STANDBY_CACHE_MS = 30_000;
 
-/** Every address of the hosts ranked above this PC's in the Space's walk; every host's while the walk does not list this PC yet. */
+/** One try at a server for a signed address list, and how long a refused publish waits before the next. */
+export const PUBLISH_TIMEOUT_MS = 8_000;
+export const PUBLISH_RETRY_MS = 60_000;
+
+/** The Space's servers in the order every member walks them. */
+export const walkOf = (space: SpaceInfo): string[] => [space.customSignalingUrl, ...(space.fallbackSignalingUrls ?? [])].filter((url): url is string => !!url);
+
+/** Where this PC's signed addresses go: its own server while it is the Space's primary host, else the walk minus any address naming its own certificate. */
+export const publishTargets = (space: SpaceInfo, primary: boolean, fp: string, ownUrl: string): string[] =>
+  primary ? [ownUrl] : walkOf(space).filter((url) => fingerprintOf(url) !== fp);
+
+/** Every address of the hosts ranked above this PC in the Space's ledger order; a walk that lacks this PC's addresses still ranks it. */
 export function higherHostAddresses(space: SpaceInfo, fp: string): string[] {
-  const walk = [space.customSignalingUrl, ...(space.fallbackSignalingUrls ?? [])].filter((url): url is string => !!url);
-  const hosts = hostRanks(walk, space.ledger?.hosts);
+  // Without it a PC whose own addresses are missing from its walk would stand by for hosts ranked below it.
+  const own = withFingerprint('wss://127.0.0.1', fp);
+  const hosts = hostRanks([...walkOf(space), own], space.ledger?.hosts);
   const mine = hosts.findIndex((addresses) => addresses.some((url) => fingerprintOf(url) === fp));
-  return hosts.slice(0, mine < 0 ? hosts.length : mine).flat();
+  return hosts.slice(0, mine).flat();
 }
 
 /** Where the first start begins its scan: a quiet high port, since a mapped 8080 draws every HTTP scanner on the internet. */
@@ -146,6 +158,12 @@ export function hostUrls({ lan, port, mapping, own, preferredLan, ipv6, fp }: Ho
     ...(ipv6 ? [buildLocalSignalingUrl(ipv6, port)] : []),
     ...chosen.map((address) => buildLocalSignalingUrl(address, port)),
   ].map((url) => withFingerprint(url, fp));
+}
+
+/** The windowless tray's first menu line. */
+export function hostStatusLine(status: LocalSignalingStatus, served: number): string {
+  if (status.running) return `Hosting ${served} ${served === 1 ? 'Space' : 'Spaces'}`;
+  return status.error ?? 'Nothing to host';
 }
 
 export function reachOf(running: boolean, mappingOn: boolean, mapping: PortMappingResult | null): HostReach {
