@@ -4,7 +4,22 @@ import type { TLSSocket } from 'node:tls';
 import { WebSocket } from 'ws';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
-import { fingerprintOf, ledgerGrants, ownAddressUrl, parseServerMessage, spaceSeedOf, type PersistedSettings, type SpaceSeed } from '@chickadee/shared';
+import {
+  MAX_HOST_ADDRESSES,
+  fingerprintOf,
+  hostAddressStatement,
+  ledgerGrants,
+  ownAddressUrl,
+  parseServerMessage,
+  sanitizeSignalingEndpoints,
+  spaceSeedOf,
+  withFingerprint,
+  type ClientMessage,
+  type PersistedSettings,
+  type ServerMessage,
+  type SpaceSeed,
+} from '@chickadee/shared';
+import { signAs } from './identityLogic';
 import {
   bindCandidates,
   higherHostAddresses,
@@ -12,6 +27,9 @@ import {
   isOutsideAddress,
   pickGlobalIpv6,
   pickLanAddresses,
+  PUBLISH_RETRY_MS,
+  PUBLISH_TIMEOUT_MS,
+  publishTargets,
   reachOf,
   STANDBY_CACHE_MS,
   STANDBY_PROBE_MS,
@@ -33,6 +51,7 @@ import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 let server: RunningSignalingServer | null = null;
 let lastError: string | null = null;
 let pushed = '';
+type HostAddressesMessage = Extract<ClientMessage, { type: 'host-addresses' }>;
 
 // Made on first use: the STUN list reads the environment, which a .env beside the exe fills after this module loads.
 let made: PortMapper | null = null;
@@ -76,40 +95,89 @@ function standsBy(spaceId: string): Promise<boolean> {
   return answer;
 }
 
-/** Whether the server at `url` says the Space exists there, over a throwaway socket; a hosted address passes only with its own certificate. */
-function spaceAnswersAt(url: string, spaceId: string): Promise<boolean> {
+/** One request over a throwaway socket: what `read` takes from the first reply it recognizes, else `failed`; a hosted address passes only with its own certificate. */
+function askOnce<T>(url: string, message: object, read: (msg: ServerMessage) => T | undefined, failed: T, ms: number): Promise<T> {
   return new Promise((resolve) => {
     const fp = fingerprintOf(url);
     let settled = false;
     let socket: WebSocket;
-    const done = (exists: boolean): void => {
+    const done = (result: T): void => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       socket?.terminate();
-      resolve(exists);
+      resolve(result);
     };
-    const timer = setTimeout(() => done(false), STANDBY_PROBE_MS);
+    const timer = setTimeout(() => done(failed), ms);
     try {
       // A hosted certificate is self-signed: it is trusted by the fingerprint its address names, checked on the handshake below.
       socket = new WebSocket(url, fp ? { rejectUnauthorized: false } : {});
     } catch {
-      done(false);
+      done(failed);
       return;
     }
     socket.once('upgrade', (res) => {
       const der = (res.socket as TLSSocket).getPeerCertificate().raw;
-      if (fp && (!der || createHash('sha256').update(der).digest('base64url') !== fp)) done(false);
+      if (fp && (!der || createHash('sha256').update(der).digest('base64url') !== fp)) done(failed);
     });
-    socket.once('open', () => socket.send(JSON.stringify({ type: 'check-space', spaceId })));
+    socket.once('open', () => socket.send(JSON.stringify(message)));
     socket.on('message', (data) => {
       const msg = parseServerMessage(data.toString());
-      if (msg?.type === 'space-status' && msg.spaceId === spaceId) done(msg.exists);
+      const result = msg ? read(msg) : undefined;
+      if (result !== undefined) done(result);
     });
-    socket.once('error', () => done(false));
-    socket.once('close', () => done(false));
+    socket.once('error', () => done(failed));
+    socket.once('close', () => done(failed));
   });
 }
+
+const spaceAnswersAt = (url: string, spaceId: string): Promise<boolean> =>
+  askOnce(url, { type: 'check-space', spaceId }, (msg) => (msg.type === 'space-status' && msg.spaceId === spaceId ? msg.exists : undefined), false, STANDBY_PROBE_MS);
+
+/** True only when the server's ack accepted the addresses. */
+const publishAt = (url: string, msg: HostAddressesMessage): Promise<boolean> =>
+  askOnce(url, msg, (reply) => (reply.type === 'host-addresses-ack' && reply.spaceId === msg.spaceId ? reply.accepted : undefined), false, PUBLISH_TIMEOUT_MS);
+
+// Per Space, the targets and addresses last accepted (or being sent), so an unchanged repeat is skipped.
+const published = new Map<string, string>();
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Signs and sends this PC's addresses for each Space whose ledger grants it, so a closed window still publishes them. */
+async function sendHostAddresses(urls: string[]): Promise<void> {
+  const { userId, identitySeed, hostTls } = getSettings();
+  const list = sanitizeSignalingEndpoints(urls).slice(0, MAX_HOST_ADDRESSES);
+  const granted = servedSpaces().filter((space) => ledgerGrants(space.ledger, userId, hostTls.fp));
+  // A grant that comes back is published again in full.
+  for (const id of published.keys()) if (!granted.some((space) => space.id === id)) published.delete(id);
+  if (!server || list.length === 0) return;
+  const own = withFingerprint(`wss://127.0.0.1:${server.port}`, hostTls.fp);
+  let refused = false;
+  await Promise.all(
+    granted.map(async (space) => {
+      const targets = publishTargets(space, hostTls.fp, own);
+      const key = JSON.stringify([list, targets]);
+      if (published.get(space.id) === key) return;
+      published.set(space.id, key);
+      try {
+        const seq = Date.now();
+        const sig = signAs(userId, identitySeed, hostAddressStatement(space.id, hostTls.fp, seq, list));
+        const msg: HostAddressesMessage = { type: 'host-addresses', spaceId: space.id, userId, fp: hostTls.fp, seq, urls: list, sig };
+        for (const target of targets) if (await publishAt(target, msg)) return;
+      } catch {
+        // falls through to the retry
+      }
+      if (published.get(space.id) === key) published.delete(space.id);
+      refused = true;
+    }),
+  );
+  if (refused && !retryTimer) {
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      if (server) void sendHostAddresses(currentStatus().urls);
+    }, PUBLISH_RETRY_MS);
+  }
+}
+
 // A backed-up Space needs the server running for its addresses to exist.
 const needsServer = (): boolean => getSettings().spaces.some((space) => space.hosted || space.backupHost);
 
@@ -174,6 +242,8 @@ function publish(): LocalSignalingStatus {
     pushed = text;
     pushToRenderer('chickadee:local-signaling-changed', status);
   }
+  // Never awaited: the serialize queue must not wait on a remote server.
+  if (status.running) void sendHostAddresses(status.urls);
   return status;
 }
 
@@ -276,6 +346,9 @@ async function stop(): Promise<void> {
   outsideJoin = false;
   lastServed = new Set();
   standbyAnswers.clear();
+  published.clear();
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
   await dropMapping();
   if (running) await running.close().catch(() => undefined);
 }

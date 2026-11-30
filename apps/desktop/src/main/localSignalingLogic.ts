@@ -9,10 +9,20 @@ import { classifyIpv4, type GlobalIpv6 } from './portMappingLogic';
 export const STANDBY_PROBE_MS = 3_000;
 export const STANDBY_CACHE_MS = 30_000;
 
+/** One try at a server for a signed address list, and how long a refused publish waits before the next. */
+export const PUBLISH_TIMEOUT_MS = 8_000;
+export const PUBLISH_RETRY_MS = 60_000;
+
+/** The Space's servers in the order every member walks them. */
+export const walkOf = (space: SpaceInfo): string[] => [space.customSignalingUrl, ...(space.fallbackSignalingUrls ?? [])].filter((url): url is string => !!url);
+
+/** Where this PC's signed addresses go: its own server for a Space it hosts, else the walk minus any address naming its own certificate. */
+export const publishTargets = (space: SpaceInfo, fp: string, ownUrl: string): string[] =>
+  space.hosted ? [ownUrl] : walkOf(space).filter((url) => fingerprintOf(url) !== fp);
+
 /** Every address of the hosts ranked above this PC's in the Space's walk; every host's while the walk does not list this PC yet. */
 export function higherHostAddresses(space: SpaceInfo, fp: string): string[] {
-  const walk = [space.customSignalingUrl, ...(space.fallbackSignalingUrls ?? [])].filter((url): url is string => !!url);
-  const hosts = hostRanks(walk, space.ledger?.hosts);
+  const hosts = hostRanks(walkOf(space), space.ledger?.hosts);
   const mine = hosts.findIndex((addresses) => addresses.some((url) => fingerprintOf(url) === fp));
   return hosts.slice(0, mine < 0 ? hosts.length : mine).flat();
 }

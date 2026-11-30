@@ -1,58 +1,28 @@
-import { MAX_HOST_ADDRESSES, MAX_SPACE_FALLBACKS, fingerprintOf, hostAddressStatement, ledgerGrants, normalizeEndpoint, sanitizeSignalingEndpoints, type SpaceInfo } from '@chickadee/shared';
-import { identityOf } from './identity';
+import { MAX_SPACE_FALLBACKS, ledgerGrants, normalizeEndpoint } from '@chickadee/shared';
 import { readLocalHost, subscribeLocalHost } from './localHost';
 import { readPresence, subscribePresence } from './presence';
 import { onSettingChange, readSetting, store } from './settings';
-import { ownsSpace, readActiveSpace } from './spaceRecord';
-import { endpointsFor, isSpaceLive, saveSpaceFallbacks, spaceEndpoint } from './spaces';
-import { publishHostAt } from './verifySpace';
+import { readActiveSpace } from './spaceRecord';
+import { isSpaceLive, saveSpaceFallbacks } from './spaces';
 
 /**
  * The host's addresses can change daily and every member's socket drops at that moment, and the new address cannot be
- * sent through the old one, so this PC keeps its addresses where members can find them. Once a Space's ledger grants this
- * PC (its owner's own host once anyone is granted, or a member's offered backup), it signs its addresses itself and sends
- * them on throwaway sockets, to its own server for a Space it hosts, else to the first server of the Space's walk that
- * accepts them. A hosted Space whose ledger does not grant this PC yet keeps the legacy path: the live owner saves every
- * address this PC has as the Space's backup list.
+ * sent through the old one, so this PC keeps its addresses where members can find them. This is the legacy path for a
+ * hosted Space whose ledger does not grant this PC yet: the live owner saves every address this PC has as the Space's
+ * backup list. Once the ledger grants this PC, main signs and publishes the addresses itself (main/localSignaling.ts).
  */
 
 const sent = new Map<string, string[]>();
-/** Per Space, the addresses last accepted (or being sent), so an unchanged repeat is skipped. */
-const published = new Map<string, string>();
 let lastStatus = readPresence().status;
 
 const normalized = (urls: readonly string[]): string[] => urls.flatMap((url) => normalizeEndpoint(url) ?? []);
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((url, i) => url === b[i]);
-
-async function publishAddresses(space: SpaceInfo, urls: string[]): Promise<void> {
-  const fp = readSetting('hostTls').fp;
-  const seq = Date.now();
-  const sig = await identityOf(store.getUserId(), readSetting('identitySeed')).sign(hostAddressStatement(space.id, fp, seq, urls));
-  const targets = space.hosted ? [spaceEndpoint(space) ?? ''] : endpointsFor(space.customSignalingUrl, space.fallbackSignalingUrls).filter((url) => fingerprintOf(url) !== fp);
-  for (const target of targets) {
-    if (await publishHostAt(target, { type: 'host-addresses', spaceId: space.id, userId: store.getUserId(), fp, seq, urls, sig })) return;
-  }
-  published.delete(space.id);
-}
 
 export function syncHostedServers(): void {
   const host = readLocalHost();
   if (!host.running) return;
   const me = store.getUserId();
   const fp = readSetting('hostTls').fp;
-  for (const space of readSetting('spaces')) {
-    // A grant the owner removed is published again in full if it ever comes back.
-    if (!ledgerGrants(space.ledger, me, fp) || !((space.hosted && ownsSpace(space)) || space.backupHost)) {
-      published.delete(space.id);
-      continue;
-    }
-    const urls = sanitizeSignalingEndpoints(host.urls).slice(0, MAX_HOST_ADDRESSES);
-    const key = JSON.stringify(urls);
-    if (urls.length === 0 || published.get(space.id) === key) continue;
-    published.set(space.id, key);
-    void publishAddresses(space, urls).catch(() => published.delete(space.id));
-  }
-
   const { space, isOwner } = readActiveSpace();
   if (!space?.hosted || !isOwner || ledgerGrants(space.ledger, me, fp) || !isSpaceLive(space.id)) return;
   const wanted = normalized(host.urls).slice(0, MAX_SPACE_FALLBACKS);

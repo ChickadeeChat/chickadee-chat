@@ -5,9 +5,6 @@ import type { LocalSignalingStatus } from '../../../ipc/channels';
 import type { OutboxMessage } from './outbox';
 import { resetPresence, writePresence } from './presence';
 
-vi.mock('./identity', async (importOriginal) => ({ ...(await importOriginal<typeof import('./identity')>()), identityOf: () => ({ sign: async () => 'SIG' }) }));
-vi.mock('./verifySpace', async (importOriginal) => ({ ...(await importOriginal<typeof import('./verifySpace')>()), publishHostAt: vi.fn(async () => true) }));
-
 // Counts the reads that only a full check makes.
 vi.mock('./localHost', async (importOriginal) => {
   const real = await importOriginal<typeof import('./localHost')>();
@@ -19,7 +16,6 @@ let writeSetting: typeof import('./settings').writeSetting;
 let readSetting: typeof import('./settings').readSetting;
 let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
 let readLocalHost: typeof import('./localHost').readLocalHost;
-let publishHostAt: typeof import('./verifySpace').publishHostAt;
 
 beforeAll(async () => {
   window.chickadee = {
@@ -30,7 +26,6 @@ beforeAll(async () => {
   ({ writeSetting, readSetting } = await import('./settings'));
   ({ subscribeOutbox } = await import('./outbox'));
   ({ readLocalHost } = await import('./localHost'));
-  ({ publishHostAt } = await import('./verifySpace'));
   await import('./hostedServerSync');
 });
 
@@ -138,50 +133,12 @@ describe('syncHostedServers', () => {
     expect(onOldSocket).toEqual([]);
   });
 
-  describe('a granted host', () => {
-    const FP = 'F'.repeat(43);
-    const OTHER_FP = 'O'.repeat(43);
-    const granted = { gen: 0, rev: 1, hosts: [{ userId: 'o'.repeat(43), fp: OTHER_FP }, { userId: 'me', fp: FP }], bans: [], switches: {}, sig: 'x' };
-    const at = (host: string, f: string) => `wss://${host}:28080/?fp=${f}`;
-
-    beforeEach(() => {
-      writeSetting('hostTls', { ...readSetting('hostTls'), fp: FP });
-      vi.mocked(publishHostAt).mockReset().mockResolvedValue(true);
-    });
-
-    it('publishes a backed-up Space to the first server of its walk that accepts, never one naming itself, and not again unchanged', async () => {
-      const walk = [at('198.51.100.1', OTHER_FP), at('198.51.100.2', FP), 'wss://c.example', 'wss://d.example'];
-      vi.mocked(publishHostAt).mockResolvedValueOnce(false);
-      writeSetting('spaces', [{ id, name: 'Den', rooms: [], ownerId: 'o'.repeat(43), backupHost: true, customSignalingUrl: walk[0], fallbackSignalingUrls: walk.slice(1), ledger: granted }]);
-      pushStatus(hostStatus([PUBLIC, LAN]));
-      await vi.waitFor(() => expect(publishHostAt).toHaveBeenCalledTimes(2));
-      const [first, second] = vi.mocked(publishHostAt).mock.calls;
-      expect(first![0]).toBe(walk[0]);
-      expect(second![0]).toBe(walk[2]);
-      expect(second![1]).toMatchObject({ type: 'host-addresses', spaceId: id, userId: 'me', fp: FP, sig: 'SIG' });
-      pushStatus(hostStatus([PUBLIC, LAN]));
-      await Promise.resolve();
-      expect(publishHostAt).toHaveBeenCalledTimes(2);
-      expect(sent).toEqual([]);
-    });
-
-    it('retries after every target failed', async () => {
-      vi.mocked(publishHostAt).mockResolvedValue(false);
-      writeSetting('spaces', [{ id, name: 'Den', rooms: [], ownerId: 'o'.repeat(43), backupHost: true, customSignalingUrl: 'wss://c.example', ledger: granted }]);
-      pushStatus(hostStatus([PUBLIC]));
-      await vi.waitFor(() => expect(publishHostAt).toHaveBeenCalledTimes(1));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      pushStatus(hostStatus([PUBLIC]));
-      await vi.waitFor(() => expect(publishHostAt).toHaveBeenCalledTimes(2));
-    });
-
-    it('has the owner publish to its own server, leaving the legacy list unsent', async () => {
-      space({ ownerId: 'me', ledger: { ...granted, hosts: [{ userId: 'me', fp: FP }] } });
-      pushStatus(hostStatus([PUBLIC, LAN]));
-      await vi.waitFor(() => expect(publishHostAt).toHaveBeenCalledTimes(1));
-      expect(vi.mocked(publishHostAt).mock.calls[0]![0]).toContain('127.0.0.1');
-      expect(sent).toEqual([]);
-    });
+  it('leaves the list unsent when the ledger grants this PC, since main publishes its addresses', () => {
+    const fp = 'F'.repeat(43);
+    writeSetting('hostTls', { ...readSetting('hostTls'), fp });
+    space({ ledger: { gen: 0, rev: 1, hosts: [{ userId: 'me', fp }], bans: [], switches: {}, sig: 'x' } });
+    pushStatus(hostStatus([PUBLIC, LAN]));
+    expect(sent).toEqual([]);
   });
 
   it('does not re-run the check on a presence write that keeps the status', () => {

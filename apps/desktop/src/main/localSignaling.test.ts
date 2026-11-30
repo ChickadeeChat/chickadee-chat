@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer } from 'ws';
 import { withFingerprint } from '@chickadee/shared';
 import { mintHostTls } from './hostTlsLogic';
+import { mintIdentity } from './identityLogic';
 
 /** A hosted address as members get it, naming the test certificate's fingerprint. */
 const fp = (url: string): string => withFingerprint(url, 'F'.repeat(43));
@@ -14,7 +15,7 @@ interface FakeConfig {
 }
 
 const env = vi.hoisted(() => ({
-  settings: { userId: 'me'.padEnd(43, 'e'), spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
+  settings: { userId: 'me'.padEnd(43, 'e'), identitySeed: '', spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
@@ -256,6 +257,133 @@ describe('the standby probe', () => {
     expect(await standby('b3')).toBe(true);
     expect(await standby('b3')).toBe(true);
     expect(asked).toBe(1);
+  });
+});
+
+describe('publishing the granted addresses', () => {
+  const tls = mintHostTls();
+  const peers = [mintHostTls(), mintHostTls()];
+  const me = mintIdentity();
+  const saved = { ...env.settings };
+  interface Fake { port: number; got: { spaceId: string; urls: string[]; sig: string }[]; accept: boolean; stop: () => Promise<void> }
+  let fakes: Fake[] = [];
+
+  /** A real wss server under `cert` that answers every host-addresses with an ack. */
+  async function fake(cert: { cert: string; key: string }): Promise<Fake> {
+    const server = createServer(cert);
+    const wss = new WebSocketServer({ server });
+    const out: Fake = { port: 0, got: [], accept: true, stop: async () => {
+      for (const client of wss.clients) client.terminate();
+      await new Promise((resolve) => wss.close(resolve));
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    } };
+    wss.on('connection', (socket) =>
+      socket.on('message', (data) => {
+        const msg = JSON.parse(data.toString()) as { type: string; spaceId: string; urls: string[]; sig: string };
+        if (msg.type !== 'host-addresses') return;
+        out.got.push(msg);
+        socket.send(JSON.stringify({ type: 'host-addresses-ack', spaceId: msg.spaceId, accepted: out.accept }));
+      }),
+    );
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    out.port = (server.address() as AddressInfo).port;
+    fakes.push(out);
+    return out;
+  }
+  const at = (f: Fake, certFp: string) => `wss://127.0.0.1:${f.port}/?fp=${certFp}`;
+  const until = async (done: () => boolean): Promise<void> => {
+    for (let i = 0; i < 400 && !done(); i++) await new Promise((resolve) => setImmediate(resolve));
+    expect(done()).toBe(true);
+  };
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 30; i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  const ledger = (fps: string[]) => ({ gen: 0, rev: 1, hosts: fps.map((f) => ({ userId: me.userId, fp: f })), bans: [], switches: {}, sig: 's' });
+
+  beforeEach(() => {
+    Object.assign(env.settings, { userId: me.userId, identitySeed: me.identitySeed, hostTls: tls });
+  });
+
+  afterEach(async () => {
+    Object.assign(env.settings, saved);
+    await Promise.all(fakes.map((f) => f.stop()));
+    fakes = [];
+  });
+
+  it('sends a hosted granted Space to this PC own server, signed, once', async () => {
+    const own = await fake(tls);
+    env.settings.hostPort = own.port;
+    env.settings.spaces = [{ id: 'h', ownerId: me.userId, hosted: true, ledger: ledger([tls.fp]) } as never];
+    await reconcileHosting();
+    await until(() => own.got.length === 1);
+    expect(own.got[0]).toMatchObject({ spaceId: 'h', urls: [`wss://192.168.2.5:${own.port}/?fp=${tls.fp}`] });
+    expect(own.got[0]!.sig).toHaveLength(86);
+    await reconcileHosting();
+    await settle();
+    expect(own.got).toHaveLength(1);
+  });
+
+  it('sends a backed-up Space down its walk minus its own address, the first server that accepts winning', async () => {
+    const refuses = await fake(peers[0]!);
+    refuses.accept = false;
+    const own = await fake(tls);
+    const accepts = await fake(peers[1]!);
+    const later = await fake(peers[1]!);
+    env.settings.spaces = [
+      {
+        id: 'b',
+        ownerId: 'owner',
+        backupHost: true,
+        customSignalingUrl: at(refuses, peers[0]!.fp),
+        fallbackSignalingUrls: [at(own, tls.fp), at(accepts, peers[1]!.fp), at(later, peers[1]!.fp)],
+        ledger: ledger([tls.fp]),
+      } as never,
+    ];
+    await reconcileHosting();
+    await until(() => accepts.got.length === 1);
+    expect(refuses.got).toHaveLength(1);
+    expect(own.got).toHaveLength(0);
+    expect(later.got).toHaveLength(0);
+  });
+
+  it('sends nothing for a Space whose ledger does not grant this PC', async () => {
+    const own = await fake(tls);
+    env.settings.hostPort = own.port;
+    env.settings.spaces = [{ id: 'n', ownerId: me.userId, hosted: true, ledger: ledger([peers[0]!.fp]) } as never];
+    await reconcileHosting();
+    await settle();
+    expect(own.got).toHaveLength(0);
+  });
+
+  it('sends a changed address list again', async () => {
+    const own = await fake(tls);
+    env.settings.hostPort = own.port;
+    env.settings.spaces = [{ id: 'h', ownerId: me.userId, hosted: true, ledger: ledger([tls.fp]) } as never];
+    await reconcileHosting();
+    await until(() => own.got.length === 1);
+    env.settings.hostAddress = 'home.example.com';
+    await reconcileHosting();
+    await until(() => own.got.length === 2);
+    expect(own.got[1]!.urls).not.toEqual(own.got[0]!.urls);
+    env.settings.hostAddress = '';
+  });
+
+  it('retries a refused publish after 60 s, once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const own = await fake(tls);
+    own.accept = false;
+    env.settings.hostPort = own.port;
+    env.settings.spaces = [{ id: 'h', ownerId: me.userId, hosted: true, ledger: ledger([tls.fp]) } as never];
+    await reconcileHosting();
+    await until(() => own.got.length === 1);
+    await settle();
+    own.accept = true;
+    await vi.advanceTimersByTimeAsync(60_000);
+    await until(() => own.got.length === 2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+    expect(own.got).toHaveLength(2);
   });
 });
 

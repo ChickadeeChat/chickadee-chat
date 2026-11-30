@@ -10,6 +10,7 @@ import {
   pickGlobalIpv6,
   pickLanAddresses,
   portCandidates,
+  publishTargets,
   reachOf,
   type NetworkInterfaceLike,
 } from './localSignalingLogic';
@@ -282,5 +283,20 @@ describe('higherHostAddresses', () => {
     const ranked = space({ ledger: ledger([{ userId: 'u1', fp: B }, { userId: 'u0', fp: A }, { userId: 'u2', fp: C }]) });
     expect(higherHostAddresses(ranked, A)).toEqual([at('198.51.100.9', B)]);
     expect(higherHostAddresses(space({}), 'd'.repeat(43))).toHaveLength(4);
+  });
+});
+
+describe('publishTargets', () => {
+  const at = (ip: string, fp: string) => `wss://${ip}:28080/?fp=${fp}`;
+  const A = 'a'.repeat(43);
+  const B = 'b'.repeat(43);
+  const walked = { id: 's', name: 'S', rooms: [], customSignalingUrl: at('198.51.100.1', B), fallbackSignalingUrls: [at('198.51.100.2', A), 'wss://c.example'] };
+
+  it('is its own server for a Space this PC hosts', () => {
+    expect(publishTargets({ ...walked, hosted: true } as never, A, 'wss://own')).toEqual(['wss://own']);
+  });
+
+  it('is the walk in order minus any address naming this PC certificate', () => {
+    expect(publishTargets(walked as never, A, 'wss://own')).toEqual([at('198.51.100.1', B), 'wss://c.example']);
   });
 });
