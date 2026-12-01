@@ -1,6 +1,9 @@
 import { createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign, X509Certificate } from 'node:crypto';
 import { fingerprintOf, type HostTls } from '@chickadee/shared';
 
+/** A certificate's pin, as a hosted address names it in `?fp=`: its DER's SHA-256, base64url. */
+export const fingerprintOfDer = (der: Buffer): string => createHash('sha256').update(der).digest('base64url');
+
 /** Whether a certificate Chromium refused may serve `url`: a `wss:` address whose `?fp=` names its SHA-256 (Electron's `sha256/<base64>`). */
 export function certificateAllowed(url: string, fingerprint: string): boolean {
   const fp = fingerprintOf(url);
@@ -33,7 +36,7 @@ export function mintHostTls(now = new Date()): HostTls {
   return {
     cert: new X509Certificate(der).toString(),
     key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-    fp: createHash('sha256').update(der).digest('base64url'),
+    fp: fingerprintOfDer(der),
   };
 }
 
@@ -43,7 +46,7 @@ export function isHostTls(value: unknown): value is HostTls {
   if (typeof cert !== 'string' || typeof key !== 'string' || typeof fp !== 'string') return false;
   try {
     const x509 = new X509Certificate(cert);
-    return createHash('sha256').update(x509.raw).digest('base64url') === fp && x509.checkPrivateKey(createPrivateKey(key));
+    return fingerprintOfDer(x509.raw) === fp && x509.checkPrivateKey(createPrivateKey(key));
   } catch {
     return false;
   }

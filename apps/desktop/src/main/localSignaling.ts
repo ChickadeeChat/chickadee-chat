@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import type { TLSSocket } from 'node:tls';
 import { powerSaveBlocker } from 'electron';
@@ -24,6 +23,7 @@ import {
   type SpaceInfo,
   type SpaceSeed,
 } from '@chickadee/shared';
+import { fingerprintOfDer } from './hostTlsLogic';
 import { signAs } from './identityLogic';
 import {
   bindCandidates,
@@ -178,7 +178,7 @@ function askOnce<T>(url: string, message: object, read: (msg: ServerMessage) => 
     }
     socket.once('upgrade', (res) => {
       const der = (res.socket as TLSSocket).getPeerCertificate().raw;
-      if (fp && (!der || createHash('sha256').update(der).digest('base64url') !== fp)) done(failed);
+      if (fp && (!der || fingerprintOfDer(der) !== fp)) done(failed);
     });
     socket.once('open', () => socket.send(JSON.stringify(message)));
     socket.on('message', (data) => {
