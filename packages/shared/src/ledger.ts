@@ -1,6 +1,7 @@
 import { isIdentityKey, sanitizeIdentityProof } from './identity';
 import type { BannedUser } from './protocol';
 import { sanitizeBanList, sanitizeSignalingEndpoints } from './sanitize';
+import type { SpaceInfo } from './settings';
 import { sanitizeFingerprint } from './signalingEndpoints';
 import { SPACE_SWITCH_NAMES, sanitizeSpaceSwitches, type SpaceSwitches } from './spaceSwitches';
 
@@ -31,6 +32,11 @@ export function ledgerGrants(ledger: SpaceLedger | undefined, userId: string, fp
   return !!ledger?.hosts.some((h) => 'userId' in h && h.userId === userId && h.fp === fp);
 }
 
+/** Whether this PC's in-app server serves the Space: hosted here, or offered as a backup and granted by the owner's ledger. */
+export function servesSpace(space: Pick<SpaceInfo, 'hosted' | 'backupHost' | 'ledger'>, userId: string, fp: string): boolean {
+  return !!space.hosted || (!!space.backupHost && ledgerGrants(space.ledger, userId, fp));
+}
+
 /** Whether this `{ userId, fp }` is the Space's primary host, rank 0 of the ledger; a Space whose ledger lists none is primary on whichever PC hosts it. */
 export function isPrimaryHost(ledger: SpaceLedger | undefined, hosted: boolean, userId: string, fp: string): boolean {
   if (!ledger?.hosts.length) return hosted;
@@ -42,6 +48,14 @@ export function isPrimaryHost(ledger: SpaceLedger | undefined, hosted: boolean, 
 export function promoteHost(hosts: readonly LedgerHost[], userId: string): LedgerHost[] | null {
   const at = hosts.findIndex((h) => 'userId' in h && h.userId === userId);
   return at <= 0 ? null : [hosts[at]!, ...hosts.slice(0, at), ...hosts.slice(at + 1)];
+}
+
+/** The hosts with `grant` added, the owner's `own` host put at the head when unlisted; 'taken' when that member or certificate is listed, 'full' at MAX_SPACE_HOSTS. */
+export function grantHost(hosts: readonly LedgerHost[], own: { userId: string; fp: string }, grant: { userId: string; fp: string }): LedgerHost[] | 'taken' | 'full' {
+  const listed = hosts.some((h) => 'userId' in h && h.userId === own.userId) ? hosts : [own, ...hosts];
+  // One certificate is one host: a second grant under it would race its holder's addresses as that host's.
+  if (listed.some((h) => 'userId' in h && (h.userId === grant.userId || h.fp === grant.fp))) return 'taken';
+  return listed.length >= MAX_SPACE_HOSTS ? 'full' : [...listed, grant];
 }
 
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;

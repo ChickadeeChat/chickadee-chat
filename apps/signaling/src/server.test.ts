@@ -79,8 +79,8 @@ const seedOf = (over: Partial<SpaceSeed> & { id: string }): SpaceSeed => ({ room
 const identities = new Map<string, { userId: string; privateKey: KeyObject }>();
 
 /** user-ada's signed ledger for the Space 'mine', as a host seed carries it from her record. */
-function adaLedger(over: { rev?: number; bans?: { userId: string; nameBox: string }[]; switches?: Record<string, boolean> } = {}): SpaceLedger {
-  const body = { gen: 0, rev: over.rev ?? 1, hosts: [], bans: over.bans ?? [], switches: over.switches ?? {} };
+function adaLedger(over: { rev?: number; hosts?: SpaceLedger['hosts']; bans?: { userId: string; nameBox: string }[]; switches?: Record<string, boolean> } = {}): SpaceLedger {
+  const body = { gen: 0, rev: over.rev ?? 1, hosts: over.hosts ?? [], bans: over.bans ?? [], switches: over.switches ?? {} };
   return { ...body, sig: sign(null, Buffer.from(ledgerStatement('mine', body)), identityOf('user-ada').privateKey).toString('base64url') };
 }
 
@@ -714,6 +714,22 @@ describe('a server told which Spaces it hosts', () => {
       const snap = server!.snapshot('mine')!;
       expect(snap).toMatchObject({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: seed.ledger, fallbackUrls: ['wss://b'], rooms: seed.rooms, spaceNameBox: 'NAME', bannerBox: 'BANNER' });
       expect(snap.uiAccentBox).toBeUndefined();
+    });
+
+    it("takes its host's addresses as the backup list, skips an unchanged one, and leaves one a ledger composes", async () => {
+      const changed = vi.fn();
+      await hostedServer({ serves: () => true, changed }, [seedOf({ id: 'mine', ownerId: userIdOf('user-ada') })]);
+      server!.setFallbacks('mine', ['wss://a']);
+      expect(server!.snapshot('mine')!.fallbackUrls).toEqual(['wss://a']);
+      expect(changed).toHaveBeenCalledWith('mine');
+
+      changed.mockClear();
+      server!.setFallbacks('mine', ['wss://a']);
+      expect(changed).not.toHaveBeenCalled();
+
+      server!.seed([seedOf({ id: 'mine', ownerId: userIdOf('user-ada'), ledger: adaLedger({ hosts: [{ url: 'wss://fixed' }] }) })]);
+      server!.setFallbacks('mine', ['wss://b']);
+      expect(server!.snapshot('mine')!.fallbackUrls).toEqual(['wss://a']);
     });
 
     it('tells the embedder when a Space state changes', async () => {

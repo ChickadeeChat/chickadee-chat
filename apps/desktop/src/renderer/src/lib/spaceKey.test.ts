@@ -29,7 +29,7 @@ beforeAll(async () => {
     settings: { userId: 'u-test' },
     saveSettings,
     writeClipboard,
-    localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => void (pushHost = listener) },
+    localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => void (pushHost = listener), servedSnapshots: async () => [], onServedSnapshots: () => {} },
   } as unknown as typeof window.chickadee;
   ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, copyInviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));

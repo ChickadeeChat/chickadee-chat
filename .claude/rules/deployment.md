@@ -9,7 +9,6 @@ paths:
   - "apps/desktop/src/main/portMapping.ts"
   - "apps/desktop/src/main/portMappingLogic.ts"
   - "apps/desktop/src/renderer/src/lib/localHost.ts"
-  - "apps/desktop/src/renderer/src/lib/hostedServerSync.ts"
   - "apps/desktop/src/renderer/src/lib/hostWalk.ts"
   - "apps/desktop/src/main/config.ts"
   - "apps/desktop/src/renderer/src/hooks/useSignaling.ts"

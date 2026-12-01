@@ -204,7 +204,8 @@ It speaks TLS with a certificate the app makes for itself, and every one of thos
 that certificate's fingerprint, so your friends' apps trust it without a certificate authority.
 When the router does not cooperate, Settings → Connection says so, and forwarding the TCP port by
 hand is the fallback, as in Option C. When friends can't join, see
-[Hosting a Space on this PC](hosting-on-this-pc.md).
+[Hosting a Space on this PC](hosting-on-this-pc.md). To keep a Space up from a PC that runs with
+no window, see [Hosting from an always-on PC](hosting-on-this-pc.md#hosting-from-an-always-on-pc).
 
 ## Connecting the app to your server
 

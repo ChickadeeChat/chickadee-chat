@@ -6,7 +6,7 @@ import { useSoundboardBindings } from '../hooks/useSoundboardBindings';
 import { usePositionColors, useSoundboardTileSlots } from '../hooks/useSoundboardTileSlots';
 import type { Soundboard } from '../hooks/useSoundboard';
 import { PRESET_CLIPS } from '../lib/soundboardAssets';
-import { addDroppedFiles, addFiles, groupToggleTurnsOn, toggleGroup } from '../lib/soundboardLibrary';
+import { addDroppedFiles, addFiles, groupToggleTurnsOn, panelAddTarget, toggleGroup } from '../lib/soundboardLibrary';
 import {
   buildSoundboardSections,
   collectPeerGroups,
@@ -180,7 +180,7 @@ export function SoundboardPanel({
         setDropActive(false);
         if (!acceptsDrop(e)) return;
         e.preventDefault();
-        addDroppedFiles(e.dataTransfer.files);
+        addDroppedFiles(e.dataTransfer.files, panelAddTarget(), true);
       }}
     >
       <PanelHead
@@ -190,7 +190,7 @@ export function SoundboardPanel({
         onCloseSearch={closeSearch}
         actions={
           customEnabled && (
-            <button type="button" className="icon-btn icon-btn--32" title="Add sound…" aria-label="Add sound…" disabled={adding} onClick={() => addFiles()}>
+            <button type="button" className="icon-btn icon-btn--32" title="Add sound…" aria-label="Add sound…" disabled={adding} onClick={() => addFiles(panelAddTarget(), true)}>
               <Plus size={16} />
             </button>
           )
@@ -240,7 +240,7 @@ export function SoundboardPanel({
             className="menu-item"
             disabled={adding}
             onClick={() => {
-              addFiles(chipMenu.id);
+              addFiles(chipMenu.id, true);
               setChipMenu(null);
             }}
           >

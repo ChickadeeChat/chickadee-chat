@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import type { TLSSocket } from 'node:tls';
+import { powerSaveBlocker } from 'electron';
 import { WebSocket } from 'ws';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
@@ -14,6 +14,7 @@ import {
   parseServerMessage,
   sanitizeSignalingEndpoints,
   seedOntoRecord,
+  servesSpace,
   spaceSeedOf,
   withFingerprint,
   type ClientMessage,
@@ -22,6 +23,7 @@ import {
   type SpaceInfo,
   type SpaceSeed,
 } from '@chickadee/shared';
+import { fingerprintOfDer } from './hostTlsLogic';
 import { signAs } from './identityLogic';
 import {
   bindCandidates,
@@ -38,13 +40,13 @@ import {
   STANDBY_CACHE_MS,
   STANDBY_PROBE_MS,
 } from './localSignalingLogic';
-import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
-import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
+import { createPortMapper, realTransport, type PortMapper } from './portMapping';
+import { defaultRoute, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, pushToRenderer } from './mainWindow';
 import { getSettings, saveSettings } from './settings';
 import { setTrayStatus } from './tray';
-import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
+import type { HostReach, LocalSignalingStatus, ServedSnapshot } from '../ipc/channels';
 
 /**
  * Signaling is only a rendezvous: it brokers the handshake and never touches
@@ -61,14 +63,16 @@ type HostAddressesMessage = Extract<ClientMessage, { type: 'host-addresses' }>;
 
 // Made on first use: the STUN list reads the environment, which a .env beside the exe fills after this module loads.
 let made: PortMapper | null = null;
-const mapper = (): PortMapper => (made ??= createPortMapper(realTransport, stunUrls()));
-// null while the router is being asked; a result from an older generation is stale and dropped.
-let mapping: PortMappingResult | null = null;
-let opening = false;
+const mapper = (): PortMapper =>
+  (made ??= createPortMapper(realTransport, stunUrls(), {
+    ipv6: () => globalIpv6(),
+    onChange: () => {
+      refreshRoute();
+      publish();
+    },
+  }));
 // A join from a real internet address has reached this run of the server; only that proves friends get past the firewall and ISP.
 let outsideJoin = false;
-let generation = 0;
-let renewTimer: ReturnType<typeof setInterval> | undefined;
 
 // One at a time: a save can ask for a restart while the last start is still binding.
 let ops: Promise<unknown> = Promise.resolve();
@@ -81,7 +85,7 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 // A Space this PC hosts, or backs up once its owner's ledger grants this PC; a backup serves only behind the standby gate.
 const servedSpaces = () => {
   const { spaces, userId, hostTls } = getSettings();
-  return spaces.filter((space) => space.hosted || (space.backupHost && ledgerGrants(space.ledger, userId, hostTls.fp)));
+  return spaces.filter((space) => servesSpace(space, userId, hostTls.fp));
 };
 const hostSeeds = (): SpaceSeed[] => servedSpaces().map(spaceSeedOf);
 /** Whether this PC is the Space's primary host: rank 0 of its ledger, else whichever PC hosts it. */
@@ -93,19 +97,29 @@ const isPrimary = (space: SpaceInfo): boolean => {
 const dirty = new Set<string>();
 let flushScheduled: ReturnType<typeof setImmediate> | undefined;
 
-/** The server's word on a Space onto this PC's own record; with no window only, because the renderer owns record writes while one lives and two writers would clobber. */
+/** What this PC's server holds of each served Space, or of those `ids` name. */
+export function servedSnapshots(ids?: readonly string[]): ServedSnapshot[] {
+  return servedSpaces().flatMap((space) => {
+    const snap = (!ids || ids.includes(space.id)) && server?.snapshot(space.id);
+    return snap ? [{ spaceId: space.id, snap }] : [];
+  });
+}
+
+/** The server's word on a Space onto this PC's own record: sent to a window's renderer, since it holds the live copy and a save from here would be overwritten by its next one. */
 function flushRecords(): void {
   flushScheduled = undefined;
-  const ids = [...dirty];
+  const batch = servedSnapshots([...dirty]);
   dirty.clear();
-  if (!server || getMainWindow()) return;
+  if (batch.length === 0) return;
+  if (getMainWindow()) {
+    pushToRenderer('chickadee:served-snapshots-changed', batch);
+    return;
+  }
   const patches = new Map<string, Partial<SpaceInfo>>();
-  const served = new Set(servedSpaces().map((space) => space.id));
-  for (const space of getSettings().spaces) {
-    if (!ids.includes(space.id) || !served.has(space.id)) continue;
-    const snap = server.snapshot(space.id);
-    const patch = snap && seedOntoRecord(space, snap, isPrimary(space));
-    if (patch) patches.set(space.id, patch);
+  for (const { spaceId, snap } of batch) {
+    const space = getSettings().spaces.find((s) => s.id === spaceId)!;
+    const patch = seedOntoRecord(space, snap, isPrimary(space));
+    if (patch) patches.set(spaceId, patch);
   }
   if (patches.size === 0) return;
   saveSettings({ spaces: getSettings().spaces.map((space) => ({ ...space, ...patches.get(space.id) })) });
@@ -114,12 +128,11 @@ function flushRecords(): void {
 }
 
 function onSpaceChanged(spaceId: string): void {
-  if (getMainWindow()) return;
   dirty.add(spaceId);
   flushScheduled ??= setImmediate(flushRecords);
 }
 
-/** Marks every served Space changed and writes the records now: for the moments a window closes or loads, when no `changed` would say so. */
+/** Marks every served Space changed and writes the records now: for when the window closes and a windowless quit, when no `changed` would say so. */
 export function syncServedRecords(): void {
   for (const space of servedSpaces()) dirty.add(space.id);
   flushRecords();
@@ -167,7 +180,7 @@ function askOnce<T>(url: string, message: object, read: (msg: ServerMessage) => 
     }
     socket.once('upgrade', (res) => {
       const der = (res.socket as TLSSocket).getPeerCertificate().raw;
-      if (fp && (!der || createHash('sha256').update(der).digest('base64url') !== fp)) done(failed);
+      if (fp && (!der || fingerprintOfDer(der) !== fp)) done(failed);
     });
     socket.once('open', () => socket.send(JSON.stringify(message)));
     socket.on('message', (data) => {
@@ -234,7 +247,7 @@ const needsServer = (): boolean => getSettings().spaces.some((space) => space.ho
 export const isHosting = needsServer;
 
 // Not hostTls: once minted at load, only Move to another PC replaces it, and that relaunches the app.
-const HOSTING_SETTING_KEYS: (keyof PersistedSettings)[] = ['spaces', 'hostPort', 'hostPortMapping', 'hostAddress'];
+const HOSTING_SETTING_KEYS: (keyof PersistedSettings)[] = ['spaces', 'hostPort', 'hostPortMapping', 'hostAddress', 'hostOnly'];
 
 export function touchesHosting(partial: Partial<PersistedSettings>): boolean {
   return HOSTING_SETTING_KEYS.some((key) => key in partial);
@@ -261,6 +274,7 @@ const globalIpv6 = (): GlobalIpv6 | null => (getSettings().hostPortMapping ? pic
 function currentStatus(): LocalSignalingStatus {
   if (!server) return { running: false, port: null, urls: [], error: lastError, reach: 'off', ipv6: null };
   const port = server.port;
+  const mapping = made?.current() ?? null;
   const outside = mapping?.mapped ? mapping.externalPort : port;
   // Only an address the router opened: most routers drop unsolicited inbound IPv6, and an entry nothing answers on holds a member's reconnect for the whole connect deadline.
   const ipv6 = mapping?.pinhole ?? null;
@@ -283,8 +297,20 @@ function currentStatus(): LocalSignalingStatus {
   };
 }
 
+// Idle sleep only: a lid close or a chosen Sleep still sleeps, and the display may still turn off.
+let awakeBlocker: number | undefined;
+function holdAwake(on: boolean): void {
+  if (on === (awakeBlocker !== undefined)) return;
+  if (on) awakeBlocker = powerSaveBlocker.start('prevent-app-suspension');
+  else {
+    powerSaveBlocker.stop(awakeBlocker!);
+    awakeBlocker = undefined;
+  }
+}
+
 function publish(): LocalSignalingStatus {
   const status = currentStatus();
+  holdAwake(status.running && getSettings().hostOnly);
   // Every write to a Space record lands in reconcile, so only a change is pushed.
   const text = JSON.stringify(status);
   if (text !== pushed) {
@@ -296,42 +322,19 @@ function publish(): LocalSignalingStatus {
     trayLine = line;
     setTrayStatus(line);
   }
-  // Never awaited: the serialize queue must not wait on a remote server.
-  if (status.running) void sendHostAddresses(status.urls);
+  if (status.running) {
+    writeOwnFallbacks(status.urls);
+    // Never awaited: the serialize queue must not wait on a remote server.
+    void sendHostAddresses(status.urls);
+  }
   return status;
 }
 
-// Never inside the serialize queue: a search takes seconds and the renderer's status() waits on that queue.
-function openMapping(port: number): void {
-  const mine = ++generation;
-  opening = true;
-  void mapper().open(port, globalIpv6()).then((result) => {
-    if (mine !== generation) return;
-    opening = false;
-    mapping = result;
-    refreshRoute();
-    publish();
-    // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
-    renewTimer = setInterval(() => renew(port, mine), RENEW_MS);
-  });
-}
-
-function renew(port: number, mine: number): void {
-  void (mapping?.mapped ? mapper().renew(globalIpv6()) : mapper().open(port, globalIpv6())).then((next) => {
-    if (mine !== generation) return;
-    mapping = next;
-    refreshRoute();
-    publish();
-  });
-}
-
-function dropMapping(): Promise<void> {
-  generation++;
-  opening = false;
-  clearInterval(renewTimer);
-  mapping = null;
-  // Even with nothing mapped yet: close() is what has an open or renewal in flight delete what it adds.
-  return mapper().close();
+/** A hosted Space whose ledger lists no hosts keeps this PC's addresses as its backup list, because they change daily and members drop with the old one; one a ledger ranks hosts for is published instead (`sendHostAddresses`). */
+function writeOwnFallbacks(urls: string[]): void {
+  const list = sanitizeSignalingEndpoints(urls);
+  if (!server || list.length === 0) return;
+  for (const space of getSettings().spaces) if (space.hosted && !space.ledger?.hosts.length) server.setFallbacks(space.id, list);
 }
 
 /**
@@ -355,6 +358,7 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
         changed: onSpaceChanged,
         joined: (address) => {
           if (outsideJoin) return;
+          const mapping = made?.current();
           const own = { ipv4: mapping?.mapped ? mapping.address : null, ipv6: pickGlobalIpv6(networkInterfaces(), routeAddress)?.address ?? null };
           if (!isOutsideAddress(address, own)) return;
           outsideJoin = true;
@@ -410,7 +414,7 @@ async function stop(): Promise<void> {
   published.clear();
   clearTimeout(retryTimer);
   retryTimer = undefined;
-  await dropMapping();
+  await made?.close();
   if (running) await running.close().catch(() => undefined);
 }
 
@@ -432,9 +436,9 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
       for (const id of lastServed) if (!served.has(id)) server.drop(id);
       lastServed = served;
       lastPrimary = primary;
-      const open = opening || mapping !== null;
-      if (getSettings().hostPortMapping && !open) openMapping(server.port);
-      else if (!getSettings().hostPortMapping && open) await dropMapping();
+      // keep() is never awaited: a search takes seconds and the renderer's status() waits on this queue.
+      if (getSettings().hostPortMapping) mapper().keep(server.port);
+      else await made?.close();
     }
     return publish();
   });
@@ -443,7 +447,7 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
 /** After the PC wakes: the router may have forgotten the mapping, the route may differ and every host list may have lapsed, so ask again now rather than at the next timer. */
 export function resumeHosting(): void {
   refreshRoute();
-  if (server && !opening && mapping !== null) renew(server.port, generation);
+  if (server) made?.wake();
   published.clear();
   void reconcileHosting();
 }
@@ -458,14 +462,16 @@ export function stopLocalSignaling(): Promise<void> {
  * The mapping is forgotten at once, which lets the quit that follows pass; the 1 h lease covers a crash.
  */
 export function releaseBeforeQuit(event: { preventDefault(): void }, quit: () => void): void {
+  const mapping = made?.current();
   if (!mapping?.mapped && !mapping?.pinhole) return;
   event.preventDefault();
-  void Promise.race([dropMapping(), new Promise((resolve) => setTimeout(resolve, 1000))]).then(quit);
+  void Promise.race([made!.close(), new Promise((resolve) => setTimeout(resolve, 1000))]).then(quit);
 }
 
 /** What a Space hosted here would reach, asked before any hosting runs. Never inside the serialize queue: a search takes about 2 s. */
 export function probeReach(): Promise<HostReach> {
   if (!getSettings().hostPortMapping) return Promise.resolve('off');
+  const mapping = made?.current() ?? null;
   if (server && mapping !== null) return Promise.resolve(reachOf(true, true, mapping));
   return mapper().probe();
 }
@@ -474,4 +480,5 @@ export function registerLocalSignalingIpc(): void {
   // Through the queue, so it answers after the reconcile a save just before it started.
   handleInvoke('chickadee:local-signaling-status', () => serialize(async () => currentStatus()));
   handleInvoke('chickadee:local-signaling-probe', probeReach);
+  handleInvoke('chickadee:served-snapshots', () => servedSnapshots());
 }

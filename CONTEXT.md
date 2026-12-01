@@ -270,7 +270,9 @@ This client's copy of every Space it knows (`SpaceInfo`), which is the `spaces`
 setting itself (`lib/spaceRecord.ts`). There is no second copy: `useSpaces`
 reads it, and every change, local or from the wire, goes through one write,
 `patchSpace`, which reads the record at call time and writes nothing when
-nothing changes. Every join reads the record as its socket opens, since a
+nothing changes. What this PC's own server learns of the Spaces it serves comes
+the same way while a window lives, main handing it to the renderer; with no
+window, main writes it itself. Every join reads the record as its socket opens, since a
 restarted server seeds itself from the first join after it.
 
 A local edit is an intent (the Space operations in `lib/spaces.ts`, the room operations in `lib/rooms.ts`), and the record decides
@@ -298,7 +300,7 @@ Space's invite code carries this PC's addresses: the address friends use or
 the public one, then one LAN address (`lib/localHost.ts`, `spaceEndpoint`).
 Every one is `wss://` and names the certificate fingerprint (`?fp=`) of this
 install's own TLS certificate, which is all that certificate's trust. While
-the host owns the Space, members' backup lists follow those addresses. Once the
+the Space's ledger lists no hosts, members' backup lists follow those addresses. Once the
 owner ranks another host first, this PC is that host's backup and the owner's
 client walks to the primary like every member.
 
@@ -330,7 +332,8 @@ The setting `hostOnly`: the app can run with no window, only the main process
 hosting signaling behind a tray icon. A launch with `--background` (the login
 item) or `--updated` (the installer's relaunch) opens none; closing the window
 destroys it and keeps hosting; the tray or a second launch opens the full window
-again, and updates install unattended while there is none.
+again, and updates install unattended while there is none. While it is on and
+the server runs, it also keeps the PC from idle-sleeping.
 
 ## Stage / spotlight
 

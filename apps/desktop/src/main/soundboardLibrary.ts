@@ -180,9 +180,12 @@ const LIBRARY_FULL = `Sound library is full (${MAX_LOCAL_SOUNDBOARD_CLIPS}/${MAX
  * library as it is when that clip is ready, and the batch commits once, so a
  * pick is one broadcast however many files it holds.
  */
-async function ingestFilesIntoGroup(filePaths: string[], groupId: unknown): Promise<{ errors: string[] }> {
+type AddResult = { errors: string[]; capped: number };
+
+async function ingestFilesIntoGroup(filePaths: string[], groupId: unknown, activate: boolean): Promise<AddResult> {
   const errors: string[] = [];
   let changed = false;
+  let capped = 0;
   for (const src of filePaths) {
     if (library.clips.length >= MAX_LOCAL_SOUNDBOARD_CLIPS) {
       errors.push(LIBRARY_FULL);
@@ -193,10 +196,11 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: unknown): Prom
       errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: ${outcome.error}`);
       continue;
     }
-    const step = addIngestedClip(library, outcome, groupId);
-    if (step.result === 'added') {
+    const step = addIngestedClip(library, outcome, groupId, activate);
+    if (step.result === 'added' || step.result === 'capped') {
       library = step.library;
       changed = true;
+      if (step.result === 'capped') capped++;
     } else if (step.result === 'full') {
       errors.push(LIBRARY_FULL);
       break;
@@ -206,7 +210,7 @@ async function ingestFilesIntoGroup(filePaths: string[], groupId: unknown): Prom
     }
   }
   if (changed) await commit(library);
-  return { errors };
+  return { errors, capped };
 }
 
 export function configureSoundboard(): Promise<void> {
@@ -220,22 +224,22 @@ export function configureSoundboard(): Promise<void> {
     if (missing.length > 0) await commit({ ...library, clips: reconcileMissingFiles(library.clips, missing) });
   });
 
-  handleInvoke('chickadee:soundboard-add-files', async (_e, groupId: unknown): Promise<{ errors: string[] }> => {
+  handleInvoke('chickadee:soundboard-add-files', async (_e, groupId: unknown, activate: unknown): Promise<AddResult> => {
     const win = getMainWindow();
-    if (!win) return { errors: [] };
+    if (!win) return { errors: [], capped: 0 };
     const { canceled, filePaths } = await oneDialogAtATime(() => dialog.showOpenDialog(win, {
       title: 'Add sounds',
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Audio', extensions: [...SUPPORTED_AUDIO_EXTENSIONS].map((ext) => ext.slice(1)) }],
     }));
-    if (canceled) return { errors: [] };
-    return ingestFilesIntoGroup(filePaths, groupId);
+    if (canceled) return { errors: [], capped: 0 };
+    return ingestFilesIntoGroup(filePaths, groupId, activate === true);
   });
 
   handleInvoke(
     'chickadee:soundboard-add-files-from-paths',
-    async (_e, paths: unknown, groupId: unknown): Promise<{ errors: string[] }> => {
-      if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => typeof p === 'string')) return { errors: [] };
+    async (_e, paths: unknown, groupId: unknown, activate: unknown): Promise<AddResult> => {
+      if (!Array.isArray(paths) || paths.length === 0 || !paths.every((p) => typeof p === 'string')) return { errors: [], capped: 0 };
       const filePaths = paths as string[];
       const errors: string[] = [];
       const supported = filePaths.filter((src) => {
@@ -245,8 +249,8 @@ export function configureSoundboard(): Promise<void> {
         if (!ok) errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: unsupported file type`);
         return ok;
       });
-      const result = await ingestFilesIntoGroup(supported, groupId);
-      return { errors: [...errors, ...result.errors] };
+      const result = await ingestFilesIntoGroup(supported, groupId, activate === true);
+      return { errors: [...errors, ...result.errors], capped: result.capped };
     },
   );
 

@@ -14,7 +14,6 @@ import './styles.css';
 import './lib/logForward';
 import './lib/clipTranscode';
 import './lib/appearance';
-import './lib/hostedServerSync';
 import './lib/focusModality';
 
 const container = document.getElementById('root');

@@ -168,22 +168,24 @@ function recordSwitch(spaceId: string, name: SpaceSwitch, on: boolean): void {
   SWITCH_EFFECTS[name]?.(spaceId, on);
 }
 
-/**
- * Broadcast space-wide so every member persists a local copy: the point is that
- * the list is already on disk when the primary is unreachable, and it obviously
- * cannot be fetched from that server at that moment.
- */
 export function handleSetSpaceFallbacks(conn: Connection, next: string[]): void {
-  if (!allowed(conn, 'set-fallbacks', '')) return;
+  if (allowed(conn, 'set-fallbacks', '')) setSpaceFallbacks(conn.space, next, logTag(conn.peer.userId));
+}
+
+/**
+ * The backup list as the owner, or an in-app server's own host, sets it. Broadcast space-wide so every member persists
+ * a local copy: the point is that the list is already on disk when the primary is unreachable, and it obviously cannot
+ * be fetched from that server at that moment.
+ */
+export function setSpaceFallbacks(spaceId: string, next: string[], by: string): void {
   // A Space with granted hosts has one writer for its backup list: the composition of their own addresses.
-  if (spaceLedgers.get(conn.space)?.hosts.length) return;
-  const current = spaceFallbacks.get(conn.space);
-  // The owner's client re-sends on reconnect, so an unchanged list must not fan
-  // out to the whole Space for nothing.
+  if (spaceLedgers.get(spaceId)?.hosts.length) return;
+  const current = spaceFallbacks.get(spaceId);
+  // Re-sent on every reconnect and every host address change, so an unchanged list must not fan out to the whole Space for nothing.
   if (current && current.length === next.length && current.every((u, i) => u === next[i])) return;
-  spaceFallbacks.set(conn.space, next);
-  broadcastSpace(conn.space, { type: 'space-fallbacks-state', spaceId: conn.space, urls: next });
-  console.log(`[space-fallbacks] ${logTag(conn.peer.userId)} set ${next.length} backup server(s) for space ${logTag(conn.space)}`);
+  spaceFallbacks.set(spaceId, next);
+  broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: next });
+  console.log(`[space-fallbacks] ${by} set ${next.length} backup server(s) for space ${logTag(spaceId)}`);
 }
 
 /** Signed for the next generation by the owner handing on, so every member can follow it from the owner they hold. */

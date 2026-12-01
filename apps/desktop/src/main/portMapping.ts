@@ -23,6 +23,7 @@ import {
   natPmpMapRequest,
   natPmpReply,
   nextMappingAttempt,
+  RENEW_MS,
   soapRequest,
   soapResponse,
   ssdpLocation,
@@ -64,9 +65,13 @@ export interface Transport {
 export type PortMappingResult = ({ mapped: true; externalPort: number; address: string | null } | { mapped: false }) & { pinhole?: string };
 
 export interface PortMapper {
-  /** `ipv6` is the address to open an inbound pinhole for, null for none. */
-  open(port: number, ipv6: GlobalIpv6 | null): Promise<PortMappingResult>;
-  renew(ipv6: GlobalIpv6 | null): Promise<PortMappingResult>;
+  /** Opens a mapping for `port` and renews it every RENEW_MS; a repeat for the same port does nothing, another port closes first. Never inside a queue the renderer waits on: a search takes seconds. */
+  keep(port: number): void;
+  /** The last result nothing overtook; null while the first answer is pending, or while not keeping. */
+  current(): PortMappingResult | null;
+  /** Renews now (after a wake) once a result has landed; nothing while the first answer is pending or while not keeping. The interval keeps its rhythm. */
+  wake(): void;
+  /** Also with nothing mapped yet: it is what has an open or renewal in flight delete what it adds. */
   close(): Promise<void>;
   /** Read-only: what the router says about its address, without asking it to open anything. 'unmapped': it will not say. */
   probe(): Promise<'internet' | 'lan' | 'unmapped'>;
@@ -241,11 +246,15 @@ const hostOf = (location: string): string => {
   }
 };
 
-export function createPortMapper(transport: Transport, stunUrls: readonly string[]): PortMapper {
+/** `ipv6` is read at each open and renewal: the address to open an inbound pinhole for, null for none. `onChange` follows each result that lands. */
+export function createPortMapper(transport: Transport, stunUrls: readonly string[], hooks: { ipv6: () => GlobalIpv6 | null; onChange: () => void }): PortMapper {
   let held: Held | null = null;
   let pinhole: Pinhole | null = null;
   let gateway: string | null = null;
   let epoch = 0;
+  let keptPort: number | null = null;
+  let result: PortMappingResult | null = null;
+  let timer: ReturnType<typeof setInterval> | undefined;
 
   type Send = Transport['http'];
   const direct: Send = (request) => transport.http(request);
@@ -423,55 +432,89 @@ export function createPortMapper(transport: Transport, stunUrls: readonly string
     return (reply?.op === 'address' && reachOfAddress(reply.address)) || 'unmapped';
   }
 
-  return {
-    open,
-    probe,
+  async function renew(ipv6: GlobalIpv6 | null): Promise<PortMappingResult> {
+    const mine = epoch;
+    const mapping = held;
+    if (!mapping) return withPinhole({ mapped: false });
+    const route = defaultRoute(await transport.routePrint());
+    if (!route || route.interfaceAddress !== mapping.route.interfaceAddress || route.gateway !== mapping.route.gateway) {
+      if (held === mapping) held = null;
+      await unmap(mapping);
+      return mine === epoch ? open(mapping.port, ipv6) : { mapped: false };
+    }
+    let renewed = false;
+    if (mapping.kind === 'upnp') {
+      const added = await soap(
+        mapping.service,
+        'AddPortMapping',
+        addPortMappingArgs({ externalPort: mapping.externalPort, internalPort: mapping.port, internalClient: mapping.route.interfaceAddress, leaseSeconds: mapping.leaseSeconds }),
+      );
+      renewed = added.ok;
+    } else {
+      const reply = await natPmp(mapping.route.gateway, natPmpMapRequest(mapping.port, mapping.externalPort, LEASE_SECONDS));
+      renewed = reply?.op === 'map';
+      if (reply?.op === 'map') mapping.externalPort = reply.externalPort;
+    }
+    if (mine !== epoch) {
+      await unmap(mapping);
+      return { mapped: false };
+    }
+    if (!renewed) return open(mapping.port, ipv6);
+    const [address, hole] = await Promise.all([addressOf(mapping), syncPinhole(ipv6, mapping.port)]);
+    if (mine !== epoch) {
+      await Promise.allSettled([unmap(mapping), hole && unpin(hole)]);
+      return { mapped: false };
+    }
+    pinhole = hole;
+    return withPinhole({ mapped: true, externalPort: mapping.externalPort, address });
+  }
 
-    async renew(ipv6) {
+  function landed(mine: number, next: PortMappingResult): void {
+    if (mine !== epoch) return;
+    result = next;
+    hooks.onChange();
+  }
+
+  function tick(): void {
+    const mine = epoch;
+    void (result?.mapped ? renew(hooks.ipv6()) : open(keptPort!, hooks.ipv6())).then((next) => landed(mine, next));
+  }
+
+  async function close(): Promise<void> {
+    epoch++;
+    clearInterval(timer);
+    timer = undefined;
+    keptPort = null;
+    result = null;
+    const mapping = held;
+    const hole = pinhole;
+    held = null;
+    pinhole = null;
+    // Concurrent: the quit waits at most 1 s.
+    await Promise.allSettled([hole && unpin(hole), mapping && unmap(mapping)]);
+  }
+
+  return {
+    probe,
+    close,
+    current: () => result,
+
+    keep(port) {
+      if (keptPort === port) return;
+      if (keptPort !== null) void close();
+      keptPort = port;
+      result = null;
       const mine = epoch;
-      const mapping = held;
-      if (!mapping) return withPinhole({ mapped: false });
-      const route = defaultRoute(await transport.routePrint());
-      if (!route || route.interfaceAddress !== mapping.route.interfaceAddress || route.gateway !== mapping.route.gateway) {
-        if (held === mapping) held = null;
-        await unmap(mapping);
-        return mine === epoch ? open(mapping.port, ipv6) : { mapped: false };
-      }
-      let renewed = false;
-      if (mapping.kind === 'upnp') {
-        const added = await soap(
-          mapping.service,
-          'AddPortMapping',
-          addPortMappingArgs({ externalPort: mapping.externalPort, internalPort: mapping.port, internalClient: mapping.route.interfaceAddress, leaseSeconds: mapping.leaseSeconds }),
-        );
-        renewed = added.ok;
-      } else {
-        const reply = await natPmp(mapping.route.gateway, natPmpMapRequest(mapping.port, mapping.externalPort, LEASE_SECONDS));
-        renewed = reply?.op === 'map';
-        if (reply?.op === 'map') mapping.externalPort = reply.externalPort;
-      }
-      if (mine !== epoch) {
-        await unmap(mapping);
-        return { mapped: false };
-      }
-      if (!renewed) return open(mapping.port, ipv6);
-      const [address, hole] = await Promise.all([addressOf(mapping), syncPinhole(ipv6, mapping.port)]);
-      if (mine !== epoch) {
-        await Promise.allSettled([unmap(mapping), hole && unpin(hole)]);
-        return { mapped: false };
-      }
-      pinhole = hole;
-      return withPinhole({ mapped: true, externalPort: mapping.externalPort, address });
+      void open(port, hooks.ipv6()).then((first) => {
+        if (mine !== epoch) return;
+        landed(mine, first);
+        // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
+        timer = setInterval(tick, RENEW_MS);
+      });
     },
 
-    async close() {
-      epoch++;
-      const mapping = held;
-      const hole = pinhole;
-      held = null;
-      pinhole = null;
-      // Concurrent: the quit waits at most 1 s.
-      await Promise.allSettled([hole && unpin(hole), mapping && unmap(mapping)]);
+    wake() {
+      if (result !== null) tick();
     },
   };
 }

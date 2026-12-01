@@ -315,6 +315,32 @@ describe('deleting a group', () => {
   });
 });
 
+describe('panelAddTarget', () => {
+  it('picks the first group in group order that holds an active clip', async () => {
+    const library = await load();
+    const lib = {
+      clips: [clip('1', 'g3', true), clip('2', 'g2', true)],
+      groups: [group('g1'), group('g2'), group('g3')],
+    };
+    expect(library.panelAddTarget(lib)).toBe('g2');
+  });
+
+  it('skips empty and fully inactive groups, and is undefined when none is on', async () => {
+    const library = await load();
+    const groups = [group('g1'), group('g2'), group('g3')];
+    expect(library.panelAddTarget({ clips: [clip('1', 'g2', false), clip('2', 'g3', true)], groups })).toBe('g3');
+    expect(library.panelAddTarget({ clips: [clip('1', 'g2', false)], groups })).toBeUndefined();
+  });
+
+  it('reads the live library when given none', async () => {
+    const library = await load();
+    library.subscribeSoundboardLibrary(() => {});
+    await settle();
+    push({ clips: [clip('1', 'g2', true)], groups: [group('g1'), group('g2')] });
+    expect(library.panelAddTarget()).toBe('g2');
+  });
+});
+
 // The one place the direction is decided, for the manager's button, the panel's
 // chips and a group's key or pad alike.
 describe('toggleGroup', () => {

@@ -15,11 +15,11 @@ interface FakeConfig {
 }
 
 const env = vi.hoisted(() => ({
-  settings: { userId: 'me'.padEnd(43, 'e'), identitySeed: '', spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
+  settings: { userId: 'me'.padEnd(43, 'e'), identitySeed: '', spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostOnly: false, hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
-  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn>; snapshot: ReturnType<typeof vi.fn> }[],
+  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn>; snapshot: ReturnType<typeof vi.fn>; setFallbacks: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
   trayStatus: vi.fn(),
   window: null as object | null,
@@ -27,12 +27,26 @@ const env = vi.hoisted(() => ({
   /** What the fake server answers `snapshot` with, per Space. */
   snapshots: new Map<string, unknown>(),
   v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
-  mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn(), probe: vi.fn() },
+  mapper: { keep: vi.fn(), current: vi.fn(), wake: vi.fn(), close: vi.fn(), probe: vi.fn() },
+  /** What the fake mapper's current() answers. */
+  result: null as { mapped: boolean; externalPort?: number; address?: string | null; pinhole?: string } | null,
+  /** The hooks the module gave createPortMapper. */
+  hooks: null as { ipv6: () => { address: string; scopeId: number } | null; onChange: () => void } | null,
+  awakeStart: vi.fn(() => 7),
+  awakeStop: vi.fn(),
 }));
+
+vi.mock('electron', () => ({ powerSaveBlocker: { start: env.awakeStart, stop: env.awakeStop } }));
 
 vi.mock('./ipcHandle', () => ({ handleInvoke: vi.fn() }));
 vi.mock('./mainWindow', () => ({ pushToRenderer: env.push, getMainWindow: () => env.window }));
-vi.mock('./portMapping', () => ({ createPortMapper: () => env.mapper, realTransport: { routePrint: () => env.routePrint() } }));
+vi.mock('./portMapping', () => ({
+  createPortMapper: (_transport: unknown, _stun: unknown, hooks: NonNullable<typeof env.hooks>) => {
+    env.hooks = hooks;
+    return env.mapper;
+  },
+  realTransport: { routePrint: () => env.routePrint() },
+}));
 vi.mock('node:os', () => ({
   networkInterfaces: () => ({
     Ethernet: [{ address: '192.168.2.5', family: 'IPv4', internal: false }, ...env.v6],
@@ -50,7 +64,8 @@ vi.mock('@chickadee/signaling/embed', () => ({
     const drop = vi.fn();
     const forget = vi.fn();
     const snapshot = vi.fn((id: string) => env.snapshots.get(id) ?? null);
-    env.started.push({ config, close, seed, drop, forget, snapshot });
+    const setFallbacks = vi.fn();
+    env.started.push({ config, close, seed, drop, forget, snapshot, setFallbacks });
     return {
       port: config.port,
       ready: code ? Promise.reject(Object.assign(new Error(`listen ${code}`), { code })) : Promise.resolve(),
@@ -59,21 +74,22 @@ vi.mock('@chickadee/signaling/embed', () => ({
       drop,
       forget,
       snapshot,
+      setFallbacks,
     };
   },
 }));
 
-import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, syncServedRecords } from './localSignaling';
+import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, servedSnapshots, syncServedRecords, touchesHosting } from './localSignaling';
 import type { PortMappingResult } from './portMapping';
 
 type Mapping = PortMappingResult;
 const PUBLIC: Mapping = { mapped: true, externalPort: 28_080, address: '203.0.113.7' };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-/** Makes the next mapper.open() hang until the returned function settles it. */
-function pendingOpen(): (result: Mapping) => void {
-  let settle!: (result: Mapping) => void;
-  env.mapper.open.mockImplementation(() => new Promise<Mapping>((resolve) => (settle = resolve)));
-  return (result) => settle(result);
+/** The mapper's answer lands: current() says it, then the mapper announces the change. */
+async function land(result: Mapping): Promise<void> {
+  env.result = result;
+  env.hooks!.onChange();
+  await flush();
 }
 const lastPushed = () => env.push.mock.calls.at(-1)?.[1];
 
@@ -87,10 +103,15 @@ beforeEach(() => {
   env.settings.hostPort = 0;
   env.settings.hostPortMapping = true;
   env.settings.hostAddress = '';
+  env.settings.hostOnly = false;
+  env.awakeStart.mockClear();
+  env.awakeStop.mockClear();
   env.v6.length = 0;
   env.routePrint.mockReset().mockResolvedValue('');
-  env.mapper.open.mockReset().mockImplementation(() => new Promise(() => {}));
-  env.mapper.renew.mockReset();
+  env.result = null;
+  env.mapper.keep.mockReset();
+  env.mapper.current.mockReset().mockImplementation(() => env.result);
+  env.mapper.wake.mockReset();
   env.mapper.close.mockReset().mockResolvedValue(undefined);
   env.mapper.probe.mockReset().mockResolvedValue('unmapped');
   env.window = null;
@@ -256,14 +277,28 @@ describe('keeping the saved records in step with the server', () => {
     expect(started.seed).toHaveBeenCalledTimes(seeded + 1);
   });
 
-  it('saves nothing while a window exists', async () => {
-    host('a');
+  it("hands a window's renderer the changed Spaces' snapshots, and saves nothing itself", async () => {
+    host('a', 'b');
     await reconcileHosting();
     env.window = {};
+    env.push.mockClear();
     env.snapshots.set('a', snapOf('a', { ledger: ledgerOf(2) }));
+    env.snapshots.set('b', snapOf('b', { ledger: ledgerOf(3) }));
     env.started[0]!.config.hosted.changed!('a');
+    env.started[0]!.config.hosted.changed!('a');
+    await settled(() => env.push.mock.calls.length > 0);
     await settled(() => false);
+    expect(env.push).toHaveBeenCalledOnce();
+    expect(env.push).toHaveBeenCalledWith('chickadee:served-snapshots-changed', [{ spaceId: 'a', snap: snapOf('a', { ledger: ledgerOf(2) }) }]);
     expect(env.save).not.toHaveBeenCalled();
+  });
+
+  it('servedSnapshots answers for every served Space the server holds', async () => {
+    host('a', 'b', 'c');
+    await reconcileHosting();
+    env.snapshots.set('a', snapOf('a'));
+    env.snapshots.set('c', snapOf('c'));
+    expect(servedSnapshots()).toEqual([{ spaceId: 'a', snap: snapOf('a') }, { spaceId: 'c', snap: snapOf('c') }]);
   });
 
   it('saves nothing for a snapshot the record already holds', async () => {
@@ -296,6 +331,17 @@ describe('keeping the saved records in step with the server', () => {
     syncServedRecords();
     expect(env.save).toHaveBeenCalledOnce();
     expect(env.save.mock.calls[0]![0].spaces).toMatchObject([{ ledger: ledgerOf(2) }, { ledger: ledgerOf(3) }]);
+  });
+});
+
+describe("a hosted Space's backup list", () => {
+  it("is this PC's addresses, written into its own server, while the ledger lists no hosts", async () => {
+    host('a', 'b');
+    (env.settings.spaces[1] as { ledger?: object }).ledger = { gen: 0, rev: 1, hosts: [{ url: 'wss://fixed' }], bans: [], switches: {}, sig: 's' };
+    await reconcileHosting();
+    const { setFallbacks } = env.started[0]!;
+    expect(setFallbacks).toHaveBeenCalledWith('a', [fp('ws://192.168.2.5:28080')]);
+    expect(setFallbacks).not.toHaveBeenCalledWith('b', expect.anything());
   });
 });
 
@@ -544,19 +590,14 @@ describe('resumeHosting', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('renews the port mapping now, and does nothing to a mapping that is not there', async () => {
-    env.mapper.open.mockResolvedValue(PUBLIC);
-    env.mapper.renew.mockResolvedValue({ mapped: true, externalPort: 28_080, address: '203.0.113.9' });
+  it('wakes the port mapper, only while the server runs', async () => {
     resumeHosting();
-    expect(env.mapper.renew).not.toHaveBeenCalled();
+    expect(env.mapper.wake).not.toHaveBeenCalled();
 
     host('a');
     await reconcileHosting();
-    await flush();
     resumeHosting();
-    await flush();
-    expect(env.mapper.renew).toHaveBeenCalledTimes(1);
-    expect(lastPushed().urls[0]).toBe(fp('ws://203.0.113.9:28080'));
+    expect(env.mapper.wake).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -568,6 +609,48 @@ describe('the tray status line', () => {
     host();
     await reconcileHosting();
     expect(env.trayStatus).toHaveBeenLastCalledWith('Nothing to host');
+  });
+});
+
+describe('keeping the PC awake', () => {
+  it('holds a blocker once while Host only is on and a Space is hosted', async () => {
+    env.settings.hostOnly = true;
+    host('a');
+    await reconcileHosting();
+    await reconcileHosting();
+    expect(env.awakeStart).toHaveBeenCalledTimes(1);
+    expect(env.awakeStart).toHaveBeenCalledWith('prevent-app-suspension');
+  });
+
+  it('releases the blocker when Host only turns off', async () => {
+    env.settings.hostOnly = true;
+    host('a');
+    await reconcileHosting();
+    env.settings.hostOnly = false;
+    await reconcileHosting();
+    expect(env.awakeStop).toHaveBeenCalledWith(7);
+  });
+
+  it('releases the blocker when the server stops', async () => {
+    env.settings.hostOnly = true;
+    host('a');
+    await reconcileHosting();
+    host();
+    await reconcileHosting();
+    expect(env.awakeStop).toHaveBeenCalledWith(7);
+  });
+
+  it('holds nothing while nothing is hosted', async () => {
+    env.settings.hostOnly = true;
+    await reconcileHosting();
+    expect(env.awakeStart).not.toHaveBeenCalled();
+  });
+});
+
+describe('touchesHosting', () => {
+  it('counts hostOnly', () => {
+    expect(touchesHosting({ hostOnly: true })).toBe(true);
+    expect(touchesHosting({ volume: 1 } as never)).toBe(false);
   });
 });
 
@@ -590,10 +673,9 @@ describe('addresses', () => {
 
   it('leads urls with hostAddress and the granted external port when a walk changed it', async () => {
     env.settings.hostAddress = 'home.example.com';
-    env.mapper.open.mockResolvedValue({ mapped: true, externalPort: 28_083, address: '203.0.113.7' });
     host('a');
     await reconcileHosting();
-    await flush();
+    await land({ mapped: true, externalPort: 28_083, address: '203.0.113.7' });
     expect(lastPushed().urls).toEqual([fp('ws://home.example.com:28083'), fp('ws://192.168.2.5:28080')]);
   });
 
@@ -607,120 +689,62 @@ describe('addresses', () => {
 
 describe('port mapping', () => {
   it('answers checking before the router replies, then pushes internet with the public URL first', async () => {
-    const settle = pendingOpen();
     host('a');
     const status = await reconcileHosting();
     expect(status.reach).toBe('checking');
-    expect(env.mapper.open).toHaveBeenCalledWith(28_080, null);
-    settle(PUBLIC);
-    await flush();
+    expect(env.mapper.keep).toHaveBeenCalledWith(28_080);
+    await land(PUBLIC);
     expect(lastPushed()).toMatchObject({ reach: 'internet' });
     expect(lastPushed().urls[0]).toBe(fp('ws://203.0.113.7:28080'));
   });
 
-  it('never opens with the setting off, and reports off', async () => {
+  it('never keeps a mapping with the setting off, and reports off', async () => {
     env.settings.hostPortMapping = false;
     host('a');
     const status = await reconcileHosting();
     expect(status).toMatchObject({ running: true, reach: 'off' });
-    expect(env.mapper.open).not.toHaveBeenCalled();
+    expect(env.mapper.keep).not.toHaveBeenCalled();
   });
 
-  it('closes when the setting is turned off, and opens again when it is turned on', async () => {
-    env.mapper.open.mockResolvedValue(PUBLIC);
+  it('closes when the setting is turned off, and keeps again when it is turned on', async () => {
     host('a');
     await reconcileHosting();
-    await flush();
+    await land(PUBLIC);
     env.settings.hostPortMapping = false;
+    env.mapper.close.mockImplementation(async () => {
+      env.result = null;
+    });
     const status = await reconcileHosting();
     expect(env.mapper.close).toHaveBeenCalledTimes(1);
     expect(status.reach).toBe('off');
     expect(status.urls).not.toContain(fp('ws://203.0.113.7:28080'));
     env.settings.hostPortMapping = true;
     await reconcileHosting();
-    expect(env.mapper.open).toHaveBeenCalledTimes(2);
+    expect(env.mapper.keep).toHaveBeenCalledTimes(2);
   });
 
   it('closes when the last hosted Space is unmarked', async () => {
-    env.mapper.open.mockResolvedValue(PUBLIC);
     host('a');
     await reconcileHosting();
-    await flush();
     host();
     await reconcileHosting();
     expect(env.mapper.close).toHaveBeenCalledTimes(1);
   });
 
-  it('closes the mapper on a stop while an open is in flight, and drops its late result', async () => {
-    const settle = pendingOpen();
+  it('pushes the changed address when the mapper reports a change', async () => {
     host('a');
     await reconcileHosting();
-    host();
-    await reconcileHosting();
-    // The mapper deletes what an open overtaken by close() added (portMapping.test).
-    expect(env.mapper.close).toHaveBeenCalledTimes(1);
-    env.push.mockClear();
-    settle(PUBLIC);
-    await flush();
-    expect(env.push).not.toHaveBeenCalled();
-    expect(env.mapper.close).toHaveBeenCalledTimes(1);
-  });
-
-  it('renews on an interval and pushes the changed address', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    env.mapper.open.mockResolvedValue(PUBLIC);
-    env.mapper.renew.mockResolvedValue({ mapped: true, externalPort: 28_080, address: '203.0.113.9' });
-    host('a');
-    await reconcileHosting();
-    await flush();
-    await vi.advanceTimersByTimeAsync(30 * 60_000);
-    expect(env.mapper.renew).toHaveBeenCalledTimes(1);
+    await land(PUBLIC);
+    await land({ mapped: true, externalPort: 28_080, address: '203.0.113.9' });
     expect(lastPushed().urls[0]).toBe(fp('ws://203.0.113.9:28080'));
   });
 
-  it('asks the router again on the interval while nothing is mapped', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    env.mapper.open.mockResolvedValueOnce({ mapped: false }).mockResolvedValueOnce(PUBLIC);
+  it('pushes unmapped when the mapper loses the mapping', async () => {
     host('a');
     await reconcileHosting();
-    await flush();
+    await land(PUBLIC);
+    await land({ mapped: false });
     expect(lastPushed().reach).toBe('unmapped');
-    await vi.advanceTimersByTimeAsync(30 * 60_000);
-    expect(env.mapper.open).toHaveBeenCalledTimes(2);
-    expect(env.mapper.renew).not.toHaveBeenCalled();
-    expect(lastPushed().reach).toBe('internet');
-  });
-
-  it('closes the mapper when mapping is turned off during a re-open on the interval, and drops its late result', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    env.mapper.open.mockResolvedValueOnce({ mapped: false });
-    host('a');
-    await reconcileHosting();
-    await flush();
-    const settle = pendingOpen();
-    await vi.advanceTimersByTimeAsync(30 * 60_000);
-    env.settings.hostPortMapping = false;
-    await reconcileHosting();
-    expect(env.mapper.close).toHaveBeenCalledTimes(1);
-    env.push.mockClear();
-    settle(PUBLIC);
-    await flush();
-    expect(env.push).not.toHaveBeenCalled();
-    expect(env.mapper.close).toHaveBeenCalledTimes(1);
-  });
-
-  it('opens from scratch after a renewal that lost the mapping', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    env.mapper.open.mockResolvedValue(PUBLIC);
-    env.mapper.renew.mockResolvedValue({ mapped: false });
-    host('a');
-    await reconcileHosting();
-    await flush();
-    await vi.advanceTimersByTimeAsync(30 * 60_000);
-    expect(lastPushed().reach).toBe('unmapped');
-    await vi.advanceTimersByTimeAsync(30 * 60_000);
-    expect(env.mapper.open).toHaveBeenCalledTimes(2);
-    expect(lastPushed().reach).toBe('internet');
   });
 });
 
@@ -730,33 +754,33 @@ describe('IPv6', () => {
   const linkLocal = { address: 'fe80::1', family: 'IPv6', internal: false, cidr: 'fe80::1/64', scopeid: 10 };
   const url = fp('ws://[2001:db8::5]:28080');
 
-  it('asks for a pinhole, and keeps the address out of the codes while none is open', async () => {
+  it('hands the mapper the current global address, and keeps it out of the codes while no pinhole is open', async () => {
     env.v6.push(linkLocal, global);
     env.routePrint.mockResolvedValue(route);
-    env.mapper.open.mockResolvedValue({ mapped: true, externalPort: 28_083, address: '203.0.113.7' });
     host('a');
     await reconcileHosting();
     await flush();
-    expect(env.mapper.open).toHaveBeenCalledWith(28_080, { address: '2001:db8::5', scopeId: 10 });
+    expect(env.hooks!.ipv6()).toEqual({ address: '2001:db8::5', scopeId: 10 });
+    await land({ mapped: true, externalPort: 28_083, address: '203.0.113.7' });
     expect(lastPushed()).toMatchObject({ ipv6: null, urls: [fp('ws://203.0.113.7:28083'), fp('ws://192.168.2.5:28080')] });
+    env.v6.length = 0;
+    expect(env.hooks!.ipv6()).toBeNull();
   });
 
   it('rides the codes with the bound port once the router opened a pinhole for it', async () => {
     env.v6.push(linkLocal, global);
     env.routePrint.mockResolvedValue(route);
-    env.mapper.open.mockResolvedValue({ mapped: true, externalPort: 28_083, address: '203.0.113.7', pinhole: '2001:db8::5' });
     host('a');
     await reconcileHosting();
-    await flush();
+    await land({ mapped: true, externalPort: 28_083, address: '203.0.113.7', pinhole: '2001:db8::5' });
     expect(lastPushed()).toMatchObject({ ipv6: 'open', urls: [fp('ws://203.0.113.7:28083'), url, fp('ws://192.168.2.5:28080')] });
   });
 
   it('is open when only the pinhole was granted', async () => {
     env.v6.push(linkLocal, global);
-    env.mapper.open.mockResolvedValue({ mapped: false, pinhole: '2001:db8::5' });
     host('a');
     await reconcileHosting();
-    await flush();
+    await land({ mapped: false, pinhole: '2001:db8::5' });
     expect(lastPushed()).toMatchObject({ ipv6: 'open', reach: 'unmapped' });
   });
 
@@ -765,22 +789,10 @@ describe('IPv6', () => {
     env.settings.hostPortMapping = false;
     host('a');
     expect(await reconcileHosting()).toMatchObject({ ipv6: null, urls: [fp('ws://192.168.2.5:28080')] });
+    expect(env.hooks!.ipv6()).toBeNull();
     env.settings.hostPortMapping = true;
     env.v6.length = 0;
     expect((await reconcileHosting()).ipv6).toBeNull();
-  });
-
-  it('passes the current address to each renewal', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    env.v6.push(linkLocal, global);
-    env.mapper.open.mockResolvedValue(PUBLIC);
-    env.mapper.renew.mockResolvedValue(PUBLIC);
-    host('a');
-    await reconcileHosting();
-    await flush();
-    env.v6.length = 0;
-    await vi.advanceTimersByTimeAsync(30 * 60_000);
-    expect(env.mapper.renew).toHaveBeenCalledWith(null);
   });
 });
 
@@ -798,17 +810,15 @@ describe('releaseBeforeQuit', () => {
   });
 
   async function mapped(): Promise<void> {
-    env.mapper.open.mockResolvedValue(PUBLIC);
     host('a');
     await reconcileHosting();
-    await flush();
+    await land(PUBLIC);
   }
 
   it('holds the quit for a pinhole held without an IPv4 mapping', async () => {
-    env.mapper.open.mockResolvedValue({ mapped: false, pinhole: '2001:db8::5' });
     host('a');
     await reconcileHosting();
-    await flush();
+    await land({ mapped: false, pinhole: '2001:db8::5' });
     const e = event();
     const quit = vi.fn();
     releaseBeforeQuit(e, quit);
@@ -818,8 +828,20 @@ describe('releaseBeforeQuit', () => {
     expect(quit).toHaveBeenCalledTimes(1);
   });
 
+  it('does not hold the quit for a result with neither a mapping nor a pinhole', async () => {
+    host('a');
+    await reconcileHosting();
+    await land({ mapped: false });
+    const e = event();
+    releaseBeforeQuit(e, vi.fn());
+    expect(e.preventDefault).not.toHaveBeenCalled();
+  });
+
   it('holds the quit until the close settles, and holds only once', async () => {
     await mapped();
+    env.mapper.close.mockImplementation(async () => {
+      env.result = null;
+    });
     const e = event();
     const quit = vi.fn();
     releaseBeforeQuit(e, quit);
@@ -856,10 +878,8 @@ describe('probeReach', () => {
 
   it('answers from a known live mapping without probing', async () => {
     host('a');
-    const settle = pendingOpen();
     await reconcileHosting();
-    settle(PUBLIC);
-    await flush();
+    await land(PUBLIC);
     expect(await probeReach()).toBe('internet');
     expect(env.mapper.probe).not.toHaveBeenCalled();
   });

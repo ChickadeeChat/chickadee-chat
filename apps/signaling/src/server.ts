@@ -15,7 +15,7 @@ import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
 import { adoptOwner, adoptSpaceBoxes, handleDisconnect, handleJoin } from './handlers/room';
-import { adoptLedger, adoptModerationSeed } from './handlers/moderation';
+import { adoptLedger, adoptModerationSeed, setSpaceFallbacks } from './handlers/moderation';
 import { dispatchClientMessage } from './handlers/dispatch';
 import { publishHostAddresses } from './handlers/hosts';
 import { countStat, observeConnections, startStatsLog } from './stats';
@@ -38,6 +38,8 @@ export interface RunningSignalingServer {
   seed(spaces: SpaceSeed[]): void;
   /** What the server holds of a Space now, null when it knows nothing of it; the host's record follows it. */
   snapshot(spaceId: string): SpaceSnapshot | null;
+  /** The host's own addresses as the Space's backup list, as the owner's `set-space-fallbacks` would set it: refused while the ledger lists hosts. */
+  setFallbacks(spaceId: string, urls: string[]): void;
 }
 
 /**
@@ -328,6 +330,9 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         bannerBox: spaceBanners.get(id)?.box,
         uiAccentBox: spaceUiAccents.has(id) ? spaceUiAccents.get(id)! : undefined,
       };
+    },
+    setFallbacks(spaceId, urls) {
+      setSpaceFallbacks(spaceId, urls, 'host');
     },
     close: () =>
       new Promise<void>((resolve) => {
