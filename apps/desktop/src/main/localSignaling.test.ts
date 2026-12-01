@@ -15,7 +15,7 @@ interface FakeConfig {
 }
 
 const env = vi.hoisted(() => ({
-  settings: { userId: 'me'.padEnd(43, 'e'), identitySeed: '', spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
+  settings: { userId: 'me'.padEnd(43, 'e'), identitySeed: '', spaces: [] as { id: string; ownerId?: string; hosted?: true; bannedUsers?: { userId: string; nameBox: string }[]; locked?: boolean; rooms?: never[] }[], hostPort: 0, hostPortMapping: true, hostAddress: '', hostOnly: false, hostTls: { cert: 'CERT', key: 'KEY', fp: 'F'.repeat(43) } },
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
@@ -28,7 +28,11 @@ const env = vi.hoisted(() => ({
   snapshots: new Map<string, unknown>(),
   v6: [] as { address: string; family: string; internal: boolean; cidr: string; scopeid?: number }[],
   mapper: { open: vi.fn(), renew: vi.fn(), close: vi.fn(), probe: vi.fn() },
+  awakeStart: vi.fn(() => 7),
+  awakeStop: vi.fn(),
 }));
+
+vi.mock('electron', () => ({ powerSaveBlocker: { start: env.awakeStart, stop: env.awakeStop } }));
 
 vi.mock('./ipcHandle', () => ({ handleInvoke: vi.fn() }));
 vi.mock('./mainWindow', () => ({ pushToRenderer: env.push, getMainWindow: () => env.window }));
@@ -63,7 +67,7 @@ vi.mock('@chickadee/signaling/embed', () => ({
   },
 }));
 
-import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, syncServedRecords } from './localSignaling';
+import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, syncServedRecords, touchesHosting } from './localSignaling';
 import type { PortMappingResult } from './portMapping';
 
 type Mapping = PortMappingResult;
@@ -87,6 +91,9 @@ beforeEach(() => {
   env.settings.hostPort = 0;
   env.settings.hostPortMapping = true;
   env.settings.hostAddress = '';
+  env.settings.hostOnly = false;
+  env.awakeStart.mockClear();
+  env.awakeStop.mockClear();
   env.v6.length = 0;
   env.routePrint.mockReset().mockResolvedValue('');
   env.mapper.open.mockReset().mockImplementation(() => new Promise(() => {}));
@@ -568,6 +575,48 @@ describe('the tray status line', () => {
     host();
     await reconcileHosting();
     expect(env.trayStatus).toHaveBeenLastCalledWith('Nothing to host');
+  });
+});
+
+describe('keeping the PC awake', () => {
+  it('holds a blocker once while Host only is on and a Space is hosted', async () => {
+    env.settings.hostOnly = true;
+    host('a');
+    await reconcileHosting();
+    await reconcileHosting();
+    expect(env.awakeStart).toHaveBeenCalledTimes(1);
+    expect(env.awakeStart).toHaveBeenCalledWith('prevent-app-suspension');
+  });
+
+  it('releases the blocker when Host only turns off', async () => {
+    env.settings.hostOnly = true;
+    host('a');
+    await reconcileHosting();
+    env.settings.hostOnly = false;
+    await reconcileHosting();
+    expect(env.awakeStop).toHaveBeenCalledWith(7);
+  });
+
+  it('releases the blocker when the server stops', async () => {
+    env.settings.hostOnly = true;
+    host('a');
+    await reconcileHosting();
+    host();
+    await reconcileHosting();
+    expect(env.awakeStop).toHaveBeenCalledWith(7);
+  });
+
+  it('holds nothing while nothing is hosted', async () => {
+    env.settings.hostOnly = true;
+    await reconcileHosting();
+    expect(env.awakeStart).not.toHaveBeenCalled();
+  });
+});
+
+describe('touchesHosting', () => {
+  it('counts hostOnly', () => {
+    expect(touchesHosting({ hostOnly: true })).toBe(true);
+    expect(touchesHosting({ volume: 1 } as never)).toBe(false);
   });
 });
 

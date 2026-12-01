@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import type { TLSSocket } from 'node:tls';
+import { powerSaveBlocker } from 'electron';
 import { WebSocket } from 'ws';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
@@ -234,7 +235,7 @@ const needsServer = (): boolean => getSettings().spaces.some((space) => space.ho
 export const isHosting = needsServer;
 
 // Not hostTls: once minted at load, only Move to another PC replaces it, and that relaunches the app.
-const HOSTING_SETTING_KEYS: (keyof PersistedSettings)[] = ['spaces', 'hostPort', 'hostPortMapping', 'hostAddress'];
+const HOSTING_SETTING_KEYS: (keyof PersistedSettings)[] = ['spaces', 'hostPort', 'hostPortMapping', 'hostAddress', 'hostOnly'];
 
 export function touchesHosting(partial: Partial<PersistedSettings>): boolean {
   return HOSTING_SETTING_KEYS.some((key) => key in partial);
@@ -283,8 +284,20 @@ function currentStatus(): LocalSignalingStatus {
   };
 }
 
+// Idle sleep only: a lid close or a chosen Sleep still sleeps, and the display may still turn off.
+let awakeBlocker: number | undefined;
+function holdAwake(on: boolean): void {
+  if (on === (awakeBlocker !== undefined)) return;
+  if (on) awakeBlocker = powerSaveBlocker.start('prevent-app-suspension');
+  else {
+    powerSaveBlocker.stop(awakeBlocker!);
+    awakeBlocker = undefined;
+  }
+}
+
 function publish(): LocalSignalingStatus {
   const status = currentStatus();
+  holdAwake(status.running && getSettings().hostOnly);
   // Every write to a Space record lands in reconcile, so only a change is pushed.
   const text = JSON.stringify(status);
   if (text !== pushed) {

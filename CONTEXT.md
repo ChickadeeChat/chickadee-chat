@@ -330,7 +330,8 @@ The setting `hostOnly`: the app can run with no window, only the main process
 hosting signaling behind a tray icon. A launch with `--background` (the login
 item) or `--updated` (the installer's relaunch) opens none; closing the window
 destroys it and keeps hosting; the tray or a second launch opens the full window
-again, and updates install unattended while there is none.
+again, and updates install unattended while there is none. While it is on and
+the server runs, it also keeps the PC from idle-sleeping.
 
 ## Stage / spotlight
 

@@ -36,8 +36,9 @@ To host from a different PC, set it up once in the full app there:
 
 From then on Chickadee runs from the tray icon with no window: it starts with Windows, installs
 updates by itself and checks hosting again when the PC wakes. Click the tray icon, or start
-Chickadee again, to open the full window; closing it returns to the tray. The PC must still stay
-awake (see "The Space goes away when the PC sleeps" below).
+Chickadee again, to open the full window; closing it returns to the tray. While it hosts,
+Chickadee also keeps the PC from falling asleep by itself; closing a laptop's lid or choosing
+Sleep still puts it to sleep.
 
 ## "Port mapping unavailable"
 
@@ -115,8 +116,8 @@ under "DDNS") and enter it under **Address friends use**. Invite codes then lead
 
 The Space is up only while Chickadee runs here and the PC is awake. While hosting, closing the
 window keeps Chickadee running in the tray; quitting it or letting the PC sleep takes the Space
-offline. Set Windows sleep to **Never** while friends use it (Windows **Settings** → **System** →
-**Power**).
+offline. With **Host only** on, Chickadee keeps the PC awake while it hosts; otherwise set Windows
+sleep to **Never** while friends use it (Windows **Settings** → **System** → **Power**).
 
 ## "Port N is in use"
 
