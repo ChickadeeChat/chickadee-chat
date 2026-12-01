@@ -132,7 +132,7 @@ function onSpaceChanged(spaceId: string): void {
   flushScheduled ??= setImmediate(flushRecords);
 }
 
-/** Marks every served Space changed and writes the records now: for the moments a window closes or loads, when no `changed` would say so. */
+/** Marks every served Space changed and writes the records now: for when the window closes and a windowless quit, when no `changed` would say so. */
 export function syncServedRecords(): void {
   for (const space of servedSpaces()) dirty.add(space.id);
   flushRecords();
