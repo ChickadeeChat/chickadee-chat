@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseServerMessage, type Room, type ServerMessage, type SpaceInfo, type SpaceRoom, type SpaceSwitch } from '@chickadee/shared';
+import { parseServerMessage, type Room, type ServerMessage, type SpaceInfo, type SpaceLedger, type SpaceRoom, type SpaceSnapshot, type SpaceSwitch } from '@chickadee/shared';
 import { SPACE_CHAT_KEY } from './chatTypes';
-import { decideSpaceEdit, decideSpaceSync, repinWithinHost, type SpaceSyncContext } from './spaceSync';
+import { decideSpaceEdit, decideSpaceSync, repinWithinHost, servedSnapshotPatch, type SpaceSyncContext } from './spaceSync';
 
 // Identity-key shaped, as every owner is: the owner pin reads any other owner as one from before identity keys.
 const ME = 'm'.repeat(43);
@@ -442,5 +442,28 @@ describe('repinWithinHost', () => {
     expect(repinWithinHost(PIN, OTHER, [PIN, OTHER])).toBeNull();
     expect(repinWithinHost(PIN, OTHER, [FOREIGN])).toBeNull();
     expect(repinWithinHost(PIN, OTHER, [])).toBeNull();
+  });
+});
+
+describe('servedSnapshotPatch', () => {
+  const FP = 'F'.repeat(43);
+  const MINE = { userId: ME, fp: FP };
+  const THEIRS = { userId: THEM, fp: 'T'.repeat(43) };
+  const ledger = (rev: number, hosts = [THEIRS, MINE]): SpaceLedger => ({ gen: 0, rev, hosts, bans: [], switches: {}, sig: 's' });
+  const snap = (over: Partial<SpaceSnapshot> = {}): SpaceSnapshot => ({ id: SPACE, ownerId: ME, fallbackUrls: [HOME], rooms: WIRE_ROOMS, ...over });
+
+  it('takes rooms and backups as primary, connected to the Space or not', () => {
+    const record = space({ id: 'not-connected', ownerId: ME, hosted: true, rooms: ROOMS });
+    expect(servedSnapshotPatch(record, snap({ id: 'not-connected' }), ME, FP)).toEqual({ rooms: ROOMS, fallbackSignalingUrls: [HOME] });
+  });
+
+  it('takes only the signed owner and ledger as a backup', () => {
+    const record = space({ backupHost: true, ownerId: THEM, ledger: ledger(1) });
+    expect(servedSnapshotPatch(record, snap({ ownerId: THEM, ledger: ledger(2) }), ME, FP)).toEqual({ ledger: ledger(2) });
+  });
+
+  it('writes nothing for a snapshot the record already holds', () => {
+    const record = space({ ownerId: ME, hosted: true, fallbackSignalingUrls: [HOME], rooms: ROOMS });
+    expect(servedSnapshotPatch(record, snap(), ME, FP)).toBeNull();
   });
 });

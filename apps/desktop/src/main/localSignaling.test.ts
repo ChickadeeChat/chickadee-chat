@@ -67,7 +67,7 @@ vi.mock('@chickadee/signaling/embed', () => ({
   },
 }));
 
-import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, syncServedRecords, touchesHosting } from './localSignaling';
+import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, servedSnapshots, syncServedRecords, touchesHosting } from './localSignaling';
 import type { PortMappingResult } from './portMapping';
 
 type Mapping = PortMappingResult;
@@ -263,14 +263,28 @@ describe('keeping the saved records in step with the server', () => {
     expect(started.seed).toHaveBeenCalledTimes(seeded + 1);
   });
 
-  it('saves nothing while a window exists', async () => {
-    host('a');
+  it("hands a window's renderer the changed Spaces' snapshots, and saves nothing itself", async () => {
+    host('a', 'b');
     await reconcileHosting();
     env.window = {};
+    env.push.mockClear();
     env.snapshots.set('a', snapOf('a', { ledger: ledgerOf(2) }));
+    env.snapshots.set('b', snapOf('b', { ledger: ledgerOf(3) }));
     env.started[0]!.config.hosted.changed!('a');
+    env.started[0]!.config.hosted.changed!('a');
+    await settled(() => env.push.mock.calls.length > 0);
     await settled(() => false);
+    expect(env.push).toHaveBeenCalledOnce();
+    expect(env.push).toHaveBeenCalledWith('chickadee:served-snapshots-changed', [{ spaceId: 'a', snap: snapOf('a', { ledger: ledgerOf(2) }) }]);
     expect(env.save).not.toHaveBeenCalled();
+  });
+
+  it('servedSnapshots answers for every served Space the server holds', async () => {
+    host('a', 'b', 'c');
+    await reconcileHosting();
+    env.snapshots.set('a', snapOf('a'));
+    env.snapshots.set('c', snapOf('c'));
+    expect(servedSnapshots()).toEqual([{ spaceId: 'a', snap: snapOf('a') }, { spaceId: 'c', snap: snapOf('c') }]);
   });
 
   it('saves nothing for a snapshot the record already holds', async () => {

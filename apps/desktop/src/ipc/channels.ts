@@ -14,6 +14,7 @@ import type {
   SoundboardLibraryEdit,
   SoundboardStorageStats,
   SoundboardTrimRange,
+  SpaceSnapshot,
   StoredChatMessage,
 } from '@chickadee/shared';
 
@@ -41,6 +42,9 @@ export interface LocalSignalingStatus {
   /** True once a join from outside every private network reached this run of the server (optional so the not-running status need not name it). */
   outsideJoin?: boolean;
 }
+
+/** What this PC's own server holds of a Space it serves, for the record's writer to merge. */
+export type ServedSnapshot = { spaceId: string; snap: SpaceSnapshot };
 
 /** `fullMs` is the length of the clip being cut, which decides whether the end edge moved. */
 export type TrimProfile = SoundboardTrimRange & { fullMs: number };
@@ -302,6 +306,9 @@ export interface InvokeChannels {
   /** What the router would allow a Space hosted here, read-only; 'checking' never comes back. */
   'chickadee:local-signaling-probe': () => Promise<HostReach>;
 
+  /** Every served Space as this PC's own server holds it; a starting renderer asks, since changes pushed before it subscribed are lost. */
+  'chickadee:served-snapshots': () => Promise<ServedSnapshot[]>;
+
   'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
   'chickadee:set-tray-room': (label: string | null) => Promise<void>;
   'chickadee:set-badge': (count: number, dataUrl: string | null) => Promise<void>;
@@ -335,6 +342,7 @@ export interface EventChannels {
   'chickadee:chat-image-cleared': () => void;
   'chickadee:shared-folder-changed': () => void;
   'chickadee:local-signaling-changed': (status: LocalSignalingStatus) => void;
+  'chickadee:served-snapshots-changed': (batch: ServedSnapshot[]) => void;
   'chickadee:soundboard-manifest-changed': (library: SoundboardLibrary) => void;
   'chickadee:soundboard-cache-added': (hash: string) => void;
   'chickadee:soundboard-cache-cleared': () => void;

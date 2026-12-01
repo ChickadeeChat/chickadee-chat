@@ -3,14 +3,17 @@ import {
   endpointHost,
   fingerprintOf,
   isFreshJoinWelcome,
+  isPrimaryHost,
   mergeRooms,
   receiveOwnerBox,
   receiveOwnerBoxes,
+  seedOntoRecord,
   type NonMirrorMessage,
   type ServerMessage,
   type SpaceInfo,
   type SpaceLedger,
   type SpaceOwnerField,
+  type SpaceSnapshot,
 } from '@chickadee/shared';
 import { ownerVerdictOf } from './ownerPin';
 import type { SfxType } from './sfx';
@@ -77,6 +80,11 @@ function seedIfOwner(ctx: SpaceSyncContext, confirmedOwnerId: string | null): bo
 /** State the server keeps per connection is ours to record only for the Space we are connected to: a Space may point at any server, so another's word on a Space it does not hold is not taken. */
 function forCurrent(ctx: SpaceSyncContext, spaceId: string, patch: SpacePatch): SpaceSyncResult {
   return spaceId === ctx.currentSpaceId ? { record: { spaceId, patch } } : EMPTY;
+}
+
+/** The exception to `forCurrent`: this PC's own server, which main runs, speaks for every Space it serves, connected or not. */
+export function servedSnapshotPatch(space: SpaceInfo, snap: SpaceSnapshot, userId: string, fp: string): SpacePatch | null {
+  return seedOntoRecord(space, snap, isPrimaryHost(space.ledger, !!space.hosted, userId, fp));
 }
 
 /** Whether the address a connection dialed reaches the Space's own host, `home` being its first address. */

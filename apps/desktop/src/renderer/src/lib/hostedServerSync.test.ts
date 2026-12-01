@@ -21,7 +21,7 @@ beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'me' },
     saveSettings: vi.fn(),
-    localSignaling: { status: async () => hostStatus(['ws://x']), onStatus: (cb: typeof pushStatus) => { pushStatus = cb; } },
+    localSignaling: { status: async () => hostStatus(['ws://x']), onStatus: (cb: typeof pushStatus) => { pushStatus = cb; }, servedSnapshots: async () => [], onServedSnapshots: () => {} },
   } as unknown as typeof window.chickadee;
   ({ writeSetting, readSetting } = await import('./settings'));
   ({ subscribeOutbox } = await import('./outbox'));

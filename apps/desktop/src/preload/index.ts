@@ -293,6 +293,8 @@ const api = {
     status: invoker('chickadee:local-signaling-status'),
     probe: invoker('chickadee:local-signaling-probe'),
     onStatus: subscription('chickadee:local-signaling-changed'),
+    servedSnapshots: invoker('chickadee:served-snapshots'),
+    onServedSnapshots: subscription('chickadee:served-snapshots-changed'),
   },
   windowControls: {
     minimize: sender('chickadee:window-minimize'),

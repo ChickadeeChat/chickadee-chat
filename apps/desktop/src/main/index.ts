@@ -352,8 +352,6 @@ function openWindow(): void {
     return;
   }
   if (!app.isReady()) return;
-  // The window's renderer owns the Space records from here on, so this PC's own server hands over what it learned first.
-  syncServedRecords();
   createWindow({ minimize: false });
 }
 

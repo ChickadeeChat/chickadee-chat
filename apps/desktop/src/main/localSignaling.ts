@@ -45,7 +45,7 @@ import { handleInvoke } from './ipcHandle';
 import { getMainWindow, pushToRenderer } from './mainWindow';
 import { getSettings, saveSettings } from './settings';
 import { setTrayStatus } from './tray';
-import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
+import type { HostReach, LocalSignalingStatus, ServedSnapshot } from '../ipc/channels';
 
 /**
  * Signaling is only a rendezvous: it brokers the handshake and never touches
@@ -94,19 +94,29 @@ const isPrimary = (space: SpaceInfo): boolean => {
 const dirty = new Set<string>();
 let flushScheduled: ReturnType<typeof setImmediate> | undefined;
 
-/** The server's word on a Space onto this PC's own record; with no window only, because the renderer owns record writes while one lives and two writers would clobber. */
+/** What this PC's server holds of each served Space, or of those `ids` name. */
+export function servedSnapshots(ids?: readonly string[]): ServedSnapshot[] {
+  return servedSpaces().flatMap((space) => {
+    const snap = (!ids || ids.includes(space.id)) && server?.snapshot(space.id);
+    return snap ? [{ spaceId: space.id, snap }] : [];
+  });
+}
+
+/** The server's word on a Space onto this PC's own record: sent to a window's renderer, since it holds the live copy and a save from here would be overwritten by its next one. */
 function flushRecords(): void {
   flushScheduled = undefined;
-  const ids = [...dirty];
+  const batch = servedSnapshots([...dirty]);
   dirty.clear();
-  if (!server || getMainWindow()) return;
+  if (batch.length === 0) return;
+  if (getMainWindow()) {
+    pushToRenderer('chickadee:served-snapshots-changed', batch);
+    return;
+  }
   const patches = new Map<string, Partial<SpaceInfo>>();
-  const served = new Set(servedSpaces().map((space) => space.id));
-  for (const space of getSettings().spaces) {
-    if (!ids.includes(space.id) || !served.has(space.id)) continue;
-    const snap = server.snapshot(space.id);
-    const patch = snap && seedOntoRecord(space, snap, isPrimary(space));
-    if (patch) patches.set(space.id, patch);
+  for (const { spaceId, snap } of batch) {
+    const space = getSettings().spaces.find((s) => s.id === spaceId)!;
+    const patch = seedOntoRecord(space, snap, isPrimary(space));
+    if (patch) patches.set(spaceId, patch);
   }
   if (patches.size === 0) return;
   saveSettings({ spaces: getSettings().spaces.map((space) => ({ ...space, ...patches.get(space.id) })) });
@@ -115,7 +125,6 @@ function flushRecords(): void {
 }
 
 function onSpaceChanged(spaceId: string): void {
-  if (getMainWindow()) return;
   dirty.add(spaceId);
   flushScheduled ??= setImmediate(flushRecords);
 }
@@ -487,4 +496,5 @@ export function registerLocalSignalingIpc(): void {
   // Through the queue, so it answers after the reconcile a save just before it started.
   handleInvoke('chickadee:local-signaling-status', () => serialize(async () => currentStatus()));
   handleInvoke('chickadee:local-signaling-probe', probeReach);
+  handleInvoke('chickadee:served-snapshots', () => servedSnapshots());
 }
