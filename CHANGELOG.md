@@ -8,6 +8,16 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.13.1 - 2026-12-01
+
+- Sounds added from the soundboard panel now land active in its top active group, and dropping files on the panel works.
+- Other people's tiles show a More button on hover that opens their user menu.
+- New Host only setting (Settings > App): a hosting PC starts at login without a window, keeps hosting from the tray, stays awake, and installs updates on its own.
+- Space Settings can now make any granted backup host the primary.
+- A hosting PC now tells members its new address even with its window closed, and retries every minute until a server accepts it.
+- Problem reports now say when reporting is closed and point to GitHub issues, instead of asking you to try again later.
+- Fixed a hosted Space's rooms, owner and backup hosts going stale after a restart when its window had been open.
+
 ## 0.13.0 - 2026-11-28
 
 - Updates and the voice pack now come from Chickadee Chat's public GitHub page.
