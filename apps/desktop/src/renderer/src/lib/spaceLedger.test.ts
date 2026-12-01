@@ -179,18 +179,6 @@ describe('writeLedger', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('refuses a grant under a fingerprint the ledger already lists', async () => {
-    const ownFp = 'o'.repeat(43);
-    setup({});
-    writeSettings({ hostTls: { cert: 'c', key: 'k', fp: ownFp } });
-    await syncLedger('s1', null);
-    await expect.poll(() => sent.length).toBe(1);
-    // A member's offer names the fingerprint every address of the owner's own PC carries.
-    writeGrant('m'.repeat(43), ownFp);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(sent).toHaveLength(1);
-  });
-
   it("signs the owner's unban and Space switch as ledger writes", async () => {
     const { setSpaceSwitch, unbanUser } = await import('./spaces');
     setup({});

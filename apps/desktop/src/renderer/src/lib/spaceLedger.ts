@@ -1,4 +1,4 @@
-import { MAX_PERSON_LIST, MAX_SPACE_HOSTS, SPACE_SWITCH_NAMES, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, promoteHost, type BannedUser, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, grantHost, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, promoteHost, type BannedUser, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 import { identityOf, signedBy } from './identity';
 import { emit } from './outbox';
 import { readPresence } from './presence';
@@ -65,11 +65,8 @@ export function writeBan(userId: string): void {
 /** Allows a member's PC as a backup host; the owner's own host enters at the head of the list (rank 0) once anyone is allowed, until `writePrimary` ranks another first. */
 export function writeGrant(userId: string, fp: string): void {
   writeLedger((l) => {
-    const me = store.getUserId();
-    const hosts = l.hosts.some((h) => 'userId' in h && h.userId === me) ? l.hosts : [{ userId: me, fp: readSetting('hostTls').fp }, ...l.hosts];
-    // One certificate is one host: a second grant under it would race its holder's addresses as that host's.
-    if (hosts.length >= MAX_SPACE_HOSTS || hosts.some((h) => 'userId' in h && (h.userId === userId || h.fp === fp))) return null;
-    return { ...l, hosts: [...hosts, { userId, fp }] };
+    const hosts = grantHost(l.hosts, { userId: store.getUserId(), fp: readSetting('hostTls').fp }, { userId, fp });
+    return typeof hosts === 'string' ? null : { ...l, hosts };
   });
 }
 

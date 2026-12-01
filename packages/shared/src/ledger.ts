@@ -50,6 +50,14 @@ export function promoteHost(hosts: readonly LedgerHost[], userId: string): Ledge
   return at <= 0 ? null : [hosts[at]!, ...hosts.slice(0, at), ...hosts.slice(at + 1)];
 }
 
+/** The hosts with `grant` added, the owner's `own` host put at the head when unlisted; 'taken' when that member or certificate is listed, 'full' at MAX_SPACE_HOSTS. */
+export function grantHost(hosts: readonly LedgerHost[], own: { userId: string; fp: string }, grant: { userId: string; fp: string }): LedgerHost[] | 'taken' | 'full' {
+  const listed = hosts.some((h) => 'userId' in h && h.userId === own.userId) ? hosts : [own, ...hosts];
+  // One certificate is one host: a second grant under it would race its holder's addresses as that host's.
+  if (listed.some((h) => 'userId' in h && (h.userId === grant.userId || h.fp === grant.fp))) return 'taken';
+  return listed.length >= MAX_SPACE_HOSTS ? 'full' : [...listed, grant];
+}
+
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 function sanitizeLedgerHost(value: unknown): LedgerHost | null {

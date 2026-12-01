@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MAX_SPACE_HOSTS, fingerprintOf, isIdentityKey, ledgerGrants, normalizeEndpoint, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
+import { MAX_SPACE_HOSTS, fingerprintOf, grantHost, isIdentityKey, ledgerGrants, normalizeEndpoint, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
 import { useCommunityServers } from '../../lib/communityServers';
 import { CommunityServerSelect } from '../CommunityServerSelect';
 import { useDraft } from '../../hooks/useDraft';
@@ -196,7 +196,7 @@ export function SpaceConnectionTab({
   );
 }
 
-const FULL_HINT = 'At most 3 backup hosts';
+const FULL_HINT = `At most ${MAX_SPACE_HOSTS - 1} backup hosts`;
 
 function BackupHostsCard({
   space,
@@ -231,12 +231,12 @@ function BackupHostsCard({
     const peer = spacePresence.find((p) => p.peer.userId === userId)?.peer;
     return peer?.opened.name ? peer.displayName : 'Offline member';
   };
-  // An offer naming a certificate already listed (this PC's own included) is no new host, so it is not offered.
-  const taken = new Set([readSetting('hostTls').fp, ...hosts.flatMap((h) => ('userId' in h ? [h.fp] : []))]);
-  const offers = spacePresence.flatMap((p) =>
-    p.leftAt === undefined && p.peer.hostFp && p.peer.userId !== me && !grants.some((g) => g.userId === p.peer.userId) && !taken.has(p.peer.hostFp) ? [p.peer] : [],
-  );
-  const full = (hosts.some((h) => 'userId' in h && h.userId === me) ? hosts.length : hosts.length + 1) >= MAX_SPACE_HOSTS;
+  const own = { userId: me, fp: readSetting('hostTls').fp };
+  const offers = spacePresence.flatMap((p) => {
+    if (p.leftAt !== undefined || !p.peer.hostFp) return [];
+    const next = grantHost(hosts, own, { userId: p.peer.userId, fp: p.peer.hostFp });
+    return next === 'taken' ? [] : [{ peer: p.peer, full: next === 'full' }];
+  });
 
   return (
     <SettingsCard title="Backup hosts">
@@ -269,7 +269,7 @@ function BackupHostsCard({
           </SettingsRow>
         );
       })}
-      {offers.map((peer) => (
+      {offers.map(({ peer, full }) => (
         <SettingsRow key={peer.userId} label={peer.opened.name ? peer.displayName : 'Member'} hint={full ? FULL_HINT : undefined}>
           <ConfirmButton className="seg-btn" confirmLabel="Allow?" disabled={full} onConfirm={() => onAllow(peer.userId, peer.hostFp)}>
             Allow

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SPACE_HOSTS, isPrimaryHost, ledgerAbove, ledgerGrants, ledgerStatement, promoteHost, sanitizeLedger, servesSpace, type SpaceLedger } from './ledger';
+import { MAX_SPACE_HOSTS, grantHost, isPrimaryHost, ledgerAbove, ledgerGrants, ledgerStatement, promoteHost, sanitizeLedger, servesSpace, type SpaceLedger } from './ledger';
 
 const SIG = 's'.repeat(86);
 const HOST = { userId: 'u'.repeat(43), fp: 'f'.repeat(43) };
@@ -93,6 +93,36 @@ describe('promoteHost', () => {
 
   it('never matches a url host', () => {
     expect(promoteHost([a, url], 'wss://backup.example.com')).toBeNull();
+  });
+});
+
+describe('grantHost', () => {
+  const own = { userId: 'o'.repeat(43), fp: 'o'.repeat(43) };
+  const a = { userId: 'a'.repeat(43), fp: 'a'.repeat(43) };
+  const b = { userId: 'b'.repeat(43), fp: 'b'.repeat(43) };
+  const url = { url: 'wss://backup.example.com' };
+
+  it("puts the owner's own host first on the first grant, and appends after it once listed", () => {
+    expect(grantHost([], own, a)).toStrictEqual([own, a]);
+    expect(grantHost([b, own], own, a)).toStrictEqual([b, own, a]);
+  });
+
+  it("is taken for a listed member or a listed certificate, the owner's own included", () => {
+    expect(grantHost([own, a], own, { ...a, fp: 'n'.repeat(43) })).toBe('taken');
+    expect(grantHost([own, a], own, { ...b, fp: a.fp })).toBe('taken');
+    expect(grantHost([], own, { ...b, fp: own.fp })).toBe('taken');
+    expect(grantHost([own], own, { ...own, fp: 'n'.repeat(43) })).toBe('taken');
+  });
+
+  it("is full at MAX_SPACE_HOSTS, counting the owner's own host and url hosts", () => {
+    const others = Array.from({ length: MAX_SPACE_HOSTS - 2 }, (_, i) => ({ userId: `${i}`.repeat(43), fp: `${i}`.repeat(43) }));
+    expect(grantHost([url, ...others], own, a)).toBe('full');
+    expect(grantHost(others, own, a)).toStrictEqual([own, ...others, a]);
+  });
+
+  it('checks taken before full', () => {
+    const others = Array.from({ length: MAX_SPACE_HOSTS - 1 }, (_, i) => ({ userId: `${i}`.repeat(43), fp: `${i}`.repeat(43) }));
+    expect(grantHost([own, ...others], own, others[0]!)).toBe('taken');
   });
 });
 
