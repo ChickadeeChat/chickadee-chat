@@ -15,6 +15,7 @@ import {
   parseServerMessage,
   sanitizeSignalingEndpoints,
   seedOntoRecord,
+  servesSpace,
   spaceSeedOf,
   withFingerprint,
   type ClientMessage,
@@ -82,7 +83,7 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 // A Space this PC hosts, or backs up once its owner's ledger grants this PC; a backup serves only behind the standby gate.
 const servedSpaces = () => {
   const { spaces, userId, hostTls } = getSettings();
-  return spaces.filter((space) => space.hosted || (space.backupHost && ledgerGrants(space.ledger, userId, hostTls.fp)));
+  return spaces.filter((space) => servesSpace(space, userId, hostTls.fp));
 };
 const hostSeeds = (): SpaceSeed[] => servedSpaces().map(spaceSeedOf);
 /** Whether this PC is the Space's primary host: rank 0 of its ledger, else whichever PC hosts it. */
@@ -318,9 +319,19 @@ function publish(): LocalSignalingStatus {
     trayLine = line;
     setTrayStatus(line);
   }
-  // Never awaited: the serialize queue must not wait on a remote server.
-  if (status.running) void sendHostAddresses(status.urls);
+  if (status.running) {
+    writeOwnFallbacks(status.urls);
+    // Never awaited: the serialize queue must not wait on a remote server.
+    void sendHostAddresses(status.urls);
+  }
   return status;
+}
+
+/** A hosted Space whose ledger lists no hosts keeps this PC's addresses as its backup list, because they change daily and members drop with the old one; one a ledger ranks hosts for is published instead (`sendHostAddresses`). */
+function writeOwnFallbacks(urls: string[]): void {
+  const list = sanitizeSignalingEndpoints(urls);
+  if (!server || list.length === 0) return;
+  for (const space of getSettings().spaces) if (space.hosted && !space.ledger?.hosts.length) server.setFallbacks(space.id, list);
 }
 
 // Never inside the serialize queue: a search takes seconds and the renderer's status() waits on that queue.

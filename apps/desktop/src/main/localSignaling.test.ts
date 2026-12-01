@@ -19,7 +19,7 @@ const env = vi.hoisted(() => ({
   routePrint: vi.fn(async () => ''),
   /** Error code a bind to this port rejects with; absent = binds. */
   busy: new Map<number, string>(),
-  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn>; snapshot: ReturnType<typeof vi.fn> }[],
+  started: [] as { config: FakeConfig; close: ReturnType<typeof vi.fn>; seed: ReturnType<typeof vi.fn>; drop: ReturnType<typeof vi.fn>; forget: ReturnType<typeof vi.fn>; snapshot: ReturnType<typeof vi.fn>; setFallbacks: ReturnType<typeof vi.fn> }[],
   push: vi.fn(),
   trayStatus: vi.fn(),
   window: null as object | null,
@@ -54,7 +54,8 @@ vi.mock('@chickadee/signaling/embed', () => ({
     const drop = vi.fn();
     const forget = vi.fn();
     const snapshot = vi.fn((id: string) => env.snapshots.get(id) ?? null);
-    env.started.push({ config, close, seed, drop, forget, snapshot });
+    const setFallbacks = vi.fn();
+    env.started.push({ config, close, seed, drop, forget, snapshot, setFallbacks });
     return {
       port: config.port,
       ready: code ? Promise.reject(Object.assign(new Error(`listen ${code}`), { code })) : Promise.resolve(),
@@ -63,6 +64,7 @@ vi.mock('@chickadee/signaling/embed', () => ({
       drop,
       forget,
       snapshot,
+      setFallbacks,
     };
   },
 }));
@@ -317,6 +319,17 @@ describe('keeping the saved records in step with the server', () => {
     syncServedRecords();
     expect(env.save).toHaveBeenCalledOnce();
     expect(env.save.mock.calls[0]![0].spaces).toMatchObject([{ ledger: ledgerOf(2) }, { ledger: ledgerOf(3) }]);
+  });
+});
+
+describe("a hosted Space's backup list", () => {
+  it("is this PC's addresses, written into its own server, while the ledger lists no hosts", async () => {
+    host('a', 'b');
+    (env.settings.spaces[1] as { ledger?: object }).ledger = { gen: 0, rev: 1, hosts: [{ url: 'wss://fixed' }], bans: [], switches: {}, sig: 's' };
+    await reconcileHosting();
+    const { setFallbacks } = env.started[0]!;
+    expect(setFallbacks).toHaveBeenCalledWith('a', [fp('ws://192.168.2.5:28080')]);
+    expect(setFallbacks).not.toHaveBeenCalledWith('b', expect.anything());
   });
 });
 

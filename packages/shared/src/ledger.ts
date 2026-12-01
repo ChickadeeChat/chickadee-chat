@@ -1,6 +1,7 @@
 import { isIdentityKey, sanitizeIdentityProof } from './identity';
 import type { BannedUser } from './protocol';
 import { sanitizeBanList, sanitizeSignalingEndpoints } from './sanitize';
+import type { SpaceInfo } from './settings';
 import { sanitizeFingerprint } from './signalingEndpoints';
 import { SPACE_SWITCH_NAMES, sanitizeSpaceSwitches, type SpaceSwitches } from './spaceSwitches';
 
@@ -29,6 +30,11 @@ export interface SpaceLedger {
 /** Whether the ledger grants this `{ userId, fp }` as one of the Space's hosts: identity and certificate both. */
 export function ledgerGrants(ledger: SpaceLedger | undefined, userId: string, fp: string): boolean {
   return !!ledger?.hosts.some((h) => 'userId' in h && h.userId === userId && h.fp === fp);
+}
+
+/** Whether this PC's in-app server serves the Space: hosted here, or offered as a backup and granted by the owner's ledger. */
+export function servesSpace(space: Pick<SpaceInfo, 'hosted' | 'backupHost' | 'ledger'>, userId: string, fp: string): boolean {
+  return !!space.hosted || (!!space.backupHost && ledgerGrants(space.ledger, userId, fp));
 }
 
 /** Whether this `{ userId, fp }` is the Space's primary host, rank 0 of the ledger; a Space whose ledger lists none is primary on whichever PC hosts it. */

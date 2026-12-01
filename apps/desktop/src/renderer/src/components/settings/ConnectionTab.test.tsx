@@ -151,6 +151,20 @@ describe('ConnectionTab: where it lives', () => {
     expect(screen.queryByRole('button', { name: 'Host this Space here' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Use the community server' })).toBeNull();
   });
+
+  it('lists a backup offer as hosted only once the ledger grants this PC', () => {
+    const own = 'F'.repeat(43);
+    const me = 'm'.repeat(43);
+    const offer = { id: 'space-2', name: 'Den', rooms: [], backupHost: true as const };
+    writeSettings({ hostTls: { cert: 'C', key: 'K', fp: own }, userId: me, spaces: [offer] });
+    const { unmount } = render(<ConnectionTab />);
+    expect(screen.queryByText('Den (backup)')).toBeNull();
+    unmount();
+    const ledger = { gen: 0, rev: 1, hosts: [{ userId: 'o'.repeat(43), fp: 'A'.repeat(43) }, { userId: me, fp: own }], bans: [], switches: {}, sig: 'x' };
+    writeSettings({ spaces: [{ ...offer, ledger }] });
+    render(<ConnectionTab />);
+    expect(screen.getByText('Den (backup)')).toBeTruthy();
+  });
 });
 
 describe('ConnectionTab: hosting on this PC', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SPACE_HOSTS, isPrimaryHost, ledgerAbove, ledgerGrants, ledgerStatement, promoteHost, sanitizeLedger, type SpaceLedger } from './ledger';
+import { MAX_SPACE_HOSTS, isPrimaryHost, ledgerAbove, ledgerGrants, ledgerStatement, promoteHost, sanitizeLedger, servesSpace, type SpaceLedger } from './ledger';
 
 const SIG = 's'.repeat(86);
 const HOST = { userId: 'u'.repeat(43), fp: 'f'.repeat(43) };
@@ -47,6 +47,15 @@ describe('ledgerGrants', () => {
     expect(ledgerGrants(LEDGER, HOST.userId, 'g'.repeat(43))).toBe(false);
     expect(ledgerGrants(LEDGER, 'v'.repeat(43), HOST.fp)).toBe(false);
     expect(ledgerGrants(undefined, HOST.userId, HOST.fp)).toBe(false);
+  });
+});
+
+describe('servesSpace', () => {
+  it('serves a hosted Space, and a backed-up one only once the ledger grants this PC', () => {
+    expect(servesSpace({ hosted: true }, HOST.userId, HOST.fp)).toBe(true);
+    expect(servesSpace({ backupHost: true, ledger: LEDGER }, HOST.userId, HOST.fp)).toBe(true);
+    expect(servesSpace({ backupHost: true, ledger: { ...LEDGER, hosts: [] } }, HOST.userId, HOST.fp)).toBe(false);
+    expect(servesSpace({ ledger: LEDGER }, HOST.userId, HOST.fp)).toBe(false);
   });
 });
 

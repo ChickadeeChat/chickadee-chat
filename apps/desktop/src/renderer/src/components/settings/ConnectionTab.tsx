@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, CircleAlert } from 'lucide-react';
-import { endpointLabel, isPrimaryHost, ownAddressUrl, withoutFingerprint, type SpaceInfo } from '@chickadee/shared';
+import { endpointLabel, isPrimaryHost, ownAddressUrl, servesSpace, withoutFingerprint, type SpaceInfo } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
 import { HostErrorRow, HostReachRow, SignalingStatusRow, WHERE_LABEL, whereItLives } from './ConnectionStatusRows';
 import { ToggleRow } from './ToggleRow';
@@ -42,7 +42,7 @@ export function ConnectionTab(): React.JSX.Element {
   const [userId] = useSetting('userId');
   const [hostTls] = useSetting('hostTls');
   const served = (space: SpaceInfo): string => (isPrimaryHost(space.ledger, !!space.hosted, userId, hostTls.fp) ? space.name : `${space.name} (backup)`);
-  const hostedNames = [...spaces.filter((space) => space.hosted).map(served), ...spaces.filter((space) => space.backupHost).map(served)];
+  const hostedNames = spaces.filter((space) => servesSpace(space, userId, hostTls.fp)).map(served);
   const [hostPort, setHostPort] = useSetting('hostPort');
   const portDraft = useDraft(hostPort ? String(hostPort) : '', (text) => setHostPort(Number(text)), {
     validate: (text) => (/^\d+$/.test(text) && Number(text) >= 1024 && Number(text) <= 65_535 ? null : 'Enter a port from 1024 to 65535'),

@@ -300,7 +300,7 @@ Space's invite code carries this PC's addresses: the address friends use or
 the public one, then one LAN address (`lib/localHost.ts`, `spaceEndpoint`).
 Every one is `wss://` and names the certificate fingerprint (`?fp=`) of this
 install's own TLS certificate, which is all that certificate's trust. While
-the host owns the Space, members' backup lists follow those addresses. Once the
+the Space's ledger lists no hosts, members' backup lists follow those addresses. Once the
 owner ranks another host first, this PC is that host's backup and the owner's
 client walks to the primary like every member.
 
