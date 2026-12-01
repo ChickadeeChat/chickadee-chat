@@ -40,8 +40,8 @@ import {
   STANDBY_CACHE_MS,
   STANDBY_PROBE_MS,
 } from './localSignalingLogic';
-import { createPortMapper, realTransport, type PortMapper, type PortMappingResult } from './portMapping';
-import { defaultRoute, RENEW_MS, type GlobalIpv6 } from './portMappingLogic';
+import { createPortMapper, realTransport, type PortMapper } from './portMapping';
+import { defaultRoute, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, pushToRenderer } from './mainWindow';
 import { getSettings, saveSettings } from './settings';
@@ -63,14 +63,16 @@ type HostAddressesMessage = Extract<ClientMessage, { type: 'host-addresses' }>;
 
 // Made on first use: the STUN list reads the environment, which a .env beside the exe fills after this module loads.
 let made: PortMapper | null = null;
-const mapper = (): PortMapper => (made ??= createPortMapper(realTransport, stunUrls()));
-// null while the router is being asked; a result from an older generation is stale and dropped.
-let mapping: PortMappingResult | null = null;
-let opening = false;
+const mapper = (): PortMapper =>
+  (made ??= createPortMapper(realTransport, stunUrls(), {
+    ipv6: () => globalIpv6(),
+    onChange: () => {
+      refreshRoute();
+      publish();
+    },
+  }));
 // A join from a real internet address has reached this run of the server; only that proves friends get past the firewall and ISP.
 let outsideJoin = false;
-let generation = 0;
-let renewTimer: ReturnType<typeof setInterval> | undefined;
 
 // One at a time: a save can ask for a restart while the last start is still binding.
 let ops: Promise<unknown> = Promise.resolve();
@@ -272,6 +274,7 @@ const globalIpv6 = (): GlobalIpv6 | null => (getSettings().hostPortMapping ? pic
 function currentStatus(): LocalSignalingStatus {
   if (!server) return { running: false, port: null, urls: [], error: lastError, reach: 'off', ipv6: null };
   const port = server.port;
+  const mapping = made?.current() ?? null;
   const outside = mapping?.mapped ? mapping.externalPort : port;
   // Only an address the router opened: most routers drop unsolicited inbound IPv6, and an entry nothing answers on holds a member's reconnect for the whole connect deadline.
   const ipv6 = mapping?.pinhole ?? null;
@@ -334,39 +337,6 @@ function writeOwnFallbacks(urls: string[]): void {
   for (const space of getSettings().spaces) if (space.hosted && !space.ledger?.hosts.length) server.setFallbacks(space.id, list);
 }
 
-// Never inside the serialize queue: a search takes seconds and the renderer's status() waits on that queue.
-function openMapping(port: number): void {
-  const mine = ++generation;
-  opening = true;
-  void mapper().open(port, globalIpv6()).then((result) => {
-    if (mine !== generation) return;
-    opening = false;
-    mapping = result;
-    refreshRoute();
-    publish();
-    // Also while unmapped, asking from scratch: a router that was off, or whose UPnP was just turned on, is found without a restart.
-    renewTimer = setInterval(() => renew(port, mine), RENEW_MS);
-  });
-}
-
-function renew(port: number, mine: number): void {
-  void (mapping?.mapped ? mapper().renew(globalIpv6()) : mapper().open(port, globalIpv6())).then((next) => {
-    if (mine !== generation) return;
-    mapping = next;
-    refreshRoute();
-    publish();
-  });
-}
-
-function dropMapping(): Promise<void> {
-  generation++;
-  opening = false;
-  clearInterval(renewTimer);
-  mapping = null;
-  // Even with nothing mapped yet: close() is what has an open or renewal in flight delete what it adds.
-  return mapper().close();
-}
-
 /**
  * Binding is asynchronous and ws reports failure as an EVENT, so each attempt
  * awaits the factory's `ready` rather than assuming construction succeeded.
@@ -388,6 +358,7 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
         changed: onSpaceChanged,
         joined: (address) => {
           if (outsideJoin) return;
+          const mapping = made?.current();
           const own = { ipv4: mapping?.mapped ? mapping.address : null, ipv6: pickGlobalIpv6(networkInterfaces(), routeAddress)?.address ?? null };
           if (!isOutsideAddress(address, own)) return;
           outsideJoin = true;
@@ -443,7 +414,7 @@ async function stop(): Promise<void> {
   published.clear();
   clearTimeout(retryTimer);
   retryTimer = undefined;
-  await dropMapping();
+  await made?.close();
   if (running) await running.close().catch(() => undefined);
 }
 
@@ -465,9 +436,9 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
       for (const id of lastServed) if (!served.has(id)) server.drop(id);
       lastServed = served;
       lastPrimary = primary;
-      const open = opening || mapping !== null;
-      if (getSettings().hostPortMapping && !open) openMapping(server.port);
-      else if (!getSettings().hostPortMapping && open) await dropMapping();
+      // keep() is never awaited: a search takes seconds and the renderer's status() waits on this queue.
+      if (getSettings().hostPortMapping) mapper().keep(server.port);
+      else await made?.close();
     }
     return publish();
   });
@@ -476,7 +447,7 @@ export function reconcileHosting(): Promise<LocalSignalingStatus> {
 /** After the PC wakes: the router may have forgotten the mapping, the route may differ and every host list may have lapsed, so ask again now rather than at the next timer. */
 export function resumeHosting(): void {
   refreshRoute();
-  if (server && !opening && mapping !== null) renew(server.port, generation);
+  if (server) made?.wake();
   published.clear();
   void reconcileHosting();
 }
@@ -491,14 +462,16 @@ export function stopLocalSignaling(): Promise<void> {
  * The mapping is forgotten at once, which lets the quit that follows pass; the 1 h lease covers a crash.
  */
 export function releaseBeforeQuit(event: { preventDefault(): void }, quit: () => void): void {
+  const mapping = made?.current();
   if (!mapping?.mapped && !mapping?.pinhole) return;
   event.preventDefault();
-  void Promise.race([dropMapping(), new Promise((resolve) => setTimeout(resolve, 1000))]).then(quit);
+  void Promise.race([made!.close(), new Promise((resolve) => setTimeout(resolve, 1000))]).then(quit);
 }
 
 /** What a Space hosted here would reach, asked before any hosting runs. Never inside the serialize queue: a search takes about 2 s. */
 export function probeReach(): Promise<HostReach> {
   if (!getSettings().hostPortMapping) return Promise.resolve('off');
+  const mapping = made?.current() ?? null;
   if (server && mapping !== null) return Promise.resolve(reachOf(true, true, mapping));
   return mapper().probe();
 }
