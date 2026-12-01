@@ -6,7 +6,8 @@ here, so it is up only while Chickadee runs. The app asks your router to open a 
 Hosting only decides whether friends can **join**; calls, chat and files then go directly between
 you, so a call problem is a different one (see **Network check** in Settings → **Connection**).
 
-This guide is for when friends can't join. Each section starts with what the app shows you.
+This guide covers keeping a Space up from an always-on PC, then what to do when friends can't
+join; each of those sections starts with what the app shows you.
 
 ## Check first
 
@@ -19,6 +20,24 @@ Open **Settings** → **Connection** and look at the **Hosting on this PC** card
 Once a friend joins from outside your network, the row adds "Confirmed · a friend joined from
 outside your network". Until then, "Reachable from the internet" only means the router agreed to
 open the port; if a friend can't join, read "Windows Firewall" below.
+
+## Hosting from an always-on PC
+
+A PC that only hosts needs no window. If this PC already hosts the Space, turn on **Settings** →
+**App** → **Host only** and close the window.
+
+To host from a different PC, set it up once in the full app there:
+
+1. Join the Space with its invite code.
+2. In the Space's settings, turn on **Back up this Space here**.
+3. Ask the Space's owner to click **Allow**, then **Make primary**, while this PC's app is open in
+   the Space.
+4. Turn on **Settings** → **App** → **Host only**, then close the window.
+
+From then on Chickadee runs from the tray icon with no window: it starts with Windows, installs
+updates by itself and checks hosting again when the PC wakes. Click the tray icon, or start
+Chickadee again, to open the full window; closing it returns to the tray. The PC must still stay
+awake (see "The Space goes away when the PC sleeps" below).
 
 ## "Port mapping unavailable"
 
@@ -98,20 +117,6 @@ The Space is up only while Chickadee runs here and the PC is awake. While hostin
 window keeps Chickadee running in the tray; quitting it or letting the PC sleep takes the Space
 offline. Set Windows sleep to **Never** while friends use it (Windows **Settings** → **System** →
 **Power**).
-
-## Hosting from an always-on PC
-
-A PC that only hosts needs no window. Set it up once in the full app:
-
-1. Join the Space with its invite code.
-2. In the Space's settings, turn on **Back up this Space here**.
-3. Ask the Space's owner to click **Allow**, then **Make primary**, while this PC's app is open in
-   the Space.
-4. Turn on **Settings** → **App** → **Host only**, then close the window.
-
-From then on Chickadee runs from the tray icon with no window: it starts with Windows, installs
-updates by itself and checks hosting again when the PC wakes. Click the tray icon, or start
-Chickadee again, to open the full window; closing it returns to the tray.
 
 ## "Port N is in use"
 
