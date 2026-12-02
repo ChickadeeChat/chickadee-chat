@@ -7,7 +7,7 @@ import { useSpacePresence } from '../hooks/useSpacePresence';
 import { usePresence } from '../hooks/usePresence';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { roleOf, selectModeratorUserId, useRole } from '../lib/roles';
-import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
+import { useWhisperCandidates } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { chatTarget, type ComposerSoundboard } from '../lib/chatTarget';
 import { composerState } from '../lib/composerState';
@@ -25,7 +25,6 @@ const NO_ROOMS: SpaceRoom[] = [];
 
 interface ChatPanelHostProps {
   chat: Chat;
-  whisperCandidates: WhisperCandidate[];
   soundboard: Soundboard;
   embedded: boolean;
   onStartDrag: (e: React.PointerEvent) => void;
@@ -35,7 +34,6 @@ interface ChatPanelHostProps {
 /** The chat side panel, composed from the chat hook and the active Space and room. */
 export function ChatPanelHost({
   chat,
-  whisperCandidates,
   soundboard,
   embedded,
   onStartDrag,
@@ -51,6 +49,7 @@ export function ChatPanelHost({
   const status = usePresence((s) => s.status);
   const sealedRolls = usePresence((s) => s.sealedRolls && s.status === 'connected');
   const userId = store.getUserId();
+  const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
   const space = spaces.find((s) => s.id === spaceId);
   const room = space?.rooms.find((r) => r.id === currentRoomId) ?? null;
   const roomChatOff = room?.featuresOff?.includes('chat') ?? false;

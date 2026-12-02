@@ -3,6 +3,7 @@ import { FileUp, FolderOpen } from 'lucide-react';
 import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
 import { formatStatusLine } from '../../lib/customStatus';
+import { usePersonReach } from '../../lib/personReach';
 import { useRole } from '../../lib/roles';
 import { useSetting } from '../../hooks/useSetting';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
@@ -13,13 +14,11 @@ interface FriendRowProps {
   user: SpaceUser;
   /** Just arrived in your room: briefly highlights the row. */
   arrived?: boolean;
-  /** Start a P2P file transfer to this user (hover-revealed); set only while we can link to them. */
+  /** Start a P2P file transfer to this user (hover-revealed), offered while we can link to them. */
   onSendFile?: (userId: string) => void;
-  /** OS files dropped onto this row (multiple files = one batch); set only while we can link to them. */
+  /** OS files dropped onto this row (multiple files = one batch), taken while we can link to them. */
   onDropFiles?: (userId: string, files: File[]) => void;
-  /** This user shares a folder this client may browse. */
-  canBrowse?: boolean;
-  /** Set only while this user can be whispered; a row click opens the thread. */
+  /** A row click opens the whisper thread, while this user can be whispered. */
   onWhisper?: (userId: string) => void;
   /** Open the moderation context menu for this user (right-click). */
   onContextMenu?: (userId: string, name: string, x: number, y: number) => void;
@@ -31,11 +30,12 @@ function FriendRowImpl({
   arrived,
   onSendFile,
   onDropFiles,
-  canBrowse,
   onWhisper,
   onContextMenu,
 }: FriendRowProps): React.JSX.Element {
   const role = useRole(u.id);
+  const reach = usePersonReach(u.id);
+  const whisper = reach.whisperable ? onWhisper : undefined;
   const [dragOver, setDragOver] = useState(false);
   // Subscribed here: a store update re-renders the row whatever the memo comparator says.
   const [pinFolderButton] = useSetting('alwaysShowSharedFolderButton');
@@ -43,7 +43,7 @@ function FriendRowImpl({
   // into one enter/leave pair for the whole row.
   const dragDepthRef = useRef(0);
 
-  const droppable = Boolean(onDropFiles);
+  const droppable = Boolean(onDropFiles) && reach.linkable;
   const hasFiles = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');
   // An offline member keeps their last-known status (dimmed by --off): their
   // client is gone, so its expiry can't fire: informative, not wrong.
@@ -54,7 +54,7 @@ function FriendRowImpl({
 
   return (
     <div
-      className={`list-row friend-row${onWhisper ? ' friend-row--whisper' : ''}${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
+      className={`list-row friend-row${whisper ? ' friend-row--whisper' : ''}${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
       title={tooltip}
       onContextMenu={
         onContextMenu
@@ -104,7 +104,7 @@ function FriendRowImpl({
           : undefined
       }
     >
-      <button type="button" className="friend-row__main" onClick={onWhisper ? () => onWhisper(u.id) : undefined}>
+      <button type="button" className="friend-row__main" onClick={whisper ? () => whisper(u.id) : undefined}>
         <AvatarBadge avatarUrl={u.avatarUrl} name={u.name} color={u.color} status={u.status} size="md" />
         <div className="friend-row__meta" style={{ '--user-accent': u.color } as React.CSSProperties}>
           <div className={`friend-row__name${u.status === 'offline' ? ' friend-row__name--off' : ''}`} title={u.name}>
@@ -121,7 +121,7 @@ function FriendRowImpl({
           )}
         </div>
       </button>
-      {onSendFile && (
+      {reach.linkable && onSendFile && (
         <button
           className="icon-btn friend-row__action friend-row__action--hover"
           title={`Send a file to ${u.name}`}
@@ -134,7 +134,7 @@ function FriendRowImpl({
           <FileUp size={14} />
         </button>
       )}
-      {canBrowse && (
+      {reach.browsable && (
         <button
           className={`icon-btn friend-row__action${pinFolderButton ? '' : ' friend-row__action--hover'}`}
           title={`Browse ${u.name}'s shared folder`}
@@ -174,7 +174,6 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     prev.arrived === next.arrived &&
     prev.onSendFile === next.onSendFile &&
     prev.onDropFiles === next.onDropFiles &&
-    prev.canBrowse === next.canBrowse &&
     prev.onWhisper === next.onWhisper &&
     prev.onContextMenu === next.onContextMenu
   );

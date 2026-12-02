@@ -4,12 +4,13 @@ import { useSetting } from '../hooks/useSetting';
 import { useWatching } from '../hooks/useVideoSubscriptions';
 import { useRole } from '../lib/roles';
 import { usePeerVolume } from '../lib/peerVolumes';
+import { useKeyGate } from '../lib/personReach';
 import { isWatchable } from '../lib/videoSubscriptions';
 import { useRemoteMedia } from '../lib/remoteMedia';
 import { resolveAccentColor } from '../lib/userColors';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
-/** What App decides for a remote tile; the peer's own fields and the stage come from presence, its media from Remote media, our Watch from the subscription list, the listener's preferences from settings. */
+/** What App decides for a remote tile; the peer's own fields and the stage come from presence, its media from Remote media, our Watch from the subscription list, the key gate from `useKeyGate`, the listener's preferences from settings. */
 type PeerTileProps = Omit<
   ParticipantTileProps,
   | 'displayName'
@@ -38,6 +39,7 @@ type PeerTileProps = Omit<
   | 'cameraAudioId'
   | 'connectionState'
   | 'health'
+  | 'keyGate'
 > & {
   peerId: string;
   /** Our own deafen, which silences every peer whatever their level. */
@@ -60,6 +62,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
   const role = useRole(peer?.userId ?? '');
   const subscribed = useWatching(peer?.userId ?? '');
   const onStage = usePresence((s) => (s.spotlightHolderId === props.peerId ? s.spotlightKind : null));
+  const keyGate = useKeyGate(props.peerId);
   if (!peer) return null;
   return (
     <ParticipantTile
@@ -70,6 +73,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       connectionState={media?.connectionState ?? 'new'}
       health={media?.health ?? 'ok'}
       subscribed={subscribed}
+      keyGate={keyGate}
       onStage={onStage}
       volume={selfDeafened ? 0 : level}
       peerVolume={level}

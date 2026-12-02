@@ -1,13 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import type { PeerId, ServerMessage } from '@chickadee/shared';
-import { usePresence } from '../hooks/usePresence';
-import { useShareHost } from '../hooks/useSharedFolderHost';
-import { store } from './settings';
 import { readShareHost, subscribeShareHost } from './sharedFolderHost';
-import { browsableUserIds } from './sharedFolderPolicy';
-
-const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
-  a.size === b.size && [...a].every((id) => b.has(id));
 
 /**
  * The viewer's side of the shared folder: which hosts granted this client a
@@ -71,13 +63,6 @@ export function revokeFolderGrant(host: PeerId): void {
 subscribeShareHost(() => {
   if (readShareHost().spaceOff) clearGrants();
 });
-
-/** Users whose shared folder this client may browse right now. */
-export function useBrowsableUserIds(): ReadonlySet<string> {
-  const held = useSyncExternalStore(subscribeFolderGrants, readFolderGrants);
-  const spaceOff = useShareHost((h) => h.spaceOff);
-  return usePresence((s) => browsableUserIds(s.spacePresence, store.getUserId(), held, spaceOff), sameSet);
-}
 
 /** Module state outlives a test, so a test that touches it starts from here. */
 export function resetFolderGrants(): void {

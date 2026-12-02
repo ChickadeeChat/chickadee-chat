@@ -62,7 +62,6 @@ import { ControlBar } from './components/ControlBar';
 import { SelfTile } from './components/SelfTile';
 import { PeerTile } from './components/PeerTile';
 import { InviteCodeField } from './components/InviteCodeField';
-import { directLinkSummary, useWhisperReachVersion } from './lib/spaceCipher';
 import { useLacksSpaceKey } from './lib/spaceKey';
 import { Stage } from './components/Stage';
 import { ChatPanelHost } from './components/ChatPanelHost';
@@ -71,7 +70,6 @@ import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
 import type { BentoDropAction } from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
-import { useWhisperCandidates } from './hooks/useWhisperCandidates';
 import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
@@ -177,7 +175,6 @@ export function App(): React.JSX.Element {
   const [sidebarSide] = useSetting('sidebarSide');
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
-  const [whispersEnabled] = useSetting('whispersEnabled');
 
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
 
@@ -284,15 +281,8 @@ export function App(): React.JSX.Element {
     },
     setMirror: signaling.setMirror,
   });
-  const { sendFilesTo, browsable } = fileTransfers;
-  // Verdicts land apart from presence, so this re-renders on them; the selectors then hand back strings that only differ when a gate does.
-  useWhisperReachVersion();
+  const { sendFilesTo } = fileTransfers;
   const lacksKey = useLacksSpaceKey();
-  const linkableKey = usePresence((s) => directLinkSummary(s.spacePresence).linkable);
-  const keyGateKey = usePresence((s) => directLinkSummary(s.spacePresence).gates);
-  const linkableUserIds = useMemo(() => new Set(linkableKey ? linkableKey.split('\n') : []), [linkableKey]);
-  const keyGates = useMemo(() => new Map(keyGateKey ? keyGateKey.split('\n').map((l) => l.split('\t') as [string, 'ours' | 'theirs']) : []), [keyGateKey]);
-  const browsableUserIds = useMemo(() => new Set([...browsable].filter((id) => linkableUserIds.has(id))), [browsable, linkableUserIds]);
   const incomingOffer = fileTransfers.incomingOffer;
 
   // electron-updater bridge (NSIS-installed builds only, no-op on portable/dev).
@@ -418,7 +408,6 @@ export function App(): React.JSX.Element {
           <PeerTile
             key={peerUserId}
             peerId={id}
-            keyGate={keyGates.get(id)}
             selfDeafened={deafened}
             windowVisible={mediaVisible}
             onUserContextMenu={openUserMenu}
@@ -465,7 +454,6 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onboardingNeeded]);
 
-  const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
   const { openThread: openChatThread } = chat;
   const whisperTo = useCallback(
     (id: string) => {
@@ -475,10 +463,6 @@ export function App(): React.JSX.Element {
     [openChatThread, userId],
   );
   const menuInRoom = !!userMenu && inRoom && members.some((p) => p.userId === userMenu.userId);
-  const whisperableUserIds = useMemo(
-    () => new Set(chatEnabled && whispersEnabled ? whisperCandidates.filter((c) => c.reachable).map((c) => c.userId) : []),
-    [chatEnabled, whispersEnabled, whisperCandidates],
-  );
 
   // A panel that throws stays in its own frame, so the rest of the app and the call go on.
   const renderPanel = (id: PanelId, embedded = false): React.JSX.Element => (
@@ -493,7 +477,6 @@ export function App(): React.JSX.Element {
         return (
           <ChatPanelHost
             chat={chat}
-            whisperCandidates={whisperCandidates}
             soundboard={soundboard}
             embedded={embedded}
             onStartDrag={(e) => startBentoDrag('chat', e)}
@@ -552,9 +535,6 @@ export function App(): React.JSX.Element {
           arrivedUserIds={arrivedUserIds}
           onSendFile={fileTransfers.sendFileTo}
           onDropFiles={sendFilesTo}
-          browsableUserIds={browsableUserIds}
-          linkableUserIds={linkableUserIds}
-          whisperableUserIds={whisperableUserIds}
           onWhisper={whisperTo}
           onUserContextMenu={openUserMenu}
           onToggleSelfMute={voice.toggleMute}
@@ -689,11 +669,6 @@ export function App(): React.JSX.Element {
       {userMenu && status === 'connected' && (
         <UserContextMenu
           menu={userMenu}
-          reach={{
-            whisperable: whisperableUserIds.has(userMenu.userId),
-            browsable: browsableUserIds.has(userMenu.userId),
-            linkable: linkableUserIds.has(userMenu.userId),
-          }}
           inRoom={menuInRoom}
           onWhisper={whisperTo}
           onSendFile={fileTransfers.sendFileTo}
@@ -708,7 +683,6 @@ export function App(): React.JSX.Element {
       <StageTakeoverPrompt />
 
       <FolderBrowserHost
-        browsable={browsableUserIds}
         loadCatalog={fileTransfers.loadCatalog}
         download={fileTransfers.download}
         poll={windowFocused}

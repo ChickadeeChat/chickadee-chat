@@ -390,6 +390,16 @@ one list across every Space. A share limited to them is announced by a directed
 **notice** to each one online rather than through presence, and the host authorizes every
 request itself, so a notice decides only whether a button shows.
 
+## Person reach
+
+What this client can do with one other member right now: **whisper** them (a
+live session of theirs has whispers on and a whisper key that verifies under
+our Space key, and our own Chat and Allow whispers are on), **link** with them
+directly (a live session whose key verifies), and **browse** their shared folder
+(linkable, and sharing with Everyone or with us by notice, while the owner's
+switch allows it). One module answers it per person (`lib/personReach.ts`), so
+the USERS row, the user menu and the folder browser cannot disagree.
+
 ## Space Owner / Room Moderator
 
 The Space Owner (gold crown) is claimed by the Space's creator, transferable

@@ -684,25 +684,34 @@ export function linkVerdictFor(peerId: PeerId): LinkVerdict | null {
 
 export const allowsDirectLink = (peerId: PeerId): boolean => linkVerdictFor(peerId) === 'allow';
 
-type LinkSummary = { linkable: string; gates: string };
-let summary: LinkSummary & { spacePresence: unknown; version: number } = { spacePresence: null, version: -1, linkable: '', gates: '' };
+type LinkSummary = { linkable: ReadonlySet<string>; whisperable: ReadonlySet<string>; gates: ReadonlyMap<PeerId, 'ours' | 'theirs'> };
+let summary: LinkSummary & { spacePresence: unknown; version: number } = {
+  spacePresence: null,
+  version: -1,
+  linkable: new Set(),
+  whisperable: new Set(),
+  gates: new Map(),
+};
 
 /**
- * The userIds with a live session we may link with, and each peer a key gates (`<peerId>\t<ours|theirs>`),
- * newline-joined so a selector re-renders only on a change. Cached per roster and verdict version, because
- * presence is written on every speaking edge and the roster survives those by identity.
+ * The userIds with a live session we may link with, those a whisper reaches, and each peer a key gates as
+ * ours or theirs. Cached per roster and verdict version, because presence is written on every speaking edge
+ * and the roster survives those by identity.
  */
 export function directLinkSummary(spacePresence: readonly SeenSpacePresence[]): LinkSummary {
   if (summary.spacePresence === spacePresence && summary.version === version) return summary;
   const linkable = new Set<string>();
-  const gates: string[] = [];
+  const whisperable = new Set<string>();
+  const gates = new Map<PeerId, 'ours' | 'theirs'>();
   for (const { peer, leftAt } of spacePresence) {
     const verdict = linkVerdict(peer);
-    if (verdict === 'allow' && leftAt === undefined) linkable.add(peer.userId);
-    else if (verdict === 'we-lack-key') gates.push(`${peer.id}\tours`);
-    else if (verdict === 'they-lack-key') gates.push(`${peer.id}\ttheirs`);
+    if (verdict === 'allow' && leftAt === undefined) {
+      linkable.add(peer.userId);
+      if (!peer.whispersOff) whisperable.add(peer.userId);
+    } else if (verdict === 'we-lack-key') gates.set(peer.id, 'ours');
+    else if (verdict === 'they-lack-key') gates.set(peer.id, 'theirs');
   }
-  summary = { spacePresence, version, linkable: [...linkable].sort().join('\n'), gates: gates.join('\n') };
+  summary = { spacePresence, version, linkable, whisperable, gates };
   return summary;
 }
 
@@ -714,7 +723,7 @@ export function whisperReach(userId: string): { reachable: true } | { reachable:
   if (listening.length === 0) return { reachable: false, reason: 'Whispers are off' };
   const active = activeSpaceKey();
   if (!active) return { reachable: false, reason: 'You need the current invite code' };
-  return listening.some((p) => verdicts.get(verdictKey(active.pair, userId, p.peer.whisperKey)) === true)
+  return listening.some((p) => linkVerdict(p.peer) === 'allow')
     ? { reachable: true }
     : { reachable: false, reason: 'Needs the current invite code' };
 }

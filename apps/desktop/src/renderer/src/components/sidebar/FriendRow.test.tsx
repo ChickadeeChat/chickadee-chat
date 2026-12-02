@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
+
+const reached = vi.hoisted(() => ({ reach: { whisperable: false, browsable: false, linkable: false } }));
+vi.mock('../../lib/personReach', () => ({ usePersonReach: () => reached.reach }));
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
@@ -13,6 +16,10 @@ beforeAll(async () => {
   window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
   ({ writeSetting, writeSettings } = await import('../../lib/settings'));
   ({ FriendRow } = await import('./FriendRow'));
+});
+
+beforeEach(() => {
+  reached.reach = { whisperable: false, browsable: false, linkable: false };
 });
 
 afterEach(() => {
@@ -37,7 +44,8 @@ const hoverOnly = (button: HTMLElement): boolean => button.classList.contains('f
 
 describe('FriendRow actions', () => {
   it('puts send before browse, and keeps browse in view by default', () => {
-    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse />);
+    reached.reach = { whisperable: false, browsable: true, linkable: true };
+    render(<FriendRow user={user()} onSendFile={vi.fn()} />);
     const [send, browse] = actions();
     expect(send.getAttribute('aria-label')).toBe('Send a file to Ada');
     expect(browse.getAttribute('aria-label')).toBe("Browse Ada's shared folder");
@@ -46,17 +54,20 @@ describe('FriendRow actions', () => {
   });
 
   it('moves browse behind hover when the setting is turned off, with no new props', () => {
-    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse />);
+    reached.reach = { whisperable: false, browsable: true, linkable: true };
+    render(<FriendRow user={user()} onSendFile={vi.fn()} />);
     act(() => writeSetting('alwaysShowSharedFolderButton', false));
     expect(actions().map(hoverOnly)).toEqual([true, true]);
   });
 
   it('offers browse only for someone sharing with you', () => {
-    render(<FriendRow user={user()} onSendFile={vi.fn()} canBrowse={false} />);
+    reached.reach = { whisperable: false, browsable: false, linkable: true };
+    render(<FriendRow user={user()} onSendFile={vi.fn()} />);
     expect(actions().map((button) => button.getAttribute('aria-label'))).toEqual(['Send a file to Ada']);
   });
 
   it('whispers on a row click, but not from its action buttons', () => {
+    reached.reach = { whisperable: true, browsable: false, linkable: true };
     const onWhisper = vi.fn();
     const onSendFile = vi.fn();
     const { container } = render(<FriendRow user={user()} onSendFile={onSendFile} onWhisper={onWhisper} />);
@@ -68,8 +79,8 @@ describe('FriendRow actions', () => {
     expect(onWhisper).toHaveBeenCalledWith('u1');
   });
 
-  it('is not clickable without onWhisper', () => {
-    const { container } = render(<FriendRow user={user()} />);
+  it('is not clickable while they cannot be whispered', () => {
+    const { container } = render(<FriendRow user={user()} onWhisper={vi.fn()} />);
     expect(container.querySelector('.friend-row')?.classList.contains('friend-row--whisper')).toBe(false);
   });
 

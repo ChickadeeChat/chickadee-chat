@@ -11,12 +11,16 @@ import { UserContextMenu } from './UserContextMenu';
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
 
+const reached = vi.hoisted(() => ({ reach: { whisperable: true, browsable: false, linkable: true } }));
+vi.mock('../lib/personReach', () => ({ usePersonReach: () => reached.reach }));
+
 afterEach(() => {
   cleanup();
   closeFolderBrowser();
 });
 
 beforeEach(() => {
+  reached.reach = { whisperable: true, browsable: false, linkable: true };
   resetPresence();
   resetCurrentRoom();
   writeSettings({
@@ -37,7 +41,6 @@ beforeEach(() => {
 
 const base = {
   menu: { userId: 'u1', name: 'Ada', x: 10, y: 10 },
-  reach: { whisperable: true, browsable: false, linkable: true },
   inRoom: false,
   onWhisper: vi.fn(),
   onSendFile: vi.fn(),
@@ -92,7 +95,8 @@ describe('UserContextMenu file group', () => {
     writeSettings({ incomingFiles: 'everyone' });
     online();
     const onClose = vi.fn();
-    render(<UserContextMenu {...base} reach={{ ...base.reach, browsable: true }} onClose={onClose} />);
+    reached.reach = { ...reached.reach, browsable: true };
+    render(<UserContextMenu {...base} onClose={onClose} />);
     openGroup('File sharing');
     fireEvent.click(screen.getByRole('button', { name: 'Browse shared folder' }));
     expect(readFolderBrowser()).toEqual({ userId: 'u1', name: 'Ada' });
@@ -109,7 +113,8 @@ describe('UserContextMenu file group', () => {
     online();
     const onClose = vi.fn();
     const onSendFile = vi.fn();
-    render(<UserContextMenu {...base} reach={{ ...base.reach, browsable: true }} onClose={onClose} onSendFile={onSendFile} />);
+    reached.reach = { ...reached.reach, browsable: true };
+    render(<UserContextMenu {...base} onClose={onClose} onSendFile={onSendFile} />);
     openGroup('File sharing');
     const send = screen.getByRole('button', { name: 'Send a file' });
     expect(send.nextElementSibling).toBe(screen.getByRole('button', { name: 'Browse shared folder' }));
@@ -395,10 +400,12 @@ describe('UserContextMenu watch', () => {
 
 describe('UserContextMenu whisper', () => {
   it('offers Whisper to <name> only while they are reachable, and closes on it', () => {
-    render(<UserContextMenu {...base} reach={{ ...base.reach, whisperable: false }} onClose={vi.fn()} />);
+    reached.reach = { ...reached.reach, whisperable: false };
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /^Whisper to/ })).toBeNull();
     cleanup();
 
+    reached.reach = { ...reached.reach, whisperable: true };
     const onClose = vi.fn();
     const onWhisper = vi.fn();
     render(<UserContextMenu {...base} onClose={onClose} onWhisper={onWhisper} />);

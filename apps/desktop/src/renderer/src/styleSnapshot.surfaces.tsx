@@ -20,6 +20,14 @@ import type { ChatImageState } from './hooks/useChatImageFetch';
 // jsdom has no AnimationEvent; React DOM must see one before it loads (see RoomRow.test.tsx).
 vi.mock('./lib/localCapture', async () => (await import('./lib/localCaptureFake')).localCaptureFake);
 
+const reached = vi.hoisted(() => ({
+  byUser: {} as Record<string, { whisperable: boolean; browsable: boolean; linkable: boolean }>,
+}));
+vi.mock('./lib/personReach', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/personReach')>()),
+  usePersonReach: (userId: string) => reached.byUser[userId] ?? { whisperable: false, browsable: false, linkable: false },
+}));
+
 vi.hoisted(() => {
   if (!('AnimationEvent' in globalThis)) Object.assign(globalThis, { AnimationEvent: class extends Event {} });
 });
@@ -242,14 +250,16 @@ describe('style snapshot surfaces', () => {
     await shot('title-bar', 1280, 40, <TitleBar chatUnreadCount={3} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={null} onShowUpdate={noop} />);
 
     const { Sidebar } = await import('./components/Sidebar');
+    reached.byUser = {
+      'u-ada': { whisperable: true, browsable: true, linkable: false },
+      'u-bob': { whisperable: true, browsable: false, linkable: false },
+    };
     const sidebarProps = {
       rooms,
       users: spaceUsers,
       arrivedUserIds: new Set(['u-ada']),
       onSendFile: noop,
       onWhisper: noop,
-      browsableUserIds: new Set(['u-ada']),
-      whisperableUserIds: new Set(['u-ada', 'u-bob']),
       onUserContextMenu: noop,
     };
     await shot('sidebar', 280, 800, <Sidebar {...sidebarProps} />);
@@ -366,7 +376,10 @@ describe('style snapshot surfaces', () => {
 
     // Sidebar pieces and menus
     const { FriendRow } = await import('./components/sidebar/FriendRow');
-    await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={u.status === 'offline' ? undefined : noop} onWhisper={noop} onContextMenu={noop} canBrowse={u.id === 'u-ada'} onDropFiles={u.status === 'offline' ? undefined : noop} />)}</div>);
+    reached.byUser = Object.fromEntries(
+      spaceUsers.map((u) => [u.id, { whisperable: true, browsable: u.id === 'u-ada', linkable: u.status !== 'offline' }]),
+    );
+    await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={noop} onWhisper={noop} onContextMenu={noop} onDropFiles={noop} />)}</div>);
     const { SpaceHome } = await import('./components/sidebar/SpaceHome');
     await shot('space-home', 280, 600, <SpaceHome />);
     writeSettings({ spaces: [] });
@@ -382,7 +395,8 @@ describe('style snapshot surfaces', () => {
     const { SelfStatusMenu } = await import('./components/sidebar/SelfStatusMenu');
     await shot('self-status-menu', 600, 500, <SelfStatusMenu anchorRect={new DOMRect(20, 400, 200, 40)} onClose={noop} />);
     const { UserContextMenu } = await import('./components/UserContextMenu');
-    await shot('user-context-menu', 600, 600, <UserContextMenu menu={{ userId: 'u-ada', name: 'Ada', x: 40, y: 40 }} reach={{ whisperable: false, browsable: true, linkable: true }} inRoom onWhisper={noop} onSendFile={noop} onKickFromRoom={noop} onKickFromSpace={noop} onBan={noop} onToggleModMute={noop} onClose={noop} />);
+    reached.byUser = { 'u-ada': { whisperable: false, browsable: true, linkable: true } };
+    await shot('user-context-menu', 600, 600, <UserContextMenu menu={{ userId: 'u-ada', name: 'Ada', x: 40, y: 40 }} inRoom onWhisper={noop} onSendFile={noop} onKickFromRoom={noop} onKickFromSpace={noop} onBan={noop} onToggleModMute={noop} onClose={noop} />);
     const { PanelContextMenu } = await import('./components/PanelContextMenu');
     await shot('panel-context-menu', 600, 400, <PanelContextMenu panel="chat" x={40} y={40} onClose={noop} />);
     const { TextInputContextMenu } = await import('./components/TextInputContextMenu');

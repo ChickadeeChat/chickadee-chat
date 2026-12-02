@@ -16,7 +16,7 @@ import {
   REQUEST_IDLE_TIMEOUT_MS,
   SERVE_CONCURRENCY,
 } from '../lib/sharedFolderPolicy';
-import { applyFolderNotice, noteWelcome, revokeFolderGrant, useBrowsableUserIds } from '../lib/folderGrants';
+import { applyFolderNotice, noteWelcome, revokeFolderGrant } from '../lib/folderGrants';
 import type { SetMirror } from '../lib/localPeer';
 import { useTransferCards, type TransferList } from './useTransferCards';
 import { useFileSend, type FileSend } from './useFileSend';
@@ -68,8 +68,6 @@ export interface FileTransfers {
   cancel: (transferId: string) => void;
   dismiss: (transferId: string) => void;
   showInFolder: (transferId: string) => void;
-  /** Users whose shared folder this client may browse right now. */
-  browsable: ReadonlySet<string>;
   loadCatalog: (hostUserId: string) => Promise<CatalogResult>;
   download: (hostUserId: string, hostName: string, items: DownloadItem[], label: string) => void;
   retry: (transferId: string) => void;
@@ -178,7 +176,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     onRefused: revokeFolderGrant,
   });
   const { spaceOff } = useSharedFolderHost({ setMirror, send });
-  const browsable = useBrowsableUserIds();
   const sharedRef = useRef({ pull });
   sharedRef.current = { pull };
 
@@ -276,7 +273,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     cancel,
     dismiss,
     showInFolder,
-    browsable,
     loadCatalog: pull.loadCatalog,
     download: pull.download,
     retry: pull.retry,

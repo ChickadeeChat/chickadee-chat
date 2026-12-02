@@ -22,7 +22,7 @@ export interface PersonContext {
   sharing: boolean;
 }
 
-/** Who we can reach of them, as the USERS row reads it, so the menu and the row cannot disagree. */
+/** Who we can reach of them, as `usePersonReach` answers it to the USERS row and the menu alike, so they cannot disagree. */
 export type PersonReach = Pick<PersonContext, 'whisperable' | 'browsable' | 'linkable'>;
 
 export interface PersonActions {
