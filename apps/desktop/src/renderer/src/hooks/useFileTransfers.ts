@@ -16,13 +16,13 @@ import {
   REQUEST_IDLE_TIMEOUT_MS,
   SERVE_CONCURRENCY,
 } from '../lib/sharedFolderPolicy';
+import { applyFolderNotice, noteWelcome, revokeFolderGrant, useBrowsableUserIds } from '../lib/folderGrants';
 import type { SetMirror } from '../lib/localPeer';
 import { useTransferCards, type TransferList } from './useTransferCards';
 import { useFileSend, type FileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
 import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch';
 import { useSharedFolderHost } from './useSharedFolderHost';
-import { useSharedFolderViewer } from './useSharedFolderViewer';
 import { useSharedFolderServe, type SharedFolderGrant, type SharedFolderServe } from './useSharedFolderServe';
 import { SOMEONE } from '../lib/peerBoxes';
 
@@ -175,12 +175,12 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const pull = useSharedFolderFetch({
     store: cards,
     pull: folderPull,
-    onRefused: (host) => sharedRef.current.viewer.revoke(host),
+    onRefused: revokeFolderGrant,
   });
   const { spaceOff } = useSharedFolderHost({ setMirror, send });
-  const viewer = useSharedFolderViewer();
-  const sharedRef = useRef({ pull, viewer });
-  sharedRef.current = { pull, viewer };
+  const browsable = useBrowsableUserIds();
+  const sharedRef = useRef({ pull });
+  sharedRef.current = { pull };
 
   useEffect(() => {
     if (spaceOff) sharedRef.current.pull.cancelAll();
@@ -242,10 +242,10 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           folderPull.handle(msg);
           break;
         case 'shared-folder-notice':
-          sharedRef.current.viewer.handleNotice(msg);
+          applyFolderNotice(msg);
           break;
         case 'welcome':
-          sharedRef.current.viewer.handleWelcome(msg.selfId);
+          noteWelcome(msg.selfId);
           break;
         default:
           break;
@@ -276,7 +276,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     cancel,
     dismiss,
     showInFolder,
-    browsable: viewer.browsable,
+    browsable,
     loadCatalog: pull.loadCatalog,
     download: pull.download,
     retry: pull.retry,

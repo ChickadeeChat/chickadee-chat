@@ -2,12 +2,12 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ServerMessage } from '@chickadee/shared';
-import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
-import { resetPresence, writePresence } from '../lib/presence';
-import { resetShareHost, writeShareHost } from '../lib/sharedFolderHost';
-import { shareHost } from '../lib/sharedFolderPolicy';
-import { store } from '../lib/settings';
-import { useSharedFolderViewer } from './useSharedFolderViewer';
+import type { SeenPeer, SeenSpacePresence } from './peerBoxes';
+import { resetPresence, writePresence } from './presence';
+import { resetShareHost, writeShareHost } from './sharedFolderHost';
+import { shareHost } from './sharedFolderPolicy';
+import { store } from './settings';
+import { applyFolderNotice, noteWelcome, resetFolderGrants, revokeFolderGrant, useBrowsableUserIds } from './folderGrants';
 
 type Notice = Extract<ServerMessage, { type: 'shared-folder-notice' }>;
 
@@ -15,6 +15,7 @@ const member = (id: string, userId: string, extra: Partial<SeenPeer> = {}, leftA
   ({ peer: { id, userId, displayName: userId, status: 'online', ...extra } as SeenPeer, roomId: null, ...(leftAt ? { leftAt } : {}) }) as SeenSpacePresence;
 
 beforeEach(() => {
+  resetFolderGrants();
   resetShareHost();
   resetPresence();
   writePresence((s) => ({
@@ -25,14 +26,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function mount() {
-  const hook = renderHook(() => useSharedFolderViewer());
+  const hook = renderHook(() => useBrowsableUserIds());
   const notice = (from: string, shared: boolean) =>
-    act(() => hook.result.current.handleNotice({ type: 'shared-folder-notice', from, shared } as Notice));
-  const browsable = () => [...hook.result.current.browsable].sort();
+    act(() => applyFolderNotice({ type: 'shared-folder-notice', from, shared } as Notice));
+  const browsable = () => [...hook.result.current].sort();
   return { hook, notice, browsable };
 }
 
-describe('useSharedFolderViewer', () => {
+describe('folderGrants', () => {
   it('browses an Everyone-mode sharer and a host that granted it, never itself', () => {
     const { notice, browsable } = mount();
     expect(browsable()).toEqual(['host-2']);
@@ -43,12 +44,12 @@ describe('useSharedFolderViewer', () => {
   });
 
   it('forgets every grant on a new session, but not on a repeat welcome', () => {
-    const { hook, notice, browsable } = mount();
-    act(() => hook.result.current.handleWelcome('me-s'));
+    const { notice, browsable } = mount();
+    act(() => noteWelcome('me-s'));
     notice('h1', true);
-    act(() => hook.result.current.handleWelcome('me-s'));
+    act(() => noteWelcome('me-s'));
     expect(browsable()).toContain('host-1');
-    act(() => hook.result.current.handleWelcome('me-s2'));
+    act(() => noteWelcome('me-s2'));
     expect(browsable()).not.toContain('host-1');
   });
 
@@ -82,8 +83,27 @@ describe('useSharedFolderViewer', () => {
 
   it('keeps the same set while presence changes nothing it shows', () => {
     const { hook } = mount();
-    const first = hook.result.current.browsable;
+    const first = hook.result.current;
     act(() => writePresence((s) => ({ ...s, spacePresence: [...s.spacePresence] })));
-    expect(hook.result.current.browsable).toBe(first);
+    expect(hook.result.current).toBe(first);
+  });
+
+  it("a refused host's grant ends", () => {
+    const { notice, browsable } = mount();
+    notice('h1', true);
+    act(() => revokeFolderGrant('h1'));
+    expect(browsable()).toEqual(['host-2']);
+  });
+
+  it('keeps a grant re-sent after the switch returns through a repeat welcome', () => {
+    const { notice, browsable } = mount();
+    const host = (spaceOff: boolean) =>
+      writeShareHost(shareHost({ enabled: false, ready: false, spaceId: 's', spaceName: undefined, spaceOff, spaces: {}, viewers: [] }));
+    act(() => noteWelcome('me-s'));
+    act(() => host(true));
+    act(() => host(false));
+    notice('h1', true);
+    act(() => noteWelcome('me-s'));
+    expect(browsable()).toContain('host-1');
   });
 });
