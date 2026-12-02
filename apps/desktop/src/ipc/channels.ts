@@ -306,8 +306,8 @@ export interface InvokeChannels {
   /** What the router would allow a Space hosted here, read-only; 'checking' never comes back. */
   'chickadee:local-signaling-probe': () => Promise<HostReach>;
 
-  /** Every served Space as this PC's own server holds it; a starting renderer asks, since changes pushed before it subscribed are lost. */
-  'chickadee:served-snapshots': () => Promise<ServedSnapshot[]>;
+  /** Makes the asking renderer the served records' writer and answers every served Space as this PC's own server holds it; a starting renderer asks after subscribing, since changes pushed before then are lost. */
+  'chickadee:claim-served-records': () => Promise<ServedSnapshot[]>;
 
   'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
   'chickadee:set-tray-room': (label: string | null) => Promise<void>;

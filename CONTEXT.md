@@ -280,9 +280,11 @@ This client's copy of every Space it knows (`SpaceInfo`), which is the `spaces`
 setting itself (`lib/spaceRecord.ts`). There is no second copy: `useSpaces`
 reads it, and every change, local or from the wire, goes through one write,
 `patchSpace`, which reads the record at call time and writes nothing when
-nothing changes. What this PC's own server learns of the Spaces it serves comes
-the same way while a window lives, main handing it to the renderer; with no
-window, main writes it itself. Every join reads the record as its socket opens, since a
+nothing changes. What this PC's own server learns of a served Space has one
+writer at a time (`main/servedRecords.ts`): the renderer that claimed the
+served records as it loaded, through `patchSpace` like any change, else main,
+which takes them back when that renderer is gone (its window closed, crashed or
+reloaded) and writes them itself. Every join reads the record as its socket opens, since a
 restarted server seeds itself from the first join after it.
 
 A local edit is an intent (the Space operations in `lib/spaces.ts`, the room operations in `lib/rooms.ts`), and the record decides
@@ -335,6 +337,12 @@ primary), their own PC included; every other served PC is a backup, a hosted
 Space the owner's PC no longer ranks first among them. A backup serves the Space
 only while no host ranked above it says it holds the Space, and stands by
 otherwise, so the Space never splits while its primary is up.
+
+## Served Space
+
+A Space this PC's in-app server serves: a Hosted Space, or one this PC backs up
+under its owner's grant (`servesSpace`). Its record takes what that server
+holds of it (see Space record).
 
 ## Host-only mode
 

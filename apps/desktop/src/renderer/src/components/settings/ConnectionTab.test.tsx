@@ -11,7 +11,7 @@ import { ConnectionTab } from './ConnectionTab';
 const bridge = vi.hoisted(() => {
   const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null } as LocalSignalingStatus };
   window.chickadee = {
-    localSignaling: { status: async () => state.status, onStatus: () => () => {}, servedSnapshots: async () => [], onServedSnapshots: () => {} },
+    localSignaling: { status: async () => state.status, onStatus: () => () => {}, claimServedRecords: async () => [], onServedSnapshots: () => {} },
   } as unknown as typeof window.chickadee;
   return state;
 });

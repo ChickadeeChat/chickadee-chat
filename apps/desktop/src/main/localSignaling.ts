@@ -8,19 +8,15 @@ import {
   MAX_HOST_ADDRESSES,
   fingerprintOf,
   hostAddressStatement,
-  isPrimaryHost,
   ledgerGrants,
   ownAddressUrl,
   parseServerMessage,
   sanitizeSignalingEndpoints,
-  seedOntoRecord,
-  servesSpace,
   spaceSeedOf,
   withFingerprint,
   type ClientMessage,
   type PersistedSettings,
   type ServerMessage,
-  type SpaceInfo,
   type SpaceSeed,
 } from '@chickadee/shared';
 import { fingerprintOfDer } from './hostTlsLogic';
@@ -43,10 +39,11 @@ import {
 import { createPortMapper, realTransport, type PortMapper } from './portMapping';
 import { defaultRoute, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
-import { getMainWindow, pushToRenderer } from './mainWindow';
-import { getSettings, saveSettings } from './settings';
+import { pushToRenderer } from './mainWindow';
+import { createServedRecords, isPrimary, servedSpaces } from './servedRecords';
+import { getSettings } from './settings';
 import { setTrayStatus } from './tray';
-import type { HostReach, LocalSignalingStatus, ServedSnapshot } from '../ipc/channels';
+import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 
 /**
  * Signaling is only a rendezvous: it brokers the handshake and never touches
@@ -82,60 +79,12 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
   return run;
 }
 
-// A Space this PC hosts, or backs up once its owner's ledger grants this PC; a backup serves only behind the standby gate.
-const servedSpaces = () => {
-  const { spaces, userId, hostTls } = getSettings();
-  return spaces.filter((space) => servesSpace(space, userId, hostTls.fp));
-};
 const hostSeeds = (): SpaceSeed[] => servedSpaces().map(spaceSeedOf);
-/** Whether this PC is the Space's primary host: rank 0 of its ledger, else whichever PC hosts it. */
-const isPrimary = (space: SpaceInfo): boolean => {
-  const { userId, hostTls } = getSettings();
-  return isPrimaryHost(space.ledger, !!space.hosted, userId, hostTls.fp);
-};
-// Served Spaces whose sticky state changed since the last flush.
-const dirty = new Set<string>();
-let flushScheduled: ReturnType<typeof setImmediate> | undefined;
+const records = createServedRecords({ snapshot: (spaceId) => server?.snapshot(spaceId) ?? null, reconcile: reconcileHosting });
 
-/** What this PC's server holds of each served Space, or of those `ids` name. */
-export function servedSnapshots(ids?: readonly string[]): ServedSnapshot[] {
-  return servedSpaces().flatMap((space) => {
-    const snap = (!ids || ids.includes(space.id)) && server?.snapshot(space.id);
-    return snap ? [{ spaceId: space.id, snap }] : [];
-  });
-}
-
-/** The server's word on a Space onto this PC's own record: sent to a window's renderer, since it holds the live copy and a save from here would be overwritten by its next one. */
-function flushRecords(): void {
-  flushScheduled = undefined;
-  const batch = servedSnapshots([...dirty]);
-  dirty.clear();
-  if (batch.length === 0) return;
-  if (getMainWindow()) {
-    pushToRenderer('chickadee:served-snapshots-changed', batch);
-    return;
-  }
-  const patches = new Map<string, Partial<SpaceInfo>>();
-  for (const { spaceId, snap } of batch) {
-    const space = getSettings().spaces.find((s) => s.id === spaceId)!;
-    const patch = seedOntoRecord(space, snap, isPrimary(space));
-    if (patch) patches.set(spaceId, patch);
-  }
-  if (patches.size === 0) return;
-  saveSettings({ spaces: getSettings().spaces.map((space) => ({ ...space, ...patches.get(space.id) })) });
-  // Main's own save skips the IPC handler that reconciles, and that reconcile drops a Space whose grant a ledger revoked.
-  void reconcileHosting();
-}
-
-function onSpaceChanged(spaceId: string): void {
-  dirty.add(spaceId);
-  flushScheduled ??= setImmediate(flushRecords);
-}
-
-/** Marks every served Space changed and writes the records now: for when the window closes and a windowless quit, when no `changed` would say so. */
-export function syncServedRecords(): void {
-  for (const space of servedSpaces()) dirty.add(space.id);
-  flushRecords();
+/** Takes the served records back from a renderer that is gone, writing every served Space now. */
+export function releaseServedRecords(): void {
+  records.release();
 }
 
 // The Spaces served after the last reconcile, so one whose grant or hosting ended has its sockets dropped.
@@ -355,7 +304,7 @@ async function bindFirstFreePort(candidates: number[]): Promise<RunningSignaling
         serves: (spaceId) => servedSpaces().some((space) => space.id === spaceId),
         standby: standsBy,
         backup: (spaceId) => servedSpaces().some((space) => space.id === spaceId && !isPrimary(space)),
-        changed: onSpaceChanged,
+        changed: records.changed,
         joined: (address) => {
           if (outsideJoin) return;
           const mapping = made?.current();
@@ -403,9 +352,6 @@ async function start(): Promise<void> {
 async function stop(): Promise<void> {
   const running = server;
   server = null;
-  dirty.clear();
-  clearImmediate(flushScheduled);
-  flushScheduled = undefined;
   lastError = null;
   outsideJoin = false;
   lastServed = new Set();
@@ -480,5 +426,5 @@ export function registerLocalSignalingIpc(): void {
   // Through the queue, so it answers after the reconcile a save just before it started.
   handleInvoke('chickadee:local-signaling-status', () => serialize(async () => currentStatus()));
   handleInvoke('chickadee:local-signaling-probe', probeReach);
-  handleInvoke('chickadee:served-snapshots', () => servedSnapshots());
+  handleInvoke('chickadee:claim-served-records', () => records.claim());
 }

@@ -293,7 +293,7 @@ const api = {
     status: invoker('chickadee:local-signaling-status'),
     probe: invoker('chickadee:local-signaling-probe'),
     onStatus: subscription('chickadee:local-signaling-changed'),
-    servedSnapshots: invoker('chickadee:served-snapshots'),
+    claimServedRecords: invoker('chickadee:claim-served-records'),
     onServedSnapshots: subscription('chickadee:served-snapshots-changed'),
   },
   windowControls: {

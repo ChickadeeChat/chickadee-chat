@@ -32,7 +32,7 @@ import {
 import { abortClipWrites, configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { abortChatImageWrites, configureChatImageCache } from './chatImageCache';
-import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, resumeHosting, stopLocalSignaling, syncServedRecords, touchesHosting } from './localSignaling';
+import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, releaseServedRecords, resumeHosting, stopLocalSignaling, touchesHosting } from './localSignaling';
 import { registerNotifications, showNotification } from './notifications';
 import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
@@ -250,6 +250,8 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
     window.reload();
   };
   window.webContents.on('render-process-gone', (_e, { reason }) => {
+    // A dead renderer saves nothing: main writes the records until a reload claims them.
+    releaseServedRecords();
     if (isQuitting || window.isDestroyed()) return;
     const action = rendererRecovery(reason, Date.now(), lastReloadAt);
     if (action === 'reload') reload();
@@ -283,6 +285,7 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
   // A new document (a reload, a crash recovery) knows nothing the last one left open here.
   // Not did-start-loading: it also fires on a hash change, an iframe and a navigation will-navigate blocks (measured).
   window.webContents.on('did-navigate', releaseRendererHolds);
+  window.webContents.on('did-navigate', releaseServedRecords);
 
   // Scheme-allowlisted because shell.openExternal hands the URL to the OS, which
   // would otherwise launch anything it knows how to handle (file://, smb://,
@@ -321,13 +324,14 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
   window.on('closed', () => {
     clearTimeout(readyToShowFallback);
     setMainWindow(null);
+    // Every mode, a quit included: will-quit writes the settings file only after every window has closed.
+    releaseServedRecords();
     if (isQuitting || !getSettings().hostOnly) return;
     // Only hosting is left: nothing here may keep holding what the window held.
     releaseRendererHolds();
     // The next window's set-keybinds starts the hook again (updateHookState).
     stopHotkeys();
     void stopSpeechHost();
-    syncServedRecords();
     void showHostTray();
     resumeUnattendedUpdate();
   });
@@ -463,8 +467,6 @@ app.whenReady().then(() => {
 
 app.on('before-quit', (event) => {
   isQuitting = true;
-  // A windowless host's last changes would otherwise die with the process.
-  if (!getMainWindow()) syncServedRecords();
   releaseBeforeQuit(event, () => app.quit());
 });
 
@@ -472,6 +474,8 @@ app.on('will-quit', () => {
   stopHotkeys();
   globalShortcut.unregisterAll();
   destroyTray();
+  // A windowless host's last changes land before the file is written.
+  releaseServedRecords();
   // Synchronous, so a session's last settings and messages survive a clean quit
   // rather than dying with their coalescing timers.
   flushSettings();
