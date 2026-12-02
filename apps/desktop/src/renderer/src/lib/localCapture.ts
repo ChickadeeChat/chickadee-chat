@@ -1,5 +1,5 @@
 import { CameraOff, MicOff, MonitorX } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { useSlice } from '../hooks/useSlice';
 import { NO_OUTBOUND, type Outbound } from '../webrtc/peerLink';
 import {
   buildMicAudioConstraints,
@@ -63,9 +63,8 @@ export function subscribeLocalCapture(listener: () => void): () => void {
   };
 }
 
-/** Select only references or primitives. */
-export function useLocalCapture<T>(select: (capture: LocalCapture) => T): T {
-  return useSyncExternalStore(subscribeLocalCapture, () => select(state));
+export function useLocalCapture<T>(select: (capture: LocalCapture) => T, isEqual?: (a: T, b: T) => boolean): T {
+  return useSlice(subscribeLocalCapture, () => state, select, isEqual);
 }
 
 export function readOutbound(): Outbound {

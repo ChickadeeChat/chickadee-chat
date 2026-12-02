@@ -1,12 +1,9 @@
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback } from 'react';
 import type { PersistedSettings } from '@chickadee/shared';
 import { readSetting, subscribeSetting, writeSetting } from '../lib/settings';
+import { useSlice } from './useSlice';
 
-interface Selection<V, T> {
-  value: V;
-  select: (value: V) => T;
-  selected: T;
-}
+const same = <V,>(v: V): V => v;
 
 /**
  * One persisted setting, by key. Subscribing per key means a write only
@@ -28,20 +25,12 @@ export function useSetting<K extends keyof PersistedSettings, T>(
   select?: (value: PersistedSettings[K]) => T,
   isEqual: (a: T, b: T) => boolean = Object.is,
 ): [PersistedSettings[K] | T, (value: PersistedSettings[K]) => void] {
-  const last = useRef<Selection<PersistedSettings[K], T> | null>(null);
-  const getSnapshot = (): PersistedSettings[K] | T => {
-    const value = readSetting(key);
-    if (!select) return value;
-    const prev = last.current;
-    if (prev && prev.value === value && prev.select === select) return prev.selected;
-    const next = select(value);
-    const selected = prev && isEqual(prev.selected, next) ? prev.selected : next;
-    last.current = { value, select, selected };
-    return selected;
-  };
-  const selected = useSyncExternalStore(
-    useCallback((notify: () => void) => subscribeSetting(key, notify), [key]),
-    getSnapshot,
+  const subscribe = useCallback((notify: () => void) => subscribeSetting(key, notify), [key]);
+  const selected = useSlice<PersistedSettings[K], PersistedSettings[K] | T>(
+    subscribe,
+    () => readSetting(key),
+    select ?? same,
+    isEqual as (a: PersistedSettings[K] | T, b: PersistedSettings[K] | T) => boolean,
   );
   const set = useCallback((next: PersistedSettings[K]) => writeSetting(key, next), [key]);
   return [selected, set];
