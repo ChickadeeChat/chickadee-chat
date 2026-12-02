@@ -1,21 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { UpdateSnapshot } from '../../../ipc/channels';
 
-export type UpdateStatus =
-  | 'idle'
-  | 'checking'
-  | 'not-available'
-  | 'available'
-  | 'downloading'
-  | 'downloaded'
-  | 'error';
+export type UpdateStatus = 'idle' | UpdateSnapshot['status'];
 
-export interface AppUpdateState {
+export type AppUpdateState = Omit<UpdateSnapshot, 'status'> & {
   status: UpdateStatus;
-  version: string | null;
-  error: string | null;
-  /** The incoming version's CHANGELOG section, in parseChangelog() format, or null. */
-  releaseNotes: string | null;
-}
+};
 
 const IDLE_STATE: AppUpdateState = {
   status: 'idle',
@@ -40,34 +30,26 @@ export interface AppUpdateActions {
 export function useAppUpdate(inRoom: boolean): AppUpdateState & AppUpdateActions & { hidden: boolean } {
   const [state, setState] = useState<AppUpdateState>(IDLE_STATE);
   const [hidden, setHidden] = useState(false);
+  const pushed = useRef(false);
 
   useEffect(() => {
     const update = window.chickadee?.update;
     if (!update) return;
-    const unsubs = [
-      update.onChecking(() => setState((s) => ({ ...s, status: 'checking', error: null }))),
-      update.onAvailable(({ version, releaseNotes }) => {
-        setState((s) => ({ ...s, status: 'available', version, error: null, releaseNotes }));
-        setHidden(false);
-      }),
-      update.onNotAvailable(() => setState((s) => ({ ...s, status: 'not-available', error: null }))),
-      // A failed download goes back to 'available' and waits for the next find to retry; a failed check is About's.
-      update.onError((message) =>
-        setState((s) => ({ ...s, status: s.status === 'downloading' ? 'available' : 'error', error: message })),
-      ),
-      update.onDownloaded(({ version }) => setState((s) => ({ ...s, status: 'downloaded', version }))),
-    ];
-    // A reload, a crash recovery included, starts idle; an event that beat the answer is newer.
-    void update.state().then((found) => {
-      if (found) setState((s) => (s.status === 'idle' ? { ...s, ...found } : s));
+    const unsub = update.onChanged((snapshot) => {
+      pushed.current = true;
+      setState(snapshot);
+      if (snapshot.status === 'available') setHidden(false);
     });
-    return () => unsubs.forEach((unsub) => unsub());
+    // A reload, a crash recovery included, starts idle; a push that beat the answer is newer.
+    void update.state().then((snapshot) => {
+      if (snapshot && !pushed.current) setState(snapshot);
+    });
+    return unsub;
   }, []);
 
-  // Never in a room: an Electron bump is ~110 MB against the call's downlink.
+  // Never in a room: an Electron bump is ~110 MB against the call's downlink. Main refuses a second ask while one runs.
   useEffect(() => {
     if (state.status !== 'available' || state.error || inRoom) return;
-    setState((s) => ({ ...s, status: 'downloading', error: null }));
     void window.chickadee?.update?.download();
   }, [state.status, state.error, inRoom]);
 

@@ -156,11 +156,12 @@ export interface SpeechStatus {
 
 export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' | 'protected' };
 
-/** The update main has found, for a renderer that loaded after the events about it. */
+/** The whole update state, owned by main; null is idle. */
 export interface UpdateSnapshot {
-  status: 'available' | 'downloading' | 'downloaded';
-  version: string;
+  status: 'checking' | 'not-available' | 'error' | 'available' | 'downloading' | 'downloaded';
+  version: string | null;
   releaseNotes: string | null;
+  error: string | null;
 }
 
 /**
@@ -356,11 +357,7 @@ export interface EventChannels {
 
   'chickadee:speech-status-changed': (status: SpeechStatus) => void;
 
-  'chickadee:update-checking': () => void;
-  'chickadee:update-available': (update: { version: string; releaseNotes: string | null }) => void;
-  'chickadee:update-not-available': () => void;
-  'chickadee:update-error': (message: string) => void;
-  'chickadee:update-downloaded': (update: { version: string }) => void;
+  'chickadee:update-changed': (update: UpdateSnapshot) => void;
 }
 
 export type EventChannel = keyof EventChannels;

@@ -337,17 +337,10 @@ const api = {
     download: invoker('chickadee:download-update'),
     /** Quits and installs the already-downloaded update. */
     install: invoker('chickadee:install-update'),
-    /** What main found before this renderer loaded (a reload, a crash recovery), or null. */
+    /** What main holds before this renderer loaded (a reload, a crash recovery), or null. */
     state: invoker('chickadee:update-state'),
-    /** Manual-check-only feedback: fires right after a manual check() call. */
-    onChecking: subscription('chickadee:update-checking'),
-    /** Fires for both silent and manual checks whenever a newer version exists. */
-    onAvailable: subscription('chickadee:update-available'),
-    /** Manual-check-only: no newer version found. */
-    onNotAvailable: subscription('chickadee:update-not-available'),
-    /** A manual check failed, or any download did. */
-    onError: subscription('chickadee:update-error'),
-    onDownloaded: subscription('chickadee:update-downloaded'),
+    /** The whole update state, on every change main makes to it. */
+    onChanged: subscription('chickadee:update-changed'),
   },
 };
 

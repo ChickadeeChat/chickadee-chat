@@ -24,14 +24,24 @@ let manualCheckPending = false;
 // Once a check has found something, further background polls are pointless
 // (and would otherwise re-fire 'update-available' while the user is mid-flow).
 let updateFound = false;
-// Kept for a renderer that loads later: the polls above stop, so nothing would tell it again.
-let found: UpdateSnapshot | null = null;
+// The one update state, pushed whole; kept for a renderer that loads later: the polls above stop, so nothing would tell it again.
+let state: UpdateSnapshot | null = null;
+// Apart from the status, which a manual check's 'checking' overwrites while a download runs.
+let downloading = false;
+
+function set(patch: Partial<UpdateSnapshot>): void {
+  state = { status: 'checking', version: null, releaseNotes: null, error: null, ...state, ...patch };
+  pushToRenderer('chickadee:update-changed', state);
+}
 
 // Host-only with no window: nobody is there to click Restart & Update.
 const unattended = (): boolean => getSettings().hostOnly && !getMainWindow();
 
 function startDownload(): void {
-  if (found) found = { ...found, status: 'downloading' };
+  // A second ask while one runs (the renderer's gate before its push lands, or a find mid-download) starts nothing.
+  if (downloading || state?.status !== 'available') return;
+  downloading = true;
+  set({ status: 'downloading', error: null });
   // A failure also arrives as 'error' (electron-updater dispatches it before rejecting), which tells the card.
   autoUpdater.downloadUpdate().catch((err: unknown) => {
     console.error('autoUpdater: downloadUpdate failed', err);
@@ -46,8 +56,8 @@ function installUpdate(): void {
 /** A window that closed after the update was found never answers its card, so this carries it on. */
 export function resumeUnattendedUpdate(): void {
   if (!unattended()) return;
-  if (found?.status === 'available') startDownload();
-  else if (found?.status === 'downloaded') installUpdate();
+  if (state?.status === 'available') startDownload();
+  else if (state?.status === 'downloaded') installUpdate();
 }
 
 function checkForUpdates(): void {
@@ -59,7 +69,7 @@ function checkForUpdates(): void {
 
 export function configureAutoUpdate(): void {
   // In every build, so the renderer's ask on mount never meets "No handler registered".
-  handleInvoke('chickadee:update-state', () => found);
+  handleInvoke('chickadee:update-state', () => state);
   if (!app.isPackaged || isPortable() || !updateFeedUrl()) return;
 
   // The renderer asks for the download once the user is out of a room, so main never pulls bytes on its own while a window is open.
@@ -68,7 +78,7 @@ export function configureAutoUpdate(): void {
   autoUpdater.autoInstallOnAppQuit = true;
 
   autoUpdater.on('checking-for-update', () => {
-    if (manualCheckPending) pushToRenderer('chickadee:update-checking');
+    if (manualCheckPending) set({ status: 'checking', error: null });
   });
   autoUpdater.on('update-available', (info) => {
     updateFound = true;
@@ -80,32 +90,33 @@ export function configureAutoUpdate(): void {
     // Atom feed instead, whose <content> is rendered HTML and would need a
     // second, tag-stripping parser. Narrowed here so only the format
     // parseChangelog() reads can ever reach the renderer.
-    found = {
+    set({
       status: 'available',
       version: info.version,
       releaseNotes: typeof info.releaseNotes === 'string' ? info.releaseNotes : null,
-    };
-    pushToRenderer('chickadee:update-available', { version: found.version, releaseNotes: found.releaseNotes });
+      error: null,
+    });
     manualCheckPending = false;
     if (unattended()) startDownload();
   });
   autoUpdater.on('update-not-available', () => {
-    if (manualCheckPending) pushToRenderer('chickadee:update-not-available');
+    if (manualCheckPending) set({ status: 'not-available', error: null });
     manualCheckPending = false;
   });
   autoUpdater.on('error', (err) => {
     console.error('autoUpdater error', err);
-    // A failed download too, whatever started it: the renderer would otherwise sit on "downloading" and never retry.
-    const downloading = found?.status === 'downloading';
-    if (manualCheckPending || downloading) pushToRenderer('chickadee:update-error', err.message);
-    if (found && downloading) found = { ...found, status: 'available' };
+    // A failed download too, whatever started it: the card would otherwise sit on "downloading" and never retry.
+    const failed = downloading;
+    downloading = false;
+    // A failed download goes back to 'available' holding the error, which holds the renderer's gate until the next find; a failed check is About's 'error'.
+    if (manualCheckPending || failed) set({ status: failed ? 'available' : 'error', error: err.message });
     manualCheckPending = false;
     // After a failed download the polls must resume: the next 'update-available' is what retries it.
-    if (downloading) updateFound = false;
+    if (failed) updateFound = false;
   });
   autoUpdater.on('update-downloaded', (info) => {
-    if (found) found = { ...found, status: 'downloaded' };
-    pushToRenderer('chickadee:update-downloaded', { version: info.version });
+    downloading = false;
+    set({ status: 'downloaded', version: info.version });
     if (unattended()) installUpdate();
   });
 
