@@ -231,6 +231,26 @@ describe('soundboard sync: pulling', () => {
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
   });
 
+  it('does not pull a clip whose probe started after the plan timer fired, until that probe answers', async () => {
+    const pending: { hashes: string[]; resolve: (have: boolean[]) => void }[] = [];
+    soundboard.cache.hasMany.mockImplementation(
+      (hashes: string[]) => new Promise<boolean[]>((resolve) => pending.push({ hashes, resolve })),
+    );
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-a', 'user-a', ['h1']), peer('peer-b', 'user-b', ['h2'])] })));
+    expect(pending.map((p) => p.hashes)).toEqual([['h1'], ['h2']]);
+
+    await act(async () => pending[0].resolve([false]));
+    await flush();
+    const asked = () => m.ofType('soundboard-fetch-request').flatMap((r) => (r as unknown as { hashes: string[] }).hashes);
+    expect(asked()).not.toContain('h2');
+
+    await act(async () => pending[1].resolve([false]));
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(asked()).toContain('h2');
+  });
+
   it('asks the next owner of a clip when the key gate refuses the first', async () => {
     link.refused.add('peer-a');
     const m = mount({ peers: [peer('peer-a', 'user-a', ['h1']), peer('peer-b', 'user-b', ['h1'])] });

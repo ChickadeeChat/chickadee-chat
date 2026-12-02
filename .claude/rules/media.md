@@ -20,6 +20,8 @@ paths:
   - "apps/desktop/src/renderer/src/components/ParticipantTile.tsx"
   - "apps/desktop/src/renderer/src/components/ScreenView.tsx"
   - "apps/desktop/src/renderer/src/components/ScreenSharePicker.tsx"
+  - "apps/desktop/src/renderer/src/lib/remoteMedia.ts"
+  - "apps/desktop/src/renderer/src/lib/personReach.ts"
   - "apps/desktop/src/main/screenShare*.ts"
   - "packages/process-loopback/**"
   - "scripts/webrtc-probe/**"

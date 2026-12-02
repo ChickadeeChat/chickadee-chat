@@ -33,10 +33,10 @@ export interface SpaceSeedParts {
 }
 
 /**
- * Adopts each part only where the server holds no record, by that part's rule; a caller passes only the parts it may
- * seed, and an omitted part does nothing. Owners, bans and switches are sticky and only vanish together on a full
- * server restart, so "no record" precisely identifies the restart case, and duplicate or late seeds are harmless
- * no-ops. Only a part off its default is broadcast, since members already assume the default.
+ * Applies each part by its own rule; an omitted part does nothing. The owner is seeded when the Space has none and
+ * moved along newer verified hand-overs when it has one. Every other part is adopted only where the server holds no
+ * record, which after a restart is exactly what a seed restores, so a duplicate or late seed changes nothing.
+ * Only the backup list (when non-empty), the name and an advanced owner are broadcast.
  */
 export function adoptSpaceSeed(spaceId: string, parts: SpaceSeedParts, except?: Connection): void {
   adoptOwner(spaceId, parts.ownerId, parts.ownerChain ?? [], except);

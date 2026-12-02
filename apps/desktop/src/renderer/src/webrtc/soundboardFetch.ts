@@ -133,7 +133,8 @@ export function createSoundboardFetch(pull: Pull<'soundboard'>): SoundboardFetch
       if (!active || gen !== generation) return;
       // A peer the key gate refuses would spend each clip's attempts on refusals; its clips fall to the next owner, or wait for its verdict.
       const eligiblePeers = readPresence().peers.filter((p) => allowsDirectLink(p.id));
-      const exclude = new Set([...cached, ...requested]);
+      // A probe started after this plan's timer fired is not awaited here; the plan its own refresh scheduled waits for it.
+      const exclude = new Set([...cached, ...requested, ...probing]);
       const now = Date.now();
       const plan = planMissingClipFetches(eligiblePeers, exclude, { budget, attempts, now });
       const lapse = nextBudgetLapse(eligiblePeers, exclude, budget, now);

@@ -20,7 +20,6 @@ interface FolderBrowserHostProps {
 export function FolderBrowserHost({ loadCatalog, download, poll }: FolderBrowserHostProps): React.JSX.Element | null {
   const target = useFolderBrowserTarget();
   const { browsable } = usePersonReach(target?.userId ?? '');
-  // The browser closes when its host stops being browsable.
   useEffect(() => {
     if (!target || browsable) return;
     closeFolderBrowser();

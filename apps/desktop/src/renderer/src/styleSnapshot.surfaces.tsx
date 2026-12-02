@@ -269,7 +269,9 @@ describe('style snapshot surfaces', () => {
     const { ControlBar } = await import('./components/ControlBar');
     const voice = (muted: boolean) => ({ muted, deafened: false, toggleMute: noop, toggleDeafen: noop });
     await shot('control-bar', 1280, 64, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />);
+    writeSettings({ spaces: [{ ...space, rooms: [{ ...general, featuresOff: ['reactions'] }, gaming, quiet] }, space2] });
     await shot('control-bar-muted', 1280, 64, <ControlBar online voice={voice(true)} onReact={noop} onLeave={noop} fillScreen={false} />);
+    writeSettings({ spaces: [space, space2] });
 
     const { ParticipantTile } = await import('./components/ParticipantTile');
     const stream = new MediaStream();

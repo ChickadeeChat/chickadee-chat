@@ -23,7 +23,7 @@ import {
 /**
  * Plays the event-driven SFX cues. All decisions (which cue, and the settle/
  * coalesce/post-room-change suppression windows) live in the pure, unit-tested
- * lib/sfxTriggers; this hook only tracks previous values and timestamps.
+ * lib/sfxTriggers; the hook selects its inputs from the stores and only tracks previous values and timestamps.
  */
 export function useSfxEvents(): void {
   const [currentSpaceId] = useSetting('activeSpaceId');

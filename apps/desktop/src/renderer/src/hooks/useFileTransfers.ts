@@ -174,12 +174,10 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     onRefused: revokeFolderGrant,
   });
   const { spaceOff } = useSharedFolderHost({ setMirror, send });
-  const sharedRef = useRef({ pull });
-  sharedRef.current = { pull };
 
   useEffect(() => {
-    if (spaceOff) sharedRef.current.pull.cancelAll();
-  }, [spaceOff]);
+    if (spaceOff) pull.cancelAll();
+  }, [spaceOff, pull]);
 
   // Every flow ends its own offer, request or serve in its card's `settled` hook.
   // Our own cancel needs no "Cancelled" card: we just pressed it.

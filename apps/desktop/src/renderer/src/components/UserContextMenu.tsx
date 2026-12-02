@@ -40,9 +40,9 @@ export function UserContextMenu({
   onSendFile,
   onClose,
 }: UserContextMenuProps): React.JSX.Element {
-  // In your room, where a volume level applies right now.
   const inMyRoom = useCurrentRoom() !== null;
   const theyAreHere = usePresence((s) => s.peers.some((p) => p.userId === menu.userId));
+  // In your room, where a volume level applies right now.
   const inRoom = inMyRoom && theyAreHere;
   const can = usePersonActions(menu.userId);
   // Their VOICE, the same volume-0 silence the tile's volume icon toggles.
