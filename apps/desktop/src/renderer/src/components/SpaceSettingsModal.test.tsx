@@ -99,8 +99,9 @@ describe('SpaceSettingsModal: opening tab', () => {
 
 describe('SpaceSettingsModal: text fields', () => {
   it('shows a rename that lands while open, and saves a join secret alone', () => {
+    seed({ customSignalingUrl: 'wss://own.example' });
     mount();
-    act(() => writeSettings({ spaces: [{ ...space, name: 'Renamed' }] }));
+    act(() => writeSettings({ spaces: [{ ...space, customSignalingUrl: 'wss://own.example', name: 'Renamed' }] }));
     expect((screen.getByLabelText('Space name') as HTMLInputElement).value).toBe('Renamed');
 
     fireEvent.click(screen.getByRole('button', { name: 'Connection' }));
@@ -112,13 +113,14 @@ describe('SpaceSettingsModal: text fields', () => {
   });
 
   it('refuses a signaling URL under its message without editing', () => {
+    seed({ customSignalingUrl: 'wss://own.example' });
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Connection' }));
     const url = screen.getByLabelText('Signaling server URL');
     fireEvent.change(url, { target: { value: 'http://nope' } });
     fireEvent.blur(url);
     expect(screen.getByText(/wss:\/\/example\.com/)).toBeTruthy();
-    expect(readSetting('spaces')[0]).not.toHaveProperty('customSignalingUrl');
+    expect(readSetting('spaces')[0]).toMatchObject({ customSignalingUrl: 'wss://own.example' });
   });
 });
 

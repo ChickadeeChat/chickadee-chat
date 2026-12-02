@@ -143,6 +143,12 @@ describe('ConnectionTab: where it lives', () => {
     expect(screen.getByText('No backup servers · set in Space Settings')).toBeTruthy();
   });
 
+  it('shows a Space that names no server as No server', () => {
+    writeSettings({ spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], ownerId: 'o' }] });
+    render(<ConnectionTab />);
+    expect(screen.getByText('No server')).toBeTruthy();
+  });
+
   it('shows a hosted Space as This PC, with no way to move it from here', () => {
     writeSettings({ spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], hosted: true }] });
     render(<ConnectionTab />);

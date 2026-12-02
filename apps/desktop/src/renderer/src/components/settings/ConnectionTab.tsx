@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, CircleAlert } from 'lucide-react';
 import { endpointLabel, isPrimaryHost, ownAddressUrl, servesSpace, withoutFingerprint, type SpaceInfo } from '@chickadee/shared';
 import { SettingsRow } from './SettingsRow';
-import { HostErrorRow, HostReachRow, SignalingStatusRow, WHERE_LABEL, whereItLives } from './ConnectionStatusRows';
+import { HostErrorRow, HostReachRow, SignalingStatusRow } from './ConnectionStatusRows';
 import { ToggleRow } from './ToggleRow';
 import { SettingsCard } from './SettingsCard';
 import { useCommunityServers } from '../../lib/communityServers';
@@ -12,6 +12,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { copyText } from '../../lib/clipboard';
 import { refreshLocalHost, useLocalHost } from '../../lib/localHost';
 import { openModal } from '../../lib/modals';
+import { WHERE_LABEL, whereItLives } from '../../lib/spaces';
 import { checkNetwork, useNatVerdict, type NatVerdict } from '../../lib/natCheck';
 import { ROWS } from './settingsRows';
 

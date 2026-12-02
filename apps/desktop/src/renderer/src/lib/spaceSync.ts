@@ -286,7 +286,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 }
 
 /** What a local edit may change: the owner's fields, and this machine's connection to the Space. */
-export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAccentColor' | 'customSignalingUrl' | 'joinSecret'>>;
+export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAccentColor' | 'joinSecret'>>;
 
 /**
  * The other direction: what a local edit makes of the record, and which owner

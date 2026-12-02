@@ -12,7 +12,7 @@ import { DOCK_MODAL, useOverlay } from '../lib/overlays';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../lib/spaceHeader';
 import type { HostReach } from '../../../ipc/channels';
 import { writeSetting } from '../lib/settings';
-import { addSpace, type AddSpaceResult } from '../lib/spaces';
+import { WHERE_LABEL, addSpace, type AddSpaceResult, type Where } from '../lib/spaces';
 
 const JOIN_ERRORS: Record<Extract<AddSpaceResult, { ok: false }>['reason'], string> = {
   // The server keeps Spaces in memory: after a restart a good code is unknown until a member reconnects.
@@ -67,7 +67,7 @@ export function SpaceSetupModal({
   const [joinSecret, setJoinSecret] = useState('');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [where, setWhere] = useState<'here' | 'community' | 'custom'>('here');
+  const [where, setWhere] = useState<Exclude<Where, 'none'>>('here');
   const [routerReach, setRouterReach] = useState<HostReach | null>(() => (window.chickadee?.localSignaling ? null : 'internet'));
   const touched = useRef(false);
   // Read per render, not at load: the config never changes at run time, and a test swaps it.
@@ -139,9 +139,8 @@ export function SpaceSetupModal({
         ? {
             action,
             name: val,
-            hosted: where === 'here',
-            customSignalingUrl: customUrl,
-            fallbackSignalingUrls: where === 'community' ? entry?.backups : undefined,
+            server: where === 'here' ? 'here' : customUrl!,
+            backups: where === 'community' ? entry?.backups : undefined,
             joinSecret: secret,
             bannerDataUrl: bannerDataUrl ?? undefined,
           }
@@ -281,9 +280,9 @@ export function SpaceSetupModal({
                         setWhere(choice);
                       }}
                       options={[
-                        { value: 'here', label: 'This PC' },
-                        ...(hasCommunity ? [{ value: 'community' as const, label: 'Community' }] : []),
-                        { value: 'custom', label: 'Custom' },
+                        { value: 'here', label: WHERE_LABEL.here },
+                        ...(hasCommunity ? [{ value: 'community' as const, label: WHERE_LABEL.community }] : []),
+                        { value: 'custom', label: WHERE_LABEL.custom },
                       ]}
                     />
                     {where === 'custom' ? (

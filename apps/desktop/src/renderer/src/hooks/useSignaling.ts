@@ -32,10 +32,11 @@ import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/current
 import { UNHOMED, lostConnectionText } from '../lib/localHost';
 import { onSettingChange, readSetting } from '../lib/settings';
 import { ownsSpace, readSpace } from '../lib/spaceRecord';
+import { whereItLives } from '../lib/spaces';
 
 const unhomed = (spaceId: string): boolean => {
   const space = readSpace(spaceId);
-  return ownsSpace(space) && !space!.hosted && !space!.customSignalingUrl;
+  return ownsSpace(space) && whereItLives(space!) === 'none';
 };
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */

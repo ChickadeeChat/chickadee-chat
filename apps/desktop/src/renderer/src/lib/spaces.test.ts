@@ -128,9 +128,9 @@ describe('editSpace: the record decides what is sent', () => {
   });
 
   it('saves this machine\'s connection settings without sending anything', () => {
-    spaces.editSpace('space-1', { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
+    spaces.editSpace('space-1', { joinSecret: 'shh' });
 
-    expect(stored()).toMatchObject({ customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' });
+    expect(stored()).toMatchObject({ joinSecret: 'shh' });
     expect(sent).toEqual([]);
   });
 });
@@ -211,19 +211,25 @@ describe('where a Space lives is one choice', () => {
     expect(offered()).toBe(true);
   });
 
-  it('an edit carrying a server clears hosting', () => {
-    spaces.setSpaceServer('space-1', 'here');
-    spaces.editSpace('space-1', { customSignalingUrl: 'ws://own' });
-    expect(stored().customSignalingUrl).toBe('ws://own');
-    expect(stored()).not.toHaveProperty('hosted');
-  });
-
   it('an edit to anything else keeps hosting', async () => {
     spaces.setSpaceServer('space-1', 'here');
     spaces.editSpace('space-1', { name: 'Den' });
     expect(stored().hosted).toBe(true);
     // The live rename goes out once sealed; awaited here so it cannot land in a later test's outbox.
     await vi.waitFor(() => expect(sent).toEqual([{ type: 'rename-space', spaceId: 'space-1', box: stored().boxes!.name }]));
+  });
+});
+
+describe('whereItLives', () => {
+  const SERVERS = [{ name: 'Alpha', url: 'wss://alpha.example', backups: [] as string[] }];
+
+  it('reads a listed pin as community, an unlisted one as custom, and no address as none', () => {
+    expect(spaces.whereItLives({ customSignalingUrl: 'wss://alpha.example/' }, SERVERS)).toBe('community');
+    expect(spaces.whereItLives({ customSignalingUrl: 'wss://own.example' }, SERVERS)).toBe('custom');
+    expect(spaces.whereItLives({ customSignalingUrl: 'wss://alpha.example' }, null)).toBe('custom');
+    expect(spaces.whereItLives({})).toBe('none');
+    expect(spaces.whereItLives({ customSignalingUrl: '' }, SERVERS)).toBe('none');
+    expect(spaces.whereItLives({ hosted: true }, SERVERS)).toBe('here');
   });
 });
 
@@ -384,7 +390,7 @@ describe('addSpace', () => {
   });
 
   it('creates under a random id with every field sealed before it joins', async () => {
-    await spaces.addSpace({ action: 'create', name: 'Den' });
+    await spaces.addSpace({ action: 'create', name: 'Den', server: 'ws://den:1' });
 
     const id = readSetting('activeSpaceId')!;
     expect(id).toMatch(/^[a-z0-9]{16}$/);
@@ -398,7 +404,7 @@ describe('addSpace', () => {
   it('hosts a created Space here, awaiting the host before it becomes the active Space', async () => {
     const stopWatching = onSettingChange('activeSpaceId', () => void order.push('switch'));
 
-    expect(await spaces.addSpace({ action: 'create', name: 'Den', hosted: true })).toEqual({ ok: true });
+    expect(await spaces.addSpace({ action: 'create', name: 'Den', server: 'here' })).toEqual({ ok: true });
     stopWatching();
 
     const id = readSetting('activeSpaceId')!;
@@ -409,18 +415,27 @@ describe('addSpace', () => {
   });
 
   it('pins a typed server instead of hosting', async () => {
-    await spaces.addSpace({ action: 'create', name: 'Den', hosted: true, customSignalingUrl: 'ws://typed:1' });
+    await spaces.addSpace({ action: 'create', name: 'Den', server: ' ws://typed:1 ' });
 
     const space = stored(readSetting('activeSpaceId')!);
     expect(space.customSignalingUrl).toBe('ws://typed:1');
     expect(space).not.toHaveProperty('hosted');
+    expect(space).not.toHaveProperty('fallbackSignalingUrls');
     expect(order).toEqual([]);
+  });
+
+  it('stores a Community pick with its address and backups', async () => {
+    await spaces.addSpace({ action: 'create', name: 'Den', server: 'wss://alpha.example', backups: ['wss://beta.example'] });
+
+    const space = stored(readSetting('activeSpaceId')!);
+    expect(space).toMatchObject({ customSignalingUrl: 'wss://alpha.example', fallbackSignalingUrls: ['wss://beta.example'] });
+    expect(space).not.toHaveProperty('hosted');
   });
 
   it('removes a hosted Space the host could not start, leaving the active Space alone', async () => {
     hostStatus = { running: false, port: null, urls: [], error: 'busy', reach: 'off', ipv6: null };
 
-    expect(await spaces.addSpace({ action: 'create', name: 'Den', hosted: true })).toEqual({ ok: false, reason: 'host-failed' });
+    expect(await spaces.addSpace({ action: 'create', name: 'Den', server: 'here' })).toEqual({ ok: false, reason: 'host-failed' });
 
     expect(readSetting('spaces').map((s) => s.id)).toEqual(['space-1', 'space-2']);
     expect(readSetting('activeSpaceId')).toBe('space-1');
@@ -428,7 +443,7 @@ describe('addSpace', () => {
   });
 
   it('leaves an unhosted create as it was', async () => {
-    await spaces.addSpace({ action: 'create', name: 'Den' });
+    await spaces.addSpace({ action: 'create', name: 'Den', server: 'ws://den:1' });
     expect(offered()).toBe(false);
 
     const space = stored(readSetting('activeSpaceId')!);

@@ -12,16 +12,9 @@ import { FallbackServerList } from './FallbackServerList';
 import { SegmentedGroup } from '../SegmentedGroup';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
-import {
-  HostErrorRow,
-  HostReachRow,
-  SignalingStatusRow,
-  WHERE_LABEL,
-  MOVED_HINT,
-  whereItLives,
-  type Where,
-} from '../settings/ConnectionStatusRows';
+import { HostErrorRow, HostReachRow, SignalingStatusRow, MOVED_HINT } from '../settings/ConnectionStatusRows';
 import { openModal } from '../../lib/modals';
+import { WHERE_LABEL, whereItLives, type Where } from '../../lib/spaces';
 
 // The config never changes at run time.
 const hasCommunity = !!window.chickadee?.communityListHost;
@@ -73,14 +66,14 @@ export function SpaceConnectionTab({
   const url = useDraft(
     space.customSignalingUrl ?? '',
     (next) => {
-      onEdit({ customSignalingUrl: next });
+      onSetServer(next);
       setMoved(MOVED_HINT);
     },
     { validate: signalingUrlError },
   );
   const secret = useDraft(space.joinSecret ?? '', (next) => onEdit({ joinSecret: next }), { allowEmpty: true });
 
-  const choose = (choice: Where): void => {
+  const choose = (choice: Exclude<Where, 'none'>): void => {
     if (choice === where) return;
     setPicked(choice === 'here' || choice === saved ? null : choice);
     if (choice === 'here' && saved !== 'here') {
@@ -120,9 +113,10 @@ export function SpaceConnectionTab({
       )}
 
       <SettingsCard title="Signaling">
-        <SettingsRow label="Where it lives" hint={moved ?? undefined}>
+        <SettingsRow label="Where it lives" hint={moved ?? (where === 'none' ? 'No server yet' : undefined)}>
           <SegmentedGroup
-            value={where}
+            // 'none' matches no option, so no segment reads as selected.
+            value={where as Exclude<Where, 'none'>}
             onChange={choose}
             options={[
               { value: 'here', label: WHERE_LABEL.here },

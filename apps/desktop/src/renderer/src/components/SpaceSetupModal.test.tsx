@@ -6,7 +6,7 @@ import { HOW_IT_WORKS } from './HowItWorks';
 import { resetCommunityServers } from '../lib/communityServers';
 
 const { addSpace, writeSetting } = vi.hoisted(() => ({ addSpace: vi.fn(), writeSetting: vi.fn() }));
-vi.mock('../lib/spaces', () => ({ addSpace }));
+vi.mock('../lib/spaces', () => ({ addSpace, WHERE_LABEL: { here: 'This PC', community: 'Community', custom: 'Custom', none: 'No server' } }));
 
 const servers = vi.hoisted(() => [{ name: 'Alpha', url: 'wss://alpha.example', backups: ['wss://alpha-b.example'] }]);
 const communityServers = vi.hoisted(() => vi.fn());
@@ -102,7 +102,7 @@ describe('SpaceSetupModal', () => {
       expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
       fill();
       create();
-      await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ action: 'create', hosted: true })));
+      await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ action: 'create', server: 'here' })));
     });
 
     it('pins the community server picked, with its backups, and needs one first', async () => {
@@ -118,7 +118,7 @@ describe('SpaceSetupModal', () => {
       create();
       await waitFor(() =>
         expect(addSpace).toHaveBeenCalledWith(
-          expect.objectContaining({ hosted: false, customSignalingUrl: 'wss://alpha.example', fallbackSignalingUrls: ['wss://alpha-b.example'] }),
+          expect.objectContaining({ server: 'wss://alpha.example', backups: ['wss://alpha-b.example'] }),
         ),
       );
     });
@@ -158,7 +158,7 @@ describe('SpaceSetupModal', () => {
       create();
       await waitFor(() =>
         expect(addSpace).toHaveBeenCalledWith(
-          expect.objectContaining({ hosted: false, customSignalingUrl: 'wss://mine.example.com', joinSecret: 's3cret' }),
+          expect.objectContaining({ server: 'wss://mine.example.com', joinSecret: 's3cret' }),
         ),
       );
     });
@@ -173,7 +173,7 @@ describe('SpaceSetupModal', () => {
       fill();
       create();
       await waitFor(() =>
-        expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: true, customSignalingUrl: undefined, joinSecret: undefined })),
+        expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ server: 'here', backups: undefined, joinSecret: undefined })),
       );
     });
 
@@ -189,7 +189,7 @@ describe('SpaceSetupModal', () => {
         expect(screen.getByText('Friends can join while Chickadee is running here.')).toBeDefined();
         fill();
         create();
-        await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: true })));
+        await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ server: 'here' })));
       } finally {
         window.chickadee = config;
       }
@@ -254,7 +254,7 @@ describe('SpaceSetupModal', () => {
         expect(screen.getByText(UNMAPPED)).toBeDefined();
         fill();
         create();
-        await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ hosted: true })));
+        await waitFor(() => expect(addSpace).toHaveBeenCalledWith(expect.objectContaining({ server: 'here' })));
       });
 
       it.each([
@@ -291,7 +291,7 @@ describe('SpaceSetupModal', () => {
     it('commits the display name once the Space is added', async () => {
       addSpace.mockResolvedValue({ ok: true });
       await submitCreate();
-      expect(addSpace).toHaveBeenCalledWith({ action: 'create', name: 'Den', hosted: true, customSignalingUrl: undefined, joinSecret: undefined, bannerDataUrl: undefined });
+      expect(addSpace).toHaveBeenCalledWith({ action: 'create', name: 'Den', server: 'here', backups: undefined, joinSecret: undefined, bannerDataUrl: undefined });
       await waitFor(() => expect(writeSetting).toHaveBeenCalledWith('displayName', 'Birby'));
     });
 
