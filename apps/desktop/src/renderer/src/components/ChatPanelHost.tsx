@@ -7,6 +7,7 @@ import { useSpacePresence } from '../hooks/useSpacePresence';
 import { usePresence } from '../hooks/usePresence';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { roleOf, selectModeratorUserId, useRole } from '../lib/roles';
+import { useRoomFeatureOff } from '../lib/roomFeatures';
 import { useWhisperCandidates } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { chatTarget, type ComposerSoundboard } from '../lib/chatTarget';
@@ -52,7 +53,8 @@ export function ChatPanelHost({
   const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
   const space = spaces.find((s) => s.id === spaceId);
   const room = space?.rooms.find((r) => r.id === currentRoomId) ?? null;
-  const roomChatOff = room?.featuresOff?.includes('chat') ?? false;
+  const roomChatOff = useRoomFeatureOff('chat');
+  const roomReactionsOff = useRoomFeatureOff('reactions');
   const ownerUserId = space?.ownerId ?? null;
   const moderatorUserId = usePresence((s) => selectModeratorUserId(s, userId));
   const selfRole = useRole(userId);
@@ -125,7 +127,7 @@ export function ChatPanelHost({
     [canPlay, availability, triggerClip, subscribeRests],
   );
 
-  const canReact = chat.channel === 'room' && !!room && reactionsEnabled && !room.featuresOff?.includes('reactions');
+  const canReact = chat.channel === 'room' && !!room && reactionsEnabled && !roomReactionsOff;
 
   if (!space) return null;
 

@@ -34,7 +34,7 @@ import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceGate } from './hooks/useVoiceGate';
-import { useSfxEvents } from './hooks/useSfxEvents';
+import { SfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { useCantConnect, usePresence } from './hooks/usePresence';
 import { sameMembers, samePresenceList, selectMembers } from './lib/presence';
@@ -129,8 +129,6 @@ export function App(): React.JSX.Element {
   // Presence by slice: none of these moves on a speaking edge.
   const status = usePresence((s) => s.status);
   const cantConnect = useCantConnect();
-  const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
-  const spotlightKind = usePresence((s) => s.spotlightKind);
   const members = usePresence(selectMembers, sameMembers);
 
   useProfileSync({ setMirror: signaling.setMirror });
@@ -178,8 +176,6 @@ export function App(): React.JSX.Element {
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
 
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
-  const roomFeaturesOff = currentRoom?.featuresOff ?? [];
-  const roomChatOff = roomFeaturesOff.includes('chat');
   const chat = useChat({
     signaling,
     iceServers,
@@ -189,7 +185,6 @@ export function App(): React.JSX.Element {
     roomId: currentRoomId,
     enabled: chatEnabled,
     spaceChatOff: activeSpace?.spaceChatOff ?? false,
-    roomChatOff,
     windowFocused,
   });
 
@@ -273,15 +268,11 @@ export function App(): React.JSX.Element {
   // electron-updater bridge (NSIS-installed builds only, no-op on portable/dev).
   const appUpdate = useAppUpdate();
 
-  // The room's soundboard / reactions are off for everyone.
-  const roomSoundboardOff = roomFeaturesOff.includes('soundboard');
-  const roomReactionsOff = roomFeaturesOff.includes('reactions');
   const soundboard = useSoundboard({
     send: signaling.send,
     subscribe: signaling.subscribe,
     setMirror: signaling.setMirror,
     iceServers,
-    roomSoundboardOff,
   });
 
   const { arrivedUserIds } = usePresenceEvents({
@@ -289,30 +280,6 @@ export function App(): React.JSX.Element {
     currentRoomName: currentRoom?.label ?? '',
     windowVisible,
     windowFocused,
-  });
-
-  // Comma-joined ids currently sharing their screen (a '_self' sentinel plus
-  // any peer with a live screenStreamId), for the screen-share start/stop cue.
-  const sharingPeerIds = usePresence(
-    (s) => s.peers.filter((p) => p.screenStreamId).map((p) => p.id),
-    samePresenceList,
-  );
-  const sharingSelf = useLocalCapture((s) => s.screen != null);
-  const sharingScreenIdsStr = useMemo(() => {
-    const ids = [...sharingPeerIds];
-    if (sharingSelf) ids.push('_self');
-    return ids.sort().join(',');
-  }, [sharingPeerIds, sharingSelf]);
-
-  useSfxEvents({
-    currentSpaceId,
-    currentRoomId,
-    micButtonOn,
-    readMuted: voice.readMuted,
-    inRoom,
-    sharingIds: sharingScreenIdsStr,
-    spotlightHolderId: spotlightHolderId,
-    spotlightKind: spotlightKind,
   });
 
   // One definition of what each bindable action DOES, so the key path and the
@@ -608,7 +575,6 @@ export function App(): React.JSX.Element {
           online={status === 'connected'}
           voice={voice}
           onReact={chat.react}
-          reactionsOff={roomReactionsOff}
           onLeave={leaveRoom}
           fillScreen={fillScreenState.fillScreen}
         />
@@ -650,6 +616,7 @@ export function App(): React.JSX.Element {
       <UserMenuHost onWhisper={whisperTo} onSendFile={fileTransfers.sendFileTo} />
 
       <StageTakeoverPrompt />
+      <SfxEvents />
 
       <FolderBrowserHost
         loadCatalog={fileTransfers.loadCatalog}

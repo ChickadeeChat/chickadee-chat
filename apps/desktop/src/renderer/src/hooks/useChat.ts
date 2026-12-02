@@ -22,6 +22,7 @@ import { isPanelShown, subscribePanelLayout } from '../lib/panelLayout';
 import { usePanelLayout } from './usePanelLayout';
 import { readPresence } from '../lib/presence';
 import { REACT_COOLDOWN_MS } from '../lib/reactions';
+import { useRoomFeatureOff } from '../lib/roomFeatures';
 
 interface UseChatArgs {
   signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>;
@@ -40,8 +41,6 @@ interface UseChatArgs {
   enabled: boolean;
   /** The owner's Space chat switch: off, a room shows its own channel alone, and Space unread stops counting. */
   spaceChatOff: boolean;
-  /** The room's chat feature is off: its log shows no whisper previews. */
-  roomChatOff: boolean;
   /** Focus gain clears the taskbar badge, which counts what arrived while the window was elsewhere. */
   windowFocused: boolean;
 }
@@ -114,10 +113,10 @@ export function useChat({
   roomId,
   enabled,
   spaceChatOff,
-  roomChatOff,
   windowFocused,
 }: UseChatArgs): Chat {
   const { subscribe, send, setMirror } = signaling;
+  const roomChatOff = useRoomFeatureOff('chat');
 
   const [persist] = useSetting('chatHistoryPersist');
   const [persistWhispers] = useSetting('whisperHistoryPersist');

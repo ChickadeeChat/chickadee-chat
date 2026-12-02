@@ -56,7 +56,6 @@ describe('ControlBar', () => {
     online: true,
     voice: voice(),
     onReact: vi.fn(),
-    reactionsOff: false,
     onLeave: vi.fn(),
     fillScreen: false,
   };

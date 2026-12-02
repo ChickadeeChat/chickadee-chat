@@ -113,7 +113,6 @@ function mount(props: Partial<Args> = {}) {
         roomId: 'room-1',
         enabled: true,
         spaceChatOff: false,
-        roomChatOff: false,
         windowFocused: true,
         ...p,
       }),
@@ -1055,7 +1054,8 @@ describe('chat: whispers', () => {
   });
 
   it('shows no preview where the room has chat off', async () => {
-    const { result } = mount({ roomChatOff: true });
+    writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS.map((r) => ({ ...r, featuresOff: ['chat' as const] })), spaceKey: KEY }]);
+    const { result } = mount();
     await whisper();
     expect(result.current.room.messages).toEqual([]);
     expect(result.current.whispers.threads[0]!.messages[0]!.shownIn).toBeUndefined();
