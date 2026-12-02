@@ -25,6 +25,9 @@ import {
   spaceChat,
   spaces,
   writeRoomList,
+  writeFallbacks,
+  writeLedger,
+  writeSpaceName,
   spaceSwitches,
   type Connection,
 } from '../state';
@@ -183,7 +186,7 @@ export function setSpaceFallbacks(spaceId: string, next: string[], by: string): 
   const current = spaceFallbacks.get(spaceId);
   // Re-sent on every reconnect and every host address change, so an unchanged list must not fan out to the whole Space for nothing.
   if (current && current.length === next.length && current.every((u, i) => u === next[i])) return;
-  spaceFallbacks.set(spaceId, next);
+  writeFallbacks(spaceId, next);
   broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: next });
   console.log(`[space-fallbacks] ${by} set ${next.length} backup server(s) for space ${logTag(spaceId)}`);
 }
@@ -242,14 +245,14 @@ export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientM
   const heldFallbacks = spaceFallbacks.get(spaceId);
   // An empty list fills too: an owner who added backups after an earlier seed of [] still gets them taken.
   if (!heldFallbacks || (heldFallbacks.length === 0 && parts.fallbackUrls.length > 0)) {
-    spaceFallbacks.set(spaceId, parts.fallbackUrls);
+    writeFallbacks(spaceId, parts.fallbackUrls);
     if (parts.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: parts.fallbackUrls });
     adopted.push('fallbacks');
   }
   // Owner-only, unlike the banner's any-joiner reseed: the owner set the name,
   // so the owner's copy is the one that cannot be a joiner's placeholder.
   if (!spaceNames.has(spaceId) && parts.spaceNameBox) {
-    spaceNames.set(spaceId, parts.spaceNameBox);
+    writeSpaceName(spaceId, parts.spaceNameBox);
     broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box: parts.spaceNameBox });
     adopted.push('name');
   }
@@ -269,7 +272,7 @@ export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean)
   if (!signedBy(head.ownerId, ledgerStatement(spaceId, ledger), ledger.sig)) return false;
   // Whatever its lock: a later re-seed that locks shares this window, and a server already holding a ledger kept its roster.
   if (!live && !spaceLedgers.has(spaceId)) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
-  spaceLedgers.set(spaceId, ledger);
+  writeLedger(spaceId, ledger);
 
   const before = spaceBans.get(spaceId);
   const bans = new Map(ledger.bans.map((b) => [b.userId, b.nameBox]));

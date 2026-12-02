@@ -57,6 +57,7 @@ import {
   recordOwner,
   recordedOwner,
   spaces,
+  seedRoomList,
   spaceRoomsRev,
   spotlights,
   syncRoomModerator,
@@ -335,7 +336,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   const conn: Connection = { socket, peer, space: spaceId, room: fullRoomId };
 
   if (!spaces.has(spaceId) && joinRooms.length > 0) {
-    spaces.set(spaceId, joinRooms);
+    seedRoomList(spaceId, joinRooms);
   }
   const spaceRooms = spaces.get(spaceId) ?? joinRooms;
 

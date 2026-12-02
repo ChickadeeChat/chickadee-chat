@@ -23,7 +23,7 @@ import {
 } from '@chickadee/shared';
 import { CONNECTION_RATE_LIMIT, JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
-import { ROSTER_EXPIRY_MS, broadcastSpace, rooms as liveRooms } from './state';
+import { ROSTER_EXPIRY_MS, rooms as liveRooms } from './state';
 
 // A pinned floor, so a raise of the real one leaves these joins admitted and a join without a version outdated.
 vi.mock('@chickadee/shared', async (importOriginal) => ({
@@ -732,11 +732,26 @@ describe('a server told which Spaces it hosts', () => {
       expect(server!.snapshot('mine')!.fallbackUrls).toEqual(['wss://a']);
     });
 
-    it('tells the embedder when a Space state changes', async () => {
-      const changed = vi.fn();
-      await hostedServer({ serves: () => true, changed });
-      broadcastSpace('mine', { type: 'space-renamed', spaceId: 'mine', box: 'B' });
-      expect(changed).toHaveBeenCalledWith('mine');
+    describe('tells the embedder when a join seeds', () => {
+      const seededBy = async (fields: Record<string, unknown>): Promise<ReturnType<typeof vi.fn>> => {
+        const changed = vi.fn();
+        const port = await hostedServer({ serves: () => true, changed });
+        changed.mockClear();
+        await joinAs('user-bob', null, port, { spaceId: 'mine', rooms: [], ...fields });
+        return changed;
+      };
+
+      it('the first owner of a Space it holds none for', async () => {
+        expect(await seededBy({ ownerId: userIdOf('user-ada') })).toHaveBeenCalledWith('mine');
+      });
+
+      it('the room list of a Space it holds none for', async () => {
+        expect(await seededBy({ rooms: [{ id: 'general', box: BOX }] })).toHaveBeenCalledWith('mine');
+      });
+
+      it('a banner of a Space holding none', async () => {
+        expect(await seededBy({ bannerBox: BOX })).toHaveBeenCalledWith('mine');
+      });
     });
 
     it("puts the seeded rooms, name, banner and accent in a fresh joiner's welcome", async () => {

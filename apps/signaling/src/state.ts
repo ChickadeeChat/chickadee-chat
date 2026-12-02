@@ -67,6 +67,7 @@ export function recordOwner(spaceId: string, ownerId: string, chain: readonly Ow
   spaceOwners.set(spaceId, ownerId);
   if (chain.length > 0) spaceOwnerChains.set(spaceId, chain.slice(-MAX_OWNER_CHAIN));
   else spaceOwnerChains.delete(spaceId);
+  serverInfo.changed(spaceId);
 }
 
 /** What a message naming the owner carries beside it. */
@@ -142,9 +143,31 @@ export const spaceRoomsRev = new Map<string, number>();
 /** Replaces a Space's room list and counts the write, returning the new revision. */
 export function writeRoomList(spaceId: string, list: Room[]): number {
   const rev = (spaceRoomsRev.get(spaceId) ?? 0) + 1;
-  spaces.set(spaceId, list);
+  seedRoomList(spaceId, list);
   spaceRoomsRev.set(spaceId, rev);
   return rev;
+}
+
+/** Sets a Space's room list without counting a revision: a seed from a join or the host, not a write a client built on a revision. */
+export function seedRoomList(spaceId: string, list: Room[]): void {
+  spaces.set(spaceId, list);
+  serverInfo.changed(spaceId);
+}
+
+// These writers tell the host whether or not anyone is connected: a write with nobody there still changes the host's record.
+export function writeLedger(spaceId: string, ledger: SpaceLedger): void {
+  spaceLedgers.set(spaceId, ledger);
+  serverInfo.changed(spaceId);
+}
+
+export function writeFallbacks(spaceId: string, urls: string[]): void {
+  spaceFallbacks.set(spaceId, urls);
+  serverInfo.changed(spaceId);
+}
+
+export function writeSpaceName(spaceId: string, box: string): void {
+  spaceNames.set(spaceId, box);
+  serverInfo.changed(spaceId);
 }
 
 /**
@@ -456,12 +479,14 @@ export function touchStickySpace(spaceId: string, now = Date.now()): void {
 
 export function rememberUiAccent(spaceId: string, box: string | null): void {
   spaceUiAccents.set(spaceId, box);
+  serverInfo.changed(spaceId);
 }
 
 export function rememberBanner(spaceId: string, entry: { box: string | null; setBy: string }): void {
   spaceBanners.delete(spaceId);
   spaceBanners.set(spaceId, entry);
   trimBanners();
+  serverInfo.changed(spaceId);
 }
 
 function trimSpaceChats(): void {
@@ -533,11 +558,7 @@ export function broadcast(room: RoomId | null, message: ServerMessage, exceptId?
   }
 }
 
-const STATE_MESSAGES = new Set<ServerMessage['type']>(['owner-state', 'ledger-state', 'space-fallbacks-state', 'rooms-updated', 'space-renamed', 'banner-state', 'space-ui-accent-state']);
-
 export function broadcastSpace(spaceId: string, message: ServerMessage, exceptConn?: Connection): void {
-  // Before the no-connections return: a host publishing to a Space nobody is connected to still changes its backup list.
-  if (STATE_MESSAGES.has(message.type)) serverInfo.changed(spaceId);
   const conns = spaceConnections.get(spaceId);
   if (!conns) return;
   let payload: string | undefined;
