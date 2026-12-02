@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REHOME_CAP, isFreshJoinWelcome, type Peer, type PeerId } from '@chickadee/shared';
-import type { SeenPeer } from '../lib/peerBoxes';
+import { setCarriedPeers, setRemoteMedia, useRemoteMedia, type RemoteMedia } from '../lib/remoteMedia';
 import { linkVerdict, onLinkVerdicts, openSignal, sealSignal, type LinkVerdict } from '../lib/spaceCipher';
 import { createPeerLink, type Outbound, type PeerLink, type PeerSignal } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
@@ -29,32 +29,6 @@ import { readPresence } from '../lib/presence';
 import { usePresence } from './usePresence';
 import { useCurrentRoom } from './useCurrentRoom';
 import { leaveRoom, readCurrentRoom } from '../lib/currentRoom';
-
-export interface RemoteMedia {
-  cameraStream: MediaStream | null;
-  /**
-   * Camera video shares the voice's msid, so a gated video track arriving
-   * after "Watch" lands in the SAME MediaStream object: `cameraStream` keeps a
-   * stable reference (the audio graph must not rebuild) while this scalar flips
-   * null -> trackId so the tile knows to re-bind its <video>.
-   */
-  cameraVideoId: string | null;
-  /**
-   * The voice's track id on `cameraStream`. A voice that opens after the camera
-   * joins the same stream object, and this is what rebuilds the audio graph.
-   */
-  cameraAudioId: string | null;
-  screenStream: MediaStream | null;
-  connectionState: RTCPeerConnectionState;
-  /** Stats-derived: connectionState can claim 'connected' while RTP is dead. */
-  health: HealthUi;
-}
-
-export interface PeerMesh {
-  remote: Record<PeerId, RemoteMedia>;
-  /** Peers whose link survived a host change but who have not yet arrived on the new server, keyed by their old id. */
-  carried: SeenPeer[];
-}
 
 /** The stage inputs, the capture and the encoding settings the mesh reads itself. */
 export interface PeerMeshOptions {
@@ -172,7 +146,7 @@ function linksOf(peers: Map<PeerId, RemotePeer>): [PeerId, PeerLink][] {
 export function usePeerMesh(
   signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>,
   options: PeerMeshOptions,
-): PeerMesh {
+): void {
   const { subscribe, send, setMirror } = signaling;
   const status = usePresence((s) => s.status);
 
@@ -214,9 +188,6 @@ export function usePeerMesh(
   // In a ref so the stable message handler reads the latest.
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
-
-  const [remote, setRemote] = useState<Record<PeerId, RemoteMedia>>({});
-  const [carried, setCarried] = useState<SeenPeer[]>([]);
 
   const remotePeersRef = useRef<Map<PeerId, RemotePeer>>(new Map());
   const selfIdRef = useRef<PeerId | null>(null);
@@ -269,7 +240,7 @@ export function usePeerMesh(
 
 
   const patchRemote = useCallback((peerId: PeerId, patch: Partial<RemoteMedia>) => {
-    setRemote((prev) => {
+    setRemoteMedia((prev) => {
       const current = prev[peerId] ?? {
         cameraStream: null,
         cameraVideoId: null,
@@ -371,13 +342,13 @@ export function usePeerMesh(
     refusedRef.current.delete(peerId);
     remotePeersRef.current.get(peerId)?.link?.close();
     remotePeersRef.current.delete(peerId);
-    setRemote((prev) => {
+    setRemoteMedia((prev) => {
       if (!(peerId in prev)) return prev;
       const next = { ...prev };
       delete next[peerId];
       return next;
     });
-    setCarried((prev) => (prev.some((c) => c.id === peerId) ? prev.filter((c) => c.id !== peerId) : prev));
+    setCarriedPeers((prev) => (prev.some((c) => c.id === peerId) ? prev.filter((c) => c.id !== peerId) : prev));
   }, []);
 
   /** A kept link's record moves to its peer's new session id; the old id's pending state goes with it. */
@@ -388,7 +359,7 @@ export function usePeerMesh(
     record.id = newId;
     record.carriedUntil = null;
     remotePeersRef.current.set(newId, record);
-    setRemote((prev) => {
+    setRemoteMedia((prev) => {
       if (!(oldId in prev)) return prev;
       const { [oldId]: media, ...rest } = prev;
       return { ...rest, [newId]: media };
@@ -397,7 +368,7 @@ export function usePeerMesh(
     refusedRef.current.delete(oldId);
     waitingRef.current.delete(oldId);
     delete reconcilePendingRef.current[oldId];
-    setCarried((prev) => (prev.some((c) => c.id === oldId) ? prev.filter((c) => c.id !== oldId) : prev));
+    setCarriedPeers((prev) => (prev.some((c) => c.id === oldId) ? prev.filter((c) => c.id !== oldId) : prev));
   }, []);
 
   /**
@@ -509,11 +480,11 @@ export function usePeerMesh(
     refusedRef.current.clear();
     waitingRef.current.clear();
     reconcilePendingRef.current = {};
-    setRemote((prev) => {
+    setRemoteMedia((prev) => {
       const kept = Object.fromEntries(Object.entries(prev).filter(([id]) => keep?.has(id)));
       return Object.keys(kept).length === Object.keys(prev).length ? prev : kept;
     });
-    setCarried((prev) => (prev.length ? prev.filter((c) => keep?.has(c.id)) : prev));
+    setCarriedPeers((prev) => (prev.length ? prev.filter((c) => keep?.has(c.id)) : prev));
   }, []);
 
   // Leaving or switching ends the old room's links at once, not at the next welcome: on a stalled socket our mic would
@@ -526,10 +497,11 @@ export function usePeerMesh(
   // Past the reconnect burst the room stays while its call goes on peer to peer, and is left once no link is alive:
   // a signaling retry that lands hours later must not drop anyone back into a call they forgot. A link not yet connected
   // never gets there without signaling, while a disconnected one may still recover on its own.
+  const hasLiveLink = useRemoteMedia((s) => Object.values(s.media).some((r) => r.connectionState === 'connected' || r.connectionState === 'disconnected'));
   useEffect(() => {
     if (status !== 'error' || roomId === null) return;
-    if (!Object.values(remote).some((r) => r.connectionState === 'connected' || r.connectionState === 'disconnected')) leaveRoom();
-  }, [status, roomId, remote]);
+    if (!hasLiveLink) leaveRoom();
+  }, [status, roomId, hasLiveLink]);
 
   // React to signaling messages: set up / tear down links and route negotiation.
   useEffect(() => {
@@ -564,7 +536,7 @@ export function usePeerMesh(
             const record = remotePeersRef.current.get(id);
             if (record) record.carriedUntil = until;
           }
-          setCarried((prev) => carry.flatMap((id) => snapshots.get(id) ?? prev.find((c) => c.id === id) ?? []));
+          setCarriedPeers((prev) => carry.flatMap((id) => snapshots.get(id) ?? prev.find((c) => c.id === id) ?? []));
           for (const peer of msg.peers) seedPeer(remotePeersRef.current, peer, userIdRef.current);
           const rekeyed = new Set(keep.map(([, newId]) => newId));
           const gen = rosterGenRef.current;
@@ -608,7 +580,7 @@ export function usePeerMesh(
             record.carriedUntil = Date.now() + REHOME_FOLLOW_MS;
             // Listeners run before presence, so the roster still lists it.
             const known = readPresence().peers.find((p) => p.id === msg.peerId);
-            if (known) setCarried((prev) => [...prev.filter((c) => c.id !== msg.peerId), { ...known, speaking: false }]);
+            if (known) setCarriedPeers((prev) => [...prev.filter((c) => c.id !== msg.peerId), { ...known, speaking: false }]);
           } else closeLink(msg.peerId);
           break;
         }
@@ -755,6 +727,4 @@ export function usePeerMesh(
 
   // Final cleanup on unmount.
   useEffect(() => forgetPeers, [forgetPeers]);
-
-  return { remote, carried };
 }

@@ -1,13 +1,12 @@
 import { useMemo } from 'react';
-import type { PeerId } from '@chickadee/shared';
 import { sameFields, sameMembers, samePresenceList, selectMembers } from '../lib/presence';
 import { ownStageKind, stageView, type StageKind, type StageView } from '../lib/stage';
 import { useLocalCapture } from '../lib/localCapture';
+import { useRemoteMedia } from '../lib/remoteMedia';
 import { store } from '../lib/settings';
 import { resolveAccentColor } from '../lib/userColors';
 import { stageWatcherNames } from '../webrtc/meshLogic';
 import { useSelfUser } from './useProfileSync';
-import type { RemoteMedia } from './usePeerMesh';
 import { usePresence } from './usePresence';
 import { useVideoSubscriptions } from './useVideoSubscriptions';
 
@@ -63,10 +62,7 @@ export function useStageHolder(): StageHolderState {
 }
 
 /** What the room shows of the stage, and the stream when it shows one. */
-export function useStageView(
-  holder: StageHolder | null,
-  remote: Record<PeerId, RemoteMedia>,
-): { view: StageView | null; stream: MediaStream | null } {
+export function useStageView(holder: StageHolder | null): { view: StageView | null; stream: MediaStream | null } {
   const localScreen = useLocalCapture((s) => s.screen);
   const localCamera = useLocalCapture((s) => s.camera);
   const selfId = usePresence((s) => s.selfId);
@@ -75,7 +71,7 @@ export function useStageView(
   const peers = usePresence(selectMembers, sameMembers);
   const subscribedUserIds = useVideoSubscriptions();
 
-  const media = holder && !holder.self ? remote[holder.peerId] : undefined;
+  const media = useRemoteMedia((s) => (holder && !holder.self ? s.media[holder.peerId] : undefined));
   const view = stageView({
     spotlightHolderId,
     spotlightKind,

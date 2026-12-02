@@ -5,11 +5,11 @@ import { useWatching } from '../hooks/useVideoSubscriptions';
 import { useRole } from '../lib/roles';
 import { usePeerVolume } from '../lib/peerVolumes';
 import { isWatchable } from '../lib/videoSubscriptions';
-import type { SeenPeer } from '../lib/peerBoxes';
+import { useRemoteMedia } from '../lib/remoteMedia';
 import { resolveAccentColor } from '../lib/userColors';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
-/** What App decides for a remote tile; the peer's own fields and the stage come from presence, our Watch from the subscription list, the listener's preferences from settings. */
+/** What App decides for a remote tile; the peer's own fields and the stage come from presence, its media from Remote media, our Watch from the subscription list, the listener's preferences from settings. */
 type PeerTileProps = Omit<
   ParticipantTileProps,
   | 'displayName'
@@ -33,10 +33,13 @@ type PeerTileProps = Omit<
   | 'role'
   | 'subscribed'
   | 'onStage'
+  | 'cameraStream'
+  | 'cameraVideoId'
+  | 'cameraAudioId'
+  | 'connectionState'
+  | 'health'
 > & {
   peerId: string;
-  /** The peer's last known state while it has not arrived on the new signaling server; presence wins once it has. */
-  carried?: SeenPeer;
   /** Our own deafen, which silences every peer whatever their level. */
   selfDeafened: boolean;
 };
@@ -44,8 +47,12 @@ type PeerTileProps = Omit<
 /**
  * One remote participant's tile. It selects its own peer, and the reducer keeps
  * every other peer's object as it was, so a speaking edge re-renders this tile alone.
+ * It also selects its own media, so a link event re-renders that tile alone. A carried
+ * peer's last known state stands in until it arrives on the new signaling server; presence wins once it has.
  */
-export const PeerTile = memo(function PeerTile({ selfDeafened, carried, ...props }: PeerTileProps) {
+export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerTileProps) {
+  const media = useRemoteMedia((s) => s.media[props.peerId]);
+  const carried = useRemoteMedia((s) => s.carried.find((c) => c.id === props.peerId));
   const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId)) ?? carried;
   const [normalize] = useSetting('normalizeVoices');
   const [soundboardMutedUsers] = useSetting('soundboardMutedUsers');
@@ -57,6 +64,11 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, carried, ...props
   return (
     <ParticipantTile
       {...props}
+      cameraStream={media?.cameraStream ?? null}
+      cameraVideoId={media?.cameraVideoId ?? null}
+      cameraAudioId={media?.cameraAudioId ?? null}
+      connectionState={media?.connectionState ?? 'new'}
+      health={media?.health ?? 'ok'}
       subscribed={subscribed}
       onStage={onStage}
       volume={selfDeafened ? 0 : level}

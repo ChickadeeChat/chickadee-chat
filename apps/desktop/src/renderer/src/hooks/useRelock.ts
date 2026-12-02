@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isFreshJoinWelcome } from '@chickadee/shared';
 import { readCurrentRoom } from '../lib/currentRoom';
 import { readPresence } from '../lib/presence';
-import type { SeenPeer } from '../lib/peerBoxes';
+import { useRemoteMedia } from '../lib/remoteMedia';
 import { lockRoom } from '../lib/rooms';
 import { REHOME_GRACE_MS } from '../webrtc/meshLogic';
 import type { Signaling } from './useSignaling';
@@ -12,7 +12,8 @@ import type { Signaling } from './useSignaling';
  * were in is unlocked there. Once the call has reassembled (nobody carried, or the grace passed), a member who may lock it sets it again.
  * Locking sooner would snapshot a half-arrived room and lock out the rest of the same call.
  */
-export function useRelock(subscribe: Signaling['subscribe'], carried: readonly SeenPeer[]): void {
+export function useRelock(subscribe: Signaling['subscribe']): void {
+  const carriedAny = useRemoteMedia((s) => s.carried.length > 0);
   const pendingRef = useRef<{ room: string; at: number } | null>(null);
   const [armed, setArmed] = useState(0);
 
@@ -36,8 +37,8 @@ export function useRelock(subscribe: Signaling['subscribe'], carried: readonly S
       pendingRef.current = null;
       if (readCurrentRoom() === pending.room && !readPresence().lockedRooms.includes(pending.room)) lockRoom(pending.room, true);
     };
-    if (carried.length === 0) return relock();
+    if (!carriedAny) return relock();
     const timer = setTimeout(relock, Math.max(0, pending.at + REHOME_GRACE_MS - Date.now()));
     return () => clearTimeout(timer);
-  }, [armed, carried]);
+  }, [armed, carriedAny]);
 }

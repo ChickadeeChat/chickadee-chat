@@ -39,6 +39,7 @@ import { useSfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { useCantConnect, usePresence } from './hooks/usePresence';
 import { sameMembers, samePresenceList, selectMembers } from './lib/presence';
+import { useRemoteMedia } from './lib/remoteMedia';
 import { hiddenTileIds } from './lib/roomTiles';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
@@ -152,12 +153,13 @@ export function App(): React.JSX.Element {
     });
   }, []);
   const modal = useOpenModal();
-  const mesh = usePeerMesh(signaling, { iceServers, userId });
-  useRelock(signaling.subscribe, mesh.carried);
+  usePeerMesh(signaling, { iceServers, userId });
+  useRelock(signaling.subscribe);
+  const carriedMembers = useRemoteMedia((s) => s.carried.map(({ id, userId }) => ({ id, userId })), sameMembers);
   // A carried peer keeps its tile until it arrives on the new server or its grace ends.
   const tileMembers = useMemo(
-    () => [...members, ...mesh.carried.filter((c) => !members.some((m) => m.userId === c.userId)).map(({ id, userId }) => ({ id, userId }))],
-    [members, mesh.carried],
+    () => [...members, ...carriedMembers.filter((c) => !members.some((m) => m.userId === c.userId))],
+    [members, carriedMembers],
   );
 
   const [displayName] = useSetting('displayName');
@@ -412,17 +414,10 @@ export function App(): React.JSX.Element {
         hidden={hiddenTiles.has('self')}
       />
       {tileMembers.map(({ id, userId: peerUserId }) => {
-        const media = mesh.remote[id];
         return (
           <PeerTile
             key={peerUserId}
             peerId={id}
-            carried={mesh.carried.find((c) => c.id === id)}
-            cameraStream={media?.cameraStream ?? null}
-            cameraVideoId={media?.cameraVideoId ?? null}
-            cameraAudioId={media?.cameraAudioId ?? null}
-            connectionState={media?.connectionState ?? 'new'}
-            health={media?.health ?? 'ok'}
             keyGate={keyGates.get(id)}
             selfDeafened={deafened}
             windowVisible={mediaVisible}
@@ -435,7 +430,7 @@ export function App(): React.JSX.Element {
     </>
   );
 
-  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder, mesh.remote);
+  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder);
   const fillScreenState = useFillScreen({
     active: stageView != null && stageView.show !== 'watch' && !compactMode,
   });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { formatStatusLine } from '../lib/customStatus';
 import { resetPresence, writePresence } from '../lib/presence';
+import { resetRemoteMedia } from '../lib/remoteMedia';
 import * as natCheck from '../lib/natCheck';
 import { readSetting, writeSettings } from '../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
@@ -24,6 +25,7 @@ beforeEach(() => {
   // jsdom has no AudioContext: the shared one logs and the tile plays nothing.
   vi.spyOn(console, 'error').mockImplementation(() => {});
   resetTransmitting();
+  resetRemoteMedia();
 });
 afterEach(() => {
   cleanup();
@@ -201,7 +203,7 @@ describe('the memo', () => {
   it('skips a PeerTile render that changes nothing the tile shows', () => {
     resetPresence();
     writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1', displayName: 'Them', muted: false, speaking: false, cameraOn: false, screenStreamId: null, deafened: false } as SeenPeer] }));
-    render(<PeerTile peerId="p1" cameraStream={null} windowVisible selfDeafened={false} />);
+    render(<PeerTile peerId="p1" windowVisible selfDeafened={false} />);
     vi.mocked(formatStatusLine).mockClear();
 
     act(() => writeSettings({ soundboardMutedUsers: ['someone-else'] }));

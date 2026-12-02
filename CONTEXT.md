@@ -203,6 +203,16 @@ settings hold it for the mic test; the camera and the share start only in a
 room and end when we leave it, so a direct switch to another room keeps them.
 Not the Local Peer, which is what the server holds about us.
 
+## Remote media
+
+What each linked peer's link brings this client: their camera and voice
+stream, their screen, and the link's connection state and health. It also
+holds the carried peers (a call's links kept across a host change whose peer
+has not arrived yet, see Re-home). It lives in `lib/remoteMedia.ts`; the mesh
+is its only writer, and tiles, the stage view and the relock read it by slice,
+so a link event re-renders only what shows that peer. Not Presence, which is
+what the server says about each peer.
+
 ## Re-home
 
 A call's links kept across a signaling host change: after a reconnect, a
