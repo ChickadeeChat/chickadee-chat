@@ -260,7 +260,6 @@ describe('style snapshot surfaces', () => {
       arrivedUserIds: new Set(['u-ada']),
       onSendFile: noop,
       onWhisper: noop,
-      onUserContextMenu: noop,
     };
     await shot('sidebar', 280, 800, <Sidebar {...sidebarProps} />);
     writeSettings({ activeSpaceId: null });
@@ -379,7 +378,7 @@ describe('style snapshot surfaces', () => {
     reached.byUser = Object.fromEntries(
       spaceUsers.map((u) => [u.id, { whisperable: true, browsable: u.id === 'u-ada', linkable: u.status !== 'offline' }]),
     );
-    await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={noop} onWhisper={noop} onContextMenu={noop} onDropFiles={noop} />)}</div>);
+    await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={noop} onWhisper={noop} onDropFiles={noop} />)}</div>);
     const { SpaceHome } = await import('./components/sidebar/SpaceHome');
     await shot('space-home', 280, 600, <SpaceHome />);
     writeSettings({ spaces: [] });
@@ -396,7 +395,7 @@ describe('style snapshot surfaces', () => {
     await shot('self-status-menu', 600, 500, <SelfStatusMenu anchorRect={new DOMRect(20, 400, 200, 40)} onClose={noop} />);
     const { UserContextMenu } = await import('./components/UserContextMenu');
     reached.byUser = { 'u-ada': { whisperable: false, browsable: true, linkable: true } };
-    await shot('user-context-menu', 600, 600, <UserContextMenu menu={{ userId: 'u-ada', name: 'Ada', x: 40, y: 40 }} inRoom onWhisper={noop} onSendFile={noop} onKickFromRoom={noop} onKickFromSpace={noop} onBan={noop} onToggleModMute={noop} onClose={noop} />);
+    await shot('user-context-menu', 600, 600, <UserContextMenu menu={{ userId: 'u-ada', name: 'Ada', x: 40, y: 40 }} onWhisper={noop} onSendFile={noop} onClose={noop} />);
     const { PanelContextMenu } = await import('./components/PanelContextMenu');
     await shot('panel-context-menu', 600, 400, <PanelContextMenu panel="chat" x={40} y={40} onClose={noop} />);
     const { TextInputContextMenu } = await import('./components/TextInputContextMenu');

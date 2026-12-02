@@ -30,7 +30,6 @@ import type { KeybindSettingKey } from './lib/keybindConflicts';
 import { useSpaces } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useRelock } from './hooks/useRelock';
-import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
@@ -73,7 +72,7 @@ import type { PanelId } from './lib/sidePanels';
 import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
-import { UserContextMenu } from './components/UserContextMenu';
+import { UserMenuHost } from './components/UserContextMenu';
 import { toggleWatch } from './lib/videoSubscriptions';
 import { Logo } from './components/Logo';
 import { StageTakeoverPrompt } from './components/StageTakeoverPrompt';
@@ -224,20 +223,6 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (modal?.kind === 'roomSettings' && !roomSettingsRoom) closeModal();
   }, [modal, roomSettingsRoom]);
-
-  const {
-    userMenu,
-    setUserMenu,
-    openUserMenu,
-    kickFromRoom,
-    kickFromSpace,
-    banUser,
-    toggleSoundboardMute,
-  } = useModerationActions({
-    spaceOwnerId: activeSpace?.ownerId ?? null,
-    userId,
-    send: signaling.send,
-  });
 
   useSpaceSync({
     subscribe: signaling.subscribe,
@@ -410,7 +395,6 @@ export function App(): React.JSX.Element {
             peerId={id}
             selfDeafened={deafened}
             windowVisible={mediaVisible}
-            onUserContextMenu={openUserMenu}
             arrived={arrivedUserIds.has(peerUserId)}
             hidden={hiddenTiles.has(id)}
           />
@@ -462,7 +446,6 @@ export function App(): React.JSX.Element {
     },
     [openChatThread, userId],
   );
-  const menuInRoom = !!userMenu && inRoom && members.some((p) => p.userId === userMenu.userId);
 
   // A panel that throws stays in its own frame, so the rest of the app and the call go on.
   const renderPanel = (id: PanelId, embedded = false): React.JSX.Element => (
@@ -536,7 +519,6 @@ export function App(): React.JSX.Element {
           onSendFile={fileTransfers.sendFileTo}
           onDropFiles={sendFilesTo}
           onWhisper={whisperTo}
-          onUserContextMenu={openUserMenu}
           onToggleSelfMute={voice.toggleMute}
           footer={
             compactMode ? (
@@ -564,7 +546,6 @@ export function App(): React.JSX.Element {
                     selfDeafened={deafened}
                     windowVisible={mediaVisible}
                     watcherNames={stageHolder.watcherNames}
-                    onUserContextMenu={openUserMenu}
                   />
                 ) : null
               }
@@ -666,19 +647,7 @@ export function App(): React.JSX.Element {
         )}
       </WindowBoundary>
 
-      {userMenu && status === 'connected' && (
-        <UserContextMenu
-          menu={userMenu}
-          inRoom={menuInRoom}
-          onWhisper={whisperTo}
-          onSendFile={fileTransfers.sendFileTo}
-          onKickFromRoom={kickFromRoom}
-          onKickFromSpace={kickFromSpace}
-          onBan={banUser}
-          onToggleModMute={toggleSoundboardMute}
-          onClose={() => setUserMenu(null)}
-        />
-      )}
+      <UserMenuHost onWhisper={whisperTo} onSendFile={fileTransfers.sendFileTo} />
 
       <StageTakeoverPrompt />
 

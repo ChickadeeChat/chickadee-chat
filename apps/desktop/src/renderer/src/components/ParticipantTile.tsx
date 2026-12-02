@@ -8,6 +8,7 @@ import { useTransmitting } from '../hooks/useTransmitting';
 import { useNatVerdict } from '../lib/natCheck';
 import { toggleMute } from '../lib/peerVolumes';
 import { spotlightCamera } from '../lib/stageSlot';
+import { openUserMenu } from '../lib/userMenu';
 import { withAlpha } from '../lib/userColors';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { formatStatusLine } from '../lib/customStatus';
@@ -77,8 +78,6 @@ export interface ParticipantTileProps {
   /** Self only: claim the stage for this camera. */
   /** Authority badge beside the name: Space Owner (gold) / Room Moderator (silver) / none. */
   role?: 'owner' | 'moderator' | null;
-  /** Remote only: open the moderation context menu for this user (tile right-click). */
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number, flipY?: number) => void;
   /**
    * Just arrived in the room: briefly highlights the tile. One-shot, so it's
    * deliberately outside the .app--unfocused freeze (that's for infinite
@@ -133,7 +132,6 @@ function ParticipantTileImpl({
   subscribed = false,
   showSpotlightButton = false,
   role = null,
-  onUserContextMenu,
   arrived = false,
   hidden = false,
   statusEmoji = '',
@@ -235,11 +233,11 @@ function ParticipantTileImpl({
       data-peer-id={isSelf ? 'self' : peerId}
       style={{ '--accent': color, '--accent-glow': withAlpha(color, 44) } as React.CSSProperties}
       onContextMenu={
-        !isSelf && onUserContextMenu && userId != null
+        !isSelf && userId != null
           ? (e) => {
               e.preventDefault();
               const p = contextMenuAnchor(e);
-              onUserContextMenu(userId, displayName, p.x, p.y);
+              openUserMenu(userId, displayName, p.x, p.y);
             }
           : undefined
       }
@@ -329,13 +327,13 @@ function ParticipantTileImpl({
         </button>
       )}
 
-      {!isSelf && onUserContextMenu && userId != null && (
+      {!isSelf && userId != null && (
         <button
           type="button"
           className="tile__more"
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
-            onUserContextMenu(userId, displayName, r.left, r.bottom, r.top);
+            openUserMenu(userId, displayName, r.left, r.bottom, r.top);
           }}
           title="More"
           aria-label={`More actions for ${displayName}`}

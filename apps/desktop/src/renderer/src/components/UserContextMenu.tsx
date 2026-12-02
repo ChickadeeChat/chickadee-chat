@@ -4,38 +4,29 @@ import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
 import { useWatching } from '../hooks/useVideoSubscriptions';
+import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { openFolderBrowser } from '../lib/folderBrowser';
+import { emit } from '../lib/outbox';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import { toggleMutedUser, trustedSenders, trustedViewers } from '../lib/personLists';
+import { playCue } from '../lib/sfx';
+import { writeBan } from '../lib/spaceLedger';
 import { readsChatAloud } from '../lib/ttsTriggers';
+import { closeUserMenu, useUserMenu, type UserMenuTarget } from '../lib/userMenu';
 import { isWatchable, toggleWatch } from '../lib/videoSubscriptions';
 import { ContextMenu, MenuSubmenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
 import { BeamedNote, BeamedNoteOff } from './featureIcons';
 
-export interface UserMenuTarget {
-  userId: string;
-  name: string;
-  x: number;
-  y: number;
-  flipY?: number;
-}
-
 interface UserContextMenuProps {
   menu: UserMenuTarget;
-  /** In your room, where a volume level applies right now. */
-  inRoom: boolean;
   onWhisper: (userId: string) => void;
   onSendFile: (userId: string) => void;
-  onKickFromRoom: (userId: string) => void;
-  onKickFromSpace: (userId: string) => void;
-  onBan: (userId: string) => void;
-  onToggleModMute: (userId: string, muted: boolean) => void;
   onClose: () => void;
 }
 
 /**
- * Right-click menu for a user (sidebar USERS row or a participant tile). It
+ * Right-click menu for a user (sidebar USERS row, room avatar, tile or stage). It
  * reads what applies from `usePersonActions`, the same `canModerate` matrix the
  * server enforces; the volume slider, the local mutes and the file group are
  * personal preferences shown to everyone,
@@ -45,15 +36,14 @@ interface UserContextMenuProps {
  */
 export function UserContextMenu({
   menu,
-  inRoom,
   onWhisper,
   onSendFile,
-  onKickFromRoom,
-  onKickFromSpace,
-  onBan,
-  onToggleModMute,
   onClose,
 }: UserContextMenuProps): React.JSX.Element {
+  // In your room, where a volume level applies right now.
+  const inMyRoom = useCurrentRoom() !== null;
+  const theyAreHere = usePresence((s) => s.peers.some((p) => p.userId === menu.userId));
+  const inRoom = inMyRoom && theyAreHere;
   const can = usePersonActions(menu.userId);
   // Their VOICE, the same volume-0 silence the tile's volume icon toggles.
   const volume = usePeerVolume('voice', menu.userId);
@@ -159,7 +149,11 @@ export function UserContextMenu({
                 className={`menu-item${modMuted ? ' menu-item--muted' : ''}`}
                 aria-pressed={modMuted}
                 title={`Silences ${menu.name}'s soundboard for everyone in this room until it empties.`}
-                onClick={() => onToggleModMute(menu.userId, !modMuted)}
+                onClick={() => {
+                  // Server-side and room-scoped: unrelated to the local soundboardMutedUsers list.
+                  emit({ type: 'set-soundboard-mute', userId: menu.userId, muted: !modMuted });
+                  playCue('mute-other');
+                }}
               >
                 {modMuted ? <BeamedNoteOff size={14} /> : <BeamedNote size={14} />}
                 {modMuted ? 'Unmute soundboard for room' : 'Mute soundboard for room'}
@@ -220,7 +214,7 @@ export function UserContextMenu({
               <button
                 className="menu-item menu-item--danger"
                 onClick={() => {
-                  onKickFromRoom(menu.userId);
+                  emit({ type: 'kick-user', userId: menu.userId, scope: 'room' });
                   onClose();
                 }}
               >
@@ -235,7 +229,7 @@ export function UserContextMenu({
                 icon={UserX}
                 confirmLabel="Confirm kick?"
                 onConfirm={() => {
-                  onKickFromSpace(menu.userId);
+                  emit({ type: 'kick-user', userId: menu.userId, scope: 'space' });
                   onClose();
                 }}
               >
@@ -249,7 +243,7 @@ export function UserContextMenu({
                 icon={Ban}
                 confirmLabel="Confirm ban?"
                 onConfirm={() => {
-                  onBan(menu.userId);
+                  writeBan(menu.userId);
                   onClose();
                 }}
               >
@@ -261,4 +255,10 @@ export function UserContextMenu({
       </>
     </ContextMenu>
   );
+}
+
+/** Renders the menu `openUserMenu` asked for, if any. */
+export function UserMenuHost({ onWhisper, onSendFile }: Pick<UserContextMenuProps, 'onWhisper' | 'onSendFile'>): React.JSX.Element | null {
+  const menu = useUserMenu();
+  return menu && <UserContextMenu menu={menu} onWhisper={onWhisper} onSendFile={onSendFile} onClose={closeUserMenu} />;
 }

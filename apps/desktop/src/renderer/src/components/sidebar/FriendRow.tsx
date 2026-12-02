@@ -9,6 +9,7 @@ import { useSetting } from '../../hooks/useSetting';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
 import { contextMenuAnchor } from '../ContextMenu';
 import { openFolderBrowser } from '../../lib/folderBrowser';
+import { openUserMenu } from '../../lib/userMenu';
 
 interface FriendRowProps {
   user: SpaceUser;
@@ -20,8 +21,6 @@ interface FriendRowProps {
   onDropFiles?: (userId: string, files: File[]) => void;
   /** A row click opens the whisper thread, while this user can be whispered. */
   onWhisper?: (userId: string) => void;
-  /** Open the moderation context menu for this user (right-click). */
-  onContextMenu?: (userId: string, name: string, x: number, y: number) => void;
 }
 
 /** A single entry in the sidebar USERS list: avatar + presence dot, name, and "in <room>". */
@@ -31,7 +30,6 @@ function FriendRowImpl({
   onSendFile,
   onDropFiles,
   onWhisper,
-  onContextMenu,
 }: FriendRowProps): React.JSX.Element {
   const role = useRole(u.id);
   const reach = usePersonReach(u.id);
@@ -56,15 +54,11 @@ function FriendRowImpl({
     <div
       className={`list-row friend-row${whisper ? ' friend-row--whisper' : ''}${dragOver ? ' friend-row--drop' : ''}${arrived ? ' friend-row--arrived' : ''}`}
       title={tooltip}
-      onContextMenu={
-        onContextMenu
-          ? (e) => {
-              e.preventDefault();
-              const p = contextMenuAnchor(e);
-              onContextMenu(u.id, u.name, p.x, p.y);
-            }
-          : undefined
-      }
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const p = contextMenuAnchor(e);
+        openUserMenu(u.id, u.name, p.x, p.y);
+      }}
       onDragEnter={
         droppable
           ? (e) => {
@@ -174,7 +168,6 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     prev.arrived === next.arrived &&
     prev.onSendFile === next.onSendFile &&
     prev.onDropFiles === next.onDropFiles &&
-    prev.onWhisper === next.onWhisper &&
-    prev.onContextMenu === next.onContextMenu
+    prev.onWhisper === next.onWhisper
   );
 });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { formatStatusLine } from '../lib/customStatus';
 import { resetPresence, writePresence } from '../lib/presence';
+import { readUserMenu, resetUserMenu } from '../lib/userMenu';
 import { resetRemoteMedia } from '../lib/remoteMedia';
 import * as natCheck from '../lib/natCheck';
 import { readSetting, writeSettings } from '../lib/settings';
@@ -166,14 +167,15 @@ describe('the voice-mute button', () => {
 
 describe('the More button', () => {
   it('opens the user menu that right-click opens', () => {
-    const onUserContextMenu = vi.fn();
-    const { container } = render(<ParticipantTile {...PEER} onUserContextMenu={onUserContextMenu} />);
+    resetUserMenu();
+    writePresence((s) => ({ ...s, status: 'connected' }));
+    const { container } = render(<ParticipantTile {...PEER} />);
     fireEvent.click(container.querySelector('.tile__more')!);
-    expect(onUserContextMenu).toHaveBeenCalledWith('u1', 'Them', expect.any(Number), expect.any(Number), expect.any(Number));
+    expect(readUserMenu()).toMatchObject({ userId: 'u1', name: 'Them' });
   });
 
   it('is absent on the self tile', () => {
-    const { container } = render(<ParticipantTile {...SELF} onUserContextMenu={vi.fn()} />);
+    const { container } = render(<ParticipantTile {...SELF} />);
     expect(container.querySelector('.tile__more')).toBeNull();
   });
 });

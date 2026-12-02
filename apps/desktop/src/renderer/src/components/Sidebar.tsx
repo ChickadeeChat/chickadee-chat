@@ -28,9 +28,6 @@ interface SidebarProps {
   /** OS files dropped onto a USERS row (multiple files = one batch). */
   onDropFiles?: (userId: string, files: File[]) => void;
   onWhisper?: (userId: string) => void;
-
-  /** Open the moderation context menu for a USERS-list entry (right-click). */
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   onToggleSelfMute?: () => void;
   /** Compact-dock slot at the foot of the card: toasts, the transfer tray and the live
    *  strip. A slot rather than threaded props, so the Sidebar stays free of any
@@ -45,7 +42,6 @@ export function Sidebar({
   onSendFile,
   onDropFiles,
   onWhisper,
-  onUserContextMenu,
   onToggleSelfMute,
   footer,
 }: SidebarProps): React.JSX.Element {
@@ -75,7 +71,6 @@ export function Sidebar({
       room={r}
       users={users}
       self={self}
-      onUserContextMenu={onUserContextMenu}
       onToggleSelfMute={onToggleSelfMute}
       // Always opens: SpaceRoom Settings is there for everyone.
       onContextMenu={(room, x, y) => setMenu({ room, x, y })}
@@ -149,7 +144,6 @@ export function Sidebar({
                   onSendFile={onSendFile}
                   onDropFiles={onDropFiles}
                   onWhisper={onWhisper}
-                  onContextMenu={onUserContextMenu}
                 />
               ))}
           </div>

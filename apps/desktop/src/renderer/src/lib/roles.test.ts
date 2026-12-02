@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { roleOf } from './roles';
+import type { SignalingState } from '../hooks/useSignaling';
+import { roleOf, selectModeratorUserId } from './roles';
 
 describe('roleOf', () => {
   it.each([
@@ -15,5 +16,16 @@ describe('roleOf', () => {
   it('gives an unowned Space and an empty id no role', () => {
     expect(roleOf('u1', null, null)).toBeNull();
     expect(roleOf('', null, null)).toBeNull();
+  });
+});
+
+describe('selectModeratorUserId', () => {
+  const state = (moderatorId: string | null): SignalingState =>
+    ({ selfId: 'my-session', moderatorId, peers: [{ id: 'their-session', userId: 'them' }] }) as SignalingState;
+
+  it('names the moderator by userId, from the roster or as ourselves', () => {
+    expect(selectModeratorUserId(state('their-session'), 'me')).toBe('them');
+    expect(selectModeratorUserId(state('my-session'), 'me')).toBe('me');
+    expect(selectModeratorUserId(state(null), 'me')).toBeNull();
   });
 });
