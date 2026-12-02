@@ -10,12 +10,13 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { ROSTER_EXPIRY_MS, isKnownSpace, resetState, send, serverInfo, spaceBanners, spaceConnections, spaceFallbacks, spaceLedgers, spaceLockGrace, spaceNames, spaceOwnerChains, spaceOwners, spaceRoomsRev, spaceUiAccents, spaces as roomLists, seedRoomList, switchOn, touchStickySpace, type Connection } from './state';
+import { ROSTER_EXPIRY_MS, isKnownSpace, resetState, send, serverInfo, spaceBanners, spaceConnections, spaceFallbacks, spaceLedgers, spaceLockGrace, spaceNames, spaceOwnerChains, spaceOwners, spaceRoomsRev, spaceUiAccents, spaces as roomLists, switchOn, touchStickySpace, type Connection } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { provesIdentity } from './identity';
 import { createConnectionGuards } from './guards';
-import { adoptOwner, adoptSpaceBoxes, handleDisconnect, handleJoin } from './handlers/room';
-import { adoptLedger, adoptModerationSeed, setSpaceFallbacks } from './handlers/moderation';
+import { handleDisconnect, handleJoin } from './handlers/room';
+import { adoptLedger, setSpaceFallbacks } from './handlers/moderation';
+import { adoptSpaceSeed } from './stickySpace';
 import { dispatchClientMessage } from './handlers/dispatch';
 import { publishHostAddresses } from './handlers/hosts';
 import { countStat, observeConnections, startStatsLog } from './stats';
@@ -308,11 +309,10 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       for (const seed of spaces) {
         const { id, ownerId, ownerChain, rooms } = seed;
         touchStickySpace(id);
-        adoptOwner(id, ownerId, ownerChain ?? []);
+        adoptSpaceSeed(id, { ownerId, ownerChain: ownerChain ?? [] });
+        // The ledger needs the recorded owner first, and its composed backups must be held before the seeded list is considered.
         if (seed.ledger) adoptLedger(id, seed.ledger, false);
-        adoptModerationSeed(id, seed);
-        if (!roomLists.has(id) && rooms.length > 0) seedRoomList(id, rooms);
-        adoptSpaceBoxes(id, seed.bannerBox, seed.uiAccentBox, ownerId ?? '');
+        adoptSpaceSeed(id, { fallbackUrls: seed.fallbackUrls, spaceNameBox: seed.spaceNameBox, rooms, bannerBox: seed.bannerBox, uiAccentBox: seed.uiAccentBox, setBy: ownerId ?? '' });
       }
     },
     snapshot(id) {

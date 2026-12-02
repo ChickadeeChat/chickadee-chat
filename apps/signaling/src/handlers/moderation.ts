@@ -16,7 +16,6 @@ import {
   spaceLockGrace,
   markMoved,
   movedMark,
-  spaceNames,
   spaceOwners,
   spaceOwnerChains,
   ownerChainOf,
@@ -27,7 +26,6 @@ import {
   writeRoomList,
   writeFallbacks,
   writeLedger,
-  writeSpaceName,
   spaceSwitches,
   type Connection,
 } from '../state';
@@ -35,6 +33,7 @@ import { signedBy } from '../identity';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
 import { composeBackups } from './hosts';
+import { adoptSpaceSeed } from '../stickySpace';
 
 /**
  * Every entry point opens with the pure `canModerate` matrix and is a silent
@@ -229,36 +228,9 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
   console.log(`[move-space] space ${logTag(conn.space)} moved by its owner, ${told} session(s) told`);
 }
 
-/**
- * Apply-if-absent, part by part (an empty backup list counts as absent): owners, bans and switches are sticky and only
- * vanish together on a full server restart, so "no record" precisely identifies
- * the restart case, and duplicate or late seeds are harmless no-ops. Only a
- * part off its default is broadcast, since members already assume the default.
- */
 export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessage, { type: 'seed-moderation' }>): void {
   if (spaceOwners.get(conn.space) !== conn.peer.userId) return;
-  adoptModerationSeed(conn.space, msg);
-}
-
-export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientMessage, { type: 'seed-moderation' }>, 'fallbackUrls' | 'spaceNameBox'>): void {
-  const adopted: string[] = [];
-  const heldFallbacks = spaceFallbacks.get(spaceId);
-  // An empty list fills too: an owner who added backups after an earlier seed of [] still gets them taken.
-  if (!heldFallbacks || (heldFallbacks.length === 0 && parts.fallbackUrls.length > 0)) {
-    writeFallbacks(spaceId, parts.fallbackUrls);
-    if (parts.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: parts.fallbackUrls });
-    adopted.push('fallbacks');
-  }
-  // Owner-only, unlike the banner's any-joiner reseed: the owner set the name,
-  // so the owner's copy is the one that cannot be a joiner's placeholder.
-  if (!spaceNames.has(spaceId) && parts.spaceNameBox) {
-    writeSpaceName(spaceId, parts.spaceNameBox);
-    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box: parts.spaceNameBox });
-    adopted.push('name');
-  }
-  if (adopted.length > 0) {
-    console.log(`[seed-moderation] space ${logTag(spaceId)} restored ${adopted.join(', ')} from owner's persisted copy`);
-  }
+  adoptSpaceSeed(conn.space, { fallbackUrls: msg.fallbackUrls, spaceNameBox: msg.spaceNameBox });
 }
 
 /**

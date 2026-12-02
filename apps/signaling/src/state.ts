@@ -48,7 +48,7 @@ export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | '
 /**
  * space id -> owning member's stable userId. No take-over mechanic exists, unlike
  * spotlight. After a restart the first joiner's saved copy restores it, and a
- * later joiner's newer signed hand-overs move it on (`adoptOwner`), so the window
+ * later joiner's newer signed hand-overs move it on (`adoptSpaceSeed`), so the window
  * above reaches ownership only when nobody who connects knew the owner.
  */
 export const spaceOwners = new Map<string, string>();

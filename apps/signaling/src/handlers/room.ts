@@ -9,7 +9,6 @@ import {
   ownerHead,
   type ClientMessage,
   type MovedMark,
-  type OwnerLink,
   type Peer,
   type PeerId,
   type Room,
@@ -23,13 +22,10 @@ import { logTag } from '../logTag';
 import {
   arrive,
   broadcast,
-  broadcastSpace,
   depart,
   endRoomSession,
   move,
   mutedSoundboardsIn,
-  rememberBanner,
-  rememberUiAccent,
   replayOf,
   roomChat,
   roomLocks,
@@ -52,12 +48,9 @@ import {
   spaceSwitches,
   switchOn,
   spaceOwners,
-  spaceOwnerChains,
   ownerChainOf,
-  recordOwner,
   recordedOwner,
   spaces,
-  seedRoomList,
   spaceRoomsRev,
   spotlights,
   syncRoomModerator,
@@ -68,6 +61,7 @@ import {
 } from '../state';
 import { evaluateJoinGate, evaluateSpaceCapacity } from '../logic';
 import { chainReaches, signedBy } from '../identity';
+import { adoptSpaceSeed } from '../stickySpace';
 import { clearSpotlightIfHeld } from './spotlight';
 
 /**
@@ -197,36 +191,9 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
 }
 
 /**
- * Seeds an unowned Space with a member's saved owner and the hand-overs that led to them (each link after the first
- * signed by the one before), or moves an owned one along the hand-overs it carries from the recorded owner on, telling
- * everyone else in the Space. So a member offline across a hand-over and a restart who joins first seeds the owner before
- * it, and the next member holding the newer chain moves it on, while a chain can never lead away from the recorded owner.
- */
-export function adoptOwner(spaceId: string, ownerId: string | null | undefined, chain: readonly OwnerLink[], except?: Connection): void {
-  const head = recordedOwner(spaceId);
-  if (!head) {
-    // Only an identity key can ever prove a join, so a saved owner from before identity keys seeds nobody.
-    if (!isIdentityKey(ownerId)) return;
-    if (chain.length > 0 && !(chain.at(-1)!.ownerId === ownerId && chainReaches(spaceId, chain[0]!, chain, ownerId))) return;
-    recordOwner(spaceId, ownerId, chain);
-    return;
-  }
-  const last = chain.at(-1);
-  if (!last || last.gen <= head.gen || !chainReaches(spaceId, head, chain, last.ownerId)) return;
-  recordOwner(spaceId, last.ownerId, [...(spaceOwnerChains.get(spaceId) ?? []), ...chain.filter((link) => link.gen > head.gen)]);
-  broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: last.ownerId, ...ownerChainOf(spaceId) }, except);
-}
-
-/** Adopt-if-absent, and only a non-null box. */
-export function adoptSpaceBoxes(spaceId: string, bannerBox: string | null | undefined, uiAccentBox: string | null | undefined, setBy: string): void {
-  if (!spaceBanners.has(spaceId) && bannerBox != null) rememberBanner(spaceId, { box: bannerBox, setBy });
-  if (!spaceUiAccents.has(spaceId) && uiAccentBox != null) rememberUiAccent(spaceId, uiAccentBox);
-}
-
-/**
- * Resurrect-from-the-joining-client, the same discipline as the room-list seed.
- * Any joiner may seed these. A wrong banner or accent is a stale picture until
- * the owner re-sends. The owner is seeded too, by `adoptOwner`, because every member
+ * Resurrect-from-the-joining-client, the room list, banner and accent
+ * alike. Any joiner may seed these. A wrong banner or accent is a stale picture until
+ * the owner re-sends. The owner is seeded too, because every member
  * persists it: left empty after a restart, the record goes to whoever claims first,
  * while seeded, a stock client can only restore the owner everyone recorded. Only a
  * NON-NULL value seeds (the join row leaves a null one off, and turns a junk one
@@ -242,8 +209,7 @@ export function adoptSpaceBoxes(spaceId: string, bannerBox: string | null | unde
 function seedStickySpaceState(conn: Connection, msg: Extract<ClientMessage, { type: 'join' }>): void {
   const spaceId = conn.space;
   const userId = conn.peer.userId;
-  adoptOwner(spaceId, msg.ownerId, msg.ownerChain ?? [], conn);
-  adoptSpaceBoxes(spaceId, msg.bannerBox, msg.uiAccentBox, userId);
+  adoptSpaceSeed(spaceId, { ownerId: msg.ownerId, ownerChain: msg.ownerChain ?? [], rooms: msg.rooms, bannerBox: msg.bannerBox, uiAccentBox: msg.uiAccentBox, setBy: userId }, conn);
   // Demonstrably in use: refresh recency and evict a Space idle past STICKY_IDLE_EVICT_MS if over the cap.
   touchStickySpace(spaceId);
 }
@@ -335,9 +301,6 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   const peer = buildPeer(randomUUID(), msg);
   const conn: Connection = { socket, peer, space: spaceId, room: fullRoomId };
 
-  if (!spaces.has(spaceId) && joinRooms.length > 0) {
-    seedRoomList(spaceId, joinRooms);
-  }
   const spaceRooms = spaces.get(spaceId) ?? joinRooms;
 
   // Snapshot existing peers before adding the newcomer.
