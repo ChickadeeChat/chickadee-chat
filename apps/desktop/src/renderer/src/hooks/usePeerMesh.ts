@@ -20,6 +20,9 @@ import {
   type LinkHealth,
 } from '../webrtc/connectionHealthPolicy';
 import { micSettled, readOutbound, subscribeOutbound } from '../lib/localCapture';
+import { checkNetwork } from '../lib/natCheck';
+import { playCue } from '../lib/sfx';
+import { decideHealthCue } from '../lib/sfxTriggers';
 import { useSetting } from './useSetting';
 import { readSetting } from '../lib/settings';
 import { readPresence } from '../lib/presence';
@@ -58,7 +61,6 @@ export interface PeerMeshOptions {
   iceServers: RTCIceServer[];
   /** Stable across reconnects; decides whether a viewer's subscription set includes us. */
   userId: string;
-  onHealthChange?: (peerId: PeerId, health: HealthUi) => void;
 }
 
 /** Everything the mesh holds for one remote peer, so forgetting a peer is one delete. */
@@ -174,13 +176,10 @@ export function usePeerMesh(
   const { subscribe, send, setMirror } = signaling;
   const status = usePresence((s) => s.status);
 
-  const { iceServers, userId, onHealthChange } = options;
+  const { iceServers, userId } = options;
   const roomId = useCurrentRoom();
   const stageKind = usePresence((s) => ownStageKind(s.spotlightHolderId, s.spotlightKind, s.selfId));
   const stageWatcherCount = usePresence((s) => stageWatcherNames(s.peers, userId).length);
-
-  const onHealthChangeRef = useRef(onHealthChange);
-  onHealthChangeRef.current = onHealthChange;
 
   // Kept in a ref so the stable ensureLink callback always sees the latest set.
   const iceServersRef = useRef(iceServers);
@@ -437,7 +436,8 @@ export function usePeerMesh(
       if (ui === 'unreachable') console.info(`[mesh] ${peerId} unreachable`);
       else if (ui === 'failed') console.info(`[mesh] ${peerId} lost`);
       patchRemote(peerId, { health: ui });
-      onHealthChangeRef.current?.(peerId, ui);
+      playCue(decideHealthCue(ui));
+      if (ui === 'unreachable') void checkNetwork(iceServersRef.current);
     },
     [patchRemote],
   );

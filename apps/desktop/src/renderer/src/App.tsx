@@ -19,7 +19,6 @@ import {
 } from './lib/localCapture';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
-import type { HealthUi } from './webrtc/connectionHealthPolicy';
 import { useStageHolder, useStageView } from './hooks/useStage';
 import { useChat } from './hooks/useChat';
 import { Toasts } from './components/Toasts';
@@ -82,7 +81,6 @@ import { StageTakeoverPrompt } from './components/StageTakeoverPrompt';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
 import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
 import { OnboardingExit } from './components/OnboardingExit';
-import { checkNetwork } from './lib/natCheck';
 import { playCue } from './lib/sfx';
 import { toggleLocalSoundboardMute } from './lib/soundboardPlayer';
 import { toggleReadAloud } from './lib/tts';
@@ -153,19 +151,8 @@ export function App(): React.JSX.Element {
       });
     });
   }, []);
-  const onLinkHealthChange = useCallback((_peerId: string, health: HealthUi) => {
-    if (health === 'recovering') playCue('connection-warn');
-    else if (health === 'failed' || health === 'unreachable') {
-      playCue('connection-lost');
-      if (health === 'unreachable') void checkNetwork(iceServers);
-    } else playCue('connection-restored');
-  }, [iceServers]);
   const modal = useOpenModal();
-  const mesh = usePeerMesh(signaling, {
-    iceServers,
-    userId,
-    onHealthChange: onLinkHealthChange,
-  });
+  const mesh = usePeerMesh(signaling, { iceServers, userId });
   useRelock(signaling.subscribe, mesh.carried);
   // A carried peer keeps its tile until it arrives on the new server or its grace ends.
   const tileMembers = useMemo(

@@ -30,7 +30,7 @@ import { joinRoom, leaveRoom, readCurrentRoom, resetCurrentRoom } from '../lib/c
 import { holdMic, readLocalCapture, resetLocalCapture, startScreenShare, stopScreenShare, toggleCamera } from '../lib/localCapture';
 import { writeSetting, writeSettings } from '../lib/settings';
 import type { StageKind } from '../lib/stage';
-import { usePeerMesh, type PeerMeshOptions } from './usePeerMesh';
+import { usePeerMesh } from './usePeerMesh';
 import type { ConnectionStatus } from './useSignaling';
 
 // The verdict itself is proved in spaceCipher.test.ts; here it is whatever each test says.
@@ -55,6 +55,10 @@ vi.mock('../lib/spaceCipher', async (importOriginal) => ({
     return () => gate.listeners.delete(listener);
   },
 }));
+// The network check would open a real probe connection among the fake links.
+const health = vi.hoisted(() => ({ playCue: vi.fn(), checkNetwork: vi.fn() }));
+vi.mock('../lib/sfx', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/sfx')>()), playCue: health.playCue }));
+vi.mock('../lib/natCheck', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/natCheck')>()), checkNetwork: health.checkNetwork }));
 
 /**
  * Hook-level tests for the mesh's link lifecycle.
@@ -98,7 +102,7 @@ const STORED = {
 /** In a room, the mesh with its transport. */
 function setup(
   status: ConnectionStatus = 'connected',
-  { onHealthChange, stageKind }: { onHealthChange?: PeerMeshOptions['onHealthChange']; stageKind?: StageKind } = {},
+  { stageKind }: { stageKind?: StageKind } = {},
 ) {
   // Our stage, as the room's spotlight names it.
   writePresence((s) => ({ ...s, status, ...(stageKind && { selfId: 'self-1', spotlightHolderId: 'self-1', spotlightKind: stageKind }) }));
@@ -125,7 +129,6 @@ function setup(
     usePeerMesh(base as unknown as Parameters<typeof usePeerMesh>[0], {
       iceServers: [],
       userId: 'u-me',
-      onHealthChange,
     }),
   );
 
@@ -171,6 +174,8 @@ let restore: () => void;
 
 beforeEach(() => {
   gate.verdicts = {};
+  health.playCue.mockClear();
+  health.checkNetwork.mockClear();
   resetPresence();
   resetLocalCapture();
   resetCurrentRoom();
@@ -779,9 +784,8 @@ describe('what the mesh keeps of each peer', () => {
 
   it('forgets every peer on a welcome that is not a re-home, its share id and health pill included', async () => {
     vi.useFakeTimers();
-    const onHealthChange = vi.fn();
     const share = theirShare();
-    const { view, deliver, setPeers } = setup('connected', { onHealthChange });
+    const { view, deliver, setPeers } = setup('connected');
     setPeers([peer('a')]);
     deliver(welcome([{ ...peer('a'), screenStreamId: share.id }]));
     await settle();
@@ -792,8 +796,8 @@ describe('what the mesh keeps of each peer', () => {
     first.setConnectionState('connected');
     first.inboundAudioPackets = 10;
     await tick(HEALTH_TICK_MS + STALL_AFTER_MS + HEALTH_TICK_MS);
-    expect(onHealthChange).toHaveBeenLastCalledWith('a', 'recovering');
-    onHealthChange.mockClear();
+    expect(health.playCue).toHaveBeenLastCalledWith('connection-warn');
+    health.playCue.mockClear();
 
     deliver(freshWelcome([peer('a')], 'self-2'));
     await settle();
@@ -805,7 +809,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(view.result.current.remote.a?.cameraStream).toBe(share);
     // A fresh link is not a recovery.
     await tick(HEALTH_TICK_MS * 2);
-    expect(onHealthChange).not.toHaveBeenCalled();
+    expect(health.playCue).not.toHaveBeenCalled();
   });
 
   it('keeps what a relinking peer told us, and counts its fresh link from zero', async () => {
@@ -875,6 +879,8 @@ describe('what the mesh keeps of each peer', () => {
     await tick(RELINK_VERIFY_MS * MAX_RELINK_ATTEMPTS);
     expect(relinks()).toBe(MAX_RELINK_ATTEMPTS);
     expect(view.result.current.remote.a?.health).toBe('unreachable');
+    expect(health.playCue).toHaveBeenLastCalledWith('connection-lost');
+    expect(health.checkNetwork).toHaveBeenCalledOnce();
   });
 
   it('keeps the room while a link lives once signaling has given up, and leaves it when the last one ends', async () => {
