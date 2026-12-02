@@ -247,7 +247,7 @@ describe('style snapshot surfaces', () => {
     await shot('logo', 200, 200, <Logo size={96} staticLogo />);
 
     const { TitleBar } = await import('./components/TitleBar');
-    await shot('title-bar', 1280, 40, <TitleBar chatUnreadCount={3} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={null} onShowUpdate={noop} />);
+    await shot('title-bar', 1280, 40, <TitleBar chatUnreadCount={3} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
 
     const { Sidebar } = await import('./components/Sidebar');
     reached.byUser = {
@@ -419,9 +419,7 @@ describe('style snapshot surfaces', () => {
     ];
     await shot('transfer-tray', 420, 700, <TransferTray cards={{ subscribe: () => () => {}, read: () => trayCards }} onCancel={noop} onDismiss={noop} onShowInFolder={noop} onRetry={noop} />);
     const { UpdateCard } = await import('./components/UpdateCard');
-    for (const status of ['available', 'downloading', 'downloaded'] as const) {
-      await shot(`update-card-${status}`, 420, 300, <UpdateCard status={status} version="0.8.0" percent={42} error={null} releaseNotes={'## [0.8.0]\n\n- New soundboard bar\n- Faster joins'} onDownload={noop} onInstall={noop} onDismiss={noop} />);
-    }
+    await shot('update-card-downloaded', 420, 300, <UpdateCard status="downloaded" version="0.8.0" releaseNotes={'## [0.8.0]\n\n- New soundboard bar\n- Faster joins'} onInstall={noop} onDismiss={noop} />);
     const { Toasts } = await import('./components/Toasts');
     const { showToast } = await import('./lib/toasts');
     showToast('Copied invite code');
@@ -605,7 +603,7 @@ describe('style snapshot surfaces', () => {
     await shot('soundboard-trim-editor', 1280, 800, <SoundboardTrimEditor clip={LIBRARY.clips[0]!} onClose={noop} />);
     const { togglePanel } = await import('./lib/panelLayout');
     togglePanel('chat');
-    await shot('title-bar-chat-open', 1280, 40, <TitleBar chatUnreadCount={0} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={null} onShowUpdate={noop} />);
+    await shot('title-bar-chat-open', 1280, 40, <TitleBar chatUnreadCount={0} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
     togglePanel('chat');
 
     const out = path.resolve(__dirname, '../../../../../.style-snapshot');

@@ -360,7 +360,6 @@ export interface EventChannels {
   'chickadee:update-available': (update: { version: string; releaseNotes: string | null }) => void;
   'chickadee:update-not-available': () => void;
   'chickadee:update-error': (message: string) => void;
-  'chickadee:update-download-progress': (progress: { percent: number }) => void;
   'chickadee:update-downloaded': (update: { version: string }) => void;
 }
 

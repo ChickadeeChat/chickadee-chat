@@ -19,8 +19,8 @@ interface TitleBarProps {
   compact: boolean;
   onToggleCompact: () => void;
   onCheckForUpdates: () => void;
-  /** An update whose card was dismissed, or null. */
-  pendingUpdate: 'available' | 'downloaded' | null;
+  /** A downloaded update whose card was dismissed. */
+  pendingUpdate: boolean;
   onShowUpdate: () => void;
 }
 
@@ -137,8 +137,8 @@ export function TitleBar({
           <button
             className="icon-btn title-bar__action-btn title-bar__update-btn"
             onClick={onShowUpdate}
-            title={pendingUpdate === 'downloaded' ? 'Update ready' : 'Update available'}
-            aria-label={pendingUpdate === 'downloaded' ? 'Update ready' : 'Update available'}
+            title="Update ready"
+            aria-label="Update ready"
           >
             <ArrowBigDown size={18} />
           </button>

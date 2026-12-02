@@ -122,7 +122,7 @@ The **installer build** auto-updates in place via [electron-updater](https://www
 
 `scripts/release-notes.mjs` (the root `predist` hook) extracts the version's CHANGELOG section into `apps/desktop/release-notes.md`. electron-builder's `releaseInfo.releaseNotesFile` turns that into `latest.yml`'s `releaseNotes`, so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
 
-Installed apps check for updates ~10 s after launch and every 4 hours. A newer version shows an **"Update available (v…)"** card with its release notes and a **Download** button; once downloaded it offers **Restart & Update**. Nothing is pulled before the user clicks Download. A manual **Check for Updates** button lives in About (click the title-bar logo).
+Installed apps check for updates ~10 s after launch and every 4 hours. A newer version downloads in the background (never during a call), then shows an **"Update ready (v…)"** card with its release notes and **Restart & Update**; otherwise it installs on the next quit. A manual **Check for Updates** button lives in About (click the title-bar logo).
 
 The voice pack and the LAME source live in a prerelease tagged `assets` in the same repo (a prerelease, because the updater reads only the latest full release); publish them with `scripts/publish-voice-pack.mjs` and `scripts/publish-lame-source.mjs`, which need `gh` logged in with write access. Releases are built by CI only: `npm run dist` builds the installer locally and uploads nothing.
 

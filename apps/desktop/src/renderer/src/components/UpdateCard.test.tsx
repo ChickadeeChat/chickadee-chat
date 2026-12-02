@@ -8,17 +8,16 @@ const noop = (): void => {};
 afterEach(cleanup);
 
 describe('UpdateCard', () => {
-  it('says a download failed and offers Download again', () => {
-    render(<UpdateCard status="available" version="1.0.0" percent={0} error="net::ERR_CONNECTION_RESET" releaseNotes={null} onDownload={noop} onInstall={noop} onDismiss={noop} />);
+  it.each(['available', 'downloading'] as const)('renders nothing while %s', (status) => {
+    const { container } = render(<UpdateCard status={status} version="1.0.0" releaseNotes={null} onInstall={noop} onDismiss={noop} />);
 
-    expect(screen.getByText('Download failed · Try again')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
-    expect(screen.queryByText(/ERR_CONNECTION_RESET/)).toBeNull();
+    expect(container.innerHTML).toBe('');
   });
 
-  it('says nothing of a failure before any download', () => {
-    render(<UpdateCard status="available" version="1.0.0" percent={0} error={null} releaseNotes={null} onDownload={noop} onInstall={noop} onDismiss={noop} />);
+  it('shows the downloaded update with Restart & Update', () => {
+    render(<UpdateCard status="downloaded" version="1.0.0" releaseNotes={null} onInstall={noop} onDismiss={noop} />);
 
-    expect(screen.queryByText(/Download failed/)).toBeNull();
+    expect(screen.getByText('Update ready (v1.0.0)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Restart & Update' })).toBeTruthy();
   });
 });

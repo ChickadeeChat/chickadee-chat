@@ -266,7 +266,7 @@ export function App(): React.JSX.Element {
   const incomingOffer = fileTransfers.incomingOffer;
 
   // electron-updater bridge (NSIS-installed builds only, no-op on portable/dev).
-  const appUpdate = useAppUpdate();
+  const appUpdate = useAppUpdate(inRoom);
 
   const soundboard = useSoundboard({
     send: signaling.send,
@@ -472,7 +472,7 @@ export function App(): React.JSX.Element {
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onCheckForUpdates={appUpdate.check}
-        pendingUpdate={appUpdate.hidden && (appUpdate.status === 'available' || appUpdate.status === 'downloaded') ? appUpdate.status : null}
+        pendingUpdate={appUpdate.hidden && appUpdate.status === 'downloaded'}
         onShowUpdate={appUpdate.show}
       />
 
@@ -639,10 +639,7 @@ export function App(): React.JSX.Element {
         <UpdateCard
           status={appUpdate.status}
           version={appUpdate.version}
-          percent={appUpdate.percent}
-          error={appUpdate.error}
           releaseNotes={appUpdate.releaseNotes}
-          onDownload={appUpdate.download}
           onInstall={appUpdate.install}
           onDismiss={appUpdate.dismiss}
         />

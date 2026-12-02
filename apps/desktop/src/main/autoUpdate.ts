@@ -27,7 +27,7 @@ let updateFound = false;
 // Kept for a renderer that loads later: the polls above stop, so nothing would tell it again.
 let found: UpdateSnapshot | null = null;
 
-// Host-only with no window: nobody is there to click Download or Restart & Update.
+// Host-only with no window: nobody is there to click Restart & Update.
 const unattended = (): boolean => getSettings().hostOnly && !getMainWindow();
 
 function startDownload(): void {
@@ -62,11 +62,9 @@ export function configureAutoUpdate(): void {
   handleInvoke('chickadee:update-state', () => found);
   if (!app.isPackaged || isPortable() || !updateFeedUrl()) return;
 
-  // Prompt-before-download: never pull an update over the user's connection
-  // without them asking for it first (see chickadee:update-available below).
+  // The renderer asks for the download once the user is out of a room, so main never pulls bytes on its own while a window is open.
   autoUpdater.autoDownload = false;
-  // Falls back to installing on quit if the user downloads but never clicks
-  // "Restart & Update": the update still lands next time the app closes.
+  // Falls back to installing on quit if the user never clicks "Restart & Update": the update still lands next time the app closes.
   autoUpdater.autoInstallOnAppQuit = true;
 
   autoUpdater.on('checking-for-update', () => {
@@ -97,16 +95,13 @@ export function configureAutoUpdate(): void {
   });
   autoUpdater.on('error', (err) => {
     console.error('autoUpdater error', err);
-    // A failed download too, whatever started it: its card would otherwise sit on "downloading" with no way out.
+    // A failed download too, whatever started it: the renderer would otherwise sit on "downloading" and never retry.
     const downloading = found?.status === 'downloading';
     if (manualCheckPending || downloading) pushToRenderer('chickadee:update-error', err.message);
     if (found && downloading) found = { ...found, status: 'available' };
     manualCheckPending = false;
-    // Else the poll stays stopped and a failed unattended download is never retried.
-    if (unattended()) updateFound = false;
-  });
-  autoUpdater.on('download-progress', (progress) => {
-    pushToRenderer('chickadee:update-download-progress', { percent: progress.percent });
+    // After a failed download the polls must resume: the next 'update-available' is what retries it.
+    if (downloading) updateFound = false;
   });
   autoUpdater.on('update-downloaded', (info) => {
     if (found) found = { ...found, status: 'downloaded' };

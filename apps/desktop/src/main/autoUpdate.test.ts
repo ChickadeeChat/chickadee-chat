@@ -101,6 +101,20 @@ describe('the update card', () => {
     expect(await invoke('chickadee:update-state')).toEqual({ status: 'available', ...FOUND });
   });
 
+  it('polls again after a failed download', async () => {
+    const updater = await setup();
+    env.window = {};
+    const { autoUpdater } = await import('electron-updater');
+    updater.emit('update-available', FOUND);
+    await invoke('chickadee:download-update');
+    updater.emit('error', new Error('net::ERR_CONNECTION_RESET'));
+    vi.mocked(autoUpdater.checkForUpdates).mockClear();
+
+    vi.advanceTimersByTime(4 * 60 * 60 * 1000);
+
+    expect(autoUpdater.checkForUpdates).toHaveBeenCalled();
+  });
+
   it('hears nothing of a background check that failed', async () => {
     const updater = await setup();
 

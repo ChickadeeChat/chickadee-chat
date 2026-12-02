@@ -328,8 +328,8 @@ const api = {
   /**
    * electron-updater against the GitHub Releases feed (NSIS-installed builds only:
    * main is a silent no-op for portable/dev, so these calls/events just never
-   * fire there). Prompt-before-download: checking never pulls bytes on its
-   * own, only `download()` does.
+   * fire there). Checking never pulls bytes; the renderer calls `download()`
+   * once the user is out of a room.
    */
   update: {
     /** Manually trigger a check (Settings/About "Check for Updates"). */
@@ -347,7 +347,6 @@ const api = {
     onNotAvailable: subscription('chickadee:update-not-available'),
     /** A manual check failed, or any download did. */
     onError: subscription('chickadee:update-error'),
-    onDownloadProgress: subscription('chickadee:update-download-progress'),
     onDownloaded: subscription('chickadee:update-downloaded'),
   },
 };
