@@ -8,7 +8,7 @@ import {
   SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
 } from '../webrtc/soundboardSyncPolicy';
 import { allowsDirectLink } from '../lib/spaceCipher';
-import { useSoundboardFetch, type SoundboardAvailability } from './useSoundboardFetch';
+import { createSoundboardFetch, type SoundboardAvailability } from '../webrtc/soundboardFetch';
 
 export interface SoundboardSync {
   /** Whether each peer clip is here, arriving, or neither; the panel subscribes. */
@@ -69,8 +69,10 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
           : { decline: 'unavailable' },
     }),
   );
+  const [fetch] = useState(() => createSoundboardFetch(pull));
   const { subscribe, enabled, customEnabled } = args;
-  const fetch = useSoundboardFetch({ pull, enabled, customEnabled });
+
+  useEffect(() => fetch.watchCache(), [fetch]);
 
   useEffect(
     () =>
@@ -84,7 +86,7 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
 
   const teardown = (): void => {
     pull.reset();
-    fetch.reset();
+    fetch.setActive(false);
   };
 
   // Off means off: close everything in flight, not just "stop starting new
@@ -92,7 +94,10 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
   // in-flight outbound sends too, or a transfer that started a moment earlier
   // keeps uploading a clip the user just stopped sharing.
   useEffect(() => {
-    if (enabled && customEnabled) return;
+    if (enabled && customEnabled) {
+      fetch.setActive(true);
+      return;
+    }
     teardown();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, customEnabled]);
