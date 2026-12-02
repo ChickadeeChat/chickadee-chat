@@ -1,4 +1,4 @@
-import { isIdentityKey, type OwnerLink, type Room } from '@chickadee/shared';
+import { isIdentityKey, type OwnerLink, type SpaceSeed } from '@chickadee/shared';
 import { chainReaches } from './identity';
 import { logTag } from './logTag';
 import {
@@ -20,17 +20,10 @@ import {
   type Connection,
 } from './state';
 
-export interface SpaceSeedParts {
-  ownerId?: string | null;
-  ownerChain?: readonly OwnerLink[];
-  rooms?: Room[];
-  bannerBox?: string | null;
-  uiAccentBox?: string | null;
+export type SpaceSeedParts = Partial<Pick<SpaceSeed, 'ownerId' | 'ownerChain' | 'rooms' | 'bannerBox' | 'uiAccentBox' | 'fallbackUrls' | 'spaceNameBox'>> & {
   /** Who a seeded banner is recorded as set by. */
   setBy?: string;
-  fallbackUrls?: string[];
-  spaceNameBox?: string;
-}
+};
 
 /**
  * Applies each part by its own rule; an omitted part does nothing. The owner is seeded when the Space has none and

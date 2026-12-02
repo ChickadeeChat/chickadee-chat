@@ -309,7 +309,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       for (const seed of spaces) {
         const { id, ownerId, ownerChain, rooms } = seed;
         touchStickySpace(id);
-        adoptSpaceSeed(id, { ownerId, ownerChain: ownerChain ?? [] });
+        adoptSpaceSeed(id, { ownerId, ownerChain });
         // The ledger needs the recorded owner first, and its composed backups must be held before the seeded list is considered.
         if (seed.ledger) adoptLedger(id, seed.ledger, false);
         adoptSpaceSeed(id, { fallbackUrls: seed.fallbackUrls, spaceNameBox: seed.spaceNameBox, rooms, bannerBox: seed.bannerBox, uiAccentBox: seed.uiAccentBox, setBy: ownerId ?? '' });
