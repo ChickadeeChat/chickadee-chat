@@ -40,28 +40,6 @@ export function bumpRateWindow(
   return { window, limited: window.count > limit };
 }
 
-export type JoinGateDecision = 'ok' | 'space-moved' | 'banned' | 'space-locked';
-
-/**
- * A moved Space refuses everyone, the owner included, since nobody is left in it.
- * Ban beats lock, so a banned user gets the honest reason even when the space is
- * also locked. A locked space still admits the owner and anyone the presence
- * roster knows (members and <10-min-offline reconnects; anyone in that window
- * after a re-seeded ledger restored the lock): Lock Space blocks newcomers, not blips.
- */
-export function evaluateJoinGate(p: {
-  moved: boolean;
-  isBanned: boolean;
-  spaceLocked: boolean;
-  isOwner: boolean;
-  knownToPresence: boolean;
-}): JoinGateDecision {
-  if (p.moved) return 'space-moved';
-  if (p.isBanned) return 'banned';
-  if (p.spaceLocked && !p.isOwner && !p.knownToPresence) return 'space-locked';
-  return 'ok';
-}
-
 /** `removed` names the rooms the update deleted, whose live sessions the caller has to empty. */
 export type RoomsUpdateDecision = { ok: true; rooms: Room[]; removed: string[] } | { ok: false };
 
@@ -184,20 +162,6 @@ export function addressKey(ip: string): string {
 
 export function isLoopbackAddress(address: string | undefined): boolean {
   return !!address && (address.startsWith('127.') || address === '::1' || address.startsWith('::ffff:127.'));
-}
-
-/**
- * An existing member always gets back in: a reconnect races its own
- * not-yet-reaped ghost, so counting them would lock people out of their own full
- * Space on every network blip. Counting is by distinct userId for the same reason.
- */
-export function evaluateSpaceCapacity(p: {
-  memberCount: number;
-  alreadyMember: boolean;
-  cap: number;
-}): 'ok' | 'space-full' {
-  if (p.alreadyMember) return 'ok';
-  return p.memberCount >= p.cap ? 'space-full' : 'ok';
 }
 
 /**

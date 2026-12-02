@@ -357,35 +357,23 @@ describe('handleJoin: the owner and its hand-overs', () => {
 });
 
 describe('handleJoin: admission gates', () => {
+  it('a refused join returns null and leaves the live session of its userId open', () => {
+    const first = socket();
+    const conn = join(first)!;
+    spaceBans.set('space-1', new Map([['user-ada', 'Ada']]));
+    const again = socket();
+    expect(join(again)).toBeNull();
+    expect(again.first('join-denied')?.reason).toBe('banned');
+    expect(spaceConnections.get('space-1')?.get(conn.peer.id)).toBe(conn);
+    expect(first.closedWith).toBeNull();
+  });
+
   it('admits a fresh joiner and welcomes them', () => {
     const s = socket();
     const conn = join(s);
     expect(conn).not.toBeNull();
     expect(s.first('welcome')?.selfId).toBe(conn!.peer.id);
     expect(conn!.peer.userId).toBe('user-ada');
-  });
-
-  it('denies a banned userId, naming the owner it records', () => {
-    spaceBans.set('space-1', new Map([['user-ada', 'Ada']]));
-    const s = socket();
-    expect(join(s)).toBeNull();
-    expect(s.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'space-1', reason: 'banned' });
-
-    spaceOwners.set('space-1', OWNER);
-    const named = socket();
-    expect(join(named)).toBeNull();
-    expect(named.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'space-1', reason: 'banned', ownerId: OWNER });
-  });
-
-  it('denies a newcomer to a locked space but admits its owner', () => {
-    spaceSwitches.set('space-1', { locked: true });
-    const newcomer = socket();
-    expect(join(newcomer, { userId: 'user-new' })).toBeNull();
-    expect(newcomer.first('join-denied')?.reason).toBe('space-locked');
-
-    spaceOwners.set('space-1', 'user-owner');
-    const owner = socket();
-    expect(join(owner, { userId: 'user-owner' })).not.toBeNull();
   });
 
   it('refuses a locked room without refusing the Space, and the owner bypasses that lock', () => {

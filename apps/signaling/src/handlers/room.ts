@@ -4,11 +4,8 @@ import {
   MAX_PEERS_HYBRID,
   SERVER_CLOSE_CODES,
   evaluateRoomEntry,
-  isIdentityKey,
   moveStatement,
-  ownerHead,
   type ClientMessage,
-  type MovedMark,
   type Peer,
   type PeerId,
   type Room,
@@ -16,7 +13,6 @@ import {
   type RoomId,
   type ServerMessage,
 } from '@chickadee/shared';
-import { MAX_SPACE_MEMBERS } from '../config';
 import { countStat } from '../stats';
 import { logTag } from '../logTag';
 import {
@@ -31,8 +27,6 @@ import {
   roomLocks,
   roomModeratorId,
   rooms,
-  inLockGrace,
-  rosterKnows,
   send,
   spaceBanners,
   spaceChat,
@@ -44,9 +38,7 @@ import {
   spaceNames,
   markMoved,
   movedMark,
-  spaceMoved,
   spaceSwitches,
-  switchOn,
   spaceOwners,
   ownerChainOf,
   recordedOwner,
@@ -54,83 +46,14 @@ import {
   spaceRoomsRev,
   spotlights,
   syncRoomModerator,
-  hasStickyRoomFor,
   touchStickySpace,
   serverInfo,
   type Connection,
 } from '../state';
-import { evaluateJoinGate, evaluateSpaceCapacity } from '../logic';
+import { admitJoin } from '../admission';
 import { chainReaches, signedBy } from '../identity';
 import { adoptSpaceSeed } from '../stickySpace';
 import { clearSpotlightIfHeld } from './spotlight';
-
-/**
- * The moved mark, ban list + space lock. A locked space still admits the owner
- * and anyone the presence roster knows (members and <10-min-offline reconnects),
- * and anyone at all within that window of a re-seeded ledger restoring the lock.
- * A mark counts under the owner the server records, else the one the join names,
- * since a restart leaves the old Space with no owner but its movers' marks.
- * A denial that removes the Space names its owner, which a client checks against its own record.
- */
-function admitToSpace(socket: WebSocket, spaceId: string, userId: string, isOwner: boolean, join: Pick<Extract<ClientMessage, { type: 'join' }>, 'ownerId' | 'ownerChain'>): boolean {
-  const owner = spaceOwners.get(spaceId);
-  const mark = markFor(spaceId, recordedOwner(spaceId) ?? (isIdentityKey(join.ownerId) ? ownerHead(join.ownerId, join.ownerChain) : null));
-  const gate = evaluateJoinGate({
-    moved: mark !== undefined,
-    isBanned: spaceBans.get(spaceId)?.has(userId) ?? false,
-    spaceLocked: switchOn(spaceId, 'locked'),
-    isOwner,
-    knownToPresence: rosterKnows(spaceId, userId) || inLockGrace(spaceId),
-  });
-  if (gate === 'ok') return true;
-  const named = gate === 'space-moved'
-    ? { ownerId: mark!.ownerId, ...(mark!.ownerChain ? { ownerChain: mark!.ownerChain } : ownerChainOf(spaceId)), sig: mark!.sig }
-    : gate === 'banned' && owner
-      ? { ownerId: owner, ...ownerChainOf(spaceId) }
-      : {};
-  send(socket, { type: 'join-denied', spaceId, reason: gate, ...named });
-  return false;
-}
-
-/**
- * The mark that moved a Space away from `from`: filed under that owner, or under one the mark's hand-overs lead to
- * from it, every link verified, since a member who missed a hand-over still names the owner before it.
- */
-function markFor(spaceId: string, from: { ownerId: string; gen: number } | null): MovedMark | undefined {
-  if (!from) return undefined;
-  const filed = movedMark(spaceId, from.ownerId);
-  if (filed) return filed;
-  for (const mark of spaceMoved.values()) {
-    if (mark.spaceId === spaceId && mark.ownerChain && chainReaches(spaceId, from, mark.ownerChain, mark.ownerId)) return mark;
-  }
-  return undefined;
-}
-
-/**
- * Counted by distinct userId, and an existing member is always readmitted, so a
- * reconnect racing its own ghost can't be locked out of a full Space.
- */
-function admitSpaceCapacity(socket: WebSocket, spaceId: string, userId: string): boolean {
-  const memberUserIds = new Set<string>();
-  for (const c of spaceConnections.get(spaceId)?.values() ?? []) memberUserIds.add(c.peer.userId);
-  const verdict = evaluateSpaceCapacity({
-    memberCount: memberUserIds.size,
-    alreadyMember: memberUserIds.has(userId),
-    cap: MAX_SPACE_MEMBERS,
-  });
-  if (verdict !== 'space-full') return true;
-  countStat('rejectSpaceFull');
-  send(socket, { type: 'join-denied', spaceId, reason: 'space-full' });
-  return false;
-}
-
-/** Refused like a server at capacity: a full sticky table must not evict a Space still in use. */
-function admitStickySpace(socket: WebSocket, spaceId: string): boolean {
-  if (hasStickyRoomFor(spaceId)) return true;
-  countStat('rejectCapacity');
-  socket.close(1013, 'server at capacity');
-  return false;
-}
 
 /** Closes any live connection already holding this userId: a reconnect on a
  *  half-open socket the server hasn't reaped yet. Its listeners stay: the close
@@ -274,13 +197,14 @@ function sendWelcome(
 
 export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type: 'join' }>): Connection | null {
   const { spaceId, userId, room, rooms: joinRooms } = msg;
-  const isOwner = spaceOwners.get(spaceId) === userId;
-
   // Every gate runs BEFORE evictGhosts: the cleanup closes any live connection holding this
   // userId, and a join that goes on to be refused must not cost that session its place.
-  if (!admitToSpace(socket, spaceId, userId, isOwner, msg)) return null;
-  if (!admitSpaceCapacity(socket, spaceId, userId)) return null;
-  if (!admitStickySpace(socket, spaceId)) return null;
+  const refusal = admitJoin(msg);
+  if (refusal) {
+    if (refusal === 'at-capacity') socket.close(1013, 'server at capacity');
+    else send(socket, refusal);
+    return null;
+  }
 
   evictGhosts(spaceId, userId);
   // A mover's saved list re-marks the Spaces it left, each on its owner's signature, and for a Space the server records

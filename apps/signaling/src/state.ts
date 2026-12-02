@@ -175,7 +175,15 @@ export function writeSpaceName(spaceId: string, box: string): void {
  * The roster is empty after a restart, so without this window the re-seed
  * would lock out every member who was inside the Space when it went down.
  */
-export const spaceLockGrace = new Map<string, number>();
+const spaceLockGrace = new Map<string, number>();
+
+export function openLockGrace(spaceId: string): void {
+  spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
+}
+
+export function endLockGrace(spaceId: string): void {
+  spaceLockGrace.delete(spaceId);
+}
 
 export function inLockGrace(spaceId: string): boolean {
   return (spaceLockGrace.get(spaceId) ?? 0) > Date.now();

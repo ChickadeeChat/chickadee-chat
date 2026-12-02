@@ -2,7 +2,7 @@ import { SERVER_CLOSE_CODES, SPACE_SWITCH_NAMES, canModerate, ledgerAbove, ledge
 import {
   broadcast,
   broadcastSpace,
-  ROSTER_EXPIRY_MS,
+  endLockGrace,
   evict,
   roomLocks,
   roomModeratorId,
@@ -13,7 +13,7 @@ import {
   spaceConnections,
   spaceFallbacks,
   spaceLedgers,
-  spaceLockGrace,
+  openLockGrace,
   markMoved,
   movedMark,
   spaceOwners,
@@ -243,7 +243,7 @@ export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean)
   if (!head || head.gen !== ledger.gen || !ledgerAbove(ledger, spaceLedgers.get(spaceId))) return false;
   if (!signedBy(head.ownerId, ledgerStatement(spaceId, ledger), ledger.sig)) return false;
   // Whatever its lock: a later re-seed that locks shares this window, and a server already holding a ledger kept its roster.
-  if (!live && !spaceLedgers.has(spaceId)) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
+  if (!live && !spaceLedgers.has(spaceId)) openLockGrace(spaceId);
   writeLedger(spaceId, ledger);
 
   const before = spaceBans.get(spaceId);
@@ -259,7 +259,7 @@ export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean)
     const on = ledger.switches[name];
     const held = spaceSwitches.get(spaceId)?.[name];
     if (on === undefined || held === on) continue;
-    if (name === 'locked' && live) spaceLockGrace.delete(spaceId);
+    if (name === 'locked' && live) endLockGrace(spaceId);
     recordSwitch(spaceId, name, on);
     if (on || held !== undefined) broadcastSpace(spaceId, { type: 'space-switch-state', spaceId, name, on });
   }

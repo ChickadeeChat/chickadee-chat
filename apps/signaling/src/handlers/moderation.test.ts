@@ -9,12 +9,12 @@ import {
   spaceBans,
   spaceFallbacks,
   spaceLedgers,
-  spaceLockGrace,
   spaceMoved,
   spaceOwnerChains,
   spaceOwners,
   spaceSwitches,
   spaces,
+  inLockGrace,
   rosterKnows,
   switchOn,
 } from '../state';
@@ -472,11 +472,11 @@ describe('the owner ledger', () => {
     const { boss, guest } = owned();
     deliver(guest, { type: 'seed-ledger', ledger: ledger(1, { switches: { locked: true } }) });
     expect(switchOn(SPACE, 'locked')).toBe(true);
-    expect(spaceLockGrace.has(SPACE)).toBe(true);
+    expect(inLockGrace(SPACE)).toBe(true);
     deliver(boss, { type: 'set-ledger', ledger: ledger(2, { switches: { locked: false } }) });
     deliver(boss, { type: 'set-ledger', ledger: ledger(3, { switches: { locked: true } }) });
     expect(switchOn(SPACE, 'locked')).toBe(true);
-    expect(spaceLockGrace.has(SPACE)).toBe(false);
+    expect(inLockGrace(SPACE)).toBe(false);
   });
 
   const stranger = (): string | undefined => {

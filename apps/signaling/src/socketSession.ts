@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, type ClientMessage } from '@chickadee/shared';
 import { JOIN_DEADLINE_MS, type SignalingConfig } from './config';
-import { ROSTER_EXPIRY_MS, isKnownSpace, send, spaceConnections, spaceLockGrace, switchOn, type Connection } from './state';
+import { isKnownSpace, openLockGrace, send, spaceConnections, switchOn, type Connection } from './state';
 import { isLoopbackAddress } from './logic';
 import { provesIdentity } from './identity';
 import { handleDisconnect, handleJoin } from './handlers/room';
@@ -105,7 +105,7 @@ export function openSocketSession(
         }
         // A backup taking over starts with an empty roster: a locked Space admits its members for the roster window from that moment.
         if (hosted?.backup?.(msg.spaceId) && !spaceConnections.get(msg.spaceId)?.size && switchOn(msg.spaceId, 'locked')) {
-          spaceLockGrace.set(msg.spaceId, Date.now() + ROSTER_EXPIRY_MS);
+          openLockGrace(msg.spaceId);
         }
         conn = handleJoin(socket, msg);
         if (!conn) {
