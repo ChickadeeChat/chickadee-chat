@@ -96,17 +96,15 @@ const PRESENCE = PEERS.map((peer) => ({ peer, roomId: null }) as SeenSpacePresen
 function mount(initial: Partial<FileTransfersArgs> = {}) {
   resetPresence();
   writePresence((s) => ({ ...s, status: 'connected', selfId: 'self-session', spacePresence: PRESENCE }));
-  let listener: MessageListener | null = null;
+  const listeners = new Set<MessageListener>();
   const sent: ClientMessage[] = [];
   const hook = renderHook(
     (props: Partial<FileTransfersArgs>) =>
       useFileTransfers({
         send: (m) => sent.push(m),
         subscribe: (l) => {
-          listener = l;
-          return () => {
-            listener = null;
-          };
+          listeners.add(l);
+          return () => listeners.delete(l);
         },
         iceServers: [],
         windowFocused: true,
@@ -116,7 +114,7 @@ function mount(initial: Partial<FileTransfersArgs> = {}) {
     { initialProps: initial },
   );
   const deliver = (from: string, msg: Record<string, unknown>): void => {
-    act(() => listener?.({ from, ...msg } as unknown as ServerMessage));
+    act(() => listeners.forEach((l) => l({ from, ...msg } as unknown as ServerMessage)));
   };
   const cancels = (requestId: string) =>
     sent.filter((m) => m.type === 'shared-folder-fetch-cancel' && m.requestId === requestId);

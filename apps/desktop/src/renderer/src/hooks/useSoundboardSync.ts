@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
-import { createPull, serveFromCache, watchGoneSessions } from '../webrtc/pull';
+import { createPull, serveFromCache } from '../webrtc/pull';
 import {
   SOUNDBOARD_FETCH_CONCURRENCY,
   SOUNDBOARD_MAX_QUEUED_SERVES,
   SOUNDBOARD_REQUEST_CONCURRENCY,
   SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
 } from '../webrtc/soundboardSyncPolicy';
-import { allowsDirectLink } from '../lib/spaceCipher';
 import { createSoundboardFetch, type SoundboardAvailability } from '../webrtc/soundboardFetch';
 
 export interface SoundboardSync {
@@ -48,7 +47,7 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
       iceServers: () => argsRef.current.iceServers,
       idleTimeoutMs: SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
       requestConcurrency: SOUNDBOARD_REQUEST_CONCURRENCY,
-      mayLink: allowsDirectLink,
+      active: () => argsRef.current.enabled && argsRef.current.customEnabled,
       pools: { default: { concurrency: SOUNDBOARD_FETCH_CONCURRENCY, maxQueued: SOUNDBOARD_MAX_QUEUED_SERVES } },
       // Asked again at start: a clip deactivated while its request waited is
       // no longer this device's to hand out.
@@ -74,15 +73,7 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
 
   useEffect(() => fetch.watchCache(), [fetch]);
 
-  useEffect(
-    () =>
-      subscribe((msg) => {
-        if (argsRef.current.enabled && argsRef.current.customEnabled) pull.handle(msg);
-      }),
-    [subscribe, pull],
-  );
-
-  useEffect(() => watchGoneSessions(pull), [pull]);
+  useEffect(() => pull.watch(subscribe), [subscribe, pull]);
 
   const teardown = (): void => {
     pull.reset();

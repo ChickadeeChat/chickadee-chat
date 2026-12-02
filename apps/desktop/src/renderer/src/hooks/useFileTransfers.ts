@@ -6,9 +6,9 @@ import {
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
-import { allowsDirectLink, openOffer } from '../lib/spaceCipher';
+import { openOffer } from '../lib/spaceCipher';
 import { PUSH_IDLE_TIMEOUT_MS, type TransferStatus } from '../webrtc/fileTransferPolicy';
-import { createPull, watchGoneSessions } from '../webrtc/pull';
+import { createPull } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
 import {
   CATALOG_CONCURRENCY,
@@ -77,8 +77,8 @@ export interface FileTransfers {
  * Composes the card store with every flow (pushes both ways, and the shared
  * folder's pulls, serves and notices) and owns the signaling dispatch, which
  * belongs to none of them: `file-cancel` ends an offer nobody has pulled, from
- * either end, and each family's pull messages go to its one pull, which serves
- * both directions.
+ * either end, and each family's pull messages reach its one pull (which serves
+ * both directions) through its own `watch`.
  *
  * A push is an offer its receiver accepts by pulling: one dedicated WebRTC link
  * carries all of its files in lock-step, so a batch connects once and the first
@@ -109,7 +109,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
       send: (message) => pullArgsRef.current.send(message),
       iceServers: () => pullArgsRef.current.iceServers,
       idleTimeoutMs: PUSH_IDLE_TIMEOUT_MS,
-      mayLink: allowsDirectLink,
       // Every serve is a push this user started, and a queued one would sit silent past the receiver's watchdog.
       pools: { default: { concurrency: Infinity, maxQueued: 0 } },
       onRequest: (msg) => (sendHalfRef.current as FileSend).decide(msg),
@@ -156,7 +155,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
       send: (message) => pullArgsRef.current.send(message),
       iceServers: () => pullArgsRef.current.iceServers,
       idleTimeoutMs: REQUEST_IDLE_TIMEOUT_MS,
-      mayLink: allowsDirectLink,
       pools: {
         default: { concurrency: SERVE_CONCURRENCY, maxQueued: MAX_QUEUED_SERVES },
         catalog: { concurrency: CATALOG_CONCURRENCY, maxQueued: 0 },
@@ -228,16 +226,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           // The sender taking back an offer we hold, or the recipient declining one of ours.
           if (!handleSenderCancel(msg.transferId, msg.from)) handleDecline(msg.transferId, msg.from);
           break;
-        case 'file-fetch-request':
-        case 'file-fetch-signal':
-        case 'file-fetch-cancel':
-          pushPull.handle(msg);
-          break;
-        case 'shared-folder-fetch-request':
-        case 'shared-folder-fetch-signal':
-        case 'shared-folder-fetch-cancel':
-          folderPull.handle(msg);
-          break;
         case 'shared-folder-notice':
           applyFolderNotice(msg);
           break;
@@ -248,9 +236,10 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           break;
       }
     });
-  }, [subscribe, isKnownOffer, receiveOffer, handleSenderCancel, handleDecline, pushPull, folderPull]);
+  }, [subscribe, isKnownOffer, receiveOffer, handleSenderCancel, handleDecline]);
 
-  useEffect(() => watchGoneSessions(pushPull, folderPull), [pushPull, folderPull]);
+  useEffect(() => pushPull.watch(subscribe), [subscribe, pushPull]);
+  useEffect(() => folderPull.watch(subscribe), [subscribe, folderPull]);
 
   // Teardown on unmount: every link lives in a pull, and a receive aborts its
   // .part as its link closes.

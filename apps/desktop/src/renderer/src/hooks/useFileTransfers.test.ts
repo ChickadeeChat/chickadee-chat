@@ -159,16 +159,14 @@ const wire = {
 function mount(overrides: Partial<FileTransfersArgs> = {}) {
   resetPresence();
   writePresence((s) => ({ ...s, spacePresence: [{ peer: PEER, roomId: null } as SeenSpacePresence] }));
-  let listener: MessageListener | null = null;
+  const listeners = new Set<MessageListener>();
   const sent: Sent = [];
   const hook = renderHook(() =>
     useFileTransfers({
       send: (m) => sent.push(m),
       subscribe: (l) => {
-        listener = l;
-        return () => {
-          listener = null;
-        };
+        listeners.add(l);
+        return () => listeners.delete(l);
       },
       iceServers: [],
       windowFocused: true,
@@ -177,12 +175,12 @@ function mount(overrides: Partial<FileTransfersArgs> = {}) {
     }),
   );
   const deliver = (msg: Msg): void => {
-    act(() => listener?.({ from: PEER.id, ...msg } as unknown as ServerMessage));
+    act(() => listeners.forEach((l) => l({ from: PEER.id, ...msg } as unknown as ServerMessage)));
   };
   // An offer opens before it prompts. Several land in one tick, before any render.
   const offers = (msgs: Msg[]): Promise<void> =>
     act(async () => {
-      for (const { transferId, ...offer } of msgs) listener?.({ from: PEER.id, type: 'file-offer', transferId, box: JSON.stringify(offer) } as unknown as ServerMessage);
+      for (const { transferId, ...offer } of msgs) listeners.forEach((l) => l({ from: PEER.id, type: 'file-offer', transferId, box: JSON.stringify(offer) } as unknown as ServerMessage));
     });
   const offer = (msg: Msg): Promise<void> => offers([msg]);
   return { hook, sent, deliver, offer, offers };

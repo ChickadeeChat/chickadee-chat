@@ -369,7 +369,8 @@ a shared folder's catalog or files, the files of a push it accepted. The
 that carries every item of the request in order. Each kind has its own
 messages (`*-fetch-request/-signal/-cancel`), and
 all of them run on `webrtc/pull.ts`: it binds every signal and cancel to the
-session the request went to or came from, gives up on a peer gone silent, caps
+session the request went to or came from, routes each kind's messages, ends a
+request to a session that left, gives up on a peer gone silent, caps
 the serving side's links and backlog, and tears down. A kind supplies only what
 to ask for, how to serve it, where the bytes land, and its numbers.
 

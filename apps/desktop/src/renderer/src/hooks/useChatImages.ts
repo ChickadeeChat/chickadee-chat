@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ChatImageMeta, ChatImageMime, NonMirrorMessage, ServerMessage } from '@chickadee/shared';
-import { createPull, serveFromCache, watchGoneSessions, type ServeStart } from '../webrtc/pull';
+import { createPull, serveFromCache, type ServeStart } from '../webrtc/pull';
 import {
   CHAT_IMAGE_FETCH_CONCURRENCY,
   CHAT_IMAGE_MAX_QUEUED_SERVES,
@@ -9,7 +9,6 @@ import {
 } from '../webrtc/chatImagePolicy';
 import { createChatImageFetch, type ChatImageMode, type ChatImageState } from './useChatImageFetch';
 import { readPresence } from '../lib/presence';
-import { allowsDirectLink } from '../lib/spaceCipher';
 
 export interface ChatImagesArgs {
   send: (message: NonMirrorMessage) => void;
@@ -64,7 +63,7 @@ function createChatImages(argsRef: RefObject<ChatImagesArgs>, changed: () => voi
     iceServers: () => argsRef.current.iceServers,
     idleTimeoutMs: CHAT_IMAGE_REQUEST_IDLE_TIMEOUT_MS,
     requestConcurrency: CHAT_IMAGE_REQUEST_CONCURRENCY,
-    mayLink: allowsDirectLink,
+    active: () => argsRef.current.enabled && argsRef.current.mode !== 'off',
     pools: { default: { concurrency: CHAT_IMAGE_FETCH_CONCURRENCY, maxQueued: CHAT_IMAGE_MAX_QUEUED_SERVES } },
     // Possession is not authorization: the cache also holds images pulled from
     // other people, in other rooms and other Spaces. Asked again at start, since
@@ -100,13 +99,7 @@ export function useChatImages(args: ChatImagesArgs): ChatImages {
   const [images] = useState(() => createChatImages(argsRef, () => setVersion((n) => n + 1)));
   const { subscribe, enabled, mode, spaceId } = args;
 
-  useEffect(
-    () =>
-      subscribe((msg) => {
-        if (argsRef.current.enabled && argsRef.current.mode !== 'off') images.pull.handle(msg);
-      }),
-    [subscribe, images],
-  );
+  useEffect(() => images.pull.watch(subscribe), [subscribe, images]);
 
   // Off means off: close everything in flight, not just "stop starting". An
   // in-flight send would otherwise keep uploading an image the user just
@@ -121,8 +114,6 @@ export function useChatImages(args: ChatImagesArgs): ChatImages {
   useEffect(() => images.reset, [spaceId, images]);
 
   useEffect(() => images.fetch.watchCache(), [images]);
-
-  useEffect(() => watchGoneSessions(images.pull), [images]);
 
   const stateFor = useCallback(
     (hash: string) => images.fetch.stateFor(hash),
