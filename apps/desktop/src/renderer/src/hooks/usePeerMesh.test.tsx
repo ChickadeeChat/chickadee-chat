@@ -158,7 +158,7 @@ const welcome = (peers: SeenPeer[], selfId = 'self-1'): ServerMessage =>
 const freshWelcome = (peers: SeenPeer[], selfId = 'self-1'): ServerMessage =>
   ({ type: 'welcome', selfId, peers, rooms: [], ownerId: null }) as unknown as ServerMessage;
 
-/** Let the awaited micSettled() settle so links are actually built. */
+/** Flush the microtasks and React updates a delivered message starts. */
 const settle = async (): Promise<void> => {
   await act(async () => {
     await Promise.resolve();
@@ -458,6 +458,18 @@ describe('what each peer is sent', () => {
 
     expect(FakePeerConnection.instances).toHaveLength(1);
     expect(sending(lastPeerConnection())).toEqual([latest(captured.mic, 'audio')]);
+  });
+
+  it("links a welcome's peers while the mic is still opening, and gives each the mic once it opens", async () => {
+    const { captured, openMic } = withDevices({ holdMic: true });
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a'), peer('b')]);
+    deliver(welcome([peer('a'), peer('b')]));
+    expect(FakePeerConnection.instances).toHaveLength(2);
+    openMic();
+    await flush();
+
+    for (const pc of FakePeerConnection.instances) expect(sending(pc)).toEqual([latest(captured.mic, 'audio')]);
   });
 
   it('sends the camera only to a peer who watches us, from the moment they start', async () => {
@@ -962,16 +974,14 @@ describe('what the mesh keeps of each peer', () => {
     expect(FakePeerConnection.instances.every((pc) => pc.closed)).toBe(true);
   });
 
-  it("links only to the latest welcome's peers when a second welcome lands while the mic is opening", async () => {
-    const { openMic } = withDevices({ holdMic: true });
+  it("keeps a link only to the latest welcome's peers when a second welcome lands right after the first", async () => {
     const { deliver, setPeers } = setup();
     setPeers([peer('b')]);
     deliver(welcome([peer('a')]));
     deliver(welcome([peer('b')]));
-    openMic();
     await flush();
 
-    expect(FakePeerConnection.instances).toHaveLength(1);
+    expect(FakePeerConnection.instances.filter((pc) => !pc.closed)).toHaveLength(1);
   });
 
   it('opens no link to a peer of the room we left when its candidate was already in flight', async () => {
@@ -992,18 +1002,6 @@ describe('what the mesh keeps of each peer', () => {
     const { deliver } = setup();
     act(() => writePresence((s) => ({ ...s, spacePresence: [{ peer: peer('b'), roomId: 'room-elsewhere' }] })));
     deliver(candidateFrom('b'));
-    await flush();
-
-    expect(FakePeerConnection.instances).toHaveLength(0);
-  });
-
-  it('links to nobody when the mic settles after we left the room', async () => {
-    const { openMic } = withDevices({ holdMic: true });
-    const { deliver, setPeers } = setup();
-    setPeers([peer('a')]);
-    deliver(welcome([peer('a')]));
-    act(() => leaveRoom());
-    openMic();
     await flush();
 
     expect(FakePeerConnection.instances).toHaveLength(0);

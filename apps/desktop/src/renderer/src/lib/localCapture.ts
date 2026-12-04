@@ -178,11 +178,6 @@ export function voiceInput(): AudioNode | null {
   return bus && outbound.mic === bus.stream ? bus.destination : null;
 }
 
-/** Resolves once the mic acquisition pending now has landed or failed; at once when none is. */
-export function micSettled(): Promise<void> {
-  return micPending ?? Promise.resolve();
-}
-
 /** The mic stays open until the returned release is called, outside a room too. */
 export function holdMic(): () => void {
   holds += 1;

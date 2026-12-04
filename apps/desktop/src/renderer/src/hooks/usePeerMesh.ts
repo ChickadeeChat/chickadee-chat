@@ -19,7 +19,7 @@ import {
   type HealthUi,
   type LinkHealth,
 } from '../webrtc/connectionHealthPolicy';
-import { micSettled, readOutbound, subscribeOutbound } from '../lib/localCapture';
+import { readOutbound, subscribeOutbound } from '../lib/localCapture';
 import { checkNetwork } from '../lib/natCheck';
 import { playCue } from '../lib/sfx';
 import { decideHealthCue } from '../lib/sfxTriggers';
@@ -199,8 +199,6 @@ export function usePeerMesh(
   const refusedRef = useRef<Set<PeerId>>(new Set());
   /** Peers to admit again on the next verdict or health tick. */
   const waitingRef = useRef<Set<PeerId>>(new Set());
-  /** Moved by every forgetPeers, so a welcome still awaiting the mic knows it was replaced or left. */
-  const rosterGenRef = useRef(0);
   /** Peers that announced `rehome`, and when: a `peer-left` soon after may carry the link instead of closing it. */
   const movingRef = useRef<Map<PeerId, number>>(new Map());
 
@@ -469,7 +467,6 @@ export function usePeerMesh(
 
   /** Every link closed and every peer forgotten, except the ids in `keep`: a welcome's fresh roster, or the call's end. */
   const forgetPeers = useCallback((keep?: ReadonlySet<PeerId>) => {
-    rosterGenRef.current += 1;
     movingRef.current.clear();
     for (const [id, peer] of remotePeersRef.current) {
       if (keep?.has(id)) continue;
@@ -539,13 +536,7 @@ export function usePeerMesh(
           setCarriedPeers((prev) => carry.flatMap((id) => snapshots.get(id) ?? prev.find((c) => c.id === id) ?? []));
           for (const peer of msg.peers) seedPeer(remotePeersRef.current, peer, userIdRef.current);
           const rekeyed = new Set(keep.map(([, newId]) => newId));
-          const gen = rosterGenRef.current;
-          void (async () => {
-            await micSettled();
-            if (gen !== rosterGenRef.current) return;
-            // A peer that left meanwhile lost its record; one that joined admitted itself.
-            for (const peer of msg.peers) if (!rekeyed.has(peer.id) && remotePeersRef.current.has(peer.id)) admit(peer.id, peer);
-          })();
+          for (const peer of msg.peers) if (!rekeyed.has(peer.id)) admit(peer.id, peer);
           break;
         }
         case 'peer-joined': {
