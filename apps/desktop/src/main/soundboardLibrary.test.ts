@@ -413,6 +413,19 @@ describe('ingest', () => {
     expect(existsSync(cacheFile(HORN))).toBe(true);
   });
 
+  it('refuses a network or device path before opening it', async () => {
+    await setup({ clips: [], groups: [group('g1')] });
+
+    const result = await invoke<{ errors: string[] }>(
+      'chickadee:soundboard-add-files-from-paths',
+      ['\\\\host\\share\\horn.wav', '//host/share/horn.wav', '\\\\?\\C:\\x\\horn.wav', 'horn.wav'],
+      'g1',
+    );
+
+    expect(result.errors).toEqual(Array(4).fill('horn.wav: not a file on this PC'));
+    expect(readManifest().clips).toEqual([]);
+  });
+
   it('lands a clip inactive once the active cap is reached, rather than refusing it', async () => {
     await setup({ clips: clips(MAX_ACTIVE_SOUNDBOARD_CLIPS, 'g1', true, 'on'), groups: [group('g1')] });
 

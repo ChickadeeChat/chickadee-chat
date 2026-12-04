@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { MIN_PROTOCOL_VERSION, SERVER_CLOSE_CODES, type ClientMessage } from '@chickadee/shared';
 import { JOIN_DEADLINE_MS, type SignalingConfig } from './config';
@@ -17,6 +17,9 @@ export function openSocketSession(
   ctx: { joinSecret: string; hosted?: SignalingConfig['hosted'] },
 ): { receive(msg: ClientMessage): void; ended(): void } {
   const { joinSecret, hosted } = ctx;
+  const sha256 = (text: string): Buffer => createHash('sha256').update(text).digest();
+  // Over digests, so neither the time taken nor a length check tells a guesser how much of the secret it matched.
+  const secretMatches = (secret: string | undefined): boolean => !joinSecret || timingSafeEqual(sha256(secret ?? ''), sha256(joinSecret));
   const { host } = from;
   // A connection has no identity until it sends a valid `join`, which signs this nonce and the host it
   // dialed: a join captured on another socket, or by another host, proves nothing here.
@@ -46,7 +49,7 @@ export function openSocketSession(
       // is closed, here and on a refused join: every further request would cost another check (a signature on
       // `host-addresses` and `join`), and an honest prober or joiner sends one.
       if (msg.type === 'check-space') {
-        const authorized = !joinSecret || msg.secret === joinSecret;
+        const authorized = secretMatches(msg.secret);
         const exists = authorized && !!msg.spaceId && reaches(msg.spaceId) && isKnownSpace(msg.spaceId);
         // A standby answers a probe with no answer, which every client version reads as unreachable.
         if (exists && gated(msg.spaceId) && (await hosted!.standby!(msg.spaceId).catch(() => false))) {
@@ -71,7 +74,7 @@ export function openSocketSession(
 
       if (msg.type === 'join') {
         if (conn) return; // already joined; ignore duplicate joins
-        if (joinSecret && msg.secret !== joinSecret) {
+        if (!secretMatches(msg.secret)) {
           countStat('rejectSecret');
           socket.close(SERVER_CLOSE_CODES.joinSecret, 'Wrong or missing join secret.');
           return;

@@ -17,7 +17,7 @@ import {
 import { type PersistedSettings } from '@chickadee/shared';
 import { configureReports, logLostLock, startDiagnostics, stopDiagnostics, writeRendererLines } from './diagnostics';
 import { configureCommunityServers } from './communityServers';
-import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings } from './settings';
+import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings, knownSettings } from './settings';
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
 import { configureTray, destroyTray, showHostTray } from './tray';
@@ -389,7 +389,8 @@ app.whenReady().then(() => {
     e.returnValue = getSettings();
   });
   handleSend('chickadee:log', (_e, lines) => writeRendererLines(lines));
-  handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) => {
+  handleInvoke('chickadee:save-settings', (_e, raw: Partial<PersistedSettings>) => {
+    const partial = knownSettings(raw);
     saveSettings(partial);
     const win = getMainWindow();
     // Applied on the save every writer sends, so Reset and Import reach the OS too.

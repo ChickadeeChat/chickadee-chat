@@ -13,6 +13,7 @@ import {
   SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
+  SERVER_CLOSE_CODES,
   wireCap,
   joinProofMessage,
   ledgerStatement,
@@ -245,6 +246,28 @@ describe('a connection ending', () => {
     expect(welcomed.indexOf(false)).toBe(-1);
   });
 
+});
+
+describe('a server with a join secret', () => {
+  it('admits only the matching secret, and answers a probe without it as a wrong secret', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    server = startSignalingServer({ port: await freePort(), joinSecret: 'hunter2', allowedOrigins: [] });
+    await server.ready;
+    const statusWith = async (secret?: string): Promise<ServerMessage | undefined> => {
+      const client = await dial(server!.port);
+      client.ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1', secret }));
+      await until(() => client.inbox.some((m) => m.type === 'space-status'));
+      client.ws.close();
+      return client.inbox.find((m) => m.type === 'space-status');
+    };
+
+    for (const wrong of [undefined, 'hunter', 'hunter22']) {
+      expect(await statusWith(wrong), wrong).toMatchObject({ exists: false, reason: 'wrong-secret' });
+      expect((await refusable({ secret: wrong })).close?.code, wrong).toBe(SERVER_CLOSE_CODES.joinSecret);
+    }
+    expect((await refusable({ secret: 'hunter2' })).close).toBeNull();
+    expect(await statusWith('hunter2')).toMatchObject({ exists: true });
+  });
 });
 
 describe('a server told which Spaces it hosts', () => {
