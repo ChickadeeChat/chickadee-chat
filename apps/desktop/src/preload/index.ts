@@ -317,9 +317,9 @@ const api = {
   },
   /** false when minimized/hidden. Used to pause incoming video decode while invisible. */
   onWindowVisibilityChange: subscription('chickadee:window-visibility'),
-  /** Tray: set its icon (data URL), current room label, and mute-from-tray. */
+  /** Tray: set its icon (data URL), the room and mute state it shows, and mute-from-tray. */
   setTrayIcon: invoker('chickadee:set-tray-icon'),
-  setTrayRoom: invoker('chickadee:set-tray-room'),
+  setTrayState: invoker('chickadee:set-tray-state'),
   onTrayMute: subscription('chickadee:tray-mute'),
   onTrayDeafen: subscription('chickadee:tray-deafen'),
   setBadge: invoker('chickadee:set-badge'),

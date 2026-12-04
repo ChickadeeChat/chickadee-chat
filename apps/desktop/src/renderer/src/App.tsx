@@ -322,7 +322,13 @@ export function App(): React.JSX.Element {
     onRelease: (id) => keybinds.dispatch(id, 'release', 'midi'),
   });
 
-  useTraySync({ currentRoomLabel: currentRoom?.label ?? null, handleToggleMic: voice.toggleMute, toggleDeafen: voice.toggleDeafen });
+  useTraySync({
+    currentRoomLabel: currentRoom?.label ?? null,
+    muted: voice.muted,
+    deafened: voice.deafened,
+    handleToggleMic: voice.toggleMute,
+    toggleDeafen: voice.toggleDeafen,
+  });
 
   // A tile/stream is only truly on-screen when the window is visible AND not docked
   // to the sidebar. Drives the incoming-video detach so a docked user stops decoding.

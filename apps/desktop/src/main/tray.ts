@@ -4,6 +4,8 @@ import { getMainWindow, pushToRenderer } from './mainWindow';
 
 let tray: Tray | null = null;
 let trayRoom: string | null = null;
+let trayMuted = false;
+let trayDeafened = false;
 let statusLine = 'Nothing to host';
 let open: () => void = () => {};
 
@@ -21,7 +23,8 @@ function rebuildTrayMenu(): void {
     );
     return;
   }
-  tray.setToolTip(trayRoom ? `Chickadee · ${trayRoom}` : 'Chickadee Chat');
+  const voice = [trayMuted && 'Muted', trayDeafened && 'Deafened'].filter(Boolean);
+  tray.setToolTip([trayRoom ? `Chickadee · ${trayRoom}` : 'Chickadee Chat', ...voice].join(' · '));
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
@@ -30,8 +33,8 @@ function rebuildTrayMenu(): void {
       },
       { label: trayRoom ? `Room: ${trayRoom}` : 'Not in a room', enabled: false },
       { type: 'separator' },
-      { label: 'Toggle mic', click: () => pushToRenderer('chickadee:tray-mute') },
-      { label: 'Toggle deafen', click: () => pushToRenderer('chickadee:tray-deafen') },
+      { label: 'Mute', type: 'checkbox', checked: trayMuted, click: () => pushToRenderer('chickadee:tray-mute') },
+      { label: 'Deafen', type: 'checkbox', checked: trayDeafened, click: () => pushToRenderer('chickadee:tray-deafen') },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ]),
@@ -55,8 +58,10 @@ export function configureTray(openWindow: () => void): void {
       rebuildTrayMenu();
     } else makeTray(image);
   });
-  handleInvoke('chickadee:set-tray-room', (_e, label: string | null) => {
-    trayRoom = label;
+  handleInvoke('chickadee:set-tray-state', (_e, state) => {
+    trayRoom = typeof state?.room === 'string' ? state.room : null;
+    trayMuted = state?.muted === true;
+    trayDeafened = state?.deafened === true;
     rebuildTrayMenu();
   });
 }

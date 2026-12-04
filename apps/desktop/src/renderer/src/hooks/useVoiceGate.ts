@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { MicOff } from 'lucide-react';
 import { readDeafened, useDeafened, writeDeafened } from '../lib/deafen';
 import { setMicEnabled, useLocalCapture } from '../lib/localCapture';
 import { readMuted, useMuted, writeMuted } from '../lib/mute';
@@ -6,10 +7,14 @@ import { micOpen, type VoiceGateState } from '../lib/voiceGate';
 import type { SetMirror } from '../lib/localPeer';
 import { playCue } from '../lib/sfx';
 import { readSetting, writeSetting } from '../lib/settings';
+import { showToast } from '../lib/toasts';
 import { readTransmitting, subscribeTransmitting } from '../lib/transmit';
 import { useSetting } from './useSetting';
 import { useVoiceActivation } from './useVoiceActivation';
 import type { KeybindAction } from './useKeybinds';
+
+/** Speech this long into a muted mic counts as talking, not a cough or a key: the detector opens in 5 ms. */
+export const MUTED_TALK_MS = 1500;
 
 export interface VoiceGateArgs {
   inRoom: boolean;
@@ -146,6 +151,33 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
       apply();
     }, [apply]),
   });
+
+  // Talking into a muted mic: the same detector, run only while muted, says so once per mute with the cue a blocked
+  // push-to-talk press plays, since the cue reaches someone in a game that covers the window.
+  const nudgeTimerRef = useRef<number | null>(null);
+  const nudgedRef = useRef(false);
+  const nudgeActive = inputMode === 'voice' && inRoom && muted && !deafened;
+  useVoiceActivation({
+    active: nudgeActive,
+    onVoiceChange: useCallback((open: boolean) => {
+      if (nudgeTimerRef.current != null) window.clearTimeout(nudgeTimerRef.current);
+      nudgeTimerRef.current = !open ? null : window.setTimeout(() => {
+        nudgeTimerRef.current = null;
+        if (nudgedRef.current || !readMuted() || readDeafened()) return;
+        nudgedRef.current = true;
+        playCue('ptt-blocked');
+        showToast("You're muted", { icon: MicOff });
+      }, MUTED_TALK_MS);
+    }, []),
+  });
+  useEffect(() => {
+    if (!muted) nudgedRef.current = false;
+    if (!nudgeActive) return;
+    return () => {
+      if (nudgeTimerRef.current != null) window.clearTimeout(nudgeTimerRef.current);
+      nudgeTimerRef.current = null;
+    };
+  }, [muted, nudgeActive]);
 
   // Re-derive rather than gate by hand: a mode change, the mic arriving at join
   // and the VAD stopping are all just another reason to ask `micOpen` again. A

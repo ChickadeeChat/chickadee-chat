@@ -7,7 +7,8 @@ import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { readDeafened, resetDeafened } from '../lib/deafen';
 import { resetMuted } from '../lib/mute';
-import { useVoiceGate } from './useVoiceGate';
+import { readToasts, resetToasts } from '../lib/toasts';
+import { MUTED_TALK_MS, useVoiceGate } from './useVoiceGate';
 
 /**
  * The invariants that used to exist only as comments spread across App: mute is
@@ -223,6 +224,63 @@ describe('mute as the master switch', () => {
     expect(taken()).toEqual([false]);
     act(() => gate().toggleMute());
     expect(taken()).toEqual([]);
+  });
+});
+
+describe('talking into a muted mic', () => {
+  beforeEach(() => resetToasts());
+  const muted = () => {
+    const made = setup();
+    made.settle();
+    act(() => made.gate().toggleMute());
+    made.taken();
+    env.cues.length = 0;
+    return made;
+  };
+  const toasts = (): string[] => readToasts().map((t) => t.text);
+
+  it('says so once per mute, and opens nothing', () => {
+    const { gate, speak, hush, run, taken } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked']);
+    expect(toasts()).toEqual(["You're muted"]);
+    expect(taken()).toEqual([]);
+
+    hush();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked']);
+
+    hush();
+    act(() => gate().toggleMute());
+    act(() => gate().toggleMute());
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
+  it('lets a short sound pass', () => {
+    const { speak, hush, run } = muted();
+    speak();
+    hush();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual([]);
+  });
+
+  it('says nothing once unmuted or deafened mid-sentence', () => {
+    for (const end of ['toggleMute', 'toggleDeafen'] as const) {
+      const { gate, speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS / 2);
+      act(() => gate()[end]());
+      env.cues.length = 0;
+      run(MUTED_TALK_MS);
+      expect(env.cues, end).toEqual([]);
+      cleanup();
+      resetDeafened();
+      resetMuted();
+    }
   });
 });
 

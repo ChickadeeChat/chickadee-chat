@@ -311,7 +311,7 @@ export interface InvokeChannels {
   'chickadee:claim-served-records': () => Promise<ServedSnapshot[]>;
 
   'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
-  'chickadee:set-tray-room': (label: string | null) => Promise<void>;
+  'chickadee:set-tray-state': (state: { room: string | null; muted: boolean; deafened: boolean }) => Promise<void>;
   'chickadee:set-badge': (count: number, dataUrl: string | null) => Promise<void>;
 
   'chickadee:check-for-updates': () => Promise<void>;
