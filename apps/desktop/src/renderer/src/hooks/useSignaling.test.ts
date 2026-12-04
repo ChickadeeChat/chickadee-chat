@@ -815,11 +815,11 @@ describe('video opt-in follows the window', () => {
   });
 
   async function optIn(visible: boolean) {
-    const view = renderHook(({ visible }) => {
+    const view = renderHook(({ visible, only }: { visible: boolean; only?: string | null }) => {
       const signaling = useSignaling();
-      useVideoOptIn(signaling.setMirror, visible);
+      useVideoOptIn(signaling.setMirror, visible, only);
       return signaling;
-    }, { initialProps: { visible } });
+    }, { initialProps: { visible } as { visible: boolean; only?: string | null } });
     act(() => void joinRoom('general'));
     act(() => view.result.current.join({ ...JOIN }));
     await act(async () => latest().open());
@@ -858,6 +858,21 @@ describe('video opt-in follows the window', () => {
     await optIn(true);
     act(() => writeSettings({ compactMode: true }));
     expect(wants()).toBe(false);
+  });
+
+  // Fill screen shows the stage alone, so the people in the hidden filmstrip stop sending us their video.
+  it('asks only the one user it is narrowed to for video, and everyone it watches again after', async () => {
+    const view = await optIn(true);
+    act(() => joinVideo('u-x'));
+    act(() => joinVideo('u-y'));
+    const subscriptions = () => ofType(latest(), 'sink-state').at(-1)?.subscriptions;
+
+    view.rerender({ visible: true, only: 'u-y' });
+    expect(subscriptions()).toEqual(['u-y']);
+    expect(wants()).toBe(true);
+
+    view.rerender({ visible: true, only: null });
+    expect(subscriptions()).toEqual(['u-x', 'u-y']);
   });
 });
 

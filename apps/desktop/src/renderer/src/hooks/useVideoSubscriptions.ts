@@ -23,13 +23,19 @@ export function useWatching(userId: string): boolean {
 /** A hide shorter than this keeps video flowing, so an alt-tab or a quick minimize costs no keyframe. */
 export const HIDE_GRACE_MS = 3000;
 
-/** Tells the room our video opt-in state and drops subscriptions to peers with nothing left to watch. */
-export function useVideoOptIn(setMirror: SetMirror, windowVisible: boolean): void {
+/**
+ * Tells the room our video opt-in state and drops subscriptions to peers with nothing left to watch. `only`, while
+ * set, is the one user whose video is on screen (fill screen's stage holder), so the rest stop sending us theirs.
+ */
+export function useVideoOptIn(setMirror: SetMirror, windowVisible: boolean, only: string | null = null): void {
   // wantsVideo is false while docked or minimized, so senders pause our subscribed video but keep its audio.
   useEffect(() => {
     let shown = true;
     const announce = (): void =>
-      setMirror('sink-state', { subscriptions: [...readVideoSubscriptions()], wantsVideo: shown && !readSetting('compactMode') });
+      setMirror('sink-state', {
+        subscriptions: readVideoSubscriptions().filter((userId) => only === null || userId === only),
+        wantsVideo: shown && !readSetting('compactMode'),
+      });
     announce();
     const hide = windowVisible ? undefined : setTimeout(() => {
       shown = false;
@@ -42,7 +48,7 @@ export function useVideoOptIn(setMirror: SetMirror, windowVisible: boolean): voi
       unsubscribe();
       unwatch();
     };
-  }, [setMirror, windowVisible]);
+  }, [setMirror, windowVisible, only]);
 
   // So `subscribed` flips false and Watch reappears when they share again, and the sender's track is released.
   const watchable = usePresence(

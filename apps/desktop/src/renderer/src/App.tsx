@@ -168,7 +168,6 @@ export function App(): React.JSX.Element {
 
   // Focus/visibility (gates animations, video decode and the video we ask for).
   const { windowFocused, windowVisible } = useWindowFocus();
-  useVideoOptIn(signaling.setMirror, windowVisible);
   const [sidebarSide] = useSetting('sidebarSide');
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
@@ -329,6 +328,14 @@ export function App(): React.JSX.Element {
   // to the sidebar. Drives the incoming-video detach so a docked user stops decoding.
   const mediaVisible = windowVisible && !compactMode;
 
+  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder);
+  const fillScreenState = useFillScreen({
+    active: stageView != null && stageView.show !== 'watch' && !compactMode,
+  });
+  // Fill screen hides the filmstrip: its tiles detach, and only the stage holder is asked for video.
+  useVideoOptIn(signaling.setMirror, windowVisible, fillScreenState.fillScreen ? (stageView?.userId ?? '') : null);
+  const tileVisible = mediaVisible && !fillScreenState.fillScreen;
+
   const cameraPeerIds = usePresence(
     (s) => s.peers.filter((p) => p.cameraOn).map((p) => p.id),
     samePresenceList,
@@ -352,7 +359,7 @@ export function App(): React.JSX.Element {
       <SelfTile
         muted={!micButtonOn}
         deafened={deafened}
-        windowVisible={mediaVisible}
+        windowVisible={tileVisible}
         hidden={hiddenTiles.has('self')}
       />
       {tileMembers.map(({ id, userId: peerUserId }) => {
@@ -361,7 +368,7 @@ export function App(): React.JSX.Element {
             key={peerUserId}
             peerId={id}
             selfDeafened={deafened}
-            windowVisible={mediaVisible}
+            windowVisible={tileVisible}
             arrived={arrivedUserIds.has(peerUserId)}
             hidden={hiddenTiles.has(id)}
           />
@@ -369,11 +376,6 @@ export function App(): React.JSX.Element {
       })}
     </>
   );
-
-  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder);
-  const fillScreenState = useFillScreen({
-    active: stageView != null && stageView.show !== 'watch' && !compactMode,
-  });
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
