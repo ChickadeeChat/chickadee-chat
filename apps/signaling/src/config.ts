@@ -12,7 +12,11 @@ export interface SignalingConfig {
   port: number;
   joinSecret: string;
   allowedOrigins: string[];
-  /** Read the client address from `x-forwarded-for`; default true, since a hosted server sits behind a proxy that appends it. */
+  /**
+   * Read the client address from `x-forwarded-for`; default true, since a hosted server sits behind a proxy that
+   * appends it. `CHICKADEE_TRUST_PROXY=false` turns it off for a server clients reach directly, where the header is
+   * the client's own word and would let it past the per-address cap.
+   */
   trustProxy?: boolean;
   /** Where this server's source is published (AGPL-3.0 section 13); '' sends none, unset sends the public repo. */
   sourceUrl?: string;
@@ -181,5 +185,11 @@ export const MAX_STICKY_SPACE_CHATS = envCount('CHICKADEE_MAX_STICKY_SPACE_CHATS
 export const MAX_IDENTITIES_PER_SPACE = envCount('CHICKADEE_MAX_IDENTITIES_PER_SPACE', 256);
 
 export function loadConfigFromEnv(): SignalingConfig {
-  return { port: PORT, joinSecret: JOIN_SECRET, allowedOrigins: ALLOWED_ORIGINS, sourceUrl: process.env.CHICKADEE_SOURCE_URL ?? SOURCE_URL };
+  return {
+    port: PORT,
+    joinSecret: JOIN_SECRET,
+    allowedOrigins: ALLOWED_ORIGINS,
+    trustProxy: !/^(0|false)$/i.test(process.env.CHICKADEE_TRUST_PROXY ?? ''),
+    sourceUrl: process.env.CHICKADEE_SOURCE_URL ?? SOURCE_URL,
+  };
 }
