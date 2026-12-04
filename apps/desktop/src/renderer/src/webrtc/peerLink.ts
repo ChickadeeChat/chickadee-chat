@@ -5,6 +5,8 @@ import type { SdpTuning } from './sdp';
 
 /** Don't fire ICE restarts more often than this (ms) per connection. */
 const ICE_RESTART_COOLDOWN_MS = 4000;
+/** An offer unanswered this long is sent again: an answer takes well under one health tick (2 s). */
+export const OFFER_RESEND_MS = 6000;
 
 /** A handshake half as a link sends and receives it, plain: its owner seals and opens it. */
 export type PeerSignal =
@@ -83,6 +85,12 @@ export interface PeerLink {
    * RTP stalls while the pc still claims 'connected'.
    */
   restartIce: () => void;
+  /**
+   * Send our offer again, the same SDP, once it has gone OFFER_RESEND_MS unanswered: the relay is fire-and-forget,
+   * and an offer left pending blocks every later negotiation. Called by the health tick, which runs only while
+   * signaling is up.
+   */
+  resendUnansweredOffer: (now: number) => void;
   /** Tear down the connection and detach all handlers. */
   close: () => void;
 }
@@ -103,6 +111,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   let makingOffer = false;
   let ignoreOffer = false;
   let isSettingRemoteAnswerPending = false;
+  let offeredAt = 0;
 
   // Outgoing senders, created lazily on first use so later changes can replaceTrack.
   let audioSender: RTCRtpSender | null = null;
@@ -190,6 +199,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
       await pc.setLocalDescription(offer);
       if (pc.localDescription) {
         send({ type: 'offer', sdp: pc.localDescription });
+        offeredAt = Date.now();
       }
     } catch (err) {
       console.error(`[peerLink ${peerId}] negotiation failed`, err);
@@ -213,8 +223,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   // Re-gather ICE when a connection fails (e.g. network path changed). The
   // restart flag is consumed by the next negotiation, which the existing
   // perfect-negotiation offer path drives; both ends may restart (glare-safe).
-  // Only works while signaling is up; full signaling loss is handled by the
-  // mesh rebuild on reconnect.
+  // An offer it sends while signaling is down is lost: resendUnansweredOffer sends it again.
   function maybeRestartIce(): void {
     const now = Date.now();
     if (now - lastIceRestart < ICE_RESTART_COOLDOWN_MS) return;
@@ -367,6 +376,13 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     }
   }
 
+  // Never a rollback: a peer that applied the offer and lost only its answer refuses a fresh offer's m-line order.
+  function resendUnansweredOffer(now: number): void {
+    if (makingOffer || pc.signalingState !== 'have-local-offer' || !pc.localDescription || now - offeredAt < OFFER_RESEND_MS) return;
+    offeredAt = now;
+    send({ type: 'offer', sdp: pc.localDescription });
+  }
+
   function close(): void {
     pc.onnegotiationneeded = null;
     pc.onicecandidate = null;
@@ -376,5 +392,5 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     pc.close();
   }
 
-  return { pc, handleSignal, setOutbound, setMediaActive, applyEncoding: reapplyAllEncodings, restartIce: maybeRestartIce, close };
+  return { pc, handleSignal, setOutbound, setMediaActive, applyEncoding: reapplyAllEncodings, restartIce: maybeRestartIce, resendUnansweredOffer, close };
 }

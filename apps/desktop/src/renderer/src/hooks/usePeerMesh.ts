@@ -694,6 +694,7 @@ export function usePeerMesh(
           if (action !== 'none') console.info(`[mesh] ${peerId} ${action}`);
           if (action === 'restart-ice') link.restartIce();
           else if (action === 'relink') rebuildPair(peerId, true);
+          else link.resendUnansweredOffer(now);
         }
         // Reconciliation backstop: a link whose peer is gone (missed peer-left)
         // closes; a peer left linkless (lost relink offer) gets a fresh link.

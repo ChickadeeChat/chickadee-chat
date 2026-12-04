@@ -23,6 +23,7 @@ import {
   RELINK_VERIFY_MS,
   STALL_AFTER_MS,
 } from '../webrtc/connectionHealthPolicy';
+import { OFFER_RESEND_MS } from '../webrtc/peerLink';
 import { computeMeshEncoding } from '../webrtc/encodingParams';
 import { REHOME_FOLLOW_MS, REHOME_GRACE_MS } from '../webrtc/meshLogic';
 import { resetPresence, writePresence } from '../lib/presence';
@@ -730,6 +731,23 @@ describe('what the mesh keeps of each peer', () => {
     await tick(PRESENCE_GRACE_MS + HEALTH_TICK_MS * 2);
     expect(a.closed).toBe(true);
     expect(readRemoteMedia().media.a).toBeUndefined();
+  });
+
+  it('sends an offer the peer never answered again from a health tick', async () => {
+    vi.useFakeTimers();
+    const { deliver, sent, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const a = lastPeerConnection();
+    a.setConnectionState('connected');
+    act(() => void a.onnegotiationneeded?.());
+    await flush();
+    const offers = (): number => sent.filter((m) => m.type === 'offer').length;
+    expect(offers()).toBe(1);
+
+    await tick(OFFER_RESEND_MS + HEALTH_TICK_MS);
+    expect(offers()).toBe(2);
   });
 
   it('drops the stage back to VP8 when a health tick sees H.264 on a software encoder', async () => {
