@@ -561,6 +561,16 @@ describe('style snapshot surfaces', () => {
       </>
     );
     await shot('room-layout-gallery', 1100, 700, <RoomLayout stage={null} count={4} tiles={tiles} toasts={null} />);
+    const { AloneTile } = await import('./components/AloneTile');
+    const aloneTiles = (
+      <>
+        <li>
+          <ParticipantTile displayName="Alex" isSelf muted={false} cameraOn={false} cameraStream={null} color="#e04f1a" speaking={false} peerId="sess-0" userId="u-0" />
+        </li>
+        <AloneTile space={space} userId="u-self" rooms={rooms} users={spaceUsers.slice(1)} />
+      </>
+    );
+    await shot('room-layout-alone', 1100, 700, <RoomLayout stage={null} count={2} tiles={aloneTiles} toasts={null} />);
     const holder = { self: false, peerId: 'sess-u-ada', userId: 'u-ada', name: 'Ada', avatarUrl: null, color: '#33ccff' };
     const stageOf = (show: 'watch' | 'waiting' | 'stream'): ReactElement => (
       <Stage view={{ self: false, peerId: 'sess-u-ada', userId: 'u-ada', kind: 'screen', show }} stream={show === 'stream' ? new MediaStream() : null} holder={holder} fillScreen={false} onToggleFillScreen={noop} selfMuted={false} selfDeafened={false} windowVisible watcherNames={['Bob']} />

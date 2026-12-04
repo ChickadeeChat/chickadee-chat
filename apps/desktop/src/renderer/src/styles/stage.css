@@ -1196,3 +1196,55 @@
   background: var(--scrim-media);
 }
 
+
+/* ── Alone tile: the next person's place ───────────────────── */
+.alone-tile {
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  text-align: center;
+}
+
+.alone-tile__title {
+  font-size: var(--fs-4);
+  font-weight: var(--fw-3);
+}
+
+.alone-tile__rooms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: min(100%, 280px);
+}
+
+.alone-tile__room {
+  justify-content: flex-start;
+  gap: var(--s-2);
+  padding-inline: var(--s-2);
+}
+
+.alone-tile__room-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.alone-tile__avatars {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.alone-tile__more {
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+/* The short tier keeps the heading and the invite; the rooms are in the sidebar too. */
+@container tile (max-height: 247px) {
+  .alone-tile__rooms {
+    display: none;
+  }
+}

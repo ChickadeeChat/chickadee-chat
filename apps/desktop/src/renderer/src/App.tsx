@@ -45,6 +45,7 @@ import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
 import { useStageSlotSync } from './hooks/useStageSlotSync';
 import { RoomLayout } from './components/RoomLayout';
+import { AloneTile } from './components/AloneTile';
 import { useFileTransfers } from './hooks/useFileTransfers';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboard } from './hooks/useSoundboard';
@@ -352,6 +353,7 @@ export function App(): React.JSX.Element {
     [cameraSelf, tileMembers, cameraPeerIds, showOwnTile, showNonVideoTiles],
   );
 
+  const aloneIn = inRoom && tileMembers.length === 0 && !stageView ? activeSpace : undefined;
   // Camera tiles (self + peers), reused in grid and filmstrip layouts.
   const tiles = inRoom && (
     <>
@@ -373,6 +375,7 @@ export function App(): React.JSX.Element {
           />
         );
       })}
+      {aloneIn && <AloneTile space={aloneIn} userId={userId} rooms={rooms} users={users} />}
     </>
   );
 
@@ -514,7 +517,7 @@ export function App(): React.JSX.Element {
                   />
                 ) : null
               }
-              count={tileMembers.length + 1 - hiddenTiles.size}
+              count={tileMembers.length + 1 - hiddenTiles.size + (aloneIn ? 1 : 0)}
               tiles={tiles}
               toasts={!compactMode && toasts}
             />
