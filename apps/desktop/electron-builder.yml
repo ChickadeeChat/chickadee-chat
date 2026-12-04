@@ -4,7 +4,7 @@ productName: Chickadee Chat
 # node_modules, so electron-builder can't auto-detect the installed version from
 # apps/desktop. Pinned explicitly; src/electronBuilder.test.ts fails when it
 # differs from the installed electron, since a stale pin ships an untested build.
-electronVersion: 45.3.4
+electronVersion: 45.6.1
 directories:
   output: release
 # electron-updater (NSIS-installed builds only, see main/autoUpdate.ts) reads
