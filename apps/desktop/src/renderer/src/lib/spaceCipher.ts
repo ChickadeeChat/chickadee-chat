@@ -393,6 +393,8 @@ type Opening = { kind: PeerBoxKind; sessionId: string; box: string; fields: Part
 // Each session's box per kind that is opening, or did not open, under the current Space key; one that
 // opens leaves it, so a presence reset that drops the opened values opens it again.
 const tried = new Map<string, string>();
+// Peer objects already scanned under the current key: presence replaces only the entries a message changed, so a speaking edge scans one peer, not the Space.
+let boxScanned = new WeakSet<SeenPeer>();
 let boxScan: { peers: unknown; spacePresence: unknown; pair: string } = { peers: null, spacePresence: null, pair: '' };
 
 const allPeers = (s: SignalingState): SeenPeer[] => [...s.peers, ...s.spacePresence.map((p) => p.peer)];
@@ -414,23 +416,30 @@ function openPeerBoxes(): void {
   const state = readPresence();
   const pair = active?.pair ?? '';
   if (boxScan.peers === state.peers && boxScan.spacePresence === state.spacePresence && boxScan.pair === pair) return;
-  if (boxScan.pair !== pair) tried.clear();
+  if (boxScan.pair !== pair) {
+    tried.clear();
+    boxScanned = new WeakSet();
+  }
   boxScan = { peers: state.peers, spacePresence: state.spacePresence, pair };
   if (!active) return;
   const { spaceId, spaceKey } = active;
-  const live = new Set<string>();
   const opening: Promise<Opening>[] = [];
-  for (const peer of allPeers(state)) {
+  const peers = allPeers(state);
+  for (const peer of peers) {
+    if (boxScanned.has(peer)) continue;
+    boxScanned.add(peer);
     for (const kind of PEER_BOX_KINDS) {
       const id = `${kind}\n${peer.id}`;
-      live.add(id);
       const box = peer[PEER_BOXES[kind].field];
       if (!box || peer.opened[kind] || tried.get(id) === box) continue;
       tried.set(id, box);
       opening.push(openPeerBox(spaceKey, spaceId, kind, peer, box));
     }
   }
-  for (const id of tried.keys()) if (!live.has(id)) tried.delete(id);
+  if (tried.size > 0) {
+    const live = new Set(peers.map((p) => p.id));
+    for (const id of tried.keys()) if (!live.has(id.slice(id.indexOf('\n') + 1))) tried.delete(id);
+  }
   if (opening.length === 0) return;
   void Promise.all(opening).then((results) => {
     if (boxScan.pair !== pair) return;
