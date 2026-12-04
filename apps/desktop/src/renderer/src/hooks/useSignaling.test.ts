@@ -26,6 +26,7 @@ const CHALLENGE_NONCE = 'n'.repeat(43);
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
   // useSignaling compares readyState against the global's constant, which the stub replaces.
+  static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
@@ -314,7 +315,7 @@ describe('useSignaling with a server that goes silent', () => {
     act(() => {
       vi.advanceTimersByTime(CONNECT_TIMEOUT_MS / 2);
     });
-    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => result.current.reconnect());
     await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
 
@@ -324,6 +325,30 @@ describe('useSignaling with a server that goes silent', () => {
 
     expect(readPresence().status).toBe('connected');
     expect(MockWebSocket.instances).toHaveLength(2);
+  });
+
+  it('leaves a connect still opening alone when the OS says online', async () => {
+    const { result } = renderHook(() => useSignaling());
+    act(() => result.current.join({ ...JOIN }));
+
+    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => void window.dispatchEvent(new Event('online')));
+    await act(async () => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    expect(readPresence().status).toBe('connected');
+    expect(MockWebSocket.instances).toHaveLength(1);
+  });
+
+  it('cuts a retry short when the OS says online', async () => {
+    await connected();
+    const sockets = MockWebSocket.instances.length;
+    act(() => latest().close());
+    expect(MockWebSocket.instances).toHaveLength(sockets);
+
+    act(() => void window.dispatchEvent(new Event('online')));
+
+    expect(MockWebSocket.instances).toHaveLength(sockets + 1);
   });
 
   // Some platforms fire online with no outage behind it.

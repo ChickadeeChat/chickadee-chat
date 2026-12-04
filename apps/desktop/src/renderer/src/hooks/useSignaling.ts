@@ -582,10 +582,13 @@ export function useSignaling(): Signaling {
   // tearing it down: some platforms fire spurious `online` events with no
   // real outage, and closing a healthy socket would just add a new disconnect
   // vector. The probe reuses the existing ping/pong heartbeat, just faster.
+  // A connect in flight is left to finish rather than restarted: a socket still opening, or a race of the host's
+  // addresses, which holds neither a socket nor a retry timer.
   useEffect(() => {
     const handleOnline = (): void => {
       if (!shouldReconnectRef.current) return;
       const socket = socketRef.current;
+      if (socket ? socket.readyState === WebSocket.CONNECTING : !reconnectTimerRef.current) return;
       if (!socket || socket.readyState !== WebSocket.OPEN) {
         connect();
         return;

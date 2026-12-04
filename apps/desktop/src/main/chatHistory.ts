@@ -33,7 +33,8 @@ let loaded = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let dirty = false;
 
-const FLUSH_DEBOUNCE_MS = 1500;
+/** A window opened by the first save, never a debounce: steady chat would push a debounced write back for good. */
+export const FLUSH_WINDOW_MS = 1500;
 
 function historyPath(): string {
   return join(app.getPath('userData'), 'chat-history.json');
@@ -79,8 +80,7 @@ function flush(): void {
 
 function scheduleFlush(): void {
   dirty = true;
-  if (flushTimer) clearTimeout(flushTimer);
-  flushTimer = setTimeout(flush, FLUSH_DEBOUNCE_MS);
+  flushTimer ??= setTimeout(flush, FLUSH_WINDOW_MS);
 }
 
 export function configureChatHistory(): void {
