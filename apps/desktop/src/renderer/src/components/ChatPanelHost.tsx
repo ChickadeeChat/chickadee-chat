@@ -3,6 +3,7 @@ import type { SpaceRoom } from '@chickadee/shared';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { useSetting } from '../hooks/useSetting';
 import type { Chat } from '../hooks/useChat';
+import { useLiveChat } from '../lib/liveChat';
 import { useSpacePresence } from '../hooks/useSpacePresence';
 import { usePresence } from '../hooks/usePresence';
 import { useSelfUser } from '../hooks/useProfileSync';
@@ -226,4 +227,10 @@ export function ChatPanelHost({
       onChannel={chat.setChannel}
     />
   );
+}
+
+/** The chat panel as App renders it: reads the live chat, so a message re-renders this panel and not its parent. */
+export function LiveChatPanelHost(props: Omit<ChatPanelHostProps, 'chat'>): React.JSX.Element | null {
+  const chat = useLiveChat((c) => c);
+  return chat && <ChatPanelHost chat={chat} {...props} />;
 }

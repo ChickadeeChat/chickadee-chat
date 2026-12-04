@@ -13,9 +13,9 @@ import { WindowControls } from './WindowControls';
 import { ROWS } from './settings/settingsRows';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { useSetting } from '../hooks/useSetting';
+import { useLiveChat } from '../lib/liveChat';
 
 interface TitleBarProps {
-  chatUnreadCount: number;
   compact: boolean;
   onToggleCompact: () => void;
   onCheckForUpdates: () => void;
@@ -25,7 +25,6 @@ interface TitleBarProps {
 }
 
 export function TitleBar({
-  chatUnreadCount,
   compact,
   onToggleCompact,
   onCheckForUpdates,
@@ -42,6 +41,7 @@ export function TitleBar({
   const available = usePanelLayout((layout) => layout.available);
   const chatState = usePanelLayout((layout) => panelState(layout.columns, 'chat'));
   const soundboardState = usePanelLayout((layout) => panelState(layout.columns, 'soundboard'));
+  const chatUnreadCount = useLiveChat((c) => c?.unread ?? 0);
   const chatBadge = <UnreadBadge count={chatUnreadCount} />;
 
   /** A side-panel toggle. Icon-only in both modes: the title bar is a drag

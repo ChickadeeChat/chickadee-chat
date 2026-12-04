@@ -16,6 +16,7 @@ import type { ChatTarget } from './lib/chatTarget';
 import type { WhisperCandidate } from './hooks/useWhisperCandidates';
 import type { WhisperThread } from './hooks/useWhispers';
 import type { ChatImageState } from './hooks/useChatImageFetch';
+import type { Chat } from './hooks/useChat';
 
 // jsdom has no AnimationEvent; React DOM must see one before it loads (see RoomRow.test.tsx).
 vi.mock('./lib/localCapture', async () => (await import('./lib/localCaptureFake')).localCaptureFake);
@@ -247,7 +248,10 @@ describe('style snapshot surfaces', () => {
     await shot('logo', 200, 200, <Logo size={96} staticLogo />);
 
     const { TitleBar } = await import('./components/TitleBar');
-    await shot('title-bar', 1280, 40, <TitleBar chatUnreadCount={3} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
+    const { publishLiveChat } = await import('./lib/liveChat');
+    publishLiveChat({ unread: 3 } as Chat);
+    await shot('title-bar', 1280, 40, <TitleBar compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
+    publishLiveChat(null);
 
     const { Sidebar } = await import('./components/Sidebar');
     reached.byUser = {
@@ -603,7 +607,7 @@ describe('style snapshot surfaces', () => {
     await shot('soundboard-trim-editor', 1280, 800, <SoundboardTrimEditor clip={LIBRARY.clips[0]!} onClose={noop} />);
     const { togglePanel } = await import('./lib/panelLayout');
     togglePanel('chat');
-    await shot('title-bar-chat-open', 1280, 40, <TitleBar chatUnreadCount={0} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
+    await shot('title-bar-chat-open', 1280, 40, <TitleBar compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
     togglePanel('chat');
 
     const out = path.resolve(__dirname, '../../../../../.style-snapshot');

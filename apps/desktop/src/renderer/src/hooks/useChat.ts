@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CHAT_REPLAY_MAX, ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type RateState } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
@@ -23,8 +23,9 @@ import { usePanelLayout } from './usePanelLayout';
 import { readPresence } from '../lib/presence';
 import { REACT_COOLDOWN_MS } from '../lib/reactions';
 import { useRoomFeatureOff } from '../lib/roomFeatures';
+import { publishLiveChat } from '../lib/liveChat';
 
-interface UseChatArgs {
+export interface UseChatArgs {
   signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>;
   iceServers: RTCIceServer[];
   displayName: string;
@@ -476,3 +477,14 @@ export function useChat({
     loadImage,
   };
 }
+
+/**
+ * Runs the chat in a leaf that renders nothing, so its state re-renders only `useLiveChat` readers, never App.
+ * Memoized because each render publishes a fresh chat, and App re-renders for much else.
+ */
+export const ChatEngine = memo(function ChatEngine(args: UseChatArgs): null {
+  const chat = useChat(args);
+  // Layout, not passive: readers re-render before paint, so no frame shows the previous chat.
+  useLayoutEffect(() => publishLiveChat(chat), [chat]);
+  return null;
+});

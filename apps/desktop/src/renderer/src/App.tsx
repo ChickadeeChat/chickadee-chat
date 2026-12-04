@@ -20,7 +20,8 @@ import {
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useStageHolder, useStageView } from './hooks/useStage';
-import { useChat } from './hooks/useChat';
+import { ChatEngine } from './hooks/useChat';
+import { readLiveChat } from './lib/liveChat';
 import { Toasts } from './components/Toasts';
 import { FloatLayer } from './components/FloatLayer';
 import { useSpacePresence } from './hooks/useSpacePresence';
@@ -63,7 +64,7 @@ import { PeerTile } from './components/PeerTile';
 import { InviteCodeField } from './components/InviteCodeField';
 import { useLacksSpaceKey } from './lib/spaceKey';
 import { Stage } from './components/Stage';
-import { ChatPanelHost } from './components/ChatPanelHost';
+import { LiveChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
@@ -126,6 +127,9 @@ const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
 export function App(): React.JSX.Element {
   const iceServers = useMemo(() => window.chickadee?.iceServers ?? [], []);
   const signaling = useSignaling();
+  // A fresh object each render around stable members: picked once, so the memoized ChatEngine skips App's renders.
+  const { subscribe, send, setMirror } = signaling;
+  const chatSignaling = useMemo(() => ({ subscribe, send, setMirror }), [subscribe, send, setMirror]);
   // Presence by slice: none of these moves on a speaking edge.
   const status = usePresence((s) => s.status);
   const cantConnect = useCantConnect();
@@ -175,17 +179,6 @@ export function App(): React.JSX.Element {
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
 
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
-  const chat = useChat({
-    signaling,
-    iceServers,
-    displayName,
-    userId,
-    spaceId: currentSpaceId,
-    roomId: currentRoomId,
-    enabled: chatEnabled,
-    spaceChatOff: activeSpace?.spaceChatOff ?? false,
-    windowFocused,
-  });
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
@@ -413,13 +406,12 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onboardingNeeded]);
 
-  const { openThread: openChatThread } = chat;
   const whisperTo = useCallback(
     (id: string) => {
       showPanel('chat');
-      openChatThread(threadKey([id], userId));
+      readLiveChat()?.openThread(threadKey([id], userId));
     },
-    [openChatThread, userId],
+    [userId],
   );
 
   // A panel that throws stays in its own frame, so the rest of the app and the call go on.
@@ -433,8 +425,7 @@ export function App(): React.JSX.Element {
     switch (id) {
       case 'chat':
         return (
-          <ChatPanelHost
-            chat={chat}
+          <LiveChatPanelHost
             soundboard={soundboard}
             embedded={embedded}
             onStartDrag={(e) => startBentoDrag('chat', e)}
@@ -476,7 +467,6 @@ export function App(): React.JSX.Element {
       data-bento-drag={bentoDrag?.dragged}
     >
       <TitleBar
-        chatUnreadCount={chat.unread}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onCheckForUpdates={appUpdate.check}
@@ -575,14 +565,14 @@ export function App(): React.JSX.Element {
 
         {columns.length > 0 && (
           <div className="panel-region">
-            <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} unread={{ chat: chat.unread }} />
+            <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} />
           </div>
         )}
 
         <ControlBar
           online={status === 'connected'}
           voice={voice}
-          onReact={chat.react}
+          onReact={(emoji) => readLiveChat()?.react(emoji)}
           onLeave={leaveRoom}
           fillScreen={fillScreenState.fillScreen}
         />
@@ -625,6 +615,17 @@ export function App(): React.JSX.Element {
 
       <StageTakeoverPrompt />
       <SfxEvents />
+      <ChatEngine
+        signaling={chatSignaling}
+        iceServers={iceServers}
+        displayName={displayName}
+        userId={userId}
+        spaceId={currentSpaceId}
+        roomId={currentRoomId}
+        enabled={chatEnabled}
+        spaceChatOff={activeSpace?.spaceChatOff ?? false}
+        windowFocused={windowFocused}
+      />
 
       <FolderBrowserHost
         loadCatalog={fileTransfers.loadCatalog}
@@ -684,7 +685,7 @@ export function App(): React.JSX.Element {
           <Suspense fallback={null}>
             <RoomSettingsModal
               room={roomSettingsRoom}
-              onClearChat={() => chat.clearLog(roomSettingsRoom.id)}
+              onClearChat={() => readLiveChat()?.clearLog(roomSettingsRoom.id)}
               onClose={closeModal}
             />
           </Suspense>
@@ -705,7 +706,7 @@ export function App(): React.JSX.Element {
               initialTab={modal.tab}
               initialSection={modal.section}
               initialRow={modal.row}
-              onClearChatHistory={chat.clearView}
+              onClearChatHistory={() => readLiveChat()?.clearView()}
               onClose={closeModal}
             />
           </Suspense>

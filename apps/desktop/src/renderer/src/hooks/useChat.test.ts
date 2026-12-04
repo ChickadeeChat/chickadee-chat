@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRoll, rollFromSeed, type ChatImageMeta, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { PEER_BOXES, type SeenPeer } from '../lib/peerBoxes';
@@ -58,6 +59,8 @@ const closeToast = vi.fn();
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
 let useChat: typeof import('./useChat').useChat;
+let ChatEngine: typeof import('./useChat').ChatEngine;
+let liveChat: typeof import('../lib/liveChat');
 let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
@@ -75,7 +78,8 @@ beforeAll(async () => {
     setBadge,
     notifications: { close: closeToast },
   } as unknown as typeof window.chickadee;
-  ({ useChat } = await import('./useChat'));
+  ({ useChat, ChatEngine } = await import('./useChat'));
+  liveChat = await import('../lib/liveChat');
   ({ readSetting, writeSetting, writeSettings } = await import('../lib/settings'));
   presence = await import('../lib/presence');
   room = await import('../lib/currentRoom');
@@ -1281,5 +1285,21 @@ describe('chat: dice rolls', () => {
     expect(await openRollBox(key, lineAad(SPACE, 'room-1', sent[0]!.mid, ME, 'roll'), sent[0]!.box)).toMatchObject({ spec });
     expect(await openRollBox(key, lineAad(SPACE, SPACE_CHAT_KEY, sent[1]!.mid, ME, 'roll'), sent[1]!.box)).toMatchObject({ spec, replyTo: 'm0' });
     expect(result.current.room.messages).toEqual([]);
+  });
+});
+
+describe('chat: live chat', () => {
+  afterEach(() => liveChat.publishLiveChat(null));
+
+  it('publishes the engine chat, and a reader of the slice sees a new message', async () => {
+    room.resetCurrentRoom();
+    room.joinRoom('room-1');
+    const Reader = (): React.JSX.Element => createElement('span', { 'data-testid': 'count' }, liveChat.useLiveChat((c) => c?.room.messages.length ?? 0));
+    const args = { signaling, iceServers: [], displayName: 'Me', userId: ME, spaceId: SPACE, roomId: 'room-1', enabled: true, spaceChatOff: false, windowFocused: true };
+    const { getByTestId } = render(createElement('div', null, createElement(ChatEngine, args), createElement(Reader)));
+    expect(liveChat.readLiveChat()).not.toBeNull();
+    expect(getByTestId('count').textContent).toBe('0');
+    await arrive();
+    expect(getByTestId('count').textContent).toBe('1');
   });
 });
