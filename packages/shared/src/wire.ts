@@ -1,3 +1,4 @@
+import { MAX_PEERS_HYBRID, MAX_SPACE_ROSTER } from './capacity';
 import { sanitizeRollNonce } from './dice';
 import { isIdentityKey, sanitizeChallengeNonce, sanitizeIdentityProof, sanitizeMovedMarks, sanitizeOwnerChain } from './identity';
 import { sanitizeLedger } from './ledger';
@@ -9,6 +10,7 @@ import {
   MAX_CHAT_IMAGE_FETCH_HASHES,
   MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
+  MAX_ROOMS,
   MAX_SPACE_MOVE_SESSIONS,
   MAX_WHISPER_RECIPIENTS,
   SEALED_BANNER_MAX_LEN,
@@ -56,17 +58,17 @@ const id = (value: unknown): string => clampString(value, MAX_ID_LEN);
 const idOrNull = (value: unknown): string | null => id(value) || null;
 const flag = (value: unknown): boolean => value === true;
 const revision = (value: unknown): number => (Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0);
-const ids = (value: unknown): string[] => (Array.isArray(value) ? value.map(id).filter(Boolean) : []);
+const ids = (value: unknown, max?: number): string[] => (Array.isArray(value) ? value.slice(0, max).map(id).filter(Boolean) : []);
 const record = (value: unknown): Raw => need(typeof value === 'object' ? (value as Raw | null) : null);
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
   allowed.includes(value as T) ? (value as T) : null;
 
 const spaceSwitch = (value: unknown) => need(oneOf(value, SPACE_SWITCH_NAMES));
 
-/** An entry it cannot build is dropped and the rest kept. */
-function list<T>(value: unknown, build: (entry: unknown) => T): T[] {
+/** An entry it cannot build is dropped and the rest kept; past `max` the rest are not looked at. */
+function list<T>(value: unknown, build: (entry: unknown) => T, max?: number): T[] {
   return Array.isArray(value)
-    ? value.map((entry) => attempt(() => build(entry))).filter((built): built is T => built !== undefined)
+    ? value.slice(0, max).map((entry) => attempt(() => build(entry))).filter((built): built is T => built !== undefined)
     : [];
 }
 
@@ -314,7 +316,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   welcome: (m) => ({
     type: 'welcome',
     selfId: need(id(m.selfId)),
-    peers: list(m.peers, peer),
+    peers: list(m.peers, peer, MAX_PEERS_HYBRID),
     rooms: sanitizeRoomList(m.rooms),
     ...optional(m, 'roomsRev', revision),
     ...optional(m, 'spotlightHolderId', idOrNull),
@@ -324,8 +326,8 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'bannerBox', bannerBox),
     ...optional(m, 'uiAccentBox', uiAccentBox),
     ...optional(m, 'moderatorId', idOrNull),
-    ...optional(m, 'mutedSoundboards', ids),
-    ...optional(m, 'lockedRooms', ids),
+    ...optional(m, 'mutedSoundboards', (v) => ids(v, MAX_PEERS_HYBRID)),
+    ...optional(m, 'lockedRooms', (v) => ids(v, MAX_ROOMS)),
     ...optional(m, 'bannedUsers', sanitizeBanList),
     ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
     ...spaceNameBox(m.spaceNameBox),
@@ -341,7 +343,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
   'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)) }),
-  'space-presence': (m) => ({ type: 'space-presence', presence: list(m.presence, spacePresence) }),
+  'space-presence': (m) => ({ type: 'space-presence', presence: list(m.presence, spacePresence, MAX_SPACE_ROSTER) }),
   'space-peer-update': (m) => ({ type: 'space-peer-update', presence: spacePresence(m.presence) }),
   'space-peer-remove': (m) => ({ type: 'space-peer-remove', userId: need(id(m.userId)) }),
   'space-peer-room': (m) => ({ type: 'space-peer-room', userId: need(id(m.userId)), ...whereabouts(m) }),

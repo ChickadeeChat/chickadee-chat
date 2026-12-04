@@ -1,4 +1,4 @@
-import { SEALED_AVATAR_MAX_LEN, SEALED_BANNER_MAX_LEN, SOURCE_URL } from '@chickadee/shared';
+import { MAX_SPACE_ROSTER, SEALED_AVATAR_MAX_LEN, SEALED_BANNER_MAX_LEN, SOURCE_URL } from '@chickadee/shared';
 
 export const PORT = Number(process.env.PORT ?? 8080);
 
@@ -148,8 +148,8 @@ export const JOIN_DEADLINE_MS = envCount('CHICKADEE_JOIN_DEADLINE_MS', 10_000);
 /** Bytes queued to one socket before it is dropped: a client that stops reading would otherwise hold every reply until the heartbeat reaps it. */
 export const MAX_BUFFERED_BYTES = envCount('CHICKADEE_MAX_BUFFERED_BYTES', 8 * 1024 * 1024);
 
-/** Bounds `broadcastSpace` fan-out: the only per-message cost not already capped by the 8-per-room limit. */
-export const MAX_SPACE_MEMBERS = envCount('CHICKADEE_MAX_SPACE_MEMBERS', 100);
+/** Bounds `broadcastSpace` fan-out: the only per-message cost not already capped by the 8-per-room limit. At most MAX_SPACE_ROSTER, which is all a client lists. */
+export const MAX_SPACE_MEMBERS = Math.min(envCount('CHICKADEE_MAX_SPACE_MEMBERS', 100), MAX_SPACE_ROSTER);
 
 /**
  * Entries are tiny. Only a Space idle past STICKY_IDLE_EVICT_MS is evicted, so a
@@ -180,9 +180,9 @@ export const MAX_STICKY_SPACE_CHATS = envCount('CHICKADEE_MAX_STICKY_SPACE_CHATS
 /**
  * Bans are capped (MAX_PERSON_LIST, a further ban is refused) and rooms by MAX_ROOMS, but the roster
  * grows with every distinct userId that joins, so one Space could otherwise be
- * inflated indefinitely by a client cycling identities.
+ * inflated indefinitely by a client cycling identities. At most MAX_SPACE_ROSTER, which is all a client lists.
  */
-export const MAX_IDENTITIES_PER_SPACE = envCount('CHICKADEE_MAX_IDENTITIES_PER_SPACE', 256);
+export const MAX_IDENTITIES_PER_SPACE = Math.min(envCount('CHICKADEE_MAX_IDENTITIES_PER_SPACE', 256), MAX_SPACE_ROSTER);
 
 export function loadConfigFromEnv(): SignalingConfig {
   return {
