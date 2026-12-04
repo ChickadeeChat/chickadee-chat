@@ -745,7 +745,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(readRemoteMedia().media.a).toBeUndefined();
   });
 
-  it('sends an offer the peer never answered again from a health tick', async () => {
+  it('sends an offer the peer never answered again from a health tick, once, then relinks the pair', async () => {
     vi.useFakeTimers();
     const { deliver, sent, setPeers } = setup();
     setPeers([peer('a')]);
@@ -760,6 +760,11 @@ describe('what the mesh keeps of each peer', () => {
 
     await tick(OFFER_RESEND_MS + HEALTH_TICK_MS);
     expect(offers()).toBe(2);
+    expect(sent.some((m) => m.type === 'relink')).toBe(false);
+
+    await tick(OFFER_RESEND_MS + HEALTH_TICK_MS);
+    expect(sent.some((m) => m.type === 'relink')).toBe(true);
+    expect(a.closed).toBe(true);
   });
 
   it('drops the stage back to VP8 when a health tick sees H.264 on a software encoder', async () => {

@@ -154,12 +154,14 @@ export function selectedPairTypes(report: { get(id: string): unknown; values(): 
  * A relink rebuilds the entry (`rebuiltHealth`), baseline and connect clock.
  * Recovery from ANY phase is packets advancing, whatever the state label, or,
  * for a link that has never received, reaching 'connected' at all.
+ * `offerStuck` is PeerLink's: our offer went unanswered even when sent again.
  */
 export function evaluateHealth(
   h: LinkHealth,
   connectionState: RTCPeerConnectionState,
   packetsNow: number,
   now: number,
+  offerStuck = false,
 ): { next: LinkHealth; action: HealthAction } {
   const advanced = packetsNow > h.packets;
   const degraded =
@@ -187,6 +189,9 @@ export function evaluateHealth(
     },
     action: 'relink',
   });
+
+  // Before recovery: audio keeps flowing past a stuck offer, which blocks every later negotiation (a camera, a share).
+  if (offerStuck && tracked.phase === 'ok') return relink();
 
   // Recovery exits every phase, including 'failed' (spontaneous recovery).
   // Packet advance alone is proof: connectionState can read 'connecting'

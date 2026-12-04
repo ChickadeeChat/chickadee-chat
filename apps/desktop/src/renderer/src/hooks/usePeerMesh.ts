@@ -678,7 +678,7 @@ export function usePeerMesh(
           // A carried peer is not on this server, so no relink can reach it.
           if (!peer || peer.link !== link || peer.carriedUntil !== null) continue;
           const h = peer.health ?? initialHealth(now);
-          const { next, action } = evaluateHealth(h, link.pc.connectionState, packetsNow, now);
+          const { next, action } = evaluateHealth(h, link.pc.connectionState, packetsNow, now, link.offerStuck(now));
           peer.health = next;
           if (!h.everConnected && next.everConnected) console.info(`[mesh] ${peerId} connected ${pair ?? 'unknown'}`);
           publishHealth(peerId, peer, next);

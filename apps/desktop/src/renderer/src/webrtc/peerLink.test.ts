@@ -149,22 +149,37 @@ describe('an unanswered offer', () => {
     return made;
   }
 
-  it('goes out again, the same SDP, once it has waited OFFER_RESEND_MS', async () => {
+  it('goes out again once, the same SDP, after it has waited OFFER_RESEND_MS', async () => {
     const { link, send } = await offered();
     link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS - 1);
     expect(send).toHaveBeenCalledTimes(1);
     link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
-    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS + 1);
+    link.resendUnansweredOffer(Date.now() + 10 * OFFER_RESEND_MS);
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it('is not sent again once answered', async () => {
-    const { link, send } = await offered();
+  it('is stuck once it has gone OFFER_RESEND_MS unanswered after going out again', async () => {
+    const { link } = await offered();
+    const resent = Date.now() + OFFER_RESEND_MS;
+    expect(link.offerStuck(resent + OFFER_RESEND_MS)).toBe(false);
+    link.resendUnansweredOffer(resent);
+    expect(link.offerStuck(resent + OFFER_RESEND_MS - 1)).toBe(false);
+    expect(link.offerStuck(resent + OFFER_RESEND_MS)).toBe(true);
+  });
+
+  it('is neither sent again nor stuck once answered, and the next offer may go out again', async () => {
+    const { pc, link, send } = await offered();
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
     await link.handleSignal({ type: 'answer', sdp: ANSWER } as never);
     link.resendUnansweredOffer(Date.now() + 10 * OFFER_RESEND_MS);
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(link.offerStuck(Date.now() + 10 * OFFER_RESEND_MS)).toBe(false);
+
+    await pc.onnegotiationneeded!();
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(4);
   });
 });
 

@@ -152,6 +152,21 @@ describe('evaluateHealth: connect timeout (lost offer/answer)', () => {
   });
 });
 
+describe('evaluateHealth: a stuck offer', () => {
+  it('relinks a live link whose offer went unanswered even when sent again, though its audio still flows', () => {
+    const { next, action } = evaluateHealth(liveHealth(), 'connected', 600, T0 + 2000, true);
+    expect(action).toBe('relink');
+    expect(next).toMatchObject({ phase: 'relinking', relinkAttempts: 1, deadline: T0 + 2000 + RELINK_VERIFY_MS });
+  });
+
+  it('leaves a link already recovering or given up to its own ladder', () => {
+    for (const phase of ['restarting', 'relinking', 'failed'] as const) {
+      const h: LinkHealth = { ...liveHealth(), phase, deadline: T0 + 60_000 };
+      expect(evaluateHealth(h, 'connected', 500, T0 + 2000, true).action).toBe('none');
+    }
+  });
+});
+
 describe('rebuiltHealth', () => {
   it('resets the packet baseline and the connect clock, and keeps the ladder', () => {
     const h: LinkHealth = {
