@@ -61,7 +61,7 @@ interface ChatPanelProps {
   body?: (query: string) => React.ReactNode;
   /** The toast stack, given when chat fills the stage's cell, so it rides above the composer. */
   toasts?: React.ReactNode;
-  /** A message to scroll to and flash on mount. */
+  /** A message to scroll to and flash, on mount and whenever it changes. */
   revealId?: string;
   /** The line the "New" divider sits above. Not a row input, so a change re-renders no row. */
   newFrom?: string | null;
@@ -153,7 +153,7 @@ export function ChatPanel({
   useEffect(() => {
     if (revealId) revealMessage(revealId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [revealId]);
 
   /** Resolve a sender's current presentation, falling back to the message snapshot. */
   const identityFor = useCallback(

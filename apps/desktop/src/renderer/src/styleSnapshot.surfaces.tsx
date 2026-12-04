@@ -511,7 +511,7 @@ describe('style snapshot surfaces', () => {
       unread,
     }) as WhisperThread;
     const whisperHome = (threads: WhisperThread[]): ReactElement => (
-      <WhispersHome whispers={{ threads, setOpenThread: noop, deleteThread: noop, closeThread: noop } as never} spaceId="space-1" selfUserId="u-self" identities={identities} candidates={candidates} query="" />
+      <WhispersHome whispers={{ threads, deleteThread: noop, closeThread: noop } as never} openThread={noop} spaceId="space-1" selfUserId="u-self" identities={identities} candidates={candidates} query="" />
     );
     await shot('whispers-empty', 420, 600, whisperHome([]));
     await shot('whispers-list', 420, 600, whisperHome([whisperThread(['u-ada'], 2), whisperThread(['u-ada', 'u-bob'], 0)]));

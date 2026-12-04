@@ -192,6 +192,7 @@ export function ChatPanelHost({
           ? (query) => (
               <WhispersHome
                 whispers={chat.whispers}
+                openThread={openChatThread}
                 spaceId={space.id}
                 selfUserId={userId}
                 identities={chatIdentities}
@@ -203,7 +204,7 @@ export function ChatPanelHost({
       }
       newFrom={chat.newFrom}
       gapBefore={chat.gapBefore}
-      revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
+      revealId={chat.revealId ?? undefined}
       onOpenWhisper={openWhisper}
       onDeleteLocal={chat.deleteLocal}
       imageStateFor={chat.imageStateFor}

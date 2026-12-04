@@ -339,8 +339,8 @@ export interface EventChannels {
   'chickadee:window-visibility': (visible: boolean) => void;
   /** Main's context-menu event, which fires only for a right-click the page left unprevented; empty when the point holds no misspelling. */
   'chickadee:context-menu': (misspelled: string, suggestions: string[]) => void;
-  /** A button on the toast shown with this id, at most once per toast. */
-  'chickadee:notify-action': (id: string, actionIndex: number) => void;
+  /** A use of the toast shown with this id, at most once per toast: a button's index, a click on the toast, or its inline reply's text. */
+  'chickadee:notify-action': (id: string, action: number | 'click' | { reply: string }) => void;
   'chickadee:compact-width-changed': (widthPx: number) => void;
 
   'chickadee:screen-audio-frame': (pcm: Uint8Array) => void;
@@ -381,8 +381,8 @@ export interface SendChannels {
   'chickadee:chat-history-move': (fromSpaceId: string, toSpaceId: string) => void;
   /** Renderer console lines, already formatted, batched by lib/logForward.ts. */
   'chickadee:log': (lines: string[]) => void;
-  /** An OS toast; a click reveals the window, a button press comes back as `chickadee:notify-action`. */
-  'chickadee:notify': (toast: { id?: string; title: string; body: string; actions?: string[] }) => void;
+  /** An OS toast; a click reveals the window, and a named toast's click, button press or reply comes back as `chickadee:notify-action`. `reply` is the inline reply box's placeholder. */
+  'chickadee:notify': (toast: { id?: string; title: string; body: string; actions?: string[]; reply?: string }) => void;
   'chickadee:notify-close': (id: string) => void;
   'chickadee:transcode-result': (id: number, result: { mp3: Uint8Array; durationMs: number } | { error: string }) => void;
   'chickadee:open-notices': () => void;
