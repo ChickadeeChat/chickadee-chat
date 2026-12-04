@@ -484,6 +484,9 @@ await wait(200);
 // (room broadcast, like avatar/accent), C not echoed. It is one sealed box the
 // server relays unread, so its entries are sanitized where it opens, not here.
 const MANIFEST_BOX = Buffer.alloc(600, 6).toString('base64');
+// Charlie has spent its SPACE_MIRROR_RATE_LIMIT (10 per 10 s) on the mirrors above; past it the server holds the
+// latest and sends one full update when the window lapses, so the manifest gets a fresh window for its own delta.
+await wait(10_500);
 // Counted rather than asserted absent: unlike the status section, by this point
 // A has legitimately seen full updates from the avatar/accent mirrors and from
 // joins, so only the delta since this send says anything.
