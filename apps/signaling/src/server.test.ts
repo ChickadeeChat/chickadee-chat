@@ -20,7 +20,7 @@ import {
   type SpaceLedger,
   type SpaceSeed,
 } from '@chickadee/shared';
-import { CONNECTION_RATE_LIMIT, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
+import { CONNECTION_RATE_LIMIT, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD, ROOM_SWITCH_RATE_LIMIT } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
 import { ROSTER_EXPIRY_MS, rooms, spaceConnections } from './state';
 
@@ -591,25 +591,21 @@ describe('one abusive address', () => {
     const open = async (userId: string, room: string | null, avatarBox?: string) => {
       return joinAs(userId, room, own.port, { avatarBox });
     };
-    // Three full avatars in the room: every welcome into it carries all three.
-    const inside = [];
-    for (const name of ['a', 'b', 'c']) inside.push(await open(`user-${name}`, 'general', 'A'.repeat(SEALED_AVATAR_MAX_LEN)));
-    const reader = inside[0]!;
-    const toggler = await open('user-t', null);
-    (toggler.ws as unknown as { _socket: Socket })._socket.pause();
-
-    const TOGGLES = 90;
-    for (let i = 0; i < TOGGLES; i++) {
-      toggler.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
-      toggler.ws.send(JSON.stringify({ type: 'join-room', room: null }));
+    // Each switcher is held to ROOM_SWITCH_RATE_LIMIT switches, so the flood comes from many: every entry sends the stalled socket a peer-joined carrying an avatar.
+    const stalled = await open('user-t', 'general');
+    (stalled.ws as unknown as { _socket: Socket })._socket.pause();
+    const switchers = [];
+    for (let i = 0; i < 7; i++) switchers.push(await open(`user-s${i}`, null, 'A'.repeat(SEALED_AVATAR_MAX_LEN)));
+    for (const { ws } of switchers) {
+      for (let i = 0; i < ROOM_SWITCH_RATE_LIMIT; i++) ws.send(JSON.stringify({ type: 'join-room', room: i % 2 === 0 ? 'general' : null }));
     }
     const togglerConn = () => [...(spaceConnections.get('space-1')?.values() ?? [])].find((c) => c.peer.userId === userIdOf('user-t'));
     const deadline = Date.now() + 4_000;
-    while (togglerConn() && reader.inbox.filter((m) => m.type === 'peer-left').length < TOGGLES && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+    while (togglerConn() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
     const conn = togglerConn();
     // Gone means the server dropped it, holding nothing.
     const buffered = conn?.socket.bufferedAmount ?? 0;
-    for (const { ws } of [...inside, toggler]) ws.terminate();
+    for (const { ws } of [...switchers, stalled]) ws.terminate();
     await own.close();
 
     expect(conn).toBeUndefined();

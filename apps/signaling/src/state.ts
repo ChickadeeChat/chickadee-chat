@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import { CHAT_REPLAY_MAX, MAX_OWNER_CHAIN, ROLL_POLICY, SOURCE_URL, ownerHead, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type OwnerLink, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpaceLedger, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
-import { planLruEvictions, type RateWindow } from './logic';
+import { bumpRateWindow, planLruEvictions, type RateWindow } from './logic';
 import { logTag } from './logTag';
 
 export interface Connection {
@@ -23,6 +23,15 @@ export interface Connection {
   /** Chat lines, reactions and whispers, one window for all three, on the same terms. */
   chatRate?: RateWindow;
   fileOfferRate?: RateWindow;
+  spaceMirrors?: Deferral;
+  roomSwitches?: Deferral;
+}
+
+/** A per-connection window whose overflow waits: `later` is the newest deferred call, run by `timer`. */
+export interface Deferral {
+  rate?: RateWindow;
+  timer?: ReturnType<typeof setTimeout>;
+  later?: () => void;
 }
 
 /** Set once by startSignalingServer, since handlers do not receive the config; '' sends no source address. */
@@ -552,6 +561,30 @@ export function resetState(): void {
   for (const map of STICKY_SPACE_MAPS) map.clear();
   spaceMoved.clear();
   clearStickyRecency();
+}
+
+/**
+ * Runs `now` within the window; past `limit`, the latest `later` runs once the window lapses, if `conn` is still live.
+ * A call that follows a lapsed window with a catch-up pending runs its own `later` instead and cancels the timer.
+ */
+export function deferPastLimit(slot: Deferral, conn: Connection, limit: number, windowMs: number, now: () => void, later: () => void = now): void {
+  const t = Date.now();
+  const rate = bumpRateWindow(slot.rate, t, limit, windowMs);
+  slot.rate = rate.window;
+  if (!rate.limited) {
+    // A catch-up still pending runs as this call's `later`, which carries everything it would have sent.
+    if (slot.timer) {
+      clearTimeout(slot.timer);
+      slot.timer = undefined;
+      later();
+    } else now();
+    return;
+  }
+  slot.later = later;
+  slot.timer ??= setTimeout(() => {
+    slot.timer = undefined;
+    if (spaceConnections.get(conn.space)?.get(conn.peer.id) === conn) slot.later?.();
+  }, rate.window.resetAt - t + 1);
 }
 
 export function broadcast(room: RoomId | null, message: ServerMessage, exceptId?: PeerId): void {

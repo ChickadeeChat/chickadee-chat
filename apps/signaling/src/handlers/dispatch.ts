@@ -1,5 +1,6 @@
 import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
-import type { Connection } from '../state';
+import { ROOM_SWITCH_RATE_LIMIT, ROOM_SWITCH_RATE_WINDOW_MS } from '../config';
+import { deferPastLimit, type Connection } from '../state';
 import { handleJoinRoom, handleRehome, relay } from './room';
 import { handleChat, handleRoll, handleWhisper } from './chat';
 import { applyPeerMirror } from './mirrors';
@@ -25,7 +26,7 @@ export type JoinedMessage = Exclude<ClientMessage, { type: 'ping' | 'check-space
 /** Routes one message from a JOINED connection to its handler; a type with no arm fails the build. */
 export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): void {
   if (msg.type === 'join-room') {
-    handleJoinRoom(conn, msg.room);
+    deferPastLimit((conn.roomSwitches ??= {}), conn, ROOM_SWITCH_RATE_LIMIT, ROOM_SWITCH_RATE_WINDOW_MS, () => handleJoinRoom(conn, msg.room));
     return;
   }
 

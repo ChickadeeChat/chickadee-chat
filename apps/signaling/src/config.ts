@@ -88,6 +88,16 @@ export const FILE_OFFER_RATE_LIMIT = 20;
 export const FILE_OFFER_RATE_WINDOW_MS = 60_000;
 
 /**
+ * Space-wide mirrors (name, avatar, accent, voice, status, ...) and room switches per connection: each fans a message
+ * to up to 99 members, an avatar's whole presence among them. Past the limit the LATEST waits for the window to lapse
+ * instead of being dropped, because the client never resends state its Local Peer believes the server already holds.
+ */
+export const SPACE_MIRROR_RATE_LIMIT = 10;
+export const SPACE_MIRROR_RATE_WINDOW_MS = 10_000;
+export const ROOM_SWITCH_RATE_LIMIT = 10;
+export const ROOM_SWITCH_RATE_WINDOW_MS = 10_000;
+
+/**
  * The Electron client sends no Origin, so an empty allowlist permits all
  * (current behaviour). CSWSH risk is low here (no cookies/auth), but this plus
  * the rate limit and payload cap blunt browser-based resource abuse.
