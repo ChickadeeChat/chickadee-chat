@@ -6,7 +6,7 @@ import { TextInputContextMenu } from './TextInputContextMenu';
 afterEach(cleanup);
 
 const baseProps = {
-  menu: { x: 10, y: 20, canCut: false, canCopy: false, canPaste: true },
+  menu: { x: 10, y: 20, canCut: false, canCopy: false, canPaste: true, misspelled: '', suggestions: [] },
   onAction: vi.fn(),
   onClose: vi.fn(),
 };
@@ -38,7 +38,7 @@ describe('TextInputContextMenu', () => {
 
   it('enables Cut and Copy when they are allowed', () => {
     const { container } = render(
-      <TextInputContextMenu {...baseProps} menu={{ x: 10, y: 20, canCut: true, canCopy: true, canPaste: true }} />,
+      <TextInputContextMenu {...baseProps} menu={{ ...baseProps.menu, canCut: true, canCopy: true, canPaste: true }} />,
     );
     expect(itemNamed(container, 'Cut').disabled).toBe(false);
     expect(itemNamed(container, 'Copy').disabled).toBe(false);
@@ -47,7 +47,7 @@ describe('TextInputContextMenu', () => {
 
   it('disables Paste when canPaste is false', () => {
     const { container } = render(
-      <TextInputContextMenu {...baseProps} menu={{ x: 10, y: 20, canCut: false, canCopy: true, canPaste: false }} />,
+      <TextInputContextMenu {...baseProps} menu={{ ...baseProps.menu, canCut: false, canCopy: true, canPaste: false }} />,
     );
     expect(itemNamed(container, 'Paste').disabled).toBe(true);
     expect(itemNamed(container, 'Copy').disabled).toBe(false);
@@ -60,7 +60,7 @@ describe('TextInputContextMenu', () => {
     const { container } = render(
       <TextInputContextMenu
         {...baseProps}
-        menu={{ x: 10, y: 20, canCut: true, canCopy: true, canPaste: true }}
+        menu={{ ...baseProps.menu, canCut: true, canCopy: true, canPaste: true }}
         onAction={onAction}
         onClose={onClose}
       />,
@@ -79,5 +79,28 @@ describe('TextInputContextMenu', () => {
     fireEvent.click(itemNamed(container, 'Paste'));
     expect(onAction).toHaveBeenLastCalledWith('paste');
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('puts the suggestions and Add to dictionary above a divider, only for a misspelling', () => {
+    const onAction = vi.fn();
+    const { container, rerender } = render(
+      <TextInputContextMenu {...baseProps} menu={{ ...baseProps.menu, suggestions: ['hello'] }} onAction={onAction} />,
+    );
+    expect(labels(container)).toEqual(['CutCtrl+X', 'CopyCtrl+C', 'PasteCtrl+V']);
+
+    rerender(
+      <TextInputContextMenu
+        {...baseProps}
+        menu={{ ...baseProps.menu, misspelled: 'helo', suggestions: ['hello', 'help'] }}
+        onAction={onAction}
+      />,
+    );
+    expect(labels(container)).toEqual(['hello', 'help', 'Add to dictionary', 'CutCtrl+X', 'CopyCtrl+C', 'PasteCtrl+V']);
+    expect(container.querySelector('.menu-item + hr.menu-divider + .menu-item')?.textContent).toContain('Cut');
+
+    fireEvent.click(itemNamed(container, 'help'));
+    expect(onAction).toHaveBeenLastCalledWith('replace-misspelling', 'help');
+    fireEvent.click(itemNamed(container, 'Add to dictionary'));
+    expect(onAction).toHaveBeenLastCalledWith('add-to-dictionary', 'helo');
   });
 });

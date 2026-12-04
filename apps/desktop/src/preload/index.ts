@@ -77,6 +77,7 @@ const api = {
   saveSettings: invoker('chickadee:save-settings'),
   writeClipboard: invoker('chickadee:write-clipboard'),
   edit: invoker('chickadee:edit'),
+  onContextMenu: subscription('chickadee:context-menu'),
   relaunch: invoker('chickadee:relaunch'),
   openNotices: sender('chickadee:open-notices'),
   log: sender('chickadee:log'),

@@ -56,6 +56,8 @@ export type TrimProfile = SoundboardTrimRange & { fullMs: number };
  */
 export type TranscodeProfile = 'soundboard' | 'sfx' | TrimProfile;
 
+export type TextEditAction = 'cut' | 'copy' | 'paste' | 'replace-misspelling' | 'add-to-dictionary';
+
 /** What main hands preload as JSON on `--chickadee-config=` argv. */
 export interface AppConfig {
   iceServers: RTCIceServer[];
@@ -175,8 +177,11 @@ export interface UpdateSnapshot {
 export interface InvokeChannels {
   'chickadee:save-settings': (partial: Partial<PersistedSettings>) => Promise<void>;
   'chickadee:write-clipboard': (text: string) => Promise<void>;
-  /** Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard. */
-  'chickadee:edit': (action: 'cut' | 'copy' | 'paste') => Promise<void>;
+  /**
+   * Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard.
+   * `text` is the suggestion for replace-misspelling and the word for add-to-dictionary.
+   */
+  'chickadee:edit': (action: TextEditAction, text?: string) => Promise<void>;
   'chickadee:relaunch': () => Promise<void>;
 
   /** null when the list could not be fetched. */
@@ -332,6 +337,8 @@ export type InvokeResult<C extends InvokeChannel> = Awaited<ReturnType<InvokeCha
  */
 export interface EventChannels {
   'chickadee:window-visibility': (visible: boolean) => void;
+  /** Main's context-menu event, which fires only for a right-click the page left unprevented; empty when the point holds no misspelling. */
+  'chickadee:context-menu': (misspelled: string, suggestions: string[]) => void;
   /** A button on the toast shown with this id, at most once per toast. */
   'chickadee:notify-action': (id: string, actionIndex: number) => void;
   'chickadee:compact-width-changed': (widthPx: number) => void;

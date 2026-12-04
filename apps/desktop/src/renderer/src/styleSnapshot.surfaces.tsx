@@ -405,7 +405,7 @@ describe('style snapshot surfaces', () => {
     const { PanelContextMenu } = await import('./components/PanelContextMenu');
     await shot('panel-context-menu', 600, 400, <PanelContextMenu panel="chat" x={40} y={40} onClose={noop} />);
     const { TextInputContextMenu } = await import('./components/TextInputContextMenu');
-    await shot('text-input-context-menu', 400, 300, <TextInputContextMenu menu={{ x: 20, y: 20, canCut: true, canCopy: true, canPaste: false }} onAction={noop} onClose={noop} />);
+    await shot('text-input-context-menu', 400, 300, <TextInputContextMenu menu={{ x: 20, y: 20, canCut: true, canCopy: true, canPaste: false, misspelled: 'helo', suggestions: ['hello', 'help', 'hell'] }} onAction={noop} onClose={noop} />);
     const { EmojiPickerPopover } = await import('./components/EmojiPickerPopover');
     await shot('emoji-picker', 800, 600, <EmojiPickerPopover onSelectEmoji={noop} onClose={noop} anchorRect={new DOMRect(300, 500, 40, 40)} selectedEmojis={['👍']} />);
     const { ReactionPopover } = await import('./components/ReactionPopover');

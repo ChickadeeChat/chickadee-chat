@@ -282,6 +282,11 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
     handleBeforeInput(input);
   });
 
+  // Only here does a right-click carry the misspelling under it; TextInputMenuHost opens its menu on this.
+  window.webContents.on('context-menu', (_e, p) => {
+    pushToRenderer('chickadee:context-menu', p.misspelledWord, p.dictionarySuggestions.slice(0, 5));
+  });
+
   // A new document (a reload, a crash recovery) knows nothing the last one left open here.
   // Not did-start-loading: it also fires on a hash change, an iframe and a navigation will-navigate blocks (measured).
   window.webContents.on('did-navigate', releaseRendererHolds);
@@ -404,8 +409,11 @@ app.whenReady().then(() => {
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);
   });
-  handleInvoke('chickadee:edit', (e, action: 'cut' | 'copy' | 'paste') => {
+  handleInvoke('chickadee:edit', (e, action, text) => {
     if (action === 'cut' || action === 'copy' || action === 'paste') e.sender[action]();
+    else if (typeof text !== 'string') return;
+    else if (action === 'replace-misspelling') e.sender.replaceMisspelling(text);
+    else if (action === 'add-to-dictionary') e.sender.session.addWordToSpellCheckerDictionary(text);
   });
   handleInvoke('chickadee:relaunch', () => {
     app.relaunch();
