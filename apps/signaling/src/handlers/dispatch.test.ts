@@ -17,6 +17,7 @@ import {
   spaceChat,
   spaceFallbacks,
   spaceNames,
+  spaceNotes,
   spaceOwners,
   spaceSwitches,
   spaces,
@@ -503,6 +504,29 @@ describe('Space commands', () => {
     deliver(ada, { type: 'set-space-ui-accent', box: 'red' });
     expect(ada.fake.of('banner-state')[0].box).toBeNull();
     expect(ada.fake.of('space-ui-accent-state')[0].box).toBeNull();
+  });
+
+  it("keeps the owner's note and tells the Space, and ignores anyone else's", () => {
+    const ada = owner();
+    const bob = member('bob');
+    deliver(bob, { type: 'set-space-note', box: BOX });
+    expect(spaceNotes.has(SPACE)).toBe(false);
+    deliver(ada, { type: 'set-space-note', box: BOX });
+    expect(bob.fake.of('space-note-state')).toEqual([{ type: 'space-note-state', spaceId: SPACE, box: BOX, updatedBy: 'user-ada' }]);
+    deliver(ada, { type: 'set-space-note', box: null });
+    expect(spaceNotes.get(SPACE)).toBeNull();
+  });
+
+  it("restores the note from the owner's seed alone, and only where the server holds none", () => {
+    const ada = owner();
+    const bob = member('bob');
+    deliver(bob, { type: 'seed-moderation', fallbackUrls: [], noteBox: BOX });
+    expect(spaceNotes.has(SPACE)).toBe(false);
+    deliver(ada, { type: 'seed-moderation', fallbackUrls: [], noteBox: BOX });
+    expect(bob.fake.of('space-note-state')).toEqual([{ type: 'space-note-state', spaceId: SPACE, box: BOX, updatedBy: 'user-ada' }]);
+    spaceNotes.set(SPACE, null);
+    deliver(ada, { type: 'seed-moderation', fallbackUrls: [], noteBox: BOX });
+    expect(spaceNotes.get(SPACE)).toBeNull();
   });
 });
 

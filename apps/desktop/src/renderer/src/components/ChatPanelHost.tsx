@@ -21,6 +21,7 @@ import { ChatPanel } from './ChatPanel';
 import type { Soundboard } from '../hooks/useSoundboard';
 import { readChatClips, type ChatClip } from '../lib/soundboardChatClips';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './chat/WhispersHome';
+import { SpaceNoteBar } from './chat/SpaceNote';
 
 const NO_MESSAGES: ChatMessage[] = [];
 const NO_ROOMS: SpaceRoom[] = [];
@@ -185,6 +186,8 @@ export function ChatPanelHost({
             identities={chatIdentities}
             onBack={() => chat.whispers.setOpenThread(null)}
           />
+        ) : chat.channel === 'space' ? (
+          <SpaceNoteBar space={space} isOwner={ownerUserId === userId} />
         ) : undefined
       }
       body={

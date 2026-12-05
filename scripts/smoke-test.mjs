@@ -658,6 +658,7 @@ noSpace.close();
 const OWNER_SPACE = 'owner-banner-space';
 const VALID_BANNER = boxOf('banner');
 const SPACE_ACCENT_BOX = boxOf('accent');
+const SPACE_NOTE_BOX = boxOf('note');
 
 const ownerA = client('OwnerA', { room: null, spaceId: OWNER_SPACE, userId: uid('owner-a'), bannerBox: null, uiAccentBox: null });
 const wOwnerA = await ownerA.ready;
@@ -700,6 +701,15 @@ check(
   !ownerA.events.slice(beforeBAccent).some((ev) => ev.type === 'space-ui-accent-state'),
 );
 
+// Non-owner set-space-note is silently ignored too.
+const beforeBNote = ownerA.events.length;
+ownerB.ws.send(JSON.stringify({ type: 'set-space-note', box: SPACE_NOTE_BOX }));
+await wait(150);
+check(
+  'non-owner set-space-note is silently ignored (no space-note-state broadcast)',
+  !ownerA.events.slice(beforeBNote).some((ev) => ev.type === 'space-note-state'),
+);
+
 // Owner's set-banner broadcasts to everyone, including self (self-confirm).
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 await wait(150);
@@ -715,6 +725,14 @@ const accentSet = (ev) =>
   ev.type === 'space-ui-accent-state' && ev.spaceId === OWNER_SPACE && ev.box === SPACE_ACCENT_BOX && ev.updatedBy === uid('owner-a');
 check('OwnerA (self) receives space-ui-accent-state after setting', ownerA.events.some(accentSet));
 check('OwnerB receives space-ui-accent-state after the owner sets it', ownerB.events.some(accentSet));
+
+// Owner's set-space-note broadcasts to everyone, including self.
+ownerA.ws.send(JSON.stringify({ type: 'set-space-note', box: SPACE_NOTE_BOX }));
+await wait(150);
+const noteSet = (ev) =>
+  ev.type === 'space-note-state' && ev.spaceId === OWNER_SPACE && ev.box === SPACE_NOTE_BOX && ev.updatedBy === uid('owner-a');
+check('OwnerA (self) receives space-note-state after setting', ownerA.events.some(noteSet));
+check('OwnerB receives space-note-state after the owner sets it', ownerB.events.some(noteSet));
 
 // A banner that is not a sealed box sanitizes to null.
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: 'javascript:alert(1)' }));
@@ -741,6 +759,7 @@ const wOwnerC = await ownerC.ready;
 check('mid-joiner welcome reflects the claimed owner', wOwnerC.ownerId === uid('owner-a'));
 check('mid-joiner welcome reflects the current banner', wOwnerC.bannerBox === VALID_BANNER);
 check('mid-joiner welcome reflects the current uiAccentBox', wOwnerC.uiAccentBox === SPACE_ACCENT_BOX);
+check('mid-joiner welcome reflects the current noteBox', wOwnerC.noteBox === SPACE_NOTE_BOX);
 
 // Regression guard: a same-space room-switch welcome must OMIT ownerId/bannerBox/uiAccentBox
 // entirely (not send them as null): absence means "no update," since these fields
@@ -750,8 +769,8 @@ await wait(150);
 const ownerCWelcomes = ownerC.events.filter((ev) => ev.type === 'welcome');
 const roomSwitchWelcome = ownerCWelcomes[ownerCWelcomes.length - 1];
 check(
-  'room-switch welcome omits ownerId/bannerBox/uiAccentBox entirely (not just null)',
-  !('ownerId' in roomSwitchWelcome) && !('bannerBox' in roomSwitchWelcome) && !('uiAccentBox' in roomSwitchWelcome),
+  'room-switch welcome omits ownerId/bannerBox/uiAccentBox/noteBox entirely (not just null)',
+  !('ownerId' in roomSwitchWelcome) && !('bannerBox' in roomSwitchWelcome) && !('uiAccentBox' in roomSwitchWelcome) && !('noteBox' in roomSwitchWelcome),
 );
 
 ownerA.ws.close();

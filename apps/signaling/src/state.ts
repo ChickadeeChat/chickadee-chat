@@ -97,6 +97,9 @@ export const spaceBanners = new Map<string, { box: string | null; setBy: string 
 /** space id -> the Space's sealed custom UI accent color, or null. */
 export const spaceUiAccents = new Map<string, string | null>();
 
+/** space id -> the owner's sealed pinned note, or null once removed. */
+export const spaceNotes = new Map<string, string | null>();
+
 /**
  * space id -> the Space's sealed display name. Sticky because a rename reaches only the
  * sockets open at that instant: without a record here, a member offline at the
@@ -181,6 +184,11 @@ export function writeSpaceName(spaceId: string, box: string): void {
   serverInfo.changed(spaceId);
 }
 
+export function writeSpaceNote(spaceId: string, box: string | null): void {
+  spaceNotes.set(spaceId, box);
+  serverInfo.changed(spaceId);
+}
+
 /**
  * space id -> when a lock a re-seeded ledger restored stops admitting anyone.
  * The roster is empty after a restart, so without this window the re-seed
@@ -230,6 +238,7 @@ const STICKY_SPACE_MAPS: readonly { delete(spaceId: string): boolean; clear(): v
   spaceOwnerChains,
   spaceBanners,
   spaceUiAccents,
+  spaceNotes,
   spaceNames,
   spaceBans,
   spaceLedgers,

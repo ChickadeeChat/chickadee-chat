@@ -17,6 +17,8 @@ import {
   MAX_SOUNDBOARD_CLIP_SIZE_BYTES,
   MAX_SOUNDBOARD_DURATION_MS,
   MAX_SOUNDBOARD_GROUP_NAME_LEN,
+  MAX_SPACE_NOTE_LEN,
+  SEALED_NOTE_MAX_LEN,
   SEALED_AVATAR_MAX_LEN,
   SEALED_BANNER_MAX_LEN,
   SEALED_MAX_LEN,
@@ -301,6 +303,15 @@ describe('Space boxes', () => {
     expect(sanitizeSealedBox(worst, SEALED_ROOM_MAX_LEN)).toBe(worst);
     const opened = openedRoom((await openBytes(await spaceLineKey(spaceKey, SPACE), spaceAad('room', SPACE, 'raid'), worst))!);
     expect(opened?.icon).toBe('a'.repeat(MAX_ID_LEN));
+  });
+
+  it('pads every note box to SEALED_NOTE_MAX_LEN, the worst note whole inside it', async () => {
+    const key = await spaceLineKey(newSpaceKey(), SPACE);
+    const sealNote = async (note: string) => sealBytes(key, spaceAad('space-note', SPACE), SPACE_BOXES.note.encode(note)!);
+    const worst = await sealNote(lone.repeat(MAX_SPACE_NOTE_LEN));
+    expect([(await sealNote('Port 7777')).length, worst.length]).toEqual([SEALED_NOTE_MAX_LEN, SEALED_NOTE_MAX_LEN]);
+    expect(SPACE_BOXES.note.decode((await openBytes(key, spaceAad('space-note', SPACE), worst))!)).toHaveLength(MAX_SPACE_NOTE_LEN);
+    expect(SPACE_BOXES.note.encode(null)).toBeNull();
   });
 
   it('fits a worst-case banner in SEALED_BANNER_MAX_LEN', async () => {

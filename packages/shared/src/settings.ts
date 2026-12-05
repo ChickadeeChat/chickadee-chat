@@ -18,6 +18,7 @@ import {
   sanitizeSignalingEndpoints,
   sanitizeSpaceOrRoomId,
   sanitizeUiAccentColor,
+  sanitizeSpaceNote,
   type PlayingGame,
   type PresenceStatus,
   type PronunciationItem,
@@ -36,7 +37,7 @@ import {
 import type { SharedFolderAudience } from './sharedFolder';
 
 /** The Space fields only its owner may change. */
-export type SpaceOwnerField = 'name' | 'bannerDataUrl' | 'uiAccentColor';
+export type SpaceOwnerField = 'name' | 'bannerDataUrl' | 'uiAccentColor' | 'note';
 
 /**
  * A room as the Space record holds it: what its box opened to, beside the box.
@@ -90,6 +91,10 @@ export interface SpaceInfo {
   bannerDataUrl?: string | null;
   /** Custom UI accent color for the Space (#rrggbb). null/undefined = default (Deep Amber). */
   uiAccentColor?: string | null;
+  /** The owner's pinned note, plain text with line breaks. null/undefined = none. */
+  note?: string | null;
+  /** The note as it read when this member collapsed it, so a changed note shows expanded again. */
+  noteCollapsed?: string;
   /**
    * Mirrored by EVERY member so that after a server restart wipes the in-memory
    * list, the (possibly newly transferred) owner can re-seed it.
@@ -1160,6 +1165,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
     ...ownerChainOf(ownerId, sp.ownerChain),
     ...(sp.bannerDataUrl !== undefined ? { bannerDataUrl: sanitizeBannerDataUrl(sp.bannerDataUrl) } : {}),
     ...(sp.uiAccentColor !== undefined ? { uiAccentColor: sanitizeUiAccentColor(sp.uiAccentColor) } : {}),
+    ...(sp.note !== undefined ? { note: sanitizeSpaceNote(sp.note) } : {}),
     ...(sp.bannedUsers !== undefined ? { bannedUsers: sanitizeBanList(sp.bannedUsers) } : {}),
     ...(sp.locked !== undefined ? { locked: sp.locked === true } : {}),
     ...(sp.sharedFoldersOff !== undefined ? { sharedFoldersOff: sp.sharedFoldersOff === true } : {}),

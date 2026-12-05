@@ -1,6 +1,7 @@
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
+  NOTE_BOX_BYTES,
   ROOM_BOX_BYTES,
   SETTING_OPTIONS,
   TEXT_BOX_BYTES,
@@ -10,6 +11,7 @@ import {
   sanitizeAvatarDataUrl,
   sanitizeBannerDataUrl,
   sanitizeSoundboardClips,
+  sanitizeSpaceNote,
   sanitizeStatusBody,
   sanitizeUiAccentColor,
   type CustomStatus,
@@ -50,11 +52,11 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 /** Zero-padded to one length, so a box says nothing of its text; null for '' (box ''). Callers keep it to 32 code units, at most 96 bytes. */
-function padText(text: string): Uint8Array<ArrayBuffer> | null {
+function padText(text: string, size = TEXT_BOX_BYTES): Uint8Array<ArrayBuffer> | null {
   const bytes = encoder.encode(text);
   if (bytes.length === 0) return null;
-  const out = new Uint8Array(TEXT_BOX_BYTES);
-  out.set(bytes.subarray(0, TEXT_BOX_BYTES));
+  const out = new Uint8Array(size);
+  out.set(bytes.subarray(0, size));
   return out;
 }
 
@@ -201,7 +203,7 @@ export function knownPeers(peers: readonly SeenPeer[], spacePresence: readonly S
   return known;
 }
 
-export type SpaceBoxKind = 'space-name' | 'space-banner' | 'space-accent';
+export type SpaceBoxKind = 'space-name' | 'space-banner' | 'space-accent' | 'space-note';
 
 /** What each owner field of a Space seals, under `spaceAad(kind)`. */
 export const SPACE_BOXES: Record<
@@ -215,10 +217,11 @@ export const SPACE_BOXES: Record<
   },
   bannerDataUrl: { kind: 'space-banner', encode: imageBytes, decode: (bytes) => imageDataUrl(bytes, sanitizeBannerDataUrl) },
   uiAccentColor: { kind: 'space-accent', encode: (accent) => padText(sanitizeAccentColor(accent)), decode: (bytes) => sanitizeUiAccentColor(unpadText(bytes)) },
+  note: { kind: 'space-note', encode: (note) => padText(sanitizeSpaceNote(note) ?? '', NOTE_BOX_BYTES), decode: (bytes) => sanitizeSpaceNote(unpadText(bytes)) },
 };
 
 /** What an owner field shows while its box has not opened. */
-export const SPACE_UNOPENED: Record<SpaceOwnerField, string | null> = { name: 'Space', bannerDataUrl: null, uiAccentColor: null };
+export const SPACE_UNOPENED: Record<SpaceOwnerField, string | null> = { name: 'Space', bannerDataUrl: null, uiAccentColor: null, note: null };
 
 /** A room's label and icon, zero-padded to one length so a box says nothing of either. */
 export function roomBytes(room: Pick<SpaceRoom, 'label' | 'icon'>): Uint8Array<ArrayBuffer> {

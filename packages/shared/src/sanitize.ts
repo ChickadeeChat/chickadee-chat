@@ -736,6 +736,15 @@ export const TEXT_BOX_BYTES = 96;
 /** Base64 of iv + TEXT_BOX_BYTES + tag: every text box is exactly this long. */
 export const SEALED_TEXT_MAX_LEN = 168;
 
+/** Code units of a Space's pinned note. */
+export const MAX_SPACE_NOTE_LEN = 500;
+
+/** Every note box seals exactly this many bytes, zero-padded: MAX_SPACE_NOTE_LEN units at 3 UTF-8 bytes each. */
+export const NOTE_BOX_BYTES = 1500;
+
+/** Base64 of iv + NOTE_BOX_BYTES + tag: every note box is exactly this long. */
+export const SEALED_NOTE_MAX_LEN = 2040;
+
 /** A mime byte and the image's bytes seal to about the data URL's own length. chatCrypto.test.ts seals the worst. */
 export const SEALED_AVATAR_MAX_LEN = MAX_AVATAR_DATA_URL_LEN + 64;
 
@@ -772,6 +781,20 @@ function clampUnits(text: string, max: number): string {
     .filter((g) => (units += g.length) <= max)
     .join('')
     .trim();
+}
+
+/** Plain text that keeps its line breaks: other controls and bidi overrides go, blank runs shrink to one empty line. */
+export function sanitizeSpaceNote(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value
+    .slice(0, MAX_SPACE_NOTE_LEN * 4)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[^\P{Cc}\n]/gu, ' ')
+    .replace(/\p{Bidi_Control}/gu, '')
+    .replace(/[^\S\n]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return clampUnits(text, MAX_SPACE_NOTE_LEN) || null;
 }
 
 export function sanitizeCustomStatus(value: unknown): CustomStatus | null {

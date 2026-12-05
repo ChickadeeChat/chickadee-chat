@@ -8,7 +8,7 @@ import {
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { isKnownSpace, resetState, serverInfo, spaceBanners, spaceConnections, spaceFallbacks, spaceLedgers, spaceNames, spaceOwnerChains, spaceOwners, spaceRoomsRev, spaceUiAccents, spaces as roomLists, touchStickySpace } from './state';
+import { isKnownSpace, resetState, serverInfo, spaceBanners, spaceConnections, spaceFallbacks, spaceLedgers, spaceNames, spaceOwnerChains, spaceOwners, spaceNotes, spaceRoomsRev, spaceUiAccents, spaces as roomLists, touchStickySpace } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { createConnectionGuards } from './guards';
 import { adoptLedger, setSpaceFallbacks } from './handlers/moderation';
@@ -189,6 +189,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       spaceNames.delete(spaceId);
       spaceBanners.delete(spaceId);
       spaceUiAccents.delete(spaceId);
+      spaceNotes.delete(spaceId);
     },
     seed(spaces) {
       for (const seed of spaces) {
@@ -197,7 +198,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         adoptSpaceSeed(id, { ownerId, ownerChain });
         // The ledger needs the recorded owner first, and its composed backups must be held before the seeded list is considered.
         if (seed.ledger) adoptLedger(id, seed.ledger, false);
-        adoptSpaceSeed(id, { fallbackUrls: seed.fallbackUrls, spaceNameBox: seed.spaceNameBox, rooms, bannerBox: seed.bannerBox, uiAccentBox: seed.uiAccentBox, setBy: ownerId ?? '' });
+        adoptSpaceSeed(id, { fallbackUrls: seed.fallbackUrls, spaceNameBox: seed.spaceNameBox, noteBox: seed.noteBox, rooms, bannerBox: seed.bannerBox, uiAccentBox: seed.uiAccentBox, setBy: ownerId ?? '' });
       }
     },
     snapshot(id) {
@@ -214,6 +215,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         spaceNameBox: spaceNames.get(id),
         bannerBox: spaceBanners.get(id)?.box,
         uiAccentBox: spaceUiAccents.has(id) ? spaceUiAccents.get(id)! : undefined,
+        noteBox: spaceNotes.has(id) ? spaceNotes.get(id)! : undefined,
       };
     },
     setFallbacks(spaceId, urls) {

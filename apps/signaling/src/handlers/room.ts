@@ -36,6 +36,7 @@ import {
   spaceConnections,
   spaceFallbacks,
   spaceNames,
+  spaceNotes,
   markMoved,
   movedMark,
   spaceSwitches,
@@ -184,6 +185,7 @@ function sendWelcome(
     ...(spaceBanList ? { bannedUsers: [...spaceBanList.entries()].map(([uid, nameBox]) => ({ userId: uid, nameBox })) } : {}),
     ...(spaceFallbacks.has(spaceId) ? { fallbackSignalingUrls: spaceFallbacks.get(spaceId)! } : {}),
     ...(spaceNames.has(spaceId) ? { spaceNameBox: spaceNames.get(spaceId)! } : {}),
+    ...(spaceNotes.has(spaceId) ? { noteBox: spaceNotes.get(spaceId)! } : {}),
     ...(spaceSwitches.has(spaceId) ? { spaceSwitches: spaceSwitches.get(spaceId)! } : {}),
     // Always present, so a client knows this server takes ledgers even when it holds none.
     ledger: spaceLedgers.get(spaceId) ?? null,

@@ -158,6 +158,7 @@ const SERVER_SAMPLES: Corpus = {
       ownerChain: CHAIN,
       bannerBox: BOX,
       uiAccentBox: BOX,
+      noteBox: BOX,
       moderatorId: ADA,
       mutedSoundboards: ['user-bob'],
       lockedRooms: ['lounge'],
@@ -301,6 +302,10 @@ const SERVER_SAMPLES: Corpus = {
   'space-ui-accent-state': [
     { type: 'space-ui-accent-state', spaceId: 'friday', box: BOX, updatedBy: 'user-ada' },
     { type: 'space-ui-accent-state', spaceId: 'friday', box: null, updatedBy: 'user-ada' },
+  ],
+  'space-note-state': [
+    { type: 'space-note-state', spaceId: 'friday', box: BOX, updatedBy: 'user-ada' },
+    { type: 'space-note-state', spaceId: 'friday', box: null, updatedBy: 'user-ada' },
   ],
   'moderator-state': [{ type: 'moderator-state', holderId: ADA }, { type: 'moderator-state', holderId: null }],
   'room-lock-state': [{ type: 'room-lock-state', spaceId: 'friday', room: 'lounge', locked: true }],
@@ -499,6 +504,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
   'claim-ownership': [{ type: 'claim-ownership' }],
   'set-banner': [{ type: 'set-banner', box: BOX }, { type: 'set-banner', box: null }],
   'set-space-ui-accent': [{ type: 'set-space-ui-accent', box: BOX }, { type: 'set-space-ui-accent', box: null }],
+  'set-space-note': [{ type: 'set-space-note', box: BOX }, { type: 'set-space-note', box: null }],
   'kick-user': [{ type: 'kick-user', userId: 'user-bob', scope: 'room' }, { type: 'kick-user', userId: 'user-bob', scope: 'space' }],
   'set-room-lock': [{ type: 'set-room-lock', room: 'general', locked: true }],
   'set-soundboard-mute': [{ type: 'set-soundboard-mute', userId: 'user-bob', muted: true }],
@@ -509,7 +515,7 @@ const CLIENT_SAMPLES: ClientCorpus = {
     { type: 'move-space', mid: RMID, box: BOX, keys: {}, sig: SIG },
   ],
   'seed-moderation': [
-    { type: 'seed-moderation', fallbackUrls: URLS, spaceNameBox: BOX },
+    { type: 'seed-moderation', fallbackUrls: URLS, spaceNameBox: BOX, noteBox: BOX },
     { type: 'seed-moderation', fallbackUrls: [] },
   ],
   rehome: [{ type: 'rehome' }],

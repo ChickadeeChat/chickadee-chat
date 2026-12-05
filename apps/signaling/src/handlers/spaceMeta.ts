@@ -1,5 +1,5 @@
 import type { Room } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, serverInfo, spaceOwners, ownerChainOf, recordOwner, spaceRoomsRev, spaces, writeRoomList, writeSpaceName, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, serverInfo, spaceOwners, ownerChainOf, recordOwner, spaceRoomsRev, spaces, writeRoomList, writeSpaceName, writeSpaceNote, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
@@ -81,6 +81,14 @@ export function handleSetBanner(conn: Connection, box: string | null): void {
   if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
   rememberBanner(spaceId, { box, setBy: conn.peer.userId });
   broadcastSpace(spaceId, { type: 'banner-state', spaceId, box, updatedBy: conn.peer.userId });
+}
+
+/** Owner-gated, silent no-op on deny. */
+export function handleSetSpaceNote(conn: Connection, box: string | null): void {
+  const spaceId = conn.space;
+  if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
+  writeSpaceNote(spaceId, box);
+  broadcastSpace(spaceId, { type: 'space-note-state', spaceId, box, updatedBy: conn.peer.userId });
 }
 
 /** Owner-gated, silent no-op on deny. */

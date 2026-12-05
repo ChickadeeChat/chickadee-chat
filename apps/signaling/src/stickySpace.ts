@@ -12,15 +12,17 @@ import {
   spaceBanners,
   spaceFallbacks,
   spaceNames,
+  spaceNotes,
   spaceOwnerChains,
   spaceUiAccents,
   spaces,
   writeFallbacks,
   writeSpaceName,
+  writeSpaceNote,
   type Connection,
 } from './state';
 
-export type SpaceSeedParts = Partial<Pick<SpaceSeed, 'ownerId' | 'ownerChain' | 'rooms' | 'bannerBox' | 'uiAccentBox' | 'fallbackUrls' | 'spaceNameBox'>> & {
+export type SpaceSeedParts = Partial<Pick<SpaceSeed, 'ownerId' | 'ownerChain' | 'rooms' | 'bannerBox' | 'uiAccentBox' | 'fallbackUrls' | 'spaceNameBox' | 'noteBox'>> & {
   /** Who a seeded banner is recorded as set by. */
   setBy?: string;
 };
@@ -29,7 +31,7 @@ export type SpaceSeedParts = Partial<Pick<SpaceSeed, 'ownerId' | 'ownerChain' | 
  * Applies each part by its own rule; an omitted part does nothing. The owner is seeded when the Space has none and
  * moved along newer verified hand-overs when it has one. Every other part is adopted only where the server holds no
  * record, which after a restart is exactly what a seed restores, so a duplicate or late seed changes nothing.
- * Only the backup list (when non-empty), the name and an advanced owner are broadcast.
+ * Only the backup list (when non-empty), the name, the note and an advanced owner are broadcast.
  */
 export function adoptSpaceSeed(spaceId: string, parts: SpaceSeedParts, except?: Connection): void {
   adoptOwner(spaceId, parts.ownerId, parts.ownerChain ?? [], except);
@@ -48,6 +50,12 @@ export function adoptSpaceSeed(spaceId: string, parts: SpaceSeedParts, except?: 
     writeSpaceName(spaceId, parts.spaceNameBox);
     broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box: parts.spaceNameBox });
     adopted.push('name');
+  }
+  // Owner-only like the name: any member holds the Space key, so a member's copy could be one the owner never wrote.
+  if (!spaceNotes.has(spaceId) && parts.noteBox) {
+    writeSpaceNote(spaceId, parts.noteBox);
+    broadcastSpace(spaceId, { type: 'space-note-state', spaceId, box: parts.noteBox, updatedBy: recordedOwner(spaceId)?.ownerId ?? '' });
+    adopted.push('note');
   }
   if (adopted.length > 0) {
     console.log(`[seed-moderation] space ${logTag(spaceId)} restored ${adopted.join(', ')} from owner's persisted copy`);

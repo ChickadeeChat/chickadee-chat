@@ -14,6 +14,7 @@ import {
   MAX_SPACE_MOVE_SESSIONS,
   MAX_WHISPER_RECIPIENTS,
   SEALED_BANNER_MAX_LEN,
+  SEALED_NOTE_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
   SEALED_SIGNAL_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
@@ -281,6 +282,7 @@ const sourceUrl = (value: unknown): { sourceUrl?: string } => {
 };
 const bannerBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_BANNER_MAX_LEN);
 const uiAccentBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
+const noteBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_NOTE_MAX_LEN));
 
 /** The hand-overs leading to the owner a message names; absent when there are none, so a sample round-trips. */
 const ownerChain = (value: unknown) => {
@@ -325,6 +327,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...ownerChain(m.ownerChain),
     ...optional(m, 'bannerBox', bannerBox),
     ...optional(m, 'uiAccentBox', uiAccentBox),
+    ...optional(m, 'noteBox', noteBox),
     ...optional(m, 'moderatorId', idOrNull),
     ...optional(m, 'mutedSoundboards', (v) => ids(v, MAX_PEERS_HYBRID)),
     ...optional(m, 'lockedRooms', (v) => ids(v, MAX_ROOMS)),
@@ -399,6 +402,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     box: uiAccentBox(m.box),
     updatedBy: id(m.updatedBy),
   }),
+  'space-note-state': (m) => ({ type: 'space-note-state', spaceId: need(id(m.spaceId)), box: noteBox(m.box), updatedBy: id(m.updatedBy) }),
   'moderator-state': (m) => ({ type: 'moderator-state', holderId: idOrNull(m.holderId) }),
   'room-lock-state': (m) => ({ type: 'room-lock-state', spaceId: need(id(m.spaceId)), room: need(id(m.room)), locked: flag(m.locked) }),
   'space-switch-state': (m) => ({ type: 'space-switch-state', spaceId: need(id(m.spaceId)), name: spaceSwitch(m.name), on: flag(m.on) }),
@@ -532,6 +536,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'claim-ownership': () => ({ type: 'claim-ownership' }),
   'set-banner': (m) => ({ type: 'set-banner', box: bannerBox(m.box) }),
   'set-space-ui-accent': (m) => ({ type: 'set-space-ui-accent', box: uiAccentBox(m.box) }),
+  'set-space-note': (m) => ({ type: 'set-space-note', box: noteBox(m.box) }),
   'kick-user': (m) => ({ type: 'kick-user', userId: need(id(m.userId)), scope: m.scope === 'space' ? 'space' : 'room' }),
   'set-room-lock': (m) => ({ type: 'set-room-lock', room: need(sanitizeSpaceOrRoomId(m.room)), locked: flag(m.locked) }),
   'set-soundboard-mute': (m) => ({ type: 'set-soundboard-mute', userId: need(id(m.userId)), muted: flag(m.muted) }),
@@ -542,6 +547,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     type: 'seed-moderation',
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
     ...spaceNameBox(m.spaceNameBox),
+    ...(noteBox(m.noteBox) ? { noteBox: noteBox(m.noteBox)! } : {}),
   }),
   rehome: () => ({ type: 'rehome' }),
   'set-ledger': (m) => ({ type: 'set-ledger', ledger: need(sanitizeLedger(m.ledger)) }),

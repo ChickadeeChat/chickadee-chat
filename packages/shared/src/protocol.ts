@@ -266,6 +266,7 @@ export type ClientMessage =
   | { type: 'claim-ownership' }
   | { type: 'set-banner'; box: string | null }
   | { type: 'set-space-ui-accent'; box: string | null }
+  | { type: 'set-space-note'; box: string | null }
   // Moderation commands are server-authorized: a denied one is a silent no-op.
   // Room kick = owner, or the room's own moderator; space kick = owner only.
   | { type: 'kick-user'; userId: string; scope: 'room' | 'space' }
@@ -288,7 +289,7 @@ export type ClientMessage =
   // Post-restart restore from the owner's persisted copy. The server adopts each
   // part only if it has no record, so duplicate/late seeds are no-ops. `spaceName`
   // is absent when the seeder has no local record to restore from.
-  | { type: 'seed-moderation'; fallbackUrls: string[]; spaceNameBox?: string }
+  | { type: 'seed-moderation'; fallbackUrls: string[]; spaceNameBox?: string; noteBox?: string }
   // The owner's own ledger write, and any member carrying the owner's ledger to a server that holds an older one (or none).
   | { type: 'set-ledger'; ledger: SpaceLedger }
   // Before moving the room's call back to a higher-ranked host, so the room keeps this member's link and follows (relayed as `rehome`).
@@ -345,7 +346,7 @@ export type ServerMessage =
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
   // `ownerChain` (absent when empty) is the hand-overs that lead to `ownerId`, as everywhere an owner is named.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; ledger?: SpaceLedger | null; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; rehome?: true; carry?: true; sourceUrl?: string }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; noteBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; ledger?: SpaceLedger | null; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; rehome?: true; carry?: true; sourceUrl?: string }
   | { type: 'peer-joined'; peer: Peer }
   // `dropped`: the socket died unclosed or a reconnect replaced it, so the member may be back; never set for a kick or ban.
   | { type: 'peer-left'; peerId: PeerId; dropped?: true }
@@ -407,6 +408,7 @@ export type ServerMessage =
   | { type: 'owner-state'; spaceId: string; ownerId: string | null; ownerChain?: OwnerLink[] }
   | { type: 'banner-state'; spaceId: string; box: string | null; updatedBy: string }
   | { type: 'space-ui-accent-state'; spaceId: string; box: string | null; updatedBy: string }
+  | { type: 'space-note-state'; spaceId: string; box: string | null; updatedBy: string }
   // null only transiently: a room that empties is deleted.
   | { type: 'moderator-state'; holderId: PeerId | null }
   // Space-wide: sidebar lock icons must reach members outside the room.

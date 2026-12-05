@@ -7,7 +7,7 @@ import { applyPeerMirror } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardStop, handleSoundboardTrigger } from './soundboard';
 import { isSpaceRelay, relaySpaceMessage } from './spaceRelay';
-import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
+import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceNote, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
 import {
   handleKickUser,
   handleMoveSpace,
@@ -54,6 +54,8 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
     handleSetBanner(conn, msg.box);
   } else if (msg.type === 'set-space-ui-accent') {
     handleSetSpaceUiAccent(conn, msg.box);
+  } else if (msg.type === 'set-space-note') {
+    handleSetSpaceNote(conn, msg.box);
   } else if (msg.type === 'kick-user') {
     handleKickUser(conn, msg.userId, msg.scope);
   } else if (msg.type === 'set-room-lock') {

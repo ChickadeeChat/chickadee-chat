@@ -29,6 +29,8 @@ import {
   exeName,
   sanitizePlaying,
   sanitizePlayingGames,
+  MAX_SPACE_NOTE_LEN,
+  sanitizeSpaceNote,
   MAX_CHAT_IMAGE_BYTES,
   MAX_CHAT_IMAGE_DIM,
   MAX_CHAT_IMAGE_FETCH_HASHES,
@@ -355,6 +357,19 @@ describe('sanitizeStatusBody', () => {
     });
     expect(sanitizeStatusBody({ status: 'busy', customStatus: 'brb', playing: 'Hades' })).toEqual({ status: 'online', customStatus: null, playing: null });
     expect(sanitizeStatusBody(null)).toEqual({ status: 'online', customStatus: null, playing: null });
+  });
+});
+
+describe('sanitizeSpaceNote', () => {
+  it('keeps line breaks, and drops other controls, bidi overrides, trailing spaces and blank runs', () => {
+    expect(sanitizeSpaceNote(' Port 7777\r\n\r\n\r\n\tPass: \u202Eabc\u0007 \n')).toBe('Port 7777\n\n Pass: abc');
+  });
+
+  it('cuts whole graphemes past MAX_SPACE_NOTE_LEN units, and is null when nothing is left', () => {
+    expect(sanitizeSpaceNote('a'.repeat(MAX_SPACE_NOTE_LEN + 10))).toHaveLength(MAX_SPACE_NOTE_LEN);
+    expect(sanitizeSpaceNote('a'.repeat(MAX_SPACE_NOTE_LEN - 1) + '\u{1F1F3}\u{1F1F1}')).toBe('a'.repeat(MAX_SPACE_NOTE_LEN - 1));
+    expect(sanitizeSpaceNote(' \n\t ')).toBeNull();
+    expect(sanitizeSpaceNote(42)).toBeNull();
   });
 });
 
