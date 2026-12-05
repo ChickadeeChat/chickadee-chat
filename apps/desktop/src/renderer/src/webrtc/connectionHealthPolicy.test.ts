@@ -14,6 +14,7 @@ import {
   rebuiltHealth,
   receiveRelink,
   reconcileMesh,
+  selectedPairRttMs,
   selectedPairTypes,
   sumInboundAudioPackets,
   type HealthPhase,
@@ -44,6 +45,15 @@ describe('sumInboundAudioPackets', () => {
     expect(sumInboundAudioPackets([])).toBe(0);
     expect(sumInboundAudioPackets([{ type: 'transport' }])).toBe(0);
   });
+
+  it('sums the lost packets of the same entries when asked', () => {
+    const entries = [
+      { type: 'inbound-rtp', kind: 'audio', packetsReceived: 100, packetsLost: 3 },
+      { type: 'inbound-rtp', kind: 'audio', packetsReceived: 40 },
+      { type: 'inbound-rtp', kind: 'video', packetsLost: 50 },
+    ];
+    expect(sumInboundAudioPackets(entries, 'packetsLost')).toBe(3);
+  });
 });
 
 describe('selectedPairTypes', () => {
@@ -72,6 +82,13 @@ describe('selectedPairTypes', () => {
 
   it('is null with no selected pair', () => {
     expect(selectedPairTypes(new Map<string, unknown>(candidates))).toBeNull();
+  });
+
+  it("reads the selected pair's round trip in whole ms, or null before one is measured", () => {
+    const report = (pair: object) => new Map<string, unknown>([['p', { type: 'candidate-pair', ...pair }], ['t', { type: 'transport', selectedCandidatePairId: 'p' }]]);
+    expect(selectedPairRttMs(report({ currentRoundTripTime: 0.0426 }))).toBe(43);
+    expect(selectedPairRttMs(report({}))).toBeNull();
+    expect(selectedPairRttMs(new Map())).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@ import { formatStatusLine } from '../lib/customStatus';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readUserMenu, resetUserMenu } from '../lib/userMenu';
 import { resetRemoteMedia } from '../lib/remoteMedia';
+import { writeLinkQuality } from '../lib/linkQuality';
 import * as natCheck from '../lib/natCheck';
 import { readSetting, writeSettings } from '../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
@@ -45,6 +46,27 @@ describe('the stage marker', () => {
   it('plain otherwise', () => {
     const { container } = render(<ParticipantTile {...SELF} />);
     expect(container.querySelector('.tile__live')).toBeNull();
+  });
+});
+
+describe('the weak-link note', () => {
+  const REMOTE = { ...SELF, displayName: 'Sam', isSelf: false, peerId: 'p1' };
+
+  it("shows in the connection corner with the numbers in its tooltip, kept live", () => {
+    writeLinkQuality({ p1: { rttMs: 420, loss: 0.07 } });
+    const { container } = render(<ParticipantTile {...REMOTE} weak />);
+    const note = container.querySelector('.tile__conn--weak');
+    expect(note?.getAttribute('title')).toBe('Weak connection to Sam · Ping 420 ms · Loss 7%');
+    act(() => writeLinkQuality({ p1: { rttMs: 380, loss: null } }));
+    expect(note?.getAttribute('title')).toBe('Weak connection to Sam · Ping 380 ms');
+  });
+
+  it('yields to the connection note, and is absent on a link that is not weak', () => {
+    const { container } = render(<ParticipantTile {...REMOTE} weak health="recovering" />);
+    expect(container.querySelector('.tile__conn--weak')).toBeNull();
+    expect(container.querySelector('.tile__conn')).not.toBeNull();
+    cleanup();
+    expect(render(<ParticipantTile {...REMOTE} />).container.querySelector('.tile__conn')).toBeNull();
   });
 });
 

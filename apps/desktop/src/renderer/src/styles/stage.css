@@ -370,6 +370,16 @@
   color: var(--text-sub);
 }
 
+/* A weak link still carries video, so Watch and Stop watching keep the corner and the note stacks above. */
+.tile:has(.tile__watch, .tile__leave) .tile__conn--weak {
+  bottom: calc(var(--inset) + 32px + var(--s-2));
+}
+
+/* A filmstrip tile is too short to stack two buttons; the user menu still shows the numbers. */
+.filmstrip .tile:has(.tile__watch, .tile__leave) .tile__conn--weak {
+  display: none;
+}
+
 
 /* No backdrop-filter: the pill sits over live video, where a blur re-rasterizes every frame; a
    near-opaque card surface reads as an overlay without it. */

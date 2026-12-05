@@ -21,6 +21,8 @@ export interface RemoteMedia {
   connectionState: RTCPeerConnectionState;
   /** Stats-derived: connectionState can claim 'connected' while RTP is dead. */
   health: HealthUi;
+  /** Ping or loss held past the weak-link bar (`sampleQuality`); patched only when it flips. */
+  weak: boolean;
 }
 
 export interface RemoteMediaState {

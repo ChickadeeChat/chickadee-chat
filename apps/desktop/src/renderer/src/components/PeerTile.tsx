@@ -39,6 +39,7 @@ type PeerTileProps = Omit<
   | 'cameraAudioId'
   | 'connectionState'
   | 'health'
+  | 'weak'
   | 'keyGate'
 > & {
   peerId: string;
@@ -72,6 +73,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       cameraAudioId={media?.cameraAudioId ?? null}
       connectionState={media?.connectionState ?? 'new'}
       health={media?.health ?? 'ok'}
+      weak={media?.weak ?? false}
       subscribed={subscribed}
       keyGate={keyGate}
       onStage={onStage}

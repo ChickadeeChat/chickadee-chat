@@ -14,11 +14,14 @@ import {
   initialHealth,
   receiveRelink,
   reconcileMesh,
+  selectedPairRttMs,
   selectedPairTypes,
   sumInboundAudioPackets,
   type HealthUi,
   type LinkHealth,
 } from '../webrtc/connectionHealthPolicy';
+import { initialQuality, sampleQuality, type LinkQuality, type LinkReading } from '../webrtc/linkQualityPolicy';
+import { writeLinkQuality } from '../lib/linkQuality';
 import { readOutbound, subscribeOutbound } from '../lib/localCapture';
 import { checkNetwork } from '../lib/natCheck';
 import { playCue } from '../lib/sfx';
@@ -64,6 +67,7 @@ interface RemotePeer {
   health: LinkHealth | null;
   /** Last UI signal published, so the 2s tick patches React state only on transitions. */
   lastUi: HealthUi;
+  quality: LinkQuality;
   /** The peer's CURRENT session id: a re-homed link is re-keyed, so closures read this, never a captured id. */
   id: PeerId;
   /** '' and [] until seeded from the Peer; they decide whether a host change keeps the link. */
@@ -89,6 +93,7 @@ function recordFor(peers: Map<PeerId, RemotePeer>, peerId: PeerId): RemotePeer {
       wants: { video: false, screenAudio: false },
       health: null,
       lastUi: 'ok',
+      quality: initialQuality(),
     };
     peers.set(peerId, peer);
   }
@@ -246,6 +251,7 @@ export function usePeerMesh(
         screenStream: null,
         connectionState: 'new' as const,
         health: 'ok' as const,
+        weak: false,
       };
       return { ...prev, [peerId]: { ...current, ...patch } };
     });
@@ -660,19 +666,21 @@ export function usePeerMesh(
             try {
               const report = await link.pc.getStats();
               const entries = [...report.values()];
-              // Only a link not yet connected pays for the pair lookup.
+              // The pair's types are logged once, as the link connects.
               const pair = remotePeersRef.current.get(peerId)?.health?.everConnected ? null : selectedPairTypes(report);
-              return [peerId, link, sumInboundAudioPackets(entries), softwareH264(entries), pair] as const;
+              const reading = [selectedPairRttMs(report), sumInboundAudioPackets(entries, 'packetsLost')] as const;
+              return [peerId, link, sumInboundAudioPackets(entries), softwareH264(entries), pair, reading] as const;
             } catch {
               // Stats unavailable (pc closing): report the old count = "frozen".
-              return [peerId, link, remotePeersRef.current.get(peerId)?.health?.packets ?? 0, false, null] as const;
+              return [peerId, link, remotePeersRef.current.get(peerId)?.health?.packets ?? 0, false, null, null] as const;
             }
           }),
         );
         if (cancelled) return;
         if (sampled.some(([, , , software]) => software)) setHardwareH264(false);
         const now = Date.now();
-        for (const [peerId, link, packetsNow, , pair] of sampled) {
+        const readings: Record<PeerId, LinkReading> = {};
+        for (const [peerId, link, packetsNow, , pair, reading] of sampled) {
           const peer = remotePeersRef.current.get(peerId);
           // The link may have been torn down while getStats was in flight.
           // A carried peer is not on this server, so no relink can reach it.
@@ -686,7 +694,13 @@ export function usePeerMesh(
           if (action === 'restart-ice') link.restartIce();
           else if (action === 'relink') rebuildPair(peerId, true);
           else link.resendUnansweredOffer(now);
+          if (!reading) continue;
+          const quality = sampleQuality(peer.quality, reading[0], packetsNow, reading[1]);
+          if (quality.weak !== peer.quality.weak) patchRemote(peerId, { weak: quality.weak });
+          peer.quality = quality;
+          readings[peerId] = { rttMs: quality.rttMs, loss: quality.loss };
         }
+        writeLinkQuality(readings);
         // Reconciliation backstop: a link whose peer is gone (missed peer-left)
         // closes; a peer left linkless (lost relink offer) gets a fresh link.
         for (const peer of [...remotePeersRef.current.values()]) {
@@ -715,7 +729,7 @@ export function usePeerMesh(
       cancelled = true;
       clearInterval(timer);
     };
-  }, [status, publishHealth, rebuildPair, closeLink, admit, reevaluate]);
+  }, [status, publishHealth, patchRemote, rebuildPair, closeLink, admit, reevaluate]);
 
   // Final cleanup on unmount.
   useEffect(() => forgetPeers, [forgetPeers]);

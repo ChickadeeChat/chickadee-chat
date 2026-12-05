@@ -24,6 +24,8 @@ import {
   STALL_AFTER_MS,
 } from '../webrtc/connectionHealthPolicy';
 import { OFFER_RESEND_MS } from '../webrtc/peerLink';
+import { WEAK_FLIP_TICKS } from '../webrtc/linkQualityPolicy';
+import { useLinkQuality } from '../lib/linkQuality';
 import { computeMeshEncoding } from '../webrtc/encodingParams';
 import { REHOME_FOLLOW_MS, REHOME_GRACE_MS } from '../webrtc/meshLogic';
 import { resetPresence, writePresence } from '../lib/presence';
@@ -765,6 +767,26 @@ describe('what the mesh keeps of each peer', () => {
     await tick(OFFER_RESEND_MS + HEALTH_TICK_MS);
     expect(sent.some((m) => m.type === 'relink')).toBe(true);
     expect(a.closed).toBe(true);
+  });
+
+  it("reads each link's ping and loss every health tick, and patches its tile only when it turns weak", async () => {
+    vi.useFakeTimers();
+    const { deliver, setPeers } = setup();
+    setPeers([peer('a')]);
+    deliver(welcome([peer('a')]));
+    await settle();
+    const a = lastPeerConnection();
+    a.setConnectionState('connected');
+    a.extraStats = [
+      { id: 'pair', type: 'candidate-pair', currentRoundTripTime: 0.4 },
+      { id: 'transport', type: 'transport', selectedCandidatePairId: 'pair' },
+    ];
+    const reading = renderHook(() => useLinkQuality('a'));
+    await tick(HEALTH_TICK_MS * (WEAK_FLIP_TICKS - 1));
+    expect(reading.result.current).toEqual({ rttMs: 400, loss: null });
+    expect(readRemoteMedia().media.a?.weak).toBe(false);
+    await tick(HEALTH_TICK_MS);
+    expect(readRemoteMedia().media.a?.weak).toBe(true);
   });
 
   it('drops the stage back to VP8 when a health tick sees H.264 on a software encoder', async () => {

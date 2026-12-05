@@ -14,6 +14,8 @@ import { writeBan } from '../lib/spaceLedger';
 import { readsChatAloud } from '../lib/ttsTriggers';
 import { closeUserMenu, useUserMenu, type UserMenuTarget } from '../lib/userMenu';
 import { isWatchable, toggleWatch } from '../lib/videoSubscriptions';
+import { useLinkQuality } from '../lib/linkQuality';
+import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
 import { ContextMenu, MenuSubmenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
 import { BeamedNote, BeamedNoteOff } from './featureIcons';
@@ -44,6 +46,7 @@ export function UserContextMenu({
   const theyAreHere = usePresence((s) => s.peers.some((p) => p.userId === menu.userId));
   // In your room, where a volume level applies right now.
   const inRoom = inMyRoom && theyAreHere;
+  const link = formatLinkQuality(useLinkQuality(usePresence((s) => s.peers.find((p) => p.userId === menu.userId)?.id)));
   const can = usePersonActions(menu.userId);
   // Their VOICE, the same volume-0 silence the tile's volume icon toggles.
   const volume = usePeerVolume('voice', menu.userId);
@@ -79,6 +82,7 @@ export function UserContextMenu({
             />
           </div>
         )}
+        {inRoom && link && <div className="ctx-menu__link">{link}</div>}
         {inRoom && (hasMain || hasKick) && <hr className="menu-divider" />}
         {watchable && (
           <button

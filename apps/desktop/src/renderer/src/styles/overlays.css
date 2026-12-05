@@ -76,6 +76,12 @@
   border: none;
 }
 
+.ctx-menu__link {
+  padding: 0 var(--s-3) var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
 /* Scrolls itself, not via .modal-panel__body: no head/body split here, and expanding Advanced
    Connection Settings outgrew the 80vh cap, pushing the submit button past the bottom edge. */
 /* Pinned to the top, not centred: a taller step or an opened card grows the dialog downward

@@ -1,7 +1,9 @@
 import { memo } from 'react';
-import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
+import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiLow, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
 import type { PresenceStatus } from '@chickadee/shared';
 import type { HealthUi } from '../webrtc/connectionHealthPolicy';
+import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
+import { useLinkQuality } from '../lib/linkQuality';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
@@ -44,6 +46,8 @@ export interface ParticipantTileProps {
    * dead ('recovering' = an automatic restart/relink is in flight).
    */
   health?: HealthUi;
+  /** Remote only: ping or loss held high (`RemoteMedia.weak`); the connection note outranks it. */
+  weak?: boolean;
   /** Remote only: no link opens because one side lacks the Space key ('ours' = we do, 'theirs' = they do); outranks the connection note. */
   keyGate?: 'ours' | 'theirs';
   /** A remote peer's, synced from the wire; the self tile reads whether we transmit instead. */
@@ -115,6 +119,7 @@ function ParticipantTileImpl({
   color,
   connectionState,
   health = 'ok',
+  weak = false,
   keyGate,
   speaking = false,
   volume,
@@ -307,6 +312,7 @@ function ParticipantTileImpl({
           {keyGate ? <KeyRound size={16} /> : <WifiOff size={16} />}
         </div>
       )}
+      {!connNote && weak && peerId && <WeakLinkNote peerId={peerId} name={displayName} />}
 
       {onStage && (
         <div className="tile__live" title={onStage === 'screen' ? 'Sharing on stage' : 'Camera on stage'}>
@@ -379,6 +385,17 @@ function ParticipantTileImpl({
         </button>
       )}
     </li>
+  );
+}
+
+/** Mounted only while the link is weak, so only then does a tile read the 2 s numbers. */
+function WeakLinkNote({ peerId, name }: { peerId: string; name: string }): React.JSX.Element {
+  const reading = formatLinkQuality(useLinkQuality(peerId));
+  const title = `Weak connection to ${name}${reading ? ` · ${reading}` : ''}`;
+  return (
+    <div className="tile__conn tile__conn--weak" title={title} aria-label={title} role="status">
+      <WifiLow size={16} />
+    </div>
   );
 }
 

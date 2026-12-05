@@ -104,7 +104,7 @@ describe('PeerTile', () => {
     const onRender = (id: string): void => void (commits[id] += 1);
     const props = { windowVisible: true, selfDeafened: false };
     const media = (health: 'ok' | 'unreachable') => ({
-      cameraStream: null, cameraVideoId: null, cameraAudioId: null, screenStream: null, connectionState: 'connected' as const, health,
+      cameraStream: null, cameraVideoId: null, cameraAudioId: null, screenStream: null, connectionState: 'connected' as const, health, weak: false,
     });
     setRemoteMedia(() => ({ a: media('ok'), b: media('ok') }));
     render(

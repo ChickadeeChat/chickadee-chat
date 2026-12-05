@@ -11,6 +11,7 @@ import { emit } from '../lib/outbox';
 import { playCue } from '../lib/sfx';
 import { writeBan } from '../lib/spaceLedger';
 import { closeUserMenu, openUserMenu, readUserMenu, resetUserMenu } from '../lib/userMenu';
+import { writeLinkQuality } from '../lib/linkQuality';
 import { UserContextMenu, UserMenuHost } from './UserContextMenu';
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
@@ -219,6 +220,16 @@ describe('UserContextMenu mute rows', () => {
     writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1' } as SeenPeer] }));
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(document.querySelector('.ctx-menu__volume')).not.toBeNull();
+  });
+
+  it("shows the link's ping and loss under the volume, live while open", () => {
+    inMyRoomAsOwner();
+    writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1' } as SeenPeer] }));
+    writeLinkQuality({ p1: { rttMs: 42, loss: 0.004 } });
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(document.querySelector('.ctx-menu__link')?.textContent).toBe('Ping 42 ms · Loss 0.4%');
+    act(() => writeLinkQuality({}));
+    expect(document.querySelector('.ctx-menu__link')).toBeNull();
   });
 
   it('keeps Kick/Ban away from a plain member and styles it danger for an owner', () => {
