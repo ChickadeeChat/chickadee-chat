@@ -92,6 +92,8 @@
   # The explicit guard makes that safety property intentional rather than
   # incidental: an update must NEVER be able to delete user data.
   ${ifNot} ${isUpdated}
+    # The app registers the invite-link scheme for this user at launch (setAsDefaultProtocolClient); an update keeps it.
+    DeleteRegKey HKCU "Software\Classes\chickadee-chat"
     ${If} $UnDeleteData == ${BST_CHECKED}
       # Mirrors the stock deleteAppDataOnUninstall block in uninstaller.nsh:
       # Electron always uses per-user app data, so switch context back for an

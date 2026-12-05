@@ -21,6 +21,7 @@ import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSett
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
 import { configureTray, destroyTray, showHostTray } from './tray';
+import { configureInviteLinks, receiveInviteLink } from './inviteLink';
 import { configureScreenShare, releaseScreenShare } from './screenShare';
 import { configureFileTransfer, releaseFileSaves } from './fileTransfer';
 import {
@@ -364,7 +365,10 @@ function openWindow(): void {
   createWindow({ minimize: false });
 }
 
-app.on('second-instance', openWindow);
+app.on('second-instance', (_e, argv) => {
+  receiveInviteLink(argv);
+  openWindow();
+});
 
 // Fires only after Chromium's own verification failed, so public servers never reach it.
 app.on('certificate-error', (event, _webContents, url, _error, certificate, callback) => {
@@ -406,6 +410,7 @@ app.whenReady().then(() => {
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
     if (touchesHosting(partial)) void reconcileHosting();
   });
+  handleInvoke('chickadee:read-clipboard', () => clipboard.readText());
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);
   });
@@ -463,9 +468,11 @@ app.whenReady().then(() => {
   void reconcileHosting();
   registerHotkeys();
   configureTray(openWindow);
+  const invited = configureInviteLinks();
   powerMonitor.on('resume', resumeHosting);
   if (startsWindowless({ hostOnly: getSettings().hostOnly, argv: process.argv })) void showHostTray();
-  else createWindow();
+  // An invite link opens the join dialog, which a minimized window would hide.
+  else createWindow(invited ? { minimize: false } : {});
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

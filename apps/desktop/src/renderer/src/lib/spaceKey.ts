@@ -90,11 +90,27 @@ export interface InviteCode {
  * Text with spaces is a whole invite message, which ends with its code (a code holds no whitespace).
  */
 export function parseInviteCode(code: string): InviteCode {
-  const trimmed = code.trim().split(/\s+/).at(-1) ?? '';
+  const trimmed = inviteCodeIn(code);
   if (/^v\d+:/i.test(trimmed)) return { spaceId: '', newer: true };
   const [spaceId = '', spaceKey = '', server = ''] = trimmed.split('#');
   const serverUrls = parseEndpointList(server, { explicitScheme: true, max: 1 + MAX_SPACE_FALLBACKS });
   return { spaceId, ...(isSpaceKey(spaceKey) ? { spaceKey } : {}), ...(serverUrls.length ? { serverUrls } : {}) };
+}
+
+/**
+ * The code in pasted text: the text itself, the last word of an invite message, or what an invite link's
+ * `#join=` fragment carries (the invite page's, or the chickadee-chat:// one it opens). A fragment, so the
+ * code and its key never reach the page's server.
+ */
+export function inviteCodeIn(text: string): string {
+  const word = text.trim().split(/\s+/).at(-1) ?? '';
+  const link = /^[a-z][\w+.-]*:\/\/[^#]*#join=(\S+)$/i.exec(word);
+  if (!link) return word;
+  try {
+    return decodeURIComponent(link[1]!);
+  } catch {
+    return '';
+  }
 }
 
 /** The key a code pasted into a joined Space's locked chat carries, or why it carries none. */
@@ -160,7 +176,7 @@ export async function copyInviteCode(space: SpaceInfo, userId: string, withPage 
   if (space.hosted) await refreshLocalHost();
   const code = inviteCode(space, userId);
   if (code === null) return false;
-  await copyText(withPage ? `Join “${space.name}” on Chickadee Chat (Windows): ${JOIN_PAGE_URL}\nInvite code: ${code}` : code);
+  await copyText(withPage ? `Join “${space.name}” on Chickadee Chat (Windows): ${JOIN_PAGE_URL}#join=${encodeURIComponent(code)}\nInvite code: ${code}` : code);
   if (space.hosted && onlyLan(readLocalHost(), readSetting('hostAddress'))) {
     showToast('Copied · only people on your network can join · see Settings → Connection', { icon: Wifi });
   }

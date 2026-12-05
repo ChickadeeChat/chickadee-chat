@@ -92,6 +92,52 @@ describe('SpaceSetupModal', () => {
     await screen.findByText('Nobody from this Space has been online lately, or the code has a typo. Ask a member to open Chickadee, then try again.');
   });
 
+  describe('filling in a code', () => {
+    const KEY = 'A'.repeat(43);
+    const field = (): HTMLInputElement => screen.getByPlaceholderText('Paste the invite code a friend sent you');
+    const clipboard = (text: string): void => {
+      window.chickadee = { ...window.chickadee, readClipboard: vi.fn().mockResolvedValue(text) } as typeof window.chickadee;
+    };
+
+    it('takes a full code from the end of a copied invite message as Join opens', async () => {
+      clipboard(`Join “Den” on Chickadee Chat (Windows): https://chickadeechat.github.io/\nInvite code: space-1#${KEY}`);
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      await waitFor(() => expect(field().value).toBe(`space-1#${KEY}`));
+    });
+
+    it('leaves the field empty for copied text that is not a full code, and never overwrites what was typed', async () => {
+      clipboard('space-1');
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      await act(async () => {});
+      expect(field().value).toBe('');
+      cleanup();
+      clipboard(`space-1#${KEY}`);
+      render(<SpaceSetupModal onClose={vi.fn()} />);
+      fireEvent.change(field(), { target: { value: 'typed' } });
+      await act(async () => {});
+      expect(field().value).toBe('typed');
+    });
+
+    it("opens on Join with an invite link's code, and takes a later link's while open", () => {
+      const { rerender } = render(<SpaceSetupModal initialAction="create" initialCode={`space-1#${KEY}`} onClose={vi.fn()} />);
+      expect(field().value).toBe(`space-1#${KEY}`);
+      rerender(<SpaceSetupModal initialAction="create" initialCode={`space-2#${KEY}`} onClose={vi.fn()} />);
+      expect(field().value).toBe(`space-2#${KEY}`);
+    });
+
+    it('closes once onboarding adds the Space, though onboarding offers no way to dismiss it', async () => {
+      addSpace.mockResolvedValue({ ok: true });
+      const onClose = vi.fn();
+      render(<SpaceSetupModal needsName initialCode={`space-1#${KEY}`} onClose={onClose} />);
+      expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+      fireEvent.change(screen.getByPlaceholderText('e.g. Birby'), { target: { value: 'Birby' } });
+      clickNext();
+      clickNext();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Join Space' }).at(-1)!);
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    });
+  });
+
   describe('where the Space lives', () => {
     const fill = (): void => void fireEvent.change(screen.getByPlaceholderText('e.g. Midnight Lounge'), { target: { value: 'Den' } });
     const create = (): void => void fireEvent.click(screen.getAllByRole('button', { name: 'Create Space' }).at(-1)!);

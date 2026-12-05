@@ -43,6 +43,7 @@ import { useRemoteMedia } from './lib/remoteMedia';
 import { hiddenTileIds } from './lib/roomTiles';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
+import { useInviteLinks } from './hooks/useInviteLinks';
 import { useStageSlotSync } from './hooks/useStageSlotSync';
 import { RoomLayout } from './components/RoomLayout';
 import { AloneTile } from './components/AloneTile';
@@ -316,6 +317,7 @@ export function App(): React.JSX.Element {
     onRelease: (id) => keybinds.dispatch(id, 'release', 'midi'),
   });
 
+  useInviteLinks();
   useTraySync({
     currentRoomLabel: currentRoom?.label ?? null,
     muted: voice.muted,
@@ -664,7 +666,8 @@ export function App(): React.JSX.Element {
           <SpaceSetupModal
             needsName={onboardingNeeded}
             initialAction={modal?.kind === 'spaceSetup' ? modal.action : 'join'}
-            onClose={onboardingNeeded ? undefined : closeModal}
+            initialCode={modal?.kind === 'spaceSetup' ? modal.code : undefined}
+            onClose={closeModal}
           />
         </Suspense>
       )}

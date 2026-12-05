@@ -100,6 +100,14 @@ describe('parseInviteCode', () => {
     expect(parseInviteCode(message(`space-1#${KEY}#wss://a.example`))).toStrictEqual({ spaceId: 'space-1', spaceKey: KEY, serverUrls: ['wss://a.example'] });
     expect(parseInviteCode(message(`v2:space-1#${KEY}`))).toStrictEqual({ spaceId: '', newer: true });
   });
+
+  it("reads the code an invite link's #join= fragment carries, the page's or the app's, and nothing from a broken one", () => {
+    const link = `#join=${encodeURIComponent(`space-1#${KEY}#wss://a.example`)}`;
+    const parsed = { spaceId: 'space-1', spaceKey: KEY, serverUrls: ['wss://a.example'] };
+    expect(parseInviteCode(`https://chickadeechat.github.io/${link}`)).toStrictEqual(parsed);
+    expect(parseInviteCode(`chickadee-chat://join/${link}`)).toStrictEqual(parsed);
+    expect(parseInviteCode('chickadee-chat://join/#join=%E0%A4%A')).toStrictEqual({ spaceId: '' });
+  });
 });
 
 describe('enterInviteCode', () => {
@@ -418,7 +426,7 @@ describe('copyInviteCode', () => {
     expect(writeClipboard).toHaveBeenLastCalledWith(`space-1#${KEY}`);
     await copyInviteCode(space, 'u-owner', true);
     const text = writeClipboard.mock.calls.at(-1)![0] as string;
-    expect(text).toContain('https://chickadeechat.github.io/');
+    expect(text).toContain(`https://chickadeechat.github.io/#join=space-1%23${KEY}\n`);
     expect(text.endsWith(`\nInvite code: space-1#${KEY}`)).toBe(true);
   });
 

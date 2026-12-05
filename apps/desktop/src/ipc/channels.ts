@@ -180,6 +180,10 @@ export interface UpdateSnapshot {
 export interface InvokeChannels {
   'chickadee:save-settings': (partial: Partial<PersistedSettings>) => Promise<void>;
   'chickadee:write-clipboard': (text: string) => Promise<void>;
+  /** Read only as the join dialog opens, to fill in an invite code copied before it. */
+  'chickadee:read-clipboard': () => Promise<string>;
+  /** The chickadee-chat:// invite link this launch or a later one was opened with, handed over once. */
+  'chickadee:take-invite-link': () => Promise<string | null>;
   /**
    * Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard.
    * `text` is the suggestion for replace-misspelling and the word for add-to-dictionary.
@@ -364,6 +368,8 @@ export interface EventChannels {
   'chickadee:system-idle': (idle: boolean) => void;
   'chickadee:tray-mute': () => void;
   'chickadee:tray-deafen': () => void;
+  /** An invite link opened a second launch; the renderer takes it with `take-invite-link`. */
+  'chickadee:invite-link': () => void;
 
   'chickadee:speech-status-changed': (status: SpeechStatus) => void;
 
