@@ -105,6 +105,16 @@ describe('TextInputMenuHost', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('restores the word Chromium selects after the DOM event, so a replace has a range to act on', () => {
+    const { field } = mount('<textarea>I like helo</textarea>');
+    field.setSelectionRange(9, 9);
+    fireEvent.contextMenu(field);
+    field.setSelectionRange(7, 11);
+    act(() => mainContextMenu?.('helo', ['hello']));
+    fireEvent.click(item('hello'));
+    expect([field.selectionStart, field.selectionEnd]).toEqual([7, 11]);
+  });
+
   it('closes on Escape and refocuses the input', () => {
     const { field } = mount('<input type="text" value="hello" />');
     rightClick(field);
