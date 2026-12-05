@@ -211,6 +211,68 @@ describe('useMidiTriggers', () => {
     expect(onRelease).toHaveBeenCalledExactlyOnceWith('pushToTalkKey');
   });
 
+  it('drops a release whose press was never dispatched', async () => {
+    writeSettings({ keybindMidiNotes: { muteKey: 48 } });
+    const { send, onRelease } = await mount();
+
+    send([NOTE_OFF, 48, 0]);
+    expect(onRelease).not.toHaveBeenCalled();
+  });
+
+  it('does not dispatch the lift off a pad Learn just captured', async () => {
+    const { send, onPress, onRelease } = await mount();
+    act(() => armMidiLearn('muteKey'));
+
+    send([NOTE_ON, 40, 90]);
+    send([NOTE_OFF, 40, 0]);
+    expect(readSetting('keybindMidiNotes')).toEqual({ muteKey: 40 });
+    expect(onPress).not.toHaveBeenCalled();
+    expect(onRelease).not.toHaveBeenCalled();
+  });
+
+  it('releases a held pad while Learn is armed without disarming it', async () => {
+    writeSettings({ keybindMidiNotes: { pushToTalkKey: 60 } });
+    const { send, onRelease } = await mount();
+    send([NOTE_ON, 60, 127]);
+    act(() => armMidiLearn('muteKey'));
+
+    send([NOTE_OFF, 60, 0]);
+    expect(onRelease).toHaveBeenCalledExactlyOnceWith('pushToTalkKey');
+    expect(readMidiLearn().learnTarget).toBe('muteKey');
+  });
+
+  it('records the last pad note, bound or not, including note 0', async () => {
+    const { send } = await mount();
+    expect(readMidiLearn().lastNote).toBeNull();
+
+    send([NOTE_ON, 77, 100]);
+    expect(readMidiLearn().lastNote).toBe(77);
+    send([NOTE_ON, 0, 100]);
+    expect(readMidiLearn().lastNote).toBe(0);
+  });
+
+  it('logs the input set once per change', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      await mount();
+      const midiLines = (): unknown[][] => info.mock.calls.filter((c) => String(c[0]).startsWith('[midi]'));
+      expect(midiLines()).toHaveLength(1);
+      expect(midiLines()[0][0]).toMatch(/^\[midi\] 1 input/);
+
+      act(() => mockAccess.onstatechange?.());
+      expect(midiLines()).toHaveLength(1);
+
+      act(() => {
+        mockAccess.inputs.delete('in-1');
+        mockAccess.onstatechange?.();
+      });
+      expect(midiLines()).toHaveLength(2);
+      expect(midiLines()[1][0]).toBe('[midi] 0 inputs');
+    } finally {
+      info.mockRestore();
+    }
+  });
+
   it('detaches every input on unmount', async () => {
     const { unmount } = await mount();
     expect(mockInput.onmidimessage).not.toBeNull();

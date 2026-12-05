@@ -247,6 +247,8 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
   window.webContents.on('preload-error', (_e, preloadPath, error) => {
     console.error('preload-error', preloadPath, error);
   });
+  window.webContents.on('unresponsive', () => console.warn('[window] renderer unresponsive'));
+  window.webContents.on('responsive', () => console.info('[window] renderer responsive again'));
 
   let lastReloadAt: number | null = null;
   const reload = (): void => {
