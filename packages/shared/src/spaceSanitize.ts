@@ -1,6 +1,5 @@
 /** Space and room input bounds + sanitizers, run on both sides of the wire. All pure. */
 import { clampRoomUserLimit } from './capacity';
-// protocol.ts imports only TYPES from here, so this cycle has no runtime half.
 import { ROOM_FEATURES, type Room, type RoomFeature } from './protocol';
 import { MAX_ID_LEN, MAX_PERSON_LIST, SEALED_ROOM_MAX_LEN, SEALED_TEXT_MAX_LEN, clampString, clampUnits, sanitizeSealedBox, sanitizeSpaceOrRoomId, wireCap } from './sanitize';
 import { MAX_SIGNALING_URL_LEN, normalizeEndpoint } from './signalingEndpoints';
