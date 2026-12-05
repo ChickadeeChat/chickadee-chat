@@ -30,6 +30,19 @@ import type {
  */
 export type HostReach = 'internet' | 'lan' | 'unmapped' | 'checking' | 'off';
 
+/** An exe as Playing status names it; `system` marks a part of Windows, never a game. */
+export interface Program {
+  path: string;
+  name: string;
+  system: boolean;
+}
+
+/** Every running exe's file name, and the program in front with whether its window covers its monitor. */
+export interface PlayingScan {
+  running: string[];
+  front: (Program & { covers: boolean }) | null;
+}
+
 export interface LocalSignalingStatus {
   running: boolean;
   port: number | null;
@@ -209,6 +222,11 @@ export interface InvokeChannels {
     audio: boolean,
   ) => Promise<'process' | 'system' | 'none'>;
   'chickadee:stop-screen-audio-capture': () => Promise<void>;
+  'chickadee:playing-scan': () => Promise<PlayingScan>;
+  /** The program behind a desktopCapturer window source id. */
+  'chickadee:window-program': (sourceId: string) => Promise<Program | null>;
+  /** Browse for an exe; null when cancelled. */
+  'chickadee:pick-program': () => Promise<Program | null>;
 
   'chickadee:chat-history-load': (spaceId: string, roomId: string) => Promise<{ messages: StoredChatMessage[]; seenAt?: number }>;
   'chickadee:chat-history-load-whispers': (spaceId: string) => Promise<Record<string, { messages: StoredChatMessage[]; seenAt?: number }>>;

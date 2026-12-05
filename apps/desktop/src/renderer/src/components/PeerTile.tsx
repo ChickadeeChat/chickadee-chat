@@ -8,6 +8,7 @@ import { useKeyGate } from '../lib/personReach';
 import { isWatchable } from '../lib/videoSubscriptions';
 import { useRemoteMedia } from '../lib/remoteMedia';
 import { resolveAccentColor } from '../lib/userColors';
+import { statusLineOf } from '../lib/customStatus';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
 /** What App decides for a remote tile; the peer's own fields and the stage come from presence, its media from Remote media, our Watch from the subscription list, the key gate from `useKeyGate`, the listener's preferences from settings. */
@@ -26,6 +27,8 @@ type PeerTileProps = Omit<
   | 'userId'
   | 'statusEmoji'
   | 'statusText'
+  | 'statusGame'
+  | 'statusOther'
   | 'presenceStatus'
   | 'volume'
   | 'peerVolume'
@@ -65,6 +68,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
   const onStage = usePresence((s) => (s.spotlightHolderId === props.peerId ? s.spotlightKind : null));
   const keyGate = useKeyGate(props.peerId);
   if (!peer) return null;
+  const line = statusLineOf(peer.customStatus, peer.playing);
   return (
     <ParticipantTile
       {...props}
@@ -93,8 +97,10 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       watchable={isWatchable(peer)}
       sharingScreen={!!peer.screenStreamId}
       userId={peer.userId}
-      statusEmoji={peer.customStatus?.emoji ?? ''}
-      statusText={peer.customStatus?.text ?? ''}
+      statusEmoji={line.emoji}
+      statusText={line.text}
+      statusGame={line.game}
+      statusOther={line.other}
       presenceStatus={peer.status}
     />
   );

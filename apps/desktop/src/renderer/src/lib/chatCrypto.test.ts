@@ -6,6 +6,7 @@ import {
   MAX_CHAT_REV,
   MAX_FILE_NAME_LEN,
   MAX_CUSTOM_STATUS_UNITS,
+  MAX_PLAYING_UNITS,
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_AVATAR_DATA_URL_LEN,
   MAX_BANNER_DATA_URL_LEN,
@@ -155,7 +156,7 @@ describe('the sealed size bound', () => {
 });
 
 describe('member boxes', () => {
-  const DND = { status: 'dnd' as const, customStatus: { emoji: '', text: 'raid' } };
+  const DND = { status: 'dnd' as const, customStatus: { emoji: '', text: 'raid' }, playing: { name: 'Hades', leads: true } };
   const AVATAR = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
   const seal = async <K extends PeerBoxKind>(kind: K, value: PeerBoxValue<K>, spaceKey: string, userId = 'user-ada') =>
     sealBytes(await spaceLineKey(spaceKey, SPACE), peerAad(kind, SPACE, userId), (PEER_BOXES[kind] as PeerBox<PeerBoxValue<K>>).encode(value)!);
@@ -214,7 +215,15 @@ describe('member boxes', () => {
   it('fits a worst-case status in SEALED_STATUS_MAX_LEN', async () => {
     // A lone surrogate escapes to six bytes of JSON, the most any code unit costs.
     const lone = String.fromCharCode(0xd800);
-    const box = await seal('status', { status: 'online', customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) } }, newSpaceKey());
+    const box = await seal(
+      'status',
+      {
+        status: 'online',
+        customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) },
+        playing: { name: lone.repeat(MAX_PLAYING_UNITS), leads: false },
+      },
+      newSpaceKey(),
+    );
     expect(box.length).toBeLessThanOrEqual(SEALED_STATUS_MAX_LEN);
     expect(box.length).toBeGreaterThan(SEALED_STATUS_MAX_LEN - 100);
     expect(sanitizeSealedBox(box, SEALED_STATUS_MAX_LEN)).toBe(box);

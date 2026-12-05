@@ -11,12 +11,14 @@ import {
   sanitizeAvatarDataUrl,
   sanitizeBanList,
   sanitizePersonList,
+  sanitizePlayingGames,
   sanitizePronunciations,
   sanitizeBannerDataUrl,
   sanitizeRoomPolicy,
   sanitizeSignalingEndpoints,
   sanitizeSpaceOrRoomId,
   sanitizeUiAccentColor,
+  type PlayingGame,
   type PresenceStatus,
   type PronunciationItem,
 } from './sanitize';
@@ -275,6 +277,15 @@ export interface PersistedSettings {
    * an explicit DND or a hand-picked Away is never touched.
    */
   autoAwayMinutes: number;
+  /** Share what I'm playing. Off, nothing is scanned and the native module is never loaded. */
+  playingStatus: boolean;
+  /** Its sources, read only while it is on. */
+  playingAddedGames: boolean;
+  playingSharedWindow: boolean;
+  playingAutoDetect: boolean;
+  playingGames: PlayingGame[];
+  /** Exe file names, lowercased, that automatic detection never names. */
+  notGames: string[];
   micVolume: number;
   /** 0–1, applied to all peer audio. */
   outputVolume: number;
@@ -746,6 +757,13 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   customStatusText: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
   customStatusExpiresAt: { default: null, reset: 'preserve', export: 'export', report: 'omit' },
   autoAwayMinutes: { default: 10, reset: 'reset', export: 'export', report: 'include', range: [0, 60] },
+  playingStatus: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  playingAddedGames: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  playingSharedWindow: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  playingAutoDetect: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  // Matched on the exe's file name, so a list restored on another PC still finds its games.
+  playingGames: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  notGames: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
   micVolume: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0, 2] },
   outputVolume: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0, 2] },
   muteKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
@@ -1092,6 +1110,7 @@ export function sameShape(value: unknown, reference: unknown, key: keyof Persist
   if (Array.isArray(reference)) {
     if (!Array.isArray(value)) return undefined;
     if (key === 'pronunciations') return sanitizePronunciations(value);
+    if (key === 'playingGames') return sanitizePlayingGames(value);
     if (key === 'movedFromSpaces') return sanitizeMovedMarks(value);
     return SETTING_ARRAY_ENTRIES[key as ArraySettingKey] === 'string' ? value.filter((e) => typeof e === 'string') : value;
   }

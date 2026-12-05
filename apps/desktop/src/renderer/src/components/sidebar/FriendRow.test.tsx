@@ -36,6 +36,8 @@ const user = (): SpaceUser => ({
   where: '',
   statusEmoji: '',
   statusText: '',
+  statusGame: false,
+  statusOther: '',
 });
 
 const actions = (): HTMLElement[] =>

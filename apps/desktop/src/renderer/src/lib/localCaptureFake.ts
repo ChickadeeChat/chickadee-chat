@@ -2,7 +2,7 @@ import { vi, type Mock } from 'vitest';
 import { useSlice } from '../hooks/useSlice';
 import type { LocalCapture } from './localCapture';
 
-const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null };
+const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null, screenSource: null };
 let state = INITIAL;
 const listeners = new Set<() => void>();
 

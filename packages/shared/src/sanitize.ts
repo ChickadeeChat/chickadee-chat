@@ -690,6 +690,19 @@ export interface CustomStatus {
   text: string;
 }
 
+/** What a member is playing, when they share it. */
+export interface Playing {
+  name: string;
+  /** The game takes the status line: it started after the custom status was set. */
+  leads: boolean;
+}
+
+/** A game added by hand to Playing status, matched on its exe's file name. */
+export interface PlayingGame {
+  path: string;
+  name: string;
+}
+
 /**
  * In GRAPHEMES, not code units (see `clampGraphemes`). 60 fits a default-width
  * sidebar row without truncating, which a longer cap would clip in every layout here.
@@ -697,12 +710,20 @@ export interface CustomStatus {
 export const MAX_CUSTOM_STATUS_LEN = 60;
 
 /** Code units: a grapheme has no length bound of its own, and the sealed status box needs a worst case. */
-export const MAX_CUSTOM_STATUS_UNITS = 640;
+export const MAX_CUSTOM_STATUS_UNITS = 480;
+
+/** Graphemes of a game's name; its code units share the status box's worst case with the line's. */
+export const MAX_PLAYING_LEN = 40;
+export const MAX_PLAYING_UNITS = 160;
+
+export const MAX_PLAYING_GAMES = 50;
 
 /**
  * Base64 characters of a sealed worst-case StatusBody: 12-byte iv + 16-byte tag +
- * the UTF-8 JSON of a 64-unit emoji and MAX_CUSTOM_STATUS_UNITS of text, every
- * unit a lone surrogate (6 bytes escaped), rounded up. chatCrypto.test.ts seals that body against it.
+ * the UTF-8 JSON of a 64-unit emoji, MAX_CUSTOM_STATUS_UNITS of text and a
+ * MAX_PLAYING_UNITS game, every unit a lone surrogate (6 bytes escaped), rounded
+ * up. chatCrypto.test.ts seals that body against it. Builds before Playing status
+ * enforce the same cap, so the three bounds share it rather than raise it.
  */
 export const SEALED_STATUS_MAX_LEN = 5800;
 
@@ -744,16 +765,18 @@ export const SEALED_ROOM_MAX_LEN = 508;
  * `sanitizeSoundboardIcon`: a newer peer's unvalidatable glyph should cost them
  * the glyph, not their whole status line.
  */
+function clampUnits(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let units = 0;
+  return graphemes(text)
+    .filter((g) => (units += g.length) <= max)
+    .join('')
+    .trim();
+}
+
 export function sanitizeCustomStatus(value: unknown): CustomStatus | null {
   if (!value || typeof value !== 'object') return null;
-  let text = clampGraphemes((value as { text?: unknown }).text, MAX_CUSTOM_STATUS_LEN);
-  if (text.length > MAX_CUSTOM_STATUS_UNITS) {
-    let units = 0;
-    text = graphemes(text)
-      .filter((g) => (units += g.length) <= MAX_CUSTOM_STATUS_UNITS)
-      .join('')
-      .trim();
-  }
+  const text = clampUnits(clampGraphemes((value as { text?: unknown }).text, MAX_CUSTOM_STATUS_LEN), MAX_CUSTOM_STATUS_UNITS);
   const rawEmoji = (value as { emoji?: unknown }).emoji;
   // Length-guard before segmenting so a megabyte string is refused, not parsed.
   const emoji =
@@ -764,8 +787,37 @@ export function sanitizeCustomStatus(value: unknown): CustomStatus | null {
   return { emoji, text };
 }
 
+/** A game's name as a status shows it: '' when nothing survives. */
+export function clampGameName(value: unknown): string {
+  return clampUnits(clampGraphemes(value, MAX_PLAYING_LEN), MAX_PLAYING_UNITS);
+}
+
+export function sanitizePlaying(value: unknown): Playing | null {
+  if (!value || typeof value !== 'object') return null;
+  const name = clampGameName((value as { name?: unknown }).name);
+  return name ? { name, leads: (value as { leads?: unknown }).leads === true } : null;
+}
+
+/** The exe's file name, lowercased: what Playing status matches a running program on. */
+export const exeName = (path: string): string => path.slice(Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')) + 1).toLowerCase();
+
+/** Load and Import: named entries with a path, one per exe, at most MAX_PLAYING_GAMES. */
+export function sanitizePlayingGames(value: unknown[]): PlayingGame[] {
+  const seen = new Set<string>();
+  const games: PlayingGame[] = [];
+  for (const entry of value) {
+    const { path, name } = (entry && typeof entry === 'object' ? entry : {}) as { path?: unknown; name?: unknown };
+    const clean = clampGameName(name);
+    if (typeof path !== 'string' || !path || path.length > 1024 || !clean || seen.has(exeName(path))) continue;
+    seen.add(exeName(path));
+    games.push({ path, name: clean });
+    if (games.length === MAX_PLAYING_GAMES) break;
+  }
+  return games;
+}
+
 /** A status box's rules once opened: it is still peer input. */
 export function sanitizeStatusBody(raw: unknown): StatusBody {
-  const m = (raw && typeof raw === 'object' ? raw : {}) as { status?: unknown; customStatus?: unknown };
-  return { status: sanitizeStatus(m.status), customStatus: sanitizeCustomStatus(m.customStatus) };
+  const m = (raw && typeof raw === 'object' ? raw : {}) as { status?: unknown; customStatus?: unknown; playing?: unknown };
+  return { status: sanitizeStatus(m.status), customStatus: sanitizeCustomStatus(m.customStatus), playing: sanitizePlaying(m.playing) };
 }

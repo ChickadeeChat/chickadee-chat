@@ -33,6 +33,7 @@ export const SECTIONS = {
       keys: ['customStatusEmoji', 'customStatusText', 'customStatusExpiresAt'],
     },
     { id: 'section-presence', title: 'Presence' },
+    { id: 'section-playing', title: 'Playing status' },
   ],
   audio: [
     { id: 'section-devices', title: 'Devices' },
@@ -161,6 +162,12 @@ export const ROWS = declareRows({
   displayName: { tab: 'profile', section: 'section-profile', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
   avatarDataUrl: { tab: 'profile', section: 'section-profile', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
   accentColor: { tab: 'profile', section: 'section-profile', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'palette', 'swatch'] },
+  playingStatus: { tab: 'profile', section: 'section-playing', label: "Share what I'm playing", hint: 'Shows "Playing" and the game under your name.', keywords: ['playing', 'game', 'gaming', 'activity', 'now playing', 'rich presence', 'status'] },
+  playingAddedGames: { tab: 'profile', section: 'section-playing', label: 'Games on my list', hint: 'When one is running.', keywords: ['playing', 'game', 'running', 'list'] },
+  playingSharedWindow: { tab: 'profile', section: 'section-playing', label: 'The window I share', hint: 'The program whose window you are sharing.', keywords: ['playing', 'game', 'screen share', 'window', 'stream'] },
+  playingAutoDetect: { tab: 'profile', section: 'section-playing', label: 'Full-screen programs', hint: 'Any program that fills its screen for 30 seconds.', keywords: ['playing', 'game', 'detect', 'automatic', 'full screen', 'fullscreen'] },
+  playingGames: { tab: 'profile', section: 'section-playing', label: 'My games', hint: 'Matched by program file. The name is what others see.', keywords: ['playing', 'game', 'games', 'add game', 'exe', 'rename'] },
+  notGames: { tab: 'profile', section: 'section-playing', label: 'Not games', hint: 'Never named from a shared window or full screen.', keywords: ['playing', 'not a game', 'ignore', 'exclude'] },
   autoAwayMinutes: { tab: 'profile', section: 'section-presence', label: 'Set me Away automatically', hint: "Sets you to Away when you're not at your computer. A status you set yourself, and Do Not Disturb, stay.", keywords: ['auto away', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
 
   inputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Input device (microphone)', hint: 'Select your active microphone.', keywords: ['microphone', 'mic', 'input', 'device', 'test microphone', 'test', 'check', 'hear myself', 'loopback', 'audio test'] },

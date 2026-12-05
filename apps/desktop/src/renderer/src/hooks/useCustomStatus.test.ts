@@ -91,24 +91,24 @@ describe('useCustomStatus: sealing both halves together', () => {
     const { send, result } = setup();
     act(() => storeStatus(STATUS, null));
     act(() => result.current.applyStatus('dnd'));
-    await expectSent(send, { status: 'dnd', customStatus: STATUS });
+    await expectSent(send, { status: 'dnd', customStatus: STATUS, playing: null });
   });
 
   it('seals the current enum alongside a new custom status', async () => {
     const { send, result } = setup();
     act(() => result.current.applyStatus('away'));
     act(() => storeStatus(STATUS, null));
-    await expectSent(send, { status: 'away', customStatus: STATUS });
+    await expectSent(send, { status: 'away', customStatus: STATUS, playing: null });
   });
 
   it('announces a change once, and nothing for a render that changed nothing', async () => {
     const { send, result, rerender } = setup();
     act(() => storeStatus(STATUS, null));
-    await expectSent(send, { status: 'online', customStatus: STATUS });
+    await expectSent(send, { status: 'online', customStatus: STATUS, playing: null });
     send.mockClear();
 
     act(() => result.current.applyStatus('dnd'));
-    await expectSent(send, { status: 'dnd', customStatus: STATUS });
+    await expectSent(send, { status: 'dnd', customStatus: STATUS, playing: null });
     // App re-renders often; each must not re-send presence.
     rerender({ f: true });
     expect(send).toHaveBeenCalledTimes(1);
@@ -119,7 +119,7 @@ describe('useCustomStatus: sealing both halves together', () => {
     const { send } = setup();
     expect(send).toHaveBeenLastCalledWith({ type: 'status-state', box: '' });
     act(() => writeSettings({ spaces: SPACES }));
-    await expectSent(send, { status: 'online', customStatus: null });
+    await expectSent(send, { status: 'online', customStatus: null, playing: null });
   });
 });
 
@@ -135,26 +135,26 @@ describe('useCustomStatus: writes from outside the hook', () => {
     const { send, result } = setup();
     act(() => storeStatus(STATUS, null));
     act(() => result.current.applyStatus('dnd'));
-    await expectSent(send, { status: 'dnd', customStatus: STATUS });
+    await expectSent(send, { status: 'dnd', customStatus: STATUS, playing: null });
     send.mockClear();
 
     act(() => writeSettings(resetSettingsPatch()));
     expect(result.current.selfStatus).toBe('online');
-    await expectSent(send, { status: 'online', customStatus: STATUS });
+    await expectSent(send, { status: 'online', customStatus: STATUS, playing: null });
     expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('Import reaches the live custom status and the room', async () => {
     const { send, result } = setup();
     act(() => result.current.applyStatus('away'));
-    await expectSent(send, { status: 'away', customStatus: null });
+    await expectSent(send, { status: 'away', customStatus: null, playing: null });
     send.mockClear();
 
     act(() => {
       importSettings(JSON.stringify(backup({ customStatusEmoji: GAMEPAD, customStatusText: 'ranked' })));
     });
     expect(result.current.customStatus).toEqual(STATUS);
-    await expectSent(send, { status: 'away', customStatus: STATUS });
+    await expectSent(send, { status: 'away', customStatus: STATUS, playing: null });
     expect(send).toHaveBeenCalledTimes(1);
   });
 });
@@ -166,20 +166,20 @@ describe('useCustomStatus: expiry auto-clear', () => {
     // The apply itself writes the status; the effect then finds it expired.
     expect(result.current.customStatus).toBeNull();
     expect(result.current.customStatusExpiresAt).toBeNull();
-    await expectSent(send, { status: 'online', customStatus: null });
+    await expectSent(send, { status: 'online', customStatus: null, playing: null });
   });
 
   it('clears when the timer fires, and re-announces the cleared state', async () => {
     const { send, result } = setup();
     act(() => storeStatus(STATUS, Date.now() + 30_000));
     expect(result.current.customStatus).toEqual(STATUS);
-    await expectSent(send, { status: 'online', customStatus: STATUS });
+    await expectSent(send, { status: 'online', customStatus: STATUS, playing: null });
 
     act(() => {
       vi.advanceTimersByTime(30_001);
     });
     expect(result.current.customStatus).toBeNull();
-    await expectSent(send, { status: 'online', customStatus: null });
+    await expectSent(send, { status: 'online', customStatus: null, playing: null });
   });
 
   it('never clears a status with no deadline', () => {

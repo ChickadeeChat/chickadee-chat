@@ -326,6 +326,12 @@
 }
 
 /* ── Media button primitive (.media-btn): over video and photos ─ */
+/* Opens a Playing status line, inline with its text, where a custom status would show its emoji. */
+.status-game {
+  margin-inline-end: var(--s-1);
+  vertical-align: -2px;
+}
+
 .media-btn {
   display: grid;
   place-items: center;

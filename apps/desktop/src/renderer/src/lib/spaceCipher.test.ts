@@ -352,7 +352,7 @@ describe('push offers', () => {
 });
 
 describe('member boxes', () => {
-  const DND: StatusBody = { status: 'dnd', customStatus: { emoji: '', text: 'raid' } };
+  const DND: StatusBody = { status: 'dnd', customStatus: { emoji: '', text: 'raid' }, playing: null };
   /** A member as their own client publishes them, before anything has opened. */
   const wire = async (userId: string, name: string, status: StatusBody, key = KEY) =>
     see({

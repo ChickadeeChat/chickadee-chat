@@ -23,6 +23,7 @@ import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
 import { configureTray, destroyTray, showHostTray } from './tray';
 import { configureInviteLinks, receiveInviteLink } from './inviteLink';
 import { configureScreenShare, releaseScreenShare } from './screenShare';
+import { configurePlaying } from './playing';
 import { configureFileTransfer, releaseFileSaves } from './fileTransfer';
 import {
   closeSharedFolderHandles,
@@ -449,6 +450,7 @@ app.whenReady().then(() => {
 
   configureMediaPermissions();
   configureScreenShare();
+  configurePlaying();
   configureFileTransfer();
   configureSharedFolder();
   configureSoundboard();

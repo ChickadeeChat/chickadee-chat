@@ -4,7 +4,8 @@ import { Avatar } from './Avatar';
 import { contextMenuAnchor } from './ContextMenu';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { usePresence } from '../hooks/usePresence';
-import { formatStatusLine } from '../lib/customStatus';
+import { formatStatusLine, statusLineOf } from '../lib/customStatus';
+import { usePlaying } from '../lib/playing';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { StageView } from '../lib/stage';
 import { popOutStage } from '../lib/stageWindow';
@@ -41,11 +42,13 @@ export function Stage({
 }: StageProps): React.JSX.Element {
   const screenAudioLevel = usePeerVolume('screen', holder.userId);
   const peerStatusLine = usePresence((s) => {
-    const c = s.peers.find((p) => p.id === holder.peerId)?.customStatus;
-    return formatStatusLine(c?.emoji ?? '', c?.text ?? '');
+    const p = s.peers.find((q) => q.id === holder.peerId);
+    const line = statusLineOf(p?.customStatus, p?.playing);
+    return formatStatusLine(line.emoji, line.text);
   });
   const { customStatus: ownStatus } = useOwnCustomStatus();
-  const statusLine = holder.self ? formatStatusLine(ownStatus?.emoji ?? '', ownStatus?.text ?? '') : peerStatusLine;
+  const ownLine = statusLineOf(ownStatus, usePlaying((s) => s.playing));
+  const statusLine = holder.self ? formatStatusLine(ownLine.emoji, ownLine.text) : peerStatusLine;
   const onContextMenu =
     !holder.self && !inWindow
       ? (e: React.MouseEvent) => {

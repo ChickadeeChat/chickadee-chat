@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Windows-only native module: per-process WASAPI loopback audio capture (AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK), used to capture only a shared window's own audio instead of the whole system mix.",
+  "description": "Windows-only native module: per-process WASAPI loopback audio capture (AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK), used to capture only a shared window's own audio instead of the whole system mix, and the process lookups behind the Playing status.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "gypfile": true,

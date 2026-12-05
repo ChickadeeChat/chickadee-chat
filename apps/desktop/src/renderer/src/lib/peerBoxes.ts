@@ -13,6 +13,7 @@ import {
   sanitizeStatusBody,
   sanitizeUiAccentColor,
   type CustomStatus,
+  type Playing,
   type Peer,
   type PeerMirrorType,
   type PresenceStatus,
@@ -40,6 +41,7 @@ export interface Opened {
   voicePreference: VoicePreference;
   status: PresenceStatus;
   customStatus: CustomStatus | null;
+  playing: Playing | null;
   /** Their shared custom clips. */
   soundboardClips: SoundboardClipMeta[];
 }
@@ -149,7 +151,7 @@ export const PEER_BOXES = {
     mirror: 'status-state',
     encode: (body) => encoder.encode(JSON.stringify(body)),
     decode: (bytes) => sanitizeStatusBody(JSON.parse(decoder.decode(bytes))),
-    unopened: { status: 'online', customStatus: null },
+    unopened: { status: 'online', customStatus: null, playing: null },
   }),
   soundboard: peerBox<SoundboardClipMeta[]>({
     field: 'soundboardBox',

@@ -736,7 +736,7 @@ describe('when we leave the room', () => {
     expect(latest(captured.mic, 'audio').stop).toHaveBeenCalled();
     expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
     expect(latest(captured.screen, 'video').stop).toHaveBeenCalled();
-    expect(readLocalCapture()).toEqual({ mic: null, micFailed: false, camera: null, screen: null });
+    expect(readLocalCapture()).toEqual({ mic: null, micFailed: false, camera: null, screen: null, screenSource: null });
     expect(readOutbound()).toEqual({ mic: null, camera: null, screen: null });
   });
 

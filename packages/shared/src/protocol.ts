@@ -1,7 +1,7 @@
 import type { MovedMark, OwnerLink } from './identity';
 import type { SpaceLedger } from './ledger';
 import type { SoundboardIconName } from './soundboardIcons';
-import type { ChatImageMeta, CustomStatus, PresenceStatus } from './sanitize';
+import type { ChatImageMeta, CustomStatus, Playing, PresenceStatus } from './sanitize';
 import type { SpaceSwitch, SpaceSwitches } from './spaceSwitches';
 
 export type RoomId = string;
@@ -526,6 +526,8 @@ export interface ChatBody {
 export interface StatusBody {
   status: PresenceStatus;
   customStatus: CustomStatus | null;
+  /** Absent from a body sealed before Playing status, which opens to null. */
+  playing: Playing | null;
 }
 
 export type SignalMessage = ClientMessage | ServerMessage;

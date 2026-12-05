@@ -213,11 +213,11 @@ describe('style snapshot surfaces', () => {
     const bob = peer('u-bob', 'Bob', { accentColor: '#ff6700', muted: true, cameraOn: true });
     const cy = peer('u-cy', 'Cy', { accentColor: '#9b59ff', status: 'dnd', customStatus: { emoji: '🎮', text: 'In a match' } });
     const spaceUsers: SpaceUser[] = [
-      { id: 'u-self', name: 'Alex', initial: 'A', color: '#e04f1a', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
-      { id: 'u-ada', name: 'Ada', initial: 'A', color: '#33ccff', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '' },
-      { id: 'u-bob', name: 'Bob', initial: 'B', color: '#ff6700', status: 'away', where: 'in Gaming', roomId: 'gaming', statusEmoji: '', statusText: '' },
-      { id: 'u-cy', name: 'Cy', initial: 'C', color: '#9b59ff', status: 'dnd', where: '', statusEmoji: '🎮', statusText: 'In a match' },
-      { id: 'u-dee', name: 'Dee', initial: 'D', color: '#2ecc71', status: 'offline', where: '', statusEmoji: '', statusText: '' },
+      { id: 'u-self', name: 'Alex', initial: 'A', color: '#e04f1a', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '', statusGame: false, statusOther: '' },
+      { id: 'u-ada', name: 'Ada', initial: 'A', color: '#33ccff', status: 'online', where: 'in General', roomId: 'general', statusEmoji: '', statusText: '', statusGame: false, statusOther: '' },
+      { id: 'u-bob', name: 'Bob', initial: 'B', color: '#ff6700', status: 'away', where: 'in Gaming', roomId: 'gaming', statusEmoji: '', statusText: '', statusGame: false, statusOther: '' },
+      { id: 'u-cy', name: 'Cy', initial: 'C', color: '#9b59ff', status: 'dnd', where: '', statusEmoji: '🎮', statusText: 'In a match', statusGame: false, statusOther: '' },
+      { id: 'u-dee', name: 'Dee', initial: 'D', color: '#2ecc71', status: 'offline', where: '', statusEmoji: '', statusText: '', statusGame: false, statusOther: '' },
     ];
 
     writeSettings({

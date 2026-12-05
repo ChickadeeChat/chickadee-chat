@@ -47,6 +47,7 @@ describe('a native package with no binary', () => {
   it('process-loopback imports, and fails only when used', async () => {
     const loopback = loadWithoutBinary<typeof import('@chickadee/process-loopback')>('@chickadee/process-loopback');
     expect(() => loopback.resolvePidFromHwnd(1)).toThrow('No native build');
+    expect(() => loopback.processNames()).toThrow('No native build');
     await expect(loopback.startCapture(1, true, () => {}, () => {})).rejects.toThrow('No native build');
     await expect(loopback.stopCapture()).rejects.toThrow('No native build');
   });

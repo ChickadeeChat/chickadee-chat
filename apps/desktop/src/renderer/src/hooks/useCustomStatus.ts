@@ -3,6 +3,7 @@ import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
 import type { SetMirror } from '../lib/localPeer';
 import { isStatusExpired } from '../lib/customStatus';
 import { clearCustomStatus } from '../lib/customStatusWriter';
+import { usePlaying } from '../lib/playing';
 import { useSealedMirror } from '../lib/spaceCipher';
 import { useSetting } from './useSetting';
 
@@ -42,7 +43,8 @@ export function useCustomStatus(setMirror: SetMirror, windowFocused: boolean): v
    * set by each writer, so a change goes out once however it was made, and
    * every join carries it as it is then.
    */
-  const body = useMemo(() => ({ status: selfStatus, customStatus }), [selfStatus, customStatus]);
+  const playing = usePlaying((s) => s.playing);
+  const body = useMemo(() => ({ status: selfStatus, customStatus, playing }), [selfStatus, customStatus, playing]);
   useSealedMirror(setMirror, 'status', body);
 
   /**

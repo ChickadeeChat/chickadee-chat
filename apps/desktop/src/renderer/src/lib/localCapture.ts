@@ -26,6 +26,8 @@ export interface LocalCapture {
   camera: MediaStream | null;
   /** The raw capture, for our own stage view; links get the wire stream through `Outbound`. */
   screen: MediaStream | null;
+  /** The desktopCapturer source id `screen` captures. */
+  screenSource: string | null;
 }
 
 /**
@@ -46,7 +48,7 @@ export interface LocalCapture {
  * device switch all move: a request landing after its counter moved is stopped
  * and discarded, so nothing opened for a room we left goes live.
  */
-const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null };
+const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null, screenSource: null };
 let state = INITIAL;
 let outbound = NO_OUTBOUND;
 const listeners = new Set<() => void>();
@@ -470,7 +472,7 @@ export function stopScreenShare(): void {
   const wire = screenWire;
   if (wire) for (const track of wire.getTracks()) wire.removeTrack(track);
   stopScreenAudio();
-  patch({ screen: null });
+  patch({ screen: null, screenSource: null });
 }
 
 export function startScreenShare(sourceId: string, withAudio: boolean): void {
@@ -570,7 +572,7 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
       setOutbound({ screen: wire });
       // The OS "Stop sharing" affordance / closing the source ends the track.
       if (screenVideoTrack) screenVideoTrack.onended = () => stopScreenShare();
-      patch({ screen });
+      patch({ screen, screenSource: sourceId });
     } catch (err) {
       console.error('screen share failed', err);
       showToast('Could not start screen share.', { icon: MonitorX });

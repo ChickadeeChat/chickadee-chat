@@ -5,6 +5,7 @@
       "sources": [
         "src/binding.cc",
         "src/pid_resolver.cc",
+        "src/program_info.cc",
         "src/loopback_capture.cc"
       ],
       "include_dirs": [
@@ -22,7 +23,8 @@
           {
             "libraries": [
               "mmdevapi.lib",
-              "ole32.lib"
+              "ole32.lib",
+              "version.lib"
             ],
             "msvs_settings": {
               "VCCLCompilerTool": {

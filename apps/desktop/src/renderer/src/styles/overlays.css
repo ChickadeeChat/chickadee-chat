@@ -82,6 +82,15 @@
   color: var(--dim);
 }
 
+/* Their custom status and game both, where the status line shows only one. */
+.ctx-menu__status {
+  max-width: 280px;
+  padding: var(--s-1) var(--s-3) var(--s-2);
+  font-size: var(--fs-1);
+  color: var(--text-sub);
+  overflow-wrap: anywhere;
+}
+
 /* Scrolls itself, not via .modal-panel__body: no head/body split here, and expanding Advanced
    Connection Settings outgrew the 80vh cap, pushing the submit button past the bottom edge. */
 /* Pinned to the top, not centred: a taller step or an opened card grows the dialog downward

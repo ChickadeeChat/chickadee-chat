@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiLow, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
+import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, Gamepad2, WifiLow, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
 import type { PresenceStatus } from '@chickadee/shared';
 import type { HealthUi } from '../webrtc/connectionHealthPolicy';
 import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
@@ -96,6 +96,9 @@ export interface ParticipantTileProps {
    */
   statusEmoji?: string;
   statusText?: string;
+  /** The line is a game (`statusLineOf`), and the status it hides, for its tooltip. */
+  statusGame?: boolean;
+  statusOther?: string;
   /** This participant's presence status, flashed as the sidebar's dot when it changes. */
   presenceStatus?: PresenceStatus;
 }
@@ -141,6 +144,8 @@ function ParticipantTileImpl({
   hidden = false,
   statusEmoji = '',
   statusText = '',
+  statusGame = false,
+  statusOther = '',
   presenceStatus,
 }: ParticipantTileProps): React.JSX.Element {
   const natVerdict = useNatVerdict();
@@ -282,7 +287,7 @@ function ParticipantTileImpl({
             .tile__status-flash). Doing it in CSS rather than with a prop is what keeps
             the tiles RoomLayout shares reconciling across the Theater
             transition (see docs/agents/spaces.md), and costs zero re-renders. */}
-        {statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
+        {statusGame ? <Gamepad2 size={13} className="tile__status-emoji" /> : statusEmoji && <span className="tile__status-emoji">{statusEmoji}</span>}
         <span className="tile__badge-name">{displayName}</span>
         {role && <RoleStar role={role} />}
         {muted && showVideo && <MicOff size={14} className="tile__badge-mute" />}
@@ -291,7 +296,8 @@ function ParticipantTileImpl({
       </div>
 
       {statusLine && (
-        <div className="tile__status" title={statusLine}>
+        <div className="tile__status" title={statusOther ? `${statusLine}\n${statusOther}` : statusLine}>
+          {statusGame && <Gamepad2 size={12} className="status-game" />}
           {statusLine}
         </div>
       )}

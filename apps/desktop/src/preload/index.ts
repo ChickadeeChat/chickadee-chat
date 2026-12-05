@@ -112,6 +112,12 @@ const api = {
    */
   setShareSource: invoker('chickadee:set-share-source'),
   stopScreenAudioCapture: invoker('chickadee:stop-screen-audio-capture'),
+  /** Playing status: what runs and what is in front, the program behind a window, and a browse for an exe. */
+  playing: {
+    scan: invoker('chickadee:playing-scan'),
+    windowProgram: invoker('chickadee:window-program'),
+    pickProgram: invoker('chickadee:pick-program'),
+  },
   /** Raw PCM frames (16-bit stereo 48kHz) from native per-process audio capture. */
   onScreenAudioFrame: subscription('chickadee:screen-audio-frame'),
   /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed), never for a deliberate stopScreenAudioCapture(). */

@@ -4,6 +4,7 @@ import type { SeenSpacePresence } from '../lib/peerBoxes';
 import { usePresence } from './usePresence';
 import { resolveAccentColor } from '../lib/userColors';
 import { initialOf } from '../lib/initialOf';
+import { statusLineOf } from '../lib/customStatus';
 
 export interface SpaceUser {
   id: string; // The peer's stable userId
@@ -25,6 +26,8 @@ export interface SpaceUser {
    */
   statusEmoji: string;
   statusText: string;
+  statusGame: boolean;
+  statusOther: string;
 }
 
 export function useSpacePresence(rooms: SpaceRoom[]): SpaceUser[] {
@@ -39,6 +42,7 @@ export function spaceUsers(spacePresence: readonly SeenSpacePresence[], rooms: S
       const room = rooms.find((r) => r.id === p.roomId);
       where = room ? `in ${room.label}` : 'in a room';
     }
+    const line = statusLineOf(p.peer.customStatus, p.peer.playing);
 
     return {
       id: p.peer.userId,
@@ -49,8 +53,10 @@ export function spaceUsers(spacePresence: readonly SeenSpacePresence[], rooms: S
       where,
       roomId: p.roomId ?? undefined,
       avatarUrl: p.peer.avatarDataUrl ?? undefined,
-      statusEmoji: p.peer.customStatus?.emoji ?? '',
-      statusText: p.peer.customStatus?.text ?? '',
+      statusEmoji: line.emoji,
+      statusText: line.text,
+      statusGame: line.game,
+      statusOther: line.other,
     };
   });
 

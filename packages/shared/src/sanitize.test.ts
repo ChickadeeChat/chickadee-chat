@@ -22,6 +22,13 @@ import {
   MAX_SOUNDBOARD_FETCH_HASHES,
   MAX_CUSTOM_STATUS_LEN,
   MAX_CUSTOM_STATUS_UNITS,
+  MAX_PLAYING_GAMES,
+  MAX_PLAYING_LEN,
+  MAX_PLAYING_UNITS,
+  clampGameName,
+  exeName,
+  sanitizePlaying,
+  sanitizePlayingGames,
   MAX_CHAT_IMAGE_BYTES,
   MAX_CHAT_IMAGE_DIM,
   MAX_CHAT_IMAGE_FETCH_HASHES,
@@ -340,10 +347,48 @@ describe('sanitizeCustomStatus', () => {
 });
 
 describe('sanitizeStatusBody', () => {
-  it('defaults each half by its own rule', () => {
-    expect(sanitizeStatusBody({ status: 'dnd', customStatus: { emoji: '', text: 'brb' } })).toEqual({ status: 'dnd', customStatus: { emoji: '', text: 'brb' } });
-    expect(sanitizeStatusBody({ status: 'busy', customStatus: 'brb' })).toEqual({ status: 'online', customStatus: null });
-    expect(sanitizeStatusBody(null)).toEqual({ status: 'online', customStatus: null });
+  it('defaults each part by its own rule', () => {
+    expect(sanitizeStatusBody({ status: 'dnd', customStatus: { emoji: '', text: 'brb' }, playing: { name: 'Hades', leads: true } })).toEqual({
+      status: 'dnd',
+      customStatus: { emoji: '', text: 'brb' },
+      playing: { name: 'Hades', leads: true },
+    });
+    expect(sanitizeStatusBody({ status: 'busy', customStatus: 'brb', playing: 'Hades' })).toEqual({ status: 'online', customStatus: null, playing: null });
+    expect(sanitizeStatusBody(null)).toEqual({ status: 'online', customStatus: null, playing: null });
+  });
+});
+
+describe('sanitizePlaying', () => {
+  it('keeps a named game and reads leads as true only when it is', () => {
+    expect(sanitizePlaying({ name: '  Hades\n II ', leads: 1 })).toEqual({ name: 'Hades II', leads: false });
+    expect(sanitizePlaying({ name: ' ', leads: true })).toBeNull();
+    expect(sanitizePlaying('Hades')).toBeNull();
+  });
+
+  it('clamps a name to its graphemes and code units', () => {
+    expect(clampGameName('a'.repeat(MAX_PLAYING_LEN + 5))).toBe('a'.repeat(MAX_PLAYING_LEN));
+    const flags = '🇳🇱'.repeat(MAX_PLAYING_LEN);
+    expect(clampGameName(flags).length).toBeLessThanOrEqual(MAX_PLAYING_UNITS);
+  });
+});
+
+describe('sanitizePlayingGames', () => {
+  it('keeps one named entry per exe, matched without case or folder', () => {
+    expect(exeName('C:\\Games\\Hades\\Hades.EXE')).toBe('hades.exe');
+    expect(
+      sanitizePlayingGames([
+        { path: 'C:\\Games\\Hades.exe', name: 'Hades' },
+        { path: 'D:\\Copy\\HADES.exe', name: 'Again' },
+        { path: 'C:\\a.exe', name: ' ' },
+        { path: '', name: 'No path' },
+        null,
+      ]),
+    ).toEqual([{ path: 'C:\\Games\\Hades.exe', name: 'Hades' }]);
+  });
+
+  it('stops at MAX_PLAYING_GAMES', () => {
+    const many = Array.from({ length: MAX_PLAYING_GAMES + 3 }, (_, i) => ({ path: `C:\\g${i}.exe`, name: `G${i}` }));
+    expect(sanitizePlayingGames(many)).toHaveLength(MAX_PLAYING_GAMES);
   });
 });
 

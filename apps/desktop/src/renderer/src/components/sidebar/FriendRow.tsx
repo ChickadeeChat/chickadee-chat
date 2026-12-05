@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from 'react';
-import { FileUp, FolderOpen } from 'lucide-react';
+import { FileUp, FolderOpen, Gamepad2 } from 'lucide-react';
 import { AvatarBadge } from '../AvatarBadge';
 import { RoleStar } from '../RoleStar';
 import { formatStatusLine } from '../../lib/customStatus';
@@ -48,7 +48,7 @@ function FriendRowImpl({
   const statusLine = formatStatusLine(u.statusEmoji, u.statusText);
   // Everything the mini rail hides, from inputs the memo comparator already covers.
   const roleLabel = role === 'owner' ? ' (Space Owner)' : role === 'moderator' ? ' (Room Moderator)' : '';
-  const tooltip = `${u.name}${roleLabel}${u.where ? `, ${u.where}` : ''}${statusLine ? `\n${statusLine}` : ''}`;
+  const tooltip = `${u.name}${roleLabel}${u.where ? `, ${u.where}` : ''}${statusLine ? `\n${statusLine}` : ''}${u.statusOther ? `\n${u.statusOther}` : ''}`;
 
   return (
     <div
@@ -109,7 +109,8 @@ function FriendRowImpl({
           {/* Second line, present only when this user actually has a status: the
               row is single-line otherwise, so nothing shifts for the common case. */}
           {statusLine && (
-            <div className="friend-row__sub" title={statusLine}>
+            <div className="friend-row__sub" title={u.statusOther ? `${statusLine}\n${u.statusOther}` : statusLine}>
+              {u.statusGame && <Gamepad2 size={12} className="status-game" />}
               {statusLine}
             </div>
           )}
@@ -165,6 +166,8 @@ export const FriendRow = memo(FriendRowImpl, (prev, next) => {
     // by-value compare: see the note on SpaceUser.statusEmoji.
     a.statusEmoji === b.statusEmoji &&
     a.statusText === b.statusText &&
+    a.statusGame === b.statusGame &&
+    a.statusOther === b.statusOther &&
     prev.arrived === next.arrived &&
     prev.onSendFile === next.onSendFile &&
     prev.onDropFiles === next.onDropFiles &&

@@ -2,6 +2,10 @@ import path from 'node:path';
 
 interface NativeBindings {
   resolvePidFromHwnd(hwnd: number): number | null;
+  processNames(): string[];
+  foregroundWindow(): { pid: number; covers: boolean } | null;
+  processPath(pid: number): string | null;
+  productName(path: string): string | null;
   start(
     pid: number,
     includeProcessTree: boolean,
@@ -29,6 +33,29 @@ function binding(): NativeBindings {
  */
 export function resolvePidFromHwnd(hwnd: number): number | null {
   return binding().resolvePidFromHwnd(hwnd);
+}
+
+/** Every running process's exe file name (no path), from one snapshot that opens no process. */
+export function processNames(): string[] {
+  return binding().processNames();
+}
+
+/**
+ * The foreground window's process, and whether that window covers its whole monitor, taskbar
+ * included (never while maximized or minimized); null when there is none.
+ */
+export function foregroundWindow(): { pid: number; covers: boolean } | null {
+  return binding().foregroundWindow();
+}
+
+/** The process's exe path, or null when it is gone or refuses even a limited query. */
+export function processPath(pid: number): string | null {
+  return binding().processPath(pid);
+}
+
+/** The exe's ProductName, else its FileDescription, from its version resource; null with neither. */
+export function productName(path: string): string | null {
+  return binding().productName(path);
 }
 
 /**

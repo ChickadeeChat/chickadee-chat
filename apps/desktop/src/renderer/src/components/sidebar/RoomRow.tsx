@@ -70,6 +70,8 @@ export function RoomRow({
       // requires both halves, so keep the synthetic self entry complete.
       statusEmoji: '',
       statusText: '',
+      statusGame: false,
+      statusOther: '',
     });
   }
 
