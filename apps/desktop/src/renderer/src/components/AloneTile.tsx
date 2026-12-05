@@ -40,7 +40,7 @@ export function AloneTile({
 
   return (
     <li className="tile bento-tile alone-tile">
-      <h2 className="alone-tile__title">Only you here</h2>
+      <p className="alone-tile__title">Waiting for others</p>
       {elsewhere.length > 0 && (
         <div className="alone-tile__rooms">
           {elsewhere.map(({ room, here }) => (
@@ -64,9 +64,14 @@ export function AloneTile({
         </div>
       )}
       {!space.locked && (
-        <button type="button" className="btn btn--primary" onClick={() => void flash(copyInviteCode(space, userId))}>
-          {copied ? <Check size={16} /> : <UserPlus size={16} />}
-          {copied ? 'Copied' : 'Copy invite code'}
+        <button
+          type="button"
+          className="btn btn--secondary alone-tile__invite"
+          title="Copy invite code"
+          onClick={() => void flash(copyInviteCode(space, userId))}
+        >
+          {copied ? <Check size={14} /> : <UserPlus size={14} />}
+          {copied ? 'Copied' : 'Invite'}
         </button>
       )}
     </li>

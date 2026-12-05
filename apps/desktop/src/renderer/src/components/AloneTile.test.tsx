@@ -65,13 +65,13 @@ describe('AloneTile', () => {
     mocks.copyInviteCode.mockResolvedValue(true);
     const { container, getByRole } = tile();
     expect(container.querySelector('.alone-tile__rooms')).toBeNull();
-    fireEvent.click(getByRole('button', { name: 'Copy invite code' }));
+    fireEvent.click(getByRole('button', { name: 'Invite' }));
     expect(mocks.copyInviteCode).toHaveBeenCalledWith(SPACE, 'me');
     await waitFor(() => getByRole('button', { name: 'Copied' }));
   });
 
   it('offers no invite while the Space is locked', () => {
     const { queryByRole } = tile({ ...SPACE, locked: true });
-    expect(queryByRole('button', { name: 'Copy invite code' })).toBeNull();
+    expect(queryByRole('button', { name: 'Invite' })).toBeNull();
   });
 });

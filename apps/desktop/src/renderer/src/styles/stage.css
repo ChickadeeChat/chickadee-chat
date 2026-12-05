@@ -1225,8 +1225,18 @@
 }
 
 .alone-tile__title {
-  font-size: var(--fs-4);
-  font-weight: var(--fw-3);
+  color: var(--fade);
+  font-weight: var(--fw-1);
+}
+
+.alone-tile__invite {
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  padding: var(--s-1) var(--s-3);
+  background: var(--float);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
 }
 
 .alone-tile__rooms {
@@ -1261,7 +1271,7 @@
   color: var(--dim);
 }
 
-/* The short tier keeps the heading and the invite; the rooms are in the sidebar too. */
+/* The short tier keeps the caption and the invite; the rooms are in the sidebar too. */
 @container tile (max-height: 247px) {
   .alone-tile__rooms {
     display: none;
