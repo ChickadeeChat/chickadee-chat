@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SoundboardGroup, SoundboardLibraryClip } from './protocol';
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './soundboardSanitize';
 import {
   MIN_SOUNDBOARD_TRIM_MS,
   SOUNDBOARD_TRIM_FADE_MS,

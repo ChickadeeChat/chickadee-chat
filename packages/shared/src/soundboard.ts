@@ -1,5 +1,5 @@
 import type { SoundboardGroup, SoundboardClipMeta, SoundboardLibraryClip, SoundboardTrimRange } from './protocol';
-import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './sanitize';
+import { MAX_ACTIVE_SOUNDBOARD_CLIPS } from './soundboardSanitize';
 
 /**
  * The single source of truth for the active-clip cap math, shared by the

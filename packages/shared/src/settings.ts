@@ -3,26 +3,19 @@ import type { SpaceLedger } from './ledger';
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
-  MAX_ROOMS,
   clampName,
   clampString,
   isSpaceKey,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
-  sanitizeBanList,
   sanitizePersonList,
-  sanitizePlayingGames,
-  sanitizePronunciations,
   sanitizeBannerDataUrl,
-  sanitizeRoomPolicy,
-  sanitizeSignalingEndpoints,
   sanitizeSpaceOrRoomId,
   sanitizeUiAccentColor,
-  sanitizeSpaceNote,
-  type PlayingGame,
-  type PresenceStatus,
-  type PronunciationItem,
 } from './sanitize';
+import { sanitizePronunciations, type PronunciationItem } from './pronunciationSanitize';
+import { MAX_ROOMS, sanitizeBanList, sanitizeRoomPolicy, sanitizeSignalingEndpoints, sanitizeSpaceNote } from './spaceSanitize';
+import { sanitizePlayingGames, type PlayingGame, type PresenceStatus } from './statusSanitize';
 import { isIdentityKey, sanitizeMovedMarks, sanitizeOwnerChain, type MovedMark, type OwnerLink } from './identity';
 import { signalingUrlError } from './signalingEndpoints';
 import {

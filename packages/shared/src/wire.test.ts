@@ -3,11 +3,7 @@ import { openedSignal, parseClientMessage, parseServerMessage } from './wire';
 import { MAX_PEERS_HYBRID, MAX_SPACE_ROSTER } from './capacity';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
 import {
-  CHAT_REPLAY_MAX,
   MAX_MOVED_FROM,
-  MAX_ROOMS,
-  MAX_SPACE_MOVE_SESSIONS,
-  MAX_WHISPER_RECIPIENTS,
   SEALED_AVATAR_MAX_LEN,
   SEALED_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
@@ -16,8 +12,9 @@ import {
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
   wireCap,
-  type ChatImageMeta,
 } from './sanitize';
+import { CHAT_REPLAY_MAX, MAX_WHISPER_RECIPIENTS, type ChatImageMeta } from './chatSanitize';
+import { MAX_ROOMS, MAX_SPACE_MOVE_SESSIONS } from './spaceSanitize';
 
 // An opaque box in shape alone: the wire never opens one.
 const BOX = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5eg==';

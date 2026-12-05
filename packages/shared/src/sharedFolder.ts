@@ -1,4 +1,4 @@
-import { MAX_FILE_SIZE_BYTES } from './sanitize';
+import { MAX_FILE_SIZE_BYTES } from './fileSanitize';
 
 /** A share lists at most this many files; past it the catalog is truncated. */
 export const MAX_SHARED_FOLDER_FILES = 10_000;

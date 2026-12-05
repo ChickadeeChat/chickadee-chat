@@ -10,8 +10,8 @@ import {
   clampString,
   sanitizeSealedBox,
   wireCap,
-  sanitizeWhisperKey,
 } from './sanitize';
+import { sanitizeWhisperKey } from './chatSanitize';
 
 const textBox = (m: { box?: unknown }) => ({ box: sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN)) ?? '' });
 

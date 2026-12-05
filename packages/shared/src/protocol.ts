@@ -1,7 +1,8 @@
 import type { MovedMark, OwnerLink } from './identity';
 import type { SpaceLedger } from './ledger';
 import type { SoundboardIconName } from './soundboardIcons';
-import type { ChatImageMeta, CustomStatus, Playing, PresenceStatus } from './sanitize';
+import type { ChatImageMeta } from './chatSanitize';
+import type { CustomStatus, Playing, PresenceStatus } from './statusSanitize';
 import type { SpaceSwitch, SpaceSwitches } from './spaceSwitches';
 
 export type RoomId = string;

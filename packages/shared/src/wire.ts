@@ -6,33 +6,24 @@ import { sanitizeFingerprint } from './signalingEndpoints';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
-  CHAT_REPLAY_MAX,
-  MAX_CHAT_IMAGE_FETCH_HASHES,
-  MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
-  MAX_ROOMS,
-  MAX_SPACE_MOVE_SESSIONS,
-  MAX_WHISPER_RECIPIENTS,
   SEALED_BANNER_MAX_LEN,
   SEALED_NOTE_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
   SEALED_SIGNAL_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
   clampString,
-  sanitizeBanList,
   sanitizeCaps,
-  sanitizeChatId,
   sanitizeContentHashes,
   sanitizeExternalUrl,
-  sanitizeRoomList,
   sanitizeSealedBox,
   wireCap,
-  sanitizeSignalingEndpoints,
-  sanitizeSoundboardTriggerSource,
   sanitizeSpaceOrRoomId,
-  sanitizeWhisperKey,
-  sanitizeWhisperKeys,
 } from './sanitize';
+import { CHAT_REPLAY_MAX, MAX_CHAT_IMAGE_FETCH_HASHES, MAX_WHISPER_RECIPIENTS, sanitizeChatId, sanitizeWhisperKey, sanitizeWhisperKeys } from './chatSanitize';
+import { MAX_FILE_REASON_LEN } from './fileSanitize';
+import { MAX_ROOMS, MAX_SPACE_MOVE_SESSIONS, sanitizeBanList, sanitizeRoomList, sanitizeSignalingEndpoints } from './spaceSanitize';
+import { sanitizeSoundboardTriggerSource } from './soundboardSanitize';
 import { SEALED_FOLDER_REQUEST_MAX_LEN, sanitizeSharedFolderFiles, sanitizeSharedFolderRev, type SharedFolderRequest } from './sharedFolder';
 import { SPACE_SWITCH_NAMES, sanitizeSpaceSwitches } from './spaceSwitches';
 

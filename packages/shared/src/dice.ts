@@ -1,5 +1,5 @@
 import type { RatePolicy } from './rateLimit';
-import { sanitizeChatId } from './sanitize';
+import { sanitizeChatId } from './chatSanitize';
 
 export interface DiceSpec {
   count: number;
