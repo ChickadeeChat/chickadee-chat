@@ -190,6 +190,8 @@ export function AudioTab(): React.JSX.Element {
                   <HoldTimeSlider />
                 </div>
               </SettingsRow>
+
+              <ToggleRow row={ROWS.mutedTalkWarning} />
             </>
           )}
 

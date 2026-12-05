@@ -62,6 +62,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
   const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId)) ?? carried;
   const [normalize] = useSetting('normalizeVoices');
   const [soundboardMutedUsers] = useSetting('soundboardMutedUsers');
+  const [weakLinkWarnings] = useSetting('weakLinkWarnings');
   const level = usePeerVolume('voice', peer?.userId ?? '');
   const role = useRole(peer?.userId ?? '');
   const subscribed = useWatching(peer?.userId ?? '');
@@ -77,7 +78,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       cameraAudioId={media?.cameraAudioId ?? null}
       connectionState={media?.connectionState ?? 'new'}
       health={media?.health ?? 'ok'}
-      weak={media?.weak ?? false}
+      weak={weakLinkWarnings && (media?.weak ?? false)}
       subscribed={subscribed}
       keyGate={keyGate}
       onStage={onStage}

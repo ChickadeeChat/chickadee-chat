@@ -156,7 +156,8 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   // push-to-talk press plays, since the cue reaches someone in a game that covers the window.
   const nudgeTimerRef = useRef<number | null>(null);
   const nudgedRef = useRef(false);
-  const nudgeActive = inputMode === 'voice' && inRoom && muted && !deafened;
+  const [mutedTalkWarning] = useSetting('mutedTalkWarning');
+  const nudgeActive = mutedTalkWarning && inputMode === 'voice' && inRoom && muted && !deafened;
   useVoiceActivation({
     active: nudgeActive,
     onVoiceChange: useCallback((open: boolean) => {

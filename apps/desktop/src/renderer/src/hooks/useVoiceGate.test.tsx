@@ -22,7 +22,7 @@ import { MUTED_TALK_MS, useVoiceGate } from './useVoiceGate';
  */
 
 const env = vi.hoisted(() => ({
-  settings: { startMuted: false, startDeafened: false } as Record<string, unknown>,
+  settings: { startMuted: false, startDeafened: false, mutedTalkWarning: true } as Record<string, unknown>,
   cues: [] as string[],
 }));
 
@@ -153,7 +153,7 @@ function setup(initial: Partial<Props> = {}) {
 
 beforeEach(() => {
   capture.reset();
-  env.settings = { startMuted: false, startDeafened: false };
+  env.settings = { startMuted: false, startDeafened: false, mutedTalkWarning: true };
   env.cues.length = 0;
   resetTransmitting();
   resetDeafened();
@@ -258,6 +258,15 @@ describe('talking into a muted mic', () => {
     speak();
     run(MUTED_TALK_MS);
     expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
+  it('stays quiet with the warning turned off', () => {
+    env.settings.mutedTalkWarning = false;
+    const { speak, run } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual([]);
+    expect(toasts()).toEqual([]);
   });
 
   it('lets a short sound pass', () => {
@@ -371,7 +380,7 @@ describe('the stream arriving', () => {
   // The gate decides before any mic exists, and the mic acquired at join starts
   // in that decision: nothing goes out before the gate would let it.
   it('hands a started-muted client its mic closed', () => {
-    env.settings = { startMuted: true, startDeafened: false };
+    env.settings = { startMuted: true, startDeafened: false, mutedTalkWarning: true };
     resetMuted();
     const { gate, rerender, taken } = setup({ hasStream: false, inRoom: false });
     expect(gate().muted).toBe(true);

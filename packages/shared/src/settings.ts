@@ -299,6 +299,7 @@ export interface PersistedSettings {
   startMuted: boolean;
   /** Deafened at launch. See `startMuted`. */
   startDeafened: boolean;
+  mutedTalkWarning: boolean;
 
   cameraResolution: string;
   cameraFramerate: string;
@@ -330,6 +331,7 @@ export interface PersistedSettings {
   /** Read by main: a background launch opens no window, and closing the window leaves only hosting running. */
   hostOnly: boolean;
   alwaysOnTop: boolean;
+  weakLinkWarnings: boolean;
   /** Read by main before `ready`, so a change applies at the next launch. */
   hardwareAcceleration: boolean;
   /** Off also clears `windowBounds`/`windowMaximized`, so re-enabling starts from the current window, not a stale rect. */
@@ -768,6 +770,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   muteMode: { default: 'toggle', reset: 'reset', export: 'export', report: 'include', options: { hold: true, toggle: true } },
   startMuted: { default: false, reset: 'reset', export: 'export', report: 'include' },
   startDeafened: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  mutedTalkWarning: { default: true, reset: 'reset', export: 'export', report: 'include' },
   cameraResolution: { default: '720p', reset: 'reset', export: 'export', report: 'include' },
   cameraFramerate: { default: '30', reset: 'reset', export: 'export', report: 'include' },
   mirrorCamera: { default: true, reset: 'reset', export: 'export', report: 'include' },
@@ -790,6 +793,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   hostOnly: { default: false, reset: 'reset', export: 'skip', report: 'include' },
   closeBehavior: { default: 'quit', reset: 'reset', export: 'export', report: 'include', options: { quit: true, tray: true } },
   alwaysOnTop: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  weakLinkWarnings: { default: true, reset: 'reset', export: 'export', report: 'include' },
   // Backups skip it: a GPU driver problem belongs to one machine.
   hardwareAcceleration: { default: true, reset: 'reset', export: 'skip', report: 'include' },
   rememberWindowBounds: { default: true, reset: 'reset', export: 'export', report: 'include' },

@@ -110,6 +110,8 @@ export function ConnectionTab(): React.JSX.Element {
             {natChecking ? 'Checking…' : 'Check'}
           </button>
         </SettingsRow>
+
+        <ToggleRow row={ROWS.weakLinkWarnings} />
       </SettingsCard>
 
       <SettingsCard id="section-connection-host" wide>

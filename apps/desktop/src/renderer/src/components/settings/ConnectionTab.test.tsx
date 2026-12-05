@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readOpenModal, resetModals } from '../../lib/modals';
 import { resetNatCheck } from '../../lib/natCheck';
 import { resetPresence, writePresence } from '../../lib/presence';
@@ -300,7 +300,7 @@ describe('ConnectionTab: reachability', () => {
     render(<ConnectionTab />);
     await waitFor(() => expect(screen.queryByText('Reachability')).toBeNull());
     expect(readSetting('hostPortMapping')).toBe(true);
-    fireEvent.click(screen.getByRole('switch'));
+    fireEvent.click(within(document.querySelector<HTMLElement>('[data-row="hostPortMapping"]')!).getByRole('switch'));
     expect(readSetting('hostPortMapping')).toBe(false);
   });
 });

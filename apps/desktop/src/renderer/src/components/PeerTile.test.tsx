@@ -123,6 +123,16 @@ describe('PeerTile', () => {
     expect(tiles.b.health).toBe('ok');
   });
 
+  it('hands its tile a weak link only while weak connection warnings are on', () => {
+    const media = { cameraStream: null, cameraVideoId: null, cameraAudioId: null, screenStream: null, connectionState: 'connected' as const, health: 'ok' as const, weak: true };
+    setRemoteMedia(() => ({ a: media }));
+    render(<PeerTile peerId="a" selfDeafened={false} />);
+    expect(tiles.a.weak).toBe(true);
+    act(() => writeSettings({ weakLinkWarnings: false }));
+    expect(tiles.a.weak).toBe(false);
+    act(() => writeSettings({ weakLinkWarnings: true }));
+  });
+
   it('reads its own Watch and stage chip', () => {
     const commits: Record<string, number> = { a: 0, b: 0 };
     const onRender = (id: string): void => void (commits[id] += 1);
