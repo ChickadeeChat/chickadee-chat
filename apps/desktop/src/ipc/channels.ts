@@ -58,6 +58,9 @@ export type TranscodeProfile = 'soundboard' | 'sfx' | TrimProfile;
 
 export type TextEditAction = 'cut' | 'copy' | 'paste' | 'replace-misspelling' | 'add-to-dictionary';
 
+/** PNG data URLs of the taskbar thumbnail's Mute and Deafen glyphs, inked for a dark and a light taskbar. */
+export type ThumbarIcons = Record<'dark' | 'light', Record<'mic' | 'micOff' | 'headphones' | 'headphoneOff', string>>;
+
 /** What main hands preload as JSON on `--chickadee-config=` argv. */
 export interface AppConfig {
   iceServers: RTCIceServer[];
@@ -315,7 +318,7 @@ export interface InvokeChannels {
   /** Makes the asking renderer the served records' writer and answers every served Space as this PC's own server holds it; a starting renderer asks after subscribing, since changes pushed before then are lost. */
   'chickadee:claim-served-records': () => Promise<ServedSnapshot[]>;
 
-  'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
+  'chickadee:set-tray-icon': (dataUrl: string, thumbar: ThumbarIcons) => Promise<void>;
   'chickadee:set-tray-state': (state: { room: string | null; muted: boolean; deafened: boolean }) => Promise<void>;
   'chickadee:set-badge': (count: number, dataUrl: string | null) => Promise<void>;
 

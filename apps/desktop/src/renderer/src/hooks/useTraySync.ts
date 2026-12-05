@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { generateTrayIcon } from '../lib/trayIcon';
+import { generateThumbarIcons, generateTrayIcon } from '../lib/trayIcon';
 
 interface UseSyncOpts {
   currentRoomLabel: string | null;
@@ -12,7 +12,8 @@ interface UseSyncOpts {
 export function useTraySync({ currentRoomLabel, muted, deafened, handleToggleMic, toggleDeafen }: UseSyncOpts): void {
   useEffect(() => {
     void generateTrayIcon().then((url) => {
-      if (url) window.chickadee?.setTrayIcon?.(url);
+      const thumbar = generateThumbarIcons();
+      if (url && thumbar) window.chickadee?.setTrayIcon?.(url, thumbar);
     });
   }, []);
 

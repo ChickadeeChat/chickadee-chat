@@ -1,4 +1,5 @@
-import { Menu, nativeImage, Tray, app, type NativeImage } from 'electron';
+import { Menu, nativeImage, nativeTheme, Tray, app, type NativeImage } from 'electron';
+import type { ThumbarIcons } from '../ipc/channels';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, pushToRenderer } from './mainWindow';
 
@@ -8,6 +9,23 @@ let trayMuted = false;
 let trayDeafened = false;
 let statusLine = 'Nothing to host';
 let open: () => void = () => {};
+let thumbarIcons: ThumbarIcons | null = null;
+
+/** Mute and Deafen on the taskbar thumbnail while in a room; Windows has no checked state, so the glyph swaps. */
+function applyThumbar(): void {
+  const win = getMainWindow();
+  if (!win || process.platform !== 'win32') return;
+  const icons = thumbarIcons?.[nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? 'dark' : 'light'];
+  const icon = (url: string): NativeImage => nativeImage.createFromDataURL(url);
+  win.setThumbarButtons(
+    icons && trayRoom
+      ? [
+          { icon: icon(trayMuted ? icons.micOff : icons.mic), tooltip: trayMuted ? 'Unmute' : 'Mute', click: () => pushToRenderer('chickadee:tray-mute') },
+          { icon: icon(trayDeafened ? icons.headphoneOff : icons.headphones), tooltip: trayDeafened ? 'Undeafen' : 'Deafen', click: () => pushToRenderer('chickadee:tray-deafen') },
+        ]
+      : [],
+  );
+}
 
 function rebuildTrayMenu(): void {
   if (!tray) return;
@@ -51,7 +69,10 @@ function makeTray(image: NativeImage): void {
 /** `openWindow` is passed in because index.ts owns window creation and this module must not import it. */
 export function configureTray(openWindow: () => void): void {
   open = openWindow;
-  handleInvoke('chickadee:set-tray-icon', (_e, dataUrl: string) => {
+  nativeTheme.on('updated', applyThumbar);
+  handleInvoke('chickadee:set-tray-icon', (_e, dataUrl: string, thumbar: ThumbarIcons) => {
+    thumbarIcons = thumbar;
+    applyThumbar();
     const image = nativeImage.createFromDataURL(dataUrl);
     if (tray) {
       tray.setImage(image);
@@ -63,6 +84,7 @@ export function configureTray(openWindow: () => void): void {
     trayMuted = state?.muted === true;
     trayDeafened = state?.deafened === true;
     rebuildTrayMenu();
+    applyThumbar();
   });
 }
 
