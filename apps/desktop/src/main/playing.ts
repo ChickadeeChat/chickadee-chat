@@ -1,4 +1,4 @@
-import { basename } from 'node:path';
+import { win32 } from 'node:path';
 import { dialog } from 'electron';
 import { foregroundWindow, processNames, processPath, productName, resolvePidFromHwnd } from '@chickadee/process-loopback';
 import type { Program } from '../ipc/channels';
@@ -17,7 +17,7 @@ export function programAt(path: string): Program {
   if (!program) {
     const product = productName(path)?.replace(/[®™©]/g, '').trim() ?? '';
     const system = WINDOWS_PRODUCT.test(product);
-    program = { path, name: (!system && product) || basename(path).replace(/\.exe$/i, ''), system };
+    program = { path, name: (!system && product) || win32.basename(path).replace(/\.exe$/i, ''), system };
     programs.set(path, program);
   }
   return program;
