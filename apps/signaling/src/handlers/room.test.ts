@@ -36,7 +36,7 @@ import {
   serverInfo,
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from '../config';
-import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './deliver';
+import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './sessionFakes';
 import { handleDisconnect, handleJoinRoom } from './room';
 
 const ADA = 'a'.repeat(43);

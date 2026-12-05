@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SHARED_FOLDER_RATE_LIMIT } from '../config';
 import { resetState, spaceSwitches } from '../state';
-import { TEST_BOX as BOX, TEST_SPACE, deliver, member } from './deliver';
+import { TEST_BOX as BOX, TEST_SPACE, deliver, member } from './sessionFakes';
 
 const SPACE = TEST_SPACE;
 const REV = '0123456789abcdef';

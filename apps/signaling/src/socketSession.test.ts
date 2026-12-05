@@ -4,7 +4,7 @@ import { MAX_ID_LEN, SERVER_CLOSE_CODES, joinProofMessage, parseClientMessage, t
 import { JOIN_DEADLINE_MS, type SignalingConfig } from './config';
 import { openSocketSession } from './socketSession';
 import { resetState, rooms as liveRooms, spaceConnections } from './state';
-import { FakeSocket, TEST_ROOMS, nameBoxOf, testIdentity } from './handlers/deliver';
+import { FakeSocket, TEST_ROOMS, nameBoxOf, testIdentity } from './handlers/sessionFakes';
 
 // A pinned floor, so a raise of the real one leaves these joins admitted and a join without a version outdated.
 vi.mock('@chickadee/shared', async (importOriginal) => ({

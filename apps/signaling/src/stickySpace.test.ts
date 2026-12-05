@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ownerStatement } from '@chickadee/shared';
 import { resetState, spaceBanners, spaceFallbacks, spaceNames, spaceOwnerChains, spaceOwners, spaceUiAccents, spaces } from './state';
-import { member, testIdentity, TEST_BOX as BOX, TEST_ROOMS, TEST_SPACE as SPACE } from './handlers/deliver';
+import { member, testIdentity, TEST_BOX as BOX, TEST_ROOMS, TEST_SPACE as SPACE } from './handlers/sessionFakes';
 import { adoptSpaceSeed } from './stickySpace';
 
 afterEach(() => resetState());

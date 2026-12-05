@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Room } from '@chickadee/shared';
 import { resetState, roomChat, serverInfo, spaceBanners, spaceNames, spaceOwners, spaceRoomsRev, spaces, type Connection } from '../state';
-import { TEST_BOX as BOX, TEST_SPACE, deliver, member, type FakeSocket } from './deliver';
+import { TEST_BOX as BOX, TEST_SPACE, deliver, member, type FakeSocket } from './sessionFakes';
 import { handleUpdateRooms } from './spaceMeta';
 
 const SPACE = TEST_SPACE;

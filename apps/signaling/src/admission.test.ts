@@ -3,7 +3,7 @@ import { moveStatement, type ClientMessage } from '@chickadee/shared';
 import { admitJoin } from './admission';
 import { MAX_SPACE_MEMBERS, MAX_STICKY_SPACES } from './config';
 import { ROSTER_EXPIRY_MS, markMoved, openLockGrace, resetState, spaceBans, spaceOwners, spaceSwitches, touchStickySpace } from './state';
-import { TEST_BOX, TEST_SPACE, member, testIdentity } from './handlers/deliver';
+import { TEST_BOX, TEST_SPACE, member, testIdentity } from './handlers/sessionFakes';
 import { handleDisconnect } from './handlers/room';
 
 const SPACE = TEST_SPACE;

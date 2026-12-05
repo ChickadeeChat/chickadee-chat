@@ -25,7 +25,7 @@ import {
 } from '../state';
 import { ROOM_SWITCH_RATE_LIMIT, ROOM_SWITCH_RATE_WINDOW_MS, SPACE_MIRROR_RATE_LIMIT, SPACE_MIRROR_RATE_WINDOW_MS } from '../config';
 import { handleDisconnect } from './room';
-import { TEST_BOX as BOX, deliver, member, nameBoxOf, testIdentity, type Member } from './deliver';
+import { TEST_BOX as BOX, deliver, member, nameBoxOf, testIdentity, type Member } from './sessionFakes';
 
 const SPACE = 'space-1';
 const SDP = { type: 'offer', sdp: 'v=0\r\ns=-\r\n' };

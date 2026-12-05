@@ -24,7 +24,7 @@ import {
   handleSetSpaceFallbacks,
   handleTransferOwnership,
 } from './moderation';
-import { FakeSocket, TEST_BOX, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './deliver';
+import { FakeSocket, TEST_BOX, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './sessionFakes';
 import { handleDisconnect } from './room';
 
 const SPACE = TEST_SPACE;
