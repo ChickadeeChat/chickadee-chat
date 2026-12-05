@@ -15,7 +15,7 @@ export function openSocketSession(
   socket: WebSocket,
   from: { address: string | undefined; host: string },
   ctx: { joinSecret: string; hosted?: SignalingConfig['hosted'] },
-): { receive(msg: ClientMessage): void; ended(): void } {
+): { receive(msg: ClientMessage): void; ended(dropped: boolean): void } {
   const { joinSecret, hosted } = ctx;
   const sha256 = (text: string): Buffer => createHash('sha256').update(text).digest();
   // Over digests, so neither the time taken nor a length check tells a guesser how much of the secret it matched.
@@ -139,9 +139,9 @@ export function openSocketSession(
       if (joining && msg.type !== 'ping') held.push(msg);
       else void handle(msg);
     },
-    ended() {
+    ended(dropped) {
       clearTimeout(joinDeadline);
-      if (conn) handleDisconnect(conn);
+      if (conn) handleDisconnect(conn, dropped);
     },
   };
 }

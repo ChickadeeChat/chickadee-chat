@@ -119,14 +119,15 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
       if (msg) session.receive(msg);
     });
 
-    socket.on('close', () => {
+    // 1006 is a socket gone with no close frame (a dead network, the heartbeat's terminate): a drop its member may come back from.
+    socket.on('close', (code) => {
       releaseIp();
-      session.ended();
+      session.ended(code === 1006);
     });
 
     socket.on('error', () => {
       releaseIp();
-      session.ended();
+      session.ended(true);
     });
   });
 

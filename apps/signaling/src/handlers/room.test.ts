@@ -187,11 +187,13 @@ describe('chat catch-up', () => {
     join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
     const w = fresh.first('welcome');
     expect(w?.sealedRolls).toBe(true);
+    expect(w?.carry).toBe(true);
     expect(w?.recentRoomChat?.map((l) => l.mid)).toEqual(['ua:1', 'ua:2']);
     expect(w?.recentRoomChat?.[1]).toMatchObject({ nameBox: nameBoxOf('ada'), room: 'general', box: BOX, nonce: rolled!.nonce });
 
     handleJoinRoom(ada, 'lounge');
     expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('sealedRolls');
+    expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('carry');
   });
 
   it('offers the source address on a fresh join only, and none when the operator sets it empty', () => {
@@ -625,6 +627,18 @@ describe('room lock: blocks newcomers, not blips', () => {
 });
 
 describe('handleJoin: a reconnect evicts its ghost', () => {
+  it("tells the ghost's room it dropped, then that it joined again, so the room can keep its links", () => {
+    const watcher = socket();
+    join(watcher, { userId: 'user-bob' });
+    const first = join(socket())!;
+    watcher.sent.length = 0;
+
+    const second = join(socket())!;
+
+    expect(watcher.of('peer-left')).toEqual([{ type: 'peer-left', peerId: first.peer.id, dropped: true }]);
+    expect(watcher.of('peer-joined').map((m) => m.peer.id)).toEqual([second.peer.id]);
+  });
+
   it('a genuine reconnect evicts its own ghost', () => {
     const stale = socket();
     const first = join(stale)!;
@@ -634,6 +648,7 @@ describe('handleJoin: a reconnect evicts its ghost', () => {
 
     expect(stale.closed).toBe(true);
     expect(second.peer.id).not.toBe(first.peer.id);
+    expect(fresh.of('peer-left')).toEqual([]);
     const live = spaceConnections.get('space-1')!;
     expect(live.has(first.peer.id)).toBe(false);
     expect(live.has(second.peer.id)).toBe(true);
@@ -667,6 +682,22 @@ describe('leaving a room, on purpose or not', () => {
     expect(bob.fake.of('spotlight-state')).toEqual([{ type: 'spotlight-state', holderId: null, kind: null }]);
     expect(bob.fake.of('moderator-state')).toEqual([{ type: 'moderator-state', holderId: bob.peer.id }]);
     expect(spotlights.has('space-1:general')).toBe(false);
+  });
+
+  it('a drop marks its peer-left, unless a kick or ban ended the session', () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    const cy = member('cy');
+    bob.fake.sent.length = 0;
+
+    handleDisconnect(ada, true);
+    cy.moderated = true;
+    handleDisconnect(cy, true);
+
+    expect(bob.fake.of('peer-left')).toEqual([
+      { type: 'peer-left', peerId: ada.peer.id, dropped: true },
+      { type: 'peer-left', peerId: cy.peer.id },
+    ]);
   });
 
   it.each(exits)('%s by the last member ends the room', (_, leave) => {

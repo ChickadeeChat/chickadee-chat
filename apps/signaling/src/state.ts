@@ -25,6 +25,8 @@ export interface Connection {
   fileOfferRate?: RateWindow;
   spaceMirrors?: Deferral;
   roomSwitches?: Deferral;
+  /** Set by a kick or ban's close, so its `peer-left` is never `dropped`, even if the socket then dies unclosed. */
+  moderated?: true;
 }
 
 /** A per-connection window whose overflow waits: `later` is the newest deferred call, run by `timer`. */

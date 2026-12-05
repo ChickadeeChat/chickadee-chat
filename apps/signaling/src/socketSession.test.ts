@@ -304,9 +304,21 @@ describe('a session ending', () => {
     const bob = join('user-bob');
     bob.socket.sent.length = 0;
 
-    ada.session.ended();
-    ada.session.ended();
+    ada.session.ended(false);
+    ada.session.ended(false);
 
     expect(bob.socket.of('peer-left')).toHaveLength(1);
+  });
+
+  it('a socket that died unclosed tells its room it dropped', () => {
+    const ada = open();
+    say(ada, joinFor(ada, 'user-ada', { room: 'general', rooms: TEST_ROOMS }));
+    const bob = open();
+    say(bob, joinFor(bob, 'user-bob', { room: 'general', rooms: TEST_ROOMS }));
+    bob.socket.sent.length = 0;
+
+    ada.session.ended(true);
+
+    expect(bob.socket.of('peer-left')).toEqual([{ type: 'peer-left', peerId: expect.any(String), dropped: true }]);
   });
 });

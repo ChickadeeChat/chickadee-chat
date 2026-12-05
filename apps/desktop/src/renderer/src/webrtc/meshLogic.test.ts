@@ -16,6 +16,14 @@ describe('planRehome', () => {
     expect(planRehome([link({ connected: false })], [peer()])).toEqual({ keep: [], carry: [] });
   });
 
+  it('keeps a peer under its unchanged id only when its server marks drops and it carries them', () => {
+    const stayed = peer({ id: 'old', caps: ['rehome', 'carry'] });
+    expect(planRehome([link()], [stayed], true)).toEqual({ keep: [['old', 'old']], carry: [] });
+    expect(planRehome([link()], [stayed])).toEqual({ keep: [], carry: [] });
+    expect(planRehome([link()], [peer({ id: 'old' })], true)).toEqual({ keep: [], carry: [] });
+    expect(planRehome([link({ connected: false })], [stayed], true)).toEqual({ keep: [], carry: [] });
+  });
+
   it('carries a connected rehome link whose peer is absent', () => {
     expect(planRehome([link()], [])).toEqual({ keep: [], carry: ['old'] });
     expect(planRehome([link({ connected: false })], [])).toEqual({ keep: [], carry: [] });

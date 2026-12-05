@@ -9,6 +9,8 @@ export type PeerId = string;
 
 /** A build that keeps a live link across a signaling host change. */
 export const REHOME_CAP = 'rehome';
+/** A build that carries a dropped member's live link while its socket reconnects, and keeps its own links on coming back. */
+export const CARRY_CAP = 'carry';
 
 export interface Peer {
   id: PeerId;
@@ -339,13 +341,14 @@ export type ServerMessage =
   | ({ type: 'space-peer-room'; userId: string } & Omit<SpacePresence, 'peer'>)
   | SpaceDeltaMessage
   // The Space-scoped fields (ownerId/bannerDataUrl/lockedRooms/bannedUsers/
-  // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/sealedRolls/spaceMove/sourceUrl) are populated only on a fresh Space join:
+  // fallbackSignalingUrls/spaceName/spaceSwitches/recentSpaceChat/sealedRolls/spaceMove/rehome/carry/sourceUrl) are populated only on a fresh Space join:
   // absence on a same-space room switch means "no update", not "cleared".
   // `moderatorId`, `mutedSoundboards` and `recentRoomChat` are room-scoped, like the spotlight fields.
   // `ownerChain` (absent when empty) is the hand-overs that lead to `ownerId`, as everywhere an owner is named.
-  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; ledger?: SpaceLedger | null; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; rehome?: true; sourceUrl?: string }
+  | { type: 'welcome'; selfId: PeerId; peers: Peer[]; rooms: Room[]; roomsRev?: number; spotlightHolderId?: PeerId | null; spotlightKind?: 'screen' | 'camera' | null; ownerId?: string | null; ownerChain?: OwnerLink[]; bannerBox?: string | null; uiAccentBox?: string | null; moderatorId?: PeerId | null; mutedSoundboards?: string[]; lockedRooms?: string[]; bannedUsers?: BannedUser[]; fallbackSignalingUrls?: string[]; spaceNameBox?: string; spaceSwitches?: SpaceSwitches; ledger?: SpaceLedger | null; recentSpaceChat?: ChatReplay[]; recentRoomChat?: ChatReplay[]; sealedRolls?: true; spaceMove?: true; rehome?: true; carry?: true; sourceUrl?: string }
   | { type: 'peer-joined'; peer: Peer }
-  | { type: 'peer-left'; peerId: PeerId }
+  // `dropped`: the socket died unclosed or a reconnect replaced it, so the member may be back; never set for a kick or ban.
+  | { type: 'peer-left'; peerId: PeerId; dropped?: true }
   // `exists`: the server remembers the Space (saved state, not only a member online). `reason` comes with a false one; older servers send none.
   | { type: 'space-status'; spaceId: string; exists: boolean; reason?: 'not-found' | 'wrong-secret' }
   // Whether this server kept a host's published addresses; a host tries the next one when not.

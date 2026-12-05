@@ -177,6 +177,7 @@ const SERVER_SAMPLES: Corpus = {
       sealedRolls: true,
       spaceMove: true,
       rehome: true,
+      carry: true,
       sourceUrl: 'https://github.com/ChickadeeChat/chickadee-chat',
     },
     {
@@ -203,7 +204,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'welcome', selfId: 'session-me', peers: [], rooms: ROOMS },
   ],
   'peer-joined': [{ type: 'peer-joined', peer: PEER }, { type: 'peer-joined', peer: QUIET_PEER }],
-  'peer-left': [{ type: 'peer-left', peerId: ADA }],
+  'peer-left': [{ type: 'peer-left', peerId: ADA, dropped: true }, { type: 'peer-left', peerId: ADA }],
   'host-addresses-ack': [{ type: 'host-addresses-ack', spaceId: 'friday', accepted: true }, { type: 'host-addresses-ack', spaceId: 'friday', accepted: false }],
   'space-status': [{ type: 'space-status', spaceId: 'nope', exists: false, reason: 'wrong-secret' }, { type: 'space-status', spaceId: 'friday', exists: true }, { type: 'space-status', spaceId: 'nope', exists: false }],
   offer: [

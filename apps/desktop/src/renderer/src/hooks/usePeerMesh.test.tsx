@@ -1332,6 +1332,20 @@ describe('re-home across a signaling host change', () => {
     expect(sent).toContainEqual(expect.objectContaining({ type: 'answer', to: 'a2' }));
   });
 
+  it("keeps the link of a peer that stayed, when the server says it marked our drop and the peer carries it", async () => {
+    const stayed = rh('a', { caps: ['rehome', 'carry'] });
+    const { deliver, setPeers } = await connectedThenLost([stayed, rh('b')]);
+    const [a, b] = [...FakePeerConnection.instances];
+
+    deliver({ ...(freshWelcome([stayed, rh('b')], 'self-2') as object), carry: true } as unknown as ServerMessage);
+    await settle();
+    setPeers([stayed, rh('b')]);
+
+    expect(a!.closed).toBe(false);
+    expect(b!.closed).toBe(true);
+    expect(FakePeerConnection.instances).toHaveLength(3);
+  });
+
   it('rebuilds a peer under an unchanged id and a peer without the cap', async () => {
     const { deliver, setPeers } = await connectedThenLost([rh('a'), plain('b')]);
     const first = [...FakePeerConnection.instances];
@@ -1463,6 +1477,39 @@ describe('re-home across a signaling host change', () => {
       deliver(left('a'));
       setPeers([]);
       expect(pc.closed).toBe(true);
+      expect(readRemoteMedia().carried).toEqual([]);
+    });
+
+    it('carries the connected link of a dropped peer that carries, on the primary too, and re-keys it when it reconnects', async () => {
+      vi.useFakeTimers();
+      const dropper = rh('a', { caps: ['rehome', 'carry'] });
+      const { deliver, setPeers } = await inCall([dropper], false);
+      const pc = FakePeerConnection.instances[0]!;
+
+      deliver({ type: 'peer-left', peerId: 'a', dropped: true } as unknown as ServerMessage);
+      setPeers([]);
+      expect(pc.closed).toBe(false);
+      expect(readRemoteMedia().carried.map((c) => c.id)).toEqual(['a']);
+      await tick(REHOME_FOLLOW_MS + HEALTH_TICK_MS * 2);
+      expect(pc.closed).toBe(false);
+
+      deliver({ type: 'peer-joined', peer: { ...dropper, id: 'a2' } } as unknown as ServerMessage);
+      setPeers([{ ...dropper, id: 'a2' }]);
+      await settle();
+      expect(pc.closed).toBe(false);
+      expect(FakePeerConnection.instances).toHaveLength(1);
+      expect(Object.keys(readRemoteMedia().media)).toEqual(['a2']);
+    });
+
+    it('closes the link of a dropped peer that does not carry, and of a dropped one not connected', async () => {
+      const { deliver, setPeers } = await inCall([rh('a'), rh('b', { caps: ['rehome', 'carry'] })]);
+      const [a, b] = [...FakePeerConnection.instances];
+      act(() => b!.setConnectionState('disconnected'));
+      deliver({ type: 'peer-left', peerId: 'a', dropped: true } as unknown as ServerMessage);
+      deliver({ type: 'peer-left', peerId: 'b', dropped: true } as unknown as ServerMessage);
+      setPeers([]);
+      expect(a!.closed).toBe(true);
+      expect(b!.closed).toBe(true);
       expect(readRemoteMedia().carried).toEqual([]);
     });
 

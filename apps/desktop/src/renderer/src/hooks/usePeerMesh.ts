@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { REHOME_CAP, isFreshJoinWelcome, type Peer, type PeerId } from '@chickadee/shared';
+import { CARRY_CAP, REHOME_CAP, isFreshJoinWelcome, type Peer, type PeerId } from '@chickadee/shared';
 import { setCarriedPeers, setRemoteMedia, useRemoteMedia, type RemoteMedia } from '../lib/remoteMedia';
 import { linkVerdict, onLinkVerdicts, openSignal, sealSignal, type LinkVerdict } from '../lib/spaceCipher';
 import { createPeerLink, type Outbound, type PeerLink, type PeerSignal } from '../webrtc/peerLink';
@@ -514,7 +514,8 @@ export function usePeerMesh(
           // A welcome rebuilds every link (local capture is kept), since a new room holds other peers and a
           // peer that stayed on a live server tore down its half to our old id. After a reconnect (the listener
           // runs before presence takes the welcome, so the status is still the old one), a connected link whose
-          // peer lists `rehome` is kept under its peer's new id, or carried until that peer arrives.
+          // peer lists `rehome` is kept under its peer's new id (or its old one, where the peer carried it across our drop),
+          // or carried until that peer arrives.
           const { status: before, peers: previous } = readPresence();
           const { keep, carry } =
             isFreshJoinWelcome(msg) && (before === 'reconnecting' || before === 'error')
@@ -523,6 +524,7 @@ export function usePeerMesh(
                     r.link ? [{ id: r.id, userId: r.userId, caps: r.caps, connected: r.link.pc.connectionState === 'connected' }] : [],
                   ),
                   msg.peers,
+                  msg.carry === true,
                 )
               : { keep: [], carry: [] };
           const snapshots = new Map(
@@ -573,8 +575,10 @@ export function usePeerMesh(
           // carried only while a host above ours exists to follow it to, and only until we follow, which the fresh welcome
           // carries on; one we do not follow is closed by the health tick, so a kick or ban cannot be outlasted.
           const moving = announced !== undefined && Date.now() - announced < REHOME_FOLLOW_MS && readPresence().usingFallback;
-          if (moving && record?.link?.pc.connectionState === 'connected' && record.caps.includes(REHOME_CAP)) {
-            record.carriedUntil = Date.now() + REHOME_FOLLOW_MS;
+          // A dropped peer's socket is reconnecting, and it keeps its half on coming back; the server never marks a kick or ban so.
+          const until = moving && record?.caps.includes(REHOME_CAP) ? REHOME_FOLLOW_MS : msg.dropped && record?.caps.includes(CARRY_CAP) ? REHOME_GRACE_MS : 0;
+          if (until && record?.link?.pc.connectionState === 'connected') {
+            record.carriedUntil = Date.now() + until;
             // Listeners run before presence, so the roster still lists it.
             const known = readPresence().peers.find((p) => p.id === msg.peerId);
             if (known) setCarriedPeers((prev) => [...prev.filter((c) => c.id !== msg.peerId), { ...known, speaking: false }]);

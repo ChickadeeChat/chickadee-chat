@@ -6,6 +6,7 @@ import { applyRefusal, confirmDenial, refusalOf, type Refusal } from '../lib/ref
 import {
   parseServerMessage,
   PROTOCOL_VERSION,
+  CARRY_CAP,
   REHOME_CAP,
   type ClientMessage,
   type LedgerHost,
@@ -369,7 +370,7 @@ export function useSignaling(): Signaling {
                 secret: joinSecretRef.current,
                 proof,
                 protocol: PROTOCOL_VERSION,
-                caps: [REHOME_CAP],
+                caps: [REHOME_CAP, CARRY_CAP],
                 ...spaceFieldsRef.current(),
                 ...joinFields,
               }),

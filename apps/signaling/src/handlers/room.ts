@@ -68,7 +68,7 @@ function evictGhosts(spaceId: string, userId: string): void {
   for (const ghost of ghosts) {
     console.log(`[join-cleanup] closing ghost connection for user ${logTag(userId)} (${ghost.peer.id})`);
     ghost.socket.close(SERVER_CLOSE_CODES.replaced, 'Connected from another device');
-    handleDisconnect(ghost);
+    handleDisconnect(ghost, true);
   }
 }
 
@@ -191,6 +191,7 @@ function sendWelcome(
     sealedRolls: true,
     spaceMove: true,
     rehome: true,
+    carry: true,
     ...(serverInfo.sourceUrl ? { sourceUrl: serverInfo.sourceUrl } : {}),
   });
 }
@@ -260,13 +261,13 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
  * room stays stuck in theater), tells the room, and passes the moderator on
  * (longest-present) or ends the emptied room.
  */
-function exitRoom(conn: Connection, fullRoomId: RoomId, tag: string): void {
+function exitRoom(conn: Connection, fullRoomId: RoomId, tag: string, dropped = false): void {
   clearSpotlightIfHeld(fullRoomId, conn.peer.id);
   const members = rooms.get(fullRoomId);
   if (!members) return;
   const prevMod = roomModeratorId(fullRoomId);
   members.delete(conn.peer.id);
-  broadcast(fullRoomId, { type: 'peer-left', peerId: conn.peer.id });
+  broadcast(fullRoomId, { type: 'peer-left', peerId: conn.peer.id, ...(dropped ? { dropped: true as const } : {}) });
   console.log(`[${tag}] ${logTag(conn.peer.userId)} (${conn.peer.id}) <- room ${logTag(fullRoomId)} (${members.size})`);
   if (members.size === 0) endRoomSession(conn.space, fullRoomId);
   else syncRoomModerator(fullRoomId, prevMod);
@@ -338,9 +339,10 @@ export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): vo
 }
 
 /** Runs once per connection: a socket can end through both 'error' and 'close', and an evicted ghost's close comes after its eviction. */
-export function handleDisconnect(conn: Connection): void {
+/** `dropped`: the socket died unclosed or a reconnect replaced it, which the room hears so it can keep the member's links. */
+export function handleDisconnect(conn: Connection, dropped = false): void {
   if (spaceConnections.get(conn.space)?.get(conn.peer.id) !== conn) return;
-  if (conn.room) exitRoom(conn, conn.room, 'leave');
+  if (conn.room) exitRoom(conn, conn.room, dropped ? 'drop' : 'leave', dropped && !conn.moderated);
 
   const spaceConns = spaceConnections.get(conn.space);
   spaceConns?.delete(conn.peer.id);
