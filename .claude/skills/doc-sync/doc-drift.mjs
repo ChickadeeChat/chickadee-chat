@@ -8,10 +8,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-// Cited on purpose though absent from the tree: other APIs' names (TypeScript, Claude Code, GitHub, the
+// Cited on purpose though absent from the tree: other APIs' names (rolldown, Claude Code, GitHub, the
 // web platform), placeholders, runtime or hypothetical files, and docs/adr/ (created with the first ADR)
 const ABSENT = new Set([
-  'createPrinter', 'createSourceFile', 'removeComments', 'transpileModule',
+  'parseAst',
   'SubagentStop', 'SendMessage', 'baseRef',
   'authorAssociation', 'FIRST_TIME_CONTRIBUTOR',
   'MediaCapabilities', 'encodingInfo', 'restrictOwnAudio', 'rmdirSync',
