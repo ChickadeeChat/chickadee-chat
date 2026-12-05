@@ -20,9 +20,9 @@ const MODES = [
 ];
 
 describe('settings rows read and write their own setting', () => {
-  it('ToggleRow shows the stored value and writes the opposite', () => {
+  it('ToggleRow shows the stored value under its row label and writes the opposite', () => {
     render(<ToggleRow row={ROWS.echoCancellation} />);
-    const toggle = screen.getByRole('switch');
+    const toggle = screen.getByRole('switch', { name: ROWS.echoCancellation.label });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(toggle);
     expect(readSetting('echoCancellation')).toBe(false);

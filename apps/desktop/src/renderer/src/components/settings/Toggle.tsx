@@ -1,3 +1,6 @@
+import { useContext } from 'react';
+import { RowLabelId } from './SettingsRow';
+
 export function Toggle({
   on,
   onClick,
@@ -14,6 +17,7 @@ export function Toggle({
   title?: string;
   label?: string;
 }): React.JSX.Element {
+  const rowLabel = useContext(RowLabelId);
   return (
     <button
       className={`switch${mixed ? ' switch--mixed' : on ? ' switch--on' : ''}`}
@@ -21,6 +25,7 @@ export function Toggle({
       role="switch"
       aria-checked={mixed ? 'mixed' : on}
       aria-label={label}
+      aria-labelledby={label ? undefined : rowLabel}
       disabled={disabled}
       title={title}
     >
