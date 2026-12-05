@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { openedSignal, parseClientMessage, parseServerMessage } from './wire';
+import { MAX_PEERS_HYBRID, MAX_SPACE_ROSTER } from './capacity';
 import type { ClientMessage, Peer, Room, ServerMessage, SoundboardClipMeta, SpacePresence } from './protocol';
 import {
   CHAT_REPLAY_MAX,
   MAX_MOVED_FROM,
+  MAX_ROOMS,
   MAX_SPACE_MOVE_SESSIONS,
   MAX_WHISPER_RECIPIENTS,
   SEALED_AVATAR_MAX_LEN,
@@ -175,6 +177,7 @@ const SERVER_SAMPLES: Corpus = {
       sealedRolls: true,
       spaceMove: true,
       rehome: true,
+      carry: true,
       sourceUrl: 'https://github.com/ChickadeeChat/chickadee-chat',
     },
     {
@@ -201,7 +204,7 @@ const SERVER_SAMPLES: Corpus = {
     { type: 'welcome', selfId: 'session-me', peers: [], rooms: ROOMS },
   ],
   'peer-joined': [{ type: 'peer-joined', peer: PEER }, { type: 'peer-joined', peer: QUIET_PEER }],
-  'peer-left': [{ type: 'peer-left', peerId: ADA }],
+  'peer-left': [{ type: 'peer-left', peerId: ADA, dropped: true }, { type: 'peer-left', peerId: ADA }],
   'host-addresses-ack': [{ type: 'host-addresses-ack', spaceId: 'friday', accepted: true }, { type: 'host-addresses-ack', spaceId: 'friday', accepted: false }],
   'space-status': [{ type: 'space-status', spaceId: 'nope', exists: false, reason: 'wrong-secret' }, { type: 'space-status', spaceId: 'friday', exists: true }, { type: 'space-status', spaceId: 'nope', exists: false }],
   offer: [
@@ -608,6 +611,24 @@ describe('parseServerMessage rebuilds each message field by field', () => {
     expect(msg).toStrictEqual({ type: 'welcome', selfId: 'session-me', peers: [PEER], rooms: [] });
     const presence = parse({ type: 'space-presence', presence: [ONLINE, { peer: { id: 'x' } }, 7, { ...OFFLINE, leftAt: 'yesterday' }] });
     expect(presence).toStrictEqual({ type: 'space-presence', presence: [ONLINE, { peer: QUIET_PEER, roomId: null }] });
+  });
+
+  // A hostile server could otherwise make one message cost the renderer a link, a row or a lookup per entry, unbounded.
+  it("reads no more of a server's lists than a room, a Space or its rooms can hold", () => {
+    const many = <T>(entry: T, n: number): T[] => Array(n).fill(entry);
+    const welcome = parse({
+      type: 'welcome',
+      selfId: 'session-me',
+      peers: many(PEER, MAX_PEERS_HYBRID + 1),
+      rooms: [],
+      mutedSoundboards: many('session-x', MAX_PEERS_HYBRID + 1),
+      lockedRooms: many('lounge', MAX_ROOMS + 1),
+    }) as Extract<ServerMessage, { type: 'welcome' }>;
+    expect(welcome.peers).toHaveLength(MAX_PEERS_HYBRID);
+    expect(welcome.mutedSoundboards).toHaveLength(MAX_PEERS_HYBRID);
+    expect(welcome.lockedRooms).toHaveLength(MAX_ROOMS);
+    const presence = parse({ type: 'space-presence', presence: many(ONLINE, MAX_SPACE_ROSTER + 1) }) as Extract<ServerMessage, { type: 'space-presence' }>;
+    expect(presence.presence).toHaveLength(MAX_SPACE_ROSTER);
   });
 
   it('drops a message whose id or subject is unusable', () => {

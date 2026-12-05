@@ -3,9 +3,7 @@ import { sanitizeRoomList } from '@chickadee/shared';
 import {
   addressKey,
   bumpRateWindow,
-  evaluateJoinGate,
   evaluateRoomsUpdate,
-  evaluateSpaceCapacity,
   evaluateSpotlightClaim,
   isLoopbackAddress,
   planLruEvictions,
@@ -62,33 +60,6 @@ describe('bumpRateWindow', () => {
     const w = bumpRateWindow(undefined, 0, 100, 1_000, 60);
     expect(bumpRateWindow(w.window, 10, 100, 1_000, 40).limited).toBe(false);
     expect(bumpRateWindow(w.window, 20, 100, 1_000, 1).limited).toBe(true);
-  });
-});
-
-describe('evaluateJoinGate', () => {
-  const base = { moved: false, isBanned: false, spaceLocked: false, isOwner: false, knownToPresence: false };
-
-  it('admits by default', () => {
-    expect(evaluateJoinGate(base)).toBe('ok');
-  });
-
-  it('a moved Space refuses everyone, the owner and roster included, before any ban', () => {
-    expect(evaluateJoinGate({ ...base, moved: true })).toBe('space-moved');
-    expect(evaluateJoinGate({ ...base, moved: true, isOwner: true, knownToPresence: true })).toBe('space-moved');
-    expect(evaluateJoinGate({ ...base, moved: true, isBanned: true })).toBe('space-moved');
-  });
-
-  it('rejects banned users, and ban beats lock', () => {
-    expect(evaluateJoinGate({ ...base, isBanned: true })).toBe('banned');
-    expect(evaluateJoinGate({ ...base, isBanned: true, spaceLocked: true })).toBe('banned');
-    // A banned owner/roster member is still banned (unban is the recovery path).
-    expect(evaluateJoinGate({ ...base, isBanned: true, isOwner: true, knownToPresence: true })).toBe('banned');
-  });
-
-  it('locked space blocks newcomers only', () => {
-    expect(evaluateJoinGate({ ...base, spaceLocked: true })).toBe('space-locked');
-    expect(evaluateJoinGate({ ...base, spaceLocked: true, isOwner: true })).toBe('ok');
-    expect(evaluateJoinGate({ ...base, spaceLocked: true, knownToPresence: true })).toBe('ok');
   });
 });
 
@@ -264,22 +235,6 @@ describe('resolveClientIp', () => {
 
   it('buckets connections with no resolvable address together', () => {
     expect(resolveClientIp(undefined, undefined, true)).toBe('unknown');
-  });
-});
-
-describe('evaluateSpaceCapacity', () => {
-  it('admits while under cap', () => {
-    expect(evaluateSpaceCapacity({ memberCount: 3, alreadyMember: false, cap: 8 })).toBe('ok');
-  });
-
-  it('rejects a newcomer at cap', () => {
-    expect(evaluateSpaceCapacity({ memberCount: 8, alreadyMember: false, cap: 8 })).toBe('space-full');
-  });
-
-  it('always readmits an existing member at cap: the reconnect-vs-ghost race', () => {
-    // A reconnecting member still occupies a slot via their half-open ghost, so
-    // counting them against the cap would lock them out of their own Space.
-    expect(evaluateSpaceCapacity({ memberCount: 8, alreadyMember: true, cap: 8 })).toBe('ok');
   });
 });
 

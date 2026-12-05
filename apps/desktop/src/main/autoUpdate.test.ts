@@ -58,6 +58,7 @@ vi.mock('./notifications', async () => {
 });
 
 const FOUND = { version: '1.0.0', releaseNotes: '## 1.0.0\n- New things' };
+const AVAILABLE = { status: 'available', ...FOUND, error: null };
 
 /** A fresh main process with the updater configured, `packaged` as asked. */
 async function setup(packaged = true): Promise<EventEmitter> {
@@ -77,7 +78,7 @@ async function setup(packaged = true): Promise<EventEmitter> {
 }
 
 const invoke = async (channel: string): Promise<unknown> => env.handlers.get(channel)!({});
-const pushedOn = (channel: string): unknown[][] => env.pushed.filter(([c]) => c === channel).map(([, ...args]) => args);
+const pushedSnapshots = (): unknown[] => env.pushed.filter(([c]) => c === 'chickadee:update-changed').map(([, snapshot]) => snapshot);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -97,8 +98,88 @@ describe('the update card', () => {
 
     updater.emit('error', new Error('net::ERR_CONNECTION_RESET'));
 
-    expect(pushedOn('chickadee:update-error')).toEqual([['net::ERR_CONNECTION_RESET']]);
-    expect(await invoke('chickadee:update-state')).toEqual({ status: 'available', ...FOUND });
+    expect(pushedSnapshots().at(-1)).toEqual({ ...AVAILABLE, error: 'net::ERR_CONNECTION_RESET' });
+    expect(await invoke('chickadee:update-state')).toEqual({ ...AVAILABLE, error: 'net::ERR_CONNECTION_RESET' });
+  });
+
+  it('starts one download however often it is asked', async () => {
+    const updater = await setup();
+    const { autoUpdater } = await import('electron-updater');
+    updater.emit('update-available', FOUND);
+
+    await invoke('chickadee:download-update');
+    await invoke('chickadee:download-update');
+
+    expect(autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a failure while a download runs as the download's, though a manual check marked the card checking", async () => {
+    const updater = await setup();
+    const { autoUpdater } = await import('electron-updater');
+    updater.emit('update-available', FOUND);
+    await invoke('chickadee:download-update');
+    await invoke('chickadee:check-for-updates');
+    updater.emit('checking-for-update');
+
+    updater.emit('error', new Error('net::ERR_CONNECTION_RESET'));
+    vi.mocked(autoUpdater.checkForUpdates).mockClear();
+    await vi.advanceTimersByTimeAsync(4 * 60 * 60 * 1000);
+
+    expect(pushedSnapshots().at(-1)).toEqual({ ...AVAILABLE, error: 'net::ERR_CONNECTION_RESET' });
+    expect(autoUpdater.checkForUpdates).toHaveBeenCalled();
+  });
+
+  it('refuses a download when no update is waiting', async () => {
+    await setup();
+    const { autoUpdater } = await import('electron-updater');
+
+    await invoke('chickadee:download-update');
+
+    expect(autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+  });
+
+  it('tells a manual check that failed', async () => {
+    const updater = await setup();
+    await invoke('chickadee:check-for-updates');
+
+    updater.emit('error', new Error('offline'));
+
+    expect(pushedSnapshots().at(-1)).toMatchObject({ status: 'error', error: 'offline' });
+  });
+
+  it('tells a manual check its progress and that nothing newer exists', async () => {
+    const updater = await setup();
+    await invoke('chickadee:check-for-updates');
+    updater.emit('checking-for-update');
+    updater.emit('update-not-available', {});
+
+    expect(pushedSnapshots()).toEqual([
+      { status: 'checking', version: null, releaseNotes: null, error: null },
+      { status: 'not-available', version: null, releaseNotes: null, error: null },
+    ]);
+  });
+
+  it('hears nothing of a background check that finds nothing', async () => {
+    const updater = await setup();
+
+    updater.emit('checking-for-update');
+    updater.emit('update-not-available', {});
+
+    expect(pushedSnapshots()).toEqual([]);
+  });
+
+  it('polls again after a failed download', async () => {
+    const updater = await setup();
+    env.window = {};
+    const { autoUpdater } = await import('electron-updater');
+    updater.emit('update-available', FOUND);
+    await invoke('chickadee:download-update');
+    updater.emit('error', new Error('net::ERR_CONNECTION_RESET'));
+    vi.mocked(autoUpdater.checkForUpdates).mockClear();
+
+    vi.advanceTimersByTime(4 * 60 * 60 * 1000);
+
+    expect(autoUpdater.checkForUpdates).toHaveBeenCalled();
   });
 
   it('hears nothing of a background check that failed', async () => {
@@ -106,7 +187,7 @@ describe('the update card', () => {
 
     updater.emit('error', new Error('offline'));
 
-    expect(pushedOn('chickadee:update-error')).toEqual([]);
+    expect(pushedSnapshots()).toEqual([]);
   });
 
   it('installs silently and relaunches on Restart & Update, once Windows shows the toast', async () => {
@@ -131,7 +212,7 @@ describe('unattended, with host only on and no window', () => {
 
     updater.emit('update-available', FOUND);
     expect(autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
-    expect(await invoke('chickadee:update-state')).toEqual({ status: 'downloading', ...FOUND });
+    expect(await invoke('chickadee:update-state')).toEqual({ ...AVAILABLE, status: 'downloading' });
 
     updater.emit('update-downloaded', { version: FOUND.version });
     expect(autoUpdater.quitAndInstall).toHaveBeenCalledWith(true, true);
@@ -193,13 +274,13 @@ describe('a renderer that loads later', () => {
     expect(await invoke('chickadee:update-state')).toBeNull();
 
     updater.emit('update-available', FOUND);
-    expect(await invoke('chickadee:update-state')).toEqual({ status: 'available', ...FOUND });
+    expect(await invoke('chickadee:update-state')).toEqual(AVAILABLE);
 
     await invoke('chickadee:download-update');
-    expect(await invoke('chickadee:update-state')).toEqual({ status: 'downloading', ...FOUND });
+    expect(await invoke('chickadee:update-state')).toEqual({ ...AVAILABLE, status: 'downloading' });
 
     updater.emit('update-downloaded', { version: FOUND.version });
-    expect(await invoke('chickadee:update-state')).toEqual({ status: 'downloaded', ...FOUND });
+    expect(await invoke('chickadee:update-state')).toEqual({ ...AVAILABLE, status: 'downloaded' });
   });
 
   it('is told nothing was found in a build that does not update', async () => {

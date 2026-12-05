@@ -7,6 +7,7 @@ import { usePresence } from '../hooks/usePresence';
 import { formatStatusLine } from '../lib/customStatus';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { StageView } from '../lib/stage';
+import { openUserMenu } from '../lib/userMenu';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { ScreenView } from './ScreenView';
 
@@ -20,8 +21,6 @@ interface StageProps {
   selfDeafened: boolean;
   windowVisible: boolean;
   watcherNames: string[];
-  /** Opens the holder's user menu on a right-click of the stage. */
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
 }
 
 /** The stage slot: the holder's stream, a Watch offer, or the wait for a subscribed stream with Stop watching. */
@@ -35,7 +34,6 @@ export function Stage({
   selfDeafened,
   windowVisible,
   watcherNames,
-  onUserContextMenu,
 }: StageProps): React.JSX.Element {
   const screenAudioLevel = usePeerVolume('screen', holder.userId);
   const peerStatusLine = usePresence((s) => {
@@ -45,11 +43,11 @@ export function Stage({
   const { customStatus: ownStatus } = useOwnCustomStatus();
   const statusLine = holder.self ? formatStatusLine(ownStatus?.emoji ?? '', ownStatus?.text ?? '') : peerStatusLine;
   const onContextMenu =
-    !holder.self && onUserContextMenu
+    !holder.self
       ? (e: React.MouseEvent) => {
           e.preventDefault();
           const p = contextMenuAnchor(e);
-          onUserContextMenu(holder.userId, holder.name, p.x, p.y);
+          openUserMenu(holder.userId, holder.name, p.x, p.y);
         }
       : undefined;
   if (view.show === 'stream') {

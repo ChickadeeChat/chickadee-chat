@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeMeshEncoding, type MeshEncoding } from './encodingParams';
-import { createPeerLink, NO_OUTBOUND, type PeerSignal } from './peerLink';
+import { createPeerLink, NO_OUTBOUND, OFFER_RESEND_MS, type PeerSignal } from './peerLink';
 import { FakeMediaStream, installRtcFakes, lastPeerConnection, type FakePeerConnection } from './rtcFakes';
 
 let restore: () => void;
@@ -135,6 +135,51 @@ describe('peer link lifecycle', () => {
   it('applyEncoding is safe with no senders yet', () => {
     const { link } = makeLink(true);
     expect(() => link.applyEncoding()).not.toThrow();
+  });
+});
+
+describe('an unanswered offer', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 }));
+  afterEach(() => vi.useRealTimers());
+
+  async function offered() {
+    const made = makeLink(false);
+    await made.pc.onnegotiationneeded!();
+    expect(made.send).toHaveBeenCalledTimes(1);
+    return made;
+  }
+
+  it('goes out again once, the same SDP, after it has waited OFFER_RESEND_MS', async () => {
+    const { link, send } = await offered();
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS - 1);
+    expect(send).toHaveBeenCalledTimes(1);
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+    link.resendUnansweredOffer(Date.now() + 10 * OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('is stuck once it has gone OFFER_RESEND_MS unanswered after going out again', async () => {
+    const { link } = await offered();
+    const resent = Date.now() + OFFER_RESEND_MS;
+    expect(link.offerStuck(resent + OFFER_RESEND_MS)).toBe(false);
+    link.resendUnansweredOffer(resent);
+    expect(link.offerStuck(resent + OFFER_RESEND_MS - 1)).toBe(false);
+    expect(link.offerStuck(resent + OFFER_RESEND_MS)).toBe(true);
+  });
+
+  it('is neither sent again nor stuck once answered, and the next offer may go out again', async () => {
+    const { pc, link, send } = await offered();
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
+    await link.handleSignal({ type: 'answer', sdp: ANSWER } as never);
+    link.resendUnansweredOffer(Date.now() + 10 * OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(link.offerStuck(Date.now() + 10 * OFFER_RESEND_MS)).toBe(false);
+
+    await pc.onnegotiationneeded!();
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(4);
   });
 });
 

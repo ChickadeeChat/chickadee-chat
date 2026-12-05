@@ -1,13 +1,16 @@
 import { memo } from 'react';
-import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
+import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, WifiLow, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
 import type { PresenceStatus } from '@chickadee/shared';
 import type { HealthUi } from '../webrtc/connectionHealthPolicy';
+import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
+import { useLinkQuality } from '../lib/linkQuality';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { useNatVerdict } from '../lib/natCheck';
 import { toggleMute } from '../lib/peerVolumes';
 import { spotlightCamera } from '../lib/stageSlot';
+import { openUserMenu } from '../lib/userMenu';
 import { withAlpha } from '../lib/userColors';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { formatStatusLine } from '../lib/customStatus';
@@ -43,6 +46,8 @@ export interface ParticipantTileProps {
    * dead ('recovering' = an automatic restart/relink is in flight).
    */
   health?: HealthUi;
+  /** Remote only: ping or loss held high (`RemoteMedia.weak`); the connection note outranks it. */
+  weak?: boolean;
   /** Remote only: no link opens because one side lacks the Space key ('ours' = we do, 'theirs' = they do); outranks the connection note. */
   keyGate?: 'ours' | 'theirs';
   /** A remote peer's, synced from the wire; the self tile reads whether we transmit instead. */
@@ -77,8 +82,6 @@ export interface ParticipantTileProps {
   /** Self only: claim the stage for this camera. */
   /** Authority badge beside the name: Space Owner (gold) / Room Moderator (silver) / none. */
   role?: 'owner' | 'moderator' | null;
-  /** Remote only: open the moderation context menu for this user (tile right-click). */
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number, flipY?: number) => void;
   /**
    * Just arrived in the room: briefly highlights the tile. One-shot, so it's
    * deliberately outside the .app--unfocused freeze (that's for infinite
@@ -116,6 +119,7 @@ function ParticipantTileImpl({
   color,
   connectionState,
   health = 'ok',
+  weak = false,
   keyGate,
   speaking = false,
   volume,
@@ -133,7 +137,6 @@ function ParticipantTileImpl({
   subscribed = false,
   showSpotlightButton = false,
   role = null,
-  onUserContextMenu,
   arrived = false,
   hidden = false,
   statusEmoji = '',
@@ -235,11 +238,11 @@ function ParticipantTileImpl({
       data-peer-id={isSelf ? 'self' : peerId}
       style={{ '--accent': color, '--accent-glow': withAlpha(color, 44) } as React.CSSProperties}
       onContextMenu={
-        !isSelf && onUserContextMenu && userId != null
+        !isSelf && userId != null
           ? (e) => {
               e.preventDefault();
               const p = contextMenuAnchor(e);
-              onUserContextMenu(userId, displayName, p.x, p.y);
+              openUserMenu(userId, displayName, p.x, p.y);
             }
           : undefined
       }
@@ -309,6 +312,7 @@ function ParticipantTileImpl({
           {keyGate ? <KeyRound size={16} /> : <WifiOff size={16} />}
         </div>
       )}
+      {!connNote && weak && peerId && <WeakLinkNote peerId={peerId} name={displayName} />}
 
       {onStage && (
         <div className="tile__live" title={onStage === 'screen' ? 'Sharing on stage' : 'Camera on stage'}>
@@ -329,13 +333,13 @@ function ParticipantTileImpl({
         </button>
       )}
 
-      {!isSelf && onUserContextMenu && userId != null && (
+      {!isSelf && userId != null && (
         <button
           type="button"
           className="tile__more"
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
-            onUserContextMenu(userId, displayName, r.left, r.bottom, r.top);
+            openUserMenu(userId, displayName, r.left, r.bottom, r.top);
           }}
           title="More"
           aria-label={`More actions for ${displayName}`}
@@ -381,6 +385,17 @@ function ParticipantTileImpl({
         </button>
       )}
     </li>
+  );
+}
+
+/** Mounted only while the link is weak, so only then does a tile read the 2 s numbers. */
+function WeakLinkNote({ peerId, name }: { peerId: string; name: string }): React.JSX.Element {
+  const reading = formatLinkQuality(useLinkQuality(peerId));
+  const title = `Weak connection to ${name}${reading ? ` · ${reading}` : ''}`;
+  return (
+    <div className="tile__conn tile__conn--weak" title={title} aria-label={title} role="status">
+      <WifiLow size={16} />
+    </div>
   );
 }
 

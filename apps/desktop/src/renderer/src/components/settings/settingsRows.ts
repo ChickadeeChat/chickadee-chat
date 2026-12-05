@@ -206,7 +206,7 @@ export const ROWS = declareRows({
   sfxLeaveEnabled: { tab: 'sfx', label: 'Someone leaves', hint: 'Plays when you or anyone else leaves your room.', keywords: ['join & leave sounds', 'leave', 'left', 'chime', 'presence'] },
   sfxSpaceJoinEnabled: { tab: 'sfx', label: 'Join Space', hint: 'Plays when you connect to or switch Spaces.', keywords: ['space join & leave sounds', 'switch', 'connect', 'chime'] },
   sfxSpaceLeaveEnabled: { tab: 'sfx', label: 'Leave Space', hint: 'Plays when you leave a Space.', keywords: ['space join & leave sounds', 'disconnect', 'chime'] },
-  sfxMuteEnabled: { tab: 'sfx', label: 'Mic mute / unmute', hint: 'Plays when toggling mic mute, or pressing Push-to-Talk while muted.' },
+  sfxMuteEnabled: { tab: 'sfx', label: 'Mic mute / unmute', hint: 'Plays when toggling mic mute, or talking while muted.' },
   sfxMuteOtherEnabled: { tab: 'sfx', label: 'Mute / unmute others', hint: "Plays when silencing/unsilencing someone's voice or soundboard." },
   sfxTransmitEnabled: { tab: 'sfx', label: 'Transmission start / stop', hint: 'Plays when mic opens or closes.' },
   sfxChatEnabled: { tab: 'sfx', label: 'Chat messages', hint: 'Plays on incoming chat messages, and a whisper in the conversation you have open.' },

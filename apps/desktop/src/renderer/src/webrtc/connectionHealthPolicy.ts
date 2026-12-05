@@ -113,19 +113,37 @@ export interface StatsEntry {
   type?: string;
   kind?: string;
   packetsReceived?: number;
+  packetsLost?: number;
 }
 
 /**
- * Sum inbound-audio packets from a stats report (pass `[...report.values()]`).
+ * Sum inbound-audio packets from a stats report (pass `[...report.values()]`), received or lost.
  * Voice + screen-share audio are summed deliberately: any inbound RTP proves
  * the transport lives, and transport death is the failure mode we detect.
  */
-export function sumInboundAudioPackets(entries: StatsEntry[]): number {
+export function sumInboundAudioPackets(entries: StatsEntry[], field: 'packetsReceived' | 'packetsLost' = 'packetsReceived'): number {
   let total = 0;
   for (const e of entries) {
-    if (e.type === 'inbound-rtp' && e.kind === 'audio') total += e.packetsReceived ?? 0;
+    if (e.type === 'inbound-rtp' && e.kind === 'audio') total += e[field] ?? 0;
   }
   return total;
+}
+
+type StatsReport = { get(id: string): unknown; values(): Iterable<unknown> };
+type PairEntry = { type?: string; id?: string; selectedCandidatePairId?: string; nominated?: boolean; state?: string; localCandidateId?: string; remoteCandidateId?: string; candidateType?: string; currentRoundTripTime?: number };
+
+function selectedPair(report: StatsReport): PairEntry | undefined {
+  const entries = [...report.values()] as PairEntry[];
+  const transport = entries.find((e) => e.type === 'transport' && e.selectedCandidatePairId);
+  return transport
+    ? (report.get(transport.selectedCandidatePairId!) as PairEntry | undefined)
+    : entries.find((e) => e.type === 'candidate-pair' && e.nominated && e.state === 'succeeded');
+}
+
+/** The selected candidate pair's round trip in whole ms, or null before one is measured. */
+export function selectedPairRttMs(report: StatsReport): number | null {
+  const rtt = selectedPair(report)?.currentRoundTripTime;
+  return rtt === undefined ? null : Math.round(rtt * 1000);
 }
 
 /**
@@ -133,16 +151,11 @@ export function sumInboundAudioPackets(entries: StatsEntry[]): number {
  * `srflx/prflx`), or null before one is selected. Types only: the stats entries
  * also hold addresses, which a log must never carry.
  */
-export function selectedPairTypes(report: { get(id: string): unknown; values(): Iterable<unknown> }): string | null {
-  type Entry = { type?: string; id?: string; selectedCandidatePairId?: string; nominated?: boolean; state?: string; localCandidateId?: string; remoteCandidateId?: string; candidateType?: string };
-  const entries = [...report.values()] as Entry[];
-  const transport = entries.find((e) => e.type === 'transport' && e.selectedCandidatePairId);
-  const pair = transport
-    ? (report.get(transport.selectedCandidatePairId!) as Entry | undefined)
-    : entries.find((e) => e.type === 'candidate-pair' && e.nominated && e.state === 'succeeded');
+export function selectedPairTypes(report: StatsReport): string | null {
+  const pair = selectedPair(report);
   if (!pair) return null;
-  const local = (report.get(pair.localCandidateId ?? '') as Entry | undefined)?.candidateType;
-  const remote = (report.get(pair.remoteCandidateId ?? '') as Entry | undefined)?.candidateType;
+  const local = (report.get(pair.localCandidateId ?? '') as PairEntry | undefined)?.candidateType;
+  const remote = (report.get(pair.remoteCandidateId ?? '') as PairEntry | undefined)?.candidateType;
   return local && remote ? `${local}/${remote}` : null;
 }
 
@@ -154,12 +167,14 @@ export function selectedPairTypes(report: { get(id: string): unknown; values(): 
  * A relink rebuilds the entry (`rebuiltHealth`), baseline and connect clock.
  * Recovery from ANY phase is packets advancing, whatever the state label, or,
  * for a link that has never received, reaching 'connected' at all.
+ * `offerStuck` is PeerLink's: our offer went unanswered even when sent again.
  */
 export function evaluateHealth(
   h: LinkHealth,
   connectionState: RTCPeerConnectionState,
   packetsNow: number,
   now: number,
+  offerStuck = false,
 ): { next: LinkHealth; action: HealthAction } {
   const advanced = packetsNow > h.packets;
   const degraded =
@@ -187,6 +202,9 @@ export function evaluateHealth(
     },
     action: 'relink',
   });
+
+  // Before recovery: audio keeps flowing past a stuck offer, which blocks every later negotiation (a camera, a share).
+  if (offerStuck && tracked.phase === 'ok') return relink();
 
   // Recovery exits every phase, including 'failed' (spontaneous recovery).
   // Packet advance alone is proof: connectionState can read 'connecting'

@@ -191,6 +191,25 @@ describe('chat images: pulling', () => {
     await flush();
     expect(FakePeerConnection.instances).toHaveLength(1);
   });
+
+  it('keeps an image on its way through a cache Clear, and a click then does not ask the sender again', async () => {
+    let cleared = (): void => {};
+    chatImages.storage.onCleared.mockImplementation((listener: () => void) => {
+      cleared = listener;
+      return () => {};
+    });
+    const m = mount();
+    const requestId = await pullFrom(m, 'user-a', ['h1']);
+
+    act(() => cleared());
+    expect(m.hook.result.current.stateFor('h1')).toBe('loading');
+    act(() => m.hook.result.current.loadImage(image('h1'), 'user-a'));
+    await flush(1000);
+    expect(m.ofType('chat-image-fetch-request')).toHaveLength(1);
+
+    await land(await connect(m, 'peer-a', requestId));
+    expect(m.hook.result.current.stateFor('h1')).toBe('ready');
+  });
 });
 
 describe('chat images: serving', () => {

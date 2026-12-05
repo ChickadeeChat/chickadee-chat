@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { readSoundboardLibrary, toggleGroup as toggleSoundboardGroup } from '../lib/soundboardLibrary';
+import { useRoomFeatureOff } from '../lib/roomFeatures';
 import { store } from '../lib/settings';
 import { usePresence } from './usePresence';
 import { useSelfColor } from './useProfileSync';
@@ -14,8 +15,6 @@ export interface SoundboardArgs {
   subscribe: SoundboardSyncArgs['subscribe'];
   setMirror: SoundboardManifestArgs['setMirror'];
   iceServers: SoundboardSyncArgs['iceServers'];
-  /** The room's soundboard is off for everyone. */
-  roomSoundboardOff: boolean;
 }
 
 /** What the server is silencing this client for, if anything: a moderator's mute, or the room's saved switch. */
@@ -33,7 +32,8 @@ export interface Soundboard {
 }
 
 /** The soundboard's manifest, playback and clip sync, with the flags and moderation state they read. */
-export function useSoundboard({ send, subscribe, setMirror, iceServers, roomSoundboardOff }: SoundboardArgs): Soundboard {
+export function useSoundboard({ send, subscribe, setMirror, iceServers }: SoundboardArgs): Soundboard {
+  const roomSoundboardOff = useRoomFeatureOff('soundboard');
   const [enabled] = useSetting('soundboardEnabled');
   const [customEnabled] = useSetting('soundboardCustomEnabled');
   const muted = usePresence((s) => s.mutedSoundboards).includes(store.getUserId());

@@ -6,9 +6,9 @@ import {
 } from '@chickadee/shared';
 import type { MessageListener } from './useSignaling';
 import { readPresence } from '../lib/presence';
-import { allowsDirectLink, openOffer } from '../lib/spaceCipher';
+import { openOffer } from '../lib/spaceCipher';
 import { PUSH_IDLE_TIMEOUT_MS, type TransferStatus } from '../webrtc/fileTransferPolicy';
-import { createPull, watchGoneSessions } from '../webrtc/pull';
+import { createPull } from '../webrtc/pull';
 import type { DownloadItem } from '../lib/sharedFolderCatalog';
 import {
   CATALOG_CONCURRENCY,
@@ -16,13 +16,13 @@ import {
   REQUEST_IDLE_TIMEOUT_MS,
   SERVE_CONCURRENCY,
 } from '../lib/sharedFolderPolicy';
+import { applyFolderNotice, noteWelcome, revokeFolderGrant } from '../lib/folderGrants';
 import type { SetMirror } from '../lib/localPeer';
 import { useTransferCards, type TransferList } from './useTransferCards';
 import { useFileSend, type FileSend } from './useFileSend';
 import { useFileReceive } from './useFileReceive';
 import { useSharedFolderFetch, type CatalogResult } from './useSharedFolderFetch';
 import { useSharedFolderHost } from './useSharedFolderHost';
-import { useSharedFolderViewer } from './useSharedFolderViewer';
 import { useSharedFolderServe, type SharedFolderGrant, type SharedFolderServe } from './useSharedFolderServe';
 import { SOMEONE } from '../lib/peerBoxes';
 
@@ -68,8 +68,6 @@ export interface FileTransfers {
   cancel: (transferId: string) => void;
   dismiss: (transferId: string) => void;
   showInFolder: (transferId: string) => void;
-  /** Users whose shared folder this client may browse right now. */
-  browsable: ReadonlySet<string>;
   loadCatalog: (hostUserId: string) => Promise<CatalogResult>;
   download: (hostUserId: string, hostName: string, items: DownloadItem[], label: string) => void;
   retry: (transferId: string) => void;
@@ -79,8 +77,8 @@ export interface FileTransfers {
  * Composes the card store with every flow (pushes both ways, and the shared
  * folder's pulls, serves and notices) and owns the signaling dispatch, which
  * belongs to none of them: `file-cancel` ends an offer nobody has pulled, from
- * either end, and each family's pull messages go to its one pull, which serves
- * both directions.
+ * either end, and each family's pull messages reach its one pull (which serves
+ * both directions) through its own `watch`.
  *
  * A push is an offer its receiver accepts by pulling: one dedicated WebRTC link
  * carries all of its files in lock-step, so a batch connects once and the first
@@ -111,7 +109,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
       send: (message) => pullArgsRef.current.send(message),
       iceServers: () => pullArgsRef.current.iceServers,
       idleTimeoutMs: PUSH_IDLE_TIMEOUT_MS,
-      mayLink: allowsDirectLink,
       // Every serve is a push this user started, and a queued one would sit silent past the receiver's watchdog.
       pools: { default: { concurrency: Infinity, maxQueued: 0 } },
       onRequest: (msg) => (sendHalfRef.current as FileSend).decide(msg),
@@ -158,7 +155,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
       send: (message) => pullArgsRef.current.send(message),
       iceServers: () => pullArgsRef.current.iceServers,
       idleTimeoutMs: REQUEST_IDLE_TIMEOUT_MS,
-      mayLink: allowsDirectLink,
       pools: {
         default: { concurrency: SERVE_CONCURRENCY, maxQueued: MAX_QUEUED_SERVES },
         catalog: { concurrency: CATALOG_CONCURRENCY, maxQueued: 0 },
@@ -175,16 +171,13 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   const pull = useSharedFolderFetch({
     store: cards,
     pull: folderPull,
-    onRefused: (host) => sharedRef.current.viewer.revoke(host),
+    onRefused: revokeFolderGrant,
   });
   const { spaceOff } = useSharedFolderHost({ setMirror, send });
-  const viewer = useSharedFolderViewer();
-  const sharedRef = useRef({ pull, viewer });
-  sharedRef.current = { pull, viewer };
 
   useEffect(() => {
-    if (spaceOff) sharedRef.current.pull.cancelAll();
-  }, [spaceOff]);
+    if (spaceOff) pull.cancelAll();
+  }, [spaceOff, pull]);
 
   // Every flow ends its own offer, request or serve in its card's `settled` hook.
   // Our own cancel needs no "Cancelled" card: we just pressed it.
@@ -231,29 +224,20 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           // The sender taking back an offer we hold, or the recipient declining one of ours.
           if (!handleSenderCancel(msg.transferId, msg.from)) handleDecline(msg.transferId, msg.from);
           break;
-        case 'file-fetch-request':
-        case 'file-fetch-signal':
-        case 'file-fetch-cancel':
-          pushPull.handle(msg);
-          break;
-        case 'shared-folder-fetch-request':
-        case 'shared-folder-fetch-signal':
-        case 'shared-folder-fetch-cancel':
-          folderPull.handle(msg);
-          break;
         case 'shared-folder-notice':
-          sharedRef.current.viewer.handleNotice(msg);
+          applyFolderNotice(msg);
           break;
         case 'welcome':
-          sharedRef.current.viewer.handleWelcome(msg.selfId);
+          noteWelcome(msg.selfId);
           break;
         default:
           break;
       }
     });
-  }, [subscribe, isKnownOffer, receiveOffer, handleSenderCancel, handleDecline, pushPull, folderPull]);
+  }, [subscribe, isKnownOffer, receiveOffer, handleSenderCancel, handleDecline]);
 
-  useEffect(() => watchGoneSessions(pushPull, folderPull), [pushPull, folderPull]);
+  useEffect(() => pushPull.watch(subscribe), [subscribe, pushPull]);
+  useEffect(() => folderPull.watch(subscribe), [subscribe, folderPull]);
 
   // Teardown on unmount: every link lives in a pull, and a receive aborts its
   // .part as its link closes.
@@ -276,7 +260,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     cancel,
     dismiss,
     showInFolder,
-    browsable: viewer.browsable,
     loadCatalog: pull.loadCatalog,
     download: pull.download,
     retry: pull.retry,

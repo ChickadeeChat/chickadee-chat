@@ -1,7 +1,6 @@
 import { ClipboardPaste, Copy, Scissors } from 'lucide-react';
+import type { TextEditAction } from '../../../ipc/channels';
 import { ContextMenu } from './ContextMenu';
-
-export type TextEditAction = 'cut' | 'copy' | 'paste';
 
 export interface TextInputMenuTarget {
   x: number;
@@ -9,15 +8,18 @@ export interface TextInputMenuTarget {
   canCut: boolean;
   canCopy: boolean;
   canPaste: boolean;
+  /** The misspelled word under the click, '' for none. */
+  misspelled: string;
+  suggestions: string[];
 }
 
 interface TextInputContextMenuProps {
   menu: TextInputMenuTarget;
-  onAction: (action: TextEditAction) => void;
+  onAction: (action: TextEditAction, text?: string) => void;
   onClose: () => void;
 }
 
-/** Right-click context menu for any text field (Cut / Copy / Paste). */
+/** Right-click context menu for any text field: spelling fixes, then Cut / Copy / Paste. */
 export function TextInputContextMenu({ menu, onAction, onClose }: TextInputContextMenuProps): React.JSX.Element {
   const isMac =
     window.chickadee?.platform === 'darwin' ||
@@ -27,6 +29,32 @@ export function TextInputContextMenu({ menu, onAction, onClose }: TextInputConte
   return (
     <ContextMenu x={menu.x} y={menu.y} onClose={onClose} nested>
       <>
+        {menu.misspelled && (
+          <>
+            {menu.suggestions.map((s) => (
+              <button
+                key={s}
+                className="menu-item"
+                onClick={() => {
+                  onClose();
+                  onAction('replace-misspelling', s);
+                }}
+              >
+                {s}
+              </button>
+            ))}
+            <button
+              className="menu-item"
+              onClick={() => {
+                onClose();
+                onAction('add-to-dictionary', menu.misspelled);
+              }}
+            >
+              Add to dictionary
+            </button>
+            <hr className="menu-divider" />
+          </>
+        )}
         <button
           className="menu-item"
           disabled={!menu.canCut}

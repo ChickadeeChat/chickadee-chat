@@ -1,7 +1,7 @@
 import type { WebSocket } from 'ws';
 import { CHAT_REPLAY_MAX, MAX_OWNER_CHAIN, ROLL_POLICY, SOURCE_URL, ownerHead, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type OwnerLink, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpaceLedger, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
-import { planLruEvictions, type RateWindow } from './logic';
+import { bumpRateWindow, planLruEvictions, type RateWindow } from './logic';
 import { logTag } from './logTag';
 
 export interface Connection {
@@ -23,6 +23,17 @@ export interface Connection {
   /** Chat lines, reactions and whispers, one window for all three, on the same terms. */
   chatRate?: RateWindow;
   fileOfferRate?: RateWindow;
+  spaceMirrors?: Deferral;
+  roomSwitches?: Deferral;
+  /** Set by a kick or ban's close, so its `peer-left` is never `dropped`, even if the socket then dies unclosed. */
+  moderated?: true;
+}
+
+/** A per-connection window whose overflow waits: `later` is the newest deferred call, run by `timer`. */
+export interface Deferral {
+  rate?: RateWindow;
+  timer?: ReturnType<typeof setTimeout>;
+  later?: () => void;
 }
 
 /** Set once by startSignalingServer, since handlers do not receive the config; '' sends no source address. */
@@ -48,7 +59,7 @@ export const spotlights = new Map<RoomId, { holderId: PeerId; kind: 'screen' | '
 /**
  * space id -> owning member's stable userId. No take-over mechanic exists, unlike
  * spotlight. After a restart the first joiner's saved copy restores it, and a
- * later joiner's newer signed hand-overs move it on (`adoptOwner`), so the window
+ * later joiner's newer signed hand-overs move it on (`adoptSpaceSeed`), so the window
  * above reaches ownership only when nobody who connects knew the owner.
  */
 export const spaceOwners = new Map<string, string>();
@@ -67,6 +78,7 @@ export function recordOwner(spaceId: string, ownerId: string, chain: readonly Ow
   spaceOwners.set(spaceId, ownerId);
   if (chain.length > 0) spaceOwnerChains.set(spaceId, chain.slice(-MAX_OWNER_CHAIN));
   else spaceOwnerChains.delete(spaceId);
+  serverInfo.changed(spaceId);
 }
 
 /** What a message naming the owner carries beside it. */
@@ -142,9 +154,31 @@ export const spaceRoomsRev = new Map<string, number>();
 /** Replaces a Space's room list and counts the write, returning the new revision. */
 export function writeRoomList(spaceId: string, list: Room[]): number {
   const rev = (spaceRoomsRev.get(spaceId) ?? 0) + 1;
-  spaces.set(spaceId, list);
+  seedRoomList(spaceId, list);
   spaceRoomsRev.set(spaceId, rev);
   return rev;
+}
+
+/** Sets a Space's room list without counting a revision: a seed from a join or the host, not a write a client built on a revision. */
+export function seedRoomList(spaceId: string, list: Room[]): void {
+  spaces.set(spaceId, list);
+  serverInfo.changed(spaceId);
+}
+
+// These writers tell the host whether or not anyone is connected: a write with nobody there still changes the host's record.
+export function writeLedger(spaceId: string, ledger: SpaceLedger): void {
+  spaceLedgers.set(spaceId, ledger);
+  serverInfo.changed(spaceId);
+}
+
+export function writeFallbacks(spaceId: string, urls: string[]): void {
+  spaceFallbacks.set(spaceId, urls);
+  serverInfo.changed(spaceId);
+}
+
+export function writeSpaceName(spaceId: string, box: string): void {
+  spaceNames.set(spaceId, box);
+  serverInfo.changed(spaceId);
 }
 
 /**
@@ -152,7 +186,15 @@ export function writeRoomList(spaceId: string, list: Room[]): number {
  * The roster is empty after a restart, so without this window the re-seed
  * would lock out every member who was inside the Space when it went down.
  */
-export const spaceLockGrace = new Map<string, number>();
+const spaceLockGrace = new Map<string, number>();
+
+export function openLockGrace(spaceId: string): void {
+  spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
+}
+
+export function endLockGrace(spaceId: string): void {
+  spaceLockGrace.delete(spaceId);
+}
 
 export function inLockGrace(spaceId: string): boolean {
   return (spaceLockGrace.get(spaceId) ?? 0) > Date.now();
@@ -456,12 +498,14 @@ export function touchStickySpace(spaceId: string, now = Date.now()): void {
 
 export function rememberUiAccent(spaceId: string, box: string | null): void {
   spaceUiAccents.set(spaceId, box);
+  serverInfo.changed(spaceId);
 }
 
 export function rememberBanner(spaceId: string, entry: { box: string | null; setBy: string }): void {
   spaceBanners.delete(spaceId);
   spaceBanners.set(spaceId, entry);
   trimBanners();
+  serverInfo.changed(spaceId);
 }
 
 function trimSpaceChats(): void {
@@ -521,6 +565,30 @@ export function resetState(): void {
   clearStickyRecency();
 }
 
+/**
+ * Runs `now` within the window; past `limit`, the latest `later` runs once the window lapses, if `conn` is still live.
+ * A call that follows a lapsed window with a catch-up pending runs its own `later` instead and cancels the timer.
+ */
+export function deferPastLimit(slot: Deferral, conn: Connection, limit: number, windowMs: number, now: () => void, later: () => void = now): void {
+  const t = Date.now();
+  const rate = bumpRateWindow(slot.rate, t, limit, windowMs);
+  slot.rate = rate.window;
+  if (!rate.limited) {
+    // A catch-up still pending runs as this call's `later`, which carries everything it would have sent.
+    if (slot.timer) {
+      clearTimeout(slot.timer);
+      slot.timer = undefined;
+      later();
+    } else now();
+    return;
+  }
+  slot.later = later;
+  slot.timer ??= setTimeout(() => {
+    slot.timer = undefined;
+    if (spaceConnections.get(conn.space)?.get(conn.peer.id) === conn) slot.later?.();
+  }, rate.window.resetAt - t + 1);
+}
+
 export function broadcast(room: RoomId | null, message: ServerMessage, exceptId?: PeerId): void {
   if (!room) return;
   const members = rooms.get(room);
@@ -533,11 +601,7 @@ export function broadcast(room: RoomId | null, message: ServerMessage, exceptId?
   }
 }
 
-const STATE_MESSAGES = new Set<ServerMessage['type']>(['owner-state', 'ledger-state', 'space-fallbacks-state', 'rooms-updated', 'space-renamed', 'banner-state', 'space-ui-accent-state']);
-
 export function broadcastSpace(spaceId: string, message: ServerMessage, exceptConn?: Connection): void {
-  // Before the no-connections return: a host publishing to a Space nobody is connected to still changes its backup list.
-  if (STATE_MESSAGES.has(message.type)) serverInfo.changed(spaceId);
   const conns = spaceConnections.get(spaceId);
   if (!conns) return;
   let payload: string | undefined;

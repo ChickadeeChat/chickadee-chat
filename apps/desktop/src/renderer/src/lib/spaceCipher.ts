@@ -393,6 +393,8 @@ type Opening = { kind: PeerBoxKind; sessionId: string; box: string; fields: Part
 // Each session's box per kind that is opening, or did not open, under the current Space key; one that
 // opens leaves it, so a presence reset that drops the opened values opens it again.
 const tried = new Map<string, string>();
+// Peer objects already scanned under the current key: presence replaces only the entries a message changed, so a speaking edge scans one peer, not the Space.
+let boxScanned = new WeakSet<SeenPeer>();
 let boxScan: { peers: unknown; spacePresence: unknown; pair: string } = { peers: null, spacePresence: null, pair: '' };
 
 const allPeers = (s: SignalingState): SeenPeer[] => [...s.peers, ...s.spacePresence.map((p) => p.peer)];
@@ -414,23 +416,30 @@ function openPeerBoxes(): void {
   const state = readPresence();
   const pair = active?.pair ?? '';
   if (boxScan.peers === state.peers && boxScan.spacePresence === state.spacePresence && boxScan.pair === pair) return;
-  if (boxScan.pair !== pair) tried.clear();
+  if (boxScan.pair !== pair) {
+    tried.clear();
+    boxScanned = new WeakSet();
+  }
   boxScan = { peers: state.peers, spacePresence: state.spacePresence, pair };
   if (!active) return;
   const { spaceId, spaceKey } = active;
-  const live = new Set<string>();
   const opening: Promise<Opening>[] = [];
-  for (const peer of allPeers(state)) {
+  const peers = allPeers(state);
+  for (const peer of peers) {
+    if (boxScanned.has(peer)) continue;
+    boxScanned.add(peer);
     for (const kind of PEER_BOX_KINDS) {
       const id = `${kind}\n${peer.id}`;
-      live.add(id);
       const box = peer[PEER_BOXES[kind].field];
       if (!box || peer.opened[kind] || tried.get(id) === box) continue;
       tried.set(id, box);
       opening.push(openPeerBox(spaceKey, spaceId, kind, peer, box));
     }
   }
-  for (const id of tried.keys()) if (!live.has(id)) tried.delete(id);
+  if (tried.size > 0) {
+    const live = new Set(peers.map((p) => p.id));
+    for (const id of tried.keys()) if (!live.has(id.slice(id.indexOf('\n') + 1))) tried.delete(id);
+  }
   if (opening.length === 0) return;
   void Promise.all(opening).then((results) => {
     if (boxScan.pair !== pair) return;
@@ -684,25 +693,34 @@ export function linkVerdictFor(peerId: PeerId): LinkVerdict | null {
 
 export const allowsDirectLink = (peerId: PeerId): boolean => linkVerdictFor(peerId) === 'allow';
 
-type LinkSummary = { linkable: string; gates: string };
-let summary: LinkSummary & { spacePresence: unknown; version: number } = { spacePresence: null, version: -1, linkable: '', gates: '' };
+type LinkSummary = { linkable: ReadonlySet<string>; whisperable: ReadonlySet<string>; gates: ReadonlyMap<PeerId, 'ours' | 'theirs'> };
+let summary: LinkSummary & { spacePresence: unknown; version: number } = {
+  spacePresence: null,
+  version: -1,
+  linkable: new Set(),
+  whisperable: new Set(),
+  gates: new Map(),
+};
 
 /**
- * The userIds with a live session we may link with, and each peer a key gates (`<peerId>\t<ours|theirs>`),
- * newline-joined so a selector re-renders only on a change. Cached per roster and verdict version, because
- * presence is written on every speaking edge and the roster survives those by identity.
+ * The userIds with a live session we may link with, those a whisper reaches, and each peer a key gates as
+ * ours or theirs. Cached per roster and verdict version, because presence is written on every speaking edge
+ * and the roster survives those by identity.
  */
 export function directLinkSummary(spacePresence: readonly SeenSpacePresence[]): LinkSummary {
   if (summary.spacePresence === spacePresence && summary.version === version) return summary;
   const linkable = new Set<string>();
-  const gates: string[] = [];
+  const whisperable = new Set<string>();
+  const gates = new Map<PeerId, 'ours' | 'theirs'>();
   for (const { peer, leftAt } of spacePresence) {
     const verdict = linkVerdict(peer);
-    if (verdict === 'allow' && leftAt === undefined) linkable.add(peer.userId);
-    else if (verdict === 'we-lack-key') gates.push(`${peer.id}\tours`);
-    else if (verdict === 'they-lack-key') gates.push(`${peer.id}\ttheirs`);
+    if (verdict === 'allow' && leftAt === undefined) {
+      linkable.add(peer.userId);
+      if (!peer.whispersOff) whisperable.add(peer.userId);
+    } else if (verdict === 'we-lack-key') gates.set(peer.id, 'ours');
+    else if (verdict === 'they-lack-key') gates.set(peer.id, 'theirs');
   }
-  summary = { spacePresence, version, linkable: [...linkable].sort().join('\n'), gates: gates.join('\n') };
+  summary = { spacePresence, version, linkable, whisperable, gates };
   return summary;
 }
 
@@ -714,7 +732,7 @@ export function whisperReach(userId: string): { reachable: true } | { reachable:
   if (listening.length === 0) return { reachable: false, reason: 'Whispers are off' };
   const active = activeSpaceKey();
   if (!active) return { reachable: false, reason: 'You need the current invite code' };
-  return listening.some((p) => verdicts.get(verdictKey(active.pair, userId, p.peer.whisperKey)) === true)
+  return listening.some((p) => linkVerdict(p.peer) === 'allow')
     ? { reachable: true }
     : { reachable: false, reason: 'Needs the current invite code' };
 }

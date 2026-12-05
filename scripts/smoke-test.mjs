@@ -484,6 +484,9 @@ await wait(200);
 // (room broadcast, like avatar/accent), C not echoed. It is one sealed box the
 // server relays unread, so its entries are sanitized where it opens, not here.
 const MANIFEST_BOX = Buffer.alloc(600, 6).toString('base64');
+// Charlie has spent its SPACE_MIRROR_RATE_LIMIT (10 per 10 s) on the mirrors above; past it the server holds the
+// latest and sends one full update when the window lapses, so the manifest gets a fresh window for its own delta.
+await wait(10_500);
 // Counted rather than asserted absent: unlike the status section, by this point
 // A has legitimately seen full updates from the avatar/accent mirrors and from
 // joins, so only the delta since this send says anything.
@@ -1386,6 +1389,30 @@ rhA.ws.send(JSON.stringify({ type: 'rehome' }));
 await wait(150);
 check("a member's rehome reaches the rest of its room", rhB.events.some((ev) => ev.type === 'rehome' && ev.from === wRhA.selfId));
 for (const cl of [rhA, rhB]) cl.ws.close();
+await wait(100);
+
+// (11) A socket that dies unclosed, or that a reconnect replaces, leaves as `dropped`, so the room can carry its links; a clean close leaves plainly.
+const DR_SPACE = 'drop-space';
+const drA = client('DropA', { spaceId: DR_SPACE });
+const wDrA = await drA.ready;
+const drB = client('DropB', { spaceId: DR_SPACE });
+const wDrB = await drB.ready;
+check('a fresh welcome says the server marks a dropped peer-left', wDrA.carry === true);
+drB.ws.terminate();
+await wait(200);
+check('a socket killed without a close tells the room it dropped',
+  drA.events.some((ev) => ev.type === 'peer-left' && ev.peerId === wDrB.selfId && ev.dropped === true));
+const drB2 = client('DropB', { spaceId: DR_SPACE });
+const wDrB2 = await drB2.ready;
+const drB3 = client('DropB', { spaceId: DR_SPACE });
+await drB3.ready;
+await wait(150);
+check('a reconnect that replaces a stale socket tells the room that socket dropped',
+  drA.events.some((ev) => ev.type === 'peer-left' && ev.peerId === wDrB2.selfId && ev.dropped === true));
+drB3.ws.close();
+await wait(200);
+check('a clean close is a plain leave', drA.events.filter((ev) => ev.type === 'peer-left').at(-1)?.dropped === undefined);
+drA.ws.close();
 await wait(100);
 
 // Phase 9: Room/space governance; update-rooms is validated server-side

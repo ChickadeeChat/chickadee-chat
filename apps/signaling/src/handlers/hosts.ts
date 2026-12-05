@@ -1,5 +1,5 @@
 import { MAX_HOST_ADDRESSES, MAX_SPACE_FALLBACKS, fingerprintOf, hostAddressStatement, isLoopbackEndpoint, type ClientMessage } from '@chickadee/shared';
-import { broadcastSpace, spaceFallbacks, spaceHostAddresses, spaceLedgers } from '../state';
+import { broadcastSpace, spaceFallbacks, spaceHostAddresses, spaceLedgers, writeFallbacks } from '../state';
 import { signedBy } from '../identity';
 import { logTag } from '../logTag';
 
@@ -43,6 +43,6 @@ export function composeBackups(spaceId: string): void {
     })
     .slice(0, MAX_SPACE_FALLBACKS);
   if (list.length === held.length && list.every((url, i) => url === held[i])) return;
-  spaceFallbacks.set(spaceId, list);
+  writeFallbacks(spaceId, list);
   broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: list });
 }

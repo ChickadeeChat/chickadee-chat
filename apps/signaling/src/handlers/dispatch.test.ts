@@ -22,6 +22,8 @@ import {
   spaces,
   spotlights,
 } from '../state';
+import { ROOM_SWITCH_RATE_LIMIT, ROOM_SWITCH_RATE_WINDOW_MS, SPACE_MIRROR_RATE_LIMIT, SPACE_MIRROR_RATE_WINDOW_MS } from '../config';
+import { handleDisconnect } from './room';
 import { TEST_BOX as BOX, deliver, member, nameBoxOf, testIdentity, type Member } from './deliver';
 
 const SPACE = 'space-1';
@@ -139,6 +141,67 @@ describe('mirrors', () => {
     expect(bob.fake.of('mic-state')).toEqual([{ type: 'mic-state', muted: true, from: ada.peer.id }]);
     expect(bob.fake.of('accent-state')).toEqual([{ type: 'accent-state', box: BOX, from: ada.peer.id }]);
     expect(lobby.fake.of('space-peer-update').at(-1)?.presence.peer.accentBox).toBe(BOX);
+  });
+});
+
+describe('a connection past its Space-wide mirror and room-switch windows', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const rename = (conn: Member, name: string): void => deliver(conn, { type: 'name-state', box: nameBoxOf(name) });
+
+  it('sends the LIMIT Space-wide updates at once, then one catch-up of the latest, while the room still gets every relay', () => {
+    vi.useFakeTimers();
+    const ada = member('ada');
+    const bob = member('bob');
+    const cy = member('cy', 'lounge');
+    for (let i = 0; i < SPACE_MIRROR_RATE_LIMIT + 5; i++) rename(ada, `n${i}`);
+    expect(cy.fake.of('space-peer-update')).toHaveLength(SPACE_MIRROR_RATE_LIMIT);
+    expect(bob.fake.of('name-state')).toHaveLength(SPACE_MIRROR_RATE_LIMIT + 5);
+    vi.advanceTimersByTime(SPACE_MIRROR_RATE_WINDOW_MS + 2);
+    const updates = cy.fake.of('space-peer-update');
+    expect(updates).toHaveLength(SPACE_MIRROR_RATE_LIMIT + 1);
+    expect(updates.at(-1)?.presence.peer.nameBox).toBe(nameBoxOf(`n${SPACE_MIRROR_RATE_LIMIT + 4}`));
+  });
+
+  it('moves a connection to the LAST requested room after the window, entering none between', () => {
+    vi.useFakeTimers();
+    const ada = member('ada');
+    const bob = member('bob', 'lounge');
+    for (let i = 0; i < ROOM_SWITCH_RATE_LIMIT; i++) deliver(ada, { type: 'join-room', room: i % 2 === 0 ? 'lounge' : 'general' });
+    expect(ada.room).toBe('space-1:general');
+    bob.fake.sent.length = 0;
+    deliver(ada, { type: 'join-room', room: 'lounge' });
+    deliver(ada, { type: 'join-room', room: null });
+    expect(ada.room).toBe('space-1:general');
+    vi.advanceTimersByTime(ROOM_SWITCH_RATE_WINDOW_MS + 2);
+    expect(ada.room).toBeNull();
+    expect(bob.fake.has('peer-joined')).toBe(false);
+  });
+
+  it('sends no catch-up for a connection that disconnected before the window lapsed', () => {
+    vi.useFakeTimers();
+    const ada = member('ada');
+    const cy = member('cy', 'lounge');
+    for (let i = 0; i < SPACE_MIRROR_RATE_LIMIT + 1; i++) rename(ada, `n${i}`);
+    handleDisconnect(ada);
+    cy.fake.sent.length = 0;
+    vi.advanceTimersByTime(SPACE_MIRROR_RATE_WINDOW_MS + 2);
+    expect(cy.fake.has('space-peer-update')).toBe(false);
+  });
+
+  it('answers the first call after the window with the whole presence, and the timer sends nothing more', () => {
+    vi.useFakeTimers();
+    const ada = member('ada');
+    const cy = member('cy', 'lounge');
+    for (let i = 0; i < SPACE_MIRROR_RATE_LIMIT + 1; i++) rename(ada, `n${i}`);
+    vi.setSystemTime(Date.now() + SPACE_MIRROR_RATE_WINDOW_MS + 1);
+    cy.fake.sent.length = 0;
+    deliver(ada, { type: 'status-state', box: BOX });
+    expect(cy.fake.of('space-peer-update')).toHaveLength(1);
+    expect(cy.fake.of('space-peer-update')[0]!.presence.peer.nameBox).toBe(nameBoxOf(`n${SPACE_MIRROR_RATE_LIMIT}`));
+    expect(cy.fake.has('space-peer-status')).toBe(false);
+    vi.advanceTimersByTime(SPACE_MIRROR_RATE_WINDOW_MS + 2);
+    expect(cy.fake.of('space-peer-update')).toHaveLength(1);
   });
 });
 

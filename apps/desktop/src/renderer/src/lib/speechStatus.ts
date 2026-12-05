@@ -1,7 +1,7 @@
 // Speak for me's voice pack and engine as main reports them: main owns both, this is the window's one copy.
 
-import { useSyncExternalStore } from 'react';
 import type { SpeechStatus } from '../../../ipc/channels';
+import { useSlice } from '../hooks/useSlice';
 import { writeSetting } from './settings';
 
 let status: SpeechStatus | null = null;
@@ -22,8 +22,8 @@ export function subscribeSpeechStatus(listener: () => void): () => void {
   };
 }
 
-export function useSpeechStatus<T>(select: (status: SpeechStatus | null) => T): T {
-  return useSyncExternalStore(subscribeSpeechStatus, () => select(status));
+export function useSpeechStatus<T>(select: (status: SpeechStatus | null) => T, isEqual?: (a: T, b: T) => boolean): T {
+  return useSlice(subscribeSpeechStatus, readSpeechStatus, select, isEqual);
 }
 
 export const downloadVoicePack = (): Promise<void> => window.chickadee?.speech.downloadPack() ?? Promise.resolve();

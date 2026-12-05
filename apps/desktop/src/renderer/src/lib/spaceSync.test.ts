@@ -397,8 +397,8 @@ describe('decideSpaceEdit', () => {
   });
 
   it("saves this machine's connection settings and never sends them", () => {
-    expect(decideSpaceEdit(lounge, { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' }, true)).toEqual({
-      patch: { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' },
+    expect(decideSpaceEdit(lounge, { joinSecret: 'shh' }, true)).toEqual({
+      patch: { joinSecret: 'shh' },
       send: [],
     });
   });

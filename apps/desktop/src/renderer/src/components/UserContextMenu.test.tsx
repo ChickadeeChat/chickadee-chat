@@ -7,16 +7,29 @@ import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { resetPresence, writePresence } from '../lib/presence';
 import { readSetting, store, writeSettings } from '../lib/settings';
 import { keepWatchable, readVideoSubscriptions } from '../lib/videoSubscriptions';
-import { UserContextMenu } from './UserContextMenu';
+import { emit } from '../lib/outbox';
+import { playCue } from '../lib/sfx';
+import { writeBan } from '../lib/spaceLedger';
+import { closeUserMenu, openUserMenu, readUserMenu, resetUserMenu } from '../lib/userMenu';
+import { writeLinkQuality } from '../lib/linkQuality';
+import { UserContextMenu, UserMenuHost } from './UserContextMenu';
 
 vi.mock('../lib/sfx', () => ({ playCue: vi.fn(() => true) }));
+vi.mock('../lib/outbox', () => ({ emit: vi.fn() }));
+vi.mock('../lib/spaceLedger', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceLedger')>()), writeBan: vi.fn() }));
+
+const reached = vi.hoisted(() => ({ reach: { whisperable: true, browsable: false, linkable: true } }));
+vi.mock('../lib/personReach', () => ({ usePersonReach: () => reached.reach }));
 
 afterEach(() => {
   cleanup();
   closeFolderBrowser();
+  resetUserMenu();
+  vi.clearAllMocks();
 });
 
 beforeEach(() => {
+  reached.reach = { whisperable: true, browsable: false, linkable: true };
   resetPresence();
   resetCurrentRoom();
   writeSettings({
@@ -37,14 +50,8 @@ beforeEach(() => {
 
 const base = {
   menu: { userId: 'u1', name: 'Ada', x: 10, y: 10 },
-  reach: { whisperable: true, browsable: false, linkable: true },
-  inRoom: false,
   onWhisper: vi.fn(),
   onSendFile: vi.fn(),
-  onKickFromRoom: vi.fn(),
-  onKickFromSpace: vi.fn(),
-  onBan: vi.fn(),
-  onToggleModMute: vi.fn(),
 };
 
 /** u1 is online in room r1. */
@@ -92,7 +99,8 @@ describe('UserContextMenu file group', () => {
     writeSettings({ incomingFiles: 'everyone' });
     online();
     const onClose = vi.fn();
-    render(<UserContextMenu {...base} reach={{ ...base.reach, browsable: true }} onClose={onClose} />);
+    reached.reach = { ...reached.reach, browsable: true };
+    render(<UserContextMenu {...base} onClose={onClose} />);
     openGroup('File sharing');
     fireEvent.click(screen.getByRole('button', { name: 'Browse shared folder' }));
     expect(readFolderBrowser()).toEqual({ userId: 'u1', name: 'Ada' });
@@ -109,7 +117,8 @@ describe('UserContextMenu file group', () => {
     online();
     const onClose = vi.fn();
     const onSendFile = vi.fn();
-    render(<UserContextMenu {...base} reach={{ ...base.reach, browsable: true }} onClose={onClose} onSendFile={onSendFile} />);
+    reached.reach = { ...reached.reach, browsable: true };
+    render(<UserContextMenu {...base} onClose={onClose} onSendFile={onSendFile} />);
     openGroup('File sharing');
     const send = screen.getByRole('button', { name: 'Send a file' });
     expect(send.nextElementSibling).toBe(screen.getByRole('button', { name: 'Browse shared folder' }));
@@ -170,13 +179,13 @@ describe('UserContextMenu read-aloud mute', () => {
   });
 });
 
-describe('UserContextMenu mute rows', () => {
-  const inMyRoomAsOwner = (): void => {
-    online();
-    asOwner();
-    joinRoom('r1');
-  };
+const inMyRoomAsOwner = (): void => {
+  online();
+  asOwner();
+  joinRoom('r1');
+};
 
+describe('UserContextMenu mute rows', () => {
   it('marks a muted row and leaves an unmuted one plain', () => {
     inMyRoomAsOwner();
     const { rerender } = render(<UserContextMenu {...base} onClose={vi.fn()} />);
@@ -204,10 +213,23 @@ describe('UserContextMenu mute rows', () => {
   });
 
   it('shows the volume slider only for someone in the room', () => {
-    const { container, rerender } = render(<UserContextMenu {...base} onClose={vi.fn()} />);
-    expect(container.ownerDocument.querySelector('.ctx-menu__volume')).toBeNull();
-    rerender(<UserContextMenu {...base} inRoom onClose={vi.fn()} />);
-    expect(container.ownerDocument.querySelector('.ctx-menu__volume')).not.toBeNull();
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(document.querySelector('.ctx-menu__volume')).toBeNull();
+    cleanup();
+    inMyRoomAsOwner();
+    writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1' } as SeenPeer] }));
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(document.querySelector('.ctx-menu__volume')).not.toBeNull();
+  });
+
+  it("shows the link's ping and loss under the volume, live while open", () => {
+    inMyRoomAsOwner();
+    writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1' } as SeenPeer] }));
+    writeLinkQuality({ p1: { rttMs: 42, loss: 0.004 } });
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    expect(document.querySelector('.ctx-menu__link')?.textContent).toBe('Ping 42 ms · Loss 0.4%');
+    act(() => writeLinkQuality({}));
+    expect(document.querySelector('.ctx-menu__link')).toBeNull();
   });
 
   it('keeps Kick/Ban away from a plain member and styles it danger for an owner', () => {
@@ -226,20 +248,18 @@ describe('UserContextMenu mute rows', () => {
     vi.useFakeTimers();
     try {
       inMyRoomAsOwner();
-      const onKickFromRoom = vi.fn();
-      const onKickFromSpace = vi.fn();
-      render(<UserContextMenu {...base} onKickFromRoom={onKickFromRoom} onKickFromSpace={onKickFromSpace} onClose={vi.fn()} />);
+      render(<UserContextMenu {...base} onClose={vi.fn()} />);
       openGroup('Kick/Ban');
 
       fireEvent.click(screen.getByRole('button', { name: 'Kick from Space' }));
-      expect(onKickFromSpace).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
       act(() => vi.advanceTimersByTime(500));
       fireEvent.click(screen.getByRole('button', { name: 'Confirm kick?' }));
-      expect(onKickFromSpace).toHaveBeenCalledWith('u1');
+      expect(emit).toHaveBeenCalledWith({ type: 'kick-user', userId: 'u1', scope: 'space' });
 
       openGroup('Kick/Ban');
       fireEvent.click(screen.getByRole('button', { name: 'Kick from room' }));
-      expect(onKickFromRoom).toHaveBeenCalledWith('u1');
+      expect(emit).toHaveBeenCalledWith({ type: 'kick-user', userId: 'u1', scope: 'room' });
     } finally {
       vi.useRealTimers();
     }
@@ -370,23 +390,26 @@ describe('UserContextMenu watch', () => {
 
   it('flips Watch and Stop watching for a room-mate with something to watch, and closes on it', () => {
     sharing('s1');
+    inMyRoomAsOwner();
     const onClose = vi.fn();
-    const { rerender } = render(<UserContextMenu {...base} inRoom onClose={onClose} />);
+    const { rerender } = render(<UserContextMenu {...base} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Watch' }));
     expect(readVideoSubscriptions()).toEqual(['u1']);
     expect(onClose).toHaveBeenCalled();
 
-    rerender(<UserContextMenu {...base} inRoom onClose={onClose} />);
+    rerender(<UserContextMenu {...base} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Stop watching' }));
     expect(readVideoSubscriptions()).toEqual([]);
   });
 
   it('is absent with nothing to watch, or outside the room', () => {
     sharing(null);
-    render(<UserContextMenu {...base} inRoom onClose={vi.fn()} />);
+    inMyRoomAsOwner();
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
     cleanup();
 
+    resetCurrentRoom();
     sharing('s1');
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
@@ -395,15 +418,69 @@ describe('UserContextMenu watch', () => {
 
 describe('UserContextMenu whisper', () => {
   it('offers Whisper to <name> only while they are reachable, and closes on it', () => {
-    render(<UserContextMenu {...base} reach={{ ...base.reach, whisperable: false }} onClose={vi.fn()} />);
+    reached.reach = { ...reached.reach, whisperable: false };
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /^Whisper to/ })).toBeNull();
     cleanup();
 
+    reached.reach = { ...reached.reach, whisperable: true };
     const onClose = vi.fn();
     const onWhisper = vi.fn();
     render(<UserContextMenu {...base} onClose={onClose} onWhisper={onWhisper} />);
     fireEvent.click(screen.getByRole('button', { name: 'Whisper to Ada' }));
     expect(onWhisper).toHaveBeenCalledWith('u1');
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('UserContextMenu commands', () => {
+  it('emits the room kick and closes', () => {
+    inMyRoomAsOwner();
+    const onClose = vi.fn();
+    render(<UserContextMenu {...base} onClose={onClose} />);
+    openGroup('Kick/Ban');
+    fireEvent.click(screen.getByRole('button', { name: 'Kick from room' }));
+    expect(emit).toHaveBeenCalledWith({ type: 'kick-user', userId: 'u1', scope: 'room' });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('flips the room soundboard mute and plays its cue', () => {
+    inMyRoomAsOwner();
+    render(<UserContextMenu {...base} onClose={vi.fn()} />);
+    openGroup('Mute');
+    fireEvent.click(screen.getByRole('button', { name: 'Mute soundboard for room' }));
+    expect(emit).toHaveBeenCalledWith({ type: 'set-soundboard-mute', userId: 'u1', muted: true });
+    expect(playCue).toHaveBeenCalledWith('mute-other');
+  });
+
+  it('bans only after its confirm', () => {
+    vi.useFakeTimers();
+    try {
+      inMyRoomAsOwner();
+      const onClose = vi.fn();
+      render(<UserContextMenu {...base} onClose={onClose} />);
+      openGroup('Kick/Ban');
+      fireEvent.click(screen.getByRole('button', { name: 'Ban from Space' }));
+      expect(writeBan).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(500));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm ban?' }));
+      expect(writeBan).toHaveBeenCalledWith('u1');
+      expect(onClose).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('UserMenuHost', () => {
+  it('renders nothing until opened, and closes through the store', () => {
+    writePresence((s) => ({ ...s, status: 'connected' }));
+    render(<UserMenuHost onWhisper={vi.fn()} onSendFile={vi.fn()} />);
+    expect(document.querySelector('.ctx-menu')).toBeNull();
+    act(() => openUserMenu('u1', 'Ada', 10, 10));
+    expect(document.querySelector('.ctx-menu')).not.toBeNull();
+    act(() => closeUserMenu());
+    expect(document.querySelector('.ctx-menu')).toBeNull();
+    expect(readUserMenu()).toBeNull();
   });
 });

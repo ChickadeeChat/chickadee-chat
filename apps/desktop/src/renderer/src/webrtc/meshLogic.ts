@@ -4,7 +4,7 @@
  * booleans): the imperative hook keeps the MediaStream objects and refs.
  */
 
-import { REHOME_CAP, type Peer, type PeerId } from '@chickadee/shared';
+import { CARRY_CAP, REHOME_CAP, type Peer, type PeerId } from '@chickadee/shared';
 
 /** How long a carried peer keeps its tile; longer than one full reconnect walk. */
 export const REHOME_GRACE_MS = 90_000;
@@ -21,12 +21,13 @@ export interface RehomeLink {
 /**
  * Which links survive a signaling host change. `keep` pairs a link's id with the id its peer now
  * has; `carry` lists links whose peer has not arrived yet. Every other link is closed by the caller.
- * A peer back under its UNCHANGED id is not kept: it stayed on a live server, saw our `peer-left`
- * and dropped its half, so that pair must rebuild.
+ * A peer back under its UNCHANGED id stayed on a live server and saw our `peer-left`: it kept its half only
+ * when that server marks a drop (`carried`, the welcome's `carry`) and it lists `carry`, else the pair rebuilds.
  */
 export function planRehome(
   links: readonly RehomeLink[],
   peers: readonly Pick<Peer, 'id' | 'userId' | 'caps'>[],
+  carried = false,
 ): { keep: [PeerId, PeerId][]; carry: PeerId[] } {
   const keep: [PeerId, PeerId][] = [];
   const carry: PeerId[] = [];
@@ -34,7 +35,7 @@ export function planRehome(
     if (!link.connected || !link.caps.includes(REHOME_CAP)) continue;
     const peer = peers.find((p) => p.userId === link.userId);
     if (!peer) carry.push(link.id);
-    else if (peer.id !== link.id && peer.caps.includes(REHOME_CAP)) keep.push([link.id, peer.id]);
+    else if (peer.id === link.id ? carried && peer.caps.includes(CARRY_CAP) : peer.caps.includes(REHOME_CAP)) keep.push([link.id, peer.id]);
   }
   return { keep, carry };
 }

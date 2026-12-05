@@ -29,13 +29,14 @@ const NOTIFY_SETTING: Record<NotifyKind, keyof PersistedSettings> = {
  * whether it showed, mirroring playCue.
  *
  * `named` gives the toast an `id`, under which `notifications.close` withdraws
- * it and a press on one of its `actions` arrives on `notifications.onAction`.
+ * it and a click, a press on one of its `actions` or a `reply` (the inline reply
+ * box's placeholder) arrives on `notifications.onAction`.
  */
 export function notify(
   kind: NotifyKind,
   title: string,
   body: string,
-  named?: { id: string; actions?: string[] },
+  named?: { id: string; actions?: string[]; reply?: string },
 ): boolean {
   if (readSetting('status') === 'dnd') return false;
   if (!readSetting(NOTIFY_SETTING[kind])) return false;

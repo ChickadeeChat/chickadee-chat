@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CHAT_REPLAY_MAX, ROLL_POLICY, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type RateState } from '@chickadee/shared';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CHAT_MAX_LEN, CHAT_REPLAY_MAX, ROLL_POLICY, WHISPER_LOG_PREFIX, isFreshJoinWelcome, takeToken, type ChatBody, type ChatImageMeta, type DiceSpec, type RateState } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from '../lib/chatTypes';
-import { arrivalOf, isStaleLine, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
+import { arrivalOf, chatToastId, chatToastOf, isStaleLine, ownMessage, replayOf, rollArrival, type Arrival, type Scene } from '../lib/chatArrival';
 import { receiveLine, receiveReaction, receiveReplay, receiveRoll, resetUndecryptable, sendLine, sendReaction, sendRoll, useWhisperKeyMirror } from '../lib/spaceCipher';
 import { spawn } from '../lib/floatParticles';
 import type { MessageListener, Signaling } from './useSignaling';
@@ -11,19 +11,22 @@ import { useChatLogs } from './useChatLogs';
 import { useChatImages, type ChatImages, type OwnChatImage } from './useChatImages';
 import { useWhispers, type Whispers } from './useWhispers';
 import { EMPTY_LOG, isWhisperKey, mergeChatMessages, reviseBody } from '../lib/chatLog';
-import { previewLog, whisperLogKey } from '../lib/whisper';
+import { previewLog, threadMembers, whisperLogKey } from '../lib/whisper';
 import { playCue } from '../lib/sfx';
 import { notify } from '../lib/notify';
 import { speakChat } from '../lib/tts';
 import { enqueueVoiced, voiceable } from '../lib/voiceOut';
 import { generateBadgeOverlay } from '../lib/trayIcon';
 import { onSettingChange, readSetting } from '../lib/settings';
-import { isPanelShown, subscribePanelLayout } from '../lib/panelLayout';
+import { isPanelShown, showPanel, subscribePanelLayout } from '../lib/panelLayout';
+import { showToast } from '../lib/toasts';
 import { usePanelLayout } from './usePanelLayout';
 import { readPresence } from '../lib/presence';
 import { REACT_COOLDOWN_MS } from '../lib/reactions';
+import { useRoomFeatureOff } from '../lib/roomFeatures';
+import { publishLiveChat } from '../lib/liveChat';
 
-interface UseChatArgs {
+export interface UseChatArgs {
   signaling: Pick<Signaling, 'subscribe' | 'send' | 'setMirror'>;
   iceServers: RTCIceServer[];
   displayName: string;
@@ -40,8 +43,6 @@ interface UseChatArgs {
   enabled: boolean;
   /** The owner's Space chat switch: off, a room shows its own channel alone, and Space unread stops counting. */
   spaceChatOff: boolean;
-  /** The room's chat feature is off: its log shows no whisper previews. */
-  roomChatOff: boolean;
   /** Focus gain clears the taskbar badge, which counts what arrived while the window was elsewhere. */
   windowFocused: boolean;
 }
@@ -61,6 +62,8 @@ export interface Chat {
   setChannel: (channel: ChatChannel) => void;
   /** Shows a whisper thread on the Whispers tab; `revealId` is a message in it to scroll to. */
   openThread: (key: string, revealId?: string) => void;
+  /** A line of the shown log to scroll to and flash: a whisper search hit, or the line a mention toast's click opened. */
+  revealId: string | null;
   /** Id of the shown log's first line that arrived since it was last looked at, where the "New" divider sits. */
   newFrom: string | null;
   /** Id of the shown log's line a full replay did not reach back to, where "Earlier messages missed" sits. */
@@ -114,10 +117,10 @@ export function useChat({
   roomId,
   enabled,
   spaceChatOff,
-  roomChatOff,
   windowFocused,
 }: UseChatArgs): Chat {
   const { subscribe, send, setMirror } = signaling;
+  const roomChatOff = useRoomFeatureOff('chat');
 
   const [persist] = useSetting('chatHistoryPersist');
   const [persistWhispers] = useSetting('whisperHistoryPersist');
@@ -150,6 +153,8 @@ export function useChat({
   enabledRef.current = enabled;
   const roomIdRef = useRef(roomId);
   roomIdRef.current = roomId;
+  const spaceIdRef = useRef(spaceId);
+  spaceIdRef.current = spaceId;
   const channelRef = useRef(channel);
   channelRef.current = channel;
 
@@ -191,7 +196,11 @@ export function useChat({
       append(key, a.message, a.countUnread);
       if (a.cue) playCue(a.cue);
       if (a.taskbar) setTaskbarUnread((c) => c + 1);
-      if (a.notify) notify(a.notify.kind, a.notify.title, a.notify.body, a.notify.id ? { id: a.notify.id } : undefined);
+      if (a.notify) {
+        const { kind, title, body } = a.notify;
+        const space = spaceIdRef.current ?? '';
+        notify(kind, title, body, kind === 'whisper' ? { id: chatToastId(space, key), reply: 'Reply' } : { id: chatToastId(space, key, a.message.id) });
+      }
       if (a.message.image) queueFromMessage(a.message.image, a.message.userId);
       if (a.speak) speakChat(a.message, a.mentioned);
     },
@@ -222,7 +231,7 @@ export function useChat({
     scene: () => sceneOf(true),
     land,
   });
-  const { markOpenSeen, clearReveal, setOpenThread } = whispers;
+  const { markOpenSeen, setOpenThread, send: sendWhisper } = whispers;
 
   // A log is seen while it is on screen and the window is focused (a whisper home with no thread open shows none), which withdraws a thread's toast.
   const chatShown = usePanelLayout(() => isPanelShown('chat'));
@@ -234,18 +243,49 @@ export function useChat({
     if (seenKeyRef.current) leaveSeen(seenKeyRef.current);
     seenKeyRef.current = seenKey;
     if (seenKey) enterSeen(seenKey);
-    if (seenKey && isWhisperKey(seenKey)) window.chickadee?.notifications.close(seenKey);
+    if (seenKey && spaceId && isWhisperKey(seenKey)) window.chickadee?.notifications.close(chatToastId(spaceId, seenKey));
   }, [seenKey, spaceId, enterSeen, leaveSeen]);
-  // A reveal is read once, by the thread view's mount; leaving the tab must not replay it on return.
+  const [reveal, setReveal] = useState<{ key: string; id: string } | null>(null);
+  // Leaving the log drops its reveal, so a return does not replay it.
   useEffect(() => {
-    if (channel !== 'whispers') clearReveal();
-  }, [channel, clearReveal]);
+    setReveal((r) => (r && r.key !== shownKey ? null : r));
+  }, [shownKey]);
   const openThread = useCallback(
     (key: string, revealId?: string): void => {
       setPicked('whispers');
-      setOpenThread(key, revealId);
+      setOpenThread(key);
+      setReveal(revealId ? { key: whisperLogKey(key), id: revealId } : null);
     },
     [setOpenThread],
+  );
+  // A chat toast acts only while its Space is open: a click opens its log (a mention's line flashes), a reply answers its thread.
+  useEffect(
+    () =>
+      window.chickadee?.notifications.onAction((id, action) => {
+        const toast = chatToastOf(id);
+        if (!toast || typeof action === 'number') return;
+        if (toast.spaceId !== spaceIdRef.current) {
+          if (action !== 'click') showToast("Reply not sent: that Space isn't open.");
+          return;
+        }
+        const { logKey, mid } = toast;
+        if (isWhisperKey(logKey)) {
+          const thread = logKey.slice(WHISPER_LOG_PREFIX.length);
+          if (action === 'click') {
+            showPanel('chat');
+            openThread(thread);
+          } else {
+            sendWhisper(threadMembers(thread), action.reply.slice(0, CHAT_MAX_LEN));
+            markRead(logKey);
+          }
+          return;
+        }
+        if (action !== 'click' || !mid || (logKey !== SPACE_CHAT_KEY && logKey !== roomIdRef.current)) return;
+        showPanel('chat');
+        setPicked(logKey === SPACE_CHAT_KEY ? 'space' : 'room');
+        setReveal({ key: logKey, id: mid });
+      }),
+    [openThread, sendWhisper, markRead],
   );
 
   useWhisperKeyMirror(setMirror, whispersEnabled);
@@ -463,6 +503,7 @@ export function useChat({
     channel,
     setChannel: setPicked,
     openThread,
+    revealId: reveal && reveal.key === shownKey ? reveal.id : null,
     newFrom: (shownKey && store.logs[shownKey]?.newFrom) || null,
     gapBefore: (shownKey && store.logs[shownKey]?.gapBefore) || null,
     unread: (spaceChatOff ? 0 : spaceLog.unread.length) + roomLog.unread.length + (whispersEnabled ? whispers.unread : 0),
@@ -477,3 +518,14 @@ export function useChat({
     loadImage,
   };
 }
+
+/**
+ * Runs the chat in a leaf that renders nothing, so its state re-renders only `useLiveChat` readers, never App.
+ * Memoized because each render publishes a fresh chat, and App re-renders for much else.
+ */
+export const ChatEngine = memo(function ChatEngine(args: UseChatArgs): null {
+  const chat = useChat(args);
+  // Layout, not passive: readers re-render before paint, so no frame shows the previous chat.
+  useLayoutEffect(() => publishLiveChat(chat), [chat]);
+  return null;
+});

@@ -255,6 +255,7 @@ export function useFileReceive(args: FileReceiveArgs): FileReceive {
   useEffect(
     () =>
       window.chickadee?.notifications.onAction((id, action) => {
+        if (typeof action !== 'number') return;
         const offer = offerQueueRef.current.find((o) => o.transferId === id);
         // The head offer at its Save As dialog is already being decided.
         if (!offer || (decidingRef.current && offerQueueRef.current[0] === offer)) return;

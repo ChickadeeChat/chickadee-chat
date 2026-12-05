@@ -3,7 +3,6 @@ import { SOMEONE, type SeenPeer } from './peerBoxes';
 import { SPACE_CHAT_KEY, type ChatChannel, type ChatMessage } from './chatTypes';
 import { mentionsSelf } from './chatText';
 import type { NotifyKind } from './notify';
-import { whisperLogKey } from './whisper';
 
 export type ArrivalLog =
   | { kind: 'space' | 'room' }
@@ -29,8 +28,8 @@ export interface Arrival {
   cue: 'chat' | 'chat-mention' | null;
   countUnread: boolean;
   taskbar: boolean;
-  /** `id` is a whisper's log key: the thread's next toast replaces it, and the log being seen withdraws it. */
-  notify: { kind: NotifyKind; title: string; body: string; id?: string } | null;
+  /** The hook names it by `chatToastId`. */
+  notify: { kind: NotifyKind; title: string; body: string } | null;
   speak: boolean;
   /** It @-mentions us: what Mentions only read-aloud reads. */
   mentioned: boolean;
@@ -41,6 +40,18 @@ export const STALE_LINE_MS = 24 * 60 * 60 * 1000;
 
 /** A line sealed long before it arrives is an old box a server kept and relays again: dropped, live or in a catch-up. */
 export const isStaleLine = (body: ChatBody, arrivedAt: number): boolean => body.at !== undefined && body.at < arrivedAt - STALE_LINE_MS;
+
+/**
+ * A chat toast's id: its Space and log, and a mention's line. A whisper's names no line, so the thread's next toast
+ * replaces it and the thread being seen withdraws it; a click acts only while that Space (and a room's room) is open.
+ */
+export const chatToastId = (spaceId: string, logKey: string, mid?: string): string => [spaceId, logKey, ...(mid ? [mid] : [])].join('\0');
+
+/** A chat toast's parts, or null for another feature's toast. */
+export function chatToastOf(id: string): { spaceId: string; logKey: string; mid?: string } | null {
+  const [spaceId = '', logKey, mid, ...rest] = id.split('\0');
+  return logKey && rest.length === 0 ? { spaceId, logKey, ...(mid ? { mid } : {}) } : null;
+}
 
 export function arrivalOf(
   log: ArrivalLog,
@@ -80,7 +91,7 @@ export function arrivalOf(
       cue: loud ? (shown ? 'chat' : 'chat-mention') : null,
       countUnread: !shown,
       taskbar: loud && !scene.focused,
-      notify: loud && !scene.focused ? { kind: 'whisper', title: `${senderName} whispered you`, body: body.text || 'Photo', id: whisperLogKey(thread) } : null,
+      notify: loud && !scene.focused ? { kind: 'whisper', title: `${senderName} whispered you`, body: body.text || 'Photo' } : null,
       speak: false,
       mentioned: false,
     };

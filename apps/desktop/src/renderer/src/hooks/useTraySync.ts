@@ -1,22 +1,25 @@
 import { useEffect } from 'react';
-import { generateTrayIcon } from '../lib/trayIcon';
+import { generateThumbarIcons, generateTrayIcon } from '../lib/trayIcon';
 
 interface UseSyncOpts {
   currentRoomLabel: string | null;
+  muted: boolean;
+  deafened: boolean;
   handleToggleMic: () => void;
   toggleDeafen: () => void;
 }
 
-export function useTraySync({ currentRoomLabel, handleToggleMic, toggleDeafen }: UseSyncOpts): void {
+export function useTraySync({ currentRoomLabel, muted, deafened, handleToggleMic, toggleDeafen }: UseSyncOpts): void {
   useEffect(() => {
     void generateTrayIcon().then((url) => {
-      if (url) window.chickadee?.setTrayIcon?.(url);
+      const thumbar = generateThumbarIcons();
+      if (url && thumbar) window.chickadee?.setTrayIcon?.(url, thumbar);
     });
   }, []);
 
   useEffect(() => {
-    window.chickadee?.setTrayRoom?.(currentRoomLabel);
-  }, [currentRoomLabel]);
+    window.chickadee?.setTrayState?.({ room: currentRoomLabel, muted, deafened });
+  }, [currentRoomLabel, muted, deafened]);
 
   useEffect(() => {
     return window.chickadee?.onTrayMute?.(() => handleToggleMic());

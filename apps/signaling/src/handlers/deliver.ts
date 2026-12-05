@@ -6,7 +6,7 @@ import { dispatchClientMessage } from './dispatch';
 import { handleJoin } from './room';
 
 /**
- * Test support: one message as the socket listener handles it, raw JSON through
+ * Test support: one message as a socket session handles it, raw JSON through
  * parse and on to its handler, so a test can send what a client could.
  */
 export function deliver(conn: Connection, raw: object): void {
@@ -33,6 +33,10 @@ export class FakeSocket {
   }
   close(code = 1000): void {
     this.closedWith = code;
+    this.readyState = 3;
+  }
+  terminate(): void {
+    this.closedWith = 1006;
     this.readyState = 3;
   }
   has(type: ServerMessage['type']): boolean {

@@ -26,6 +26,7 @@ const CHALLENGE_NONCE = 'n'.repeat(43);
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
   // useSignaling compares readyState against the global's constant, which the stub replaces.
+  static readonly CONNECTING = 0;
   static readonly OPEN = 1;
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
@@ -314,7 +315,7 @@ describe('useSignaling with a server that goes silent', () => {
     act(() => {
       vi.advanceTimersByTime(CONNECT_TIMEOUT_MS / 2);
     });
-    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => result.current.reconnect());
     await act(async () => latest().open());
     deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
 
@@ -324,6 +325,30 @@ describe('useSignaling with a server that goes silent', () => {
 
     expect(readPresence().status).toBe('connected');
     expect(MockWebSocket.instances).toHaveLength(2);
+  });
+
+  it('leaves a connect still opening alone when the OS says online', async () => {
+    const { result } = renderHook(() => useSignaling());
+    act(() => result.current.join({ ...JOIN }));
+
+    act(() => void window.dispatchEvent(new Event('online')));
+    act(() => void window.dispatchEvent(new Event('online')));
+    await act(async () => latest().open());
+    deliver({ type: 'welcome', selfId: 'me', peers: [], rooms: [] });
+
+    expect(readPresence().status).toBe('connected');
+    expect(MockWebSocket.instances).toHaveLength(1);
+  });
+
+  it('cuts a retry short when the OS says online', async () => {
+    await connected();
+    const sockets = MockWebSocket.instances.length;
+    act(() => latest().close());
+    expect(MockWebSocket.instances).toHaveLength(sockets);
+
+    act(() => void window.dispatchEvent(new Event('online')));
+
+    expect(MockWebSocket.instances).toHaveLength(sockets + 1);
   });
 
   // Some platforms fire online with no outage behind it.
@@ -527,7 +552,7 @@ describe('useSignaling join payload', () => {
   it('opens every socket with a join carrying the connection it was given, in the current room', async () => {
     await connected();
     const { spaceFields: _fields, signalingUrls: _urls, prove: _prove, ...connection } = JOIN;
-    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general', protocol: PROTOCOL_VERSION, proof: PROOF, caps: ['rehome'] });
+    expect(latest().sent[0]).toMatchObject({ type: 'join', ...connection, ...SPACE_FIELDS, room: 'general', protocol: PROTOCOL_VERSION, proof: PROOF, caps: ['rehome', 'carry'] });
 
     const next = await reconnect();
     expect(next.sent[0]).toMatchObject({ type: 'join', spaceId: 'space1', room: 'general', userId: 'user1', proof: PROOF });
@@ -790,11 +815,11 @@ describe('video opt-in follows the window', () => {
   });
 
   async function optIn(visible: boolean) {
-    const view = renderHook(({ visible }) => {
+    const view = renderHook(({ visible, only }: { visible: boolean; only?: string | null }) => {
       const signaling = useSignaling();
-      useVideoOptIn(signaling.setMirror, visible);
+      useVideoOptIn(signaling.setMirror, visible, only);
       return signaling;
-    }, { initialProps: { visible } });
+    }, { initialProps: { visible } as { visible: boolean; only?: string | null } });
     act(() => void joinRoom('general'));
     act(() => view.result.current.join({ ...JOIN }));
     await act(async () => latest().open());
@@ -833,6 +858,21 @@ describe('video opt-in follows the window', () => {
     await optIn(true);
     act(() => writeSettings({ compactMode: true }));
     expect(wants()).toBe(false);
+  });
+
+  // Fill screen shows the stage alone, so the people in the hidden filmstrip stop sending us their video.
+  it('asks only the one user it is narrowed to for video, and everyone it watches again after', async () => {
+    const view = await optIn(true);
+    act(() => joinVideo('u-x'));
+    act(() => joinVideo('u-y'));
+    const subscriptions = () => ofType(latest(), 'sink-state').at(-1)?.subscriptions;
+
+    view.rerender({ visible: true, only: 'u-y' });
+    expect(subscriptions()).toEqual(['u-y']);
+    expect(wants()).toBe(true);
+
+    view.rerender({ visible: true, only: null });
+    expect(subscriptions()).toEqual(['u-x', 'u-y']);
   });
 });
 

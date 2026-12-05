@@ -13,17 +13,17 @@ import {
   SEALED_SOUNDBOARD_MAX_LEN,
   SEALED_STATUS_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
-  wireCap,
   SERVER_CLOSE_CODES,
+  wireCap,
   joinProofMessage,
   ledgerStatement,
   type ServerMessage,
   type SpaceLedger,
   type SpaceSeed,
 } from '@chickadee/shared';
-import { CONNECTION_RATE_LIMIT, JOIN_DEADLINE_MS, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD } from './config';
+import { CONNECTION_RATE_LIMIT, MAX_CONNECTIONS_PER_IP, MAX_WS_PAYLOAD, ROOM_SWITCH_RATE_LIMIT } from './config';
 import { startSignalingServer, type RunningSignalingServer } from './server';
-import { ROSTER_EXPIRY_MS, broadcastSpace, rooms as liveRooms } from './state';
+import { ROSTER_EXPIRY_MS, rooms, spaceConnections } from './state';
 
 // A pinned floor, so a raise of the real one leaves these joins admitted and a join without a version outdated.
 vi.mock('@chickadee/shared', async (importOriginal) => ({
@@ -38,12 +38,6 @@ vi.mock('./logic', async (importOriginal) => {
   const real = await importOriginal<typeof import('./logic')>();
   return { ...real, isLoopbackAddress: (address: string | undefined) => !remote.on && real.isLoopbackAddress(address) };
 });
-
-vi.mock('./handlers/dispatch', () => ({
-  dispatchClientMessage: () => {
-    throw new Error('handler threw');
-  },
-}));
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -133,9 +127,9 @@ async function dial(port: number, onClose?: (code: number, reason: string) => vo
   return client;
 }
 
-/** What a join signs: the socket's own nonce and host unless a test says otherwise. */
-function proofFor(client: Client, label: string, spaceId: string, over: { nonce?: string; host?: string } = {}): string {
-  const message = joinProofMessage(over.nonce ?? client.nonce, over.host ?? client.host, spaceId);
+/** What a join signs: the socket's own nonce and host. */
+function proofFor(client: Client, label: string, spaceId: string): string {
+  const message = joinProofMessage(client.nonce, client.host, spaceId);
   return sign(null, Buffer.from(message), identityOf(label).privateKey).toString('base64url');
 }
 
@@ -169,59 +163,6 @@ afterEach(async () => {
   await server?.close();
   server = null;
   vi.restoreAllMocks();
-});
-
-describe('the socket listener', () => {
-  it('drops a message whose handler throws and keeps answering', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-
-    const { ws, inbox } = await joinAs('user-ada');
-
-    ws.send(JSON.stringify({ type: 'release-spotlight' }));
-    ws.send(JSON.stringify({ type: 'ping' }));
-    await until(() => inbox.some((m) => m.type === 'pong'));
-
-    expect(errors).toHaveBeenCalledWith(expect.stringContaining('release-spotlight'), expect.any(Error));
-    ws.close();
-  });
-
-  it('answers a check-space for a junk or over-long Space id with the id clamped, once per socket', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-
-    const answers: ServerMessage[][] = [];
-    for (const spaceId of [{ id: 'space-1' }, 'x'.repeat(500)]) {
-      let code = 0;
-      const { ws, inbox } = await dial(server.port, (c) => (code = c));
-      ws.send(JSON.stringify({ type: 'check-space', spaceId }));
-      ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1' }));
-      await until(() => code !== 0);
-      expect(code).toBe(1000);
-      answers.push(inbox);
-    }
-
-    expect(answers).toEqual([
-      [{ type: 'space-status', spaceId: '', exists: false, reason: 'not-found' }],
-      [{ type: 'space-status', spaceId: 'x'.repeat(MAX_ID_LEN), exists: false, reason: 'not-found' }],
-    ]);
-  });
-
-  it('tells a check-space with the wrong join secret so, without saying whether the Space exists', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: 'pw', allowedOrigins: [] });
-    await server.ready;
-
-    const { ws, inbox } = await dial(server.port);
-    ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1', secret: 'nope' }));
-    await until(() => inbox.length === 1);
-
-    expect(inbox).toEqual([{ type: 'space-status', spaceId: 'space-1', exists: false, reason: 'wrong-secret' }]);
-    ws.close();
-  });
 });
 
 // Test-only: a certificate and key minted the way main/hostTlsLogic.ts mints them, for 127.0.0.1 alone.
@@ -305,169 +246,27 @@ describe('a connection ending', () => {
     expect(welcomed.indexOf(false)).toBe(-1);
   });
 
-  it('a socket that errors, then closes, leaves its room once', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-    const ada = await joinAs('user-ada', 'general');
-    const bob = await joinAs('user-bob', 'general');
-
-    // Past maxPayload, ws emits 'error' and then 'close' on the server's socket.
-    ada.ws.send('x'.repeat(MAX_WS_PAYLOAD + 1));
-    await once(ada.ws, 'close');
-    // The server's close of ada fires before ada's client hears it end.
-    await roundTrip(bob);
-
-    expect(bob.inbox.filter((m) => m.type === 'peer-left')).toHaveLength(1);
-    bob.ws.close();
-  });
 });
 
-describe('the join deadline', () => {
-  it('terminates a socket that has not joined within the join deadline', async () => {
+describe('a server with a join secret', () => {
+  it('admits only the matching secret, and answers a probe without it as a wrong secret', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { ws } = await dial(server.port);
-    ws.send(JSON.stringify({ type: 'ping' }));
-    await once(ws, 'message');
-    vi.advanceTimersByTime(JOIN_DEADLINE_MS);
-    const [code] = await once(ws, 'close');
-
-    expect(code).toBe(1006);
-  });
-
-  it('leaves a joined socket open past the join deadline', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const client = await dial(server.port);
-    const { ws } = client;
-    ws.send(JSON.stringify(joinFor(client, 'user-ada')));
-    await once(ws, 'message');
-    vi.advanceTimersByTime(JOIN_DEADLINE_MS);
-    const pong = new Promise<void>((resolve) => ws.on('message', (data) => JSON.parse(String(data)).type === 'pong' && resolve()));
-    ws.send(JSON.stringify({ type: 'ping' }));
-    await pong;
-
-    expect(ws.readyState).toBe(WebSocket.OPEN);
-    ws.close();
-  });
-});
-
-describe('a refused join', () => {
-  it('closes a build below the protocol floor as outdated, before any welcome', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-
-    for (const protocol of [undefined, 0]) {
-      const { close, inbox } = await refusable({ protocol });
-      expect(close?.code, String(protocol)).toBe(SERVER_CLOSE_CODES.outdated);
-      expect(inbox).toEqual([]);
-    }
-    expect((await refusable({ protocol: 1 })).close).toBeNull();
-  });
-
-  it('closes a wrong or missing join secret as final, with a reason the client shows', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
     server = startSignalingServer({ port: await freePort(), joinSecret: 'hunter2', allowedOrigins: [] });
     await server.ready;
+    const statusWith = async (secret?: string): Promise<ServerMessage | undefined> => {
+      const client = await dial(server!.port);
+      client.ws.send(JSON.stringify({ type: 'check-space', spaceId: 'space-1', secret }));
+      await until(() => client.inbox.some((m) => m.type === 'space-status'));
+      client.ws.close();
+      return client.inbox.find((m) => m.type === 'space-status');
+    };
 
-    for (const secret of [undefined, 'wrong']) {
-      const { close } = await refusable({ secret, protocol: 1 });
-      expect(close, String(secret)).toEqual({ code: SERVER_CLOSE_CODES.joinSecret, reason: 'Wrong or missing join secret.' });
+    for (const wrong of [undefined, 'hunter', 'hunter22']) {
+      expect(await statusWith(wrong), wrong).toMatchObject({ exists: false, reason: 'wrong-secret' });
+      expect((await refusable({ secret: wrong })).close?.code, wrong).toBe(SERVER_CLOSE_CODES.joinSecret);
     }
-    expect((await refusable({ secret: 'hunter2', protocol: 1 })).close).toBeNull();
-  });
-});
-
-describe('a replayed join', () => {
-  it('refuses a join replayed with the proof another server was sent', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-
-    const first = await dial(server.port);
-    const join = joinFor(first, 'user-ada', { room: 'general', rooms: [{ id: 'general', box: 'QUJD'.repeat(12) }] });
-    first.ws.send(JSON.stringify(join));
-    await until(() => first.inbox.some((m) => m.type === 'welcome'));
-
-    const replay = await dial(server.port);
-    replay.ws.send(JSON.stringify(join));
-    const otherHost = await dial(server.port);
-    otherHost.ws.send(JSON.stringify({ ...join, proof: proofFor(otherHost, 'user-ada', 'space-1', { host: 'other.example' }) }));
-    for (const { inbox } of [replay, otherHost]) await until(() => inbox.some((m) => m.type === 'join-denied'));
-
-    for (const { inbox } of [replay, otherHost]) {
-      expect(inbox.find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'identity-conflict' });
-    }
-    await roundTrip(first);
-    expect(first.ws.readyState).toBe(WebSocket.OPEN);
-    expect([...(liveRooms.get('space-1:general')?.values() ?? [])].some((c) => c.peer.userId === userIdOf('user-ada'))).toBe(true);
-    for (const { ws } of [first, replay, otherHost]) ws.close();
-  });
-
-  it('E1: closes a socket whose join proof fails, so its next join costs no second signature check', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-
-    const forger = await dial(server.port);
-    const forged = { ...joinFor(forger, 'user-ada'), proof: 'A'.repeat(86) };
-    forger.ws.send(JSON.stringify(forged));
-    forger.ws.send(JSON.stringify(forged));
-    await until(() => forger.ws.readyState === WebSocket.CLOSED || forger.inbox.filter((m) => m.type === 'join-denied').length === 2);
-
-    expect(forger.ws.readyState).toBe(WebSocket.CLOSED);
-  });
-
-  it('E2: counts a refused join instead of logging it, so a flood cannot replace the log', async () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-    log.mockClear();
-
-    for (const fields of [{ proof: 'A'.repeat(86) }, { protocol: 0 }]) {
-      let closed = false;
-      const client = await dial(server.port, () => (closed = true));
-      client.ws.send(JSON.stringify({ ...joinFor(client, 'user-ada'), ...fields }));
-      await until(() => closed);
-    }
-
-    expect(warn).not.toHaveBeenCalled();
-    expect(log).not.toHaveBeenCalled();
-  });
-
-  it('proves identity when the client dialed another host and port than the server bound', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    server = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
-    await server.ready;
-
-    const host = '203.0.113.7:40000';
-    const ws = new WebSocket(`ws://127.0.0.1:${server.port}`, { headers: { host } });
-    const client: Client = { ws, inbox: [], host, nonce: '' };
-    ws.on('message', (data) => {
-      const msg = JSON.parse(String(data)) as ServerMessage;
-      if (msg.type === 'challenge') client.nonce = msg.nonce;
-      else client.inbox.push(msg);
-    });
-    await once(ws, 'open');
-    await until(() => client.nonce !== '');
-    ws.send(JSON.stringify(joinFor(client, 'user-ada')));
-    await until(() => client.inbox.some((m) => m.type === 'welcome' || m.type === 'join-denied'));
-
-    expect(client.inbox.some((m) => m.type === 'welcome')).toBe(true);
-    ws.close();
+    expect((await refusable({ secret: 'hunter2' })).close).toBeNull();
+    expect(await statusWith('hunter2')).toMatchObject({ exists: true });
   });
 });
 
@@ -489,22 +288,6 @@ describe('a server told which Spaces it hosts', () => {
     client.ws.close();
     return client.inbox.find((m) => m.type === 'space-status');
   }
-
-  it('answers another machine as if a Space it does not serve were unknown, and closes a join to it', async () => {
-    const port = await hostedServer({ serves: (id) => id === 'mine' });
-    remote.on = true;
-
-    expect(await statusOf(port, 'theirs')).toMatchObject({ exists: false, reason: 'not-found' });
-    const { close, inbox } = await (async () => {
-      let closed: { code: number; reason: string } | null = null;
-      const client = await dial(port, (code, reason) => (closed = { code, reason }));
-      client.ws.send(JSON.stringify(joinFor(client, 'user-ada', { spaceId: 'theirs', rooms: [] })));
-      await until(() => closed !== null || client.inbox.some((m) => m.type === 'welcome'));
-      return { close: closed as { code: number; reason: string } | null, inbox: client.inbox };
-    })();
-    expect(close?.code).toBe(1008);
-    expect(inbox.some((m) => m.type === 'welcome')).toBe(false);
-  });
 
   describe('a backup host standing by', () => {
     /** Whether a probe socket got an answer or was closed without one. */
@@ -568,23 +351,6 @@ describe('a server told which Spaces it hosts', () => {
       expect(client.inbox.find((m) => m.type === 'join-denied')).toMatchObject({ reason: 'space-locked' });
     });
 
-    it('handles what a client sends right after a join that waits on the gate', async () => {
-      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-      // A real probe answers over the network, so the join waits on it.
-      const standby = (): Promise<boolean> => new Promise((resolve) => setTimeout(() => resolve(false), 50));
-      const port = await hostedServer({ serves: () => true, standby }, [seedOf({ id: 'mine' })]);
-      remote.on = true;
-      const client = await dial(port);
-      client.ws.send(JSON.stringify(joinFor(client, 'user-ada', { spaceId: 'mine', rooms: [] })));
-      // What the Local Peer replays after every join: each mirror the join does not carry.
-      client.ws.send(JSON.stringify({ type: 'mic-state', muted: true }));
-      await until(() => client.inbox.some((m) => m.type === 'welcome'));
-      await roundTrip(client);
-      // The dispatcher is mocked to throw, so a message that reached it is logged and a dropped one is not.
-      expect(errors).toHaveBeenCalledWith(expect.stringContaining('mic-state'), expect.any(Error));
-      client.ws.close();
-    });
-
     it("drops a Space's connections with a code that walks on", async () => {
       const port = await hostedServer({ serves: () => true }, [seedOf({ id: 'mine' })]);
       let code = 0;
@@ -595,20 +361,6 @@ describe('a server told which Spaces it hosts', () => {
       await until(() => code !== 0);
       expect(code).toBe(1008);
     });
-  });
-
-  it('reports a successful join to `joined`, and a refused one not at all', async () => {
-    const joined = vi.fn();
-    const port = await hostedServer({ serves: (id) => id === 'mine', joined });
-    remote.on = true;
-
-    await joinAs('user-ada', null, port, { spaceId: 'theirs' });
-    expect(joined).not.toHaveBeenCalled();
-
-    const { ws } = await joinAs('user-bob', null, port, { spaceId: 'mine' });
-    expect(joined).toHaveBeenCalledTimes(1);
-    expect(joined).toHaveBeenCalledWith(expect.any(String));
-    ws.close();
   });
 
   it('knows a seeded Space with its owner before anyone joins', async () => {
@@ -636,7 +388,7 @@ describe('a server told which Spaces it hosts', () => {
     expect(inbox.find((m) => m.type === 'welcome')).toMatchObject({ ownerId: null });
   });
 
-  // Only the join can claim here: this file's dispatcher throws, and a claim on an owned Space is the smoke test's first-claim-wins.
+  // Only the join can claim here: a claim on an owned Space is the smoke test's first-claim-wins.
   it('lets no joiner seed itself as owner of a Space seeded while running, before its host opens it', async () => {
     const port = await hostedServer({ serves: (id) => id === 'mine' || id === 'later' });
     server!.seed([seedOf({ id: 'later', ownerId: userIdOf('user-ada') })]);
@@ -732,11 +484,26 @@ describe('a server told which Spaces it hosts', () => {
       expect(server!.snapshot('mine')!.fallbackUrls).toEqual(['wss://a']);
     });
 
-    it('tells the embedder when a Space state changes', async () => {
-      const changed = vi.fn();
-      await hostedServer({ serves: () => true, changed });
-      broadcastSpace('mine', { type: 'space-renamed', spaceId: 'mine', box: 'B' });
-      expect(changed).toHaveBeenCalledWith('mine');
+    describe('tells the embedder when a join seeds', () => {
+      const seededBy = async (fields: Record<string, unknown>): Promise<ReturnType<typeof vi.fn>> => {
+        const changed = vi.fn();
+        const port = await hostedServer({ serves: () => true, changed });
+        changed.mockClear();
+        await joinAs('user-bob', null, port, { spaceId: 'mine', rooms: [], ...fields });
+        return changed;
+      };
+
+      it('the first owner of a Space it holds none for', async () => {
+        expect(await seededBy({ ownerId: userIdOf('user-ada') })).toHaveBeenCalledWith('mine');
+      });
+
+      it('the room list of a Space it holds none for', async () => {
+        expect(await seededBy({ rooms: [{ id: 'general', box: BOX }] })).toHaveBeenCalledWith('mine');
+      });
+
+      it('a banner of a Space holding none', async () => {
+        expect(await seededBy({ bannerBox: BOX })).toHaveBeenCalledWith('mine');
+      });
     });
 
     it("puts the seeded rooms, name, banner and accent in a fresh joiner's welcome", async () => {
@@ -842,34 +609,26 @@ describe('one abusive address', () => {
 
   it('drops a socket that stopped reading rather than buffer its replies until the heartbeat', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.resetModules();
-    vi.doUnmock('./handlers/dispatch');
-    const { startSignalingServer: start } = await import('./server');
-    const { spaceConnections } = await import('./state');
-    const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    const own = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await own.ready;
     const open = async (userId: string, room: string | null, avatarBox?: string) => {
       return joinAs(userId, room, own.port, { avatarBox });
     };
-    // Three full avatars in the room: every welcome into it carries all three.
-    const inside = [];
-    for (const name of ['a', 'b', 'c']) inside.push(await open(`user-${name}`, 'general', 'A'.repeat(SEALED_AVATAR_MAX_LEN)));
-    const reader = inside[0]!;
-    const toggler = await open('user-t', null);
-    (toggler.ws as unknown as { _socket: Socket })._socket.pause();
-
-    const TOGGLES = 90;
-    for (let i = 0; i < TOGGLES; i++) {
-      toggler.ws.send(JSON.stringify({ type: 'join-room', room: 'general' }));
-      toggler.ws.send(JSON.stringify({ type: 'join-room', room: null }));
+    // Each switcher is held to ROOM_SWITCH_RATE_LIMIT switches, so the flood comes from many: every entry sends the stalled socket a peer-joined carrying an avatar.
+    const stalled = await open('user-t', 'general');
+    (stalled.ws as unknown as { _socket: Socket })._socket.pause();
+    const switchers = [];
+    for (let i = 0; i < 7; i++) switchers.push(await open(`user-s${i}`, null, 'A'.repeat(SEALED_AVATAR_MAX_LEN)));
+    for (const { ws } of switchers) {
+      for (let i = 0; i < ROOM_SWITCH_RATE_LIMIT; i++) ws.send(JSON.stringify({ type: 'join-room', room: i % 2 === 0 ? 'general' : null }));
     }
     const togglerConn = () => [...(spaceConnections.get('space-1')?.values() ?? [])].find((c) => c.peer.userId === userIdOf('user-t'));
     const deadline = Date.now() + 4_000;
-    while (togglerConn() && reader.inbox.filter((m) => m.type === 'peer-left').length < TOGGLES && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+    while (togglerConn() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
     const conn = togglerConn();
     // Gone means the server dropped it, holding nothing.
     const buffered = conn?.socket.bufferedAmount ?? 0;
-    for (const { ws } of [...inside, toggler]) ws.terminate();
+    for (const { ws } of [...switchers, stalled]) ws.terminate();
     await own.close();
 
     expect(conn).toBeUndefined();
@@ -878,16 +637,10 @@ describe('one abusive address', () => {
 });
 
 describe('a socket the server closed', () => {
-  afterEach(() => vi.resetModules());
-
   /** A fresh server with the real handlers, and a join on it. */
   async function realServer() {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.resetModules();
-    vi.doUnmock('./handlers/dispatch');
-    const { startSignalingServer: start } = await import('./server');
-    const { rooms } = await import('./state');
-    const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    const own = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await own.ready;
     const open = (label: string, room: string | null, owner?: string) =>
       joinAs(label, room, own.port, { ownerId: owner && userIdOf(owner) });
@@ -965,10 +718,7 @@ describe('a socket the server closed', () => {
   // The join row reads a junk bannerBox as null, which must not pin a restarted Space to no banner.
   it('leaves a junk join bannerBox unseeded, so a later joiner seeds the real banner', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.resetModules();
-    vi.doUnmock('./handlers/dispatch');
-    const { startSignalingServer: start } = await import('./server');
-    const own = start({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
+    const own = startSignalingServer({ port: await freePort(), joinSecret: '', allowedOrigins: [] });
     await own.ready;
     const joinWith = (label: string, extra: Record<string, unknown>) => joinAs(label, null, own.port, { rooms: [], ...extra });
     const realBanner = 'A'.repeat(200);

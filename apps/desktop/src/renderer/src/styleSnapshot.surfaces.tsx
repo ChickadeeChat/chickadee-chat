@@ -16,9 +16,18 @@ import type { ChatTarget } from './lib/chatTarget';
 import type { WhisperCandidate } from './hooks/useWhisperCandidates';
 import type { WhisperThread } from './hooks/useWhispers';
 import type { ChatImageState } from './hooks/useChatImageFetch';
+import type { Chat } from './hooks/useChat';
 
 // jsdom has no AnimationEvent; React DOM must see one before it loads (see RoomRow.test.tsx).
 vi.mock('./lib/localCapture', async () => (await import('./lib/localCaptureFake')).localCaptureFake);
+
+const reached = vi.hoisted(() => ({
+  byUser: {} as Record<string, { whisperable: boolean; browsable: boolean; linkable: boolean }>,
+}));
+vi.mock('./lib/personReach', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/personReach')>()),
+  usePersonReach: (userId: string) => reached.byUser[userId] ?? { whisperable: false, browsable: false, linkable: false },
+}));
 
 vi.hoisted(() => {
   if (!('AnimationEvent' in globalThis)) Object.assign(globalThis, { AnimationEvent: class extends Event {} });
@@ -92,7 +101,7 @@ function stubBridge(settings: Record<string, unknown>): typeof window.chickadee 
     chatHistory: { stats: resolved({ bytes: 820_000, rooms: 3 }), clear: resolved(undefined) },
     fileTransfer: { downloadDirectory: resolved('C:\\Users\\alex\\Downloads') },
     chatImages: { storage: { stats: resolved({ bytes: 3_100_000, count: 12 }) } },
-    localSignaling: { status: resolved({ running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null }), probe: resolved('internet'), onStatus: unsubscribe, servedSnapshots: async () => [], onServedSnapshots: () => {} },
+    localSignaling: { status: resolved({ running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null }), probe: resolved('internet'), onStatus: unsubscribe, claimServedRecords: async () => [], onServedSnapshots: () => {} },
     sharedFolder: {
       status: resolved({
         state: 'ready',
@@ -239,18 +248,22 @@ describe('style snapshot surfaces', () => {
     await shot('logo', 200, 200, <Logo size={96} staticLogo />);
 
     const { TitleBar } = await import('./components/TitleBar');
-    await shot('title-bar', 1280, 40, <TitleBar chatUnreadCount={3} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={null} onShowUpdate={noop} />);
+    const { publishLiveChat } = await import('./lib/liveChat');
+    publishLiveChat({ unread: 3 } as Chat);
+    await shot('title-bar', 1280, 40, <TitleBar compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
+    publishLiveChat(null);
 
     const { Sidebar } = await import('./components/Sidebar');
+    reached.byUser = {
+      'u-ada': { whisperable: true, browsable: true, linkable: false },
+      'u-bob': { whisperable: true, browsable: false, linkable: false },
+    };
     const sidebarProps = {
       rooms,
       users: spaceUsers,
       arrivedUserIds: new Set(['u-ada']),
       onSendFile: noop,
       onWhisper: noop,
-      browsableUserIds: new Set(['u-ada']),
-      whisperableUserIds: new Set(['u-ada', 'u-bob']),
-      onUserContextMenu: noop,
     };
     await shot('sidebar', 280, 800, <Sidebar {...sidebarProps} />);
     writeSettings({ activeSpaceId: null });
@@ -259,8 +272,10 @@ describe('style snapshot surfaces', () => {
 
     const { ControlBar } = await import('./components/ControlBar');
     const voice = (muted: boolean) => ({ muted, deafened: false, toggleMute: noop, toggleDeafen: noop });
-    await shot('control-bar', 1280, 64, <ControlBar online voice={voice(false)} onReact={noop} reactionsOff={false} onLeave={noop} fillScreen={false} />);
-    await shot('control-bar-muted', 1280, 64, <ControlBar online voice={voice(true)} onReact={noop} reactionsOff onLeave={noop} fillScreen={false} />);
+    await shot('control-bar', 1280, 64, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />);
+    writeSettings({ spaces: [{ ...space, rooms: [{ ...general, featuresOff: ['reactions'] }, gaming, quiet] }, space2] });
+    await shot('control-bar-muted', 1280, 64, <ControlBar online voice={voice(true)} onReact={noop} onLeave={noop} fillScreen={false} />);
+    writeSettings({ spaces: [space, space2] });
 
     const { ParticipantTile } = await import('./components/ParticipantTile');
     const stream = new MediaStream();
@@ -292,9 +307,9 @@ describe('style snapshot surfaces', () => {
 
     // Control bar menus: the chevrons open the BarMenu family (audio-menu, seg-btn).
     for (const [i, menu] of ['input', 'output', 'input-mode', 'video'].entries()) {
-      await shot(`control-bar-menu-${menu}`, 1280, 800, <ControlBar online voice={voice(false)} onReact={noop} reactionsOff={false} onLeave={noop} fillScreen={false} />, (r) => click(r, '.ctrl-btn--chevron', i));
+      await shot(`control-bar-menu-${menu}`, 1280, 800, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, '.ctrl-btn--chevron', i));
     }
-    await shot('control-bar-menu-reaction', 1280, 800, <ControlBar online voice={voice(false)} onReact={noop} reactionsOff={false} onLeave={noop} fillScreen={false} />, (r) => click(r, 'button[aria-label="React"]'));
+    await shot('control-bar-menu-reaction', 1280, 800, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, 'button[aria-label="React"]'));
 
     // Chat
     const { ChatPanel } = await import('./components/ChatPanel');
@@ -366,7 +381,10 @@ describe('style snapshot surfaces', () => {
 
     // Sidebar pieces and menus
     const { FriendRow } = await import('./components/sidebar/FriendRow');
-    await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={u.status === 'offline' ? undefined : noop} onWhisper={noop} onContextMenu={noop} canBrowse={u.id === 'u-ada'} onDropFiles={u.status === 'offline' ? undefined : noop} />)}</div>);
+    reached.byUser = Object.fromEntries(
+      spaceUsers.map((u) => [u.id, { whisperable: true, browsable: u.id === 'u-ada', linkable: u.status !== 'offline' }]),
+    );
+    await shot('friend-rows', 280, 320, <div>{spaceUsers.map((u) => <FriendRow key={u.id} user={u} arrived={u.id === 'u-ada'} onSendFile={noop} onWhisper={noop} onDropFiles={noop} />)}</div>);
     const { SpaceHome } = await import('./components/sidebar/SpaceHome');
     await shot('space-home', 280, 600, <SpaceHome />);
     writeSettings({ spaces: [] });
@@ -382,11 +400,12 @@ describe('style snapshot surfaces', () => {
     const { SelfStatusMenu } = await import('./components/sidebar/SelfStatusMenu');
     await shot('self-status-menu', 600, 500, <SelfStatusMenu anchorRect={new DOMRect(20, 400, 200, 40)} onClose={noop} />);
     const { UserContextMenu } = await import('./components/UserContextMenu');
-    await shot('user-context-menu', 600, 600, <UserContextMenu menu={{ userId: 'u-ada', name: 'Ada', x: 40, y: 40 }} reach={{ whisperable: false, browsable: true, linkable: true }} inRoom onWhisper={noop} onSendFile={noop} onKickFromRoom={noop} onKickFromSpace={noop} onBan={noop} onToggleModMute={noop} onClose={noop} />);
+    reached.byUser = { 'u-ada': { whisperable: false, browsable: true, linkable: true } };
+    await shot('user-context-menu', 600, 600, <UserContextMenu menu={{ userId: 'u-ada', name: 'Ada', x: 40, y: 40 }} onWhisper={noop} onSendFile={noop} onClose={noop} />);
     const { PanelContextMenu } = await import('./components/PanelContextMenu');
     await shot('panel-context-menu', 600, 400, <PanelContextMenu panel="chat" x={40} y={40} onClose={noop} />);
     const { TextInputContextMenu } = await import('./components/TextInputContextMenu');
-    await shot('text-input-context-menu', 400, 300, <TextInputContextMenu menu={{ x: 20, y: 20, canCut: true, canCopy: true, canPaste: false }} onAction={noop} onClose={noop} />);
+    await shot('text-input-context-menu', 400, 300, <TextInputContextMenu menu={{ x: 20, y: 20, canCut: true, canCopy: true, canPaste: false, misspelled: 'helo', suggestions: ['hello', 'help', 'hell'] }} onAction={noop} onClose={noop} />);
     const { EmojiPickerPopover } = await import('./components/EmojiPickerPopover');
     await shot('emoji-picker', 800, 600, <EmojiPickerPopover onSelectEmoji={noop} onClose={noop} anchorRect={new DOMRect(300, 500, 40, 40)} selectedEmojis={['👍']} />);
     const { ReactionPopover } = await import('./components/ReactionPopover');
@@ -404,9 +423,7 @@ describe('style snapshot surfaces', () => {
     ];
     await shot('transfer-tray', 420, 700, <TransferTray cards={{ subscribe: () => () => {}, read: () => trayCards }} onCancel={noop} onDismiss={noop} onShowInFolder={noop} onRetry={noop} />);
     const { UpdateCard } = await import('./components/UpdateCard');
-    for (const status of ['available', 'downloading', 'downloaded'] as const) {
-      await shot(`update-card-${status}`, 420, 300, <UpdateCard status={status} version="0.8.0" percent={42} error={null} releaseNotes={'## [0.8.0]\n\n- New soundboard bar\n- Faster joins'} onDownload={noop} onInstall={noop} onDismiss={noop} />);
-    }
+    await shot('update-card-downloaded', 420, 300, <UpdateCard status="downloaded" version="0.8.0" releaseNotes={'## [0.8.0]\n\n- New soundboard bar\n- Faster joins'} onInstall={noop} onDismiss={noop} />);
     const { Toasts } = await import('./components/Toasts');
     const { showToast } = await import('./lib/toasts');
     showToast('Copied invite code');
@@ -494,7 +511,7 @@ describe('style snapshot surfaces', () => {
       unread,
     }) as WhisperThread;
     const whisperHome = (threads: WhisperThread[]): ReactElement => (
-      <WhispersHome whispers={{ threads, setOpenThread: noop, deleteThread: noop, closeThread: noop } as never} spaceId="space-1" selfUserId="u-self" identities={identities} candidates={candidates} query="" />
+      <WhispersHome whispers={{ threads, deleteThread: noop, closeThread: noop } as never} openThread={noop} spaceId="space-1" selfUserId="u-self" identities={identities} candidates={candidates} query="" />
     );
     await shot('whispers-empty', 420, 600, whisperHome([]));
     await shot('whispers-list', 420, 600, whisperHome([whisperThread(['u-ada'], 2), whisperThread(['u-ada', 'u-bob'], 0)]));
@@ -523,7 +540,7 @@ describe('style snapshot surfaces', () => {
 
     // Live capture: control bar, sidebar strip, tiles
     capture.set({ camera: new MediaStream(), screen: new MediaStream() });
-    await shot('control-bar-live', 1280, 64, <ControlBar online voice={voice(false)} onReact={noop} reactionsOff={false} onLeave={noop} fillScreen={false} />);
+    await shot('control-bar-live', 1280, 64, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />);
     const { SidebarLive } = await import('./components/sidebar/SidebarLive');
     await shot('sidebar-live', 280, 200, <SidebarLive />);
     const { SelfTile } = await import('./components/SelfTile');
@@ -544,6 +561,16 @@ describe('style snapshot surfaces', () => {
       </>
     );
     await shot('room-layout-gallery', 1100, 700, <RoomLayout stage={null} count={4} tiles={tiles} toasts={null} />);
+    const { AloneTile } = await import('./components/AloneTile');
+    const aloneTiles = (
+      <>
+        <li>
+          <ParticipantTile displayName="Alex" isSelf muted={false} cameraOn={false} cameraStream={null} color="#e04f1a" speaking={false} peerId="sess-0" userId="u-0" />
+        </li>
+        <AloneTile space={space} userId="u-self" rooms={rooms} users={spaceUsers.slice(1)} />
+      </>
+    );
+    await shot('room-layout-alone', 1100, 700, <RoomLayout stage={null} count={2} tiles={aloneTiles} toasts={null} />);
     const holder = { self: false, peerId: 'sess-u-ada', userId: 'u-ada', name: 'Ada', avatarUrl: null, color: '#33ccff' };
     const stageOf = (show: 'watch' | 'waiting' | 'stream'): ReactElement => (
       <Stage view={{ self: false, peerId: 'sess-u-ada', userId: 'u-ada', kind: 'screen', show }} stream={show === 'stream' ? new MediaStream() : null} holder={holder} fillScreen={false} onToggleFillScreen={noop} selfMuted={false} selfDeafened={false} windowVisible watcherNames={['Bob']} />
@@ -590,7 +617,7 @@ describe('style snapshot surfaces', () => {
     await shot('soundboard-trim-editor', 1280, 800, <SoundboardTrimEditor clip={LIBRARY.clips[0]!} onClose={noop} />);
     const { togglePanel } = await import('./lib/panelLayout');
     togglePanel('chat');
-    await shot('title-bar-chat-open', 1280, 40, <TitleBar chatUnreadCount={0} compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={null} onShowUpdate={noop} />);
+    await shot('title-bar-chat-open', 1280, 40, <TitleBar compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
     togglePanel('chat');
 
     const out = path.resolve(__dirname, '../../../../../.style-snapshot');

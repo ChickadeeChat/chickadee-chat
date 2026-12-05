@@ -54,18 +54,19 @@ const bridge = {
   freeSpace: vi.fn(),
 };
 
-/** The OS toast's half of the bridge; `press` is a button on the toast shown under that id. */
+type ToastAction = number | 'click' | { reply: string };
+/** The OS toast's half of the bridge; `press` is a use of the toast shown under that id: a button's index, or a click on it. */
 const toasts = {
   close: vi.fn(),
-  onAction: vi.fn((listener: (id: string, actionIndex: number) => void) => {
+  onAction: vi.fn((listener: (id: string, action: ToastAction) => void) => {
     toasts.listener = listener;
     return () => {};
   }),
-  listener: null as ((id: string, actionIndex: number) => void) | null,
+  listener: null as ((id: string, action: ToastAction) => void) | null,
 };
-const press = (id: string, actionIndex: number): Promise<void> =>
+const press = (id: string, action: ToastAction): Promise<void> =>
   act(async () => {
-    toasts.listener?.(id, actionIndex);
+    toasts.listener?.(id, action);
   });
 
 beforeAll(async () => {
@@ -159,16 +160,14 @@ const wire = {
 function mount(overrides: Partial<FileTransfersArgs> = {}) {
   resetPresence();
   writePresence((s) => ({ ...s, spacePresence: [{ peer: PEER, roomId: null } as SeenSpacePresence] }));
-  let listener: MessageListener | null = null;
+  const listeners = new Set<MessageListener>();
   const sent: Sent = [];
   const hook = renderHook(() =>
     useFileTransfers({
       send: (m) => sent.push(m),
       subscribe: (l) => {
-        listener = l;
-        return () => {
-          listener = null;
-        };
+        listeners.add(l);
+        return () => listeners.delete(l);
       },
       iceServers: [],
       windowFocused: true,
@@ -177,12 +176,12 @@ function mount(overrides: Partial<FileTransfersArgs> = {}) {
     }),
   );
   const deliver = (msg: Msg): void => {
-    act(() => listener?.({ from: PEER.id, ...msg } as unknown as ServerMessage));
+    act(() => listeners.forEach((l) => l({ from: PEER.id, ...msg } as unknown as ServerMessage)));
   };
   // An offer opens before it prompts. Several land in one tick, before any render.
   const offers = (msgs: Msg[]): Promise<void> =>
     act(async () => {
-      for (const { transferId, ...offer } of msgs) listener?.({ from: PEER.id, type: 'file-offer', transferId, box: JSON.stringify(offer) } as unknown as ServerMessage);
+      for (const { transferId, ...offer } of msgs) listeners.forEach((l) => l({ from: PEER.id, type: 'file-offer', transferId, box: JSON.stringify(offer) } as unknown as ServerMessage));
     });
   const offer = (msg: Msg): Promise<void> => offers([msg]);
   return { hook, sent, deliver, offer, offers };
@@ -473,7 +472,7 @@ describe('useFileTransfers: receiving a push', () => {
     expect(wire.declined(sent, 'b1')).toBe(false);
   });
 
-  it('answers an offer from its toast: Save takes no dialog, Decline says no, once each', async () => {
+  it('answers an offer from its toast: Save takes no dialog, Decline says no, once each, and a click on it decides nothing', async () => {
     const { hook, sent, offer } = mount({ windowFocused: false });
     await offer({ transferId: 't1', name: 'a.txt', size: 3 });
     await offer({ transferId: 't2', name: 'b.txt', size: 3 });
@@ -481,6 +480,9 @@ describe('useFileTransfers: receiving a push', () => {
       id: 't1',
       actions: ['Save', 'Decline'],
     });
+
+    await press('t2', 'click');
+    expect(wire.declined(sent, 't2')).toBe(false);
 
     await press('t1', 0);
     await flush();

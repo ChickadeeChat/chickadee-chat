@@ -12,7 +12,8 @@ import { DOCK_MODAL, useOverlay } from '../lib/overlays';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../lib/spaceHeader';
 import type { HostReach } from '../../../ipc/channels';
 import { writeSetting } from '../lib/settings';
-import { addSpace, type AddSpaceResult } from '../lib/spaces';
+import { WHERE_LABEL, addSpace, type AddSpaceResult, type Where } from '../lib/spaces';
+import { inviteCodeIn, parseInviteCode } from '../lib/spaceKey';
 
 const JOIN_ERRORS: Record<Extract<AddSpaceResult, { ok: false }>['reason'], string> = {
   // The server keeps Spaces in memory: after a restart a good code is unknown until a member reconnects.
@@ -39,7 +40,9 @@ interface SpaceSetupModalProps {
   needsName?: boolean;
   /** Which half of the segmented control opens. */
   initialAction?: 'create' | 'join';
-  /** Absent during onboarding: there is nothing behind the dialog to return to. */
+  /** An invite link's code, filled into Join; a later one replaces it while the dialog is open. */
+  initialCode?: string;
+  /** Called once a Space is added; onboarding cannot be dismissed, since there is nothing behind it to return to. */
   onClose?: () => void;
 }
 
@@ -52,8 +55,10 @@ interface SpaceSetupModalProps {
 export function SpaceSetupModal({
   needsName = false,
   initialAction = 'join',
+  initialCode,
   onClose,
 }: SpaceSetupModalProps): React.JSX.Element {
+  const dismiss = needsName ? undefined : onClose;
   const [step, setStep] = useState<1 | 2 | 3>(needsName ? 1 : 3);
   const [displayName, setDisplayName] = useState('');
   const [action, setAction] = useState<'create' | 'join'>(initialAction);
@@ -67,7 +72,7 @@ export function SpaceSetupModal({
   const [joinSecret, setJoinSecret] = useState('');
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [where, setWhere] = useState<'here' | 'community' | 'custom'>('here');
+  const [where, setWhere] = useState<Exclude<Where, 'none'>>('here');
   const [routerReach, setRouterReach] = useState<HostReach | null>(() => (window.chickadee?.localSignaling ? null : 'internet'));
   const touched = useRef(false);
   // Read per render, not at load: the config never changes at run time, and a test swaps it.
@@ -110,10 +115,30 @@ export function SpaceSetupModal({
     };
   }, []);
 
+  useEffect(() => {
+    if (!initialCode) return;
+    setAction('join');
+    setSpaceValue(initialCode);
+  }, [initialCode]);
+
+  // A full code copied before Join opened fills an empty field. Read only here, never in the background.
+  useEffect(() => {
+    if (action !== 'join') return;
+    let live = true;
+    void window.chickadee?.readClipboard?.().then((text) => {
+      // Far past any code: a large clipboard is never one, and is not worth splitting.
+      const code = text.length <= 8192 && parseInviteCode(text).spaceKey ? inviteCodeIn(text) : '';
+      if (live && code) setSpaceValue((value) => value || code);
+    });
+    return () => {
+      live = false;
+    };
+  }, [action]);
+
   const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const spaceFieldId = useId();
-  useOverlay({ dockWidth: DOCK_MODAL, onClose, root });
+  useOverlay({ dockWidth: DOCK_MODAL, onClose: dismiss, root });
 
   function next(): void {
     if (displayName.trim()) {
@@ -139,9 +164,8 @@ export function SpaceSetupModal({
         ? {
             action,
             name: val,
-            hosted: where === 'here',
-            customSignalingUrl: customUrl,
-            fallbackSignalingUrls: where === 'community' ? entry?.backups : undefined,
+            server: where === 'here' ? 'here' : customUrl!,
+            backups: where === 'community' ? entry?.backups : undefined,
             joinSecret: secret,
             bannerDataUrl: bannerDataUrl ?? undefined,
           }
@@ -161,7 +185,7 @@ export function SpaceSetupModal({
   return (
     <div
       className={`backdrop backdrop--scrim backdrop--modal backdrop--welcome${needsName ? ' backdrop--onboarding' : ''}`}
-      onClick={onClose}
+      onClick={dismiss}
     >
       <div
         ref={root}
@@ -172,8 +196,8 @@ export function SpaceSetupModal({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
       >
-        {onClose && (
-          <button className="icon-btn welcome__close" onClick={onClose} aria-label="Close">
+        {dismiss && (
+          <button className="icon-btn welcome__close" onClick={dismiss} aria-label="Close">
             <X size={14} />
           </button>
         )}
@@ -281,9 +305,9 @@ export function SpaceSetupModal({
                         setWhere(choice);
                       }}
                       options={[
-                        { value: 'here', label: 'This PC' },
-                        ...(hasCommunity ? [{ value: 'community' as const, label: 'Community' }] : []),
-                        { value: 'custom', label: 'Custom' },
+                        { value: 'here', label: WHERE_LABEL.here },
+                        ...(hasCommunity ? [{ value: 'community' as const, label: WHERE_LABEL.community }] : []),
+                        { value: 'custom', label: WHERE_LABEL.custom },
                       ]}
                     />
                     {where === 'custom' ? (

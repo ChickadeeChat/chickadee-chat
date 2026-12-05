@@ -1,5 +1,5 @@
 import { CameraOff, MicOff, MonitorX } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { useSlice } from '../hooks/useSlice';
 import { NO_OUTBOUND, type Outbound } from '../webrtc/peerLink';
 import {
   buildMicAudioConstraints,
@@ -63,9 +63,8 @@ export function subscribeLocalCapture(listener: () => void): () => void {
   };
 }
 
-/** Select only references or primitives. */
-export function useLocalCapture<T>(select: (capture: LocalCapture) => T): T {
-  return useSyncExternalStore(subscribeLocalCapture, () => select(state));
+export function useLocalCapture<T>(select: (capture: LocalCapture) => T, isEqual?: (a: T, b: T) => boolean): T {
+  return useSlice(subscribeLocalCapture, () => state, select, isEqual);
 }
 
 export function readOutbound(): Outbound {
@@ -177,11 +176,6 @@ function loadSuppressor(): void {
 /** Where typed speech enters our outgoing voice: after the gate and RNNoise, so mute, PTT and the VAD never gate it. Null unless the bus is what we send. */
 export function voiceInput(): AudioNode | null {
   return bus && outbound.mic === bus.stream ? bus.destination : null;
-}
-
-/** Resolves once the mic acquisition pending now has landed or failed; at once when none is. */
-export function micSettled(): Promise<void> {
-  return micPending ?? Promise.resolve();
 }
 
 /** The mic stays open until the returned release is called, outside a room too. */

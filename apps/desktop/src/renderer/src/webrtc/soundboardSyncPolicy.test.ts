@@ -207,9 +207,8 @@ describe('chargeSyncBudget', () => {
 });
 
 describe('advertisedManifestKey', () => {
-  // The property this whole helper exists for: presence churn that has nothing
-  // to do with the soundboard must NOT look like a manifest change, or the
-  // planning effect's startup timer is reset faster than it can ever fire.
+  // Presence churn unrelated to the soundboard must not look like a manifest
+  // change, or every speaking edge would rebuild the advertised set and probe again.
   it('is unchanged when unrelated presence fields churn', () => {
     const before = [{ ...peer('1', [{ hash: hash1, sizeBytes: 100 }]), speaking: false, muted: false }];
     const after = [{ ...peer('1', [{ hash: hash1, sizeBytes: 100 }]), speaking: true, muted: true }];

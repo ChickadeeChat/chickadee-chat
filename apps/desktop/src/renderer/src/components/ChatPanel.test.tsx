@@ -155,6 +155,11 @@ describe('ChatPanel gap separator', () => {
   it('is left out when that row is the first', () => {
     expect(render(withGap('m1')).container.querySelector('.chat-gap-sep')).toBeNull();
   });
+
+  it('holds the rows in a log, so a screen reader reads a new one out', () => {
+    const { getByRole } = render(withGap('m1'));
+    expect(getByRole('log', { name: 'Messages' }).querySelectorAll('.chat-msg-wrap')).toHaveLength(log.length);
+  });
 });
 
 describe('ChatPanel edit last', () => {

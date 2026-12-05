@@ -30,6 +30,7 @@ import { useSelfUser } from '../hooks/useProfileSync';
 import { useShareHost } from '../hooks/useSharedFolderHost';
 import { cycleInputMode, type VoiceGate } from '../hooks/useVoiceGate';
 import { useRole } from '../lib/roles';
+import { useRoomFeatureOff } from '../lib/roomFeatures';
 import { store } from '../lib/settings';
 import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
 import { shareLabel } from '../lib/sharedFolderPolicy';
@@ -144,8 +145,6 @@ interface ControlBarProps {
   online: boolean;
   voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
   onReact: (emoji: string) => void;
-  /** The room's settings switch reactions off: the button stays, disabled, and says why. */
-  reactionsOff: boolean;
   onLeave: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
   fillScreen: boolean;
@@ -156,10 +155,11 @@ export function ControlBar({
   online,
   voice,
   onReact,
-  reactionsOff,
   onLeave,
   fillScreen,
 }: ControlBarProps): React.JSX.Element {
+  // The room's settings switch reactions off: the button stays, disabled, and says why.
+  const reactionsOff = useRoomFeatureOff('reactions');
   // The stage group and Leave exist only in a room; the dock has no stage, so no stage group.
   const inRoom = useCurrentRoom() !== null;
   const [compact] = useSetting('compactMode');
