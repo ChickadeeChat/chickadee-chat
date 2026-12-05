@@ -41,6 +41,24 @@ export function planRehome(
 }
 
 /**
+ * How long a link outlives its peer's `peer-left`, in ms; 0 closes it. A peer that just announced `rehome` is moving the
+ * call, not leaving it, but any member can announce one: its link is carried only while a host above ours exists to follow
+ * it to, and only until we follow, which the fresh welcome carries on; one we do not follow is closed by the health tick, so
+ * a kick or ban cannot be outlasted. A dropped peer's socket is reconnecting, and it keeps its half on coming back; the
+ * server never marks a kick or ban so.
+ */
+export function carryOnLeave(
+  leaver: { caps: readonly string[]; connected: boolean; announcedAt?: number; dropped: boolean },
+  usingFallback: boolean,
+  now: number,
+): number {
+  if (!leaver.connected) return 0;
+  const moving = leaver.announcedAt !== undefined && now - leaver.announcedAt < REHOME_FOLLOW_MS && usingFallback;
+  if (moving && leaver.caps.includes(REHOME_CAP)) return REHOME_FOLLOW_MS;
+  return leaver.dropped && leaver.caps.includes(CARRY_CAP) ? REHOME_GRACE_MS : 0;
+}
+
+/**
  * What a viewer wants from us, derived from their opt-in state against our own
  * userId: screen audio while they're subscribed to us; video while subscribed
  * AND rendering (not docked). Camera + screen video move together.

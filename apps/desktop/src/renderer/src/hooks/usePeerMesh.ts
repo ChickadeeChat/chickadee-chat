@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CARRY_CAP, REHOME_CAP, isFreshJoinWelcome, type Peer, type PeerId } from '@chickadee/shared';
+import { isFreshJoinWelcome, type Peer, type PeerId } from '@chickadee/shared';
 import { setCarriedPeers, setRemoteMedia, useRemoteMedia, type RemoteMedia } from '../lib/remoteMedia';
 import { linkVerdict, onLinkVerdicts, openSignal, sealSignal, type LinkVerdict } from '../lib/spaceCipher';
 import { createPeerLink, type Outbound, type PeerLink, type PeerSignal } from '../webrtc/peerLink';
 import type { MessageListener, Signaling } from './useSignaling';
 import { computeMeshEncoding, softwareH264 } from '../webrtc/encodingParams';
 import { ownStageKind } from '../lib/stage';
-import { REHOME_FOLLOW_MS, REHOME_GRACE_MS, deriveWants, classifyPeerStreams, planRehome, stageWatcherNames } from '../webrtc/meshLogic';
+import { REHOME_GRACE_MS, carryOnLeave, deriveWants, classifyPeerStreams, planRehome, stageWatcherNames } from '../webrtc/meshLogic';
 import {
   HEALTH_TICK_MS,
   deriveHealthUi,
@@ -569,15 +569,11 @@ export function usePeerMesh(
           queuedRef.current.delete(msg.peerId);
           waitingRef.current.delete(msg.peerId);
           const record = remotePeersRef.current.get(msg.peerId);
-          const announced = movingRef.current.get(msg.peerId);
+          const announcedAt = movingRef.current.get(msg.peerId);
           movingRef.current.delete(msg.peerId);
-          // A peer that just announced `rehome` is moving the call, not leaving it, but any member can announce one: its link is
-          // carried only while a host above ours exists to follow it to, and only until we follow, which the fresh welcome
-          // carries on; one we do not follow is closed by the health tick, so a kick or ban cannot be outlasted.
-          const moving = announced !== undefined && Date.now() - announced < REHOME_FOLLOW_MS && readPresence().usingFallback;
-          // A dropped peer's socket is reconnecting, and it keeps its half on coming back; the server never marks a kick or ban so.
-          const until = moving && record?.caps.includes(REHOME_CAP) ? REHOME_FOLLOW_MS : msg.dropped && record?.caps.includes(CARRY_CAP) ? REHOME_GRACE_MS : 0;
-          if (until && record?.link?.pc.connectionState === 'connected') {
+          const leaver = { caps: record?.caps ?? [], connected: record?.link?.pc.connectionState === 'connected', announcedAt, dropped: msg.dropped === true };
+          const until = carryOnLeave(leaver, readPresence().usingFallback, Date.now());
+          if (until && record) {
             record.carriedUntil = Date.now() + until;
             // Listeners run before presence, so the roster still lists it.
             const known = readPresence().peers.find((p) => p.id === msg.peerId);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deriveWants, classifyPeerStreams, planRehome, stageWatcherNames } from './meshLogic';
+import { REHOME_FOLLOW_MS, REHOME_GRACE_MS, carryOnLeave, deriveWants, classifyPeerStreams, planRehome, stageWatcherNames } from './meshLogic';
 
 describe('planRehome', () => {
   const link = (over: Partial<Parameters<typeof planRehome>[0][number]> = {}) => ({ id: 'old', userId: 'u', caps: ['rehome'], connected: true, ...over });
@@ -27,6 +27,29 @@ describe('planRehome', () => {
   it('carries a connected rehome link whose peer is absent', () => {
     expect(planRehome([link()], [])).toEqual({ keep: [], carry: ['old'] });
     expect(planRehome([link({ connected: false })], [])).toEqual({ keep: [], carry: [] });
+  });
+});
+
+describe('carryOnLeave', () => {
+  const NOW = 1_000_000;
+  const leaver = (over: Partial<Parameters<typeof carryOnLeave>[0]> = {}) => ({ caps: ['rehome', 'carry'], connected: true, dropped: false, ...over });
+
+  it('follows a mover that announced within REHOME_FOLLOW_MS while a host above ours exists', () => {
+    expect(carryOnLeave(leaver({ announcedAt: NOW - REHOME_FOLLOW_MS + 1 }), true, NOW)).toBe(REHOME_FOLLOW_MS);
+    expect(carryOnLeave(leaver({ announcedAt: NOW - REHOME_FOLLOW_MS }), true, NOW)).toBe(0);
+    expect(carryOnLeave(leaver({ announcedAt: NOW }), false, NOW)).toBe(0);
+    expect(carryOnLeave(leaver({ announcedAt: NOW, caps: ['carry'] }), true, NOW)).toBe(0);
+  });
+
+  it('carries a dropped peer that lists carry for REHOME_GRACE_MS, on any host', () => {
+    expect(carryOnLeave(leaver({ dropped: true }), false, NOW)).toBe(REHOME_GRACE_MS);
+    expect(carryOnLeave(leaver({ dropped: true, caps: ['rehome'] }), false, NOW)).toBe(0);
+    expect(carryOnLeave(leaver({ dropped: true, announcedAt: NOW, caps: ['carry'] }), true, NOW)).toBe(REHOME_GRACE_MS);
+  });
+
+  it('closes a plain leave and any link that is not connected', () => {
+    expect(carryOnLeave(leaver(), true, NOW)).toBe(0);
+    expect(carryOnLeave(leaver({ connected: false, dropped: true, announcedAt: NOW }), true, NOW)).toBe(0);
   });
 });
 
