@@ -329,7 +329,7 @@ export function resolveInitialWindow(): InitialWindow {
     ? resolveStartupBounds(
         layout.bounds,
         displays.map((d) => d.workArea),
-        startCompact,
+        startCompact ? [COMPACT_MIN_WIDTH, COMPACT_MIN_HEIGHT] : [NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT],
         scale,
       )
     : null;

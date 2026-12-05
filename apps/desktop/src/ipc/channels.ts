@@ -342,8 +342,15 @@ export type InvokeResult<C extends InvokeChannel> = Awaited<ReturnType<InvokeCha
  * main pushes through `pushToRenderer()`, preload subscribes through
  * `subscription()`.
  */
+export interface StageWindowState {
+  visible: boolean;
+  fullScreen: boolean;
+}
+
 export interface EventChannels {
   'chickadee:window-visibility': (visible: boolean) => void;
+  /** The stage window's state on each change; null once it has closed. */
+  'chickadee:stage-window': (state: StageWindowState | null) => void;
   /** Main's context-menu event, which fires only for a right-click the page left unprevented; empty when the point holds no misspelling. */
   'chickadee:context-menu': (misspelled: string, suggestions: string[]) => void;
   /** A use of the toast shown with this id, at most once per toast: a button's index, a click on the toast, or its inline reply's text. */
@@ -405,6 +412,7 @@ export interface SendChannels {
   ) => void;
   'chickadee:window-set-overlay-expand': (widthPx: number) => void;
   'chickadee:window-reset-position': () => void;
+  'chickadee:stage-window-control': (action: 'minimize' | 'maximize' | 'fullscreen') => void;
 }
 
 export type SendChannel = keyof SendChannels;

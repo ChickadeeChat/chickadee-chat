@@ -48,6 +48,7 @@ import { rendererRecovery } from './rendererRecoveryLogic';
 import { certificateAllowed } from './hostTlsLogic';
 import { getMainWindow, oneDialogAtATime, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
+import { attachStageWindow, closeStageWindow, registerStageWindowControls, stageWindowOptions } from './stageWindow';
 import { WINDOW_BACKGROUND } from './windowSize';
 import { closeAction, startsWindowless } from './windowLifecycleLogic';
 
@@ -139,6 +140,7 @@ const LOGIN_ITEM_ARGS = ['--background'];
 
 /** What a new document, and a window that is gone, both leave open in main. */
 function releaseRendererHolds(): void {
+  closeStageWindow();
   closeSharedFolderHandles();
   void releaseScreenShare();
   void releaseFileSaves();
@@ -300,7 +302,10 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
   // sanitizeExternalUrl re-checks before an <a href> exists. Layer 2 is not
   // redundant: an in-page javascript:/data: href is executed by Chromium in the
   // renderer and never reaches this handler at all.
-  window.webContents.setWindowOpenHandler(({ url }) => {
+  window.webContents.setWindowOpenHandler((details) => {
+    const stage = stageWindowOptions(details);
+    if (stage) return { action: 'allow', overrideBrowserWindowOptions: stage };
+    const { url } = details;
     let protocol: string;
     try {
       protocol = new URL(url).protocol;
@@ -312,6 +317,7 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
     }
     return { action: 'deny' };
   });
+  window.webContents.on('did-create-window', attachStageWindow);
 
   // The app never navigates after load (programmatic loadURL/loadFile don't emit
   // this). Blocks a stray OS file drop navigating to file://, under the
@@ -462,6 +468,7 @@ app.whenReady().then(() => {
   configureReports();
   configureCommunityServers();
   registerWindowControls();
+  registerStageWindowControls();
   registerNotifications();
   registerLocalSignalingIpc();
   // Before the window, so a hosted Space's first join finds its server.

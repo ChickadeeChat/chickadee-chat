@@ -321,6 +321,11 @@ const api = {
   },
   /** false when minimized/hidden. Used to pause incoming video decode while invisible. */
   onWindowVisibilityChange: subscription('chickadee:window-visibility'),
+  /** The stage's own window, which the renderer opens with `window.open` and draws into from here. */
+  stageWindow: {
+    control: sender('chickadee:stage-window-control'),
+    onState: subscription('chickadee:stage-window'),
+  },
   /** Tray: set its icon (data URL), the room and mute state it shows, and mute-from-tray. */
   setTrayIcon: invoker('chickadee:set-tray-icon'),
   setTrayState: invoker('chickadee:set-tray-state'),

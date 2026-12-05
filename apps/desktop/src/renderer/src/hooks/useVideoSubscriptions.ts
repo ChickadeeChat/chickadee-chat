@@ -26,15 +26,16 @@ export const HIDE_GRACE_MS = 3000;
 /**
  * Tells the room our video opt-in state and drops subscriptions to peers with nothing left to watch. `only`, while
  * set, is the one user whose video is on screen (fill screen's stage holder), so the rest stop sending us theirs.
+ * A visible stage window wants video whatever the main window does.
  */
-export function useVideoOptIn(setMirror: SetMirror, windowVisible: boolean, only: string | null = null): void {
+export function useVideoOptIn(setMirror: SetMirror, windowVisible: boolean, only: string | null = null, stageWindowVisible = false): void {
   // wantsVideo is false while docked or minimized, so senders pause our subscribed video but keep its audio.
   useEffect(() => {
     let shown = true;
     const announce = (): void =>
       setMirror('sink-state', {
         subscriptions: readVideoSubscriptions().filter((userId) => only === null || userId === only),
-        wantsVideo: shown && !readSetting('compactMode'),
+        wantsVideo: stageWindowVisible || (shown && !readSetting('compactMode')),
       });
     announce();
     const hide = windowVisible ? undefined : setTimeout(() => {
@@ -48,7 +49,7 @@ export function useVideoOptIn(setMirror: SetMirror, windowVisible: boolean, only
       unsubscribe();
       unwatch();
     };
-  }, [setMirror, windowVisible, only]);
+  }, [setMirror, windowVisible, only, stageWindowVisible]);
 
   // So `subscribed` flips false and Watch reappears when they share again, and the sender's track is released.
   const watchable = usePresence(

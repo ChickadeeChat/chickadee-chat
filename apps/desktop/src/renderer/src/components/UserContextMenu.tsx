@@ -1,4 +1,4 @@
-import { AudioLines, AudioLinesOff, Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, UserX, Volume2, VolumeX } from 'lucide-react';
+import { AudioLines, AudioLinesOff, Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, SquareArrowOutUpRight, UserX, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
@@ -13,7 +13,8 @@ import { playCue } from '../lib/sfx';
 import { writeBan } from '../lib/spaceLedger';
 import { readsChatAloud } from '../lib/ttsTriggers';
 import { closeUserMenu, useUserMenu, type UserMenuTarget } from '../lib/userMenu';
-import { isWatchable, toggleWatch } from '../lib/videoSubscriptions';
+import { popOutStage, useStageWindow } from '../lib/stageWindow';
+import { isWatchable, joinVideo, toggleWatch } from '../lib/videoSubscriptions';
 import { useLinkQuality } from '../lib/linkQuality';
 import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
 import { ContextMenu, MenuSubmenu, MenuSwitchItem } from './ContextMenu';
@@ -64,6 +65,9 @@ export function UserContextMenu({
   const watching = useWatching(menu.userId);
   const watchable =
     usePresence((s) => s.peers.some((p) => p.userId === menu.userId && isWatchable(p))) && inRoom;
+  const poppedOut = useStageWindow() !== null;
+  const canPopOut =
+    usePresence((s) => s.peers.some((p) => p.userId === menu.userId && p.id === s.spotlightHolderId)) && inRoom && !poppedOut;
   const hasFileItems = can.sendFile || can.browseFolder || can.trustSender || can.trustViewer;
   const hasMain = watchable || can.whisper || can.localMute || can.modMute || hasFileItems;
   const hasKick = can.kickRoom || can.kickSpace || can.ban;
@@ -94,6 +98,19 @@ export function UserContextMenu({
           >
             {watching ? <EyeOff size={14} /> : <Eye size={14} />}
             {watching ? 'Stop watching' : 'Watch'}
+          </button>
+        )}
+        {canPopOut && (
+          <button
+            className="menu-item"
+            onClick={() => {
+              if (!watching) joinVideo(menu.userId);
+              popOutStage();
+              onClose();
+            }}
+          >
+            <SquareArrowOutUpRight size={14} />
+            Pop out stage
           </button>
         )}
         {can.whisper && (

@@ -46,6 +46,7 @@ export const SECTIONS = {
     { id: 'section-video-quality', title: 'Video upload bandwidth' },
     { id: 'section-screen-share', title: 'Screen share' },
     { id: 'section-camera', title: 'Camera' },
+    { id: 'section-stage', title: 'Stage' },
     { id: 'section-video-keybindings', title: 'Keybindings' },
   ],
   sfx: [],
@@ -198,6 +199,7 @@ export const ROWS = declareRows({
   mirrorCamera: { tab: 'video', section: 'section-camera', label: 'Mirror my camera', hint: 'Only your own view. Others always see you unmirrored.', keywords: ['mirror', 'flip', 'reverse', 'selfie', 'camera', 'webcam', 'preview', 'self view'] },
   cameraResolution: { tab: 'video', section: 'section-camera', label: 'Resolution', keywords: ['camera resolution', 'camera', '720p', '1080p', '4k', 'quality'] },
   cameraFramerate: { tab: 'video', section: 'section-camera', label: 'Framerate', keywords: ['camera', 'fps'] },
+  stagePopOut: { tab: 'video', section: 'section-stage', label: 'Open the stage in its own window', hint: 'When someone takes the stage. It never starts watching for you.', keywords: ['pop out', 'popout', 'window', 'second monitor', 'stage', 'screen share', 'detach'] },
 
   sfxEnabled: { tab: 'sfx', label: 'Enable sound effects', hint: 'Play audio cues for calls, chat and alerts.', keywords: ['sound effects', 'sfx', 'sounds', 'audio cues', 'beep', 'chime', 'notification'] },
   sfxVolume: { tab: 'sfx', label: 'SFX volume', hint: 'Sound effects volume.', keywords: ['sfx volume', 'sound effects volume', 'sounds'] },
@@ -380,6 +382,7 @@ export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
   'windowBounds',
   'windowMaximized',
   'windowLayouts',
+  'stageWindowBounds',
   // Dragged, not Settings controls: the chat panel width is the divider, the
   // sidebar width and its mini rail its own drag handle.
   'chatPanelWidth',

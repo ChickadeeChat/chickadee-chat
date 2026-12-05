@@ -151,26 +151,28 @@ describe('clampBoundsToWorkArea', () => {
 
 describe('resolveStartupBounds', () => {
   const displays = [PRIMARY, LEFT_MONITOR];
+  const NORMAL_MIN = [NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT] as const;
+  const COMPACT_MIN = [COMPACT_MIN_WIDTH, COMPACT_MIN_HEIGHT] as const;
 
   it('passes a valid rect through unchanged', () => {
     const r = { x: 300, y: 200, width: 1143, height: 720 };
-    expect(resolveStartupBounds(r, displays, false, 1)).toEqual(r);
+    expect(resolveStartupBounds(r, displays, NORMAL_MIN, 1)).toEqual(r);
   });
 
   it('preserves NEGATIVE coordinates on a monitor left of the primary', () => {
     // The multi-monitor trap: an `x < 0 → invalid` check would silently break
     // every left/above arrangement.
     const r = { x: -1500, y: 120, width: 1143, height: 720 };
-    expect(resolveStartupBounds(r, displays, false, 1)).toEqual(r);
+    expect(resolveStartupBounds(r, displays, NORMAL_MIN, 1)).toEqual(r);
   });
 
   it('returns null when there is nothing to restore', () => {
-    expect(resolveStartupBounds(null, displays, false, 1)).toBeNull();
-    expect(resolveStartupBounds(undefined, displays, false, 1)).toBeNull();
+    expect(resolveStartupBounds(null, displays, NORMAL_MIN, 1)).toBeNull();
+    expect(resolveStartupBounds(undefined, displays, NORMAL_MIN, 1)).toBeNull();
   });
 
   it('returns null when no displays were reported', () => {
-    expect(resolveStartupBounds({ x: 0, y: 0, width: 800, height: 600 }, [], false, 1)).toBeNull();
+    expect(resolveStartupBounds({ x: 0, y: 0, width: 800, height: 600 }, [], NORMAL_MIN, 1)).toBeNull();
   });
 
   it('rejects broken persisted values rather than restoring garbage', () => {
@@ -182,14 +184,14 @@ describe('resolveStartupBounds', () => {
       { x: 0, y: 0, width: 800 } as never,
       'nonsense' as never,
     ]) {
-      expect(resolveStartupBounds(bad, displays, false, 1)).toBeNull();
+      expect(resolveStartupBounds(bad, displays, NORMAL_MIN, 1)).toBeNull();
     }
   });
 
   it('clamps a rect stranded on a now-disconnected monitor onto the primary', () => {
     const stranded = { x: -1700, y: 200, width: 1143, height: 720 };
     // Only the primary is left.
-    expect(resolveStartupBounds(stranded, [PRIMARY], false, 1)).toEqual({
+    expect(resolveStartupBounds(stranded, [PRIMARY], NORMAL_MIN, 1)).toEqual({
       x: 0,
       y: 200,
       width: 1143,
@@ -199,9 +201,9 @@ describe('resolveStartupBounds', () => {
 
   it('applies compact minimums when starting docked', () => {
     const small = { x: 100, y: 100, width: 300, height: 400 };
-    expect(resolveStartupBounds(small, displays, true, 1)).toEqual(small);
+    expect(resolveStartupBounds(small, displays, COMPACT_MIN, 1)).toEqual(small);
     // The same rect in full view is widened/heightened to the normal minimums.
-    expect(resolveStartupBounds(small, displays, false, 1)).toEqual({
+    expect(resolveStartupBounds(small, displays, NORMAL_MIN, 1)).toEqual({
       x: 100,
       y: 100,
       width: NORMAL_MIN_WIDTH,
@@ -212,7 +214,7 @@ describe('resolveStartupBounds', () => {
 
   it('scales the minimums with UI Scale, so the layout keeps its 760x520 canvas', () => {
     const small = { x: 100, y: 100, width: 800, height: 600 };
-    expect(resolveStartupBounds(small, displays, false, 1.5)).toEqual({
+    expect(resolveStartupBounds(small, displays, NORMAL_MIN, 1.5)).toEqual({
       x: 100,
       y: 100,
       width: 1140,

@@ -815,11 +815,12 @@ describe('video opt-in follows the window', () => {
   });
 
   async function optIn(visible: boolean) {
-    const view = renderHook(({ visible, only }: { visible: boolean; only?: string | null }) => {
+    type Props = { visible: boolean; only?: string | null; stageWindow?: boolean };
+    const view = renderHook(({ visible, only, stageWindow }: Props) => {
       const signaling = useSignaling();
-      useVideoOptIn(signaling.setMirror, visible, only);
+      useVideoOptIn(signaling.setMirror, visible, only, stageWindow);
       return signaling;
-    }, { initialProps: { visible } as { visible: boolean; only?: string | null } });
+    }, { initialProps: { visible } as Props });
     act(() => void joinRoom('general'));
     act(() => view.result.current.join({ ...JOIN }));
     await act(async () => latest().open());
@@ -857,6 +858,18 @@ describe('video opt-in follows the window', () => {
   it('a docked, visible window wants no video', async () => {
     await optIn(true);
     act(() => writeSettings({ compactMode: true }));
+    expect(wants()).toBe(false);
+  });
+
+  it('a visible stage window wants video while the main window is docked or hidden', async () => {
+    const view = await optIn(true);
+    view.rerender({ visible: true, stageWindow: true });
+    act(() => writeSettings({ compactMode: true }));
+    expect(wants()).toBe(true);
+    view.rerender({ visible: false, stageWindow: true });
+    act(() => void vi.advanceTimersByTime(HIDE_GRACE_MS));
+    expect(wants()).toBe(true);
+    view.rerender({ visible: false, stageWindow: false });
     expect(wants()).toBe(false);
   });
 

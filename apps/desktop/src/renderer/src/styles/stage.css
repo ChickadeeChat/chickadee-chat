@@ -977,19 +977,27 @@
 
 .screen__leave,
 .screen__fillscreen,
+.screen__popout,
 .screen__unstage {
   opacity: 0;
 }
 
 .screen__leave,
-.screen__fillscreen {
+.screen__fillscreen,
+.screen__popout {
   position: absolute;
   right: var(--inset);
   z-index: 3;
 }
 
-.screen__fillscreen {
+.screen__fillscreen,
+.screen__popout {
   top: var(--inset);
+}
+
+/* Left of Fill screen, the media buttons' 4px apart. */
+.screen__popout {
+  right: calc(var(--inset) + 32px + var(--s-1));
 }
 
 .screen__leave {
@@ -1008,13 +1016,14 @@
 
 .screen__leave svg,
 .screen__fillscreen svg,
+.screen__popout svg,
 .screen__unstage svg {
   width: 16px;
   height: 16px;
 }
 
-.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__unstage),
-.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__unstage) {
+.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__unstage),
+.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__unstage) {
   opacity: 1;
 }
 
@@ -1257,4 +1266,70 @@
   .alone-tile__rooms {
     display: none;
   }
+}
+
+/* ── Stage window: its own document, whose #root holds only this ── */
+.stage-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.stage-window__title {
+  min-width: 0;
+  padding-inline: var(--s-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+}
+
+.stage-window__stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0 var(--s-2) var(--s-2);
+}
+
+.stage-window__empty {
+  place-self: center;
+  color: var(--text-sub);
+}
+
+.stage-window--fullscreen .title-bar {
+  display: none;
+}
+
+.stage-window--fullscreen .stage-window__stage {
+  padding: 0;
+}
+
+.stage-window--fullscreen .screen {
+  border-radius: 0;
+}
+
+/* The main window's way back while the stage is in its own window. */
+.stage-chip {
+  position: absolute;
+  top: var(--s-2);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-2);
+  border: none;
+  border-radius: var(--r-1);
+  background: var(--scrim-media);
+  color: var(--on-media);
+  font: inherit;
+  font-size: var(--fs-1);
+  cursor: pointer;
+}
+
+.stage-chip:hover {
+  background: var(--scrim-media-2);
 }

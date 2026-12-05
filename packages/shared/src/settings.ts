@@ -297,6 +297,8 @@ export interface PersistedSettings {
   screenFramerate: string;
   /** Our own views of our camera only; what peers receive is never mirrored. */
   mirrorCamera: boolean;
+  /** Opens the stage's own window when someone else takes the stage; it never starts watching. */
+  stagePopOut: boolean;
   /** Whether the screen-share picker starts with "share system / game audio" ticked. */
   screenShareAudio: boolean;
   videoQuality: VideoQuality;
@@ -344,6 +346,8 @@ export interface PersistedSettings {
    * default just because a monitor was added.
    */
   windowLayouts: Record<string, WindowLayout>;
+  /** The stage window's last normal rect, clamped onto a live display before use like `windowBounds`. */
+  stageWindowBounds: WindowRect | null;
   theme: ThemeName;
   motionPreference: MotionPreference;
   /** Every clock the app shows: chat times and the shared folder's Recent downloads. */
@@ -751,6 +755,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   cameraResolution: { default: '720p', reset: 'reset', export: 'export', report: 'include' },
   cameraFramerate: { default: '30', reset: 'reset', export: 'export', report: 'include' },
   mirrorCamera: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  stagePopOut: { default: false, reset: 'reset', export: 'export', report: 'include' },
   screenResolution: { default: '1080p', reset: 'reset', export: 'export', report: 'include' },
   screenFramerate: { default: '30', reset: 'reset', export: 'export', report: 'include' },
   screenShareAudio: { default: true, reset: 'reset', export: 'export', report: 'include' },
@@ -775,6 +780,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   windowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   windowMaximized: { default: false, reset: 'preserve', export: 'skip', report: 'omit' },
   windowLayouts: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
+  stageWindowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true } },
   motionPreference: {
     default: 'system', reset: 'reset', export: 'export', report: 'include',

@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
 } from 'react';
-import { Bug, CircleAlert, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
+import { Bug, CircleAlert, Layers, PanelTop, PanelBottom, Columns2, SquareArrowDownLeft } from 'lucide-react';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
@@ -66,6 +66,8 @@ import { PeerTile } from './components/PeerTile';
 import { InviteCodeField } from './components/InviteCodeField';
 import { useLacksSpaceKey } from './lib/spaceKey';
 import { Stage } from './components/Stage';
+import { StageWindow } from './components/StageWindow';
+import { popOutStage, readStageWindow, returnStage, stageWindowControl, useStageWindow } from './lib/stageWindow';
 import { LiveChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
@@ -331,11 +333,22 @@ export function App(): React.JSX.Element {
   const mediaVisible = windowVisible && !compactMode;
 
   const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder);
+  const stageWindow = useStageWindow();
   const fillScreenState = useFillScreen({
-    active: stageView != null && stageView.show !== 'watch' && !compactMode,
+    active: stageView != null && stageView.show !== 'watch' && !compactMode && !stageWindow,
   });
-  // Fill screen hides the filmstrip: its tiles detach, and only the stage holder is asked for video.
-  useVideoOptIn(signaling.setMirror, windowVisible, fillScreenState.fillScreen ? (stageView?.userId ?? '') : null);
+  // Fill screen hides the filmstrip, as a hidden shell does beside the stage window: only the stage holder is asked for video.
+  useVideoOptIn(
+    signaling.setMirror,
+    windowVisible,
+    fillScreenState.fillScreen || (stageWindow && !mediaVisible) ? (stageView?.userId ?? '') : null,
+    stageWindow?.visible ?? false,
+  );
+  // Once per holder and kind, so a window closed by hand stays closed until the stage changes hands.
+  const othersStage = stageView && !stageView.self ? `${stageView.userId}:${stageView.kind}` : null;
+  useEffect(() => {
+    if (othersStage && readSetting('stagePopOut') && !readStageWindow()) popOutStage();
+  }, [othersStage]);
   const tileVisible = mediaVisible && !fillScreenState.fillScreen;
 
   const cameraPeerIds = usePresence(
@@ -466,6 +479,23 @@ export function App(): React.JSX.Element {
     />
   );
 
+  const stage =
+    stageView && stageHolder.holder ? (
+      <Stage
+        view={stageView}
+        stream={stageStream}
+        holder={stageHolder.holder}
+        fillScreen={stageWindow ? stageWindow.fullScreen : fillScreenState.fillScreen}
+        onToggleFillScreen={stageWindow ? () => stageWindowControl('fullscreen') : fillScreenState.toggleFillScreen}
+        selfMuted={!micButtonOn}
+        selfDeafened={deafened}
+        windowVisible={stageWindow ? stageWindow.visible : mediaVisible}
+        watcherNames={stageHolder.watcherNames}
+        inWindow={stageWindow != null}
+      />
+    ) : null;
+  const stageTitle = !stageView || !stageHolder.holder ? 'Stage' : stageView.self ? `Your ${stageView.kind}` : `${stageHolder.holder.name}'s ${stageView.kind}`;
+
   return (
     <div
       className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${rail ? ' app--rail' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}${sidebarSide === 'right' ? ' app--sidebar-right' : ''}${controlBarSide === 'top' ? ' app--bar-top' : ''}${inRoom ? '' : ' app--lobby'}`}
@@ -503,26 +533,20 @@ export function App(): React.JSX.Element {
 
         <div className="main">
           {inRoom ? (
-            <RoomLayout
-              stage={
-                stageView && stageHolder.holder ? (
-                  <Stage
-                    view={stageView}
-                    stream={stageStream}
-                    holder={stageHolder.holder}
-                    fillScreen={fillScreenState.fillScreen}
-                    onToggleFillScreen={fillScreenState.toggleFillScreen}
-                    selfMuted={!micButtonOn}
-                    selfDeafened={deafened}
-                    windowVisible={mediaVisible}
-                    watcherNames={stageHolder.watcherNames}
-                  />
-                ) : null
-              }
-              count={tileMembers.length + 1 - hiddenTiles.size + (aloneIn ? 1 : 0)}
-              tiles={tiles}
-              toasts={!compactMode && toasts}
-            />
+            <>
+              <RoomLayout
+                stage={stageWindow ? null : stage}
+                count={tileMembers.length + 1 - hiddenTiles.size + (aloneIn ? 1 : 0)}
+                tiles={tiles}
+                toasts={!compactMode && toasts}
+              />
+              {stageWindow && (
+                <button className="stage-chip" onClick={returnStage}>
+                  <SquareArrowDownLeft size={14} />
+                  Stage popped out · Bring back
+                </button>
+              )}
+            </>
           ) : (
             columns.length === 0 && (
               <div className="empty-lounge">
@@ -722,6 +746,11 @@ export function App(): React.JSX.Element {
           <Suspense fallback={null}>
             <SpaceSettingsModal spaceId={modal.spaceId} initialTab={modal.tab} onClose={closeModal} />
           </Suspense>
+        )}
+        {stageWindow && (
+          <StageWindow win={stageWindow} title={stageTitle}>
+            {stage}
+          </StageWindow>
         )}
       </WindowBoundary>
     </div>

@@ -7,6 +7,7 @@ import { usePresence } from '../hooks/usePresence';
 import { formatStatusLine } from '../lib/customStatus';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { StageView } from '../lib/stage';
+import { popOutStage } from '../lib/stageWindow';
 import { openUserMenu } from '../lib/userMenu';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { ScreenView } from './ScreenView';
@@ -21,6 +22,8 @@ interface StageProps {
   selfDeafened: boolean;
   windowVisible: boolean;
   watcherNames: string[];
+  /** In the stage window: no Pop out, and no right-click menu, which would open in the main window. */
+  inWindow?: boolean;
 }
 
 /** The stage slot: the holder's stream, a Watch offer, or the wait for a subscribed stream with Stop watching. */
@@ -34,6 +37,7 @@ export function Stage({
   selfDeafened,
   windowVisible,
   watcherNames,
+  inWindow = false,
 }: StageProps): React.JSX.Element {
   const screenAudioLevel = usePeerVolume('screen', holder.userId);
   const peerStatusLine = usePresence((s) => {
@@ -43,7 +47,7 @@ export function Stage({
   const { customStatus: ownStatus } = useOwnCustomStatus();
   const statusLine = holder.self ? formatStatusLine(ownStatus?.emoji ?? '', ownStatus?.text ?? '') : peerStatusLine;
   const onContextMenu =
-    !holder.self
+    !holder.self && !inWindow
       ? (e: React.MouseEvent) => {
           e.preventDefault();
           const p = contextMenuAnchor(e);
@@ -72,6 +76,7 @@ export function Stage({
         canTakeOffStage={view.self && view.kind === 'camera'}
         fillScreen={fillScreen}
         onToggleFillScreen={onToggleFillScreen}
+        onPopOut={inWindow ? undefined : popOutStage}
         selfMuted={selfMuted}
         selfDeafened={selfDeafened}
       />

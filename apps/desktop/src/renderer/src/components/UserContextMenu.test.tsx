@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { STAGE_WINDOW_NAME } from '@chickadee/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { SeenPeer } from '../lib/peerBoxes';
@@ -400,6 +401,24 @@ describe('UserContextMenu watch', () => {
     rerender(<UserContextMenu {...base} onClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'Stop watching' }));
     expect(readVideoSubscriptions()).toEqual([]);
+  });
+
+  it('offers Pop out stage on the stage holder alone, watching them first, and closes on it', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    sharing('s1');
+    inMyRoomAsOwner();
+    const onClose = vi.fn();
+    render(<UserContextMenu {...base} onClose={onClose} />);
+    expect(screen.queryByRole('button', { name: 'Pop out stage' })).toBeNull();
+    cleanup();
+
+    writePresence((s) => ({ ...s, spotlightHolderId: 'p1' }));
+    render(<UserContextMenu {...base} onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pop out stage' }));
+    expect(readVideoSubscriptions()).toEqual(['u1']);
+    expect(open).toHaveBeenCalledWith('about:blank', STAGE_WINDOW_NAME);
+    expect(onClose).toHaveBeenCalled();
+    open.mockRestore();
   });
 
   it('is absent with nothing to watch, or outside the room', () => {
