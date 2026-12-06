@@ -303,6 +303,77 @@ describe('talking into a muted mic', () => {
       resetMuted();
     }
   });
+
+  describe('as an OS toast', () => {
+    const show = vi.fn();
+    const close = vi.fn();
+    let press: ((id: string, action: unknown) => void) | null = null;
+    let focus: { mockRestore: () => void; mockReturnValue: (v: boolean) => void };
+    beforeEach(() => {
+      show.mockClear();
+      close.mockClear();
+      press = null;
+      window.chickadee = {
+        notifications: { show, close, onAction: (fn: typeof press) => { press = fn; return () => { press = null; }; } },
+      } as unknown as typeof window.chickadee;
+      env.settings.notifyMutedTalk = true;
+      focus = vi.spyOn(document, 'hasFocus');
+      focus.mockReturnValue(false);
+    });
+    afterEach(() => {
+      focus.mockRestore();
+      delete (window as { chickadee?: unknown }).chickadee;
+    });
+
+    it('raises one, silent beside the cue, with Unmute, while unfocused', () => {
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      expect(env.cues).toEqual(['ptt-blocked']);
+      expect(show.mock.calls).toEqual([[{ title: "You're muted", body: 'Nobody heard that.', id: 'muted-talk', actions: ['Unmute'], silent: true }]]);
+    });
+
+    it('raises none while the window is focused', () => {
+      focus.mockReturnValue(true);
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      expect(env.cues).toEqual(['ptt-blocked']);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('raises none unless opted in', () => {
+      env.settings.notifyMutedTalk = false;
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('runs alone with the warning off, keeping Windows\' sound', () => {
+      env.settings.mutedTalkWarning = false;
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      expect(env.cues).toEqual([]);
+      expect(toasts()).toEqual([]);
+      expect(show.mock.calls).toEqual([[expect.objectContaining({ id: 'muted-talk', silent: false })]]);
+    });
+
+    it('unmutes from its button only, and is withdrawn once unmuted', () => {
+      const { gate, speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      act(() => press!('muted-talk', 'click'));
+      act(() => press!('other', 0));
+      expect(gate().muted).toBe(true);
+      expect(close).not.toHaveBeenCalled();
+
+      act(() => press!('muted-talk', 0));
+      expect(gate().muted).toBe(false);
+      expect(close).toHaveBeenCalledWith('muted-talk');
+    });
+  });
 });
 
 describe('the release hangover', () => {

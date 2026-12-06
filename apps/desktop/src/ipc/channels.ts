@@ -416,7 +416,7 @@ export interface SendChannels {
   /** Renderer console lines, already formatted, batched by lib/logForward.ts. */
   'chickadee:log': (lines: string[]) => void;
   /** An OS toast; a click reveals the window, and a named toast's click, button press or reply comes back as `chickadee:notify-action`. `reply` is the inline reply box's placeholder. */
-  'chickadee:notify': (toast: { id?: string; title: string; body: string; actions?: string[]; reply?: string }) => void;
+  'chickadee:notify': (toast: { id?: string; title: string; body: string; actions?: string[]; reply?: string; silent?: boolean }) => void;
   'chickadee:notify-close': (id: string) => void;
   'chickadee:transcode-result': (id: number, result: { mp3: Uint8Array; durationMs: number } | { error: string }) => void;
   'chickadee:open-notices': () => void;

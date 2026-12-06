@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { notify, type NotifyKind } from './notify';
 import { writeSetting } from './settings';
 
-const KINDS: NotifyKind[] = ['mention', 'whisper', 'transfer', 'presence', 'shared-folder'];
+const KINDS: NotifyKind[] = ['mention', 'whisper', 'transfer', 'presence', 'shared-folder', 'muted-talk'];
 const SETTING = {
   mention: 'notifyMentions',
   whisper: 'notifyWhispers',
   transfer: 'notifyTransfers',
   presence: 'presenceNotifyEnabled',
   'shared-folder': 'notifySharedFolder',
+  'muted-talk': 'notifyMutedTalk',
 } as const;
 
 const shown = vi.fn();
@@ -28,8 +29,8 @@ describe('notify', () => {
   });
 
   it('passes a toast its buttons under the id a press comes back on', () => {
-    notify('transfer', 't', 'b', { id: 'x1', actions: ['Save', 'Decline'] });
-    expect(shown).toHaveBeenCalledWith({ title: 't', body: 'b', id: 'x1', actions: ['Save', 'Decline'] });
+    notify('transfer', 't', 'b', { id: 'x1', actions: ['Save', 'Decline'], silent: true });
+    expect(shown).toHaveBeenCalledWith({ title: 't', body: 'b', id: 'x1', actions: ['Save', 'Decline'], silent: true });
   });
 
   it('gates each kind on its OWN setting and nothing else', () => {

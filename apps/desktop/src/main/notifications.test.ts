@@ -98,4 +98,9 @@ describe('a toast', () => {
     expect(env.push.mock.calls).toEqual([['chickadee:notify-action', 'whisper', { reply: 'on my way' }]]);
     expect(env.reveal).not.toHaveBeenCalled();
   });
+
+  it('drops Windows\' own sound when asked to be silent', () => {
+    env.handlers.get('chickadee:notify')!({}, { id: 'quiet', title: 't', body: 'b', silent: true });
+    expect((env.toasts.at(-1) as FakeToast).options).toMatchObject({ silent: true });
+  });
 });

@@ -5,6 +5,7 @@ import { setMicEnabled, useLocalCapture } from '../lib/localCapture';
 import { readMuted, useMuted, writeMuted } from '../lib/mute';
 import { micOpen, type VoiceGateState } from '../lib/voiceGate';
 import type { SetMirror } from '../lib/localPeer';
+import { notify } from '../lib/notify';
 import { playCue } from '../lib/sfx';
 import { readSetting, writeSetting } from '../lib/settings';
 import { showToast } from '../lib/toasts';
@@ -15,6 +16,7 @@ import type { KeybindAction } from './useKeybinds';
 
 /** Speech this long into a muted mic counts as talking, not a cough or a key: the detector opens in 5 ms. */
 export const MUTED_TALK_MS = 1500;
+const MUTED_TALK_TOAST = 'muted-talk';
 
 export interface VoiceGateArgs {
   inRoom: boolean;
@@ -153,11 +155,13 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   });
 
   // Talking into a muted mic: the same detector, run only while muted, says so once per mute with the cue a blocked
-  // push-to-talk press plays, since the cue reaches someone in a game that covers the window.
+  // push-to-talk press plays, since the cue reaches someone in a game that covers the window, and, opted in, an OS toast
+  // while unfocused, silent when the cue already sounded.
   const nudgeTimerRef = useRef<number | null>(null);
   const nudgedRef = useRef(false);
   const [mutedTalkWarning] = useSetting('mutedTalkWarning');
-  const nudgeActive = mutedTalkWarning && inputMode === 'voice' && inRoom && muted && !deafened;
+  const [notifyMutedTalk] = useSetting('notifyMutedTalk');
+  const nudgeActive = (mutedTalkWarning || notifyMutedTalk) && inputMode === 'voice' && inRoom && muted && !deafened;
   useVoiceActivation({
     active: nudgeActive,
     onVoiceChange: useCallback((open: boolean) => {
@@ -166,13 +170,27 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
         nudgeTimerRef.current = null;
         if (nudgedRef.current || !readMuted() || readDeafened()) return;
         nudgedRef.current = true;
-        playCue('ptt-blocked');
-        showToast("You're muted", { icon: MicOff });
+        let cued = false;
+        if (readSetting('mutedTalkWarning')) {
+          cued = playCue('ptt-blocked');
+          showToast("You're muted", { icon: MicOff });
+        }
+        if (!document.hasFocus()) notify('muted-talk', "You're muted", 'Nobody heard that.', { id: MUTED_TALK_TOAST, actions: ['Unmute'], silent: cued });
       }, MUTED_TALK_MS);
     }, []),
   });
+  useEffect(
+    () =>
+      window.chickadee?.notifications.onAction((id, action) => {
+        if (id === MUTED_TALK_TOAST && action === 0) setMutedTo(false);
+      }),
+    [setMutedTo],
+  );
   useEffect(() => {
-    if (!muted || !inRoom) nudgedRef.current = false;
+    if (!muted || !inRoom) {
+      if (nudgedRef.current) window.chickadee?.notifications.close(MUTED_TALK_TOAST);
+      nudgedRef.current = false;
+    }
     if (!nudgeActive) return;
     return () => {
       if (nudgeTimerRef.current != null) window.clearTimeout(nudgeTimerRef.current);

@@ -254,6 +254,8 @@ export interface PersistedSettings {
   notifyWhispers: boolean;
   /** Desktop toast for an incoming offer, or a trusted sender's transfer starting, while unfocused. */
   notifyTransfers: boolean;
+  /** Desktop toast, with Unmute, when you talk into a muted mic while unfocused. Off by default. */
+  notifyMutedTalk: boolean;
   status: PresenceStatus;
   /**
    * '' = none. Flat rather than nested so the renderer's getter/setter factory
@@ -752,6 +754,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   notifyMentions: { default: true, reset: 'reset', export: 'export', report: 'include' },
   notifyWhispers: { default: true, reset: 'reset', export: 'export', report: 'include' },
   notifyTransfers: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  notifyMutedTalk: { default: false, reset: 'reset', export: 'export', report: 'include' },
   status: { default: 'online', reset: 'reset', export: 'skip', report: 'omit', options: { online: true, away: true, dnd: true } },
   customStatusEmoji: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
   customStatusText: { default: '', reset: 'preserve', export: 'export', report: 'omit' },

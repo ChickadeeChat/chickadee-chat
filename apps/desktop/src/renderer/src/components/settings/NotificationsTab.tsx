@@ -30,6 +30,9 @@ export function NotificationsTab(): React.JSX.Element {
         <ToggleRow
           row={ROWS.presenceNotifyEnabled}
         />
+        <ToggleRow
+          row={ROWS.notifyMutedTalk}
+        />
         <SegmentedRow
           row={ROWS.taskbarBadge}
           options={[
