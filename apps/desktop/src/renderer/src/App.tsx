@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
 } from 'react';
-import { Bug, CircleAlert, Layers, PanelTop, PanelBottom, Columns2, SquareArrowDownLeft } from 'lucide-react';
+import { Bug, CircleAlert, Layers, PanelTop, PanelBottom, Columns2, Monitor, SquareArrowDownLeft, Video } from 'lucide-react';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
@@ -534,18 +534,23 @@ export function App(): React.JSX.Element {
         <div className="main">
           {inRoom ? (
             <>
+              {stageWindow && (
+                <div className="stage-strip bento-tile">
+                  {stageView?.kind === 'camera' ? <Video size={16} className="stage-strip__mark" /> : <Monitor size={16} className={stageView ? 'stage-strip__mark' : undefined} />}
+                  <span className="stage-strip__title">{stageTitle}</span>
+                  <span className="stage-strip__note">In its own window</span>
+                  <button className="btn btn--secondary stage-strip__back" onClick={returnStage}>
+                    <SquareArrowDownLeft size={16} />
+                    Bring back
+                  </button>
+                </div>
+              )}
               <RoomLayout
                 stage={stageWindow ? null : stage}
                 count={tileMembers.length + 1 - hiddenTiles.size + (aloneIn ? 1 : 0)}
                 tiles={tiles}
                 toasts={!compactMode && toasts}
               />
-              {stageWindow && (
-                <button className="stage-chip" onClick={returnStage}>
-                  <SquareArrowDownLeft size={14} />
-                  Stage popped out · Bring back
-                </button>
-              )}
             </>
           ) : (
             columns.length === 0 && (
