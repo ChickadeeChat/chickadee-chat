@@ -260,6 +260,18 @@ describe('talking into a muted mic', () => {
     expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
   });
 
+  it('says so again in the next room while still muted', () => {
+    const { speak, hush, run, rerender } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    hush();
+    rerender({ inRoom: false, hasStream: false });
+    rerender({ inRoom: true, hasStream: true });
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
   it('stays quiet with the warning turned off', () => {
     env.settings.mutedTalkWarning = false;
     const { speak, run } = muted();

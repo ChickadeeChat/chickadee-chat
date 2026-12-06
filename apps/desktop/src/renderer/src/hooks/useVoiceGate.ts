@@ -172,13 +172,13 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
     }, []),
   });
   useEffect(() => {
-    if (!muted) nudgedRef.current = false;
+    if (!muted || !inRoom) nudgedRef.current = false;
     if (!nudgeActive) return;
     return () => {
       if (nudgeTimerRef.current != null) window.clearTimeout(nudgeTimerRef.current);
       nudgeTimerRef.current = null;
     };
-  }, [muted, nudgeActive]);
+  }, [muted, inRoom, nudgeActive]);
 
   // Re-derive rather than gate by hand: a mode change, the mic arriving at join
   // and the VAD stopping are all just another reason to ask `micOpen` again. A
