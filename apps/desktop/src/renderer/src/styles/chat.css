@@ -732,7 +732,7 @@
   margin-top: calc((var(--note-line) - 20px) / 2);
 }
 
-/* Zero height, so the owner's empty-note chip floats over the log's top-left instead of taking a line. */
+/* Zero height, so the folded note's chip floats over the log's top-left instead of taking a line. */
 .space-note-pin {
   position: relative;
   z-index: 1;
@@ -757,16 +757,6 @@
 
 .space-note-pin__btn:hover {
   color: var(--text);
-}
-
-.space-note__line {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: var(--note-line);
-  user-select: text;
 }
 
 .space-note__body {
