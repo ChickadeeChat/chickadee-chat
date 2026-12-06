@@ -12,7 +12,10 @@ const env = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({
   BrowserWindow: class {},
-  screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }] },
+  screen: {
+    getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+    getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
+  },
 }));
 vi.mock('./settings', () => ({
   getSettings: () => env.settings,
@@ -22,7 +25,7 @@ vi.mock('./mainWindow', () => ({ pushToRenderer: (_channel: string, state: unkno
 vi.mock('./ipcHandle', () => ({ handleSend: (channel: string, fn: (...args: unknown[]) => void) => env.handlers.set(channel, fn) }));
 vi.mock('./hotkeys', () => ({ handleBeforeInput: (input: unknown) => env.inputs.push(input) }));
 
-const { attachStageWindow, closeStageWindow, registerStageWindowControls, stageWindowOptions } = await import('./stageWindow');
+const { attachStageWindow, closeStageWindow, fitToAspect, registerStageWindowControls, stageWindowOptions } = await import('./stageWindow');
 
 const ASK = { url: 'about:blank', frameName: STAGE_WINDOW_NAME };
 
@@ -31,6 +34,8 @@ class FakeWindow extends EventEmitter {
   maximized = false;
   fullScreen = false;
   shownInactive = false;
+  aspect = 0;
+  bounds = { x: 100, y: 50, width: 960, height: 584 };
   webContents = new EventEmitter();
   showInactive() { this.shownInactive = true; }
   isMinimized() { return this.minimized; }
@@ -41,6 +46,9 @@ class FakeWindow extends EventEmitter {
   maximize() { this.maximized = true; }
   unmaximize() { this.maximized = false; }
   getNormalBounds() { return { x: 1930, y: 10, width: 800, height: 450 }; }
+  getBounds() { return this.bounds; }
+  setBounds(bounds: FakeWindow['bounds']) { this.bounds = bounds; }
+  setAspectRatio(ratio: number) { this.aspect = ratio; }
   close() {
     this.emit('close');
     this.emit('closed');
@@ -132,5 +140,36 @@ describe('stage window controls', () => {
     child.close();
     control({}, 'fullscreen');
     expect(child.fullScreen).toBe(true);
+  });
+});
+
+describe('fitToAspect', () => {
+  it('keeps the top-left and width, bounded by the display height and the minimum', () => {
+    const bounds = { x: 100, y: 50, width: 960, height: 584 };
+    expect(fitToAspect(bounds, 16 / 9, 1040)).toEqual({ x: 100, y: 50, width: 960, height: 540 });
+    expect(fitToAspect(bounds, 9 / 16, 1040)).toEqual({ x: 100, y: 50, width: 585, height: 1040 });
+    expect(fitToAspect(bounds, 6, 1040)).toEqual({ x: 100, y: 50, width: 1344, height: 224 });
+  });
+});
+
+describe('stage window aspect', () => {
+  it('locks the shape and fits the window once per new ratio, but leaves a maximized one in place', () => {
+    registerStageWindowControls();
+    const aspect = env.handlers.get('chickadee:stage-window-aspect')!;
+    const child = attach();
+    aspect({}, 16 / 9);
+    expect(child.aspect).toBe(16 / 9);
+    expect(child.bounds).toEqual({ x: 100, y: 50, width: 960, height: 540 });
+    child.bounds = { x: 100, y: 50, width: 700, height: 500 };
+    aspect({}, 16 / 9);
+    expect(child.bounds.width).toBe(700);
+    child.maximized = true;
+    aspect({}, 4 / 3);
+    expect(child.aspect).toBe(4 / 3);
+    expect(child.bounds.width).toBe(700);
+    aspect({}, 0);
+    expect(child.aspect).toBe(0);
+    aspect({}, Number.NaN);
+    expect(child.aspect).toBe(0);
   });
 });

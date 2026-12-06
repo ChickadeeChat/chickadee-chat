@@ -94,6 +94,10 @@ export function stageWindowControl(action: 'minimize' | 'maximize' | 'fullscreen
   window.chickadee?.stageWindow?.control(action);
 }
 
+export function stageWindowAspect(ratio: number): void {
+  window.chickadee?.stageWindow?.aspect(ratio);
+}
+
 window.chickadee?.stageWindow?.onState((state) => {
   if (!state) {
     if (child) forget();

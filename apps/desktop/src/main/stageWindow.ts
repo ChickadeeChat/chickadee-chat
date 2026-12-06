@@ -1,5 +1,5 @@
 import { STAGE_WINDOW_NAME } from '@chickadee/shared';
-import { BrowserWindow, screen, type BrowserWindowConstructorOptions, type HandlerDetails } from 'electron';
+import { BrowserWindow, screen, type BrowserWindowConstructorOptions, type HandlerDetails, type Rectangle } from 'electron';
 import { handleBeforeInput } from './hotkeys';
 import { handleSend } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
@@ -11,6 +11,7 @@ const STAGE_MIN = [320, 224] as const;
 const STAGE_DEFAULT = { width: 960, height: 584 };
 
 let stage: BrowserWindow | null = null;
+let aspect = 0;
 
 /** The stage window's options when `window.open` asks for it and none is open, else null. */
 export function stageWindowOptions({ url, frameName }: Pick<HandlerDetails, 'url' | 'frameName'>): BrowserWindowConstructorOptions | null {
@@ -56,8 +57,15 @@ export function attachStageWindow(child: BrowserWindow): void {
   });
   child.on('closed', () => {
     stage = null;
+    aspect = 0;
     pushToRenderer('chickadee:stage-window', null);
   });
+}
+
+/** `bounds` reshaped to `ratio` by its height, at the same top-left and width where the height allows. */
+export function fitToAspect({ x, y, width }: Rectangle, ratio: number, maxHeight: number): Rectangle {
+  const height = Math.min(Math.max(Math.round(width / ratio), STAGE_MIN[1]), maxHeight);
+  return { x, y, width: Math.round(height * ratio), height };
 }
 
 /** The renderer that drew it is gone (a reload, the main window closing). */
@@ -74,5 +82,13 @@ export function registerStageWindowControls(): void {
       if (stage.isMaximized()) stage.unmaximize();
       else stage.maximize();
     } else stage.setFullScreen(!stage.isFullScreen());
+  });
+  handleSend('chickadee:stage-window-aspect', (_e, ratio) => {
+    if (!stage || !Number.isFinite(ratio) || ratio < 0 || ratio === aspect) return;
+    aspect = ratio;
+    stage.setAspectRatio(ratio);
+    if (!ratio || stage.isMaximized() || stage.isFullScreen()) return;
+    const bounds = stage.getBounds();
+    stage.setBounds(fitToAspect(bounds, ratio, screen.getDisplayMatching(bounds).workArea.height));
   });
 }

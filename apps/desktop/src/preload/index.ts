@@ -330,6 +330,7 @@ const api = {
   /** The stage's own window, which the renderer opens with `window.open` and draws into from here. */
   stageWindow: {
     control: sender('chickadee:stage-window-control'),
+    aspect: sender('chickadee:stage-window-aspect'),
     onState: subscription('chickadee:stage-window'),
   },
   /** Tray: set its icon (data URL), the room and mute state it shows, and mute-from-tray. */

@@ -431,6 +431,8 @@ export interface SendChannels {
   'chickadee:window-set-overlay-expand': (widthPx: number) => void;
   'chickadee:window-reset-position': () => void;
   'chickadee:stage-window-control': (action: 'minimize' | 'maximize' | 'fullscreen') => void;
+  /** Width over height of the stage window's video; 0 frees the window's shape. */
+  'chickadee:stage-window-aspect': (ratio: number) => void;
 }
 
 export type SendChannel = keyof SendChannels;

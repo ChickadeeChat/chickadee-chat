@@ -1290,9 +1290,22 @@
 
 /* ── Stage window: its own document, whose #root holds only this ── */
 .stage-window {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
+}
+
+/* Over the stage, not above it: the video keeps the whole window while the bar is hidden. */
+.stage-window__bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+}
+
+/* The bar covers the stage's top corners, so their controls move below it. */
+.stage-window--bar :is(.screen__info, .screen__fillscreen) {
+  top: calc(var(--titlebar-h) + var(--inset));
 }
 
 .stage-window__title {
@@ -1310,7 +1323,6 @@
   min-height: 0;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  padding: 0 var(--s-2) var(--s-2);
 }
 
 .stage-window__empty {
@@ -1322,11 +1334,7 @@
   display: none;
 }
 
-.stage-window--fullscreen .stage-window__stage {
-  padding: 0;
-}
-
-.stage-window--fullscreen .screen {
+.stage-window .screen {
   border-radius: 0;
 }
 
