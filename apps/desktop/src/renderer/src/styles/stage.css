@@ -1057,13 +1057,19 @@
 @container stage (min-width: 421px) {
   .screen__leave,
   .screen__fillscreen,
+  .screen__popout,
   .screen__unstage {
     width: 40px;
     height: 40px;
   }
 
+  .screen__popout {
+    right: calc(var(--inset) + 40px + var(--s-1));
+  }
+
   .screen__leave svg,
   .screen__fillscreen svg,
+  .screen__popout svg,
   .screen__unstage svg {
     width: 20px;
     height: 20px;
