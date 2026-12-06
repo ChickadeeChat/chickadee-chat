@@ -652,8 +652,8 @@
   }
 }
 
-/* Row tiles (voice tiles in the single-column room, 2+ people): avatar left, name and one status line
-   beside it, controls right. Last in the tile section: the small-tier query also fires in a short row,
+/* Row tiles (voice tiles in the single-column room, 2+ people): avatar left, name and any status line
+   centred beside it, controls right. Last in the tile section: the small-tier query also fires in a short row,
    and a query adds no specificity. */
 @container room (max-width: 300px) {
   .grid:not([data-count='1']) > .tile:not(.tile--video) {
@@ -670,6 +670,10 @@
     --row-live: 0;
     --row-more: 0;
     --row-text-right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live) + var(--row-more)) * var(--row-slot));
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video):not(:has(.tile__status)) {
+    --row-block-h: var(--row-name-h);
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video):is(:hover, :focus-within):has(.tile__more) {
