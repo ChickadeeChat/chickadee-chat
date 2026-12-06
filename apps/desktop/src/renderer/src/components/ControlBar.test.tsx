@@ -93,6 +93,25 @@ describe('ControlBar', () => {
     });
   });
 
+  describe('the video menu switches the share source', () => {
+    const SWITCH = 'Switch source';
+    const openVideoMenu = (): void => void fireEvent.click(screen.getByTitle('Video settings'));
+
+    it('while sharing, opening the picker', () => {
+      capture.set({ screen: STREAM });
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      fireEvent.click(screen.getByText(SWITCH));
+      expect(readOpenModal()).toEqual({ kind: 'screenPicker' });
+    });
+
+    it('never when not sharing', () => {
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      expect(screen.queryByText(SWITCH)).toBeNull();
+    });
+  });
+
   it('leaves room immediately on click when not broadcasting', () => {
     const onLeave = vi.fn();
     render(<ControlBar {...baseProps} onLeave={onLeave} />);

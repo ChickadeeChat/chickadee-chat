@@ -60,7 +60,7 @@ export interface PeerLink {
   /** Feed an inbound offer/answer/ice-candidate from the remote peer. */
   handleSignal: (signal: PeerSignal) => Promise<void>;
   /**
-   * Send what `outbound` holds. Only a kind that changed touches its sender:
+   * Send what `outbound` holds. Only a kind that changed (the screen: its stream or its tracks) touches its sender:
    * its first track creates it (one renegotiation), a later one replaceTracks,
    * and null stops sending but keeps the m-line.
    */
@@ -121,6 +121,7 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
   let videoSender: RTCRtpSender | null = null;
   let screenVideoSender: RTCRtpSender | null = null;
   let screenAudioSender: RTCRtpSender | null = null;
+  let screenTrackIds = '';
   // A viewer groups our tracks by the stream id a sender went out under, which replaceTrack keeps, and
   // plays our voice from the camera's stream, so the mic and camera share the first id either went out under.
   let pairStream: MediaStream | null = null;
@@ -320,7 +321,9 @@ export function createPeerLink(opts: PeerLinkOptions): PeerLink {
     out = next;
     if (next.mic !== prev.mic) sendMic();
     if (next.camera !== prev.camera) sendCamera();
-    if (next.screen !== prev.screen) {
+    const ids = next.screen?.getTracks().map((t) => t.id).join() ?? '';
+    if (next.screen !== prev.screen || ids !== screenTrackIds) {
+      screenTrackIds = ids;
       sendScreenAudio();
       sendScreenVideo();
     }

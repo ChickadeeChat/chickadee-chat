@@ -85,8 +85,8 @@ function patch(change: Partial<LocalCapture>): void {
   for (const listener of listeners) listener();
 }
 
-function setOutbound(change: Partial<Outbound>): void {
-  if ((Object.keys(change) as (keyof Outbound)[]).every((key) => outbound[key] === change[key])) return;
+function setOutbound(change: Partial<Outbound>, force = false): void {
+  if (!force && (Object.keys(change) as (keyof Outbound)[]).every((key) => outbound[key] === change[key])) return;
   outbound = { ...outbound, ...change };
   for (const listener of outboundListeners) listener(outbound);
 }
@@ -439,7 +439,7 @@ onSettingChange('cameraDeviceId', (id) => {
 let screenRequest = 0;
 let screenStarting = false;
 // Capture tracks are swapped into this ONE MediaStream so its id (the SDP msid)
-// stays stable across stop/restart. Receivers match the announced screen-state
+// stays stable across stop, restart and a source switch. Receivers match the announced screen-state
 // id against the received stream id, and replaceTrack keeps the original msid,
 // so a fresh stream would announce an id never on the wire.
 let screenWire: MediaStream | null = null;
@@ -476,7 +476,7 @@ export function stopScreenShare(): void {
 }
 
 export function startScreenShare(sourceId: string, withAudio: boolean): void {
-  if (readCurrentRoom() === null || state.screen || screenStarting) return;
+  if (readCurrentRoom() === null || screenStarting) return;
   if (!window.chickadee?.setShareSource) {
     showToast('Screen sharing is unavailable (preload bridge not loaded).', { icon: MonitorX });
     return;
@@ -517,11 +517,14 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
       }
 
       const screenVideoTrack = screen.getVideoTracks()[0];
+      const prev = state.screen;
+      const keepAudio = audioMode === 'process' ? screenAudio : null;
       const wire = (screenWire ??= new MediaStream());
-      for (const track of wire.getTracks()) wire.removeTrack(track);
+      for (const track of wire.getTracks()) if (track !== keepAudio?.generator) wire.removeTrack(track);
+      if (screenAudio && !keepAudio) stopScreenAudio();
       for (const track of screen.getTracks()) wire.addTrack(track);
 
-      if (audioMode === 'process') {
+      if (audioMode === 'process' && !screenAudio) {
         // Synthesize a real MediaStreamTrack from the raw PCM frames main pushes
         // over IPC (WebCodecs Insertable Streams): sample-accurate timestamps
         // derived from cumulative frame count, not wall clock, so IPC delivery
@@ -569,12 +572,17 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
       }
       if (withAudio && audioMode === 'none') showToast("Couldn't capture this window's sound, so you're sharing video only.", { icon: MonitorX });
 
-      setOutbound({ screen: wire });
+      // Forced on a switch: `wire` is the same object, but its tracks changed.
+      setOutbound({ screen: wire }, prev != null);
       // The OS "Stop sharing" affordance / closing the source ends the track.
       if (screenVideoTrack) screenVideoTrack.onended = () => stopScreenShare();
       patch({ screen, screenSource: sourceId });
+      // Stopped after the swap; stop() fires no 'ended', so the old onended cannot end the share.
+      stopTracks(prev);
     } catch (err) {
       console.error('screen share failed', err);
+      // A failed switch ends the share: main already dropped the old window's audio.
+      if (state.screen) stopScreenShare();
       showToast('Could not start screen share.', { icon: MonitorX });
       void window.chickadee?.stopScreenAudioCapture?.();
     } finally {

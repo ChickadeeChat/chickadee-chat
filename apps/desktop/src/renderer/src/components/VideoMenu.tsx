@@ -1,4 +1,4 @@
-import { ArrowBigUpDash, CameraOff } from 'lucide-react';
+import { ArrowBigUpDash, ArrowLeftRight, CameraOff } from 'lucide-react';
 import type { VideoQuality } from '@chickadee/shared';
 import { CustomSelect } from './CustomSelect';
 import { BarMenu } from './BarMenu';
@@ -6,6 +6,7 @@ import { useSetting } from '../hooks/useSetting';
 import { useHasCamera } from '../hooks/useMediaDevices';
 import { usePresence } from '../hooks/usePresence';
 import { useLocalCapture } from '../lib/localCapture';
+import { openModal } from '../lib/modals';
 import { ownStageKind } from '../lib/stage';
 import { spotlightCamera } from '../lib/stageSlot';
 import { showToast } from '../lib/toasts';
@@ -31,6 +32,7 @@ export function VideoMenu({
 }: VideoMenuProps): React.JSX.Element {
   const hasCamera = useHasCamera();
   const cameraOn = useLocalCapture((s) => s.camera != null);
+  const sharing = useLocalCapture((s) => s.screen != null);
   const offStage = usePresence((s) => ownStageKind(s.spotlightHolderId, s.spotlightKind, s.selfId) == null);
   const [activeVideoMode, setActiveVideoMode] = useSetting('defaultVideoAction');
   const onSelectVideoMode = (mode: 'camera' | 'screen'): void => {
@@ -132,6 +134,21 @@ export function VideoMenu({
           ]}
           className="settings-device-select"
         />
+
+        {sharing && (
+          <button
+            type="button"
+            className="btn btn--secondary btn--block"
+            style={{ marginTop: 'var(--s-2)' }}
+            onClick={() => {
+              onClose();
+              openModal({ kind: 'screenPicker' });
+            }}
+          >
+            <ArrowLeftRight size={16} />
+            <span>Switch source</span>
+          </button>
+        )}
 
         {cameraOn && offStage && (
           <button

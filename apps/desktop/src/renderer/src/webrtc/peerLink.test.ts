@@ -209,6 +209,26 @@ describe('the mic sender', () => {
     expect(pc.getSenders()[0].track).toBe(next.getAudioTracks()[0]);
   });
 
+  it('replaces the screen track when the same stream gets a new video track, and only then', () => {
+    const { link, pc } = makeLink(true, () => ENCODING);
+    link.setMediaActive({ video: true, screenAudio: false });
+    const screen = capture('video');
+    link.setOutbound({ ...NO_OUTBOUND, screen });
+    const sender = pc.getSenders()[0]!;
+    const replaceTrack = vi.spyOn(sender, 'replaceTrack');
+
+    link.setOutbound({ ...NO_OUTBOUND, screen });
+    expect(replaceTrack).not.toHaveBeenCalled();
+
+    const old = screen.getVideoTracks()[0]!;
+    const next = { kind: 'video', id: 'next' } as MediaStreamTrack;
+    screen.removeTrack(old);
+    screen.addTrack(next);
+    link.setOutbound({ ...NO_OUTBOUND, screen });
+    expect(replaceTrack).toHaveBeenCalledWith(next);
+    expect(pc.getSenders()[0]!.track).toBe(next);
+  });
+
   it('is left alone when only the camera changes', () => {
     const { link, pc } = makeLink(true, () => ENCODING);
     const mic = capture('audio');
