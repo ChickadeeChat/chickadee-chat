@@ -155,11 +155,11 @@ export function createChatImageFetch(
     },
     watchCache() {
       const { cache, storage } = window.chickadee.chatImages;
-      // Both hash sets are in-memory shortcuts around the cache probe, so after a
-      // clear they claim images that no longer exist on disk.
+      // `cached` and `probed` are shortcuts around the cache probe that a clear
+      // makes false. `requested` stays: an image on its way lands after the
+      // Clear, and dropping it would ask the sender for it a second time.
       const offCleared = storage.onCleared(() => {
         cached.clear();
-        requested.clear();
         failed.clear();
         probed.clear();
         fetchedByPeer.clear();

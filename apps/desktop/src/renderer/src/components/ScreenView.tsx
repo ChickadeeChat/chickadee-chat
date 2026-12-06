@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, ArrowBigDownDash, Monitor, Video } from 'lucide-react';
+import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, ArrowBigDownDash, Monitor, SquareArrowOutUpRight, Video } from 'lucide-react';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { unspotlight } from '../lib/stageSlot';
@@ -35,6 +35,8 @@ export interface ScreenViewProps {
   /** Whether this stage stream currently fills the whole window. */
   fillScreen: boolean;
   onToggleFillScreen: () => void;
+  /** Moves the stage to its own window; absent in that window. */
+  onPopOut?: () => void;
   /** The LOCAL user's mute and deafen, whoever is on stage. */
   selfMuted: boolean;
   selfDeafened: boolean;
@@ -65,6 +67,7 @@ export function ScreenView({
   onToggleScreenAudioMute,
   fillScreen,
   onToggleFillScreen,
+  onPopOut,
   selfMuted,
   selfDeafened,
 }: ScreenViewProps): React.JSX.Element {
@@ -175,6 +178,11 @@ export function ScreenView({
       >
         {fillScreen ? <Shrink size={20} strokeWidth={2.5} /> : <Expand size={20} strokeWidth={2.5} />}
       </button>
+      {onPopOut && (
+        <button type="button" className="media-btn screen__popout" onClick={onPopOut} title="Pop out" aria-label="Pop out">
+          <SquareArrowOutUpRight size={20} strokeWidth={2.5} />
+        </button>
+      )}
       {!isSelf && onLeave && (
         <button
           type="button"

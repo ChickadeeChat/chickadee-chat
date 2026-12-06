@@ -1,27 +1,22 @@
 import { useMemo } from 'react';
-import { CircleAlert, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { parseChangelog } from '../lib/changelog';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 
-interface UpdateCardProps extends AppUpdateState {
-  onDownload: () => void;
+interface UpdateCardProps extends Pick<AppUpdateState, 'status' | 'version' | 'releaseNotes'> {
   onInstall: () => void;
   onDismiss: () => void;
 }
 
 /**
  * Floating card mirroring TransferTray's visual language, but a single card:
- * an update never downloads without the user clicking Download here first.
- * Renders nothing outside the available/downloading/downloaded states: the
- * silent background check (idle/checking/not-available/error) stays invisible.
+ * the update downloads in the background out of a room, so this card appears
+ * only once it is ready, and its one click restarts into it.
  */
 export function UpdateCard({
   status,
   version,
-  percent,
-  error,
   releaseNotes,
-  onDownload,
   onInstall,
   onDismiss,
 }: UpdateCardProps): React.JSX.Element | null {
@@ -29,26 +24,19 @@ export function UpdateCard({
   // published before the pipeline started writing a body.
   const bullets = useMemo(() => parseChangelog(releaseNotes ?? '')[0]?.bullets ?? [], [releaseNotes]);
 
-  if (status !== 'available' && status !== 'downloading' && status !== 'downloaded') return null;
+  if (status !== 'downloaded') return null;
 
   return (
     <div className="update-card-tray">
       <div className="transfer-card overlay-card update-card">
         <div className="transfer-card__head">
           <span className="transfer-card__name">
-            {status === 'downloaded' ? 'Update ready' : 'Update available'}
+            Update ready
             {version ? ` (v${version})` : ''}
           </span>
-          {status !== 'downloading' && (
-            <button
-              className="icon-btn"
-              title="Dismiss"
-              aria-label="Dismiss"
-              onClick={onDismiss}
-            >
-              <X size={14} />
-            </button>
-          )}
+          <button className="icon-btn" title="Dismiss" aria-label="Dismiss" onClick={onDismiss}>
+            <X size={14} />
+          </button>
         </div>
         {bullets.length > 0 && (
           <div className="update-card__frame scroll-host">
@@ -59,29 +47,10 @@ export function UpdateCard({
             </ul>
           </div>
         )}
-        {status === 'available' && error && (
-          <p className="field-error">
-            <CircleAlert size={12} className="danger-mark" aria-hidden />
-            Download failed · Try again
-          </p>
-        )}
-        {status === 'downloading' && (
-          <div className="transfer-card__track">
-            <div className="transfer-card__fill" style={{ transform: `translateX(${percent - 100}%)` }} />
-          </div>
-        )}
         <div className="transfer-card__foot">
-          {status === 'available' && (
-            <button className="btn btn--primary update-card__action" onClick={onDownload}>
-              Download
-            </button>
-          )}
-          {status === 'downloading' && <span>{Math.round(percent)}%</span>}
-          {status === 'downloaded' && (
-            <button className="btn btn--primary update-card__action" onClick={onInstall}>
-              Restart &amp; Update
-            </button>
-          )}
+          <button className="btn btn--primary update-card__action" onClick={onInstall}>
+            Restart &amp; Update
+          </button>
         </div>
       </div>
     </div>

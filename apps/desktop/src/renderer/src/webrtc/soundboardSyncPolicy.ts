@@ -98,8 +98,7 @@ export function chargeSyncBudget(
 /**
  * When a peer the planner skips over budget can be asked again: the earliest
  * window end among those still advertising a clip outside `excludeHashes`, or
- * null. The caller re-plans then, because nothing else would: the planning
- * effect keys on what peers advertise, and a lapsing window changes none of it.
+ * null. The fetch plans again then, because a lapsing window changes nothing advertised.
  */
 export function nextBudgetLapse(
   peers: readonly MissingClipPeer[],
@@ -194,7 +193,7 @@ export function planMissingClipFetches(
  */
 export const SOUNDBOARD_REQUEST_CONCURRENCY = 2;
 
-/** Delay before the requester-side effect starts planning/sending fetch-requests after a peers[] change, to let the media mesh's own PCs get past initial signaling first. */
+/** Delay before the fetch plans after what the room advertises changes, to let the media mesh's own PCs get past initial signaling first. */
 export const SOUNDBOARD_SYNC_STARTUP_DELAY_MS = 1500;
 
 /**
@@ -206,12 +205,9 @@ export const SOUNDBOARD_SYNC_STARTUP_DELAY_MS = 1500;
 export const SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS = 90_000;
 
 /**
- * The dependency the planning effect must key on INSTEAD of the `peers` array.
- * `applyPresenceUpdate` rebuilds that array on every presence message and
- * `speaking-state` fires on every VAD edge, so keyed on identity the effect
- * re-runs constantly, and since it arms a timer its own cleanup clears, it
- * would only fire after 1.5s of total silence from everybody. Sync therefore
- * starved in exactly the busy room the feature is for.
+ * What the fetch compares to tell a change in what the room advertises from any
+ * other presence write: `applyPresenceUpdate` rebuilds `peers` on every presence
+ * message and `speaking-state` fires on every VAD edge.
  *
  * Peer ORDER is significant (the first advertiser becomes the possessor); clip
  * order WITHIN a peer is not, being just the owner's drag-reorder.

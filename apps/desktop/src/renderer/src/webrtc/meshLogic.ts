@@ -4,7 +4,7 @@
  * booleans): the imperative hook keeps the MediaStream objects and refs.
  */
 
-import { REHOME_CAP, type Peer, type PeerId } from '@chickadee/shared';
+import { CARRY_CAP, REHOME_CAP, type Peer, type PeerId } from '@chickadee/shared';
 
 /** How long a carried peer keeps its tile; longer than one full reconnect walk. */
 export const REHOME_GRACE_MS = 90_000;
@@ -21,12 +21,13 @@ export interface RehomeLink {
 /**
  * Which links survive a signaling host change. `keep` pairs a link's id with the id its peer now
  * has; `carry` lists links whose peer has not arrived yet. Every other link is closed by the caller.
- * A peer back under its UNCHANGED id is not kept: it stayed on a live server, saw our `peer-left`
- * and dropped its half, so that pair must rebuild.
+ * A peer back under its UNCHANGED id stayed on a live server and saw our `peer-left`: it kept its half only
+ * when that server marks a drop (`carried`, the welcome's `carry`) and it lists `carry`, else the pair rebuilds.
  */
 export function planRehome(
   links: readonly RehomeLink[],
   peers: readonly Pick<Peer, 'id' | 'userId' | 'caps'>[],
+  carried = false,
 ): { keep: [PeerId, PeerId][]; carry: PeerId[] } {
   const keep: [PeerId, PeerId][] = [];
   const carry: PeerId[] = [];
@@ -34,9 +35,27 @@ export function planRehome(
     if (!link.connected || !link.caps.includes(REHOME_CAP)) continue;
     const peer = peers.find((p) => p.userId === link.userId);
     if (!peer) carry.push(link.id);
-    else if (peer.id !== link.id && peer.caps.includes(REHOME_CAP)) keep.push([link.id, peer.id]);
+    else if (peer.id === link.id ? carried && peer.caps.includes(CARRY_CAP) : peer.caps.includes(REHOME_CAP)) keep.push([link.id, peer.id]);
   }
   return { keep, carry };
+}
+
+/**
+ * How long a link outlives its peer's `peer-left`, in ms; 0 closes it. A peer that just announced `rehome` is moving the
+ * call, not leaving it, but any member can announce one: its link is carried only while a host above ours exists to follow
+ * it to, and only until we follow, which the fresh welcome carries on; one we do not follow is closed by the health tick, so
+ * a kick or ban cannot be outlasted. A dropped peer's socket is reconnecting, and it keeps its half on coming back; the
+ * server never marks a kick or ban so.
+ */
+export function carryOnLeave(
+  leaver: { caps: readonly string[]; connected: boolean; announcedAt?: number; dropped: boolean },
+  usingFallback: boolean,
+  now: number,
+): number {
+  if (!leaver.connected) return 0;
+  const moving = leaver.announcedAt !== undefined && now - leaver.announcedAt < REHOME_FOLLOW_MS && usingFallback;
+  if (moving && leaver.caps.includes(REHOME_CAP)) return REHOME_FOLLOW_MS;
+  return leaver.dropped && leaver.caps.includes(CARRY_CAP) ? REHOME_GRACE_MS : 0;
 }
 
 /**

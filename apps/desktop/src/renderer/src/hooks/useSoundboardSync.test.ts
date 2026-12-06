@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, ServerMessage, SoundboardClipMeta } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
@@ -67,6 +67,8 @@ beforeEach(() => {
   soundboard.storage.onCleared.mockReturnValue(() => {});
 });
 afterEach(() => {
+  // A hook left mounted stays subscribed to the shared presence store and reacts to the next test's writes.
+  cleanup();
   restoreRtc();
   vi.useRealTimers();
 });
@@ -156,7 +158,6 @@ describe('soundboard sync: pulling', () => {
     m.deliver('peer-a', cancel(first.requestId, 'busy'));
     expect(m.hook.result.current.availability.of('h1')).toBe('unavailable');
 
-    // Two steps: the re-plan is a state change, so its startup wait only begins once React has rendered it.
     await flush(FETCH_RETRY_DELAY_MS);
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
     expect(m.ofType('soundboard-fetch-request').map((r) => r.to)).toEqual(['peer-a', 'peer-a']);
@@ -206,6 +207,48 @@ describe('soundboard sync: pulling', () => {
     );
     await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS - 1000);
     expect(m.ofType('soundboard-fetch-request')).toHaveLength(1);
+  });
+
+  it('a link verdict landing does not hold back a plan already waiting', async () => {
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS - 500);
+    act(() => link.verdictListeners.forEach((listener) => listener()));
+    await flush(500);
+    expect(m.ofType('soundboard-fetch-request')).toHaveLength(1);
+  });
+
+  it("probes a clip once while its owner's manifest changes during the probe", async () => {
+    const pending: { hashes: string[]; resolve: (have: boolean[]) => void }[] = [];
+    soundboard.cache.hasMany.mockImplementation(
+      (hashes: string[]) => new Promise<boolean[]>((resolve) => pending.push({ hashes, resolve })),
+    );
+    mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-a', 'user-a', ['h1', 'h2'])] })));
+    expect(soundboard.cache.hasMany.mock.calls).toEqual([[['h1']], [['h2']]]);
+    await act(async () => {
+      for (const p of pending) p.resolve(p.hashes.map(() => false));
+    });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+  });
+
+  it('does not pull a clip whose probe started after the plan timer fired, until that probe answers', async () => {
+    const pending: { hashes: string[]; resolve: (have: boolean[]) => void }[] = [];
+    soundboard.cache.hasMany.mockImplementation(
+      (hashes: string[]) => new Promise<boolean[]>((resolve) => pending.push({ hashes, resolve })),
+    );
+    const m = mount({ peers: [peer('peer-a', 'user-a', ['h1'])] });
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    act(() => writePresence((s) => ({ ...s, peers: [peer('peer-a', 'user-a', ['h1']), peer('peer-b', 'user-b', ['h2'])] })));
+    expect(pending.map((p) => p.hashes)).toEqual([['h1'], ['h2']]);
+
+    await act(async () => pending[0].resolve([false]));
+    await flush();
+    const asked = () => m.ofType('soundboard-fetch-request').flatMap((r) => (r as unknown as { hashes: string[] }).hashes);
+    expect(asked()).not.toContain('h2');
+
+    await act(async () => pending[1].resolve([false]));
+    await flush(SOUNDBOARD_SYNC_STARTUP_DELAY_MS);
+    expect(asked()).toContain('h2');
   });
 
   it('asks the next owner of a clip when the key gate refuses the first', async () => {

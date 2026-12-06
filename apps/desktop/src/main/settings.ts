@@ -18,6 +18,22 @@ let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 const FLUSH_WINDOW_MS = 1000;
 
+/**
+ * The keys of `raw` a setting still has, each of its default's shape: applied to the file at load and to every save the
+ * renderer sends. Keys no longer in defaultSettings() are dropped, or a retired setting would be re-saved forever; a
+ * value saved under a setting's older type, or an option since removed, reads as the default.
+ */
+export function knownSettings(raw: unknown): Partial<PersistedSettings> {
+  const defaults = defaultSettings();
+  const known = Object.entries(raw && typeof raw === 'object' ? raw : {}).flatMap(([k, v]): [string, unknown][] => {
+    if (!(k in defaults)) return [];
+    const fallback: unknown = defaults[k as keyof PersistedSettings];
+    const kept = fallback === null ? v : sameShape(v, fallback, k as keyof PersistedSettings);
+    return kept === undefined ? [] : [[k, kept]];
+  });
+  return Object.fromEntries(known) as Partial<PersistedSettings>;
+}
+
 export function getSettings(): PersistedSettings {
   return currentSettings;
 }
@@ -34,17 +50,7 @@ export function loadSettings(): void {
     app.getVersion(),
   );
   writable = loaded.writable;
-
-  // Keys no longer in defaultSettings() are dropped, or a retired setting would be re-saved forever;
-  // a value saved under a setting's older type, or an option since removed, reads as the default.
-  const defaults = defaultSettings();
-  const known = Object.entries(loaded.value ?? {}).flatMap(([k, v]): [string, unknown][] => {
-    if (!(k in defaults)) return [];
-    const fallback: unknown = defaults[k as keyof PersistedSettings];
-    const kept = fallback === null ? v : sameShape(v, fallback, k as keyof PersistedSettings);
-    return kept === undefined ? [] : [[k, kept]];
-  });
-  currentSettings = { ...defaults, ...(Object.fromEntries(known) as Partial<PersistedSettings>) };
+  currentSettings = { ...defaultSettings(), ...knownSettings(loaded.value) };
 
   // A missing or broken pair starts a new identity: nothing else could sign as the old userId.
   if (!isIdentityPair(currentSettings.userId, currentSettings.identitySeed)) saveSettings(mintIdentity());

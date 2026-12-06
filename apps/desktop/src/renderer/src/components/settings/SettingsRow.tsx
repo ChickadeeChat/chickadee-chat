@@ -1,4 +1,8 @@
+import { createContext, useId } from 'react';
 import type { SettingsRowDef } from './settingsRows';
+
+/** The id of the row's label, which names a `Toggle` inside the row. */
+export const RowLabelId = createContext<string | undefined>(undefined);
 
 /**
  * Layout shell for a settings row: a label + optional hint on the left, a control
@@ -22,6 +26,7 @@ export function SettingsRow({
   children?: React.ReactNode;
 }): React.JSX.Element {
   const shownHint = hint ?? row?.hint;
+  const labelId = useId();
   return (
     <div
       data-row={row?.id}
@@ -29,10 +34,10 @@ export function SettingsRow({
       inert={disabled}
     >
       <div className="settings-row__label">
-        <span>{label ?? row?.label}</span>
+        <span id={labelId}>{label ?? row?.label}</span>
         {shownHint && <span className="hint">{shownHint}</span>}
       </div>
-      {children}
+      <RowLabelId.Provider value={labelId}>{children}</RowLabelId.Provider>
     </div>
   );
 }

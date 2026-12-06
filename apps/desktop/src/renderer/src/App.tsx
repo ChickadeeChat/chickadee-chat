@@ -6,7 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
 } from 'react';
-import { Bug, CircleAlert, Layers, PanelTop, PanelBottom, Columns2 } from 'lucide-react';
+import { Bug, CircleAlert, Layers, PanelTop, PanelBottom, Columns2, SquareArrowDownLeft } from 'lucide-react';
 import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
@@ -19,9 +19,9 @@ import {
 } from './lib/localCapture';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
-import type { HealthUi } from './webrtc/connectionHealthPolicy';
 import { useStageHolder, useStageView } from './hooks/useStage';
-import { useChat } from './hooks/useChat';
+import { ChatEngine } from './hooks/useChat';
+import { readLiveChat } from './lib/liveChat';
 import { Toasts } from './components/Toasts';
 import { FloatLayer } from './components/FloatLayer';
 import { useSpacePresence } from './hooks/useSpacePresence';
@@ -31,20 +31,22 @@ import type { KeybindSettingKey } from './lib/keybindConflicts';
 import { useSpaces } from './hooks/useSpaces';
 import { useSpaceSync } from './hooks/useSpaceSync';
 import { useRelock } from './hooks/useRelock';
-import { useModerationActions } from './hooks/useModerationActions';
 import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceGate } from './hooks/useVoiceGate';
-import { useSfxEvents } from './hooks/useSfxEvents';
+import { SfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { useCantConnect, usePresence } from './hooks/usePresence';
 import { sameMembers, samePresenceList, selectMembers } from './lib/presence';
+import { useRemoteMedia } from './lib/remoteMedia';
 import { hiddenTileIds } from './lib/roomTiles';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
+import { useInviteLinks } from './hooks/useInviteLinks';
 import { useStageSlotSync } from './hooks/useStageSlotSync';
 import { RoomLayout } from './components/RoomLayout';
+import { AloneTile } from './components/AloneTile';
 import { useFileTransfers } from './hooks/useFileTransfers';
 import { useAppUpdate } from './hooks/useAppUpdate';
 import { useSoundboard } from './hooks/useSoundboard';
@@ -62,27 +64,26 @@ import { ControlBar } from './components/ControlBar';
 import { SelfTile } from './components/SelfTile';
 import { PeerTile } from './components/PeerTile';
 import { InviteCodeField } from './components/InviteCodeField';
-import { directLinkSummary, useWhisperReachVersion } from './lib/spaceCipher';
 import { useLacksSpaceKey } from './lib/spaceKey';
 import { Stage } from './components/Stage';
-import { ChatPanelHost } from './components/ChatPanelHost';
+import { StageWindow } from './components/StageWindow';
+import { popOutStage, readStageWindow, returnStage, stageWindowControl, useStageWindow } from './lib/stageWindow';
+import { LiveChatPanelHost } from './components/ChatPanelHost';
 import { SoundboardPanel } from './components/SoundboardPanel';
 import { BentoSlotView } from './components/BentoSlotView';
 import { useBentoDrag } from './hooks/useBentoDrag';
 import type { BentoDropAction } from './lib/bentoLayout';
 import type { PanelId } from './lib/sidePanels';
-import { useWhisperCandidates } from './hooks/useWhisperCandidates';
 import { threadKey } from './lib/whisper';
 import { TransferTray } from './components/TransferTray';
 import { UpdateCard } from './components/UpdateCard';
-import { UserContextMenu } from './components/UserContextMenu';
+import { UserMenuHost } from './components/UserContextMenu';
 import { toggleWatch } from './lib/videoSubscriptions';
 import { Logo } from './components/Logo';
 import { StageTakeoverPrompt } from './components/StageTakeoverPrompt';
 import { FolderBrowserHost } from './components/FolderBrowserHost';
 import { IncomingOfferPrompt } from './components/IncomingOfferPrompt';
 import { OnboardingExit } from './components/OnboardingExit';
-import { checkNetwork } from './lib/natCheck';
 import { playCue } from './lib/sfx';
 import { toggleLocalSoundboardMute } from './lib/soundboardPlayer';
 import { toggleReadAloud } from './lib/tts';
@@ -130,11 +131,12 @@ const DROP_HINTS: Record<BentoDropAction, React.ReactNode> = {
 export function App(): React.JSX.Element {
   const iceServers = useMemo(() => window.chickadee?.iceServers ?? [], []);
   const signaling = useSignaling();
+  // A fresh object each render around stable members: picked once, so the memoized ChatEngine skips App's renders.
+  const { subscribe, send, setMirror } = signaling;
+  const chatSignaling = useMemo(() => ({ subscribe, send, setMirror }), [subscribe, send, setMirror]);
   // Presence by slice: none of these moves on a speaking edge.
   const status = usePresence((s) => s.status);
   const cantConnect = useCantConnect();
-  const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
-  const spotlightKind = usePresence((s) => s.spotlightKind);
   const members = usePresence(selectMembers, sameMembers);
 
   useProfileSync({ setMirror: signaling.setMirror });
@@ -153,24 +155,14 @@ export function App(): React.JSX.Element {
       });
     });
   }, []);
-  const onLinkHealthChange = useCallback((_peerId: string, health: HealthUi) => {
-    if (health === 'recovering') playCue('connection-warn');
-    else if (health === 'failed' || health === 'unreachable') {
-      playCue('connection-lost');
-      if (health === 'unreachable') void checkNetwork(iceServers);
-    } else playCue('connection-restored');
-  }, [iceServers]);
   const modal = useOpenModal();
-  const mesh = usePeerMesh(signaling, {
-    iceServers,
-    userId,
-    onHealthChange: onLinkHealthChange,
-  });
-  useRelock(signaling.subscribe, mesh.carried);
+  usePeerMesh(signaling, { iceServers, userId });
+  useRelock(signaling.subscribe);
+  const carriedMembers = useRemoteMedia((s) => s.carried.map(({ id, userId }) => ({ id, userId })), sameMembers);
   // A carried peer keeps its tile until it arrives on the new server or its grace ends.
   const tileMembers = useMemo(
-    () => [...members, ...mesh.carried.filter((c) => !members.some((m) => m.userId === c.userId)).map(({ id, userId }) => ({ id, userId }))],
-    [members, mesh.carried],
+    () => [...members, ...carriedMembers.filter((c) => !members.some((m) => m.userId === c.userId))],
+    [members, carriedMembers],
   );
 
   const [displayName] = useSetting('displayName');
@@ -184,29 +176,13 @@ export function App(): React.JSX.Element {
 
   // Focus/visibility (gates animations, video decode and the video we ask for).
   const { windowFocused, windowVisible } = useWindowFocus();
-  useVideoOptIn(signaling.setMirror, windowVisible);
   const [sidebarSide] = useSetting('sidebarSide');
   const [controlBarSide] = useSetting('controlBarSide');
   const [chatEnabled] = useSetting('chatEnabled');
-  const [whispersEnabled] = useSetting('whispersEnabled');
 
   const activeSpace = spaces.find((s) => s.id === currentSpaceId);
 
   const currentRoom = rooms.find((r) => r.id === currentRoomId) ?? null;
-  const roomFeaturesOff = currentRoom?.featuresOff ?? [];
-  const roomChatOff = roomFeaturesOff.includes('chat');
-  const chat = useChat({
-    signaling,
-    iceServers,
-    displayName,
-    userId,
-    spaceId: currentSpaceId,
-    roomId: currentRoomId,
-    enabled: chatEnabled,
-    spaceChatOff: activeSpace?.spaceChatOff ?? false,
-    roomChatOff,
-    windowFocused,
-  });
 
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
@@ -238,20 +214,6 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (modal?.kind === 'roomSettings' && !roomSettingsRoom) closeModal();
   }, [modal, roomSettingsRoom]);
-
-  const {
-    userMenu,
-    setUserMenu,
-    openUserMenu,
-    kickFromRoom,
-    kickFromSpace,
-    banUser,
-    toggleSoundboardMute,
-  } = useModerationActions({
-    spaceOwnerId: activeSpace?.ownerId ?? null,
-    userId,
-    send: signaling.send,
-  });
 
   useSpaceSync({
     subscribe: signaling.subscribe,
@@ -295,29 +257,18 @@ export function App(): React.JSX.Element {
     },
     setMirror: signaling.setMirror,
   });
-  const { sendFilesTo, browsable } = fileTransfers;
-  // Verdicts land apart from presence, so this re-renders on them; the selectors then hand back strings that only differ when a gate does.
-  useWhisperReachVersion();
+  const { sendFilesTo } = fileTransfers;
   const lacksKey = useLacksSpaceKey();
-  const linkableKey = usePresence((s) => directLinkSummary(s.spacePresence).linkable);
-  const keyGateKey = usePresence((s) => directLinkSummary(s.spacePresence).gates);
-  const linkableUserIds = useMemo(() => new Set(linkableKey ? linkableKey.split('\n') : []), [linkableKey]);
-  const keyGates = useMemo(() => new Map(keyGateKey ? keyGateKey.split('\n').map((l) => l.split('\t') as [string, 'ours' | 'theirs']) : []), [keyGateKey]);
-  const browsableUserIds = useMemo(() => new Set([...browsable].filter((id) => linkableUserIds.has(id))), [browsable, linkableUserIds]);
   const incomingOffer = fileTransfers.incomingOffer;
 
   // electron-updater bridge (NSIS-installed builds only, no-op on portable/dev).
-  const appUpdate = useAppUpdate();
+  const appUpdate = useAppUpdate(inRoom);
 
-  // The room's soundboard / reactions are off for everyone.
-  const roomSoundboardOff = roomFeaturesOff.includes('soundboard');
-  const roomReactionsOff = roomFeaturesOff.includes('reactions');
   const soundboard = useSoundboard({
     send: signaling.send,
     subscribe: signaling.subscribe,
     setMirror: signaling.setMirror,
     iceServers,
-    roomSoundboardOff,
   });
 
   const { arrivedUserIds } = usePresenceEvents({
@@ -325,30 +276,6 @@ export function App(): React.JSX.Element {
     currentRoomName: currentRoom?.label ?? '',
     windowVisible,
     windowFocused,
-  });
-
-  // Comma-joined ids currently sharing their screen (a '_self' sentinel plus
-  // any peer with a live screenStreamId), for the screen-share start/stop cue.
-  const sharingPeerIds = usePresence(
-    (s) => s.peers.filter((p) => p.screenStreamId).map((p) => p.id),
-    samePresenceList,
-  );
-  const sharingSelf = useLocalCapture((s) => s.screen != null);
-  const sharingScreenIdsStr = useMemo(() => {
-    const ids = [...sharingPeerIds];
-    if (sharingSelf) ids.push('_self');
-    return ids.sort().join(',');
-  }, [sharingPeerIds, sharingSelf]);
-
-  useSfxEvents({
-    currentSpaceId,
-    currentRoomId,
-    micButtonOn,
-    readMuted: voice.readMuted,
-    inRoom,
-    sharingIds: sharingScreenIdsStr,
-    spotlightHolderId: spotlightHolderId,
-    spotlightKind: spotlightKind,
   });
 
   // One definition of what each bindable action DOES, so the key path and the
@@ -392,11 +319,37 @@ export function App(): React.JSX.Element {
     onRelease: (id) => keybinds.dispatch(id, 'release', 'midi'),
   });
 
-  useTraySync({ currentRoomLabel: currentRoom?.label ?? null, handleToggleMic: voice.toggleMute, toggleDeafen: voice.toggleDeafen });
+  useInviteLinks();
+  useTraySync({
+    currentRoomLabel: currentRoom?.label ?? null,
+    muted: voice.muted,
+    deafened: voice.deafened,
+    handleToggleMic: voice.toggleMute,
+    toggleDeafen: voice.toggleDeafen,
+  });
 
   // A tile/stream is only truly on-screen when the window is visible AND not docked
   // to the sidebar. Drives the incoming-video detach so a docked user stops decoding.
   const mediaVisible = windowVisible && !compactMode;
+
+  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder);
+  const stageWindow = useStageWindow();
+  const fillScreenState = useFillScreen({
+    active: stageView != null && stageView.show !== 'watch' && !compactMode && !stageWindow,
+  });
+  // Fill screen hides the filmstrip, as a hidden shell does beside the stage window: only the stage holder is asked for video.
+  useVideoOptIn(
+    signaling.setMirror,
+    windowVisible,
+    fillScreenState.fillScreen || (stageWindow && !mediaVisible) ? (stageView?.userId ?? '') : null,
+    stageWindow?.visible ?? false,
+  );
+  // Once per holder and kind, so a window closed by hand stays closed until the stage changes hands.
+  const othersStage = stageView && !stageView.self ? `${stageView.userId}:${stageView.kind}` : null;
+  useEffect(() => {
+    if (othersStage && readSetting('stagePopOut') && !readStageWindow()) popOutStage();
+  }, [othersStage]);
+  const tileVisible = mediaVisible && !fillScreenState.fillScreen;
 
   const cameraPeerIds = usePresence(
     (s) => s.peers.filter((p) => p.cameraOn).map((p) => p.id),
@@ -415,43 +368,31 @@ export function App(): React.JSX.Element {
     [cameraSelf, tileMembers, cameraPeerIds, showOwnTile, showNonVideoTiles],
   );
 
+  const aloneIn = inRoom && tileMembers.length === 0 && !stageView ? activeSpace : undefined;
   // Camera tiles (self + peers), reused in grid and filmstrip layouts.
   const tiles = inRoom && (
     <>
       <SelfTile
         muted={!micButtonOn}
         deafened={deafened}
-        windowVisible={mediaVisible}
+        windowVisible={tileVisible}
         hidden={hiddenTiles.has('self')}
       />
       {tileMembers.map(({ id, userId: peerUserId }) => {
-        const media = mesh.remote[id];
         return (
           <PeerTile
             key={peerUserId}
             peerId={id}
-            carried={mesh.carried.find((c) => c.id === id)}
-            cameraStream={media?.cameraStream ?? null}
-            cameraVideoId={media?.cameraVideoId ?? null}
-            cameraAudioId={media?.cameraAudioId ?? null}
-            connectionState={media?.connectionState ?? 'new'}
-            health={media?.health ?? 'ok'}
-            keyGate={keyGates.get(id)}
             selfDeafened={deafened}
-            windowVisible={mediaVisible}
-            onUserContextMenu={openUserMenu}
+            windowVisible={tileVisible}
             arrived={arrivedUserIds.has(peerUserId)}
             hidden={hiddenTiles.has(id)}
           />
         );
       })}
+      {aloneIn && <AloneTile space={aloneIn} userId={userId} rooms={rooms} users={users} />}
     </>
   );
-
-  const { view: stageView, stream: stageStream } = useStageView(stageHolder.holder, mesh.remote);
-  const fillScreenState = useFillScreen({
-    active: stageView != null && stageView.show !== 'watch' && !compactMode,
-  });
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent): void {
@@ -483,19 +424,12 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onboardingNeeded]);
 
-  const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
-  const { openThread: openChatThread } = chat;
   const whisperTo = useCallback(
     (id: string) => {
       showPanel('chat');
-      openChatThread(threadKey([id], userId));
+      readLiveChat()?.openThread(threadKey([id], userId));
     },
-    [openChatThread, userId],
-  );
-  const menuInRoom = !!userMenu && inRoom && members.some((p) => p.userId === userMenu.userId);
-  const whisperableUserIds = useMemo(
-    () => new Set(chatEnabled && whispersEnabled ? whisperCandidates.filter((c) => c.reachable).map((c) => c.userId) : []),
-    [chatEnabled, whispersEnabled, whisperCandidates],
+    [userId],
   );
 
   // A panel that throws stays in its own frame, so the rest of the app and the call go on.
@@ -509,9 +443,7 @@ export function App(): React.JSX.Element {
     switch (id) {
       case 'chat':
         return (
-          <ChatPanelHost
-            chat={chat}
-            whisperCandidates={whisperCandidates}
+          <LiveChatPanelHost
             soundboard={soundboard}
             embedded={embedded}
             onStartDrag={(e) => startBentoDrag('chat', e)}
@@ -547,17 +479,33 @@ export function App(): React.JSX.Element {
     />
   );
 
+  const stage =
+    stageView && stageHolder.holder ? (
+      <Stage
+        view={stageView}
+        stream={stageStream}
+        holder={stageHolder.holder}
+        fillScreen={stageWindow ? stageWindow.fullScreen : fillScreenState.fillScreen}
+        onToggleFillScreen={stageWindow ? () => stageWindowControl('fullscreen') : fillScreenState.toggleFillScreen}
+        selfMuted={!micButtonOn}
+        selfDeafened={deafened}
+        windowVisible={stageWindow ? stageWindow.visible : mediaVisible}
+        watcherNames={stageHolder.watcherNames}
+        inWindow={stageWindow != null}
+      />
+    ) : null;
+  const stageTitle = !stageView || !stageHolder.holder ? 'Stage' : stageView.self ? `Your ${stageView.kind}` : `${stageHolder.holder.name}'s ${stageView.kind}`;
+
   return (
     <div
       className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${rail ? ' app--rail' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}${sidebarSide === 'right' ? ' app--sidebar-right' : ''}${controlBarSide === 'top' ? ' app--bar-top' : ''}${inRoom ? '' : ' app--lobby'}`}
       data-bento-drag={bentoDrag?.dragged}
     >
       <TitleBar
-        chatUnreadCount={chat.unread}
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onCheckForUpdates={appUpdate.check}
-        pendingUpdate={appUpdate.hidden && (appUpdate.status === 'available' || appUpdate.status === 'downloaded') ? appUpdate.status : null}
+        pendingUpdate={appUpdate.hidden && appUpdate.status === 'downloaded'}
         onShowUpdate={appUpdate.show}
       />
 
@@ -570,11 +518,7 @@ export function App(): React.JSX.Element {
           arrivedUserIds={arrivedUserIds}
           onSendFile={fileTransfers.sendFileTo}
           onDropFiles={sendFilesTo}
-          browsableUserIds={browsableUserIds}
-          linkableUserIds={linkableUserIds}
-          whisperableUserIds={whisperableUserIds}
           onWhisper={whisperTo}
-          onUserContextMenu={openUserMenu}
           onToggleSelfMute={voice.toggleMute}
           footer={
             compactMode ? (
@@ -589,27 +533,20 @@ export function App(): React.JSX.Element {
 
         <div className="main">
           {inRoom ? (
-            <RoomLayout
-              stage={
-                stageView && stageHolder.holder ? (
-                  <Stage
-                    view={stageView}
-                    stream={stageStream}
-                    holder={stageHolder.holder}
-                    fillScreen={fillScreenState.fillScreen}
-                    onToggleFillScreen={fillScreenState.toggleFillScreen}
-                    selfMuted={!micButtonOn}
-                    selfDeafened={deafened}
-                    windowVisible={mediaVisible}
-                    watcherNames={stageHolder.watcherNames}
-                    onUserContextMenu={openUserMenu}
-                  />
-                ) : null
-              }
-              count={tileMembers.length + 1 - hiddenTiles.size}
-              tiles={tiles}
-              toasts={!compactMode && toasts}
-            />
+            <>
+              <RoomLayout
+                stage={stageWindow ? null : stage}
+                count={tileMembers.length + 1 - hiddenTiles.size + (aloneIn ? 1 : 0)}
+                tiles={tiles}
+                toasts={!compactMode && toasts}
+              />
+              {stageWindow && (
+                <button className="stage-chip" onClick={returnStage}>
+                  <SquareArrowDownLeft size={14} />
+                  Stage popped out · Bring back
+                </button>
+              )}
+            </>
           ) : (
             columns.length === 0 && (
               <div className="empty-lounge">
@@ -657,15 +594,14 @@ export function App(): React.JSX.Element {
 
         {columns.length > 0 && (
           <div className="panel-region">
-            <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} unread={{ chat: chat.unread }} />
+            <BentoSlotView columns={columns} renderPanel={renderPanel} onStartDrag={startBentoDrag} />
           </div>
         )}
 
         <ControlBar
           online={status === 'connected'}
           voice={voice}
-          onReact={chat.react}
-          reactionsOff={roomReactionsOff}
+          onReact={(emoji) => readLiveChat()?.react(emoji)}
           onLeave={leaveRoom}
           fillScreen={fillScreenState.fillScreen}
         />
@@ -704,29 +640,23 @@ export function App(): React.JSX.Element {
         )}
       </WindowBoundary>
 
-      {userMenu && status === 'connected' && (
-        <UserContextMenu
-          menu={userMenu}
-          reach={{
-            whisperable: whisperableUserIds.has(userMenu.userId),
-            browsable: browsableUserIds.has(userMenu.userId),
-            linkable: linkableUserIds.has(userMenu.userId),
-          }}
-          inRoom={menuInRoom}
-          onWhisper={whisperTo}
-          onSendFile={fileTransfers.sendFileTo}
-          onKickFromRoom={kickFromRoom}
-          onKickFromSpace={kickFromSpace}
-          onBan={banUser}
-          onToggleModMute={toggleSoundboardMute}
-          onClose={() => setUserMenu(null)}
-        />
-      )}
+      <UserMenuHost onWhisper={whisperTo} onSendFile={fileTransfers.sendFileTo} />
 
       <StageTakeoverPrompt />
+      <SfxEvents />
+      <ChatEngine
+        signaling={chatSignaling}
+        iceServers={iceServers}
+        displayName={displayName}
+        userId={userId}
+        spaceId={currentSpaceId}
+        roomId={currentRoomId}
+        enabled={chatEnabled}
+        spaceChatOff={activeSpace?.spaceChatOff ?? false}
+        windowFocused={windowFocused}
+      />
 
       <FolderBrowserHost
-        browsable={browsableUserIds}
         loadCatalog={fileTransfers.loadCatalog}
         download={fileTransfers.download}
         poll={windowFocused}
@@ -747,10 +677,7 @@ export function App(): React.JSX.Element {
         <UpdateCard
           status={appUpdate.status}
           version={appUpdate.version}
-          percent={appUpdate.percent}
-          error={appUpdate.error}
           releaseNotes={appUpdate.releaseNotes}
-          onDownload={appUpdate.download}
           onInstall={appUpdate.install}
           onDismiss={appUpdate.dismiss}
         />
@@ -763,7 +690,8 @@ export function App(): React.JSX.Element {
           <SpaceSetupModal
             needsName={onboardingNeeded}
             initialAction={modal?.kind === 'spaceSetup' ? modal.action : 'join'}
-            onClose={onboardingNeeded ? undefined : closeModal}
+            initialCode={modal?.kind === 'spaceSetup' ? modal.code : undefined}
+            onClose={closeModal}
           />
         </Suspense>
       )}
@@ -787,7 +715,7 @@ export function App(): React.JSX.Element {
           <Suspense fallback={null}>
             <RoomSettingsModal
               room={roomSettingsRoom}
-              onClearChat={() => chat.clearLog(roomSettingsRoom.id)}
+              onClearChat={() => readLiveChat()?.clearLog(roomSettingsRoom.id)}
               onClose={closeModal}
             />
           </Suspense>
@@ -808,7 +736,7 @@ export function App(): React.JSX.Element {
               initialTab={modal.tab}
               initialSection={modal.section}
               initialRow={modal.row}
-              onClearChatHistory={chat.clearView}
+              onClearChatHistory={() => readLiveChat()?.clearView()}
               onClose={closeModal}
             />
           </Suspense>
@@ -818,6 +746,11 @@ export function App(): React.JSX.Element {
           <Suspense fallback={null}>
             <SpaceSettingsModal spaceId={modal.spaceId} initialTab={modal.tab} onClose={closeModal} />
           </Suspense>
+        )}
+        {stageWindow && (
+          <StageWindow win={stageWindow} title={stageTitle}>
+            {stage}
+          </StageWindow>
         )}
       </WindowBoundary>
     </div>

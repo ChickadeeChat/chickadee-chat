@@ -1,6 +1,8 @@
-// Pure decision logic for the event-driven SFX cues (useSfxEvents owns the
-// refs/effects and plays whatever cue these return). Timestamps come in as
-// plain numbers so every suppression window is unit-testable.
+import type { HealthUi } from '../webrtc/connectionHealthPolicy';
+
+// Pure decision logic for the event-driven SFX cues (useSfxEvents and the
+// peer mesh own the refs/effects and play whatever cue these return).
+// Timestamps come in as plain numbers so every suppression window is unit-testable.
 //
 // These decide WHICH cue an edge implies, never whether the user wants to hear
 // it: the master and per-group toggles are resolved by playCue. Don't take
@@ -194,4 +196,11 @@ export function decideSpotlightCue(i: SpotlightCueInput): 'spotlight-claim' | 's
   if (i.kind === 'camera' && i.holderId !== i.prevHolderId) return 'spotlight-claim';
   if (i.prevKind === 'camera' && i.prevHolderId != null && i.holderId !== i.prevHolderId) return 'spotlight-lose';
   return null;
+}
+
+/** The cue for one link's health transition; the mesh publishes only changes, so `ok` here is a recovery. */
+export function decideHealthCue(health: HealthUi): 'connection-warn' | 'connection-lost' | 'connection-restored' {
+  if (health === 'recovering') return 'connection-warn';
+  if (health === 'failed' || health === 'unreachable') return 'connection-lost';
+  return 'connection-restored';
 }

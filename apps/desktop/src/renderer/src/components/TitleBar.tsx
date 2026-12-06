@@ -13,19 +13,18 @@ import { WindowControls } from './WindowControls';
 import { ROWS } from './settings/settingsRows';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { useSetting } from '../hooks/useSetting';
+import { useLiveChat } from '../lib/liveChat';
 
 interface TitleBarProps {
-  chatUnreadCount: number;
   compact: boolean;
   onToggleCompact: () => void;
   onCheckForUpdates: () => void;
-  /** An update whose card was dismissed, or null. */
-  pendingUpdate: 'available' | 'downloaded' | null;
+  /** A downloaded update whose card was dismissed. */
+  pendingUpdate: boolean;
   onShowUpdate: () => void;
 }
 
 export function TitleBar({
-  chatUnreadCount,
   compact,
   onToggleCompact,
   onCheckForUpdates,
@@ -42,6 +41,7 @@ export function TitleBar({
   const available = usePanelLayout((layout) => layout.available);
   const chatState = usePanelLayout((layout) => panelState(layout.columns, 'chat'));
   const soundboardState = usePanelLayout((layout) => panelState(layout.columns, 'soundboard'));
+  const chatUnreadCount = useLiveChat((c) => c?.unread ?? 0);
   const chatBadge = <UnreadBadge count={chatUnreadCount} />;
 
   /** A side-panel toggle. Icon-only in both modes: the title bar is a drag
@@ -137,8 +137,8 @@ export function TitleBar({
           <button
             className="icon-btn title-bar__action-btn title-bar__update-btn"
             onClick={onShowUpdate}
-            title={pendingUpdate === 'downloaded' ? 'Update ready' : 'Update available'}
-            aria-label={pendingUpdate === 'downloaded' ? 'Update ready' : 'Update available'}
+            title="Update ready"
+            aria-label="Update ready"
           >
             <ArrowBigDown size={18} />
           </button>

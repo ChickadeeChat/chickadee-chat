@@ -211,4 +211,11 @@ describe('the settings writer', () => {
     const { getSettings } = await setup({ ...ME, quickReactions: ['👍', { x: 1 }, null, 7, '🎉'] });
     expect(getSettings().quickReactions).toStrictEqual(['👍', '🎉']);
   });
+
+  it("holds the renderer's saves to the same rule, so a save cannot keep what the next load would refuse", async () => {
+    const { knownSettings } = await setup({ ...ME });
+    const save = { theme: 'neon', vadReleaseMs: 50, chatPanelWidth: '300', retiredSetting: 1, quickReactions: ['a', 7], sfxVolume: 0.5 };
+    expect(knownSettings(save)).toStrictEqual({ quickReactions: ['a'], sfxVolume: 0.5 });
+    expect(knownSettings(null)).toStrictEqual({});
+  });
 });

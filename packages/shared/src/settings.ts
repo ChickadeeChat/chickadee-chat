@@ -3,23 +3,19 @@ import type { SpaceLedger } from './ledger';
 import {
   MAX_DISPLAY_NAME_LEN,
   MAX_ID_LEN,
-  MAX_ROOMS,
   clampName,
   clampString,
   isSpaceKey,
   sanitizeAccentColor,
   sanitizeAvatarDataUrl,
-  sanitizeBanList,
   sanitizePersonList,
-  sanitizePronunciations,
   sanitizeBannerDataUrl,
-  sanitizeRoomPolicy,
-  sanitizeSignalingEndpoints,
   sanitizeSpaceOrRoomId,
   sanitizeUiAccentColor,
-  type PresenceStatus,
-  type PronunciationItem,
 } from './sanitize';
+import { sanitizePronunciations, type PronunciationItem } from './pronunciationSanitize';
+import { MAX_ROOMS, sanitizeBanList, sanitizeRoomPolicy, sanitizeSignalingEndpoints, sanitizeSpaceNote } from './spaceSanitize';
+import { sanitizePlayingGames, type PlayingGame, type PresenceStatus } from './statusSanitize';
 import { isIdentityKey, sanitizeMovedMarks, sanitizeOwnerChain, type MovedMark, type OwnerLink } from './identity';
 import { signalingUrlError } from './signalingEndpoints';
 import {
@@ -34,7 +30,7 @@ import {
 import type { SharedFolderAudience } from './sharedFolder';
 
 /** The Space fields only its owner may change. */
-export type SpaceOwnerField = 'name' | 'bannerDataUrl' | 'uiAccentColor';
+export type SpaceOwnerField = 'name' | 'bannerDataUrl' | 'uiAccentColor' | 'note';
 
 /**
  * A room as the Space record holds it: what its box opened to, beside the box.
@@ -88,6 +84,8 @@ export interface SpaceInfo {
   bannerDataUrl?: string | null;
   /** Custom UI accent color for the Space (#rrggbb). null/undefined = default (Deep Amber). */
   uiAccentColor?: string | null;
+  /** The owner's pinned note, plain text with line breaks. null/undefined = none. */
+  note?: string | null;
   /**
    * Mirrored by EVERY member so that after a server restart wipes the in-memory
    * list, the (possibly newly transferred) owner can re-seed it.
@@ -275,6 +273,15 @@ export interface PersistedSettings {
    * an explicit DND or a hand-picked Away is never touched.
    */
   autoAwayMinutes: number;
+  /** Share what I'm playing. Off, nothing is scanned and the native module is never loaded. */
+  playingStatus: boolean;
+  /** Its sources, read only while it is on. */
+  playingAddedGames: boolean;
+  playingSharedWindow: boolean;
+  playingAutoDetect: boolean;
+  playingGames: PlayingGame[];
+  /** Exe file names, lowercased, that automatic detection never names. */
+  notGames: string[];
   micVolume: number;
   /** 0–1, applied to all peer audio. */
   outputVolume: number;
@@ -290,6 +297,7 @@ export interface PersistedSettings {
   startMuted: boolean;
   /** Deafened at launch. See `startMuted`. */
   startDeafened: boolean;
+  mutedTalkWarning: boolean;
 
   cameraResolution: string;
   cameraFramerate: string;
@@ -297,6 +305,8 @@ export interface PersistedSettings {
   screenFramerate: string;
   /** Our own views of our camera only; what peers receive is never mirrored. */
   mirrorCamera: boolean;
+  /** Opens the stage's own window when someone else takes the stage; it never starts watching. */
+  stagePopOut: boolean;
   /** Whether the screen-share picker starts with "share system / game audio" ticked. */
   screenShareAudio: boolean;
   videoQuality: VideoQuality;
@@ -319,6 +329,7 @@ export interface PersistedSettings {
   /** Read by main: a background launch opens no window, and closing the window leaves only hosting running. */
   hostOnly: boolean;
   alwaysOnTop: boolean;
+  weakLinkWarnings: boolean;
   /** Read by main before `ready`, so a change applies at the next launch. */
   hardwareAcceleration: boolean;
   /** Off also clears `windowBounds`/`windowMaximized`, so re-enabling starts from the current window, not a stale rect. */
@@ -344,6 +355,8 @@ export interface PersistedSettings {
    * default just because a monitor was added.
    */
   windowLayouts: Record<string, WindowLayout>;
+  /** The stage window's last normal rect, clamped onto a live display before use like `windowBounds`. */
+  stageWindowBounds: WindowRect | null;
   theme: ThemeName;
   motionPreference: MotionPreference;
   /** Every clock the app shows: chat times and the shared folder's Recent downloads. */
@@ -742,15 +755,24 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   customStatusText: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
   customStatusExpiresAt: { default: null, reset: 'preserve', export: 'export', report: 'omit' },
   autoAwayMinutes: { default: 10, reset: 'reset', export: 'export', report: 'include', range: [0, 60] },
+  playingStatus: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  playingAddedGames: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  playingSharedWindow: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  playingAutoDetect: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  // Matched on the exe's file name, so a list restored on another PC still finds its games.
+  playingGames: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  notGames: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
   micVolume: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0, 2] },
   outputVolume: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0, 2] },
   muteKey: { default: '', reset: 'reset', export: 'export', report: 'include' },
   muteMode: { default: 'toggle', reset: 'reset', export: 'export', report: 'include', options: { hold: true, toggle: true } },
   startMuted: { default: false, reset: 'reset', export: 'export', report: 'include' },
   startDeafened: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  mutedTalkWarning: { default: true, reset: 'reset', export: 'export', report: 'include' },
   cameraResolution: { default: '720p', reset: 'reset', export: 'export', report: 'include' },
   cameraFramerate: { default: '30', reset: 'reset', export: 'export', report: 'include' },
   mirrorCamera: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  stagePopOut: { default: false, reset: 'reset', export: 'export', report: 'include' },
   screenResolution: { default: '1080p', reset: 'reset', export: 'export', report: 'include' },
   screenFramerate: { default: '30', reset: 'reset', export: 'export', report: 'include' },
   screenShareAudio: { default: true, reset: 'reset', export: 'export', report: 'include' },
@@ -769,12 +791,14 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   hostOnly: { default: false, reset: 'reset', export: 'skip', report: 'include' },
   closeBehavior: { default: 'quit', reset: 'reset', export: 'export', report: 'include', options: { quit: true, tray: true } },
   alwaysOnTop: { default: false, reset: 'reset', export: 'export', report: 'include' },
+  weakLinkWarnings: { default: true, reset: 'reset', export: 'export', report: 'include' },
   // Backups skip it: a GPU driver problem belongs to one machine.
   hardwareAcceleration: { default: true, reset: 'reset', export: 'skip', report: 'include' },
   rememberWindowBounds: { default: true, reset: 'reset', export: 'export', report: 'include' },
   windowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   windowMaximized: { default: false, reset: 'preserve', export: 'skip', report: 'omit' },
   windowLayouts: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
+  stageWindowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true } },
   motionPreference: {
     default: 'system', reset: 'reset', export: 'export', report: 'include',
@@ -1086,6 +1110,7 @@ export function sameShape(value: unknown, reference: unknown, key: keyof Persist
   if (Array.isArray(reference)) {
     if (!Array.isArray(value)) return undefined;
     if (key === 'pronunciations') return sanitizePronunciations(value);
+    if (key === 'playingGames') return sanitizePlayingGames(value);
     if (key === 'movedFromSpaces') return sanitizeMovedMarks(value);
     return SETTING_ARRAY_ENTRIES[key as ArraySettingKey] === 'string' ? value.filter((e) => typeof e === 'string') : value;
   }
@@ -1135,6 +1160,7 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
     ...ownerChainOf(ownerId, sp.ownerChain),
     ...(sp.bannerDataUrl !== undefined ? { bannerDataUrl: sanitizeBannerDataUrl(sp.bannerDataUrl) } : {}),
     ...(sp.uiAccentColor !== undefined ? { uiAccentColor: sanitizeUiAccentColor(sp.uiAccentColor) } : {}),
+    ...(sp.note !== undefined ? { note: sanitizeSpaceNote(sp.note) } : {}),
     ...(sp.bannedUsers !== undefined ? { bannedUsers: sanitizeBanList(sp.bannedUsers) } : {}),
     ...(sp.locked !== undefined ? { locked: sp.locked === true } : {}),
     ...(sp.sharedFoldersOff !== undefined ? { sharedFoldersOff: sp.sharedFoldersOff === true } : {}),

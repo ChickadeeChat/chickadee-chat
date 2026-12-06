@@ -59,7 +59,7 @@ describe('ChatPanelHost room switch', () => {
     const rooms = [{ id: 'room-a', label: 'A' }, { id: 'room-b', label: 'B' }] as SpaceRoom[];
     writeSettings({ spaces: [{ id: 's', name: 'S', ownerId: 'a', rooms }] });
     act(() => void joinRoom('room-a'));
-    render(<ChatPanelHost chat={{ ...chat, channel: 'room' } as Chat} whisperCandidates={[]} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} />);
+    render(<ChatPanelHost chat={{ ...chat, channel: 'room' } as Chat} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} />);
     expect(mounts).toBe(1);
 
     act(() => void joinRoom('room-b'));
@@ -70,7 +70,7 @@ describe('ChatPanelHost room switch', () => {
 describe('ChatPanelHost identities', () => {
   it('rebuilds on a rename, keeps its identity through a speaking edge, and crowns the owner', () => {
     show(member());
-    render(<ChatPanelHost chat={chat} whisperCandidates={[]} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} />);
+    render(<ChatPanelHost chat={chat} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} />);
     const first = seen!;
     expect(first.get('a')).toMatchObject({ name: 'Ada', role: 'owner' });
     expect(first.get('a')?.role).toBe('owner');
@@ -88,7 +88,7 @@ describe('ChatPanelHost identities', () => {
 describe('ChatPanelHost mention names', () => {
   it('leaves out a live member whose name has not opened', () => {
     show(member({ id: 'sess-b', userId: 'b', displayName: SOMEONE }), member());
-    render(<ChatPanelHost chat={chat} whisperCandidates={[]} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} />);
+    render(<ChatPanelHost chat={chat} soundboard={soundboard} embedded={false} onStartDrag={vi.fn()} />);
     expect(seenNames).toEqual(['Ada']);
   });
 });

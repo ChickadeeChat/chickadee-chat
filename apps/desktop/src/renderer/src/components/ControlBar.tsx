@@ -13,6 +13,7 @@ import {
   Headphones,
   HeadphoneOff,
   FolderOpen,
+  Gamepad2,
 } from 'lucide-react';
 import { AvatarBadge } from './AvatarBadge';
 import { AudioDeviceMenu } from './AudioDeviceMenu';
@@ -30,8 +31,10 @@ import { useSelfUser } from '../hooks/useProfileSync';
 import { useShareHost } from '../hooks/useSharedFolderHost';
 import { cycleInputMode, type VoiceGate } from '../hooks/useVoiceGate';
 import { useRole } from '../lib/roles';
+import { useRoomFeatureOff } from '../lib/roomFeatures';
 import { store } from '../lib/settings';
-import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
+import { formatStatusExpiry, formatStatusLine, statusLineOf } from '../lib/customStatus';
+import { usePlaying } from '../lib/playing';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { stopScreenShare, toggleCamera, useLocalCapture } from '../lib/localCapture';
@@ -88,7 +91,8 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
   const role = useRole(store.getUserId());
   const [menu, setMenu] = useState<{ anchor: DOMRect; focusStatus: boolean } | null>(null);
 
-  const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
+  const line = statusLineOf(customStatus, usePlaying((s) => s.playing));
+  const statusLine = formatStatusLine(line.emoji, line.text);
   // Only the local user sees the countdown: the deadline is a client-only
   // timestamp, so no peer could render it even if we wanted them to.
   const countdown = formatStatusExpiry(customStatusExpiresAt, Date.now());
@@ -107,7 +111,7 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
           setMenu((prev) => (prev ? null : { anchor, focusStatus }));
         }}
         aria-label="Change status"
-        title={statusLine ? `${name || 'You'}\n${statusLine}` : name || 'You'}
+        title={[name || 'You', statusLine, line.other].filter(Boolean).join('\n')}
       >
         <AvatarBadge
           avatarUrl={avatarUrl}
@@ -127,8 +131,11 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
           </span>
           {statusLine && (
             <span className="control-bar__status">
-              <span className="control-bar__status-text">{statusLine}</span>
-              {countdown && <span className="control-bar__status-expiry">{countdown}</span>}
+              <span className="control-bar__status-text">
+                {line.game && <Gamepad2 size={12} className="status-game" />}
+                {statusLine}
+              </span>
+              {countdown && !line.game && <span className="control-bar__status-expiry">{countdown}</span>}
             </span>
           )}
         </span>
@@ -144,8 +151,6 @@ interface ControlBarProps {
   online: boolean;
   voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
   onReact: (emoji: string) => void;
-  /** The room's settings switch reactions off: the button stays, disabled, and says why. */
-  reactionsOff: boolean;
   onLeave: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
   fillScreen: boolean;
@@ -156,10 +161,11 @@ export function ControlBar({
   online,
   voice,
   onReact,
-  reactionsOff,
   onLeave,
   fillScreen,
 }: ControlBarProps): React.JSX.Element {
+  // The room's settings switch reactions off: the button stays, disabled, and says why.
+  const reactionsOff = useRoomFeatureOff('reactions');
   // The stage group and Leave exist only in a room; the dock has no stage, so no stage group.
   const inRoom = useCurrentRoom() !== null;
   const [compact] = useSetting('compactMode');

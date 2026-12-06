@@ -9,7 +9,7 @@ import {
   type SendLinkOptions,
 } from './fileTransferLink';
 import { readPresence, subscribePresence } from '../lib/presence';
-import { openSignal, sealSignal } from '../lib/spaceCipher';
+import { allowsDirectLink, openSignal, sealSignal } from '../lib/spaceCipher';
 
 /**
  * A pull: one peer asks another for content it holds, and the holder serves it
@@ -30,9 +30,9 @@ import { openSignal, sealSignal } from '../lib/spaceCipher';
  * no signal and no progress; the link's own timers cannot see a connected peer
  * that simply stops sending. Accepted: a peer trickling one chunk per window
  * holds one request slot until it leaves, bounded by what the family's payload
- * caps and budgets let it cost. `abandon` is that watchdog firing early: the
- * server drops a relay to a session it no longer has, so nothing else would end
- * a request to a gone session before the watchdog.
+ * caps and budgets let it cost. The gone-session watch is that watchdog firing
+ * early: the server drops a relay to a session it no longer has, so nothing else
+ * would end a request to a gone session before the watchdog.
  */
 
 export type PullFamily = 'chat-image' | 'soundboard' | 'shared-folder' | 'file';
@@ -112,8 +112,8 @@ export interface PullOptions<F extends PullFamily, M = unknown> {
   requestConcurrency?: number;
   /** Send links open at once per pool, and how many more serves may wait for one. A decision's pool defaults to `default`. */
   pools: Record<string, { concurrency: number; maxQueued: number }>;
-  /** Whether a direct link to this peer may open; a request from or to one that fails is declined `denied`. */
-  mayLink: (peerId: PeerId) => boolean;
+  /** Read on each inbound message; omitted means always. A message while inactive is dropped unanswered. */
+  active?: () => boolean;
   /** Synchronous, so every inbound request is answered exactly once. */
   onRequest: (msg: RequestMessage<F>) => ServeDecision<M>;
 }
@@ -122,36 +122,16 @@ export interface Pull<F extends PullFamily, M = unknown> {
   request: (request: PullRequest<F>) => string;
   /** Give up on a request: tells the peer over the channel and over signaling, and calls nothing back. */
   cancel: (id: string) => void;
-  handle: (msg: ServerMessage) => void;
+  /** Routes this family's messages from `subscribe` and ends requests to sessions that leave, until the returned function is called. */
+  watch: (subscribe: (listener: (message: ServerMessage) => void) => () => void) => () => void;
   /**
    * Ends every serve `reasonFor` names a reason for, telling its requester that
    * reason, and calls nothing back. Returns the ones that had started, whose
    * owner may have something of its own to settle.
    */
   withdraw: (reasonFor: (serve: ServeView<M>) => string | null) => ServeView<M>[];
-  /** Ends as a timeout every sent request still without a link whose peer `isGone`, telling no one. */
-  abandon: (isGone: (peerId: PeerId) => boolean) => void;
   /** Ends everything, tells every peer, calls nothing back. The pull stays usable. */
   reset: () => void;
-}
-
-/**
- * Abandons requests to sessions that left presence or, once our own session id
- * changes, to every session. The Space roster is checked beside the room roster:
- * after a reconnect the welcome names a peer's new session before the Space roster does.
- * Presence changes on every speaking edge, which keeps both `spacePresence` and `selfId`, so those edges cost nothing.
- */
-export function watchGoneSessions(...pulls: Pick<Pull<PullFamily, never>, 'abandon'>[]): () => void {
-  let last = readPresence();
-  return subscribePresence(() => {
-    const now = readPresence();
-    const selfChanged = now.selfId !== last.selfId;
-    if (now.spacePresence === last.spacePresence && !selfChanged) return;
-    last = now;
-    const isGone = (id: PeerId): boolean =>
-      selfChanged || !(now.peers.some((p) => p.id === id) || now.spacePresence.some((p) => p.peer.id === id && p.leftAt === undefined));
-    for (const pull of pulls) pull.abandon(isGone);
-  });
 }
 
 /**
@@ -261,7 +241,7 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
     for (const r of requests.values()) if (r.sent) busy.add(r.to);
     for (const r of requests.values()) {
       if (r.sent || r.denied) continue;
-      if (!opts.mayLink(r.to)) {
+      if (!allowsDirectLink(r.to)) {
         // A microtask later, like every other end: inside `request()` the caller would not have its id yet.
         r.denied = true;
         queueMicrotask(() => end(r, { kind: 'declined', reason: 'denied' }, false));
@@ -387,7 +367,7 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
       sendCancel(from, requestId, 'busy');
       return;
     }
-    if (!opts.mayLink(from)) {
+    if (!allowsDirectLink(from)) {
       sendCancel(from, requestId, 'denied');
       return;
     }
@@ -461,6 +441,38 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
     if (s?.to === msg.from) endServe(s, { kind: 'declined', reason: msg.reason ?? 'cancelled' });
   };
 
+  const route = (msg: ServerMessage): void => {
+    if (msg.type === types.request && sealsRequest) {
+      const { box, ...head } = msg as unknown as SignalMessage & { type: string };
+      openSignal(head.from, types.request, head.requestId, box, (body) =>
+        body ? onRequestMessage({ ...head, ...body } as unknown as RequestMessage<F>) : sendCancel(head.from, head.requestId, 'denied'),
+      );
+    } else if (msg.type === types.request) onRequestMessage(msg as RequestMessage<F>);
+    else if (msg.type === types.signal) onSignal(msg as unknown as SignalMessage);
+    else if (msg.type === types.cancel) onCancel(msg as unknown as CancelMessage);
+  };
+
+  const abandon = (isGone: (peerId: PeerId) => boolean): void => {
+    for (const r of [...requests.values()]) if (r.sent && !r.link && isGone(r.to)) end(r, { kind: 'timeout' }, false);
+  };
+
+  /**
+   * Abandons requests to sessions that left presence or, once our own session id
+   * changes, to every session. The Space roster is checked beside the room roster:
+   * after a reconnect the welcome names a peer's new session before the Space roster does.
+   * Presence changes on every speaking edge, which keeps both `spacePresence` and `selfId`, so those edges cost nothing.
+   */
+  const watchGone = (): (() => void) => {
+    let last = readPresence();
+    return subscribePresence(() => {
+      const now = readPresence();
+      const selfChanged = now.selfId !== last.selfId;
+      if (now.spacePresence === last.spacePresence && !selfChanged) return;
+      last = now;
+      abandon((id) => selfChanged || !(now.peers.some((p) => p.id === id) || now.spacePresence.some((p) => p.peer.id === id && p.leftAt === undefined)));
+    });
+  };
+
   return {
     request(request) {
       const id = crypto.randomUUID();
@@ -478,15 +490,16 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
       if (r.sent) sendCancel(r.to, id, 'cancelled');
       startRequests();
     },
-    handle(msg) {
-      if (msg.type === types.request && sealsRequest) {
-        const { box, ...head } = msg as unknown as SignalMessage & { type: string };
-        openSignal(head.from, types.request, head.requestId, box, (body) =>
-          body ? onRequestMessage({ ...head, ...body } as unknown as RequestMessage<F>) : sendCancel(head.from, head.requestId, 'denied'),
-        );
-      } else if (msg.type === types.request) onRequestMessage(msg as RequestMessage<F>);
-      else if (msg.type === types.signal) onSignal(msg as unknown as SignalMessage);
-      else if (msg.type === types.cancel) onCancel(msg as unknown as CancelMessage);
+    watch(subscribe) {
+      const stopRoute = subscribe((msg) => {
+        if (opts.active?.() === false) return;
+        route(msg);
+      });
+      const stopGone = watchGone();
+      return () => {
+        stopRoute();
+        stopGone();
+      };
     },
     // One drain, after every end: a serve being withdrawn never takes the slot another frees.
     withdraw(reasonFor) {
@@ -502,9 +515,6 @@ export function createPull<F extends PullFamily, M = unknown>(opts: PullOptions<
       }
       drain();
       return started;
-    },
-    abandon(isGone) {
-      for (const r of [...requests.values()]) if (r.sent && !r.link && isGone(r.to)) end(r, { kind: 'timeout' }, false);
     },
     reset() {
       for (const r of requests.values()) {

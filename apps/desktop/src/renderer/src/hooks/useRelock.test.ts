@@ -5,6 +5,7 @@ import type { ServerMessage } from '@chickadee/shared';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { joinRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { resetPresence, writePresence } from '../lib/presence';
+import { resetRemoteMedia, setCarriedPeers } from '../lib/remoteMedia';
 import { writeSettings } from '../lib/settings';
 import { REHOME_GRACE_MS } from '../webrtc/meshLogic';
 import { useRelock } from './useRelock';
@@ -33,6 +34,7 @@ beforeEach(() => {
   listeners = new Set();
   resetPresence();
   resetCurrentRoom();
+  resetRemoteMedia();
   writeSettings({ spaces: [{ id: 's', name: 'S', rooms: [{ id: 'general', label: 'general', icon: 'i' }] }], activeSpaceId: 's' });
   joinRoom('general');
 });
@@ -47,17 +49,19 @@ const lost = (lockedRooms: string[]): void => writePresence((s) => ({ ...s, stat
 describe('useRelock', () => {
   it('locks the room again once nobody is carried', () => {
     lost(['general']);
-    const view = renderHook(({ carried }) => useRelock(subscribe, carried), { initialProps: { carried: CARRIED } });
+    setCarriedPeers(() => CARRIED);
+    renderHook(() => useRelock(subscribe));
     welcome();
     expect(lockRoom).not.toHaveBeenCalled();
 
-    view.rerender({ carried: [] });
+    act(() => setCarriedPeers(() => []));
     expect(lockRoom).toHaveBeenCalledExactlyOnceWith('general', true);
   });
 
   it('locks it once the grace has passed with someone still carried', () => {
     lost(['general']);
-    renderHook(() => useRelock(subscribe, CARRIED));
+    setCarriedPeers(() => CARRIED);
+    renderHook(() => useRelock(subscribe));
     welcome();
     act(() => void vi.advanceTimersByTime(REHOME_GRACE_MS));
     expect(lockRoom).toHaveBeenCalledExactlyOnceWith('general', true);
@@ -65,14 +69,14 @@ describe('useRelock', () => {
 
   it('locks at once when nobody was carried', () => {
     lost(['general']);
-    renderHook(() => useRelock(subscribe, []));
+    renderHook(() => useRelock(subscribe));
     welcome();
     expect(lockRoom).toHaveBeenCalledOnce();
   });
 
   it('leaves a room that was not locked before, or that the new server already holds locked', () => {
     lost([]);
-    renderHook(() => useRelock(subscribe, []));
+    renderHook(() => useRelock(subscribe));
     welcome();
     expect(lockRoom).not.toHaveBeenCalled();
 
@@ -83,7 +87,7 @@ describe('useRelock', () => {
 
   it('ignores a welcome that follows a deliberate join', () => {
     writePresence((s) => ({ ...s, status: 'connecting', lockedRooms: ['general'] }));
-    renderHook(() => useRelock(subscribe, []));
+    renderHook(() => useRelock(subscribe));
     welcome();
     expect(lockRoom).not.toHaveBeenCalled();
   });

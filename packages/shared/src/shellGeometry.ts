@@ -28,6 +28,9 @@ export const PANEL_DEFAULT_WIDTH = 280;
 /** The minimum full-view window width; the height lives in main (windowSize.ts). */
 export const NORMAL_MIN_WIDTH = 760;
 
+/** The `window.open` name main allows: the stage's own window, which the renderer draws into. */
+export const STAGE_WINDOW_NAME = 'chickadee-stage';
+
 export const TITLE_BAR_HEIGHT = 44;
 export const CONTROL_BAR_HEIGHT = 64;
 export const BAR_BUTTON_SIZE = 48;

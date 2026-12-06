@@ -1,13 +1,15 @@
 import { useMemo } from 'react';
 import { store } from '../lib/settings';
-import { personActions, type PersonActions, type PersonReach } from '../lib/personActions';
+import { personActions, type PersonActions } from '../lib/personActions';
+import { usePersonReach } from '../lib/personReach';
 import { useActiveSpace } from './useRoomAuthority';
 import { useCurrentRoom } from './useCurrentRoom';
 import { usePresence } from './usePresence';
 import { useSetting } from './useSetting';
 
-/** What the user menu may offer for one person, read by primitive slices so a speaking edge re-renders nothing. */
-export function usePersonActions(userId: string, { whisperable, browsable, linkable }: PersonReach): PersonActions {
+/** What the user menu may offer for one person, from `usePersonReach` and primitive slices so a speaking edge re-renders nothing. */
+export function usePersonActions(userId: string): PersonActions {
+  const { whisperable, browsable, linkable } = usePersonReach(userId);
   const { isOwner, ownerId } = useActiveSpace();
   const isModerator = usePresence((s) => s.selfId != null && s.moderatorId === s.selfId);
   const currentRoomId = useCurrentRoom();

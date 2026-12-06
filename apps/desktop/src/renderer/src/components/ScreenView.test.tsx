@@ -99,6 +99,30 @@ describe('ScreenView', () => {
     expect(sourced()).toEqual([['a']]);
   });
 
+  it('offers Pop out only when given one', () => {
+    const stream = new FakeMediaStream([track('video', 'v')]) as unknown as MediaStream;
+    const onPopOut = vi.fn();
+    const { queryByLabelText, rerender } = render(stage(stream));
+    expect(queryByLabelText('Pop out')).toBeNull();
+
+    rerender(
+      <ScreenView
+        displayName="Ada"
+        color="#336699"
+        isSelf={false}
+        kind="screen"
+        stream={stream}
+        fillScreen={false}
+        onToggleFillScreen={() => {}}
+        onPopOut={onPopOut}
+        selfMuted={false}
+        selfDeafened={false}
+      />,
+    );
+    fireEvent.click(queryByLabelText('Pop out') as HTMLElement);
+    expect(onPopOut).toHaveBeenCalledTimes(1);
+  });
+
   it('offers "Take off stage" only when allowed, and releases the stage', () => {
     const stream = new FakeMediaStream([track('video', 'v')]) as unknown as MediaStream;
     const { queryByLabelText, rerender } = render(stage(stream));

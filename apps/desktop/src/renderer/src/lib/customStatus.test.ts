@@ -6,6 +6,7 @@ import {
   nearestExpiryChoice,
   parseStatusCommand,
   resolveExpiryTimestamp,
+  statusLineOf,
 } from './customStatus';
 
 const GAMEPAD = String.fromCodePoint(0x1f3ae);
@@ -120,5 +121,19 @@ describe('parseStatusCommand', () => {
 
   it('clamps long text', () => {
     expect(parseStatusCommand('x'.repeat(500))!.text.length).toBeLessThan(500);
+  });
+});
+
+describe('statusLineOf', () => {
+  const custom = { emoji: GAMEPAD, text: 'ranked' };
+
+  it('shows whichever came last, and keeps the other for the tooltip', () => {
+    expect(statusLineOf(custom, { name: 'Hades', leads: true })).toEqual({ emoji: '', text: 'Playing Hades', game: true, other: `${GAMEPAD} ranked` });
+    expect(statusLineOf(custom, { name: 'Hades', leads: false })).toEqual({ emoji: GAMEPAD, text: 'ranked', game: false, other: 'Playing Hades' });
+  });
+
+  it('shows a game that no longer leads when there is no custom status', () => {
+    expect(statusLineOf(null, { name: 'Hades', leads: false })).toEqual({ emoji: '', text: 'Playing Hades', game: true, other: '' });
+    expect(statusLineOf(null, null)).toEqual({ emoji: '', text: '', game: false, other: '' });
   });
 });

@@ -17,11 +17,13 @@ import {
 import { type PersistedSettings } from '@chickadee/shared';
 import { configureReports, logLostLock, startDiagnostics, stopDiagnostics, writeRendererLines } from './diagnostics';
 import { configureCommunityServers } from './communityServers';
-import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings } from './settings';
+import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings, knownSettings } from './settings';
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
 import { configureTray, destroyTray, showHostTray } from './tray';
+import { configureInviteLinks, receiveInviteLink } from './inviteLink';
 import { configureScreenShare, releaseScreenShare } from './screenShare';
+import { configurePlaying } from './playing';
 import { configureFileTransfer, releaseFileSaves } from './fileTransfer';
 import {
   closeSharedFolderHandles,
@@ -32,7 +34,7 @@ import {
 import { abortClipWrites, configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { abortChatImageWrites, configureChatImageCache } from './chatImageCache';
-import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, resumeHosting, stopLocalSignaling, syncServedRecords, touchesHosting } from './localSignaling';
+import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, releaseServedRecords, resumeHosting, stopLocalSignaling, touchesHosting } from './localSignaling';
 import { registerNotifications, showNotification } from './notifications';
 import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
@@ -47,6 +49,7 @@ import { rendererRecovery } from './rendererRecoveryLogic';
 import { certificateAllowed } from './hostTlsLogic';
 import { getMainWindow, oneDialogAtATime, pushToRenderer, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, attachWindowGeometry, registerWindowControls, resolveInitialWindow } from './windowManager';
+import { attachStageWindow, closeStageWindow, registerStageWindowControls, stageWindowOptions } from './stageWindow';
 import { WINDOW_BACKGROUND } from './windowSize';
 import { closeAction, startsWindowless } from './windowLifecycleLogic';
 
@@ -138,6 +141,7 @@ const LOGIN_ITEM_ARGS = ['--background'];
 
 /** What a new document, and a window that is gone, both leave open in main. */
 function releaseRendererHolds(): void {
+  closeStageWindow();
   closeSharedFolderHandles();
   void releaseScreenShare();
   void releaseFileSaves();
@@ -243,6 +247,8 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
   window.webContents.on('preload-error', (_e, preloadPath, error) => {
     console.error('preload-error', preloadPath, error);
   });
+  window.webContents.on('unresponsive', () => console.warn('[window] renderer unresponsive'));
+  window.webContents.on('responsive', () => console.info('[window] renderer responsive again'));
 
   let lastReloadAt: number | null = null;
   const reload = (): void => {
@@ -250,6 +256,8 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
     window.reload();
   };
   window.webContents.on('render-process-gone', (_e, { reason }) => {
+    // A dead renderer saves nothing: main writes the records until a reload claims them.
+    releaseServedRecords();
     if (isQuitting || window.isDestroyed()) return;
     const action = rendererRecovery(reason, Date.now(), lastReloadAt);
     if (action === 'reload') reload();
@@ -280,9 +288,15 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
     handleBeforeInput(input);
   });
 
+  // Only here does a right-click carry the misspelling under it; TextInputMenuHost opens its menu on this.
+  window.webContents.on('context-menu', (_e, p) => {
+    pushToRenderer('chickadee:context-menu', p.misspelledWord, p.dictionarySuggestions.slice(0, 5));
+  });
+
   // A new document (a reload, a crash recovery) knows nothing the last one left open here.
   // Not did-start-loading: it also fires on a hash change, an iframe and a navigation will-navigate blocks (measured).
   window.webContents.on('did-navigate', releaseRendererHolds);
+  window.webContents.on('did-navigate', releaseServedRecords);
 
   // Scheme-allowlisted because shell.openExternal hands the URL to the OS, which
   // would otherwise launch anything it knows how to handle (file://, smb://,
@@ -291,7 +305,10 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
   // sanitizeExternalUrl re-checks before an <a href> exists. Layer 2 is not
   // redundant: an in-page javascript:/data: href is executed by Chromium in the
   // renderer and never reaches this handler at all.
-  window.webContents.setWindowOpenHandler(({ url }) => {
+  window.webContents.setWindowOpenHandler((details) => {
+    const stage = stageWindowOptions(details);
+    if (stage) return { action: 'allow', overrideBrowserWindowOptions: stage };
+    const { url } = details;
     let protocol: string;
     try {
       protocol = new URL(url).protocol;
@@ -303,6 +320,7 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
     }
     return { action: 'deny' };
   });
+  window.webContents.on('did-create-window', attachStageWindow);
 
   // The app never navigates after load (programmatic loadURL/loadFile don't emit
   // this). Blocks a stray OS file drop navigating to file://, under the
@@ -321,13 +339,14 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
   window.on('closed', () => {
     clearTimeout(readyToShowFallback);
     setMainWindow(null);
+    // Every mode, a quit included: will-quit writes the settings file only after every window has closed.
+    releaseServedRecords();
     if (isQuitting || !getSettings().hostOnly) return;
     // Only hosting is left: nothing here may keep holding what the window held.
     releaseRendererHolds();
     // The next window's set-keybinds starts the hook again (updateHookState).
     stopHotkeys();
     void stopSpeechHost();
-    syncServedRecords();
     void showHostTray();
     resumeUnattendedUpdate();
   });
@@ -355,7 +374,10 @@ function openWindow(): void {
   createWindow({ minimize: false });
 }
 
-app.on('second-instance', openWindow);
+app.on('second-instance', (_e, argv) => {
+  receiveInviteLink(argv);
+  openWindow();
+});
 
 // Fires only after Chromium's own verification failed, so public servers never reach it.
 app.on('certificate-error', (event, _webContents, url, _error, certificate, callback) => {
@@ -385,7 +407,8 @@ app.whenReady().then(() => {
     e.returnValue = getSettings();
   });
   handleSend('chickadee:log', (_e, lines) => writeRendererLines(lines));
-  handleInvoke('chickadee:save-settings', (_e, partial: Partial<PersistedSettings>) => {
+  handleInvoke('chickadee:save-settings', (_e, raw: Partial<PersistedSettings>) => {
+    const partial = knownSettings(raw);
     saveSettings(partial);
     const win = getMainWindow();
     // Applied on the save every writer sends, so Reset and Import reach the OS too.
@@ -396,11 +419,15 @@ app.whenReady().then(() => {
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
     if (touchesHosting(partial)) void reconcileHosting();
   });
+  handleInvoke('chickadee:read-clipboard', () => clipboard.readText());
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);
   });
-  handleInvoke('chickadee:edit', (e, action: 'cut' | 'copy' | 'paste') => {
+  handleInvoke('chickadee:edit', (e, action, text) => {
     if (action === 'cut' || action === 'copy' || action === 'paste') e.sender[action]();
+    else if (typeof text !== 'string') return;
+    else if (action === 'replace-misspelling') e.sender.replaceMisspelling(text);
+    else if (action === 'add-to-dictionary') e.sender.session.addWordToSpellCheckerDictionary(text);
   });
   handleInvoke('chickadee:relaunch', () => {
     app.relaunch();
@@ -425,6 +452,7 @@ app.whenReady().then(() => {
 
   configureMediaPermissions();
   configureScreenShare();
+  configurePlaying();
   configureFileTransfer();
   configureSharedFolder();
   configureSoundboard();
@@ -444,15 +472,18 @@ app.whenReady().then(() => {
   configureReports();
   configureCommunityServers();
   registerWindowControls();
+  registerStageWindowControls();
   registerNotifications();
   registerLocalSignalingIpc();
   // Before the window, so a hosted Space's first join finds its server.
   void reconcileHosting();
   registerHotkeys();
   configureTray(openWindow);
+  const invited = configureInviteLinks();
   powerMonitor.on('resume', resumeHosting);
   if (startsWindowless({ hostOnly: getSettings().hostOnly, argv: process.argv })) void showHostTray();
-  else createWindow();
+  // An invite link opens the join dialog, which a minimized window would hide.
+  else createWindow(invited ? { minimize: false } : {});
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -463,8 +494,6 @@ app.whenReady().then(() => {
 
 app.on('before-quit', (event) => {
   isQuitting = true;
-  // A windowless host's last changes would otherwise die with the process.
-  if (!getMainWindow()) syncServedRecords();
   releaseBeforeQuit(event, () => app.quit());
 });
 
@@ -472,6 +501,8 @@ app.on('will-quit', () => {
   stopHotkeys();
   globalShortcut.unregisterAll();
   destroyTray();
+  // A windowless host's last changes land before the file is written.
+  releaseServedRecords();
   // Synchronous, so a session's last settings and messages survive a clean quit
   // rather than dying with their coalescing timers.
   flushSettings();

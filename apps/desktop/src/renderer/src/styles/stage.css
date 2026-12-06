@@ -370,6 +370,16 @@
   color: var(--text-sub);
 }
 
+/* A weak link still carries video, so Watch and Stop watching keep the corner and the note stacks above. */
+.tile:has(.tile__watch, .tile__leave) .tile__conn--weak {
+  bottom: calc(var(--inset) + 32px + var(--s-2));
+}
+
+/* A filmstrip tile is too short to stack two buttons; the user menu still shows the numbers. */
+.filmstrip .tile:has(.tile__watch, .tile__leave) .tile__conn--weak {
+  display: none;
+}
+
 
 /* No backdrop-filter: the pill sits over live video, where a blur re-rasterizes every frame; a
    near-opaque card surface reads as an overlay without it. */
@@ -642,8 +652,8 @@
   }
 }
 
-/* Row tiles (voice tiles in the single-column room, 2+ people): avatar left, name and one status line
-   beside it, controls right. Last in the tile section: the small-tier query also fires in a short row,
+/* Row tiles (voice tiles in the single-column room, 2+ people): avatar left, name and any status line
+   centred beside it, controls right. Last in the tile section: the small-tier query also fires in a short row,
    and a query adds no specificity. */
 @container room (max-width: 300px) {
   .grid:not([data-count='1']) > .tile:not(.tile--video) {
@@ -660,6 +670,10 @@
     --row-live: 0;
     --row-more: 0;
     --row-text-right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live) + var(--row-more)) * var(--row-slot));
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video):not(:has(.tile__status)) {
+    --row-block-h: var(--row-name-h);
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video):is(:hover, :focus-within):has(.tile__more) {
@@ -967,19 +981,27 @@
 
 .screen__leave,
 .screen__fillscreen,
+.screen__popout,
 .screen__unstage {
   opacity: 0;
 }
 
 .screen__leave,
-.screen__fillscreen {
+.screen__fillscreen,
+.screen__popout {
   position: absolute;
   right: var(--inset);
   z-index: 3;
 }
 
-.screen__fillscreen {
+.screen__fillscreen,
+.screen__popout {
   top: var(--inset);
+}
+
+/* Left of Fill screen, the media buttons' 4px apart. */
+.screen__popout {
+  right: calc(var(--inset) + 32px + var(--s-1));
 }
 
 .screen__leave {
@@ -998,13 +1020,14 @@
 
 .screen__leave svg,
 .screen__fillscreen svg,
+.screen__popout svg,
 .screen__unstage svg {
   width: 16px;
   height: 16px;
 }
 
-.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__unstage),
-.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__unstage) {
+.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__unstage),
+.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__unstage) {
   opacity: 1;
 }
 
@@ -1196,3 +1219,131 @@
   background: var(--scrim-media);
 }
 
+
+/* ── Alone tile: the next person's place ───────────────────── */
+.alone-tile {
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  text-align: center;
+}
+
+.alone-tile__title {
+  color: var(--fade);
+  font-weight: var(--fw-1);
+}
+
+.alone-tile__invite {
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  padding: var(--s-1) var(--s-3);
+  background: var(--float);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+}
+
+.alone-tile__rooms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: min(100%, 280px);
+}
+
+.alone-tile__room {
+  justify-content: flex-start;
+  gap: var(--s-2);
+  padding-inline: var(--s-2);
+}
+
+.alone-tile__room-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.alone-tile__avatars {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.alone-tile__more {
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+/* The short tier keeps the caption and the invite; the rooms are in the sidebar too. */
+@container tile (max-height: 247px) {
+  .alone-tile__rooms {
+    display: none;
+  }
+}
+
+/* ── Stage window: its own document, whose #root holds only this ── */
+.stage-window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.stage-window__title {
+  min-width: 0;
+  padding-inline: var(--s-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+}
+
+.stage-window__stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0 var(--s-2) var(--s-2);
+}
+
+.stage-window__empty {
+  place-self: center;
+  color: var(--text-sub);
+}
+
+.stage-window--fullscreen .title-bar {
+  display: none;
+}
+
+.stage-window--fullscreen .stage-window__stage {
+  padding: 0;
+}
+
+.stage-window--fullscreen .screen {
+  border-radius: 0;
+}
+
+/* The main window's way back while the stage is in its own window. */
+.stage-chip {
+  position: absolute;
+  top: var(--s-2);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-2);
+  border: none;
+  border-radius: var(--r-1);
+  background: var(--scrim-media);
+  color: var(--on-media);
+  font: inherit;
+  font-size: var(--fs-1);
+  cursor: pointer;
+}
+
+.stage-chip:hover {
+  background: var(--scrim-media-2);
+}

@@ -1,5 +1,5 @@
 import { CameraOff, MicOff, MonitorX } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { useSlice } from '../hooks/useSlice';
 import { NO_OUTBOUND, type Outbound } from '../webrtc/peerLink';
 import {
   buildMicAudioConstraints,
@@ -26,6 +26,8 @@ export interface LocalCapture {
   camera: MediaStream | null;
   /** The raw capture, for our own stage view; links get the wire stream through `Outbound`. */
   screen: MediaStream | null;
+  /** The desktopCapturer source id `screen` captures. */
+  screenSource: string | null;
 }
 
 /**
@@ -46,7 +48,7 @@ export interface LocalCapture {
  * device switch all move: a request landing after its counter moved is stopped
  * and discarded, so nothing opened for a room we left goes live.
  */
-const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null };
+const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null, screenSource: null };
 let state = INITIAL;
 let outbound = NO_OUTBOUND;
 const listeners = new Set<() => void>();
@@ -63,9 +65,8 @@ export function subscribeLocalCapture(listener: () => void): () => void {
   };
 }
 
-/** Select only references or primitives. */
-export function useLocalCapture<T>(select: (capture: LocalCapture) => T): T {
-  return useSyncExternalStore(subscribeLocalCapture, () => select(state));
+export function useLocalCapture<T>(select: (capture: LocalCapture) => T, isEqual?: (a: T, b: T) => boolean): T {
+  return useSlice(subscribeLocalCapture, () => state, select, isEqual);
 }
 
 export function readOutbound(): Outbound {
@@ -177,11 +178,6 @@ function loadSuppressor(): void {
 /** Where typed speech enters our outgoing voice: after the gate and RNNoise, so mute, PTT and the VAD never gate it. Null unless the bus is what we send. */
 export function voiceInput(): AudioNode | null {
   return bus && outbound.mic === bus.stream ? bus.destination : null;
-}
-
-/** Resolves once the mic acquisition pending now has landed or failed; at once when none is. */
-export function micSettled(): Promise<void> {
-  return micPending ?? Promise.resolve();
 }
 
 /** The mic stays open until the returned release is called, outside a room too. */
@@ -476,7 +472,7 @@ export function stopScreenShare(): void {
   const wire = screenWire;
   if (wire) for (const track of wire.getTracks()) wire.removeTrack(track);
   stopScreenAudio();
-  patch({ screen: null });
+  patch({ screen: null, screenSource: null });
 }
 
 export function startScreenShare(sourceId: string, withAudio: boolean): void {
@@ -576,7 +572,7 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
       setOutbound({ screen: wire });
       // The OS "Stop sharing" affordance / closing the source ends the track.
       if (screenVideoTrack) screenVideoTrack.onended = () => stopScreenShare();
-      patch({ screen });
+      patch({ screen, screenSource: sourceId });
     } catch (err) {
       console.error('screen share failed', err);
       showToast('Could not start screen share.', { icon: MonitorX });

@@ -3,11 +3,13 @@ import { Minus, Square, X } from 'lucide-react';
 interface WindowControlsProps {
   /** Omit the maximize button (e.g. a fixed-size compact dock). Default true. */
   showMaximize?: boolean;
+  /** What the buttons act on: the main window by default. */
+  controls?: { minimize: () => void; toggleMaximize: () => void; close: () => void };
 }
 
 /** Custom min/max/close buttons for the frameless window. */
-export function WindowControls({ showMaximize = true }: WindowControlsProps): React.JSX.Element {
-  const wc = window.chickadee?.windowControls;
+export function WindowControls({ showMaximize = true, controls }: WindowControlsProps): React.JSX.Element {
+  const wc = controls ?? window.chickadee?.windowControls;
   return (
     <div className="winctl">
       <button className="icon-btn winctl__btn" onClick={() => wc?.minimize()} aria-label="Minimize">

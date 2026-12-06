@@ -17,6 +17,7 @@ import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
 import { useLocalCapture } from '../../lib/localCapture';
 import { useMuted } from '../../lib/mute';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
+import { openUserMenu } from '../../lib/userMenu';
 import type { SelfUser } from '../../hooks/useProfileSync';
 
 const NEEDS_KEY = 'Calls here need the full invite code';
@@ -25,8 +26,6 @@ interface RoomRowProps {
   room: SpaceRoom;
   users: SpaceUser[];
   self: SelfUser;
-  /** The user menu, from an avatar: clicking one already mutes, so right-click is where people look for the rest. */
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   /** Our own avatar's click: the voice gate's mic mute. */
   onToggleSelfMute?: () => void;
   onContextMenu: (room: SpaceRoom, x: number, y: number) => void;
@@ -41,7 +40,6 @@ export function RoomRow({
   room: r,
   users,
   self,
-  onUserContextMenu,
   onToggleSelfMute,
   onContextMenu,
   mini = false,
@@ -72,6 +70,8 @@ export function RoomRow({
       // requires both halves, so keep the synthetic self entry complete.
       statusEmoji: '',
       statusText: '',
+      statusGame: false,
+      statusOther: '',
     });
   }
 
@@ -143,7 +143,6 @@ export function RoomRow({
               key={u.id}
               user={u}
               active={active}
-              onUserContextMenu={onUserContextMenu}
               onToggleSelfMute={onToggleSelfMute}
             />
           ))}
@@ -156,7 +155,6 @@ export function RoomRow({
 interface RoomAvatarProps {
   user: SpaceUser;
   active: boolean;
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   onToggleSelfMute?: () => void;
 }
 
@@ -164,7 +162,6 @@ interface RoomAvatarProps {
 export function RoomAvatar({
   user: u,
   active,
-  onUserContextMenu,
   onToggleSelfMute,
 }: RoomAvatarProps): React.JSX.Element {
   const isSelf = u.id === 'self';
@@ -200,10 +197,11 @@ export function RoomAvatar({
             onMuteClick();
           },
           onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
-            if (isSelf || !onUserContextMenu) return;
+            // Clicking an avatar already mutes, so right-click is where people look for the rest.
+            if (isSelf) return;
             e.preventDefault();
             const p = contextMenuAnchor(e);
-            onUserContextMenu(u.id, u.name, p.x, p.y);
+            openUserMenu(u.id, u.name, p.x, p.y);
           },
         }
         : {})}

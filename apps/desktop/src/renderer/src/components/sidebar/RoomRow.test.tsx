@@ -60,6 +60,8 @@ const inside = (id: string): SpaceUser => ({
   roomId: 'duo',
   statusEmoji: '',
   statusText: '',
+  statusGame: false,
+  statusOther: '',
 });
 
 const baseProps = {

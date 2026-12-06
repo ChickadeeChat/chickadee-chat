@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '@chickadee/shared';
+import { readPresence, resetPresence, writePresence } from '../lib/presence';
+import type { SeenSpacePresence } from '../lib/peerBoxes';
 import { openSignal } from '../lib/spaceCipher';
 import { createPull, serveFromCache, type PullOptions, type ServeStart } from './pull';
 import { FakeDataChannel, FakePeerConnection, installRtcFakes } from './rtcFakes';
 import type { ReceiverIo } from './transferQueue';
 
 // Sealing is proved in spaceCipher.test.ts: here a box is the payload's JSON, junk opens to null, and a test may hold opens back.
-const cipher = vi.hoisted(() => ({ held: null as (() => void)[] | null }));
+const cipher = vi.hoisted(() => ({ held: null as (() => void)[] | null, denied: new Set<string>() }));
 vi.mock('../lib/spaceCipher', () => ({
+  allowsDirectLink: (id: string) => !cipher.denied.has(id),
   sealSignal: (_to: string, _type: string, _requestId: string | null, payload: object, send: (box: string) => void) => send(JSON.stringify(payload)),
   openSignal: vi.fn((_from: string, _type: string, _requestId: string | null, box: string, deliver: (payload: object | null) => void) => {
     const run = (): void => {
@@ -28,9 +31,14 @@ beforeEach(() => {
   vi.useFakeTimers();
   restore = installRtcFakes();
   cipher.held = null;
+  cipher.denied.clear();
+  resetPresence();
   vi.mocked(openSignal).mockClear();
 });
+const stops: (() => void)[] = [];
 afterEach(() => {
+  // A leftover watch would react to the next test's presence writes.
+  for (const stop of stops.splice(0)) stop();
   restore();
   vi.useRealTimers();
 });
@@ -48,16 +56,23 @@ function setup(overrides: Partial<PullOptions<'chat-image'>> = {}) {
     iceServers: () => [],
     idleTimeoutMs: IDLE_MS,
     pools: { default: { concurrency: 1, maxQueued: 1 } },
-    mayLink: () => true,
     onRequest: () => ({ start: served }),
     ...overrides,
   });
-  const deliver = (from: string, msg: Record<string, unknown>): void =>
-    pull.handle({ from, ...msg } as unknown as ServerMessage);
+  const listeners = new Set<(message: ServerMessage) => void>();
+  const subscribe = (listener: (message: ServerMessage) => void): (() => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  const stop = pull.watch(subscribe);
+  stops.push(stop);
+  const deliver = (from: string, msg: Record<string, unknown>): void => {
+    for (const listener of [...listeners]) listener({ from, ...msg } as unknown as ServerMessage);
+  };
   const cancels = (requestId: string) =>
     sent.filter((m) => m.type === 'chat-image-fetch-cancel' && m.requestId === requestId);
   const asked = () => sent.filter((m) => m.type === 'chat-image-fetch-request').map((m) => m.requestId);
-  return { pull, sent, deliver, cancels, asked };
+  return { pull, sent, deliver, cancels, asked, stop, subscribe };
 }
 
 function fakeIo() {
@@ -111,7 +126,8 @@ async function connect(deliver: ReturnType<typeof setup>['deliver'], from: strin
 describe('pull: the link gate', () => {
   it('declines a request from a rejected peer without asking the family', () => {
     const onRequest = vi.fn(() => ({ start: served }));
-    const { deliver, cancels } = setup({ mayLink: (id) => id !== 'rogue', onRequest });
+    cipher.denied.add('rogue');
+    const { deliver, cancels } = setup({ onRequest });
     deliver('rogue', requestMsg('r1'));
     expect(onRequest).not.toHaveBeenCalled();
     expect(cancels('r1')).toEqual([{ type: 'chat-image-fetch-cancel', to: 'rogue', requestId: 'r1', reason: 'denied' }]);
@@ -121,7 +137,8 @@ describe('pull: the link gate', () => {
   });
 
   it('never sends a request to a rejected peer, and ends it declined denied once the caller has its id', async () => {
-    const { pull, sent } = setup({ mayLink: (id) => id !== 'rogue' });
+    cipher.denied.add('rogue');
+    const { pull, sent } = setup();
     const { on, ios } = ask(pull, 'rogue');
     expect(sent).toEqual([]);
     expect(on.fail).not.toHaveBeenCalled();
@@ -131,14 +148,54 @@ describe('pull: the link gate', () => {
   });
 });
 
-describe('pull: abandon', () => {
-  it('ends a sent request without a link as a timeout, tells no one, and lets the next one go out', async () => {
+describe('pull: routing', () => {
+  it("ignores another family's messages", () => {
+    const onRequest = vi.fn(() => ({ start: served }));
+    const { deliver, sent } = setup({ onRequest });
+    deliver('p1', { type: 'soundboard-fetch-request', requestId: 'r1', hashes: ['h0'] });
+    expect(onRequest).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+  });
+
+  it('drops a message while inactive, unanswered, and handles the next once active again', () => {
+    let on = false;
+    const onRequest = vi.fn(() => ({ start: served }));
+    const { deliver, sent } = setup({ active: () => on, onRequest });
+    deliver('p1', requestMsg('r1'));
+    expect(onRequest).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+
+    on = true;
+    deliver('p1', requestMsg('r2'));
+    expect(onRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes nothing after the stop function, and can be watched again', () => {
+    const onRequest = vi.fn(() => ({ start: served }));
+    const { pull, deliver, stop, subscribe } = setup({ onRequest });
+    stop();
+    deliver('p1', requestMsg('r1'));
+    expect(onRequest).not.toHaveBeenCalled();
+
+    stops.push(pull.watch(subscribe));
+    deliver('p1', requestMsg('r2'));
+    expect(onRequest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('pull: gone sessions', () => {
+  const seen = (id: string, leftAt?: number) => ({ peer: { id, userId: `u-${id}` }, roomId: null, leftAt }) as unknown as SeenSpacePresence;
+  const roster = (spacePresence: SeenSpacePresence[], peers: { id: string }[] = []) =>
+    writePresence((prev) => ({ ...prev, spacePresence, peers }) as typeof prev);
+
+  it('ends a sent request without a link as a timeout, tells no one, and lets the next one go out', () => {
+    roster([seen('a'), seen('b')]);
     const { pull, sent, cancels, asked } = setup({ requestConcurrency: 1 });
     const a = ask(pull, 'a');
     const b = ask(pull, 'b');
     expect(asked()).toEqual([a.id]);
 
-    pull.abandon((id) => id === 'a');
+    roster([seen('b')]);
     expect(a.on.fail).toHaveBeenCalledWith({ kind: 'timeout' }, [0, 1]);
     for (const io of a.ios) expect(io.abort).toHaveBeenCalled();
     expect(cancels(a.id)).toEqual([]);
@@ -146,22 +203,49 @@ describe('pull: abandon', () => {
     expect(sent.filter((m) => m.type === 'chat-image-fetch-cancel')).toEqual([]);
   });
 
+  it('treats a session with leftAt set as gone', () => {
+    roster([seen('a')]);
+    const { pull } = setup();
+    const a = ask(pull, 'a');
+    roster([seen('a', 1)]);
+    expect(a.on.fail).toHaveBeenCalledWith({ kind: 'timeout' }, [0, 1]);
+  });
+
+  it('ends every unlinked request when our own session id changes', () => {
+    roster([seen('a'), seen('b')]);
+    const { pull } = setup();
+    const a = ask(pull, 'a');
+    writePresence((prev) => ({ ...prev, selfId: 'new-self' }));
+    expect(a.on.fail).toHaveBeenCalledWith({ kind: 'timeout' }, [0, 1]);
+  });
+
   it('leaves alone a request not yet sent and one whose link exists', async () => {
+    roster([seen('a'), seen('b')]);
     const { pull, deliver } = setup({ requestConcurrency: 1 });
     const a = ask(pull, 'a');
     const b = ask(pull, 'b');
     deliver('a', offer(a.id));
     await flush();
 
-    pull.abandon(() => true);
+    roster([]);
     expect(a.on.fail).not.toHaveBeenCalled();
     expect(b.on.fail).not.toHaveBeenCalled();
   });
 
-  it('ends nothing when no peer is gone', () => {
+  it('ends nothing on a speaking edge', () => {
+    roster([seen('a')]);
     const { pull } = setup();
     const a = ask(pull, 'a');
-    pull.abandon(() => false);
+    writePresence((prev) => ({ ...prev, peers: [...prev.peers] }));
+    expect(readPresence().spacePresence).toHaveLength(1);
+    expect(a.on.fail).not.toHaveBeenCalled();
+  });
+
+  it('does not count a peer found in the room but not yet in the Space roster as gone', () => {
+    roster([seen('b')]);
+    const { pull } = setup();
+    const a = ask(pull, 'a');
+    roster([seen('b'), seen('c')], [{ id: 'a' }]);
     expect(a.on.fail).not.toHaveBeenCalled();
   });
 });

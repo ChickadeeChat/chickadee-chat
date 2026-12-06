@@ -93,5 +93,5 @@ function receiveServed(batch: ServedSnapshot[]): void {
 window.chickadee?.localSignaling?.onStatus(apply);
 void refreshLocalHost();
 window.chickadee?.localSignaling?.onServedSnapshots(receiveServed);
-// After subscribing, since main's pushes before then were lost.
-void window.chickadee?.localSignaling?.servedSnapshots().then(receiveServed);
+// After subscribing, since pushes before then were lost; the claim makes this renderer the records' writer.
+void window.chickadee?.localSignaling?.claimServedRecords().then(receiveServed);

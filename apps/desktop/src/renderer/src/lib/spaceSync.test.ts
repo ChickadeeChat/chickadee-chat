@@ -53,10 +53,12 @@ describe('space-renamed', () => {
   });
 });
 
-describe('banner-state and space-ui-accent-state', () => {
+describe('banner-state, space-ui-accent-state and space-note-state', () => {
   it('hold a new box and mark it, the picture unchanged until it opens', () => {
     const r = decideSpaceSync({ type: 'banner-state', spaceId: SPACE, box: NEW_BOX, updatedBy: 'them' }, ctx());
     expect(r.record?.patch).toEqual({ boxes: { bannerDataUrl: NEW_BOX }, sealed: ['bannerDataUrl'] });
+    const note = decideSpaceSync({ type: 'space-note-state', spaceId: SPACE, box: NEW_BOX, updatedBy: 'them' }, ctx());
+    expect(note.record?.patch).toEqual({ boxes: { note: NEW_BOX }, sealed: ['note'] });
   });
 
   it('clear at once on none, dropping any marker', () => {
@@ -397,8 +399,8 @@ describe('decideSpaceEdit', () => {
   });
 
   it("saves this machine's connection settings and never sends them", () => {
-    expect(decideSpaceEdit(lounge, { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' }, true)).toEqual({
-      patch: { customSignalingUrl: 'ws://mine:1', joinSecret: 'shh' },
+    expect(decideSpaceEdit(lounge, { joinSecret: 'shh' }, true)).toEqual({
+      patch: { joinSecret: 'shh' },
       send: [],
     });
   });

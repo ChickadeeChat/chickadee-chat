@@ -24,6 +24,25 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(env.userData, { recursive: true, force: true }));
 
+describe('saving chat history', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('writes within one window of the first save, however often saves keep coming', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { configureChatHistory, FLUSH_WINDOW_MS } = await import('./chatHistory');
+    configureChatHistory();
+    const save = env.handlers.get('chickadee:chat-history-save')!;
+    const line = (i: number) => ({ id: `m${i}`, userId: 'u1', senderName: 'Robin', text: `line ${i}`, at: i + 1, self: false });
+
+    for (let i = 0; i < 4; i += 1) {
+      save(null, 'space', 'room', [line(i)]);
+      vi.advanceTimersByTime(FLUSH_WINDOW_MS - 1);
+    }
+
+    expect(readdirSync(env.userData)).toContain('chat-history.json');
+  });
+});
+
 describe('clearing chat history', () => {
   it('leaves no copy of the chat text on disk, the one kept from a newer build included', async () => {
     const line = { id: 'm1', userId: 'u1', senderName: 'Robin', text: 'a private line', at: 1, self: false };

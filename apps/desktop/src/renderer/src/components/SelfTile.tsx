@@ -5,6 +5,8 @@ import { useStageHolder } from '../hooks/useStage';
 import { useRole } from '../lib/roles';
 import { useLocalCapture } from '../lib/localCapture';
 import { store } from '../lib/settings';
+import { statusLineOf } from '../lib/customStatus';
+import { usePlaying } from '../lib/playing';
 import { ParticipantTile } from './ParticipantTile';
 
 interface SelfTileProps {
@@ -21,6 +23,7 @@ export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible,
   const { name, color, avatarUrl, status } = useSelfUser();
   const role = useRole(store.getUserId());
   const { customStatus } = useOwnCustomStatus();
+  const line = statusLineOf(customStatus, usePlaying((s) => s.playing));
   const { myStageKind } = useStageHolder();
   return (
     <ParticipantTile
@@ -29,8 +32,10 @@ export const SelfTile = memo(function SelfTile({ muted, deafened, windowVisible,
       color={color}
       avatarUrl={avatarUrl}
       role={role}
-      statusEmoji={customStatus?.emoji ?? ''}
-      statusText={customStatus?.text ?? ''}
+      statusEmoji={line.emoji}
+      statusText={line.text}
+      statusGame={line.game}
+      statusOther={line.other}
       presenceStatus={status}
       muted={muted}
       deafened={deafened}

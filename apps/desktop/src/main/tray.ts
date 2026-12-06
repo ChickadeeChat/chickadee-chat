@@ -1,11 +1,31 @@
-import { Menu, nativeImage, Tray, app, type NativeImage } from 'electron';
+import { Menu, nativeImage, nativeTheme, Tray, app, type NativeImage } from 'electron';
+import type { ThumbarIcons } from '../ipc/channels';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, pushToRenderer } from './mainWindow';
 
 let tray: Tray | null = null;
 let trayRoom: string | null = null;
+let trayMuted = false;
+let trayDeafened = false;
 let statusLine = 'Nothing to host';
 let open: () => void = () => {};
+let thumbarIcons: ThumbarIcons | null = null;
+
+/** Mute and Deafen on the taskbar thumbnail while in a room; Windows has no checked state, so the glyph swaps. */
+function applyThumbar(): void {
+  const win = getMainWindow();
+  if (!win || process.platform !== 'win32') return;
+  const icons = thumbarIcons?.[nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? 'dark' : 'light'];
+  const icon = (url: string): NativeImage => nativeImage.createFromDataURL(url);
+  win.setThumbarButtons(
+    icons && trayRoom
+      ? [
+          { icon: icon(trayMuted ? icons.micOff : icons.mic), tooltip: trayMuted ? 'Unmute' : 'Mute', click: () => pushToRenderer('chickadee:tray-mute') },
+          { icon: icon(trayDeafened ? icons.headphoneOff : icons.headphones), tooltip: trayDeafened ? 'Undeafen' : 'Deafen', click: () => pushToRenderer('chickadee:tray-deafen') },
+        ]
+      : [],
+  );
+}
 
 function rebuildTrayMenu(): void {
   if (!tray) return;
@@ -21,7 +41,8 @@ function rebuildTrayMenu(): void {
     );
     return;
   }
-  tray.setToolTip(trayRoom ? `Chickadee · ${trayRoom}` : 'Chickadee Chat');
+  const voice = [trayMuted && 'Muted', trayDeafened && 'Deafened'].filter(Boolean);
+  tray.setToolTip([trayRoom ? `Chickadee · ${trayRoom}` : 'Chickadee Chat', ...voice].join(' · '));
   tray.setContextMenu(
     Menu.buildFromTemplate([
       {
@@ -30,8 +51,8 @@ function rebuildTrayMenu(): void {
       },
       { label: trayRoom ? `Room: ${trayRoom}` : 'Not in a room', enabled: false },
       { type: 'separator' },
-      { label: 'Toggle mic', click: () => pushToRenderer('chickadee:tray-mute') },
-      { label: 'Toggle deafen', click: () => pushToRenderer('chickadee:tray-deafen') },
+      { label: 'Mute', type: 'checkbox', checked: trayMuted, click: () => pushToRenderer('chickadee:tray-mute') },
+      { label: 'Deafen', type: 'checkbox', checked: trayDeafened, click: () => pushToRenderer('chickadee:tray-deafen') },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ]),
@@ -48,16 +69,22 @@ function makeTray(image: NativeImage): void {
 /** `openWindow` is passed in because index.ts owns window creation and this module must not import it. */
 export function configureTray(openWindow: () => void): void {
   open = openWindow;
-  handleInvoke('chickadee:set-tray-icon', (_e, dataUrl: string) => {
+  nativeTheme.on('updated', applyThumbar);
+  handleInvoke('chickadee:set-tray-icon', (_e, dataUrl: string, thumbar: ThumbarIcons) => {
+    thumbarIcons = thumbar;
+    applyThumbar();
     const image = nativeImage.createFromDataURL(dataUrl);
     if (tray) {
       tray.setImage(image);
       rebuildTrayMenu();
     } else makeTray(image);
   });
-  handleInvoke('chickadee:set-tray-room', (_e, label: string | null) => {
-    trayRoom = label;
+  handleInvoke('chickadee:set-tray-state', (_e, state) => {
+    trayRoom = typeof state?.room === 'string' ? state.room : null;
+    trayMuted = state?.muted === true;
+    trayDeafened = state?.deafened === true;
     rebuildTrayMenu();
+    applyThumbar();
   });
 }
 

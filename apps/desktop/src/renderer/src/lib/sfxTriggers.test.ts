@@ -9,7 +9,17 @@ import {
   decideScreenShareCue,
   decideSpotlightCue,
   decideTransmitCue,
+  decideHealthCue,
 } from './sfxTriggers';
+
+describe('decideHealthCue', () => {
+  it('warns on a recovery attempt, says lost for a dead or unreachable pair, and restored on ok', () => {
+    expect(decideHealthCue('recovering')).toBe('connection-warn');
+    expect(decideHealthCue('failed')).toBe('connection-lost');
+    expect(decideHealthCue('unreachable')).toBe('connection-lost');
+    expect(decideHealthCue('ok')).toBe('connection-restored');
+  });
+});
 
 const base = {
   roomId: 'general' as string | null,

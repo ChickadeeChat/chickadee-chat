@@ -177,15 +177,15 @@ describe('the preload bridge', () => {
 
   it('relays a pushed payload to the listener until it unsubscribes', () => {
     const got: unknown[] = [];
-    const offUpdate = bridge().update.onAvailable((update) => got.push(update));
+    const offUpdate = bridge().update.onChanged((update) => got.push(update));
     const offVisible = bridge().onWindowVisibilityChange((visible) => got.push(visible));
-    emit('chickadee:update-available', { version: '1.2.3', releaseNotes: null });
+    emit('chickadee:update-changed', { status: 'available', version: '1.2.3', releaseNotes: null, error: null });
     emit('chickadee:window-visibility', false);
     offUpdate();
     offVisible();
-    emit('chickadee:update-available', { version: '9.9.9', releaseNotes: null });
+    emit('chickadee:update-changed', { status: 'available', version: '9.9.9', releaseNotes: null, error: null });
     emit('chickadee:window-visibility', true);
-    expect(got).toEqual([{ version: '1.2.3', releaseNotes: null }, false]);
+    expect(got).toEqual([{ status: 'available', version: '1.2.3', releaseNotes: null, error: null }, false]);
     ipc.calls.length = 0;
   });
 });

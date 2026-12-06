@@ -484,6 +484,9 @@ await wait(200);
 // (room broadcast, like avatar/accent), C not echoed. It is one sealed box the
 // server relays unread, so its entries are sanitized where it opens, not here.
 const MANIFEST_BOX = Buffer.alloc(600, 6).toString('base64');
+// Charlie has spent its SPACE_MIRROR_RATE_LIMIT (10 per 10 s) on the mirrors above; past it the server holds the
+// latest and sends one full update when the window lapses, so the manifest gets a fresh window for its own delta.
+await wait(10_500);
 // Counted rather than asserted absent: unlike the status section, by this point
 // A has legitimately seen full updates from the avatar/accent mirrors and from
 // joins, so only the delta since this send says anything.
@@ -655,6 +658,7 @@ noSpace.close();
 const OWNER_SPACE = 'owner-banner-space';
 const VALID_BANNER = boxOf('banner');
 const SPACE_ACCENT_BOX = boxOf('accent');
+const SPACE_NOTE_BOX = boxOf('note');
 
 const ownerA = client('OwnerA', { room: null, spaceId: OWNER_SPACE, userId: uid('owner-a'), bannerBox: null, uiAccentBox: null });
 const wOwnerA = await ownerA.ready;
@@ -697,6 +701,15 @@ check(
   !ownerA.events.slice(beforeBAccent).some((ev) => ev.type === 'space-ui-accent-state'),
 );
 
+// Non-owner set-space-note is silently ignored too.
+const beforeBNote = ownerA.events.length;
+ownerB.ws.send(JSON.stringify({ type: 'set-space-note', box: SPACE_NOTE_BOX }));
+await wait(150);
+check(
+  'non-owner set-space-note is silently ignored (no space-note-state broadcast)',
+  !ownerA.events.slice(beforeBNote).some((ev) => ev.type === 'space-note-state'),
+);
+
 // Owner's set-banner broadcasts to everyone, including self (self-confirm).
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: VALID_BANNER }));
 await wait(150);
@@ -712,6 +725,14 @@ const accentSet = (ev) =>
   ev.type === 'space-ui-accent-state' && ev.spaceId === OWNER_SPACE && ev.box === SPACE_ACCENT_BOX && ev.updatedBy === uid('owner-a');
 check('OwnerA (self) receives space-ui-accent-state after setting', ownerA.events.some(accentSet));
 check('OwnerB receives space-ui-accent-state after the owner sets it', ownerB.events.some(accentSet));
+
+// Owner's set-space-note broadcasts to everyone, including self.
+ownerA.ws.send(JSON.stringify({ type: 'set-space-note', box: SPACE_NOTE_BOX }));
+await wait(150);
+const noteSet = (ev) =>
+  ev.type === 'space-note-state' && ev.spaceId === OWNER_SPACE && ev.box === SPACE_NOTE_BOX && ev.updatedBy === uid('owner-a');
+check('OwnerA (self) receives space-note-state after setting', ownerA.events.some(noteSet));
+check('OwnerB receives space-note-state after the owner sets it', ownerB.events.some(noteSet));
 
 // A banner that is not a sealed box sanitizes to null.
 ownerA.ws.send(JSON.stringify({ type: 'set-banner', box: 'javascript:alert(1)' }));
@@ -738,6 +759,7 @@ const wOwnerC = await ownerC.ready;
 check('mid-joiner welcome reflects the claimed owner', wOwnerC.ownerId === uid('owner-a'));
 check('mid-joiner welcome reflects the current banner', wOwnerC.bannerBox === VALID_BANNER);
 check('mid-joiner welcome reflects the current uiAccentBox', wOwnerC.uiAccentBox === SPACE_ACCENT_BOX);
+check('mid-joiner welcome reflects the current noteBox', wOwnerC.noteBox === SPACE_NOTE_BOX);
 
 // Regression guard: a same-space room-switch welcome must OMIT ownerId/bannerBox/uiAccentBox
 // entirely (not send them as null): absence means "no update," since these fields
@@ -747,8 +769,8 @@ await wait(150);
 const ownerCWelcomes = ownerC.events.filter((ev) => ev.type === 'welcome');
 const roomSwitchWelcome = ownerCWelcomes[ownerCWelcomes.length - 1];
 check(
-  'room-switch welcome omits ownerId/bannerBox/uiAccentBox entirely (not just null)',
-  !('ownerId' in roomSwitchWelcome) && !('bannerBox' in roomSwitchWelcome) && !('uiAccentBox' in roomSwitchWelcome),
+  'room-switch welcome omits ownerId/bannerBox/uiAccentBox/noteBox entirely (not just null)',
+  !('ownerId' in roomSwitchWelcome) && !('bannerBox' in roomSwitchWelcome) && !('uiAccentBox' in roomSwitchWelcome) && !('noteBox' in roomSwitchWelcome),
 );
 
 ownerA.ws.close();
@@ -1386,6 +1408,30 @@ rhA.ws.send(JSON.stringify({ type: 'rehome' }));
 await wait(150);
 check("a member's rehome reaches the rest of its room", rhB.events.some((ev) => ev.type === 'rehome' && ev.from === wRhA.selfId));
 for (const cl of [rhA, rhB]) cl.ws.close();
+await wait(100);
+
+// (11) A socket that dies unclosed, or that a reconnect replaces, leaves as `dropped`, so the room can carry its links; a clean close leaves plainly.
+const DR_SPACE = 'drop-space';
+const drA = client('DropA', { spaceId: DR_SPACE });
+const wDrA = await drA.ready;
+const drB = client('DropB', { spaceId: DR_SPACE });
+const wDrB = await drB.ready;
+check('a fresh welcome says the server marks a dropped peer-left', wDrA.carry === true);
+drB.ws.terminate();
+await wait(200);
+check('a socket killed without a close tells the room it dropped',
+  drA.events.some((ev) => ev.type === 'peer-left' && ev.peerId === wDrB.selfId && ev.dropped === true));
+const drB2 = client('DropB', { spaceId: DR_SPACE });
+const wDrB2 = await drB2.ready;
+const drB3 = client('DropB', { spaceId: DR_SPACE });
+await drB3.ready;
+await wait(150);
+check('a reconnect that replaces a stale socket tells the room that socket dropped',
+  drA.events.some((ev) => ev.type === 'peer-left' && ev.peerId === wDrB2.selfId && ev.dropped === true));
+drB3.ws.close();
+await wait(200);
+check('a clean close is a plain leave', drA.events.filter((ev) => ev.type === 'peer-left').at(-1)?.dropped === undefined);
+drA.ws.close();
 await wait(100);
 
 // Phase 9: Room/space governance; update-rooms is validated server-side

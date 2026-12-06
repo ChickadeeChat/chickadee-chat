@@ -1,5 +1,6 @@
-import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, grantHost, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, promoteHost, type BannedUser, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
+import { MAX_PERSON_LIST, SPACE_SWITCH_NAMES, fingerprintOf, grantHost, isIdentityKey, ledgerAbove, ledgerStatement, ownerHead, promoteHost, type BannedUser, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 import { identityOf, signedBy } from './identity';
+import type { SeenSpacePresence } from './peerBoxes';
 import { emit } from './outbox';
 import { readPresence } from './presence';
 import { readSetting, store } from './settings';
@@ -70,8 +71,24 @@ export function writeGrant(userId: string, fp: string): void {
   });
 }
 
-/** Makes a granted member's PC the Space's primary host (rank 0). */
+/**
+ * Whether a listed host may become primary: this PC always; a member's PC only while it is online (so it holds the ledger
+ * that ranks it first) and has published an address under its certificate, or it would serve a Space nobody can reach.
+ */
+export function canMakePrimary(space: SpaceInfo, userId: string, spacePresence: readonly SeenSpacePresence[]): boolean {
+  if (userId === store.getUserId()) return true;
+  const host = space.ledger?.hosts.flatMap((h) => ('userId' in h && h.userId === userId ? [h] : []))[0];
+  return (
+    !!host &&
+    spacePresence.some((p) => p.leftAt === undefined && p.peer.userId === userId) &&
+    (space.fallbackSignalingUrls ?? []).some((url) => fingerprintOf(url) === host.fp)
+  );
+}
+
+/** Makes a granted member's PC the Space's primary host (rank 0), only where `canMakePrimary` allows it. */
 export function writePrimary(userId: string): void {
+  const space = readSpace(readSetting('activeSpaceId'));
+  if (!space || !canMakePrimary(space, userId, readPresence().spacePresence)) return;
   writeLedger((l) => {
     const hosts = promoteHost(l.hosts, userId);
     return hosts ? { ...l, hosts } : null;

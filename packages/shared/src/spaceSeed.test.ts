@@ -119,12 +119,12 @@ describe('seedOntoRecord', () => {
 
   it('takes backups, rooms and boxes when primary: a new room arrives sealed', () => {
     const held = { ...full, rooms: [{ id: 'general', label: 'General', icon: 'x', box: BOX }] } as SpaceInfo;
-    const snap = snapOf({ fallbackUrls: ['wss://c'], rooms: [{ id: 'general', box: BOX }, { id: 'new', box: NEW_BOX }], spaceNameBox: 'N2' });
+    const snap = snapOf({ fallbackUrls: ['wss://c'], rooms: [{ id: 'general', box: BOX }, { id: 'new', box: NEW_BOX }], spaceNameBox: 'N2', noteBox: 'NOTE' });
     const patch = seedOntoRecord(held, snap, true)!;
     expect(patch.fallbackSignalingUrls).toEqual(['wss://c']);
     expect(patch.rooms).toEqual([held.rooms[0], { id: 'new', box: NEW_BOX, label: 'Room 2', icon: expect.any(String), sealed: true }]);
-    expect(patch.boxes).toMatchObject({ name: 'N2' });
-    expect(patch.sealed).toEqual(['name']);
+    expect(patch.boxes).toMatchObject({ name: 'N2', note: 'NOTE' });
+    expect(patch.sealed).toEqual(['name', 'note']);
   });
 
   it('skips a box the server holds no record of, and clears on null', () => {

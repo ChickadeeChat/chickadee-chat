@@ -9,6 +9,12 @@ import type { Room } from './protocol';
 
 export const MAX_PEERS_HYBRID = 8;
 
+/**
+ * Entries a Space's roster (`space-presence`) lists, offline members included: a client parses no more, and a server's
+ * env-raised member and identity caps stop here, so a hostile server cannot hand a client an unbounded list.
+ */
+export const MAX_SPACE_ROSTER = 1000;
+
 /** A viewer can't watch more senders than a full room holds. */
 export const MAX_SINK_SUBSCRIPTIONS = MAX_PEERS_HYBRID;
 

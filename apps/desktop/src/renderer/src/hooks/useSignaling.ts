@@ -6,6 +6,7 @@ import { applyRefusal, confirmDenial, refusalOf, type Refusal } from '../lib/ref
 import {
   parseServerMessage,
   PROTOCOL_VERSION,
+  CARRY_CAP,
   REHOME_CAP,
   type ClientMessage,
   type LedgerHost,
@@ -32,10 +33,11 @@ import { leaveRoom, readCurrentRoom, subscribeCurrentRoom } from '../lib/current
 import { UNHOMED, lostConnectionText } from '../lib/localHost';
 import { onSettingChange, readSetting } from '../lib/settings';
 import { ownsSpace, readSpace } from '../lib/spaceRecord';
+import { whereItLives } from '../lib/spaces';
 
 const unhomed = (spaceId: string): boolean => {
   const space = readSpace(spaceId);
-  return ownsSpace(space) && !space!.hosted && !space!.customSignalingUrl;
+  return ownsSpace(space) && whereItLives(space!) === 'none';
 };
 
 /** A listener invoked for every inbound server message (used by the WebRTC layer). */
@@ -368,7 +370,7 @@ export function useSignaling(): Signaling {
                 secret: joinSecretRef.current,
                 proof,
                 protocol: PROTOCOL_VERSION,
-                caps: [REHOME_CAP],
+                caps: [REHOME_CAP, CARRY_CAP],
                 ...spaceFieldsRef.current(),
                 ...joinFields,
               }),
@@ -581,10 +583,13 @@ export function useSignaling(): Signaling {
   // tearing it down: some platforms fire spurious `online` events with no
   // real outage, and closing a healthy socket would just add a new disconnect
   // vector. The probe reuses the existing ping/pong heartbeat, just faster.
+  // A connect in flight is left to finish rather than restarted: a socket still opening, or a race of the host's
+  // addresses, which holds neither a socket nor a retry timer.
   useEffect(() => {
     const handleOnline = (): void => {
       if (!shouldReconnectRef.current) return;
       const socket = socketRef.current;
+      if (socket ? socket.readyState === WebSocket.CONNECTING : !reconnectTimerRef.current) return;
       if (!socket || socket.readyState !== WebSocket.OPEN) {
         connect();
         return;

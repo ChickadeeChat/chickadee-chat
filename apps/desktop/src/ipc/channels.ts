@@ -30,6 +30,19 @@ import type {
  */
 export type HostReach = 'internet' | 'lan' | 'unmapped' | 'checking' | 'off';
 
+/** An exe as Playing status names it; `system` marks a part of Windows, never a game. */
+export interface Program {
+  path: string;
+  name: string;
+  system: boolean;
+}
+
+/** Every running exe's file name, and the program in front with whether its window covers its monitor. */
+export interface PlayingScan {
+  running: string[];
+  front: (Program & { covers: boolean }) | null;
+}
+
 export interface LocalSignalingStatus {
   running: boolean;
   port: number | null;
@@ -55,6 +68,11 @@ export type TrimProfile = SoundboardTrimRange & { fullMs: number };
  * that is already in the cache.
  */
 export type TranscodeProfile = 'soundboard' | 'sfx' | TrimProfile;
+
+export type TextEditAction = 'cut' | 'copy' | 'paste' | 'replace-misspelling' | 'add-to-dictionary';
+
+/** PNG data URLs of the taskbar thumbnail's Mute and Deafen glyphs, inked for a dark and a light taskbar. */
+export type ThumbarIcons = Record<'dark' | 'light', Record<'mic' | 'micOff' | 'headphones' | 'headphoneOff', string>>;
 
 /** What main hands preload as JSON on `--chickadee-config=` argv. */
 export interface AppConfig {
@@ -156,11 +174,12 @@ export interface SpeechStatus {
 
 export type DownloadFolderChoice = { ok: true; path: string } | { ok: false; reason: 'overlap-share' | 'protected' };
 
-/** The update main has found, for a renderer that loaded after the events about it. */
+/** The whole update state, owned by main; null is idle. */
 export interface UpdateSnapshot {
-  status: 'available' | 'downloading' | 'downloaded';
-  version: string;
+  status: 'checking' | 'not-available' | 'error' | 'available' | 'downloading' | 'downloaded';
+  version: string | null;
   releaseNotes: string | null;
+  error: string | null;
 }
 
 /**
@@ -174,8 +193,15 @@ export interface UpdateSnapshot {
 export interface InvokeChannels {
   'chickadee:save-settings': (partial: Partial<PersistedSettings>) => Promise<void>;
   'chickadee:write-clipboard': (text: string) => Promise<void>;
-  /** Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard. */
-  'chickadee:edit': (action: 'cut' | 'copy' | 'paste') => Promise<void>;
+  /** Read only as the join dialog opens, to fill in an invite code copied before it. */
+  'chickadee:read-clipboard': () => Promise<string>;
+  /** The chickadee-chat:// invite link this launch or a later one was opened with, handed over once. */
+  'chickadee:take-invite-link': () => Promise<string | null>;
+  /**
+   * Native edit on the focused field, so input/paste events, maxLength and undo behave as with the keyboard.
+   * `text` is the suggestion for replace-misspelling and the word for add-to-dictionary.
+   */
+  'chickadee:edit': (action: TextEditAction, text?: string) => Promise<void>;
   'chickadee:relaunch': () => Promise<void>;
 
   /** null when the list could not be fetched. */
@@ -196,6 +222,11 @@ export interface InvokeChannels {
     audio: boolean,
   ) => Promise<'process' | 'system' | 'none'>;
   'chickadee:stop-screen-audio-capture': () => Promise<void>;
+  'chickadee:playing-scan': () => Promise<PlayingScan>;
+  /** The program behind a desktopCapturer window source id. */
+  'chickadee:window-program': (sourceId: string) => Promise<Program | null>;
+  /** Browse for an exe; null when cancelled. */
+  'chickadee:pick-program': () => Promise<Program | null>;
 
   'chickadee:chat-history-load': (spaceId: string, roomId: string) => Promise<{ messages: StoredChatMessage[]; seenAt?: number }>;
   'chickadee:chat-history-load-whispers': (spaceId: string) => Promise<Record<string, { messages: StoredChatMessage[]; seenAt?: number }>>;
@@ -306,11 +337,11 @@ export interface InvokeChannels {
   /** What the router would allow a Space hosted here, read-only; 'checking' never comes back. */
   'chickadee:local-signaling-probe': () => Promise<HostReach>;
 
-  /** Every served Space as this PC's own server holds it; a starting renderer asks, since changes pushed before it subscribed are lost. */
-  'chickadee:served-snapshots': () => Promise<ServedSnapshot[]>;
+  /** Makes the asking renderer the served records' writer and answers every served Space as this PC's own server holds it; a starting renderer asks after subscribing, since changes pushed before then are lost. */
+  'chickadee:claim-served-records': () => Promise<ServedSnapshot[]>;
 
-  'chickadee:set-tray-icon': (dataUrl: string) => Promise<void>;
-  'chickadee:set-tray-room': (label: string | null) => Promise<void>;
+  'chickadee:set-tray-icon': (dataUrl: string, thumbar: ThumbarIcons) => Promise<void>;
+  'chickadee:set-tray-state': (state: { room: string | null; muted: boolean; deafened: boolean }) => Promise<void>;
   'chickadee:set-badge': (count: number, dataUrl: string | null) => Promise<void>;
 
   'chickadee:check-for-updates': () => Promise<void>;
@@ -329,10 +360,19 @@ export type InvokeResult<C extends InvokeChannel> = Awaited<ReturnType<InvokeCha
  * main pushes through `pushToRenderer()`, preload subscribes through
  * `subscription()`.
  */
+export interface StageWindowState {
+  visible: boolean;
+  fullScreen: boolean;
+}
+
 export interface EventChannels {
   'chickadee:window-visibility': (visible: boolean) => void;
-  /** A button on the toast shown with this id, at most once per toast. */
-  'chickadee:notify-action': (id: string, actionIndex: number) => void;
+  /** The stage window's state on each change; null once it has closed. */
+  'chickadee:stage-window': (state: StageWindowState | null) => void;
+  /** Main's context-menu event, which fires only for a right-click the page left unprevented; empty when the point holds no misspelling. */
+  'chickadee:context-menu': (misspelled: string, suggestions: string[]) => void;
+  /** A use of the toast shown with this id, at most once per toast: a button's index, a click on the toast, or its inline reply's text. */
+  'chickadee:notify-action': (id: string, action: number | 'click' | { reply: string }) => void;
   'chickadee:compact-width-changed': (widthPx: number) => void;
 
   'chickadee:screen-audio-frame': (pcm: Uint8Array) => void;
@@ -353,15 +393,12 @@ export interface EventChannels {
   'chickadee:system-idle': (idle: boolean) => void;
   'chickadee:tray-mute': () => void;
   'chickadee:tray-deafen': () => void;
+  /** An invite link opened a second launch; the renderer takes it with `take-invite-link`. */
+  'chickadee:invite-link': () => void;
 
   'chickadee:speech-status-changed': (status: SpeechStatus) => void;
 
-  'chickadee:update-checking': () => void;
-  'chickadee:update-available': (update: { version: string; releaseNotes: string | null }) => void;
-  'chickadee:update-not-available': () => void;
-  'chickadee:update-error': (message: string) => void;
-  'chickadee:update-download-progress': (progress: { percent: number }) => void;
-  'chickadee:update-downloaded': (update: { version: string }) => void;
+  'chickadee:update-changed': (update: UpdateSnapshot) => void;
 }
 
 export type EventChannel = keyof EventChannels;
@@ -378,8 +415,8 @@ export interface SendChannels {
   'chickadee:chat-history-move': (fromSpaceId: string, toSpaceId: string) => void;
   /** Renderer console lines, already formatted, batched by lib/logForward.ts. */
   'chickadee:log': (lines: string[]) => void;
-  /** An OS toast; a click reveals the window, a button press comes back as `chickadee:notify-action`. */
-  'chickadee:notify': (toast: { id?: string; title: string; body: string; actions?: string[] }) => void;
+  /** An OS toast; a click reveals the window, and a named toast's click, button press or reply comes back as `chickadee:notify-action`. `reply` is the inline reply box's placeholder. */
+  'chickadee:notify': (toast: { id?: string; title: string; body: string; actions?: string[]; reply?: string }) => void;
   'chickadee:notify-close': (id: string) => void;
   'chickadee:transcode-result': (id: number, result: { mp3: Uint8Array; durationMs: number } | { error: string }) => void;
   'chickadee:open-notices': () => void;
@@ -393,6 +430,7 @@ export interface SendChannels {
   ) => void;
   'chickadee:window-set-overlay-expand': (widthPx: number) => void;
   'chickadee:window-reset-position': () => void;
+  'chickadee:stage-window-control': (action: 'minimize' | 'maximize' | 'fullscreen') => void;
 }
 
 export type SendChannel = keyof SendChannels;

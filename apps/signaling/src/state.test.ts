@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { Peer, PeerId, ServerMessage } from '@chickadee/shared';
+import type { SpaceLedger } from '@chickadee/shared';
 import { CHAT_REPLAY_MAX } from '@chickadee/shared';
 import { MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import {
@@ -11,6 +12,13 @@ import {
   isKnownSpace,
   resetState,
   rememberBanner,
+  rememberUiAccent,
+  recordOwner,
+  seedRoomList,
+  writeFallbacks,
+  writeLedger,
+  writeRoomList,
+  writeSpaceName,
   rememberRoomChat,
   rememberSpaceChat,
   replayOf,
@@ -206,38 +214,36 @@ describe('chat catch-up buffers', () => {
   });
 });
 
-describe('broadcastSpace', () => {
-  const states = [
-    { type: 'owner-state', spaceId: 's', ownerId: null },
-    { type: 'ledger-state', spaceId: 's', ledger: null },
-    { type: 'space-fallbacks-state', spaceId: 's', urls: [] },
-    { type: 'rooms-updated', spaceId: 's', rooms: [], rev: 1 },
-    { type: 'space-renamed', spaceId: 's', box: 'b' },
-    { type: 'banner-state', spaceId: 's', box: null, updatedBy: 'u' },
-    { type: 'space-ui-accent-state', spaceId: 's', box: null, updatedBy: 'u' },
-  ] as unknown as ServerMessage[];
-  const quiet = [
-    { type: 'room-lock-state', spaceId: 's', room: 'r', locked: true },
-    { type: 'space-chat', spaceId: 's' },
-    { type: 'space-peer-update', spaceId: 's' },
-  ] as unknown as ServerMessage[];
-
+describe('the writers of sticky state', () => {
   afterEach(() => {
     serverInfo.changed = () => {};
   });
 
-  it('tells the embedder a Space state changed, even with nobody connected', () => {
+  it('each tell the embedder the Space changed, even with nobody connected', () => {
     const changed = vi.fn();
     serverInfo.changed = changed;
-    for (const message of states) broadcastSpace('s', message);
-    expect(changed).toHaveBeenCalledTimes(states.length);
-    expect(changed).toHaveBeenCalledWith('s');
+    const writers = [
+      () => recordOwner('s', 'u', []),
+      () => writeLedger('s', {} as SpaceLedger),
+      () => writeFallbacks('s', []),
+      () => writeRoomList('s', []),
+      () => seedRoomList('s', []),
+      () => writeSpaceName('s', 'b'),
+      () => rememberBanner('s', { box: null, setBy: 'u' }),
+      () => rememberUiAccent('s', null),
+    ];
+    for (const write of writers) {
+      changed.mockClear();
+      write();
+      expect(changed).toHaveBeenCalledTimes(1);
+      expect(changed).toHaveBeenCalledWith('s');
+    }
   });
 
-  it('says nothing for chat, presence or a room lock', () => {
+  it('are the only tellers: a broadcast alone says nothing', () => {
     const changed = vi.fn();
     serverInfo.changed = changed;
-    for (const message of quiet) broadcastSpace('s', message);
+    broadcastSpace('s', { type: 'owner-state', spaceId: 's', ownerId: null } as unknown as ServerMessage);
     expect(changed).not.toHaveBeenCalled();
   });
 });

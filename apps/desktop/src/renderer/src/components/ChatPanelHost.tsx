@@ -3,11 +3,13 @@ import type { SpaceRoom } from '@chickadee/shared';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { useSetting } from '../hooks/useSetting';
 import type { Chat } from '../hooks/useChat';
+import { useLiveChat } from '../lib/liveChat';
 import { useSpacePresence } from '../hooks/useSpacePresence';
 import { usePresence } from '../hooks/usePresence';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { roleOf, selectModeratorUserId, useRole } from '../lib/roles';
-import type { WhisperCandidate } from '../hooks/useWhisperCandidates';
+import { useRoomFeatureOff } from '../lib/roomFeatures';
+import { useWhisperCandidates } from '../hooks/useWhisperCandidates';
 import { SPACE_CHAT_KEY, type ChatIdentity, type ChatMessage } from '../lib/chatTypes';
 import { chatTarget, type ComposerSoundboard } from '../lib/chatTarget';
 import { composerState } from '../lib/composerState';
@@ -19,13 +21,13 @@ import { ChatPanel } from './ChatPanel';
 import type { Soundboard } from '../hooks/useSoundboard';
 import { readChatClips, type ChatClip } from '../lib/soundboardChatClips';
 import { WhispersHome, WhisperThreadHeader, memberFace } from './chat/WhispersHome';
+import { SpaceNoteBar } from './chat/SpaceNote';
 
 const NO_MESSAGES: ChatMessage[] = [];
 const NO_ROOMS: SpaceRoom[] = [];
 
 interface ChatPanelHostProps {
   chat: Chat;
-  whisperCandidates: WhisperCandidate[];
   soundboard: Soundboard;
   embedded: boolean;
   onStartDrag: (e: React.PointerEvent) => void;
@@ -35,7 +37,6 @@ interface ChatPanelHostProps {
 /** The chat side panel, composed from the chat hook and the active Space and room. */
 export function ChatPanelHost({
   chat,
-  whisperCandidates,
   soundboard,
   embedded,
   onStartDrag,
@@ -51,9 +52,11 @@ export function ChatPanelHost({
   const status = usePresence((s) => s.status);
   const sealedRolls = usePresence((s) => s.sealedRolls && s.status === 'connected');
   const userId = store.getUserId();
+  const whisperCandidates = useWhisperCandidates(currentRoomId, userId);
   const space = spaces.find((s) => s.id === spaceId);
   const room = space?.rooms.find((r) => r.id === currentRoomId) ?? null;
-  const roomChatOff = room?.featuresOff?.includes('chat') ?? false;
+  const roomChatOff = useRoomFeatureOff('chat');
+  const roomReactionsOff = useRoomFeatureOff('reactions');
   const ownerUserId = space?.ownerId ?? null;
   const moderatorUserId = usePresence((s) => selectModeratorUserId(s, userId));
   const selfRole = useRole(userId);
@@ -126,7 +129,7 @@ export function ChatPanelHost({
     [canPlay, availability, triggerClip, subscribeRests],
   );
 
-  const canReact = chat.channel === 'room' && !!room && reactionsEnabled && !room.featuresOff?.includes('reactions');
+  const canReact = chat.channel === 'room' && !!room && reactionsEnabled && !roomReactionsOff;
 
   if (!space) return null;
 
@@ -183,6 +186,8 @@ export function ChatPanelHost({
             identities={chatIdentities}
             onBack={() => chat.whispers.setOpenThread(null)}
           />
+        ) : chat.channel === 'space' ? (
+          <SpaceNoteBar space={space} isOwner={ownerUserId === userId} />
         ) : undefined
       }
       body={
@@ -190,6 +195,7 @@ export function ChatPanelHost({
           ? (query) => (
               <WhispersHome
                 whispers={chat.whispers}
+                openThread={openChatThread}
                 spaceId={space.id}
                 selfUserId={userId}
                 identities={chatIdentities}
@@ -201,7 +207,7 @@ export function ChatPanelHost({
       }
       newFrom={chat.newFrom}
       gapBefore={chat.gapBefore}
-      revealId={chat.whispers.reveal?.thread === openThread ? chat.whispers.reveal?.id : undefined}
+      revealId={chat.revealId ?? undefined}
       onOpenWhisper={openWhisper}
       onDeleteLocal={chat.deleteLocal}
       imageStateFor={chat.imageStateFor}
@@ -225,4 +231,10 @@ export function ChatPanelHost({
       onChannel={chat.setChannel}
     />
   );
+}
+
+/** The chat panel as App renders it: reads the live chat, so a message re-renders this panel and not its parent. */
+export function LiveChatPanelHost(props: Omit<ChatPanelHostProps, 'chat'>): React.JSX.Element | null {
+  const chat = useLiveChat((c) => c);
+  return chat && <ChatPanelHost chat={chat} {...props} />;
 }

@@ -1,11 +1,12 @@
 import { Check, CircleAlert } from 'lucide-react';
-import { endpointLabel, fingerprintOf, normalizeEndpoint, type CommunityServer, type SpaceInfo } from '@chickadee/shared';
+import { endpointLabel, fingerprintOf } from '@chickadee/shared';
 import { useCommunityServers } from '../../lib/communityServers';
 import { onBackupHost } from '../../lib/presence';
 import { SettingsRow } from './SettingsRow';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { useLocalHost } from '../../lib/localHost';
+import { whereItLives } from '../../lib/spaces';
 import { ROWS } from './settingsRows';
 import type { HostReach } from '../../../../ipc/channels';
 
@@ -13,15 +14,6 @@ import type { HostReach } from '../../../../ipc/channels';
 
 /** Shown after this PC moves a Space: how the other members follow. */
 export const MOVED_HINT = 'Members follow once they paste a fresh code.';
-
-export type Where = 'here' | 'community' | 'custom';
-
-export const WHERE_LABEL: Record<Where, string> = { here: 'This PC', community: 'Community', custom: 'Custom' };
-
-export function whereItLives(space: SpaceInfo, servers?: readonly CommunityServer[] | null): Where {
-  if (space.hosted) return 'here';
-  return servers?.some((s) => s.url === normalizeEndpoint(space.customSignalingUrl ?? '')) ? 'community' : 'custom';
-}
 
 const REACH_TEXT: Record<HostReach, string> = {
   internet: 'Reachable from the internet',
@@ -59,7 +51,6 @@ export function SignalingStatusRow(): React.JSX.Element {
   const [activeSpaceId] = useSetting('activeSpaceId');
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
   const activeHosted = !!activeSpace?.hosted;
-  const activeSpaceSignalingUrl = activeSpace?.customSignalingUrl || '';
   const servers = useCommunityServers();
   const where = activeSpace && whereItLives(activeSpace, servers);
   const [{ fp: ownFp }] = useSetting('hostTls');
@@ -78,7 +69,7 @@ export function SignalingStatusRow(): React.JSX.Element {
             ? `On host · ${hostName ?? 'a member'}`
           : activeHosted
             ? 'Hosted on this PC. Calls, video, and files stream directly between peers.'
-            : where === 'custom' && activeSpaceSignalingUrl
+            : where === 'custom'
             ? 'Using a custom signaling server for this Space. Calls, video, and files stream directly between peers.'
             : undefined
       }

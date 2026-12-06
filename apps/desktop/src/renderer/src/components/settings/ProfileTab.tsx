@@ -9,6 +9,7 @@ import { useSetting } from '../../hooks/useSetting';
 import { SelectRow } from './SelectRow';
 import { SettingsCard } from './SettingsCard';
 import { CustomStatusEditor } from '../CustomStatusEditor';
+import { PlayingCard } from './PlayingCard';
 import { useSelfColor } from '../../hooks/useProfileSync';
 import { ROWS } from './settingsRows';
 import { RoleStar } from '../RoleStar';
@@ -113,6 +114,8 @@ export function ProfileTab(): React.JSX.Element {
           ]}
         />
       </SettingsCard>
+
+      <PlayingCard />
     </>
   );
 }

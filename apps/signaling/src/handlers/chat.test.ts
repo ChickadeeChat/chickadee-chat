@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CHAT_RATE_LIMIT } from '../config';
 import { resetState } from '../state';
-import { TEST_BOX, deliver, member } from './deliver';
+import { TEST_BOX, deliver, member } from './sessionFakes';
 
 afterEach(() => resetState());
 

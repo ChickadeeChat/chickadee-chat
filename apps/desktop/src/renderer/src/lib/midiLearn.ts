@@ -1,7 +1,7 @@
 /**
  * Which binding the next pad press binds, and whether a controller is there to
- * press it. useMidiTriggers writes the status and reads the target as each
- * message lands; the Learn controls arm it and show both.
+ * press it, plus the last pad note pressed. useMidiTriggers writes the status and
+ * reads the target as each message lands; the Learn controls arm it and show both.
  */
 export interface MidiLearnState {
   learnTarget: string | null;
@@ -9,9 +9,11 @@ export interface MidiLearnState {
   available: boolean;
   /** Connected input devices; 0 with `available` true means "works, nothing plugged in". */
   deviceCount: number;
+  /** The last pad press's note, bound or not; null until one. */
+  lastNote: number | null;
 }
 
-const IDLE: MidiLearnState = { learnTarget: null, available: false, deviceCount: 0 };
+const IDLE: MidiLearnState = { learnTarget: null, available: false, deviceCount: 0, lastNote: null };
 let state = IDLE;
 const listeners = new Set<() => void>();
 
@@ -28,7 +30,7 @@ export function subscribeMidiLearn(listener: () => void): () => void {
 
 function write(patch: Partial<MidiLearnState>): void {
   const next = { ...state, ...patch };
-  if (next.learnTarget === state.learnTarget && next.available === state.available && next.deviceCount === state.deviceCount) return;
+  if (next.learnTarget === state.learnTarget && next.available === state.available && next.deviceCount === state.deviceCount && next.lastNote === state.lastNote) return;
   state = next;
   for (const listener of listeners) listener();
 }
@@ -40,6 +42,10 @@ export function armMidiLearn(id: string | null): void {
 
 export function setMidiStatus(available: boolean, deviceCount: number): void {
   write({ available, deviceCount });
+}
+
+export function setMidiLastNote(note: number): void {
+  write({ lastNote: note });
 }
 
 /** Module state outlives a test, so a test that touches it starts from here. */

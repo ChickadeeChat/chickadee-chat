@@ -212,13 +212,15 @@ function ThreadRow({ thread, identities, prefs, spaceId, renaming, hit, query, o
 
 function WhisperList({
   whispers,
+  openThread,
   spaceId,
   identities,
   prefs,
   query,
   onNew,
 }: {
-  whispers: Pick<Whispers, 'threads' | 'setOpenThread' | 'deleteThread' | 'closeThread'>;
+  whispers: Pick<Whispers, 'threads' | 'deleteThread' | 'closeThread'>;
+  openThread: (key: string, revealId?: string) => void;
   spaceId: string;
   identities: Map<string, ChatIdentity>;
   prefs: Prefs;
@@ -261,7 +263,7 @@ function WhisperList({
               renaming={renaming === t.key}
               hit={hit}
               query={query}
-              onOpen={() => (hit ? whispers.setOpenThread(t.key, hit.id) : whispers.setOpenThread(t.key))}
+              onOpen={() => openThread(t.key, hit?.id)}
               onMenu={(x, y) => setMenu({ key: t.key, x, y })}
               onRenameDone={() => setRenaming(null)}
               onClose={() => whispers.closeThread(t.key)}
@@ -393,7 +395,9 @@ function WhisperPicker({
 }
 
 interface WhispersHomeProps {
-  whispers: Pick<Whispers, 'threads' | 'setOpenThread' | 'deleteThread' | 'closeThread'>;
+  whispers: Pick<Whispers, 'threads' | 'deleteThread' | 'closeThread'>;
+  /** `revealId` is a search hit to scroll to. */
+  openThread: (key: string, revealId?: string) => void;
   spaceId: string;
   selfUserId: string;
   identities: Map<string, ChatIdentity>;
@@ -403,7 +407,7 @@ interface WhispersHomeProps {
 }
 
 /** The Whispers tab with no thread open: the thread list, or the picker for a new one. */
-export function WhispersHome({ whispers, spaceId, selfUserId, identities, candidates, query }: WhispersHomeProps): React.JSX.Element {
+export function WhispersHome({ whispers, openThread, spaceId, selfUserId, identities, candidates, query }: WhispersHomeProps): React.JSX.Element {
   const [picking, setPicking] = useState(false);
   const [prefs] = useSetting('whisperThreadPrefs');
   return picking ? (
@@ -414,11 +418,11 @@ export function WhispersHome({ whispers, spaceId, selfUserId, identities, candid
       selfUserId={selfUserId}
       onBack={() => setPicking(false)}
       onConfirm={(members) => {
-        whispers.setOpenThread(threadKey(members, selfUserId));
+        openThread(threadKey(members, selfUserId));
         setPicking(false);
       }}
     />
   ) : (
-    <WhisperList whispers={whispers} spaceId={spaceId} identities={identities} prefs={prefs} query={query} onNew={() => setPicking(true)} />
+    <WhisperList whispers={whispers} openThread={openThread} spaceId={spaceId} identities={identities} prefs={prefs} query={query} onNew={() => setPicking(true)} />
   );
 }

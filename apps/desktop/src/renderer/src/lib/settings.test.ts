@@ -130,8 +130,9 @@ describe('off also clears', () => {
       windowBounds: { x: 10, y: 20, width: 800, height: 600 },
       windowMaximized: true,
       windowLayouts: { desk: { bounds: { x: 0, y: 0, width: 1200, height: 800 }, maximized: false } },
+      stageWindowBounds: { x: 1920, y: 0, width: 960, height: 584 },
     };
-    const forgotten = { windowBounds: null, windowMaximized: false, windowLayouts: {} };
+    const forgotten = { windowBounds: null, windowMaximized: false, windowLayouts: {}, stageWindowBounds: null };
 
     writeSettings({ rememberWindowBounds: true, ...remembered });
     writeSetting('rememberWindowBounds', false);

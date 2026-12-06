@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
-import { createPull, serveFromCache, watchGoneSessions } from '../webrtc/pull';
+import { createPull, serveFromCache } from '../webrtc/pull';
 import {
   SOUNDBOARD_FETCH_CONCURRENCY,
   SOUNDBOARD_MAX_QUEUED_SERVES,
   SOUNDBOARD_REQUEST_CONCURRENCY,
   SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
 } from '../webrtc/soundboardSyncPolicy';
-import { allowsDirectLink } from '../lib/spaceCipher';
-import { useSoundboardFetch, type SoundboardAvailability } from './useSoundboardFetch';
+import { createSoundboardFetch, type SoundboardAvailability } from '../webrtc/soundboardFetch';
 
 export interface SoundboardSync {
   /** Whether each peer clip is here, arriving, or neither; the panel subscribes. */
@@ -48,7 +47,7 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
       iceServers: () => argsRef.current.iceServers,
       idleTimeoutMs: SOUNDBOARD_REQUEST_IDLE_TIMEOUT_MS,
       requestConcurrency: SOUNDBOARD_REQUEST_CONCURRENCY,
-      mayLink: allowsDirectLink,
+      active: () => argsRef.current.enabled && argsRef.current.customEnabled,
       pools: { default: { concurrency: SOUNDBOARD_FETCH_CONCURRENCY, maxQueued: SOUNDBOARD_MAX_QUEUED_SERVES } },
       // Asked again at start: a clip deactivated while its request waited is
       // no longer this device's to hand out.
@@ -69,22 +68,16 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
           : { decline: 'unavailable' },
     }),
   );
+  const [fetch] = useState(() => createSoundboardFetch(pull));
   const { subscribe, enabled, customEnabled } = args;
-  const fetch = useSoundboardFetch({ pull, enabled, customEnabled });
 
-  useEffect(
-    () =>
-      subscribe((msg) => {
-        if (argsRef.current.enabled && argsRef.current.customEnabled) pull.handle(msg);
-      }),
-    [subscribe, pull],
-  );
+  useEffect(() => fetch.watchCache(), [fetch]);
 
-  useEffect(() => watchGoneSessions(pull), [pull]);
+  useEffect(() => pull.watch(subscribe), [subscribe, pull]);
 
   const teardown = (): void => {
     pull.reset();
-    fetch.reset();
+    fetch.setActive(false);
   };
 
   // Off means off: close everything in flight, not just "stop starting new
@@ -92,7 +85,10 @@ export function useSoundboardSync(args: SoundboardSyncArgs): SoundboardSync {
   // in-flight outbound sends too, or a transfer that started a moment earlier
   // keeps uploading a clip the user just stopped sharing.
   useEffect(() => {
-    if (enabled && customEnabled) return;
+    if (enabled && customEnabled) {
+      fetch.setActive(true);
+      return;
+    }
     teardown();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, customEnabled]);

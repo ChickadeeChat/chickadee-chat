@@ -11,7 +11,7 @@ export type OpenModal =
   | { kind: 'roomSettings'; roomId: string }
   | { kind: 'createRoom' }
   | { kind: 'report' }
-  | { kind: 'spaceSetup'; action: 'create' | 'join' }
+  | { kind: 'spaceSetup'; action: 'create' | 'join'; code?: string }
   | { kind: 'screenPicker' };
 
 /** One modal at a time: opening one replaces whatever is open. */

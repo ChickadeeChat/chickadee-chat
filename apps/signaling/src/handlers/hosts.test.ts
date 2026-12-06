@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { hostAddressStatement, ledgerStatement, parseClientMessage, sanitizeSignalingEndpoints, type ClientMessage, type LedgerHost, type SpaceLedger } from '@chickadee/shared';
 import { resetState, spaceFallbacks, spaceOwners } from '../state';
 import { publishHostAddresses } from './hosts';
-import { TEST_SPACE, deliver, member, testIdentity } from './deliver';
+import { TEST_SPACE, deliver, member, testIdentity } from './sessionFakes';
 
 const SPACE = TEST_SPACE;
 const owner = testIdentity();

@@ -4,6 +4,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.resolvePidFromHwnd = resolvePidFromHwnd;
+exports.processNames = processNames;
+exports.foregroundWindow = foregroundWindow;
+exports.processPath = processPath;
+exports.productName = productName;
 exports.startCapture = startCapture;
 exports.stopCapture = stopCapture;
 const node_path_1 = __importDefault(require("node:path"));
@@ -23,6 +27,25 @@ function binding() {
  */
 function resolvePidFromHwnd(hwnd) {
     return binding().resolvePidFromHwnd(hwnd);
+}
+/** Every running process's exe file name (no path), from one snapshot that opens no process. */
+function processNames() {
+    return binding().processNames();
+}
+/**
+ * The foreground window's process, and whether that window covers its whole monitor, taskbar
+ * included (never while maximized or minimized); null when there is none.
+ */
+function foregroundWindow() {
+    return binding().foregroundWindow();
+}
+/** The process's exe path, or null when it is gone or refuses even a limited query. */
+function processPath(pid) {
+    return binding().processPath(pid);
+}
+/** The exe's ProductName, else its FileDescription, from its version resource; null with neither. */
+function productName(path) {
+    return binding().productName(path);
 }
 /**
  * Starts WASAPI process-loopback capture scoped to `pid` (optionally

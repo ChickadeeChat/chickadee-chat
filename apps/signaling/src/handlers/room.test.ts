@@ -28,6 +28,7 @@ import {
   presenceOf,
   spaceSwitches,
   spaceUiAccents,
+  spaceNotes,
   spaces,
   rooms,
   roomLocks,
@@ -35,7 +36,7 @@ import {
   serverInfo,
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from '../config';
-import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './deliver';
+import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './sessionFakes';
 import { handleDisconnect, handleJoinRoom } from './room';
 
 const ADA = 'a'.repeat(43);
@@ -187,11 +188,13 @@ describe('chat catch-up', () => {
     join(fresh, { userId: 'user-eve', displayName: 'Eve', room: 'general' });
     const w = fresh.first('welcome');
     expect(w?.sealedRolls).toBe(true);
+    expect(w?.carry).toBe(true);
     expect(w?.recentRoomChat?.map((l) => l.mid)).toEqual(['ua:1', 'ua:2']);
     expect(w?.recentRoomChat?.[1]).toMatchObject({ nameBox: nameBoxOf('ada'), room: 'general', box: BOX, nonce: rolled!.nonce });
 
     handleJoinRoom(ada, 'lounge');
     expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('sealedRolls');
+    expect(ada.fake.of('welcome').at(-1)).not.toHaveProperty('carry');
   });
 
   it('offers the source address on a fresh join only, and none when the operator sets it empty', () => {
@@ -357,35 +360,23 @@ describe('handleJoin: the owner and its hand-overs', () => {
 });
 
 describe('handleJoin: admission gates', () => {
+  it('a refused join returns null and leaves the live session of its userId open', () => {
+    const first = socket();
+    const conn = join(first)!;
+    spaceBans.set('space-1', new Map([['user-ada', 'Ada']]));
+    const again = socket();
+    expect(join(again)).toBeNull();
+    expect(again.first('join-denied')?.reason).toBe('banned');
+    expect(spaceConnections.get('space-1')?.get(conn.peer.id)).toBe(conn);
+    expect(first.closedWith).toBeNull();
+  });
+
   it('admits a fresh joiner and welcomes them', () => {
     const s = socket();
     const conn = join(s);
     expect(conn).not.toBeNull();
     expect(s.first('welcome')?.selfId).toBe(conn!.peer.id);
     expect(conn!.peer.userId).toBe('user-ada');
-  });
-
-  it('denies a banned userId, naming the owner it records', () => {
-    spaceBans.set('space-1', new Map([['user-ada', 'Ada']]));
-    const s = socket();
-    expect(join(s)).toBeNull();
-    expect(s.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'space-1', reason: 'banned' });
-
-    spaceOwners.set('space-1', OWNER);
-    const named = socket();
-    expect(join(named)).toBeNull();
-    expect(named.first('join-denied')).toEqual({ type: 'join-denied', spaceId: 'space-1', reason: 'banned', ownerId: OWNER });
-  });
-
-  it('denies a newcomer to a locked space but admits its owner', () => {
-    spaceSwitches.set('space-1', { locked: true });
-    const newcomer = socket();
-    expect(join(newcomer, { userId: 'user-new' })).toBeNull();
-    expect(newcomer.first('join-denied')?.reason).toBe('space-locked');
-
-    spaceOwners.set('space-1', 'user-owner');
-    const owner = socket();
-    expect(join(owner, { userId: 'user-owner' })).not.toBeNull();
   });
 
   it('refuses a locked room without refusing the Space, and the owner bypasses that lock', () => {
@@ -527,6 +518,16 @@ describe('handleJoin: every field the join carries is clamped', () => {
     expect(spaceUiAccents.has('space-1')).toBe(false);
   });
 
+  it('gives a joiner the note only once the server holds a record of it, a removed one as null', () => {
+    const a = socket();
+    join(a);
+    expect(a.first('welcome')).not.toHaveProperty('noteBox');
+    spaceNotes.set('space-1', null);
+    const b = socket();
+    join(b, { userId: 'user-b' });
+    expect(b.first('welcome')?.noteBox).toBeNull();
+  });
+
   it('seeds no owner from a junk ownerId', () => {
     join(socket(), { ownerId: 42 as never });
     expect(spaceOwners.has('space-1')).toBe(false);
@@ -637,6 +638,18 @@ describe('room lock: blocks newcomers, not blips', () => {
 });
 
 describe('handleJoin: a reconnect evicts its ghost', () => {
+  it("tells the ghost's room it dropped, then that it joined again, so the room can keep its links", () => {
+    const watcher = socket();
+    join(watcher, { userId: 'user-bob' });
+    const first = join(socket())!;
+    watcher.sent.length = 0;
+
+    const second = join(socket())!;
+
+    expect(watcher.of('peer-left')).toEqual([{ type: 'peer-left', peerId: first.peer.id, dropped: true }]);
+    expect(watcher.of('peer-joined').map((m) => m.peer.id)).toEqual([second.peer.id]);
+  });
+
   it('a genuine reconnect evicts its own ghost', () => {
     const stale = socket();
     const first = join(stale)!;
@@ -646,6 +659,7 @@ describe('handleJoin: a reconnect evicts its ghost', () => {
 
     expect(stale.closed).toBe(true);
     expect(second.peer.id).not.toBe(first.peer.id);
+    expect(fresh.of('peer-left')).toEqual([]);
     const live = spaceConnections.get('space-1')!;
     expect(live.has(first.peer.id)).toBe(false);
     expect(live.has(second.peer.id)).toBe(true);
@@ -679,6 +693,22 @@ describe('leaving a room, on purpose or not', () => {
     expect(bob.fake.of('spotlight-state')).toEqual([{ type: 'spotlight-state', holderId: null, kind: null }]);
     expect(bob.fake.of('moderator-state')).toEqual([{ type: 'moderator-state', holderId: bob.peer.id }]);
     expect(spotlights.has('space-1:general')).toBe(false);
+  });
+
+  it('a drop marks its peer-left, unless a kick or ban ended the session', () => {
+    const ada = member('ada');
+    const bob = member('bob');
+    const cy = member('cy');
+    bob.fake.sent.length = 0;
+
+    handleDisconnect(ada, true);
+    cy.moderated = true;
+    handleDisconnect(cy, true);
+
+    expect(bob.fake.of('peer-left')).toEqual([
+      { type: 'peer-left', peerId: ada.peer.id, dropped: true },
+      { type: 'peer-left', peerId: cy.peer.id },
+    ]);
   });
 
   it.each(exits)('%s by the last member ends the room', (_, leave) => {

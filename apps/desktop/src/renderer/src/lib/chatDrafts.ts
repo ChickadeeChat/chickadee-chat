@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react';
 import type { ChatImageMeta } from '@chickadee/shared';
+import { useSlice } from '../hooks/useSlice';
 import type { ChatMessage } from './chatTypes';
 
 export interface ChatDraft {
@@ -32,8 +32,8 @@ function notify(): void {
 }
 
 /** One field of a draft by key; the panel outlives a room switch, so only a key read can follow it. */
-export function useChatDraft<T>(key: string, select: (d: ChatDraft) => T): T {
-  return useSyncExternalStore(subscribe, () => select(readDraft(key)));
+export function useChatDraft<T>(key: string, select: (d: ChatDraft) => T, isEqual?: (a: T, b: T) => boolean): T {
+  return useSlice(subscribe, () => readDraft(key), select, isEqual);
 }
 
 export function writeDraft(key: string, patch: Partial<ChatDraft>): void {

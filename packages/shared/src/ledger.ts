@@ -1,6 +1,6 @@
 import { isIdentityKey, sanitizeIdentityProof } from './identity';
 import type { BannedUser } from './protocol';
-import { sanitizeBanList, sanitizeSignalingEndpoints } from './sanitize';
+import { sanitizeBanList, sanitizeSignalingEndpoints } from './spaceSanitize';
 import type { SpaceInfo } from './settings';
 import { sanitizeFingerprint } from './signalingEndpoints';
 import { SPACE_SWITCH_NAMES, sanitizeSpaceSwitches, type SpaceSwitches } from './spaceSwitches';

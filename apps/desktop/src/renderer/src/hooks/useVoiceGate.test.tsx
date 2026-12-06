@@ -7,7 +7,8 @@ import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { readDeafened, resetDeafened } from '../lib/deafen';
 import { resetMuted } from '../lib/mute';
-import { useVoiceGate } from './useVoiceGate';
+import { readToasts, resetToasts } from '../lib/toasts';
+import { MUTED_TALK_MS, useVoiceGate } from './useVoiceGate';
 
 /**
  * The invariants that used to exist only as comments spread across App: mute is
@@ -21,7 +22,7 @@ import { useVoiceGate } from './useVoiceGate';
  */
 
 const env = vi.hoisted(() => ({
-  settings: { startMuted: false, startDeafened: false } as Record<string, unknown>,
+  settings: { startMuted: false, startDeafened: false, mutedTalkWarning: true } as Record<string, unknown>,
   cues: [] as string[],
 }));
 
@@ -152,7 +153,7 @@ function setup(initial: Partial<Props> = {}) {
 
 beforeEach(() => {
   capture.reset();
-  env.settings = { startMuted: false, startDeafened: false };
+  env.settings = { startMuted: false, startDeafened: false, mutedTalkWarning: true };
   env.cues.length = 0;
   resetTransmitting();
   resetDeafened();
@@ -223,6 +224,84 @@ describe('mute as the master switch', () => {
     expect(taken()).toEqual([false]);
     act(() => gate().toggleMute());
     expect(taken()).toEqual([]);
+  });
+});
+
+describe('talking into a muted mic', () => {
+  beforeEach(() => resetToasts());
+  const muted = () => {
+    const made = setup();
+    made.settle();
+    act(() => made.gate().toggleMute());
+    made.taken();
+    env.cues.length = 0;
+    return made;
+  };
+  const toasts = (): string[] => readToasts().map((t) => t.text);
+
+  it('says so once per mute, and opens nothing', () => {
+    const { gate, speak, hush, run, taken } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked']);
+    expect(toasts()).toEqual(["You're muted"]);
+    expect(taken()).toEqual([]);
+
+    hush();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked']);
+
+    hush();
+    act(() => gate().toggleMute());
+    act(() => gate().toggleMute());
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
+  it('says so again in the next room while still muted', () => {
+    const { speak, hush, run, rerender } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    hush();
+    rerender({ inRoom: false, hasStream: false });
+    rerender({ inRoom: true, hasStream: true });
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
+  it('stays quiet with the warning turned off', () => {
+    env.settings.mutedTalkWarning = false;
+    const { speak, run } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual([]);
+    expect(toasts()).toEqual([]);
+  });
+
+  it('lets a short sound pass', () => {
+    const { speak, hush, run } = muted();
+    speak();
+    hush();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual([]);
+  });
+
+  it('says nothing once unmuted or deafened mid-sentence', () => {
+    for (const end of ['toggleMute', 'toggleDeafen'] as const) {
+      const { gate, speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS / 2);
+      act(() => gate()[end]());
+      env.cues.length = 0;
+      run(MUTED_TALK_MS);
+      expect(env.cues, end).toEqual([]);
+      cleanup();
+      resetDeafened();
+      resetMuted();
+    }
   });
 });
 
@@ -313,7 +392,7 @@ describe('the stream arriving', () => {
   // The gate decides before any mic exists, and the mic acquired at join starts
   // in that decision: nothing goes out before the gate would let it.
   it('hands a started-muted client its mic closed', () => {
-    env.settings = { startMuted: true, startDeafened: false };
+    env.settings = { startMuted: true, startDeafened: false, mutedTalkWarning: true };
     resetMuted();
     const { gate, rerender, taken } = setup({ hasStream: false, inRoom: false });
     expect(gate().muted).toBe(true);

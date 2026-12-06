@@ -38,7 +38,7 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 - **Spaces** group rooms and are shared by invite code. A new Space is hosted on the creator's PC, or on a Community server when their router won't open a port for it; a Space can also use your own signaling server with a join secret.
 - **Moderation**: a transferable **Space Owner** (gold crown) can kick, ban and unban, lock rooms or the whole Space, and move everyone online to a new Space with a fresh invite code. An automatic **Room Moderator** (silver crown, the longest-present member) covers kicks, room locks and soundboard mutes while the owner is away. All authority is enforced server-side.
 - **Room governance**: the owner manages every room and their order; each member can create and manage one room of their own. A room keeps its settings (user limit, and soundboard, chat and reaction switches) across sessions.
-- **Space customization**: the owner sets the Space's name, banner image and UI accent color, and can turn Space chat or shared folders off Space-wide.
+- **Space customization**: the owner sets the Space's name, banner image and UI accent color, pins a note above Space chat, and can turn Space chat or shared folders off Space-wide.
 - **Backup signaling servers**: the owner keeps an ordered failover list that every member walks in the same order, and any member can host a signaling server from the app during an outage.
 
 ### Chat
@@ -122,7 +122,7 @@ The **installer build** auto-updates in place via [electron-updater](https://www
 
 `scripts/release-notes.mjs` (the root `predist` hook) extracts the version's CHANGELOG section into `apps/desktop/release-notes.md`. electron-builder's `releaseInfo.releaseNotesFile` turns that into `latest.yml`'s `releaseNotes`, so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
 
-Installed apps check for updates ~10 s after launch and every 4 hours. A newer version shows an **"Update available (v…)"** card with its release notes and a **Download** button; once downloaded it offers **Restart & Update**. Nothing is pulled before the user clicks Download. A manual **Check for Updates** button lives in About (click the title-bar logo).
+Installed apps check for updates ~10 s after launch and every 4 hours. A newer version downloads in the background (never during a call), then shows an **"Update ready (v…)"** card with its release notes and **Restart & Update**; otherwise it installs on the next quit. A manual **Check for Updates** button lives in About (click the title-bar logo).
 
 The voice pack and the LAME source live in a prerelease tagged `assets` in the same repo (a prerelease, because the updater reads only the latest full release); publish them with `scripts/publish-voice-pack.mjs` and `scripts/publish-lame-source.mjs`, which need `gh` logged in with write access. Releases are built by CI only: `npm run dist` builds the installer locally and uploads nothing.
 
@@ -165,6 +165,7 @@ The signaling server only brokers the WebRTC handshake and presence; it never se
 - `CHICKADEE_JOIN_SECRET`: require every client to present a matching shared secret when it joins (members enter it as the Space's join secret). Mismatches are rejected.
 - `CHICKADEE_ALLOWED_ORIGINS`: a comma-separated `Origin` allowlist (the desktop client sends none, so an empty value allows all).
 - `CHICKADEE_SOURCE_URL`: where the server's source is published, shown to its users in Settings → Connection (default: this repo; set it to your fork when you run a modified server for others, as AGPL-3.0 section 13 asks; empty sends none).
+- `CHICKADEE_TRUST_PROXY`: read each client's address from the `X-Forwarded-For` header your reverse proxy adds (default on). Set it to `false` when clients connect to the server directly, or anyone can claim any address and get past the per-IP connection cap.
 - `PORT`: the listen port (default 8080).
 
 The server also caps inbound frame size, total connections, connections per IP and members per Space. It rate-limits each connection and validates and clamps every client-supplied field (names, avatars, room lists, file-offer metadata and so on). Moderation authority (kicks, bans, locks) is checked server-side too. These mitigations reduce abuse but are **not** authentication. Chat lines, reactions, whispers and each member's name, avatar, accent, voice, status and soundboard clips are end-to-end encrypted under the Space key in the invite code, so the server never reads them; so are the names and sizes in a file offer or a shared-folder download, and the Space's name, banner, accent and room names; everything else it relays (who is in which room, who talks, shares or sends files to whom, and roughly how long each message is) it can read, so treat a public signaling deployment accordingly.

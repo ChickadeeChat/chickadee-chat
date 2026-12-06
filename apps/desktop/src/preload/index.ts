@@ -76,7 +76,11 @@ const api = {
   appVersion: config.appVersion,
   saveSettings: invoker('chickadee:save-settings'),
   writeClipboard: invoker('chickadee:write-clipboard'),
+  readClipboard: invoker('chickadee:read-clipboard'),
+  takeInviteLink: invoker('chickadee:take-invite-link'),
+  onInviteLink: subscription('chickadee:invite-link'),
   edit: invoker('chickadee:edit'),
+  onContextMenu: subscription('chickadee:context-menu'),
   relaunch: invoker('chickadee:relaunch'),
   openNotices: sender('chickadee:open-notices'),
   log: sender('chickadee:log'),
@@ -108,6 +112,12 @@ const api = {
    */
   setShareSource: invoker('chickadee:set-share-source'),
   stopScreenAudioCapture: invoker('chickadee:stop-screen-audio-capture'),
+  /** Playing status: what runs and what is in front, the program behind a window, and a browse for an exe. */
+  playing: {
+    scan: invoker('chickadee:playing-scan'),
+    windowProgram: invoker('chickadee:window-program'),
+    pickProgram: invoker('chickadee:pick-program'),
+  },
   /** Raw PCM frames (16-bit stereo 48kHz) from native per-process audio capture. */
   onScreenAudioFrame: subscription('chickadee:screen-audio-frame'),
   /** Fires if native per-process audio capture ends itself mid-share (e.g. the shared window's process crashed), never for a deliberate stopScreenAudioCapture(). */
@@ -293,7 +303,7 @@ const api = {
     status: invoker('chickadee:local-signaling-status'),
     probe: invoker('chickadee:local-signaling-probe'),
     onStatus: subscription('chickadee:local-signaling-changed'),
-    servedSnapshots: invoker('chickadee:served-snapshots'),
+    claimServedRecords: invoker('chickadee:claim-served-records'),
     onServedSnapshots: subscription('chickadee:served-snapshots-changed'),
   },
   windowControls: {
@@ -317,9 +327,14 @@ const api = {
   },
   /** false when minimized/hidden. Used to pause incoming video decode while invisible. */
   onWindowVisibilityChange: subscription('chickadee:window-visibility'),
-  /** Tray: set its icon (data URL), current room label, and mute-from-tray. */
+  /** The stage's own window, which the renderer opens with `window.open` and draws into from here. */
+  stageWindow: {
+    control: sender('chickadee:stage-window-control'),
+    onState: subscription('chickadee:stage-window'),
+  },
+  /** Tray: set its icon (data URL), the room and mute state it shows, and mute-from-tray. */
   setTrayIcon: invoker('chickadee:set-tray-icon'),
-  setTrayRoom: invoker('chickadee:set-tray-room'),
+  setTrayState: invoker('chickadee:set-tray-state'),
   onTrayMute: subscription('chickadee:tray-mute'),
   onTrayDeafen: subscription('chickadee:tray-deafen'),
   setBadge: invoker('chickadee:set-badge'),
@@ -328,8 +343,8 @@ const api = {
   /**
    * electron-updater against the GitHub Releases feed (NSIS-installed builds only:
    * main is a silent no-op for portable/dev, so these calls/events just never
-   * fire there). Prompt-before-download: checking never pulls bytes on its
-   * own, only `download()` does.
+   * fire there). Checking never pulls bytes; the renderer calls `download()`
+   * once the user is out of a room.
    */
   update: {
     /** Manually trigger a check (Settings/About "Check for Updates"). */
@@ -337,18 +352,10 @@ const api = {
     download: invoker('chickadee:download-update'),
     /** Quits and installs the already-downloaded update. */
     install: invoker('chickadee:install-update'),
-    /** What main found before this renderer loaded (a reload, a crash recovery), or null. */
+    /** What main holds before this renderer loaded (a reload, a crash recovery), or null. */
     state: invoker('chickadee:update-state'),
-    /** Manual-check-only feedback: fires right after a manual check() call. */
-    onChecking: subscription('chickadee:update-checking'),
-    /** Fires for both silent and manual checks whenever a newer version exists. */
-    onAvailable: subscription('chickadee:update-available'),
-    /** Manual-check-only: no newer version found. */
-    onNotAvailable: subscription('chickadee:update-not-available'),
-    /** A manual check failed, or any download did. */
-    onError: subscription('chickadee:update-error'),
-    onDownloadProgress: subscription('chickadee:update-download-progress'),
-    onDownloaded: subscription('chickadee:update-downloaded'),
+    /** The whole update state, on every change main makes to it. */
+    onChanged: subscription('chickadee:update-changed'),
   },
 };
 

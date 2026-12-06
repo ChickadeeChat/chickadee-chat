@@ -1,5 +1,5 @@
 import type { Room } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, serverInfo, spaceNames, spaceOwners, ownerChainOf, spaceRoomsRev, spaces, writeRoomList, type Connection } from '../state';
+import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, serverInfo, spaceOwners, ownerChainOf, recordOwner, spaceRoomsRev, spaces, writeRoomList, writeSpaceName, writeSpaceNote, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
@@ -55,7 +55,7 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[], builtOn: 
 export function handleRenameSpace(conn: Connection, box: string): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
-  spaceNames.set(spaceId, box);
+  writeSpaceName(spaceId, box);
   broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box }, conn);
   console.log(`[space-rename] space ${logTag(spaceId)} renamed by ${logTag(conn.peer.userId)}`);
 }
@@ -70,7 +70,7 @@ export function handleRenameSpace(conn: Connection, box: string): void {
 export function handleClaimOwnership(conn: Connection): void {
   const spaceId = conn.space;
   if (!spaceOwners.has(spaceId) && !onBackup(spaceId)) {
-    spaceOwners.set(spaceId, conn.peer.userId);
+    recordOwner(spaceId, conn.peer.userId, []);
   }
   broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: spaceOwners.get(spaceId)!, ...ownerChainOf(spaceId) });
 }
@@ -81,6 +81,14 @@ export function handleSetBanner(conn: Connection, box: string | null): void {
   if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
   rememberBanner(spaceId, { box, setBy: conn.peer.userId });
   broadcastSpace(spaceId, { type: 'banner-state', spaceId, box, updatedBy: conn.peer.userId });
+}
+
+/** Owner-gated, silent no-op on deny. */
+export function handleSetSpaceNote(conn: Connection, box: string | null): void {
+  const spaceId = conn.space;
+  if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
+  writeSpaceNote(spaceId, box);
+  broadcastSpace(spaceId, { type: 'space-note-state', spaceId, box, updatedBy: conn.peer.userId });
 }
 
 /** Owner-gated, silent no-op on deny. */

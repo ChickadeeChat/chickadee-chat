@@ -33,6 +33,7 @@ export const SECTIONS = {
       keys: ['customStatusEmoji', 'customStatusText', 'customStatusExpiresAt'],
     },
     { id: 'section-presence', title: 'Presence' },
+    { id: 'section-playing', title: 'Playing status' },
   ],
   audio: [
     { id: 'section-devices', title: 'Devices' },
@@ -46,6 +47,7 @@ export const SECTIONS = {
     { id: 'section-video-quality', title: 'Video upload bandwidth' },
     { id: 'section-screen-share', title: 'Screen share' },
     { id: 'section-camera', title: 'Camera' },
+    { id: 'section-stage', title: 'Stage' },
     { id: 'section-video-keybindings', title: 'Keybindings' },
   ],
   sfx: [],
@@ -160,6 +162,12 @@ export const ROWS = declareRows({
   displayName: { tab: 'profile', section: 'section-profile', label: 'Display Name', keywords: ['name', 'username', 'handle'] },
   avatarDataUrl: { tab: 'profile', section: 'section-profile', label: 'Avatar', keywords: ['photo', 'picture', 'image', 'crop', 'pfp'] },
   accentColor: { tab: 'profile', section: 'section-profile', label: 'User Accent Color', hint: 'Avatar ring and speaking glow color.', keywords: ['accent', 'color', 'colour', 'theme', 'glow', 'ring', 'user accent', 'palette', 'swatch'] },
+  playingStatus: { tab: 'profile', section: 'section-playing', label: "Share what I'm playing", hint: 'Shows "Playing" and the game under your name.', keywords: ['playing', 'game', 'gaming', 'activity', 'now playing', 'rich presence', 'status'] },
+  playingAddedGames: { tab: 'profile', section: 'section-playing', label: 'Games on my list', hint: 'When one is running.', keywords: ['playing', 'game', 'running', 'list'] },
+  playingSharedWindow: { tab: 'profile', section: 'section-playing', label: 'The window I share', hint: 'The program whose window you are sharing.', keywords: ['playing', 'game', 'screen share', 'window', 'stream'] },
+  playingAutoDetect: { tab: 'profile', section: 'section-playing', label: 'Full-screen programs', hint: 'Any program that fills its screen for 30 seconds.', keywords: ['playing', 'game', 'detect', 'automatic', 'full screen', 'fullscreen'] },
+  playingGames: { tab: 'profile', section: 'section-playing', label: 'My games', hint: 'Matched by program file. The name is what others see.', keywords: ['playing', 'game', 'games', 'add game', 'exe', 'rename'] },
+  notGames: { tab: 'profile', section: 'section-playing', label: 'Not games', hint: 'Never named from a shared window or full screen.', keywords: ['playing', 'not a game', 'ignore', 'exclude'] },
   autoAwayMinutes: { tab: 'profile', section: 'section-presence', label: 'Set me Away automatically', hint: "Sets you to Away when you're not at your computer. A status you set yourself, and Do Not Disturb, stay.", keywords: ['auto away', 'idle', 'away', 'afk', 'automatic', 'inactive', 'status', 'timeout', 'minutes', 'presence'] },
 
   inputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Input device (microphone)', hint: 'Select your active microphone.', keywords: ['microphone', 'mic', 'input', 'device', 'test microphone', 'test', 'check', 'hear myself', 'loopback', 'audio test'] },
@@ -169,6 +177,7 @@ export const ROWS = declareRows({
   inputMode: { tab: 'audio', section: 'section-input-mode', label: 'How your mic transmits', hint: 'Voice: opens when speaking. Push-to-Talk: key press required.', keywords: ['input mode', 'ptt', 'push to talk', 'voice activation', 'vad', 'transmit'] },
   vadThreshold: { tab: 'audio', section: 'section-input-mode', label: 'Voice threshold', hint: 'Minimum microphone volume required to transmit.', keywords: ['sensitivity', 'vad', 'voice activation', 'gate'] },
   vadReleaseMs: { tab: 'audio', section: 'section-input-mode', label: 'Voice hold time', hint: 'Duration mic stays open after speaking ends.', keywords: ['vad', 'release', 'tail', 'linger'] },
+  mutedTalkWarning: { tab: 'audio', section: 'section-input-mode', label: 'Warn when I talk while muted', hint: 'A cue and a toast when you speak into a muted mic.', keywords: ['muted', 'talking while muted', 'reminder', 'nudge', 'warning'] },
   pttReleaseMs: { tab: 'audio', section: 'section-input-mode', label: 'Release delay', hint: 'Keeps the mic open briefly after releasing the key.', keywords: ['push-to-talk release delay', 'ptt', 'push to talk', 'tail', 'cut off', 'clipped', 'hold', 'linger'] },
   noiseSuppression: { tab: 'audio', section: 'section-processing', label: 'Noise suppression', hint: 'Standard removes steady background noise. Strong also removes keyboard and mouse clicks, for a little CPU and delay.', keywords: ['noise', 'background', 'suppress', 'filter', 'processing', 'keyboard', 'typing', 'clicks', 'rnnoise', 'strong', 'standard'] },
   echoCancellation: { tab: 'audio', section: 'section-processing', label: 'Echo cancellation', hint: 'Keeps speaker sound out of your mic, games included. Disable if using headphones.', keywords: ['echo', 'feedback', 'cancellation', 'processing', 'game'] },
@@ -198,6 +207,7 @@ export const ROWS = declareRows({
   mirrorCamera: { tab: 'video', section: 'section-camera', label: 'Mirror my camera', hint: 'Only your own view. Others always see you unmirrored.', keywords: ['mirror', 'flip', 'reverse', 'selfie', 'camera', 'webcam', 'preview', 'self view'] },
   cameraResolution: { tab: 'video', section: 'section-camera', label: 'Resolution', keywords: ['camera resolution', 'camera', '720p', '1080p', '4k', 'quality'] },
   cameraFramerate: { tab: 'video', section: 'section-camera', label: 'Framerate', keywords: ['camera', 'fps'] },
+  stagePopOut: { tab: 'video', section: 'section-stage', label: 'Open the stage in its own window', hint: 'When someone takes the stage. It never starts watching for you.', keywords: ['pop out', 'popout', 'window', 'second monitor', 'stage', 'screen share', 'detach'] },
 
   sfxEnabled: { tab: 'sfx', label: 'Enable sound effects', hint: 'Play audio cues for calls, chat and alerts.', keywords: ['sound effects', 'sfx', 'sounds', 'audio cues', 'beep', 'chime', 'notification'] },
   sfxVolume: { tab: 'sfx', label: 'SFX volume', hint: 'Sound effects volume.', keywords: ['sfx volume', 'sound effects volume', 'sounds'] },
@@ -206,7 +216,7 @@ export const ROWS = declareRows({
   sfxLeaveEnabled: { tab: 'sfx', label: 'Someone leaves', hint: 'Plays when you or anyone else leaves your room.', keywords: ['join & leave sounds', 'leave', 'left', 'chime', 'presence'] },
   sfxSpaceJoinEnabled: { tab: 'sfx', label: 'Join Space', hint: 'Plays when you connect to or switch Spaces.', keywords: ['space join & leave sounds', 'switch', 'connect', 'chime'] },
   sfxSpaceLeaveEnabled: { tab: 'sfx', label: 'Leave Space', hint: 'Plays when you leave a Space.', keywords: ['space join & leave sounds', 'disconnect', 'chime'] },
-  sfxMuteEnabled: { tab: 'sfx', label: 'Mic mute / unmute', hint: 'Plays when toggling mic mute, or pressing Push-to-Talk while muted.' },
+  sfxMuteEnabled: { tab: 'sfx', label: 'Mic mute / unmute', hint: 'Plays when toggling mic mute, or talking while muted.' },
   sfxMuteOtherEnabled: { tab: 'sfx', label: 'Mute / unmute others', hint: "Plays when silencing/unsilencing someone's voice or soundboard." },
   sfxTransmitEnabled: { tab: 'sfx', label: 'Transmission start / stop', hint: 'Plays when mic opens or closes.' },
   sfxChatEnabled: { tab: 'sfx', label: 'Chat messages', hint: 'Plays on incoming chat messages, and a whisper in the conversation you have open.' },
@@ -336,6 +346,7 @@ export const ROWS = declareRows({
 
   signalingServer: { tab: 'connection', section: 'section-connection-status', label: 'Signaling server', hint: 'Used for connection setup. Media and files stream directly between peers.', keywords: ['signaling', 'server', 'connection', 'status', 'connected', 'endpoint', 'host', 'offline', 'down', 'outage'] },
   spaceWhere: { tab: 'connection', section: 'section-connection-status', label: 'Where it lives', keywords: ['backup', 'fallback', 'failover', 'signaling', 'server', 'outage', 'down', 'offline', 'redundancy', 'alternate', 'secondary', 'cant connect', 'unreachable', 'use a different signaling server', 'change', 'switch', 'override', 'custom', 'url', 'broken', 'temporary', 'emergency', 'recover'] },
+  weakLinkWarnings: { tab: 'connection', section: 'section-connection-status', label: 'Show weak connection warnings', hint: 'Marks a tile while ping or packet loss to that person runs high.', keywords: ['ping', 'latency', 'lag', 'packet loss', 'connection quality', 'weak link', 'warning'] },
   networkCheck: { tab: 'connection', section: 'section-connection-status', label: 'Network check', hint: 'Checks whether this network allows the direct connections calls and file transfers need.', keywords: ['network', 'nat', 'strict', 'firewall', 'direct', 'connection', 'cant connect', 'unreachable', 'test', 'check', 'udp', 'hotspot'] },
   hostSignaling: { tab: 'connection', section: 'section-connection-host', label: 'Hosted on this PC', hint: 'Spaces set to This PC in Space Settings. Friends can join while Chickadee is running here.', keywords: ['host', 'hosting', 'self host', 'local', 'server', 'lan', 'own server', 'signaling', 'backup', 'offline', 'firewall'] },
   hostPortMapping: { tab: 'connection', section: 'section-connection-host', label: 'Open a port on my router', hint: 'Lets friends outside your network join Spaces you host.', keywords: ['upnp', 'nat-pmp', 'port', 'forward', 'router', 'internet', 'reachable', 'host', 'hosting'] },
@@ -380,6 +391,7 @@ export const UNSEARCHABLE_SETTINGS: readonly SettingKey[] = [
   'windowBounds',
   'windowMaximized',
   'windowLayouts',
+  'stageWindowBounds',
   // Dragged, not Settings controls: the chat panel width is the divider, the
   // sidebar width and its mini rail its own drag handle.
   'chatPanelWidth',
