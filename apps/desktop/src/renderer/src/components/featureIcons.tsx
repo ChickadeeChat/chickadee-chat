@@ -22,3 +22,14 @@ function slashed(Icon: LucideIcon) {
 export const BeamedNoteOff = slashed(BeamedNote);
 export const ChatOff = slashed(MessageCircleText);
 export const SmileOff = slashed(Smile);
+
+/** Filled bars, not lucide's stroked Signal: at 12px a stroke reads as hairlines beside the volume percent. */
+export function SignalBars({ size = 12, weak = false }: { size?: number; weak?: boolean }): React.JSX.Element {
+  return (
+    <svg className={weak ? 'signal-bars--weak' : undefined} width={size} height={size} viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+      <rect x="1" y="7" width="2" height="4" rx="0.5" />
+      <rect x="5" y="4" width="2" height="7" rx="0.5" />
+      <rect x="9" y="1" width="2" height="10" rx="0.5" />
+    </svg>
+  );
+}

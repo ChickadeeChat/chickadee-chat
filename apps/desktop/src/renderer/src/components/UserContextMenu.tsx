@@ -17,10 +17,11 @@ import { popOutStage, useStageWindow } from '../lib/stageWindow';
 import { isWatchable, joinVideo, toggleWatch } from '../lib/videoSubscriptions';
 import { formatStatusLine } from '../lib/customStatus';
 import { useLinkQuality } from '../lib/linkQuality';
+import { useRemoteMedia } from '../lib/remoteMedia';
 import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
 import { ContextMenu, MenuSubmenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
-import { BeamedNote, BeamedNoteOff } from './featureIcons';
+import { BeamedNote, BeamedNoteOff, SignalBars } from './featureIcons';
 
 interface UserContextMenuProps {
   menu: UserMenuTarget;
@@ -53,7 +54,10 @@ export function UserContextMenu({
     return formatStatusLine(c?.emoji ?? '', c?.text ?? '');
   });
   const game = usePresence((s) => s.spacePresence.find((p) => p.peer.userId === menu.userId)?.peer.playing?.name ?? '');
-  const link = formatLinkQuality(useLinkQuality(usePresence((s) => s.peers.find((p) => p.userId === menu.userId)?.id)));
+  const peerId = usePresence((s) => s.peers.find((p) => p.userId === menu.userId)?.id);
+  const link = formatLinkQuality(useLinkQuality(peerId));
+  const [weakLinkWarnings] = useSetting('weakLinkWarnings');
+  const weak = useRemoteMedia((s) => (peerId ? s.media[peerId]?.weak ?? false : false)) && weakLinkWarnings;
   const can = usePersonActions(menu.userId);
   // Their VOICE, the same volume-0 silence the tile's volume icon toggles.
   const volume = usePeerVolume('voice', menu.userId);
@@ -101,9 +105,14 @@ export function UserContextMenu({
               onVolumeChange={(v) => setVolume('voice', menu.userId, v)}
               onToggleMute={() => toggleMute('voice', menu.userId)}
             />
+            {link && (
+              <span className={`ctx-menu__signal${weak ? ' ctx-menu__signal--weak' : ''}`} title={link} aria-label={link}>
+                <SignalBars weak={weak} />
+              </span>
+            )}
           </div>
         )}
-        {inRoom && link && <div className="ctx-menu__link">{link}</div>}
+        {inRoom && weak && link && <div className="ctx-menu__link">{link}</div>}
         {(inRoom || customLine || game) && (hasMain || hasKick) && <hr className="menu-divider" />}
         {watchable && (
           <button

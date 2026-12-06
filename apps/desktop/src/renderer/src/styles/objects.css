@@ -177,6 +177,11 @@
   margin-left: auto;
 }
 
+/* One lit bar: the unlit two stay drawn so the glyph keeps its shape. */
+.signal-bars--weak rect + rect {
+  fill: color-mix(in srgb, var(--dim) 35%, transparent);
+}
+
 .menu-divider {
   border: none;
   border-top: 1px solid var(--border);

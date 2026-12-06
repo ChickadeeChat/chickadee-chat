@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, Gamepad2, WifiLow, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
+import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, Gamepad2, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
 import type { PresenceStatus } from '@chickadee/shared';
 import type { HealthUi } from '../webrtc/connectionHealthPolicy';
 import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
@@ -16,7 +16,7 @@ import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { formatStatusLine } from '../lib/customStatus';
 import { Avatar } from './Avatar';
 import { RoleStar } from './RoleStar';
-import { BeamedNoteOff } from './featureIcons';
+import { BeamedNoteOff, SignalBars } from './featureIcons';
 import { contextMenuAnchor } from './ContextMenu';
 
 export interface ParticipantTileProps {
@@ -400,7 +400,7 @@ function WeakLinkNote({ peerId, name }: { peerId: string; name: string }): React
   const title = `Weak connection to ${name}${reading ? ` · ${reading}` : ''}`;
   return (
     <div className="tile__conn tile__conn--weak" title={title} aria-label={title} role="status">
-      <WifiLow size={16} />
+      <SignalBars size={16} weak />
     </div>
   );
 }

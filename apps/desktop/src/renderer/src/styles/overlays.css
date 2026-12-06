@@ -70,16 +70,37 @@
 
 /* Fully open: a menu row has room a tile corner lacks, so nothing collapses or reveals. */
 .ctx-menu__volume .tile__volume {
+  flex: 1;
   max-width: none;
   opacity: 1;
   background: transparent;
   border: none;
 }
 
-.ctx-menu__link {
-  padding: 0 var(--s-3) var(--s-2);
-  font-size: var(--fs-1);
+.ctx-menu__volume {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* Hover carries the numbers; the line below shows them only while the link is weak. */
+.ctx-menu__signal {
+  display: flex;
+  padding-right: var(--s-2);
   color: var(--dim);
+}
+
+.ctx-menu__signal--weak,
+.ctx-menu__link {
+  color: var(--away);
+}
+
+/* Right padding matches the glyph's, so the numbers end under it. */
+.ctx-menu__link {
+  padding: 0 var(--s-2) var(--s-2);
+  font-size: var(--fs-1);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Their custom status and game both, where the status line shows only one. */
