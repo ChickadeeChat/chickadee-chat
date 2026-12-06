@@ -413,6 +413,12 @@ describe('decideSpaceEdit', () => {
     });
   });
 
+  it("marks the owner's own note as seen, and a removed note's marker gone", () => {
+    expect(decideSpaceEdit(lounge, { note: 'Fri 20:00' }, true).patch.noteSeen).toBe('Fri 20:00');
+    const patch = decideSpaceEdit({ ...lounge, note: 'Fri 20:00', noteSeen: 'Fri 20:00' }, { note: null }, true).patch;
+    expect(patch).toHaveProperty('noteSeen', undefined);
+  });
+
   it('adds to what is already held, each field once', () => {
     const held = space({ name: 'Den', pending: ['name'] });
     expect(decideSpaceEdit(held, { bannerDataUrl: BANNER }, false).patch.pending).toEqual(['name', 'bannerDataUrl']);

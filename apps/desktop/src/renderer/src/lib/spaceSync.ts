@@ -297,6 +297,7 @@ export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAc
  */
 export function decideSpaceEdit(space: SpaceInfo, edit: SpaceEdit, live: boolean): { patch: SpacePatch; send: SpaceOwnerField[] } {
   const patch: SpacePatch = edit.name === undefined ? { ...edit } : { ...edit, name: edit.name.trim() };
+  if (edit.note !== undefined) patch.noteSeen = edit.note ?? undefined;
   const next = { ...space, ...patch };
   const changed = OWNER_FIELDS.filter((f) => edit[f] !== undefined && ownerValue(next, f) !== ownerValue(space, f));
   if (changed.length === 0) return { patch, send: [] };

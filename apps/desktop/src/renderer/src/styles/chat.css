@@ -759,6 +759,11 @@
   color: var(--text);
 }
 
+/* The chat log's "New" divider colour: a note changed since this PC last opened it. */
+.space-note-pin__btn--new {
+  color: var(--accent-ink);
+}
+
 .space-note__body {
   flex: 1;
   min-width: 0;

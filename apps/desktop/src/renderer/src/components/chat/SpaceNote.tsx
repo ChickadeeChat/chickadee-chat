@@ -1,7 +1,8 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { ChevronDown, Pencil, Pin } from 'lucide-react';
 import { MAX_SPACE_NOTE_LEN, sanitizeSpaceNote, type SpaceInfo } from '@chickadee/shared';
 import { tokenizeMessage } from '../../lib/chatText';
+import { patchSpace } from '../../lib/spaceRecord';
 import { editSpace } from '../../lib/spaces';
 
 /** The note with its links live and none of chat's formatting, through chat's tokenizer so a link gets chat's host rules. */
@@ -77,6 +78,11 @@ export function SpaceNoteBar({ space, isOwner }: { space: SpaceInfo; isOwner: bo
   const [open, setOpen] = useState(false);
   const note = space.note ?? '';
 
+  // Also while open, so an edit read live is not flagged later.
+  useEffect(() => {
+    if (open && note) patchSpace(space.id, { noteSeen: note });
+  }, [open, note, space.id]);
+
   if (editing) {
     return (
       <div className="space-note">
@@ -97,12 +103,12 @@ export function SpaceNoteBar({ space, isOwner }: { space: SpaceInfo; isOwner: bo
       <div className="space-note-pin">
         <button
           type="button"
-          className="space-note-pin__btn"
+          className={`space-note-pin__btn${note && space.noteSeen !== note ? ' space-note-pin__btn--new' : ''}`}
           aria-expanded={note ? false : undefined}
           onClick={() => (note ? setOpen(true) : setEditing(true))}
         >
           <Pin size={12} />
-          {note ? 'Pinned note' : 'Pin a note'}
+          {!note ? 'Pin a note' : space.noteSeen === note ? 'Pinned note' : space.noteSeen ? 'Note updated' : 'New note'}
           {note && <ChevronDown size={12} />}
         </button>
       </div>

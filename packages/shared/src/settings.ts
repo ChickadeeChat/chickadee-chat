@@ -86,6 +86,8 @@ export interface SpaceInfo {
   uiAccentColor?: string | null;
   /** The owner's pinned note, plain text with line breaks. null/undefined = none. */
   note?: string | null;
+  /** The note as this PC last opened it; differing from `note` marks the note updated. Import drops it. */
+  noteSeen?: string;
   /**
    * Mirrored by EVERY member so that after a server restart wipes the in-memory
    * list, the (possibly newly transferred) owner can re-seed it.
