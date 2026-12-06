@@ -725,29 +725,40 @@
   color: var(--dim);
 }
 
-.space-note--empty {
+/* Zero height, so the owner's empty-note chip floats over the log's top-left instead of taking a line. */
+.space-note-pin {
+  position: relative;
+  z-index: 1;
+  height: 0;
+}
+
+.space-note-pin__btn {
+  position: absolute;
+  top: 0;
+  left: var(--inset);
+  display: flex;
   align-items: center;
+  gap: var(--s-1);
+  padding: 2px var(--s-2);
+  border: none;
+  border-radius: var(--r-1);
+  background: var(--panel);
+  font-size: calc(11px * var(--chat-font-scale));
   color: var(--dim);
   cursor: pointer;
 }
 
-.space-note--empty:hover {
+.space-note-pin__btn:hover {
   color: var(--text);
 }
 
 .space-note__line {
   flex: 1;
   min-width: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
+  user-select: text;
 }
 
 .space-note__body {

@@ -86,8 +86,6 @@ export interface SpaceInfo {
   uiAccentColor?: string | null;
   /** The owner's pinned note, plain text with line breaks. null/undefined = none. */
   note?: string | null;
-  /** The note as it read when this member collapsed it, so a changed note shows expanded again. */
-  noteCollapsed?: string;
   /**
    * Mirrored by EVERY member so that after a server restart wipes the in-memory
    * list, the (possibly newly transferred) owner can re-seed it.

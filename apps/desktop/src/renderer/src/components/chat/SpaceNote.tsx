@@ -1,8 +1,7 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Pencil, Pin } from 'lucide-react';
 import { MAX_SPACE_NOTE_LEN, sanitizeSpaceNote, type SpaceInfo } from '@chickadee/shared';
 import { tokenizeMessage } from '../../lib/chatText';
-import { patchSpace } from '../../lib/spaceRecord';
 import { editSpace } from '../../lib/spaces';
 
 /** The note with its links live and none of chat's formatting, through chat's tokenizer so a link gets chat's host rules. */
@@ -72,10 +71,23 @@ export function SpaceNoteEditor({
   );
 }
 
-/** The pinned note atop Space chat: collapsed to its first line on request, and expanded again once the note changes. */
+/** The pinned note atop Space chat: its first line, truncated, until the chevron opens the rest. */
 export function SpaceNoteBar({ space, isOwner }: { space: SpaceInfo; isOwner: boolean }): React.JSX.Element | null {
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const lineRef = useRef<HTMLDivElement>(null);
   const note = space.note ?? '';
+  const multiLine = note.includes('\n');
+
+  // Only a one-line note needs measuring: whether it fits the bar decides the chevron.
+  useEffect(() => {
+    const line = lineRef.current;
+    if (!line || multiLine) return;
+    const observer = new ResizeObserver(() => setClipped(line.scrollWidth > line.clientWidth));
+    observer.observe(line);
+    return () => observer.disconnect();
+  }, [note, multiLine, open, editing]);
 
   if (editing) {
     return (
@@ -93,26 +105,27 @@ export function SpaceNoteBar({ space, isOwner }: { space: SpaceInfo; isOwner: bo
   }
   if (!note) {
     return isOwner ? (
-      <button type="button" className="space-note space-note--empty" onClick={() => setEditing(true)}>
-        <Pin size={14} />
-        Pin a note
-      </button>
+      <div className="space-note-pin">
+        <button type="button" className="space-note-pin__btn" onClick={() => setEditing(true)}>
+          <Pin size={12} />
+          Pin a note
+        </button>
+      </div>
     ) : null;
   }
 
-  const collapsed = space.noteCollapsed === note;
   return (
     <div className="space-note">
       <Pin size={14} />
-      {collapsed ? (
-        <button type="button" className="space-note__line" title={note} onClick={() => patchSpace(space.id, { noteCollapsed: undefined })}>
-          {note.split('\n', 1)[0]}
-        </button>
-      ) : (
+      {open ? (
         <div className="scroll-host space-note__body">
           <div className="space-note__text">
             <NoteText note={note} />
           </div>
+        </div>
+      ) : (
+        <div ref={lineRef} className="space-note__line">
+          <NoteText note={note.split('\n', 1)[0]} />
         </div>
       )}
       {isOwner && (
@@ -120,16 +133,18 @@ export function SpaceNoteBar({ space, isOwner }: { space: SpaceInfo; isOwner: bo
           <Pencil size={12} />
         </button>
       )}
-      <button
-        type="button"
-        className="icon-btn icon-btn--20"
-        aria-label={collapsed ? 'Show note' : 'Hide note'}
-        title={collapsed ? 'Show note' : 'Hide note'}
-        aria-expanded={!collapsed}
-        onClick={() => patchSpace(space.id, { noteCollapsed: collapsed ? undefined : note })}
-      >
-        <ChevronDown size={14} className={collapsed ? undefined : 'space-note__chevron--open'} />
-      </button>
+      {(multiLine || clipped) && (
+        <button
+          type="button"
+          className="icon-btn icon-btn--20"
+          aria-label={open ? 'Hide note' : 'Show note'}
+          title={open ? 'Hide note' : 'Show note'}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <ChevronDown size={14} className={open ? 'space-note__chevron--open' : undefined} />
+        </button>
+      )}
     </div>
   );
 }
