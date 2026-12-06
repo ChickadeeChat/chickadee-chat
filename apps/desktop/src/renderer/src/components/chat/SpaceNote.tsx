@@ -1,6 +1,8 @@
 import { memo, useEffect, useState } from 'react';
-import { ChevronDown, Pencil, Pin } from 'lucide-react';
+import { Check, ChevronDown, Copy, Pencil, Pin } from 'lucide-react';
 import { MAX_SPACE_NOTE_LEN, sanitizeSpaceNote, type SpaceInfo } from '@chickadee/shared';
+import { useCopiedFlash } from '../../hooks/useCopiedFlash';
+import { copyText } from '../../lib/clipboard';
 import { tokenizeMessage } from '../../lib/chatText';
 import { patchSpace } from '../../lib/spaceRecord';
 import { editSpace } from '../../lib/spaces';
@@ -76,6 +78,7 @@ export function SpaceNoteEditor({
 export function SpaceNoteBar({ space, isOwner }: { space: SpaceInfo; isOwner: boolean }): React.JSX.Element | null {
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
+  const { copied, flash } = useCopiedFlash();
   const note = space.note ?? '';
 
   // Also while open, so an edit read live is not flagged later.
@@ -123,6 +126,15 @@ export function SpaceNoteBar({ space, isOwner }: { space: SpaceInfo; isOwner: bo
           <NoteText note={note} />
         </div>
       </div>
+      <button
+        type="button"
+        className="icon-btn icon-btn--20"
+        aria-label={copied ? 'Copied' : 'Copy note'}
+        title={copied ? 'Copied' : 'Copy note'}
+        onClick={() => void flash(copyText(note).then(() => true))}
+      >
+        {copied ? <Check size={12} style={{ color: 'var(--green)' }} /> : <Copy size={12} />}
+      </button>
       {isOwner && (
         <button type="button" className="icon-btn icon-btn--20" aria-label="Edit note" title="Edit note" onClick={() => setEditing(true)}>
           <Pencil size={12} />
