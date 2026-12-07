@@ -246,7 +246,7 @@ export function VideoTab(): React.JSX.Element {
         </SettingsRow>
       </SettingsCard>
 
-      <SettingsCard id="section-stage">
+      <SettingsCard id="section-stage" wide>
         <ToggleRow row={ROWS.stagePopOut} />
       </SettingsCard>
 
