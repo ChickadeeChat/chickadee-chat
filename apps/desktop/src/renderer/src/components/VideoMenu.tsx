@@ -141,7 +141,7 @@ export function VideoMenu({
           <button
             type="button"
             className="btn btn--secondary btn--block"
-            style={{ marginTop: 'var(--s-2)' }}
+            style={{ marginTop: 'var(--s-2)', color: 'var(--accent-ink)' }}
             onClick={() => {
               onClose();
               openModal({ kind: 'screenPicker' });

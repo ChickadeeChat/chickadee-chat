@@ -77,6 +77,7 @@ export function Stage({
         onLeave={!view.self ? () => leaveVideo(holder.userId) : undefined}
         onContextMenu={onContextMenu}
         canTakeOffStage={view.self && view.kind === 'camera'}
+        canSwitchSource={view.self && view.kind === 'screen' && !inWindow}
         fillScreen={fillScreen}
         onToggleFillScreen={onToggleFillScreen}
         onPopOut={inWindow ? undefined : popOutStage}

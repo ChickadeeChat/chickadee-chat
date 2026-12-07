@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readOpenModal, resetModals } from '../lib/modals';
 import { subscribeOutbox, type OutboxMessage } from '../lib/outbox';
 import { FakeMediaStream } from '../webrtc/rtcFakes';
 import { ScreenView } from './ScreenView';
@@ -147,5 +148,30 @@ describe('ScreenView', () => {
     fireEvent.click(queryByLabelText('Take off stage') as HTMLElement);
     off();
     expect(sent).toEqual([{ type: 'release-spotlight' }]);
+  });
+
+  it('offers "Switch source" only when allowed, and opens the screen picker', () => {
+    const stream = new FakeMediaStream([track('video', 'v')]) as unknown as MediaStream;
+    const { queryByLabelText, rerender } = render(stage(stream));
+    expect(queryByLabelText('Switch source')).toBeNull();
+
+    rerender(
+      <ScreenView
+        displayName="Me"
+        color="#336699"
+        isSelf
+        kind="screen"
+        stream={stream}
+        canSwitchSource
+        fillScreen={false}
+        onToggleFillScreen={() => {}}
+        selfMuted={false}
+        selfDeafened={false}
+      />,
+    );
+    resetModals();
+    fireEvent.click(queryByLabelText('Switch source') as HTMLElement);
+    expect(readOpenModal()).toEqual({ kind: 'screenPicker' });
+    resetModals();
   });
 });

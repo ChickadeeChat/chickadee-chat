@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, ArrowBigDownDash, Monitor, SquareArrowOutUpRight, Video } from 'lucide-react';
+import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, ArrowBigDownDash, ArrowLeftRight, Monitor, SquareArrowOutUpRight, Video } from 'lucide-react';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { useAudioGraph } from '../hooks/useAudioGraph';
+import { openModal } from '../lib/modals';
 import { unspotlight } from '../lib/stageSlot';
 import { TileVolumeControl } from './TileVolumeControl';
 
@@ -22,6 +23,8 @@ export interface ScreenViewProps {
   onContextMenu?: React.MouseEventHandler;
   /** Self camera only: take our camera off the stage. */
   canTakeOffStage?: boolean;
+  /** Self screen share in the main window only: open the picker to switch the shared source. */
+  canSwitchSource?: boolean;
   /** Self only: display names of peers currently watching our stream. */
   watcherNames?: string[];
   /**
@@ -61,6 +64,7 @@ export function ScreenView({
   onLeave,
   onContextMenu,
   canTakeOffStage,
+  canSwitchSource,
   watcherNames,
   screenAudioLevel,
   onScreenAudioVolumeChange,
@@ -160,12 +164,23 @@ export function ScreenView({
         {canTakeOffStage && (
           <button
             type="button"
-            className="media-btn screen__unstage"
+            className="media-btn screen__self-action"
             onClick={unspotlight}
             title="Take off stage"
             aria-label="Take off stage"
           >
             <ArrowBigDownDash size={20} strokeWidth={2.5} />
+          </button>
+        )}
+        {canSwitchSource && (
+          <button
+            type="button"
+            className="media-btn screen__self-action"
+            onClick={() => openModal({ kind: 'screenPicker' })}
+            title="Switch source"
+            aria-label="Switch source"
+          >
+            <ArrowLeftRight size={20} strokeWidth={2.5} />
           </button>
         )}
       </div>

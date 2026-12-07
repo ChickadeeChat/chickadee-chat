@@ -982,7 +982,7 @@
 .screen__leave,
 .screen__fillscreen,
 .screen__popout,
-.screen__unstage {
+.screen__self-action {
   opacity: 0;
 }
 
@@ -1014,25 +1014,25 @@
   color: var(--red);
 }
 
-.screen__unstage {
+.screen__self-action {
   color: var(--orange);
 }
 
 .screen__leave svg,
 .screen__fillscreen svg,
 .screen__popout svg,
-.screen__unstage svg {
+.screen__self-action svg {
   width: 16px;
   height: 16px;
 }
 
-.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__unstage),
-.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__unstage) {
+.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__self-action),
+.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__self-action) {
   opacity: 1;
 }
 
 /* Screen-audio volume: reuses .tile__volume, shown with stage hover. Bottom-left, in the stack with
-   Take off stage (never both: self camera vs remote screen); Stop watching bottom-right, Fill screen top-right. */
+   Take off stage or Switch source (never both: self stage vs remote screen); Stop watching bottom-right, Fill screen top-right. */
 .screen .tile__volume {
   opacity: 0;
 }
@@ -1058,7 +1058,7 @@
   .screen__leave,
   .screen__fillscreen,
   .screen__popout,
-  .screen__unstage {
+  .screen__self-action {
     width: 40px;
     height: 40px;
   }
@@ -1070,7 +1070,7 @@
   .screen__leave svg,
   .screen__fillscreen svg,
   .screen__popout svg,
-  .screen__unstage svg {
+  .screen__self-action svg {
     width: 20px;
     height: 20px;
   }
