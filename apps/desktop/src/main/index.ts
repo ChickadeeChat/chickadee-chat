@@ -388,10 +388,8 @@ app.on('certificate-error', (event, _webContents, url, _error, certificate, call
 
 app.whenReady().then(() => {
   if (!primaryInstance) return;
-  // Required on Windows for toast notifications + taskbar overlay badges in
-  // packaged builds; Electron does not set it automatically. Must match the
-  // electron-builder appId.
-  if (process.platform === 'win32') app.setAppUserModelId('com.chickadee.chat');
+  // Must match the electron-builder appId; dev takes its exe path, since Windows sends a click on a toast carrying the appId to the installed copy.
+  if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'com.chickadee.chat' : process.execPath);
 
   // Reconcile OS-level prefs with the persisted settings on launch.
   app.setLoginItemSettings({ openAtLogin: getSettings().launchOnStartup, args: LOGIN_ITEM_ARGS });
