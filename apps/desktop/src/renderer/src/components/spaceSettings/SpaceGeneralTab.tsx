@@ -47,7 +47,7 @@ export function SpaceGeneralTab({
         {isOwner && (
           <SettingsRow
             label="You own this Space"
-            hint="Ownership lives on this PC. Before you reinstall or switch PCs, use Move to another PC in Settings → App."
+            hint="Ownership lives on this PC. Before you reinstall or switch PCs, use Move to another PC in Settings → System."
           />
         )}
         {!isOwner && (

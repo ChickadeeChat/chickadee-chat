@@ -24,7 +24,7 @@ open the port; if a friend can't join, read "Windows Firewall" below.
 ## Hosting from an always-on PC
 
 A PC that only hosts needs no window. If this PC already hosts the Space, turn on **Settings** →
-**App** → **Host only** and close the window.
+**System** → **Host only** and close the window.
 
 To host from a different PC, set it up once in the full app there:
 
@@ -32,7 +32,7 @@ To host from a different PC, set it up once in the full app there:
 2. In the Space's settings, turn on **Back up this Space here**.
 3. Ask the Space's owner to click **Allow**, then **Make primary**, while this PC's app is open in
    the Space.
-4. Turn on **Settings** → **App** → **Host only**, then close the window.
+4. Turn on **Settings** → **System** → **Host only**, then close the window.
 
 From then on Chickadee runs from the tray icon with no window: it starts with Windows, installs
 updates by itself and checks hosting again when the PC wakes. Click the tray icon, or start
