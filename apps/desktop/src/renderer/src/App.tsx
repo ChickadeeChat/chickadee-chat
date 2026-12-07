@@ -194,7 +194,7 @@ export function App(): React.JSX.Element {
     setMirror: signaling.setMirror,
   });
   const deafened = voice.deafened;
-  // What the mic button reflects: the persistent mute intent, independent of mode
+  // What the mic button reflects: muted or deafened, independent of mode
   // and of the transient transmit gate (so it doesn't flicker with VAD/PTT).
   const micButtonOn = !voice.muted;
   const rawUsers = useSpacePresence(rooms);

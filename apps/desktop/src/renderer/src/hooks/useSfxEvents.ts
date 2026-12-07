@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { playCue } from '../lib/sfx';
-import { readMuted, useMuted } from '../lib/mute';
+import { readMicOff, useMuted } from '../lib/mute';
 import { useLocalCapture } from '../lib/localCapture';
 import { samePresenceList } from '../lib/presence';
 import { readSetting } from '../lib/settings';
@@ -29,7 +29,7 @@ export function useSfxEvents(): void {
   const [currentSpaceId] = useSetting('activeSpaceId');
   const currentRoomId = useCurrentRoom();
   const inRoom = currentRoomId !== null;
-  // User-intent mic state (what the Mute button reflects): it moves on deliberate mutes, not on gate edges.
+  // The mute intent alone: it moves on deliberate mutes, not on gate edges, and a deafen plays only its own cue.
   const micButtonOn = !useMuted();
   const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const spotlightKind = usePresence((s) => s.spotlightKind);
@@ -109,7 +109,7 @@ export function useSfxEvents(): void {
 
   // Transmission sound on each gate edge (VAD open/close, PTT key). A listener,
   // so our own speaking edge renders nothing, and it reads its inputs at call
-  // time: a mute closes the gate before React renders the new intent.
+  // time: a mute or deafen closes the gate before React renders the new intent.
   // It follows the mic part only, so typed speech plays no cue.
   useEffect(() => {
     let prevMic = readMicTransmitting();
@@ -120,7 +120,7 @@ export function useSfxEvents(): void {
       const cue = decideTransmitCue(mic, {
         inRoom: inRoomRef.current,
         inputMode: readSetting('inputMode'),
-        micButtonOn: !readMuted(),
+        micButtonOn: !readMicOff(),
         msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
       });
       if (cue) playCue(cue);

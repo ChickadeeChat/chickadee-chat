@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { MicOff } from 'lucide-react';
 import { readDeafened, useDeafened, writeDeafened } from '../lib/deafen';
 import { setMicEnabled, useLocalCapture } from '../lib/localCapture';
-import { readMuted, useMuted, writeMuted } from '../lib/mute';
+import { readMicOff, readMuted, useMuted, writeMuted } from '../lib/mute';
 import { micOpen, type VoiceGateState } from '../lib/voiceGate';
 import type { SetMirror } from '../lib/localPeer';
 import { notify } from '../lib/notify';
@@ -29,10 +29,8 @@ export function cycleInputMode(): void {
 }
 
 export interface VoiceGate {
-  /** The mute INTENT, which is what the button and peers' mute icons show. */
+  /** Muted or deafened: what the mic button and peers' mute icons show. */
   muted: boolean;
-  /** The mute intent as of now, for a listener that runs before a render shows `muted`. */
-  readMuted: () => boolean;
   deafened: boolean;
   toggleMute: () => void;
   toggleDeafen: () => void;
@@ -41,7 +39,7 @@ export interface VoiceGate {
 }
 
 /**
- * The one owner of whether the mic is open. Push-to-talk, mute, the voice gate
+ * The one owner of whether the mic is open. Push-to-talk, mute, deafen, the voice gate
  * and the mode all feed `micOpen`, and `apply()` is the only caller of
  * `setMicEnabled` left: nothing pushes the mic around and waits for an effect to
  * re-derive what it just did.
@@ -57,12 +55,12 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   const deafened = useDeafened();
   const [inputMode] = useSetting('inputMode');
 
-  const stateRef = useRef<Omit<VoiceGateState, 'muted'>>({ pttHeld: false, hangover: false, vadOpen: false });
+  const stateRef = useRef<Omit<VoiceGateState, 'muted' | 'deafened'>>({ pttHeld: false, hangover: false, vadOpen: false });
   const modeRef = useRef(inputMode);
   modeRef.current = inputMode;
 
   const apply = useCallback(() => {
-    setMicEnabled(micOpen({ ...stateRef.current, muted: readMuted() }, modeRef.current));
+    setMicEnabled(micOpen({ ...stateRef.current, muted: readMuted(), deafened: readDeafened() }, modeRef.current));
   }, []);
 
   const releaseTimerRef = useRef<number | null>(null);
@@ -80,34 +78,43 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
     if (releaseTimerRef.current != null) window.clearTimeout(releaseTimerRef.current);
   }, []);
 
+  // Mute and deafen are master switches, so they drop every standing request to open:
+  // a latched key, its hangover, and the voice gate's last state, which stops
+  // running while either is on. Without that last one, unmuting or undeafening
+  // re-derives from a stale open gate and transmits a blip before the gate restarts closed.
+  const dropRequests = useCallback(() => {
+    stateRef.current.pttHeld = false;
+    stateRef.current.hangover = false;
+    stateRef.current.vadOpen = false;
+  }, []);
+
   const setMutedTo = useCallback((next: boolean) => {
-    // Mute is the master switch, so it drops every standing request to open:
-    // a latched key, its hangover, and the voice gate's last state, which stops
-    // running while muted. Without that last one, unmuting re-derives from a
-    // stale open gate and transmits a blip before the gate restarts closed.
-    if (next) {
-      stateRef.current.pttHeld = false;
-      stateRef.current.hangover = false;
-      stateRef.current.vadOpen = false;
-    }
+    if (next) dropRequests();
     writeMuted(next);
     apply();
-  }, [apply]);
+  }, [apply, dropRequests]);
 
   // What a hold-mode Mute or Deafen release restores (null between holds): a press
   // while already muted must not unmute on release, and a repeated press must not re-record.
   const beforeHoldRef = useRef<{ muted: boolean | null; deafened: boolean | null }>({ muted: null, deafened: null });
 
-  const toggleMute = useCallback(() => setMutedTo(!readMuted()), [setMutedTo]);
-
   const toggleDeafen = useCallback(() => {
     const next = !readDeafened();
     playCue(next ? 'deafen' : 'undeafen');
+    if (next) dropRequests();
     writeDeafened(next);
-  }, []);
+    apply();
+  }, [apply, dropRequests]);
+
+  // While deafened the button reads Unmute, so a press undeafens too, under one cue (undeafen's, or unmute's when mute was on: useSfxEvents cues the intent edge).
+  const toggleMute = useCallback(() => {
+    if (readDeafened() && !readMuted()) return toggleDeafen();
+    writeDeafened(false);
+    setMutedTo(!readMuted());
+  }, [setMutedTo, toggleDeafen]);
 
   const pttStart = useCallback(() => {
-    if (readMuted()) {
+    if (readMicOff()) {
       playCue('ptt-blocked');
       return;
     }
@@ -133,7 +140,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   }, [apply, armRelease]);
 
   const pttToggle = useCallback(() => {
-    if (readMuted()) {
+    if (readMicOff()) {
       playCue('ptt-blocked');
       return;
     }
@@ -145,7 +152,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   // The voice gate is an INPUT now, not a second writer of the mic. It restarts
   // closed whenever it goes active, which is what stops a stale open state
   // transmitting the moment the user switches back to voice or unmutes.
-  const vadActive = inputMode === 'voice' && inRoom && !muted;
+  const vadActive = inputMode === 'voice' && inRoom && !muted && !deafened;
   useVoiceActivation({
     active: vadActive,
     onVoiceChange: useCallback((open: boolean) => {
@@ -182,9 +189,9 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   useEffect(
     () =>
       window.chickadee?.notifications.onAction((id, action) => {
-        if (id === MUTED_TALK_TOAST && action === 0) setMutedTo(false);
+        if (id === MUTED_TALK_TOAST && action === 0 && readMicOff()) toggleMute();
       }),
-    [setMutedTo],
+    [toggleMute],
   );
   useEffect(() => {
     if (!muted || !inRoom) {
@@ -207,7 +214,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
     apply();
   }, [apply, inputMode, localStream, vadActive]);
 
-  useEffect(() => setMirror('mic-state', { muted }), [muted, setMirror]);
+  useEffect(() => setMirror('mic-state', { muted: muted || deafened }), [muted, deafened, setMirror]);
 
   // The transmit gate, not the intent: peers render the same speaking cue we do.
   useEffect(() => {
@@ -219,8 +226,7 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
   useEffect(() => setMirror('deafen-state', { deafened }), [deafened, setMirror]);
 
   return {
-    muted,
-    readMuted,
+    muted: muted || deafened,
     deafened,
     toggleMute,
     toggleDeafen,

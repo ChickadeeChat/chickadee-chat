@@ -227,6 +227,90 @@ describe('mute as the master switch', () => {
   });
 });
 
+describe('deafen mutes too', () => {
+  it('cuts transmission and drops a latched push-to-talk', () => {
+    const { gate, taken, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().actions.pushToTalkKey.toggle());
+    expect(taken()).toEqual([true]);
+
+    act(() => gate().toggleDeafen());
+    expect(taken()).toEqual([false]);
+    act(() => gate().toggleDeafen());
+    expect(taken()).toEqual([]);
+  });
+
+  it('reopens nothing on undeafen until something asks again', () => {
+    const { gate, taken, speak, hush, settle } = setup();
+    settle();
+    speak();
+    expect(taken()).toEqual([true]);
+    act(() => gate().toggleDeafen());
+    expect(taken()).toEqual([false]);
+
+    act(() => gate().toggleDeafen());
+    expect(taken()).toEqual([]);
+    speak();
+    expect(taken()).toEqual([true]);
+    hush();
+    expect(taken()).toEqual([false]);
+  });
+
+  it('opens nothing on a push-to-talk press while deafened, and says so', () => {
+    const { gate, taken, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().toggleDeafen());
+    taken();
+    env.cues.length = 0;
+
+    act(() => gate().actions.pushToTalkKey.start?.());
+    expect(taken()).toEqual([]);
+    expect(env.cues).toEqual(['ptt-blocked']);
+  });
+
+  it('leaves a muted mic muted after deafen and undeafen', () => {
+    const { gate, settle } = setup();
+    settle();
+    act(() => gate().toggleMute());
+    act(() => gate().toggleDeafen());
+    act(() => gate().toggleDeafen());
+    expect(gate().deafened).toBe(false);
+    expect(gate().muted).toBe(true);
+  });
+
+  it('undeafens on a mute press while deafened and unmuted, under the undeafen cue alone', () => {
+    const { gate, settle } = setup();
+    settle();
+    act(() => gate().toggleDeafen());
+    env.cues.length = 0;
+
+    act(() => gate().toggleMute());
+    expect(gate().deafened).toBe(false);
+    expect(gate().muted).toBe(false);
+    expect(env.cues).toEqual(['undeafen']);
+  });
+
+  it('undeafens and unmutes on a mute press while deafened and muted', () => {
+    const { gate, settle } = setup();
+    settle();
+    act(() => gate().toggleMute());
+    act(() => gate().toggleDeafen());
+
+    act(() => gate().toggleMute());
+    expect(gate().deafened).toBe(false);
+    expect(gate().muted).toBe(false);
+  });
+
+  it('carries muted-or-deafened on the mic-state mirror', () => {
+    const { gate, takenSent, settle } = setup();
+    settle();
+    act(() => gate().toggleDeafen());
+    expect(takenSent()).toContain('mic-state:true');
+    act(() => gate().toggleDeafen());
+    expect(takenSent()).toContain('mic-state:false');
+  });
+});
+
 describe('talking into a muted mic', () => {
   beforeEach(() => resetToasts());
   const muted = () => {
@@ -497,7 +581,7 @@ describe('the stream arriving', () => {
 });
 
 describe('the mirrors', () => {
-  it('sends the mute INTENT, and never on a voice-gate edge', () => {
+  it('sends muted-or-deafened, and never on a voice-gate edge', () => {
     const { takenSent, speak, hush, gate } = setup();
     expect(takenSent()).toEqual(['mic-state:false', 'speaking-state:false', 'deafen-state:false']);
 
@@ -523,11 +607,11 @@ describe('the mirrors', () => {
     act(() => gate().toggleDeafen());
     expect(gate().deafened).toBe(true);
     expect(readDeafened()).toBe(true);
-    expect(takenSent()).toEqual(['deafen-state:true']);
+    expect(takenSent()).toEqual(['mic-state:true', 'deafen-state:true']);
     expect(env.cues.at(-1)).toBe('deafen');
 
     act(() => gate().toggleDeafen());
-    expect(takenSent()).toEqual(['deafen-state:false']);
+    expect(takenSent()).toEqual(['mic-state:false', 'deafen-state:false']);
     expect(env.cues.at(-1)).toBe('undeafen');
   });
 
@@ -538,12 +622,12 @@ describe('the mirrors', () => {
     act(() => gate().actions.deafenKey.start?.());
     act(() => gate().actions.deafenKey.start?.());
     expect(gate().deafened).toBe(true);
-    expect(takenSent()).toEqual(['deafen-state:true']);
+    expect(takenSent()).toEqual(['mic-state:true', 'deafen-state:true']);
 
     act(() => gate().actions.deafenKey.stop?.());
     act(() => gate().actions.deafenKey.stop?.());
     expect(gate().deafened).toBe(false);
-    expect(takenSent()).toEqual(['deafen-state:false']);
+    expect(takenSent()).toEqual(['mic-state:false', 'deafen-state:false']);
   });
 
   it('restores the mute and deafen from before a hold-mode press when it is released', () => {

@@ -30,10 +30,10 @@ function applyThumbar(): void {
   );
 }
 
-/** In a room the crossed mic wins over the crossed headphones: deafen leaves the mic open, so only mute says nobody hears you. */
+/** Deafen mutes too, so in a room its crossed headphones win over the crossed mic. */
 function applyTrayImage(): void {
   const icons = getMainWindow() && trayRoom ? inkedGlyphs() : undefined;
-  const glyph = trayMuted ? icons?.micOff : trayDeafened ? icons?.headphoneOff : undefined;
+  const glyph = trayDeafened ? icons?.headphoneOff : trayMuted ? icons?.micOff : undefined;
   const image = glyph ? nativeImage.createFromDataURL(glyph) : logo;
   if (tray && image) tray.setImage(image);
 }

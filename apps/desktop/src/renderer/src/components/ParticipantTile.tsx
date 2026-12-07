@@ -22,7 +22,7 @@ import { contextMenuAnchor } from './ContextMenu';
 export interface ParticipantTileProps {
   displayName: string;
   isSelf: boolean;
-  /** Shows the mute icon: a peer's announced mute, or our own mute intent. */
+  /** Shows the mute icon: a peer's announced mute, or our own muted-or-deafened. */
   muted: boolean;
   /** Whether this participant's camera is on (show video vs. avatar). */
   cameraOn: boolean;

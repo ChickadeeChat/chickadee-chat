@@ -15,7 +15,7 @@ import { cantConnect } from '../../lib/presence';
 import { useLacksSpaceKey } from '../../lib/spaceKey';
 import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
 import { useLocalCapture } from '../../lib/localCapture';
-import { useMuted } from '../../lib/mute';
+import { useMicOff } from '../../lib/mute';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import { openUserMenu } from '../../lib/userMenu';
 import type { SelfUser } from '../../hooks/useProfileSync';
@@ -166,7 +166,7 @@ export function RoomAvatar({
 }: RoomAvatarProps): React.JSX.Element {
   const isSelf = u.id === 'self';
   const peerMuted = usePeerVolume('voice', u.id) <= 0;
-  const selfMuted = useMuted(isSelf);
+  const selfMuted = useMicOff(isSelf);
   const muted = isSelf ? selfMuted : peerMuted;
   const peerSpeaking = usePresence((s) => s.peers.some((p) => p.userId === u.id && p.speaking));
   const selfSpeaking = useTransmitting(isSelf);

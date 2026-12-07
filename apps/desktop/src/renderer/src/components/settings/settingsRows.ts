@@ -194,7 +194,7 @@ export const ROWS = declareRows({
   customVoiceB: { tab: 'tts', section: 'section-tts-speak', label: 'Voice B', hint: 'The other voice in your Custom voice.', keywords: ['tts', 'text to speech', 'voice', 'custom', 'blend', 'mix', 'kitten'] },
   customVoiceBlend: { tab: 'tts', section: 'section-tts-speak', label: 'Blend', hint: 'How much of each voice you hear.', keywords: ['tts', 'text to speech', 'voice', 'custom', 'blend', 'mix', 'kitten'] },
   startMuted: { tab: 'audio', section: 'section-default-states', label: 'Start muted', hint: 'Mute your microphone on startup.', keywords: ['launch', 'startup', 'mute', 'default', 'boot'] },
-  startDeafened: { tab: 'audio', section: 'section-default-states', label: 'Start deafened', hint: 'Deafen incoming audio on startup.', keywords: ['launch', 'startup', 'deafen', 'default', 'boot'] },
+  startDeafened: { tab: 'audio', section: 'section-default-states', label: 'Start deafened', hint: 'Deafen and mute on startup.', keywords: ['launch', 'startup', 'deafen', 'default', 'boot'] },
 
   uploadBandwidth: { tab: 'video', section: 'section-video-quality', label: 'Upload bandwidth', hint: 'Sets your per-stream bitrate and total upload limit across viewers.', keywords: ['video upload bandwidth', 'quality', 'bitrate', 'data saver', 'cpu', 'performance', 'video', 'streaming', 'preset', 'upload'], keys: ['videoQuality', 'uploadBudgetMbps'] },
   videoQuality: { tab: 'video', section: 'section-video-quality', label: 'Per-stream bitrate', hint: 'Maximum bitrate for a single stage stream.', keywords: ['video quality', 'quality', 'custom'] },

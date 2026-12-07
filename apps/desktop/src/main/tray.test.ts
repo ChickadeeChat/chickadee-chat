@@ -65,14 +65,14 @@ beforeEach(async () => {
   setIcon();
 });
 
-it('shows the crossed mic in a room while muted, deafened or not, and the crossed headphones only while just deafened', () => {
+it('shows the crossed headphones in a room while deafened, muted or not, and the crossed mic only while just muted', () => {
   expect(env.trayImage).toBe('data:tray');
   setState('Lobby', true);
   expect(env.trayImage).toBe('white:micOff');
   setIcon();
   expect(env.trayImage).toBe('white:micOff');
   setState('Lobby', true, true);
-  expect(env.trayImage).toBe('white:micOff');
+  expect(env.trayImage).toBe('white:headphoneOff');
   setState('Lobby', false, true);
   expect(env.trayImage).toBe('white:headphoneOff');
   setState('Lobby');
