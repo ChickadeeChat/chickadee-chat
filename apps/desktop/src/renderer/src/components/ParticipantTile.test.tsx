@@ -47,6 +47,12 @@ describe('the stage marker', () => {
     const { container } = render(<ParticipantTile {...SELF} />);
     expect(container.querySelector('.tile__live')).toBeNull();
   });
+
+  it('shows the avatar, not the camera, while the camera is on stage', () => {
+    const { container } = render(<ParticipantTile {...SELF} cameraOn onStage="camera" />);
+    expect(container.querySelector('.tile--video')).toBeNull();
+    expect(container.querySelector('.tile__center')).not.toBeNull();
+  });
 });
 
 describe('the weak-link note', () => {

@@ -172,7 +172,8 @@ function ParticipantTileImpl({
   const showSpeaking = (speaking || transmitting) && windowVisible;
   // Opt-in video: we only render a peer's camera/screen once we've joined them
   // (self always sees its own). Un-joined peers show their avatar + a Watch button.
-  const showVideo = cameraOn && (isSelf || subscribed);
+  // A camera on stage shows there alone; the <video> stays bound because a peer's voice plays through it.
+  const showVideo = cameraOn && (isSelf || subscribed) && onStage !== 'camera';
   
   // The speaking indicators:
   // - If video is showing, the small badge avatar is outlined.
