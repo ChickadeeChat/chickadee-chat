@@ -197,6 +197,13 @@
   border-inline-end: none;
 }
 
+/* The video split's camera half while a share runs beside it: square both sides, the chevron's seam before it. */
+.ctrl-group>.ctrl-btn+.ctrl-btn {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-inline-start: 1px solid var(--card);
+}
+
 .ctrl-group>.ctrl-btn svg {
   width: 18px;
   height: 18px;

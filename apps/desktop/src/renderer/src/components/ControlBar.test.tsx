@@ -315,6 +315,20 @@ describe('ControlBar', () => {
     expect(readOpenModal()).toBeNull();
   });
 
+  it('splits Share | Camera while both run, each half stopping its own source', () => {
+    capture.set({ camera: STREAM, screen: STREAM });
+    const { container } = render(<ControlBar {...baseProps} />);
+    const halves = [...container.querySelectorAll('.control-bar__stage .ctrl-group > .ctrl-btn')];
+    expect(halves.map((b) => b.getAttribute('aria-label'))).toEqual(['Stop Share', 'Stop Cam']);
+    expect(halves.every((b) => b.classList.contains('ctrl-btn--live'))).toBe(true);
+    expect(container.querySelector('.ctrl-btn .live-dot')).toBeNull();
+
+    fireEvent.click(halves[0]);
+    expect(capture.stopScreenShare).toHaveBeenCalledTimes(1);
+    fireEvent.click(halves[1]);
+    expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the screen picker from the share button, and stops an active share instead', () => {
     render(<ControlBar {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));

@@ -185,7 +185,9 @@ export function ControlBar({
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
   const isBroadcasting = cameraEnabled || sharingScreen;
   // The button runs the source the video menu's tab picks; a dot marks the other one while it runs.
-  const cameraMode = activeVideoMode === 'camera';
+  // With both live it splits Share | Camera, the tabs' order, the camera half keeping the button's place.
+  const paired = cameraEnabled && sharingScreen;
+  const cameraMode = paired || activeVideoMode === 'camera';
   const pickedLive = cameraMode ? cameraEnabled : sharingScreen;
   const showStage = inRoom && !compact;
   const showReact = showStage && reactionsEnabled && reactionsButtonEnabled;
@@ -298,6 +300,15 @@ export function ControlBar({
         {showStage && (
           <div className="control-bar__stage">
             <div className="ctrl-group">
+              {paired && (
+                <ControlButton
+                  icon={ScreenShareOff}
+                  label="Stop Share"
+                  state="live"
+                  onClick={toggleShare}
+                  onContextMenu={menuOnRightClick('video')}
+                />
+              )}
               <ControlButton
                 icon={cameraMode ? (cameraEnabled ? VideoOff : Video) : (sharingScreen ? ScreenShareOff : ScreenShare)}
                 label={cameraMode ? (cameraEnabled ? 'Stop Cam' : 'Camera') : (sharingScreen ? 'Stop Share' : 'Share')}
