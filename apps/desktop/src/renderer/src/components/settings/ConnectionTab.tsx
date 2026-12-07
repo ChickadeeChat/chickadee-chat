@@ -119,6 +119,8 @@ export function ConnectionTab(): React.JSX.Element {
           <span className="hint">{hostedNames.join(', ') || 'None'}</span>
         </SettingsRow>
 
+        <ToggleRow row={ROWS.hostOnly} />
+
         <HostErrorRow />
 
         <SettingsRow row={ROWS.hostPort} hint={portDraft.error ?? undefined}>

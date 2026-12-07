@@ -96,6 +96,14 @@ describe('SpaceConnectionTab: backup hosts', () => {
     ({ peer: { id: `s-${userId}`, userId, displayName: name, hostFp, opened: { name: true } } as unknown as SeenPeer, roomId: null, leftAt }) as SeenSpacePresence;
   const present = (...entries: SeenSpacePresence[]) => writePresence((s) => ({ ...s, spacePresence: entries }));
 
+  it('links to the Hosting card once the owner allows this PC, not before', () => {
+    member({ backupHost: true });
+    expect(screen.queryByText('Hosting settings')).toBeNull();
+    cleanup();
+    member({ backupHost: true, ledger: ledger([{ userId: OWNER, fp: HOST_FP }, { userId: ME, fp: MY_FP }]) });
+    expect(screen.getByText('Hosting settings')).toBeTruthy();
+  });
+
   it('lets a member offer, and says whether the owner has allowed it', () => {
     const { onSetBackupHost } = member();
     expect(screen.getByText('Your PC keeps it open while its host is away.')).toBeTruthy();

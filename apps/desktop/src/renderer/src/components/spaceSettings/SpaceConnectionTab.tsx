@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MAX_SPACE_HOSTS, fingerprintOf, grantHost, isIdentityKey, ledgerGrants, normalizeEndpoint, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
+import { MAX_SPACE_HOSTS, fingerprintOf, grantHost, isIdentityKey, ledgerGrants, normalizeEndpoint, servesSpace, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
 import { useCommunityServers } from '../../lib/communityServers';
 import { CommunityServerSelect } from '../CommunityServerSelect';
 import { useDraft } from '../../hooks/useDraft';
@@ -62,6 +62,7 @@ export function SpaceConnectionTab({
   const servers = useCommunityServers();
   const saved = whereItLives(space, servers);
   const where = picked ?? saved;
+  const serves = servesSpace(space, store.getUserId(), readSetting('hostTls').fp);
 
   // No allowEmpty: clearing the field reverts, so Community or This PC is the way to leave a pin.
   const url = useDraft(
@@ -93,10 +94,10 @@ export function SpaceConnectionTab({
 
   return (
     <>
-      {(isActive || space.hosted) && (
+      {(isActive || serves) && (
         <SettingsCard title="Status">
           {isActive && <SignalingStatusRow />}
-          {space.hosted && (
+          {serves && (
             <>
               <HostErrorRow />
               <HostReachRow />

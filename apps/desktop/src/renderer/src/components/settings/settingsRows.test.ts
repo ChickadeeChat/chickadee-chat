@@ -70,6 +70,7 @@ describe('search landings', () => {
     ['mute key', 'keybindings', 'section-kb-voice'],
     ['midi', 'keybindings', 'section-kb-midi'],
     ['firewall', 'connection', 'section-connection-host'],
+    ['dedicated', 'connection', 'section-connection-host'],
     ['custom emojis', 'chat', 'section-chat-emojis'],
     ['test camera', 'video', 'section-camera'],
   ])('"%s" lands on %s / %s', (query, tab, sectionId) => {
