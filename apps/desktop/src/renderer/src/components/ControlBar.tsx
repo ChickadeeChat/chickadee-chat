@@ -51,6 +51,7 @@ export function ControlButton({
   title,
   onClick,
   speaking,
+  dot,
   onContextMenu,
 }: {
   icon: LucideIcon;
@@ -60,6 +61,7 @@ export function ControlButton({
   title?: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   speaking?: boolean;
+  dot?: boolean;
   onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }): React.JSX.Element {
   return (
@@ -72,6 +74,7 @@ export function ControlButton({
       aria-label={label}
     >
       <Icon size={20} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
+      {dot && <span className="live-dot" />}
     </button>
   );
 }
@@ -181,6 +184,9 @@ export function ControlBar({
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
   const isBroadcasting = cameraEnabled || sharingScreen;
+  // The button runs the source the video menu's tab picks; a dot marks the other one while it runs.
+  const cameraMode = activeVideoMode === 'camera';
+  const pickedLive = cameraMode ? cameraEnabled : sharingScreen;
   const showStage = inRoom && !compact;
   const showReact = showStage && reactionsEnabled && reactionsButtonEnabled;
   const { closeMenu } = menus;
@@ -293,22 +299,11 @@ export function ControlBar({
           <div className="control-bar__stage">
             <div className="ctrl-group">
               <ControlButton
-                icon={cameraEnabled ? VideoOff : (sharingScreen ? ScreenShareOff : (activeVideoMode === 'screen' ? ScreenShare : Video))}
-                label={cameraEnabled ? 'Stop Cam' : (sharingScreen ? 'Stop Share' : (activeVideoMode === 'screen' ? 'Share' : 'Camera'))}
-                state={isBroadcasting ? 'live' : 'default'}
-                onClick={() => {
-                  if (cameraEnabled) {
-                    toggleCamera();
-                  } else if (sharingScreen) {
-                    toggleShare();
-                  } else {
-                    if (activeVideoMode === 'screen') {
-                      toggleShare();
-                    } else {
-                      toggleCamera();
-                    }
-                  }
-                }}
+                icon={cameraMode ? (cameraEnabled ? VideoOff : Video) : (sharingScreen ? ScreenShareOff : ScreenShare)}
+                label={cameraMode ? (cameraEnabled ? 'Stop Cam' : 'Camera') : (sharingScreen ? 'Stop Share' : 'Share')}
+                state={pickedLive ? 'live' : 'default'}
+                dot={isBroadcasting && !pickedLive}
+                onClick={cameraMode ? toggleCamera : toggleShare}
                 onContextMenu={menuOnRightClick('video')}
               />
               <button

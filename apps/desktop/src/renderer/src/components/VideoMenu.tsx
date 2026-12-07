@@ -86,6 +86,7 @@ export function VideoMenu({
             onClick={() => onSelectVideoMode('screen')}
           >
             Screen
+            {sharing && activeVideoMode !== 'screen' && <span className="live-dot" />}
           </button>
           <button
             type="button"
@@ -94,6 +95,7 @@ export function VideoMenu({
             onClick={() => onSelectVideoMode('camera')}
           >
             Camera
+            {cameraOn && activeVideoMode !== 'camera' && <span className="live-dot" />}
           </button>
         </div>
       }
@@ -135,7 +137,7 @@ export function VideoMenu({
           className="settings-device-select"
         />
 
-        {sharing && (
+        {!camera && sharing && (
           <button
             type="button"
             className="btn btn--secondary btn--block"
@@ -150,7 +152,7 @@ export function VideoMenu({
           </button>
         )}
 
-        {cameraOn && offStage && (
+        {camera && cameraOn && offStage && (
           <button
             type="button"
             className="btn btn--secondary btn--block"

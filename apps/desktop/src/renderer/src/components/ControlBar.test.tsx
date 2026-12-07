@@ -65,6 +65,7 @@ describe('ControlBar', () => {
   describe('the video menu spotlights our camera', () => {
     const SPOTLIGHT = 'Spotlight your camera';
     const openVideoMenu = (): void => void fireEvent.click(screen.getByTitle('Video settings'));
+    beforeEach(() => writeSettings({ defaultVideoAction: 'camera' }));
 
     it('while it is on and off the stage, closing as it does', () => {
       const sent: OutboxMessage[] = [];
@@ -79,6 +80,14 @@ describe('ControlBar', () => {
     });
 
     it('never with the camera off', () => {
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      expect(screen.queryByText(SPOTLIGHT)).toBeNull();
+    });
+
+    it('never under the Screen tab', () => {
+      writeSettings({ defaultVideoAction: 'screen' });
+      capture.set({ camera: STREAM });
       render(<ControlBar {...baseProps} />);
       openVideoMenu();
       expect(screen.queryByText(SPOTLIGHT)).toBeNull();
@@ -106,6 +115,14 @@ describe('ControlBar', () => {
     });
 
     it('never when not sharing', () => {
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      expect(screen.queryByText(SWITCH)).toBeNull();
+    });
+
+    it('never under the Camera tab', () => {
+      writeSettings({ defaultVideoAction: 'camera' });
+      capture.set({ screen: STREAM });
       render(<ControlBar {...baseProps} />);
       openVideoMenu();
       expect(screen.queryByText(SWITCH)).toBeNull();
@@ -139,6 +156,7 @@ describe('ControlBar', () => {
 
   it('renders Stop Cam in live state and still leaves on one click while camera is on', () => {
     const onLeave = vi.fn();
+    writeSettings({ defaultVideoAction: 'camera' });
     capture.set({ camera: STREAM });
     render(<ControlBar {...baseProps} onLeave={onLeave} />);
 
@@ -276,6 +294,25 @@ describe('ControlBar', () => {
     expect(screen.queryByText('Max resolution')).toBeNull();
     act(() => writeSettings({ compactMode: false }));
     expect(screen.queryByText('Max resolution')).toBeNull();
+  });
+
+  it('runs the source the menu tab picks, with a dot on the button and tab of the other one while it runs', () => {
+    capture.set({ camera: STREAM });
+    const { container } = render(<ControlBar {...baseProps} />);
+    const share = screen.getByRole('button', { name: 'Share' });
+    expect(share.classList.contains('ctrl-btn--live')).toBe(false);
+    expect(share.querySelector('.live-dot')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Video settings' }));
+    expect(screen.getByText('Camera').querySelector('.live-dot')).not.toBeNull();
+    fireEvent.click(screen.getByText('Camera'));
+    const stopCam = screen.getByRole('button', { name: 'Stop Cam' });
+    expect(stopCam.classList.contains('ctrl-btn--live')).toBe(true);
+    expect(container.querySelector('.live-dot')).toBeNull();
+
+    fireEvent.click(stopCam);
+    expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toBeNull();
   });
 
   it('opens the screen picker from the share button, and stops an active share instead', () => {

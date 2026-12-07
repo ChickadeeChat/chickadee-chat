@@ -93,6 +93,7 @@
 }
 
 .ctrl-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -166,6 +167,17 @@
 
 .ctrl-btn--fade {
   color: var(--fade);
+}
+
+/* A source that runs while the video button and menu tab show the other one. */
+.live-dot {
+  position: absolute;
+  inset-block-start: var(--s-1);
+  inset-inline-end: var(--s-1);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--orange);
 }
 
 /* Main button + its chevron read (and lift) as ONE grouped control: no gap,
