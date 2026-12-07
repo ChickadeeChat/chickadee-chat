@@ -32,7 +32,7 @@ import { useShareHost } from '../hooks/useSharedFolderHost';
 import { cycleInputMode, type VoiceGate } from '../hooks/useVoiceGate';
 import { useRole } from '../lib/roles';
 import { useRoomFeatureOff } from '../lib/roomFeatures';
-import { store } from '../lib/settings';
+import { store, writeSetting } from '../lib/settings';
 import { formatStatusExpiry, formatStatusLine, statusLineOf } from '../lib/customStatus';
 import { usePlaying } from '../lib/playing';
 import { shareLabel } from '../lib/sharedFolderPolicy';
@@ -188,6 +188,12 @@ export function ControlBar({
   // With both live it splits Share | Camera, the tabs' order, the camera half keeping the button's place.
   const paired = cameraEnabled && sharingScreen;
   const cameraMode = paired || activeVideoMode === 'camera';
+  // Leaving the split by any path (a half, a key, a take-over) picks the source still live; layout, so the stale tab never paints.
+  const wasPaired = useRef(paired);
+  useLayoutEffect(() => {
+    if (wasPaired.current && !paired && isBroadcasting) writeSetting('defaultVideoAction', cameraEnabled ? 'camera' : 'screen');
+    wasPaired.current = paired;
+  }, [paired, isBroadcasting, cameraEnabled]);
   const pickedLive = cameraMode ? cameraEnabled : sharingScreen;
   const showStage = inRoom && !compact;
   const showReact = showStage && reactionsEnabled && reactionsButtonEnabled;

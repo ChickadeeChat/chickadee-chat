@@ -329,6 +329,31 @@ describe('ControlBar', () => {
     expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
   });
 
+  it('leaving the split by any path picks the source still live', () => {
+    writeSettings({ defaultVideoAction: 'camera' });
+    capture.set({ camera: STREAM, screen: STREAM });
+    render(<ControlBar {...baseProps} />);
+
+    act(() => capture.set({ camera: null }));
+    expect(readSetting('defaultVideoAction')).toBe('screen');
+    const stopShare = screen.getByRole('button', { name: 'Stop Share' });
+    expect(stopShare.classList.contains('ctrl-btn--live')).toBe(true);
+    expect(stopShare.querySelector('.live-dot')).toBeNull();
+
+    act(() => capture.set({ camera: STREAM }));
+    act(() => capture.set({ screen: null }));
+    expect(readSetting('defaultVideoAction')).toBe('camera');
+    expect(screen.getByRole('button', { name: 'Stop Cam' })).toBeDefined();
+  });
+
+  it('keeps the tab when one source stops alone, so the button still offers it', () => {
+    writeSettings({ defaultVideoAction: 'screen' });
+    capture.set({ camera: STREAM });
+    render(<ControlBar {...baseProps} />);
+    act(() => capture.set({ camera: null }));
+    expect(readSetting('defaultVideoAction')).toBe('screen');
+  });
+
   it('opens the screen picker from the share button, and stops an active share instead', () => {
     render(<ControlBar {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));
