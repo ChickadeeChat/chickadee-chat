@@ -10,12 +10,15 @@ let trayDeafened = false;
 let statusLine = 'Nothing to host';
 let open: () => void = () => {};
 let thumbarIcons: ThumbarIcons | null = null;
+let logo: NativeImage | null = null;
+
+const inkedGlyphs = (): ThumbarIcons['dark'] | undefined => thumbarIcons?.[nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? 'dark' : 'light'];
 
 /** Mute and Deafen on the taskbar thumbnail while in a room; Windows has no checked state, so the glyph swaps. */
 function applyThumbar(): void {
   const win = getMainWindow();
   if (!win || process.platform !== 'win32') return;
-  const icons = thumbarIcons?.[nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? 'dark' : 'light'];
+  const icons = inkedGlyphs();
   const icon = (url: string): NativeImage => nativeImage.createFromDataURL(url);
   win.setThumbarButtons(
     icons && trayRoom
@@ -25,6 +28,14 @@ function applyThumbar(): void {
         ]
       : [],
   );
+}
+
+/** In a room the crossed mic wins over the crossed headphones: deafen leaves the mic open, so only mute says nobody hears you. */
+function applyTrayImage(): void {
+  const icons = getMainWindow() && trayRoom ? inkedGlyphs() : undefined;
+  const glyph = trayMuted ? icons?.micOff : trayDeafened ? icons?.headphoneOff : undefined;
+  const image = glyph ? nativeImage.createFromDataURL(glyph) : logo;
+  if (tray && image) tray.setImage(image);
 }
 
 function rebuildTrayMenu(): void {
@@ -69,15 +80,17 @@ function makeTray(image: NativeImage): void {
 /** `openWindow` is passed in because index.ts owns window creation and this module must not import it. */
 export function configureTray(openWindow: () => void): void {
   open = openWindow;
-  nativeTheme.on('updated', applyThumbar);
+  nativeTheme.on('updated', () => {
+    applyThumbar();
+    applyTrayImage();
+  });
   handleInvoke('chickadee:set-tray-icon', (_e, dataUrl: string, thumbar: ThumbarIcons) => {
     thumbarIcons = thumbar;
     applyThumbar();
-    const image = nativeImage.createFromDataURL(dataUrl);
-    if (tray) {
-      tray.setImage(image);
-      rebuildTrayMenu();
-    } else makeTray(image);
+    logo = nativeImage.createFromDataURL(dataUrl);
+    if (tray) rebuildTrayMenu();
+    else makeTray(logo);
+    applyTrayImage();
   });
   handleInvoke('chickadee:set-tray-state', (_e, state) => {
     trayRoom = typeof state?.room === 'string' ? state.room : null;
@@ -85,6 +98,7 @@ export function configureTray(openWindow: () => void): void {
     trayDeafened = state?.deafened === true;
     rebuildTrayMenu();
     applyThumbar();
+    applyTrayImage();
   });
 }
 
@@ -96,6 +110,7 @@ export async function showHostTray(): Promise<void> {
     if (!tray) makeTray(image);
   }
   rebuildTrayMenu();
+  applyTrayImage();
 }
 
 export function setTrayStatus(line: string): void {

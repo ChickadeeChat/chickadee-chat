@@ -7,6 +7,8 @@ const env = vi.hoisted(() => ({
   darkTaskbar: true,
   buttons: [] as { icon: string; tooltip: string; click: () => void }[],
   pushed: [] as string[],
+  trayImage: '',
+  windowOpen: true,
 }));
 
 vi.mock('electron', () => ({
@@ -19,7 +21,12 @@ vi.mock('electron', () => ({
     on: (_event: string, fn: () => void) => env.themeListeners.push(fn),
   },
   Tray: class {
-    setImage() {}
+    constructor(image: string) {
+      env.trayImage = image;
+    }
+    setImage(image: string) {
+      env.trayImage = image;
+    }
     setToolTip() {}
     setContextMenu() {}
     on() {}
@@ -32,7 +39,7 @@ vi.mock('./ipcHandle', () => ({
 }));
 
 vi.mock('./mainWindow', () => ({
-  getMainWindow: () => ({ setThumbarButtons: (b: typeof env.buttons) => (env.buttons = b) }),
+  getMainWindow: () => (env.windowOpen ? { setThumbarButtons: (b: typeof env.buttons) => (env.buttons = b) } : null),
   pushToRenderer: (channel: string) => env.pushed.push(channel),
 }));
 
@@ -43,6 +50,7 @@ afterAll(() => Object.defineProperty(process, 'platform', { value: platform }));
 const inked = (ink: string): ThumbarIcons['dark'] => ({ mic: `${ink}:mic`, micOff: `${ink}:micOff`, headphones: `${ink}:headphones`, headphoneOff: `${ink}:headphoneOff` });
 const setState = (room: string | null, muted = false, deafened = false) => env.handlers.get('chickadee:set-tray-state')!(null, { room, muted, deafened });
 const shown = () => env.buttons.map((b) => [b.icon, b.tooltip]);
+const setIcon = () => env.handlers.get('chickadee:set-tray-icon')!(null, 'data:tray', { dark: inked('white'), light: inked('ink') });
 
 beforeEach(async () => {
   vi.resetModules();
@@ -51,8 +59,36 @@ beforeEach(async () => {
   env.darkTaskbar = true;
   env.buttons = [];
   env.pushed = [];
+  env.trayImage = '';
+  env.windowOpen = true;
   (await import('./tray')).configureTray(() => {});
-  env.handlers.get('chickadee:set-tray-icon')!(null, 'data:tray', { dark: inked('white'), light: inked('ink') });
+  setIcon();
+});
+
+it('shows the crossed mic in a room while muted, deafened or not, and the crossed headphones only while just deafened', () => {
+  expect(env.trayImage).toBe('data:tray');
+  setState('Lobby', true);
+  expect(env.trayImage).toBe('white:micOff');
+  setIcon();
+  expect(env.trayImage).toBe('white:micOff');
+  setState('Lobby', true, true);
+  expect(env.trayImage).toBe('white:micOff');
+  setState('Lobby', false, true);
+  expect(env.trayImage).toBe('white:headphoneOff');
+  setState('Lobby');
+  expect(env.trayImage).toBe('data:tray');
+  setState(null, true, true);
+  expect(env.trayImage).toBe('data:tray');
+});
+
+it('re-inks the tray glyph with the taskbar, and shows the logo again once the window is gone', async () => {
+  setState('Lobby', true);
+  env.darkTaskbar = false;
+  env.themeListeners.forEach((fn) => fn());
+  expect(env.trayImage).toBe('ink:micOff');
+  env.windowOpen = false;
+  await (await import('./tray')).showHostTray();
+  expect(env.trayImage).toBe('data:tray');
 });
 
 it('shows Mute and Deafen on the thumbnail only while in a room, the glyph following each state', () => {

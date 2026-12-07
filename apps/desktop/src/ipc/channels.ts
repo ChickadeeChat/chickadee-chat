@@ -71,7 +71,7 @@ export type TranscodeProfile = 'soundboard' | 'sfx' | TrimProfile;
 
 export type TextEditAction = 'cut' | 'copy' | 'paste' | 'replace-misspelling' | 'add-to-dictionary';
 
-/** PNG data URLs of the taskbar thumbnail's Mute and Deafen glyphs, inked for a dark and a light taskbar. */
+/** PNG data URLs of the Mute and Deafen glyphs on the taskbar thumbnail and the tray, inked for a dark and a light taskbar. */
 export type ThumbarIcons = Record<'dark' | 'light', Record<'mic' | 'micOff' | 'headphones' | 'headphoneOff', string>>;
 
 /** What main hands preload as JSON on `--chickadee-config=` argv. */
