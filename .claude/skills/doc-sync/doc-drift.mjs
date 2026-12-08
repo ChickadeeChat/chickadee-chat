@@ -21,7 +21,7 @@ const ABSENT = new Set([
   'ChickadeeChat/chickadeechat.github.io',
   'TotalProcessorTime', 'VideoCaptureService', 'qualityLimitationReason', 'RegisterHotKey', 'phoneRegex',
   'RIDEV_INPUTSINK', 'uiAccess', 'GetFirewallStatus', 'setCertificateVerifyProc', 'clearCache',
-  'spaceHosts',
+  'spaceHosts', 'useStageSurface',
   'docs/adr/', 'userData/chat-history.json', 'index.mjs', 'resources/app-update.yml',
   '.cache/port.mjs', '.cache/voice-pack/', '.cache/ab/',
 ]);
