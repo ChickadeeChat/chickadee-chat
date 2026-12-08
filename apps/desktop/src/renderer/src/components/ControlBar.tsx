@@ -53,6 +53,7 @@ export function ControlButton({
   title,
   onClick,
   speaking,
+  expanded,
   onContextMenu,
 }: {
   icon: LucideIcon;
@@ -62,6 +63,8 @@ export function ControlButton({
   title?: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   speaking?: boolean;
+  /** Its popover is open: a click on it toggles that popover rather than closing it as an outside click. */
+  expanded?: boolean;
   onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }): React.JSX.Element {
   return (
@@ -72,6 +75,7 @@ export function ControlButton({
       disabled={disabled}
       title={title ?? label}
       aria-label={label}
+      aria-expanded={expanded}
     >
       <Icon size={20} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
     </button>
@@ -113,6 +117,7 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
           setMenu((prev) => (prev ? null : { anchor, focusStatus }));
         }}
         aria-label="Change status"
+        aria-expanded={menu !== null}
         title={[name || 'You', statusLine, line.other].filter(Boolean).join('\n')}
       >
         <AvatarBadge
@@ -206,7 +211,7 @@ export function ControlBar({
 
   const menuOnRightClick = (menu: BarMenu) => (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
-    menus.openMenu(menu, e.currentTarget.getBoundingClientRect());
+    menus.toggleMenu(menu, e.currentTarget.getBoundingClientRect());
   };
 
   // Published on the shell so the compact dock's sidebar resize handle can run on past the bar beside it.
@@ -248,7 +253,7 @@ export function ControlBar({
               title="Input settings"
               aria-label="Input settings"
               aria-expanded={menu === 'input'}
-              onClick={(e) => menus.openMenu('input', e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => menus.toggleMenu('input', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
             </button>
@@ -268,7 +273,7 @@ export function ControlBar({
               title="Output settings"
               aria-label="Output settings"
               aria-expanded={menu === 'output'}
-              onClick={(e) => menus.openMenu('output', e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => menus.toggleMenu('output', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
             </button>
@@ -289,7 +294,7 @@ export function ControlBar({
               className="ctrl-btn--chevron"
               title="Input mode settings"
               aria-expanded={menu === 'inputMode'}
-              onClick={(e) => menus.openMenu('inputMode', e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => menus.toggleMenu('inputMode', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
             </button>
@@ -316,7 +321,7 @@ export function ControlBar({
                 className="ctrl-btn--chevron"
                 title="Video settings"
                 aria-expanded={menu === 'video'}
-                onClick={(e) => menus.openMenu('video', e.currentTarget.getBoundingClientRect())}
+                onClick={(e) => menus.toggleMenu('video', e.currentTarget.getBoundingClientRect())}
               >
                 <ChevronDown size={12} />
               </button>
@@ -333,7 +338,8 @@ export function ControlBar({
                   label="React"
                   disabled={reactionsOff}
                   title={reactionsOff ? 'Reactions are off for this room' : undefined}
-                  onClick={(e) => menus.openMenu('reaction', e.currentTarget.getBoundingClientRect())}
+                  expanded={menu === 'reaction'}
+                  onClick={(e) => menus.toggleMenu('reaction', e.currentTarget.getBoundingClientRect())}
                 />
               </div>
             )}

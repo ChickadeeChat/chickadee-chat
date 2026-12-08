@@ -104,6 +104,49 @@ describe('ControlBar', () => {
     });
   });
 
+  describe('the bar stays live under its menus', () => {
+    // Not by title: the open menu's cog shares it.
+    const videoChevron = (): HTMLElement => document.querySelector<HTMLElement>('.control-bar__stage .ctrl-btn--chevron')!;
+    const videoMenuOpen = (): boolean => document.querySelector('.audio-menu') !== null;
+
+    it('a button closes the menu and still acts', () => {
+      const toggleMute = vi.fn();
+      render(<ControlBar {...baseProps} voice={voice({ toggleMute })} />);
+      fireEvent.click(videoChevron());
+      expect(videoMenuOpen()).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+      expect(toggleMute).toHaveBeenCalledTimes(1);
+      expect(videoMenuOpen()).toBe(false);
+    });
+
+    it("the open menu's chevron closes it, another chevron switches to its own", () => {
+      render(<ControlBar {...baseProps} />);
+      fireEvent.click(videoChevron());
+      fireEvent.click(videoChevron());
+      expect(videoMenuOpen()).toBe(false);
+
+      fireEvent.click(videoChevron());
+      fireEvent.click(screen.getByRole('button', { name: 'Input settings' }));
+      expect(videoChevron().getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByRole('button', { name: 'Input settings' }).getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('the status menu closes on a bar button, and its own button toggles it', () => {
+      const toggleDeafen = vi.fn();
+      render(<ControlBar {...baseProps} voice={voice({ toggleDeafen })} />);
+      const profile = screen.getByRole('button', { name: 'Change status' });
+      const statusOpen = (): boolean => document.querySelector('.self-status-menu') !== null;
+      fireEvent.click(profile);
+      fireEvent.click(profile);
+      expect(statusOpen()).toBe(false);
+
+      fireEvent.click(profile);
+      fireEvent.click(screen.getByRole('button', { name: 'Deafen' }));
+      expect(toggleDeafen).toHaveBeenCalledTimes(1);
+      expect(statusOpen()).toBe(false);
+    });
+  });
+
   describe('the video menu switches the share source', () => {
     const SWITCH = 'Switch source';
     const openVideoMenu = (): void => void fireEvent.click(screen.getByTitle('Video settings'));

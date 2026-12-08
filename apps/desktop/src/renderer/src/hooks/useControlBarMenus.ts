@@ -16,7 +16,8 @@ export function useControlBarMenus(inRoom: boolean, compact: boolean) {
   const reactionCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reactionHasEnteredPopoverRef = useRef(false);
 
-  const openMenu = useCallback((menu: BarMenu, anchor: DOMRect) => setOpen({ menu, anchor }), []);
+  /** Opens `menu`, or closes it while it is the open one, so its trigger toggles it. */
+  const toggleMenu = useCallback((menu: BarMenu, anchor: DOMRect) => setOpen((o) => (o?.menu === menu ? null : { menu, anchor })), []);
   const close = useCallback(() => setOpen(null), []);
   /** Closes `menu` only while it is the open one, never a menu opened since. */
   const closeMenu = useCallback((menu: BarMenu) => setOpen((o) => (o?.menu === menu ? null : o)), []);
@@ -62,7 +63,7 @@ export function useControlBarMenus(inRoom: boolean, compact: boolean) {
 
   return {
     open,
-    openMenu,
+    toggleMenu,
     close,
     closeMenu,
     startReactionCloseTimeout,
