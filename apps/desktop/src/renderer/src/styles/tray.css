@@ -320,8 +320,14 @@
   flex-shrink: 0;
 }
 
+.update-card__mark {
+  flex-shrink: 0;
+  color: var(--green);
+}
+
 .update-card__action {
-  padding: var(--s-1) var(--s-3);
+  height: var(--h-2);
+  padding: 0 var(--s-3);
   width: 100%;
 }
 

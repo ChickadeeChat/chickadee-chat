@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Download, Info, TriangleAlert, WifiOff, WifiSync, type LucideIcon } from 'lucide-react';
+import { ArrowBigDown, Info, RefreshCw, TriangleAlert, WifiOff, WifiSync, type LucideIcon } from 'lucide-react';
 import { useCantConnect, usePresence } from '../hooks/usePresence';
 import { readToasts, subscribeToasts } from '../lib/toasts';
 
@@ -35,7 +35,7 @@ export function Toasts({ onReconnect, onUpdate, updateReady, hideConnection = fa
           )}
           {cant.remedy === 'update' && (
             <button type="button" className="btn toast__action" onClick={onUpdate} aria-label={updateLabel} title={updateLabel}>
-              <Download size={20} />
+              {updateReady ? <ArrowBigDown size={20} /> : <RefreshCw size={20} />}
               <span>{updateLabel}</span>
             </button>
           )}

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { X } from 'lucide-react';
+import { ArrowBigDown, X } from 'lucide-react';
 import { parseChangelog } from '../lib/changelog';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 
@@ -30,11 +30,12 @@ export function UpdateCard({
     <div className="update-card-tray">
       <div className="transfer-card overlay-card update-card">
         <div className="transfer-card__head">
+          <ArrowBigDown size={16} className="update-card__mark" aria-hidden />
           <span className="transfer-card__name">
             Update ready
-            {version ? ` (v${version})` : ''}
+            {version ? ` · v${version}` : ''}
           </span>
-          <button className="icon-btn" title="Dismiss" aria-label="Dismiss" onClick={onDismiss}>
+          <button className="icon-btn" title="Later · installs when you quit" aria-label="Later" onClick={onDismiss}>
             <X size={14} />
           </button>
         </div>
