@@ -423,7 +423,7 @@ describe('style snapshot surfaces', () => {
     ];
     await shot('transfer-tray', 420, 700, <TransferTray cards={{ subscribe: () => () => {}, read: () => trayCards }} onCancel={noop} onDismiss={noop} onShowInFolder={noop} onRetry={noop} />);
     const { UpdateCard } = await import('./components/UpdateCard');
-    await shot('update-card-downloaded', 420, 300, <UpdateCard status="downloaded" version="0.8.0" releaseNotes={'## [0.8.0]\n\n- New soundboard bar\n- Faster joins'} onInstall={noop} onDismiss={noop} />);
+    await shot('update-card-downloaded', 420, 300, <UpdateCard version="0.8.0" releaseNotes={'## [0.8.0]\n\n- New soundboard bar\n- Faster joins'} onInstall={noop} onDismiss={noop} />);
     const { Toasts } = await import('./components/Toasts');
     const { showToast } = await import('./lib/toasts');
     showToast('Copied invite code');

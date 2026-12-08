@@ -3,7 +3,7 @@ import { ArrowBigDown, X } from 'lucide-react';
 import { parseChangelog } from '../lib/changelog';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 
-interface UpdateCardProps extends Pick<AppUpdateState, 'status' | 'version' | 'releaseNotes'> {
+interface UpdateCardProps extends Pick<AppUpdateState, 'version' | 'releaseNotes'> {
   onInstall: () => void;
   onDismiss: () => void;
 }
@@ -13,18 +13,10 @@ interface UpdateCardProps extends Pick<AppUpdateState, 'status' | 'version' | 'r
  * the update downloads in the background out of a room, so this card appears
  * only once it is ready, and its one click restarts into it.
  */
-export function UpdateCard({
-  status,
-  version,
-  releaseNotes,
-  onInstall,
-  onDismiss,
-}: UpdateCardProps): React.JSX.Element | null {
+export function UpdateCard({ version, releaseNotes, onInstall, onDismiss }: UpdateCardProps): React.JSX.Element {
   // One section, so the first entry is the whole of it. Empty for any release
   // published before the pipeline started writing a body.
   const bullets = useMemo(() => parseChangelog(releaseNotes ?? '')[0]?.bullets ?? [], [releaseNotes]);
-
-  if (status !== 'downloaded') return null;
 
   return (
     <div className="update-card-tray">

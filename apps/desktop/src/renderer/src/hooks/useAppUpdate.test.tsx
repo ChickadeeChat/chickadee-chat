@@ -3,6 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateSnapshot } from '../../../ipc/channels';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { closeModal, readOpenModal } from '../lib/modals';
 import { writeSettings } from '../lib/settings';
 import { useAppUpdate } from './useAppUpdate';
 
@@ -180,6 +181,48 @@ describe('useAppUpdate', () => {
 
     enter('b');
     expect(result.current.cardShown).toBe(false);
+  });
+
+  it.each(['available', 'downloading'] as const)('shows no card while %s', async (status) => {
+    const { push } = stubBridge();
+    const { result } = await mount();
+
+    push(snap({ status }));
+
+    expect(result.current).toMatchObject({ ready: false, cardShown: false, arrowShown: false });
+  });
+
+  it('shows the arrow exactly when a ready update has no card', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    expect(result.current).toMatchObject({ arrowShown: true, cardShown: false });
+
+    act(() => result.current.show());
+    expect(result.current).toMatchObject({ arrowShown: false, cardShown: true });
+
+    leave();
+    expect(result.current).toMatchObject({ arrowShown: false, cardShown: true });
+
+    act(() => result.current.dismiss());
+    expect(result.current).toMatchObject({ arrowShown: true, cardShown: false });
+  });
+
+  it('installs a downloaded update, else opens About and checks', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount();
+    const { check, install } = window.chickadee!.update;
+
+    act(() => result.current.update());
+    expect(readOpenModal()).toEqual({ kind: 'about', tab: 'about' });
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(install).not.toHaveBeenCalled();
+    closeModal();
+
+    push(snap({ status: 'downloaded' }));
+    act(() => result.current.update());
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toBeNull();
   });
 
   it('keeps a dismissed card hidden after leaving', async () => {

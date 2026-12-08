@@ -461,18 +461,9 @@ export function App(): React.JSX.Element {
     }
   };
 
-  const updateReady = appUpdate.status === 'downloaded';
-  const update = (): void => {
-    if (updateReady) {
-      appUpdate.install();
-      return;
-    }
-    openModal({ kind: 'about', tab: 'about' });
-    appUpdate.check();
-  };
   // The lounge card says why we are not connected, so the connection toast steps aside for it.
   const loungeExplains = !!cantConnect && !!currentSpaceId && !inRoom && !compactMode && columns.length === 0;
-  const toasts = <Toasts onReconnect={signaling.reconnect} onUpdate={update} updateReady={updateReady} hideConnection={loungeExplains} />;
+  const toasts = <Toasts onReconnect={signaling.reconnect} onUpdate={appUpdate.update} updateReady={appUpdate.ready} hideConnection={loungeExplains} />;
   const transferTray = (
     <TransferTray
       cards={fileTransfers.cards}
@@ -482,9 +473,9 @@ export function App(): React.JSX.Element {
       onRetry={fileTransfers.retry}
     />
   );
+  const cardDocked = compactMode && !rail;
   const updateCard = appUpdate.cardShown && (
     <UpdateCard
-      status={appUpdate.status}
       version={appUpdate.version}
       releaseNotes={appUpdate.releaseNotes}
       onInstall={appUpdate.install}
@@ -518,7 +509,7 @@ export function App(): React.JSX.Element {
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onCheckForUpdates={appUpdate.check}
-        pendingUpdate={updateReady && !appUpdate.cardShown}
+        pendingUpdate={appUpdate.arrowShown}
         onShowUpdate={appUpdate.show}
       />
 
@@ -536,7 +527,7 @@ export function App(): React.JSX.Element {
           footer={
             compactMode ? (
               <>
-                {!rail && updateCard}
+                {cardDocked && updateCard}
                 {toasts}
                 {transferTray}
                 <SidebarLive />
@@ -577,8 +568,8 @@ export function App(): React.JSX.Element {
                       <p className="empty-lounge__error"><CircleAlert size={14} className="danger-mark" aria-hidden />{cantConnect.words}</p>
                       {cantConnect.remedy && (
                         <div className="empty-lounge__actions">
-                          <button className="btn btn--primary" onClick={cantConnect.remedy === 'update' ? update : signaling.reconnect}>
-                            {cantConnect.remedy === 'update' ? (updateReady ? 'Restart & Update' : 'Update') : 'Reconnect'}
+                          <button className="btn btn--primary" onClick={cantConnect.remedy === 'update' ? appUpdate.update : signaling.reconnect}>
+                            {cantConnect.remedy === 'update' ? (appUpdate.ready ? 'Restart & Update' : 'Update') : 'Reconnect'}
                           </button>
                         </div>
                       )}
@@ -692,7 +683,7 @@ export function App(): React.JSX.Element {
 
       {!compactMode && transferTray}
 
-      {(!compactMode || rail) && updateCard}
+      {!cardDocked && updateCard}
 
       {(onboardingNeeded || modal?.kind === 'spaceSetup') && (
         <Suspense

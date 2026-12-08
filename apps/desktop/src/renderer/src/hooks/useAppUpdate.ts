@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { UpdateSnapshot } from '../../../ipc/channels';
+import { openModal } from '../lib/modals';
 import { useCurrentRoom } from './useCurrentRoom';
 
 export type UpdateStatus = 'idle' | UpdateSnapshot['status'];
@@ -22,6 +23,8 @@ export interface AppUpdateActions {
   dismiss: () => void;
   /** Shows the card, during a call too, until the user next changes room, a switch straight to another included. */
   show: () => void;
+  /** Installs a downloaded update, else opens About and checks. */
+  update: () => void;
 }
 
 /**
@@ -30,7 +33,7 @@ export interface AppUpdateActions {
  * A no-op on portable/dev builds: preload always defines window.chickadee.update
  * but main never emits there, so status simply stays 'idle' forever.
  */
-export function useAppUpdate(): AppUpdateState & AppUpdateActions & { cardShown: boolean } {
+export function useAppUpdate(): AppUpdateState & AppUpdateActions & { ready: boolean; cardShown: boolean; arrowShown: boolean } {
   const room = useCurrentRoom();
   const inRoom = room !== null;
   const [state, setState] = useState<AppUpdateState>(IDLE_STATE);
@@ -62,11 +65,26 @@ export function useAppUpdate(): AppUpdateState & AppUpdateActions & { cardShown:
     setView((v) => (v === 'summoned' ? 'auto' : v));
   }, [room]);
 
+  const ready = state.status === 'downloaded';
+  const cardShown = ready && (view === 'summoned' || (view === 'auto' && !inRoom));
+  const check = (): void => void window.chickadee?.update?.check();
+  const install = (): void => void window.chickadee?.update?.install();
+
   return {
     ...state,
-    cardShown: state.status === 'downloaded' && (view === 'summoned' || (view === 'auto' && !inRoom)),
-    check: () => window.chickadee?.update?.check(),
-    install: () => window.chickadee?.update?.install(),
+    ready,
+    cardShown,
+    arrowShown: ready && !cardShown,
+    check,
+    install,
+    update: () => {
+      if (ready) {
+        install();
+        return;
+      }
+      openModal({ kind: 'about', tab: 'about' });
+      check();
+    },
     dismiss: () => setView('dismissed'),
     show: () => setView('summoned'),
   };
