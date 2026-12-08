@@ -42,8 +42,6 @@ import { useRemoteMedia } from './lib/remoteMedia';
 import { hiddenTileIds } from './lib/roomTiles';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
-import { useMicOff } from './lib/mute';
-import { useDeafened } from './lib/deafen';
 import { useInviteLinks } from './hooks/useInviteLinks';
 import { useStageSlotSync } from './hooks/useStageSlotSync';
 import { RoomLayout } from './components/RoomLayout';
@@ -311,15 +309,7 @@ export function App(): React.JSX.Element {
   });
 
   useInviteLinks();
-  const micOff = useMicOff();
-  const deafened = useDeafened();
-  useTraySync({
-    currentRoomLabel: currentRoom?.label ?? null,
-    muted: micOff,
-    deafened,
-    handleToggleMic: voice.toggleMute,
-    toggleDeafen: voice.toggleDeafen,
-  });
+  useTraySync(currentRoom?.label ?? null);
 
   // A tile/stream is only truly on-screen when the window is visible AND not docked
   // to the sidebar. Drives the incoming-video detach so a docked user stops decoding.

@@ -192,6 +192,8 @@ export function useVoiceGate({ setMirror }: VoiceGateArgs): VoiceGate {
       }),
     [toggleMute],
   );
+  useEffect(() => window.chickadee?.onTrayMute?.(toggleMute), [toggleMute]);
+  useEffect(() => window.chickadee?.onTrayDeafen?.(toggleDeafen), [toggleDeafen]);
   // The cleanup is the reset: it runs on unmute and on every room change, a switch straight to another room included, but not on a deafen, so it stays once per mute.
   useEffect(
     () => () => {

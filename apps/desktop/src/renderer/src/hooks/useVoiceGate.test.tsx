@@ -475,6 +475,30 @@ describe('talking into a muted mic', () => {
   });
 });
 
+describe('the tray clicks', () => {
+  afterEach(() => {
+    delete (window as { chickadee?: unknown }).chickadee;
+  });
+
+  it('toggle the mute and the deafen', () => {
+    let tray: { mute?: () => void; deafen?: () => void } = {};
+    window.chickadee = {
+      notifications: { onAction: () => () => {} },
+      onTrayMute: (fn: () => void) => ((tray.mute = fn), () => (tray.mute = undefined)),
+      onTrayDeafen: (fn: () => void) => ((tray.deafen = fn), () => (tray.deafen = undefined)),
+    } as unknown as typeof window.chickadee;
+    setup();
+    act(() => tray.deafen!());
+    expect(readDeafened()).toBe(true);
+    act(() => tray.deafen!());
+    expect(readDeafened()).toBe(false);
+    act(() => tray.mute!());
+    expect(readMicOff()).toBe(true);
+    act(() => tray.mute!());
+    expect(readMicOff()).toBe(false);
+  });
+});
+
 describe('the release hangover', () => {
   it('holds the mic open after the key comes up, then closes', () => {
     const { gate, taken, run, settle } = setup({ inputMode: 'ptt' });
