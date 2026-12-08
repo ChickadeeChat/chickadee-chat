@@ -8,6 +8,8 @@ import path from 'node:path';
 import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react';
 import { describe, it, vi } from 'vitest';
 import type { SpaceRoom, SpaceInfo } from '@chickadee/shared';
+import { writeMuted } from './lib/mute';
+import { writeDeafened } from './lib/deafen';
 import type { SeenPeer } from './lib/peerBoxes';
 import type { SpaceUser } from './hooks/useSpacePresence';
 import type { TransferCard } from './hooks/useTransferCards';
@@ -271,10 +273,12 @@ describe('style snapshot surfaces', () => {
     writeSettings({ activeSpaceId: 'space-1' });
 
     const { ControlBar } = await import('./components/ControlBar');
-    const voice = (muted: boolean) => ({ muted, deafened: false, toggleMute: noop, toggleDeafen: noop });
-    await shot('control-bar', 1280, 64, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />);
+    const voice = { toggleMute: noop, toggleDeafen: noop };
+    await shot('control-bar', 1280, 64, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />);
     writeSettings({ spaces: [{ ...space, rooms: [{ ...general, featuresOff: ['reactions'] }, gaming, quiet] }, space2] });
-    await shot('control-bar-muted', 1280, 64, <ControlBar online voice={voice(true)} onReact={noop} onLeave={noop} fillScreen={false} />);
+    writeMuted(true);
+    await shot('control-bar-muted', 1280, 64, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />);
+    writeMuted(false);
     writeSettings({ spaces: [space, space2] });
 
     const { ParticipantTile } = await import('./components/ParticipantTile');
@@ -307,9 +311,9 @@ describe('style snapshot surfaces', () => {
 
     // Control bar menus: the chevrons open the BarMenu family (audio-menu, seg-btn).
     for (const [i, menu] of ['input', 'output', 'input-mode', 'video'].entries()) {
-      await shot(`control-bar-menu-${menu}`, 1280, 800, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, '.ctrl-btn--chevron', i));
+      await shot(`control-bar-menu-${menu}`, 1280, 800, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, '.ctrl-btn--chevron', i));
     }
-    await shot('control-bar-menu-reaction', 1280, 800, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, 'button[aria-label="React"]'));
+    await shot('control-bar-menu-reaction', 1280, 800, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, 'button[aria-label="React"]'));
 
     // Chat
     const { ChatPanel } = await import('./components/ChatPanel');
@@ -540,13 +544,17 @@ describe('style snapshot surfaces', () => {
 
     // Live capture: control bar, sidebar strip, tiles
     capture.set({ camera: new MediaStream(), screen: new MediaStream() });
-    await shot('control-bar-live', 1280, 64, <ControlBar online voice={voice(false)} onReact={noop} onLeave={noop} fillScreen={false} />);
+    await shot('control-bar-live', 1280, 64, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />);
     const { SidebarLive } = await import('./components/sidebar/SidebarLive');
     await shot('sidebar-live', 280, 200, <SidebarLive />);
     const { SelfTile } = await import('./components/SelfTile');
-    await shot('self-tile-live', 400, 300, <div style={{ height: 240, display: 'flex' }}><SelfTile muted deafened={false} windowVisible /></div>);
+    writeMuted(true);
+    await shot('self-tile-live', 400, 300, <div style={{ height: 240, display: 'flex' }}><SelfTile windowVisible /></div>);
     capture.reset();
-    await shot('self-tile', 400, 300, <div style={{ height: 240, display: 'flex' }}><SelfTile muted={false} deafened windowVisible /></div>);
+    writeMuted(false);
+    writeDeafened(true);
+    await shot('self-tile', 400, 300, <div style={{ height: 240, display: 'flex' }}><SelfTile windowVisible /></div>);
+    writeDeafened(false);
 
     // Room layout: gallery and theater
     const { RoomLayout } = await import('./components/RoomLayout');
@@ -573,7 +581,7 @@ describe('style snapshot surfaces', () => {
     await shot('room-layout-alone', 1100, 700, <RoomLayout stage={null} count={2} tiles={aloneTiles} toasts={null} />);
     const holder = { self: false, peerId: 'sess-u-ada', userId: 'u-ada', name: 'Ada', avatarUrl: null, color: '#33ccff' };
     const stageOf = (show: 'watch' | 'waiting' | 'stream'): ReactElement => (
-      <Stage view={{ self: false, peerId: 'sess-u-ada', userId: 'u-ada', kind: 'screen', show }} stream={show === 'stream' ? new MediaStream() : null} holder={holder} fillScreen={false} onToggleFillScreen={noop} selfMuted={false} selfDeafened={false} windowVisible watcherNames={['Bob']} />
+      <Stage view={{ self: false, peerId: 'sess-u-ada', userId: 'u-ada', kind: 'screen', show }} stream={show === 'stream' ? new MediaStream() : null} holder={holder} fillScreen={false} onToggleFillScreen={noop} windowVisible watcherNames={['Bob']} />
     );
     for (const show of ['watch', 'waiting', 'stream'] as const) {
       await shot(`room-layout-theater-${show}`, 1100, 700, <RoomLayout stage={stageOf(show)} count={4} tiles={tiles} toasts={null} />);

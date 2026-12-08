@@ -39,7 +39,7 @@ vi.mock('../lib/localCapture', async () => (await import('../lib/localCaptureFak
 interface Props {
   currentSpaceId: string;
   currentRoomId: string | null;
-  micButtonOn: boolean;
+  muted: boolean;
   spotlightHolderId: string | null;
   spotlightKind: 'screen' | 'camera' | null;
 }
@@ -51,7 +51,7 @@ function setup({ inputMode = 'voice', ...initial }: Partial<Props> & { inputMode
   const props: Props = {
     currentSpaceId: 'space',
     currentRoomId: 'room',
-    micButtonOn: true,
+    muted: false,
     spotlightHolderId: null,
     spotlightKind: null,
     ...initial,
@@ -77,7 +77,7 @@ function setup({ inputMode = 'voice', ...initial }: Partial<Props> & { inputMode
         if (props.currentRoomId) joinRoom(props.currentRoomId);
         else leaveRoom();
       }
-      if ('micButtonOn' in next) writeMuted(!props.micButtonOn);
+      if ('muted' in next) writeMuted(props.muted);
       if ('spotlightHolderId' in next || 'spotlightKind' in next) writeSpotlight();
     });
   };

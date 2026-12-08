@@ -6,7 +6,7 @@ import { resetMicLevel, setMicAnalyser } from '../lib/micLevel';
 import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { readDeafened, resetDeafened } from '../lib/deafen';
-import { resetMuted } from '../lib/mute';
+import { readMicOff, resetMuted } from '../lib/mute';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { readToasts, resetToasts } from '../lib/toasts';
 import { MUTED_TALK_MS, useVoiceGate } from './useVoiceGate';
@@ -278,8 +278,8 @@ describe('deafen mutes too', () => {
     act(() => gate().toggleMute());
     act(() => gate().toggleDeafen());
     act(() => gate().toggleDeafen());
-    expect(gate().deafened).toBe(false);
-    expect(gate().muted).toBe(true);
+    expect(readDeafened()).toBe(false);
+    expect(readMicOff()).toBe(true);
   });
 
   it('undeafens on a mute press while deafened and unmuted, under the undeafen cue alone', () => {
@@ -289,8 +289,8 @@ describe('deafen mutes too', () => {
     env.cues.length = 0;
 
     act(() => gate().toggleMute());
-    expect(gate().deafened).toBe(false);
-    expect(gate().muted).toBe(false);
+    expect(readDeafened()).toBe(false);
+    expect(readMicOff()).toBe(false);
     expect(env.cues).toEqual(['undeafen']);
   });
 
@@ -301,8 +301,8 @@ describe('deafen mutes too', () => {
     act(() => gate().toggleDeafen());
 
     act(() => gate().toggleMute());
-    expect(gate().deafened).toBe(false);
-    expect(gate().muted).toBe(false);
+    expect(readDeafened()).toBe(false);
+    expect(readMicOff()).toBe(false);
   });
 
   it('carries muted-or-deafened on the mic-state mirror', () => {
@@ -460,16 +460,16 @@ describe('talking into a muted mic', () => {
     });
 
     it('unmutes from its button only, and is withdrawn once unmuted', () => {
-      const { gate, speak, run } = muted();
+      const { speak, run } = muted();
       speak();
       run(MUTED_TALK_MS);
       act(() => press!('muted-talk', 'click'));
       act(() => press!('other', 0));
-      expect(gate().muted).toBe(true);
+      expect(readMicOff()).toBe(true);
       expect(close).not.toHaveBeenCalled();
 
       act(() => press!('muted-talk', 0));
-      expect(gate().muted).toBe(false);
+      expect(readMicOff()).toBe(false);
       expect(close).toHaveBeenCalledWith('muted-talk');
     });
   });
@@ -564,8 +564,8 @@ describe('the stream arriving', () => {
   it('hands a started-muted client its mic closed', () => {
     env.settings = { startMuted: true, startDeafened: false, mutedTalkWarning: true, ...env.space };
     resetMuted();
-    const { gate, rerender, taken } = setup({ hasStream: false, inRoom: false });
-    expect(gate().muted).toBe(true);
+    const { rerender, taken } = setup({ hasStream: false, inRoom: false });
+    expect(readMicOff()).toBe(true);
 
     rerender({ hasStream: true, inRoom: true });
     expect(taken()).toEqual([]);
@@ -620,7 +620,7 @@ describe('the mirrors', () => {
     settle();
 
     act(() => gate().toggleDeafen());
-    expect(gate().deafened).toBe(true);
+    expect(readDeafened()).toBe(true);
     expect(readDeafened()).toBe(true);
     expect(takenSent()).toEqual(['mic-state:true', 'deafen-state:true']);
     expect(env.cues.at(-1)).toBe('deafen');
@@ -636,12 +636,12 @@ describe('the mirrors', () => {
 
     act(() => gate().actions.deafenKey.start?.());
     act(() => gate().actions.deafenKey.start?.());
-    expect(gate().deafened).toBe(true);
+    expect(readDeafened()).toBe(true);
     expect(takenSent()).toEqual(['mic-state:true', 'deafen-state:true']);
 
     act(() => gate().actions.deafenKey.stop?.());
     act(() => gate().actions.deafenKey.stop?.());
-    expect(gate().deafened).toBe(false);
+    expect(readDeafened()).toBe(false);
     expect(takenSent()).toEqual(['mic-state:false', 'deafen-state:false']);
   });
 
@@ -655,8 +655,8 @@ describe('the mirrors', () => {
     act(() => gate().actions.muteKey.stop?.());
     act(() => gate().actions.deafenKey.start?.());
     act(() => gate().actions.deafenKey.stop?.());
-    expect(gate().muted).toBe(true);
-    expect(gate().deafened).toBe(true);
+    expect(readMicOff()).toBe(true);
+    expect(readDeafened()).toBe(true);
   });
 });
 

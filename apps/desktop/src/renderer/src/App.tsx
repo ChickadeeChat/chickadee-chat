@@ -42,6 +42,8 @@ import { useRemoteMedia } from './lib/remoteMedia';
 import { hiddenTileIds } from './lib/roomTiles';
 import { loadCustomSfx } from './lib/customSfx';
 import { useTraySync } from './hooks/useTraySync';
+import { useMicOff } from './lib/mute';
+import { useDeafened } from './lib/deafen';
 import { useInviteLinks } from './hooks/useInviteLinks';
 import { useStageSlotSync } from './hooks/useStageSlotSync';
 import { RoomLayout } from './components/RoomLayout';
@@ -191,10 +193,6 @@ export function App(): React.JSX.Element {
   const voice = useVoiceGate({
     setMirror: signaling.setMirror,
   });
-  const deafened = voice.deafened;
-  // What the mic button reflects: muted or deafened, independent of mode
-  // and of the transient transmit gate (so it doesn't flicker with VAD/PTT).
-  const micButtonOn = !voice.muted;
   const rawUsers = useSpacePresence(rooms);
 
   // The USERS list shows only OTHER users: self is already the control bar's profile button.
@@ -313,10 +311,12 @@ export function App(): React.JSX.Element {
   });
 
   useInviteLinks();
+  const micOff = useMicOff();
+  const deafened = useDeafened();
   useTraySync({
     currentRoomLabel: currentRoom?.label ?? null,
-    muted: voice.muted,
-    deafened: voice.deafened,
+    muted: micOff,
+    deafened,
     handleToggleMic: voice.toggleMute,
     toggleDeafen: voice.toggleDeafen,
   });
@@ -366,8 +366,6 @@ export function App(): React.JSX.Element {
   const tiles = inRoom && (
     <>
       <SelfTile
-        muted={!micButtonOn}
-        deafened={deafened}
         windowVisible={tileVisible}
         hidden={hiddenTiles.has('self')}
       />
@@ -376,7 +374,6 @@ export function App(): React.JSX.Element {
           <PeerTile
             key={peerUserId}
             peerId={id}
-            selfDeafened={deafened}
             windowVisible={tileVisible}
             arrived={arrivedUserIds.has(peerUserId)}
             hidden={hiddenTiles.has(id)}
@@ -485,8 +482,6 @@ export function App(): React.JSX.Element {
         holder={stageHolder.holder}
         fillScreen={stageWindow ? stageWindow.fullScreen : fillScreenState.fillScreen}
         onToggleFillScreen={stageWindow ? () => stageWindowControl('fullscreen') : fillScreenState.toggleFillScreen}
-        selfMuted={!micButtonOn}
-        selfDeafened={deafened}
         windowVisible={stageWindow ? stageWindow.visible : mediaVisible}
         watcherNames={stageHolder.watcherNames}
         inWindow={stageWindow != null}

@@ -4,6 +4,8 @@ import { useChangeFlash } from '../hooks/useChangeFlash';
 import { useAudioGraph } from '../hooks/useAudioGraph';
 import { openModal } from '../lib/modals';
 import { unspotlight } from '../lib/stageSlot';
+import { useMicOff } from '../lib/mute';
+import { useDeafened } from '../lib/deafen';
 import { TileVolumeControl } from './TileVolumeControl';
 
 export interface ScreenViewProps {
@@ -40,9 +42,6 @@ export interface ScreenViewProps {
   onToggleFillScreen: () => void;
   /** Moves the stage to its own window; absent in that window. */
   onPopOut?: () => void;
-  /** The LOCAL user's mute and deafen, whoever is on stage. */
-  selfMuted: boolean;
-  selfDeafened: boolean;
 }
 
 /**
@@ -72,9 +71,9 @@ export function ScreenView({
   fillScreen,
   onToggleFillScreen,
   onPopOut,
-  selfMuted,
-  selfDeafened,
 }: ScreenViewProps): React.JSX.Element {
+  const micOff = useMicOff();
+  const deafened = useDeafened();
   const videoRef = useRef<HTMLVideoElement>(null);
   const statusFlash = useChangeFlash(statusLine ?? '');
 
@@ -110,7 +109,7 @@ export function ScreenView({
   // screen share plays via this graph, and audio for a remote camera plays via
   // the filmstrip tile only. It sources the audio track alone: createMediaStreamSource
   // throws on a stream with none, and a share sent without audio has none.
-  const screenAudioVolume = screenAudioLevel === undefined ? undefined : selfDeafened ? 0 : screenAudioLevel;
+  const screenAudioVolume = screenAudioLevel === undefined ? undefined : deafened ? 0 : screenAudioLevel;
   const routeScreenAudio = !isSelf && kind === 'screen';
   useAudioGraph({ stream: audioOnlyStream, active: routeScreenAudio, volume: screenAudioVolume });
   const hasScreenAudio = routeScreenAudio && audioOnlyStream != null;
@@ -147,10 +146,10 @@ export function ScreenView({
         </div>
       )}
       <div className="tile__volume-stack">
-        {fillScreen && (selfMuted || selfDeafened) && (
+        {fillScreen && (micOff || deafened) && (
           <span className="screen__self-state">
-            {selfMuted && <MicOff size={16} strokeWidth={2.5} />}
-            {selfDeafened && <HeadphoneOff size={16} strokeWidth={2.5} />}
+            {micOff && <MicOff size={16} strokeWidth={2.5} />}
+            {deafened && <HeadphoneOff size={16} strokeWidth={2.5} />}
           </span>
         )}
         {hasScreenAudio && onScreenAudioVolumeChange && (

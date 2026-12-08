@@ -24,6 +24,8 @@ import { RoleStar } from './RoleStar';
 import { SelfStatusMenu } from './sidebar/SelfStatusMenu';
 import { INPUT_MODE_ICONS, INPUT_MODE_LABELS } from '../lib/inputModes';
 import { useOverlayOpen } from '../lib/overlays';
+import { useMicOff } from '../lib/mute';
+import { useDeafened } from '../lib/deafen';
 import { useSetting } from '../hooks/useSetting';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
@@ -157,7 +159,7 @@ const VIDEO_BUTTON: Record<VideoSource, Record<'live' | 'idle', { icon: LucideIc
 
 interface ControlBarProps {
   online: boolean;
-  voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
+  voice: Pick<VoiceGate, 'toggleMute' | 'toggleDeafen'>;
   onReact: (emoji: string) => void;
   onLeave: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
@@ -183,7 +185,8 @@ export function ControlBar({
   const cameraEnabled = useLocalCapture((s) => s.camera != null);
   const sharingScreen = useLocalCapture((s) => s.screen != null);
   const overlayOpen = useOverlayOpen();
-  const micEnabled = !voice.muted;
+  const micEnabled = !useMicOff();
+  const deafened = useDeafened();
   const [activeVideoMode] = useSetting('defaultVideoAction');
   const [inputMode] = useSetting('inputMode');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
@@ -256,10 +259,10 @@ export function ControlBar({
 
           <div className="ctrl-group">
             <ControlButton
-              icon={voice.deafened ? HeadphoneOff : Headphones}
-              label={voice.deafened ? 'Undeafen' : 'Deafen'}
-              state={voice.deafened ? 'muted' : 'default'}
-              title={voice.deafened ? 'Undeafen' : 'Deafen'}
+              icon={deafened ? HeadphoneOff : Headphones}
+              label={deafened ? 'Undeafen' : 'Deafen'}
+              state={deafened ? 'muted' : 'default'}
+              title={deafened ? 'Undeafen' : 'Deafen'}
               onClick={voice.toggleDeafen}
               onContextMenu={menuOnRightClick('output')}
             />

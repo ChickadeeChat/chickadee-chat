@@ -5,6 +5,7 @@ import { useWatching } from '../hooks/useVideoSubscriptions';
 import { useRole } from '../lib/roles';
 import { usePeerVolume } from '../lib/peerVolumes';
 import { useKeyGate } from '../lib/personReach';
+import { useDeafened } from '../lib/deafen';
 import { isWatchable } from '../lib/videoSubscriptions';
 import { useRemoteMedia } from '../lib/remoteMedia';
 import { resolveAccentColor } from '../lib/userColors';
@@ -46,8 +47,6 @@ type PeerTileProps = Omit<
   | 'keyGate'
 > & {
   peerId: string;
-  /** Our own deafen, which silences every peer whatever their level. */
-  selfDeafened: boolean;
 };
 
 /**
@@ -56,7 +55,8 @@ type PeerTileProps = Omit<
  * It also selects its own media, so a link event re-renders that tile alone. A carried
  * peer's last known state stands in until it arrives on the new signaling server; presence wins once it has.
  */
-export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerTileProps) {
+export const PeerTile = memo(function PeerTile(props: PeerTileProps) {
+  const deafened = useDeafened(); // silences every peer whatever their level
   const media = useRemoteMedia((s) => s.media[props.peerId]);
   const carried = useRemoteMedia((s) => s.carried.find((c) => c.id === props.peerId));
   const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId)) ?? carried;
@@ -82,7 +82,7 @@ export const PeerTile = memo(function PeerTile({ selfDeafened, ...props }: PeerT
       subscribed={subscribed}
       keyGate={keyGate}
       onStage={onStage}
-      volume={selfDeafened ? 0 : level}
+      volume={deafened ? 0 : level}
       peerVolume={level}
       normalize={normalize}
       soundboardMuted={soundboardMutedUsers.includes(peer.userId)}

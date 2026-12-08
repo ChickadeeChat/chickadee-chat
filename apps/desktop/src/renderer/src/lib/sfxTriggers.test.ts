@@ -96,20 +96,20 @@ const muteCtx = {
 
 describe('decideMuteCue', () => {
   it('maps the intent edge to mute/unmute', () => {
-    expect(decideMuteCue(false, muteCtx)).toBe('mute');
-    expect(decideMuteCue(true, muteCtx)).toBe('unmute');
+    expect(decideMuteCue(true, muteCtx)).toBe('mute');
+    expect(decideMuteCue(false, muteCtx)).toBe('unmute');
   });
 
   it('is silent in PTT mode and right after a room change', () => {
-    expect(decideMuteCue(false, { ...muteCtx, inputMode: 'ptt' })).toBeNull();
-    expect(decideMuteCue(false, { ...muteCtx, msSinceRoomChange: 500 })).toBeNull();
+    expect(decideMuteCue(true, { ...muteCtx, inputMode: 'ptt' })).toBeNull();
+    expect(decideMuteCue(true, { ...muteCtx, msSinceRoomChange: 500 })).toBeNull();
   });
 });
 
 const txCtx = {
   inRoom: true,
   inputMode: 'voice' as const,
-  micButtonOn: true,
+  micOff: false,
   msSinceRoomChange: POST_ROOM_CHANGE_SUPPRESS_MS + 1,
 };
 
@@ -120,11 +120,11 @@ describe('decideTransmitCue', () => {
   });
 
   it('suppresses gate-close cues caused by a manual mute in voice mode', () => {
-    expect(decideTransmitCue(false, { ...txCtx, micButtonOn: false })).toBeNull();
+    expect(decideTransmitCue(false, { ...txCtx, micOff: true })).toBeNull();
   });
 
   it('plays in PTT mode regardless of the mute intent', () => {
-    expect(decideTransmitCue(true, { ...txCtx, inputMode: 'ptt', micButtonOn: false })).toBe('transmit-open');
+    expect(decideTransmitCue(true, { ...txCtx, inputMode: 'ptt', micOff: true })).toBe('transmit-open');
   });
 
   it('is silent out of room, or right after a room change', () => {

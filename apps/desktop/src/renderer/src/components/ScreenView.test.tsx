@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetDeafened, writeDeafened } from '../lib/deafen';
 import { readOpenModal, resetModals } from '../lib/modals';
 import { subscribeOutbox, type OutboxMessage } from '../lib/outbox';
 import { FakeMediaStream } from '../webrtc/rtcFakes';
@@ -30,6 +31,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetDeafened();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -50,15 +52,13 @@ const stage = (stream: MediaStream) => (
     stream={stream}
     fillScreen={false}
     onToggleFillScreen={() => {}}
-    selfMuted={false}
-    selfDeafened={false}
   />
 );
 
 describe('ScreenView', () => {
   it("plays a peer's share audio at its own level, silent while we are deafened", () => {
     const stream = new FakeMediaStream([track('video', 'v'), track('audio', 'a')]) as unknown as MediaStream;
-    const view = (selfDeafened: boolean) => (
+    const view = () => (
       <ScreenView
         displayName="Ada"
         color="#336699"
@@ -68,13 +68,11 @@ describe('ScreenView', () => {
         screenAudioLevel={0.4}
         fillScreen={false}
         onToggleFillScreen={() => {}}
-        selfMuted={false}
-        selfDeafened={selfDeafened}
       />
     );
-    const { rerender } = render(view(false));
+    render(view());
     expect(gains.at(-1)?.gain.value).toBe(0.4);
-    rerender(view(true));
+    act(() => writeDeafened(true));
     expect(gains.at(-1)?.gain.value).toBe(0);
   });
 
@@ -116,8 +114,6 @@ describe('ScreenView', () => {
         fillScreen={false}
         onToggleFillScreen={() => {}}
         onPopOut={onPopOut}
-        selfMuted={false}
-        selfDeafened={false}
       />,
     );
     fireEvent.click(queryByLabelText('Pop out') as HTMLElement);
@@ -139,8 +135,6 @@ describe('ScreenView', () => {
         canTakeOffStage
         fillScreen={false}
         onToggleFillScreen={() => {}}
-        selfMuted={false}
-        selfDeafened={false}
       />,
     );
     const sent: OutboxMessage[] = [];
@@ -165,8 +159,6 @@ describe('ScreenView', () => {
         canSwitchSource
         fillScreen={false}
         onToggleFillScreen={() => {}}
-        selfMuted={false}
-        selfDeafened={false}
       />,
     );
     resetModals();

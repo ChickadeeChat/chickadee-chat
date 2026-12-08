@@ -19,8 +19,6 @@ interface StageProps {
   holder: StageHolder;
   fillScreen: boolean;
   onToggleFillScreen: () => void;
-  selfMuted: boolean;
-  selfDeafened: boolean;
   windowVisible: boolean;
   watcherNames: string[];
   /** In the stage window: no Pop out, and no right-click menu, which would open in the main window. */
@@ -34,8 +32,6 @@ export function Stage({
   holder,
   fillScreen,
   onToggleFillScreen,
-  selfMuted,
-  selfDeafened,
   windowVisible,
   watcherNames,
   inWindow = false,
@@ -81,8 +77,6 @@ export function Stage({
         fillScreen={fillScreen}
         onToggleFillScreen={onToggleFillScreen}
         onPopOut={inWindow ? undefined : popOutStage}
-        selfMuted={selfMuted}
-        selfDeafened={selfDeafened}
       />
     );
   }

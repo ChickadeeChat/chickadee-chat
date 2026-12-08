@@ -30,7 +30,7 @@ export function useSfxEvents(): void {
   const currentRoomId = useCurrentRoom();
   const inRoom = currentRoomId !== null;
   // The mute intent alone: it moves on deliberate mutes, not on gate edges, and a deafen plays only its own cue.
-  const micButtonOn = !useMuted();
+  const muted = useMuted();
   const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
   const spotlightKind = usePresence((s) => s.spotlightKind);
   // Comma-joined ids currently sharing their screen (a '_self' sentinel plus
@@ -50,7 +50,7 @@ export function useSfxEvents(): void {
   const spaceInitializedRef = useRef(false);
   const lastSpaceChangeRef = useRef<number>(0);
   const prevRoomIdRef = useRef<string | null>(null);
-  const prevMicButtonOnRef = useRef<boolean | null>(null);
+  const prevMutedRef = useRef<boolean | null>(null);
   const inRoomRef = useRef(inRoom);
   inRoomRef.current = inRoom;
   const prevSharingIdsRef = useRef<string>('');
@@ -93,19 +93,19 @@ export function useSfxEvents(): void {
     prevRoomIdRef.current = currentRoomId;
   }, [currentRoomId]);
 
-  // Mute/unmute sound: watches micButtonOn (user intent), in a room or not:
+  // Mute/unmute sound: watches muted (user intent), in a room or not:
   // the sidebar footer's button is how you join pre-muted.
   useEffect(() => {
-    const prev = prevMicButtonOnRef.current;
-    prevMicButtonOnRef.current = micButtonOn;
-    if (prev === null || micButtonOn === prev) return;
+    const prev = prevMutedRef.current;
+    prevMutedRef.current = muted;
+    if (prev === null || muted === prev) return;
 
-    const cue = decideMuteCue(micButtonOn, {
+    const cue = decideMuteCue(muted, {
       inputMode,
       msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
     });
     if (cue) playCue(cue);
-  }, [micButtonOn, inputMode]);
+  }, [muted, inputMode]);
 
   // Transmission sound on each gate edge (VAD open/close, PTT key). A listener,
   // so our own speaking edge renders nothing, and it reads its inputs at call
@@ -120,7 +120,7 @@ export function useSfxEvents(): void {
       const cue = decideTransmitCue(mic, {
         inRoom: inRoomRef.current,
         inputMode: readSetting('inputMode'),
-        micButtonOn: !readMicOff(),
+        micOff: readMicOff(),
         msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
       });
       if (cue) playCue(cue);

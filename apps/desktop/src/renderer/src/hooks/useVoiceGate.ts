@@ -29,9 +29,6 @@ export function cycleInputMode(): void {
 }
 
 export interface VoiceGate {
-  /** Muted or deafened: what the mic button and peers' mute icons show. */
-  muted: boolean;
-  deafened: boolean;
   toggleMute: () => void;
   toggleDeafen: () => void;
   /** The three voice rows of the keybind action table. */
@@ -232,8 +229,6 @@ export function useVoiceGate({ setMirror }: VoiceGateArgs): VoiceGate {
   useEffect(() => setMirror('deafen-state', { deafened }), [deafened, setMirror]);
 
   return {
-    muted: muted || deafened,
-    deafened,
     toggleMute,
     toggleDeafen,
     actions: {

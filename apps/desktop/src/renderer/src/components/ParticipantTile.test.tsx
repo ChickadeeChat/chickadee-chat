@@ -233,7 +233,7 @@ describe('the memo', () => {
   it('skips a PeerTile render that changes nothing the tile shows', () => {
     resetPresence();
     writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1', displayName: 'Them', muted: false, speaking: false, cameraOn: false, screenStreamId: null, deafened: false } as SeenPeer] }));
-    render(<PeerTile peerId="p1" windowVisible selfDeafened={false} />);
+    render(<PeerTile peerId="p1" windowVisible />);
     vi.mocked(formatStatusLine).mockClear();
 
     act(() => writeSettings({ soundboardMutedUsers: ['someone-else'] }));

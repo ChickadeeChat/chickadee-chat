@@ -79,23 +79,23 @@ export interface MuteCueContext {
 }
 
 /**
- * Mute/unmute cue for a just-flipped micButtonOn (user intent). Excluded in PTT
+ * Mute/unmute cue for a just-flipped muted (user intent). Excluded in PTT
  * mode, where the PTT key and the mute button look identical at this level.
  *
  * Deliberately NOT gated on being in a room: the sidebar footer's mute button
  * stands in for the control bar before a room join (joining pre-muted), and the
  * cue is the only feedback that intent landed while there's no mic stream yet.
  */
-export function decideMuteCue(micButtonOn: boolean, ctx: MuteCueContext): 'mute' | 'unmute' | null {
+export function decideMuteCue(muted: boolean, ctx: MuteCueContext): 'mute' | 'unmute' | null {
   if (ctx.msSinceRoomChange <= POST_ROOM_CHANGE_SUPPRESS_MS) return null;
   if (ctx.inputMode === 'ptt') return null;
-  return micButtonOn ? 'unmute' : 'mute';
+  return muted ? 'mute' : 'unmute';
 }
 
 export interface TransmitCueContext {
   inRoom: boolean;
   inputMode: 'voice' | 'ptt';
-  micButtonOn: boolean;
+  micOff: boolean;
   msSinceRoomChange: number;
 }
 
@@ -109,7 +109,7 @@ export function decideTransmitCue(
   ctx: TransmitCueContext,
 ): 'transmit-open' | 'transmit-close' | null {
   if (!ctx.inRoom) return null;
-  if (ctx.inputMode === 'voice' && !ctx.micButtonOn) return null;
+  if (ctx.inputMode === 'voice' && ctx.micOff) return null;
   if (ctx.msSinceRoomChange <= POST_ROOM_CHANGE_SUPPRESS_MS) return null;
   return transmitting ? 'transmit-open' : 'transmit-close';
 }

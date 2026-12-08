@@ -3,6 +3,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { readSetting, store, writeSettings } from '../lib/settings';
 import { resetPresence, writePresence } from '../lib/presence';
+import { resetMuted, writeMuted } from '../lib/mute';
+import { resetDeafened } from '../lib/deafen';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { closeModal, readOpenModal } from '../lib/modals';
@@ -21,6 +23,8 @@ describe('ControlBar', () => {
   beforeEach(() => {
     capture.reset();
     resetTransmitting();
+    resetMuted();
+    resetDeafened();
     writeSettings({
       spaces: [{ id: 's', name: 'S', rooms: [{ id: 'general', label: 'General', icon: 'i' }] }],
       activeSpaceId: 's',
@@ -46,8 +50,6 @@ describe('ControlBar', () => {
   });
 
   const voice = (over: Partial<Props['voice']> = {}): Props['voice'] => ({
-    muted: false,
-    deafened: false,
     toggleMute: vi.fn(),
     toggleDeafen: vi.fn(),
     ...over,
@@ -276,12 +278,12 @@ describe('ControlBar', () => {
   });
 
   it('flags the open menu on its chevron and styles an off mic as muted', () => {
-    const { rerender } = render(<ControlBar {...baseProps} />);
+    render(<ControlBar {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Input settings' }));
     expect(screen.getByRole('button', { name: 'Input settings' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Output settings' }).getAttribute('aria-expanded')).toBe('false');
 
-    rerender(<ControlBar {...baseProps} voice={voice({ muted: true })} />);
+    act(() => writeMuted(true));
     expect(screen.getByRole('button', { name: 'Unmute' }).classList.contains('ctrl-btn--muted')).toBe(true);
   });
 

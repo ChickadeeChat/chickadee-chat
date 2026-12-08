@@ -37,8 +37,6 @@ const renderStage = (v: StageView, inWindow = false) =>
       holder={holder}
       fillScreen={false}
       onToggleFillScreen={vi.fn()}
-      selfMuted={false}
-      selfDeafened={false}
       windowVisible
       watcherNames={[]}
       inWindow={inWindow}
@@ -67,8 +65,6 @@ describe('Stage', () => {
         holder={holder}
         fillScreen={false}
         onToggleFillScreen={vi.fn()}
-        selfMuted={false}
-        selfDeafened={false}
         windowVisible
         watcherNames={[]}
       />,
