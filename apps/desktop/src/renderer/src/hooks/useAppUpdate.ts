@@ -19,17 +19,19 @@ export interface AppUpdateActions {
   install: () => void;
   /** Hides the downloaded update's card, keeping the update. */
   dismiss: () => void;
+  /** Shows the card, during a call too. */
   show: () => void;
 }
 
 /**
  * Downloads a found update in the background whenever `inRoom` is false.
+ * The downloaded card waits during a call until the user leaves or asks for it.
  * A no-op on portable/dev builds: preload always defines window.chickadee.update
  * but main never emits there, so status simply stays 'idle' forever.
  */
-export function useAppUpdate(inRoom: boolean): AppUpdateState & AppUpdateActions & { hidden: boolean } {
+export function useAppUpdate(inRoom: boolean): AppUpdateState & AppUpdateActions & { cardShown: boolean } {
   const [state, setState] = useState<AppUpdateState>(IDLE_STATE);
-  const [hidden, setHidden] = useState(false);
+  const [view, setView] = useState<'auto' | 'dismissed' | 'summoned'>('auto');
   const pushed = useRef(false);
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function useAppUpdate(inRoom: boolean): AppUpdateState & AppUpdateActions
     const unsub = update.onChanged((snapshot) => {
       pushed.current = true;
       setState(snapshot);
-      if (snapshot.status === 'available') setHidden(false);
+      if (snapshot.status === 'available') setView('auto');
     });
     // A reload, a crash recovery included, starts idle; a push that beat the answer is newer.
     void update.state().then((snapshot) => {
@@ -55,10 +57,10 @@ export function useAppUpdate(inRoom: boolean): AppUpdateState & AppUpdateActions
 
   return {
     ...state,
-    hidden,
+    cardShown: state.status === 'downloaded' && (view === 'summoned' || (view === 'auto' && !inRoom)),
     check: () => window.chickadee?.update?.check(),
     install: () => window.chickadee?.update?.install(),
-    dismiss: () => setHidden(true),
-    show: () => setHidden(false),
+    dismiss: () => setView('dismissed'),
+    show: () => setView('summoned'),
   };
 }

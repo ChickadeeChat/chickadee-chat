@@ -483,7 +483,7 @@ export function App(): React.JSX.Element {
       onRetry={fileTransfers.retry}
     />
   );
-  const updateCard = !appUpdate.hidden && (
+  const updateCard = appUpdate.cardShown && (
     <UpdateCard
       status={appUpdate.status}
       version={appUpdate.version}
@@ -519,7 +519,7 @@ export function App(): React.JSX.Element {
         compact={compactMode}
         onToggleCompact={toggleCompactMode}
         onCheckForUpdates={appUpdate.check}
-        pendingUpdate={appUpdate.hidden && appUpdate.status === 'downloaded'}
+        pendingUpdate={updateReady && !appUpdate.cardShown}
         onShowUpdate={appUpdate.show}
       />
 

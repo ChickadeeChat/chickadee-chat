@@ -105,20 +105,53 @@ describe('useAppUpdate', () => {
     push(snap({ status: 'downloaded' }));
 
     act(() => result.current.dismiss());
-    expect(result.current).toMatchObject({ hidden: true, status: 'downloaded', version: '1.0.0' });
+    expect(result.current).toMatchObject({ cardShown: false, status: 'downloaded', version: '1.0.0' });
 
     act(() => result.current.show());
-    expect(result.current.hidden).toBe(false);
+    expect(result.current.cardShown).toBe(true);
   });
 
   it('shows the card again when a check finds the update again', async () => {
     const { push } = stubBridge();
-    const { result } = await mount(true);
+    const { result } = await mount();
     push(snap({ status: 'downloaded' }));
     act(() => result.current.dismiss());
 
     push(snap());
+    push(snap({ status: 'downloaded' }));
 
-    expect(result.current.hidden).toBe(false);
+    expect(result.current.cardShown).toBe(true);
+  });
+
+  it('holds the card during a call and shows it on leaving', async () => {
+    const { push } = stubBridge();
+    const { result, rerender } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    expect(result.current.cardShown).toBe(false);
+
+    rerender({ inRoom: false });
+    expect(result.current.cardShown).toBe(true);
+  });
+
+  it('shows a held card when asked, in a room', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+
+    act(() => result.current.show());
+
+    expect(result.current.cardShown).toBe(true);
+  });
+
+  it('keeps a dismissed card hidden after leaving', async () => {
+    const { push } = stubBridge();
+    const { result, rerender } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    act(() => result.current.show());
+    act(() => result.current.dismiss());
+
+    rerender({ inRoom: false });
+
+    expect(result.current.cardShown).toBe(false);
   });
 });
