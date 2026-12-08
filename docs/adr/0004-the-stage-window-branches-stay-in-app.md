@@ -1,0 +1,5 @@
+# The stage-window branches stay in App
+
+App chooses between the main window and the pop-out for everything the stage sits on: `useFillScreen`'s `active` input, the video opt-in's arguments, Stage's `fillScreen`, `onToggleFillScreen`, `windowVisible` and `inWindow`, `stage={stageWindow ? null : stage}`, the stage strip and the `StageWindow` portal. The window's own behavior (opening, closing, following the holder, its size, its full screen) lives in `lib/stageWindow.ts`, `components/StageWindow.tsx` and `main/stageWindow.ts`, and App owns the room's layout.
+
+The 2026-12-08 architecture review proposed one placement value (`inline | fill | window`), or a `useStageSurface()` hook handing Stage one `surface` prop for the four, and rejected it: it moves about ten lines of wiring out of App and adds an interface without concentrating any logic, and the one fix that motivated it (collapsing the popped-out stage to a strip, ebd1eb6a) was markup and CSS that a placement value would not have touched. If stage-placement fixes start landing in App's ternaries, reopen this.
