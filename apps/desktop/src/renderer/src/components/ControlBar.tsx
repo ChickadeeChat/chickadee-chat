@@ -32,14 +32,14 @@ import { useShareHost } from '../hooks/useSharedFolderHost';
 import { cycleInputMode, type VoiceGate } from '../hooks/useVoiceGate';
 import { useRole } from '../lib/roles';
 import { useRoomFeatureOff } from '../lib/roomFeatures';
-import { store, writeSetting } from '../lib/settings';
+import { store } from '../lib/settings';
 import { formatStatusExpiry, formatStatusLine, statusLineOf } from '../lib/customStatus';
 import { usePlaying } from '../lib/playing';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
-import { stopScreenShare, toggleCamera, useLocalCapture } from '../lib/localCapture';
+import { toggleCamera, useLocalCapture } from '../lib/localCapture';
+import { toggleScreenShare, videoHalves, type VideoSource } from '../lib/videoButton';
 import { useControlBarMenus, type BarMenu } from '../hooks/useControlBarMenus';
-import { openModal } from '../lib/modals';
 
 export type ButtonState = 'default' | 'muted' | 'leave' | 'fade' | 'live';
 
@@ -150,6 +150,11 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
   );
 }
 
+const VIDEO_BUTTON: Record<VideoSource, Record<'live' | 'idle', { icon: LucideIcon; label: string }>> = {
+  camera: { live: { icon: VideoOff, label: 'Stop Cam' }, idle: { icon: Video, label: 'Camera' } },
+  screen: { live: { icon: ScreenShareOff, label: 'Stop Share' }, idle: { icon: ScreenShare, label: 'Share' } },
+};
+
 interface ControlBarProps {
   online: boolean;
   voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
@@ -183,18 +188,7 @@ export function ControlBar({
   const [inputMode] = useSetting('inputMode');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
-  const isBroadcasting = cameraEnabled || sharingScreen;
-  // The button runs the source the video menu's tab picks; a dot marks the other one while it runs.
-  // With both live it splits Share | Camera, the tabs' order, the camera half keeping the button's place.
-  const paired = cameraEnabled && sharingScreen;
-  const cameraMode = paired || activeVideoMode === 'camera';
-  // Leaving the split by any path (a half, a key, a take-over) picks the source still live; layout, so the stale tab never paints.
-  const wasPaired = useRef(paired);
-  useLayoutEffect(() => {
-    if (wasPaired.current && !paired && isBroadcasting) writeSetting('defaultVideoAction', cameraEnabled ? 'camera' : 'screen');
-    wasPaired.current = paired;
-  }, [paired, isBroadcasting, cameraEnabled]);
-  const pickedLive = cameraMode ? cameraEnabled : sharingScreen;
+  const halves = videoHalves({ camera: cameraEnabled, screen: sharingScreen }, activeVideoMode);
   const showStage = inRoom && !compact;
   const showReact = showStage && reactionsEnabled && reactionsButtonEnabled;
   const { closeMenu } = menus;
@@ -205,10 +199,9 @@ export function ControlBar({
     if (reactionsOff) closeMenu('reaction');
   }, [reactionsOff, closeMenu]);
 
-  const toggleShare = (): void => {
+  const shareClick = (): void => {
     menus.close();
-    if (sharingScreen) stopScreenShare();
-    else openModal({ kind: 'screenPicker' });
+    toggleScreenShare();
   };
 
   const menuOnRightClick = (menu: BarMenu) => (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -306,23 +299,20 @@ export function ControlBar({
         {showStage && (
           <div className="control-bar__stage">
             <div className="ctrl-group">
-              {paired && (
-                <ControlButton
-                  icon={ScreenShareOff}
-                  label="Stop Share"
-                  state="live"
-                  onClick={toggleShare}
-                  onContextMenu={menuOnRightClick('video')}
-                />
-              )}
-              <ControlButton
-                icon={cameraMode ? (cameraEnabled ? VideoOff : Video) : (sharingScreen ? ScreenShareOff : ScreenShare)}
-                label={cameraMode ? (cameraEnabled ? 'Stop Cam' : 'Camera') : (sharingScreen ? 'Stop Share' : 'Share')}
-                state={pickedLive ? 'live' : 'default'}
-                dot={isBroadcasting && !pickedLive}
-                onClick={cameraMode ? toggleCamera : toggleShare}
-                onContextMenu={menuOnRightClick('video')}
-              />
+              {halves.map((h) => {
+                const { icon, label } = VIDEO_BUTTON[h.source][h.live ? 'live' : 'idle'];
+                return (
+                  <ControlButton
+                    key={h.source}
+                    icon={icon}
+                    label={label}
+                    state={h.live ? 'live' : 'default'}
+                    dot={h.dot}
+                    onClick={h.source === 'camera' ? toggleCamera : shareClick}
+                    onContextMenu={menuOnRightClick('video')}
+                  />
+                );
+              })}
               <button
                 className="ctrl-btn--chevron"
                 title="Video settings"

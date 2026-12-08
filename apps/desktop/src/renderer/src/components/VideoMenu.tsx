@@ -49,7 +49,7 @@ export function VideoMenu({
   const [videoQuality] = useSetting('videoQuality');
   const [uploadBudgetMbps] = useSetting('uploadBudgetMbps');
 
-  const camera = activeVideoMode === 'camera' && hasCamera;
+  const camera = activeVideoMode === 'camera';
   const resolution = camera ? cameraResolution : screenResolution;
   const framerate = camera ? cameraFramerate : screenFramerate;
   const presetId = presetIdFor(videoQuality, uploadBudgetMbps);

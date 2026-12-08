@@ -45,6 +45,7 @@ export const localCaptureFake: LocalCaptureFake = {
   },
   reset(): void {
     state = INITIAL;
+    for (const listener of listeners) listener();
     for (const fn of [this.toggleCamera, this.stopCamera, this.startScreenShare, this.stopScreenShare, this.setMicEnabled]) fn.mockReset();
     this.holdMic.mockReset().mockImplementation(() => () => {});
   },

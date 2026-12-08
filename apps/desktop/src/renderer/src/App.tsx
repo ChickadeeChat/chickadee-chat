@@ -11,12 +11,11 @@ import { useAutoAway } from './hooks/useAutoAway';
 import { useCurrentRoom } from './hooks/useCurrentRoom';
 import { leaveRoom } from './lib/currentRoom';
 import {
-  readLocalCapture,
   startScreenShare,
-  stopScreenShare,
   toggleCamera,
   useLocalCapture,
 } from './lib/localCapture';
+import { toggleScreenShare } from './lib/videoButton';
 import { useSignaling } from './hooks/useSignaling';
 import { usePeerMesh } from './hooks/usePeerMesh';
 import { useStageHolder, useStageView } from './hooks/useStage';
@@ -283,12 +282,7 @@ export function App(): React.JSX.Element {
   const keybindActions: Record<KeybindSettingKey, KeybindAction> = {
     ...voice.actions,
     cameraKey: { toggle: toggleCamera },
-    screenShareKey: {
-      toggle: () => {
-        if (readLocalCapture().screen) stopScreenShare();
-        else if (inRoom) openModal({ kind: 'screenPicker' });
-      },
-    },
+    screenShareKey: { toggle: toggleScreenShare },
     watchStageKey: {
       toggle: () => {
         const h = stageHolder.holder;

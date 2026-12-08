@@ -296,13 +296,9 @@ describe('ControlBar', () => {
     expect(screen.queryByText('Max resolution')).toBeNull();
   });
 
-  it('runs the source the menu tab picks, with a dot on the button and tab of the other one while it runs', () => {
+  it('shows the menu tab a dot while its source runs unpicked, and picking it makes the button its live stop', () => {
     capture.set({ camera: STREAM });
     const { container } = render(<ControlBar {...baseProps} />);
-    const share = screen.getByRole('button', { name: 'Share' });
-    expect(share.classList.contains('ctrl-btn--live')).toBe(false);
-    expect(share.querySelector('.live-dot')).not.toBeNull();
-
     fireEvent.click(screen.getByRole('button', { name: 'Video settings' }));
     expect(screen.getByText('Camera').querySelector('.live-dot')).not.toBeNull();
     fireEvent.click(screen.getByText('Camera'));
@@ -327,31 +323,6 @@ describe('ControlBar', () => {
     expect(capture.stopScreenShare).toHaveBeenCalledTimes(1);
     fireEvent.click(halves[1]);
     expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaving the split by any path picks the source still live', () => {
-    writeSettings({ defaultVideoAction: 'camera' });
-    capture.set({ camera: STREAM, screen: STREAM });
-    render(<ControlBar {...baseProps} />);
-
-    act(() => capture.set({ camera: null }));
-    expect(readSetting('defaultVideoAction')).toBe('screen');
-    const stopShare = screen.getByRole('button', { name: 'Stop Share' });
-    expect(stopShare.classList.contains('ctrl-btn--live')).toBe(true);
-    expect(stopShare.querySelector('.live-dot')).toBeNull();
-
-    act(() => capture.set({ camera: STREAM }));
-    act(() => capture.set({ screen: null }));
-    expect(readSetting('defaultVideoAction')).toBe('camera');
-    expect(screen.getByRole('button', { name: 'Stop Cam' })).toBeDefined();
-  });
-
-  it('keeps the tab when one source stops alone, so the button still offers it', () => {
-    writeSettings({ defaultVideoAction: 'screen' });
-    capture.set({ camera: STREAM });
-    render(<ControlBar {...baseProps} />);
-    act(() => capture.set({ camera: null }));
-    expect(readSetting('defaultVideoAction')).toBe('screen');
   });
 
   it('opens the screen picker from the share button, and stops an active share instead', () => {
