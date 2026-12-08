@@ -428,7 +428,7 @@ describe('style snapshot surfaces', () => {
     const { showToast } = await import('./lib/toasts');
     showToast('Copied invite code');
     showToast('Ada joined General');
-    await shot('toasts', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} />);
+    await shot('toasts', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} updateReady={false} />);
 
     // Modals
     const { Modal } = await import('./components/Modal');
@@ -437,7 +437,7 @@ describe('style snapshot surfaces', () => {
     await shot('room-modal', 1280, 800, <RoomModal onClose={noop} />);
     const { AboutModal } = await import('./components/AboutModal');
     for (const tab of ['about', 'help', 'privacy', 'legal']) {
-      await shot(`about-modal-${tab}`, 1280, 800, <AboutModal onClose={noop} updateStatus="not-available" updateVersion={null} updateError={null} onCheckForUpdates={noop} initialTab={tab as never} />);
+      await shot(`about-modal-${tab}`, 1280, 800, <AboutModal onClose={noop} updateStatus="not-available" updateVersion={null} updateError={null} onCheckForUpdates={noop} onInstall={noop} initialTab={tab as never} />);
     }
     const { SpaceSetupModal } = await import('./components/SpaceSetupModal');
     await shot('space-setup-create', 1280, 800, <SpaceSetupModal initialAction="create" onClose={noop} />);
@@ -533,9 +533,9 @@ describe('style snapshot surfaces', () => {
 
     // Toasts
     writePresence((st) => ({ ...st, status: 'error', error: 'Could not reach the signaling server' }));
-    await shot('toasts-connection-error', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} />);
+    await shot('toasts-connection-error', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} updateReady={false} />);
     writePresence((st) => ({ ...st, status: 'reconnecting', error: '' }));
-    await shot('toasts-reconnecting', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} />);
+    await shot('toasts-reconnecting', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} updateReady={false} />);
     writePresence((st) => ({ ...st, status: 'connected', error: '' }));
 
     // Live capture: control bar, sidebar strip, tiles

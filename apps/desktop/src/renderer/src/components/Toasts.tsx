@@ -12,7 +12,8 @@ function ToastBody({ text, Icon }: { text: string; Icon: LucideIcon }) {
   );
 }
 
-export function Toasts({ onReconnect, onUpdate, hideConnection = false }: { onReconnect: () => void; onUpdate: () => void; hideConnection?: boolean }) {
+export function Toasts({ onReconnect, onUpdate, updateReady, hideConnection = false }: { onReconnect: () => void; onUpdate: () => void; updateReady: boolean; hideConnection?: boolean }) {
+  const updateLabel = updateReady ? 'Restart & Update' : 'Update';
   const toasts = useSyncExternalStore(subscribeToasts, readToasts);
   const status = usePresence((s) => s.status);
   const cant = useCantConnect();
@@ -33,9 +34,9 @@ export function Toasts({ onReconnect, onUpdate, hideConnection = false }: { onRe
             </button>
           )}
           {cant.remedy === 'update' && (
-            <button type="button" className="btn toast__action" onClick={onUpdate} aria-label="Update" title="Update">
+            <button type="button" className="btn toast__action" onClick={onUpdate} aria-label={updateLabel} title={updateLabel}>
               <Download size={20} />
-              <span>Update</span>
+              <span>{updateLabel}</span>
             </button>
           )}
         </div>

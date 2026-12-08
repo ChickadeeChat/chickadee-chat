@@ -462,13 +462,18 @@ export function App(): React.JSX.Element {
     }
   };
 
+  const updateReady = appUpdate.status === 'downloaded';
   const update = (): void => {
+    if (updateReady) {
+      appUpdate.install();
+      return;
+    }
     openModal({ kind: 'about', tab: 'about' });
     appUpdate.check();
   };
   // The lounge card says why we are not connected, so the connection toast steps aside for it.
   const loungeExplains = !!cantConnect && !!currentSpaceId && !inRoom && !compactMode && columns.length === 0;
-  const toasts = <Toasts onReconnect={signaling.reconnect} onUpdate={update} hideConnection={loungeExplains} />;
+  const toasts = <Toasts onReconnect={signaling.reconnect} onUpdate={update} updateReady={updateReady} hideConnection={loungeExplains} />;
   const transferTray = (
     <TransferTray
       cards={fileTransfers.cards}
@@ -564,7 +569,7 @@ export function App(): React.JSX.Element {
                       {cantConnect.remedy && (
                         <div className="empty-lounge__actions">
                           <button className="btn btn--primary" onClick={cantConnect.remedy === 'update' ? update : signaling.reconnect}>
-                            {cantConnect.remedy === 'update' ? 'Update' : 'Reconnect'}
+                            {cantConnect.remedy === 'update' ? (updateReady ? 'Restart & Update' : 'Update') : 'Reconnect'}
                           </button>
                         </div>
                       )}
@@ -733,6 +738,7 @@ export function App(): React.JSX.Element {
             updateVersion={appUpdate.version}
             updateError={appUpdate.error}
             onCheckForUpdates={appUpdate.check}
+            onInstall={appUpdate.install}
           />
         )}
         {modal?.kind === 'settings' && (
