@@ -9,7 +9,7 @@ interface UpdateCardProps extends Pick<AppUpdateState, 'status' | 'version' | 'r
 }
 
 /**
- * Floating card mirroring TransferTray's visual language, but a single card:
+ * Card (floating top-right, or docked in the compact sidebar footer) mirroring TransferTray's visual language, but a single card:
  * the update downloads in the background out of a room, so this card appears
  * only once it is ready, and its one click restarts into it.
  */

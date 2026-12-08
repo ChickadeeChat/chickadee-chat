@@ -483,6 +483,15 @@ export function App(): React.JSX.Element {
       onRetry={fileTransfers.retry}
     />
   );
+  const updateCard = !appUpdate.hidden && (
+    <UpdateCard
+      status={appUpdate.status}
+      version={appUpdate.version}
+      releaseNotes={appUpdate.releaseNotes}
+      onInstall={appUpdate.install}
+      onDismiss={appUpdate.dismiss}
+    />
+  );
 
   const stage =
     stageView && stageHolder.holder ? (
@@ -528,6 +537,7 @@ export function App(): React.JSX.Element {
           footer={
             compactMode ? (
               <>
+                {!rail && updateCard}
                 {toasts}
                 {transferTray}
                 <SidebarLive />
@@ -683,15 +693,7 @@ export function App(): React.JSX.Element {
 
       {!compactMode && transferTray}
 
-      {!appUpdate.hidden && (
-        <UpdateCard
-          status={appUpdate.status}
-          version={appUpdate.version}
-          releaseNotes={appUpdate.releaseNotes}
-          onInstall={appUpdate.install}
-          onDismiss={appUpdate.dismiss}
-        />
-      )}
+      {(!compactMode || rail) && updateCard}
 
       {(onboardingNeeded || modal?.kind === 'spaceSetup') && (
         <Suspense
