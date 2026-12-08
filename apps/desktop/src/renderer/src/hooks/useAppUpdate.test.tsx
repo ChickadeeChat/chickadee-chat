@@ -143,6 +143,19 @@ describe('useAppUpdate', () => {
     expect(result.current.cardShown).toBe(true);
   });
 
+  it('holds the card again in the next call after one where it was asked for', async () => {
+    const { push } = stubBridge();
+    const { result, rerender } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    act(() => result.current.show());
+
+    rerender({ inRoom: false });
+    expect(result.current.cardShown).toBe(true);
+
+    rerender({ inRoom: true });
+    expect(result.current.cardShown).toBe(false);
+  });
+
   it('keeps a dismissed card hidden after leaving', async () => {
     const { push } = stubBridge();
     const { result, rerender } = await mount(true);

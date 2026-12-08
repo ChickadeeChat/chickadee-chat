@@ -19,7 +19,7 @@ export interface AppUpdateActions {
   install: () => void;
   /** Hides the downloaded update's card, keeping the update. */
   dismiss: () => void;
-  /** Shows the card, during a call too. */
+  /** Shows the card, during a call too, until the user next joins or leaves a room. */
   show: () => void;
 }
 
@@ -54,6 +54,10 @@ export function useAppUpdate(inRoom: boolean): AppUpdateState & AppUpdateActions
     if (state.status !== 'available' || state.error || inRoom) return;
     void window.chickadee?.update?.download();
   }, [state.status, state.error, inRoom]);
+
+  useEffect(() => {
+    setView((v) => (v === 'summoned' ? 'auto' : v));
+  }, [inRoom]);
 
   return {
     ...state,
