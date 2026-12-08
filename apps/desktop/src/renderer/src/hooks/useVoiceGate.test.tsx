@@ -7,6 +7,7 @@ import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { readDeafened, resetDeafened } from '../lib/deafen';
 import { resetMuted } from '../lib/mute';
+import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { readToasts, resetToasts } from '../lib/toasts';
 import { MUTED_TALK_MS, useVoiceGate } from './useVoiceGate';
 
@@ -21,12 +22,14 @@ import { MUTED_TALK_MS, useVoiceGate } from './useVoiceGate';
  * edges would show gate churn the app never has.
  */
 
-const env = vi.hoisted(() => ({
-  settings: { startMuted: false, startDeafened: false, mutedTalkWarning: true } as Record<string, unknown>,
-  cues: [] as string[],
-}));
+const env = vi.hoisted(() => {
+  /** joinRoom refuses a room the active Space lacks. */
+  const space = { spaces: [{ id: 's', name: 'S', rooms: ['a', 'b'].map((id) => ({ id, label: id, icon: 'i' })) }], activeSpaceId: 's' };
+  return { space, settings: { startMuted: false, startDeafened: false, mutedTalkWarning: true, ...space } as Record<string, unknown>, cues: [] as string[] };
+});
 
-vi.mock('../lib/settings', () => ({
+vi.mock('../lib/settings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/settings')>()),
   readSetting: (key: string) => env.settings[key],
   writeSetting: (key: string, value: unknown) => {
     env.settings[key] = value;
@@ -50,7 +53,6 @@ const PTT_RELEASE_MS = 100;
 /** inputMode and pttReleaseMs are settings the gate reads; the harness stores them before each render. */
 interface Props {
   inputMode: 'voice' | 'ptt';
-  inRoom: boolean;
   hasStream: boolean;
   pttReleaseMs: number;
 }
@@ -59,7 +61,7 @@ const store = (p: Props): void => {
   Object.assign(env.settings, { inputMode: p.inputMode, pttReleaseMs: p.pttReleaseMs, vadThreshold: 0.25, vadReleaseMs: VAD_RELEASE_MS });
 };
 
-function setup(initial: Partial<Props> = {}) {
+function setup(initial: Partial<Props> & { inRoom?: boolean } = {}) {
   /** Every change the gate asked of the mic, in order. */
   const micCalls: boolean[] = [];
   /** Every mirror it set, as `type:value`. */
@@ -74,7 +76,6 @@ function setup(initial: Partial<Props> = {}) {
 
   const props: Props = {
     inputMode: 'voice',
-    inRoom: true,
     hasStream: true,
     pttReleaseMs: PTT_RELEASE_MS,
     ...initial,
@@ -95,23 +96,25 @@ function setup(initial: Partial<Props> = {}) {
   // A mic acquired before mount is handed over as lib/localCapture.ts hands it over.
   if (props.hasStream) writeTransmitting(mic.enabled);
   store(props);
+  if (initial.inRoom !== false) joinRoom('a');
 
   const view = renderHook(
-    (p: Props) => {
+    () => {
       renders += 1;
       const setMirror = useCallback((type: string, payload: { muted?: boolean; speaking?: boolean; deafened?: boolean }) => {
         sent.push(`${type}:${payload.muted ?? payload.speaking ?? payload.deafened}`);
       }, []);
 
       return useVoiceGate({
-        inRoom: p.inRoom,
         setMirror: setMirror as never,
       });
     },
     { initialProps: props },
   );
 
-  const rerender = (next: Partial<Props>): void => {
+  const rerender = (next: Partial<Props> & { inRoom?: boolean }): void => {
+    if (next.inRoom !== undefined) act(() => (next.inRoom ? void joinRoom('a') : leaveRoom()));
+    delete next.inRoom;
     const acquired = next.hasStream === true && !props.hasStream;
     const released = next.hasStream === false && props.hasStream;
     Object.assign(props, next);
@@ -153,11 +156,12 @@ function setup(initial: Partial<Props> = {}) {
 
 beforeEach(() => {
   capture.reset();
-  env.settings = { startMuted: false, startDeafened: false, mutedTalkWarning: true };
+  env.settings = { startMuted: false, startDeafened: false, mutedTalkWarning: true, ...env.space };
   env.cues.length = 0;
   resetTransmitting();
   resetDeafened();
   resetMuted();
+  resetCurrentRoom();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });
 });
 
@@ -356,6 +360,17 @@ describe('talking into a muted mic', () => {
     expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
   });
 
+  it('says so again after a switch straight to another room while still muted', () => {
+    const { speak, hush, run } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    hush();
+    act(() => void joinRoom('b'));
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
   it('stays quiet with the warning turned off', () => {
     env.settings.mutedTalkWarning = false;
     const { speak, run } = muted();
@@ -547,7 +562,7 @@ describe('the stream arriving', () => {
   // The gate decides before any mic exists, and the mic acquired at join starts
   // in that decision: nothing goes out before the gate would let it.
   it('hands a started-muted client its mic closed', () => {
-    env.settings = { startMuted: true, startDeafened: false, mutedTalkWarning: true };
+    env.settings = { startMuted: true, startDeafened: false, mutedTalkWarning: true, ...env.space };
     resetMuted();
     const { gate, rerender, taken } = setup({ hasStream: false, inRoom: false });
     expect(gate().muted).toBe(true);

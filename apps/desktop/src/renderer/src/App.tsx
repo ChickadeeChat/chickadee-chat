@@ -190,7 +190,6 @@ export function App(): React.JSX.Element {
   // One owner of whether the mic is open. Push-to-talk, mute, the voice gate and
   // the input mode all feed it, and it is the only caller of setMicEnabled left.
   const voice = useVoiceGate({
-    inRoom,
     setMirror: signaling.setMirror,
   });
   const deafened = voice.deafened;
@@ -262,7 +261,7 @@ export function App(): React.JSX.Element {
   const incomingOffer = fileTransfers.incomingOffer;
 
   // electron-updater bridge (NSIS-installed builds only, no-op on portable/dev).
-  const appUpdate = useAppUpdate(inRoom);
+  const appUpdate = useAppUpdate();
 
   const soundboard = useSoundboard({
     send: signaling.send,

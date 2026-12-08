@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { UpdateSnapshot } from '../../../ipc/channels';
+import { useCurrentRoom } from './useCurrentRoom';
 
 export type UpdateStatus = 'idle' | UpdateSnapshot['status'];
 
@@ -19,17 +20,19 @@ export interface AppUpdateActions {
   install: () => void;
   /** Hides the downloaded update's card, keeping the update. */
   dismiss: () => void;
-  /** Shows the card, during a call too, until the user next joins or leaves a room. */
+  /** Shows the card, during a call too, until the user next changes room, a switch straight to another included. */
   show: () => void;
 }
 
 /**
- * Downloads a found update in the background whenever `inRoom` is false.
+ * Downloads a found update in the background whenever the user is outside a room.
  * The downloaded card waits during a call until the user leaves or asks for it.
  * A no-op on portable/dev builds: preload always defines window.chickadee.update
  * but main never emits there, so status simply stays 'idle' forever.
  */
-export function useAppUpdate(inRoom: boolean): AppUpdateState & AppUpdateActions & { cardShown: boolean } {
+export function useAppUpdate(): AppUpdateState & AppUpdateActions & { cardShown: boolean } {
+  const room = useCurrentRoom();
+  const inRoom = room !== null;
   const [state, setState] = useState<AppUpdateState>(IDLE_STATE);
   const [view, setView] = useState<'auto' | 'dismissed' | 'summoned'>('auto');
   const pushed = useRef(false);
@@ -57,7 +60,7 @@ export function useAppUpdate(inRoom: boolean): AppUpdateState & AppUpdateActions
 
   useEffect(() => {
     setView((v) => (v === 'summoned' ? 'auto' : v));
-  }, [inRoom]);
+  }, [room]);
 
   return {
     ...state,

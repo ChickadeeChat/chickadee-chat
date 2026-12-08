@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateSnapshot } from '../../../ipc/channels';
+import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { writeSettings } from '../lib/settings';
 import { useAppUpdate } from './useAppUpdate';
 
 const snap = (patch: Partial<UpdateSnapshot> = {}): UpdateSnapshot => ({
@@ -32,8 +34,20 @@ function stubBridge(found: Promise<UpdateSnapshot | null> = Promise.resolve(null
 
 const download = (): ReturnType<typeof vi.fn> => window.chickadee!.update.download as unknown as ReturnType<typeof vi.fn>;
 
+beforeEach(() => {
+  writeSettings({ spaces: [{ id: 's', name: 'S', rooms: ['a', 'b'].map((id) => ({ id, label: id, icon: 'i' })) }], activeSpaceId: 's' });
+});
+afterEach(() => {
+  cleanup();
+  resetCurrentRoom();
+});
+
+const enter = (id = 'a'): void => void act(() => void joinRoom(id));
+const leave = (): void => act(() => leaveRoom());
+
 async function mount(inRoom = false) {
-  const hook = renderHook(({ inRoom }) => useAppUpdate(inRoom), { initialProps: { inRoom } });
+  if (inRoom) joinRoom('a');
+  const hook = renderHook(() => useAppUpdate());
   await act(async () => {});
   return hook;
 }
@@ -59,13 +73,13 @@ describe('useAppUpdate', () => {
 
   it('waits while in a room and downloads on leaving', async () => {
     const { push } = stubBridge();
-    const { result, rerender } = await mount(true);
+    const { result } = await mount(true);
 
     push(snap());
     expect(download()).not.toHaveBeenCalled();
     expect(result.current.status).toBe('available');
 
-    rerender({ inRoom: false });
+    leave();
     expect(download()).toHaveBeenCalledTimes(1);
   });
 
@@ -91,7 +105,8 @@ describe('useAppUpdate', () => {
   it('keeps what a push said over an answer that arrives after it', async () => {
     let answer!: (found: UpdateSnapshot | null) => void;
     const { push } = stubBridge(new Promise((resolve) => (answer = resolve)));
-    const { result } = renderHook(({ inRoom }) => useAppUpdate(inRoom), { initialProps: { inRoom: true } });
+    joinRoom('a');
+    const { result } = renderHook(() => useAppUpdate());
 
     push(snap({ version: '1.0.1' }));
     await act(async () => answer(snap()));
@@ -125,11 +140,11 @@ describe('useAppUpdate', () => {
 
   it('holds the card during a call and shows it on leaving', async () => {
     const { push } = stubBridge();
-    const { result, rerender } = await mount(true);
+    const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
     expect(result.current.cardShown).toBe(false);
 
-    rerender({ inRoom: false });
+    leave();
     expect(result.current.cardShown).toBe(true);
   });
 
@@ -145,25 +160,36 @@ describe('useAppUpdate', () => {
 
   it('holds the card again in the next call after one where it was asked for', async () => {
     const { push } = stubBridge();
-    const { result, rerender } = await mount(true);
+    const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
     act(() => result.current.show());
 
-    rerender({ inRoom: false });
+    leave();
     expect(result.current.cardShown).toBe(true);
 
-    rerender({ inRoom: true });
+    enter();
+    expect(result.current.cardShown).toBe(false);
+  });
+
+  it('holds the card again in the next room, switched to with no leave between', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    act(() => result.current.show());
+    expect(result.current.cardShown).toBe(true);
+
+    enter('b');
     expect(result.current.cardShown).toBe(false);
   });
 
   it('keeps a dismissed card hidden after leaving', async () => {
     const { push } = stubBridge();
-    const { result, rerender } = await mount(true);
+    const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
     act(() => result.current.show());
     act(() => result.current.dismiss());
 
-    rerender({ inRoom: false });
+    leave();
 
     expect(result.current.cardShown).toBe(false);
   });

@@ -254,7 +254,9 @@ the session ended lands in the Space with no room. There is one copy
 (`lib/currentRoom.ts`); every join reads it as its socket opens, and the wire,
 local capture and the view follow it rather than being told. Where the server
 actually placed us arrives in Presence. Not the server's room session, which is
-the live room itself.
+the live room itself. A call is one unbroken stay in one Room id: a switch
+straight to another room starts a new one; a Space move or a dropped socket
+that keeps the room does not.
 
 ## Room occupancy
 

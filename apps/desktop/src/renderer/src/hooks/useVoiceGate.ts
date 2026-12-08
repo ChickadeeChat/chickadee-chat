@@ -10,6 +10,7 @@ import { playCue } from '../lib/sfx';
 import { readSetting, writeSetting } from '../lib/settings';
 import { showToast } from '../lib/toasts';
 import { readTransmitting, subscribeTransmitting } from '../lib/transmit';
+import { useCurrentRoom } from './useCurrentRoom';
 import { useSetting } from './useSetting';
 import { useVoiceActivation } from './useVoiceActivation';
 import type { KeybindAction } from './useKeybinds';
@@ -19,7 +20,6 @@ export const MUTED_TALK_MS = 1500;
 const MUTED_TALK_TOAST = 'muted-talk';
 
 export interface VoiceGateArgs {
-  inRoom: boolean;
   setMirror: SetMirror;
 }
 
@@ -49,7 +49,9 @@ export interface VoiceGate {
  * renders nothing but what shows it. `muted` and `deafened` live in lib/mute.ts and
  * lib/deafen.ts, which this hook alone writes, so code outside React can act on them.
  */
-export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
+export function useVoiceGate({ setMirror }: VoiceGateArgs): VoiceGate {
+  const room = useCurrentRoom();
+  const inRoom = room !== null;
   const localStream = useLocalCapture((s) => s.mic);
   const muted = useMuted();
   const deafened = useDeafened();
@@ -193,17 +195,21 @@ export function useVoiceGate({ inRoom, setMirror }: VoiceGateArgs): VoiceGate {
       }),
     [toggleMute],
   );
-  useEffect(() => {
-    if (!muted || !inRoom) {
+  // The cleanup is the reset: it runs on unmute and on every room change, a switch straight to another room included, but not on a deafen, so it stays once per mute.
+  useEffect(
+    () => () => {
       if (nudgedRef.current) window.chickadee?.notifications.close(MUTED_TALK_TOAST);
       nudgedRef.current = false;
-    }
+    },
+    [muted, room],
+  );
+  useEffect(() => {
     if (!nudgeActive) return;
     return () => {
       if (nudgeTimerRef.current != null) window.clearTimeout(nudgeTimerRef.current);
       nudgeTimerRef.current = null;
     };
-  }, [muted, inRoom, nudgeActive]);
+  }, [nudgeActive, room]);
 
   // Re-derive rather than gate by hand: a mode change, the mic arriving at join
   // and the VAD stopping are all just another reason to ask `micOpen` again. A
